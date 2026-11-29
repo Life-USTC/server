@@ -59,22 +59,21 @@ the other workflow checks; queue time counts toward end-to-end CI latency. The
 current pool allows 24 runners and keeps two ready for short follow-up jobs,
 including the aggregate gate.
 
-The PostgreSQL image job resolves the current `postgres:16` manifest digest and
-uses it with the runner OS/architecture as a GitHub Actions cache key. On a miss,
-it pulls and exports the public image once, then saves it before matrix jobs
-start. Matrix jobs restore that archive with `actions/cache/restore`; missing
-archives retain the registry fallback. Each private daemon still runs
-`docker pull postgres:16` to check for updates. No node cache mount is required.
+Each engine job pulls the official `postgres:16` image into its private Docker
+daemon. Restoring a large image archive from GitHub Actions was slower than the
+registry at the current job fan-out, so there is no separately published archive
+or node-cache dependency.
 
 Each database keeps a private 4 GiB memory filesystem, with normal transaction
 and WAL settings. Readiness must pass before migrations, and cleanup removes the
-private container even when tests fail. The cache stores only the public image,
-never database contents.
+private container even when tests fail. Database contents are never cached.
 
-`setup-bun` manages its executable cache. `actions/cache` stores Bun dependency
-downloads and Prisma assets, keyed by the lockfile, Bun version, OS and architecture.
-The composite selects a job-local Bun cache explicitly, overriding any inherited
-node cache location. `bun install --frozen-lockfile` runs on every checkout.
+`setup-bun` manages its executable cache. `actions/cache` stores the smaller
+Prisma engine assets, keyed by the lockfile, Bun version, OS and architecture.
+The full Bun download store is not transferred between jobs: restoring that
+large archive was slower than a fresh frozen install. The composite selects a
+job-local Bun store and temporary directory explicitly, overriding inherited
+node-cache locations. `bun install --frozen-lockfile` runs on every checkout.
 The static-import image is built directly: restoring its large intermediate
 dependency layer from a remote BuildKit cache was slower than a fresh install.
 The runner toolchain image already contains Chromium. CI checks/installs the

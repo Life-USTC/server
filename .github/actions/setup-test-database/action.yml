@@ -5,28 +5,14 @@ inputs:
   start-container:
     description: Start a private PostgreSQL container.
     default: "false"
-  image-cache-key:
-    description: GitHub Actions cache key prepared by the PostgreSQL image job.
-    default: ""
 
 runs:
   using: composite
   steps:
-    - name: Restore PostgreSQL image
-      if: ${{ inputs.start-container == 'true' && inputs.image-cache-key != '' }}
-      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ runner.temp }}/postgres-image/postgres-16.tar
-        key: ${{ inputs.image-cache-key }}
     - name: Start private PostgreSQL
       if: ${{ inputs.start-container == 'true' }}
       shell: bash
       run: |
-        archive="$RUNNER_TEMP/postgres-image/postgres-16.tar"
-        if [ -f "$archive" ]; then
-          docker load --input "$archive"
-        fi
-        # Check the registry even after loading the cache, including minor updates.
         docker pull postgres:16
         docker run --detach --name life-ustc-test-postgres \
           --publish 127.0.0.1:5432:5432 \
