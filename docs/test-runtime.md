@@ -58,17 +58,22 @@ the other workflow checks; queue time counts toward end-to-end CI latency. The
 current pool allows 80 runners and keeps two ready for short follow-up jobs,
 including the aggregate gate.
 
-Each engine job starts its own PostgreSQL container after restoring the public
-image from the node's `CI_CACHE_DIR/images/postgres-16.tar` when present. A native
-`docker pull postgres:16` still checks for updates; absent/outdated cache layers
-fall back to the registry. Readiness must pass before migrations, and job cleanup
-removes the private container even when tests fail. PostgreSQL data uses a private
-4 GiB memory filesystem, with normal transaction and WAL settings; it is never
-shared between jobs. Other database jobs use the workflow service with the same
-private memory filesystem. The cache stores the public image, never database contents.
+The PostgreSQL image job resolves the current `postgres:16` manifest digest and
+uses it with the runner OS/architecture as a GitHub Actions cache key. On a miss,
+it pulls and exports the public image once, then saves it before matrix jobs
+start. Matrix jobs restore that archive with `actions/cache/restore`; missing
+archives retain the registry fallback. Each private daemon still runs
+`docker pull postgres:16` to check for updates. No node cache mount is required.
 
-Bun uses the matching node tool cache when present, with the native setup action
-as fallback. Node package caches replace duplicate download-cache restores.
+Each database keeps a private 4 GiB memory filesystem, with normal transaction
+and WAL settings. Readiness must pass before migrations, and cleanup removes the
+private container even when tests fail. The cache stores only the public image,
+never database contents.
+
+`setup-bun` manages its executable cache. `actions/cache` stores Bun dependency
+downloads and Prisma assets, keyed by the lockfile, Bun version, OS and architecture.
+The composite selects a job-local Bun cache explicitly, overriding any inherited
+node cache location. `bun install --frozen-lockfile` runs on every checkout.
 The runner toolchain image already contains Chromium. CI checks/installs the
 pinned revision directly instead of restoring another browser archive over the
 image; missing browser/system dependencies still use the native install fallback.
