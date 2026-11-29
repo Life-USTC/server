@@ -45,20 +45,22 @@ are one example.
 [browser config](../playwright.config.ts); CI overrides live in the
 [workflow](../.github/workflows/ci.yml).
 
-CI keeps small domains together. Domains with more than 120 collected cases in
-either their browser or Worker HTTP suite use native Playwright shards targeting
-120 cases each. Integration and any small HTTP suite run once in a separate job
-alongside the shards; browser suites also run separately when HTTP is sharded.
-Both desktop and mobile cases count toward the browser shard budget.
-`--fully-parallel` partitions individual cases, including cases in the same
-file, and each shard keeps two Playwright workers and per-case isolation.
-The matrix runs at most 32 jobs simultaneously to bound cold-cache downloads
-and isolated Worker processes on the ephemeral pool.
-Build's summary lists the generated jobs and shards. Shards balance case counts,
-not recorded durations; inspect the Playwright reports before changing the
-budget or worker count. Names such as `Account-browser-1`, `Comment-http-1` and
-`Account-contracts` identify both jobs and their Playwright artifacts; the summary
-shows each shard fraction.
+CI pools all features into native engine shards, rather than serializing three
+engines inside each domain job. Integration shards target 180 collected cases;
+Worker HTTP and browser shards target 90 cases each. Vitest partitions files;
+Playwright's `--fully-parallel` partitions individual cases, including both
+desktop and mobile projects. Every case keeps its database/Worker isolation.
+Playwright runs four workers per shard, and the matrix admits up to 48 shards
+at once. The ephemeral runner pool must have capacity for these jobs alongside
+the other workflow checks; queue time counts toward end-to-end CI latency.
+
+Build collects all three inventories concurrently, alongside the application
+build after generating types. Discovery still executes native declarations,
+validates every active case's feature tag, and rejects collection errors.
+Build's summary lists the generated engine shards. Job and report names share
+identifiers such as `browser-1` and `http-1`; the summary shows each fraction.
+Shards balance case counts (files for Vitest), not recorded durations. Feature
+tags remain available for independent local execution and in test reports.
 
 Per-request `maxRetries: 1` is reserved for observations without side effects
 when a connection resets; the call site records why retrying is safe. A GET alone

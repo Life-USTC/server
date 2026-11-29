@@ -1,6 +1,7 @@
-import { execFileSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { promisify } from "node:util";
 import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
 import { testTags } from "./test-tags.ts";
 
@@ -12,25 +13,22 @@ export type TestOwner = {
   tags: readonly string[];
   engine: Engine;
 };
-type Group = {
-  domain: string;
-  tags: Set<string>;
-  integrationFiles: Set<string>;
-  counts: Record<Engine, number>;
+// Pool features by engine so small domains share setup and slow domains cannot
+// serialize three suites. Playwright shards individual cases; Vitest shards files.
+const CASES_PER_SHARD: Record<Engine, number> = {
+  integration: 180,
+  http: 90,
+  browser: 90,
 };
-
-// Relative case costs prioritize heavier features when runner slots are limited.
-const ENGINE_WEIGHT: Record<Engine, number> = {
-  integration: 1,
-  http: 3,
-  browser: 4,
-};
-// Keep cheap suites together to amortize runner setup and cache downloads.
-const CASES_PER_SHARD = 120;
 
 export function testMatrix(tests: TestOwner[]) {
   const knownTags = new Set(testTags.map((tag) => tag.name));
-  const groups = new Map<string, Group>();
+  const counts: Record<Engine, number> = {
+    integration: 0,
+    http: 0,
+    browser: 0,
+  };
+  const integrationFiles = new Set<string>();
   for (const test of tests) {
     if (
       test.tags.length !== 1 ||
@@ -41,63 +39,24 @@ export function testMatrix(tests: TestOwner[]) {
     const tag = test.tags[0];
     if (!knownTags.has(tag))
       throw new Error(`${test.name}: unknown test tag ${tag}`);
-    const domain = tag.slice(1, tag.indexOf("/"));
-    const group = groups.get(domain) ?? {
-      domain,
-      tags: new Set<string>(),
-      integrationFiles: new Set<string>(),
-      counts: { integration: 0, http: 0, browser: 0 },
-    };
-    group.tags.add(tag);
-    group.counts[test.engine] += 1;
-    if (test.engine === "integration") {
-      if (!test.file) throw new Error(`${test.name}: missing integration file`);
-      group.integrationFiles.add(test.file);
-    }
-    groups.set(domain, group);
+    if (test.engine === "integration" && !test.file)
+      throw new Error(`${test.name}: missing integration file`);
+    if (test.engine === "integration") integrationFiles.add(test.file);
+    counts[test.engine] += 1;
   }
-  if (!groups.size) throw new Error("No test combinations collected");
-  const weight = (group: Group) =>
-    ENGINES.reduce(
-      (sum, engine) => sum + group.counts[engine] * ENGINE_WEIGHT[engine],
-      0,
+  if (!tests.length) throw new Error("No test combinations collected");
+  // Browser shards take longest; admit them first if the pool has fewer slots.
+  const include = [...ENGINES].reverse().flatMap((engine) => {
+    const count = Math.min(
+      Math.ceil(counts[engine] / CASES_PER_SHARD[engine]),
+      engine === "integration" ? integrationFiles.size : Infinity,
     );
-  const include = [...groups.values()]
-    .sort((a, b) => weight(b) - weight(a) || a.domain.localeCompare(b.domain))
-    .flatMap((group) => {
-      const available = ENGINES.filter((engine) => group.counts[engine] > 0);
-      const job = (engines: Engine[], suffix = "", shard = "1/1") => ({
-        name: suffix ? `${group.domain}-${suffix}` : group.domain,
-        tags: [...group.tags].toSorted().join(" || "),
-        grep: `@${group.domain}/`,
-        integration: engines.includes("integration"),
-        integrationFiles: engines.includes("integration")
-          ? [...group.integrationFiles]
-          : [],
-        http: engines.includes("http"),
-        browser: engines.includes("browser"),
-        shard,
-      });
-      const shards = {
-        http: Math.ceil(group.counts.http / CASES_PER_SHARD),
-        browser: Math.ceil(group.counts.browser / CASES_PER_SHARD),
-      };
-      if (shards.http <= 1 && shards.browser <= 1) return [job(available)];
-      const contracts = available.filter(
-        (engine) =>
-          engine === "integration" || (engine === "http" && shards.http <= 1),
-      );
-      return [
-        ...(contracts.length ? [job(contracts, "contracts")] : []),
-        ...(["http", "browser"] as const).flatMap((engine) => {
-          const count = shards[engine];
-          if (engine === "http" && count <= 1) return [];
-          return Array.from({ length: count }, (_, index) =>
-            job([engine], `${engine}-${index + 1}`, `${index + 1}/${count}`),
-          );
-        }),
-      ];
-    });
+    return Array.from({ length: count }, (_, index) => ({
+      name: `${engine}-${index + 1}`,
+      engine,
+      shard: `${index + 1}/${count}`,
+    }));
+  });
   if (include.length > 256)
     throw new Error("Test combinations exceed the CI matrix limit");
   return { include };
@@ -105,81 +64,88 @@ export function testMatrix(tests: TestOwner[]) {
 
 if (import.meta.main) {
   const tests: TestOwner[] = [];
-  const { createVitest } = await import("vitest/node");
-  const vitest = await createVitest({
-    config: "vitest.integration.config.ts",
-    watch: false,
-    // Discovery needs declarations only. Execution still validates database roles.
-    globalSetup: [],
-    // Collection executes declarations only; test execution stays serial per job.
-    fileParallelism: true,
-    maxWorkers: 2,
-  });
-  try {
-    const { testModules, unhandledErrors } = await vitest.collect(undefined, {
-      staticParse: false,
+  async function integrationInventory() {
+    const { createVitest } = await import("vitest/node");
+    const vitest = await createVitest({
+      config: "vitest.integration.config.ts",
+      watch: false,
+      // Discovery needs declarations only. Execution still validates database roles.
+      globalSetup: [],
+      // Collection executes declarations only; test execution stays serial per job.
+      fileParallelism: true,
+      maxWorkers: 4,
     });
-    if (unhandledErrors.length)
-      throw new AggregateError(
-        unhandledErrors,
-        "Integration collection failed",
-      );
-    for (const module of testModules) {
-      for (const suite of [module, ...module.children.allSuites()]) {
-        if (suite.errors().length)
-          throw new AggregateError(
-            suite.errors(),
-            "Integration collection failed",
-          );
-      }
-      for (const test of module.children.allTests()) {
-        if (test.options.mode === "skip" || test.options.mode === "todo")
-          continue;
-        tests.push({
-          name: `${module.moduleId}: ${test.fullName}`,
-          file: relative(process.cwd(), module.moduleId),
-          tags: test.options.tags ?? [],
-          engine: "integration",
-        });
-      }
-    }
-  } finally {
-    await vitest.close();
-  }
-  for (const [engine, args] of [
-    ["http", ["--config=playwright.api.config.ts"]],
-    ["browser", ["--project=chromium", "--project=mobile-chrome"]],
-  ] as const) {
-    const output = join(
-      process.env.RUNNER_TEMP ?? process.env.TMPDIR ?? ".",
-      `test-inventory-${engine}.json`,
-    );
-    execFileSync(
-      "bunx",
-      ["playwright", "test", ...args, "--list", "--reporter=json"],
-      {
-        env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
-        stdio: "inherit",
-      },
-    );
-    const report = JSON.parse(readFileSync(output, "utf8")) as JSONReport;
-    if (report.errors.length) throw new Error(`${engine} collection failed`);
-    function visit(suite: JSONReportSuite) {
-      for (const spec of suite.specs) {
-        for (const test of spec.tests) {
-          if (test.expectedStatus === "skipped") continue;
+    try {
+      const { testModules, unhandledErrors } = await vitest.collect(undefined, {
+        staticParse: false,
+      });
+      if (unhandledErrors.length)
+        throw new AggregateError(
+          unhandledErrors,
+          "Integration collection failed",
+        );
+      for (const module of testModules) {
+        for (const suite of [module, ...module.children.allSuites()]) {
+          if (suite.errors().length)
+            throw new AggregateError(
+              suite.errors(),
+              "Integration collection failed",
+            );
+        }
+        for (const test of module.children.allTests()) {
+          if (test.options.mode === "skip" || test.options.mode === "todo")
+            continue;
           tests.push({
-            name: `${spec.file}: ${spec.title}`,
-            file: spec.file,
-            tags: spec.tags.map((tag) => `@${tag}`),
-            engine,
+            name: `${module.moduleId}: ${test.fullName}`,
+            file: relative(process.cwd(), module.moduleId),
+            tags: test.options.tags ?? [],
+            engine: "integration",
           });
         }
       }
-      for (const child of suite.suites ?? []) visit(child);
+    } finally {
+      await vitest.close();
     }
-    for (const suite of report.suites) visit(suite);
   }
+  await Promise.all([
+    integrationInventory(),
+    ...(
+      [
+        ["http", ["--config=playwright.api.config.ts"]],
+        ["browser", ["--project=chromium", "--project=mobile-chrome"]],
+      ] as const
+    ).map(async ([engine, args]) => {
+      const output = join(
+        process.env.RUNNER_TEMP ?? process.env.TMPDIR ?? ".",
+        `test-inventory-${engine}.json`,
+      );
+      await promisify(execFile)(
+        "bunx",
+        ["playwright", "test", ...args, "--list", "--reporter=json"],
+        {
+          env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
+          maxBuffer: 16 * 1024 * 1024,
+        },
+      );
+      const report = JSON.parse(readFileSync(output, "utf8")) as JSONReport;
+      if (report.errors.length) throw new Error(`${engine} collection failed`);
+      function visit(suite: JSONReportSuite) {
+        for (const spec of suite.specs) {
+          for (const test of spec.tests) {
+            if (test.expectedStatus === "skipped") continue;
+            tests.push({
+              name: `${spec.file}: ${spec.title}`,
+              file: spec.file,
+              tags: spec.tags.map((tag) => `@${tag}`),
+              engine,
+            });
+          }
+        }
+        for (const child of suite.suites ?? []) visit(child);
+      }
+      for (const suite of report.suites) visit(suite);
+    }),
+  ]);
   const matrix = testMatrix(tests);
   if (!process.env.GITHUB_OUTPUT) throw new Error("GITHUB_OUTPUT is required");
   appendFileSync(
@@ -187,16 +153,13 @@ if (import.meta.main) {
     `matrix=${JSON.stringify(matrix)}\n`,
   );
   const combinations = new Set(tests.flatMap((test) => test.tags)).size;
-  const summary = `${tests.length} tests in ${combinations} domain / method combinations across ${matrix.include.length} feature jobs`;
+  const summary = `${tests.length} tests in ${combinations} domain / method combinations across ${matrix.include.length} engine shards`;
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `${summary}\n\n| Job | Integration | HTTP shard | Browser shard |\n| --- | --- | --- | --- |\n${matrix.include
-        .map(
-          (job) =>
-            `| ${job.name} | ${job.integration ? "yes" : "—"} | ${job.http ? job.shard : "—"} | ${job.browser ? job.shard : "—"} |`,
-        )
+      `${summary}\n\n| Job | Engine | Shard |\n| --- | --- | --- |\n${matrix.include
+        .map((job) => `| ${job.name} | ${job.engine} | ${job.shard} |`)
         .join("\n")}\n`,
     );
 }
