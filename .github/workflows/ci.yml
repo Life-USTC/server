@@ -57,6 +57,8 @@ jobs:
         run: |
           bunx tsc --noEmit -p tsconfig.typecheck.json
           bunx tsc --noEmit -p tsconfig.typecheck.tests.json
+      - name: Validate test ownership tags
+        run: bun tests/ci/check-test-tags.ts
       - name: Verify OpenAPI parity
         run: bun run openapi:check
 
@@ -210,8 +212,6 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
       - name: Generate application and database clients
         run: bun run app:prepare
-      - name: Validate test ownership tags
-        run: bun tests/ci/check-test-tags.ts
       - name: Build application and Worker
         run: |
           bun run openapi:generate
