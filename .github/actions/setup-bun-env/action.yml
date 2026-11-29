@@ -17,4 +17,4 @@ runs:
         key: bun-prisma-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', '.bun-version') }}
     - name: Install dependencies
       shell: bash
-      run: bun install --frozen-lockfile
+      run: bun install --frozen-lockfile --network-concurrency="${BUN_CONFIG_MAX_HTTP_REQUESTS:-16}"
