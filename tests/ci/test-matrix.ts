@@ -17,8 +17,8 @@ export type TestOwner = {
 // serialize three suites. Playwright shards individual cases; Vitest shards files.
 const CASES_PER_SHARD: Record<Engine, number> = {
   integration: 180,
-  http: 90,
-  browser: 90,
+  http: 60,
+  browser: 60,
 };
 
 export function testMatrix(tests: TestOwner[]) {

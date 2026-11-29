@@ -47,12 +47,16 @@ are one example.
 
 CI pools all features into native engine shards, rather than serializing three
 engines inside each domain job. Integration shards target 180 collected cases;
-Worker HTTP and browser shards target 90 cases each. Vitest partitions files;
+Worker HTTP and browser shards target 60 cases each. Vitest partitions files;
 Playwright's `--fully-parallel` partitions individual cases, including both
 desktop and mobile projects. Every case keeps its database/Worker isolation.
-Playwright runs four workers per shard, and the matrix admits up to 48 shards
+Playwright runs eight workers per shard and Vitest runs two files in parallel, and the matrix admits up to 64 shards
 at once. The ephemeral runner pool must have capacity for these jobs alongside
 the other workflow checks; queue time counts toward end-to-end CI latency.
+
+The runner toolchain image already contains Chromium. CI checks/installs the
+pinned revision directly instead of restoring another browser archive over the
+image; missing browser/system dependencies still use the native install fallback.
 
 Build collects all three inventories concurrently, alongside the application
 build after generating types. Discovery still executes native declarations,

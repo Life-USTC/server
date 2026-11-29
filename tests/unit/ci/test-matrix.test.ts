@@ -38,9 +38,9 @@ describe("engine CI matrix", () => {
   it.each(["http", "browser"] as const)(
     "covers every %s shard exactly once at budget boundaries",
     (engine) => {
-      for (const count of [1, 89, 90, 91, 180, 181, 273]) {
+      for (const count of [1, 59, 60, 61, 120, 121, 273]) {
         const jobs = testMatrix(cases(count, engine)).include;
-        const shards = Math.ceil(count / 90);
+        const shards = Math.ceil(count / 60);
         expect(jobs).toHaveLength(shards);
         expect(jobs.map((job) => job.shard)).toEqual(
           Array.from(
@@ -68,8 +68,8 @@ describe("engine CI matrix", () => {
   });
   it("keeps other engines' fractions unchanged when a domain grows", () => {
     const jobs = testMatrix([
-      ...cases(181, "browser"),
-      ...cases(90, "http"),
+      ...cases(121, "browser"),
+      ...cases(60, "http"),
       ...cases(181, "integration"),
     ]).include;
     expect(jobs.map((job) => [job.engine, job.shard])).toEqual([
@@ -107,10 +107,10 @@ describe("engine CI matrix", () => {
     expect(() => testMatrix([])).toThrow("No test combinations");
   });
   it("enforces the expanded GitHub matrix limit", () => {
-    expect(testMatrix(cases(90 * 256, "browser")).include).toHaveLength(256);
+    expect(testMatrix(cases(60 * 256, "browser")).include).toHaveLength(256);
     expect(() =>
       testMatrix([
-        ...cases(90 * 256, "browser"),
+        ...cases(60 * 256, "browser"),
         owner("@Account/REST", "http"),
       ]),
     ).toThrow("CI matrix limit");
