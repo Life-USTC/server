@@ -46,8 +46,8 @@ are one example.
 [workflow](../.github/workflows/ci.yml).
 
 CI groups cases by engine using the [matrix builder](../tests/ci/test-matrix.ts).
-Playwright interleaves cases across files/projects and checks each native test
-list before execution; Vitest shards files. CI uses 32 Playwright workers or four
+Playwright uses native `--shard` with `--fully-parallel` to balance individual
+cases; Vitest shards files. CI uses 32 Playwright workers or four
 parallel Vitest files per job. Per-case database/Worker isolation is unchanged.
 Build collects the native inventories alongside the application build, validates
 feature tags, and records job names and fractions in its summary. Feature tags

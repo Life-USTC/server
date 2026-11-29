@@ -155,9 +155,11 @@ test("usage pages expose their primary handoff", { tag: "@Site/Web" }, async ({
     await expect(
       page.locator('img[src="/images/usage/mcp-claude-filled.png"]').last(),
     ).toBeVisible();
-    const claudeUrlValue = page.getByRole("button", {
-      name: /^(?:服务器 URL|Server URL) https:\/\/life-ustc\.tiankaima\.dev\/api\/mcp (?:复制|已复制|Copy|Copied)$/i,
-    });
+    const claudeUrlValue = page
+      .getByRole("tabpanel", { name: /Claude\.ai/i })
+      .getByRole("button", {
+        name: /^(?:服务器 URL|Server URL) https:\/\/life-ustc\.tiankaima\.dev\/api\/mcp (?:复制|已复制|Copy|Copied)$/i,
+      });
     await claudeUrlValue.click();
     await expect(claudeUrlValue).toContainText(/已复制|Copied/i);
 

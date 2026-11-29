@@ -1,9 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  selectPlaywrightTests,
-  type TestOwner,
-  testMatrix,
-} from "../../ci/test-matrix";
+import { type TestOwner, testMatrix } from "../../ci/test-matrix";
 
 const owner = (
   tag: string,
@@ -129,41 +125,5 @@ describe("engine CI matrix", () => {
         owner("@Account/REST", "http"),
       ]),
     ).toThrow("CI matrix limit");
-  });
-  it("interleaves slow-file cases across all jobs without repeating any case", () => {
-    const input = cases(1200, "browser").map((test, index) => ({
-      ...test,
-      file: index < 30 ? "slow.ts" : "fast.ts",
-    }));
-    const jobs = testMatrix(input).include;
-    const selections = jobs.map((job) =>
-      selectPlaywrightTests(input, { engine: "browser", shard: job.shard }),
-    );
-    expect(
-      selections.map(
-        (tests) => tests.filter((test) => test.file === "slow.ts").length,
-      ),
-    ).toEqual([10, 10, 10]);
-    expect(
-      selections
-        .flat()
-        .map((test) => test.name)
-        .toSorted(),
-    ).toEqual(input.map((test) => test.name).toSorted());
-  });
-
-  it("keeps the other Playwright engine out of each selection", () => {
-    const browser = cases(51, "browser");
-    const http = cases(91, "http");
-    const input = [...browser, ...http];
-    for (const job of testMatrix(input).include) {
-      if (job.engine === "integration") continue;
-      const selected = selectPlaywrightTests(input, {
-        engine: job.engine,
-        shard: job.shard,
-      });
-      expect(selected.length).toBeGreaterThan(0);
-      expect(selected.every((test) => test.engine === job.engine)).toBe(true);
-    }
   });
 });
