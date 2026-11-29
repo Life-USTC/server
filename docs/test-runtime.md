@@ -48,6 +48,7 @@ The [CI workflow](../.github/workflows/ci.yml) declares four browser, two HTTP a
 two integration shards. Playwright uses native `--shard` with `--fully-parallel`
 and 32 workers; Vitest shards files with four workers. Adjust shard counts in the
 workflow as the suite grows. Per-case database/Worker isolation is unchanged.
+Playwright installs Chromium; the runner image supplies its system libraries.
 
 GitHub manages PostgreSQL service startup, health checks and cleanup. Each job
 uses a private `postgres:16` service with 4 GiB memory-backed data, 500 connections
