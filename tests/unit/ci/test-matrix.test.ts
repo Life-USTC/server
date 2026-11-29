@@ -36,6 +36,7 @@ describe("feature CI matrix", () => {
           ],
           http: true,
           browser: true,
+          shard: "1/1",
         },
       ],
     });
@@ -87,5 +88,62 @@ describe("feature CI matrix", () => {
 
   it("rejects an empty inventory", () => {
     expect(() => testMatrix([])).toThrow("No test combinations");
+  });
+
+  it.each([80, 81, 160, 161, 273])(
+    "partitions %i browser cases and runs contracts exactly once",
+    (count) => {
+      const cases = Array.from({ length: count }, (_, index) =>
+        owner("@Account/Web", "browser", `case-${index}.ts`),
+      );
+      const jobs = testMatrix([
+        ...cases,
+        owner("@Account/REST", "http"),
+        owner(
+          "@Account/Service",
+          "integration",
+          "tests/integration/account.ts",
+        ),
+      ]).include;
+      const browser = jobs.filter((job) => job.browser);
+      const shards = Math.ceil(count / 80);
+      expect(browser.map((job) => job.shard)).toEqual(
+        Array.from({ length: shards }, (_, index) => `${index + 1}/${shards}`),
+      );
+      expect(jobs.filter((job) => job.http)).toHaveLength(1);
+      expect(jobs.filter((job) => job.integration)).toHaveLength(1);
+      expect(jobs.flatMap((job) => job.integrationFiles)).toEqual([
+        "tests/integration/account.ts",
+      ]);
+      expect(new Set(jobs.map((job) => job.slug)).size).toBe(jobs.length);
+      expect(new Set(jobs.map((job) => job.name)).size).toBe(jobs.length);
+      expect(jobs.every((job) => job.grep === "@Account/")).toBe(true);
+      if (shards > 1) {
+        expect(browser.every((job) => !job.http && !job.integration)).toBe(
+          true,
+        );
+        expect(jobs.find((job) => job.http)?.browser).toBe(false);
+      }
+    },
+  );
+
+  it("does not create an empty contracts job for a browser-only domain", () => {
+    const jobs = testMatrix(
+      Array.from({ length: 81 }, () => owner("@Account/Web", "browser")),
+    ).include;
+    expect(jobs).toHaveLength(2);
+    expect(
+      jobs.every((job) => job.browser && !job.http && !job.integration),
+    ).toBe(true);
+  });
+
+  it("checks the matrix limit after expanding browser shards", () => {
+    const cases = Array.from({ length: 80 * 256 }, () =>
+      owner("@Account/Web", "browser"),
+    );
+    expect(testMatrix(cases).include).toHaveLength(256);
+    expect(() =>
+      testMatrix([...cases, owner("@Account/REST", "http")]),
+    ).toThrow("CI matrix limit");
   });
 });

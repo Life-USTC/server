@@ -19,6 +19,7 @@ type Group = {
   integrationFiles: string[];
   http: boolean;
   browser: boolean;
+  browserCases: number;
 };
 
 // Relative cost of one case on each runner, from a complete CI run: an
@@ -31,9 +32,14 @@ const ENGINE_WEIGHT: Record<Engine, number> = {
   browser: 4,
 };
 
+// Account alone has 273 browser cases (~18 minutes with two workers). Bound
+// each browser shard while leaving small features on one runner to avoid
+// multiplying ephemeral-runner setup and cache downloads for cheap suites.
+const BROWSER_CASES_PER_SHARD = 80;
+
 // Tags declare ownership in the tests. This collects each feature's methods
-// into one job, so a job is named after the feature it covers; native runners
-// retain responsibility for discovery and execution.
+// into feature jobs; large browser suites use Playwright's native test-level
+// sharding. Native runners retain responsibility for discovery and execution.
 export function testMatrix(tests: TestOwner[]) {
   const knownTags = new Set(testTags.map((tag) => tag.name));
   const groups = new Map<string, Group>();
@@ -56,10 +62,12 @@ export function testMatrix(tests: TestOwner[]) {
       integrationFiles: [] as string[],
       http: false,
       browser: false,
+      browserCases: 0,
     };
     if (!group.tags.includes(tag)) group.tags.push(tag);
     group[test.engine] = true;
     group.weight += ENGINE_WEIGHT[test.engine];
+    if (test.engine === "browser") group.browserCases += 1;
     if (test.engine === "integration") {
       if (!test.file) throw new Error(`${test.name}: missing integration file`);
       if (!group.integrationFiles.includes(test.file))
@@ -68,15 +76,12 @@ export function testMatrix(tests: TestOwner[]) {
     groups.set(domain, group);
   }
   if (!groups.size) throw new Error("No test combinations collected");
-  if (groups.size > 256)
-    throw new Error("Test combinations exceed the CI matrix limit");
-
-  return {
-    include: [...groups.values()]
-      // Longest first: GitHub hands out runners in this order, and a run ends
-      // when the last job to start finishes.
-      .sort((a, b) => b.weight - a.weight || a.domain.localeCompare(b.domain))
-      .map((group) => ({
+  const include = [...groups.values()]
+    // Longest first: GitHub hands out runners in this order, and a run ends
+    // when the last job to start finishes.
+    .sort((a, b) => b.weight - a.weight || a.domain.localeCompare(b.domain))
+    .flatMap((group) => {
+      const job = {
         name: group.domain,
         slug: group.domain.toLowerCase(),
         // Vitest accepts a tag expression; every method of one feature shares
@@ -87,8 +92,37 @@ export function testMatrix(tests: TestOwner[]) {
         integrationFiles: group.integrationFiles,
         http: group.http,
         browser: group.browser,
-      })),
-  };
+        shard: "1/1",
+      };
+      const shards = Math.ceil(group.browserCases / BROWSER_CASES_PER_SHARD);
+      if (shards <= 1) return [job];
+      return [
+        // Contracts execute once, alongside the browser shards instead of
+        // delaying the first browser shard with integration and HTTP work.
+        ...(group.integration || group.http
+          ? [
+              {
+                ...job,
+                name: `${group.domain} contracts`,
+                slug: `${job.slug}-contracts`,
+                browser: false,
+              },
+            ]
+          : []),
+        ...Array.from({ length: shards }, (_, index) => ({
+          ...job,
+          name: `${group.domain} browser ${index + 1}/${shards}`,
+          slug: `${job.slug}-browser-${index + 1}-of-${shards}`,
+          integration: false,
+          integrationFiles: [],
+          http: false,
+          shard: `${index + 1}/${shards}`,
+        })),
+      ];
+    });
+  if (include.length > 256)
+    throw new Error("Test combinations exceed the CI matrix limit");
+  return { include };
 }
 
 if (import.meta.main) {
@@ -178,5 +212,13 @@ if (import.meta.main) {
   const summary = `${tests.length} tests in ${combinations} domain / method combinations across ${matrix.include.length} feature jobs`;
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${summary}\n`);
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      `${summary}\n\n| Job | Integration | HTTP | Browser shard |\n| --- | --- | --- | --- |\n${matrix.include
+        .map(
+          (job) =>
+            `| ${job.name} | ${job.integration ? "yes" : "—"} | ${job.http ? "yes" : "—"} | ${job.browser ? job.shard : "—"} |`,
+        )
+        .join("\n")}\n`,
+    );
 }

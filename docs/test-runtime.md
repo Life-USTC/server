@@ -45,6 +45,16 @@ are one example.
 [browser config](../playwright.config.ts); CI overrides live in the
 [workflow](../.github/workflows/ci.yml).
 
+CI keeps small domains together. Domains with more than 80 collected browser
+cases run in native Playwright shards targeting 80 cases each; their
+integration and Worker HTTP contracts run once in a separate job alongside the
+browser shards. Both desktop and mobile cases count toward the shard budget.
+`--fully-parallel` partitions individual cases, including cases in the same
+file, and each shard keeps two Playwright workers and per-case isolation.
+Build's summary lists the generated jobs and shards. Shards balance case counts,
+not recorded durations; inspect the Playwright reports before changing the
+budget or worker count. Unique job slugs keep shard reports separate.
+
 Per-request `maxRetries: 1` is reserved for observations without side effects
 when a connection resets; the call site records why retrying is safe. A GET alone
 does not establish safety: catalog-link resolution records visits.
