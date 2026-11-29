@@ -102,13 +102,37 @@ jobs:
           load: true
 
   test-contracts:
-    name: ${{ matrix.name }}
+    name: ${{ matrix.engine }} (${{ matrix.shard }})
     runs-on: linux-cpu
     timeout-minutes: 60
     needs: [build-e2e-artifacts]
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.build-e2e-artifacts.outputs.matrix) }}
+      matrix:
+        include:
+          - { engine: browser, shard: "1/4" }
+          - { engine: browser, shard: "2/4" }
+          - { engine: browser, shard: "3/4" }
+          - { engine: browser, shard: "4/4" }
+          - { engine: http, shard: "1/2" }
+          - { engine: http, shard: "2/2" }
+          - { engine: integration, shard: "1/2" }
+          - { engine: integration, shard: "2/2" }
+    services: &test-database
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: life_ustc_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_INITDB_ARGS: --set=max_connections=500
+        ports: [5432:5432]
+        options: >-
+          --tmpfs /var/lib/postgresql/data:rw,size=4g
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     env: &worker-env
       AUTH_SECRET: e2e-dev-secret-not-for-production
       WEBHOOK_SECRET: e2e-ci-secret
@@ -118,11 +142,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
       - name: Install Chromium
         if: ${{ matrix.engine == 'browser' }}
-        run: |
-          bunx playwright install --only-shell chromium
-          if ! node --input-type=module -e 'import { chromium } from "playwright"; const browser = await chromium.launch(); await browser.close();'; then
-            bunx playwright install-deps chromium
-          fi
+        run: bunx playwright install --with-deps --only-shell chromium
       - name: Download application and Worker build
         if: ${{ matrix.engine == 'http' || matrix.engine == 'browser' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -130,8 +150,6 @@ jobs:
           name: test-build
           path: .svelte-kit
       - uses: ./.github/actions/setup-test-database
-        with:
-          start-container: "true"
       - name: Service and in-process contracts
         if: ${{ matrix.engine == 'integration' }}
         run: bunx vitest run --config vitest.integration.config.ts --fileParallelism --maxWorkers=4 --shard='${{ matrix.shard }}'
@@ -144,36 +162,16 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && (matrix.engine == 'http' || matrix.engine == 'browser') }}
         with:
-          name: playwright-report-${{ matrix.name }}
+          name: playwright-report-${{ matrix.engine }}-${{ strategy.job-index }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 14
-      - name: Stop private PostgreSQL
-        if: ${{ always() }}
-        env:
-          JOB_STATUS: ${{ job.status }}
-        run: |
-          if [ "$JOB_STATUS" != success ]; then docker logs life-ustc-test-postgres; fi
-          docker rm --force --volumes life-ustc-test-postgres
 
   test-rls:
     name: RLS
     runs-on: linux-cpu
     timeout-minutes: 30
-    services: &test-database
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_DB: life_ustc_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports: [5432:5432]
-        options: >-
-          --tmpfs /var/lib/postgresql/data:rw,size=4g
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 10
+    services: *test-database
     steps:
       - *checkout
       - uses: ./.github/actions/setup-bun-env
@@ -203,8 +201,6 @@ jobs:
     name: Build
     runs-on: linux-cpu
     timeout-minutes: 30
-    outputs:
-      matrix: ${{ steps.inventory.outputs.matrix }}
     env: *worker-env
     steps:
       - *checkout
@@ -212,17 +208,15 @@ jobs:
         with:
           node-version: "24"
       - uses: ./.github/actions/setup-bun-env
-      - id: inventory
-        name: Build application and collect test inventory
+      - name: Generate application and database clients
+        run: bun run app:prepare
+      - name: Validate test ownership tags
+        run: bun tests/ci/check-test-tags.ts
+      - name: Build application and Worker
         run: |
-          bun run app:prepare
-          # Vitest's fork watchdog uses Node's IPC channel API.
-          node tests/ci/test-matrix.ts &
-          inventory_pid=$!
           bun run openapi:generate
           bunx vite build
           bun run build:test-worker
-          wait "$inventory_pid"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-build

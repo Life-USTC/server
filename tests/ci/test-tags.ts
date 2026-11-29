@@ -1,5 +1,5 @@
 // Tags identify the operation under test, not setup or observation calls.
-// Shell/navigation uses @Site/Web. test-matrix.ts requires one legal tag per
+// Shell/navigation uses @Site/Web. check-test-tags.ts requires one legal tag per
 // integration/Worker/browser case and creates jobs only for collected groups.
 export const testTags = [
   "Account",

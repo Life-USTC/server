@@ -1,34 +1,9 @@
 name: Setup test database
 description: Prepare generated clients and production database roles on the job's disposable PostgreSQL service.
 
-inputs:
-  start-container:
-    description: Start a private PostgreSQL container.
-    default: "false"
-
 runs:
   using: composite
   steps:
-    - name: Start private PostgreSQL
-      if: ${{ inputs.start-container == 'true' }}
-      shell: bash
-      run: |
-        docker pull postgres:16
-        docker run --detach --name life-ustc-test-postgres \
-          --publish 127.0.0.1:5432:5432 \
-          --tmpfs /var/lib/postgresql/data:rw,size=4g \
-          --env POSTGRES_DB=life_ustc_test \
-          --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres \
-          --health-cmd "pg_isready -U postgres" \
-          --health-interval 5s --health-timeout 5s --health-retries 10 postgres:16 -c max_connections=500
-        for attempt in $(seq 1 60); do
-          health=$(docker inspect --format '{{.State.Health.Status}}' life-ustc-test-postgres)
-          if [ "$health" = healthy ]; then exit 0; fi
-          if [ "$health" = unhealthy ]; then break; fi
-          sleep 1
-        done
-        docker logs life-ustc-test-postgres
-        exit 1
     - name: Select PostgreSQL 16 client
       shell: bash
       run: |

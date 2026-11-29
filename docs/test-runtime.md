@@ -38,24 +38,20 @@ are one example.
 
 ## Runner configuration and retries
 
-[Test tags](../tests/ci/test-tags.ts) identify the operation under test and drive
-[CI grouping](../tests/ci/test-matrix.ts). Runner settings live in the
-[integration config](../vitest.integration.config.ts),
+[Test tags](../tests/ci/test-tags.ts) identify the operation under test; the
+[tag checker](../tests/ci/check-test-tags.ts) requires one registered tag per case.
+Runner settings live in the [integration config](../vitest.integration.config.ts),
 [Worker HTTP config](../playwright.api.config.ts), and
-[browser config](../playwright.config.ts); CI overrides live in the
-[workflow](../.github/workflows/ci.yml).
+[browser config](../playwright.config.ts).
 
-CI groups cases by engine using the [matrix builder](../tests/ci/test-matrix.ts).
-Playwright uses native `--shard` with `--fully-parallel` to balance individual
-cases; Vitest shards files. CI uses 32 Playwright workers or four
-parallel Vitest files per job. Per-case database/Worker isolation is unchanged.
-Build collects the native inventories alongside the application build, validates
-feature tags, and records job names and fractions in its summary. Feature tags
-remain available for local execution.
+The [CI workflow](../.github/workflows/ci.yml) declares four browser, two HTTP and
+two integration shards. Playwright uses native `--shard` with `--fully-parallel`
+and 32 workers; Vitest shards files with four workers. Adjust shard counts in the
+workflow as the suite grows. Per-case database/Worker isolation is unchanged.
 
-Database jobs use private `postgres:16` containers with 4 GiB memory-backed data
-and normal WAL/transaction settings. Readiness precedes migrations; cleanup runs
-on failure too. Database contents are never cached.
+GitHub manages PostgreSQL service startup, health checks and cleanup. Each job
+uses a private `postgres:16` service with 4 GiB memory-backed data, 500 connections
+and normal WAL/transaction settings. Database contents are never cached.
 
 `setup-bun` caches its executable; `actions/cache` stores Prisma engine assets
 by lockfile, Bun version, OS and architecture. Every job runs the frozen install

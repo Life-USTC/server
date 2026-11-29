@@ -1,34 +1,15 @@
 import { execFile } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { promisify } from "node:util";
 import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
 import { testTags } from "./test-tags.ts";
 
-const ENGINES = ["integration", "http", "browser"] as const;
-type Engine = (typeof ENGINES)[number];
-export type TestOwner = {
-  name: string;
-  file: string;
-  tags: readonly string[];
-  engine: Engine;
-};
-// Pool features by engine so small domains share setup and slow domains cannot
-// serialize three suites. Playwright shards individual cases; Vitest shards files.
-const CASES_PER_SHARD: Record<Engine, number> = {
-  integration: 600,
-  http: 600,
-  browser: 550,
-};
+type TestOwner = { name: string; tags: readonly string[] };
 
-export function testMatrix(tests: TestOwner[]) {
+export function checkTestTags(tests: TestOwner[]) {
+  if (!tests.length) throw new Error("No test combinations collected");
   const knownTags = new Set(testTags.map((tag) => tag.name));
-  const counts: Record<Engine, number> = {
-    integration: 0,
-    http: 0,
-    browser: 0,
-  };
-  const integrationFiles = new Set<string>();
   for (const test of tests) {
     if (
       test.tags.length !== 1 ||
@@ -36,30 +17,9 @@ export function testMatrix(tests: TestOwner[]) {
     ) {
       throw new Error(`${test.name}: expected exactly one @Domain/Method tag`);
     }
-    const tag = test.tags[0];
-    if (!knownTags.has(tag))
-      throw new Error(`${test.name}: unknown test tag ${tag}`);
-    if (test.engine === "integration" && !test.file)
-      throw new Error(`${test.name}: missing integration file`);
-    if (test.engine === "integration") integrationFiles.add(test.file);
-    counts[test.engine] += 1;
+    if (!knownTags.has(test.tags[0]))
+      throw new Error(`${test.name}: unknown test tag ${test.tags[0]}`);
   }
-  if (!tests.length) throw new Error("No test combinations collected");
-  // Browser shards take longest; admit them first if the pool has fewer slots.
-  const include = [...ENGINES].reverse().flatMap((engine) => {
-    const count = Math.min(
-      Math.ceil(counts[engine] / CASES_PER_SHARD[engine]),
-      engine === "integration" ? integrationFiles.size : Infinity,
-    );
-    return Array.from({ length: count }, (_, index) => ({
-      name: `${engine}-${index + 1}`,
-      engine,
-      shard: `${index + 1}/${count}`,
-    }));
-  });
-  if (include.length > 256)
-    throw new Error("Test combinations exceed the CI matrix limit");
-  return { include };
 }
 
 function playwrightInventory(
@@ -74,9 +34,7 @@ function playwrightInventory(
         if (test.expectedStatus === "skipped") continue;
         tests.push({
           name: `${spec.file}: ${spec.title}`,
-          file: spec.file,
           tags: spec.tags.map((tag) => `@${tag}`),
-          engine,
         });
       }
     }
@@ -121,9 +79,7 @@ if (import.meta.main) {
             continue;
           tests.push({
             name: `${module.moduleId}: ${test.fullName}`,
-            file: relative(process.cwd(), module.moduleId),
             tags: test.options.tags ?? [],
-            engine: "integration",
           });
         }
       }
@@ -155,20 +111,6 @@ if (import.meta.main) {
       tests.push(...playwrightInventory(report, engine));
     }),
   ]);
-  const matrix = testMatrix(tests);
-  if (!process.env.GITHUB_OUTPUT) throw new Error("GITHUB_OUTPUT is required");
-  appendFileSync(
-    process.env.GITHUB_OUTPUT,
-    `matrix=${JSON.stringify(matrix)}\n`,
-  );
-  const combinations = new Set(tests.flatMap((test) => test.tags)).size;
-  const summary = `${tests.length} tests in ${combinations} domain / method combinations across ${matrix.include.length} engine shards`;
-  console.log(summary);
-  if (process.env.GITHUB_STEP_SUMMARY)
-    appendFileSync(
-      process.env.GITHUB_STEP_SUMMARY,
-      `${summary}\n\n| Job | Engine | Shard |\n| --- | --- | --- |\n${matrix.include
-        .map((job) => `| ${job.name} | ${job.engine} | ${job.shard} |`)
-        .join("\n")}\n`,
-    );
+  checkTestTags(tests);
+  console.log(`Validated ownership tags for ${tests.length} test cases`);
 }
