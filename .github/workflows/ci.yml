@@ -110,8 +110,8 @@ jobs:
     needs: [build-e2e-artifacts]
     strategy:
       fail-fast: false
-      # More shards shorten long suites, but simultaneous cold cache downloads
-      # became slower at 57 jobs. Keep the pool near its proven 33-job load.
+      # Bound simultaneous cold-cache downloads and isolated Worker processes
+      # near the pool's previously observed 33-job load.
       max-parallel: 32
       matrix: ${{ fromJSON(needs.build-e2e-artifacts.outputs.matrix) }}
     env: &worker-env

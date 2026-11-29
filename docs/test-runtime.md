@@ -52,8 +52,8 @@ alongside the shards; browser suites also run separately when HTTP is sharded.
 Both desktop and mobile cases count toward the browser shard budget.
 `--fully-parallel` partitions individual cases, including cases in the same
 file, and each shard keeps two Playwright workers and per-case isolation.
-The matrix runs at most 32 jobs simultaneously: unbounded expansion to 57 jobs
-increased dependency preparation beyond ten minutes on the ephemeral pool.
+The matrix runs at most 32 jobs simultaneously to bound cold-cache downloads
+and isolated Worker processes on the ephemeral pool.
 Build's summary lists the generated jobs and shards. Shards balance case counts,
 not recorded durations; inspect the Playwright reports before changing the
 budget or worker count. Unique job slugs keep shard reports separate.
