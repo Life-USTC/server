@@ -20,6 +20,7 @@ type Group = {
   http: boolean;
   browser: boolean;
   browserCases: number;
+  httpCases: number;
 };
 
 // Relative cost of one case on each runner, from a complete CI run: an
@@ -32,13 +33,14 @@ const ENGINE_WEIGHT: Record<Engine, number> = {
   browser: 4,
 };
 
-// Account alone has 273 browser cases (~18 minutes with two workers). Bound
-// each browser shard while leaving small features on one runner to avoid
-// multiplying ephemeral-runner setup and cache downloads for cheap suites.
+// Account has 273 browser cases (~18 minutes), Comment 249 HTTP cases (~10
+// minutes), both with two workers. Bound shards while keeping small features
+// together to avoid multiplying runner setup and cache downloads for cheap suites.
 const BROWSER_CASES_PER_SHARD = 80;
+const HTTP_CASES_PER_SHARD = 120;
 
 // Tags declare ownership in the tests. This collects each feature's methods
-// into feature jobs; large browser suites use Playwright's native test-level
+// into feature jobs; large Playwright suites use native test-level
 // sharding. Native runners retain responsibility for discovery and execution.
 export function testMatrix(tests: TestOwner[]) {
   const knownTags = new Set(testTags.map((tag) => tag.name));
@@ -63,11 +65,13 @@ export function testMatrix(tests: TestOwner[]) {
       http: false,
       browser: false,
       browserCases: 0,
+      httpCases: 0,
     };
     if (!group.tags.includes(tag)) group.tags.push(tag);
     group[test.engine] = true;
     group.weight += ENGINE_WEIGHT[test.engine];
     if (test.engine === "browser") group.browserCases += 1;
+    if (test.engine === "http") group.httpCases += 1;
     if (test.engine === "integration") {
       if (!test.file) throw new Error(`${test.name}: missing integration file`);
       if (!group.integrationFiles.includes(test.file))
@@ -94,29 +98,45 @@ export function testMatrix(tests: TestOwner[]) {
         browser: group.browser,
         shard: "1/1",
       };
-      const shards = Math.ceil(group.browserCases / BROWSER_CASES_PER_SHARD);
-      if (shards <= 1) return [job];
+      const browserShards = Math.ceil(
+        group.browserCases / BROWSER_CASES_PER_SHARD,
+      );
+      const httpShards = Math.ceil(group.httpCases / HTTP_CASES_PER_SHARD);
+      if (browserShards <= 1 && httpShards <= 1) return [job];
       return [
-        // Contracts execute once, alongside the browser shards instead of
-        // delaying the first browser shard with integration and HTTP work.
-        ...(group.integration || group.http
+        // Integration and small HTTP suites execute once alongside the large
+        // suites, without delaying any Playwright shard.
+        ...(group.integration || (group.http && httpShards <= 1)
           ? [
               {
                 ...job,
                 name: `${group.domain} contracts`,
                 slug: `${job.slug}-contracts`,
                 browser: false,
+                http: group.http && httpShards <= 1,
               },
             ]
           : []),
-        ...Array.from({ length: shards }, (_, index) => ({
+        ...Array.from(
+          { length: httpShards > 1 ? httpShards : 0 },
+          (_, index) => ({
+            ...job,
+            name: `${group.domain} HTTP ${index + 1}/${httpShards}`,
+            slug: `${job.slug}-http-${index + 1}-of-${httpShards}`,
+            integration: false,
+            integrationFiles: [],
+            browser: false,
+            shard: `${index + 1}/${httpShards}`,
+          }),
+        ),
+        ...Array.from({ length: browserShards }, (_, index) => ({
           ...job,
-          name: `${group.domain} browser ${index + 1}/${shards}`,
-          slug: `${job.slug}-browser-${index + 1}-of-${shards}`,
+          name: `${group.domain} browser ${index + 1}/${browserShards}`,
+          slug: `${job.slug}-browser-${index + 1}-of-${browserShards}`,
           integration: false,
           integrationFiles: [],
           http: false,
-          shard: `${index + 1}/${shards}`,
+          shard: `${index + 1}/${browserShards}`,
         })),
       ];
     });
@@ -214,10 +234,10 @@ if (import.meta.main) {
   if (process.env.GITHUB_STEP_SUMMARY)
     appendFileSync(
       process.env.GITHUB_STEP_SUMMARY,
-      `${summary}\n\n| Job | Integration | HTTP | Browser shard |\n| --- | --- | --- | --- |\n${matrix.include
+      `${summary}\n\n| Job | Integration | HTTP shard | Browser shard |\n| --- | --- | --- | --- |\n${matrix.include
         .map(
           (job) =>
-            `| ${job.name} | ${job.integration ? "yes" : "—"} | ${job.http ? "yes" : "—"} | ${job.browser ? job.shard : "—"} |`,
+            `| ${job.name} | ${job.integration ? "yes" : "—"} | ${job.http ? job.shard : "—"} | ${job.browser ? job.shard : "—"} |`,
         )
         .join("\n")}\n`,
     );

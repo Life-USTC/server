@@ -169,7 +169,7 @@ jobs:
         run: bunx vitest run --config vitest.integration.config.ts --tags-filter='${{ matrix.tags }}'
       - name: Worker request contracts
         if: ${{ matrix.http }}
-        run: bunx playwright test --config playwright.api.config.ts --fully-parallel --workers=2 --grep='${{ matrix.grep }}'
+        run: bunx playwright test --config playwright.api.config.ts --fully-parallel --workers=2 --grep='${{ matrix.grep }}' --shard='${{ matrix.shard }}'
       - name: Browser and consumer contracts
         if: ${{ matrix.browser }}
         run: bunx playwright test --project=chromium --project=mobile-chrome --fully-parallel --workers=2 --grep='${{ matrix.grep }}' --shard='${{ matrix.shard }}'

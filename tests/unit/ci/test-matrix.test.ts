@@ -137,7 +137,71 @@ describe("feature CI matrix", () => {
     ).toBe(true);
   });
 
-  it("checks the matrix limit after expanding browser shards", () => {
+  it.each([120, 121, 240, 241, 249])(
+    "partitions %i HTTP cases without repeating integration or browser cases",
+    (count) => {
+      const jobs = testMatrix([
+        ...Array.from({ length: count }, (_, index) =>
+          owner("@Comment/REST", "http", `case-${index}.ts`),
+        ),
+        owner(
+          "@Comment/Service",
+          "integration",
+          "tests/integration/comment.ts",
+        ),
+        owner("@Comment/Web", "browser"),
+      ]).include;
+      const http = jobs.filter((job) => job.http);
+      const shards = Math.ceil(count / 120);
+      expect(http.map((job) => job.shard)).toEqual(
+        Array.from({ length: shards }, (_, index) => `${index + 1}/${shards}`),
+      );
+      expect(jobs.filter((job) => job.integration)).toHaveLength(1);
+      expect(jobs.filter((job) => job.browser)).toHaveLength(1);
+      expect(jobs.flatMap((job) => job.integrationFiles)).toEqual([
+        "tests/integration/comment.ts",
+      ]);
+      expect(new Set(jobs.map((job) => job.slug)).size).toBe(jobs.length);
+      if (shards > 1) {
+        expect(http.every((job) => !job.integration && !job.browser)).toBe(
+          true,
+        );
+        expect(jobs.find((job) => job.integration)?.http).toBe(false);
+      }
+    },
+  );
+
+  it("shards both Playwright engines independently in a mixed domain", () => {
+    const jobs = testMatrix([
+      ...Array.from({ length: 81 }, () => owner("@Homework/Web", "browser")),
+      ...Array.from({ length: 121 }, () => owner("@Homework/REST", "http")),
+      owner("@Homework/Service", "integration"),
+    ]).include;
+    expect(jobs).toHaveLength(5);
+    expect(jobs.filter((job) => job.http).map((job) => job.shard)).toEqual([
+      "1/2",
+      "2/2",
+    ]);
+    expect(jobs.filter((job) => job.browser).map((job) => job.shard)).toEqual([
+      "1/2",
+      "2/2",
+    ]);
+    expect(jobs.filter((job) => job.integration)).toHaveLength(1);
+    expect(jobs.every((job) => !(job.http && job.browser))).toBe(true);
+    expect(new Set(jobs.map((job) => job.slug)).size).toBe(5);
+  });
+
+  it("does not create an empty contracts job for an HTTP-only domain", () => {
+    const jobs = testMatrix(
+      Array.from({ length: 121 }, () => owner("@Comment/REST", "http")),
+    ).include;
+    expect(jobs).toHaveLength(2);
+    expect(
+      jobs.every((job) => job.http && !job.browser && !job.integration),
+    ).toBe(true);
+  });
+
+  it("checks the matrix limit after expanding Playwright shards", () => {
     const cases = Array.from({ length: 80 * 256 }, () =>
       owner("@Account/Web", "browser"),
     );
