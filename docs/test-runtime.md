@@ -54,7 +54,9 @@ checks the exact native selection before execution; an empty or mismatched
 selection fails. Vitest retains native file sharding. Every case keeps its
 database/Worker isolation. Playwright uses two workers per shard and Vitest runs
 two files in parallel. The matrix admits up to 64 shards at once. The ephemeral runner pool must have capacity for these jobs alongside
-the other workflow checks; queue time counts toward end-to-end CI latency.
+the other workflow checks; queue time counts toward end-to-end CI latency. The
+current pool allows 80 runners and keeps two ready for short follow-up jobs,
+including the aggregate gate.
 
 Each engine job starts its own PostgreSQL container after restoring the public
 image from the node's `CI_CACHE_DIR/images/postgres-16.tar` when present. A native
