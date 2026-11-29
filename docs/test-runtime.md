@@ -64,7 +64,8 @@ image from the node's `CI_CACHE_DIR/images/postgres-16.tar` when present. A nati
 fall back to the registry. Readiness must pass before migrations, and job cleanup
 removes the private container even when tests fail. PostgreSQL data uses a private
 4 GiB memory filesystem, with normal transaction and WAL settings; it is never
-shared between jobs. Other database jobs use the workflow service. The cache stores the public image, never database contents.
+shared between jobs. Other database jobs use the workflow service with the same
+private memory filesystem. The cache stores the public image, never database contents.
 
 Bun uses the matching node tool cache when present, with the native setup action
 as fallback. Node package caches replace duplicate download-cache restores.
