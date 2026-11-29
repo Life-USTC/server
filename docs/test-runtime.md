@@ -75,6 +75,8 @@ never database contents.
 downloads and Prisma assets, keyed by the lockfile, Bun version, OS and architecture.
 The composite selects a job-local Bun cache explicitly, overriding any inherited
 node cache location. `bun install --frozen-lockfile` runs on every checkout.
+The static-import image is built directly: restoring its large intermediate
+dependency layer from a remote BuildKit cache was slower than a fresh install.
 The runner toolchain image already contains Chromium. CI checks/installs the
 pinned revision directly instead of restoring another browser archive over the
 image; missing browser/system dependencies still use the native install fallback.

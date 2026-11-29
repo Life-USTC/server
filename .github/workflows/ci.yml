@@ -100,8 +100,6 @@ jobs:
           file: deploy/static-import/Dockerfile
           tags: life-ustc-static-import:ci
           load: true
-          cache-from: type=gha,scope=static-import
-          cache-to: type=gha,scope=static-import,mode=max,timeout=20m
 
   cache-postgres-image:
     name: PostgreSQL image
