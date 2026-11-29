@@ -13,11 +13,13 @@ runs:
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version-file: .bun-version
-    - name: Cache Prisma engine
+    - name: Cache dependency downloads
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
-        path: ~/.cache/prisma
-        key: prisma-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', '.bun-version') }}
+        path: |
+          ${{ runner.temp }}/bun-downloads
+          ~/.cache/prisma
+        key: bun-prisma-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', '.bun-version') }}
     - name: Install dependencies
       shell: bash
-      run: bun install --frozen-lockfile --network-concurrency="${BUN_CONFIG_MAX_HTTP_REQUESTS:-16}"
+      run: bun install --frozen-lockfile

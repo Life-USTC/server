@@ -54,7 +54,7 @@ GitHub manages PostgreSQL service startup, health checks and cleanup. Each job
 uses a private `postgres:16` service with 4 GiB memory-backed data, 500 connections
 and normal WAL/transaction settings. Database contents are never cached.
 
-`setup-bun` caches its executable; `actions/cache` stores Prisma engine assets
+`setup-bun` caches its executable; `actions/cache` stores Bun downloads and Prisma engines
 by lockfile, Bun version, OS and architecture. Every job runs the frozen install
 with a job-local Bun store and `TMPDIR`. Tool versions and caches belong to the
 workflow; no node-published application cache is required. Runner capacity and
