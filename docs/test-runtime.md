@@ -45,48 +45,23 @@ are one example.
 [browser config](../playwright.config.ts); CI overrides live in the
 [workflow](../.github/workflows/ci.yml).
 
-CI pools all features into native engine shards, rather than serializing three
-engines inside each domain job. Integration shards target 600 collected cases;
-Worker HTTP shards target 600 cases and browser shards target 550 cases each.
-Playwright cases are interleaved across files and projects into native test lists,
-so long cases from one file do not collect in the same contiguous shard. Each job
-checks the exact native selection before execution; an empty or mismatched
-selection fails. Vitest retains native file sharding. Every case keeps its
-database/Worker isolation. Playwright jobs use 32 workers and Vitest runs four files
-in parallel. Fewer, larger jobs reduce duplicate remote-cache transfers. Test temporary
-files use the runner work volume through `TMPDIR`. The matrix admits up to 64 shards at once. The ephemeral runner pool must have capacity for these jobs alongside
-the other workflow checks; queue time counts toward end-to-end CI latency. The
-current pool allows 24 runners and keeps two ready for short follow-up jobs,
-including the aggregate gate.
+CI groups cases by engine using the [matrix builder](../tests/ci/test-matrix.ts).
+Playwright interleaves cases across files/projects and checks each native test
+list before execution; Vitest shards files. CI uses 32 Playwright workers or four
+parallel Vitest files per job. Per-case database/Worker isolation is unchanged.
+Build collects the native inventories alongside the application build, validates
+feature tags, and records job names and fractions in its summary. Feature tags
+remain available for local execution.
 
-Each engine job pulls the official `postgres:16` image into its private Docker
-daemon. Restoring a large image archive from GitHub Actions was slower than the
-registry at the current job fan-out, so there is no separately published archive
-or node-cache dependency.
+Database jobs use private `postgres:16` containers with 4 GiB memory-backed data
+and normal WAL/transaction settings. Readiness precedes migrations; cleanup runs
+on failure too. Database contents are never cached.
 
-Each database keeps a private 4 GiB memory filesystem, with normal transaction
-and WAL settings. Readiness must pass before migrations, and cleanup removes the
-private container even when tests fail. Database contents are never cached.
-
-`setup-bun` manages its executable cache. `actions/cache` stores the smaller
-Prisma engine assets, keyed by the lockfile, Bun version, OS and architecture.
-The full Bun download store is not transferred between jobs: restoring that
-large archive was slower than a fresh frozen install. The composite selects a
-job-local Bun store and temporary directory explicitly, overriding inherited
-node-cache locations. `bun install --frozen-lockfile` runs on every checkout.
-The static-import image is built directly: restoring its large intermediate
-dependency layer from a remote BuildKit cache was slower than a fresh install.
-The runner toolchain image already contains Chromium. CI checks/installs the
-pinned revision directly instead of restoring another browser archive over the
-image; missing browser/system dependencies still use the native install fallback.
-
-Build collects all three inventories concurrently, alongside the application
-build after generating types. Discovery still executes native declarations,
-validates every active case's feature tag, and rejects collection errors.
-Build's summary lists the generated engine shards. Job and report names share
-identifiers such as `browser-1` and `http-1`; the summary shows each fraction.
-Shards balance case counts (files for Vitest), not recorded durations. Feature
-tags remain available for independent local execution and in test reports.
+`setup-bun` caches its executable; `actions/cache` stores Prisma engine assets
+by lockfile, Bun version, OS and architecture. Every job runs the frozen install
+with a job-local Bun store and `TMPDIR`. Tool versions and caches belong to the
+workflow; no node-published application cache is required. Runner capacity and
+work-volume provisioning belong to infra.
 
 Per-request `maxRetries: 1` is reserved for observations without side effects
 when a connection resets; the call site records why retrying is safe. A GET alone
