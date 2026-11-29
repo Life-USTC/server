@@ -1,6 +1,6 @@
 // Tags identify the operation under test, not setup or observation calls.
 // Shell/navigation uses @Site/Web. check-test-tags.ts requires one legal tag per
-// integration/Worker/browser case and creates jobs only for collected groups.
+// integration/Worker/browser case. CI sharding is declared in the workflow.
 export const testTags = [
   "Account",
   "Admin",
