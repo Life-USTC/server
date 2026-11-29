@@ -1,9 +1,37 @@
 name: Setup test database
 description: Prepare generated clients and production database roles on the job's disposable PostgreSQL service.
 
+inputs:
+  start-container:
+    description: Start a private PostgreSQL container using the node image cache.
+    default: "false"
+
 runs:
   using: composite
   steps:
+    - name: Start private PostgreSQL
+      if: ${{ inputs.start-container == 'true' }}
+      shell: bash
+      run: |
+        if [ -n "${CI_CACHE_DIR:-}" ] && [ -f "$CI_CACHE_DIR/images/postgres-16.tar" ]; then
+          docker load --input "$CI_CACHE_DIR/images/postgres-16.tar"
+        fi
+        # Check the registry even after loading the cache, including minor updates.
+        docker pull postgres:16
+        docker run --detach --name life-ustc-test-postgres \
+          --publish 127.0.0.1:5432:5432 \
+          --env POSTGRES_DB=life_ustc_test \
+          --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres \
+          --health-cmd "pg_isready -U postgres" \
+          --health-interval 5s --health-timeout 5s --health-retries 10 postgres:16
+        for attempt in $(seq 1 60); do
+          health=$(docker inspect --format '{{.State.Health.Status}}' life-ustc-test-postgres)
+          if [ "$health" = healthy ]; then exit 0; fi
+          if [ "$health" = unhealthy ]; then break; fi
+          sleep 1
+        done
+        docker logs life-ustc-test-postgres
+        exit 1
     - name: Select PostgreSQL 16 client
       shell: bash
       run: |
