@@ -36,7 +36,7 @@ const ENGINE_WEIGHT: Record<Engine, number> = {
 // Account has 273 browser cases (~18 minutes), Comment 249 HTTP cases (~10
 // minutes), both with two workers. Bound shards while keeping small features
 // together to avoid multiplying runner setup and cache downloads for cheap suites.
-const BROWSER_CASES_PER_SHARD = 80;
+const BROWSER_CASES_PER_SHARD = 120;
 const HTTP_CASES_PER_SHARD = 120;
 
 // Tags declare ownership in the tests. This collects each feature's methods

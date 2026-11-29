@@ -90,7 +90,7 @@ describe("feature CI matrix", () => {
     expect(() => testMatrix([])).toThrow("No test combinations");
   });
 
-  it.each([80, 81, 160, 161, 273])(
+  it.each([120, 121, 240, 241, 273])(
     "partitions %i browser cases and runs contracts exactly once",
     (count) => {
       const cases = Array.from({ length: count }, (_, index) =>
@@ -106,7 +106,7 @@ describe("feature CI matrix", () => {
         ),
       ]).include;
       const browser = jobs.filter((job) => job.browser);
-      const shards = Math.ceil(count / 80);
+      const shards = Math.ceil(count / 120);
       expect(browser.map((job) => job.shard)).toEqual(
         Array.from({ length: shards }, (_, index) => `${index + 1}/${shards}`),
       );
@@ -129,7 +129,7 @@ describe("feature CI matrix", () => {
 
   it("does not create an empty contracts job for a browser-only domain", () => {
     const jobs = testMatrix(
-      Array.from({ length: 81 }, () => owner("@Account/Web", "browser")),
+      Array.from({ length: 121 }, () => owner("@Account/Web", "browser")),
     ).include;
     expect(jobs).toHaveLength(2);
     expect(
@@ -173,7 +173,7 @@ describe("feature CI matrix", () => {
 
   it("shards both Playwright engines independently in a mixed domain", () => {
     const jobs = testMatrix([
-      ...Array.from({ length: 81 }, () => owner("@Homework/Web", "browser")),
+      ...Array.from({ length: 121 }, () => owner("@Homework/Web", "browser")),
       ...Array.from({ length: 121 }, () => owner("@Homework/REST", "http")),
       owner("@Homework/Service", "integration"),
     ]).include;
@@ -202,7 +202,7 @@ describe("feature CI matrix", () => {
   });
 
   it("checks the matrix limit after expanding Playwright shards", () => {
-    const cases = Array.from({ length: 80 * 256 }, () =>
+    const cases = Array.from({ length: 120 * 256 }, () =>
       owner("@Account/Web", "browser"),
     );
     expect(testMatrix(cases).include).toHaveLength(256);

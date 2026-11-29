@@ -45,9 +45,9 @@ are one example.
 [browser config](../playwright.config.ts); CI overrides live in the
 [workflow](../.github/workflows/ci.yml).
 
-CI keeps small domains together. Domains with more than 80 collected browser
-cases or 120 Worker HTTP cases run in native Playwright shards targeting those
-case counts. Integration and any small HTTP suite run once in a separate job
+CI keeps small domains together. Domains with more than 120 collected cases in
+either their browser or Worker HTTP suite use native Playwright shards targeting
+120 cases each. Integration and any small HTTP suite run once in a separate job
 alongside the shards; browser suites also run separately when HTTP is sharded.
 Both desktop and mobile cases count toward the browser shard budget.
 `--fully-parallel` partitions individual cases, including cases in the same
