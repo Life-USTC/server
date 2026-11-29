@@ -26,7 +26,6 @@ describe("feature CI matrix", () => {
       include: [
         {
           name: "Homework",
-          slug: "homework",
           tags: "@Homework/MCP || @Homework/REST || @Homework/Web",
           grep: "@Homework/",
           integration: true,
@@ -115,7 +114,6 @@ describe("feature CI matrix", () => {
       expect(jobs.flatMap((job) => job.integrationFiles)).toEqual([
         "tests/integration/account.ts",
       ]);
-      expect(new Set(jobs.map((job) => job.slug)).size).toBe(jobs.length);
       expect(new Set(jobs.map((job) => job.name)).size).toBe(jobs.length);
       expect(jobs.every((job) => job.grep === "@Account/")).toBe(true);
       if (shards > 1) {
@@ -158,10 +156,10 @@ describe("feature CI matrix", () => {
       );
       expect(jobs.filter((job) => job.integration)).toHaveLength(1);
       expect(jobs.filter((job) => job.browser)).toHaveLength(1);
+      expect(new Set(jobs.map((job) => job.name)).size).toBe(jobs.length);
       expect(jobs.flatMap((job) => job.integrationFiles)).toEqual([
         "tests/integration/comment.ts",
       ]);
-      expect(new Set(jobs.map((job) => job.slug)).size).toBe(jobs.length);
       if (shards > 1) {
         expect(http.every((job) => !job.integration && !job.browser)).toBe(
           true,
@@ -188,7 +186,13 @@ describe("feature CI matrix", () => {
     ]);
     expect(jobs.filter((job) => job.integration)).toHaveLength(1);
     expect(jobs.every((job) => !(job.http && job.browser))).toBe(true);
-    expect(new Set(jobs.map((job) => job.slug)).size).toBe(5);
+    expect(jobs.map((job) => job.name)).toEqual([
+      "Homework-contracts",
+      "Homework-http-1",
+      "Homework-http-2",
+      "Homework-browser-1",
+      "Homework-browser-2",
+    ]);
   });
 
   it("does not create an empty contracts job for an HTTP-only domain", () => {

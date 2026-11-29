@@ -118,7 +118,6 @@ jobs:
       AUTH_SECRET: e2e-dev-secret-not-for-production
       WEBHOOK_SECRET: e2e-ci-secret
       WEBHOOK_LOGIN_ENABLED: "true"
-      NO_PROXY: 127.0.0.1,localhost,::1
     services: &test-database
       postgres:
         image: postgres:16
@@ -179,7 +178,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && (matrix.http || matrix.browser) }}
         with:
-          name: playwright-report-${{ matrix.slug }}
+          name: playwright-report-${{ matrix.name }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 14

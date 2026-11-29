@@ -4,7 +4,8 @@ import { join, relative } from "node:path";
 import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
 import { testTags } from "./test-tags.ts";
 
-type Engine = "integration" | "http" | "browser";
+const ENGINES = ["integration", "http", "browser"] as const;
+type Engine = (typeof ENGINES)[number];
 export type TestOwner = {
   name: string;
   file: string;
@@ -13,35 +14,20 @@ export type TestOwner = {
 };
 type Group = {
   domain: string;
-  tags: string[];
-  weight: number;
-  integration: boolean;
-  integrationFiles: string[];
-  http: boolean;
-  browser: boolean;
-  browserCases: number;
-  httpCases: number;
+  tags: Set<string>;
+  integrationFiles: Set<string>;
+  counts: Record<Engine, number>;
 };
 
-// Relative cost of one case on each runner, from a complete CI run: an
-// in-process case is far cheaper than one that drives a Worker or a browser.
-// Only the ratios matter, and only for ordering: GitHub starts matrix jobs in
-// the order they are listed, so the longest feature claims a runner first.
+// Relative case costs prioritize heavier features when runner slots are limited.
 const ENGINE_WEIGHT: Record<Engine, number> = {
   integration: 1,
   http: 3,
   browser: 4,
 };
+// Keep cheap suites together to amortize runner setup and cache downloads.
+const CASES_PER_SHARD = 120;
 
-// Account has 273 browser cases (~18 minutes), Comment 249 HTTP cases (~10
-// minutes), both with two workers. Bound shards while keeping small features
-// together to avoid multiplying runner setup and cache downloads for cheap suites.
-const BROWSER_CASES_PER_SHARD = 120;
-const HTTP_CASES_PER_SHARD = 120;
-
-// Tags declare ownership in the tests. This collects each feature's methods
-// into feature jobs; large Playwright suites use native test-level
-// sharding. Native runners retain responsibility for discovery and execution.
 export function testMatrix(tests: TestOwner[]) {
   const knownTags = new Set(testTags.map((tag) => tag.name));
   const groups = new Map<string, Group>();
@@ -58,86 +44,58 @@ export function testMatrix(tests: TestOwner[]) {
     const domain = tag.slice(1, tag.indexOf("/"));
     const group = groups.get(domain) ?? {
       domain,
-      tags: [] as string[],
-      weight: 0,
-      integration: false,
-      integrationFiles: [] as string[],
-      http: false,
-      browser: false,
-      browserCases: 0,
-      httpCases: 0,
+      tags: new Set<string>(),
+      integrationFiles: new Set<string>(),
+      counts: { integration: 0, http: 0, browser: 0 },
     };
-    if (!group.tags.includes(tag)) group.tags.push(tag);
-    group[test.engine] = true;
-    group.weight += ENGINE_WEIGHT[test.engine];
-    if (test.engine === "browser") group.browserCases += 1;
-    if (test.engine === "http") group.httpCases += 1;
+    group.tags.add(tag);
+    group.counts[test.engine] += 1;
     if (test.engine === "integration") {
       if (!test.file) throw new Error(`${test.name}: missing integration file`);
-      if (!group.integrationFiles.includes(test.file))
-        group.integrationFiles.push(test.file);
+      group.integrationFiles.add(test.file);
     }
     groups.set(domain, group);
   }
   if (!groups.size) throw new Error("No test combinations collected");
+  const weight = (group: Group) =>
+    ENGINES.reduce(
+      (sum, engine) => sum + group.counts[engine] * ENGINE_WEIGHT[engine],
+      0,
+    );
   const include = [...groups.values()]
-    // Longest first: GitHub hands out runners in this order, and a run ends
-    // when the last job to start finishes.
-    .sort((a, b) => b.weight - a.weight || a.domain.localeCompare(b.domain))
+    .sort((a, b) => weight(b) - weight(a) || a.domain.localeCompare(b.domain))
     .flatMap((group) => {
-      const job = {
-        name: group.domain,
-        slug: group.domain.toLowerCase(),
-        // Vitest accepts a tag expression; every method of one feature shares
-        // a tag prefix, which is all Playwright needs to match.
-        tags: group.tags.toSorted().join(" || "),
+      const available = ENGINES.filter((engine) => group.counts[engine] > 0);
+      const job = (engines: Engine[], suffix = "", shard = "1/1") => ({
+        name: suffix ? `${group.domain}-${suffix}` : group.domain,
+        tags: [...group.tags].toSorted().join(" || "),
         grep: `@${group.domain}/`,
-        integration: group.integration,
-        integrationFiles: group.integrationFiles,
-        http: group.http,
-        browser: group.browser,
-        shard: "1/1",
+        integration: engines.includes("integration"),
+        integrationFiles: engines.includes("integration")
+          ? [...group.integrationFiles]
+          : [],
+        http: engines.includes("http"),
+        browser: engines.includes("browser"),
+        shard,
+      });
+      const shards = {
+        http: Math.ceil(group.counts.http / CASES_PER_SHARD),
+        browser: Math.ceil(group.counts.browser / CASES_PER_SHARD),
       };
-      const browserShards = Math.ceil(
-        group.browserCases / BROWSER_CASES_PER_SHARD,
+      if (shards.http <= 1 && shards.browser <= 1) return [job(available)];
+      const contracts = available.filter(
+        (engine) =>
+          engine === "integration" || (engine === "http" && shards.http <= 1),
       );
-      const httpShards = Math.ceil(group.httpCases / HTTP_CASES_PER_SHARD);
-      if (browserShards <= 1 && httpShards <= 1) return [job];
       return [
-        // Integration and small HTTP suites execute once alongside the large
-        // suites, without delaying any Playwright shard.
-        ...(group.integration || (group.http && httpShards <= 1)
-          ? [
-              {
-                ...job,
-                name: `${group.domain} contracts`,
-                slug: `${job.slug}-contracts`,
-                browser: false,
-                http: group.http && httpShards <= 1,
-              },
-            ]
-          : []),
-        ...Array.from(
-          { length: httpShards > 1 ? httpShards : 0 },
-          (_, index) => ({
-            ...job,
-            name: `${group.domain} HTTP ${index + 1}/${httpShards}`,
-            slug: `${job.slug}-http-${index + 1}-of-${httpShards}`,
-            integration: false,
-            integrationFiles: [],
-            browser: false,
-            shard: `${index + 1}/${httpShards}`,
-          }),
-        ),
-        ...Array.from({ length: browserShards }, (_, index) => ({
-          ...job,
-          name: `${group.domain} browser ${index + 1}/${browserShards}`,
-          slug: `${job.slug}-browser-${index + 1}-of-${browserShards}`,
-          integration: false,
-          integrationFiles: [],
-          http: false,
-          shard: `${index + 1}/${browserShards}`,
-        })),
+        ...(contracts.length ? [job(contracts, "contracts")] : []),
+        ...(["http", "browser"] as const).flatMap((engine) => {
+          const count = shards[engine];
+          if (engine === "http" && count <= 1) return [];
+          return Array.from({ length: count }, (_, index) =>
+            job([engine], `${engine}-${index + 1}`, `${index + 1}/${count}`),
+          );
+        }),
       ];
     });
   if (include.length > 256)

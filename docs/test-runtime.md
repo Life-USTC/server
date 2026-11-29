@@ -56,7 +56,9 @@ The matrix runs at most 32 jobs simultaneously to bound cold-cache downloads
 and isolated Worker processes on the ephemeral pool.
 Build's summary lists the generated jobs and shards. Shards balance case counts,
 not recorded durations; inspect the Playwright reports before changing the
-budget or worker count. Unique job slugs keep shard reports separate.
+budget or worker count. Names such as `Account-browser-1`, `Comment-http-1` and
+`Account-contracts` identify both jobs and their Playwright artifacts; the summary
+shows each shard fraction.
 
 Per-request `maxRetries: 1` is reserved for observations without side effects
 when a connection resets; the call site records why retrying is safe. A GET alone
