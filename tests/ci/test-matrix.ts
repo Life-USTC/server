@@ -1,5 +1,11 @@
 import { execFile } from "node:child_process";
-import { appendFileSync, readFileSync } from "node:fs";
+import {
+  appendFileSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { join, relative } from "node:path";
 import { promisify } from "node:util";
 import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
@@ -12,13 +18,14 @@ export type TestOwner = {
   file: string;
   tags: readonly string[];
   engine: Engine;
+  selector?: string;
 };
 // Pool features by engine so small domains share setup and slow domains cannot
 // serialize three suites. Playwright shards individual cases; Vitest shards files.
 const CASES_PER_SHARD: Record<Engine, number> = {
   integration: 180,
-  http: 30,
-  browser: 30,
+  http: 90,
+  browser: 50,
 };
 
 export function testMatrix(tests: TestOwner[]) {
@@ -60,6 +67,44 @@ export function testMatrix(tests: TestOwner[]) {
   if (include.length > 256)
     throw new Error("Test combinations exceed the CI matrix limit");
   return { include };
+}
+
+export function playwrightInventory(
+  report: Pick<JSONReport, "suites" | "errors">,
+  engine: "http" | "browser",
+): TestOwner[] {
+  if (report.errors.length) throw new Error(`${engine} collection failed`);
+  const tests: TestOwner[] = [];
+  function visit(suite: JSONReportSuite, titles: string[]) {
+    for (const spec of suite.specs) {
+      for (const test of spec.tests) {
+        if (test.expectedStatus === "skipped") continue;
+        tests.push({
+          name: `${spec.file}: ${spec.title}`,
+          file: spec.file,
+          tags: spec.tags.map((tag) => `@${tag}`),
+          engine,
+          selector: `[${test.projectName}] › ${spec.file} › ${[...titles, spec.title].join(" › ")}`,
+        });
+      }
+    }
+    for (const child of suite.suites ?? [])
+      visit(child, [...titles, child.title]);
+  }
+  for (const suite of report.suites) visit(suite, []);
+  return tests;
+}
+
+// Spread consecutive cases from a slow file across jobs instead of keeping
+// contiguous native shards together. Native test lists still select each case.
+export function selectPlaywrightTests(
+  tests: TestOwner[],
+  job: { engine: "http" | "browser"; shard: string },
+) {
+  const [index, total] = job.shard.split("/").map(Number);
+  return tests
+    .filter((test) => test.engine === job.engine)
+    .filter((_, position) => position % total === index - 1);
 }
 
 if (import.meta.main) {
@@ -128,25 +173,29 @@ if (import.meta.main) {
         },
       );
       const report = JSON.parse(readFileSync(output, "utf8")) as JSONReport;
-      if (report.errors.length) throw new Error(`${engine} collection failed`);
-      function visit(suite: JSONReportSuite) {
-        for (const spec of suite.specs) {
-          for (const test of spec.tests) {
-            if (test.expectedStatus === "skipped") continue;
-            tests.push({
-              name: `${spec.file}: ${spec.title}`,
-              file: spec.file,
-              tags: spec.tags.map((tag) => `@${tag}`),
-              engine,
-            });
-          }
-        }
-        for (const child of suite.suites ?? []) visit(child);
-      }
-      for (const suite of report.suites) visit(suite);
+      tests.push(...playwrightInventory(report, engine));
     }),
   ]);
   const matrix = testMatrix(tests);
+  const directory = join(".svelte-kit", "test-shards");
+  rmSync(directory, { recursive: true, force: true });
+  mkdirSync(directory, { recursive: true });
+  for (const job of matrix.include) {
+    if (job.engine === "integration") continue;
+    const selected = selectPlaywrightTests(tests, {
+      engine: job.engine,
+      shard: job.shard,
+    });
+    const selectors = selected.map((test) => {
+      if (!test.selector)
+        throw new Error(`${test.name}: missing native selector`);
+      return test.selector;
+    });
+    writeFileSync(
+      join(directory, `${job.name}.json`),
+      JSON.stringify({ engine: job.engine, selectors }),
+    );
+  }
   if (!process.env.GITHUB_OUTPUT) throw new Error("GITHUB_OUTPUT is required");
   appendFileSync(
     process.env.GITHUB_OUTPUT,

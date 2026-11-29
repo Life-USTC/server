@@ -4,11 +4,26 @@ description: Install Bun dependencies for this repository checkout.
 runs:
   using: composite
   steps:
+    - name: Check node tool cache
+      id: bun-cache
+      shell: bash
+      run: |
+        if [ -n "${BUN_INSTALL_CACHE_DIR:-}" ] && [ -d "$BUN_INSTALL_CACHE_DIR" ]; then
+          echo "shared=true" >> "$GITHUB_OUTPUT"
+        fi
+        version=$(cat .bun-version)
+        directory="${CI_CACHE_DIR:-}/tools/bun/$version"
+        if [ -n "${CI_CACHE_DIR:-}" ] && [ -x "$directory/bun" ] && [ -x "$directory/bunx" ] && [ "$("$directory/bun" --version)" = "$version" ]; then
+          echo "$directory" >> "$GITHUB_PATH"
+          echo "hit=true" >> "$GITHUB_OUTPUT"
+        fi
     - name: Install Bun
+      if: ${{ steps.bun-cache.outputs.hit != 'true' }}
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version-file: .bun-version
     - name: Cache dependency downloads
+      if: ${{ steps.bun-cache.outputs.shared != 'true' }}
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |

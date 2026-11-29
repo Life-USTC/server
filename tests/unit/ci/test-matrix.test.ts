@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type TestOwner, testMatrix } from "../../ci/test-matrix";
+import {
+  selectPlaywrightTests,
+  type TestOwner,
+  testMatrix,
+} from "../../ci/test-matrix";
 
 const owner = (
   tag: string,
@@ -36,8 +40,8 @@ describe("engine CI matrix", () => {
     });
   });
   it.each([
-    ["http", 30],
-    ["browser", 30],
+    ["http", 90],
+    ["browser", 50],
   ] as const)(
     "covers every %s shard exactly once at budget boundaries",
     (engine, budget) => {
@@ -79,8 +83,8 @@ describe("engine CI matrix", () => {
   });
   it("keeps other engines' fractions unchanged when a domain grows", () => {
     const jobs = testMatrix([
-      ...cases(61, "browser"),
-      ...cases(30, "http"),
+      ...cases(101, "browser"),
+      ...cases(90, "http"),
       ...cases(181, "integration"),
     ]).include;
     expect(jobs.map((job) => [job.engine, job.shard])).toEqual([
@@ -118,12 +122,48 @@ describe("engine CI matrix", () => {
     expect(() => testMatrix([])).toThrow("No test combinations");
   });
   it("enforces the expanded GitHub matrix limit", () => {
-    expect(testMatrix(cases(30 * 256, "browser")).include).toHaveLength(256);
+    expect(testMatrix(cases(50 * 256, "browser")).include).toHaveLength(256);
     expect(() =>
       testMatrix([
-        ...cases(30 * 256, "browser"),
+        ...cases(50 * 256, "browser"),
         owner("@Account/REST", "http"),
       ]),
     ).toThrow("CI matrix limit");
+  });
+  it("interleaves slow-file cases across all jobs without repeating any case", () => {
+    const input = cases(120, "browser").map((test, index) => ({
+      ...test,
+      file: index < 30 ? "slow.ts" : "fast.ts",
+    }));
+    const jobs = testMatrix(input).include;
+    const selections = jobs.map((job) =>
+      selectPlaywrightTests(input, { engine: "browser", shard: job.shard }),
+    );
+    expect(
+      selections.map(
+        (tests) => tests.filter((test) => test.file === "slow.ts").length,
+      ),
+    ).toEqual([10, 10, 10]);
+    expect(
+      selections
+        .flat()
+        .map((test) => test.name)
+        .toSorted(),
+    ).toEqual(input.map((test) => test.name).toSorted());
+  });
+
+  it("keeps the other Playwright engine out of each selection", () => {
+    const browser = cases(51, "browser");
+    const http = cases(91, "http");
+    const input = [...browser, ...http];
+    for (const job of testMatrix(input).include) {
+      if (job.engine === "integration") continue;
+      const selected = selectPlaywrightTests(input, {
+        engine: job.engine,
+        shard: job.shard,
+      });
+      expect(selected.length).toBeGreaterThan(0);
+      expect(selected.every((test) => test.engine === job.engine)).toBe(true);
+    }
   });
 });

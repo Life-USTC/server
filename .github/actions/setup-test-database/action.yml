@@ -20,6 +20,7 @@ runs:
         docker pull postgres:16
         docker run --detach --name life-ustc-test-postgres \
           --publish 127.0.0.1:5432:5432 \
+          --tmpfs /var/lib/postgresql/data:rw,size=4g \
           --env POSTGRES_DB=life_ustc_test \
           --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres \
           --health-cmd "pg_isready -U postgres" \

@@ -139,12 +139,9 @@ jobs:
       - name: Service and in-process contracts
         if: ${{ matrix.engine == 'integration' }}
         run: bunx vitest run --config vitest.integration.config.ts --fileParallelism --maxWorkers=2 --shard='${{ matrix.shard }}'
-      - name: Worker request contracts
-        if: ${{ matrix.engine == 'http' }}
-        run: bunx playwright test --config playwright.api.config.ts --fully-parallel --workers=2 --shard='${{ matrix.shard }}'
-      - name: Browser and consumer contracts
-        if: ${{ matrix.engine == 'browser' }}
-        run: bunx playwright test --project=chromium --project=mobile-chrome --fully-parallel --workers=2 --shard='${{ matrix.shard }}'
+      - name: Playwright contracts
+        if: ${{ matrix.engine != 'integration' }}
+        run: bun tests/ci/run-playwright-shard.ts '${{ matrix.name }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && (matrix.engine == 'http' || matrix.engine == 'browser') }}
         with:
@@ -232,6 +229,7 @@ jobs:
           path: |
             .svelte-kit/cloudflare
             .svelte-kit/test-worker
+            .svelte-kit/test-shards
             .svelte-kit/output/client/.vite/manifest.json
           if-no-files-found: error
           include-hidden-files: true
