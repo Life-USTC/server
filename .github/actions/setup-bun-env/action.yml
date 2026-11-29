@@ -6,7 +6,9 @@ runs:
   steps:
     - name: Select job-local dependency cache
       shell: bash
-      run: echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP/bun-downloads" >> "$GITHUB_ENV"
+      run: |
+        echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP/bun-downloads" >> "$GITHUB_ENV"
+        echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
     - name: Install Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:

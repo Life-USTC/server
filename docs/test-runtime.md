@@ -53,7 +53,8 @@ so long cases from one file do not collect in the same contiguous shard. Each jo
 checks the exact native selection before execution; an empty or mismatched
 selection fails. Vitest retains native file sharding. Every case keeps its
 database/Worker isolation. Playwright jobs use 32 workers and Vitest runs four files
-in parallel. Fewer, larger jobs reduce duplicate remote-cache transfers. The matrix admits up to 64 shards at once. The ephemeral runner pool must have capacity for these jobs alongside
+in parallel. Fewer, larger jobs reduce duplicate remote-cache transfers. Test temporary
+files use the runner work volume through `TMPDIR`. The matrix admits up to 64 shards at once. The ephemeral runner pool must have capacity for these jobs alongside
 the other workflow checks; queue time counts toward end-to-end CI latency. The
 current pool allows 24 runners and keeps two ready for short follow-up jobs,
 including the aggregate gate.
