@@ -176,7 +176,7 @@ jobs:
           image-cache-key: ${{ needs.cache-postgres-image.outputs.key }}
       - name: Service and in-process contracts
         if: ${{ matrix.engine == 'integration' }}
-        run: bunx vitest run --config vitest.integration.config.ts --fileParallelism --maxWorkers=2 --shard='${{ matrix.shard }}'
+        run: bunx vitest run --config vitest.integration.config.ts --fileParallelism --maxWorkers=4 --shard='${{ matrix.shard }}'
       - name: Playwright contracts
         if: ${{ matrix.engine != 'integration' }}
         run: bun tests/ci/run-playwright-shard.ts '${{ matrix.name }}'

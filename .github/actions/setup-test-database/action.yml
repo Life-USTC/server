@@ -34,7 +34,7 @@ runs:
           --env POSTGRES_DB=life_ustc_test \
           --env POSTGRES_USER=postgres --env POSTGRES_PASSWORD=postgres \
           --health-cmd "pg_isready -U postgres" \
-          --health-interval 5s --health-timeout 5s --health-retries 10 postgres:16
+          --health-interval 5s --health-timeout 5s --health-retries 10 postgres:16 -c max_connections=500
         for attempt in $(seq 1 60); do
           health=$(docker inspect --format '{{.State.Health.Status}}' life-ustc-test-postgres)
           if [ "$health" = healthy ]; then exit 0; fi

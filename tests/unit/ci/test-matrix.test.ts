@@ -40,8 +40,8 @@ describe("engine CI matrix", () => {
     });
   });
   it.each([
-    ["http", 90],
-    ["browser", 50],
+    ["http", 600],
+    ["browser", 550],
   ] as const)(
     "covers every %s shard exactly once at budget boundaries",
     (engine, budget) => {
@@ -70,7 +70,7 @@ describe("engine CI matrix", () => {
     },
   );
   it("budgets integration separately and caps native file shards at the file count", () => {
-    const manyCases = cases(361, "integration");
+    const manyCases = cases(1201, "integration");
     expect(testMatrix(manyCases).include.map((job) => job.shard)).toEqual([
       "1/3",
       "2/3",
@@ -83,9 +83,9 @@ describe("engine CI matrix", () => {
   });
   it("keeps other engines' fractions unchanged when a domain grows", () => {
     const jobs = testMatrix([
-      ...cases(101, "browser"),
-      ...cases(90, "http"),
-      ...cases(181, "integration"),
+      ...cases(1101, "browser"),
+      ...cases(600, "http"),
+      ...cases(601, "integration"),
     ]).include;
     expect(jobs.map((job) => [job.engine, job.shard])).toEqual([
       ["browser", "1/3"],
@@ -122,16 +122,16 @@ describe("engine CI matrix", () => {
     expect(() => testMatrix([])).toThrow("No test combinations");
   });
   it("enforces the expanded GitHub matrix limit", () => {
-    expect(testMatrix(cases(50 * 256, "browser")).include).toHaveLength(256);
+    expect(testMatrix(cases(550 * 256, "browser")).include).toHaveLength(256);
     expect(() =>
       testMatrix([
-        ...cases(50 * 256, "browser"),
+        ...cases(550 * 256, "browser"),
         owner("@Account/REST", "http"),
       ]),
     ).toThrow("CI matrix limit");
   });
   it("interleaves slow-file cases across all jobs without repeating any case", () => {
-    const input = cases(120, "browser").map((test, index) => ({
+    const input = cases(1200, "browser").map((test, index) => ({
       ...test,
       file: index < 30 ? "slow.ts" : "fast.ts",
     }));

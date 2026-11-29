@@ -23,9 +23,9 @@ export type TestOwner = {
 // Pool features by engine so small domains share setup and slow domains cannot
 // serialize three suites. Playwright shards individual cases; Vitest shards files.
 const CASES_PER_SHARD: Record<Engine, number> = {
-  integration: 180,
-  http: 90,
-  browser: 50,
+  integration: 600,
+  http: 600,
+  browser: 550,
 };
 
 export function testMatrix(tests: TestOwner[]) {

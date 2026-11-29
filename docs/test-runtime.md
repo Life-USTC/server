@@ -46,16 +46,16 @@ are one example.
 [workflow](../.github/workflows/ci.yml).
 
 CI pools all features into native engine shards, rather than serializing three
-engines inside each domain job. Integration shards target 180 collected cases;
-Worker HTTP shards target 90 cases and browser shards target 50 cases each.
+engines inside each domain job. Integration shards target 600 collected cases;
+Worker HTTP shards target 600 cases and browser shards target 550 cases each.
 Playwright cases are interleaved across files and projects into native test lists,
 so long cases from one file do not collect in the same contiguous shard. Each job
 checks the exact native selection before execution; an empty or mismatched
 selection fails. Vitest retains native file sharding. Every case keeps its
-database/Worker isolation. Playwright uses two workers per shard and Vitest runs
-two files in parallel. The matrix admits up to 64 shards at once. The ephemeral runner pool must have capacity for these jobs alongside
+database/Worker isolation. Playwright jobs use 32 workers and Vitest runs four files
+in parallel. Fewer, larger jobs reduce duplicate remote-cache transfers. The matrix admits up to 64 shards at once. The ephemeral runner pool must have capacity for these jobs alongside
 the other workflow checks; queue time counts toward end-to-end CI latency. The
-current pool allows 80 runners and keeps two ready for short follow-up jobs,
+current pool allows 24 runners and keeps two ready for short follow-up jobs,
 including the aggregate gate.
 
 The PostgreSQL image job resolves the current `postgres:16` manifest digest and

@@ -21,7 +21,7 @@ const args = [
     ? ["--config=playwright.api.config.ts"]
     : ["--project=chromium", "--project=mobile-chrome"]),
   "--fully-parallel",
-  "--workers=2",
+  "--workers=32",
   `--test-list=${list}`,
 ];
 // Native test lists permit an empty match. Verify the exact selection before
