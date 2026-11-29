@@ -250,7 +250,7 @@ jobs:
     runs-on: linux-cpu
     timeout-minutes: 5
     needs: [check, build-e2e-artifacts, static-loader-image, test-static-import, test-unit, test-contracts, test-rls]
-    if: ${{ always() }}
+    if: ${{ !cancelled() }}
     permissions: {}
     steps:
       - name: Reject unsuccessful test or build jobs
