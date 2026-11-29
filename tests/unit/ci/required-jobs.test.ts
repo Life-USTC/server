@@ -9,5 +9,5 @@ it("includes every mandatory job in the aggregate gate", () => {
     (name) => name !== "specification-evidence",
   );
   expect(gate.needs.toSorted()).toEqual(mandatory.toSorted());
-  expect(gate.if).toBe("$" + "{{ always() }}");
+  expect(gate.if).toBe("$" + "{{ !cancelled() }}");
 });

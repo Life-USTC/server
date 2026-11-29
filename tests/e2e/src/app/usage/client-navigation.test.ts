@@ -1,5 +1,8 @@
 import { expect } from "@playwright/test";
-import { gotoAndWaitForReady } from "../../../utils/page-ready";
+import {
+  gotoAndWaitForReady,
+  waitForUiSettled,
+} from "../../../utils/page-ready";
 import { test } from "../../../utils/public-worker";
 
 for (const locale of ["en-us", "zh-cn"]) {
@@ -23,6 +26,7 @@ for (const locale of ["en-us", "zh-cn"]) {
       await expect(page).toHaveURL(/client=other/);
       await expect(other).toBeFocused();
       await page.reload();
+      await waitForUiSettled(page);
       await expect(other).toHaveAttribute("aria-selected", "true");
       await chatgpt.click();
       await expect(page).toHaveURL(/client=chatgpt/);
