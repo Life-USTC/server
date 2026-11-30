@@ -72,7 +72,9 @@ and screenshots for failures. The runner supplies the checkout volume.
 
 GitHub manages PostgreSQL service startup, health checks and cleanup. Each job
 uses a private `postgres:16` service with 4 GiB memory-backed data, 500 connections
-and normal WAL/transaction settings. Database contents are never cached.
+and normal WAL/transaction settings. `max_locks_per_transaction=256` supplies
+lock-table capacity for concurrent schema setup. Contract jobs set `GOMAXPROCS=2`
+to bound each esbuild instance's Go parallelism. Database contents are never cached.
 
 `setup-bun` caches its executable; `actions/cache` stores installed dependencies and
 Prisma engines by lockfile, patches, Node and Bun versions, OS and architecture.
