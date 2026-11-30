@@ -154,13 +154,13 @@ jobs:
           bun run build:test-worker
       - name: Service and in-process contracts
         if: ${{ matrix.suite == 'Integration' }}
-        run: bunx vitest run --config vitest.integration.config.ts --fileParallelism --maxWorkers=4 --shard='${{ matrix.shard }}'
+        run: bunx vitest run --config vitest.integration.config.ts --shard='${{ matrix.shard }}'
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
-        run: bunx playwright test --config=playwright.api.config.ts --fully-parallel --workers=16 --shard='${{ matrix.shard }}'
+        run: bunx playwright test --config=playwright.api.config.ts --shard='${{ matrix.shard }}'
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
-        run: bunx playwright test --project=chromium --project=mobile-chrome --fully-parallel --workers=16 --shard='${{ matrix.shard }}'
+        run: bunx playwright test --project=chromium --project=mobile-chrome --shard='${{ matrix.shard }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && (matrix.suite == 'HTTP' || matrix.suite == 'Browser') }}
         with:
@@ -188,14 +188,14 @@ jobs:
           MAINTENANCE_ROLE_TEST_ENABLED: "true"
         run: |
           bunx vitest run \
-            --config vitest.integration.config.ts \
+            --config vitest.integration.config.ts --no-file-parallelism \
             tests/integration/rls-database-contract.test.ts \
             tests/integration/auth-runtime-contract.test.ts \
             tests/integration/maintenance-runtime-contract.test.ts \
             tests/integration/function-owner-role-contract.test.ts \
             tests/integration/*-rls.test.ts
           bunx vitest run \
-            --config vitest.integration.config.ts \
+            --config vitest.integration.config.ts --no-file-parallelism \
             --tags-filter=@Database/Permissions \
             tests/integration/feature-event-store.test.ts
 

@@ -53,9 +53,17 @@ the required aggregate check remains `CI`.
 | HTTP           | Playwright requests to the real Worker: HTTP routes, authentication and responses; no browser | 2      |
 | Browser        | Playwright UI interactions in desktop Chromium and mobile Chrome emulation                    | 4      |
 
-Playwright uses native `--shard` with `--fully-parallel` and 16 workers; Vitest
-shards files with four workers. Adjust shard counts in the workflow as the suite
-grows. Per-case database/Worker isolation is unchanged.
+Playwright defaults to full parallelism with 16 workers; integration Vitest uses
+four workers and unit Vitest uses two. Configurations always reject focused tests,
+and Playwright always uses dot/HTML reports and zero test retries. There is no
+local/CI detection branch. CI passes only native shard selectors; CLI overrides
+remain available for focused reproduction. Per-case database/Worker isolation is unchanged.
+
+The database-permissions job enables the four role-contract flags and runs those
+suites serially; role grants are PostgreSQL cluster state, so this job overrides
+file parallelism. The integration shards skip them to avoid duplicate execution.
+These flags select coverage, rather than detect CI. Database connection and role
+validation remain mandatory whenever a database suite executes.
 Playwright installs Chromium; the runner image supplies its system libraries.
 HTTP and Browser jobs build locally after restoring dependencies, so all shards
 can start independently. CI uploads HTML test reports and coverage from local scratch, retaining traces

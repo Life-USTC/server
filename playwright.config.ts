@@ -12,15 +12,15 @@ export default defineConfig({
   outputDir: `${reportRoot}/e2e-results`,
   preserveOutput: "failures-only",
   captureGitInfo: { commit: false, diff: false },
-  fullyParallel: false,
-  forbidOnly: !!process.env.CI,
-  failOnFlakyTests: !!process.env.CI,
+  fullyParallel: true,
+  forbidOnly: true,
+  failOnFlakyTests: true,
   // Preserve deterministic failures; each case owns its runtime lifecycle.
   retries: 0,
-  // Bound local resource use independently of test-state isolation.
-  workers: 1,
+  // Bound per-runner resource use independently of test-state isolation.
+  workers: 16,
   reporter: [
-    [process.env.CI ? "dot" : "list"],
+    ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
   ],
   use: {

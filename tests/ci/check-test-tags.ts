@@ -53,9 +53,6 @@ if (import.meta.main) {
       watch: false,
       // Discovery needs declarations only. Execution still validates database roles.
       globalSetup: [],
-      // Bound declaration collection independently of CI test execution.
-      fileParallelism: true,
-      maxWorkers: 4,
     });
     try {
       const { testModules, unhandledErrors } = await vitest.collect(undefined, {

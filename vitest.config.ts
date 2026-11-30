@@ -10,7 +10,8 @@ export default defineConfig({
     disableConsoleIntercept: true,
     // Type-graph and compiler audits share the coverage runner with ordinary
     // unit tests; bound CI concurrency to avoid CPU/heap contention.
-    maxWorkers: process.env.CI ? 2 : undefined,
+    maxWorkers: 2,
+    allowOnly: false,
     environment: "node",
     include: ["tests/unit/**/*.test.ts"],
     globals: true,

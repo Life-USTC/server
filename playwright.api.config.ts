@@ -9,13 +9,13 @@ export default defineConfig({
   outputDir: `${reportRoot}/api-results`,
   preserveOutput: "failures-only",
   captureGitInfo: { commit: false, diff: false },
-  fullyParallel: false,
-  forbidOnly: !!process.env.CI,
+  fullyParallel: true,
+  forbidOnly: true,
   // Preserve deterministic failures; each case owns its runtime lifecycle.
   retries: 0,
-  workers: 1,
+  workers: 16,
   reporter: [
-    [process.env.CI ? "dot" : "list"],
+    ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
   ],
   use: {
