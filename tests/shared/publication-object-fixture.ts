@@ -1,8 +1,5 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { Miniflare } from "miniflare";
 import { expect, vi } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import { publicationImageR2Key } from "@/features/publications/server/publication-image-service";
 import { ingestPublicationBatch } from "@/features/publications/server/publication-ingestion-service";
 import type { CloudflareR2Bucket } from "@/lib/adapters/cloudflare-runtime";
@@ -230,10 +227,8 @@ function ownPublicationResources(isolatedDatabase: IsolatedDatabase) {
   const appConnection = new URL(isolatedDatabase.connections.app);
   appConnection.searchParams.set("application_name", connectionLabel);
   const objectBodies = new Set<ReadableStream<Uint8Array>>();
-  let directory: string | undefined;
-  let platform:
-    | PlatformProxy<{ R2_PUBLICATIONS: PublicationBucket }>
-    | undefined;
+  let platform: Miniflare | undefined;
+  let storage: PublicationBucket | undefined;
   let runtime: NodeProtocolRuntime | undefined;
   let initialization:
     | Promise<ReturnType<typeof publicationHelpers>>
@@ -244,28 +239,36 @@ function ownPublicationResources(isolatedDatabase: IsolatedDatabase) {
     if (closing)
       return Promise.reject(new Error("Publication resources are closing"));
     initialization ??= (async () => {
-      directory = await mkdtemp(join(tmpdir(), "publication-r2-contract-"));
-      const configPath = join(directory, "wrangler.json");
-      await writeFile(
-        configPath,
-        JSON.stringify({
-          name: "publication-object-contracts",
-          compatibility_date: "2026-09-01",
-          r2_buckets: [
-            {
-              binding: "R2_PUBLICATIONS",
-              bucket_name: "publication-contracts",
+      platform = new Miniflare({
+        host: "127.0.0.1",
+        port: 0,
+        cf: false,
+        workers: [
+          {
+            config: {
+              name: "publication-object-contracts",
+              compatibilityDate: "2026-09-01",
+              manifest: {
+                mainModule: "worker.mjs",
+                modulesRoot: process.cwd(),
+                modules: {
+                  "worker.mjs": { type: "esm", contents: "export default {}" },
+                },
+              },
+              env: {
+                R2_PUBLICATIONS: { type: "r2", name: "publication-contracts" },
+              },
             },
-          ],
-        }),
-      );
-      platform = await getPlatformProxy({
-        configPath,
-        persist: false,
-        remoteBindings: false,
-        envFiles: [],
+          },
+        ],
       });
-      const actual = platform.env.R2_PUBLICATIONS;
+      const bindings = await platform.getBindings<{
+        R2_PUBLICATIONS: PublicationBucket;
+      }>();
+      storage = bindings.R2_PUBLICATIONS;
+      const actual = storage;
+      if (closing)
+        throw new Error("Publication resources closed during initialization");
       // The proxy cannot preserve a Node stream's known length in workerd.
       // Only materialize fixture bodies across that boundary; real R2 still
       // performs checksum validation, storage, metadata and reads.
@@ -308,9 +311,6 @@ function ownPublicationResources(isolatedDatabase: IsolatedDatabase) {
 
   function close() {
     closing ??= (async () => {
-      // The dependent fixture reports initialization failure. If it times out,
-      // still join the original promise so a late platform cannot escape disposal.
-      await initialization?.catch(() => undefined);
       const failures: unknown[] = [];
       async function attempt(work: () => unknown | Promise<unknown>) {
         try {
@@ -319,6 +319,10 @@ function ownPublicationResources(isolatedDatabase: IsolatedDatabase) {
           failures.push(error);
         }
       }
+      // Native disposal aborts startup before joining an unfinished acquisition.
+      const starting = !runtime;
+      if (starting) await attempt(() => platform?.dispose());
+      await initialization?.catch(() => undefined);
       // Keep R2 and the DB alive until admitted workflows, route responses and
       // their background cleanup finish, including a timed-out test body.
       await attempt(() => runtime?.close());
@@ -347,8 +351,8 @@ function ownPublicationResources(isolatedDatabase: IsolatedDatabase) {
           )
           .toEqual([]);
       });
-      if (platform) {
-        const actual = platform.env.R2_PUBLICATIONS;
+      if (storage && !starting) {
+        const actual = storage;
         await attempt(async () => {
           let cursor: string | undefined;
           do {
@@ -367,14 +371,8 @@ function ownPublicationResources(isolatedDatabase: IsolatedDatabase) {
         await attempt(async () => {
           expect((await actual.list()).objects).toEqual([]);
         });
-        await attempt(() => platform?.dispose());
       }
-      // Directory removal follows platform disposal; neither races active R2 IO.
-      const ownedDirectory = directory;
-      if (ownedDirectory)
-        await attempt(() =>
-          rm(ownedDirectory, { recursive: true, force: true }),
-        );
+      if (!starting) await attempt(() => platform?.dispose());
       if (failures.length)
         throw new AggregateError(
           failures,

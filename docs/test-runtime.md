@@ -47,11 +47,11 @@ Runner settings live in the [integration config](../vitest.integration.config.ts
 The [CI workflow](../.github/workflows/ci.yml) names jobs `Check / …`, `Build / …`
 and `Test / …`; the required aggregate check remains `CI`.
 
-| Contract suite | Boundary | Shards |
-| --- | --- | --- |
-| Integration | Vitest in Node: services, database contracts, in-process GraphQL/MCP | 2 |
-| HTTP | Playwright requests to the real Worker: HTTP routes, authentication and responses; no browser | 2 |
-| Browser | Playwright UI interactions in desktop Chromium and mobile Chrome emulation | 4 |
+| Contract suite | Boundary                                                                                      | Shards |
+| -------------- | --------------------------------------------------------------------------------------------- | ------ |
+| Integration    | Vitest in Node: services, database contracts, in-process GraphQL/MCP                          | 2      |
+| HTTP           | Playwright requests to the real Worker: HTTP routes, authentication and responses; no browser | 2      |
+| Browser        | Playwright UI interactions in desktop Chromium and mobile Chrome emulation                    | 4      |
 
 Playwright uses native `--shard` with `--fully-parallel` and 32 workers; Vitest
 shards files with four workers. Adjust shard counts in the workflow as the suite

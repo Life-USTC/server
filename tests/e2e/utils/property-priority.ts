@@ -40,29 +40,28 @@ async function assertVisibleField(
   field: VisiblePriorityField,
   options: { timeout?: number },
 ) {
-  // Navigation can replace the matched node while Playwright waits for it to settle.
+  // Navigation can replace or scroll the node while visibility checks settle.
   await expect(async () => {
     await field.locator.scrollIntoViewIfNeeded();
+    await expect(field.locator).toBeVisible(options);
+    await expect
+      .poll(
+        () =>
+          field.locator.evaluate((element) =>
+            element.checkVisibility({
+              opacityProperty: true,
+              visibilityProperty: true,
+            }),
+          ),
+        {
+          timeout: options.timeout,
+          message:
+            "expected field must be visibly painted, including its ancestors",
+        },
+      )
+      .toBe(true);
     await expect(field.locator).toBeInViewport();
   }).toPass({ timeout: 5_000 });
-  await expect(field.locator).toBeVisible(options);
-  await expect
-    .poll(
-      () =>
-        field.locator.evaluate((element) =>
-          element.checkVisibility({
-            opacityProperty: true,
-            visibilityProperty: true,
-          }),
-        ),
-      {
-        timeout: options.timeout,
-        message:
-          "expected field must be visibly painted, including its ancestors",
-      },
-    )
-    .toBe(true);
-  await expect(field.locator).toBeInViewport();
   if (field.attribute)
     await expect(field.locator).toHaveAttribute(
       field.attribute,

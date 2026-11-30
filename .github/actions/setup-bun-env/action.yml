@@ -22,4 +22,7 @@ runs:
         key: bun-prisma-v2-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', '.bun-version') }}
     - name: Install dependencies
       shell: bash
-      run: bun install --frozen-lockfile
+      run: bun install --frozen-lockfile --network-concurrency=16
+    - name: Verify Worker runtime
+      shell: bash
+      run: bunx --no-install workerd --version
