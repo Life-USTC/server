@@ -25,4 +25,6 @@ runs:
       run: bun install --frozen-lockfile --network-concurrency=16
     - name: Prepare Worker runtime
       shell: bash
+      env:
+        npm_config_cache: ${{ runner.temp }}/npm-downloads
       run: npm rebuild workerd --foreground-scripts
