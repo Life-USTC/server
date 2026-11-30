@@ -696,6 +696,7 @@ test(
         const received = await response;
         expect(await received.finished()).toBeNull();
         await handlerCompleted.promise;
+        await preferenceFlow.clearRoutes(page);
         await expect(nav).toHaveAttribute("data-shell-navigation-view", "root");
         await expect(nav.locator("[data-local-navigation-back]")).toHaveCount(
           0,
