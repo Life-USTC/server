@@ -53,10 +53,11 @@ the required aggregate check remains `CI`.
 | HTTP           | Playwright requests to the real Worker: HTTP routes, authentication and responses; no browser | 2      |
 | Browser        | Playwright UI interactions in desktop Chromium and mobile Chrome emulation                    | 4      |
 
-Playwright defaults to full parallelism with 16 workers; integration Vitest uses
+Playwright defaults to full parallelism with one worker; CI selects its worker
+count explicitly. Integration Vitest uses
 four workers and unit Vitest uses two. Configurations always reject focused tests,
 and Playwright always uses dot/HTML reports and zero test retries. There is no
-local/CI detection branch. CI passes only native shard selectors; CLI overrides
+local/CI detection branch. CI passes native shard and worker selectors; CLI overrides
 remain available for focused reproduction. Per-case database/Worker isolation is unchanged.
 
 The database-permissions job enables the four role-contract flags and runs those

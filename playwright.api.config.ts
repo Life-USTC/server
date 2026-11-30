@@ -13,7 +13,7 @@ export default defineConfig({
   forbidOnly: true,
   // Preserve deterministic failures; each case owns its runtime lifecycle.
   retries: 0,
-  workers: 16,
+  workers: 1,
   reporter: [
     ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],

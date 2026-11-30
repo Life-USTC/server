@@ -18,7 +18,7 @@ export default defineConfig({
   // Preserve deterministic failures; each case owns its runtime lifecycle.
   retries: 0,
   // Bound per-runner resource use independently of test-state isolation.
-  workers: 16,
+  workers: 1,
   reporter: [
     ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
