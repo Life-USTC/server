@@ -58,8 +58,8 @@ shards files with four workers. Adjust shard counts in the workflow as the suite
 grows. Per-case database/Worker isolation is unchanged.
 Playwright installs Chromium; the runner image supplies its system libraries.
 HTTP and Browser jobs build locally after restoring dependencies, so all shards
-can start independently. CI uploads only failed-job diagnostics from local scratch;
-the checkout remains on BeeGFS.
+can start independently. CI uploads HTML test reports and coverage from local scratch, retaining traces
+and screenshots for failures. The runner supplies the checkout volume.
 
 GitHub manages PostgreSQL service startup, health checks and cleanup. Each job
 uses a private `postgres:16` service with 4 GiB memory-backed data, 500 connections

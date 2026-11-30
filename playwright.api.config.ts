@@ -14,7 +14,10 @@ export default defineConfig({
   // Preserve deterministic failures; each case owns its runtime lifecycle.
   retries: 0,
   workers: 1,
-  reporter: [[process.env.CI ? "dot" : "list"]],
+  reporter: [
+    [process.env.CI ? "dot" : "list"],
+    ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
+  ],
   use: {
     trace: "retain-on-failure",
   },

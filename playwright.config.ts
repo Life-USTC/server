@@ -19,12 +19,10 @@ export default defineConfig({
   retries: 0,
   // Bound local resource use independently of test-state isolation.
   workers: 1,
-  reporter: process.env.CI
-    ? "dot"
-    : [
-        ["list"],
-        ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
-      ],
+  reporter: [
+    [process.env.CI ? "dot" : "list"],
+    ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
+  ],
   use: {
     trace: "retain-on-failure",
     screenshot: { mode: "only-on-failure", fullPage: true },
