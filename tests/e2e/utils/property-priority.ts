@@ -40,28 +40,29 @@ async function assertVisibleField(
   field: VisiblePriorityField,
   options: { timeout?: number },
 ) {
-  // Navigation can replace or scroll the node while visibility checks settle.
+  // Navigation can replace the node during scrolling; keep action preparation
+  // separate from the caller's visibility assertion timeout.
   await expect(async () => {
     await field.locator.scrollIntoViewIfNeeded();
-    await expect(field.locator).toBeVisible(options);
-    await expect
-      .poll(
-        () =>
-          field.locator.evaluate((element) =>
-            element.checkVisibility({
-              opacityProperty: true,
-              visibilityProperty: true,
-            }),
-          ),
-        {
-          timeout: options.timeout,
-          message:
-            "expected field must be visibly painted, including its ancestors",
-        },
-      )
-      .toBe(true);
     await expect(field.locator).toBeInViewport();
   }).toPass({ timeout: 5_000 });
+  await expect(field.locator).toBeVisible(options);
+  await expect
+    .poll(
+      () =>
+        field.locator.evaluate((element) =>
+          element.checkVisibility({
+            opacityProperty: true,
+            visibilityProperty: true,
+          }),
+        ),
+      {
+        timeout: options.timeout,
+        message:
+          "expected field must be visibly painted, including its ancestors",
+      },
+    )
+    .toBe(true);
   if (field.attribute)
     await expect(field.locator).toHaveAttribute(
       field.attribute,

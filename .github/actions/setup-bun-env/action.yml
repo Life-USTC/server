@@ -9,11 +9,6 @@ runs:
       uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
       with:
         node-version: "24"
-    - name: Select job-local dependency cache
-      shell: bash
-      run: |
-        echo "BUN_INSTALL_CACHE_DIR=$RUNNER_TEMP/bun-downloads" >> "$GITHUB_ENV"
-        echo "TMPDIR=$RUNNER_TEMP" >> "$GITHUB_ENV"
     - name: Install Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
@@ -30,6 +25,4 @@ runs:
       run: bun install --frozen-lockfile --network-concurrency=16
     - name: Prepare Worker runtime
       shell: bash
-      env:
-        npm_config_cache: ${{ runner.temp }}/npm-downloads
       run: npm rebuild workerd --foreground-scripts

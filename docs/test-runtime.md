@@ -65,7 +65,7 @@ and normal WAL/transaction settings. Database contents are never cached.
 `setup-bun` caches its executable; `actions/cache` stores installed dependencies and
 Prisma engines by lockfile, patches, Node and Bun versions, OS and architecture.
 Every job runs the frozen install; application and database clients are regenerated.
-Cache misses use a job-local Bun store and `TMPDIR`. Tool versions and caches belong to the
+Download caches and temporary files use the runner's defaults. Tool versions and caches belong to the
 workflow; no node-published application cache is required. Runner capacity and
 work-volume provisioning belong to infra.
 
