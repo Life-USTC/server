@@ -17,6 +17,10 @@ permissions:
   contents: read
 
 env:
+  # Keep transient reports off the shared checkout; upload diagnostics on failure.
+  E2E_REPORT_ROOT: /tmp/server-playwright-report
+  COVERAGE_REPORT_ROOT: /tmp/server-vitest-coverage
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
   # Only jobs declaring PostgreSQL connect; builds use the same datasource URL.
   FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
   DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
@@ -75,12 +79,12 @@ jobs:
       - name: Verify RLS metadata collector safety
         run: python3 scripts/operations/test_rls_metadata_audit.py
       - name: Run unit tests and check coverage
-        run: bunx vitest run --coverage
+        run: bunx vitest run --coverage --coverage.reportsDirectory="$COVERAGE_REPORT_ROOT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() }}
+        if: ${{ failure() }}
         with:
           name: vitest-coverage
-          path: coverage
+          path: ${{ env.COVERAGE_REPORT_ROOT }}
           if-no-files-found: warn
           retention-days: 14
 
@@ -159,10 +163,10 @@ jobs:
         if: ${{ matrix.suite == 'Browser' }}
         run: bunx playwright test --project=chromium --project=mobile-chrome --fully-parallel --workers=32 --shard='${{ matrix.shard }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && (matrix.suite == 'HTTP' || matrix.suite == 'Browser') }}
+        if: ${{ failure() && (matrix.suite == 'HTTP' || matrix.suite == 'Browser') }}
         with:
           name: playwright-report-${{ matrix.suite }}-${{ strategy.job-index }}
-          path: playwright-report/
+          path: ${{ env.E2E_REPORT_ROOT }}
           if-no-files-found: ignore
           retention-days: 14
 

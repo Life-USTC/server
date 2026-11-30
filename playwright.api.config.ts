@@ -7,6 +7,8 @@ export default defineConfig({
   testDir: "./tests/integration/rest",
   testMatch: ["**/*.test.ts", "**/test.ts"],
   outputDir: `${reportRoot}/api-results`,
+  preserveOutput: "failures-only",
+  captureGitInfo: { commit: false, diff: false },
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   // Preserve deterministic failures; each case owns its runtime lifecycle.

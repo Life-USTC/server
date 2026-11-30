@@ -10,6 +10,8 @@ export default defineConfig({
     "src/app/**/test.ts",
   ],
   outputDir: `${reportRoot}/e2e-results`,
+  preserveOutput: "failures-only",
+  captureGitInfo: { commit: false, diff: false },
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
   failOnFlakyTests: !!process.env.CI,

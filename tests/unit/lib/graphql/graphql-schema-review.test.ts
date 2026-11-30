@@ -1,10 +1,17 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
+import type { JsonTestResults } from "vitest/node";
 import { graphqlSchemaSdl } from "@/lib/graphql/resources";
 import { readSpecification } from "../../../../scripts/specifications/yaml";
 
@@ -52,7 +59,28 @@ it("graphql.schema-change-review", { timeout: 30_000 }, async () => {
   try {
     execFileSync("git", ["init", "--quiet", fixture], { stdio: "pipe" });
     mkdirSync(join(fixture, "docs/graphql"), { recursive: true });
-    const setBase = (sdl: string) => {
+    const setup = join(fixture, "current-schema-drift.ts");
+    writeFileSync(
+      setup,
+      `vi.mock("@/lib/graphql/resources", () => ({ graphqlSchemaSdl: "type Query { intentionalDrift: String }" }));\n`,
+    );
+    const breaking = graphqlSchemaSdl.replace(
+      "type Query {",
+      "type Query {\n  removedBeforeReview: String",
+    );
+    const dangerous = graphqlSchemaSdl.replace(
+      "pageSize: Int = 20",
+      "pageSize: Int = 19",
+    );
+    const projects = (
+      [
+        ["compatible", graphqlSchemaSdl, false],
+        ["breaking", breaking, false],
+        ["dangerous", dangerous, false],
+        ["approved", dangerous, true],
+        ["drift", graphqlSchemaSdl, true],
+      ] as const
+    ).map(([name, sdl, approved]) => {
       writeFileSync(join(fixture, "docs/graphql/schema.graphql"), sdl);
       git("add", "docs/graphql/schema.graphql");
       git(
@@ -65,62 +93,69 @@ it("graphql.schema-change-review", { timeout: 30_000 }, async () => {
         "-qm",
         "Base schema fixture",
       );
-    };
-    const run = (acknowledged: boolean, config?: string) => {
-      const result = spawnSync(
-        process.execPath,
-        [cli, "run", testPath, ...(config ? ["--config", config] : [])],
-        {
-          cwd: root,
-          env: {
-            ...process.env,
-            GIT_DIR: join(fixture, ".git"),
-            GRAPHQL_SCHEMA_BASE_REF: "HEAD",
-            GRAPHQL_SCHEMA_SKIP_BASE_COMPATIBILITY: String(acknowledged),
-          },
-          encoding: "utf8",
-          timeout: 20_000,
-        },
-      );
-      if (result.error) throw result.error;
+      git("branch", name);
       return {
-        status: result.status,
-        output: `${result.stdout}\n${result.stderr}`,
+        extends: true,
+        test: {
+          name,
+          env: {
+            GIT_DIR: join(fixture, ".git"),
+            GRAPHQL_SCHEMA_BASE_REF: name,
+            GRAPHQL_SCHEMA_SKIP_BASE_COMPATIBILITY: String(approved),
+          },
+          setupFiles: name === "drift" ? [setup] : [],
+        },
       };
-    };
-    setBase(graphqlSchemaSdl);
-    expect(run(false).status).toBe(0);
-    setBase(
-      graphqlSchemaSdl.replace(
-        "type Query {",
-        "type Query {\n  removedBeforeReview: String",
-      ),
-    );
-    const breaking = run(false);
-    expect(breaking.status).toBe(1);
-    expect(breaking.output).toContain("removedBeforeReview");
-    setBase(
-      graphqlSchemaSdl.replace("pageSize: Int = 20", "pageSize: Int = 19"),
-    );
-    const dangerous = run(false);
-    expect(dangerous.status).toBe(1);
-    expect(dangerous.output).toContain("pageSize");
-    expect(run(true).status).toBe(0);
-
-    const setup = join(fixture, "current-schema-drift.ts");
-    writeFileSync(
-      setup,
-      `vi.mock("@/lib/graphql/resources", () => ({ graphqlSchemaSdl: "type Query { intentionalDrift: String }" }));\n`,
-    );
+    });
     const config = join(fixture, "vitest.config.mts");
     writeFileSync(
       config,
-      `import base from ${JSON.stringify(join(root, "vitest.config.ts"))};\nexport default { ...base, test: { ...base.test, setupFiles: [${JSON.stringify(setup)}] } };\n`,
+      `import base from ${JSON.stringify(join(root, "vitest.config.ts"))};\nexport default { ...base, test: { ...base.test, include: [${JSON.stringify(testPath)}], projects: ${JSON.stringify(projects)} } };\n`,
     );
-    const drift = run(true, config);
-    expect(drift.status).toBe(1);
-    expect(drift.output).toContain("graphql.schema-evolution");
-    expect(drift.output).toContain("intentionalDrift");
+    const reportPath = join(fixture, "results.json");
+    // One native invocation keeps each environment and mock isolated.
+    const result = spawnSync(
+      process.execPath,
+      [
+        cli,
+        "run",
+        testPath,
+        "--config",
+        config,
+        "--reporter=default",
+        "--reporter=json",
+        "--outputFile",
+        reportPath,
+      ],
+      { cwd: root, env: process.env, encoding: "utf8", timeout: 20_000 },
+    );
+    if (result.error) throw result.error;
+    expect(result.status, `${result.stdout}\n${result.stderr}`).toBe(1);
+    const report = JSON.parse(
+      readFileSync(reportPath, "utf8"),
+    ) as JsonTestResults;
+    expect(report.testResults).toHaveLength(projects.length);
+    expect(
+      report.testResults.filter((file) => file.status === "passed"),
+    ).toHaveLength(2);
+    const failures = report.testResults.flatMap((file) =>
+      file.assertionResults.filter(
+        (assertion) => assertion.status === "failed",
+      ),
+    );
+    expect(failures.map((assertion) => assertion.title).sort()).toEqual([
+      "does not break the configured base schema",
+      "does not break the configured base schema",
+      "graphql.schema-evolution",
+    ]);
+    const messages = failures.map((assertion) =>
+      (assertion.failureMessages ?? []).join("\n"),
+    );
+    for (const expected of ["removedBeforeReview", "pageSize"])
+      expect(messages).toEqual(
+        expect.arrayContaining([expect.stringContaining(expected)]),
+      );
+    expect(`${result.stdout}\n${result.stderr}`).toContain("intentionalDrift");
   } finally {
     rmSync(fixture, { recursive: true, force: true });
   }
