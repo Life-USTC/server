@@ -23,6 +23,6 @@ runs:
     - name: Install dependencies
       shell: bash
       run: bun install --frozen-lockfile --network-concurrency=16
-    - name: Verify Worker runtime
+    - name: Prepare Worker runtime
       shell: bash
-      run: bunx --no-install workerd --version
+      run: npm rebuild workerd --foreground-scripts
