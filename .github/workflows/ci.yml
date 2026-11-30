@@ -127,7 +127,7 @@ jobs:
           POSTGRES_DB: life_ustc_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_INITDB_ARGS: --set=max_connections=500
+          POSTGRES_INITDB_ARGS: --set=max_connections=500 --set=max_locks_per_transaction=256
         ports: [5432:5432]
         options: >-
           --tmpfs /var/lib/postgresql/data:rw,size=4g
@@ -136,6 +136,8 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
+      # Each isolated runtime owns esbuild; bound its nested Go parallelism.
+      GOMAXPROCS: "2"
       AUTH_SECRET: e2e-dev-secret-not-for-production
       WEBHOOK_SECRET: e2e-ci-secret
       WEBHOOK_LOGIN_ENABLED: "true"
