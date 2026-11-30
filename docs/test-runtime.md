@@ -44,8 +44,8 @@ Runner settings live in the [integration config](../vitest.integration.config.ts
 [Worker HTTP config](../playwright.api.config.ts), and
 [browser config](../playwright.config.ts).
 
-The [CI workflow](../.github/workflows/ci.yml) names jobs `Check / …`, `Build / …`
-and `Test / …`; the required aggregate check remains `CI`.
+The [CI workflow](../.github/workflows/ci.yml) names jobs `Check / …` and `Test / …`;
+the required aggregate check remains `CI`.
 
 | Contract suite | Boundary                                                                                      | Shards |
 | -------------- | --------------------------------------------------------------------------------------------- | ------ |
@@ -53,10 +53,13 @@ and `Test / …`; the required aggregate check remains `CI`.
 | HTTP           | Playwright requests to the real Worker: HTTP routes, authentication and responses; no browser | 2      |
 | Browser        | Playwright UI interactions in desktop Chromium and mobile Chrome emulation                    | 4      |
 
-Playwright uses native `--shard` with `--fully-parallel` and 32 workers; Vitest
+Playwright uses native `--shard` with `--fully-parallel` and 16 workers; Vitest
 shards files with four workers. Adjust shard counts in the workflow as the suite
 grows. Per-case database/Worker isolation is unchanged.
 Playwright installs Chromium; the runner image supplies its system libraries.
+HTTP and Browser jobs build locally after restoring dependencies, so all shards
+can start independently. CI uploads only failed-job diagnostics from local scratch;
+the checkout remains on BeeGFS.
 
 GitHub manages PostgreSQL service startup, health checks and cleanup. Each job
 uses a private `postgres:16` service with 4 GiB memory-backed data, 500 connections
