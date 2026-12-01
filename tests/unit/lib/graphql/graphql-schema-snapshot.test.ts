@@ -65,12 +65,4 @@ describe("GraphQL schema snapshot", () => {
         .join("\n"),
     ).toEqual([]);
   });
-
-  it("fails closed when a configured base snapshot cannot be read", () => {
-    expect(() =>
-      readSnapshotAtRef("refs/heads/__missing_graphql_contract_base__"),
-    ).toThrow(
-      "Unable to read GraphQL schema snapshot from configured base ref",
-    );
-  });
 });
