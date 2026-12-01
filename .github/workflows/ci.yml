@@ -50,8 +50,6 @@ jobs:
         run: bun run app:prepare
       - name: Check formatting and lint
         run: bunx biome check
-      - name: Validate feature specifications
-        run: bun run specs:check
       - name: Check Svelte components
         run: bunx svelte-check --tsconfig ./tsconfig.json
       - name: Check TypeScript

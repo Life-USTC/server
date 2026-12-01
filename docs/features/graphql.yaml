@@ -219,15 +219,6 @@ requirements:
     governance, upload byte transfer, GraphQL subscriptions, and introspection are excluded.
   rationale: Registered operations are current discoverability and call-construction conveniences, not
     a promise to preserve retired operations.
-  acceptance:
-    given: The executable schema and compiled registered-operation definitions.
-    when: Every Query, Mutation, Workspace and Account field is compared with the registry.
-    then:
-    - All supported fields have a registered operation and excluded protocol/governance/byte-transfer/subscription
-      capabilities remain absent.
-    test:
-      file: tests/unit/lib/graphql/graphql-operations.test.ts
-      name: graphql.registered-operation-coverage
 - id: graphql.upload-workflow-boundary
   category: privacy
   rule: GraphQL and registered MCP upload operations exchange metadata and an authenticated on-site PUT

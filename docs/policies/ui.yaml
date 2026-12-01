@@ -638,17 +638,6 @@ requirements:
   rationale: This requirement owns the declaration format. Actual visibility, priority, disambiguation and compact
     projection behavior remain independently required by the six browser view-family owners, view-specific
     feature rules and MCP output requirements. JSON object key order is not a presentation contract.
-  acceptance:
-    given: All repository feature presentation declarations and the production specification schema validator.
-    when: The validator loads every declaration and checks malformed field arrays, missing kinds or view groups,
-      duplicate priority assignments and interaction declarations incorrectly containing field views.
-    then:
-    - Every declaration has an explicit kind; every field view has nonempty primary and explicit secondary/tertiary property arrays.
-    - Invalid field paths, duplicate assignments, missing groups and mismatched kinds fail validation.
-    - The production specification check consumes these declarations without treating shape validity as rendered UI or native-tool evidence.
-    test:
-      file: tests/unit/specifications/presentation-fields.test.ts
-      name: ui.model-property-priority-1
 - id: ui.model-property-priority-catalog-views
   category: presentation
   topic: model-property-priority

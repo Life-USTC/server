@@ -8,7 +8,8 @@ route smoke coverage, not business coverage. Do not retain one-off migration
 replays or diagnostic event instrumentation as permanent suites. Retain a
 regression only while its current invariant has a distinct failure mode that is
 not covered more cheaply at another boundary. Use native lint and type checks
-for source constraints; tests assert behavior, not source text or checker output.
+for source constraints. Tests assert application behavior, not source text,
+documentation inventories, registry parity or checker output.
 
 | Boundary                          | Entry point                                                              | What it exercises                                                       |
 | --------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |

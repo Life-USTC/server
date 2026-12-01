@@ -37,13 +37,10 @@
     "e2e:test": "playwright test",
     "rest:test": "playwright test --config playwright.api.config.ts",
     "hooks:install": "git config core.hooksPath .githooks",
-    "check": "bun run app:prepare && bunx biome check && bun run specs:check && bunx svelte-check --tsconfig ./tsconfig.json && bunx tsc --noEmit -p tsconfig.typecheck.json && bunx tsc --noEmit -p tsconfig.typecheck.tests.json && bunx vitest run && bun run openapi:check",
+    "check": "bun run app:prepare && bunx biome check && bunx svelte-check --tsconfig ./tsconfig.json && bunx tsc --noEmit -p tsconfig.typecheck.json && bunx tsc --noEmit -p tsconfig.typecheck.tests.json && bunx vitest run && bun run openapi:check",
     "openapi:generate": "bun run scripts/openapi/generate.ts",
     "openapi:check": "bun run scripts/openapi/generate.ts --check",
-    "release": "semantic-release",
-    "specs:check": "bun run scripts/specifications/cli.ts check",
-    "specs:list": "bun run scripts/specifications/cli.ts list",
-    "specs:show": "bun run scripts/specifications/cli.ts show"
+    "release": "semantic-release"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.18",
@@ -112,7 +109,6 @@
     "@types/node": "^26.5.1",
     "@types/pg": "8.23.1",
     "@vitest/coverage-v8": "5.1.1",
-    "ajv": "^8.20.0",
     "devalue": "6.0.3",
     "miniflare": "5.20261012.1-beta",
     "pg": "8.23.1",

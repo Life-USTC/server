@@ -537,14 +537,6 @@ requirements:
   rule: The Section list ids and jwIds filters accept at most 100 identifiers on every transport.
   rationale: One ceiling for all transports keeps the generated IN list bounded; left unbounded, the MCP
     tool accepted roughly 8,000 identifiers inside its 64 KiB body.
-  acceptance:
-    given: The registered MCP catalog_section_search input schema and the GraphQL SectionFilter bound.
-    when: Both declared bounds are read.
-    then:
-    - The MCP tool publishes the same maximum item count the GraphQL filter enforces.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: section.catalog-id-list-bound
 - id: section.exam-empty-scope
   category: presentation
   rule: An empty exams section states that exam arrangements are not available and does not deny existing class meetings.
