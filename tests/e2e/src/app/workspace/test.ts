@@ -86,13 +86,19 @@ test.describe("仪表盘", () => {
 
         const overdueTitle = page
           .getByText(homeworkStates[0].title, { exact: true })
+          .filter({ visible: true })
           .first();
         await expect(overdueTitle).toBeVisible();
-        const overdueTitleBox = await overdueTitle.boundingBox();
-        expect(overdueTitleBox?.width ?? 0).toBeGreaterThan(80);
-        expect(
-          overdueTitleBox?.height ?? Number.POSITIVE_INFINITY,
-        ).toBeLessThan(48);
+        await expect
+          .poll(async () => (await overdueTitle.boundingBox())?.width ?? 0)
+          .toBeGreaterThan(80);
+        await expect
+          .poll(
+            async () =>
+              (await overdueTitle.boundingBox())?.height ??
+              Number.POSITIVE_INFINITY,
+          )
+          .toBeLessThan(48);
         await expect(
           page.locator('a[href^="/api/catalog/links/resolve?slug="]'),
         ).toHaveCount(DEV_SEED.catalogLinks.overviewLimit);
