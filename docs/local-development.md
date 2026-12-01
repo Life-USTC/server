@@ -32,11 +32,19 @@ bun run app:prepare
 DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bunx prisma migrate deploy
 psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction \
   --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
+# Freeze an empty template before integration or Worker tests connect.
+export TEST_DATABASE_TEMPLATE=life_ustc_test_template
+psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+  --command='CREATE DATABASE life_ustc_test_template TEMPLATE template0'
+pg_dump --dbname="$FUNCTION_OWNER_DATABASE_URL" --schema-only | \
+  psql "${FUNCTION_OWNER_DATABASE_URL%/*}/life_ustc_test_template" \
+    -X --quiet --set=ON_ERROR_STOP=1 --single-transaction
 
 # Include every role contract in a complete local integration run.
 export RLS_TEST_ENABLED=true AUTH_ROLE_TEST_ENABLED=true
 export FUNCTION_OWNER_ROLE_TEST_ENABLED=true MAINTENANCE_ROLE_TEST_ENABLED=true
 bunx vitest run --config vitest.integration.config.ts
+bun test ./tests/bun --timeout 60000
 
 # Native filters, projects and worker counts pass directly to Playwright.
 bun run build && bun run build:test-worker

@@ -7,10 +7,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Get the current account profile.
- * @response meResponseSchema
- * @response 401:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @oauthScope account.profile:read
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

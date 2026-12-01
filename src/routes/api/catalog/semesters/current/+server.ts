@@ -4,8 +4,6 @@ import { observedApiRoute } from "@/lib/log/api-observability";
 
 /**
  * Get current semester.
- * @response semesterSchema
- * @response 404:openApiErrorSchema
  */
 export const GET = svelteRequestHandler(
   observedApiRoute((_request) => getCurrentSemesterRoute()),

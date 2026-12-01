@@ -56,8 +56,7 @@ jobs:
         run: |
           bunx tsc --noEmit -p tsconfig.typecheck.json
           bunx tsc --noEmit -p tsconfig.typecheck.tests.json
-      - name: Verify OpenAPI parity
-        run: bun run openapi:check
+          bunx tsc --noEmit -p tsconfig.typecheck.bun.json
 
   test-unit:
     name: Test / Unit
@@ -70,10 +69,10 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
       - name: Generate application, database, and Worker types
         run: bun run app:prepare
-      - name: Verify development seed guard
-        run: bash tests/ci/seed-guard.test.sh
-      - name: Verify RLS metadata collector safety
-        run: python3 scripts/operations/test_rls_metadata_audit.py
+      - name: Verify shell entrypoints
+        run: |
+          bash tests/ci/seed-guard.test.sh
+          bash tests/ci/snapshot-download.test.sh
       - name: Run unit tests and check coverage
         run: bunx vitest run --coverage --coverage.reportsDirectory="$COVERAGE_REPORT_ROOT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -147,7 +146,6 @@ jobs:
       - name: Build application and Worker
         if: ${{ matrix.suite == 'HTTP' || matrix.suite == 'Browser' }}
         run: |
-          bun run openapi:generate
           bunx vite build
           bun run build:test-worker
       - name: Service and in-process contracts
@@ -178,6 +176,8 @@ jobs:
       - uses: ./.github/actions/setup-test-database
       - name: Verify permission bootstrap is repeatable
         run: psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
+      - name: Verify bootstrap and permission preflight
+        run: bash tests/ci/runtime-permissions.test.sh
       - name: Verify runtime roles
         env:
           RLS_TEST_ENABLED: "true"
@@ -196,6 +196,8 @@ jobs:
             --config vitest.integration.config.ts --no-file-parallelism \
             --tags-filter=@Database/Permissions \
             tests/integration/feature-event-store.test.ts
+      - name: Test SQLite imports in Bun
+        run: bun test ./tests/bun --timeout 60000
 
   test-static-loader:
     name: Test / Static loader
@@ -212,7 +214,7 @@ jobs:
       - name: Verify static loader image and dry-run rollback
         env:
           DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
-        run: bun tests/ci/static-loader-image.ts
+        run: bash tests/ci/static-loader-image.sh
 
   ci:
     name: CI

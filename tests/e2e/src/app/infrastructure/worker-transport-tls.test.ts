@@ -1,43 +1,22 @@
-import { execFile } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:https";
 import type { Socket } from "node:net";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { promisify } from "node:util";
 import { expect, test } from "@playwright/test";
 import { withWorkerTransport } from "../../../utils/worker-transport";
 
 test("non-owned HTTPS tunnels preserve TLS verification, Host and secure cookies", {
   tag: "@Infrastructure/Runtime",
 }, async ({ browser }) => {
-  const directory = await mkdtemp(join(tmpdir(), "life-transport-tls-"));
   const sockets = new Set<Socket>();
   const hosts: string[] = [];
   const cookies: string[] = [];
-  const key = join(directory, "key.pem"),
-    cert = join(directory, "cert.pem");
   let server: ReturnType<typeof createServer> | undefined;
   try {
-    await promisify(execFile)("openssl", [
-      "req",
-      "-x509",
-      "-newkey",
-      "rsa:2048",
-      "-nodes",
-      "-keyout",
-      key,
-      "-out",
-      cert,
-      "-days",
-      "1",
-      "-subj",
-      "/CN=127.0.0.1",
-      "-addext",
-      "subjectAltName=IP:127.0.0.1",
-    ]);
     server = createServer(
-      { key: await readFile(key), cert: await readFile(cert) },
+      {
+        key: await readFile("tests/fixtures/tls/key.pem"),
+        cert: await readFile("tests/fixtures/tls/cert.pem"),
+      },
       (request, response) => {
         hosts.push(request.headers.host ?? "");
         cookies.push(request.headers.cookie ?? "");
@@ -140,6 +119,5 @@ test("non-owned HTTPS tunnels preserve TLS verification, Host and secure cookies
           ]
         : []),
     ]);
-    await rm(directory, { recursive: true, force: true });
   }
 });

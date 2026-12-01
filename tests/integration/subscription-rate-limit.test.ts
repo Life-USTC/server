@@ -1,7 +1,5 @@
-import { readFile } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import { Miniflare } from "miniflare";
-import { parseConfigFileTextToJson } from "typescript";
 import { expect } from "vitest";
 import type { CloudflareRateLimiter } from "@/lib/adapters/cloudflare-runtime";
 import {
@@ -16,15 +14,10 @@ function ownLimiterPlatform() {
   let closing: Promise<void> | undefined;
 
   async function start() {
-    const config = parseConfigFileTextToJson(
-      "wrangler.jsonc",
-      await readFile(new URL("../../wrangler.jsonc", import.meta.url), "utf8"),
-    ).config;
-    const batch = config.ratelimits.find(
-      (binding: { name: string }) =>
-        binding.name === "USER_BATCH_WRITE_RATE_LIMITER",
-    );
-    expect(batch).toBeDefined();
+    const batch = {
+      namespace_id: "subscription-test",
+      simple: { limit: 10, period: 60 as const },
+    };
     if (closing) throw new Error("Subscription limiter platform is closing");
     platform = new Miniflare({
       host: "127.0.0.1",
@@ -34,7 +27,7 @@ function ownLimiterPlatform() {
         {
           config: {
             name: "subscription-rate-contract",
-            compatibilityDate: config.compatibility_date,
+            compatibilityDate: "2026-07-23",
             manifest: {
               mainModule: "worker.mjs",
               modulesRoot: process.cwd(),

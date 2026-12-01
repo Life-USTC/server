@@ -4,11 +4,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Get complete teacher section history, including retired offerings.
- * @pathParams resourceIdPathParamsSchema
- * @params catalogSectionHistoryQuerySchema
- * @response paginatedSectionHistoryResponseSchema
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = ({ request, params }) =>
   observedApiRoute(() =>

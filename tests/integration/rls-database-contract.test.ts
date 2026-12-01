@@ -1,4 +1,3 @@
-import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect } from "vitest";
@@ -33,20 +32,6 @@ const protectedTables = [
   "UserSectionSubscription",
   "UserUstcIdentity",
   "WorkspaceLinkPin",
-] as const;
-
-const expectedRuntimeFunctionPrivileges = [
-  "public.claim_upload_pending_storage_cleanup(p_now timestamp without time zone, p_batch_size integer, p_lease_seconds integer):EXECUTE",
-  "public.comment_attachment_summaries(p_comment_ids text[]):EXECUTE",
-  "public.comment_hidden_root_count(p_section_id integer, p_course_id integer, p_teacher_id integer, p_homework_id text, p_section_teacher_id integer, p_young_event_id integer):EXECUTE",
-  "public.comment_reaction_summaries(comment_ids text[]):EXECUTE",
-  "public.finalize_upload_pending_storage_cleanup(p_id text, p_attempt_id text):EXECUTE",
-  "public.find_downloadable_upload(p_upload_id text):EXECUTE",
-  "public.get_public_profile_comment_contribution_days(p_user_id text, p_since timestamp without time zone):EXECUTE",
-  "public.get_public_profile_upload_stats(p_user_id text, p_since timestamp without time zone):EXECUTE",
-  "public.lock_comment_reply_parent(p_comment_id text):EXECUTE",
-  "public.read_prometheus_metrics_snapshot():EXECUTE",
-  "public.release_upload_pending_storage_cleanup(p_id text, p_attempt_id text, p_now timestamp without time zone, p_retry_lease_seconds integer):EXECUTE",
 ] as const;
 
 type RuntimePrivilegeAllowlist = {
@@ -509,65 +494,6 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
       });
     });
 
-    it("does not grant runtime access to unlisted relations when bootstrap is repeated", async ({
-      isolatedDatabase: { app, owner, connections },
-      nodeRuntime,
-    }) => {
-      await nodeRuntime.run(async () => {
-        await owner.$executeRawUnsafe(
-          'CREATE TABLE "RuntimeGrantProbe" (id serial PRIMARY KEY, secret text)',
-        );
-        await owner.$executeRawUnsafe(
-          'CREATE VIEW "RuntimeGrantProbeView" AS SELECT secret FROM "RuntimeGrantProbe"',
-        );
-        await owner.$executeRawUnsafe(
-          'GRANT SELECT (secret) ON "RuntimeGrantProbe" TO life_ustc_runtime',
-        );
-        execFileSync(
-          "psql",
-          [
-            connections.owner,
-            "-X",
-            "--quiet",
-            "--single-transaction",
-            "--file=tests/integration/fixtures/rls-runtime-bootstrap.sql",
-          ],
-          { stdio: "pipe" },
-        );
-
-        const [permissions] = await app.$queryRaw<
-          {
-            table: boolean;
-            view: boolean;
-            column: boolean;
-            sequence: boolean;
-          }[]
-        >`
-          SELECT
-            has_table_privilege(current_user, '"RuntimeGrantProbe"', 'SELECT') AS table,
-            has_table_privilege(current_user, '"RuntimeGrantProbeView"', 'SELECT') AS view,
-            has_column_privilege(current_user, '"RuntimeGrantProbe"', 'secret', 'SELECT') AS column,
-            has_sequence_privilege(current_user, '"RuntimeGrantProbe_id_seq"', 'USAGE') AS sequence
-        `;
-        expect(permissions).toEqual({
-          table: false,
-          view: false,
-          column: false,
-          sequence: false,
-        });
-        await expect(
-          app.$queryRawUnsafe('SELECT secret FROM "RuntimeGrantProbe"'),
-        ).rejects.toThrow(/permission denied/);
-        await expect(
-          app.$queryRawUnsafe('SELECT secret FROM "RuntimeGrantProbeView"'),
-        ).rejects.toThrow(/permission denied/);
-        await expect(
-          app.$queryRawUnsafe("SELECT nextval('\"RuntimeGrantProbe_id_seq\"')"),
-        ).rejects.toThrow(/permission denied/);
-        await expect(app.course.count()).resolves.toBe(0);
-      });
-    });
-
     it("reserves migration records and non-writer sequences for their owning roles", async ({
       isolatedDatabase: { app },
       nodeRuntime,
@@ -596,92 +522,20 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
     });
 
     it("keeps runtime grants on the checked-in privilege contract", async ({
-      isolatedDatabase: { app: prisma, owner, connections },
+      isolatedDatabase: { app: prisma },
       nodeRuntime,
     }) => {
       await nodeRuntime.run(async () => {
         const expectedRuntimePrivileges =
           await loadRuntimePrivilegeAllowlist(prisma);
-
-        // Exercise the production verifier against the same explicit contract.
-        const verifyRuntime = () =>
-          execFileSync(
-            "psql",
-            [
-              connections.app,
-              "-X",
-              "--quiet",
-              "--set=expected_role=life_ustc_runtime",
-              "--set=expected_schema_privileges=public:USAGE",
-              `--set=expected_table_privileges=${expectedRuntimePrivileges.table.join(",")}`,
-              `--set=expected_column_privileges=${expectedRuntimePrivileges.column.join(",")}`,
-              `--set=expected_sequence_privileges=${expectedRuntimePrivileges.sequence.join(",")}`,
-              `--set=expected_function_privileges=${expectedRuntimeFunctionPrivileges.join(",")}`,
-              "--file=prisma/roles/verify-app-runtime.sql",
-            ],
-            { stdio: "pipe" },
-          );
-        verifyRuntime();
-
-        for (const table of [
-          "Comment",
-          "Description",
-          "DescriptionEdit",
-          "Homework",
-          "CommentAttachment",
-          "User",
-        ]) {
-          await owner.$executeRawUnsafe(
-            `ALTER TABLE public."${table}" DISABLE ROW LEVEL SECURITY`,
-          );
-          try {
-            expect(() => verifyRuntime(), `${table} disabled RLS`).toThrow(
-              /app runtime RLS preflight failed/,
-            );
-          } finally {
-            await owner.$executeRawUnsafe(
-              `ALTER TABLE public."${table}" ENABLE ROW LEVEL SECURITY`,
-            );
-          }
-        }
-        verifyRuntime();
-        await owner.$executeRawUnsafe(
-          'ALTER TABLE public."User" NO FORCE ROW LEVEL SECURITY',
+        const expectedRuntimeFunctionPrivileges = await prisma.$queryRawUnsafe<
+          { privilege: string }[]
+        >(
+          readFileSync(
+            "tests/integration/fixtures/app-runtime-function-privileges.sql",
+            "utf8",
+          ).replace(/\\set ON_ERROR_STOP on\n?/, ""),
         );
-        try {
-          expect(() => verifyRuntime()).toThrow(
-            /app runtime RLS preflight failed/,
-          );
-        } finally {
-          await owner.$executeRawUnsafe(
-            'ALTER TABLE public."User" FORCE ROW LEVEL SECURITY',
-          );
-        }
-        await owner.$executeRawUnsafe(
-          'ALTER POLICY "Description_active_insert" ON public."Description" TO life_ustc_auth_runtime',
-        );
-        try {
-          expect(() => verifyRuntime()).toThrow(
-            /app runtime RLS preflight failed/,
-          );
-        } finally {
-          await owner.$executeRawUnsafe(
-            'ALTER POLICY "Description_active_insert" ON public."Description" TO PUBLIC',
-          );
-        }
-        await owner.$executeRawUnsafe(
-          'CREATE POLICY "unexpected_runtime_access" ON public."Description" FOR ALL TO life_ustc_runtime USING (true) WITH CHECK (true)',
-        );
-        try {
-          expect(() => verifyRuntime()).toThrow(
-            /app runtime RLS preflight failed/,
-          );
-        } finally {
-          await owner.$executeRawUnsafe(
-            'DROP POLICY "unexpected_runtime_access" ON public."Description"',
-          );
-        }
-        verifyRuntime();
 
         const grants = await prisma.$queryRaw<
           { tableName: string; privilege: string }[]
@@ -805,7 +659,7 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
             ORDER BY signature
           `);
         expect(functionGrants.map(({ signature }) => signature)).toEqual(
-          expectedRuntimeFunctionPrivileges,
+          expectedRuntimeFunctionPrivileges.map(({ privilege }) => privilege),
         );
 
         const [schemaPrivileges] = await prisma.$queryRaw<

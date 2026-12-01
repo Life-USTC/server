@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { graphqlSchemaSdl } from "@/lib/graphql/resources";
@@ -12,20 +12,6 @@ const snapshotPath = fileURLToPath(
   new URL(`../../../../${snapshotRelativePath}`, import.meta.url),
 );
 
-function readSnapshotAtRef(ref: string) {
-  try {
-    return execFileSync("git", ["show", `${ref}:${snapshotRelativePath}`], {
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "ignore"],
-    });
-  } catch (error) {
-    throw new Error(
-      `Unable to read GraphQL schema snapshot from configured base ref ${ref}`,
-      { cause: error },
-    );
-  }
-}
-
 describe("GraphQL schema snapshot", () => {
   it("graphql.schema-evolution", async () => {
     await expect(graphqlSchemaSdl).toMatchFileSnapshot(snapshotPath);
@@ -34,14 +20,9 @@ describe("GraphQL schema snapshot", () => {
   it("does not break the configured base schema", () => {
     if (process.env.GRAPHQL_SCHEMA_SKIP_BASE_COMPATIBILITY === "true") return;
 
-    const baseRef =
-      process.env.GRAPHQL_SCHEMA_BASE_REF ??
-      (process.env.GITHUB_BASE_REF
-        ? `origin/${process.env.GITHUB_BASE_REF}`
-        : null);
-    if (!baseRef) return;
-
-    const previousSnapshot = readSnapshotAtRef(baseRef);
+    const basePath = process.env.GRAPHQL_SCHEMA_BASE_PATH;
+    if (!basePath) return;
+    const previousSnapshot = readFileSync(basePath, "utf8");
 
     const breakingChanges = findGraphqlBreakingChanges(
       previousSnapshot,

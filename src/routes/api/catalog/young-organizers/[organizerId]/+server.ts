@@ -5,10 +5,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Fetch one normalized Young organizer and its event groups.
- * @pathParams youngOrganizerIdPathParamsSchema
- * @response youngOrganizerSummarySchema
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = ({ request, params, locals }) =>
   locals.demo

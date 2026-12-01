@@ -109,8 +109,12 @@ context and its associated requests close before the proxy, then the
 Worker/database owner. Proxy disposal joins listener startup
 and **both source and target socket close events**; late handshakes cannot allocate
 a target after teardown. Native cases cover HTTP/non-owned HTTPS, cookie boundaries,
-redirects, resets, cancellation and partial startup. HTTPS controls generate a
-disposable certificate with OpenSSL and verify default certificate rejection.
+redirects, resets, cancellation and partial startup. HTTPS controls use a fixed self-signed test certificate and verify default
+certificate rejection.
+
+SQLite behavior tests run directly with `bun test ./tests/bun`. Database fixtures
+clone the schema-only template prepared once before the test run. The workflow
+uses native `pg_dump`/`psql`; TypeScript fixtures do not launch CLI processes.
 
 ## Runtime role preflight
 

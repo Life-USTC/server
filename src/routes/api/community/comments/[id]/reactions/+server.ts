@@ -5,16 +5,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Add one reaction to a comment.
- * @pathParams resourceIdPathParamsSchema
- * @body commentReactionRequestSchema
- * @response 200:successResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 403:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 503:openApiErrorSchema
- * @oauthScope community.comment:write
  */
 export const POST: RequestHandler = ({ request, params }) =>
   observedApiRoute(() => postCommentReactionRoute(request, { id: params.id }))(
@@ -23,15 +13,6 @@ export const POST: RequestHandler = ({ request, params }) =>
 
 /**
  * Remove one reaction from a comment.
- * @pathParams resourceIdPathParamsSchema
- * @params commentReactionRequestSchema
- * @response 200:successResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 403:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 503:openApiErrorSchema
- * @oauthScope community.comment:write
  */
 export const DELETE: RequestHandler = ({ request, params }) =>
   observedApiRoute(() =>
