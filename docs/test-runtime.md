@@ -38,8 +38,6 @@ are one example.
 
 ## Runner configuration and retries
 
-[Test tags](../tests/ci/test-tags.ts) identify the operation under test; the
-[tag checker](../tests/ci/check-test-tags.ts) requires one registered tag per case.
 Runner settings live in the [integration config](../vitest.integration.config.ts),
 [Worker HTTP config](../playwright.api.config.ts), and
 [browser config](../playwright.config.ts).

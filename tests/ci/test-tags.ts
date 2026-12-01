@@ -1,6 +1,5 @@
 // Tags identify the operation under test, not setup or observation calls.
-// Shell/navigation uses @Site/Web. check-test-tags.ts requires one legal tag per
-// integration/Worker/browser case. CI sharding is declared in the workflow.
+// Vitest registers these tags for native --tags-filter selection.
 export const testTags = [
   "Account",
   "Admin",

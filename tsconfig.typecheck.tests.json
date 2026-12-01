@@ -13,7 +13,6 @@
     "vitest.base.ts",
     "vitest.config.ts",
     "vitest.integration.config.ts",
-    "tests/ci/check-test-tags.ts",
     "tests/ci/static-loader-image.ts",
     "tests/ci/fixtures/e2e-storage-worker.ts",
     "tests/ci/fixtures/isolated-worker-timeout.config.ts",

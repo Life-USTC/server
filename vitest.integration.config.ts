@@ -16,7 +16,6 @@ export default defineConfig({
     exclude: ["tests/integration/rest/**"],
     tags: testTags,
     // Keep per-job resource use bounded; test fixtures own mutable state.
-    fileParallelism: true,
     maxWorkers: 4,
     allowOnly: false,
   },
