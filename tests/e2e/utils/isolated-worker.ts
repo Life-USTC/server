@@ -188,9 +188,7 @@ export const test = base.extend<
         if (starting) throw new Error("Private Worker was started twice");
         starting = (async () => {
           abort.signal.throwIfAborted();
-          const entrypoint = resolve(
-            ".svelte-kit/test-worker/e2e-storage-worker.js",
-          );
+          const entrypoint = resolve(".svelte-kit/test-worker/entry.mjs");
           await access(entrypoint).catch((cause) => {
             throw new Error(
               "Prebuilt test Worker is unavailable. Run bun run build:test-worker after bun run build.",
