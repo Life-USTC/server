@@ -1,5 +1,6 @@
+import { once } from "node:events";
 import { MockAgent, setGlobalDispatcher } from "undici";
-import { createTestHarness } from "wrangler";
+import { unstable_startWorker } from "wrangler";
 
 let server;
 let network;
@@ -45,25 +46,36 @@ function mockNetwork(outboundJson, rejectOrigins) {
   }
 }
 async function start(options, outboundJson, rejectOrigins = []) {
-  server = createTestHarness(options);
-  const { url } = await server.listen();
-  const origin = `http://localhost:${url.port}`;
-  await server.update({
+  server = await unstable_startWorker({
     ...options,
-    workers: options.workers.map((worker) => ({
-      ...worker,
-      vars: { ...worker.vars, APP_PUBLIC_ORIGIN: origin },
-    })),
+    dev: {
+      ...options.dev,
+      outboundService: (request) => globalThis.fetch(request.url, request),
+    },
   });
-  // Harness initialization may perform tool requests; mocks belong to app traffic.
+  // Listener readiness precedes runtime reload; wait for the SDK event as well.
+  const initialReload = once(server.raw, "reloadComplete");
+  await server.ready;
+  await initialReload;
+  const url = await server.url;
+  const origin = `http://localhost:${url.port}`;
+  const reloaded = once(server.raw, "reloadComplete");
+  const updated = await server.patchConfig({
+    bindings: {
+      ...options.bindings,
+      APP_PUBLIC_ORIGIN: { type: "plain_text", value: origin },
+    },
+  });
+  if (!updated) throw new Error("Private Worker origin update failed");
+  await reloaded;
+  // Runtime initialization may perform tool requests; mocks belong to app traffic.
   mockNetwork(outboundJson, rejectOrigins);
   return Number(url.port);
 }
-function stop(debug = false) {
+function stop() {
   stopping ??= (async () => {
     await starting?.catch(() => undefined);
-    if (debug) server?.debug();
-    await server?.close();
+    await server?.dispose();
     await network?.close();
   })();
   return stopping;
@@ -81,14 +93,14 @@ process.on("message", (message) => {
         console.error(error);
         if (process.connected)
           process.send?.({ type: "error", message: String(error) });
-        await stop(true);
+        await stop();
         process.exitCode = 1;
         if (process.connected) process.disconnect();
       },
     );
   }
   if (message.type === "stop") {
-    void stop(message.debug).finally(() => {
+    void stop().finally(() => {
       if (process.connected) process.disconnect();
     });
   }

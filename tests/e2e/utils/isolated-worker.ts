@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type APIRequestContext, test as base } from "@playwright/test";
 import { getCookies } from "better-auth/cookies";
-import type { TestHarnessOptions } from "wrangler";
+import type { unstable_startWorker } from "wrangler";
 import {
   type DatabaseTemplate,
   databaseConnectionsFromEnvironment,
@@ -38,11 +38,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string) {
     }),
   ]).finally(() => clearTimeout(timer));
 }
-async function stopWorker(
-  child: ChildProcess,
-  exited: Promise<void>,
-  debug = false,
-) {
+async function stopWorker(child: ChildProcess, exited: Promise<void>) {
   function stopProcessGroup() {
     if (!child.pid) return;
     try {
@@ -54,7 +50,7 @@ async function stopWorker(
   let sendError: unknown;
   if (child.exitCode === null && child.signalCode === null && child.connected) {
     try {
-      child.send({ type: "stop", debug });
+      child.send({ type: "stop" });
     } catch (error) {
       sendError = error;
       child.kill("SIGTERM");
@@ -218,6 +214,7 @@ export const test = base.extend<
             CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE:
               database.connections.maintenance,
             WRANGLER_SEND_METRICS: "false",
+            WRANGLER_LOG_PATH: testInfo.outputPath("wrangler.log"),
           });
           child = fork(
             resolve("tests/ci/fixtures/isolated-worker-process.mjs"),
@@ -302,14 +299,31 @@ export const test = base.extend<
           });
           void cancelled.catch(() => undefined);
           abort.signal.throwIfAborted();
-          const options: TestHarnessOptions = {
-            workers: [
-              {
-                configPath: resolve("wrangler.e2e.jsonc"),
-                prebuiltWorkerDir: resolve(".svelte-kit/test-worker"),
-                vars: workerBindings,
-              },
-            ],
+          const options: Parameters<typeof unstable_startWorker>[0] = {
+            config: resolve("wrangler.e2e.jsonc"),
+            entrypoint,
+            build: {
+              bundle: true,
+              moduleRules: [{ type: "ESModule", globs: ["**/*.js"] }],
+              findAdditionalModules: true,
+              moduleRoot: resolve(".svelte-kit/test-worker"),
+            },
+            envFiles: [],
+            bindings: Object.fromEntries(
+              Object.entries(workerBindings).map(([name, value]) => [
+                name,
+                { type: "plain_text" as const, value },
+              ]),
+            ),
+            dev: {
+              remote: false,
+              server: { hostname: "127.0.0.1", port: 0 },
+              inspector: { port: 0 },
+              persist: directory,
+              logLevel: "error",
+              watch: false,
+              generateTypes: false,
+            },
           };
           child.send({
             type: "start",
@@ -413,12 +427,7 @@ export const test = base.extend<
         // could reconnect to a database after fixture cleanup has begun.
         if (child && exited) {
           try {
-            await stopWorker(
-              child,
-              exited,
-              testInfo.status !== testInfo.expectedStatus ||
-                failures.length > 0,
-            );
+            await stopWorker(child, exited);
           } catch (error) {
             results.push({ status: "rejected", reason: error });
           }
