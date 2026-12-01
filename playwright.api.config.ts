@@ -1,4 +1,7 @@
+import { setDefaultResultOrder } from "node:dns";
 import { defineConfig } from "@playwright/test";
+
+setDefaultResultOrder("ipv4first");
 
 const reportRoot = process.env.E2E_REPORT_ROOT ?? "playwright-report";
 

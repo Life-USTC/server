@@ -1,4 +1,7 @@
+import { setDefaultResultOrder } from "node:dns";
 import { defineConfig, devices } from "@playwright/test";
+
+setDefaultResultOrder("ipv4first");
 
 const reportRoot = process.env.E2E_REPORT_ROOT ?? "playwright-report";
 
@@ -24,6 +27,9 @@ export default defineConfig({
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
   ],
   use: {
+    launchOptions: {
+      args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
+    },
     trace: "retain-on-failure",
     screenshot: { mode: "only-on-failure", fullPage: true },
   },
