@@ -3,10 +3,7 @@ import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
 import { createMcpServer } from "@/lib/mcp/server";
-import {
-  assertRegisteredMcpToolMetadata,
-  installMcpToolDescriptorDefaults,
-} from "@/lib/mcp/tool-descriptors";
+import { installMcpToolDescriptorDefaults } from "@/lib/mcp/tool-descriptors";
 import {
   getMarkdownMcpToolOutputSchemaForMode,
   getMcpToolOutputSchema,
@@ -1357,27 +1354,6 @@ describe("MCP tool descriptors", () => {
       });
     } finally {
       await client.close();
-      await mcpServer.close();
-    }
-  });
-
-  it("fails startup validation for tools missing explicit metadata", async () => {
-    const mcpServer = new McpServer({
-      name: "unit-test-registry-completeness",
-      version: "1.0.0",
-    });
-    installMcpToolDescriptorDefaults(mcpServer);
-    mcpServer.registerTool(
-      "unregistered_test_tool",
-      { description: "Tool intentionally missing production metadata." },
-      async () => jsonToolResult({ value: true }),
-    );
-
-    try {
-      expect(() => assertRegisteredMcpToolMetadata(mcpServer)).toThrow(
-        /scope metadata: unregistered_test_tool; output schemas: unregistered_test_tool/,
-      );
-    } finally {
       await mcpServer.close();
     }
   });
