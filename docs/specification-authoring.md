@@ -33,7 +33,7 @@ For a feature example, see [homework](features/homework.yaml):
   its `views` priority groups.
 - Use JSON-compatible YAML 1.2 with string dates, without aliases, anchors, tags
   or duplicate keys. The schemas/checker enforce supported shapes and references.
-- Source references identify exported operations in repository modules.
+- Source references document operation ownership; the checker does not inspect source code.
 - Optional `acceptance.test: {file, name}` points readers to a representative
   scenario. The checker validates document structure and business references;
   it does not resolve test titles or establish behavioral coverage. The

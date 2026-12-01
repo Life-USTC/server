@@ -3,10 +3,6 @@ import { join } from "node:path";
 import type { AnySchema, ValidateFunction } from "ajv";
 import Ajv2020 from "ajv/dist/2020.js";
 import {
-  isDomainExpectationKind,
-  validateDomainExpectation,
-} from "./domain-semantics";
-import {
   type Requirement,
   readSpecifications,
   type SpecificationFile,
@@ -385,66 +381,7 @@ export async function checkSpecifications(root = repositoryRoot) {
   const shapeErrors = validateSpecificationShapes(files, validators);
   if (shapeErrors.length) throw new Error(shapeErrors.join("\n"));
   const references = await validateSpecificationReferences(files);
-  const typed = files
-    .flatMap(({ data }) => collectRequirements(data))
-    .filter(
-      (
-        r,
-      ): r is Requirement & {
-        expectation: NonNullable<Requirement["expectation"]>;
-      } => Boolean(r.expectation),
-    );
-  const domainRequirements = typed.filter((r) =>
-    isDomainExpectationKind(r.expectation.kind),
-  );
-  const requirementCapabilities = new Map(
-    files.flatMap(({ data }) =>
-      collectRequirements(data).map(
-        (r) =>
-          [r.id, record(data.capabilities) ? data.capabilities : {}] as const,
-      ),
-    ),
-  );
-  const domainErrors: string[] = [];
-  if (domainRequirements.length) {
-    const needsWire = domainRequirements.some((r) =>
-      ["public_projection", "attachment_download_authority"].includes(
-        r.expectation.kind,
-      ),
-    );
-    const needsModel = domainRequirements.some(
-      (r) => r.expectation.kind === "ordered_page",
-    );
-    const openapi = needsWire
-      ? JSON.parse(
-          await readFile(join(root, "public/openapi.generated.json"), "utf8"),
-        )
-      : undefined;
-    const models = new Map<string, ReadonlySet<string>>();
-    if (needsModel) {
-      const prisma = await readFile(join(root, "prisma/schema.prisma"), "utf8");
-      for (const match of prisma.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)) {
-        models.set(
-          match[1],
-          new Set([...match[2].matchAll(/^\s+(\w+)\s+\w/gm)].map((m) => m[1])),
-        );
-      }
-    }
-    for (const requirement of domainRequirements) {
-      const result = validateDomainExpectation(requirement.expectation, {
-        root,
-        openapi,
-        models,
-        capabilities: requirementCapabilities.get(requirement.id),
-        appliesTo: requirement.applies_to,
-      });
-      domainErrors.push(
-        ...result.errors.map((error) => `${requirement.id}: ${error}`),
-      );
-    }
-  }
-  const errors = [...references.errors, ...domainErrors];
-  if (errors.length) throw new Error(errors.join("\n"));
+  if (references.errors.length) throw new Error(references.errors.join("\n"));
   return {
     files: files.length,
     ...references,

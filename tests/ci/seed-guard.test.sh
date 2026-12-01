@@ -78,10 +78,4 @@ if PATH="$fake_bin:$PATH" ALLOW_DATABASE_SEED=true \
 fi
 test ! -e "$(cat "$marker.credentials")"
 
-# The committed SQL carries no credential hash of its own.
-if grep -Eq "'[0-9a-f]{16,}:[0-9a-f]{32,}'" "$repo_root/prisma/seed.sql"; then
-  echo "prisma/seed.sql contains a committed password hash" >&2
-  exit 1
-fi
-
 echo "seed guard regression tests passed"

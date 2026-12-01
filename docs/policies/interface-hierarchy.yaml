@@ -131,27 +131,11 @@ requirements:
   category: consistency
   topic: transport-specific-exceptions
   rule: Public academic and campus resource pages use /catalog/*. Public landing, community, news, search, guides, usage, policy and API-documentation pages keep their explicit public routes; account sign-in, OAuth and error pages retain their protocol roles. The public page inventory records these exceptions.
-  acceptance:
-    given: The actual page route tree, public page inventory and academic/campus feature Web bindings.
-    when: Compare every catalog binding with a real route and check public exception and obsolete root inventories.
-    then:
-    - Academic and campus pages use /catalog; public utility and protocol pages retain their explicit roots, and obsolete unscoped catalog pages do not exist.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.transport-specific-exceptions-3
 - id: interface-hierarchy.transport-specific-exceptions-4
   category: consistency
   topic: transport-specific-exceptions
   rule: Personal campus-work pages use /workspace/*; account settings use /account/settings/* and governance
     pages use /admin/*. A capability without a Web binding does not create a corresponding page route.
-  acceptance:
-    given: The real page routes, workspace and settings navigation constants, governance inventory and feature Web bindings.
-    when: Resolve every workspace/settings link and every declared protected Web binding against the actual route tree.
-    then:
-    - Workspace, account-settings and governance routes retain their correct namespaces; Web uploads exist while API-only schedules do not create a page.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.transport-specific-exceptions-4
 - id: interface-hierarchy.transport-specific-exceptions-11
   category: consistency
   topic: transport-specific-exceptions

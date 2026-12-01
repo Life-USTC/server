@@ -7,8 +7,8 @@ input to an observable result or persisted side effect; page visits alone are
 route smoke coverage, not business coverage. Do not retain one-off migration
 replays or diagnostic event instrumentation as permanent suites. Retain a
 regression only while its current invariant has a distinct failure mode that is
-not covered more cheaply at another boundary. Source-structure guards are for
-lasting architectural rules, not mirrors of the current implementation.
+not covered more cheaply at another boundary. Use native lint and type checks
+for source constraints; tests assert behavior, not source text or checker output.
 
 | Boundary                          | Entry point                                                              | What it exercises                                                       |
 | --------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |

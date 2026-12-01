@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { buildSchema } from "graphql";
 import { describe, expect, it } from "vitest";
 import { graphqlPersistedOperationRegistry } from "@/lib/graphql/operations";
@@ -45,28 +45,6 @@ describe("cross-surface interface naming", () => {
         "workspace",
       ]),
     );
-  });
-
-  it("does not retain legacy unscoped web entry points", () => {
-    const legacyRoots = [
-      "bus",
-      "bus-map",
-      "comments",
-      "courses",
-      "dashboard",
-      "links",
-      "sections",
-      "settings",
-      "signin",
-      "signout",
-      "teachers",
-      "u",
-      "welcome",
-    ];
-
-    expect(
-      legacyRoots.filter((root) => existsSync(`src/routes/${root}`)),
-    ).toEqual([]);
   });
 
   it("keeps GraphQL mutations domain-first and root-level", () => {

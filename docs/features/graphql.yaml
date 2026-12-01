@@ -340,16 +340,6 @@ requirements:
   category: consistency
   rule: Resolvers call feature-owned services only; they do not issue internal HTTP requests or access
     Prisma directly.
-  acceptance:
-    given: All checked-in GraphQL TypeScript modules, including the executable schema and mutation adapters.
-    when: AST imports and calls are inspected.
-    then:
-    - Resolver modules do not import database clients or HTTP API adapters, execute raw database queries,
-      or issue network fetches.
-    - The two Yoga fetch calls are in-process transport dispatch, not resolver network requests.
-    test:
-      file: tests/unit/lib/graphql/graphql-resolver-boundary.test.ts
-      name: graphql.resolver-boundary
 - id: graphql.request-cache
   category: consistency
   rule: Entity DataLoaders batch and cache within one GraphQL request only; a new request starts with
@@ -749,17 +739,6 @@ requirements:
   rule: Pull requests compare the canonical snapshot with the base schema and require explicit graphql-breaking-approved
     acknowledgement for breaking or dangerous changes. Approval skips only the base-schema gate. Intentional
     breaking changes update current contracts and clients without compatibility shims.
-  acceptance:
-    given: The real PR workflow and snapshot test execute against isolated Git fixtures with unchanged,
-      breaking and dangerous base schemas.
-    when: The actual snapshot test runs with and without explicit breaking-change acknowledgement.
-    then:
-    - Unchanged schemas pass; removed fields and changed argument defaults fail the base-schema gate.
-    - Acknowledgement skips only the base-schema comparison; current snapshot drift still fails.
-    - Workflow label changes rerun the review gate while the current snapshot check remains unconditional.
-    test:
-      file: tests/unit/lib/graphql/graphql-schema-review.test.ts
-      name: graphql.schema-change-review
 - id: graphql.calendar-date-filter-normalization
   category: consistency
   rule: Schedule and exam DateTime filters normalize to the Asia/Shanghai calendar day before querying

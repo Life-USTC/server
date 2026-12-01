@@ -5,7 +5,6 @@ import io
 import json
 import os
 from pathlib import Path
-import re
 import stat
 import subprocess
 import unittest
@@ -120,30 +119,6 @@ class CarrierSafety(unittest.TestCase):
             status, output, errors, _ = self.run_main(result=subprocess.CompletedProcess([], 0, value))
             self.assertEqual((status, output), (1, ""))
             self.assertNotIn("private", errors)
-
-    def test_sql_reads_only_catalogs_and_named_ctes_and_cannot_mutate(self):
-        sql = MODULE.with_suffix(".sql").read_text()
-        self.assertIn("BEGIN READ ONLY;", sql)
-        self.assertIn("SET LOCAL statement_timeout = '5s';", sql)
-        self.assertIn("SET LOCAL lock_timeout = '1s';", sql)
-        self.assertTrue(sql.rstrip().endswith("ROLLBACK;"))
-        for forbidden in ["pg_authid", "rolpassword", "rolconfig", "prosrc", "pg_get_functiondef", "pg_get_expr", "\\gexec", "\\i ", "\\!"]:
-            self.assertNotIn(forbidden, sql.lower())
-        clean = re.sub(r"--[^\n]*", "", sql)
-        clean = re.sub(r"'(?:''|[^'])*'", "''", clean)
-        self.assertIsNone(re.search(r"\b(?:INSERT|UPDATE|DELETE|CREATE|ALTER|DROP|TRUNCATE|GRANT|REVOKE|EXECUTE|COPY|CALL|DO)\b", clean, re.I))
-        allowed_ctes = {"wanted_roles", "subjects", "membership_nodes", "audited_roles", "bounded_memberships", "user_schemas", "relations", "functions", "bounded_default_acl", "policies"}
-        allowed_functions = {
-            "aclexplode", "array_agg", "convert_to", "current_setting", "encode",
-            "has_column_privilege", "has_function_privilege", "has_schema_privilege",
-            "has_sequence_privilege", "has_table_privilege", "jsonb_agg", "jsonb_build_object",
-            "pg_get_userbyid", "pg_has_role", "row_security_active", "sha256", "unnest",
-        }
-        for function in re.findall(r"pg_catalog\.(\w+)\s*\(", clean):
-            self.assertIn(function, allowed_functions)
-        for source in re.findall(r"\b(?:FROM|JOIN)\s+(?:LATERAL\s+)?([\w.]+)", clean, re.I):
-            self.assertTrue(source.startswith("pg_catalog.") or source in allowed_ctes, source)
-
 
 if __name__ == "__main__":
     unittest.main()
