@@ -1,6 +1,4 @@
 import { execFile } from "node:child_process";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { promisify } from "node:util";
 import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
 import { testTags } from "./test-tags.ts";
@@ -92,19 +90,14 @@ if (import.meta.main) {
         ["browser", ["--project=chromium", "--project=mobile-chrome"]],
       ] as const
     ).map(async ([engine, args]) => {
-      const output = join(
-        process.env.RUNNER_TEMP ?? process.env.TMPDIR ?? ".",
-        `test-inventory-${engine}.json`,
-      );
-      await promisify(execFile)(
+      const { stdout } = await promisify(execFile)(
         "bunx",
         ["playwright", "test", ...args, "--list", "--reporter=json"],
         {
-          env: { ...process.env, PLAYWRIGHT_JSON_OUTPUT_FILE: output },
           maxBuffer: 16 * 1024 * 1024,
         },
       );
-      const report = JSON.parse(readFileSync(output, "utf8")) as JSONReport;
+      const report = JSON.parse(stdout) as JSONReport;
       tests.push(...playwrightInventory(report, engine));
     }),
   ]);

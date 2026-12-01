@@ -44,44 +44,19 @@ Runner settings live in the [integration config](../vitest.integration.config.ts
 [Worker HTTP config](../playwright.api.config.ts), and
 [browser config](../playwright.config.ts).
 
-The [CI workflow](../.github/workflows/ci.yml) names jobs `Check / …` and `Test / …`;
-the required aggregate check remains `CI`.
+The [CI workflow](../.github/workflows/ci.yml) uses native sharding and worker
+selectors. Integration tests exercise Node services and database contracts; HTTP
+tests exercise the compiled Worker without a browser; browser tests exercise its
+UI. Each case retains its own database and Worker resources.
 
-| Contract suite | Boundary                                                                                      | Shards |
-| -------------- | --------------------------------------------------------------------------------------------- | ------ |
-| Integration    | Vitest in Node: services, database contracts, in-process GraphQL/MCP                          | 2      |
-| HTTP           | Playwright requests to the real Worker: HTTP routes, authentication and responses; no browser | 2      |
-| Browser        | Playwright UI interactions in desktop Chromium and mobile Chrome emulation                    | 4      |
+Database-permission tests run serially because role grants are PostgreSQL cluster
+state. Their opt-in flags select this separate suite; database-role validation
+remains mandatory for every database suite.
 
-Playwright defaults to full parallelism with one worker; CI selects its worker
-count explicitly. Integration Vitest uses
-four workers and unit Vitest uses two. Configurations always reject focused tests,
-and Playwright always uses dot/HTML reports and zero test retries. There is no
-local/CI detection branch. CI passes native shard and worker selectors; CLI overrides
-remain available for focused reproduction. Per-case database/Worker isolation is unchanged.
-
-The database-permissions job enables the four role-contract flags and runs those
-suites serially; role grants are PostgreSQL cluster state, so this job overrides
-file parallelism. The integration shards skip them to avoid duplicate execution.
-These flags select coverage, rather than detect CI. Database connection and role
-validation remain mandatory whenever a database suite executes.
-Playwright installs Chromium; the runner image supplies its system libraries.
-HTTP and Browser jobs build locally after restoring dependencies, so all shards
-can start independently. CI uploads HTML test reports and coverage from local scratch, retaining traces
-and screenshots for failures. The runner supplies the checkout volume.
-
-GitHub manages PostgreSQL service startup, health checks and cleanup. Each job
-uses a private `postgres:16` service with 4 GiB memory-backed data, 500 connections
-and normal WAL/transaction settings. `max_locks_per_transaction=256` supplies
-lock-table capacity for concurrent schema setup. Contract jobs set `GOMAXPROCS=2`
-to bound each esbuild instance's Go parallelism. Database contents are never cached.
-
-`setup-bun` caches its executable; `actions/cache` stores installed dependencies and
-Prisma engines by lockfile, patches, Node and Bun versions, OS and architecture.
-Every job runs the frozen install; application and database clients are regenerated.
-Download caches and temporary files use the runner's defaults. Tool versions and caches belong to the
-workflow; no node-published application cache is required. Runner capacity and
-work-volume provisioning belong to infra.
+Two capacity settings need special care: PostgreSQL's lock table must accommodate
+concurrent schema setup, and `GOMAXPROCS` bounds nested esbuild parallelism on large
+runner nodes. See the workflow for current values. Runner capacity and checkout
+volumes belong to infra; application dependency caches use GitHub Actions.
 
 Per-request `maxRetries: 1` is reserved for observations without side effects
 when a connection resets; the call site records why retrying is safe. A GET alone
