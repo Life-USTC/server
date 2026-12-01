@@ -86,7 +86,7 @@ requirements:
     - The import rejects the incomplete source.
     - No semester, course, Section or import revision is written.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: section.source-import-atomicity
 - id: section.retirement-preserves-data
   category: consistency
@@ -369,7 +369,7 @@ requirements:
     - Missing Sections become retired and present Sections become active.
     - A reappearing Section reuses its database identity and becomes active.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: section.source-section-presence
 - id: section.source-import-atomicity
   category: consistency
@@ -385,7 +385,7 @@ requirements:
       unchanged.
     - Success commits the changed data with the exact new generated_at, SHA-256 and transform revision.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: section.source-import-atomicity
 - id: section.retirement-audit
   category: consistency
@@ -398,7 +398,7 @@ requirements:
       hash and time.
     - An unchanged presence set adds no duplicate lifecycle audit rows.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: section.retirement-audit
 - id: section.retirement-report
   category: consistency
@@ -410,7 +410,7 @@ requirements:
     - The report gives exact missing, deactivated, reactivated and before/after counts.
     - A subsequent unchanged presence set reports zero transitions and preserves totals.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: section.retirement-report
 - id: section.empty-semester-retirement
   category: consistency
@@ -426,7 +426,7 @@ requirements:
     - The explicitly covered empty semester retires its missing Section.
     - A failed source fetch rejects the import instead of treating it as empty.
     test:
-      file: tests/integration/static-import-coverage.test.ts
+      file: tests/bun/static-import.test.ts
       name: section.empty-semester-retirement
 - id: section.mobile-sticky-actions
   category: presentation

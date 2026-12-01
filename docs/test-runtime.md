@@ -60,8 +60,6 @@ volumes belong to infra; application dependency caches use GitHub Actions.
 Per-request `maxRetries: 1` is reserved for observations without side effects
 when a connection resets; the call site records why retrying is safe. A GET alone
 does not establish safety: catalog-link resolution records visits.
-[Retry regressions](../tests/integration/playwright-request-retry.test.ts)
-verify transport behavior, not call-site selection.
 
 ## Browser coverage
 
