@@ -531,6 +531,9 @@ const homeLabel = $derived(
     ? data.copy.shell.discovery.demoHome
     : data.copy.shell.discovery.home,
 );
+let contentTag = $derived(
+  routePage.url.pathname.startsWith("/api/docs") ? "div" : "main",
+);
 let mainContentLabel = $derived(resolveMainContentLabel(routePage.data));
 let globalSearchShortcutLabel = $derived(
   isApplePlatform()
@@ -585,7 +588,9 @@ let globalSearchShortcutLabel = $derived(
     {@render topbar()}
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -- skip_link target -->
-    <main
+    <svelte:element
+      this={contentTag}
+      role={contentTag === "div" ? "region" : undefined}
       aria-label={mainContentLabel}
       bind:this={contentScrollContainer}
       class="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-5 lg:px-6"
@@ -594,7 +599,7 @@ let globalSearchShortcutLabel = $derived(
       tabindex={-1}
     >
       {@render children?.()}
-    </main>
+    </svelte:element>
   </div>
 {:else}
   <Sidebar.Provider
@@ -626,7 +631,9 @@ let globalSearchShortcutLabel = $derived(
         {/snippet}
       </AppSidebar>
 
-      <main
+      <svelte:element
+        this={contentTag}
+        role={contentTag === "div" ? "region" : undefined}
         data-slot="sidebar-inset"
         aria-label={mainContentLabel}
         id="main-content"
@@ -675,7 +682,7 @@ let globalSearchShortcutLabel = $derived(
             {@render children?.()}
           </div>
         </div>
-      </main>
+      </svelte:element>
     </div>
 
     {#if showFooter}

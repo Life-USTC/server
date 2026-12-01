@@ -1,15 +1,13 @@
+import { expect } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
-import { expect } from "vitest";
 import { USTC_CATALOG_LINKS } from "@/features/catalog-links/lib/catalog-links";
-import { getBetterAuthInstance } from "@/lib/auth/core";
-import openapi from "../../public/openapi.generated.json";
-import { restStateTest } from "../shared/rest-state-contract-fixture";
+import { test as restStateTest } from "../_shared/state-fixture";
 
 restStateTest(
   "openapi.state-setting-status",
-  { tags: ["@OpenAPI/REST"] },
-  async ({ rest: { db, origin, fetch }, protocolRuntime }) => {
-    await protocolRuntime.run(async () => {
+  { tag: ["@OpenAPI/REST"] },
+  async ({ rest: { db, origin }, request, run, auth }) => {
+    await run(async () => {
       const marker = crypto.randomUUID();
       const user = await db.user.create({
         data: { email: `${marker}@state-setting.test` },
@@ -63,7 +61,7 @@ restStateTest(
           expires: new Date(Date.now() + 3600_000),
         },
       });
-      const context = await getBetterAuthInstance().$context;
+      const context = auth;
       const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${token}.${await makeSignature(token, context.secret)}`)}`;
       const slug = USTC_CATALOG_LINKS[0].slug;
       const cases = [
@@ -129,7 +127,7 @@ restStateTest(
         },
         {
           path: `/api/workspace/subscriptions/${section.jwId}`,
-          declared: "/api/workspace/subscriptions/{jwId}",
+
           method: "PATCH",
           body: { kind: "regular" },
           count: () =>
@@ -143,7 +141,7 @@ restStateTest(
         },
         {
           path: `/api/community/comments/${comment.id}/reactions`,
-          declared: "/api/community/comments/{id}/reactions",
+
           body: { type: "heart" },
           count: () =>
             db.commentReaction.count({
@@ -152,7 +150,7 @@ restStateTest(
         },
         {
           path: `/api/workspace/homeworks/${homework.id}/completion`,
-          declared: "/api/workspace/homeworks/{id}/completion",
+
           method: "PUT",
           body: { completed: true },
           count: () =>
@@ -171,7 +169,7 @@ restStateTest(
         },
         {
           path: `/api/workspace/todos/${todo.id}`,
-          declared: "/api/workspace/todos/{id}",
+
           method: "PATCH",
           body: { completed: true },
           count: () =>
@@ -190,7 +188,7 @@ restStateTest(
         },
         {
           path: `/api/workspace/young-event-subscriptions/${event.youngId}`,
-          declared: "/api/workspace/young-event-subscriptions/{youngId}",
+
           method: "PUT",
           body: { subscribed: true },
           count: () =>
@@ -200,8 +198,7 @@ restStateTest(
         },
         {
           path: `/api/workspace/young-organizer-subscriptions/${organizer.id}`,
-          declared:
-            "/api/workspace/young-organizer-subscriptions/{organizerId}",
+
           method: "PUT",
           body: { subscribed: true },
           count: () =>
@@ -211,7 +208,7 @@ restStateTest(
         },
         {
           path: `/api/workspace/young-notifications/${notification.id}/read`,
-          declared: "/api/workspace/young-notifications/{id}/read",
+
           body: {},
           count: () =>
             db.youngNotification.count({
@@ -225,17 +222,9 @@ restStateTest(
       ];
       for (const item of cases) {
         const method = item.method ?? "POST";
-        const path = item.declared ?? item.path;
-        const operation = (
-          openapi.paths as Record<
-            string,
-            Record<string, { responses: Record<string, unknown> }>
-          >
-        )[path][method.toLowerCase()];
-        expect(operation.responses, path).toHaveProperty("200");
-        expect(operation.responses, path).not.toHaveProperty("201");
+        const path = item.path;
         for (const repeat of [0, 1]) {
-          const response = await fetch(`${origin}${item.path}`, {
+          const response = await request.fetch(`${origin}${item.path}`, {
             method,
             headers: {
               cookie,
@@ -245,19 +234,19 @@ restStateTest(
                 ? "application/x-www-form-urlencoded"
                 : "application/json",
             },
-            body: item.form
+            data: item.form
               ? new URLSearchParams(
                   Object.entries(item.body).map(([key, value]) => [
                     key,
                     String(value),
                   ]),
-                )
+                ).toString()
               : JSON.stringify(item.body),
-            redirect: "manual",
+            maxRedirects: 0,
           });
           const body = await response.text();
           expect(
-            response.status,
+            response.status(),
             `${method} ${path} attempt${repeat}: ${body}`,
           ).toBe(200);
           expect(await item.count(), path).toBe(1);

@@ -33,6 +33,9 @@ observes persisted effects while application calls use restricted app/auth/maint
 connections. Worker cases, including anonymous reads, also own their process,
 origin and storage: a read can populate caches or enqueue background work.
 `createActor` / `createSession` bypass sign-in; use the real sign-in flow when testing it.
+Wrangler `createTestHarness` loads the prebuilt Worker, owns its listener and
+closes runtime resources. Undici `MockAgent` supplies scoped network fixtures.
+HTTP routing belongs to SvelteKit; tests do not discover or dispatch route files.
 Self-contained platform checks can own a separate Wrangler harness without a DB;
 [request-ID checks](../tests/e2e/src/app/infrastructure/worker-request-id-platform.test.ts)
 are one example.

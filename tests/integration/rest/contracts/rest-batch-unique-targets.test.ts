@@ -1,13 +1,12 @@
+import { expect } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
-import { expect } from "vitest";
-import { getBetterAuthInstance } from "@/lib/auth/core";
-import { restStateTest } from "../shared/rest-state-contract-fixture";
+import { test as restStateTest } from "../_shared/state-fixture";
 
 restStateTest(
   "openapi.rest-batch-unique-targets",
-  { tags: ["@OpenAPI/REST"] },
-  async ({ rest: { db, origin, fetch }, protocolRuntime }) => {
-    await protocolRuntime.run(async () => {
+  { tag: ["@OpenAPI/REST"] },
+  async ({ rest: { db, origin }, request, run, auth }) => {
+    await run(async () => {
       const user = await db.user.create({
         data: { email: `${crypto.randomUUID()}@batch.test` },
       });
@@ -19,7 +18,7 @@ restStateTest(
           expires: new Date(Date.now() + 3600_000),
         },
       });
-      const context = await getBetterAuthInstance().$context;
+      const context = auth;
       const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${token}.${await makeSignature(token, context.secret)}`)}`;
       const todo = await db.todo.create({
         data: {
@@ -65,12 +64,12 @@ restStateTest(
           [todo.id, todo.id],
           [todo.id, ` ${todo.id} `],
         ]) {
-          const response = await fetch(`${origin}${contract.path}`, {
+          const response = await request.fetch(`${origin}${contract.path}`, {
             method: contract.method,
             headers: { cookie, origin, "content-type": "application/json" },
-            body: JSON.stringify(contract.body(ids)),
+            data: JSON.stringify(contract.body(ids)),
           });
-          expect(response.status, `${contract.method} ${contract.path}`).toBe(
+          expect(response.status(), `${contract.method} ${contract.path}`).toBe(
             400,
           );
           expect(await response.json()).toEqual({
@@ -83,14 +82,14 @@ restStateTest(
           ).toEqual(todo);
         }
         // Distinct targets pass validation and return actual per-item domain outcomes.
-        const response = await fetch(`${origin}${contract.path}`, {
+        const response = await request.fetch(`${origin}${contract.path}`, {
           method: contract.method,
           headers: { cookie, origin, "content-type": "application/json" },
-          body: JSON.stringify(
+          data: JSON.stringify(
             contract.body([crypto.randomUUID(), crypto.randomUUID()]),
           ),
         });
-        expect(response.status).toBe(200);
+        expect(response.status()).toBe(200);
         const payload = (await response.json()) as {
           results: Array<{ success: boolean }>;
         };

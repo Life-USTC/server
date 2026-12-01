@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type APIRequestContext, test as base } from "@playwright/test";
 import { getCookies } from "better-auth/cookies";
-import type { unstable_startWorker } from "wrangler";
+import type { TestHarnessOptions } from "wrangler";
 import {
   type DatabaseTemplate,
   databaseConnectionsFromEnvironment,
@@ -38,7 +38,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string) {
     }),
   ]).finally(() => clearTimeout(timer));
 }
-async function stopWorker(child: ChildProcess, exited: Promise<void>) {
+async function stopWorker(
+  child: ChildProcess,
+  exited: Promise<void>,
+  debug = false,
+) {
   function stopProcessGroup() {
     if (!child.pid) return;
     try {
@@ -50,7 +54,7 @@ async function stopWorker(child: ChildProcess, exited: Promise<void>) {
   let sendError: unknown;
   if (child.exitCode === null && child.signalCode === null && child.connected) {
     try {
-      child.send({ type: "stop" });
+      child.send({ type: "stop", debug });
     } catch (error) {
       sendError = error;
       child.kill("SIGTERM");
@@ -188,7 +192,9 @@ export const test = base.extend<
         if (starting) throw new Error("Private Worker was started twice");
         starting = (async () => {
           abort.signal.throwIfAborted();
-          const entrypoint = resolve(".svelte-kit/test-worker/entry.mjs");
+          const entrypoint = resolve(
+            ".svelte-kit/test-worker/e2e-storage-worker.js",
+          );
           await access(entrypoint).catch((cause) => {
             throw new Error(
               "Prebuilt test Worker is unavailable. Run bun run build:test-worker after bun run build.",
@@ -296,33 +302,14 @@ export const test = base.extend<
           });
           void cancelled.catch(() => undefined);
           abort.signal.throwIfAborted();
-          const options: Parameters<typeof unstable_startWorker>[0] = {
-            config: resolve("wrangler.e2e.jsonc"),
-            entrypoint,
-            build: {
-              // Wrangler bundles its dev middleware and this small entrypoint.
-              // Matching additional ES modules remain external, prebuilt code.
-              bundle: true,
-              moduleRules: [{ type: "ESModule", globs: ["**/*.js"] }],
-              findAdditionalModules: true,
-              moduleRoot: resolve(".svelte-kit/test-worker"),
-            },
-            envFiles: [],
-            bindings: Object.fromEntries(
-              Object.entries(workerBindings).map(([name, value]) => [
-                name,
-                { type: "plain_text" as const, value },
-              ]),
-            ),
-            dev: {
-              remote: false,
-              server: { hostname: "127.0.0.1", port: 0 },
-              inspector: { port: 0 },
-              persist: directory,
-              logLevel: "error",
-              watch: false,
-              generateTypes: false,
-            },
+          const options: TestHarnessOptions = {
+            workers: [
+              {
+                configPath: resolve("wrangler.e2e.jsonc"),
+                prebuiltWorkerDir: resolve(".svelte-kit/test-worker"),
+                vars: workerBindings,
+              },
+            ],
           };
           child.send({
             type: "start",
@@ -426,7 +413,12 @@ export const test = base.extend<
         // could reconnect to a database after fixture cleanup has begun.
         if (child && exited) {
           try {
-            await stopWorker(child, exited);
+            await stopWorker(
+              child,
+              exited,
+              testInfo.status !== testInfo.expectedStatus ||
+                failures.length > 0,
+            );
           } catch (error) {
             results.push({ status: "rejected", reason: error });
           }

@@ -1,116 +1,125 @@
+import { type APIRequestContext, expect } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
-import { expect } from "vitest";
-import { signResourceBoundOAuthAccessToken } from "@/features/oauth/server/device-token-issuer.server";
-import { getBetterAuthInstance } from "@/lib/auth/core";
-import { getOAuthRestAudienceUrls } from "@/lib/oauth/resource-urls";
-import { restStateTest } from "../shared/rest-state-contract-fixture";
+import {
+  test as restStateTest,
+  type StateFixtures,
+} from "../_shared/state-fixture";
 
-const test = restStateTest.extend(
-  "readers",
-  async ({ rest: { db, origin, fetch }, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
-      const clientId = `community-reader-${crypto.randomUUID()}`;
-      const scopes = [
-        "community.comment:read",
-        "community.description:read",
-        "community.section-homework:read",
-        "workspace.todo:read",
-      ];
-      await db.oAuthClient.create({
-        data: {
-          clientId,
-          name: "Scoped community reader",
-          scopes,
-          redirectUris: ["https://client.example/callback"],
-        },
-      });
-      async function actor(isAdmin = false) {
-        const user = await db.user.create({
-          data: {
-            isAdmin,
-            name: isAdmin ? "Other reader" : "Comment owner",
-            email: `${crypto.randomUUID()}@community-reader.test`,
-          },
+async function arrangeReaders({
+  rest: { db, origin },
+  request,
+  auth,
+  signAccessToken: signResourceBoundOAuthAccessToken,
+}: StateFixtures & { request: APIRequestContext }) {
+  const clientId = `community-reader-${crypto.randomUUID()}`;
+  const scopes = [
+    "community.comment:read",
+    "community.description:read",
+    "community.section-homework:read",
+    "workspace.todo:read",
+  ];
+  await db.oAuthClient.create({
+    data: {
+      clientId,
+      name: "Scoped community reader",
+      scopes,
+      redirectUris: ["https://client.example/callback"],
+    },
+  });
+  async function actor(isAdmin = false) {
+    const user = await db.user.create({
+      data: {
+        isAdmin,
+        name: isAdmin ? "Other reader" : "Comment owner",
+        email: `${crypto.randomUUID()}@community-reader.test`,
+      },
+    });
+    const sessionToken = crypto.randomUUID();
+    await db.session.create({
+      data: {
+        userId: user.id,
+        sessionToken,
+        expires: new Date(Date.now() + 3600_000),
+      },
+    });
+    const context = auth;
+    const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, context.secret)}`)}`;
+    const consent = await db.oAuthConsent.create({
+      data: { userId: user.id, clientId, scopes },
+    });
+    return { id: user.id, cookie, consent };
+  }
+  const owner = await actor();
+  const other = await actor(true);
+  async function bearer(
+    actor: typeof owner,
+    overrides: Partial<
+      Parameters<typeof signResourceBoundOAuthAccessToken>[0]
+    > = {},
+  ) {
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const token = await signResourceBoundOAuthAccessToken({
+      clientId,
+      userId: actor.id,
+      grantId: actor.consent.grantId,
+      scopes,
+      resource: `${origin}/api/auth`,
+      issuedAt,
+      expiresAt: issuedAt + 300,
+      ...overrides,
+    });
+    if (!token) throw new Error("Expected signed resource token");
+    return `Bearer ${token}`;
+  }
+  async function read(path: string, headers: Record<string, string> = {}) {
+    await request.clearCookies();
+    const response = await request.fetch(`${origin}${path}`, { headers });
+    expect(response.headers()["cache-control"]).toBe("private, no-store");
+    expect(response.status()).toBe(200);
+    return response.json();
+  }
+  async function rejectReads(paths: string[]) {
+    const invalid = [
+      "Bearer",
+      "Bearer malformed",
+      await bearer(owner, { scopes: ["workspace.todo:read"] }),
+      await bearer(owner, {
+        resource: "https://client.example/api/mcp",
+      }),
+      await bearer(owner, {
+        expiresAt: Math.floor(Date.now() / 1000) - 120,
+      }),
+      await bearer(owner, { grantId: crypto.randomUUID() }),
+    ];
+    for (const path of paths) {
+      for (const authorization of invalid) {
+        const response = await request.fetch(`${origin}${path}`, {
+          headers: { authorization, cookie: owner.cookie },
         });
-        const sessionToken = crypto.randomUUID();
-        await db.session.create({
-          data: {
-            userId: user.id,
-            sessionToken,
-            expires: new Date(Date.now() + 3600_000),
-          },
-        });
-        const context = await getBetterAuthInstance().$context;
-        const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, context.secret)}`)}`;
-        const consent = await db.oAuthConsent.create({
-          data: { userId: user.id, clientId, scopes },
-        });
-        return { id: user.id, cookie, consent };
+        expect(response.status()).toBe(401);
+        expect(response.headers()["cache-control"]).toBe("private, no-store");
+        expect(await response.json()).toEqual({ error: "Unauthorized" });
       }
-      const owner = await actor();
-      const other = await actor(true);
-      async function bearer(
-        actor: typeof owner,
-        overrides: Partial<
-          Parameters<typeof signResourceBoundOAuthAccessToken>[0]
-        > = {},
-      ) {
-        const issuedAt = Math.floor(Date.now() / 1000);
-        const token = await signResourceBoundOAuthAccessToken({
-          clientId,
-          userId: actor.id,
-          grantId: actor.consent.grantId,
-          scopes,
-          resources: getOAuthRestAudienceUrls(),
-          issuedAt,
-          expiresAt: issuedAt + 300,
-          ...overrides,
-        });
-        if (!token) throw new Error("Expected signed resource token");
-        return `Bearer ${token}`;
-      }
-      async function read(path: string, headers: Record<string, string> = {}) {
-        const response = await fetch(`${origin}${path}`, { headers });
-        expect(response.headers.get("cache-control")).toBe("private, no-store");
-        expect(response.status).toBe(200);
-        return response.json();
-      }
-      async function rejectReads(paths: string[]) {
-        const invalid = [
-          "Bearer",
-          "Bearer malformed",
-          await bearer(owner, { scopes: ["workspace.todo:read"] }),
-          await bearer(owner, {
-            resources: ["https://client.example/api/mcp"],
-          }),
-          await bearer(owner, {
-            expiresAt: Math.floor(Date.now() / 1000) - 120,
-          }),
-          await bearer(owner, { grantId: crypto.randomUUID() }),
-        ];
-        for (const path of paths) {
-          for (const authorization of invalid) {
-            const response = await fetch(`${origin}${path}`, {
-              headers: { authorization, cookie: owner.cookie },
-            });
-            expect(response.status).toBe(401);
-            expect(response.headers.get("cache-control")).toBe(
-              "private, no-store",
-            );
-            expect(await response.json()).toEqual({ error: "Unauthorized" });
-          }
-        }
-      }
-      const section = await db.section.findFirstOrThrow();
-      return { owner, other, bearer, read, rejectReads, section };
-    }),
-);
+    }
+  }
+  const section = await db.section.findFirstOrThrow();
+  return { owner, other, bearer, read, rejectReads, section };
+}
+const test = restStateTest.extend<{
+  readers: Awaited<ReturnType<typeof arrangeReaders>>;
+}>({
+  readers: async ({ rest, auth, signAccessToken, request, run }, use) => {
+    await use(
+      await run(() => arrangeReaders({ rest, auth, signAccessToken, request })),
+    );
+  },
+});
 
 test(
   "comment.scoped-rest-viewer",
-  { tags: ["@Comment/REST"] },
-  async ({ rest: { db }, readers: r, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
+  { tag: ["@Comment/REST"] },
+  async ({ rest: { db }, readers: r, run }) =>
+    run(async () => {
       const shared = { sectionId: r.section.id, userId: r.owner.id };
       const root = await db.comment.create({
         data: { ...shared, body: "Public root" },
@@ -227,9 +236,9 @@ test(
 
 test(
   "description.scoped-rest-viewer",
-  { tags: ["@Description/REST"] },
-  async ({ rest: { db }, readers: r, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
+  { tag: ["@Description/REST"] },
+  async ({ rest: { db }, readers: r, run }) =>
+    run(async () => {
       const description = await db.description.create({
         data: {
           sectionId: r.section.id,
@@ -295,9 +304,9 @@ test(
 
 test(
   "homework.scoped-rest-viewer",
-  { tags: ["@Homework/REST"] },
-  async ({ rest: { db }, readers: r, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
+  { tag: ["@Homework/REST"] },
+  async ({ rest: { db }, readers: r, run }) =>
+    run(async () => {
       const homework = await db.homework.create({
         data: {
           sectionId: r.section.id,

@@ -314,7 +314,7 @@ requirements:
     - Unknown source time remains marked unknown with no definite conflict interval, and teacher contact or source-private values are absent.
     - English requests localize course, teacher and room labels; custom places keep precedence and identifiers and source exam-room text remain unchanged.
     test:
-      file: tests/integration/workspace-native-read-contract.test.ts
+      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
       name: calendar.native-navigation-context
 - id: calendar.stored-teaching-week
   category: consistency

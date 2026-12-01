@@ -1,13 +1,12 @@
+import { expect } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
-import { expect } from "vitest";
-import { getBetterAuthInstance } from "@/lib/auth/core";
-import { restStateTest } from "../shared/rest-state-contract-fixture";
+import { test as restStateTest } from "../_shared/state-fixture";
 
 restStateTest(
   "todo.batch-result-replay",
-  { tags: ["@Todo/REST"] },
-  async ({ rest: { db, origin, fetch }, protocolRuntime }) => {
-    await protocolRuntime.run(async () => {
+  { tag: ["@Todo/REST"] },
+  async ({ rest: { db, origin }, request, run, auth }) => {
+    await run(async () => {
       const owner = await db.user.create({
         data: { email: `${crypto.randomUUID()}@batch-replay.test` },
       });
@@ -22,7 +21,7 @@ restStateTest(
           expires: new Date(Date.now() + 3_600_000),
         },
       });
-      const context = await getBetterAuthInstance().$context;
+      const context = auth;
       const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, context.secret)}`)}`;
       for (const surface of ["rest", "graphql"]) {
         const own = await db.todo.create({
@@ -35,7 +34,7 @@ restStateTest(
         const ids = [foreign.id, own.id, missing];
         const call = async (action: "complete" | "delete") => {
           const items = ids.map((todoId) => ({ todoId, completed: true }));
-          const response = await fetch(
+          const response = await request.fetch(
             `${origin}${surface === "rest" ? "/api/workspace/todos/batch" : "/api/graphql"}`,
             {
               method:
@@ -49,7 +48,7 @@ restStateTest(
                 origin: "http://localhost:3000",
                 "content-type": "application/json",
               },
-              body: JSON.stringify(
+              data: JSON.stringify(
                 surface === "rest"
                   ? action === "complete"
                     ? { items }
@@ -68,7 +67,7 @@ restStateTest(
               ),
             },
           );
-          expect(response.status, await response.clone().text()).toBe(200);
+          expect(response.status(), await response.text()).toBe(200);
           const body = await response.json();
           expect(body.errors).toBeUndefined();
           const results =

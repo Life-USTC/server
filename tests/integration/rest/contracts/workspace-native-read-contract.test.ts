@@ -1,85 +1,96 @@
+import { type APIRequestContext, expect } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
-import { expect } from "vitest";
-import { signResourceBoundOAuthAccessToken } from "@/features/oauth/server/device-token-issuer.server";
-import { getBetterAuthInstance } from "@/lib/auth/core";
-import { getOAuthRestAudienceUrls } from "@/lib/oauth/resource-urls";
-import { restStateTest } from "../shared/rest-state-contract-fixture";
+import {
+  test as restStateTest,
+  type StateFixtures,
+} from "../_shared/state-fixture";
 
-const test = restStateTest.extend(
-  "reader",
-  async ({ rest: { db, origin, fetch }, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
-      const scopes = [
-        "workspace.todo:read",
-        "workspace.overview:read",
-        "workspace.calendar:read",
-      ];
-      const clientId = `native-reader-${crypto.randomUUID()}`;
-      await db.oAuthClient.create({
-        data: {
-          clientId,
-          name: "Native reader",
-          scopes,
-          redirectUris: ["https://client.example/callback"],
-        },
-      });
-      async function actor() {
-        const user = await db.user.create({
-          data: {
-            email: `${crypto.randomUUID()}@native-reader.test`,
-            name: "Native reader",
-          },
-        });
-        const consent = await db.oAuthConsent.create({
-          data: { userId: user.id, clientId, scopes },
-        });
-        const sessionToken = crypto.randomUUID();
-        await db.session.create({
-          data: {
-            userId: user.id,
-            sessionToken,
-            expires: new Date(Date.now() + 3600_000),
-          },
-        });
-        const context = await getBetterAuthInstance().$context;
-        const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, context.secret)}`)}`;
-        return { id: user.id, consent, cookie };
-      }
-      const owner = await actor();
-      const other = await actor();
-      async function bearer(actor = owner, acceptedScopes = scopes) {
-        const issuedAt = Math.floor(Date.now() / 1000);
-        const token = await signResourceBoundOAuthAccessToken({
-          clientId,
-          userId: actor.id,
-          grantId: actor.consent.grantId,
-          scopes: acceptedScopes,
-          resources: getOAuthRestAudienceUrls(),
-          issuedAt,
-          expiresAt: issuedAt + 300,
-        });
-        if (!token) throw new Error("Expected signed OAuth access token");
-        return `Bearer ${token}`;
-      }
-      async function read(path: string, headers?: Record<string, string>) {
-        const response = await fetch(`${origin}${path}`, {
-          headers: headers ?? { authorization: await bearer() },
-        });
-        expect(response.status).toBe(200);
-        return response.json();
-      }
-      return { owner, other, bearer, read };
-    }),
-);
+async function arrangeReaders({
+  rest: { db, origin },
+  request,
+  auth,
+  signAccessToken: signResourceBoundOAuthAccessToken,
+}: StateFixtures & { request: APIRequestContext }) {
+  const scopes = [
+    "workspace.todo:read",
+    "workspace.overview:read",
+    "workspace.calendar:read",
+  ];
+  const clientId = `native-reader-${crypto.randomUUID()}`;
+  await db.oAuthClient.create({
+    data: {
+      clientId,
+      name: "Native reader",
+      scopes,
+      redirectUris: ["https://client.example/callback"],
+    },
+  });
+  async function actor() {
+    const user = await db.user.create({
+      data: {
+        email: `${crypto.randomUUID()}@native-reader.test`,
+        name: "Native reader",
+      },
+    });
+    const consent = await db.oAuthConsent.create({
+      data: { userId: user.id, clientId, scopes },
+    });
+    const sessionToken = crypto.randomUUID();
+    await db.session.create({
+      data: {
+        userId: user.id,
+        sessionToken,
+        expires: new Date(Date.now() + 3600_000),
+      },
+    });
+    const context = auth;
+    const cookie = `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${sessionToken}.${await makeSignature(sessionToken, context.secret)}`)}`;
+    return { id: user.id, consent, cookie };
+  }
+  const owner = await actor();
+  const other = await actor();
+  async function bearer(actor = owner, acceptedScopes = scopes) {
+    const issuedAt = Math.floor(Date.now() / 1000);
+    const token = await signResourceBoundOAuthAccessToken({
+      clientId,
+      userId: actor.id,
+      grantId: actor.consent.grantId,
+      scopes: acceptedScopes,
+      resource: `${origin}/api/auth`,
+      issuedAt,
+      expiresAt: issuedAt + 300,
+    });
+    if (!token) throw new Error("Expected signed OAuth access token");
+    return `Bearer ${token}`;
+  }
+  async function read(path: string, headers?: Record<string, string>) {
+    await request.clearCookies();
+    const response = await request.fetch(`${origin}${path}`, {
+      headers: headers ?? { authorization: await bearer() },
+    });
+    expect(response.status()).toBe(200);
+    return response.json();
+  }
+  return { owner, other, bearer, read };
+}
+const test = restStateTest.extend<{
+  reader: Awaited<ReturnType<typeof arrangeReaders>>;
+}>({
+  reader: async ({ rest, auth, signAccessToken, request, run }, use) => {
+    await use(
+      await run(() => arrangeReaders({ rest, auth, signAccessToken, request })),
+    );
+  },
+});
 
 const atTime = "2035-09-15T10:30:00+08:00";
 const overviewPath = `/api/workspace/overview/actionable?atTime=${encodeURIComponent(atTime)}&locale=zh-cn`;
 
 test(
   "todo.rest-complete-pagination",
-  { tags: ["@Todo/REST"] },
-  async ({ reader: r, rest: { db, origin, fetch }, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
+  { tag: ["@Todo/REST"] },
+  async ({ reader: r, rest: { db, origin }, request, run }) =>
+    run(async () => {
       const expected = Array.from(
         { length: 205 },
         (_, i) => `native-todo-${String(i).padStart(3, "0")}`,
@@ -147,19 +158,22 @@ test(
         "pageSize=0",
         "pageSize=101",
       ]) {
-        const response = await fetch(`${origin}/api/workspace/todos?${query}`, {
-          headers: { authorization: await r.bearer() },
-        });
-        expect(response.status).toBe(400);
+        const response = await request.fetch(
+          `${origin}/api/workspace/todos?${query}`,
+          {
+            headers: { authorization: await r.bearer() },
+          },
+        );
+        expect(response.status()).toBe(400);
       }
     }),
 );
 
 test(
   "overview.native-actionable-projection",
-  { tags: ["@Overview/REST"] },
-  async ({ reader: r, rest: { db }, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
+  { tag: ["@Overview/REST"] },
+  async ({ reader: r, rest: { db }, run }) =>
+    run(async () => {
       const [historical, current] = await db.section.findMany({
         orderBy: { id: "asc" },
       });
@@ -414,44 +428,44 @@ test(
 
 test(
   "overview.native-read-authorization",
-  { tags: ["@Overview/REST"] },
-  async ({ reader: r, rest: { origin, fetch }, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
+  { tag: ["@Overview/REST"] },
+  async ({ reader: r, rest: { origin }, request, run }) =>
+    run(async () => {
       for (const authorization of [
         undefined,
         "Bearer",
         "Bearer invalid",
         await r.bearer(r.owner, ["workspace.todo:read"]),
       ]) {
-        const response = await fetch(`${origin}${overviewPath}`, {
+        const response = await request.fetch(`${origin}${overviewPath}`, {
           headers: authorization
             ? { authorization, cookie: r.owner.cookie }
             : {},
         });
-        expect(response.status).toBe(401);
+        expect(response.status()).toBe(401);
       }
       const cookie = await r.read(overviewPath, { cookie: r.owner.cookie });
       expect(cookie.deadlines.allPending).toEqual([]);
-      const scoped = await fetch(`${origin}${overviewPath}`, {
+      const scoped = await request.fetch(`${origin}${overviewPath}`, {
         headers: {
           authorization: await r.bearer(r.owner, ["workspace.overview:read"]),
         },
       });
-      expect(scoped.status).toBe(200);
-      expect(scoped.headers.get("cache-control")).toBe("private, no-store");
-      const invalid = await fetch(
+      expect(scoped.status()).toBe(200);
+      expect(scoped.headers()["cache-control"]).toBe("private, no-store");
+      const invalid = await request.fetch(
         `${origin}/api/workspace/overview/actionable?atTime=invalid`,
         { headers: { authorization: await r.bearer() } },
       );
-      expect(invalid.status).toBe(400);
+      expect(invalid.status()).toBe(400);
     }),
 );
 
 test(
   "calendar.native-navigation-context",
-  { tags: ["@Calendar/REST"] },
-  async ({ reader: r, rest: { db }, protocolRuntime }) =>
-    protocolRuntime.run(async () => {
+  { tag: ["@Calendar/REST"] },
+  async ({ reader: r, rest: { db }, run }) =>
+    run(async () => {
       const section = await db.section.findFirstOrThrow();
       const teacher = await db.teacher.findFirstOrThrow();
       const course = await db.course.findUniqueOrThrow({

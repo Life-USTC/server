@@ -306,8 +306,8 @@ requirements:
     then:
     - The request returns401 and leaves the reservation unchanged with no completed upload row.
     test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.upload-put-resource-isolation
+      file: tests/integration/rest/contracts/mcp-transfer-boundary.test.ts
+      name: upload.mcp-transfer-boundary
 - id: mcp.request-body-limit
   category: validation
   rule: All MCP JSON request bodies have an inclusive64KiB byte limit before optional authentication or

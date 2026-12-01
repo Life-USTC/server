@@ -409,7 +409,7 @@ requirements:
     - Only the declared projection is returned, without account data, a calendar feed credential or the other owner's state.
     - English requests localize course and teacher labels while preserving section codes, custom places and source exam-mode text.
     test:
-      file: tests/integration/workspace-native-read-contract.test.ts
+      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
       name: overview.native-actionable-projection
 - id: overview.native-read-authorization
   category: authorization
@@ -422,7 +422,7 @@ requirements:
     then:
     - Only the session and correctly scoped token receive the private owner projection; denied Bearers do not fall back to the cookie.
     test:
-      file: tests/integration/workspace-native-read-contract.test.ts
+      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
       name: overview.native-read-authorization
 capabilities:
   authenticated-overview:

@@ -109,7 +109,7 @@ requirements:
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
     - Completion rows remain unchanged and every response is private, no-store.
     test:
-      file: tests/integration/community-scoped-read-contract.test.ts
+      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
       name: homework.scoped-rest-viewer
 - id: homework.bounded-viewer-transaction
   category: behavior

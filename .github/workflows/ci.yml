@@ -131,7 +131,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      # Each isolated runtime owns esbuild; bound its nested Go parallelism.
+      # Bound build-tool parallelism on shared runner nodes.
       GOMAXPROCS: "2"
       AUTH_SECRET: e2e-dev-secret-not-for-production
       WEBHOOK_SECRET: e2e-ci-secret
