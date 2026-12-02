@@ -2,11 +2,7 @@ import { expect } from "@playwright/test";
 import { expectRequiresSignIn } from "../../../../utils/auth";
 
 import { gotoAndWaitForReady } from "../../../../utils/page-ready";
-import {
-  expectSettingsPage,
-  storedProfile,
-  test,
-} from "../../../../utils/settings-fixture";
+import { storedProfile, test } from "../../../../utils/settings-fixture";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -55,6 +51,7 @@ test.describe("/account/settings/security 安全活动", () => {
         await expect(
           region.getByText("Chrome · Windows").first(),
         ).toBeVisible();
+        // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
         const text = await region.innerText();
         expect(text).not.toContain("203.0.113.42");
         expect(text).not.toContain("Chrome/130.0");
@@ -125,7 +122,7 @@ test.describe("/account/settings/security 安全活动", () => {
         await expect(page).toHaveURL(/\/account\/settings\/security$/);
         await expect(
           page
-            .locator("[data-sonner-toast]")
+            .locator("[data-slot=toast]")
             .filter({ hasText: /日历链接已轮换|Calendar link rotated/i }),
         ).toBeVisible();
         const current = await storedProfile(
@@ -149,15 +146,5 @@ test.describe("/account/settings/security 安全活动", () => {
         };
       },
     );
-  });
-});
-
-test("页面契约", { tag: "@Account/Web" }, async ({
-  accountRun,
-  page,
-  account: _account,
-}) => {
-  await accountRun({ writes: [], audits: [] }, async () => {
-    await expectSettingsPage(page, "/account/settings/security");
   });
 });

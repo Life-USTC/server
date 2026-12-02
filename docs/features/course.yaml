@@ -40,6 +40,22 @@ requirements:
     test:
       file: tests/unit/static-loader/static-direct-identity.test.ts
       name: course.static-course-identity
+- id: course.official-profile-import
+  category: consistency
+  rule: The public directory can supply a course before it appears in a timetable. Store its
+    official profile separately from each class profile and preserve the school's stable identities.
+  acceptance:
+    given: The directory includes an existing course, a directory-only course, and class profiles.
+    when: The loader imports successive snapshots with updated directory names and timetable coverage.
+    then:
+    - Directory-only courses refresh their names until the timetable supplies their base fields.
+    - Class profiles attach by school section ID, with matching course and semester.
+    - Reused class codes do not block profiles or change historical section identities.
+    - A mismatched course or semester rejects that profile.
+    - Older snapshots without profiles retain previously imported official details.
+    test:
+      file: tests/integration/static-import-contracts.test.ts
+      name: course.official-profile-import
 - id: course.static-section-course-link
   category: consistency
   rule: Each imported Section resolves the upstream Course jwId attached to its lesson parent. Static
@@ -114,14 +130,13 @@ requirements:
       name: course.mobile-detail-hierarchy
 - id: course.detail-canonical-url
   category: behavior
-  rule: The canonical course detail URL is /catalog/courses/[jwId]. Optional hash anchors identify content
-    within that page.
+  rule: The course detail entry point is /catalog/courses/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
   acceptance:
     given: An isolated course has a persisted upstream jwId.
     when: A browser opens its entity URL with an extra query and hash.
     then:
     - The detail renders the course name.
-    - The canonical URL is the course entity root while the optional page hash remains usable.
+    - The canonical URL identifies the overview page and omits the query and legacy fragment.
     test:
       file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
       name: course.detail-canonical-url
@@ -142,7 +157,7 @@ requirements:
 - id: course.bounded-detail-history
   category: consistency
   rule: Web course history exposes all Section offerings, including retired offerings, through stable
-    20-row batches and an entity-root canonical URL. Web appends batches on scroll without page controls or shown-of-total summaries; direct sectionsPage URLs and reloads remain supported.
+    20-row batches and a canonical URL for the sections page. Web appends batches on scroll without page controls or shown-of-total summaries; direct sectionsPage URLs and reloads remain supported.
   surfaces:
   - web
   acceptance:
@@ -150,7 +165,7 @@ requirements:
     when: A visitor scrolls from 20 to 23 offerings, then opens and reloads page 2 on desktop and mobile.
     then:
     - All 23 offerings are reachable without duplicates.
-    - All 23 offerings remain visible after loading, no range summary is rendered, and the entity-root canonical URL is preserved.
+    - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
     - The page-2 reload is no-store and retains the retired offerings.
     test:
       file: tests/e2e/src/app/courses/history-pagination.test.ts
@@ -392,6 +407,8 @@ capabilities:
       routes:
       - path: /api/catalog/courses/[jwId]
         notes:
+        - officialProfile is a nullable projection of school catalogue facts. It is scoped
+          to the course and is separate from the community description.
         - sections is a newest-first preview capped at 20 records; _count.sections is the complete historical
           total.
       - path: /api/catalog/courses/[jwId]/sections
@@ -426,10 +443,10 @@ capabilities:
         web-history:
           primary:
           - course.namePrimary
-          secondary:
           - section.teachers.namePrimary
-          - section.code
           - section.semester.nameCn
+          secondary:
+          - section.code
           - section.campus.namePrimary
           - section.stdCount
           - section.limitCount

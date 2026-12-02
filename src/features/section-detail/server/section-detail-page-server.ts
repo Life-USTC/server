@@ -3,6 +3,7 @@ import {
   buildSectionStructuredData,
   serializeStructuredData,
 } from "@/features/catalog/lib/catalog-structured-data";
+import { readOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile-read";
 import { DEMO_REFERENCE_NOW } from "@/features/demo/lib/demo-types";
 import {
   getDemoCatalogPersonal,
@@ -12,7 +13,10 @@ import {
   formatMessage,
   primaryName,
 } from "@/features/section-detail/lib/display";
-import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
+import {
+  isSectionDetailTab,
+  resolveSectionDetailTabQueryRedirect,
+} from "@/features/section-detail/lib/section-detail-tab";
 import { getSectionPage } from "@/features/section-detail/server/section-page-data";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -49,7 +53,12 @@ async function loadSectionDetailPageData({
 
   const jwId = parseSectionJwId(params.jwId);
   if (jwId === null) error(404, "Section not found");
-  const focusedHomeworkId = url.searchParams.get("homeworkId");
+  const segment = url.pathname.split("/")[4];
+  const detailSection = isSectionDetailTab(segment) ? segment : "introduction";
+  const focusedHomeworkId =
+    !segment || detailSection === "homework"
+      ? url.searchParams.get("homeworkId")
+      : null;
   if (
     locals.demo &&
     !getDemoCatalogPersonal(jwId, locals.locale, focusedHomeworkId)
@@ -76,6 +85,10 @@ async function loadSectionDetailPageData({
   ]);
   if (!pageData) error(404, "Section not found");
   const { description, section } = pageData;
+  const officialProfile =
+    !locals.demo && detailSection === "introduction"
+      ? await readOfficialAcademicProfile("section", jwId, locals.locale)
+      : null;
   const copy = getSectionDetailPageCopy(locals.locale);
   const courseName = primaryName(section.course) || section.code;
   const homeworkData = {
@@ -90,7 +103,7 @@ async function loadSectionDetailPageData({
   };
   const descriptionData = { description, history: [], viewer };
   const socialMetadata = buildSocialMetadata({
-    canonicalPath: `/catalog/sections/${jwId}`,
+    canonicalPath: url.pathname,
     description: formatSocialMetadataMessage(
       copy.metadata.social.sectionDescription,
       { code: section.code, name: courseName },
@@ -108,15 +121,22 @@ async function loadSectionDetailPageData({
     name: courseName,
   });
   return {
-    section,
+    section:
+      detailSection === "introduction"
+        ? section
+        : { ...section, otherCourseSections: [] },
     locale: locals.locale,
     todayCalendarKey: requireCampusDateKeyForValue(
       locals.demo ? new Date(DEMO_REFERENCE_NOW) : new Date(),
     ),
-    copy,
+    copy: {
+      ...copy,
+      metadata: { pages: { sectionDetail: copy.metadata.pages.sectionDetail } },
+    },
+    officialProfile,
     descriptionData,
     commentsData: null,
-    detailSection: "overview" as const,
+    detailSection,
     homeworkData,
     focusedHomeworkId,
     homeworkView:
