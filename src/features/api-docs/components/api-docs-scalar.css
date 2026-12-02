@@ -137,6 +137,10 @@
   --scalar-color-green: #006e45;
 }
 
+:root:not([data-theme="dark"]) body.light-mode .api-reference {
+  --scalar-code-number: var(--scalar-color-orange);
+}
+
 .api-reference .dark-mode,
 .api-reference .light-mode {
   --scalar-font: inherit;
