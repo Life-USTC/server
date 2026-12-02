@@ -1,16 +1,14 @@
 <script lang="ts">
 import CalendarAgenda from "#lib/components/calendar/CalendarAgenda.svelte";
 import CalendarGrid from "#lib/components/calendar/CalendarGrid.svelte";
-import {
-  toolbarControlClass,
-  toolbarFieldClass,
-} from "#lib/components/toolbar-control.js";
+import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import { getDefaultWeekStart } from "@/shared/lib/date-utils";
 import {
   fetchPersonalCalendar,
@@ -53,27 +51,26 @@ const range = $derived.by(() => {
         : 7,
   };
 });
-const days = $derived(
-  Array.from({ length: range.count }, (_, index) => {
+const days = $derived.by(() => {
+  const weekday = createShanghaiDateTimeFormatter(locale, { weekday: "long" });
+  const today = shanghaiDayjs().format("YYYY-MM-DD");
+  return Array.from({ length: range.count }, (_, index) => {
     const date = range.start.add(index, "day");
     const key = date.format("YYYY-MM-DD");
+    const dateLabel = date.format("MM-DD");
     return {
       key,
-      dateLabel: date.format("MM-DD"),
-      weekdayLabel: new Intl.DateTimeFormat(locale, {
-        weekday: "long",
-        timeZone: "Asia/Shanghai",
-      }).format(date.toDate()),
-      isToday: key === shanghaiDayjs().format("YYYY-MM-DD"),
+      label: dateLabel,
+      dateLabel,
+      weekdayLabel: weekday.format(date.toDate()),
+      isToday: key === today,
       events: personalItemsForDay(visibleItems, key),
     };
-  }),
-);
+  });
+});
 const weeks = $derived(
   Array.from({ length: Math.ceil(days.length / 7) }, (_, index) => ({
-    days: days
-      .slice(index * 7, index * 7 + 7)
-      .map((day) => ({ ...day, label: day.dateLabel })),
+    days: days.slice(index * 7, index * 7 + 7),
   })),
 );
 const weekdays = $derived(days.slice(0, 7).map((day) => day.weekdayLabel));
@@ -84,6 +81,10 @@ $effect(() => {
   const requestOwnerId = ownerId;
   const requestLocale = locale;
   const controller = new AbortController();
+  const isCurrent = () =>
+    !controller.signal.aborted &&
+    ownerId === requestOwnerId &&
+    locale === requestLocale;
   loading = true;
   failed = false;
   items = [];
@@ -91,28 +92,13 @@ $effect(() => {
   itemsLocale = requestLocale;
   void fetchPersonalCalendar(start, end, controller.signal)
     .then((result) => {
-      if (
-        !controller.signal.aborted &&
-        ownerId === requestOwnerId &&
-        locale === requestLocale
-      )
-        items = result;
+      if (isCurrent()) items = result;
     })
     .catch(() => {
-      if (
-        !controller.signal.aborted &&
-        ownerId === requestOwnerId &&
-        locale === requestLocale
-      )
-        failed = true;
+      if (isCurrent()) failed = true;
     })
     .finally(() => {
-      if (
-        !controller.signal.aborted &&
-        ownerId === requestOwnerId &&
-        locale === requestLocale
-      )
-        loading = false;
+      if (isCurrent()) loading = false;
     });
   return () => controller.abort();
 });
@@ -128,8 +114,8 @@ function move(direction: number) {
 
 <section class="grid gap-4" aria-label={text.calendar}>
   <div class="flex flex-wrap items-end gap-3">
-    <Field.Field class="w-auto"><Field.FieldLabel for="personal-activity-date">{copy.workspace.calendarDay.label}</Field.FieldLabel><Input id="personal-activity-date" class={toolbarFieldClass} type="date" value={selectedDate} onchange={(event) => { if (event.currentTarget.value) selectedDate = event.currentTarget.value; }} /></Field.Field>
-    <ToggleGroup.Root type="single" bind:value={() => view, (value) => { if (value) view = value; }} variant="outline" aria-label={copy.workspace.calendarViewLabel}>
+    <Field.Field class="w-auto"><Field.FieldLabel for="personal-activity-date">{copy.workspace.calendarDay.label}</Field.FieldLabel><Input id="personal-activity-date" type="date" value={selectedDate} onchange={(event) => { if (event.currentTarget.value) selectedDate = event.currentTarget.value; }} /></Field.Field>
+    <ToggleGroup.Root required bind:value={() => view, (value) => { if (value) view = value; }} variant="outline" aria-label={copy.workspace.calendarViewLabel}>
       <ToggleGroup.Item value="day">{text.day}</ToggleGroup.Item><ToggleGroup.Item value="week">{text.week}</ToggleGroup.Item><ToggleGroup.Item value="month">{text.month}</ToggleGroup.Item>
     </ToggleGroup.Root>
     <Button variant="outline" aria-label={view === "day" ? copy.workspace.calendarDay.prev : view === "week" ? copy.workspace.calendarWeek.prev : copy.sectionDetail.previousMonth} class={toolbarControlClass} onclick={() => move(-1)}>{copy.common.previous}</Button>

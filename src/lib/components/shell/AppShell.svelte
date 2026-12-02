@@ -48,6 +48,7 @@ import {
 import type { DemoView } from "@/features/demo/lib/demo-types";
 import { afterNavigate, goto } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
+import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
 import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
 import {
   buildShellNavGroups,
@@ -114,10 +115,12 @@ let globalSearchOpen = $state(false);
 let GlobalSearchDialog:
   | typeof import("@/features/search/components/GlobalSearchDialog.svelte").default
   | null = $state(null);
-let userMenuOpen = $state(false);
+type ShellMenu = "user" | "locale" | "theme";
+let activeMenu = $state<ShellMenu | null>(null);
+let userMenuOpen = $derived(activeMenu === "user");
 let completedNavigationGeneration = $state(0);
-let localeMenuOpen = $state(false);
-let themeMenuOpen = $state(false);
+let localeMenuOpen = $derived(activeMenu === "locale");
+let themeMenuOpen = $derived(activeMenu === "theme");
 let contentScrollContainer: HTMLElement | undefined = $state();
 let viewerLoading = $state(
   untrack(() => data.resolveViewerOnClient && !data.user && !data.demo),
@@ -213,37 +216,22 @@ function isAncestorLink(link: ShellLink) {
 
 function setThemeMode(nextThemeMode: ThemeMode) {
   themeMode = setStoredThemeMode(nextThemeMode);
-  themeMenuOpen = false;
+  setThemeMenuOpen(false);
 }
 
-function setUserMenuOpen(open: boolean) {
-  userMenuOpen = open;
-  if (open) {
-    localeMenuOpen = false;
-    themeMenuOpen = false;
-  }
+function menuToggle(menu: ShellMenu) {
+  return (open: boolean) => {
+    if (open) activeMenu = menu;
+    else if (activeMenu === menu) activeMenu = null;
+  };
 }
 
-function setLocaleMenuOpen(open: boolean) {
-  localeMenuOpen = open;
-  if (open) {
-    userMenuOpen = false;
-    themeMenuOpen = false;
-  }
-}
-
-function setThemeMenuOpen(open: boolean) {
-  themeMenuOpen = open;
-  if (open) {
-    userMenuOpen = false;
-    localeMenuOpen = false;
-  }
-}
+const setUserMenuOpen = menuToggle("user");
+const setLocaleMenuOpen = menuToggle("locale");
+const setThemeMenuOpen = menuToggle("theme");
 
 function closeMenus() {
-  userMenuOpen = false;
-  localeMenuOpen = false;
-  themeMenuOpen = false;
+  activeMenu = null;
 }
 
 function resetContentScroll() {
@@ -316,7 +304,7 @@ async function resolveClientShell(
         hasCompleteProfile: Boolean(viewerUser?.name && viewerUser.username),
       })
     ) {
-      const returnTo = `${routePage.url.pathname}${routePage.url.search}`;
+      const returnTo = `${routePage.url.pathname}${routePage.url.search}${routePage.url.hash}`;
       await goto(
         `/account/welcome?callbackUrl=${encodeURIComponent(returnTo)}`,
       );
@@ -388,8 +376,8 @@ afterNavigate(({ from, to, type, shallow }) => {
   globalSearchGeneration += 1;
   void resolveClientShell(type);
   if (
-    from.url.pathname === to.url.pathname &&
-    from.url.search === to.url.search
+    to.url.hash ||
+    (from.url.pathname === to.url.pathname && from.url.search === to.url.search)
   ) {
     return;
   }
@@ -475,6 +463,7 @@ let navViewer = $derived(
         : null,
 );
 let navContext = $derived({
+  search: routePage.url.search,
   pathname: routePage.url.pathname,
   pageData: routePage.data,
   navigation: workspaceNavigation,
@@ -484,7 +473,11 @@ function projectNavigation(groups: ReturnType<typeof buildShellNavGroups>) {
     ? groups.map((group) => ({
         ...group,
         links: group.links.map((link) =>
-          demoNavigationLink(link, viewerDemo?.unavailableReason ?? ""),
+          demoNavigationLink(
+            link,
+            viewerDemo?.unavailableReason ?? "",
+            routePage.url.pathname,
+          ),
         ),
       }))
     : groups;
@@ -557,35 +550,39 @@ let globalSearchShortcutLabel = $derived(
   <RouteLoadingBar loadingLabel={data.copy.shell.loading} />
 {/if}
 
+{#snippet topbar()}
+  <AppTopbar
+    {closeMenus}
+    copy={data.copy}
+    focused={focusedShell}
+    {globalSearchShortcutLabel}
+    {homeHref}
+    {homeLabel}
+    {hideSignIn}
+    locale={data.locale}
+    {localeMenuOpen}
+    onOpenGlobalSearch={openGlobalSearch}
+    {setLocale}
+    {setLocaleMenuOpen}
+    {setThemeMenuOpen}
+    {setThemeMode}
+    {themeMenuOpen}
+    {themeMode}
+    signedIn={Boolean(viewerUser)}
+    user={viewerUser}
+    {avatarFallback}
+    {profileHref}
+    {userMenuOpen}
+    {setUserMenuOpen}
+    currentPathname={routePage.url.pathname}
+    demo={navigationDemo}
+    {viewerLoading}
+  />
+{/snippet}
+
 {#if focusedShell}
   <div class="flex min-h-screen flex-col" data-shell="focused">
-    <AppTopbar
-      {closeMenus}
-      copy={data.copy}
-      focused
-      {globalSearchShortcutLabel}
-      {homeHref}
-      {homeLabel}
-      {hideSignIn}
-      locale={data.locale}
-      {localeMenuOpen}
-      onOpenGlobalSearch={openGlobalSearch}
-      {setLocale}
-      {setLocaleMenuOpen}
-      {setThemeMenuOpen}
-      {setThemeMode}
-      {themeMenuOpen}
-      {themeMode}
-      signedIn={Boolean(viewerUser)}
-      user={viewerUser}
-      {avatarFallback}
-      {profileHref}
-      {userMenuOpen}
-      {setUserMenuOpen}
-      currentPathname={routePage.url.pathname}
-      demo={navigationDemo}
-      {viewerLoading}
-    />
+    {@render topbar()}
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -- skip_link target -->
     <main
@@ -623,45 +620,25 @@ let globalSearchShortcutLabel = $derived(
         scopes={navigationScopes}
         currentScope={scopedNavigation.current}
         {navigationOwnerKey}
-      />
+      >
+        {#snippet mobilePreferences()}
+          <AppPreferencesMenu copy={data.copy} locale={data.locale} {localeMenuOpen} {setLocale} {setLocaleMenuOpen} {setThemeMenuOpen} {setThemeMode} {themeMenuOpen} {themeMode} />
+        {/snippet}
+      </AppSidebar>
 
-      <Sidebar.Inset
+      <main
+        data-slot="sidebar-inset"
         aria-label={mainContentLabel}
         id="main-content"
-        tabindex={-1}
+        tabindex="-1"
         class={cn(
-          "relative flex w-full min-w-0 flex-1 flex-col",
+          "min-w-0",
           detailWorkspace
             ? "min-h-0 overflow-hidden"
             : "lg:min-h-0 lg:overflow-hidden",
         )}
       >
-        <AppTopbar
-          {closeMenus}
-          copy={data.copy}
-          {globalSearchShortcutLabel}
-          {homeHref}
-          {homeLabel}
-          {hideSignIn}
-          locale={data.locale}
-          {localeMenuOpen}
-          onOpenGlobalSearch={openGlobalSearch}
-          {setLocale}
-          {setLocaleMenuOpen}
-          {setThemeMenuOpen}
-          {setThemeMode}
-          {themeMenuOpen}
-          {themeMode}
-          signedIn={Boolean(viewerUser)}
-          user={viewerUser}
-          {avatarFallback}
-          {profileHref}
-          {userMenuOpen}
-          {setUserMenuOpen}
-          currentPathname={routePage.url.pathname}
-          demo={navigationDemo}
-          {viewerLoading}
-        />
+        {@render topbar()}
 
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -- the desktop content region is the keyboard_scrollable viewport -->
         <div
@@ -681,8 +658,6 @@ let globalSearchShortcutLabel = $derived(
             <ShellDetailNavigation
               pageData={routePage.data}
               pathname={routePage.url.pathname}
-              hash={routePage.url.hash}
-              viewerReady={!viewerLoading}
               copy={data.copy}
             />
           {/if}
@@ -700,7 +675,7 @@ let globalSearchShortcutLabel = $derived(
             {@render children?.()}
           </div>
         </div>
-      </Sidebar.Inset>
+      </main>
     </div>
 
     {#if showFooter}

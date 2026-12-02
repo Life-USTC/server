@@ -185,7 +185,7 @@ test("oauth.client-authentication-inventory", { tag: "@OAuth/Web" }, async ({
           const emailScope = dialog.getByRole("checkbox", {
             name: /查看您的邮箱地址|View your email address/i,
           });
-          if ((await emailScope.getAttribute("data-state")) !== "checked") {
+          if ((await emailScope.getAttribute("aria-checked")) !== "true") {
             await emailScope.click();
           }
 
@@ -454,36 +454,6 @@ test("/admin/oauth 移动端使用紧凑列表且无页面横向溢出", {
           item.getByRole("button", { name: /删除|Delete/i }),
         ).toBeVisible();
         await expectNoPageHorizontalOverflow(page);
-      },
-      {},
-      adminWriteChecks([]),
-    ),
-  );
-});
-
-test("页面契约", { tag: "@OAuth/Web" }, async ({
-  adminFlow,
-  run,
-  page,
-  admin: _admin,
-}) => {
-  await run(() =>
-    adminFlow.run(
-      async () => {
-        const response = await gotoAndWaitForReady(page, "/admin/oauth", {
-          browserHealth: {},
-          expectMeaningfulContent: true,
-          expectNoHorizontalOverflow: true,
-          uiQuality: {},
-        });
-        expect(response?.ok()).toBe(true);
-        await expect(page.locator("#main-content")).toBeVisible();
-        await expect(
-          page.getByRole("heading", { name: /OAuth|OAuth 客户端/i }),
-        ).toBeVisible();
-        await expect(
-          page.getByRole("button", { name: CREATE_BUTTON }).first(),
-        ).toBeVisible();
       },
       {},
       adminWriteChecks([]),

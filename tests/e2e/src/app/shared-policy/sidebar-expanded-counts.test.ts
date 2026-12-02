@@ -14,7 +14,8 @@ for (const [locale, width] of [
       tag: "@Site/Web",
     }, async ({ page, isolatedWorker, preferenceFlow }) => {
       const menuName = locale === "en-us" ? "Menu" : "菜单";
-      const anchor = new Date("2026-11-12T00:00:00Z");
+      const anchor = new Date();
+      anchor.setUTCHours(0, 0, 0, 0);
       const at = (days: number) => new Date(anchor.getTime() + days * 86400000);
       const fixture = await preferenceFlow.prepare(async () => {
         const db = isolatedWorker.database.owner;
@@ -262,14 +263,16 @@ for (const [locale, width] of [
                   .click();
               await expect(nav).toHaveAttribute(
                 "data-shell-navigation-view",
-                index === 0 ? "root" : "workspace",
+                "root",
               );
             }
             const link = nav.locator(
               `a[data-sidebar="menu-button"][href="${href}"]`,
             );
             const badge = link
-              .locator('xpath=ancestor::*[@data-slot="sidebar-menu-item"][1]')
+              .locator(
+                'xpath=ancestor::*[@data-slot="sidebar-menu-item" or @data-slot="sidebar-menu-sub-item"][1]',
+              )
               .locator("[data-shell-count-value]");
             const value = [4, 1, 2, 1, 1, 1][index];
             await expect(badge).toHaveText(String(value));

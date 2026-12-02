@@ -47,6 +47,10 @@ vi.mock("@/features/catalog/server/course-page-data", () => ({
   getCoursePage: getCoursePageMock,
 }));
 
+vi.mock("@/features/catalog/server/official-academic-profile-read", () => ({
+  readOfficialAcademicProfile: vi.fn().mockResolvedValue(null),
+}));
+
 vi.mock("@/features/catalog/server/teacher-page-data", () => ({
   getTeacherPage: getTeacherPageMock,
 }));
@@ -571,7 +575,7 @@ describe("catalog detail loader critical path", () => {
     expect(put).not.toHaveBeenCalled();
   });
 
-  it("loads description in stream layout and defers comments to client", async () => {
+  it("keeps unrelated description and comment reads out of the teaching history page", async () => {
     const { loadTeacherDetailPage } = await import(
       "@/features/catalog/server/catalog-detail-page-server"
     );
@@ -579,15 +583,15 @@ describe("catalog detail loader critical path", () => {
     const result = await loadTeacherDetailPage({
       locals: locals(),
       params: { id: String(teacher.id) },
-      request: request(`/catalog/teachers/${teacher.id}#sections`),
+      request: request(`/catalog/teachers/${teacher.id}/sections`),
       url: new URL(
-        `https://example.test/catalog/teachers/${teacher.id}#sections`,
+        `https://example.test/catalog/teachers/${teacher.id}/sections`,
       ),
     });
 
-    expect(result.descriptionData).toEqual(descriptionData);
+    expect(result.detailSection).toBe("sections");
     expect(result.commentsData).toBeNull();
-    expect(getDescriptionPayloadMock).toHaveBeenCalled();
+    expect(getDescriptionPayloadMock).not.toHaveBeenCalled();
     expect(getCommentsPayloadMock).not.toHaveBeenCalled();
   });
 });
@@ -831,7 +835,7 @@ describe("section detail loader critical path", () => {
         ),
       }),
     ).rejects.toMatchObject({
-      location: `/catalog/sections/${section.jwId}#homework`,
+      location: `/catalog/sections/${section.jwId}/homework`,
       status: 308,
     });
   });
@@ -844,13 +848,15 @@ describe("section detail loader critical path", () => {
     const result = await loadSectionDetailPage({
       locals: locals(),
       params: { jwId: String(section.jwId) },
-      request: request(`/catalog/sections/${section.jwId}?homeworkId=hw-1`),
+      request: request(
+        `/catalog/sections/${section.jwId}/homework?homeworkId=hw-1`,
+      ),
       url: new URL(
-        `https://example.test/catalog/sections/${section.jwId}?homeworkId=hw-1`,
+        `https://example.test/catalog/sections/${section.jwId}/homework?homeworkId=hw-1`,
       ),
     });
 
-    expect(result.detailSection).toBe("overview");
+    expect(result.detailSection).toBe("homework");
     expect(result.focusedHomeworkId).toBe("hw-1");
     expect(result.commentsData).toBeNull();
     expect(result.homeworkData.homeworks).toEqual([]);
@@ -887,7 +893,7 @@ describe("section detail loader critical path", () => {
     });
   });
 
-  it("loads full stream section data for anonymous PublicSsr requests", async () => {
+  it("trims schedule previews while preserving the shared introduction data", async () => {
     const relatedSection = {
       ...section,
       otherCourseSections: [{ id: 32 }],
@@ -899,21 +905,25 @@ describe("section detail loader critical path", () => {
     const { loadSectionDetailPage } = await import(
       "@/features/section-detail/server/section-detail-page-server"
     );
-    const load = () =>
+    const load = (tab = "") =>
       loadSectionDetailPage({
         locals: locals(null, true),
         params: { jwId: String(section.jwId) },
-        request: request(`/catalog/sections/${section.jwId}`),
-        url: new URL(`https://example.test/catalog/sections/${section.jwId}`),
+        request: request(`/catalog/sections/${section.jwId}${tab}`),
+        url: new URL(
+          `https://example.test/catalog/sections/${section.jwId}${tab}`,
+        ),
       });
 
-    const [first, second] = await Promise.all([load(), load()]);
+    const schedule = await load("/schedule");
+    const introduction = await load("/introduction");
 
     expect(getSectionPageMock).toHaveBeenCalledTimes(2);
     expect(getSectionPageMock).toHaveBeenCalledWith(section.jwId, "en-us");
     expect(withSectionPageRelatedDataMock).not.toHaveBeenCalled();
-    expect(first.section).toBe(relatedSection);
-    expect(second.section).toBe(relatedSection);
+    expect(schedule.section.otherCourseSections).toEqual([]);
+    expect(introduction.section).toBe(relatedSection);
+    expect(introduction.section.otherCourseSections).toEqual([{ id: 32 }]);
   });
 
   it("loads full stream section data for signed-in requests without overview cache", async () => {
