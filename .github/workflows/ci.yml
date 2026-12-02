@@ -220,6 +220,9 @@ jobs:
     env: *worker-env
     steps:
       - *checkout
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
       - uses: ./.github/actions/setup-bun-env
       - name: Build application
         run: bun run build
@@ -227,7 +230,8 @@ jobs:
         run: bun run build:test-worker
       - id: inventory
         name: Collect feature test inventory
-        run: bun tests/ci/test-matrix.ts
+        # Vitest's fork watchdog uses Node's IPC channel API.
+        run: node tests/ci/test-matrix.ts
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: test-build
