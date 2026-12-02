@@ -25,11 +25,21 @@ import { requirePublicationIngestionPrincipal } from "@/lib/auth/publication-ing
 
 function archiveError(error: unknown) {
   if (error instanceof PublicationImageStorageUnavailableError) {
-    return errorResponse("Publication image storage unavailable", 503);
+    const response = errorResponse(
+      "Publication image storage unavailable",
+      503,
+    );
+    response.headers.set("Retry-After", "60");
+    return response;
   }
   if (error instanceof PublicationImageOriginError) {
     if (error.upstreamStatus === 429) {
-      return errorResponse("Publication image origin rate limited", 429);
+      const response = errorResponse(
+        "Publication image origin rate limited",
+        429,
+      );
+      response.headers.set("Retry-After", "60");
+      return response;
     }
     if (
       error.upstreamStatus === 403 ||
@@ -39,7 +49,7 @@ function archiveError(error: unknown) {
       error.reason === "response_too_large" ||
       error.reason === "redirect_disallowed"
     ) {
-      return errorResponse("Publication image origin image unavailable", 422);
+      return errorResponse("Publication image unavailable at its origin", 422);
     }
     return errorResponse("Publication image origin unavailable", 502);
   }
