@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import type { JSONReport, JSONReportSuite } from "@playwright/test/reporter";
-import { testTags } from "./test-tags";
+import { testTags } from "./test-tags.ts";
 
 type Engine = "integration" | "http" | "browser";
 export type TestOwner = {
