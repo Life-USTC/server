@@ -145,21 +145,20 @@ test("usage pages expose their primary handoff", { tag: "@Site/Web" }, async ({
     await clientTabs.nth(0).focus();
     await clientTabs.nth(0).press("ArrowRight");
     await expect(clientTabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    const claudePanel = page.getByRole("tabpanel", { name: /Claude\.ai/i });
     await expect(
-      page.getByRole("tabpanel").filter({
+      claudePanel.filter({
         has: page.locator('img[src="/images/usage/mcp-claude-filled.png"]'),
       }),
     ).toBeVisible();
 
     await page.getByRole("tab", { name: /Claude\.ai/i }).click();
     await expect(
-      page.locator('img[src="/images/usage/mcp-claude-filled.png"]').last(),
+      claudePanel.locator('img[src="/images/usage/mcp-claude-filled.png"]'),
     ).toBeVisible();
-    const claudeUrlValue = page
-      .getByRole("tabpanel", { name: /Claude\.ai/i })
-      .getByRole("button", {
-        name: /^(?:服务器 URL|Server URL) https:\/\/life-ustc\.tiankaima\.dev\/api\/mcp (?:复制|已复制|Copy|Copied)$/i,
-      });
+    const claudeUrlValue = claudePanel.getByRole("button", {
+      name: /^(?:服务器 URL|Server URL) https:\/\/life-ustc\.tiankaima\.dev\/api\/mcp (?:复制|已复制|Copy|Copied)$/i,
+    });
     await claudeUrlValue.click();
     await expect(claudeUrlValue).toContainText(/已复制|Copied/i);
 
