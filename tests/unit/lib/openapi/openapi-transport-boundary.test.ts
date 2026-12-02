@@ -15,8 +15,11 @@ it("openapi.crawler-ingestion-rest-only", { timeout: 15_000 }, async () => {
       : [],
   );
   expect(operations.sort()).toEqual([
+    "GET /api/ingestion/publications/images",
     "POST /api/ingestion/publications/batches",
+    "POST /api/ingestion/publications/images/{hash}",
     "POST /api/ingestion/publications/objects/plan",
+    "PUT /api/ingestion/publications/images/{hash}",
     "PUT /api/ingestion/publications/objects/{batchId}/{kind}/{sha256}",
   ]);
   const project = new Project({ skipAddingFilesFromTsConfig: true });
@@ -32,7 +35,7 @@ it("openapi.crawler-ingestion-rest-only", { timeout: 15_000 }, async () => {
       .map((node) => node.getLiteralText());
     if (
       !references.some((value) =>
-        /(?:^|\/)publication-(?:ingestion-(?:service|routes)|object-service)$/.test(
+        /(?:^|\/)publication-(?:ingestion-(?:service|routes)|object-service|image-archive-routes)$/.test(
           value,
         ),
       )
@@ -46,7 +49,7 @@ it("openapi.crawler-ingestion-rest-only", { timeout: 15_000 }, async () => {
     expect(path.endsWith("/+server.ts")).toBe(true);
     callers.push(path);
   }
-  expect(callers).toHaveLength(3);
+  expect(callers).toHaveLength(5);
   const mutations = Object.keys(
     buildSchema(graphqlTypeDefs).getMutationType()?.getFields() ?? {},
   );
