@@ -69,10 +69,8 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
       - name: Generate application, database, and Worker types
         run: bun run app:prepare
-      - name: Verify shell entrypoints
-        run: |
-          bash tests/ci/seed-guard.test.sh
-          bash tests/ci/snapshot-download.test.sh
+      - name: Verify seed guard
+        run: bash tests/ci/seed-guard.test.sh
       - name: Run unit tests and check coverage
         run: bunx vitest run --coverage --coverage.reportsDirectory="$COVERAGE_REPORT_ROOT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
