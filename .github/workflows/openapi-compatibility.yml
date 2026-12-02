@@ -27,7 +27,7 @@ jobs:
           "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
 
       - name: Check OpenAPI compatibility
-        uses: oasdiff/oasdiff-action/breaking@14ca7009a63c417dfe27b7c44359c4bcccaf8eee # v0.2.1
+        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
         with:
           base: origin/${{ github.base_ref }}:public/openapi.generated.json
           revision: HEAD:public/openapi.generated.json
