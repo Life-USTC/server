@@ -58,6 +58,22 @@ function prismaWasmModulePlugin(command: "build" | "serve") {
 
 const FONT_ASSET_PATTERN = /\.(?:eot|otf|ttf|woff2?)(?:\?.*)?$/i;
 
+// Cloudflare Workers Builds exposes the commit it is building. Naming the app
+// version after that commit makes the version SvelteKit already publishes at
+// `/_app/version.json` state which main commit the live deployment was built
+// from, which is what deployment-ordering verification compares against the
+// newest successfully built main commit. Builds without the variable keep
+// SvelteKit's build-time default.
+const BUILD_COMMIT_ENV = "WORKERS_CI_COMMIT_SHA";
+
+export function resolveAppVersionName(
+  environment: Record<string, string | undefined>,
+  fallback: () => string = () => Date.now().toString(),
+) {
+  const commit = environment[BUILD_COMMIT_ENV]?.trim();
+  return commit && /^[0-9a-f]{40}$/.test(commit) ? commit : fallback();
+}
+
 export default defineConfig(({ command }) => ({
   json: { stringify: false },
   resolve: {
@@ -120,6 +136,7 @@ export default defineConfig(({ command }) => ({
         trustedOrigins: ["*"],
       },
       files: { assets: "public" },
+      version: { name: resolveAppVersionName(process.env) },
     }),
   ],
   ssr: {
