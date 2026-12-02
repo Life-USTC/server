@@ -1,3 +1,8 @@
+import type {
+  CloudflareR2Bucket,
+  CloudflareR2Object,
+} from "@/lib/adapters/cloudflare-runtime";
+import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { logAppEvent } from "@/lib/log/app-logger";
 import {
@@ -270,7 +275,10 @@ function imageResponseHeaders(etag?: string) {
   return headers;
 }
 
-async function readLimitedBody(response: Response, signal: AbortSignal) {
+async function readLimitedBody(
+  response: Request | Response,
+  signal: AbortSignal,
+) {
   const declaredLength = Number(response.headers.get("Content-Length"));
   if (
     Number.isFinite(declaredLength) &&
@@ -457,6 +465,146 @@ function requirePublicationsBucket() {
   return bucket;
 }
 
+function isArchivedImage(object: CloudflareR2Object | null) {
+  return (
+    object !== null &&
+    object.size > 0 &&
+    object.size <= PUBLICATION_IMAGE_MAX_BYTES &&
+    normalizeRasterContentType(object.httpMetadata?.contentType) !== undefined
+  );
+}
+
+function storePublicationImage(
+  bucket: CloudflareR2Bucket,
+  key: string,
+  bytes: Uint8Array<ArrayBuffer>,
+  contentType: string,
+  previousEtag?: string,
+) {
+  return bucket.put(key, bytes, {
+    httpMetadata: { contentType },
+    onlyIf: previousEtag
+      ? { etagMatches: previousEtag }
+      : { etagDoesNotMatch: "*" },
+  });
+}
+
+export async function listPublicationImagesForArchive(
+  after: string,
+  limit: number,
+) {
+  const rows = await prisma.$queryRaw<Array<{ id: string; url: string }>>`
+    SELECT image.id, image.url
+    FROM "PublicationImageSource" image
+    WHERE image.id > ${after}
+      AND EXISTS (
+        SELECT 1
+        FROM "PublicationRevisionImageSource" ref
+        JOIN "PublicationRevision" revision ON revision.id = ref."revisionId"
+        JOIN "Publication" publication ON publication.id = revision."publicationId"
+          AND publication."currentRevisionId" = revision.id
+        WHERE ref."imageSourceId" = image.id
+          AND NOT revision."isTombstone"
+          AND publication."deletedAt" IS NULL
+          AND revision."publicationType" IN ('news', 'notice')
+          AND publication."publicationType" IN ('news', 'notice')
+      )
+    ORDER BY image.id
+    LIMIT ${limit + 1}
+  `;
+  const bucket = requirePublicationsBucket();
+  const page = rows.slice(0, limit);
+  const images: Array<{ hash: string; host: string; archived: boolean }> = [];
+  for (let i = 0; i < page.length; i += 6) {
+    const batch = await Promise.all(
+      page.slice(i, i + 6).map(async ({ id, url }) => {
+        let host: string | null;
+        try {
+          host = normalizeHost(new URL(url).hostname);
+        } catch {
+          return null;
+        }
+        if (!host) return null;
+        return {
+          hash: id,
+          host,
+          archived: isArchivedImage(
+            await bucket.head(publicationImageR2Key(id)),
+          ),
+        };
+      }),
+    );
+    for (const image of batch) {
+      if (image) images.push(image);
+    }
+  }
+  return {
+    images,
+    nextAfter: rows.length > page.length ? (page.at(-1)?.id ?? null) : null,
+  };
+}
+
+export async function archivePublicationImage(
+  hash: string,
+  upload?: {
+    request: Request;
+    sha256: string;
+    size: number;
+    contentType: string;
+  },
+) {
+  const owner = await findImageSource(hash);
+  if (!owner || (await imageUrlHash(owner.originalUrl)) !== hash)
+    return "not_found";
+  const source = owner.publication.source;
+  const origin = parsePublicationImageOrigin(
+    owner.originalUrl,
+    source,
+    owner.registeredHost,
+  );
+  if (!origin) return "not_found";
+
+  const bucket = requirePublicationsBucket();
+  const key = publicationImageR2Key(hash);
+  const previous = await bucket.head(key);
+  if (isArchivedImage(previous)) {
+    await upload?.request.body?.cancel().catch(() => undefined);
+    return "already_archived";
+  }
+
+  let image: { bytes: Uint8Array<ArrayBuffer>; contentType: string };
+  if (upload) {
+    const contentType = normalizeRasterContentType(upload.contentType);
+    if (!contentType) return "invalid_image";
+    let bytes: Uint8Array<ArrayBuffer>;
+    try {
+      bytes = await readLimitedBody(upload.request, upload.request.signal);
+    } catch (error) {
+      if (error instanceof PublicationImageOriginError) return "invalid_image";
+      throw error;
+    }
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const checksum = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    if (bytes.byteLength !== upload.size || checksum !== upload.sha256) {
+      return "invalid_image";
+    }
+    image = { bytes, contentType };
+  } else {
+    image = await fetchPublicationImage(origin, source, owner.registeredHost);
+  }
+
+  const stored = await storePublicationImage(
+    bucket,
+    key,
+    image.bytes,
+    image.contentType,
+    previous?.etag,
+  );
+  return stored === null ? "already_archived" : "archived";
+}
+
 export async function getPublicationImageResponse(input: {
   request: Request;
   hash: string;
@@ -519,7 +667,13 @@ export async function getPublicationImageResponse(input: {
     source,
     record.registeredHost,
   );
-  const store = bucket.put(key, bytes, { httpMetadata: { contentType } });
+  const store = storePublicationImage(
+    bucket,
+    key,
+    bytes,
+    contentType,
+    object?.etag,
+  );
   const persist = store.catch((error: unknown) => {
     logAppEvent(
       "error",
