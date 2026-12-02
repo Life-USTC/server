@@ -54,8 +54,17 @@ export async function setYoungTableChoices(
 
 export async function applyYoungTableFilters(page: Page) {
   await page.keyboard.press("Escape");
-  await page
-    .locator('[data-slot="table-filter-apply"]')
-    .getByRole("button", { name: /^(应用筛选|Apply filters)$/i })
-    .click();
+  const form = page.locator('form[data-slot="table-filter-apply"]');
+  const destination = await form.evaluate((element) => {
+    const form = element as HTMLFormElement;
+    const url = new URL(form.action);
+    url.search = new URLSearchParams(
+      [...new FormData(form)].map(([name, value]) => [name, String(value)]),
+    ).toString();
+    return url.href;
+  });
+  await Promise.all([
+    page.waitForURL((url) => url.href === destination),
+    form.getByRole("button", { name: /^(应用筛选|Apply filters)$/i }).click(),
+  ]);
 }

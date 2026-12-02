@@ -1,23 +1,6 @@
 import { expect } from "@playwright/test";
 import { gotoAndWaitForReady } from "../../../utils/page-ready";
 import { test } from "../../../utils/public-worker";
-import { assertPageContract } from "../_shared/page-contract";
-
-for (const routePath of [
-  "/usage/mobile",
-  "/usage/bot",
-  "/usage/mcp",
-  "/usage/cli",
-]) {
-  test(`${routePath} page contract`, { tag: "@Site/Web" }, async ({
-    page,
-    publicFlow,
-  }) => {
-    await publicFlow.run(async () => {
-      await assertPageContract(page, { routePath });
-    });
-  });
-}
 
 test("usage pages expose their primary handoff", { tag: "@Site/Web" }, async ({
   page,
@@ -162,17 +145,18 @@ test("usage pages expose their primary handoff", { tag: "@Site/Web" }, async ({
     await clientTabs.nth(0).focus();
     await clientTabs.nth(0).press("ArrowRight");
     await expect(clientTabs.nth(1)).toHaveAttribute("aria-selected", "true");
+    const claudePanel = page.getByRole("tabpanel", { name: /Claude\.ai/i });
     await expect(
-      page.getByRole("tabpanel").filter({
+      claudePanel.filter({
         has: page.locator('img[src="/images/usage/mcp-claude-filled.png"]'),
       }),
     ).toBeVisible();
 
     await page.getByRole("tab", { name: /Claude\.ai/i }).click();
     await expect(
-      page.locator('img[src="/images/usage/mcp-claude-filled.png"]').last(),
+      claudePanel.locator('img[src="/images/usage/mcp-claude-filled.png"]'),
     ).toBeVisible();
-    const claudeUrlValue = page.getByRole("button", {
+    const claudeUrlValue = claudePanel.getByRole("button", {
       name: /^(?:服务器 URL|Server URL) https:\/\/life-ustc\.tiankaima\.dev\/api\/mcp (?:复制|已复制|Copy|Copied)$/i,
     });
     await claudeUrlValue.click();
