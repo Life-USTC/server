@@ -14,7 +14,7 @@ export function createStaticSnapshot(path: string) {
   rmSync(path, { force: true });
   const db = new Database(path, { create: true });
   try {
-    db.exec(demoSnapshot);
+    db.run(demoSnapshot);
   } finally {
     db.close();
   }
