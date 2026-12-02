@@ -23,6 +23,7 @@ import {
 } from "../lib/room-map-types";
 
 export let code = "";
+export let initialMap: RoomMapResult | null = null;
 export let pageDemo: DemoIdentity | null | undefined = null;
 export let locale = "";
 export let label: string | undefined = undefined;
@@ -30,6 +31,8 @@ export let copy: RoomMapCopy;
 export let loadOnMount = false;
 export let inline = false;
 export let className = "";
+export let tableCell = false;
+export let refreshRevision = 0;
 
 const shellViewer = getShellViewer();
 let mounted = false;
@@ -42,7 +45,7 @@ let previewOpen = false;
 let dialogOpen = false;
 let zoom = 1;
 let requestCode = "";
-let trigger: HTMLButtonElement | null = null;
+let trigger: HTMLAnchorElement | null = null;
 let openButton: HTMLButtonElement | null = null;
 let previewContent: HTMLDivElement | null = null;
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -51,11 +54,13 @@ let requestController: AbortController | null = null;
 
 $: normalizedCode = code.trim().normalize("NFKC").toUpperCase();
 $: readEpoch = homePublicReadEpoch($shellViewer, pageDemo);
-$: ownerEpoch = readEpoch ? `${readEpoch}:${locale}` : "";
+$: ownerEpoch = readEpoch ? `${readEpoch}:${locale}:${refreshRevision}` : "";
 $: visibleMap =
   ownerEpoch && mapEpoch === ownerEpoch && map?.code === normalizedCode
     ? map
-    : null;
+    : initialMap?.code === normalizedCode
+      ? initialMap
+      : null;
 $: imageUrl = allowedImage(
   visibleMap?.imageUrl ?? visibleMap?.sourceImageUrl ?? null,
 );
@@ -144,17 +149,16 @@ function handlePreviewIntent(event?: PointerEvent | FocusEvent) {
   void loadMap();
 }
 
-function handleTriggerClick(event: MouseEvent) {
-  event.preventDefault();
-  openMap();
-}
-
 async function loadMap() {
   const requestedCode = normalizedCode;
   const epoch = ownerEpoch;
   if (!epoch || !requestedCode || (loading && requestCode === requestedCode))
     return;
-  if (map?.code === requestedCode && mapEpoch === epoch) return;
+  if (
+    initialMap?.code === requestedCode ||
+    (map?.code === requestedCode && mapEpoch === epoch)
+  )
+    return;
 
   requestController?.abort();
   const controller = new AbortController();
@@ -213,11 +217,11 @@ function openMap() {
   void loadMap();
 }
 
-function restoreTriggerFocus(event: Event) {
-  event.preventDefault();
+function restoreTriggerFocus() {
   suppressPreview = true;
   (inline ? openButton : trigger)?.focus({ preventScroll: true });
   suppressPreview = false;
+  return null;
 }
 
 function closeDialog() {
@@ -247,20 +251,16 @@ function handleWheel(event: WheelEvent) {
         </div>
 
         {#if loading}
-          <Skeleton class="aspect-video w-full rounded-md" />
+          <Skeleton class="aspect-video w-full rounded-xl" />
           <p class="text-muted-foreground text-xs">{copy.loading}</p>
         {:else if failed}
-          <Alert.Root variant="destructive">
-            <Alert.Description>{copy.fetchError}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message variant="destructive">{copy.fetchError}</Alert.Message>
         {:else if visibleMap?.status === "unavailable" || !imageUrl}
-          <Alert.Root>
-            <Alert.Description>{copy.unavailableDescription}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message>{copy.unavailableDescription}</Alert.Message>
         {:else}
           <img
             alt={mapAlt}
-            class={cn("w-full rounded-md border border-border object-contain", !inline && "max-h-64")}
+            class={cn("w-full rounded-xl border border-border object-contain", !inline && "max-h-64")}
             decoding="async"
             loading="lazy"
             src={imageUrl}
@@ -273,25 +273,24 @@ function handleWheel(event: WheelEvent) {
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap gap-2">
             <Button
+              icon={ZoomInIcon}
               disabled={!imageUrl}
               size="sm"
-              type="button"
               variant="outline"
               bind:ref={openButton}
               onclick={openMap}
             >
-              <ZoomInIcon data-icon="inline-start" />
               {copy.openMap}
             </Button>
             {#if sourceImageUrl}
               <Button
+                icon={ExternalLinkIcon}
                 href={sourceImageUrl}
                 rel="noopener noreferrer"
                 size="sm"
                 target="_blank"
                 variant="ghost"
               >
-                <ExternalLinkIcon data-icon="inline-start" />
                 {copy.sourceImage}
               </Button>
             {/if}
@@ -300,47 +299,35 @@ function handleWheel(event: WheelEvent) {
       </div>
 {/snippet}
 
-<span class={cn("inline-flex max-w-full", className)} data-testid="room-map-preview">
+<span class={cn("inline-flex max-w-full", tableCell && "align-middle", className)} data-testid="room-map-preview">
   {#if inline}
     <div class="w-full">{@render mapDetails()}</div>
   {:else}
   <Popover.Root bind:open={previewOpen}>
-    <Popover.Trigger>
-      {#snippet child({ props })}
-        <Button
-          {...props}
-          disabled={!ownerEpoch}
-          bind:ref={trigger}
+        <a
+          aria-haspopup="dialog"
+          aria-expanded={previewOpen}
+          bind:this={trigger}
+          href={`/catalog/rooms/${encodeURIComponent(code.trim())}`}
           aria-label={triggerLabel}
-          class="max-w-full px-1.5"
-          size="sm"
-          type="button"
-          variant="link"
+          class={cn("inline-flex max-w-full items-baseline gap-1 text-foreground no-underline", tableCell && "align-baseline")}
           onfocus={handlePreviewIntent}
           onpointerenter={handlePreviewIntent}
           onpointerleave={dismissPreview}
           onblur={dismissPreview}
-          onclick={handleTriggerClick}
-          onkeydown={(event) => {
-            if (event.key === "Enter" || event.key === " ") {
-              event.preventDefault();
-              openMap();
-            }
-          }}
         >
-          <MapPinnedIcon data-icon="inline-start" aria-hidden="true" />
-          <span class="truncate">{label ?? normalizedCode}</span>
-        </Button>
-      {/snippet}
-    </Popover.Trigger>
+          <MapPinnedIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
+          <span class={tableCell ? "whitespace-normal" : "truncate"}>{label ?? normalizedCode}</span>
+        </a>
     <Popover.Content
+      anchor={trigger}
       align="start"
       class="w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
       data-testid="room-map-preview-popover"
       sideOffset={8}
       bind:ref={previewContent}
-      onOpenAutoFocus={(event) => event.preventDefault()}
-      onCloseAutoFocus={(event) => event.preventDefault()}
+      initialFocus="none"
+      finalFocus="none"
       onpointerenter={keepPreviewOpen}
       onpointerleave={dismissPreview}
       onfocusin={keepPreviewOpen}
@@ -356,21 +343,18 @@ function handleWheel(event: WheelEvent) {
     <Dialog.Content
       class="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col gap-3 overflow-hidden sm:max-w-6xl"
       data-testid="room-map-dialog"
-      onCloseAutoFocus={restoreTriggerFocus}
+      finalFocus={restoreTriggerFocus}
     >
-      <Dialog.Header>
-        <Dialog.Title>{dialogTitle}</Dialog.Title>
-        <Dialog.Description>{dialogDescription}</Dialog.Description>
-      </Dialog.Header>
+      <Dialog.Header heading={dialogTitle} description={dialogDescription} />
 
       {#if loading}
         <Skeleton class="aspect-video w-full" />
         <p>{copy.loading}</p>
       {:else if failed}
-        <Alert.Root variant="destructive"><Alert.Description>{copy.fetchError}</Alert.Description></Alert.Root>
+        <Alert.Message variant="destructive">{copy.fetchError}</Alert.Message>
       {:else if imageUrl}
         <div
-          class="max-h-[calc(100dvh-14rem)] min-h-0 w-full flex-1 overflow-auto rounded-md border border-border bg-muted/20"
+          class="max-h-[calc(100dvh-14rem)] min-h-0 w-full flex-1 overflow-auto rounded-xl border border-border bg-muted/20"
           data-testid="room-map-scroll"
           onwheel={handleWheel}
         >
@@ -384,49 +368,41 @@ function handleWheel(event: WheelEvent) {
           </div>
         </div>
       {:else}
-        <Alert.Root>
-          <Alert.Description>{copy.unavailableDescription}</Alert.Description>
-        </Alert.Root>
+        <Alert.Message>{copy.unavailableDescription}</Alert.Message>
       {/if}
 
-      <Dialog.Footer class="flex-wrap justify-between gap-2">
+      <div data-slot="dialog-footer" class="flex-wrap justify-between gap-2">
         <div class="flex gap-2">
           <Button
+            icon={ZoomOutIcon}
             aria-label={copy.zoomOut}
             disabled={!imageUrl || zoom <= 0.75}
-            size="icon-sm"
-            type="button"
+            class="icon-action" size="icon"
             variant="outline"
             onclick={() => (zoom = Math.max(0.75, zoom - 0.25))}
-          >
-            <ZoomOutIcon data-icon="inline-start" />
-          </Button>
+          />
           <Button
+            icon={ZoomInIcon}
             aria-label={copy.zoomIn}
             disabled={!imageUrl || zoom >= 3}
-            size="icon-sm"
-            type="button"
+            class="icon-action" size="icon"
             variant="outline"
             onclick={() => (zoom = Math.min(3, zoom + 0.25))}
-          >
-            <ZoomInIcon data-icon="inline-start" />
-          </Button>
+          />
           <Button
+            icon={RotateCcwIcon}
             aria-label={copy.resetZoom}
             disabled={!imageUrl || zoom === 1}
-            size="icon-sm"
-            type="button"
+            class="icon-action" size="icon"
             variant="ghost"
             onclick={() => (zoom = 1)}
-          >
-            <RotateCcwIcon data-icon="inline-start" />
-          </Button>
+          />
         </div>
         {#if imageUrl}
-          <Button href={imageUrl} target="_blank" rel="noopener noreferrer" variant="outline"><ExternalLinkIcon data-icon="inline-start" />{copy.openMap}</Button>
+          <Button icon={ExternalLinkIcon} href={imageUrl} target="_blank" rel="noopener noreferrer" variant="outline">{copy.openMap}</Button>
         {/if}
-        <Button type="button" variant="outline" onclick={closeDialog}>{copy.close}</Button>
-      </Dialog.Footer>
+        <Button variant="outline" onclick={closeDialog}>{copy.close}</Button>
+      </div>
     </Dialog.Content>
   </Dialog.Root>
 </span>

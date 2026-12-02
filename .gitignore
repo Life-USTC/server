@@ -26,6 +26,7 @@
 # production
 /build
 /dist
+/.static-snapshots
 
 # misc
 .DS_Store
@@ -44,6 +45,7 @@ yarn-error.log*
 .vercel
 
 # typescript
+/worker-configuration.d.ts
 *.tsbuildinfo
 
 # python

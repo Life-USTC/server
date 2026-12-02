@@ -131,6 +131,7 @@ async function selectPeriod(
   // Move the real period controls afterwards; do not change that product rule.
   const shape = view === "month" ? /^\d{4}-\d{2}$/ : /\d{4}-\d{2}-\d{2}/;
   await expect(period).toHaveText(shape);
+  // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
   const value = (await period.innerText()).match(/\d{4}-\d{2}(?:-\d{2})?/);
   if (!value)
     throw new Error("Calendar period heading must identify its dates");
@@ -164,6 +165,7 @@ async function selectPeriod(
         ? "下个月"
         : "下一周";
   for (let index = 0; index < Math.abs(delta); index++) {
+    // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
     const before = await period.innerText();
     await page
       .getByRole("button", { name: delta > 0 ? next : previous, exact: true })
@@ -341,9 +343,22 @@ async function expectUnclipped(locator: Locator) {
   expect(geometry.clipped, JSON.stringify(geometry.observations)).toEqual([]);
 }
 
+// Keep the cross-month pair together. Splitting the desktop tooltip journey
+// leaves time for each owned case to verify its final native calendar effects.
+const crossRouteCases = [
+  {
+    width: 1280,
+    name: "first-and-makeup",
+    dates: ["2026-04-08", "2026-05-12"],
+  },
+  { width: 1280, name: "cross-month", dates: ["2026-04-29", "2026-05-01"] },
+  { width: 390, name: "all-dates", dates: meetings.map(({ date }) => date) },
+];
+
 for (const locale of ["en-us", "zh-cn"] as const) {
-  for (const width of [1280, 390]) {
-    test(`calendar.teaching-week-cross-route ${locale} ${width}`, {
+  for (const { width, name, dates } of crossRouteCases) {
+    const checkedMeetings = meetings.filter(({ date }) => dates.includes(date));
+    test(`calendar.teaching-week-cross-route ${locale} ${width} ${name}`, {
       tag: "@Calendar/Web",
     }, async ({ page, calendar: fixture, calendarDb, calendarRun }) => {
       // Arrange before the unchanged workflow/effects snapshot. The original
@@ -378,31 +393,33 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             ]);
           await gotoAndWaitForReady(
             page,
-            `/catalog/sections/${fixture.section.jwId}/calendar`,
+            `/catalog/sections/${fixture.section.jwId}/schedule`,
           );
           const table = page.getByTestId("section-calendar-table");
-          for (const meeting of meetings) {
+          for (const meeting of checkedMeetings) {
             const row = table
               .getByRole("row")
               .filter({
-                has: page.getByRole("cell", {
-                  name: meeting.date,
-                  exact: true,
-                }),
+                has: page.getByText(meeting.date, { exact: true }),
               })
               .filter({ hasText: meeting.place });
             await expect(row).toHaveCount(1);
-            const cells = row.getByRole("cell");
-            await expect(cells.nth(1)).toHaveText(meeting.date);
-            await expect(cells.nth(2)).toHaveText(String(meeting.week));
-            await expect(cells.nth(3)).toContainText("09:00");
-            await expect(cells.nth(3)).toContainText("10:00");
-            await expect(cells.nth(4)).toHaveText(meeting.place);
-            // The phone table intentionally scrolls locally; bring each real
-            // field into view rather than treating page-level overflow as proof.
-            for (const index of [1, 2, 3, 4]) {
-              await cells.nth(index).scrollIntoViewIfNeeded();
-              await expectUnclipped(cells.nth(index));
+            const week =
+              meeting.date === "2026-05-01"
+                ? row.locator("xpath=preceding-sibling::tr[1]/td[1]")
+                : row.getByRole("cell").first();
+            const date = row.getByText(meeting.date, { exact: true });
+            const time = row.getByText("09:00-10:00", { exact: true });
+            const place = row.getByRole("cell").last();
+            await expect(week).toHaveText(String(meeting.week));
+            if (meeting.date === "2026-05-01")
+              await expect(week).toHaveAttribute("rowspan", "2");
+            await expect(date).toBeVisible();
+            await expect(time).toBeVisible();
+            await expect(place).toHaveText(meeting.place);
+            for (const field of [week, date, time, place]) {
+              await field.scrollIntoViewIfNeeded();
+              await expectUnclipped(field);
             }
           }
 
@@ -416,7 +433,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           if (!title)
             throw new Error("Calendar fixture needs both course titles");
           const names = labels(locale);
-          for (const [index, meeting] of meetings.entries()) {
+          for (const [index, meeting] of checkedMeetings.entries()) {
             // Keep the cross-date journey in one document using the real period controls.
             if (index === 0)
               await gotoAndWaitForReady(
@@ -469,7 +486,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
                   has: page.getByText(meeting.date.slice(5), { exact: true }),
                 });
                 const course = cell.locator(
-                  `a[href="/catalog/sections/${fixture.section.jwId}"]`,
+                  `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
                 );
                 await expect(course).toHaveCount(1);
                 await expect(course).toContainText(title);
@@ -485,7 +502,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
                         const id = link.getAttribute("aria-describedby");
                         const content = id ? document.getElementById(id) : null;
                         const linked =
-                          content?.matches("[data-tooltip-content]") === true;
+                          content?.matches("[role=tooltip]") === true;
                         const style = content
                           ? getComputedStyle(content)
                           : null;
@@ -514,7 +531,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
                     complete: true,
                   });
                 const tooltip = page.locator(
-                  `[data-tooltip-content][id="${contentId}"]`,
+                  `[role=tooltip][id="${contentId}"]`,
                 );
                 await expect(tooltip).toContainText(title);
                 await expect(tooltip).toContainText("09:00");
@@ -534,7 +551,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
                   day.locator(`#agenda-${meeting.date}`),
                 ).toBeVisible();
                 const course = day.locator(
-                  `a[href="/catalog/sections/${fixture.section.jwId}"]`,
+                  `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
                 );
                 await expect(course).toHaveCount(1);
                 await expect(
@@ -639,7 +656,9 @@ for (const locale of ["en-us", "zh-cn"] as const) {
                 .filter({
                   has: page.getByText(meeting.date.slice(5), { exact: true }),
                 })
-                .locator(`a[href="/catalog/sections/${fixture.section.jwId}"]`);
+                .locator(
+                  `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
+                );
               await expect(course).toHaveCount(1);
               await expect(course).toContainText("11:00");
               await expect(course).toContainText("12:00");

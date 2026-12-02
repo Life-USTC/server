@@ -131,8 +131,8 @@ $: if (open) {
           <Field.Label class="sr-only" for="global-search-dialog-input">
             {copy.title}
           </Field.Label>
-          <InputGroup.Root class="h-9 min-w-0 rounded-none border-0 md:h-9">
-            <InputGroup.Addon class="px-0">
+          <InputGroup.Root class="min-w-0">
+            <InputGroup.Addon>
               <SearchIcon aria-hidden="true" class="shrink-0 text-muted-foreground" />
             </InputGroup.Addon>
             <InputGroup.Input
@@ -144,7 +144,6 @@ $: if (open) {
               aria-busy={$isSearching}
               aria-controls={`${scopeId}-listbox`}
               aria-expanded={$canNavigateResults}
-              class="h-9 min-w-0 rounded-none border-0 bg-transparent px-0 text-base outline-none md:text-sm"
               id="global-search-dialog-input"
               oncompositionend={handleCompositionEnd}
               oninput={handleQueryInput}
@@ -157,15 +156,13 @@ $: if (open) {
           </InputGroup.Root>
         </Field.Field>
         <Button
+          icon={XIcon}
           aria-label={copy.close}
-          class="shrink-0"
+          class="icon-action"
           onclick={() => handleOpenChange(false)}
           size="icon-sm"
-          type="button"
           variant="ghost"
-        >
-          <XIcon data-icon="inline-start" />
-        </Button>
+        />
       </div>
     </Dialog.Header>
 
@@ -194,7 +191,6 @@ $: if (open) {
       <Button
         class="w-full justify-center"
         onclick={openSearchPage}
-        type="button"
         variant="ghost"
       >
         {copy.viewAllResults}

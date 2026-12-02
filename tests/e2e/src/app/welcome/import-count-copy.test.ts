@@ -46,22 +46,31 @@ for (const count of [1, 2]) {
             exact: true,
           })
           .click();
-        await page
-          .getByTestId("welcome-import-results")
-          .getByRole("button")
-          .click();
+        const [batchResponse] = await Promise.all([
+          page.waitForResponse(
+            (response) =>
+              response.request().method() === "POST" &&
+              new URL(response.url()).pathname ===
+                "/api/workspace/subscriptions/batch",
+          ),
+          page
+            .getByTestId("welcome-import-results")
+            .getByRole("button")
+            .click(),
+        ]);
+        expect(batchResponse.status()).toBe(200);
         await expect(
           page.locator('[data-slot="alert-description"]').filter({
             hasText: en
               ? `Added ${count} new ${count === 1 ? "section" : "sections"}.`
-              : `已新增 ${count} 个教学班订阅。`,
+              : `已新增 ${count} 个班级订阅。`,
           }),
         ).toBeVisible();
         // The same summary the workspace subscriptions list renders.
         await expect(page.getByTestId("welcome-import-included")).toHaveText(
           en
             ? `${count} ${count === 1 ? "section" : "sections"} included`
-            : `包含 ${count} 个教学班`,
+            : `包含 ${count} 个班级`,
         );
 
         return observation.checks({

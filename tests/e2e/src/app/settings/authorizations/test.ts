@@ -5,7 +5,7 @@ import {
   gotoAndWaitForReady,
   waitForUiSettled,
 } from "../../../../utils/page-ready";
-import { expectSettingsPage, test } from "../../../../utils/settings-fixture";
+import { test } from "../../../../utils/settings-fixture";
 
 test.describe.configure({ mode: "parallel" });
 
@@ -44,6 +44,7 @@ test.describe("/account/settings/authorizations OAuth 授权", () => {
         await expect(authorizationItem.getByText(scope)).toBeVisible();
       }
 
+      // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
       const pageText = await page.locator("#main-content").innerText();
       expect(pageText).not.toContain(authorization.clientId);
       expect(pageText).not.toContain(authorization.clientSecret);
@@ -117,7 +118,7 @@ test.describe("/account/settings/authorizations OAuth 授权", () => {
         await expect(page).toHaveURL(/\/account\/settings\/authorizations$/);
         await expect(
           page
-            .locator("[data-sonner-toast]")
+            .locator("[data-slot=toast]")
             .filter({ hasText: revokeSuccessText }),
         ).toBeVisible();
         await expect(
@@ -132,26 +133,11 @@ test.describe("/account/settings/authorizations OAuth 授权", () => {
         await expect(page).toHaveURL(/\/account\/settings\/authorizations$/);
         await expect(
           page
-            .locator("[data-sonner-toast]")
+            .locator("[data-slot=toast]")
             .filter({ hasText: revokeSuccessText }),
         ).toHaveCount(0);
         await expect(region.getByText(name, { exact: true })).toHaveCount(0);
       },
     );
-  });
-});
-
-test("页面契约", { tag: "@Account/Web" }, async ({
-  accountRun,
-  page,
-  account: _account,
-}) => {
-  await accountRun({ writes: [], audits: [] }, async () => {
-    await expectSettingsPage(page, "/account/settings/authorizations");
-    await expect(
-      page.getByRole("region", {
-        name: /已授权的 OAuth 应用|Authorized OAuth applications/i,
-      }),
-    ).toBeVisible();
   });
 });

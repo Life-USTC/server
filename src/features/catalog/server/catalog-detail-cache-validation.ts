@@ -12,8 +12,7 @@ function isPlainRecord(value: unknown): value is UnknownRecord {
 function hasExactKeys(value: UnknownRecord, expectedKeys: readonly string[]) {
   const keys = Object.keys(value);
   if (keys.length !== expectedKeys.length) return false;
-  const expected = new Set(expectedKeys);
-  return keys.every((key) => expected.has(key));
+  return keys.every((key) => expectedKeys.includes(key));
 }
 
 function isFiniteNumber(value: unknown) {
@@ -87,7 +86,14 @@ function isCoursePageSection(value: unknown) {
 function isTeacherPageSection(value: unknown) {
   if (
     !isPlainRecord(value) ||
-    !hasExactKeys(value, ["jwId", "code", "credits", "course", "semester"])
+    !hasExactKeys(value, [
+      "jwId",
+      "code",
+      "credits",
+      "course",
+      "semester",
+      "teachers",
+    ])
   ) {
     return false;
   }
@@ -96,6 +102,8 @@ function isTeacherPageSection(value: unknown) {
     isSafeInteger(value.jwId) &&
     typeof value.code === "string" &&
     (value.credits === null || isFiniteNumber(value.credits)) &&
+    Array.isArray(value.teachers) &&
+    value.teachers.every(isLocalizedName) &&
     isLocalizedName(value.course) &&
     (value.semester === null || isSemesterName(value.semester))
   );

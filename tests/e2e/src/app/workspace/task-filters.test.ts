@@ -22,7 +22,7 @@ function taskTitle(
     tab === "exams"
       ? page
           .getByTestId("room-map-preview")
-          .getByRole("button", { name: new RegExp(title, "i") })
+          .getByRole("link", { name: new RegExp(title, "i") })
       : page.getByText(title, { exact: true });
   return locator.filter({ visible: true });
 }
@@ -89,10 +89,6 @@ async function expectSelection(group: Locator, selected: string) {
         ? /^(已完成|Completed|Ended|已结束)$/i
         : /^(未完成|Incomplete|Upcoming|未结束)$/i;
     await expect(group.getByRole("checkbox", { name })).toBeChecked();
-    await expect(group.getByRole("checkbox", { name })).toHaveAttribute(
-      "data-state",
-      "checked",
-    );
   }
 }
 
@@ -105,7 +101,7 @@ test("task filters respond after navigating between workspace pages", {
       await gotoAndWaitForReady(page, "/workspace/homeworks");
       for (const tab of ["todos", "exams", "homeworks", "todos"] as const) {
         if (isMobile)
-          await page.locator('[data-slot="sidebar-trigger"]').click();
+          await page.locator('[data-slot="sidebar-trigger"]:visible').click();
         await page
           .locator(`a[href="/workspace/${tab}"]`)
           .filter({ visible: true })

@@ -196,7 +196,10 @@ function oauthAuthorizeFormActionSources(url: URL) {
   return source ? [source] : [];
 }
 
+let hasResolvedPublicPage = false;
+
 const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
+  const startMs = monotonicNowMs();
   const publicSsrLocale = event.request.headers.get(PUBLIC_SSR_LOCALE_HEADER);
   const publicSsr =
     event.request.headers.get(PUBLIC_SSR_HEADER) === "1" &&
@@ -221,7 +224,6 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     requestId,
     route: observedRoute(event.url.pathname, event.route.id),
   });
-  const startMs = monotonicNowMs();
   const isMetricsRequest = event.url.pathname === "/metrics";
   const demoRequest = isDemoRequest(event.request);
   const hasAuthSignal =
@@ -252,11 +254,7 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
   });
   const pageAttribution = () => ({
     authSignalPresence: classifyPageAuthSignalPresence(hasAuthSignal),
-    catalogDetailTab: resolvePageCatalogDetailTab(
-      event.route.id,
-      event.url,
-      event.params,
-    ),
+    catalogDetailTab: resolvePageCatalogDetailTab(event.route.id),
     ssrClass: classifyPageSsrClass(event.locals.publicSsr),
   });
   const recordPageFinish = (status: number, responseBytes?: number) => {
@@ -379,18 +377,57 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
       );
     }
 
+    const deferredModules =
+      event.route.id === "/catalog/sections/[jwId]/introduction"
+        ? ([] as string[])
+        : undefined;
+    const firstPublicResolve = !hasResolvedPublicPage;
+    if (event.locals.publicSsr) hasResolvedPublicPage = true;
     appStartMs = monotonicNowMs();
     const response = await runCloudflareTraceSpan(
       "app.sveltekit.resolve",
       {
+        ...(event.locals.publicSsr && {
+          "app.ssr.first_public_resolve": firstPublicResolve,
+          "app.ssr.hook_before_resolve_ms": Math.max(0, appStartMs - startMs),
+        }),
         "http.request.method": event.request.method,
         "http.route": observedRoute(event.url.pathname, event.route.id),
       },
       () =>
         resolve(event, {
+          preload: deferredModules
+            ? ({ type, path }) => {
+                if (type !== "js") return type === "css";
+                if (path.includes("/immutable/entry/")) return true;
+                deferredModules.push(path);
+                return false;
+              }
+            : undefined,
           transformPageChunk: ({ html }) =>
             addScriptNonce(
-              html
+              (deferredModules?.length && html.includes("</head>")
+                ? html.replace("</head>", () => {
+                    const paths = JSON.stringify(deferredModules).replaceAll(
+                      "<",
+                      "\\u003c",
+                    );
+                    return `<script>
+if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentful-paint")) {
+  new PerformanceObserver((entries, observer) => {
+    observer.disconnect();
+    for (const path of ${paths}) {
+      const link = document.createElement("link");
+      link.rel = "modulepreload";
+      link.href = path;
+      document.head.append(link);
+    }
+  }).observe({type: "largest-contentful-paint", buffered: true});
+}
+</script></head>`;
+                  })
+                : html
+              )
                 .replace(
                   "%life.analytics%",
                   demoRequest ? "" : googleAnalyticsHead,
