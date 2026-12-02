@@ -47,6 +47,7 @@ not session authentication, database isolation or production latency. A same-ori
 QA font supplied the host's missing Chinese glyphs; no layout CSS was overridden.
 
 Observed in the candidate:
+
 - A compact desktop rail survived a document reload. Selecting Campus expanded
   the rail, and the current ancestor remained identifiable.
 - The browser entered Young activities, organizers and an organizer detail,

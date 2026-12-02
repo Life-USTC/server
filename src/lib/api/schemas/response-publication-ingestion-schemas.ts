@@ -49,3 +49,21 @@ export const publicationObjectUploadResponseSchema = z.strictObject({
   sha256: z.string().regex(/^[a-f0-9]{64}$/),
   status: z.literal("linked"),
 });
+
+export const publicationImageArchiveListResponseSchema = z.strictObject({
+  images: z.array(
+    z.strictObject({
+      hash: z.string().regex(/^[a-f0-9]{64}$/),
+      host: z.string(),
+      archived: z.boolean(),
+    }),
+  ),
+  nextAfter: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .nullable(),
+});
+
+export const publicationImageArchiveResponseSchema = z.strictObject({
+  status: z.enum(["archived", "already_archived"]),
+});
