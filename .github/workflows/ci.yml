@@ -192,6 +192,8 @@ jobs:
     services: *test-database
     steps:
       - *checkout
+      - name: Test static import webhook and worker runtime
+        run: python3 -m unittest discover -s deploy/static-import/tests -p 'test_*.py'
       - name: Build static import image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
