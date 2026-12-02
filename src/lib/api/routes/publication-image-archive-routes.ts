@@ -1,0 +1,110 @@
+import {
+  archivePublicationImage,
+  listPublicationImagesForArchive,
+  PUBLICATION_IMAGE_MAX_BYTES,
+  PublicationImageOriginError,
+  PublicationImageStorageUnavailableError,
+} from "@/features/publications/server/publication-image-service";
+import {
+  badRequest,
+  errorResponse,
+  handleRouteError,
+  notFound,
+  parseRouteSearchParams,
+  schemaJsonResponse,
+} from "@/lib/api/helpers";
+import {
+  publicationImageArchiveQuerySchema,
+  publicationImagePathParamsSchema,
+} from "@/lib/api/schemas/request-schemas";
+import {
+  publicationImageArchiveListResponseSchema,
+  publicationImageArchiveResponseSchema,
+} from "@/lib/api/schemas/response-schemas";
+import { requirePublicationIngestionPrincipal } from "@/lib/auth/publication-ingestion-auth";
+
+function archiveError(error: unknown) {
+  if (error instanceof PublicationImageStorageUnavailableError) {
+    return errorResponse("Publication image storage unavailable", 503);
+  }
+  if (error instanceof PublicationImageOriginError) {
+    if (error.upstreamStatus === 429) {
+      return errorResponse("Publication image origin rate limited", 429);
+    }
+    if (
+      error.upstreamStatus === 403 ||
+      error.upstreamStatus === 404 ||
+      error.upstreamStatus === 410 ||
+      error.reason === "content_type" ||
+      error.reason === "response_too_large" ||
+      error.reason === "redirect_disallowed"
+    ) {
+      return errorResponse("Publication image origin image unavailable", 422);
+    }
+    return errorResponse("Publication image origin unavailable", 502);
+  }
+  return handleRouteError("Failed to archive publication image", error);
+}
+
+export async function getPublicationImageArchiveListRoute(request: Request) {
+  const auth = await requirePublicationIngestionPrincipal(request);
+  if (auth instanceof Response) return auth;
+  const query = parseRouteSearchParams(
+    new URL(request.url).searchParams,
+    publicationImageArchiveQuerySchema,
+    "Invalid publication image archive cursor",
+  );
+  if (query instanceof Response) return query;
+  try {
+    return schemaJsonResponse(
+      publicationImageArchiveListResponseSchema,
+      await listPublicationImagesForArchive(query.after ?? "", query.limit),
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  } catch (error) {
+    return archiveError(error);
+  }
+}
+
+export async function archivePublicationImageRoute(
+  request: Request,
+  hash: string | undefined,
+) {
+  const auth = await requirePublicationIngestionPrincipal(request);
+  if (auth instanceof Response) return auth;
+  const parsed = publicationImagePathParamsSchema.safeParse({ hash });
+  if (!parsed.success) {
+    return badRequest("Invalid publication image hash");
+  }
+  let upload: Parameters<typeof archivePublicationImage>[1];
+  if (request.method === "PUT") {
+    const length = request.headers.get("content-length");
+    const size = Number(length);
+    const sha256 = request.headers.get("x-content-sha256");
+    const contentType = request.headers.get("content-type");
+    if (
+      !request.body ||
+      !length ||
+      !/^\d+$/.test(length) ||
+      size < 1 ||
+      size > PUBLICATION_IMAGE_MAX_BYTES ||
+      !sha256 ||
+      !/^[a-f0-9]{64}$/.test(sha256) ||
+      !contentType
+    ) {
+      return badRequest("Invalid publication image upload headers");
+    }
+    upload = { request, sha256, size, contentType };
+  }
+  try {
+    const status = await archivePublicationImage(parsed.data.hash, upload);
+    if (status === "not_found") return notFound("Publication image not found");
+    if (status === "invalid_image")
+      return badRequest("Invalid publication image upload");
+    return schemaJsonResponse(publicationImageArchiveResponseSchema, {
+      status,
+    });
+  } catch (error) {
+    return archiveError(error);
+  }
+}
