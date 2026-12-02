@@ -100,7 +100,9 @@ Playwright owns URLs, cookies, redirects and external resource connections.
 `withSettledPageWrites` retains native `route.fetch({ maxRedirects: 0 })`, zero
 retries and its write drain; the browser closes before the Worker/database owner.
 
-SQLite behavior tests run directly with `bun test ./tests/bun`. Database fixtures
+Run SQLite behavior tests locally with `bun test ./tests/bun`. CI runs a demo
+snapshot through the static import image and verifies committed records in PostgreSQL.
+Database fixtures
 clone the schema-only template prepared once before the test run. The workflow
 uses native `pg_dump`/`psql`; TypeScript fixtures do not launch CLI processes.
 

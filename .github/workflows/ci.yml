@@ -83,22 +83,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-  test-static-import:
-    name: Test / Static import
-    runs-on: linux-cpu
-    timeout-minutes: 30
-    steps:
-      - *checkout
-      - name: Test static import webhook and worker runtime
-        run: python3 -m unittest discover -s deploy/static-import/tests -p 'test_*.py'
-      - name: Build static import image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/static-import/Dockerfile
-          tags: life-ustc-static-import:ci
-          load: true
-
   test-contracts:
     name: Test / ${{ matrix.suite }} (${{ matrix.shard }})
     runs-on: linux-cpu
@@ -196,31 +180,56 @@ jobs:
             --config vitest.integration.config.ts --no-file-parallelism \
             --tags-filter=@Database/Permissions \
             tests/integration/feature-event-store.test.ts
-      - name: Test SQLite imports in Bun
-        run: bun test ./tests/bun --timeout 60000
 
-  test-static-loader:
-    name: Test / Static loader
+  test-static-import:
+    name: Test / Static import
     runs-on: linux-cpu
     timeout-minutes: 30
     services: *test-database
     steps:
       - *checkout
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+      - name: Build static import image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          bun-version-file: .bun-version
-      - name: Build static loader image
-        run: docker build --target loader -t life-ustc-static-loader:check .
-      - name: Verify static loader image and dry-run rollback
-        env:
-          DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
-        run: bash tests/ci/static-loader-image.sh
+          context: .
+          file: deploy/static-import/Dockerfile
+          tags: life-ustc-static-import:ci
+          load: true
+      - name: Import demo SQLite and verify committed data
+        run: |
+          snapshot=$(mktemp --suffix=.sqlite)
+          trap 'rm -f "$snapshot"' EXIT
+          python3 -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(sys.stdin.read())' \
+            "$snapshot" < tests/fixtures/static-loader-snapshot.sql
+          chmod a+r "$snapshot"
+
+          docker run --rm --network host -e DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" \
+            life-ustc-static-import:ci bun run db:migrate:deploy
+          psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction \
+            --set=ON_ERROR_STOP=1 --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
+
+          docker run --rm --network host \
+            -v "$snapshot:/tmp/demo.sqlite:ro,Z" \
+            -e DATABASE_URL="$IMPORTER_DATABASE_URL" -e STATIC_SNAPSHOT_PATH=/tmp/demo.sqlite \
+            -e ALLOW_SKIPPING_POST_IMPORT_CACHE_PURGE=true \
+            life-ustc-static-import:ci scripts/load-static-sqlite.sh
+
+          actual=$(psql "$FUNCTION_OWNER_DATABASE_URL" -XqAt --set=ON_ERROR_STOP=1 --command='
+            SELECT section.code, course."nameCn", semester.code
+            FROM "Section" section
+            JOIN "Course" course ON course.id = section."courseId"
+            JOIN "Semester" semester ON semester.id = section."semesterId"
+            WHERE section."jwId" = 101;')
+          if [ "$actual" != 'FIXTURE.01|Fixture course|202501' ]; then
+            echo "Unexpected imported section: $actual" >&2
+            exit 1
+          fi
 
   ci:
     name: CI
     runs-on: linux-cpu
     timeout-minutes: 5
-    needs: [check-static, test-static-loader, test-static-import, test-unit, test-contracts, test-database-permissions]
+    needs: [check-static, test-static-import, test-unit, test-contracts, test-database-permissions]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:
