@@ -185,13 +185,29 @@ async function readKvCache<T>(
   let failureOutcome: "error" | "invalid" = "error";
   const cacheTtlSeconds = Math.ceil(ttlMs / 1_000);
   try {
-    const parsed = await kv.get<RuntimeCacheEnvelope>(cacheKey, {
+    const parsed = await kv.get<Partial<RuntimeCacheEnvelope>>(cacheKey, {
       cacheTtl: cacheTtlSeconds,
       type: "json",
     });
     const now = Date.now();
     if (!parsed || !validRuntimeCacheEnvelope(parsed, now, ttlMs)) {
-      writeRuntimeCacheEvent("kv_miss", namespace, start, storeSize, ttlMs);
+      const reason =
+        parsed === null
+          ? "key_missing"
+          : parsed?.schema === PUBLIC_DETAIL_COLO_CACHE_SCHEMA &&
+              typeof parsed.expiresAt === "number" &&
+              Number.isSafeInteger(parsed.expiresAt) &&
+              parsed.expiresAt <= now
+            ? "entry_expired"
+            : "envelope_invalid";
+      writeRuntimeCacheEvent(
+        "kv_miss",
+        namespace,
+        start,
+        storeSize,
+        ttlMs,
+        reason,
+      );
       return { hit: false, outcome: "miss" };
     }
     if (!validRuntimeCacheResult(parsed.value, validateColoCacheResult)) {
@@ -202,19 +218,37 @@ async function readKvCache<T>(
     writeRuntimeCacheEvent("kv_hit", namespace, start, storeSize, ttlMs);
     return { expiresAt: parsed.expiresAt, hit: true, outcome: "hit", value };
   } catch {
-    writeRuntimeCacheEvent("kv_read_error", namespace, start, storeSize, ttlMs);
+    writeRuntimeCacheEvent(
+      "kv_read_error",
+      namespace,
+      start,
+      storeSize,
+      ttlMs,
+      failureOutcome === "invalid" ? "result_invalid" : "none",
+    );
     return { hit: false, outcome: failureOutcome };
   }
 }
 
-function scheduleKvCacheWrite<T>(
+// Both cache layers store the same value but may expire at different times.
+function cacheEnvelopeEncoder(value: unknown) {
+  let prefix: string | undefined;
+  return (expiresAt: number) => {
+    prefix ??= JSON.stringify({
+      schema: PUBLIC_DETAIL_COLO_CACHE_SCHEMA,
+      value,
+    }).slice(0, -1);
+    return `${prefix},"expiresAt":${JSON.stringify(expiresAt)}}`;
+  };
+}
+
+function scheduleKvCacheWrite(
   cacheKey: string,
-  value: T,
+  encode: (expiresAt: number) => string,
   expiresAt: number,
   ttlMs: number,
   namespace: PublicRuntimeCacheAnalyticsNamespace,
   storeSize: number,
-  validateColoCacheResult?: (result: unknown) => boolean,
 ) {
   const start = monotonicNowMs();
   const kv = getCloudflareCatalogDetailCoreNamespace();
@@ -235,25 +269,9 @@ function scheduleKvCacheWrite<T>(
     return;
   }
 
-  if (!validRuntimeCacheResult(value, validateColoCacheResult)) {
-    writeRuntimeCacheEvent(
-      "kv_write_skip",
-      namespace,
-      start,
-      storeSize,
-      ttlMs,
-      "result_invalid",
-    );
-    return;
-  }
-
   let serialized: string;
   try {
-    serialized = JSON.stringify({
-      expiresAt,
-      schema: PUBLIC_DETAIL_COLO_CACHE_SCHEMA,
-      value,
-    } satisfies RuntimeCacheEnvelope);
+    serialized = encode(expiresAt);
   } catch {
     writeRuntimeCacheEvent(
       "kv_write_error",
@@ -375,10 +393,10 @@ async function readColoCache<T>(
   }
 }
 
-function scheduleColoCacheWrite<T>(
+function scheduleColoCacheWrite(
   cache: CloudflareCache,
   request: Request,
-  value: T,
+  encode: (expiresAt: number) => string,
   expiresAt: number,
   ttlMs: number,
   namespace: PublicRuntimeCacheAnalyticsNamespace,
@@ -403,19 +421,12 @@ function scheduleColoCacheWrite<T>(
 
   let response: Response;
   try {
-    response = new Response(
-      JSON.stringify({
-        expiresAt,
-        schema: PUBLIC_DETAIL_COLO_CACHE_SCHEMA,
-        value,
-      } satisfies RuntimeCacheEnvelope),
-      {
-        headers: {
-          "Cache-Control": `public, max-age=${Math.ceil(remainingTtlMs / 1_000)}`,
-          "Content-Type": "application/json; charset=utf-8",
-        },
+    response = new Response(encode(expiresAt), {
+      headers: {
+        "Cache-Control": `public, max-age=${Math.ceil(remainingTtlMs / 1_000)}`,
+        "Content-Type": "application/json; charset=utf-8",
       },
-    );
+    });
   } catch {
     writeRuntimeCacheEvent(
       "colo_write_error",
@@ -555,7 +566,6 @@ export function cachedPublicRuntimeData<T>(
   const start = monotonicNowMs();
   const store = cacheStore();
   const storeKey = JSON.stringify([analyticsNamespace, key]);
-  pruneExpired(store, now);
 
   const existing = store.get(storeKey) as CacheEntry<T> | undefined;
   if (existing && existing.expiresAt > now) {
@@ -571,6 +581,8 @@ export function cachedPublicRuntimeData<T>(
     });
     return existing.value;
   }
+
+  pruneExpired(store, now);
 
   writeCacheEventAnalytics({
     event: "miss",
@@ -642,7 +654,7 @@ export function cachedPublicRuntimeData<T>(
         scheduleColoCacheWrite(
           coloRead.cache,
           coloRead.request,
-          kvRead.value,
+          cacheEnvelopeEncoder(kvRead.value),
           Math.min(expiresAt, kvRead.expiresAt),
           ttlMs,
           analyticsNamespace,
@@ -698,23 +710,23 @@ export function cachedPublicRuntimeData<T>(
         options.validateColoCacheResult,
       );
       if (resultValid) {
+        const encode = cacheEnvelopeEncoder(result);
         const kvTtlMs = options.kvTtlMs ?? ttlMs;
         if (kvCacheKey) {
           scheduleKvCacheWrite(
             kvCacheKey,
-            result,
+            encode,
             Date.now() + kvTtlMs,
             kvTtlMs,
             analyticsNamespace,
             initialStoreSize,
-            options.validateColoCacheResult,
           );
         }
         if (coloRead?.cache && coloRead.request) {
           scheduleColoCacheWrite(
             coloRead.cache,
             coloRead.request,
-            result,
+            encode,
             expiresAt,
             ttlMs,
             analyticsNamespace,

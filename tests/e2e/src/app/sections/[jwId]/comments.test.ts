@@ -96,7 +96,7 @@ async function useEnglish(page: Page, origin: string) {
 
 async function openSectionComments(page: Page, origin: string, jwId: number) {
   await useEnglish(page, origin);
-  await gotoAndWaitForReady(page, `/catalog/sections/${jwId}#comments`);
+  await gotoAndWaitForReady(page, `/catalog/sections/${jwId}/comments`);
 }
 
 async function openCommentPermalink(page: Page, origin: string, id: string) {
@@ -114,7 +114,7 @@ function commentResponse(page: Page, method: string, path: string) {
 
 async function expectToast(page: Page, text: RegExp) {
   await expect(
-    page.locator("[data-sonner-toast]").filter({ hasText: text }),
+    page.locator("[data-slot=toast]").filter({ hasText: text }),
   ).toBeVisible();
 }
 
@@ -194,7 +194,7 @@ async function expectKnownThread(
   }
 }
 
-test.describe("/catalog/sections/[jwId] 教学班详情页", () => {
+test.describe("/catalog/sections/[jwId] 班级详情页", () => {
   test.describe.configure({ mode: "parallel" });
 
   test("已登录用户可发布评论并立即看到自己的评论卡片", {
@@ -489,14 +489,8 @@ test.describe("/catalog/sections/[jwId] 教学班详情页", () => {
           '[data-slot="alert-dialog-footer"] button',
         );
         await expect(buttons).toHaveCount(2);
-        await expect(buttons.nth(0)).toHaveAttribute(
-          "data-slot",
-          "alert-dialog-cancel",
-        );
-        await expect(buttons.nth(1)).toHaveAttribute(
-          "data-slot",
-          "alert-dialog-action",
-        );
+        await expect(buttons.nth(0)).toHaveAccessibleName(/取消|Cancel/i);
+        await expect(buttons.nth(1)).toHaveAccessibleName(/删除|Delete/i);
         await page.keyboard.press("Escape");
         await expect(dialog).toBeHidden();
         expect(await commentRows(db)).toEqual(before);
@@ -621,7 +615,7 @@ test.describe("/catalog/sections/[jwId] 教学班详情页", () => {
       const before = await commentRows(db);
       const thread = {
         author: account.name,
-        canonicalUrl: `${isolatedWorker.origin}/catalog/sections/${community.section.jwId}#comment-${comment.id}`,
+        canonicalUrl: `${isolatedWorker.origin}/catalog/sections/${community.section.jwId}/introduction#comment-${comment.id}`,
         commentId: comment.id,
         otherRootBody: foreign.body,
         otherRootId: foreign.id,
@@ -769,7 +763,7 @@ test.describe("/catalog/sections/[jwId] 教学班详情页", () => {
           const contents = "section-attachment";
           await gotoAndWaitForReady(
             page,
-            `/catalog/sections/${community.section.jwId}#comments`,
+            `/catalog/sections/${community.section.jwId}/comments`,
           );
           const comments = page.locator("#comments");
           await openCommentComposer(page, comments);
@@ -949,7 +943,7 @@ test.describe("/catalog/sections/[jwId] 教学班详情页", () => {
           await expect(commentCard).toBeVisible();
           await expect(
             page
-              .locator("[data-sonner-toast]")
+              .locator("[data-slot=toast]")
               .filter({ hasText: /已可分享|is ready to share/i }),
           ).toBeVisible();
           // comment.attachments[] filename/open action (comment.yml display.fields)

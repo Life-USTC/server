@@ -2,6 +2,7 @@ import { ingestPublicationBatch } from "@/features/publications/server/publicati
 import { publicationIngestionBatchRequestSchema } from "@/lib/api/schemas/request-publication-ingestion-schemas";
 import { PUBLICATION_INGESTION_SERVICE_PRINCIPAL as principal } from "@/lib/auth/service-principal";
 import { nodeProtocolTest } from "../shared/node-protocol-fixture";
+import { requiredValue } from "../shared/required-value";
 
 const it = nodeProtocolTest.extend("publication", async ({ protocolRuntime }) =>
   protocolRuntime.run(() => {
@@ -142,9 +143,9 @@ it("publications.revision-ordering", {
     const payload = batch("ordering");
     payload.items[0].observedAt = "2026-09-01";
     const first = await ingest(payload);
-    const id = first.results[0].publicationId!;
+    const id = requiredValue(first.results[0].publicationId, "publication ID");
     const original = await db.publicationRevision.findUniqueOrThrow({
-      where: { id: first.results[0].revisionId! },
+      where: { id: requiredValue(first.results[0].revisionId, "revision ID") },
     });
     expect(original.observedAt.toISOString()).toBe("2026-08-31T16:00:00.000Z");
     await next(payload, "newer", {
@@ -182,6 +183,52 @@ it("publications.revision-ordering", {
   });
 });
 
+it("publications.missing-only-repair", {
+  tags: ["@Publication/Service"],
+}, async ({
+  publication,
+  isolatedDatabase: { owner: db },
+  protocolRuntime,
+  expect,
+}) => {
+  await protocolRuntime.run(async () => {
+    const { batch, ingest } = publication;
+    const original = batch("repair-original");
+    const created = await ingest(original);
+    const publicationId = requiredValue(
+      created.results[0].publicationId,
+      "publication ID",
+    );
+    const repair = {
+      ...original,
+      batchId: "repair-backfill",
+      clientRunId: "repair-backfill",
+      revisionPolicy: "missingOnly" as const,
+      items: [{ ...original.items[0] }],
+    };
+    if (repair.items[0].tombstone) throw new Error("Expected publication");
+    repair.items[0].observedAt = "2026-09-03T10:00:00+08:00";
+    repair.items[0].title = "stale repair content";
+    repair.items[0].revisionHash = "b".repeat(64);
+    const skipped = await ingest(repair);
+    expect(skipped.results[0].status).toBe("unchanged");
+    const current = await db.publication.findUniqueOrThrow({
+      where: { id: publicationId },
+      include: { currentRevision: true },
+    });
+    expect(current.title).toBe("repair-original");
+    expect(current.currentRevision?.revisionHash).toBe("a".repeat(64));
+    expect(
+      await db.publicationRevision.count({ where: { publicationId } }),
+    ).toBe(1);
+
+    const missing = batch("repair-missing");
+    missing.revisionPolicy = "missingOnly";
+    const inserted = await ingest(missing);
+    expect(inserted.results[0].status).toBe("created");
+  });
+});
+
 it("publications.tombstones", { tags: ["@Publication/Service"] }, async ({
   publication,
   isolatedDatabase: { owner: db },
@@ -210,7 +257,9 @@ it("publications.tombstones", { tags: ["@Publication/Service"] }, async ({
     });
     expect(deleted.results[0].status).toBe("updated");
     const record = await db.publication.findUniqueOrThrow({
-      where: { id: created.results[0].publicationId! },
+      where: {
+        id: requiredValue(created.results[0].publicationId, "publication ID"),
+      },
       include: { currentRevision: true },
     });
     expect(record.deletedAt).not.toBeNull();
@@ -246,7 +295,12 @@ it("publications.partial-item-rejection", {
     ).toBe(1);
     expect(
       await db.publicationRevision.count({
-        where: { publicationId: result.results[0].publicationId! },
+        where: {
+          publicationId: requiredValue(
+            result.results[0].publicationId,
+            "publication ID",
+          ),
+        },
       }),
     ).toBe(1);
   });
@@ -350,7 +404,12 @@ it("publications.reprint-fold-title-normalization", {
     );
     for (const [index, [, key]] of cases.entries()) {
       const row = await db.publication.findUniqueOrThrow({
-        where: { id: result.results[index].publicationId! },
+        where: {
+          id: requiredValue(
+            result.results[index].publicationId,
+            "publication ID",
+          ),
+        },
         select: { normalizedTitle: true },
       });
       expect(row.normalizedTitle).toBe(key);

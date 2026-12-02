@@ -248,6 +248,7 @@ for (const domain of ["Admin", "Teacher"] as const) {
                 await expect(blank).toHaveCount(1);
                 await expect(blank).toHaveAttribute("aria-hidden", "true");
                 expect(await blank.ariaSnapshot()).toBe("");
+                // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
                 expect(await blank.innerText()).toBe("");
               }
               if (matrix.name === "users") {
@@ -355,6 +356,9 @@ test("ui.data-table-cells-6", { tag: "@Admin/Web" }, async ({
             const label = await action.getAttribute("aria-label");
             if (!label) throw new Error("Expected an explicit action label");
             await action.focus();
+            await page.keyboard.press("Shift+Tab");
+            await page.keyboard.press("Tab");
+            await expect(action).toBeFocused();
             await expect(
               page.locator('[data-slot="tooltip-content"]:visible'),
             ).toHaveText(label);

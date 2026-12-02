@@ -9,6 +9,7 @@ import type { WeatherPageLocation } from "@/features/weather/server/weather-page
 import { temperatureRangePositions } from "@/features/weather/weather-ui";
 import type { AppLocale } from "@/i18n/config";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import { formatMessage } from "@/shared/lib/format-message";
 
 type Props = {
   location: WeatherPageLocation;
@@ -26,20 +27,13 @@ const weekdayFormatter = $derived(
   createShanghaiDateTimeFormatter(locale, { weekday: "short" }),
 );
 
-function formatTemplate(template: string, values: Record<string, string>) {
-  return Object.entries(values).reduce(
-    (text, [key, value]) => text.replace(`{${key}}`, value),
-    template,
-  );
-}
-
 function formatTemperature(value: number | null) {
   return value === null ? "—" : `${Math.round(value)}°`;
 }
 </script>
 
 {#if showHeading}
-  <h2 class="text-lg font-semibold" data-weather-location={locationKey}>
+  <h2 class="section-heading" data-weather-location={locationKey}>
     {weatherCopy.locationNames[locationKey]}
   </h2>
 {/if}
@@ -61,7 +55,7 @@ function formatTemperature(value: number | null) {
     >
       <WeatherConditionIcon
         condition={snapshot.current.condition}
-        class="size-16 text-amber-500"
+        class="size-16"
       />
       <span
         class="text-6xl leading-none font-extralight tracking-tight"
@@ -112,7 +106,7 @@ function formatTemperature(value: number | null) {
             {weatherCopy.windLabel}
           </p>
           <p class="mt-1 font-medium">
-            {formatTemplate(weatherCopy.wind, {
+            {formatMessage(weatherCopy.wind, {
               direction: snapshot.current.windDirection,
               value: String(snapshot.current.windSpeed),
             })}
@@ -148,7 +142,7 @@ function formatTemperature(value: number | null) {
               </span>
               <WeatherConditionIcon
                 condition={day.condition}
-                class="text-muted-foreground size-4 shrink-0"
+                class="size-4 shrink-0"
               />
               <span class="text-muted-foreground w-8 text-right">
                 {formatTemperature(day.temperatureLow)}
