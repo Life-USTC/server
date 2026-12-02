@@ -2,6 +2,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { parse } from "svelte/compiler";
 import { expect, it } from "vitest";
+import { requiredValue } from "../../../shared/required-value";
 
 type SyntaxNode = {
   type?: string;
@@ -25,7 +26,7 @@ async function renderedComponents(root: string) {
   const pending = [root];
   const visited = new Set<string>();
   while (pending.length) {
-    const filename = pending.pop()!;
+    const filename = requiredValue(pending.pop(), "pending filename");
     if (visited.has(filename)) continue;
     visited.add(filename);
     if (!filename.startsWith("src/features/")) continue;
@@ -61,8 +62,7 @@ async function renderedComponents(root: string) {
 }
 
 it("ui.list-table-9", async () => {
-  // The shell directory is allowed only as same-page anchors. Sidebar destinations
-  // remain route-owned rather than being copied into per-page tab bars.
+  // Detail tabs and route destinations both belong to the shell sidebar.
   const { detailNavigation } = await import(
     "@/lib/components/shell/detail-navigation"
   );
@@ -75,14 +75,11 @@ it("ui.list-table-9", async () => {
     "/catalog/sections/1800",
     buildLayoutCopy("en-us"),
   );
-  expect(directory?.anchors.map((item) => item.href)).toEqual([
-    "#introduction",
-    "#calendar",
-    "#exams",
-    "#homework",
-    "#comments",
-    "#overview",
-  ]);
+  expect(
+    directory?.current.items.map((item) =>
+      new URL(item.href, "https://life.example").pathname.split("/").at(-1),
+    ),
+  ).toEqual(["schedule", "homework"]);
   const sidebarRouteOwners = [
     "src/features/young/components/YoungEventsPage.svelte",
     "src/features/young/components/YoungEventDetailPage.svelte",
@@ -90,8 +87,8 @@ it("ui.list-table-9", async () => {
     "src/features/young/components/YoungOrganizersPage.svelte",
     "src/features/young/components/YoungOrganizerDetailPage.svelte",
     "src/features/young/components/YoungActivityRemindersPage.svelte",
-    "src/features/admin/components/AdminModerationPageController.svelte",
-    "src/features/settings/components/SettingsPageController.svelte",
+    "src/routes/admin/moderation/+page.svelte",
+    "src/routes/account/settings/+page.svelte",
   ];
   for (const root of sidebarRouteOwners) {
     const components = await renderedComponents(root);

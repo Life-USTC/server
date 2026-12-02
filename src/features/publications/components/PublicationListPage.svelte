@@ -4,13 +4,13 @@ import ActiveFilters, {
   type ActiveFilter,
 } from "#lib/components/ActiveFilters.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
+import FilterActions from "#lib/components/FilterActions.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
-import ResultsEmpty from "#lib/components/ResultsEmpty.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
-import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
@@ -182,7 +182,7 @@ function removeFilter(event: MouseEvent, href: string) {
             </div>
             <Field.Field class="w-full min-w-0 gap-1.5 sm:w-auto">
               <Field.Title>{copy.publicationType}</Field.Title>
-              <ToggleGroup.Root type="single" variant="outline" disabled={!ready} bind:value={() => draft.values.type || "all", changeType} aria-label={copy.publicationType}>
+              <ToggleGroup.Root required variant="outline" disabled={!ready} bind:value={() => draft.values.type || "all", changeType} aria-label={copy.publicationType}>
                 <ToggleGroup.Item value="all" class={toolbarControlClass}>{copy.all}</ToggleGroup.Item>
                 <ToggleGroup.Item value="news" class={toolbarControlClass}>{copy.news}</ToggleGroup.Item>
                 <ToggleGroup.Item value="notice" class={toolbarControlClass}>{copy.notice}</ToggleGroup.Item>
@@ -198,8 +198,7 @@ function removeFilter(event: MouseEvent, href: string) {
           {/snippet}
           {#snippet actions()}
             {#if !filtersOpen}
-              <Button type="submit" disabled={!ready} class={toolbarControlClass}>{copy.applyFilters}</Button>
-              <Button type="button" disabled={!ready} variant="outline" class={toolbarControlClass} onclick={reset}>{copy.clearFilters}</Button>
+              <FilterActions applyLabel={copy.applyFilters} resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
             {/if}
           {/snippet}
         </FilterToolbar>
@@ -207,7 +206,7 @@ function removeFilter(event: MouseEvent, href: string) {
       {#if dirty}<p class="text-sm text-muted-foreground" role="status">{copy.pendingFilters}</p>{/if}
       {#if activeFilters.length}
         <div class="grid min-w-0 gap-2"><p class="text-sm font-medium">{copy.activeFilters}</p>
-          <ActiveFilters items={activeFilters.map(filter=>({...filter,removeLabel:copy.removeFilter.replace("{filter}",()=>filter.label)}))} ariaLabel={copy.activeFilters} clearHref="/news" clearLabel={copy.clearFilters} showClear={false} disabled={!ready} onremove={removeFilter} />
+          <ActiveFilters items={activeFilters.map(filter=>({...filter,removeLabel:copy.removeFilter.replace("{filter}",()=>filter.label)}))} ariaLabel={copy.activeFilters} clearLabel={copy.clearFilters} disabled={!ready} onremove={removeFilter} />
         </div>
       {/if}
       <p class="text-sm text-muted-foreground">{data.filters.fold ? copy.foldedNewestFirst : copy.newestFirst}</p>
@@ -215,7 +214,7 @@ function removeFilter(event: MouseEvent, href: string) {
   {/snippet}
 
     {#if data.publications.data.length === 0}
-      <ResultsEmpty title={data.hasPublications ? copy.noMatchTitle : copy.emptyTitle} description={data.hasPublications ? copy.noMatchDescription : copy.emptyDescription} />
+      <EmptyState variant="results" title={data.hasPublications ? copy.noMatchTitle : copy.emptyTitle} description={data.hasPublications ? copy.noMatchDescription : copy.emptyDescription} />
     {:else}
       <ul class="grid min-w-0 divide-y" aria-label={copy.pageTitle}>
         {#each data.publications.data as item (item.id)}
