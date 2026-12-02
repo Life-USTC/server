@@ -246,3 +246,8 @@ export type PublicationObjectPlanRequest = z.output<
 export type PublicationObjectUploadParams = z.output<
   typeof publicationObjectUploadParamsSchema
 >;
+
+export const publicationImageArchiveQuerySchema = z.strictObject({
+  after: sha256Schema.optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(60),
+});
