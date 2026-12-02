@@ -3,6 +3,7 @@
 Read the relevant feature in [features/](features/) and follow its `policy_refs`
 to shared requirements. Product requirements describe intended behavior;
 executable tests demonstrate observed behavior.
+
 - Put feature behavior and permissions in `features/<id>.yaml`, shared rules in
   `policies/`, and architectural decisions in `decisions/`.
 - Keep requirement IDs stable and unique. Link to the owning requirement instead
