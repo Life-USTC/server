@@ -134,6 +134,9 @@ jobs:
       - name: Service and in-process contracts
         if: ${{ matrix.suite == 'Integration' }}
         run: bunx vitest run --config vitest.integration.config.ts --shard='${{ matrix.shard }}'
+      - name: SQLite import contracts
+        if: ${{ matrix.suite == 'Integration' && matrix.shard == '1/2' }}
+        run: bun test ./tests/bun
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
         run: bunx playwright test --config=playwright.api.config.ts --workers=32 --shard='${{ matrix.shard }}'
