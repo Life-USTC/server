@@ -1,4 +1,8 @@
 import { expect } from "vitest";
+import {
+  archivePublicationImageRoute,
+  getPublicationImageArchiveListRoute,
+} from "@/lib/api/routes/publication-image-archive-routes";
 import { publicationFetchTest as it } from "../shared/publication-object-fixture";
 
 // This file deliberately contains one scenario: its controlled fetch boundary
@@ -55,6 +59,66 @@ it("publications.image-archive", { tags: ["@Publication/REST"] }, async ({
         }),
       ),
     ).toBe(304);
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+
+    const proactive = await registerImage(
+      await fixture("proactive-image-archive"),
+      `https://cdn.example/${marker}/proactive.png`,
+    );
+    const headers = { "X-Publication-Ingestion-Secret": publication.secret };
+    const inventoryUrl = `${publication.origin}/api/ingestion/publications/images`;
+    function inventory() {
+      return publication.runtime(() =>
+        getPublicationImageArchiveListRoute(
+          new Request(inventoryUrl, { headers }),
+        ),
+      );
+    }
+    expect(
+      await responseStatus(
+        publication.runtime(() =>
+          getPublicationImageArchiveListRoute(new Request(inventoryUrl)),
+        ),
+      ),
+    ).toBe(401);
+    expect(await (await inventory()).json()).toMatchObject({
+      images: expect.arrayContaining([
+        { hash: proactive.hash, host: "cdn.example", archived: false },
+      ]),
+      nextAfter: null,
+    });
+    async function upload(body: Uint8Array<ArrayBuffer>) {
+      const sha = Buffer.from(
+        await crypto.subtle.digest("SHA-256", body),
+      ).toString("hex");
+      return publication.runtime(() =>
+        archivePublicationImageRoute(
+          new Request(`${inventoryUrl}/${proactive.hash}`, {
+            method: "PUT",
+            headers: {
+              ...headers,
+              "Content-Type": "image/png",
+              "Content-Length": String(body.byteLength),
+              "X-Content-SHA256": sha,
+            },
+            body,
+          }),
+          proactive.hash,
+        ),
+      );
+    }
+    expect(await (await upload(bytes)).json()).toEqual({ status: "archived" });
+    expect(await (await upload(new Uint8Array([1]))).json()).toEqual({
+      status: "already_archived",
+    });
+    expect(await (await inventory()).json()).toMatchObject({
+      images: expect.arrayContaining([
+        { hash: proactive.hash, host: "cdn.example", archived: true },
+      ]),
+    });
+    expect(
+      new Uint8Array(await (await imageRead(proactive.hash)).arrayBuffer()),
+    ).toEqual(bytes);
     expect(fetchSpy).toHaveBeenCalledTimes(2);
   });
 });

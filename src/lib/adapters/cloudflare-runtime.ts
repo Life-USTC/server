@@ -33,6 +33,7 @@ export type CloudflareR2Bucket = {
       customMetadata?: Record<string, string>;
       httpMetadata?: { contentType?: string };
       sha256?: ArrayBuffer | string;
+      onlyIf?: { etagDoesNotMatch?: string; etagMatches?: string };
     },
   ): Promise<unknown>;
 };
