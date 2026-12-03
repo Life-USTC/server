@@ -92,7 +92,10 @@ describe("用户 iCal 导出缓存", () => {
     const namespace = kvNamespace();
     const getWithMetadata = vi.fn();
     const setAttribute = vi.fn();
-    const enterSpan = <T>(name: string, callback: (span: CloudflareTraceSpan) => T) => {
+    const enterSpan = <T>(
+      name: string,
+      callback: (span: CloudflareTraceSpan) => T,
+    ) => {
       expect(name).toBe("calendar.export.kv.read");
       return callback({ isTraced: true, setAttribute });
     };
@@ -102,19 +105,22 @@ describe("用户 iCal 导出缓存", () => {
         const build = vi.fn().mockResolvedValue(calendarExport);
         const read = () => getCachedUserCalendarExport("user-1", build);
         const { calendar: stored } = await read();
-        if (!stored) throw new Error("Expected initial calendar build to succeed");
+        if (!stored)
+          throw new Error("Expected initial calendar build to succeed");
         resetUserCalendarExportCacheForTest();
         await read();
         await read(); // Still fresh in memory; no KV span.
         const { text: _text, ...metadata } = stored;
         vi.advanceTimersByTime(61_000);
         getWithMetadata.mockResolvedValueOnce({
-          metadata, value: new Response("unused").body,
+          metadata,
+          value: new Response("unused").body,
         });
         await read();
         vi.advanceTimersByTime(61_000);
         getWithMetadata.mockResolvedValueOnce({
-          metadata: null, value: new Response(JSON.stringify(stored)).body,
+          metadata: null,
+          value: new Response(JSON.stringify(stored)).body,
         });
         await read();
         vi.advanceTimersByTime(61_000);
@@ -122,8 +128,11 @@ describe("用户 iCal 导出缓存", () => {
         expect((await read()).calendar).toEqual(stored);
         getWithMetadata.mockResolvedValueOnce({ metadata: null, value: null });
         await read();
-        expect(setAttribute.mock.calls.filter(([key]) => key === "calendar.body.source")
-          .map(([, source]) => source)).toEqual(["missing", "kv_json", "memory", "kv_stream", "missing"]);
+        expect(
+          setAttribute.mock.calls
+            .filter(([key]) => key === "calendar.body.source")
+            .map(([, source]) => source),
+        ).toEqual(["missing", "kv_json", "memory", "kv_stream", "missing"]);
       },
       { tracing: { enterSpan } },
     );
