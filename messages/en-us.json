@@ -2110,7 +2110,7 @@
     "editProfileDescription": "Make changes to your profile here. Click save when you're done.",
     "profilePicture": "Profile Picture",
     "avatarUpload": "Upload your own avatar",
-    "avatarUploadHint": "JPG, PNG, WebP, or AVIF up to 5 MB. Cloudflare center-crops it to 256×256 and converts it to WebP.",
+    "avatarUploadHint": "JPG, PNG, WebP, or AVIF up to 5 MB.",
     "name": "Nickname",
     "namePlaceholder": "Your nickname",
     "nameRequired": "Nickname is required.",

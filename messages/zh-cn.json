@@ -1748,7 +1748,7 @@
     "editProfileDescription": "在此处更改您的个人资料。完成后点击保存。",
     "profilePicture": "头像",
     "avatarUpload": "上传自己的头像",
-    "avatarUploadHint": "支持 JPG、PNG、WebP 或 AVIF，最大 5 MB。图片会在 Cloudflare 中心裁切为 256×256 并转换为 WebP。",
+    "avatarUploadHint": "支持 JPG、PNG、WebP 或 AVIF，最大 5 MB。",
     "name": "昵称",
     "namePlaceholder": "您的昵称",
     "nameRequired": "请输入昵称。",
