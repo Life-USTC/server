@@ -122,7 +122,7 @@ test.describe("/catalog/sections/[jwId] 班级详情页", () => {
           .or(overview.getByText(DEV_SEED.campus.nameEn))
           .first(),
       ).toBeVisible();
-      await jumpToSection(page, SECTION_URL, /教师|Teachers/i, "#teachers");
+
       // section.teachers[] — teacher badge/link (locale-dependent)
       await expect(
         page

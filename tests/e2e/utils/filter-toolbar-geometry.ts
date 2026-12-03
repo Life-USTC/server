@@ -49,12 +49,8 @@ export async function expectFilterToolbarGeometry(
 
 export async function expectTaskCreateButton(button: Locator, width: number) {
   await expect(button).toHaveAccessibleName(/.+/);
-  if (width >= 768) {
-    await expect(button).toHaveCSS("border-top-left-radius", "10px");
-    return;
-  }
-  await expect(button).toHaveCSS("height", "44px");
+  await expect(button).toHaveCSS("height", width < 768 ? "44px" : "32px");
   await expect(button).toHaveText(/\S+/);
   const box = await button.boundingBox();
-  expect(box?.width).toBeGreaterThanOrEqual(44);
+  expect(box?.width).toBeGreaterThanOrEqual(width < 768 ? 44 : 32);
 }

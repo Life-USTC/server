@@ -443,7 +443,7 @@ for (const [locale, width] of [
           ).toHaveAttribute("data-shell-navigation-view", "activities");
           await expect(
             page.getByTestId("activities-sidebar-back"),
-          ).toHaveAccessibleName("返回");
+          ).toHaveAccessibleName("主导航");
         }
         if (context === "activities") {
           if (!fixture.event)

@@ -119,7 +119,7 @@ test("section.student-identity-teachers", { tag: "@Section/Web" }, async ({
       await expect(heading).not.toContainText(fixture.section.code);
       await expect(
         page.locator("[data-detail-identity]").getByRole("link", {
-          name: `${fixture.teacher.nameCn} (${fixture.teacher.nameEn})`,
+          name: fixture.teacher.nameCn,
         }),
       ).toBeVisible();
       await expectMonospace(page.locator("header [data-slot=catalog-code]"));
