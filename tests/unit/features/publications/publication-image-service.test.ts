@@ -11,10 +11,12 @@ const mocks = vi.hoisted(() => ({
   fetchMock: vi.fn(),
 }));
 
-vi.mock("@/lib/db/prisma", () => ({
-  prisma: {
-    $queryRaw: mocks.imageSourceQuery,
-  },
+vi.mock("@/lib/db/prisma-adapter", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/prisma-adapter")>()),
+  withRuntimeDatabaseAdapter: (
+    _database: string,
+    action: (adapter: { queryRaw: typeof mocks.imageSourceQuery }) => unknown,
+  ) => action({ queryRaw: mocks.imageSourceQuery }),
 }));
 
 vi.mock("@/lib/adapters/cloudflare-runtime", async (importOriginal) => ({
@@ -26,6 +28,7 @@ vi.mock("@/lib/adapters/cloudflare-runtime", async (importOriginal) => ({
 }));
 
 import {
+  archivePublicationImage,
   getPublicationImageResponse,
   PUBLICATION_IMAGE_CACHE_HEADERS,
   PUBLICATION_IMAGE_MAX_BYTES,
@@ -57,13 +60,15 @@ function sourceRecord(
   _hash: string,
   source: { allowedHosts?: string[]; blockedHosts?: string[] } = {},
 ) {
-  return [
-    {
-      url,
-      allowedHosts: source.allowedHosts ?? ["news.example.test"],
-      blockedHosts: source.blockedHosts ?? [],
-    },
-  ];
+  return {
+    rows: [
+      [
+        url,
+        source.allowedHosts ?? ["news.example.test"],
+        source.blockedHosts ?? [],
+      ],
+    ],
+  };
 }
 
 beforeEach(() => {
@@ -118,7 +123,10 @@ describe("publication image service", () => {
     expect(mocks.bucket.put).toHaveBeenCalledWith(
       publicationImageR2Key(hash),
       expect.any(Uint8Array),
-      { httpMetadata: { contentType: "image/png" } },
+      {
+        httpMetadata: { contentType: "image/png" },
+        onlyIf: { etagDoesNotMatch: "*" },
+      },
     );
     await expect(Promise.all(deferred)).resolves.toHaveLength(1);
   });
@@ -542,4 +550,52 @@ describe("publication image origin diagnostics", () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
     },
   );
+});
+
+describe("publication image archive uploads", () => {
+  it("archives verified bytes under the URL hash without fetching the origin", async () => {
+    const url = "https://news.example.test/photo.png";
+    const hash = await hashUrl(url);
+    const sha256 = await hashUrl("photo bytes");
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
+    mocks.bucket.put.mockResolvedValueOnce({ etag: "archived" });
+    await expect(
+      archivePublicationImage(hash, {
+        request: new Request("https://example.test/upload", {
+          method: "PUT",
+          body: "photo bytes",
+        }),
+        sha256,
+        size: 11,
+        contentType: "image/png",
+      }),
+    ).resolves.toBe("archived");
+    expect(mocks.bucket.put).toHaveBeenCalledWith(
+      publicationImageR2Key(hash),
+      new TextEncoder().encode("photo bytes"),
+      {
+        httpMetadata: { contentType: "image/png" },
+        onlyIf: { etagDoesNotMatch: "*" },
+      },
+    );
+    expect(mocks.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects uploads when the bytes disagree with the checksum", async () => {
+    const url = "https://news.example.test/photo.png";
+    const hash = await hashUrl(url);
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
+    await expect(
+      archivePublicationImage(hash, {
+        request: new Request("https://example.test/upload", {
+          method: "PUT",
+          body: "photo bytes",
+        }),
+        sha256: hash,
+        size: 11,
+        contentType: "image/png",
+      }),
+    ).resolves.toBe("invalid_image");
+    expect(mocks.bucket.put).not.toHaveBeenCalled();
+  });
 });

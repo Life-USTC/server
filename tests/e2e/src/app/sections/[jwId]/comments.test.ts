@@ -218,9 +218,9 @@ test.describe("/catalog/sections/[jwId] 班级详情页", () => {
         )
           listReads++;
       });
-      await gotoAndWaitForReady(page, sectionPath + fragment);
+      await gotoAndWaitForReady(page, `${sectionPath}${fragment}`);
       await expect(page).toHaveURL(
-        isolatedWorker.origin + sectionPath + "/introduction" + fragment,
+        `${isolatedWorker.origin}${sectionPath}/introduction${fragment}`,
       );
       const target = page.locator(fragment);
       await expect(target).toContainText(comment.body);

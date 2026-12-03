@@ -8,6 +8,8 @@ import SectionBasicInfoRelatedSections from "@/features/section-detail/component
 import SectionTeachersCard from "@/features/section-detail/components/SectionTeachersCard.svelte";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import { legacyDetailDestination } from "@/lib/components/shell/detail-navigation";
+import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { page } from "$app/state";
 import SectionDetailRoute from "../SectionDetailRoute.svelte";
 import type { ActionData, PageData } from "./$types";
 
@@ -16,6 +18,7 @@ const module = detailPageModule(
   () => import("@/features/descriptions/components/DescriptionCard.svelte"),
 );
 const DescriptionCard = $derived(module.component);
+const shellViewer = getShellViewer();
 const commentsModule = detailPageModule(
   () => import("@/features/comments/components/CommentsPanel.svelte"),
 );
@@ -106,7 +109,7 @@ function observeComments(sectionId: number) {
       </div>
     <section id="comments" class="scroll-mt-4 min-w-0" {@attach observeComments(data.section.id)}>
       {#key `comments:section:${data.section.id}`}
-        {#if CommentsPanel}
+        {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
           <CommentsPanel
             initialData={data.commentsData}
             targetType="section"
