@@ -30,6 +30,7 @@ export let label: string | undefined = undefined;
 export let copy: RoomMapCopy;
 export let loadOnMount = false;
 export let inline = false;
+export let hideCode = false;
 export let className = "";
 export let tableCell = false;
 export let refreshRevision = 0;
@@ -240,7 +241,7 @@ function handleWheel(event: WheelEvent) {
       <div class="grid gap-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0">
-            <p class="truncate font-medium">{normalizedCode}</p>
+            {#if !hideCode}<p class="truncate font-medium">{normalizedCode}</p>{/if}
             {#if visibleMap?.building || visibleMap?.floor}
               <p class="text-muted-foreground text-xs">
                 {[visibleMap?.building, visibleMap?.floor].filter(Boolean).join(" · ")}

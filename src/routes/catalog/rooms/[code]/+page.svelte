@@ -7,8 +7,7 @@ export let data: PageData;
 </script>
 
 <svelte:head><title>{data.map.code} - Life@USTC</title></svelte:head>
-<CollectionPage layout="detail" density="detail" title={data.map.code}>
-  {#snippet eyebrowContent()}<a href={`/catalog/rooms?${new URLSearchParams({room: data.map.code})}`} class="text-sm text-muted-foreground">{data.copy.title}</a>{/snippet}
+<CollectionPage width="content" panel={false} title={data.map.code}>
   {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} />{/if}
-  <RoomMapPreview code={data.map.code} initialMap={data.map} copy={data.copy} locale={data.locale} pageDemo={data.demo} inline className="w-full" />
+  <RoomMapPreview code={data.map.code} initialMap={data.map} copy={data.copy} locale={data.locale} pageDemo={data.demo} hideCode inline className="w-full" />
 </CollectionPage>

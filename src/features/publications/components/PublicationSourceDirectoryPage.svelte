@@ -174,7 +174,6 @@ const levelIndex = $derived(filteredGroups);
 
 <CollectionPage
   density="compact"
-  description={copy.sourcesPageDescription}
   panel={false}
   title={copy.sourcesPageTitle}
 >

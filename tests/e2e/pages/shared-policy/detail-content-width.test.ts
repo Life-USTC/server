@@ -92,9 +92,6 @@ for (const kind of ["course", "teacher", "section"] as const) {
             const edges = await stream.evaluate((body) => {
               const rect = body.getBoundingClientRect();
               const frames = [
-                document.querySelector(
-                  "[data-testid=shell-detail-navigation] .page-frame",
-                ),
                 document.querySelector("#main-content h1")?.closest("header"),
               ];
               return frames.map((frame) => {
@@ -106,10 +103,7 @@ for (const kind of ["course", "teacher", "section"] as const) {
                 ];
               });
             });
-            expect(edges).toEqual([
-              [0, 0],
-              [0, 0],
-            ]);
+            expect(edges).toEqual([[0, 0]]);
             if (kind === "section") {
               const table = page.getByTestId("section-calendar-table");
               await expect(

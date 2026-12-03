@@ -25,6 +25,7 @@ export const load: PageServerLoad = async (event) => {
   const { revision } = publication;
   return {
     publication: {
+      id: publication.id,
       publicationType: publication.publicationType,
       source: publication.source,
       renderedBodyHtml: publication.renderedBodyHtml,

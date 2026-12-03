@@ -121,7 +121,7 @@ onMount(() => {
   {#snippet header()}
     <PageHeader title={_copy.adminTitle} description={_copy.adminSubtitle} eyebrow={data.copy.admin.title}>
       {#snippet after()}
-        <p class="rounded-lg border border-dashed bg-muted/40 px-3 py-2 text-sm text-muted-foreground">
+        <p class="max-w-prose text-sm leading-relaxed text-muted-foreground">
           {_copy.publicationIngestionServiceNotice}
         </p>
       {/snippet}

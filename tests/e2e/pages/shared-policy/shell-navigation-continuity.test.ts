@@ -265,14 +265,8 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             page,
             `/catalog/sections/${fixture.section.jwId}`,
           );
-          const directory = page.getByTestId("shell-detail-navigation");
-          await expect(
-            directory.getByTestId("section-course-link"),
-          ).toHaveCount(0);
-          await expect(directory).toContainText(
-            locale === "en-us"
-              ? "Navigation continuity course"
-              : "导航连续性课程",
+          await expect(page.getByTestId("shell-detail-navigation")).toHaveCount(
+            0,
           );
           const sectionNavigation = await navigation();
           expect(
@@ -610,13 +604,7 @@ for (const [locale, width] of [
         new RegExp(`/catalog/teachers/${teacher.id}$`),
       );
       await waitForUiSettled(page);
-      const directory = page.getByTestId("shell-detail-navigation");
-      await expect(
-        directory.locator("nav").first().locator("a"),
-      ).toHaveAttribute("href", "/catalog/teachers");
-      await expect(directory).toContainText(
-        locale === "en-us" ? "Navigation teacher" : "导航教师",
-      );
+      await expect(page.getByTestId("shell-detail-navigation")).toHaveCount(0);
       expect(
         await (await openShellNavigation(page))
           .locator("a[data-detail-page]")

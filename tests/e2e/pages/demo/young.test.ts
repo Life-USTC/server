@@ -126,12 +126,21 @@ for (const [family, path] of scenes)
               page.on("request", observe);
               try {
                 await gotoAndWaitForReady(page, path);
-                await expect(page.getByTestId("demo-notice")).toBeVisible();
+                if (family === "detail") {
+                  await expect(page.getByTestId("demo-notice")).toHaveCount(0);
+                  await page
+                    .locator("#demo-navigation-menu button")
+                    .first()
+                    .click();
+                } else {
+                  await expect(page.getByTestId("demo-notice")).toBeVisible();
+                }
                 await expect(
                   page.getByTestId("demo-young-fictional"),
                 ).toContainText(
                   english ? "fixed fictional samples" : "固定虚构样例",
                 );
+                if (family === "detail") await page.keyboard.press("Escape");
                 await expect(
                   page.getByTestId("young-source-freshness"),
                 ).toContainText(c.youngEvents.sourceUnknown);

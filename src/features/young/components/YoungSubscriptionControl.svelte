@@ -219,19 +219,19 @@ async function save(next: boolean) {
 }
 </script>
 
-{#if readOnly}<div class="grid gap-1 text-sm" data-testid="demo-young-subscription-facts"><p>{readOnlyLabel}</p><Field.Field orientation="horizontal"><Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled /><Field.FieldLabel for={`${prefix}-fixed-fact`}>{kind === "events" ? copy.subscribed : copy.followed}</Field.FieldLabel></Field.Field>{#if readOnlyReason}<p>{readOnlyReason}</p>{/if}</div>{/if}
+{#if readOnly}<div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground" class:sr-only={compact} class:order-last={compact} class:col-span-full={compact} class:w-full={compact} data-testid="demo-young-subscription-facts"><p>{readOnlyLabel}</p><Field.Field orientation="horizontal"><Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled /><Field.FieldLabel for={`${prefix}-fixed-fact`}>{kind === "events" ? copy.subscribed : copy.followed}</Field.FieldLabel></Field.Field>{#if readOnlyReason}<p>{readOnlyReason}</p>{/if}</div>{/if}
 {#if compact}
   {#if failed}
     <span class="sr-only" role="alert">{copy.failed}</span>
-    <Button size="sm" variant="outline" onclick={retry}>{copy.retry}</Button>
+    <Button size="action" variant="outline" onclick={retry}>{copy.retry}</Button>
   {:else}
     <Button
-      class="shrink-0"
+      size="action" class="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       disabled={readOnly || !loaded || busy}
       variant="outline"
       onclick={() => save(!subscribed)}
     >
-      {subscribed && loaded ? copy.unsubscribe : copy.subscribe}
+      {kind === "organizers" ? (subscribed ? copy.unfollow : copy.follow) : (subscribed ? copy.unsubscribe : copy.subscribe)}
     </Button>
   {/if}
 {:else}

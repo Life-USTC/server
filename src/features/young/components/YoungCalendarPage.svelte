@@ -171,7 +171,6 @@ const calendarLabels = $derived({
 {/snippet}
 
 <CollectionPage
-  description={youngCopy.calendarDescription}
   footer={calendarFooter}
   title={youngCopy.calendarTitle}
 >

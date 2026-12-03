@@ -53,8 +53,6 @@ const facts = $derived(
     [copy.prerequisites, profile.prerequisites],
     [copy.assessment, profile.assessment],
     [copy.grading, profile.grading],
-    [copy.textbook, profile.textbook],
-    [copy.references, profile.references],
   ].filter(([, value]) => value !== null),
 );
 const description = $derived(
@@ -68,31 +66,44 @@ const paragraphs = $derived(
 </script>
 
 {#if description || facts.length || profile.textbooks.length || paragraphs.length || profile.syllabus.topics.length}
-  <section class="mb-4 min-w-0 space-y-3 rounded-lg border p-4 text-sm [overflow-wrap:anywhere]" data-testid="official-academic-profile">
+  <section class="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" data-testid="official-academic-profile">
     <h2 class="section-heading">{copy[kind]}</h2>
     {#if description}
-      <p class="whitespace-pre-wrap">{description}</p>
+      <p class="max-w-[80ch] whitespace-pre-wrap leading-relaxed">{description}</p>
     {/if}
-    {#if facts.length}
-      <dl class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+    {#if facts.length || profile.textbook || profile.textbooks.length || profile.references}
+      <dl class="grid gap-x-8 border-t @2xl/detail:grid-cols-2">
         {#each facts as [label, value] (label)}
-          <div>
+          <div class="academic-fact-row">
             <dt class="text-muted-foreground">{label}</dt>
-            <dd class="whitespace-pre-wrap">{value}</dd>
+            <dd class="whitespace-pre-wrap tabular-nums">{value}</dd>
           </div>
         {/each}
+        {#if profile.textbook || profile.textbooks.length}
+          <div class="col-span-full academic-fact-row">
+            <dt class="text-muted-foreground">{copy.textbook}</dt>
+            <dd class="grid min-w-0 gap-1">
+              {#if profile.textbook}<p class="whitespace-pre-wrap">{profile.textbook}</p>{/if}
+              {#if profile.textbooks.length}
+                <ul class="grid gap-1">
+                  {#each profile.textbooks as book, index (index)}
+                    <li>{[lang === "zh" ? book.nameZh ?? book.nameEn : book.nameEn ?? book.nameZh, book.author, book.isbn].filter(Boolean).join(" · ")}</li>
+                  {/each}
+                </ul>
+              {/if}
+            </dd>
+          </div>
+        {/if}
+        {#if profile.references}
+          <div class="col-span-full academic-fact-row">
+            <dt class="text-muted-foreground">{copy.references}</dt>
+            <dd class="whitespace-pre-wrap">{profile.references}</dd>
+          </div>
+        {/if}
       </dl>
     {/if}
-    {#if profile.textbooks.length}
-      {#if !profile.textbook}<h3 class="font-medium">{copy.textbook}</h3>{/if}
-      <ul class="list-disc space-y-1 ps-5">
-        {#each profile.textbooks as book, index (index)}
-          <li>{[lang === "zh" ? book.nameZh ?? book.nameEn : book.nameEn ?? book.nameZh, book.author, book.isbn].filter(Boolean).join(" · ")}</li>
-        {/each}
-      </ul>
-    {/if}
     {#if paragraphs.length || profile.syllabus.topics.length}
-      <details class="border-t pt-2" open={!paragraphs.length}>
+      <details open={!paragraphs.length}>
         <summary class="min-h-11 cursor-pointer py-2 font-medium">{copy.syllabus}</summary>
         {#each paragraphs as paragraph, index (index)}
           {#if paragraph.title}<h3 class="mt-3 font-medium">{paragraph.title}</h3>{/if}

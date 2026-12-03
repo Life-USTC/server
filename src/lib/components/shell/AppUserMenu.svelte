@@ -5,12 +5,15 @@ import SettingsIcon from "@lucide/svelte/icons/settings";
 import UserRoundIcon from "@lucide/svelte/icons/user-round";
 import WrenchIcon from "@lucide/svelte/icons/wrench";
 import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/svelte/avatar";
+import { DEMO_EXIT_PATH } from "#lib/auth/demo-request-signal.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import type {
   LayoutCopy,
   LayoutUserSummary,
 } from "#lib/shell/layout-server-data.js";
+import { campusTimestampFormatter } from "#lib/time/shanghai-format.js";
 import type { DemoView } from "@/features/demo/lib/demo-types";
+import { page } from "$app/state";
 
 export let avatarFallback: string;
 export let closeMenus: () => void;
@@ -21,25 +24,28 @@ export let setUserMenuOpen: (open: boolean) => void;
 export let user: LayoutUserSummary;
 export let userMenuOpen: boolean;
 
+export let locale: string;
 export let demo: DemoView | null = null;
+let exitDemoForm: HTMLFormElement;
 let signOutForm: HTMLFormElement;
 </script>
 
 {#if user || demo}
   <div id={demo ? "demo-navigation-menu" : "app-user-menu"}>
+    {#if demo}<form method="POST" action={DEMO_EXIT_PATH} bind:this={exitDemoForm}></form>{/if}
     {#if user}<form method="POST" action="/account/sign-out" bind:this={signOutForm}></form>{/if}
     <DropdownMenu.Root open={userMenuOpen} onOpenChange={setUserMenuOpen}>
       <DropdownMenu.ButtonTrigger
         variant="ghost"
         size="icon"
-        class="size-11 shrink-0 rounded-full"
+        class={demo ? "h-11 w-auto rounded-lg px-2 text-xs font-medium" : "size-11 shrink-0 rounded-full"}
         aria-label={demo?.displayName ?? copy.shell.profileMenu}
         title={user?.name ?? demo?.displayName ?? copy.shell.profileMenu}
       >
-        <Avatar class="size-8 rounded-full">
+        {#if demo}{demo.displayName}{:else}<Avatar class="size-8 rounded-full">
           {#if user?.image}<AvatarImage src={user.image} alt="" />{/if}
-          <AvatarFallback>{demo ? "D" : avatarFallback}</AvatarFallback>
-        </Avatar>
+          <AvatarFallback>{avatarFallback}</AvatarFallback>
+        </Avatar>{/if}
       </DropdownMenu.ButtonTrigger>
       <DropdownMenu.Content
         align="end"
@@ -55,6 +61,18 @@ let signOutForm: HTMLFormElement;
                 >@{user.username}</span
               >{/if}</DropdownMenu.Label
           >
+          {#if demo}
+            <DropdownMenu.Label class="grid gap-2 whitespace-normal text-xs font-normal text-muted-foreground">
+              {#if page.data.newsSampleNotice}<span data-testid="demo-news-fictional">{page.data.newsSampleNotice}</span>
+              {:else if page.data.youngSampleNotice}<span data-testid="demo-young-fictional">{page.data.youngSampleNotice}</span>{/if}
+              <span>{demo.readOnlyReason}</span>
+              <span>{demo.unavailableReason}</span>
+              <span>{demo.referenceTimeLabel}: {campusTimestampFormatter(locale).format(new Date(demo.referenceNow))}</span>
+            </DropdownMenu.Label>
+            <DropdownMenu.Item onSelect={() => exitDemoForm.requestSubmit()}>
+              <LogOutIcon />{demo.exitLabel}
+            </DropdownMenu.Item>
+          {/if}
           {#if user}
             <DropdownMenu.Item onSelect={closeMenus}>
               {#snippet render({ props })}

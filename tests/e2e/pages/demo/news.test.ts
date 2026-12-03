@@ -45,10 +45,19 @@ for (const { family, path, locale, width } of scenes) {
               },
             ]);
             await gotoAndWaitForReady(page, path);
-            await expect(page.getByTestId("demo-notice")).toBeVisible();
+            if (family === "detail") {
+              await expect(page.getByTestId("demo-notice")).toHaveCount(0);
+              await page
+                .locator("#demo-navigation-menu button")
+                .first()
+                .click();
+            } else {
+              await expect(page.getByTestId("demo-notice")).toBeVisible();
+            }
             await expect(page.getByTestId("demo-news-fictional")).toContainText(
               english ? "fixed fictional samples" : "固定虚构样例",
             );
+            if (family === "detail") await page.keyboard.press("Escape");
             if (family === "list") {
               await expect(rows(page)).toHaveCount(20);
               await expect(rows(page).first()).toHaveText(

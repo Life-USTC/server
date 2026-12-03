@@ -174,6 +174,7 @@ onMount(() => {
         />
       {:else if user || demo}
         <AppUserMenu
+          {locale}
           {avatarFallback}
           {closeMenus}
           {copy}

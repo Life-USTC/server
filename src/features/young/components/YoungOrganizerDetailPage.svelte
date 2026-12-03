@@ -1,12 +1,8 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
-import DetailDefinitionList from "#lib/components/DetailDefinitionList.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
-import MobileListCard from "#lib/components/MobileListCard.svelte";
-import Panel from "#lib/components/Panel.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Item from "#lib/components/ui/item/index.js";
 import type {
   YoungEventPage,
   YoungEventSummary,
@@ -15,7 +11,10 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
-import { youngDateRange } from "../lib/young-event-display";
+import {
+  youngDateRange,
+  youngEventStatusLabel,
+} from "../lib/young-event-display";
 import { youngDetailHref } from "../lib/young-navigation";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
@@ -54,69 +53,67 @@ const youngCopy = $derived(copy.youngEvents);
 function formatRange(event: YoungEventSummary) {
   return (
     youngDateRange(event.startAt, event.endAt, youngCopy) ??
-    youngCopy.unknownTime
+    (event.isActive ? youngCopy.unknownTime : youngCopy.unknownValue)
   );
 }
 </script>
 
-{#snippet paginationFooter()}
-  <EndlessScroll state={endless} labels={copy.common.endlessScroll} />
-{/snippet}
-
-<CollectionPage
-  description={youngCopy.organizerDetailDescription}
-  layout="detail"
-  title={organizer.name}
->
+<CollectionPage title={organizer.name} width="content" panel={false} actionsClass="justify-start sm:justify-end" titleClass="text-2xl leading-tight sm:text-3xl">
   {#snippet actions()}
-        <Button href={`/catalog/young-events?organizerId=${encodeURIComponent(organizer.id)}`} variant="outline">
-          {youngCopy.organizerEvents}
-        </Button>
+    <YoungSubscriptionControl compact {readOnly} {readOnlyReason} {readOnlyLabel} initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
   {/snippet}
-      <Panel footer={endless.hasMore ? paginationFooter : undefined}>
-        {#snippet header()}
-          <h2 class="section-heading">{youngCopy.organizerEvents}</h2>
-        {/snippet}
-        <div class="grid gap-3">
-        {#if events.data.length > 0}
-          <Item.Group class="gap-0" role="list">
-            {#each events.data as event, index (event.youngId)}
-              <div role="listitem">
-                <MobileListCard variant={event.sourceMissing ? "muted" : "outline"} href={youngDetailHref(event.youngId)}>
-                  <Item.Content>
-                    <Item.Title>{event.name}</Item.Title>
-                    <Item.Description>
-                      {formatRange(event)}{#if event.location} · {event.location}{/if}{#if event.isOnline === true} · {youngCopy.online}{/if}
-                    </Item.Description>
-                    <Item.Footer class="flex-wrap justify-start">
-                      {#if event.category}<span>{event.category}</span>{/if}
-                      {#if event.status}<span>{event.status}</span>{/if}
-                      {#if event.requiresSignup === false}<span>{youngCopy.signupNotRequired}</span>{/if}
-                      {#if event.sourceMissing}<span>{youngCopy.sourceMissing}</span>{/if}
-                    </Item.Footer>
-                  </Item.Content>
-                </MobileListCard>
-                {#if index < events.data.length - 1}
-                  <Item.Separator />
-                {/if}
-              </div>
-            {/each}
-          </Item.Group>
-        {:else}
-          <EmptyState variant="results" title={youngCopy.noEventsFound} description={youngCopy.organizerDetailDescription} />
-        {/if}
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <dl class="grid grid-cols-[auto_auto_auto_auto] gap-x-3 gap-y-2 sm:flex sm:flex-wrap sm:gap-x-6">
+      {#each [[youngCopy.organizerEvents, organizer.totalCount], [youngCopy.activeEvents, organizer.activeCount], [youngCopy.upcomingEvents, organizer.upcomingCount], [youngCopy.historyEvents, organizer.historyCount]] as [label, value]}
+        <div class="col-span-2 grid grid-cols-subgrid items-baseline sm:flex sm:gap-2">
+          <dt class="text-sm text-muted-foreground">{label}</dt>
+          <dd class="text-end font-semibold tabular-nums">{value}</dd>
         </div>
-      </Panel>
-  {#snippet aside()}
-    <YoungSubscriptionControl {readOnly} {readOnlyReason} {readOnlyLabel} initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
-    <DetailDefinitionList
-      items={[
-        { label: youngCopy.organizerEvents, value: String(organizer.totalCount) },
-        { label: youngCopy.activeEvents, value: String(organizer.activeCount) },
-        { label: youngCopy.upcomingEvents, value: String(organizer.upcomingCount) },
-        { label: youngCopy.historyEvents, value: String(organizer.historyCount) },
-      ]}
-    />
-    <YoungSourceNote labels={youngCopy} {source} />
-  {/snippet}
+      {/each}
+    </dl>
+    <Button href={`/catalog/young-events?organizerId=${encodeURIComponent(organizer.id)}`} variant="link" size="sm">{youngCopy.activitiesTitle}</Button>
+  </div>
+  <section class="min-w-0">
+    {#if events.data.length}
+      <table class="w-full table-fixed border-collapse text-start text-sm" aria-label={youngCopy.organizerEvents}>
+        <thead class="border-y bg-muted/50 text-xs text-muted-foreground">
+          <tr class="[&>th]:px-3 [&>th]:py-2.5 [&>th]:text-start [&>th]:font-medium">
+            <th scope="col">{youngCopy.eventName}</th>
+            <th scope="col" class="hidden w-[27%] sm:table-cell">{youngCopy.eventTime}</th>
+            <th scope="col" class="hidden w-[14%] lg:table-cell">{youngCopy.category}</th>
+            <th scope="col" class="w-[26%] sm:w-[17%]">{youngCopy.status}</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y border-b">
+          {#each events.data as event (event.youngId)}
+            {@const time = formatRange(event)}
+            <tr class="align-top hover:bg-muted/30 focus-within:bg-muted/30 [&>td]:px-3 [&>td]:py-3.5">
+              <td class="[overflow-wrap:anywhere]">
+                <a class="font-medium leading-6 underline-offset-4 hover:text-primary-text hover:underline focus-visible:underline" href={youngDetailHref(event.youngId)}>{event.name}</a>
+                <div class="text-xs leading-5 text-muted-foreground sm:hidden">{time}</div>
+                {#if event.location || event.isOnline || event.category}
+                  <div class="flex flex-wrap gap-x-2 text-xs leading-5 text-muted-foreground">
+                    {#if event.category}<span class="lg:hidden">{event.category}</span>{/if}
+                    {#if event.location}<span>{event.location}</span>{/if}
+                    {#if event.isOnline}<span>{youngCopy.online}</span>{/if}
+                  </div>
+                {/if}
+              </td>
+              <td class="hidden leading-6 tabular-nums sm:table-cell">{time}</td>
+              <td class="hidden leading-6 text-muted-foreground lg:table-cell">{event.category ?? "—"}</td>
+              <td class="leading-6 [overflow-wrap:anywhere]">
+                <span class={event.isActive ? "font-medium text-primary-text" : "text-muted-foreground"}>{youngEventStatusLabel(event, youngCopy)}</span>
+                {#if event.requiresSignup === false}<div class="text-xs text-muted-foreground">{youngCopy.signupNotRequired}</div>{/if}
+                {#if event.sourceMissing}<div class="text-xs text-muted-foreground">{youngCopy.sourceMissing}</div>{/if}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      </table>
+      {#if endless.hasMore}<EndlessScroll state={endless} labels={copy.common.endlessScroll} />{/if}
+    {:else}
+      <EmptyState variant="results" title={youngCopy.noEventsFound} description={youngCopy.organizerDetailDescription} />
+    {/if}
+  </section>
+  <YoungSourceNote labels={youngCopy} {source} />
 </CollectionPage>

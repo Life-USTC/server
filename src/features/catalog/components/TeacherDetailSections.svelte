@@ -18,7 +18,7 @@ $: notAvailable = copy.teacherDetail.notAvailable;
   title={copy.teacherDetail.teachingSectionsTitle} description={copy.teacherDetail.teachingSectionsDescription}
   labels={copy.common.endlessScroll} emptyDescription={copy.teacherDetail.noSections}>
   {#snippet card(section)}
-    <SectionCardIdentity course={section.course} teachers={section.teachers ?? [teacher]} code={section.code} semester={section.semester} {locale} />
+    <SectionCardIdentity separateTeachers course={section.course} teachers={section.teachers ?? [teacher]} code={section.code} semester={section.semester} {locale} />
     <Item.Footer class="flex-wrap justify-start">
       <span>{section.credits ?? notAvailable} {copy.teacherDetail.credits}</span>
     </Item.Footer>

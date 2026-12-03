@@ -5,6 +5,9 @@ import { isDemoYoungId, isDemoYoungOrganizerId } from "./demo-young-ids";
 
 /** Presentation capabilities only; the server request boundary remains authoritative. */
 export function isDemoNavigationDestination(href: string) {
+  const path = href.split("?", 1)[0];
+  if (path === "/news" || path === "/catalog/young-events/calendar")
+    return true;
   if (href.startsWith("/api/docs/tag/")) return true;
   if (href.startsWith("/news/") && isDemoNewsId(href.slice("/news/".length)))
     return true;
@@ -35,7 +38,6 @@ export function isDemoNavigationDestination(href: string) {
     "/api/docs",
     "/api-docs",
     "/catalog/young-events",
-    "/catalog/young-events/calendar",
     "/catalog/young-events/organizers",
     "/",
     "/search",
@@ -49,7 +51,6 @@ export function isDemoNavigationDestination(href: string) {
     "/workspace/homeworks",
     "/workspace/exams",
     "/workspace/calendar",
-    "/news",
     "/news/sources",
     "/catalog/rooms",
     "/catalog/rooms/DEMO-101",

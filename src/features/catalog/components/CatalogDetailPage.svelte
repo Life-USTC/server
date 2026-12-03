@@ -45,15 +45,17 @@ const secondary = $derived(catalogSecondaryName(entity));
   {#if !data.demo}{@html `<script type="application/ld+json">${data.structuredDataJson}</script>`}{/if}
 </svelte:head>
 
+{#snippet demoNotice()}
+  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} />{/if}
+{/snippet}
+
 <CollectionPage
+  lead={data.demo ? demoNotice : undefined}
   layout="detail"
   density="detail"
   title={primary || displayName}
   belowTitle={course ? courseCode : undefined}
 >
-  {#snippet lead()}
-    {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} />{/if}
-  {/snippet}
   {#snippet titleExtra()}
     {#if data.locale === "en-us" && secondary && secondary !== primary}{" "}<span class="text-[0.85em] font-normal text-muted-foreground" data-slot="entity-secondary-name">({secondary})</span>{/if}
   {/snippet}
