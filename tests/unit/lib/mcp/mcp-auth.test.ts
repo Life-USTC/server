@@ -172,6 +172,7 @@ describe("MCP upstream authentication", () => {
       {
         issuer: "https://life.example/api/auth",
         audience: "https://life.example/api/mcp",
+        challengeScopes: ["account.profile:read"],
         jwksUrl: "https://life.example/api/auth/jwks",
       },
       expect.any(Function),
@@ -185,9 +186,9 @@ describe("MCP upstream authentication", () => {
     });
   });
 
-  it("preserves upstream JSON-RPC rejection and adds the bootstrap scope to every Bearer challenge", async () => {
+  it("preserves upstream scoped Bearer challenges and JSON-RPC rejections", async () => {
     rejectUpstream(
-      'Bearer resource_metadata="https://life.example/.well-known/oauth-protected-resource/api/mcp", Bearer resource_metadata="https://loopback.example/.well-known/oauth-protected-resource/api/mcp"',
+      'Bearer error="invalid_token", resource_metadata="https://life.example/.well-known/oauth-protected-resource/api/mcp", scope="account.profile:read"',
     );
     const { authenticateMcpRequest } = await import("@/lib/mcp/auth");
 
@@ -209,7 +210,11 @@ describe("MCP upstream authentication", () => {
       id: null,
     });
     const challenge = result.response.headers.get("WWW-Authenticate") ?? "";
-    expect(challenge.match(/scope="account\.profile:read"/g)).toHaveLength(2);
+    expect(challenge).toBe(
+      upstreamMode.kind === "reject"
+        ? upstreamMode.response.headers.get("WWW-Authenticate")
+        : "",
+    );
   });
 
   it("keeps the MCP resource Bearer-only and rejects DPoP before upstream verification", async () => {
