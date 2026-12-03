@@ -91,8 +91,8 @@ describe("young event image route", () => {
   it("streams the cached object from R2 with immutable cache headers", async () => {
     mocks.bucket.get.mockResolvedValue({
       size: 5,
-      etag: "r2-etag",
       body: stream("bytes"),
+      etag: "r2-etag",
       httpMetadata: { contentType: "image/jpeg" },
     });
 
@@ -391,8 +391,8 @@ describe("young event image by-path route", () => {
   it("serves R2-cached bytes for an arbitrary normalized image path", async () => {
     mocks.bucket.get.mockResolvedValue({
       size: 5,
-      etag: "r2-etag",
       body: stream("bytes"),
+      etag: "r2-etag",
       httpMetadata: { contentType: "image/jpeg" },
     });
 

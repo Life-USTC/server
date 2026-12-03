@@ -75,7 +75,7 @@ const titleId = "calendar-subscription-title";
         {/each}
       </fieldset>
     {/if}
-    <section class="grid min-w-0 gap-4 rounded-lg border p-4">
+    <section class="grid min-w-0 gap-4 rounded-xl border p-4">
       {#if scope === "all" && personalScope}
         <a class="text-sm underline underline-offset-4" href="/workspace/subscriptions?calendarLink=1">{personalScope.linkLabel}</a>
       {:else}
@@ -85,9 +85,7 @@ const titleId = "calendar-subscription-title";
           <Alert.Description>{clipboardMessage}</Alert.Description>
         </Alert.Root>
       {:else if clipboardError}
-        <Alert.Root variant="destructive">
-          <Alert.Description>{clipboardError}</Alert.Description>
-        </Alert.Root>
+        <Alert.Message variant="destructive">{clipboardError}</Alert.Message>
       {/if}
       {#each urls as url}
         <CalendarSubscriptionUrlRow
@@ -110,8 +108,8 @@ const titleId = "calendar-subscription-title";
         </Button>
       {/if}
     </section>
-    <Dialog.Footer>
-      <Button type="button" onclick={close}>{copy.close ?? ""}</Button>
-    </Dialog.Footer>
+    <div data-slot="dialog-footer">
+      <Button onclick={close}>{copy.close ?? ""}</Button>
+    </div>
   </Dialog.Content>
 </Dialog.Root>

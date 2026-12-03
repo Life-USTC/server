@@ -87,9 +87,9 @@ async function identify(page: Page, worker: IsolatedWorker, userId: string) {
 }
 async function sidebar(page: Page, width: number) {
   if (width < 768) {
-    const dialog = page.locator(
-      '[data-slot="sidebar"][data-mobile="true"][role="dialog"]',
-    );
+    const dialog = page
+      .getByRole("dialog")
+      .and(page.locator('[data-mobile="true"]'));
     if (!(await dialog.isVisible()))
       await page
         .locator("[data-shell-topbar]")
@@ -205,8 +205,12 @@ test("ui.context-tabs-3", { tag: "@Site/Web" }, async ({
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(new RegExp(`${paths[0]}$`));
       for (let index = 0; index < paths.length; index++) {
-        if (width < 768 && !(await nav.isVisible()))
+        if (width < 768) {
+          // Activating a link closes the mobile drawer. Its exit animation can
+          // leave the old links visible after the destination URL has changed.
+          await expect(nav).toBeHidden();
           await page.locator('[data-slot="sidebar-trigger"]:visible').click();
+        }
         const active = nav.locator('[aria-current="page"]');
         await expect(active).toHaveCount(1);
         await expect(active).toHaveAttribute("href", paths[index]);

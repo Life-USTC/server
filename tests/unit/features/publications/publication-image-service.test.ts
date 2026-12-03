@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  imageSourceFindUnique: vi.fn(),
+  imageSourceQuery: vi.fn(),
   bucket: {
     head: vi.fn(),
     get: vi.fn(),
@@ -11,10 +11,12 @@ const mocks = vi.hoisted(() => ({
   fetchMock: vi.fn(),
 }));
 
-vi.mock("@/lib/db/prisma", () => ({
-  prisma: {
-    publicationImageSource: { findUnique: mocks.imageSourceFindUnique },
-  },
+vi.mock("@/lib/db/prisma-adapter", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/db/prisma-adapter")>()),
+  withRuntimeDatabaseAdapter: (
+    _database: string,
+    action: (adapter: { queryRaw: typeof mocks.imageSourceQuery }) => unknown,
+  ) => action({ queryRaw: mocks.imageSourceQuery }),
 }));
 
 vi.mock("@/lib/adapters/cloudflare-runtime", async (importOriginal) => ({
@@ -26,6 +28,7 @@ vi.mock("@/lib/adapters/cloudflare-runtime", async (importOriginal) => ({
 }));
 
 import {
+  archivePublicationImage,
   getPublicationImageResponse,
   PUBLICATION_IMAGE_CACHE_HEADERS,
   PUBLICATION_IMAGE_MAX_BYTES,
@@ -54,25 +57,16 @@ function stream(value: string) {
 
 function sourceRecord(
   url: string,
-  hash: string,
+  _hash: string,
   source: { allowedHosts?: string[]; blockedHosts?: string[] } = {},
 ) {
   return {
-    id: hash,
-    url,
-    revisions: [
-      {
-        revision: {
-          currentFor: { id: "publication-1" },
-          publication: {
-            id: "publication-1",
-            source: {
-              allowedHosts: source.allowedHosts ?? ["news.example.test"],
-              blockedHosts: source.blockedHosts ?? [],
-            },
-          },
-        },
-      },
+    rows: [
+      [
+        url,
+        source.allowedHosts ?? ["news.example.test"],
+        source.blockedHosts ?? [],
+      ],
     ],
   };
 }
@@ -81,6 +75,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.bucketAvailable = true;
   mocks.bucket.head.mockResolvedValue(null);
+  mocks.bucket.get.mockResolvedValue(null);
   mocks.bucket.put.mockResolvedValue(undefined);
   mocks.fetchMock.mockReset();
   vi.stubGlobal("fetch", mocks.fetchMock);
@@ -96,7 +91,7 @@ describe("publication image service", () => {
   it("resolves a public URL hash, fetches raster bytes, and caches successful responses", async () => {
     const url = "https://news.example.test/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
     mocks.fetchMock.mockResolvedValue(
       new Response(stream("image-bytes"), {
         status: 200,
@@ -128,7 +123,10 @@ describe("publication image service", () => {
     expect(mocks.bucket.put).toHaveBeenCalledWith(
       publicationImageR2Key(hash),
       expect.any(Uint8Array),
-      { httpMetadata: { contentType: "image/png" } },
+      {
+        httpMetadata: { contentType: "image/png" },
+        onlyIf: { etagDoesNotMatch: "*" },
+      },
     );
     await expect(Promise.all(deferred)).resolves.toHaveLength(1);
   });
@@ -136,7 +134,7 @@ describe("publication image service", () => {
   it("serves a verified R2 cache hit and handles conditional requests", async () => {
     const url = "https://news.example.test/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
     mocks.bucket.head.mockResolvedValue({
       size: 11,
       etag: "cached-etag",
@@ -145,6 +143,8 @@ describe("publication image service", () => {
     mocks.bucket.get.mockResolvedValue({
       size: 11,
       body: stream("cached-bytes"),
+      etag: "cached-etag",
+      httpMetadata: { contentType: "image/png" },
     });
 
     const response = await getPublicationImageResponse({
@@ -155,6 +155,7 @@ describe("publication image service", () => {
     await expect(response?.text()).resolves.toBe("cached-bytes");
     expect(mocks.fetchMock).not.toHaveBeenCalled();
 
+    expect(mocks.bucket.head).not.toHaveBeenCalled();
     const notModified = await getPublicationImageResponse({
       request: new Request(
         `https://life.test/api/publications/images/${hash}`,
@@ -169,7 +170,7 @@ describe("publication image service", () => {
   it("allows an external image host registered by the trusted crawler", async () => {
     const url = "https://img-xhpfm.xinhuaxmt.com/images/campus.jpg";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(
+    mocks.imageSourceQuery.mockResolvedValue(
       sourceRecord(url, hash, { allowedHosts: ["news.ustc.edu.cn"] }),
     );
     mocks.fetchMock.mockResolvedValue(
@@ -196,7 +197,7 @@ describe("publication image service", () => {
   it("allows same-host redirects but rejects an unregistered subdomain", async () => {
     const url = "https://img-xhpfm.xinhuaxmt.com/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(
+    mocks.imageSourceQuery.mockResolvedValue(
       sourceRecord(url, hash, { allowedHosts: ["news.ustc.edu.cn"] }),
     );
     mocks.fetchMock
@@ -247,7 +248,7 @@ describe("publication image service", () => {
     "file:///tmp/image.png",
   ])("rejects unsafe origin %s before fetching", async (url) => {
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
 
     await expect(
       getPublicationImageResponse({
@@ -264,7 +265,7 @@ describe("publication image service", () => {
   it("keeps source blocked hosts authoritative over registered image hosts", async () => {
     const url = "https://img-xhpfm.xinhuaxmt.com/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(
+    mocks.imageSourceQuery.mockResolvedValue(
       sourceRecord(url, hash, {
         allowedHosts: ["news.ustc.edu.cn"],
         blockedHosts: ["xinhuaxmt.com"],
@@ -286,7 +287,7 @@ describe("publication image service", () => {
   it("validates redirect targets and does not cache failed origin responses", async () => {
     const url = "https://news.example.test/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
     mocks.fetchMock.mockResolvedValue(
       new Response(null, {
         status: 302,
@@ -307,7 +308,7 @@ describe("publication image service", () => {
   it("rejects a declared non-raster MIME even when the URL has an image extension", async () => {
     const url = "https://news.example.test/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
     mocks.fetchMock.mockResolvedValue(
       new Response(stream("not-an-image"), {
         status: 200,
@@ -326,7 +327,7 @@ describe("publication image service", () => {
   it("rejects an empty origin body without caching it", async () => {
     const url = "https://news.example.test/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
     mocks.fetchMock.mockResolvedValue(
       new Response(
         new ReadableStream<Uint8Array>({
@@ -350,7 +351,7 @@ describe("publication image service", () => {
   it("enforces the streaming body limit before persisting bytes", async () => {
     const url = "https://news.example.test/images/campus.png";
     const hash = await hashUrl(url);
-    mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
     mocks.fetchMock.mockResolvedValue(
       new Response(
         new ReadableStream<Uint8Array>({
@@ -462,7 +463,7 @@ describe("publication image origin diagnostics", () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       const url = `https://news.example.test/private.png?token=${secret}`;
       const hash = await hashUrl(url);
-      mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+      mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
       mocks.fetchMock.mockImplementation(async () => response());
 
       const result = await getPublicPublicationImageRoute(
@@ -498,7 +499,7 @@ describe("publication image origin diagnostics", () => {
       const log = vi.spyOn(console, "error").mockImplementation(() => {});
       const url = "https://news.example.test/timeout.png";
       const hash = await hashUrl(url);
-      mocks.imageSourceFindUnique.mockResolvedValue(sourceRecord(url, hash));
+      mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
       const started = Promise.withResolvers<AbortSignal>();
       mocks.fetchMock.mockImplementation((_url: URL, options: RequestInit) => {
         const signal = options.signal as AbortSignal;
@@ -549,4 +550,52 @@ describe("publication image origin diagnostics", () => {
       expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
     },
   );
+});
+
+describe("publication image archive uploads", () => {
+  it("archives verified bytes under the URL hash without fetching the origin", async () => {
+    const url = "https://news.example.test/photo.png";
+    const hash = await hashUrl(url);
+    const sha256 = await hashUrl("photo bytes");
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
+    mocks.bucket.put.mockResolvedValueOnce({ etag: "archived" });
+    await expect(
+      archivePublicationImage(hash, {
+        request: new Request("https://example.test/upload", {
+          method: "PUT",
+          body: "photo bytes",
+        }),
+        sha256,
+        size: 11,
+        contentType: "image/png",
+      }),
+    ).resolves.toBe("archived");
+    expect(mocks.bucket.put).toHaveBeenCalledWith(
+      publicationImageR2Key(hash),
+      new TextEncoder().encode("photo bytes"),
+      {
+        httpMetadata: { contentType: "image/png" },
+        onlyIf: { etagDoesNotMatch: "*" },
+      },
+    );
+    expect(mocks.fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects uploads when the bytes disagree with the checksum", async () => {
+    const url = "https://news.example.test/photo.png";
+    const hash = await hashUrl(url);
+    mocks.imageSourceQuery.mockResolvedValue(sourceRecord(url, hash));
+    await expect(
+      archivePublicationImage(hash, {
+        request: new Request("https://example.test/upload", {
+          method: "PUT",
+          body: "photo bytes",
+        }),
+        sha256: hash,
+        size: 11,
+        contentType: "image/png",
+      }),
+    ).resolves.toBe("invalid_image");
+    expect(mocks.bucket.put).not.toHaveBeenCalled();
+  });
 });

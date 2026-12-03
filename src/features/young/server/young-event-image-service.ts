@@ -156,10 +156,12 @@ export async function getYoungEventImageByPathResponse(input: {
   const contentTypeFallback =
     guessImageContentType(imagePath) ?? "application/octet-stream";
 
-  if (input.request.headers.has("If-None-Match")) {
-    const head = await bucket.head(key);
-    const etag = head?.etag && normalizeEtag(head.etag);
-    if (etag && requestMatchesEtag(input.request, etag)) {
+  const head = input.request.headers.has("If-None-Match")
+    ? await bucket.head(key)
+    : undefined;
+  if (head?.etag) {
+    const etag = normalizeEtag(head.etag);
+    if (requestMatchesEtag(input.request, etag)) {
       return new Response(null, {
         status: 304,
         headers: imageResponseHeaders(etag),
@@ -167,8 +169,8 @@ export async function getYoungEventImageByPathResponse(input: {
     }
   }
 
-  const object = await bucket.get(key);
-  if (object) {
+  const object = head === null ? null : await bucket.get(key);
+  if (object?.body) {
     const etag = object.etag ? normalizeEtag(object.etag) : undefined;
     const headers = imageResponseHeaders(etag);
     if (etag && requestMatchesEtag(input.request, etag)) {
@@ -184,6 +186,8 @@ export async function getYoungEventImageByPathResponse(input: {
     return new Response(object.body, { headers });
   }
 
+  // Cache miss (or a head/get race): fetch the origin once, stream the bytes
+  // to the client, and persist the copy in R2 for subsequent requests.
   let origin: globalThis.Response;
   try {
     origin = await fetch(`${YOUNG_EVENT_IMAGE_ORIGIN}${imagePath}`);

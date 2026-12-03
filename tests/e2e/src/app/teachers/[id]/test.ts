@@ -44,7 +44,6 @@ import { DEV_SEED } from "../../../../utils/dev-seed";
 import { visibleText } from "../../../../utils/locators";
 import { observeAction } from "../../../../utils/observed-action";
 import {
-  detailScrollViewport,
   gotoAndWaitForReady,
   waitForUiSettled,
 } from "../../../../utils/page-ready";
@@ -575,7 +574,7 @@ test.describe("/catalog/teachers/[id] 教师详情页", () => {
           await expect(commentCard).toBeVisible();
           await expect(
             page
-              .locator("[data-sonner-toast]")
+              .locator("[data-slot=toast]")
               .filter({ hasText: /评论已发布|Comment posted/i }),
           ).toBeVisible();
           // comment.body

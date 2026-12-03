@@ -3,10 +3,7 @@ import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
 import { untrack } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
-import {
-  toolbarControlClass,
-  toolbarFieldClass,
-} from "#lib/components/toolbar-control.js";
+import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import * as Accordion from "#lib/components/ui/accordion/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
@@ -111,7 +108,6 @@ function floorLabel(floor: string) {
         <Input
           id="room-map-code"
           name="room"
-          class={toolbarFieldClass}
           bind:value={input}
           placeholder={copy.placeholder}
           maxlength={64}
@@ -178,17 +174,17 @@ function floorLabel(floor: string) {
         <h2 class="font-medium text-sm">{copy.browseTitle}</h2>
         <p class="text-muted-foreground text-sm">{copy.browseGuidance}</p>
       </div>
-      <Accordion.Root type="multiple" bind:value={openedCampus}>
+      <Accordion.Root multiple bind:value={openedCampus}>
         {#each campuses as campus (campus)}
           <Accordion.Item value={campus}>
             <Accordion.Trigger>{campus}</Accordion.Trigger>
             <Accordion.Content>
-              <Accordion.Root type="multiple" bind:value={openedBuilding}>
+              <Accordion.Root multiple bind:value={openedBuilding}>
                 {#each buildings.filter((building) => (building.campus ?? copy.unknownCampus) === campus) as entry (entry.building)}
                   <Accordion.Item value={entry.building} data-testid="room-map-building">
                     <Accordion.Trigger level={4}>{entry.building} · {roomCountLabel(entry.roomCount)}</Accordion.Trigger>
                     <Accordion.Content>
-                      <Accordion.Root type="multiple" bind:value={openedFloor}>
+                      <Accordion.Root multiple bind:value={openedFloor}>
                         {#each entry.floors as floor (floor.floor)}
                           <Accordion.Item value={`${entry.building}:${floor.floor}`}>
                             <Accordion.Trigger level={5}>{floorLabel(floor.floor)}</Accordion.Trigger>

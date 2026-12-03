@@ -138,6 +138,7 @@ async function cases(db: TestPrismaClient): Promise<FilterCase[]> {
 }
 
 async function resultText(page: Page) {
+  // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
   return page.locator("#main-content").innerText();
 }
 
@@ -174,7 +175,7 @@ for (const domain of ["Course", "Section", "Teacher"] as const) {
             const field = dialog.locator(`[data-filter-field="${name}"]`);
             await expect(field).toBeVisible();
             const inputs = field.locator(
-              'input:not([type="hidden"]), button[role="checkbox"]',
+              'input:not([type="hidden"], [aria-hidden="true"]), button[role="checkbox"]',
             );
             for (const input of await inputs.all())
               await expect(input).toHaveAccessibleName(/.+/);

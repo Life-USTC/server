@@ -98,6 +98,7 @@ async function opaqueIdentity(
       .locator(`a[href="/catalog/${kind}/${entity.jwId}"]:visible`)
       .first();
     await expect(link).toBeVisible();
+    // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
     expect(await page.locator("#main-content").innerText()).not.toContain(
       String(entity.jwId),
     );
@@ -110,6 +111,7 @@ async function opaqueIdentity(
       fixture.courses[0].nameCn,
     );
     if (expectSectionDetailReady) await expectSectionDetailReady();
+    // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
     expect(await page.locator("#main-content").innerText()).not.toContain(
       String(entity.jwId),
     );
@@ -399,7 +401,9 @@ test("section.personal-deep-link-gate", { tag: "@Subscription/Web" }, async ({
       (response) =>
         response.status() === 503 && response.url().includes("/viewer"),
     );
-    await page.goto(target);
+    // The bare deep link above resolves to the homework tab. Exercise the
+    // failure on that final page so its viewer response owns the assertions.
+    await page.goto(target.replace("?", "/homework?"));
     await (await failure).body();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(page.locator('form[action="?/subscribe"]')).toHaveCount(0);

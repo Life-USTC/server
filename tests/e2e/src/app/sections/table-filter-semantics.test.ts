@@ -4,7 +4,10 @@ import {
   openCatalogColumnFilter,
   setCatalogFilterValue,
 } from "../../../utils/catalog-table-filters";
-import { gotoAndWaitForReady } from "../../../utils/page-ready";
+import {
+  gotoAndWaitForReady,
+  waitForUiSettled,
+} from "../../../utils/page-ready";
 import { test } from "../../../utils/personal-preferences-fixture";
 
 test("section filter drafts, multi-selection, comparisons and reactive pagination", {
@@ -13,11 +16,11 @@ test("section filter drafts, multi-selection, comparisons and reactive paginatio
   await preferenceFlow.run(async () => {
     const db = isolatedWorker.database.owner;
     const campuses = await db.$transaction(async (tx) => {
-      const campuses = await Promise.all(
-        ["East", "West"].map((name, index) =>
-          tx.campus.create({ data: { jwId: index + 1, nameCn: name } }),
-        ),
-      );
+      const campuses = [];
+      for (const [index, name] of ["East", "West"].entries())
+        campuses.push(
+          await tx.campus.create({ data: { jwId: index + 1, nameCn: name } }),
+        );
       const semester = await tx.semester.create({
         data: { jwId: 1, code: "2026-fall", nameCn: "2026年秋季学期" },
       });
@@ -128,6 +131,7 @@ test("section filter drafts, multi-selection, comparisons and reactive paginatio
     await gotoAndWaitForReady(page, target.toString());
     await expect(rows).toHaveCount(10);
     await page.reload();
+    await waitForUiSettled(page);
     await expect(rows).toHaveCount(10);
     expect(Object.fromEntries(new URL(page.url()).searchParams)).toEqual({
       ...applied,
