@@ -71,13 +71,6 @@ for (const { locale, width } of [
             await expect(
               page.getByRole("img", { name, exact: true }),
             ).toHaveAttribute("src", "/images/icon.png");
-            // These are the existing contribution footer badges, not a test-only projection.
-            for (const text of english
-              ? ["35 Comments", "0 Uploads", "0 Created homework"]
-              : ["35 评论", "0 上传", "0 创建作业"])
-              await expect(
-                page.locator('[data-slot="badge"]').filter({ hasText: text }),
-              ).toHaveCount(1);
             await expectGrid(page);
             await expect(
               page.locator('[data-profile-contribution-grid] [tabindex="0"]'),

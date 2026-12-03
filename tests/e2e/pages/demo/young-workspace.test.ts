@@ -137,24 +137,17 @@ for (const [locale, width] of [
                 await expect(
                   rows.first().getByRole("checkbox").first(),
                 ).toBeDisabled();
-                await rows
-                  .first()
-                  .getByRole("button", {
-                    name: locale === "en-us" ? "Reminder settings" : "提醒设置",
-                    exact: true,
-                  })
-                  .click();
-                const mixedFlags = rows.first().getByRole("checkbox");
-                await expect(mixedFlags).toHaveCount(4);
-                for (const [index, checked] of [
-                  true,
-                  true,
-                  false,
-                  true,
-                ].entries()) {
-                  await expect(mixedFlags.nth(index)).toBeChecked({ checked });
-                  await expect(mixedFlags.nth(index)).toBeDisabled();
-                }
+                await expect(rows.first().getByRole("checkbox")).toHaveCount(1);
+                await expect(
+                  rows
+                    .first()
+                    .getByText(
+                      locale === "en-us"
+                        ? "Reminders: Registration opens · 1h before start"
+                        : "提醒：报名开始 · 开始前 1 小时",
+                      { exact: true },
+                    ),
+                ).toBeVisible();
                 await page.locator("#main-content").focus();
                 await page.keyboard.press("Control+Home");
                 await expect
@@ -187,7 +180,11 @@ for (const [locale, width] of [
                   )
                   .toBe(true);
                 await page.screenshot({
-                  path: `/tmp/life1548-after-activities-${locale}-${width}-settled.png`,
+                  path: test
+                    .info()
+                    .outputPath(
+                      `life1548-after-activities-${locale}-${width}-settled.png`,
+                    ),
                   fullPage: true,
                 });
               }
@@ -203,9 +200,11 @@ for (const [locale, width] of [
                         : "取消关注",
                   exact: true,
                 });
-                await expect(mutations).toHaveCount(20);
-                for (const button of await mutations.all())
-                  await expect(button).toBeDisabled();
+                await expect(mutations).toHaveCount(0);
+                const facts = rows.getByRole("checkbox");
+                await expect(facts).toHaveCount(20);
+                for (const fact of await facts.all())
+                  await expect(fact).toBeDisabled();
               } else {
                 const mark = rows.getByRole("button", {
                   name: locale === "en-us" ? "Mark read" : "标记已读",
@@ -737,20 +736,21 @@ test("demo young workspace calendar and public detail share membership", {
           const subscription = row(page, "events").filter({
             has: page.locator('[href="/catalog/young-events/demo-young-28"]'),
           });
-          await subscription
-            .getByRole("button", { name: "Reminder settings", exact: true })
-            .click();
-          await expect(subscription.getByRole("checkbox")).toHaveCount(4);
-          for (const flag of await subscription.getByRole("checkbox").all()) {
-            await expect(flag).toBeChecked();
-            await expect(flag).toBeDisabled();
-          }
+          await expect(subscription.getByRole("checkbox")).toHaveCount(1);
+          await expect(subscription.getByRole("checkbox")).toBeChecked();
+          await expect(subscription.getByRole("checkbox")).toBeDisabled();
+          await expect(
+            subscription.getByText(
+              "Reminders: Registration opens · 24h before closing · 1h before start",
+              { exact: true },
+            ),
+          ).toBeVisible();
           await expect(
             subscription.getByRole("button", {
               name: "Save reminders",
               exact: true,
             }),
-          ).toBeDisabled();
+          ).toHaveCount(0);
         }),
       ),
     ),
