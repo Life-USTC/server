@@ -128,7 +128,6 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
         .locator('[data-slot="table-filter-apply"]')
         .getByRole("link", { name: /^(?:清除|Clear)$/i })
         .click();
-      await applyYoungTableFilters(page);
       await expect(page).toHaveURL(
         (url) =>
           url.pathname === "/catalog/young-events" &&
