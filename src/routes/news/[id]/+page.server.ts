@@ -4,6 +4,7 @@ import {
   getDemoCopy,
   getDemoView,
 } from "@/features/demo/server/demo-workspace";
+import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
 import { publicationSummary } from "@/features/publications/lib/publication-summary";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import { getPublicPublicationById } from "@/features/publications/server/publication-public-read-service";
@@ -28,15 +29,11 @@ export const load: PageServerLoad = async (event) => {
       id: publication.id,
       publicationType: publication.publicationType,
       source: publication.source,
-      renderedBodyHtml: publication.renderedBodyHtml,
+      ...publicationPoster(publication.renderedBodyHtml, revision.images),
       alsoPublishedIn: publication.alsoPublishedIn,
       revision: {
         title: revision.title,
-        summary: publicationSummary(
-          revision.title,
-          revision.summary,
-          revision.bodyMarkdown,
-        ),
+        summary: publicationSummary(revision.title, revision.summary),
         author: revision.author,
         reporter: revision.reporter,
         editor: revision.editor,

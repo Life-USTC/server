@@ -2,7 +2,7 @@ import type { Element, Root } from "hast";
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
-import { visit } from "unist-util-visit";
+import { EXIT, visit } from "unist-util-visit";
 import type { PublicPublicationImage } from "../server/publication-public-read-service";
 
 /** Add plain-text revision metadata after the shared Markdown sanitizer. */
@@ -64,4 +64,46 @@ export function annotatePublicationImages(
       .use(rehypeStringify)
       .processSync(html),
   );
+}
+
+/** Keep illustrations in context, but move a standalone opening photograph to the header. */
+export function publicationPoster(
+  html: string,
+  images: PublicPublicationImage[],
+) {
+  const parser = unified()
+    .use(rehypeParse, { fragment: true })
+    .use(rehypeStringify);
+  const body = parser.parse(html);
+  let cover = images[0]?.url ?? null;
+  visit(body, "element", (node) => {
+    if (
+      node.tagName === "img" &&
+      typeof node.properties.src === "string" &&
+      /^\/api\/publications\/images\/[\w-]+$/.test(node.properties.src)
+    ) {
+      cover = node.properties.src;
+      return EXIT;
+    }
+  });
+  const index = body.children.findIndex(
+    (node) => node.type !== "text" || node.value.trim(),
+  );
+  const lead = body.children[index];
+  if (
+    lead?.type === "element" &&
+    lead.tagName === "p" &&
+    lead.children.length === 1
+  ) {
+    const image = lead.children[0];
+    if (
+      image.type === "element" &&
+      image.tagName === "img" &&
+      image.properties.src === cover
+    ) {
+      body.children.splice(index, 1);
+      return { cover, renderedBodyHtml: parser.stringify(body) };
+    }
+  }
+  return { cover, renderedBodyHtml: html };
 }

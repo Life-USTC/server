@@ -155,7 +155,6 @@ const calendarLabels = $derived({
       : view === "week"
         ? copy.workspace.calendarWeek.prev
         : copy.sectionDetail.previousMonth,
-  sourceMissing: youngCopy.sourceMissing,
   today: youngCopy.today,
   week: youngCopy.week,
   calendarEmpty: youngCopy.calendarEmpty,

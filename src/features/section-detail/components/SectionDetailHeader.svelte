@@ -53,6 +53,7 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
 </script>
 
 <PageHeader
+  eyebrow={sectionCopy.teachingSection}
   title={courseName}
   titleClass={hasCourseName ? "" : "font-mono [overflow-wrap:anywhere]"}
   description={courseSecondaryName}

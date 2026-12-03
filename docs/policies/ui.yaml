@@ -931,7 +931,7 @@ requirements:
 - id: ui.shell-navigation-continuity
   category: presentation
   topic: shell-layout
-  rule: Route-owned shellTemplate metadata declares standard, academic-detail, young-detail, workspace,
+  rule: Route-owned shellTemplate metadata declares standard, academic-detail, poster-detail, workspace,
     settings, home or focused presentation capabilities. Academic details retain their necessary nested
     scroll region; other full templates use the shell content region. Every full template exposes the
     same legal/help links through its public footer or sidebar footer. An open detail retains a collection

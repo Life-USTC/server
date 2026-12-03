@@ -20,7 +20,7 @@ import {
   youngDateTime,
   youngEventStatusLabel,
 } from "../lib/young-event-display";
-import YoungEventPoster from "./YoungEventPoster.svelte";
+import DetailPoster from "#lib/components/DetailPoster.svelte";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -137,15 +137,17 @@ const signupLabel = $derived(
 );
 </script>
 
-<div class="page-frame page-frame-content px-4 py-6 sm:px-5 lg:px-6">
-  <header class="grid min-w-0 gap-4 border-b pb-6" data-testid="young-event-banner">
+<header data-testid="young-event-banner">
+  {#if event.imageUrl}
+    {#key event.imageUrl}
+      <DetailPoster testId="young-event-poster" src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
+    {/key}
+  {/if}
+<div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
+  <div class="grid min-w-0 gap-4 border-b pb-6">
     <div class="isolate min-w-0">
-      {#if event.imageUrl}
-        {#key event.imageUrl}
-          <YoungEventPoster src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
-        {/key}
-      {/if}
-      <h1 class="relative w-fit max-w-full text-balance text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl" class:-mt-7={event.imageUrl}>
+      <Badge class="mb-2" variant="secondary">{youngCopy.eventName}</Badge>
+      <h1 class="relative w-fit max-w-full text-balance text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">
         {event.name}
       </h1>
     </div>
@@ -206,9 +208,12 @@ const signupLabel = $derived(
       </div>
       {#if readOnly}<span class="sr-only" id="young-action-reason">{readOnlyReason}</span>{/if}
     </div>
-  </header>
+  </div>
+</div>
+</header>
 
-  <div class="mt-8 grid min-w-0 gap-8">
+<div class="page-frame page-frame-content detail-frame-gutter pb-6">
+  <div class="grid min-w-0 gap-8">
     {#if event.description}
       <Panel>
         {#snippet header()}
@@ -233,12 +238,8 @@ const signupLabel = $derived(
         </div>
       </Panel>
     {/if}
-    {#if event.sourceMissing}
-      <Alert.Message>{youngCopy.sourceMissing}</Alert.Message>
-    {/if}
     <YoungSourceNote
       labels={youngCopy}
-      missing={event.sourceMissing ? youngCopy.sourceMissing : null}
       {source}
     />
     <section id="comments" class="scroll-mt-4">

@@ -51,6 +51,7 @@ const secondary = $derived(catalogSecondaryName(entity));
 
 <CollectionPage
   lead={data.demo ? demoNotice : undefined}
+  eyebrow={course ? (data.locale === "en-us" ? "Course" : "课程") : (data.locale === "en-us" ? "Teacher" : "教师")}
   layout="detail"
   density="detail"
   title={primary || displayName}

@@ -39,6 +39,8 @@ const events = $derived({ ...data.events, data: feed.items });
 
 {#if data.organizer}{#key `${readEpoch}:${demo ? data.locale : ""}`}
   <YoungOrganizerDetailPage readOnly={restricted} readOnlyReason={demo?.readOnlyReason ?? ""} readOnlyLabel={"youngSubscriptionFactsLabel" in data ? data.youngSubscriptionFactsLabel : ""} subscriptionState={"subscriptionState" in data ? data.subscriptionState ?? undefined : undefined}
+    categories={data.categories}
+    tableFilters={data.tableFilters}
     copy={data.copy}
     organizer={data.organizer}
     {events}

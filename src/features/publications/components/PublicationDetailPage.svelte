@@ -1,11 +1,7 @@
 <script lang="ts">
 import Download from "@lucide/svelte/icons/download";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
-import {
-  Collapsible,
-  CollapsiblePanel,
-  CollapsibleTrigger,
-} from "@ui-sdk/svelte/collapsible";
+import DetailPoster from "#lib/components/DetailPoster.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -18,7 +14,6 @@ import {
 } from "@/features/publications/lib/publication-page-navigation";
 import { page } from "$app/state";
 import type { PageServerData } from "../../../routes/news/[id]/$types";
-import PublicationTypeBadge from "./PublicationTypeBadge.svelte";
 import type { PublicationPageCopy } from "./publication-component-types";
 
 let {
@@ -34,6 +29,7 @@ let {
 } = $props();
 const publication = $derived(data.publication);
 const revision = $derived(publication.revision);
+const summary = $derived(Array.from(revision.summary.trim()));
 const returnHref = $derived(
   publicationReturnHref(page.url.searchParams.get("from")),
 );
@@ -58,7 +54,14 @@ const articleInformation = $derived(
 
 <svelte:head><title>{revision.title} - {copy.title}</title></svelte:head>
 
+{#if publication.cover}
+  {#key publication.cover}
+    <DetailPoster src={publication.cover} name={revision.title} label={copy.openImage} failedLabel={copy.imageFailed} retryLabel={copy.retry} />
+  {/key}
+{/if}
+<div class="detail-frame-gutter pb-4" class:page-top-inset={!publication.cover}>
 <CollectionPage
+  eyebrow={publication.publicationType === "news" ? copy.news : copy.notice}
   headerClass="min-w-0"
   title={revision.title}
   titleClass="[overflow-wrap:anywhere]"
@@ -66,20 +69,14 @@ const articleInformation = $derived(
 >
   {#snippet belowTitle()}
     <div class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-      <PublicationTypeBadge type={publication.publicationType} copy={copy} />
       <a class="min-w-0 hover:underline" href={`/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
-      {#if revision.publishedAt}<span>{copy.publishedAt}: {formatShanghaiDate(revision.publishedAt)}</span>{/if}
+      {#if revision.publishedAt}<time datetime={new Date(revision.publishedAt).toISOString()}>{formatShanghaiDate(revision.publishedAt)}</time>{/if}
       {#if revision.updatedAtSource && (!revision.publishedAt || formatShanghaiDate(revision.updatedAtSource) !== formatShanghaiDate(revision.publishedAt))}
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>
       {/if}
     </div>
-    {#if revision.summary.length > 160}
-      <Collapsible class="mt-3 min-w-0">
-              <CollapsibleTrigger class="text-sm text-muted-foreground underline underline-offset-4">{copy.showSummary}</CollapsibleTrigger>
-              <CollapsiblePanel><p class="mt-3 min-w-0 max-w-prose text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{revision.summary}</p></CollapsiblePanel>
-      </Collapsible>
-    {:else if revision.summary}
-            <p class="mt-4 min-w-0 max-w-prose text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{revision.summary}</p>
+    {#if summary.length}
+      <p class="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{copy.summaryLabel}{summary.length > 120 ? summary.slice(0, 119).join("") + "…" : revision.summary.trim()}</p>
     {/if}
   {/snippet}
 
@@ -117,9 +114,9 @@ const articleInformation = $derived(
       <Separator />
         <section class="grid min-w-0 gap-3" aria-label={copy.articleInformation}>
         <h2 class="section-heading">{copy.articleInformation}</h2>
-          <dl class="grid min-w-0 gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+          <dl class="grid min-w-0 gap-x-8 text-sm sm:grid-cols-2">
           {#each articleInformation as [label, value] (label)}
-              <div class="flex min-w-0 flex-wrap gap-x-2"><dt>{label}</dt><dd class="min-w-0 [overflow-wrap:anywhere]">{value}</dd></div>
+              <div class="academic-fact-row"><dt class="text-muted-foreground">{label}</dt><dd class="min-w-0 [overflow-wrap:anywhere]">{value}</dd></div>
           {/each}
         </dl>
       </section>
@@ -137,3 +134,4 @@ const articleInformation = $derived(
     {/if}
   </div>
 </CollectionPage>
+</div>
