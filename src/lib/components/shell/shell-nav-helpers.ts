@@ -73,7 +73,7 @@ export function currentNewsItem(
 ): ShellLink | null {
   const match = pathname.match(/^\/news\/([^/]+)/);
   if (!match || match[1] === "sources") return null;
-  const id = pageData.publication?.id;
+  const id = pageData.publication?.id ?? match[1];
   const title = pageData.publication?.revision?.title?.trim();
   if (!id || !title) return null;
   return { href: `/news/${encodeURIComponent(id)}`, label: title };

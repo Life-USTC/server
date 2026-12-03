@@ -106,12 +106,12 @@ export function detailNavigation(
     current: {
       ...current,
       items: tabs.map(
-          (tab): ShellLink => ({
-            href: `${current.href}/${tab}${tab === "homework" ? search : sharedSearch}`,
-            label: labels[tab],
-            detail: { tab, kind },
-          }),
-        ),
+        (tab): ShellLink => ({
+          href: `${current.href}/${tab}${tab === "homework" ? search : sharedSearch}`,
+          label: labels[tab],
+          detail: { tab, kind },
+        }),
+      ),
     },
   };
 }

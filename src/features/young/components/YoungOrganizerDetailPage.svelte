@@ -81,7 +81,7 @@ function formatRange(event: YoungEventSummary) {
           <Item.Group class="gap-0" role="list">
             {#each events.data as event, index (event.youngId)}
               <div role="listitem">
-                <MobileListCard variant={event.sourceMissing ? "muted" : "outline"} href={youngDetailHref(event.youngId)}>
+                <MobileListCard variant={event.sourceMissing ? "muted" : undefined} href={youngDetailHref(event.youngId)}>
                   <Item.Content>
                     <Item.Title>{event.name}</Item.Title>
                     <Item.Description>
