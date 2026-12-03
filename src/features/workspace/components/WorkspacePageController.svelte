@@ -41,9 +41,9 @@ import {
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
-import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
+import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { page as routePage } from "$app/state";
 import BusTab from "./BusTab.svelte";
 import CalendarTab from "./CalendarTab.svelte";

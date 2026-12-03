@@ -65,7 +65,9 @@ $: fields = [
   [sectionCopy.teachLanguage, primaryName(section.teachLanguage), Languages],
   [
     commonCopy.undergraduateGraduate,
-    section.graduateAndPostgraduate == null ? null : yesNo(section.graduateAndPostgraduate),
+    section.graduateAndPostgraduate == null
+      ? null
+      : yesNo(section.graduateAndPostgraduate),
     GraduationCap,
   ],
   [sectionCopy.totalPeriods, section.period, Clock],

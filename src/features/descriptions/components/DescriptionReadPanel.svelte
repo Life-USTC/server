@@ -2,9 +2,19 @@
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { formatDescriptionCopy } from "@/features/descriptions/lib/description-card-actions";
 import DescriptionHistoryList from "./DescriptionHistoryList.svelte";
-import type { DescriptionContent, DescriptionCopy, DescriptionHistoryItem } from "./description-component-types";
+import type {
+  DescriptionContent,
+  DescriptionCopy,
+  DescriptionHistoryItem,
+} from "./description-component-types";
 
-let { copy, description, editorName, formatDate, history }: {
+let {
+  copy,
+  description,
+  editorName,
+  formatDate,
+  history,
+}: {
   copy: DescriptionCopy;
   description: DescriptionContent;
   editorName: (value: DescriptionContent["lastEditedBy"]) => string;

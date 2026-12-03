@@ -1,11 +1,11 @@
 <script lang="ts">
-import BackLink from "#lib/components/BackLink.svelte";
 import Download from "@lucide/svelte/icons/download";
 import {
   Collapsible,
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "@ui-sdk/svelte/collapsible";
+import BackLink from "#lib/components/BackLink.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { Button } from "#lib/components/ui/button/index.js";

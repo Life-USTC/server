@@ -1,7 +1,7 @@
 <script lang="ts">
-import BackLink from "#lib/components/BackLink.svelte";
 import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy } from "svelte";
+import BackLink from "#lib/components/BackLink.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
