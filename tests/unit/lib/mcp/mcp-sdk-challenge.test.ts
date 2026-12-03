@@ -10,11 +10,16 @@ vi.mock("@/lib/mcp/urls", () => ({
   getJwksUrlForOAuthVerification: () => "https://life.example/api/auth/jwks",
   getOAuthMcpResourceUrl: () => "https://life.example/api/mcp",
   getOAuthMcpResourceUrls: () => ["https://life.example/api/mcp"],
+  getOAuthProtectedResourceMetadataUrl: () =>
+    new URL(
+      "https://life.example/.well-known/oauth-protected-resource/api/mcp",
+    ),
 }));
+
 import { verifyMcpAccessTokenRequest } from "@/lib/mcp/auth-token-verification";
 
-it.each([undefined, "Bearer invalid"])(
-  "advertises the bootstrap scope through the real SDK for %s credentials",
+it.each([undefined, "Bearer invalid", "Basic invalid"])(
+  "rejects %s credentials with the bootstrap scope",
   async (authorization) => {
     const result = await verifyMcpAccessTokenRequest(
       new Request("https://life.example/api/mcp", {
