@@ -79,7 +79,7 @@ requirements:
     then:
     - The map is loaded lazily and shown on both interactions.
     test:
-      file: tests/e2e/src/app/rooms/test.ts
+      file: tests/e2e/pages/rooms/test.ts
       name: room-map.web
 - id: room-map.empty-samples
   category: presentation
@@ -92,7 +92,7 @@ requirements:
     - The empty guidance remains visible until a sample is chosen.
     - Choosing a sample loads that room’s map preview.
     test:
-      file: tests/e2e/src/app/rooms/test.ts
+      file: tests/e2e/pages/rooms/test.ts
       name: room-map.empty-samples
 - id: room-map.url-navigation
   category: behavior
@@ -113,7 +113,7 @@ requirements:
     - Legacy directory queries expand the selected campus, building and floor; an initial directory keeps room lists collapsed.
     - A building without an authoritative campus remains available under an unknown-campus label.
     test:
-      file: tests/e2e/src/app/rooms/navigation.test.ts
+      file: tests/e2e/pages/rooms/navigation.test.ts
       name: room-map.url-navigation
 - id: room-map.exam-map-attachments
   category: behavior
@@ -159,7 +159,7 @@ requirements:
     then:
     - An expanded image is visible, zoom works and the original image link is available.
     test:
-      file: tests/e2e/src/app/rooms/test.ts
+      file: tests/e2e/pages/rooms/test.ts
       name: room-map.expanded-map-view
 - id: room-map.keyboard-map-access
   category: presentation
@@ -171,7 +171,7 @@ requirements:
     - Preview and expansion are keyboard accessible.
     - Closing the dialog returns focus to the room control.
     test:
-      file: tests/e2e/src/app/rooms/test.ts
+      file: tests/e2e/pages/rooms/test.ts
       name: room-map.keyboard-map-access
 capabilities:
   room-map:

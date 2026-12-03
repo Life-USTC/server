@@ -97,7 +97,7 @@ requirements:
     - Reminder flags and all five notification kinds remain visibly fixed fictional read-only examples.
     - Late ordinary reads and retired samples cannot restore previous rows or counts; writes never run.
     test:
-      file: tests/e2e/src/app/demo/young-workspace.test.ts
+      file: tests/e2e/pages/demo/young-workspace.test.ts
       name: demo young workspace reads fixed facts en-us 1280
 - id: demo.room-map-projection
   category: privacy
@@ -120,7 +120,7 @@ requirements:
     - Only valid closed codes and image names succeed; unknown codes return 404 without a real-service fallback.
     - All previews discard old identity and language responses while preserving ordinary lookup and zoom behavior.
     test:
-      file: tests/e2e/src/app/demo/rooms.test.ts
+      file: tests/e2e/pages/demo/rooms.test.ts
       name: 'demo rooms: fixed directory, map statuses and zoom en-us 1280'
 - id: demo.search-projection
   category: privacy
@@ -454,7 +454,7 @@ requirements:
     - Business mutation controls explain that the demo is read-only.
     - Entry and exit use the existing app shell rather than a separate workbench.
     test:
-      file: tests/e2e/src/app/demo/test.ts
+      file: tests/e2e/pages/demo/test.ts
       name: 'demo.todos: read-only browsing zh-cn 1280'
 - id: demo.subscriptions-projection
   category: consistency
@@ -472,7 +472,7 @@ requirements:
     - Filters remain usable while mutations, exports and unimplemented destinations remain unavailable.
     - Calendar path and URL are null and there are no live database or external effects.
     test:
-      file: tests/e2e/src/app/demo/test.ts
+      file: tests/e2e/pages/demo/test.ts
       name: 'demo.subscriptions: read-only browsing zh-cn 1280'
 - id: demo.catalog-projection
   category: consistency
@@ -490,7 +490,7 @@ requirements:
     - Read-only controls and a visible explanation replace sign-in or mutation prompts.
     - No database access, external requests or writes occur, including for unknown and mixed identifiers.
     test:
-      file: tests/e2e/src/app/demo/test.ts
+      file: tests/e2e/pages/demo/test.ts
       name: 'demo.catalog: linked read-only details zh-cn 1280'
 - id: demo.homework-projection
   category: consistency
@@ -508,7 +508,7 @@ requirements:
     - Fixed deadlines and completion/advisory states remain consistent after a timer tick and navigation.
     - Write controls stay disabled and no live database or external effects occur.
     test:
-      file: tests/e2e/src/app/demo/homeworks.test.ts
+      file: tests/e2e/pages/demo/homeworks.test.ts
       name: 'demo.homeworks: read-only browsing zh-cn 1280'
 - id: demo.course-list-projection
   category: consistency
@@ -527,7 +527,7 @@ requirements:
     - Pagination beyond the sample set is empty; unknown classifications cannot expose live records.
     - Read-only labeling remains visible and business writes, exports and unsupported destinations stay blocked.
     test:
-      file: tests/e2e/src/app/demo/courses.test.ts
+      file: tests/e2e/pages/demo/courses.test.ts
       name: 'demo.courses: read-only browsing zh-cn 1280'
 - id: demo.section-list-projection
   category: consistency
@@ -547,7 +547,7 @@ requirements:
     - Missing classifications and numeric metadata remain empty or null; unknown and mixed targets expose no real records.
     - Demo notice remains visible, writes and external exports stay refused, and ordinary filters retain their behavior.
     test:
-      file: tests/e2e/src/app/demo/sections.test.ts
+      file: tests/e2e/pages/demo/sections.test.ts
       name: 'demo.sections: read-only browsing zh-cn 1280'
 - id: demo.teacher-list-projection
   category: consistency
@@ -560,7 +560,7 @@ requirements:
     - Filters and pagination operate only on fixed samples; unavailable metadata cannot match live records.
     - Read-only notices remain visible, direct writes and unsupported exports stay refused, with no durable or external effects.
     test:
-      file: tests/e2e/src/app/demo/teachers.test.ts
+      file: tests/e2e/pages/demo/teachers.test.ts
       name: 'demo.teachers: read-only browsing zh-cn 1280'
 - id: demo.cache-isolation
   category: privacy
@@ -577,7 +577,7 @@ requirements:
     - No real account detail or shell can overwrite the demo projection.
     - Invalid-cookie responses never enter shared caches or acquire public navigation attestations.
     test:
-      file: tests/e2e/src/app/demo/test.ts
+      file: tests/e2e/pages/demo/test.ts
       name: 'demo.session: late real-account responses cannot restore the previous viewer'
 - id: demo.exams-projection
   category: consistency
@@ -590,7 +590,7 @@ requirements:
     - Upcoming, completed and all filters show the corresponding samples in existing layouts.
     - Read-only identity remains visible and writes, exports and invalid credentials retain the fail-closed boundary without database or external effects.
     test:
-      file: tests/e2e/src/app/demo/exams.test.ts
+      file: tests/e2e/pages/demo/exams.test.ts
       name: 'demo.exams: read-only browsing zh-cn 1280'
 capabilities:
   demo-room-maps:

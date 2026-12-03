@@ -8,7 +8,7 @@ import {
   mobilePageCases,
   PAGE_INVENTORY,
   routeIdFromPageFile,
-} from "../../../e2e/src/app/_shared/page-inventory";
+} from "../../../e2e/pages/_shared/page-inventory";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

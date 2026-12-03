@@ -22,22 +22,24 @@ import {
   formatMessage,
   referenceDate,
 } from "@/features/workspace/lib/overview";
-import { todoPriorityOptions as buildTodoPriorityOptions } from "@/features/workspace/lib/todos";
+import {
+  todoPriorityOptions as buildTodoPriorityOptions,
+  todoPriorityOrder,
+} from "@/features/workspace/lib/todos/display";
 import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
 import {
   applyLocalHomeworkItemsToSignedData,
   applyLocalTodoItemsToSignedData,
   buildWorkspaceControllerDerivedState,
 } from "@/features/workspace/lib/workspace-controller-derived-state";
+import { buildCalendarWeekdayLabels } from "@/features/workspace/lib/workspace-controller-labels";
+import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
-  buildCalendarWeekdayLabels,
   type CatalogLinkItem,
-  isSignedWorkspaceData,
   type TodoItem,
-  todoPriorityOrder,
   type WorkspaceActionData,
   type WorkspacePageData,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";

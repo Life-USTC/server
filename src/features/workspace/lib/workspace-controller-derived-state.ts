@@ -2,16 +2,16 @@ import type { CatalogLinkGroup } from "@/features/catalog-links/lib/catalog-link
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
 import { referenceDate } from "./overview-dates";
 import { workspaceExamRows } from "./workspace-controller-display";
-import {
-  type CalendarData,
-  type CatalogLinkItem,
-  type ExamRow,
-  type HomeworkItem,
-  isSignedWorkspaceData,
-  type SignedWorkspaceData,
-  type TodoItem,
-  type WorkspacePageData,
-} from "./workspace-controller-helpers";
+import { isSignedWorkspaceData } from "./workspace-controller-type-guards";
+import type {
+  CalendarData,
+  CatalogLinkItem,
+  ExamRow,
+  HomeworkItem,
+  SignedWorkspaceData,
+  TodoItem,
+  WorkspacePageData,
+} from "./workspace-controller-types";
 import { groupCatalogLinks } from "./workspace-link-ui";
 
 export function applyLocalHomeworkItemsToSignedData(

@@ -8,7 +8,7 @@ import type {
   WorkspaceLinkPinAction,
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 
 export let link: WorkspaceOverviewLinkItem;
 export let linkReturnTo: string;

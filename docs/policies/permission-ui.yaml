@@ -14,7 +14,7 @@ requirements:
     - Visible main content and document titles contain names and public course/section codes without exposing any internal row ID or substituting a JW ID for the name.
     - Public course and section APIs still resolve their JW IDs to the correct records.
     test:
-      file: tests/e2e/src/app/shared-policy/catalog-identity.test.ts
+      file: tests/e2e/pages/shared-policy/catalog-identity.test.ts
       name: permission-ui.identity-4 Course Web
 
 applies_to:

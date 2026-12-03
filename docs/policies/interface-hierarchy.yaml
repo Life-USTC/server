@@ -125,7 +125,7 @@ requirements:
     - Every page reports the full total and exact continuation state, while native MCP returns the complete range without sample truncation.
     - Out-of-range and undated tasks are excluded; a different owner sees only that owner's eligible events.
     test:
-      file: tests/e2e/src/app/workspace/calendar/transport-completeness.test.ts
+      file: tests/e2e/pages/workspace/calendar/transport-completeness.test.ts
       name: interface-hierarchy.representative-cross-surface-contract-6
 - id: interface-hierarchy.transport-specific-exceptions-3
   category: consistency
@@ -436,7 +436,7 @@ requirements:
     - All transports return the same seven events and exact start/end instants with explicit timestamp offsets.
     - Both endpoints are inclusive and the two outside records are absent.
     test:
-      file: tests/e2e/src/app/workspace/calendar/time-boundaries.test.ts
+      file: tests/e2e/pages/workspace/calendar/time-boundaries.test.ts
       name: interface-hierarchy.semantic-parity-4
 - id: interface-hierarchy.public-detail-not-found-parity
   category: consistency
@@ -576,7 +576,7 @@ requirements:
     then:
     - Default HTML is Chinese and indexable; translated presentation retains the identical canonical URL without locale-prefixed alternatives.
     test:
-      file: tests/e2e/src/app/courses/social-metadata.test.ts
+      file: tests/e2e/pages/courses/social-metadata.test.ts
       name: interface-hierarchy.locale-caching-and-seo-3 Course
 - id: interface-hierarchy.locale-caching-and-seo-5
   category: consistency

@@ -41,7 +41,7 @@ requirements:
     - Both governance queues remain on the same moderation page and expose their respective management
       controls.
     test:
-      file: tests/e2e/src/app/admin/moderation/test.ts
+      file: tests/e2e/pages/admin/moderation/test.ts
       name: admin.moderation-centralized
 - id: admin.high-risk-feedback
   category: presentation
@@ -56,7 +56,7 @@ requirements:
     - Deletion confirmation names the target, cancellation leaves the homework row unchanged, and confirmation
       marks the already-open row deleted and withdraws its delete control.
     test:
-      file: tests/e2e/src/app/admin/moderation/test.ts
+      file: tests/e2e/pages/admin/moderation/test.ts
       name: admin.high-risk-feedback
 - id: admin.admin-self-protection
   category: authorization
@@ -177,7 +177,7 @@ requirements:
     - The entry redirects to users; responsibility-specific users, moderation, OAuth, and bus pages each
       have one heading and exactly one current primary-navigation link.
     test:
-      file: tests/e2e/src/app/admin/test.ts
+      file: tests/e2e/pages/admin/test.ts
       name: admin.primary-admin-navigation
 - id: admin.feature-experience-telemetry
   category: behavior
@@ -250,7 +250,7 @@ requirements:
     - The page heading appears above the records with larger text; applicable search controls appear
       in the desktop table header or the mobile collection header.
     test:
-      file: tests/e2e/src/app/admin/test.ts
+      file: tests/e2e/pages/admin/test.ts
       name: admin.responsive-workspace
 - id: admin.platform-runtime-logs
   category: privacy

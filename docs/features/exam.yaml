@@ -58,7 +58,7 @@ requirements:
     then:
     - Both exam rows identify the course and section code and open the exact section detail.
     test:
-      file: tests/e2e/src/app/workspace/exams/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
       name: exam.attached-to-section
 - id: exam.read-only
   category: authorization
@@ -69,7 +69,7 @@ requirements:
     then:
     - Exam facts render without add, edit, delete, completion or text-edit controls; persisted exams remain unchanged.
     test:
-      file: tests/e2e/src/app/workspace/exams/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
       name: exam.read-only
 - id: exam.semester-required
   category: presentation
@@ -80,7 +80,7 @@ requirements:
     then:
     - Every offering row explicitly displays its own semester alongside its section context.
     test:
-      file: tests/e2e/src/app/workspace/exams/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
       name: exam.semester-required
 - id: exam.completion-time-zone
   category: consistency
@@ -106,7 +106,7 @@ requirements:
     then:
     - Every filter is available in the header popover and selects exactly the corresponding exams.
     test:
-      file: tests/e2e/src/app/workspace/exams/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
       name: exam.mobile-toolbar-priority
 - id: exam.owned-page-completeness
   category: consistency
@@ -158,7 +158,7 @@ requirements:
     then:
     - Each selection changes the rendered display and returns focus to the trigger without horizontal document overflow.
     test:
-      file: tests/e2e/src/app/workspace/exams/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
       name: exam.mobile-display-overflow
 - id: exam.mobile-toolbar-targets
   category: presentation
@@ -169,7 +169,7 @@ requirements:
     then:
     - Every visible toolbar control is at least 44 by 44 CSS pixels.
     test:
-      file: tests/e2e/src/app/workspace/exams/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
       name: exam.mobile-toolbar-targets
 - id: exam.rest-date-semester-filters
   category: validation

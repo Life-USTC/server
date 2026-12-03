@@ -51,7 +51,7 @@ requirements:
     - Bot exposes the Presto contact handoff and illustrative response images without leaking private command
       paths.
     test:
-      file: tests/e2e/src/app/usage/test.ts
+      file: tests/e2e/pages/usage/test.ts
       name: usage pages expose their primary handoff
 - id: usage.marketing-composition
   category: presentation
@@ -66,7 +66,7 @@ requirements:
     - Each page exposes the shared marketing markers for hero and three numbered example cards.
     - MCP primary CTA copies the MCP endpoint; CLI install exposes a copy control for the install command.
     test:
-      file: tests/e2e/src/app/usage/test.ts
+      file: tests/e2e/pages/usage/test.ts
       name: bot mcp and cli marketing composition stays aligned
 - id: usage.readable-content-layout
   category: presentation
@@ -81,7 +81,7 @@ requirements:
     - Copy fields do not hide overflow; CLI preformatted output retains its column whitespace.
     - The Bot schedule image opens in a dialog and Escape returns focus to its trigger.
     test:
-      file: tests/e2e/src/app/usage/layout-recovery.test.ts
+      file: tests/e2e/pages/usage/layout-recovery.test.ts
       name: usage content remains readable in narrow desktop and tablet layouts
 - id: usage.bot-image-recovery
   category: behavior
@@ -94,7 +94,7 @@ requirements:
     - Explicit retry loads a new image request and returns to the successful example or preview.
     - Closing the recovered preview returns focus to the image trigger.
     test:
-      file: tests/e2e/src/app/usage/image-recovery.test.ts
+      file: tests/e2e/pages/usage/image-recovery.test.ts
       name: Bot example image load failure recovers (en-us)
 - id: usage.mcp-client-navigation
   category: behavior
@@ -107,7 +107,7 @@ requirements:
     - The selected tab and tutorial panel follow the URL across direct navigation, reload and browser history.
     - Keyboard selection updates the URL and retains focus; invalid input uses the default tutorial.
     test:
-      file: tests/e2e/src/app/usage/client-navigation.test.ts
+      file: tests/e2e/pages/usage/client-navigation.test.ts
       name: MCP client selection survives navigation (en-us)
 - id: usage.client-specific-completion
   category: presentation
@@ -120,7 +120,7 @@ requirements:
     - Claude completion and hero contain no ChatGPT result image, and expose the public query and official guidance.
     - ChatGPT retains its own imagery and current plugin setup instructions; browser restoration returns the correct content.
     test:
-      file: tests/e2e/src/app/usage/client-guidance.test.ts
+      file: tests/e2e/pages/usage/client-guidance.test.ts
       name: MCP tutorial completion matches selected client en-us
 - id: usage.mcp-sidebar-content-bounds
   category: presentation
@@ -135,7 +135,7 @@ requirements:
     - Tab rail and trigger heights stay stable, and upper and lower spacing remain symmetric.
     - Text lines and numbered steps stay within their panel, and URL fields remain complete without overlapping copy controls.
     test:
-      file: tests/e2e/src/app/usage/sidebar-geometry.test.ts
+      file: tests/e2e/pages/usage/sidebar-geometry.test.ts
       name: MCP content fits both sidebar states en-us 1023
 - id: usage.mcp-copy-feedback-lifecycle
   category: behavior
@@ -150,7 +150,7 @@ requirements:
     - Feedback clears at the new interval's deadline, and only the latest field shows it.
     - An older pending copy cannot overwrite newer feedback or schedule feedback after the guide unmounts.
     test:
-      file: tests/e2e/src/app/usage/copy-feedback.test.ts
+      file: tests/e2e/pages/usage/copy-feedback.test.ts
       name: MCP copy feedback owns its latest timer en-us same
 capabilities:
   usage-guides:
