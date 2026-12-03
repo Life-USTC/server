@@ -1,5 +1,5 @@
-import type { CatalogLinkItem } from "./workspace-controller-helpers";
 import { submitWorkspaceLinkPinChange } from "./workspace-controller-link-actions";
+import type { CatalogLinkItem } from "./workspace-controller-types";
 
 type LinkActionsCopy = {
   linkHub: {

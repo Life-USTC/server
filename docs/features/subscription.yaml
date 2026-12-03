@@ -47,7 +47,7 @@ requirements:
       reload opens the existing private-link dialog.
     - Empty subscriptions and the subscribed calendar mobile menu retain the personal-calendar entry.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/calendar-link-recovery.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/calendar-link-recovery.test.ts
       name: personal calendar link recovers an old session /workspace/subscriptions
 - id: subscription.subscription-language
   category: presentation
@@ -61,7 +61,7 @@ requirements:
       to subscribe.
     - Subscription action buttons do not use follow or course-enrollment wording.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/presentation-contract.test.ts
       name: subscription.subscription-language
 - id: subscription.web-quick-add-selection
   category: presentation
@@ -78,7 +78,7 @@ requirements:
       enable submission by themselves.
     - Changing the search clears earlier manual selection.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/sections/test.ts
+      file: tests/e2e/pages/workspace/subscriptions/sections/test.ts
       name: subscription.web-quick-add-selection (390px)
 - id: subscription.user-scoped
   category: authorization
@@ -97,7 +97,7 @@ requirements:
     - Anonymous personal reads require authentication. Administrator status does not confer another
       user's private subscription authority.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/consumer-state.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/consumer-state.test.ts
       name: subscription.consume-protocols-known-state
 - id: subscription.mutation-state-isolation
   category: consistency
@@ -118,7 +118,7 @@ requirements:
     - Anonymous, insufficient-scope and missing-membership writes return their native rejection and
       preserve state.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/mutation-state.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/mutation-state.test.ts
       name: 'REST session: regular add preserves other owners'
 - id: subscription.cross-surface-refresh
   category: consistency
@@ -139,7 +139,7 @@ requirements:
       sections; personal todos and independently subscribed activities remain available.
     - Reload preserves the resulting subscription state.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/mutation-state.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/mutation-state.test.ts
       name: 'Web: regular add refreshes the section subscription state'
 - id: subscription.calendar-export-membership
   category: consistency
@@ -174,7 +174,7 @@ requirements:
     - 501 entries are rejected before changing any persisted membership, even when the extra entry duplicates
       an earlier one.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/bounds-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/bounds-contract.test.ts
       name: subscription.bounded-batch-input REST append
 - id: subscription.literal-code-matching
   category: validation
@@ -220,7 +220,7 @@ requirements:
     - REST and MCP resolve one target, count it once and preserve complete existing membership rows on retry.
     - GraphQL rejects duplicates without a membership change and accepts unique add and remove requests.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/mutation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/mutation-contract.test.ts
       name: subscription.duplicate-input-semantics REST batch present
 - id: subscription.membership-atomicity
   category: consistency
@@ -238,7 +238,7 @@ requirements:
     - A successful response contains both committed Sections; losing that response leaves both rows committed.
     - Retrying reports zero additions and preserves existing membership rows and timestamps.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/mutation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/mutation-contract.test.ts
       name: subscription.membership-atomicity append
 - id: subscription.personal-kind
   category: behavior
@@ -287,7 +287,7 @@ requirements:
     - Exactly twenty selection controls are shown.
     - The localized explanation states the twenty-result limit and asks for a narrower search.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/presentation-contract.test.ts
       name: subscription.quick-add-result-bound
 - id: subscription.kind-owner-existing-only
   category: behavior
@@ -352,7 +352,7 @@ requirements:
     - Each successful save persists the requested role for the owner.
     - Reopening the workspace editor selects the persisted role.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/presentation-contract.test.ts
       name: subscription.kind-web-editor-location
 - id: subscription.cancel-confirmation
   category: behavior
@@ -367,7 +367,7 @@ requirements:
     - Pending confirmation disables repeated actions and cannot be dismissed with Escape.
     - A failed result retains the confirmation with a retryable error and unchanged membership.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/unsubscribe-confirmation.test.ts
+      file: tests/e2e/pages/sections/[jwId]/unsubscribe-confirmation.test.ts
       name: section cancellation stays open during failure and explicit retry
 - id: subscription.section-viewer-kind
   category: presentation
@@ -381,7 +381,7 @@ requirements:
     - The named personal-subscription region shows the current role and links to subscription management.
     - The existing membership remains unchanged; public HTML remains anonymous and Bearer cannot access the private projection.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/subscription-kind.test.ts
+      file: tests/e2e/pages/sections/[jwId]/subscription-kind.test.ts
       name: section displays personal subscription kind teaching_assistant
 capabilities:
   subscribe-from-section:

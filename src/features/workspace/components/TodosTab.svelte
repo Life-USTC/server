@@ -2,7 +2,7 @@
 import { tick } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import type { CommentsCopy } from "@/features/comments/components/comment-component-types";
-import { createTodoTabDisplayActions } from "@/features/workspace/lib/todos-tab-display";
+import { createTodoTabDisplayActions } from "@/features/workspace/lib/todos/tab-display";
 import type {
   WorkspaceCopy,
   WorkspaceSectionCopy,

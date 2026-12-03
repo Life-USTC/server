@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   PAGE_INVENTORY,
   type PageInventoryEntry,
-} from "../../../e2e/src/app/_shared/page-inventory";
+} from "../../../e2e/pages/_shared/page-inventory";
 
 /**
  * ui.page-frame-ownership
