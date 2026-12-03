@@ -319,10 +319,12 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             .locator('a[data-detail-page="schedule"]')
             .click();
           await expect(page).toHaveURL(/\/schedule$/);
-          await expect(directory.locator('[aria-current="page"]')).toHaveText(
-            locale === "en-us" ? "Schedule" : "日程",
-          );
           const sectionNav = await navigation();
+          await expect(
+            sectionNav.locator(
+              'a[data-detail-page="schedule"][aria-current="page"]',
+            ),
+          ).toHaveText(locale === "en-us" ? "Schedule" : "日程");
           await sectionNav.locator("[data-local-navigation-back]").click();
           await expect(
             sectionNav.locator("nav[data-shell-navigation]"),
