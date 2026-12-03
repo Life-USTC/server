@@ -19,6 +19,7 @@ import { withSettledPageWrites } from "./settled-page-writes";
 
 type Expected = {
   calendarTokenCreated?: boolean;
+  existingCalendarToken?: string | null;
   auditActions?: Record<string, number>;
   catalogPurges?: number;
   anonymousCourseCount?: number;
@@ -84,7 +85,7 @@ export async function withCommunityFlow(
   const origin = isolatedWorker.origin;
   const secret = { "x-test-storage-secret": "local-test-storage-observer" };
   const probeId = crypto.randomUUID();
-  const probePath = "/__test/community-effects?id=" + probeId;
+  const probePath = `/__test/community-effects?id=${probeId}`;
   const headers = { ...secret, "x-test-community-probe": probeId };
   const contexts: BrowserContext[] = [];
   const analyticsDisposers: (() => Promise<void>)[] = [];
@@ -269,7 +270,7 @@ export async function withCommunityFlow(
         content: input.content,
         lastEditedById: account.id,
       });
-    } else throw new Error("Unexpected community browser write: " + path);
+    } else throw new Error(`Unexpected community browser write: ${path}`);
   }
   async function readProducer() {
     // This probe only observes settled effects. Recover one stale pooled
@@ -462,7 +463,9 @@ export async function withCommunityFlow(
                 where: { id: account.id },
               });
               expect(user.calendarFeedToken).toEqual(
-                expected.calendarTokenCreated ? expect.any(String) : null,
+                expected.calendarTokenCreated
+                  ? expect.any(String)
+                  : (expected.existingCalendarToken ?? null),
               );
             } else {
               // Anonymous checks own an empty graph except an explicitly

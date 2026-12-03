@@ -9,8 +9,7 @@ import {
 } from "./catalog-personal-overlay-fixture";
 
 const SECTION_URL = `/catalog/sections/${DEV_SEED.section.jwId}`;
-const subscriptionLabel =
-  /订阅教学班|Subscribe to section|取消订阅|Unsubscribe from section/i;
+const subscriptionLabel = /^(订阅|Subscribe|已订阅|Subscribed)$/i;
 
 // These tests intentionally observe the unsettled public page before the
 // private request finishes, so they do not use gotoAndWaitForReady.
@@ -228,7 +227,10 @@ overlayTest(
         await page.goto("/catalog/bus", { waitUntil: "domcontentloaded" });
         const planner = page.getByTestId("bus-responsive-planner");
         await expect(planner).toBeVisible();
-        await expect(page.getByRole("alert")).toBeVisible();
+        const preferenceError = page.locator(
+          '[data-slot="alert"][role="alert"]',
+        );
+        await expect(preferenceError).toBeVisible();
         const publicControl = planner
           .getByRole("button")
           .filter({ visible: true })
@@ -248,7 +250,7 @@ overlayTest(
               .getByRole("button", { name: /重试|Retry|重新加载|Reload/i })
               .click(),
         );
-        await expect(page.getByRole("alert")).toHaveCount(0);
+        await expect(preferenceError).toHaveCount(0);
         await expect(planner).toBeVisible();
         expect(reads).toBe(2);
         expect(writes).toBe(0);

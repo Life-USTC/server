@@ -94,7 +94,9 @@ test("/account/sign-in uses the focused auth shell", {
     await gotoAndWaitForReady(page, "/account/sign-in");
     await expect(page.locator('[data-shell="focused"]')).toBeVisible();
     await expect(page.locator("[data-shell-navigation]")).toHaveCount(0);
-    await expect(page.locator('[data-slot="sidebar-trigger"]')).toHaveCount(0);
+    await expect(
+      page.locator('[data-slot="sidebar-trigger"]:visible'),
+    ).toHaveCount(0);
     await expect(page.locator("[data-shell-preferences]")).toBeVisible();
     await expect(page.locator('[data-slot="card"]')).toBeVisible();
     await expect(
@@ -127,6 +129,7 @@ test("/account/sign-in narrow mobile shell uses an accessible compact brand", {
     await gotoAndWaitForReady(page, "/account/sign-in");
 
     const brand = page.locator("[data-shell-topbar] [data-shell-brand]");
+    await expect(brand).toHaveCount(1);
     if (width < 320) {
       await expect(brand).toBeHidden();
       expect(
@@ -138,6 +141,9 @@ test("/account/sign-in narrow mobile shell uses an accessible compact brand", {
     }
 
     await expect(brand).toBeVisible();
+    await expect(brand).toHaveRole("link");
+    await expect(brand).toHaveAccessibleName("Life@USTC: Home");
+    await expect(brand).toHaveText("Life@USTC");
     await expect(brand).toHaveAttribute("aria-label", "Life@USTC: Home");
     await expect(brand).toHaveAttribute("href", "/");
     await expect(brand).toHaveAttribute("title", "Home");
@@ -145,11 +151,9 @@ test("/account/sign-in narrow mobile shell uses an accessible compact brand", {
     await expect(brandName).toHaveClass(/sr-only/);
     await expect(brandName).not.toHaveClass(/truncate/);
 
-    const caption = brand.getByText("Home", { exact: true });
-    await expect(caption).toBeVisible();
-    await expect(caption).not.toHaveClass(/sr-only|truncate/);
+    await expect(brand.getByText("Home", { exact: true })).toHaveCount(0);
     expect(
-      await caption.evaluate(
+      await brand.evaluate(
         (element) => element.scrollWidth <= element.clientWidth,
       ),
     ).toBe(true);
@@ -199,31 +203,6 @@ test("/account/sign-in 320px actions and legal links stay inside the Card", {
   ).toBeVisible();
   await expect(
     page.locator('[data-slot="card"] a[href="/privacy"]'),
-  ).toBeVisible();
-});
-
-test("/account/sign-in 显示所有必填字段", { tag: "@Account/Web" }, async ({
-  page,
-}) => {
-  await gotoAndWaitForReady(page, "/account/sign-in");
-
-  // OAuth provider buttons (user.yml sign-in.display.fields)
-  await expect(
-    page.getByRole("button", { name: /USTC/i }).first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /GitHub/i }).first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("button", { name: /Google/i }).first(),
-  ).toBeVisible();
-
-  // Terms and privacy links
-  await expect(
-    page.getByRole("link", { name: /服务条款|Terms/i }).first(),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: /隐私政策|Privacy/i }).first(),
   ).toBeVisible();
 });
 

@@ -8,7 +8,7 @@
   align-self: start;
   background: var(--color-card);
   border: 1px solid var(--color-border);
-  border-radius: 0.5rem;
+  border-radius: var(--radius-lg);
   display: none;
   padding: 0.875rem;
 }
@@ -38,7 +38,7 @@
 .api-docs-nav-tag,
 .api-docs-nav-operation {
   align-items: center;
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   color: var(--color-foreground);
   display: flex;
   gap: 0.5rem;
@@ -135,6 +135,10 @@
   --scalar-color-blue: #005f9e;
   --scalar-color-orange: #b43d00;
   --scalar-color-green: #006e45;
+}
+
+:root:not([data-theme="dark"]) body.light-mode .api-reference {
+  --scalar-code-number: var(--scalar-color-orange);
 }
 
 .api-reference .dark-mode,

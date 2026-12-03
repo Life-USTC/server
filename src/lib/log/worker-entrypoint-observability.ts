@@ -210,17 +210,30 @@ export function observedEdgeResponse(input: {
 
   // Scrapes must not record themselves as page traffic or recursively persist
   // exporter failures as application issues. Prometheus tracks scrape health.
-  if (new URL(input.request.url).pathname === "/metrics") return response;
+  const pathname = new URL(input.request.url).pathname;
+  if (pathname === "/metrics") return response;
 
   let ioObservedDurationMs = 0;
   try {
     ioObservedDurationMs = elapsedMs(input.startMs);
+    if (input.requestClass === "public-ssr-cache") {
+      // The outer response is personalized after the shared SSR cache lookup.
+      response.headers.append(
+        "Server-Timing",
+        `worker;dur=${Math.round(ioObservedDurationMs)}`,
+      );
+    }
   } catch (error) {
     logEdgeObservationFailure(input, "sampling", error);
   }
 
   try {
     writeWorkerRequestAnalytics({
+      sectionDetailPage:
+        input.request.method === "GET" &&
+        /^\/catalog\/sections\/\d+(?:\/(?:overview|introduction|schedule|calendar|comments|exams|homework|teachers))?\/?$/.test(
+          pathname,
+        ),
       cacheOutcome: input.cacheOutcome,
       durationMs: ioObservedDurationMs,
       method: input.request.method,

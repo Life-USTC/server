@@ -1,17 +1,28 @@
 <script lang="ts">
+import LogInIcon from "@lucide/svelte/icons/log-in";
+import { onMount } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
+import SignInButton from "#lib/components/SignInButton.svelte";
 import type { ThemeMode } from "#lib/components/shell/layout-shell.js";
-import { Button } from "#lib/components/ui/button/index.js";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+import { IsMobile } from "#lib/hooks/is-mobile.svelte.js";
 import type {
   LayoutCopy,
   LayoutUserSummary,
 } from "#lib/shell/layout-server-data.js";
+import type { DemoView } from "@/features/demo/lib/demo-types";
 import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
+import AppUserMenu from "./AppUserMenu.svelte";
 import GlobalSearchTrigger from "./GlobalSearchTrigger.svelte";
 
 interface Props {
+  avatarFallback?: string;
+  currentPathname?: string;
+  profileHref?: string;
+  setUserMenuOpen?: (open: boolean) => void;
+  userMenuOpen?: boolean;
+  demo?: DemoView | null;
   closeMenus: () => void;
   copy: LayoutCopy;
   focused?: boolean;
@@ -35,6 +46,12 @@ interface Props {
 }
 
 let {
+  avatarFallback = "",
+  currentPathname = "/",
+  profileHref = "/",
+  setUserMenuOpen = () => {},
+  userMenuOpen = false,
+  demo = null,
   closeMenus,
   copy,
   focused = false,
@@ -55,24 +72,28 @@ let {
   homeHref = "/",
   homeLabel = copy.shell.discovery.home,
 }: Props = $props();
+const mobile = new IsMobile();
+const sidebar = Sidebar.useSidebar();
+let menuButton = $state<HTMLButtonElement | null>(null);
+let mounted = $state(false);
+
+onMount(() => {
+  mounted = true;
+  document.dispatchEvent(new Event("life:topbar-ready"));
+  if (menuButton?.hasAttribute("data-pending-menu-toggle")) {
+    menuButton.removeAttribute("data-pending-menu-toggle");
+    menuButton.click();
+  }
+});
 </script>
 
 <header
   data-shell-topbar
-  class="bg-card/95 sticky top-0 z-20 min-h-14 shrink-0 border-b backdrop-blur md:h-12 md:min-h-12"
+  class="bg-card/95 sticky top-0 z-20 shrink-0 border-b backdrop-blur"
 >
-  <div class="flex min-h-14 items-center gap-1 px-2 md:h-full md:min-h-0 sm:gap-2 sm:px-3 lg:px-6">
-    {#if !focused}
-      <!-- #1077: stay visible/focusable through the tablet range (hidden only
-           at >=1024px), while the focused onboarding shell has no sidebar to
-           toggle at all. -->
-      <Sidebar.Trigger
-        aria-label={copy.shell.menu}
-        class="size-11 lg:hidden"
-        onclick={closeMenus}
-      />
-    {/if}
-
+  <div
+    class="flex min-h-[3.75rem] items-center gap-0.5 px-2 py-2 min-[360px]:gap-2 sm:px-4"
+  >
     <a
       aria-label={`Life@USTC: ${homeLabel}`}
       class="hidden h-11 min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md font-semibold leading-none transition-opacity hover:opacity-75 min-[320px]:inline-flex px-1 sm:px-2 {focused
@@ -89,11 +110,25 @@ let {
         aria-hidden="true"
       />
       <span class="sr-only sm:not-sr-only">Life@USTC</span>
-      <span class="text-xs font-normal">{homeLabel}</span>
     </a>
 
     {#if !focused}
-      <div class="hidden min-w-0 flex-1 justify-center px-4 md:flex">
+      <!-- #1077: stay visible/focusable through the tablet range (hidden only
+           at >=1024px), while the focused onboarding shell has no sidebar to
+           toggle at all. -->
+      <Sidebar.Trigger
+        bind:ref={menuButton}
+        data-topbar-menu=""
+        aria-expanded={mounted && !sidebar.isMobile ? sidebar.open : sidebar.openMobile}
+        aria-label={copy.shell.menu}
+        class="size-11 lg:hidden"
+        onclick={closeMenus}
+      />
+    {/if}
+
+
+    {#if !focused}
+      <div class="compact-toolbar hidden min-w-0 flex-1 justify-center md:flex">
         <GlobalSearchTrigger
           copy={copy.globalSearch}
           onOpen={onOpenGlobalSearch}
@@ -104,7 +139,7 @@ let {
       </div>
     {/if}
 
-    <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-1">
+    <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 min-[360px]:gap-2">
       {#if !focused}
         <div class="md:hidden">
           <GlobalSearchTrigger
@@ -117,6 +152,7 @@ let {
         </div>
       {/if}
 
+      {#if focused || !mobile.current}
       <AppPreferencesMenu
         {copy}
         {locale}
@@ -128,6 +164,7 @@ let {
         {themeMenuOpen}
         {themeMode}
       />
+      {/if}
 
       {#if viewerLoading}
         <Skeleton
@@ -135,10 +172,22 @@ let {
           class="h-8 w-20 rounded-md"
           data-testid="viewer-loading"
         />
-      {:else if !user && !hideSignIn}
-        <Button href="/account/sign-in" data-shell-sign-in>
-          {copy.menu.signIn}
-        </Button>
+      {:else if user || demo}
+        <AppUserMenu
+          {avatarFallback}
+          {closeMenus}
+          {copy}
+          {currentPathname}
+          {profileHref}
+          {setUserMenuOpen}
+          {user}
+          {userMenuOpen}
+          {demo}
+        />
+      {:else if !hideSignIn}
+        <SignInButton class="icon-action" size="icon" aria-label={copy.menu.signIn} title={copy.menu.signIn} data-shell-sign-in>
+          <LogInIcon aria-hidden="true" />
+        </SignInButton>
       {/if}
     </div>
   </div>

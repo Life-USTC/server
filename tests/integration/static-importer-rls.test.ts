@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { Client } from "pg";
 import { describe } from "vitest";
 import { staticImporterTest as it } from "../shared/static-importer-fixture";
 
@@ -12,6 +14,8 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
       async ({ importer, expect }) => {
         const [role] = await importer.$queryRaw<Array<Record<string, unknown>>>`
       SELECT current_user AS "currentUser", session_user AS "sessionUser",
+        has_database_privilege(current_user, current_database(), 'CONNECT') AS "connects",
+        has_schema_privilege(current_user, 'public', 'USAGE') AS "usesPublic",
         rolsuper, rolbypassrls, rolinherit, rolcreatedb, rolcreaterole, rolreplication,
         EXISTS (SELECT 1 FROM pg_auth_members WHERE member = pg_roles.oid) AS membership,
         EXISTS (SELECT 1 FROM pg_class WHERE relowner = pg_roles.oid) AS "ownsRelation",
@@ -21,6 +25,8 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
         expect(role).toEqual({
           currentUser: "life_ustc_importer",
           sessionUser: "life_ustc_importer",
+          connects: true,
+          usesPublic: true,
           rolsuper: false,
           rolbypassrls: false,
           rolinherit: false,
@@ -103,7 +109,29 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
     it(
       "restricts direct table and sequence privileges to import facts",
       permissions,
-      async ({ importer, expect }) => {
+      async ({ importer, isolatedDatabase, expect }) => {
+        // Local templates can predate the branch migration. Expand only this
+        // case's owned database; CI already migrated templates need no change.
+        const owner = new Client({
+          connectionString: isolatedDatabase.connections.owner,
+        });
+        await owner.connect();
+        try {
+          const {
+            rows: [row],
+          } = await owner.query<{ present: boolean }>(
+            `SELECT to_regclass('public."YoungEventOrganizationSource"') IS NOT NULL AS present`,
+          );
+          if (!row.present)
+            await owner.query(
+              readFileSync(
+                "prisma/migrations/20261113010000_young_organization_source_shadow/migration.sql",
+                "utf8",
+              ),
+            );
+        } finally {
+          await owner.end();
+        }
         const grants = await importer.$queryRaw<Array<{ name: string }>>`
       SELECT table_name || ':' || privilege_type AS name FROM information_schema.role_table_grants
       WHERE grantee = current_user AND table_schema = 'public'
@@ -125,6 +153,7 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
           "ExamBatch",
           "ExamMode",
           "ExamRoom",
+          "OfficialCatalogState",
           "Room",
           "RoomType",
           "Schedule",
@@ -139,6 +168,7 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
           "TeacherLessonType",
           "TeacherTitle",
           "YoungEvent",
+          "YoungEventOrganizationSource",
           "YoungOrganizer",
           "_ScheduleTeachers",
           "_SectionAdminClasses",
@@ -150,6 +180,7 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
           "Exam",
           "TeacherAssignment",
           "ExamRoom",
+          "YoungEventOrganizationSource",
           "_SectionTeachers",
           "_SectionAdminClasses",
           "_ScheduleTeachers",
@@ -160,7 +191,16 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
           ),
         );
         expectedGrants.push(...deleteTables.map((table) => `${table}:DELETE`));
+        expectedGrants.push(
+          "OfficialCatalogRecord:SELECT",
+          "OfficialCatalogRecord:INSERT",
+          "OfficialCatalogRecord:DELETE",
+        );
         expect(grants.map((row) => row.name)).toEqual(expectedGrants.sort());
+        await importer.$queryRaw`SELECT "jwId" FROM "CourseAlias" LIMIT 1`;
+        await expect(
+          importer.$queryRaw`SELECT "courseId" FROM "CourseAlias" LIMIT 1`,
+        ).rejects.toThrow(/permission denied/);
         const sequences = await importer.$queryRaw<Array<{ name: string }>>`
         SELECT c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public' AND c.relkind = 'S'
@@ -205,6 +245,7 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
           "YoungEvent",
           "YoungOrganizer",
           "StaticImportState",
+          "OfficialCatalogState",
         ])
           await expect(
             importer.$executeRawUnsafe(`DELETE FROM "${table}"`),

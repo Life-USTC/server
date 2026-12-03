@@ -150,51 +150,113 @@ for (const locale of ["en-us", "zh-cn"] as const) {
         },
       });
       const ordinaryCookie = `${actor.cookie.name}=${actor.cookie.value}`;
-      const ordinary = await request.get(
-        "/api/search?" +
-          new URLSearchParams({
-            q: sentinel,
-            scope: "workspace",
-            locale,
-            limit: "25",
+      const secret = { "x-test-storage-secret": "local-test-storage-observer" };
+      const ordinaryProbeId = crypto.randomUUID();
+      const ordinaryProbe = `/__test/community-effects?id=${ordinaryProbeId}`;
+      let ordinaryRegistered = false;
+      try {
+        const registered = await request.post(ordinaryProbe, {
+          headers: secret,
+        });
+        ordinaryRegistered = registered.status() === 201;
+        await registered.body();
+        expect(registered.status()).toBe(201);
+        const ordinary = await request.get(
+          "/api/search?" +
+            new URLSearchParams({
+              q: sentinel,
+              scope: "workspace",
+              locale,
+              limit: "25",
+            }),
+          {
+            headers: {
+              ...secret,
+              "x-test-community-probe": ordinaryProbeId,
+              cookie: ordinaryCookie,
+            },
+          },
+        );
+        expect(ordinary.status()).toBe(200);
+        const ordinaryBody = result(await ordinary.json());
+        expect(ordinaryBody.query).toBe(sentinel);
+        expect(ordinaryBody.groups.map((group) => group.type)).toEqual([
+          "sections",
+          "teachers",
+          "courses",
+          "homeworks",
+          "todos",
+        ]);
+        expect(items(ordinaryBody, "sections").map((item) => item.id)).toEqual([
+          "section:812001",
+        ]);
+        expect(items(ordinaryBody, "teachers").map((item) => item.id)).toEqual([
+          `teacher:${teacher.id}`,
+        ]);
+        expect(items(ordinaryBody, "courses").map((item) => item.id)).toEqual([
+          "course:811001",
+        ]);
+        expect(items(ordinaryBody, "homeworks")).toEqual([
+          {
+            id: `homework:${homework.id}`,
+            title: homework.title,
+            description: sentinel,
+            href: `/catalog/sections/812001/homework?homeworkId=${homework.id}`,
+          },
+        ]);
+        expect(items(ordinaryBody, "todos")).toEqual([
+          {
+            id: `todo:${todo.id}`,
+            title: todo.title,
+            description: "2026-10-02",
+            href: "/workspace/todos",
+          },
+        ]);
+
+        // Joining the real response and its waitUntil work keeps the ordinary
+        // search's detached metrics outside the subsequent sealed Demo ledger.
+        const drained = await request.get(ordinaryProbe, { headers: secret });
+        expect(drained.status()).toBe(200);
+        expect(await drained.json()).toMatchObject({
+          backgroundErrors: [],
+          requests: [
+            {
+              outcome: "fulfilled",
+              value: { method: "GET", path: "/api/search" },
+              result: 200,
+            },
+          ],
+        });
+        const requestId = ordinary.headers()["x-request-id"];
+        expect(requestId).toMatch(/^[0-9a-f-]{36}$/);
+        expect(
+          await db.featureOperationEvent.findMany({
+            select: {
+              feature: true,
+              operation: true,
+              protocol: true,
+              requestId: true,
+              outcome: true,
+            },
           }),
-        { headers: { cookie: ordinaryCookie } },
-      );
-      expect(ordinary.status()).toBe(200);
-      const ordinaryBody = result(await ordinary.json());
-      expect(ordinaryBody.query).toBe(sentinel);
-      expect(ordinaryBody.groups.map((group) => group.type)).toEqual([
-        "sections",
-        "teachers",
-        "courses",
-        "homeworks",
-        "todos",
-      ]);
-      expect(items(ordinaryBody, "sections").map((item) => item.id)).toEqual([
-        "section:812001",
-      ]);
-      expect(items(ordinaryBody, "teachers").map((item) => item.id)).toEqual([
-        `teacher:${teacher.id}`,
-      ]);
-      expect(items(ordinaryBody, "courses").map((item) => item.id)).toEqual([
-        "course:811001",
-      ]);
-      expect(items(ordinaryBody, "homeworks")).toEqual([
-        {
-          id: `homework:${homework.id}`,
-          title: homework.title,
-          description: sentinel,
-          href: `/catalog/sections/812001?homeworkId=${homework.id}#homework`,
-        },
-      ]);
-      expect(items(ordinaryBody, "todos")).toEqual([
-        {
-          id: `todo:${todo.id}`,
-          title: todo.title,
-          description: "2026-10-02",
-          href: "/workspace/todos",
-        },
-      ]);
+        ).toEqual([
+          {
+            feature: "catalog.search",
+            operation: "search",
+            protocol: "rest",
+            requestId,
+            outcome: "success",
+          },
+        ]);
+      } finally {
+        // DELETE also drains if response consumption or the GET observation failed.
+        const removed = await request.delete(ordinaryProbe, {
+          headers: secret,
+        });
+        await removed.body();
+        if (ordinaryRegistered) expect(removed.status()).toBe(204);
+        else expect([204, 404]).toContain(removed.status());
+      }
 
       // The real session/cache work above finishes before the sealed Demo ledger begins.
       const before = await snapshot(isolatedWorker);
@@ -210,7 +272,6 @@ for (const locale of ["en-us", "zh-cn"] as const) {
       const signed = await createSignedDemoCookie({ issuedAt: now });
       const expired = await createSignedDemoCookie({ issuedAt: now - 901 });
       const cookie = `${signed.name}=${signed.value}; NEXT_LOCALE=${locale}`;
-      const secret = { "x-test-storage-secret": "local-test-storage-observer" };
       const probeId = crypto.randomUUID();
       const probe = `/__test/community-effects?id=${probeId}`;
       const registered = await request.post(`${probe}&io=1`, {
@@ -267,20 +328,24 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             910001,
             "DEMO-MATH01.01",
             english
-              ? "Linear Algebra · Teacher Chen, Teacher Lin"
-              : "线性代数 · 陈老师、林老师",
+              ? "Linear Algebra (Fall 2026, Teacher Chen, Teacher Lin)"
+              : "线性代数（2026年秋季学期，陈老师、林老师）",
             english ? "Fall 2026" : "2026年秋季学期",
           ],
           [
             910002,
             "DEMO-PHYS01.01",
-            english ? "College Physics · Teacher Chen" : "大学物理 · 陈老师",
+            english
+              ? "College Physics (Fall 2026, Teacher Chen)"
+              : "大学物理（2026年秋季学期，陈老师）",
             english ? "Fall 2026" : "2026年秋季学期",
           ],
           [
             910003,
             "DEMO-CS01.01",
-            english ? "Data Structures · Teacher Lin" : "数据结构 · 林老师",
+            english
+              ? "Data Structures (Spring 2026, Teacher Lin)"
+              : "数据结构（2026年春季学期，林老师）",
             english ? "Spring 2026" : "2026年春季学期",
           ],
         ].map(([id, code, title, description]) => ({
@@ -353,9 +418,8 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           href:
             "/catalog/sections/" +
             sectionId +
-            "?homeworkId=demo-homework-" +
-            id +
-            "#homework",
+            "/homework?homeworkId=demo-homework-" +
+            id,
         }));
         const expectedTodos = [
           {
@@ -564,7 +628,8 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           ).json();
           expect(dto).toMatchObject({ homework: { id, title: item.title } });
           const target = new URL(item.href, isolatedWorker.origin);
-          expect(target.hash).toBe("#homework");
+          expect(target.hash).toBe("");
+          expect(target.pathname).toMatch(/\/homework$/);
           const html = await (
             await read(target.pathname + target.search, 200, "GET", {
               accept: "text/html",
@@ -585,13 +650,15 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             nodes.push(value);
           }
           expect(Object.assign({}, ...nodes)).toMatchObject({
-            section: { jwId: Number(target.pathname.split("/").at(-1)) },
+            section: { jwId: Number(target.pathname.split("/")[3]) },
             focusedHomeworkId: id,
             homeworkData: { homeworks: [] },
           });
           // The existing page hydrates personal homework details separately.
           const personal: unknown = await (
-            await read(`/_internal${target.pathname}/viewer${target.search}`)
+            await read(
+              `/_internal/catalog/sections/${target.pathname.split("/")[3]}/viewer${target.search}`,
+            )
           ).json();
           expect(personal).toMatchObject({
             viewer: { signedIn: false, isSubscribed: true },

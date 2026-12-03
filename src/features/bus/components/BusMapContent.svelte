@@ -1,6 +1,6 @@
 <script lang="ts">
+import EmptyState from "#lib/components/EmptyState.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Empty from "#lib/components/ui/empty/index.js";
 import BusMapPageHeader from "@/features/bus/components/BusMapPageHeader.svelte";
 import BusMapVehicleGlyph from "@/features/bus/components/BusMapVehicleGlyph.svelte";
 import BusTransitSvg from "@/features/bus/components/BusTransitSvg.svelte";
@@ -29,8 +29,9 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels, locale);
     }
   }
   .bus-map-page {
-    /* AppTopbar height plus the shell content slot's vertical padding. */
-    height: calc(100dvh - 3.5rem - 2rem);
+    /* Reserve the shared topbar and its border, content padding, and the
+       mobile primary bar/safe area. */
+    height: calc(100dvh - 3.75rem - 1px - 2rem - 4rem - env(safe-area-inset-bottom));
     min-height: 20rem;
   }
 
@@ -38,9 +39,9 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels, locale);
     container-type: size;
   }
 
-  @media (min-width: 768px) {
+  @media (min-width: 1024px) {
     .bus-map-page {
-      height: calc(100dvh - 3rem - 2rem);
+      height: calc(100dvh - 3.75rem - 1px - 2rem);
     }
   }
 </style>
@@ -64,12 +65,7 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels, locale);
   </div>
 
   {#if !mapData}
-    <Empty.Root class="py-16">
-      <Empty.Header>
-        <Empty.Title>{copy.noData}</Empty.Title>
-        <Empty.Description>{copy.noDataDescription}</Empty.Description>
-      </Empty.Header>
-    </Empty.Root>
+    <EmptyState title={copy.noData} description={copy.noDataDescription} />
   {:else}
     <div class="bus-map-canvas flex min-h-0 min-w-0 items-start justify-center">
       <BusTransitSvg

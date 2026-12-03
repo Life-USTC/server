@@ -37,8 +37,11 @@ type Props = {
     remindStart?: boolean;
   };
   commentsData?: CommentsInitialData | null;
-  copy: AppPageCopy;
-  event: YoungEventDetail;
+  copy: {
+    comments: Pick<AppPageCopy["comments"], "title" | "retry" | "loadFailed">;
+    youngEvents: AppPageCopy["youngEvents"];
+  };
+  event: Omit<YoungEventDetail, "rawJson">;
   source: YoungSourceFreshness;
 };
 
@@ -210,7 +213,7 @@ const signupLabel = $derived(
     {#if event.description}
       <Panel>
         {#snippet header()}
-          <h2 class="text-lg font-semibold tracking-tight">
+          <h2 class="section-heading">
             {youngCopy.sectionDescription}
           </h2>
         {/snippet}
@@ -222,7 +225,7 @@ const signupLabel = $derived(
     {#if event.participationNotes}
       <Panel>
         {#snippet header()}
-          <h2 class="text-lg font-semibold tracking-tight">
+          <h2 class="section-heading">
             {youngCopy.sectionNotes}
           </h2>
         {/snippet}
@@ -232,10 +235,7 @@ const signupLabel = $derived(
       </Panel>
     {/if}
     {#if event.sourceMissing}
-      <Alert.Root
-        ><Alert.Description>{youngCopy.sourceMissing}</Alert.Description
-        ></Alert.Root
-      >
+      <Alert.Message>{youngCopy.sourceMissing}</Alert.Message>
     {/if}
     <YoungSourceNote
       labels={youngCopy}
@@ -262,7 +262,7 @@ const signupLabel = $derived(
             <Alert.Action>
               <Button
                 size="sm"
-                variant="ghost"
+                variant="outline"
                 onclick={() => void loadDetailModules()}
               >
                 {copy.comments.retry}

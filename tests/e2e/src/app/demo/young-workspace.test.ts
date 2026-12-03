@@ -659,10 +659,57 @@ test("demo young workspace calendar and public detail share membership", {
           await expect(facts).toHaveCount(1);
           await expect(facts.getByRole("checkbox")).toBeChecked();
           await expect(facts.getByRole("checkbox")).toBeDisabled();
-          const manage = page.getByRole("link", {
-            name: "Activity subscriptions",
-            exact: true,
-          });
+          await expect(page.locator("#main-content")).toHaveCount(1);
+          const mountedDetail = await page.evaluateHandle(() => ({
+            document,
+            main: document.getElementById("main-content"),
+            url: location.href,
+            historyLength: history.length,
+            historyState: JSON.stringify(history.state),
+          }));
+          try {
+            const navigation = page.locator("nav[data-shell-navigation]");
+            await expect(navigation).toHaveAttribute(
+              "data-shell-navigation-view",
+              "activities",
+            );
+            const viewMainNavigation = page.getByRole("button", {
+              name: "Back",
+              exact: true,
+            });
+            await expect(viewMainNavigation).toHaveCount(1);
+            await expect(viewMainNavigation).toBeVisible();
+            await expect(viewMainNavigation).toHaveAttribute("type", "button");
+            await expect(viewMainNavigation).not.toHaveAttribute("href");
+            await viewMainNavigation.click();
+            await expect(navigation).toHaveAttribute(
+              "data-shell-navigation-view",
+              "root",
+            );
+            expect(
+              await mountedDetail.evaluate(
+                (owner) =>
+                  owner.document === document &&
+                  owner.main === document.getElementById("main-content") &&
+                  owner.url === location.href &&
+                  owner.historyLength === history.length &&
+                  owner.historyState === JSON.stringify(history.state),
+              ),
+            ).toBe(true);
+          } finally {
+            await mountedDetail.dispose();
+          }
+          await page
+            .locator("nav[data-shell-navigation]")
+            .locator('[data-slot="sidebar-content"] a[href="/"]')
+            .click();
+          await expect(page).toHaveURL(`${isolatedWorker.origin}/`);
+          const manage = page
+            .locator("nav[data-shell-navigation]")
+            .getByRole("link", {
+              name: "Activity subscriptions",
+              exact: true,
+            });
           await expect(manage).toHaveCount(1);
           await expect(manage).toHaveAttribute(
             "href",
@@ -833,11 +880,40 @@ test("demo young workspace retires an admitted ordinary subscription write", {
                 },
               }),
             ).toBeNull();
-            await demo(page, isolatedWorker.origin);
-            const manage = page.getByRole("link", {
-              name: "Activity subscriptions",
+            const ordinaryDetailUrl = page.url();
+            const ordinaryYoungNavigation = page.locator(
+              "nav[data-shell-navigation]",
+            );
+            await expect(ordinaryYoungNavigation).toHaveAttribute(
+              "data-shell-navigation-view",
+              "activities",
+            );
+            const ordinaryViewMainNavigation = page.getByRole("button", {
+              name: "Back",
               exact: true,
             });
+            await expect(ordinaryViewMainNavigation).toHaveCount(1);
+            await expect(ordinaryViewMainNavigation).toBeVisible();
+            await ordinaryViewMainNavigation.click();
+            await expect(ordinaryYoungNavigation).toHaveAttribute(
+              "data-shell-navigation-view",
+              "root",
+            );
+            expect(page.url()).toBe(ordinaryDetailUrl);
+            expect(
+              await originalDocument.evaluate((doc) => doc === document),
+            ).toBe(true);
+            await demo(page, isolatedWorker.origin);
+            await ordinaryYoungNavigation
+              .locator('[data-slot="sidebar-content"] a[href="/"]')
+              .click();
+            await expect(page).toHaveURL(`${isolatedWorker.origin}/`);
+            const manage = page
+              .locator("nav[data-shell-navigation]")
+              .getByRole("link", {
+                name: "Activity subscriptions",
+                exact: true,
+              });
             await expect(manage).toHaveCount(1);
             await expect(manage).toHaveAttribute(
               "href",
@@ -879,31 +955,48 @@ test("demo young workspace retires an admitted ordinary subscription write", {
             release.resolve();
             await Promise.all(operations);
             await expect.poll(() => terminal).toBe("finished");
+            const detailUrl = page.url();
+            const youngNavigation = page.locator("nav[data-shell-navigation]");
+            await expect(youngNavigation).toHaveAttribute(
+              "data-shell-navigation-view",
+              "activities",
+            );
+            const viewMainNavigation = page.getByRole("button", {
+              name: "Back",
+              exact: true,
+            });
+            await expect(viewMainNavigation).toHaveCount(1);
+            await expect(viewMainNavigation).toBeVisible();
+            await viewMainNavigation.click();
+            await expect(youngNavigation).toHaveAttribute(
+              "data-shell-navigation-view",
+              "root",
+            );
+            expect(page.url()).toBe(detailUrl);
             const sidebar = page.getByTestId("app-sidebar");
             const sidebarState = page
               .locator('[data-slot="sidebar"]')
               .filter({ has: sidebar });
             await expect(sidebarState).toHaveCount(1);
-            const dayGroup = sidebar
-              .locator('[data-slot="sidebar-group"]')
-              .filter({
-                has: page
-                  .locator('[data-slot="sidebar-group-label"] > span')
-                  .filter({ hasText: /^My day$/ }),
-              });
-            await expect(dayGroup).toHaveCount(1);
+            const rootGroup = sidebar.locator("nav[data-shell-navigation]");
+            await expect(rootGroup).toHaveCount(1);
             await expect(
-              dayGroup.getByRole("button", { name: "My day", exact: true }),
+              rootGroup.locator('[data-navigation-depth="0"][href]'),
+            ).toHaveCount(4);
+            await expect(
+              rootGroup.getByRole("button", {
+                name: "Primary navigation",
+                exact: true,
+              }),
             ).toHaveCount(0);
             await expect(sidebarState).toHaveAttribute(
               "data-state",
               "expanded",
             );
-            const rail = sidebar.getByRole("button", {
-              name: "Toggle sidebar",
-              exact: true,
-            });
+            const rail = sidebar.locator('[data-slot="sidebar-rail"]');
             await expect(rail).toHaveCount(1);
+            await expect(rail).toHaveRole("button");
+            await expect(rail).toHaveAccessibleName("Toggle sidebar");
             await expect(rail).toBeVisible();
             const readGlobalOpen = () =>
               page.evaluate(() => {
@@ -916,7 +1009,6 @@ test("demo young workspace retires an admitted ordinary subscription write", {
                   ? value.open
                   : undefined;
               });
-            const detailUrl = page.url();
             // Exercise the retained global preference without navigating or reviving a local disclosure.
             await rail.click();
             await expect(sidebarState).toHaveAttribute(
@@ -932,10 +1024,13 @@ test("demo young workspace retires an admitted ordinary subscription write", {
             );
             await expect.poll(readGlobalOpen).toBe(true);
             await expect(
-              dayGroup.locator('[data-slot="sidebar-group-content"]'),
+              rootGroup.locator('[data-slot="sidebar-group-content"]'),
             ).toBeVisible();
             await expect(
-              dayGroup.getByRole("button", { name: "My day", exact: true }),
+              rootGroup.getByRole("button", {
+                name: "Primary navigation",
+                exact: true,
+              }),
             ).toHaveCount(0);
             expect(page.url()).toBe(detailUrl);
             expect(

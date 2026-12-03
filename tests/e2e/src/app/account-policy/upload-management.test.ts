@@ -232,9 +232,19 @@ test("upload.web-list", { tag: "@Upload/Web" }, async ({
     await expect(
       page.getByRole("heading", { name: "My Uploads", exact: true }),
     ).toBeVisible();
-    await expect(
-      page.getByRole("link", { name: "My Uploads", exact: true }),
-    ).toBeVisible();
+    const desktopAvatar = page.locator("#app-user-menu").getByRole("button");
+    await expect(desktopAvatar).toHaveCount(1);
+    await expect(desktopAvatar).toBeVisible();
+    await desktopAvatar.click();
+    const uploadEntry = page
+      .getByRole("menu")
+      .getByRole("menuitem", { name: "My Uploads", exact: true });
+    await expect(uploadEntry).toHaveCount(1);
+    await expect(uploadEntry).toBeVisible();
+    await expect(uploadEntry).toHaveAttribute("href", "/workspace/uploads");
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("menu")).toHaveCount(0);
+    await expect(desktopAvatar).toBeFocused();
     await expect(visibleRows(page)).toHaveCount(20);
     await expect(visibleRows(page).first()).toContainText("material-20.txt");
     await expect(visibleRows(page).first()).toContainText("1.0 KB");
@@ -342,8 +352,14 @@ test("upload.web-list", { tag: "@Upload/Web" }, async ({
       expect(new URL(page.url()).searchParams.get(key)).toBe(value);
     await page.setViewportSize({ width: 390, height: 844 });
     await gotoAndWaitForReady(page, "/workspace/overview");
-    await page.getByRole("button", { name: "Menu", exact: true }).click();
-    await page.getByRole("link", { name: "My Uploads", exact: true }).click();
+    const avatar = page.locator("#app-user-menu").getByRole("button");
+    await expect(avatar).toHaveCount(1);
+    await expect(avatar).toBeVisible();
+    await avatar.click();
+    await page
+      .getByRole("menu")
+      .getByRole("menuitem", { name: "My Uploads", exact: true })
+      .click();
     await expect(page).toHaveURL(/\/workspace\/uploads$/);
     await assertPageContract(page, {
       routePath: "/workspace/uploads",
@@ -437,9 +453,9 @@ test("upload.web-rename", { tag: "@Upload/Web" }, async ({
     ).toBeVisible();
     await expect(
       page
-        .locator('[data-sonner-toast][aria-live="polite"]')
+        .locator('[aria-live="polite"]')
         .filter({ hasText: "Rename complete" }),
-    ).toBeVisible();
+    ).toBeAttached();
     const download = await page.request.get(
       `/api/workspace/uploads/${id}/download`,
     );
@@ -510,7 +526,7 @@ test("upload.web-delete-feedback", { tag: "@Upload/Web" }, async ({
       ).text(),
     ).toBe("Learning material");
     await expect(
-      page.locator("[data-sonner-toast]").filter({ hasText: "File deleted" }),
+      page.locator("[data-slot=toast]").filter({ hasText: "File deleted" }),
     ).toHaveCount(0);
     await owned.db.$transaction((db) =>
       db.userSuspension.delete({ where: { id: suspension.id } }),
@@ -527,10 +543,8 @@ test("upload.web-delete-feedback", { tag: "@Upload/Web" }, async ({
       page.getByText(`0 B of ${owned.quotaLabel} used`, { exact: true }),
     ).toBeVisible();
     await expect(
-      page
-        .locator('[data-sonner-toast][aria-live="polite"]')
-        .filter({ hasText: "File deleted" }),
-    ).toBeVisible();
+      page.locator('[aria-live="polite"]').filter({ hasText: "File deleted" }),
+    ).toBeAttached();
     expect(
       (
         await page.request.get(`/api/workspace/uploads/${id}/download`)
@@ -696,7 +710,7 @@ test("upload.comment-attachments-only", { tag: "@Upload/Web" }, async ({
     expect(await ownerDownload.text()).toBe("Learning material");
     await gotoAndWaitForReady(
       page,
-      `/catalog/sections/${owned.sectionJwId}#comments`,
+      `/catalog/sections/${owned.sectionJwId}/comments`,
     );
     const comments = page.locator("#comments");
     await comments

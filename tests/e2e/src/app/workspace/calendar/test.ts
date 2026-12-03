@@ -23,13 +23,14 @@
 import { expect } from "@playwright/test";
 import { test } from "../../../../utils/academic-events";
 import { test as calendarTest } from "../../../../utils/calendar-presentation-fixture";
+import { DEV_SEED_ANCHOR } from "../../../../utils/dev-seed";
 import { observeAction } from "../../../../utils/observed-action";
 import { gotoAndWaitForReady } from "../../../../utils/page-ready";
 
 test.describe("仪表盘日历", () => {
   test.describe.configure({ mode: "parallel" });
 
-  test("登录后显示日历，包含教学班事件链接和星期标签", {
+  test("登录后显示日历，包含班级事件链接和星期标签", {
     tag: "@Calendar/Web",
   }, async ({ page, calendarUrl, homeworkRun }) => {
     await homeworkRun(
@@ -75,7 +76,7 @@ test.describe("仪表盘日历", () => {
     );
   });
 
-  test("教学班事件链接导航到教学班详情", { tag: "@Calendar/Web" }, async ({
+  test("班级事件链接导航到班级详情", { tag: "@Calendar/Web" }, async ({
     page,
     calendarUrl,
     homeworkRun,
@@ -104,9 +105,18 @@ test.describe("仪表盘日历", () => {
   }) => {
     await homeworkRun(
       async () => {
-        await gotoAndWaitForReady(page, calendarUrl);
+        const day = new URL(calendarUrl, "https://calendar.invalid");
+        day.searchParams.set("calendarView", "day");
+        day.searchParams.set("calendarDay", DEV_SEED_ANCHOR.date);
+        await gotoAndWaitForReady(page, `${day.pathname}${day.search}`);
 
-        const examLink = page.locator('a[href="/workspace/exams"]').first();
+        const examLink = page
+          .getByTestId("calendar-agenda")
+          .locator(`section[aria-labelledby="agenda-${DEV_SEED_ANCHOR.date}"]`)
+          .locator('a[href="/workspace/exams"]');
+        await expect(examLink).toHaveCount(1);
+        await expect(examLink).toContainText("13:00");
+        await expect(examLink).toContainText("14:00");
         await expect(examLink).toBeVisible();
         await examLink.click();
         await expect(page).toHaveURL(/\/workspace\/exams(?:\?.*)?$/);
@@ -221,10 +231,9 @@ test.describe("仪表盘日历", () => {
         await page.keyboard.press("Escape");
         await gotoAndWaitForReady(
           page,
-          `/catalog/sections/${academic.section.jwId}`,
+          `/catalog/sections/${academic.section.jwId}/schedule`,
         );
         await page
-          .getByTestId("detail-pinned-summary")
           .getByRole("button", { name: /添加到日历|Add to calendar/i })
           .first()
           .click();
@@ -277,7 +286,9 @@ test.describe("仪表盘日历", () => {
           await expect(agenda.locator("section")).toHaveCount(7);
           await expect(agenda.locator("a").first()).toBeVisible();
           const courseEvent = agenda
-            .locator(`a[href="/catalog/sections/${fixture.section.jwId}"]`)
+            .locator(
+              `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
+            )
             .first();
           await expect(
             courseEvent.locator('[data-slot="item-title"]'),

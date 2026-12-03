@@ -57,11 +57,12 @@ for (const [domain, method, locales, widths] of [
                 : "暂无当前学期信息。",
             );
             expect(
+              // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
               await page.locator("#main-content").innerText(),
             ).not.toContain(
               locale === "en-us"
                 ? "You only have past-term section subscriptions."
-                : "你目前只订阅了往期教学班",
+                : "你目前只订阅了往期班级",
             );
             // Undated tasks stay in the full inventory. The overview does not
             // recreate empty dated bands just to supply navigation links.
@@ -73,12 +74,9 @@ for (const [domain, method, locales, widths] of [
             ).toHaveCount(0);
             if (width < 768)
               await page.getByRole("button", { name: /^(菜单|Menu)$/ }).click();
-            const sidebar =
-              width < 768
-                ? page.getByRole("dialog", {
-                    name: /^(Primary navigation|主导航|Settings|设置|Second Classroom|第二课堂|Admin|管理后台)$/,
-                  })
-                : page.getByTestId("app-sidebar");
+            const sidebar = page.locator(
+              `nav[data-shell-navigation="${width < 768 ? "mobile" : "desktop"}"]`,
+            );
             await expect(sidebar).toBeVisible();
             const todoLink = sidebar.locator('a[href="/workspace/todos"]');
             const todoGroup = sidebar
@@ -172,13 +170,13 @@ for (const domain of ["Overview", "Subscription"] as const) {
           ).toHaveAttribute("href", "/catalog/courses");
           await expect(
             content.getByRole("link", {
-              name: /Browse Sections|浏览教学班/,
+              name: /^(Classes|班级)$/,
               exact: true,
             }),
           ).toHaveAttribute("href", "/catalog/sections");
           await page
             .getByRole("link", {
-              name: /View Past Sections|查看往期教学班/,
+              name: /View Past Sections|查看往期班级/,
               exact: true,
             })
             .click();
@@ -199,7 +197,7 @@ for (const domain of ["Overview", "Subscription"] as const) {
           ).toBeVisible();
           await page
             .getByRole("button", {
-              name: /Bulk Add Section Subscriptions|批量添加教学班订阅/,
+              name: /Bulk Add Section Subscriptions|批量添加班级订阅/,
             })
             .click();
           await expect(page.locator("#bulk-import-semester")).toHaveValue("");
@@ -277,15 +275,16 @@ for (const domain of ["Overview", "Subscription"] as const) {
               name:
                 locale === "en-us"
                   ? "No current-term section subscriptions"
-                  : "当前学期暂无教学班订阅",
+                  : "当前学期暂无班级订阅",
               exact: true,
             }),
           ).toBeVisible();
           await expect(page.locator("#main-content")).toContainText(
             locale === "en-us"
               ? "You only have past-term section subscriptions."
-              : "你目前只订阅了往期教学班。",
+              : "你目前只订阅了往期班级。",
           );
+          // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
           expect(await page.locator("#main-content").innerText()).not.toContain(
             locale === "en-us"
               ? "Current semester is unavailable."
@@ -300,6 +299,7 @@ for (const domain of ["Overview", "Subscription"] as const) {
           await expect(homework).toContainText(
             locale === "en-us" ? "Fall 2025" : DEV_SEED.previousSemesterNameCn,
           );
+          // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
           expect(await homework.innerText()).not.toContain(
             DEV_SEED.semesterNameCn,
           );

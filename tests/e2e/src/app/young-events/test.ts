@@ -250,7 +250,7 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
             if (shown)
               await expect(
                 page
-                  .locator('[data-slot="table-row"]:visible')
+                  .getByRole("row")
                   .filter({ has: link })
                   .locator("[data-status-token]"),
               ).toHaveText(active ? currentBadge : historicalBadge);
@@ -268,7 +268,7 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
         await expect(raw).toHaveCount(1);
         await expect(
           page
-            .locator('[data-slot="table-row"]:visible')
+            .getByRole("row")
             .filter({ has: raw })
             .locator("[data-status-token]"),
         ).toHaveText("审核中");
@@ -323,14 +323,11 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
       ).toHaveCount(0);
       await page.goBack();
       await expect(page).toHaveURL(browseUrl);
-      const youngNav = page.getByTestId("young-sidebar");
+      const youngNav = page.locator("nav[data-shell-navigation]");
       await expect(youngNav).toBeVisible();
-      await expect(page.getByTestId("young-sidebar-back")).toHaveAttribute(
-        "href",
-        "/",
-      );
+      await expect(page.getByTestId("activities-sidebar-back")).toHaveCount(0);
       await expect(
-        youngNav.getByRole("link", { name: /^(?:活动列表|Activity list)$/ }),
+        youngNav.locator('a[href="/catalog/young-events"]'),
       ).toHaveAttribute("aria-current", "page");
       await expect(
         youngNav.getByRole("link", {

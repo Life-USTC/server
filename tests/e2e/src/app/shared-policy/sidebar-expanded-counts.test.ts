@@ -1,5 +1,8 @@
 import { expect } from "@playwright/test";
-import { gotoAndWaitForReady } from "../../../utils/page-ready";
+import {
+  gotoAndWaitForReady,
+  waitForUiSettled,
+} from "../../../utils/page-ready";
 import { test } from "../../../utils/personal-preferences-fixture";
 
 for (const [locale, width] of [
@@ -11,7 +14,8 @@ for (const [locale, width] of [
       tag: "@Site/Web",
     }, async ({ page, isolatedWorker, preferenceFlow }) => {
       const menuName = locale === "en-us" ? "Menu" : "菜单";
-      const anchor = new Date("2026-11-12T00:00:00Z");
+      const anchor = new Date();
+      anchor.setUTCHours(0, 0, 0, 0);
       const at = (days: number) => new Date(anchor.getTime() + days * 86400000);
       const fixture = await preferenceFlow.prepare(async () => {
         const db = isolatedWorker.database.owner;
@@ -210,14 +214,25 @@ for (const [locale, width] of [
           .poll(() => scroll.evaluate((node) => node.scrollTop))
           .toBe(0);
         await page.screenshot({
-          path: `/tmp/life-sidebar1584-after-${isAdmin ? "admin" : "normal"}-${locale}-${width}-legacy-top.png`,
+          path: `/tmp/life-four-primary-expanded-${isAdmin ? "admin" : "normal"}-${locale}-${width}-legacy-top.png`,
         });
         await expect(
           nav.locator(
-            'button[aria-expanded], [data-slot="sidebar-menu-action"], details, summary, [data-shell-nav-hint]',
+            'button[aria-expanded]:not([data-slot="sidebar-trigger"]), [data-slot="sidebar-menu-action"], details, summary, [data-shell-nav-hint]',
           ),
         ).toHaveCount(0);
         if (isAdmin) {
+          await nav.locator('a[href="/admin/moderation"]').click();
+          await expect(page).toHaveURL(/\/admin\/moderation$/);
+          await waitForUiSettled(page);
+          if (width === 390)
+            await page
+              .getByRole("button", { name: menuName, exact: true })
+              .click();
+          await expect(nav).toHaveAttribute(
+            "data-shell-navigation-view",
+            "admin-queues",
+          );
           for (const queue of [
             "comments",
             "descriptions",
@@ -237,11 +252,27 @@ for (const [locale, width] of [
             "/workspace/subscriptions/activities?view=notifications",
           ];
           for (const [index, href] of hrefs.entries()) {
+            if (index === 0 || index === 1) {
+              await gotoAndWaitForReady(
+                page,
+                index === 0 ? "/workspace/calendar" : "/workspace/todos",
+              );
+              if (width === 390)
+                await page
+                  .getByRole("button", { name: menuName, exact: true })
+                  .click();
+              await expect(nav).toHaveAttribute(
+                "data-shell-navigation-view",
+                "root",
+              );
+            }
             const link = nav.locator(
-              `a[data-slot="sidebar-menu-button"][href="${href}"]`,
+              `a[data-sidebar="menu-button"][href="${href}"]`,
             );
             const badge = link
-              .locator('xpath=ancestor::*[@data-slot="sidebar-menu-item"][1]')
+              .locator(
+                'xpath=ancestor::*[@data-slot="sidebar-menu-item" or @data-slot="sidebar-menu-sub-item"][1]',
+              )
               .locator("[data-shell-count-value]");
             const value = [4, 1, 2, 1, 1, 1][index];
             await expect(badge).toHaveText(String(value));
@@ -271,29 +302,27 @@ for (const [locale, width] of [
             await expect(badge).toHaveAccessibleName(
               new RegExp(`${value} .*${scopes[index]}`),
             );
-            const geometry = await link
-              .locator('xpath=ancestor::*[@data-slot="sidebar-menu-item"][1]')
-              .evaluate((row) => {
-                const label = row.querySelector(
-                  'a[data-slot="sidebar-menu-button"] > span:last-child',
-                );
-                const count = row.querySelector("[data-shell-count-value]");
-                if (
-                  !(label instanceof HTMLElement) ||
-                  !(count instanceof HTMLElement)
-                )
-                  throw new Error("Missing readable count/label");
-                const labelRect = label.getBoundingClientRect();
-                const countRect = count.getBoundingClientRect();
-                return {
-                  labelRight: labelRect.right,
-                  countLeft: countRect.left,
-                  labelCentreY: labelRect.top + labelRect.height / 2,
-                  countCentreY: countRect.top + countRect.height / 2,
-                  labelWidth: label.clientWidth,
-                  labelScrollWidth: label.scrollWidth,
-                };
-              });
+            const geometry = await link.evaluate((anchor) => {
+              const label = anchor.querySelector(":scope > span");
+              const count = anchor.parentElement?.querySelector(
+                "[data-shell-count-value]",
+              );
+              if (
+                !(label instanceof HTMLElement) ||
+                !(count instanceof HTMLElement)
+              )
+                throw new Error("Missing readable count/label");
+              const labelRect = label.getBoundingClientRect();
+              const countRect = count.getBoundingClientRect();
+              return {
+                labelRight: labelRect.right,
+                countLeft: countRect.left,
+                labelCentreY: labelRect.top + labelRect.height / 2,
+                countCentreY: countRect.top + countRect.height / 2,
+                labelWidth: label.clientWidth,
+                labelScrollWidth: label.scrollWidth,
+              };
+            });
             expect(geometry.labelRight).toBeLessThanOrEqual(geometry.countLeft);
             expect(
               Math.abs(geometry.labelCentreY - geometry.countCentreY),
@@ -304,6 +333,15 @@ for (const [locale, width] of [
           }
         }
         if (!isAdmin) {
+          await gotoAndWaitForReady(page, "/usage/mcp");
+          if (width === 390)
+            await page
+              .getByRole("button", { name: menuName, exact: true })
+              .click();
+          await expect(nav).toHaveAttribute(
+            "data-shell-navigation-view",
+            "apps",
+          );
           const link = nav.locator('a[href="/usage/mcp"]');
           await expect(link).toBeVisible();
         }
@@ -311,13 +349,13 @@ for (const [locale, width] of [
           node.scrollTop = 0;
         });
         await page.screenshot({
-          path: `/tmp/life-sidebar1584-after-${isAdmin ? "admin" : "normal"}-${locale}-${width}-expanded-top.png`,
+          path: `/tmp/life-four-primary-expanded-${isAdmin ? "admin" : "normal"}-${locale}-${width}-expanded-top.png`,
         });
         await scroll.evaluate((node) => {
           node.scrollTop = node.scrollHeight;
         });
         await page.screenshot({
-          path: `/tmp/life-sidebar1584-after-${isAdmin ? "admin" : "normal"}-${locale}-${width}-expanded-bottom.png`,
+          path: `/tmp/life-four-primary-expanded-${isAdmin ? "admin" : "normal"}-${locale}-${width}-expanded-bottom.png`,
         });
         await page.reload();
         await gotoAndWaitForReady(
@@ -335,14 +373,28 @@ for (const [locale, width] of [
             .click();
         await expect(
           nav.locator(
-            'button[aria-expanded], [data-slot="sidebar-menu-action"]',
+            'button[aria-expanded]:not([data-slot="sidebar-trigger"]), [data-slot="sidebar-menu-action"]',
           ),
         ).toHaveCount(0);
-        if (isAdmin)
+        if (isAdmin) {
+          await nav.locator('a[href="/admin/moderation"]').click();
+          await expect(page).toHaveURL(/\/admin\/moderation$/);
+          await waitForUiSettled(page);
+          if (width === 390)
+            await page
+              .getByRole("button", { name: menuName, exact: true })
+              .click();
           await expect(
             nav.locator('a[href="/admin/moderation?tab=suspensions"]'),
           ).toBeVisible();
-        else await expect(nav.locator('a[href="/usage/mcp"]')).toBeVisible();
+        } else {
+          await gotoAndWaitForReady(page, "/usage/mcp");
+          if (width === 390)
+            await page
+              .getByRole("button", { name: menuName, exact: true })
+              .click();
+          await expect(nav.locator('a[href="/usage/mcp"]')).toBeVisible();
+        }
       });
     });
   }

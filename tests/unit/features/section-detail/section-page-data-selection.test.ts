@@ -3,11 +3,13 @@ import { serializeDescriptionRecord } from "@/features/descriptions/server/descr
 import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 import { resetPublicRuntimeCacheForTest } from "@/lib/public-runtime-cache";
 
-const { sectionFindUnique, mutableQuery, getPrisma } = vi.hoisted(() => ({
-  sectionFindUnique: vi.fn(),
-  mutableQuery: vi.fn(),
-  getPrisma: vi.fn(),
-}));
+const { sectionFindMany, sectionFindUnique, mutableQuery, getPrisma } =
+  vi.hoisted(() => ({
+    sectionFindMany: vi.fn(),
+    sectionFindUnique: vi.fn(),
+    mutableQuery: vi.fn(),
+    getPrisma: vi.fn(),
+  }));
 
 vi.mock("@/lib/db/prisma", () => ({
   getPrisma,
@@ -40,15 +42,9 @@ function sectionRecord() {
       sections: [
         {
           code: "002",
-          id: 21,
           jwId: 31,
-          semester: {
-            endDate: new Date("2026-07-01T00:00:00.000Z"),
-            nameCn: "2026春",
-            startDate: new Date("2026-02-01T00:00:00.000Z"),
-          },
-          semesterId: 20261,
-          teacherParticipations: [],
+          semester: { nameCn: "2026春" },
+          teachers: [],
         },
       ],
     },
@@ -76,7 +72,22 @@ describe("section page data selection", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     resetPublicRuntimeCacheForTest();
-    getPrisma.mockReturnValue({ section: { findUnique: sectionFindUnique } });
+    sectionFindMany.mockResolvedValue(sectionRecord().course.sections);
+    getPrisma.mockReturnValue({
+      $queryRaw: vi.fn(async (query: TemplateStringsArray) => {
+        if (query.join("").includes('JOIN "Exam"')) return [];
+        return [
+          {
+            campus: null,
+            roomType: null,
+            teachLanguage: null,
+            examMode: null,
+            openDepartment: null,
+          },
+        ];
+      }),
+      section: { findUnique: sectionFindUnique, findMany: sectionFindMany },
+    });
     mutableQuery.mockImplementation(async () => {
       const record = await sectionFindUnique({
         select: { description: true, retiredAt: true },
@@ -93,6 +104,21 @@ describe("section page data selection", () => {
           : { description: sectionRecord().description, retiredAt: null },
       ),
     );
+  });
+
+  it("sends the schedule teacher list once in page data", async () => {
+    const teacher = { id: 7, namePrimary: "Chen" };
+    sectionFindUnique.mockResolvedValue({
+      ...sectionCoreRecord(),
+      schedules: [{ date: null, teacherParticipations: [{ teacher }] }],
+    });
+    const { getSectionPage } = await import(
+      "@/features/section-detail/server/section-page-data"
+    );
+    const page = await getSectionPage(30, "zh-cn");
+    expect(page?.section.schedules).toEqual([
+      { date: null, teachers: [teacher] },
+    ]);
   });
 
   it("caches static page core while loading the editable description separately", async () => {
@@ -153,13 +179,19 @@ describe("section page data selection", () => {
       ([query]) => query?.select?.description && !query?.select?.course,
     )?.[0]?.select;
     expect(coreSelect.description).toBe(false);
+    expect(coreSelect).not.toHaveProperty("retiredAt");
     expect(descriptionSelect).toEqual({
       description: true,
       retiredAt: true,
     });
-    expect(coreSelect.course.select.sections).toMatchObject({
+    expect(coreSelect.course.select.sections).toBeUndefined();
+    expect(sectionFindMany.mock.calls[0][0]).toMatchObject({
       take: 20,
-      where: { jwId: { not: 30 }, retiredAt: null },
+      where: {
+        jwId: { not: 30 },
+        retiredAt: null,
+        course: { sections: { some: { jwId: 30 } } },
+      },
     });
     expect(coreSelect.course.select._count).toEqual({
       select: {
@@ -205,11 +237,7 @@ describe("section page data selection", () => {
     expect(result?.section.otherCourseSections).toEqual([
       expect.objectContaining({
         jwId: 31,
-        semester: {
-          endDate: "2026-07-01T00:00:00.000Z",
-          nameCn: "2026春",
-          startDate: "2026-02-01T00:00:00.000Z",
-        },
+        semester: { nameCn: "2026春" },
       }),
     ]);
     expect(result).toMatchInlineSnapshot(`
@@ -223,6 +251,7 @@ describe("section page data selection", () => {
           "updatedAt": "2026-03-01T08:00:00+08:00",
         },
         "section": {
+          "campus": null,
           "course": {
             "id": 10,
             "jwId": 100,
@@ -230,26 +259,26 @@ describe("section page data selection", () => {
           },
           "courseId": 10,
           "examCount": 0,
+          "examMode": null,
           "exams": [],
           "id": 20,
+          "openDepartment": null,
           "otherCourseSectionCount": 42,
           "otherCourseSections": [
             {
               "code": "002",
-              "id": 21,
               "jwId": 31,
               "semester": {
-                "endDate": "2026-07-01T00:00:00.000Z",
                 "nameCn": "2026春",
-                "startDate": "2026-02-01T00:00:00.000Z",
               },
-              "semesterId": 20261,
-              "teacherParticipations": [],
+              "teachers": [],
             },
           ],
           "retiredAt": null,
+          "roomType": null,
           "scheduleCount": 0,
           "schedules": [],
+          "teachLanguage": null,
           "teachers": [],
         },
       }

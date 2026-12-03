@@ -2,6 +2,7 @@
 import Panel from "#lib/components/Panel.svelte";
 import type { ProfileCopy } from "@/features/profile/lib/profile-copy";
 import type { AppLocale } from "@/i18n/config";
+import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import ProfileContributionFooter from "./ProfileContributionFooter.svelte";
 import ProfileContributionHeatmap from "./ProfileContributionHeatmap.svelte";
 import type {
@@ -16,17 +17,13 @@ export let stats: ProfileStat[];
 export let totalContributions: number;
 export let weeks: ContributionCell[][];
 
-$: monthFormatter = new Intl.DateTimeFormat(locale, { month: "short" });
+$: monthFormatter = createShanghaiDateTimeFormatter(locale, { month: "short" });
 $: monthLabels = weeks.map((week, index) => {
   const firstDay = week[0]?.date;
-  if (!firstDay) return "";
-  const date = new Date(firstDay);
   const previousDay = weeks[index - 1]?.[0]?.date;
-  if (!previousDay) return monthFormatter.format(date);
-  const previous = new Date(previousDay);
-  return date.getMonth() === previous.getMonth()
-    ? ""
-    : monthFormatter.format(date);
+  return firstDay && firstDay.slice(0, 7) !== previousDay?.slice(0, 7)
+    ? monthFormatter.format(new Date(firstDay))
+    : "";
 });
 
 const contributionLegend = [
@@ -49,7 +46,7 @@ function heatmapClass(count: number) {
 <Panel class="min-w-0">
   {#snippet header()}
     <div class="grid gap-1">
-      <h2 class="text-lg font-semibold">
+      <h2 class="section-heading">
         {copy.contribution.title.replace("{count}", String(totalContributions))}
       </h2>
       <p class="text-muted-foreground text-sm">{copy.contribution.description}</p>

@@ -43,9 +43,28 @@ for (const locale of ["zh-cn", "en-us"] as const)
                   fullPage: true,
                 });
                 if (width === 1280) {
-                  await page
-                    .locator('a[href="/catalog/teachers"]:visible')
+                  const workspace = page.locator("nav[data-shell-navigation]");
+                  await expect(workspace).toHaveAttribute(
+                    "data-shell-navigation-view",
+                    "root",
+                  );
+                  await expect(
+                    page.getByTestId("workspace-sidebar-back"),
+                  ).toHaveCount(0);
+                  await expect(workspace).toHaveAttribute(
+                    "data-shell-navigation-view",
+                    "root",
+                  );
+                  await workspace
+                    .locator('[data-slot="sidebar-content"] a[href="/campus"]')
                     .click();
+                  await expect(page).toHaveURL(/\/campus$/);
+                  const campus = page.locator("nav[data-shell-navigation]");
+                  await expect(campus).toHaveAttribute(
+                    "data-shell-navigation-view",
+                    "root",
+                  );
+                  await campus.locator('a[href="/catalog/teachers"]').click();
                   await waitForUiSettled(page);
                 } else await gotoAndWaitForReady(page, "/catalog/teachers");
                 await expect(
@@ -55,7 +74,7 @@ for (const locale of ["zh-cn", "en-us"] as const)
                   locale === "en-us" ? "Read only" : "只读",
                 );
                 const links = page.locator(
-                  '#main-content a[href^="/catalog/teachers/"]:not([href*="#"]):visible',
+                  '#main-content a[href^="/catalog/teachers/"]:not([href*="/sections"]):not([href*="#"]):visible',
                 );
                 await expect(links).toHaveCount(2);
                 expect(

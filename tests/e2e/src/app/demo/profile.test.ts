@@ -70,10 +70,14 @@ test(
               .getByRole("button", { name: "Enter demo", exact: true })
               .click();
             await expect(page).toHaveURL(/\/workspace\/todos$/);
+            await waitForUiSettled(page);
             await page
-              .locator(
-                'a[data-slot="sidebar-menu-button"][href="/account/settings/profile"]:visible',
-              )
+              .locator("#demo-navigation-menu")
+              .getByRole("button")
+              .click();
+            await page
+              .getByRole("menu")
+              .locator('a[href="/account/settings/profile"]')
               .click();
             await waitForUiSettled(page);
             await expect(page.locator("#name")).toHaveValue(
@@ -267,16 +271,13 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   },
                 ]);
                 await gotoAndWaitForReady(page, "/workspace/todos");
-                if (width === 390)
-                  await page
-                    .getByRole("button", {
-                      name: locale === "en-us" ? "Menu" : "菜单",
-                      exact: true,
-                    })
-                    .click();
-                const destination = page.locator(
-                  'a[data-slot="sidebar-menu-button"][href="/account/settings/profile"]:visible',
-                );
+                await page
+                  .locator("#demo-navigation-menu")
+                  .getByRole("button")
+                  .click();
+                const destination = page
+                  .getByRole("menu")
+                  .locator('a[href="/account/settings/profile"]');
                 await expect(destination).toHaveCount(1);
                 await page.screenshot({
                   path: testInfo.outputPath(
@@ -389,9 +390,7 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   "/account/settings/profile?tab=accounts&message=Success",
                 );
                 await expect(page.locator("#name")).toHaveValue(identity);
-                await expect(page.locator("[data-sonner-toast]")).toHaveCount(
-                  0,
-                );
+                await expect(page.locator("[data-slot=toast]")).toHaveCount(0);
                 if (width === 390)
                   await page
                     .getByRole("button", {
@@ -406,10 +405,22 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   await settingsLinks.evaluateAll((links) =>
                     links.map((link) => link.getAttribute("href")),
                   ),
-                ).toEqual([
-                  "/account/settings/profile",
-                  "/account/settings/profile",
-                ]);
+                ).toEqual(["/account/settings/profile"]);
+                const navigation = page.getByTestId("settings-sidebar");
+                await expect(navigation).toHaveAttribute(
+                  "data-shell-navigation-view",
+                  "settings",
+                );
+                const toggle = page.getByTestId("settings-sidebar-back");
+                await expect(toggle).toHaveCount(1);
+                await expect(toggle).toBeVisible();
+                await expect(toggle).toHaveAttribute("type", "button");
+                await expect(toggle).not.toHaveAttribute("href");
+                const rootLabel = locale === "en-us" ? "Back" : "返回";
+                await expect(toggle).toHaveAccessibleName(rootLabel);
+                await expect(form).toHaveCount(1);
+                await expect(form).toBeVisible();
+                await expect(page.locator("#main-content")).toHaveCount(1);
                 for (const label of locale === "en-us"
                   ? [
                       "Preferences",
@@ -430,6 +441,76 @@ for (const locale of ["en-us", "zh-cn"] as const)
                       .getByRole("button", { name: label, exact: true })
                       .filter({ visible: true }),
                   ).toBeDisabled();
+                }
+                const mounted = await page.evaluateHandle(() => ({
+                  document,
+                  main: document.getElementById("main-content"),
+                  form: document.querySelector(
+                    'form[action="?/updateProfile"]',
+                  ),
+                  url: location.href,
+                  historyLength: history.length,
+                  historyState: JSON.stringify(history.state),
+                }));
+                const previewRequests: string[] = [];
+                const observePreview = (request: {
+                  method(): string;
+                  url(): string;
+                }) => {
+                  const path = new URL(request.url()).pathname;
+                  if (!path.startsWith("/_app/immutable/"))
+                    previewRequests.push(`${request.method()} ${path}`);
+                };
+                page.on("request", observePreview);
+                try {
+                  await toggle.click();
+                  await expect(navigation).toHaveAttribute(
+                    "data-shell-navigation-view",
+                    "root",
+                  );
+                  await expect(
+                    navigation.locator("[data-local-navigation-back]"),
+                  ).toHaveCount(0);
+                  if (width === 390)
+                    await expect(page.getByRole("dialog")).toHaveAccessibleName(
+                      locale === "en-us" ? "Primary navigation" : "主导航",
+                    );
+                  expect(
+                    await mounted.evaluate(
+                      (owner) =>
+                        owner.document === document &&
+                        owner.main ===
+                          document.getElementById("main-content") &&
+                        owner.form ===
+                          document.querySelector(
+                            'form[action="?/updateProfile"]',
+                          ) &&
+                        owner.url === location.href &&
+                        owner.historyLength === history.length &&
+                        owner.historyState === JSON.stringify(history.state),
+                    ),
+                  ).toBe(true);
+                  expect(
+                    await settingsLinks.evaluateAll((links) =>
+                      links.map((link) => link.getAttribute("href")),
+                    ),
+                  ).toEqual([]);
+                  await expect(
+                    navigation.locator(
+                      'a[href^="/admin"], a[href^="/community/users/"]',
+                    ),
+                  ).toHaveCount(0);
+                  await expect(page.locator("#app-user-menu")).toHaveCount(0);
+                  await expect(page.locator("#name")).toHaveValue(identity);
+                  await expect(page.locator("#username")).toHaveValue(
+                    "demo-student",
+                  );
+                  await expect(page.locator("#name")).toBeDisabled();
+                  await expect(page.locator("#username")).toBeDisabled();
+                  expect(previewRequests).toEqual([]);
+                } finally {
+                  page.off("request", observePreview);
+                  await mounted.dispose();
                 }
                 if (width === 390) await page.keyboard.press("Escape");
                 await page

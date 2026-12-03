@@ -1,5 +1,7 @@
 import { expect, type Locator, type Page } from "@playwright/test";
+import { selectDetailTab } from "../../../utils/locators";
 import {
+  detailScrollViewport,
   expectNoPageHorizontalOverflow,
   gotoAndWaitForReady,
 } from "../../../utils/page-ready";
@@ -47,8 +49,10 @@ async function readableHeading(page: Page, name: string) {
   await expectNoPageHorizontalOverflow(page);
 }
 async function reachable(locator: Locator) {
-  await locator.scrollIntoViewIfNeeded();
-  await expect(locator).toBeInViewport();
+  await expect(async () => {
+    await locator.scrollIntoViewIfNeeded();
+    await expect(locator).toBeInViewport();
+  }).toPass({ timeout: 5000 });
 }
 
 test("course.mobile-detail-hierarchy", { tag: "@Course/Web" }, async ({
@@ -77,11 +81,8 @@ test("course.mobile-detail-hierarchy", { tag: "@Course/Web" }, async ({
           const code = page.getByTestId("course-public-code");
           await expect(code).toHaveText("MATH-MOBILE-101");
           await expect(code).toBeInViewport();
-          expect(
-            await code.evaluate(
-              (element) => getComputedStyle(element).fontFamily,
-            ),
-          ).toMatch(/mono/i);
+          await expect(code).toHaveCSS("font-family", /mono/i);
+          await selectDetailTab(page, "sections");
           const offering = page.locator(
             `#sections a[href="/catalog/sections/${fixture.sections[0].jwId}"]:visible`,
           );
@@ -130,6 +131,7 @@ test("teacher.mobile-detail-hierarchy", { tag: "@Teacher/Web" }, async ({
               ? `${teacherNames[language]} (${teacherNames["zh-cn"]})`
               : teacherNames[language],
           );
+          await selectDetailTab(page, "overview");
           const department = page
             .locator("#main-content")
             .getByText(
@@ -148,6 +150,7 @@ test("teacher.mobile-detail-hierarchy", { tag: "@Teacher/Web" }, async ({
               { exact: true },
             );
           await reachable(title);
+          await selectDetailTab(page, "sections");
           const offering = page.locator(
             `#sections a[href="/catalog/sections/${fixture.sections[0].jwId}"]:visible`,
           );
@@ -188,17 +191,27 @@ test("section.mobile-detail-actions", { tag: "@Section/Web" }, async ({
             `/catalog/sections/${fixture.sections[0].jwId}`,
           );
           await readableHeading(page, courseNames[language]);
+          await selectDetailTab(page, "overview");
+          // The initial route already renders introduction; its tab marker can
+          // match before navigation finishes and resets the reading scroll.
+          await expect(page).toHaveURL(
+            new RegExp(
+              `/catalog/sections/${fixture.sections[0].jwId}/introduction$`,
+            ),
+          );
+          await expect(
+            page.locator('nav[data-shell-navigation="mobile"]'),
+          ).toBeHidden();
           const overview = page.locator("#overview");
           const code = overview.getByText(fixture.sections[0].code, {
             exact: true,
           });
+          await expect(
+            overview.locator("dd").filter({ hasText: /^32$/ }),
+          ).toHaveCount(2);
           await reachable(code);
-          expect(
-            await code.evaluate(
-              (element) => getComputedStyle(element).fontFamily,
-            ),
-          ).toMatch(/mono/i);
-          for (const value of ["3.5", "12 / 40", "32 / 32"])
+          await expect(code).toHaveCSS("font-family", /mono/i);
+          for (const value of ["3.5", "12 / 40"])
             await reachable(overview.getByText(value, { exact: true }));
           await reachable(
             page.getByRole("definition").filter({
@@ -211,6 +224,50 @@ test("section.mobile-detail-actions", { tag: "@Section/Web" }, async ({
             .first();
           await reachable(teacher);
           await expect(teacher).toContainText(teacherNames[language]);
+          const readableTarget = await teacher.evaluate((link) => {
+            const owner = document.querySelector(
+              "[data-shell-scroll-container]",
+            );
+            const actions = document.querySelector(
+              '[data-testid="section-mobile-primary-actions"]',
+            );
+            if (!owner || !actions)
+              throw new Error("Missing mobile reading frame");
+            const target = link.getBoundingClientRect();
+            const viewport = owner.getBoundingClientRect();
+            const actionBox = actions.getBoundingClientRect();
+            // Inline links can span lines; their union center can be unpainted leading.
+            const fragment = Array.from(link.getClientRects()).find(
+              (rect) => rect.width > 0 && rect.height > 0,
+            );
+            if (!fragment)
+              throw new Error("Teacher link has no painted rectangle");
+            const hit = document.elementFromPoint(
+              fragment.x + fragment.width / 2,
+              fragment.y + fragment.height / 2,
+            );
+            const unownedScroll: string[] = [];
+            for (let node = link.parentElement; node; node = node.parentElement)
+              if (node !== owner && node.scrollTop !== 0)
+                unownedScroll.push(node.tagName);
+            return {
+              top: target.top,
+              bottom: target.bottom,
+              viewportTop: viewport.top,
+              viewportBottom: Math.min(viewport.bottom, actionBox.top),
+              centerHitsTeacher: !!hit && link.contains(hit),
+              unownedScroll,
+            };
+          });
+          expect(readableTarget.top).toBeGreaterThanOrEqual(
+            readableTarget.viewportTop,
+          );
+          expect(readableTarget.bottom).toBeLessThanOrEqual(
+            readableTarget.viewportBottom,
+          );
+          expect(readableTarget.centerHitsTeacher).toBe(true);
+          expect(readableTarget.unownedScroll).toEqual([]);
+          expect(await page.evaluate(() => scrollY)).toBe(0);
           await expectNoPageHorizontalOverflow(page);
 
           await teacher.click();
@@ -225,12 +282,15 @@ test("section.mobile-detail-actions", { tag: "@Section/Web" }, async ({
 
 async function actionBarAtViewportBottom(page: Page) {
   const bar = page.getByTestId("section-mobile-primary-actions");
-  const navigation = page.locator('[data-shell-navigation="mobile-primary"]');
+  const navigation = page.locator("[data-mobile-primary-navigation]");
   await expect(bar).toBeInViewport();
-  await expect(navigation).toHaveCount(0);
+  await expect(navigation).toBeVisible();
   const barBox = await bar.boundingBox();
+  const navigationBox = await navigation.boundingBox();
 
-  if (!barBox) throw new Error("Missing mobile action geometry");
+  if (!barBox || !navigationBox)
+    throw new Error("Missing mobile action or primary navigation geometry");
+  expect(barBox.y + barBox.height).toBeLessThanOrEqual(navigationBox.y);
   expect(barBox.y).toBeGreaterThanOrEqual(0);
   expect(barBox.y + barBox.height).toBeLessThanOrEqual(
     (page.viewportSize()?.height ?? 0) + 1,
@@ -287,19 +347,37 @@ for (const domain of ["Calendar", "Subscription"] as const) {
             `/catalog/sections/${fixture.sections[0].jwId}`,
           );
           await actionBarAtViewportBottom(page);
-          await page.evaluate(() => {
-            document
-              .querySelectorAll("[data-detail-scroll-container]")
-              .forEach((element) => {
-                element.scrollTop = element.scrollHeight;
-              });
-            window.scrollTo(0, document.documentElement.scrollHeight);
+          const detailReading = detailScrollViewport(page);
+          await expect(detailReading).toHaveCount(1);
+          await detailReading.evaluate((element) => {
+            element.scrollTop = element.scrollHeight;
           });
+          await expect
+            .poll(() =>
+              detailReading.evaluate(
+                (element) =>
+                  element.scrollHeight -
+                  element.clientHeight -
+                  element.scrollTop,
+              ),
+            )
+            .toBe(0);
           const bar = await actionBarAtViewportBottom(page);
+          const finalFacts = await page.locator("#overview").boundingBox();
+          const actionBounds = await bar.boundingBox();
+          if (!finalFacts || !actionBounds)
+            throw new Error("Missing final section facts or action geometry");
+          expect(finalFacts.y + finalFacts.height).toBeLessThanOrEqual(
+            actionBounds.y,
+          );
+          expect(await page.evaluate(() => scrollY)).toBe(0);
+          expect(
+            await detailScrollViewport(page).evaluate((node) => node.scrollTop),
+          ).toBeGreaterThan(0);
 
           if (domain === "Calendar") {
             await bar
-              .getByRole("button", { name: "添加到日历", exact: true })
+              .getByRole("button", { name: "订阅", exact: true })
               .click();
             await expect(page.getByRole("dialog")).toBeVisible();
             await page.keyboard.press("Escape");
@@ -307,15 +385,15 @@ for (const domain of ["Calendar", "Subscription"] as const) {
           }
           if (domain === "Subscription") {
             await bar
-              .getByRole("button", { name: "订阅教学班", exact: true })
+              .getByRole("button", { name: "订阅", exact: true })
               .click();
             const dialog = page.getByRole("dialog");
             await expect(dialog).toBeVisible();
             await dialog
-              .getByRole("button", { name: "订阅教学班", exact: true })
+              .getByRole("button", { name: "订阅", exact: true })
               .click();
             await expect(
-              bar.getByRole("button", { name: "取消订阅教学班", exact: true }),
+              bar.getByRole("button", { name: "已订阅", exact: true }),
             ).toBeVisible();
             await expect
               .poll(() =>
@@ -330,14 +408,17 @@ for (const domain of ["Calendar", "Subscription"] as const) {
               )
               .toBe(1);
             await bar
-              .getByRole("button", { name: "取消订阅教学班", exact: true })
+              .getByRole("button", { name: "已订阅", exact: true })
+              .click();
+            await dialog
+              .getByRole("button", { name: "取消订阅班级", exact: true })
               .click();
             await page
               .getByRole("alertdialog")
               .getByRole("button", { name: "确认取消订阅", exact: true })
               .click();
             await expect(
-              bar.getByRole("button", { name: "订阅教学班", exact: true }),
+              bar.getByRole("button", { name: "订阅", exact: true }),
             ).toBeVisible();
             await expect
               .poll(() =>

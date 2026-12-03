@@ -2,7 +2,10 @@
  * Shared helpers for /catalog/sections/[jwId] E2E shards.
  */
 import { expect, type Locator, type Page } from "@playwright/test";
-import { gotoAndWaitForReady } from "../../../../utils/page-ready";
+import {
+  detailScrollViewport,
+  gotoAndWaitForReady,
+} from "../../../../utils/page-ready";
 
 export function escapeForRegExp(value: string) {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -17,6 +20,7 @@ export async function jumpToSection(
   const hash = selector.replace(/^#/, "");
   if (
     hash === "calendar" ||
+    hash === "exams" ||
     hash === "homework" ||
     hash === "comments" ||
     hash === "teachers"
@@ -27,7 +31,7 @@ export async function jumpToSection(
       await expect(
         page
           .locator("#calendar")
-          .getByRole("heading", { name: /日历|Calendar/i })
+          .getByRole("heading", { name: /上课安排|Class schedule/i })
           .or(page.locator("#calendar table"))
           .first(),
       ).toBeVisible({ timeout: 60_000 });
@@ -42,7 +46,7 @@ export async function jumpToSection(
 }
 
 export function getDetailViewport(page: Page) {
-  return page.locator("[data-detail-scroll-container]").first();
+  return detailScrollViewport(page);
 }
 
 export async function openCommentDeleteDialog(

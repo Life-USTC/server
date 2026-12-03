@@ -126,6 +126,7 @@ export function buildLayoutCopy(locale: LayoutLocale) {
       mobileApp: messages.homepage.actions.mobileApp,
     },
     shell: {
+      primaryDestinations: messages.shell.primaryDestinations,
       discovery: messages.shell.discovery,
       currentLocation: messages.shell.currentLocation,
       detailNavigation: messages.shell.detailNavigation,
@@ -142,6 +143,8 @@ export function buildLayoutCopy(locale: LayoutLocale) {
       theme: messages.shell.theme,
       toggleSidebar: messages.shell.toggleSidebar,
       expandSidebar: messages.shell.expandSidebar,
+      viewRootNavigation: messages.shell.viewRootNavigation,
+      returnToSection: messages.shell.returnToSection,
     },
     errorPage: {
       backHome: messages.common.backToHome,

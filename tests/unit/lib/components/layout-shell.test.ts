@@ -88,7 +88,10 @@ describe("application shell focused chrome", () => {
       "utf8",
     );
     expect(topbar).toContain("hideSignIn");
-    expect(topbar).toContain("!user && !hideSignIn");
+    // Loading, ordinary and sealed Demo owners take precedence over guest sign-in.
+    expect(topbar).toMatch(
+      /\{#if viewerLoading\}[\s\S]*?\{:else if user \|\| demo\}[\s\S]*?<AppUserMenu\b[\s\S]*?\{:else if !hideSignIn\}[\s\S]*?<SignInButton\b/,
+    );
   });
 });
 
@@ -141,7 +144,7 @@ describe("application shell theme", () => {
 describe("mobile toast placement", () => {
   it.each([
     [false, "calc(env(safe-area-inset-bottom) + 1rem)"],
-    [true, "calc(3.5rem + env(safe-area-inset-bottom) + 1rem)"],
+    [true, "calc(4rem + env(safe-area-inset-bottom) + 1rem)"],
   ])(
     "resolveMobileToastBottomOffset(showMobileTabBar=%s)",
     (showMobileTabBar, expected) => {
@@ -149,36 +152,24 @@ describe("mobile toast placement", () => {
     },
   );
 
-  it("defers mobile bottom offset to sonner; layout only sets horizontal inset", async () => {
-    // This PR retires fixed mobile tab bars; signed-in lift selectors remain in
-    // sonner for any future nav that remounts those data attributes.
-    const [layout, sonner] = await Promise.all([
-      readFile(resolve(process.cwd(), "src/routes/+layout.svelte"), "utf8"),
-      readFile(
-        resolve(process.cwd(), "src/lib/components/ui/sonner/sonner.svelte"),
-        "utf8",
-      ),
-    ]);
-
-    expect(layout).toContain('mobileOffset={{ left: "1rem", right: "1rem" }}');
-    expect(layout).not.toMatch(/mobileOffset=\{\{[^}]*bottom:/);
-    expect(sonner).toContain("mobileToastBottomSignedOut");
-    expect(sonner).toContain("mobileToastBottomSignedIn");
-    expect(sonner).toContain('[data-shell-navigation="mobile-primary"]');
-    expect(sonner).toContain('[data-shell-navigation="admin-mobile"]');
-    expect(sonner).toContain("max-width: calc(100vw");
-    expect(sonner).toContain("pointer-events: none;");
-    expect(sonner).toContain("pointer-events: auto;");
+  it("places notifications above the mobile navigation", async () => {
+    const toaster = await readFile(
+      resolve(process.cwd(), "src/lib/components/ui/toast/Toaster.svelte"),
+      "utf8",
+    );
+    expect(toaster).toContain("resolveMobileToastBottomOffset(false)");
+    expect(toaster).toContain("resolveMobileToastBottomOffset(true)");
+    expect(toaster).toContain("[data-mobile-primary-navigation]");
+    expect(toaster).toContain("@media (max-width: 1023px)");
+    expect(toaster).toContain("bottom: var(--shell-toast-with-primary)");
+    expect(toaster).toContain("pointer-events: none;");
   });
 });
 
 describe("settings redirect success feedback", () => {
   it("consumes redirect markers through SvelteKit navigation state", async () => {
     const controller = await readFile(
-      resolve(
-        process.cwd(),
-        "src/features/settings/components/SettingsPageController.svelte",
-      ),
+      resolve(process.cwd(), "src/routes/account/settings/+page.svelte"),
       "utf8",
     );
 
@@ -187,7 +178,7 @@ describe("settings redirect success feedback", () => {
       'import { page as routePage } from "$app/state";',
     );
     expect(controller).toContain('routePage.url.searchParams.get("message")');
-    expect(controller).toContain("_isMounted &&");
+    expect(controller).toContain("isMounted &&");
     expect(controller).toContain("const mountTimer = setTimeout(() => {");
     // The only mount resource is the deferred-ready timer.
     expect(controller).toMatch(/return \(\) => clearTimeout\(mountTimer\);/);

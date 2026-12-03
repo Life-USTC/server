@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
+import { openShellNavigation } from "../../../utils/locators";
 import {
+  detailScrollViewport,
   gotoAndWaitForReady,
   waitForUiSettled,
 } from "../../../utils/page-ready";
@@ -83,7 +85,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           let nav = await navigation();
           if (width < 768) {
             await expect(nav).toHaveAccessibleName(
-              locale === "en-us" ? "Second Classroom" : "第二课堂",
+              locale === "en-us" ? "Activities" : "活动",
             );
             await expect(nav).toHaveAccessibleDescription(
               locale === "en-us" ? "Menu" : "菜单",
@@ -91,6 +93,13 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           }
           const current = nav.locator('a[aria-current="page"]');
           await expect(current).toHaveText(organizerName);
+          await expect(current).toHaveAttribute("data-navigation-depth", "1");
+          await expect(
+            nav.locator('a[href="/catalog/young-events/organizers"]'),
+          ).toHaveAttribute("data-navigation-depth", "0");
+          await expect(nav.locator('[data-navigation-depth="2"]')).toHaveCount(
+            0,
+          );
           await expect(current).toHaveAttribute(
             "href",
             `/catalog/young-events/organizers/${fixture.organizer.id}`,
@@ -150,22 +159,59 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             });
             await page.reload();
             await waitForUiSettled(page);
-            await expect(nav.locator('a[href="/usage/mcp"]')).toBeVisible();
-            await expect(nav.locator("button[aria-expanded]")).toHaveCount(0);
+            await page.getByTestId("activities-sidebar-back").click();
+            await expect(
+              page.locator("nav[data-shell-navigation]"),
+            ).toHaveAttribute("data-shell-navigation-view", "root");
+            await expect(nav.locator('a[href="/campus"]')).toBeVisible();
+            await expect(
+              nav.locator(
+                '[data-navigation-depth="1"][href="/catalog/courses"]',
+              ),
+            ).toBeVisible();
+            await nav
+              .locator(
+                '[data-navigation-depth="0"][href="/catalog/young-events"]',
+              )
+              .click();
+            await expect(page).toHaveURL(/\/catalog\/young-events$/);
+            await expect(
+              page.locator("nav[data-shell-navigation]"),
+            ).toHaveAttribute("data-shell-navigation-view", "root");
+            await page.goBack();
+            await waitForUiSettled(page);
+            await expect(
+              page.locator("nav[data-shell-navigation]"),
+            ).toHaveAttribute("data-shell-navigation-view", "activities");
+            await expect(
+              nav.locator(
+                'button[aria-expanded]:not([data-slot="sidebar-trigger"])',
+              ),
+            ).toHaveCount(0);
             await expect(current).toHaveText(organizerName);
+            await expect(
+              nav.locator('a[href="/catalog/young-events/organizers"]'),
+            ).toBeVisible();
             await page.locator('[data-slot="sidebar-rail"]').click();
-            const ancestor = nav.locator('button[aria-current="location"]');
-            const name = locale === "en-us" ? "Activities" : "活动";
+            const sidebarState = page
+              .locator('[data-slot="sidebar"]')
+              .filter({ has: page.getByTestId("app-sidebar") });
+            await expect(sidebarState).toHaveCount(1);
+            await expect(sidebarState).toHaveAttribute(
+              "data-state",
+              "collapsed",
+            );
+            const ancestor = page.locator('[data-slot="sidebar-rail"]');
+            await expect(ancestor).toHaveCount(1);
             await expect(ancestor).toHaveAccessibleName(
-              `${locale === "en-us" ? "Expand sidebar" : "展开侧边栏"}: ${name}`,
+              locale === "en-us" ? "Toggle sidebar" : "切换侧边栏",
             );
-            await expect(ancestor).toHaveAttribute(
-              "title",
-              `${locale === "en-us" ? "Expand sidebar" : "展开侧边栏"}: ${name}`,
-            );
-            await expect(ancestor).toHaveAttribute("data-active", "true");
             await ancestor.focus();
             await page.keyboard.press("Enter");
+            await expect(sidebarState).toHaveAttribute(
+              "data-state",
+              "expanded",
+            );
             await expect(current).toBeVisible();
           }
           const marker = crypto.randomUUID();
@@ -222,26 +268,24 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           const directory = page.getByTestId("shell-detail-navigation");
           await expect(
             directory.getByTestId("section-course-link"),
-          ).toHaveAttribute("href", `/catalog/courses/${fixture.course.jwId}`);
-          await expect(directory.locator('[aria-current="page"]')).toHaveText(
+          ).toHaveCount(0);
+          await expect(directory).toContainText(
             locale === "en-us"
               ? "Navigation continuity course"
               : "导航连续性课程",
           );
+          const sectionNavigation = await navigation();
           expect(
-            await directory
-              .locator('[data-slot="page-section-nav"] a')
+            await sectionNavigation
+              .locator("a[data-detail-page]")
               .evaluateAll((nodes) =>
-                nodes.map((node) => node.getAttribute("href")),
+                nodes.map((node) => node.getAttribute("data-detail-page")),
               ),
-          ).toEqual([
-            "#introduction",
-            "#calendar",
-            "#exams",
-            "#homework",
-            "#comments",
-            "#overview",
-          ]);
+          ).toEqual(["introduction", "schedule", "homework"]);
+          if (width < 768) {
+            await page.keyboard.press("Escape");
+            await expect(sectionNavigation).toBeHidden();
+          }
           await page.screenshot({
             path: testInfo.outputPath(`section-${locale}-${width}.png`),
           });
@@ -251,54 +295,66 @@ for (const locale of ["en-us", "zh-cn"] as const) {
               academicNav.locator('a[aria-current="page"]'),
             ).toHaveAttribute(
               "href",
-              `/catalog/sections/${fixture.section.jwId}`,
+              `/catalog/sections/${fixture.section.jwId}/introduction`,
             );
+            await expect(
+              academicNav.locator('a[href="/catalog/sections"]'),
+            ).toHaveCount(0);
             await page.locator('[data-slot="sidebar-rail"]').click();
-            const ancestor = academicNav.locator(
-              'button[aria-current="location"]',
+            const sidebarState = page
+              .locator('[data-slot="sidebar"]')
+              .filter({ has: page.getByTestId("app-sidebar") });
+            await expect(sidebarState).toHaveCount(1);
+            await expect(sidebarState).toHaveAttribute(
+              "data-state",
+              "collapsed",
             );
-            const name = locale === "en-us" ? "Courses" : "课程";
+            const ancestor = page.locator('[data-slot="sidebar-rail"]');
+            await expect(ancestor).toHaveCount(1);
             await expect(ancestor).toHaveAccessibleName(
-              `${locale === "en-us" ? "Expand sidebar" : "展开侧边栏"}: ${name}`,
+              locale === "en-us" ? "Toggle sidebar" : "切换侧边栏",
             );
-            await expect(ancestor).toHaveAttribute(
-              "title",
-              `${locale === "en-us" ? "Expand sidebar" : "展开侧边栏"}: ${name}`,
-            );
-            await expect(ancestor).toHaveAttribute("data-active", "true");
             await ancestor.focus();
             await page.keyboard.press("Enter");
+            await expect(sidebarState).toHaveAttribute(
+              "data-state",
+              "expanded",
+            );
           }
-          await directory.locator('a[href="#comments"]').click();
-          await expect(page).toHaveURL(/#comments$/);
-          await expect(page.locator("#comments h2")).toBeInViewport();
-          if (width === 1280) {
-            expect(await page.evaluate(() => scrollY)).toBe(0);
-            expect(
-              await page
-                .locator("[data-detail-scroll-container]")
-                .evaluate((node) => node.scrollTop),
-            ).toBeGreaterThan(0);
-          }
-          await page.reload();
-          await waitForUiSettled(page);
-          await expect(page.locator("#comments h2")).toBeInViewport();
-          await page.getByTestId("section-course-link").click();
+          await (await navigation())
+            .locator('a[data-detail-page="schedule"]')
+            .click();
+          await expect(page).toHaveURL(/\/schedule$/);
+          await expect(directory.locator('[aria-current="page"]')).toHaveText(
+            locale === "en-us" ? "Schedule" : "日程",
+          );
+          const sectionNav = await navigation();
+          await sectionNav.locator("[data-local-navigation-back]").click();
+          await expect(
+            sectionNav.locator("nav[data-shell-navigation]"),
+          ).toHaveAttribute("data-shell-navigation-view", "root");
+          await expect(
+            sectionNav.locator('[data-sidebar="group-label"]'),
+          ).toHaveCount(0);
+          await sectionNav.locator('a[href="/catalog/courses"]').click();
+          await expect(page).toHaveURL(/\/catalog\/courses$/);
+          await gotoAndWaitForReady(
+            page,
+            `/catalog/courses/${fixture.course.jwId}`,
+          );
           await expect(page).toHaveURL(
             new RegExp(`/catalog/courses/${fixture.course.jwId}$`),
           );
           await waitForUiSettled(page);
           expect(
-            await page
-              .getByTestId("shell-detail-navigation")
-              .locator('[data-slot="page-section-nav"] a')
+            await (await navigation())
+              .locator("a[data-detail-page]")
               .evaluateAll((nodes) =>
-                nodes.map((node) => node.getAttribute("href")),
+                nodes.map((node) => node.getAttribute("data-detail-page")),
               ),
-          ).toEqual(["#introduction", "#sections", "#comments", "#overview"]);
-          await page
-            .getByTestId("shell-detail-navigation")
-            .locator('a[href="#sections"]')
+          ).toEqual(["introduction", "sections", "comments", "overview"]);
+          await (await navigation())
+            .locator('a[data-detail-page="sections"]')
             .click();
           await expect(page.locator("#sections h2")).toBeInViewport();
 
@@ -310,6 +366,14 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           await expect(
             nav.locator('[data-shell-legal-nav] a[href="/terms"]'),
           ).toBeVisible();
+          const settingsLocation = page.url();
+          await page.getByTestId("settings-sidebar-back").click();
+          await expect(page.getByTestId("settings-sidebar")).toHaveAttribute(
+            "data-shell-navigation-view",
+            "root",
+          );
+          expect(page.url()).toBe(settingsLocation);
+          await expect(nav.locator('a[href="/campus"]')).toBeVisible();
           await expect(
             nav.locator('a[href="/catalog/sections"]'),
           ).toBeVisible();
@@ -334,6 +398,18 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           if (width < 768)
             await expect(page.getByRole("dialog")).toHaveCount(0);
           nav = await navigation();
+          await expect(nav.locator("[data-shell-navigation]")).toHaveAttribute(
+            "data-shell-navigation-view",
+            "root",
+          );
+          await nav.locator('a[href="/campus"]').click();
+          await expect(page).toHaveURL(/\/campus$/);
+          await waitForUiSettled(page);
+          nav = await navigation();
+          await expect(nav.locator("[data-shell-navigation]")).toHaveAttribute(
+            "data-shell-navigation-view",
+            "root",
+          );
           await nav.locator('a[href="/catalog/sections"]').click();
           await expect(page).toHaveURL(/\/catalog\/sections$/);
           await waitForUiSettled(page);
@@ -394,25 +470,16 @@ for (const mode of [
         },
       );
       try {
-        await page.goto(`/catalog/sections/${section.jwId}#comments`, {
+        await page.goto(`/catalog/sections/${section.jwId}/comments`, {
           waitUntil: "domcontentloaded",
         });
         await requested;
         await page.waitForFunction(
           () => document.documentElement.dataset.lifeUstcHydrated === "true",
         );
-        const inner = page.locator("[data-detail-scroll-container]");
-        // Public lazy modules settle independently of the held personal bootstrap.
-        for (const [id, empty] of [
-          ["introduction", "No description yet"],
-          ["calendar", "No schedule or exam events available for this section"],
-          ["exams", "No exam arrangements available yet"],
-          ["homework", "No homework listed."],
-          ["comments", "No comments yet"],
-        ] as const)
-          await expect(
-            page.locator(`#${id}`).getByTestId("compact-empty"),
-          ).toContainText(empty);
+        const inner = detailScrollViewport(page);
+        await expect(page.locator("[data-detail-tab]")).toHaveCount(1);
+        await expect(page.locator("#comments")).toBeVisible();
         await expect(
           page.locator('#comments [data-slot="skeleton"]'),
         ).toHaveCount(0);
@@ -423,11 +490,10 @@ for (const mode of [
             .poll(() => inner.evaluate((node) => node.scrollTop))
             .toBe(0);
         } else if (mode === "new-anchor") {
-          await page
-            .getByTestId("shell-detail-navigation")
-            .locator('a[href="#introduction"]')
+          await (await openShellNavigation(page))
+            .locator('a[data-detail-page="introduction"]')
             .click();
-          await expect(page).toHaveURL(/#introduction$/);
+          await expect(page).toHaveURL(/\/introduction$/);
         } else if (mode === "keyboard-input") {
           // Arrange the read position without dispatching an already-covered
           // wheel/Home cancellation; the new intent comes only from keyboard.
@@ -440,9 +506,9 @@ for (const mode of [
           ).toBeFocused();
           await page.keyboard.type("Anchor");
         } else {
-          const anchor = page
-            .getByTestId("shell-detail-navigation")
-            .locator('a[href="#comments"]');
+          const anchor = (await openShellNavigation(page)).locator(
+            'a[data-detail-page="introduction"]',
+          );
           if (mode === "same-anchor-keyboard") {
             await inner.hover();
             await page.mouse.wheel(0, -10000);
@@ -452,7 +518,7 @@ for (const mode of [
             await anchor.focus();
             await page.keyboard.press("Enter");
           } else await anchor.click();
-          await expect(page).toHaveURL(/#comments$/);
+          await expect(page).toHaveURL(/\/introduction$/);
         }
         const response = preferenceFlow.waitForResponse(page, (res) =>
           res.url().endsWith("/_internal/shell-bootstrap"),
@@ -464,10 +530,12 @@ for (const mode of [
           await expect
             .poll(() => inner.evaluate((node) => node.scrollTop))
             .toBe(0);
-          await expect(page.locator("#comments h2")).not.toBeInViewport();
+          await expect(page.locator("#comments")).toBeVisible();
         } else if (mode === "new-anchor") {
-          await expect(page).toHaveURL(/#introduction$/);
-          await expect(page.locator("#introduction h2")).toBeInViewport();
+          await expect(page).toHaveURL(/\/introduction$/);
+          await expect(
+            page.locator("#introduction h2").first(),
+          ).toBeInViewport();
         } else if (mode === "keyboard-input") {
           await expect(page.locator("#global-search-dialog-input")).toHaveValue(
             "Anchor",
@@ -479,8 +547,10 @@ for (const mode of [
             .poll(() => inner.evaluate((node) => node.scrollTop))
             .toBe(0);
         } else {
-          await expect(page).toHaveURL(/#comments$/);
-          await expect(page.locator("#comments h2")).toBeInViewport();
+          await expect(page).toHaveURL(/\/introduction$/);
+          await expect(
+            page.locator("#introduction h2").first(),
+          ).toBeInViewport();
         }
       } finally {
         release();
@@ -544,17 +614,19 @@ for (const [locale, width] of [
       await expect(
         directory.locator("nav").first().locator("a"),
       ).toHaveAttribute("href", "/catalog/teachers");
-      await expect(directory.locator('[aria-current="page"]')).toHaveText(
+      await expect(directory).toContainText(
         locale === "en-us" ? "Navigation teacher" : "导航教师",
       );
       expect(
-        await directory
-          .locator('[data-slot="page-section-nav"] a')
+        await (await openShellNavigation(page))
+          .locator("a[data-detail-page]")
           .evaluateAll((nodes) =>
-            nodes.map((node) => node.getAttribute("href")),
+            nodes.map((node) => node.getAttribute("data-detail-page")),
           ),
-      ).toEqual(["#introduction", "#sections", "#comments", "#overview"]);
-      await directory.locator('a[href="#sections"]').click();
+      ).toEqual(["introduction", "sections", "comments", "overview"]);
+      await (await openShellNavigation(page))
+        .locator('a[data-detail-page="sections"]')
+        .click();
       await expect(page.locator("#sections h2")).toBeInViewport();
       await expect(
         page

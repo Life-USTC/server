@@ -56,10 +56,12 @@ test("ui.navigation-landmarks-7", { tag: "@Young/Web" }, async ({
         await expect(rows).toHaveCount(25);
       }
       const expected = destination(item.url.toString());
-      const nav = page.getByTestId("young-sidebar");
-      await expect(
-        nav.getByRole("link", { name: /浏览课程|Browse courses/i }),
-      ).toBeVisible();
+      const nav = page.locator("nav[data-shell-navigation]");
+      const routeBeforePreview = page.url();
+      await expect(nav).toHaveAttribute("data-shell-navigation-view", "root");
+      await expect(nav.locator('a[href="/campus"]')).toBeVisible();
+      await expect(nav.locator('a[href="/catalog/courses"]')).toBeVisible();
+      expect(page.url()).toBe(routeBeforePreview);
       const active = nav.locator('[aria-current="page"]');
       await expect(active).toHaveCount(1);
       expect(destination(await active.getAttribute("href")).path).toBe(
