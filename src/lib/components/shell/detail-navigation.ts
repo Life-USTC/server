@@ -105,15 +105,7 @@ export function detailNavigation(
     },
     current: {
       ...current,
-      ...(kind === "section"
-        ? {
-            href: `${current.href}/introduction${sharedSearch}`,
-            detail: { kind: "section" as const, tab: "introduction" as const },
-          }
-        : {}),
-      items: tabs
-        .filter((tab) => kind !== "section" || tab !== "introduction")
-        .map(
+      items: tabs.map(
           (tab): ShellLink => ({
             href: `${current.href}/${tab}${tab === "homework" ? search : sharedSearch}`,
             label: labels[tab],

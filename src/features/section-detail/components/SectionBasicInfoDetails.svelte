@@ -3,19 +3,16 @@ import Award from "@lucide/svelte/icons/award";
 import BookOpen from "@lucide/svelte/icons/book-open";
 import Building from "@lucide/svelte/icons/building-2";
 import CalendarClock from "@lucide/svelte/icons/calendar-clock";
-import CalendarDays from "@lucide/svelte/icons/calendar-days";
 import Clock from "@lucide/svelte/icons/clock";
 import DoorOpen from "@lucide/svelte/icons/door-open";
 import FilePen from "@lucide/svelte/icons/file-pen-line";
 import GraduationCap from "@lucide/svelte/icons/graduation-cap";
-import Hash from "@lucide/svelte/icons/hash";
 import Languages from "@lucide/svelte/icons/languages";
 import MapPin from "@lucide/svelte/icons/map-pin";
 import Notebook from "@lucide/svelte/icons/notebook-pen";
 import Repeat from "@lucide/svelte/icons/repeat";
 import Timer from "@lucide/svelte/icons/timer";
 import Users from "@lucide/svelte/icons/users";
-import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page } from "$app/state";
 import type {
   SectionBasicInfo,
@@ -55,28 +52,20 @@ $: teachingRoles = [
 ].join(" · ");
 type Fact = [string, string | number | null | undefined, typeof Clock];
 $: fields = [
-  [sectionCopy.sectionCode, section.code, Hash],
-  [
-    sectionCopy.semester,
-    section.semester?.nameCn
-      ? formatSemesterName(page.data.locale ?? "zh-cn", section.semester.nameCn)
-      : notAvailable,
-    CalendarDays,
-  ],
-  [sectionCopy.campus, primaryName(section.campus) || notAvailable, MapPin],
+  [sectionCopy.campus, primaryName(section.campus), MapPin],
   [sectionCopy.credits, section.credits ?? notAvailable, Award],
   [
     sectionCopy.summaryCapacityMeta,
     section.stdCount != null || section.limitCount != null
       ? `${section.stdCount ?? 0} / ${section.limitCount ?? notAvailable}`
-      : notAvailable,
+      : null,
     Users,
   ],
   [sectionCopy.department, primaryName(section.openDepartment), Building],
   [sectionCopy.teachLanguage, primaryName(section.teachLanguage), Languages],
   [
     commonCopy.undergraduateGraduate,
-    yesNo(section.graduateAndPostgraduate),
+    section.graduateAndPostgraduate == null ? null : yesNo(section.graduateAndPostgraduate),
     GraduationCap,
   ],
   [sectionCopy.totalPeriods, section.period, Clock],
@@ -87,7 +76,7 @@ $: fields = [
   [sectionCopy.roomType, primaryName(section.roomType), DoorOpen],
   [sectionCopy.teachingRole, teachingRoles, GraduationCap],
   [sectionCopy.assessmentMode, assessmentModes, FilePen],
-  [sectionCopy.remark, section.remark?.trim() || notAvailable, Notebook],
+  [sectionCopy.remark, section.remark?.trim(), Notebook],
   [sectionCopy.scheduleRemark, section.scheduleRemark?.trim(), Notebook],
 ] satisfies Fact[];
 </script>
@@ -100,7 +89,7 @@ $: fields = [
           <svelte:component this={icon} aria-hidden="true" class="size-4 shrink-0" />
           {label}
         </dt>
-        <dd class:font-mono={label === sectionCopy.sectionCode} class="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">{value}</dd>
+        <dd class="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">{value}</dd>
       </div>
     {/if}
   {/each}

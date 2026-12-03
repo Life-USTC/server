@@ -55,6 +55,7 @@ const level = $derived(
   preview?.owner === navigationOwnerKey ? preview.level : currentLevel,
 );
 const scope = $derived(scopes[level] ?? scopes.root);
+const parentScope = $derived(scope.parent ? scopes[scope.parent] : undefined);
 const scopeLinks = $derived(
   scope.groups.flatMap((group) =>
     group.links.flatMap((link) => [
@@ -215,7 +216,7 @@ function preloadScheduleOnHover(
       isActive={active}
       tooltipContent={compactTooltips ? link.label : undefined}
       class={cn(
-        "h-auto min-h-11 rounded-lg py-1 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]",
+        "h-auto min-h-11 rounded-lg py-2 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]",
         ancestor && "font-medium text-sidebar-foreground",
         link.badge != null && link.badge > 0 && "pe-14!",
       )}
@@ -245,8 +246,8 @@ function preloadScheduleOnHover(
 {/snippet}
 
 {#snippet linkLabel(link: ShellLink, depth: number, hasChildren: boolean)}
-  {#if link.icon}{@const Icon = link.icon}<Icon />{:else if link.glyph}<SettingsGlyph name={link.glyph} />{/if}
-  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium", level === "sections" && depth === 0 && "text-balance text-xs leading-[1.125rem]")}>{#if link.labelLines}{#each link.labelLines as line}<span class="block">{line}</span>{/each}{:else}{link.label}{/if}</span>
+  {#if link.icon}{@const Icon = link.icon}<Icon />{:else if link.glyph}<SettingsGlyph name={link.glyph} />{:else}<span class="size-4 shrink-0" aria-hidden="true"></span>{/if}
+  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium")}>{#if link.labelLines}{#each link.labelLines as line, index}<span class={index === 0 ? "block" : "block text-xs font-normal text-muted-foreground"}>{line}</span>{/each}{:else}{link.label}{/if}</span>
   {#if hasChildren}<ChevronRightIcon class="ml-auto opacity-50 group-data-[collapsible=icon]:hidden" />{/if}
 {/snippet}
 
@@ -293,12 +294,12 @@ function preloadScheduleOnHover(
           </Sidebar.Trigger>
         {/if}
       </div>
-      {#if scope.parent}
+      {#if parentScope}
         <ul data-slot="sidebar-menu" data-sidebar="menu"><li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-          <Sidebar.MenuButton class="h-11 py-1" tooltipContent={compactTooltips ? copy.shell.primaryDestinations.back : undefined}>
+          <Sidebar.MenuButton class="h-auto min-h-11 py-2 lg:min-h-9" tooltipContent={compactTooltips ? parentScope.label : undefined}>
             {#snippet child({ props })}
-              <button {...props} type="button" data-local-navigation-back data-testid={`${currentScope}-sidebar-back`} onclick={() => changeLevel(scope.parent === "admin" ? "admin" : "root")}>
-                <ArrowLeftIcon /><span>{copy.shell.primaryDestinations.back}</span>
+              <button {...props} type="button" data-local-navigation-back data-testid={`${currentScope}-sidebar-back`} onclick={() => changeLevel(parentScope.id)}>
+                <ArrowLeftIcon /><span>{parentScope.label}</span>
               </button>
             {/snippet}
           </Sidebar.MenuButton>
@@ -310,7 +311,7 @@ function preloadScheduleOnHover(
       <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow" class:sidebar-level-enter={true}>
         {#each scope.groups as group}
           <div data-slot="sidebar-group" data-sidebar="group">
-            {#if level === "courses" || level === "teachers"}
+            {#if level !== "root" && !group.links.some((link) => link.label === group.label)}
               <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
             {/if}
             <div data-slot="sidebar-group-content" data-sidebar="group-content">

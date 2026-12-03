@@ -1,6 +1,5 @@
 <script lang="ts">
 import { DEMO_EXIT_PATH } from "#lib/auth/demo-request-signal.js";
-import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import type { DemoView } from "@/features/demo/lib/demo-types";
 import { campusTimestampFormatter } from "@/lib/time/shanghai-format";
@@ -11,14 +10,14 @@ let referenceTime = $derived(
 );
 </script>
 
-<Alert.Root class="mb-4" data-testid="demo-notice">
-  <Alert.Title>{demo.displayName}</Alert.Title>
-  <Alert.Description>
+<details class="mb-4 rounded-lg border px-3 py-2 text-sm" data-testid="demo-notice">
+  <summary class="cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">{demo.displayName}</summary>
+  <div class="mt-3 grid gap-3 text-muted-foreground">
     <p>{demo.readOnlyReason}</p>
     <p id="demo-unavailable">{demo.unavailableReason}</p>
     <p>{demo.referenceTimeLabel}: {referenceTime}</p>
     <form method="POST" action={DEMO_EXIT_PATH}>
-      <Button size="sm" type="submit" variant="outline">{demo.exitLabel}</Button>
+      <Button type="submit" variant="outline">{demo.exitLabel}</Button>
     </form>
-  </Alert.Description>
-</Alert.Root>
+  </div>
+</details>

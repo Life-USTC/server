@@ -1,6 +1,7 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
-import TableFilterFields from "#lib/components/TableFilterFields.svelte";
+import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
+import SearchField from "#lib/components/SearchField.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import AdminDeleteDialog from "@/features/admin/components/AdminDeleteDialog.svelte";
 import AdminModerationCommentDialog from "@/features/admin/components/AdminModerationCommentDialog.svelte";
@@ -64,7 +65,6 @@ let _suspensionDuration = "7d";
 let _suspensionReason = "";
 
 $: _copy = data.copy.moderation;
-$: _adminCopy = data.copy.admin;
 $: _formatDate = createCampusTimestampFormatter(data.locale);
 $: _commentStatusOptions = buildCommentStatusOptions(_copy);
 $: suspensionDurationOptions = buildSuspensionDurationOptions(_copy);
@@ -183,7 +183,7 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
 }
 </script>
 
-<svelte:head><title>{_copy.title} - Life@USTC</title></svelte:head>
+<svelte:head><title>{_copy[`${data.tab}Tab`]} - Life@USTC</title></svelte:head>
 
 {#snippet filterControls(kind: AdminModerationFilterKind, viewport: "mobile" | "desktop")}
   <AdminModerationFilters
@@ -191,7 +191,6 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
     filters={draft}
     onchange={change}
     labels={common.tableFilters}
-    searchPlaceholder={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder}
     {kind}
     {viewport}
   />
@@ -200,7 +199,7 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
 <AdminWorkspace>
   {#snippet header()}
     <AdminModerationHeader
-      adminCopy={_adminCopy}
+      title={_copy[`${data.tab}Tab`]}
       copy={_copy}
       isRefreshing={_isRefreshingQueue}
       refreshQueue={_refreshQueue}
@@ -209,8 +208,11 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
   {#snippet feedback()}
     <AdminModerationStatusAlerts {form} refreshError={_refreshError} />
   {/snippet}
-  <form id="moderation-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3">
-    {#if filterFields.extras.length}<TableFilterFields fields={filterFields.extras} values={draft} onchange={change} labels={common.tableFilters} idPrefix="moderation-extra" formId="moderation-filters" />{/if}
+  <form id="moderation-filters" onsubmit={apply} class="flex min-w-0 flex-wrap items-center gap-2">
+    <div class="w-full min-w-0 sm:w-auto sm:flex-1">
+      <SearchField id="moderation-search" label={_copy.searchAllPlaceholder} placeholder={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} bind:value={() => draft.search ?? "", (value) => change({search: value})} />
+    </div>
+    {#if filterFields.extras.length}<TableFieldFilter label={common.taskFilters.more} fields={filterFields.extras} values={draft} onchange={change} labels={common.tableFilters} idPrefix="moderation-extra" formId="moderation-filters" />{/if}
     <Button type="submit">{common.applyFilters}</Button>
   </form>
   {#if data.tab === "descriptions"}

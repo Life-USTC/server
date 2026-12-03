@@ -17,7 +17,7 @@ const restricted = $derived(Boolean(demo || $shellViewer.demo));
 <svelte:head>
   <title>{data.event?.name ?? data.copy.youngEvents.notFound} - Life@USTC</title>
 </svelte:head>
-{#if demo}<DemoNotice {demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-young-fictional">{"youngSampleNotice" in data ? data.youngSampleNotice : ""}</p>{/if}
+{#if demo}<div class="detail-frame-gutter pt-4"><div class="page-frame page-frame-content"><DemoNotice {demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-young-fictional">{"youngSampleNotice" in data ? data.youngSampleNotice : ""}</p></div></div>{/if}
 {#if readable}
 
 
