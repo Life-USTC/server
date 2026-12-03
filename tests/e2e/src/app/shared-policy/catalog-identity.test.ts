@@ -174,7 +174,12 @@ for (const { domain, route, select } of [
       await expect(link).toBeFocused();
       const expectSectionDetailReady =
         route === "sections"
-          ? observeSectionDetailNavigation(page, preferenceFlow, destination)
+          ? observeSectionDetailNavigation(
+              page,
+              preferenceFlow,
+              destination,
+              "anonymous",
+            )
           : undefined;
       await page.keyboard.press("Enter");
       await expect(page).toHaveURL(
@@ -377,6 +382,7 @@ test("ui.global-search-results-2", { tag: "@Search/Web" }, async ({
           page,
           preferenceFlow,
           section.jwId,
+          "anonymous",
         );
         await result.click();
         await expect(page).toHaveURL(
@@ -613,6 +619,7 @@ test("ui.data-table-cells-2", { tag: "@Section/Web" }, async ({
       touchPage,
       preferenceFlow,
       fixture.section.jwId,
+      "anonymous",
     );
     await touchPage
       .getByRole("link")

@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Request } from "@playwright/test";
 import { test as searchTest } from "../../utils/catalog-search-fixture";
 import { DEV_SEED } from "../../utils/dev-seed";
 import { observeAction } from "../../utils/observed-action";
@@ -63,7 +63,39 @@ overlayTest(
 );
 
 searchTest(
-  "section viewer failure disables personal actions and supports retry",
+  "anonymous section subscription prompt does not load personal data",
+  { tag: "@Subscription/Web" },
+  async ({ preferenceFlow, searchSection: _searchSection, page }) => {
+    await preferenceFlow.run(async () => {
+      const viewerRequests: string[] = [];
+      const observe = (request: Request) => {
+        if (
+          request.method() === "GET" &&
+          new URL(request.url()).pathname ===
+            `/_internal/catalog/sections/${DEV_SEED.section.jwId}/viewer`
+        )
+          viewerRequests.push(request.url());
+      };
+      page.on("request", observe);
+      preferenceFlow.onClosing(() => page.off("request", observe));
+      await page.goto(`${SECTION_URL}?subscribe=1`, {
+        waitUntil: "domcontentloaded",
+      });
+      await expect(page.locator("[data-shell-sign-in]")).toBeVisible();
+      const dialog = page.getByRole("dialog");
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("link", { name: /登录|Sign in/i }),
+      ).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await waitForUiSettled(page);
+      expect(viewerRequests).toEqual([]);
+    });
+  },
+);
+
+searchTest(
+  "section homework viewer failure disables personal actions and supports retry",
   { tag: "@Subscription/Web" },
   async ({ preferenceFlow, searchSection: _searchSection, page }) => {
     await preferenceFlow.run(async () => {
@@ -84,7 +116,7 @@ searchTest(
           }
         },
       );
-      await page.goto(`${SECTION_URL}?subscribe=1`, {
+      await page.goto(`${SECTION_URL}/homework?subscribe=1`, {
         waitUntil: "domcontentloaded",
       });
       const error = page

@@ -170,6 +170,7 @@ test.describe("/catalog/sections 班级搜索页", () => {
         page,
         preferenceFlow,
         DEV_SEED.section.jwId,
+        "anonymous",
       );
       await detailLink.click();
 
