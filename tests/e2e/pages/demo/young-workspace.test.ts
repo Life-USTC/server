@@ -674,7 +674,7 @@ test("demo young workspace calendar and public detail share membership", {
               "activities",
             );
             const viewMainNavigation = page.getByRole("button", {
-              name: "Back",
+              name: "Primary navigation",
               exact: true,
             });
             await expect(viewMainNavigation).toHaveCount(1);
@@ -889,7 +889,7 @@ test("demo young workspace retires an admitted ordinary subscription write", {
               "activities",
             );
             const ordinaryViewMainNavigation = page.getByRole("button", {
-              name: "Back",
+              name: "Primary navigation",
               exact: true,
             });
             await expect(ordinaryViewMainNavigation).toHaveCount(1);
@@ -962,7 +962,7 @@ test("demo young workspace retires an admitted ordinary subscription write", {
               "activities",
             );
             const viewMainNavigation = page.getByRole("button", {
-              name: "Back",
+              name: "Primary navigation",
               exact: true,
             });
             await expect(viewMainNavigation).toHaveCount(1);

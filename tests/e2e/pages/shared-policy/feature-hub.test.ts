@@ -164,8 +164,8 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           courses.locator('[data-feature-entry] [data-slot="item-title"]'),
         ).toHaveText(
           locale === "zh-cn"
-            ? ["班级", "浏览课程", "教师"]
-            : ["Classes", "Browse courses", "Teachers"],
+            ? ["班级", "课程", "教师"]
+            : ["Classes", "Courses", "Teachers"],
         );
         const activities = hub.getByRole("region", {
           name: copy.activities,

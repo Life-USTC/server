@@ -59,7 +59,7 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
   density="detail"
 >
   {#snippet belowTitle()}
-    <div class="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
+    <div data-detail-identity class="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
       {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
       {#each section.teachers ?? [] as teacher (teacher.id)}
         <a class="inline-block min-h-6 min-w-6 leading-6" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" />{catalogLocalizedDisplayName(teacher, locale)}</a>

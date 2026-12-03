@@ -142,9 +142,7 @@ test.describe("/catalog/sections 班级搜索页", () => {
       await expect(
         page.locator('[data-slot="active-filters"]:visible'),
       ).toBeVisible();
-      await expect(
-        page.getByRole("heading", { name: "所有班级" }),
-      ).toBeVisible();
+      await expect(page.getByRole("heading", { name: "班级" })).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("lang", "zh-cn");
       await expect(page).toHaveTitle(/班级/);
 

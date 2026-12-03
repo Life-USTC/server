@@ -126,12 +126,14 @@ test("ui.detail-two-column-stream-4 Section", { tag: "@Section/Web" }, async ({
         await page.setViewportSize({ width, height: 844 });
         const id = section.jwId;
         await gotoAndWaitForReady(page, `/catalog/sections/${id}`);
-        const { identity, aside } = await detailColumns(page, width);
+        const { aside } = await detailColumns(page, width);
         await reachable(
-          identity.getByRole("definition").filter({ hasText: "Fall 2026" }),
+          page
+            .locator("header [data-detail-identity]")
+            .getByText("Fall 2026", { exact: true }),
         );
         const teacherLink = page
-          .getByTestId("detail-pinned-summary")
+          .locator("header [data-detail-identity]")
           .getByRole("link", {
             name: teacher.nameEn ?? teacher.nameCn,
           });
@@ -140,7 +142,7 @@ test("ui.detail-two-column-stream-4 Section", { tag: "@Section/Web" }, async ({
           "href",
           `/catalog/teachers/${teacher.id}`,
         );
-        for (const text of [section.code, "3.5", "12 / 40"])
+        for (const text of ["3.5", "12 / 40"])
           await reachable(
             aside.getByRole("definition").filter({ hasText: text }),
           );

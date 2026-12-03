@@ -292,7 +292,7 @@ test("ui.shell-layout-4", { tag: "@Site/Web" }, async ({
           ["Calendar", "/workspace/calendar"],
           ["Homework", "/workspace/homeworks"],
           ["Todos", "/workspace/todos"],
-          ["Browse courses", "/catalog/courses"],
+          ["Courses", "/catalog/courses"],
         ];
         for (const [label, href] of destinations) {
           await page
@@ -323,7 +323,7 @@ test("ui.shell-layout-4", { tag: "@Site/Web" }, async ({
             await page
               .locator('[data-shell-topbar] [data-sidebar="trigger"]')
               .click();
-          } else if (label === "Browse courses") {
+          } else if (label === "Courses") {
             await expect(navigation).toHaveAttribute(
               "data-shell-navigation-view",
               "root",
@@ -435,7 +435,7 @@ test("ui.navigation-landmarks-5", { tag: "@Site/Web" }, async ({ page }) => {
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 900 });
     for (const [href, name] of [
-      ["/catalog/courses", /^(Browse courses|浏览课程)$/],
+      ["/catalog/courses", /^(Courses|课程)$/],
       ["/catalog/young-events", /^(Second Classroom|第二课堂)$/],
       ["/news", /^(News & Notices|新闻公告)$/],
     ] as const) {

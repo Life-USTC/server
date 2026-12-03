@@ -602,7 +602,11 @@ for (const domain of ["Course", "Section", "Teacher"] as const) {
           );
           await selectDetailTab(page, "overview");
           for (const value of item.identity)
-            await expect(reading.locator("#overview")).toContainText(value);
+            await expect(
+              item.kind === "section" && value === fixture.semester.nameCn
+                ? identity
+                : reading.locator("#overview"),
+            ).toContainText(value);
           const [hero, identityBounds, readingBounds] = await regionBounds(
             page,
             ["h1", "[data-detail-identity]", "#overview"],

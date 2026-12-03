@@ -194,11 +194,10 @@ for (const locale of ["en-us", "zh-cn"] as const)
               "description",
             );
             await introduction
-              .getByRole("tab", {
-                name: m.descriptions.historyTitle.replace("{count}", "1"),
-              })
+              .locator("summary")
+              .filter({ hasText: m.descriptions.historyTitle })
               .click();
-            const history = introduction.getByRole("tabpanel");
+            const history = introduction.locator("details[open]");
             await check(
               {
                 scope: history,

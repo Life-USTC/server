@@ -10,14 +10,16 @@ let referenceTime = $derived(
 );
 </script>
 
-<details class="mb-4 rounded-lg border px-3 py-2 text-sm" data-testid="demo-notice">
+<div class="mb-4 flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm" data-testid="demo-notice">
+<details class="min-w-0 flex-1">
   <summary class="cursor-pointer rounded-sm font-medium focus-visible:outline-2 focus-visible:outline-ring">{demo.displayName}</summary>
   <div class="mt-3 grid gap-3 text-muted-foreground">
     <p>{demo.readOnlyReason}</p>
     <p id="demo-unavailable">{demo.unavailableReason}</p>
     <p>{demo.referenceTimeLabel}: {referenceTime}</p>
-    <form method="POST" action={DEMO_EXIT_PATH}>
-      <Button type="submit" variant="outline">{demo.exitLabel}</Button>
-    </form>
   </div>
 </details>
+<form method="POST" action={DEMO_EXIT_PATH}>
+  <Button type="submit" variant="ghost">{demo.exitLabel}</Button>
+</form>
+</div>

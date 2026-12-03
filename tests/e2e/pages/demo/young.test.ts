@@ -78,7 +78,7 @@ async function fixedSubscription(
             : c.follow,
       exact: true,
     }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: c.signin, exact: true }),
   ).toHaveCount(0);

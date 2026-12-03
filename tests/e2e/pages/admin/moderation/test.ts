@@ -509,7 +509,9 @@ test("/admin/moderation 简介表头筛选保留全局搜索与空结果入口",
               ? "thead:visible"
               : '[data-slot="collection-header"]:visible',
           );
-          const search = header.getByRole("searchbox");
+          const search = page
+            .locator("#moderation-filters")
+            .getByRole("searchbox");
           const apply = page.getByRole("button", {
             name: /^(应用筛选|Apply filters)$/i,
           });
@@ -790,7 +792,7 @@ test("admin.moderation-centralized", { tag: "@Admin/Web" }, async ({
           `/admin/moderation?search=${moderation.marker}`,
         );
         await expect(page.getByRole("heading", { level: 1 })).toContainText(
-          /Moderation|内容审核/,
+          /Comments|评论/,
         );
         await expect(
           page

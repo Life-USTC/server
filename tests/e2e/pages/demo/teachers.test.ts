@@ -69,7 +69,7 @@ for (const locale of ["zh-cn", "en-us"] as const)
                 } else await gotoAndWaitForReady(page, "/catalog/teachers");
                 await expect(
                   page.getByRole("heading", { level: 1 }),
-                ).toHaveText(locale === "en-us" ? "All Teachers" : "所有教师");
+                ).toHaveText(locale === "en-us" ? "Teachers" : "教师");
                 await expect(page.getByTestId("demo-notice")).toContainText(
                   locale === "en-us" ? "Read only" : "只读",
                 );

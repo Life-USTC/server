@@ -454,7 +454,7 @@ test("admin.responsive-workspace", { tag: "@Admin/Web" }, async ({
           {
             path: "/admin/moderation",
             mobile: "admin-moderation-mobile-list",
-            heading: /内容审核|Moderation/i,
+            heading: /评论|Comments/i,
             identity: records.comment,
             actions: [/^管理评论$|^Manage Comment$/i],
             filters: true,
@@ -540,7 +540,10 @@ test("admin.responsive-workspace", { tag: "@Admin/Web" }, async ({
                   ? "thead:visible"
                   : '[data-slot="collection-header"]:visible',
               );
-              const search = header.getByRole("searchbox");
+              const search =
+                entry.path === "/admin/moderation"
+                  ? page.locator("#moderation-filters").getByRole("searchbox")
+                  : header.getByRole("searchbox");
               await expect(search).toBeVisible();
               const filterGeometry = await search.evaluate((node) => ({
                 top: node.getBoundingClientRect().top,

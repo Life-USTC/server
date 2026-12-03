@@ -409,12 +409,18 @@ for (const locale of ["zh-cn", "en-us"] as const)
                             ? course.nameCn
                             : (course.nameEn ?? ""),
                         ),
-                        "section.semester.nameCn": text(overview, semester),
+                        "section.semester.nameCn": text(
+                          main.locator("[data-detail-identity]"),
+                          semester,
+                        ),
                         "section.campus.namePrimary": text(
                           overview,
                           name(campus, locale),
                         ),
-                        "section.code": text(overview, section.code),
+                        "section.code": text(
+                          main.locator("[data-detail-identity]"),
+                          section.code,
+                        ),
                         "section.credits": text(overview, "3.5"),
                         "section.stdCount": field(
                           overview.getByText("17 / 27", { exact: true }),

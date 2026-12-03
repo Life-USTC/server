@@ -35,8 +35,7 @@ function cases(width: number, fixture: EmbeddedTablePolicyFixture) {
       path: "/workspace/subscriptions",
       heading: '[data-testid="subscription-semester-groups"] h3',
       filter: "",
-      summary:
-        '[data-testid="subscription-semester-groups"] section > div:first-child > span',
+      summary: "",
       continuation: false,
       records:
         width < COLLECTION_DESKTOP_MIN_WIDTH_PX

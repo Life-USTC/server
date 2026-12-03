@@ -1864,7 +1864,7 @@
     "description": "无需注册，浏览只读待办及订阅样例。",
     "displayName": "演示账户 · 只读",
     "linksSamples": "网站名称和地址沿用公开目录；下方置顶与访问次数均为虚构样例，无法访问外部网站或修改置顶。",
-    "readOnlyReason": "演示数据仅供浏览，无法保存修改或执行外部操作。",
+    "readOnlyReason": "演示数据仅供浏览，无法修改数据或执行外部操作。",
     "exit": "退出演示",
     "newsSamples": "此处新闻、来源、图片和附件均为固定虚构样例，并非学校发布。",
     "newsExternalUnavailable": "此只读演示不开放虚构的来源页外链。",

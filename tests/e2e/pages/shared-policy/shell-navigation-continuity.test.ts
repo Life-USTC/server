@@ -332,6 +332,10 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           await sectionNav.locator("[data-local-navigation-back]").click();
           await expect(
             sectionNav.locator("nav[data-shell-navigation]"),
+          ).toHaveAttribute("data-shell-navigation-view", "campus");
+          await sectionNav.locator("[data-local-navigation-back]").click();
+          await expect(
+            sectionNav.locator("nav[data-shell-navigation]"),
           ).toHaveAttribute("data-shell-navigation-view", "root");
           await expect(
             sectionNav.locator('[data-sidebar="group-label"]'),
@@ -602,7 +606,7 @@ for (const [locale, width] of [
         ]);
       await gotoAndWaitForReady(page, `/catalog/sections/${section.jwId}`);
       const relation = page.locator(
-        `#teachers a[href="/catalog/teachers/${teacher.id}"]`,
+        `[data-detail-identity] a[href="/catalog/teachers/${teacher.id}"]`,
       );
       await expect(relation).toBeVisible();
       await relation.click();

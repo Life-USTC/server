@@ -77,7 +77,11 @@ for (const [locale, width] of [
           );
         });
         return page.screenshot({
-          path: `/tmp/life-sidebar-adjacent-after-${state}-${locale}-${width}.png`,
+          path: test
+            .info()
+            .outputPath(
+              `life-sidebar-adjacent-after-${state}-${locale}-${width}.png`,
+            ),
         });
       };
       await gotoAndWaitForReady(
@@ -168,6 +172,8 @@ for (const [locale, width] of [
       await expectRenderedUiQuality(page);
       await capture("bus");
       await page.getByTestId("bus-sidebar-back").click();
+      await expect(nav).toHaveAttribute("data-shell-navigation-view", "campus");
+      await nav.locator("[data-local-navigation-back]").click();
       await expect(nav).toHaveAttribute("data-shell-navigation-view", "root");
       await expect(
         nav.locator('[data-navigation-depth="1"][href="/catalog/bus/map"]'),

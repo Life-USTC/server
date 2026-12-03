@@ -224,10 +224,21 @@ for (const [locale, width] of [
           .poll(() => scroll.evaluate((node) => node.scrollTop))
           .toBe(0);
         await page.screenshot({
-          path: `/tmp/life-four-primary-preview-after-section-${context}-${locale}-${width}.png`,
+          path: test
+            .info()
+            .outputPath(
+              `life-four-primary-preview-after-section-${context}-${locale}-${width}.png`,
+            ),
         });
         const toggle = page.getByTestId(`${context}-sidebar-back`);
-        const rootLabel = locale === "en-us" ? "Back" : "返回";
+        const rootLabel =
+          context === "bus"
+            ? locale === "en-us"
+              ? "Campus"
+              : "校园"
+            : locale === "en-us"
+              ? "Primary navigation"
+              : "主导航";
         const rootNavigationLabel =
           locale === "en-us" ? "Primary navigation" : "主导航";
         const sectionLabel =
@@ -269,6 +280,13 @@ for (const [locale, width] of [
         try {
           await toggle.focus();
           await page.keyboard.press("Enter");
+          if (context === "bus") {
+            await expect(nav).toHaveAttribute(
+              "data-shell-navigation-view",
+              "campus",
+            );
+            await nav.locator("[data-local-navigation-back]").click();
+          }
           await expect(nav).toHaveAttribute(
             "data-shell-navigation-view",
             "root",
@@ -323,7 +341,11 @@ for (const [locale, width] of [
             ),
           ).toBe(true);
           await page.screenshot({
-            path: `/tmp/life-four-primary-preview-after-root-${context}-${locale}-${width}.png`,
+            path: test
+              .info()
+              .outputPath(
+                `life-four-primary-preview-after-root-${context}-${locale}-${width}.png`,
+              ),
           });
           expect(
             await original.evaluate(

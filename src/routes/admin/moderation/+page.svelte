@@ -208,9 +208,9 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
   {#snippet feedback()}
     <AdminModerationStatusAlerts {form} refreshError={_refreshError} />
   {/snippet}
-  <form id="moderation-filters" onsubmit={apply} class="flex min-w-0 flex-wrap items-center gap-2">
+  <form id="moderation-filters" data-slot="collection-header" onsubmit={apply} class="flex min-w-0 flex-wrap items-center gap-2">
     <div class="w-full min-w-0 sm:w-auto sm:flex-1">
-      <SearchField id="moderation-search" label={_copy.searchAllPlaceholder} placeholder={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} bind:value={() => draft.search ?? "", (value) => change({search: value})} />
+      <SearchField id="moderation-search" label={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} placeholder={data.tab === "comments" ? _copy.searchPlaceholder : _copy.searchAllPlaceholder} bind:value={() => draft.search ?? "", (value) => change({search: value})} />
     </div>
     {#if filterFields.extras.length}<TableFieldFilter label={common.taskFilters.more} fields={filterFields.extras} values={draft} onchange={change} labels={common.tableFilters} idPrefix="moderation-extra" formId="moderation-filters" />{/if}
     <Button type="submit">{common.applyFilters}</Button>

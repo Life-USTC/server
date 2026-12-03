@@ -117,15 +117,12 @@ test("section.student-identity-teachers", { tag: "@Section/Web" }, async ({
       const heading = page.getByRole("heading", { level: 1 });
       await expect(heading).toHaveText(fixture.course.nameCn);
       await expect(heading).not.toContainText(fixture.section.code);
-      const overview = page.locator("#overview");
       await expect(
         page.locator("[data-detail-identity]").getByRole("link", {
           name: `${fixture.teacher.nameCn} (${fixture.teacher.nameEn})`,
         }),
       ).toBeVisible();
-      await expectMonospace(
-        overview.locator("dd").filter({ hasText: fixture.section.code }),
-      );
+      await expectMonospace(page.locator("header [data-slot=catalog-code]"));
       const heroCode = page
         .locator("header")
         .filter({ has: heading })

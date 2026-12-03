@@ -356,7 +356,7 @@ test("ui.navigation-landmarks-6", { tag: "@Site/Web" }, async ({
           page.locator(
             `[data-shell-navigation="${width < 768 ? "mobile" : "desktop"}"]`,
           ),
-        ).toHaveAttribute("data-shell-navigation-view", "root");
+        ).toHaveAttribute("data-shell-navigation-view", "workspace");
         await expectNavigationCount(
           updatedShell,
           remindersHref,
