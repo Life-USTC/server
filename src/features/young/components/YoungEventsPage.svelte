@@ -164,7 +164,7 @@ function listStatus(event: YoungEventSummary) {
 {/snippet}
 
 {#snippet empty()}
-  <CollectionEmpty description={youngCopy.description} title={youngCopy.noEventsFound} variant="browse" />
+  <CollectionEmpty description={organizerScope ? youngCopy.organizerEmptyDescription : youngCopy.description} title={youngCopy.noEventsFound} variant="browse" />
 {/snippet}
 
 {#snippet columnFilter(label: string, names: string[], prefix: string)}

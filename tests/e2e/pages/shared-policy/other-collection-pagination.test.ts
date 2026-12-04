@@ -69,7 +69,7 @@ for (const [domain, names] of [
         {
           name: "organizer-events",
           path: `/catalog/young-events/organizers/${catalog.organizers[0].id}`,
-          rows: 'main [role="list"] > [role="listitem"]',
+          rows: "main table:visible tbody tr",
           text: false,
         },
         {

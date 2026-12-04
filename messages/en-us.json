@@ -1216,6 +1216,7 @@
     "platformName": "USTC second classroom platform",
     "searchPlaceholder": "Search by event name...",
     "searchFor": "for \"{query}\"",
+    "organizerEmptyDescription": "No activities from this organizer match the current filters.",
     "noEventsFound": "No events found",
     "signupStatus": "Activity scope",
     "statusAll": "All events",

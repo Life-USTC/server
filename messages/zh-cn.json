@@ -2918,6 +2918,7 @@
     "platformName": "第二课堂平台",
     "searchPlaceholder": "按活动名称搜索...",
     "searchFor": "关于 \"{query}\"",
+    "organizerEmptyDescription": "该主办方暂无符合条件的活动。",
     "noEventsFound": "未找到活动",
     "signupStatus": "活动范围",
     "statusAll": "全部活动",

@@ -134,8 +134,8 @@ for (const locale of ["zh-cn", "en-us"] as const) {
             .soft(page.locator("#main-content"))
             .toContainText(
               locale === "zh-cn"
-                ? "查看该主办方发布的活动与历史记录。"
-                : "Browse activities and history from this organizer.",
+                ? "该主办方暂无符合条件的活动。"
+                : "No activities from this organizer match the current filters.",
             );
           await expect
             .soft(page.locator("#main-content"))
