@@ -17,9 +17,9 @@
 				link: "text-primary-text underline-offset-4 hover:underline",
 			},
 			size: {
-				default: "h-auto gap-1.5 px-4 py-2 max-md:rounded-md max-md:text-[15px] max-md:leading-5 md:h-8 md:gap-1 md:px-1.5 md:py-0",
-				xs: "h-auto gap-1 px-3 py-2 max-md:rounded-md text-xs md:h-6 md:px-1 md:py-0 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-auto gap-1 px-3 py-2 max-md:rounded-md text-[0.8rem] md:h-7 md:px-1.5 md:py-0 [&_svg:not([class*='size-'])]:size-3.5",
+				default: "h-auto gap-1.5 px-4 py-2 rounded-md max-md:text-[15px] max-md:leading-5 md:h-8 md:gap-1 md:px-1.5 md:py-0",
+				xs: "h-auto gap-1 px-3 py-2 rounded-md text-xs md:h-6 md:px-1 md:py-0 [&_svg:not([class*='size-'])]:size-3",
+				sm: "h-auto gap-1 px-3 py-2 rounded-md text-[0.8rem] md:h-7 md:px-1.5 md:py-0 [&_svg:not([class*='size-'])]:size-3.5",
 				icon: "size-8",
 				"icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
 				"icon-sm": "size-7",
