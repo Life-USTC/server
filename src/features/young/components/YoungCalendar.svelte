@@ -1,4 +1,6 @@
 <script lang="ts">
+import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -27,10 +29,14 @@ import type {
   YoungEventTimeBasis,
 } from "../server/young-event-service";
 
+const calendarControl = "h-11 min-w-11 px-0 md:h-9 md:min-w-9";
+
 export let anchorDate: string;
 export let events: YoungCalendarEvent[] = [];
 export let locale = "zh-cn";
 export let referenceNow: string | undefined = undefined;
+$: calendarLabelControl =
+  locale === "zh-cn" ? calendarControl : `${calendarControl} w-auto px-3`;
 export let timeBasis: YoungEventTimeBasis = "activity";
 export let view: YoungCalendarView = "month";
 export let conflictIds = new Set<string>();
@@ -172,16 +178,20 @@ function crossesDate(event: YoungCalendarEvent) {
 {/snippet}
 
 <section class="grid gap-4" data-testid="young-calendar">
-  <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between sm:gap-3">
+  <div class="flex min-w-0 flex-wrap items-center justify-between gap-2 sm:gap-3">
     <div class="flex shrink-0 items-center gap-1 sm:gap-2">
-      <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" aria-label={labels.previous} variant="outline" href={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}>‹</Button>
-      <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" variant="outline" href={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))}>{labels.today}</Button>
-      <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" aria-label={labels.next} variant="outline" href={hrefFor(view, youngCalendarNextDate(view, anchorDate))}>›</Button>
+      <Button size="icon" class={calendarControl} aria-label={labels.previous} variant="outline" href={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}>
+        <ChevronLeft class="size-6" strokeWidth={2.5} aria-hidden="true" />
+      </Button>
+      <Button size="icon" class={calendarLabelControl} variant="outline" href={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))}>{labels.today}</Button>
+      <Button size="icon" class={calendarControl} aria-label={labels.next} variant="outline" href={hrefFor(view, youngCalendarNextDate(view, anchorDate))}>
+        <ChevronRight class="size-6" strokeWidth={2.5} aria-hidden="true" />
+      </Button>
     </div>
-    <h2 class="col-span-2 row-start-2 min-w-0 break-words font-medium text-sm sm:flex-1 sm:text-center sm:text-base">{heading}</h2>
-    <nav aria-label={labels.viewLabel} class="col-start-2 row-start-1 flex shrink-0 items-center gap-1">
+    <h2 class="order-last basis-full min-w-0 break-words font-medium text-sm sm:order-none sm:basis-auto sm:flex-1 sm:text-center sm:text-base">{heading}</h2>
+    <nav aria-label={labels.viewLabel} class="inline-grid grid-flow-col auto-cols-fr items-center rounded-full bg-muted p-1">
       {#each ["day", "week", "month"] as targetView}
-        <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" variant={view === targetView ? "secondary" : "ghost"} aria-current={view === targetView ? "page" : undefined} href={hrefFor(targetView as YoungCalendarView, anchorDate)}>{labels[targetView as YoungCalendarView]}</Button>
+        <Button size="icon" class={calendarLabelControl} variant={view === targetView ? "outline" : "ghost"} aria-current={view === targetView ? "page" : undefined} href={hrefFor(targetView as YoungCalendarView, anchorDate)}>{labels[targetView as YoungCalendarView]}</Button>
       {/each}
     </nav>
   </div>
