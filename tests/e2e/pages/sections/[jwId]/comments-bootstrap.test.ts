@@ -37,6 +37,7 @@ for (const status of [200, 503]) {
       await page.goto(
         `/catalog/sections/${DEV_SEED.section.jwId}/introduction`,
       );
+      await page.locator("#comments").scrollIntoViewIfNeeded();
       await loaded;
       await expect(
         page.locator("#comments").getByTestId("compact-empty"),
