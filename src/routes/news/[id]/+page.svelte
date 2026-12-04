@@ -13,5 +13,5 @@ $: readable = !browser || Boolean(readEpoch);
 $: restricted = Boolean(data.demo || $shellViewer.demo);
 </script>
 
-{#if data.demo}<div class="page-frame page-frame-reading detail-frame-gutter pt-4"><DemoNotice demo={data.demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-news-fictional">{data.newsSampleNotice}</p></div>{/if}
+{#if data.demo}<div class="detail-frame-gutter pt-4"><div class="page-frame page-frame-reading"><DemoNotice demo={data.demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-news-fictional">{data.newsSampleNotice}</p></div></div>{/if}
 {#if readable}{#key `${readEpoch}:${data.demo ? data.locale : ""}`}<PublicationDetailPage data={data} copy={data.copy} readOnly={restricted} readOnlyReason={data.newsExternalUnavailable ?? ""} />{/key}{/if}
