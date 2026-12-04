@@ -76,7 +76,7 @@ requirements:
     - Desktop shows both campus panels in order with localized headings and charts.
     - Mobile shows a dual tab control switching between the same campuses without stacking both forecasts.
     test:
-      file: tests/e2e/src/app/weather/test.ts
+      file: tests/e2e/pages/weather/test.ts
       name: weather.two-locations-only
 - id: weather.amap-primary
   category: behavior
@@ -259,7 +259,7 @@ requirements:
     then:
     - The temperature is displayed as an em dash.
     test:
-      file: tests/e2e/src/app/weather/test.ts
+      file: tests/e2e/pages/weather/test.ts
       name: weather.missing-current-display
 capabilities:
   weather:

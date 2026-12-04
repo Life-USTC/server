@@ -1,4 +1,4 @@
-import { mobilePageCases } from "../src/app/_shared/page-inventory";
+import { mobilePageCases } from "../pages/_shared/page-inventory";
 import { test } from "../utils/mobile-page-fixture";
 import { expectHealthyMobileRoute } from "./route-health";
 

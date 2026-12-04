@@ -15,7 +15,7 @@ requirements:
     - After a successful username change, resolving the old username does not return the renamed user. The
       new username resolves to that user immediately; no old-name compatibility redirect is created.
     test:
-      file: tests/e2e/src/app/account-policy/test.ts
+      file: tests/e2e/pages/account-policy/test.ts
       name: cases.account.username-change-2
 - id: cases.account.oauth-connection-error-2
   category: behavior
@@ -33,7 +33,7 @@ requirements:
     - After passkey registration, settings allows unlinking; the retained passkey successfully authenticates
       the same user, and its removal as the sole usable method is rejected.
     test:
-      file: tests/e2e/src/app/account-policy/test.ts
+      file: tests/e2e/pages/account-policy/test.ts
       name: cases.account.oauth-connection-error-2
 - id: cases.account.sign-in-method-removal-atomic
   category: authorization
@@ -68,7 +68,7 @@ requirements:
     - The settings account-deletion flow requires the user to enter the exact confirmation word DELETE before
       it submits the deletion request.
     test:
-      file: tests/e2e/src/app/account-policy/test.ts
+      file: tests/e2e/pages/account-policy/test.ts
       name: cases.account.account-deletion-1
 - id: cases.account.account-deletion-2
   category: behavior
@@ -82,7 +82,7 @@ requirements:
     - After successful account deletion, the browser clears its authenticated viewer state and leaves settings
       for a public page.
     test:
-      file: tests/e2e/src/app/account-policy/test.ts
+      file: tests/e2e/pages/account-policy/test.ts
       name: cases.account.account-deletion-2
 - id: cases.account.deleted-session-revocation
   category: authorization
@@ -97,7 +97,7 @@ requirements:
     - Successful account deletion revokes the deleted user’s active sessions; a previously valid session cannot
       authorize subsequent account or workspace requests.
     test:
-      file: tests/e2e/src/app/account-policy/test.ts
+      file: tests/e2e/pages/account-policy/test.ts
       name: cases.account.deleted-session-revocation
 refs:
 - feature: user

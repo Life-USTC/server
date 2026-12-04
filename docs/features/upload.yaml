@@ -95,7 +95,7 @@ requirements:
     - The draft bytes are available to the owner and rejected for an anonymous request.
     - Comment composition exposes attachment upload; merely opening it does not attach or publish the draft.
     test:
-      file: tests/e2e/src/app/account-policy/upload-management.test.ts
+      file: tests/e2e/pages/account-policy/upload-management.test.ts
       name: upload.comment-attachments-only
 - id: upload.permission-and-quota
   category: authorization
@@ -114,7 +114,7 @@ requirements:
       bytes, total usage equal to quota, and downloadable original content.
     - The second user's reservation succeeds with zero prior usage despite the owner's exhausted quota.
     test:
-      file: tests/e2e/src/app/account-policy/upload-security.test.ts
+      file: tests/e2e/pages/account-policy/upload-security.test.ts
       name: upload.permission-and-quota
 - id: upload.pure-upload-reads
   category: consistency
@@ -166,7 +166,7 @@ requirements:
     - Denials preserve exact completed-upload and pending-reservation records and add no deletion audit; after
       suspension is removed, completion and both downloads return the unchanged original object bytes.
     test:
-      file: tests/e2e/src/app/account-policy/upload-security.test.ts
+      file: tests/e2e/pages/account-policy/upload-security.test.ts
       name: upload.write-auth-unsuspended
 - id: upload.three-step-upload
   category: behavior
@@ -179,7 +179,7 @@ requirements:
     - Create, same-origin R2-backed PUT and completion occur in order with the same key.
     - The attachment is attached to the comment and downloads with the exact original bytes.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/comments.test.ts
+      file: tests/e2e/pages/sections/[jwId]/comments.test.ts
       name: upload.three-step-upload
 - id: upload.exclusive-completion
   category: consistency
@@ -410,7 +410,7 @@ requirements:
     - Only one Apply exists and Enter submits the complete owner-scoped draft from either location; More dismissal does not apply or discard drafts.
     - The URL, applied chips and rows describe committed filters while newer drafts remain editable.
     test:
-      file: tests/e2e/src/app/account-policy/upload-filter-toolbar.test.ts
+      file: tests/e2e/pages/account-policy/upload-filter-toolbar.test.ts
       name: upload chip removal preserves unrelated drafts 390
 - id: upload.web-empty-scope
   category: presentation
@@ -422,7 +422,7 @@ requirements:
     - The no-files message appears only without an owned file; the no-match message appears with the zero-byte owned file, with identical quota usage.
     - Foreign filenames are never rendered.
     test:
-      file: tests/e2e/src/app/account-policy/upload-filter-toolbar.test.ts
+      file: tests/e2e/pages/account-policy/upload-filter-toolbar.test.ts
       name: upload no-data versus no-match owner existence true
 - id: upload.web-list
   category: presentation
@@ -440,7 +440,7 @@ requirements:
     - The mobile list exposes filenames and management actions without horizontal overflow; localized
       labels render, and anonymous navigation redirects to sign-in while owner responses are private no-store.
     test:
-      file: tests/e2e/src/app/account-policy/upload-management.test.ts
+      file: tests/e2e/pages/account-policy/upload-management.test.ts
       name: upload.web-list
 - id: upload.web-rename
   category: presentation
@@ -456,7 +456,7 @@ requirements:
     - Successful retry updates the page and download filename, preserves exact bytes, announces success,
       and survives reload.
     test:
-      file: tests/e2e/src/app/account-policy/upload-management.test.ts
+      file: tests/e2e/pages/account-policy/upload-management.test.ts
       name: upload.web-rename
 - id: upload.web-delete-feedback
   category: presentation
@@ -471,7 +471,7 @@ requirements:
     - Success removes the upload, updates the empty state and quota, announces success, and makes its old
       download URL return 404.
     test:
-      file: tests/e2e/src/app/account-policy/upload-management.test.ts
+      file: tests/e2e/pages/account-policy/upload-management.test.ts
       name: upload.web-delete-feedback
 
 capabilities:

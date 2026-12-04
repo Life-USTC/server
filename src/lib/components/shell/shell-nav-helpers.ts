@@ -14,6 +14,7 @@ type DetailPageData = {
   course?: Named | null;
   publication?: {
     id?: string | null;
+    source?: { id: string; name: string };
     revision?: { title?: string | null } | null;
   } | null;
   locale?: string;
@@ -47,7 +48,13 @@ export function currentCatalogDetailItem(
   const href = `${collection}/${match[2]}`;
   if (collection === "/catalog/sections") {
     if (!pageData.section) return null;
-    const lines = sectionSummaryParts(pageData.section, pageData.locale);
+    const section = pageData.section;
+    const lines = sectionSummaryParts(
+      (section.teachers?.length ?? 0) > 3
+        ? { ...section, teachers: [] }
+        : section,
+      pageData.locale,
+    );
     const label = lines.join("");
     if (!label) return null;
     const [course, context] = lines;
@@ -73,8 +80,9 @@ export function currentNewsItem(
 ): ShellLink | null {
   const match = pathname.match(/^\/news\/([^/]+)/);
   if (!match || match[1] === "sources") return null;
-  const id = pageData.publication?.id;
+  const id = pageData.publication?.id ?? match[1];
   const title = pageData.publication?.revision?.title?.trim();
   if (!id || !title) return null;
-  return { href: `/news/${encodeURIComponent(id)}`, label: title };
+  const href = `/news/${encodeURIComponent(id)}`;
+  return pathname === href ? { href, label: title } : null;
 }
