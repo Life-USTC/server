@@ -37,7 +37,7 @@ requirements:
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
     - Public reads remain available and every response is private, no-store.
     test:
-      file: tests/integration/community-scoped-read-contract.test.ts
+      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
       name: comment.scoped-rest-viewer
 - id: comment.public-permission-recovery
   category: authorization

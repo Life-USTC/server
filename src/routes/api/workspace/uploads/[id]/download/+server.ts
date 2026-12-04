@@ -4,11 +4,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Download upload.
- * @pathParams resourceIdPathParamsSchema
- * @response 200:binary
- * @response 401:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @oauthScope workspace.upload:read
  */
 export const GET: RequestHandler = ({ request, params }) =>
   observedApiRoute(() => getUploadDownloadRoute(request, { id: params.id }))(

@@ -113,6 +113,7 @@ export default {
     env: {
       NODE_ENV: string;
       E2E_STORAGE_SECRET: string;
+      E2E_WRITE_RATE_LIMIT?: "limited" | "unavailable";
       R2_UPLOADS: R2Bucket;
       R2_PUBLICATIONS: R2Bucket;
       WEATHER: KVNamespace;
@@ -120,6 +121,22 @@ export default {
     },
     context: ExecutionContext,
   ) {
+    // A narrow fault seam for HTTP rejection tests, using the real app router.
+    if (env.E2E_WRITE_RATE_LIMIT) {
+      const mode = env.E2E_WRITE_RATE_LIMIT;
+      const limiter = {
+        limit: async () => {
+          if (mode === "unavailable")
+            throw new Error("Fixture limiter unavailable");
+          return { success: false };
+        },
+      };
+      env = {
+        ...env,
+        USER_WRITE_RATE_LIMITER: limiter,
+        USER_BATCH_WRITE_RATE_LIMITER: limiter,
+      } as typeof env;
+    }
     const effectResponse = await handleCommunityEffectProbe(request, env);
     if (effectResponse) return effectResponse;
     const consumerResponse = await handleCalendarConsumerProbe(request, env);
@@ -146,6 +163,14 @@ export default {
       request.headers.get("x-test-storage-secret") !== env.E2E_STORAGE_SECRET
     )
       return new Response(null, { status: 404 });
+
+    if (
+      url.pathname === storagePath &&
+      request.method === "GET" &&
+      url.searchParams.has("list")
+    ) {
+      return Response.json(await env.R2_UPLOADS.list());
+    }
 
     if (url.pathname === weatherStoragePath) {
       const locationKey = url.searchParams.get("locationKey");

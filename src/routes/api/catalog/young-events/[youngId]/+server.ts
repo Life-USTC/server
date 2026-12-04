@@ -5,10 +5,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Get a second-classroom (Young) signup event.
- * @pathParams youngEventYoungIdPathParamsSchema
- * @response youngEventDetailSchema
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = ({ request, params, locals }) =>
   locals.demo

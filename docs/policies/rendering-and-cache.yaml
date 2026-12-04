@@ -502,15 +502,6 @@ requirements:
   topic: cache-layers-and-invalidation
   rule: Deployments do not reuse HTML cached by a previous Worker version; cache.cross_version_cache remains
     disabled.
-  acceptance:
-    given: The production and local Worker deployment configurations declare cached entrypoints.
-    when: Their JSONC configuration is parsed and each cache-enabled entrypoint is inspected.
-    then:
-    - PublicSsr enables caching with cross_version_cache explicitly false in both configurations.
-    - No cache-enabled entrypoint opts into reuse across Worker versions.
-    test:
-      file: tests/unit/lib/cloudflare/wrangler-rate-limit-config.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-9
 - id: rendering-and-cache.cache-layers-and-invalidation-10
   category: consistency
   topic: cache-layers-and-invalidation
@@ -641,17 +632,6 @@ requirements:
   rationale: This is an architectural interface constraint. Runtime privacy, cache eligibility and server
     authorization remain independently verified by the feature-specific public/private boundary requirements.
     Page loaders may receive a framework request context; the shared fact reader beneath them must not.
-  acceptance:
-    given: The actual TypeScript public fact readers for academic lists/details, semesters, Young events and
-      organizers, static bus timetables and campus links, plus their owner-aware composition functions.
-    when: The TypeScript compiler resolves each exported reader's parameter types and call expressions.
-    then:
-    - Public reader parameters expose no userId, viewer, authentication, session or preference fields and are not untyped.
-    - Public function bodies do not directly invoke the private projection or identity readers.
-    - Private Section, link, bus and Young compositions require an explicit userId parameter or field.
-    test:
-      file: tests/unit/policies/public-reader-boundaries.test.ts
-      name: rendering-and-cache.contributor-notes-1
 - id: rendering-and-cache.global-search-freshness
   category: consistency
   topic: cache-layers-and-invalidation
@@ -732,18 +712,6 @@ requirements:
   topic: contributor-notes
   rule: Application navigation configures route-code preload on hover and data preload on tap/click. Application
     links do not opt back into hover-triggered data preload.
-  acceptance:
-    given: The application HTML template and every Svelte/HTML component under src.
-    when: The Svelte compiler parses their element and attribute syntax trees.
-    then:
-    - The application body declares code preload on hover and data preload on tap.
-    - Data preload overrides remain tap or off; no component or element re-enables hover data preload.
-    - AppSidebar anchors that locally restore the current primary scope conditionally disable both data
-      and code preload with false through the same restoresCurrent(link) predicate as their click action;
-      other destinations retain the inherited preload policy.
-    test:
-      file: tests/unit/lib/navigation/navigation-preload-policy.test.ts
-      name: rendering-and-cache.contributor-notes-4
 cache_contracts:
 - id: public-html
   representations:

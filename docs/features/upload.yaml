@@ -270,7 +270,7 @@ requirements:
     bearer tokens cannot be replayed at the REST PUT URL, so byte-transfer clients need a browser session
     or separately authorized REST upload token.
   acceptance:
-    given: A private database, Node HTTP production routes, private in-memory R2 and a real OAuth
+    given: A private Worker and database, native R2 and a real OAuth
       grant authorizing separate signed MCP and REST resource tokens.
     when: HTTP MCP registered operations reserve, complete, rename and delete metadata around separately
       authenticated HTTP PUT and download.
@@ -279,7 +279,7 @@ requirements:
     - The on-site PUT URL rejects the MCP token without changing the reservation or object.
     - The REST token transfers the exact object bytes; completion and metadata management preserve ownership.
     test:
-      file: tests/integration/mcp-http-contracts.test.ts
+      file: tests/integration/rest/contracts/mcp-transfer-boundary.test.ts
       name: upload.mcp-transfer-boundary
 - id: upload.completion-failure-release
   category: consistency

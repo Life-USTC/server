@@ -8,9 +8,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Global search across catalog and workspace entities.
- * @params q, limit, locale, scope
- * @response globalSearchResponse
- * @response 400:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

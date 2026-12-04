@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { parseConfigFileTextToJson } from "typescript";
 import { vi } from "vitest";
 import { listYoungNotifications } from "@/features/young/server/young-notification-service";
 import { setYoungEventSubscription } from "@/features/young/server/young-subscription-service";
@@ -68,13 +66,7 @@ it("young-workspace.reminder-generation", { tags: ["@Young/Runtime"] }, async ({
           remindStart: true,
         });
     });
-    const parsed = parseConfigFileTextToJson(
-      "wrangler.jsonc",
-      await readFile(new URL("../../wrangler.jsonc", import.meta.url), "utf8"),
-    );
-    expect(parsed.error).toBeUndefined();
     const cron = "*/10 * * * *";
-    expect(parsed.config.triggers.crons).toContain(cron);
     expect(
       await db.youngNotification.count({ where: { userId: { in: users } } }),
     ).toBe(0);

@@ -96,6 +96,7 @@ test("course.mobile-detail-hierarchy", { tag: "@Course/Web" }, async ({
             page,
             effects,
             fixture.sections[0].jwId,
+            "anonymous",
           );
           await offering.click();
           await expect(page).toHaveURL(
@@ -161,6 +162,7 @@ test("teacher.mobile-detail-hierarchy", { tag: "@Teacher/Web" }, async ({
             page,
             effects,
             fixture.sections[0].jwId,
+            "anonymous",
           );
           await offering.click();
           await expect(page).toHaveURL(

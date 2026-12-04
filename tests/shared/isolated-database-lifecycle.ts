@@ -1,8 +1,3 @@
-import { execFile } from "node:child_process";
-import { mkdtempSync } from "node:fs";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { Client } from "pg";
 import { createTestPrisma, type TestPrismaClient } from "./prisma";
 
@@ -61,37 +56,6 @@ async function dropDatabase(admin: TestPrismaClient, name: string) {
   );
 }
 
-async function runPostgres(
-  program: string,
-  args: string[],
-  signal: AbortSignal,
-  processes: number[],
-): Promise<{ stdout: string }> {
-  signal.throwIfAborted();
-  return new Promise((resolve, reject) => {
-    let result: { error: Error | null; stdout: string; stderr: string };
-    const child = execFile(
-      program,
-      args,
-      { maxBuffer: 1024 * 1024, signal },
-      (error, stdout, stderr) => {
-        result = { error, stdout, stderr };
-      },
-    );
-    if (child.pid) processes.push(child.pid);
-    // Abort errors can arrive before process exit. Ownership ends only at close.
-    child.once("close", () => {
-      if (signal.aborted) return reject(signal.reason);
-      if (result.error) {
-        const stderr = result.stderr.replace(
-          /postgres(?:ql)?:\/\/[^\s]+/g,
-          "[database]",
-        );
-        reject(new Error(`${program} failed: ${stderr || "unknown error"}`));
-      } else resolve({ stdout: result.stdout });
-    });
-  });
-}
 async function copyDatabaseGrants(
   template: DatabaseTemplate,
   name: string,
@@ -171,17 +135,18 @@ async function initializeOnConnection(
 
 export type OwnedDatabaseTemplate = DatabaseTemplate & {
   initialize: (signal?: AbortSignal) => Promise<void>;
-  state: () => { template: string; directory?: string; processes: number[] };
 };
-/** Ownership is available before schema dump, CREATE or restore. */
+/** Own the admin connection and grants for the workflow-prepared template. */
 export function ownDatabaseTemplate(
   connections: DatabaseConnections,
 ): OwnedDatabaseTemplate {
-  const name = databaseName();
+  const name = process.env.TEST_DATABASE_TEMPLATE;
+  if (!name)
+    throw new Error(
+      "TEST_DATABASE_TEMPLATE is required; prepare the test database first",
+    );
   const admin = createTestPrisma(targetDatabase(connections.owner, "postgres"));
   const abort = new AbortController();
-  let directory: string | undefined;
-  const processes: number[] = [];
   let initializing: Promise<void> | undefined;
   let disposing: Promise<void> | undefined;
   const template: OwnedDatabaseTemplate = {
@@ -190,7 +155,6 @@ export function ownDatabaseTemplate(
     connections,
     owner: "",
     grants: [],
-    state: () => ({ template: name, directory, processes }),
     initialize: (signal) => {
       if (initializing)
         throw new Error("Database template was initialized twice");
@@ -205,8 +169,8 @@ export function ownDatabaseTemplate(
         async (client) => {
           const {
             rows: [sourceDatabase],
-          } = await client.query<{ owner: string; version: number }>(
-            `SELECT pg_catalog.pg_get_userbyid(datdba) AS owner, current_setting('server_version_num')::integer AS version FROM pg_catalog.pg_database WHERE datname = current_database()`,
+          } = await client.query<{ owner: string }>(
+            `SELECT pg_catalog.pg_get_userbyid(datdba) AS owner FROM pg_catalog.pg_database WHERE datname = current_database()`,
           );
           active.throwIfAborted();
           const { rows: grants } = await client.query<DatabaseGrant>(
@@ -214,52 +178,6 @@ export function ownDatabaseTemplate(
           );
           template.owner = sourceDatabase.owner;
           template.grants = grants;
-          const { stdout } = await runPostgres(
-            "pg_dump",
-            ["--version"],
-            active,
-            processes,
-          );
-          const clientMajor = Number(stdout.match(/PostgreSQL\) (\d+)/)?.[1]);
-          const serverMajor = Math.floor(sourceDatabase.version / 10_000);
-          if (clientMajor !== serverMajor)
-            throw new Error(
-              `Isolated database tests require pg_dump ${serverMajor} on PATH; found ${stdout.trim()}`,
-            );
-          active.throwIfAborted();
-          directory = mkdtempSync(join(tmpdir(), "life-ustc-test-schema-"));
-          const schema = join(directory, "schema.sql");
-          await runPostgres(
-            "pg_dump",
-            ["--dbname", connections.owner, "--schema-only", "--file", schema],
-            active,
-            processes,
-          );
-          active.throwIfAborted();
-          await client.query(
-            `CREATE DATABASE ${identifier(name)} TEMPLATE template0 OWNER ${identifier(template.owner)}`,
-          );
-          active.throwIfAborted();
-          await runPostgres(
-            "psql",
-            [
-              "--dbname",
-              targetDatabase(connections.owner, name),
-              "-X",
-              "--set=ON_ERROR_STOP=1",
-              "--single-transaction",
-              "--file",
-              schema,
-            ],
-            active,
-            processes,
-          );
-          await copyDatabaseGrants(
-            template,
-            name,
-            (sql) => client.query(sql),
-            active,
-          );
         },
       );
       void initializing.catch(() => undefined);
@@ -269,18 +187,7 @@ export function ownDatabaseTemplate(
       disposing ??= (async () => {
         abort.abort(new Error("Database template resources disposed"));
         await initializing?.catch(() => undefined);
-        const cleanup = await Promise.allSettled([
-          dropDatabase(admin, name),
-          ...(directory
-            ? [rm(directory, { recursive: true, force: true })]
-            : []),
-        ]);
         await admin.$disconnect();
-        const errors = cleanup.flatMap((result) =>
-          result.status === "rejected" ? [result.reason] : [],
-        );
-        if (errors.length)
-          throw new AggregateError(errors, "Database template cleanup failed");
       })();
       return disposing;
     },

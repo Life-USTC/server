@@ -5,7 +5,7 @@ Start with the [README quick start](README.md#quick-start).
 role setup for integration, Worker HTTP, and browser tests;
 [test runtime and fixtures](docs/test-runtime.md) explains which layer to use.
 Commands are defined in [package.json](package.json); `bun run check` runs the
-static, type, specification, unit, browser component, and generated OpenAPI checks.
+static, type, unit, and browser component checks.
 
 ## Behavior and specifications
 
@@ -18,16 +18,8 @@ explains the YAML vocabulary and validation.
 
 ## API contracts
 
-REST route declarations generate [OpenAPI](public/openapi.generated.json):
-
-```bash
-bun run openapi:generate
-bun run openapi:check
-```
-
-Generation updates the tracked artifact; the check compares it with the generated
-document without changing files or depending on Git staging. The application
-build also regenerates OpenAPI.
+Edit the REST contract in [OpenAPI](public/openapi.generated.json) alongside API changes.
+The compatibility workflow checks it against the base branch with oasdiff.
 
 For GraphQL behavior changes, update affected requirements, including
 [graphql.yaml](docs/features/graphql.yaml) where applicable. When the executable

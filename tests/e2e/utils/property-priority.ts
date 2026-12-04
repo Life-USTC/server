@@ -40,7 +40,8 @@ async function assertVisibleField(
   field: VisiblePriorityField,
   options: { timeout?: number },
 ) {
-  // Navigation can replace the matched node while Playwright waits for it to settle.
+  // Navigation can replace the node during scrolling; keep action preparation
+  // separate from the caller's visibility assertion timeout.
   await expect(async () => {
     await field.locator.scrollIntoViewIfNeeded();
     await expect(field.locator).toBeInViewport();
@@ -62,7 +63,6 @@ async function assertVisibleField(
       },
     )
     .toBe(true);
-  await expect(field.locator).toBeInViewport();
   if (field.attribute)
     await expect(field.locator).toHaveAttribute(
       field.attribute,

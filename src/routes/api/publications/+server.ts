@@ -10,9 +10,6 @@ const ordinaryGET = svelteRequestHandler(
 
 /**
  * List public USTC news and notices.
- * @params publicationsQuerySchema
- * @response publicPublicationsResponseSchema
- * @response 400:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

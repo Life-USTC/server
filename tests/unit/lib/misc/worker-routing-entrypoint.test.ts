@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { parse } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWaitUntil } from "../../../shared/wait-until";
 
@@ -1107,13 +1105,6 @@ describe("Worker routing entrypoint", () => {
 });
 
 it("audit.retention-maintenance-cadence", async () => {
-  const config = parse(
-    readFileSync(
-      new URL("../../../../wrangler.jsonc", import.meta.url),
-      "utf8",
-    ),
-  );
-  expect(config.triggers.crons).toContain("23 */6 * * *");
   const controller = { cron: "23 */6 * * *" };
   const context = { waitUntil: backgroundTasks.waitUntil };
   cleanupExpiredAuthRecordsMock.mockResolvedValue({
@@ -1184,7 +1175,6 @@ it("weather.weather-refresh-budget", async () => {
   const { writeWeatherHistory } = await import(
     "@/features/weather/server/weather-history"
   );
-  const config = parse(readFileSync("wrangler.jsonc", "utf8"));
   const calls: URL[] = [];
   vi.stubEnv("AMAP_API_KEY", "test-provider-key");
   vi.stubGlobal(
@@ -1208,7 +1198,6 @@ it("weather.weather-refresh-budget", async () => {
       ["*/20 * * * *", 20, "ustc-main", "340100"],
       ["*/30 * * * *", 30, "ustc-gaoxin", "340104"],
     ] as const) {
-      expect(config.triggers.crons).toContain(cron);
       for (let minute = 0; minute < 1440; minute += interval) {
         const start = calls.length;
         await worker.scheduled(

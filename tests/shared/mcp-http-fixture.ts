@@ -1,14 +1,16 @@
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { betterAuth } from "better-auth";
+import { EventSourceParserStream } from "eventsource-parser/stream";
 import { signResourceBoundOAuthAccessToken } from "@/features/oauth/server/device-token-issuer.server";
-import type { CloudflareR2Bucket } from "@/lib/adapters/cloudflare-runtime";
 import {
   mcpDeleteRoute,
   mcpGetRoute,
   mcpOptionsRoute,
   mcpPostRoute,
 } from "@/lib/api/routes/mcp";
-import { getUploadDownloadRoute } from "@/lib/api/routes/upload-download-route";
-import { putUploadObjectRoute } from "@/lib/api/routes/upload-object-put-route";
 import { buildBetterAuthOptions } from "@/lib/auth/better-auth-options";
 import { DEV_SEED_ANCHOR } from "../fixtures/dev-seed";
 import {
@@ -27,21 +29,19 @@ export const call = (name: string, args: Record<string, unknown> = {}) => ({
 });
 
 export async function payload(response: Response) {
-  const text = await response.text();
-  if (response.headers.get("content-type")?.includes("text/event-stream")) {
-    const data = text
-      .split("\n")
-      .filter((line) => line.startsWith("data: "))
-      .at(-1)
-      ?.slice(6);
-    if (!data) throw new Error(`Missing MCP SSE data: ${text}`);
-    return JSON.parse(data);
-  }
-  return JSON.parse(text);
+  if (!response.headers.get("content-type")?.includes("text/event-stream"))
+    return response.json();
+  if (!response.body) throw new Error("Expected MCP response body");
+  const events = response.body
+    .pipeThrough(new TextDecoderStream())
+    .pipeThrough(new EventSourceParserStream({ onError: "terminate" }));
+  let message: ReturnType<typeof JSON.parse> | undefined;
+  for await (const event of events) message = JSON.parse(event.data);
+  if (!message) throw new Error("Missing MCP SSE message");
+  return message;
 }
 
-/** Real Node HTTP routes and JWT/JWKS verification, with a private memory R2.
- * Deployment hooks and OAuth issuance flows belong to the Worker E2E suite. */
+/** Raw HTTP protocol and JWT/JWKS edge cases. Runtime/storage behavior uses the real Worker suite. */
 function ownMcpHttpFixture(database: IsolatedDatabase) {
   const db = database.owner;
   const marker = crypto.randomUUID();
@@ -58,39 +58,6 @@ function ownMcpHttpFixture(database: IsolatedDatabase) {
     "workspace.schedule:read",
     "workspace.calendar:read",
   ];
-  const objects = new Map<string, Uint8Array>();
-  const calendarMessages: unknown[] = [];
-  const bucket: CloudflareR2Bucket = {
-    async head(key) {
-      const bytes = objects.get(key);
-      return bytes
-        ? {
-            size: bytes.byteLength,
-            httpMetadata: { contentType: "text/plain" },
-          }
-        : null;
-    },
-    async get(key) {
-      const bytes = objects.get(key);
-      return bytes
-        ? {
-            size: bytes.byteLength,
-            body: new Response(new Uint8Array(bytes).buffer)
-              .body as ReadableStream<Uint8Array>,
-            httpMetadata: { contentType: "text/plain" },
-          }
-        : null;
-    },
-    async put(key, value) {
-      objects.set(
-        key,
-        new Uint8Array(await new Response(value as BodyInit).arrayBuffer()),
-      );
-    },
-    async delete(key) {
-      objects.delete(key);
-    },
-  };
   let origin = "";
   let publicOrigin = "";
   let canonicalOrigin = "";
@@ -104,6 +71,7 @@ function ownMcpHttpFixture(database: IsolatedDatabase) {
   let token = "";
   let closing: Promise<void> | undefined;
   let requestsClosed = false;
+  const clients: Client[] = [];
   function request<T>(work: () => T | Promise<T>): Promise<T> {
     if (requestsClosed)
       return Promise.reject(new Error("MCP HTTP requests are closed"));
@@ -112,12 +80,7 @@ function ownMcpHttpFixture(database: IsolatedDatabase) {
       APP_CANONICAL_ORIGIN: canonicalOrigin,
       HYPERDRIVE: { connectionString: database.connections.app },
       HYPERDRIVE_AUTH: { connectionString: database.connections.auth },
-      R2_UPLOADS: bucket,
-      CALENDAR_EXPORT_REBUILD: {
-        send: async (message: unknown) => {
-          calendarMessages.push(message);
-        },
-      },
+      CALENDAR_EXPORT_REBUILD: { send: async () => {} },
       USER_WRITE_RATE_LIMITER: { limit: async () => ({ success: true }) },
     });
     runtimes.push(runtime);
@@ -147,10 +110,6 @@ function ownMcpHttpFixture(database: IsolatedDatabase) {
       publicJwksRequests++;
       return auth.handler(incoming);
     }
-    if (path === "/api/workspace/uploads/object")
-      return putUploadObjectRoute(incoming);
-    if (/^\/api\/workspace\/uploads\/[^/]+\/download$/.test(path))
-      return getUploadDownloadRoute(incoming, { id: path.split("/")[4] });
     return (
       {
         POST: mcpPostRoute,
@@ -164,10 +123,11 @@ function ownMcpHttpFixture(database: IsolatedDatabase) {
     closing ??= (async () => {
       // The server drains workflows, client bodies and handlers while the JWKS
       // listener remains available. This owner reports runtime cleanup failures.
-      const results = await Promise.allSettled([server.close()]);
+      const results = await Promise.allSettled(
+        clients.map((client) => client.close()),
+      );
+      results.push(...(await Promise.allSettled([server.close()])));
       results.push(...(await Promise.allSettled([runtime.close()])));
-      objects.clear();
-      calendarMessages.length = 0;
       const failures = results.flatMap((result) =>
         result.status === "rejected" ? [result.reason] : [],
       );
@@ -350,11 +310,24 @@ function ownMcpHttpFixture(database: IsolatedDatabase) {
     get token() {
       return token;
     },
-    objects,
     run: workflows.run,
     request,
     initialize,
     sign,
+    async client(authorization?: string) {
+      const client = new Client(
+        { name: "http-contract", version: "1" },
+        { versionNegotiation: { mode: { pin: "2026-07-28" } } },
+      );
+      clients.push(client);
+      await client.connect(
+        new StreamableHTTPClientTransport(new URL(`${origin}/api/mcp`), {
+          fetch: server.fetch,
+          requestInit: { headers: authorization ? { authorization } : {} },
+        }),
+      );
+      return client;
+    },
     close,
     arrangeClock,
     fetch: server.fetch,

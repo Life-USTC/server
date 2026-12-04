@@ -1,8 +1,6 @@
 import { createServer } from "node:http";
-import { Readable } from "node:stream";
-import { finished, pipeline } from "node:stream/promises";
-import type { ReadableStream as NodeReadableStream } from "node:stream/web";
-import { getRequest } from "@sveltejs/kit/node";
+import { finished } from "node:stream/promises";
+import { getRequest, setResponse } from "@sveltejs/kit/node";
 import { nodeProtocolTest } from "./node-protocol-fixture";
 import type { NodeProtocolRuntime } from "./node-protocol-runtime";
 
@@ -22,26 +20,17 @@ export function ownHttpServer(
   const server = createServer((incoming, outgoing) => {
     const handling = runtime.request(async () => {
       try {
-        const request = await getRequest({ request: incoming, base: origin });
+        const request = await getRequest({
+          request: incoming,
+          response: outgoing,
+          base: origin,
+        });
         const response = await handler(request);
-        for (const [name, value] of response.headers)
-          outgoing.setHeader(
-            name,
-            name === "set-cookie" ? response.headers.getSetCookie() : value,
-          );
-        outgoing.writeHead(response.status);
-        // Own the native body pump through completion; setResponse resolves
-        // before its detached stream writes and is insufficient for teardown.
-        if (response.body) {
-          await pipeline(
-            Readable.fromWeb(response.body as NodeReadableStream<Uint8Array>),
-            outgoing,
-          );
-        } else {
-          const sent = finished(outgoing, { cleanup: true });
-          outgoing.end();
-          await sent;
-        }
+        // setResponse owns headers, streaming and unread request-body draining.
+        // Its body pump is detached, so join Node's response completion explicitly.
+        const sent = finished(outgoing, { cleanup: true });
+        setResponse(outgoing, response);
+        await sent;
       } catch (error) {
         // Keep fixture diagnostics in the test runner, outside HTTP responses.
         console.error("HTTP contract handler failed", error);
