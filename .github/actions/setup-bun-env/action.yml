@@ -21,6 +21,8 @@ runs:
           ~/.cache/prisma
         key: bun-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('bun.lock', '.bun-version', 'patches/**') }}
     - name: Install dependencies
+      env:
+        BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache
       shell: bash
       run: bun install --frozen-lockfile --network-concurrency=16
     - name: Prepare Worker runtime

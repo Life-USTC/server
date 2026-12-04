@@ -23,7 +23,6 @@ let {
   draft = $bindable(),
   applied = $bindable(),
   copy,
-  sortLabel,
   onreset,
 }: {
   id: string;
@@ -32,7 +31,6 @@ let {
   draft: Record<string, string>;
   applied: Record<string, string>;
   copy: WorkspaceCommonCopy;
-  sortLabel: string;
   onreset: () => void;
 } = $props();
 function onchange(patch: Record<string, string>) {
@@ -110,5 +108,5 @@ const active = $derived(
     </FilterToolbar>
   </form>
   <ActiveFilters items={active} ariaLabel={copy.taskFilters.applied} clearLabel={copy.taskFilters.remove} showLabel disabled={!ready} />
-  <p class="text-sm text-muted-foreground" data-slot="workspace-task-sort">{sortLabel}</p>
+
 </div>

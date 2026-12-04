@@ -1,4 +1,5 @@
 <script lang="ts">
+import BackLink from "#lib/components/BackLink.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import BusMapPageHeader from "@/features/bus/components/BusMapPageHeader.svelte";
@@ -46,7 +47,8 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels, locale);
   }
 </style>
 
-<section class="bus-map-page grid grid-rows-[auto_auto_minmax(0,1fr)] gap-3">
+<section class="bus-map-page grid grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3">
+  <BackLink href="/catalog/bus" label={copy.backToBus} />
   <BusMapPageHeader
     {copy}
     {refreshMap}
@@ -59,7 +61,6 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels, locale);
       <span class="inline-flex items-center gap-2"><span class="h-0.5 w-5 bg-blue-600" aria-hidden="true"></span>{copy.legend.route}</span>
       <span class="inline-flex items-center gap-2"><svg width="24" height="16" viewBox="-12 -8 24 16" aria-hidden="true"><BusMapVehicleGlyph x={0} y={0} angle={0} color="#0969da" /></svg>{copy.legend.enRoute}</span>
       <span class="inline-flex items-center gap-2"><svg width="24" height="16" viewBox="-12 -8 24 16" aria-hidden="true"><BusMapVehicleGlyph x={0} y={0} angle={0} color="#0969da" opacity={0.85} /></svg>{copy.legend.departingSoon}</span>
-      <Button href="/catalog/bus" variant="link" size="sm" class="h-auto px-0">{copy.backToBus}</Button>
     </div>
     <p class="text-muted-foreground">{copy.interactionHint}</p>
   </div>

@@ -139,8 +139,8 @@ describe("shared functional shell navigation", () => {
           ?.features.map((feature) => feature.label),
       ).toEqual(
         locale === "zh-cn"
-          ? ["班级", "浏览课程", "教师"]
-          : ["Classes", "Browse courses", "Teachers"],
+          ? ["班级", "课程", "教师"]
+          : ["Classes", "Courses", "Teachers"],
       );
     },
   );

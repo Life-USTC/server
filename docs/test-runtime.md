@@ -11,13 +11,14 @@ not covered more cheaply at another boundary. Use native lint and type checks
 for source constraints. Tests assert application behavior, not source text,
 documentation inventories, registry parity or checker output.
 
-| Boundary                          | Entry point                                                              | What it exercises                                                       |
-| --------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Pure logic / mocked orchestration | [Unit config](../vitest.config.ts)                                       | Node code without real DB or Worker bindings                            |
-| Database                          | [isolatedDatabaseTest](../tests/shared/isolated-database.ts)             | Private migrated DB with production roles and RLS                       |
-| Node protocol                     | [nodeProtocolTest](../tests/shared/node-protocol-fixture.ts)             | Handlers with restricted DB roles and explicit test bindings            |
-| MCP SDK                           | [isolatedMcpTest](../tests/integration/mcp/_harness/isolated-context.ts) | SDK client/server over in-memory transport and synthetic authentication |
-| Worker HTTP / browser             | [isolated Worker](../tests/e2e/utils/isolated-worker.ts)                 | Compiled application in workerd, real HTTP and Worker bindings          |
+| Boundary                          | Entry point                                                                    | What it exercises                                                        |
+| --------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+| Browser components                | [Component config](../vitest.components.config.ts) (`bun run test:components`) | Real Svelte components and CSS in Chromium, without a database or Worker |
+| Pure logic / mocked orchestration | [Unit config](../vitest.config.ts)                                             | Node code without real DB or Worker bindings                             |
+| Database                          | [isolatedDatabaseTest](../tests/shared/isolated-database.ts)                   | Private migrated DB with production roles and RLS                        |
+| Node protocol                     | [nodeProtocolTest](../tests/shared/node-protocol-fixture.ts)                   | Handlers with restricted DB roles and explicit test bindings             |
+| MCP SDK                           | [isolatedMcpTest](../tests/integration/mcp/_harness/isolated-context.ts)       | SDK client/server over in-memory transport and synthetic authentication  |
+| Worker HTTP / browser             | [isolated Worker](../tests/e2e/utils/isolated-worker.ts)                       | Compiled application in workerd, real HTTP and Worker bindings           |
 
 Node protocol and in-memory MCP tests do not establish real Worker HTTP
 or authentication behavior. Runtime ownership contracts live beside the APIs:
@@ -25,6 +26,23 @@ or authentication behavior. Runtime ownership contracts live beside the APIs:
 [Worker](../tests/e2e/utils/owned-worker.ts),
 [browser](../tests/e2e/utils/owned-page.ts), and
 [MCP](../tests/integration/mcp/_harness/isolated-context.ts).
+
+## Component and unit scope
+
+Use browser component tests for rendering, responsive geometry, keyboard interaction,
+and client-side state. Keep pure transformations in Node unit tests. Tests sit at
+these boundaries so a presentation change does not require starting PostgreSQL and
+workerd. Real authentication, database permissions, transport contracts and complete
+navigation journeys remain in the integration and Worker/browser suites.
+
+Assert observable results rather than component source spelling, Tailwind class
+strings or internal helper calls. Static source guards are reserved for durable
+architectural rules.
+
+Browser journeys live in `tests/e2e/pages`, grouped by feature. Use `protocol-worker`
+for browser/HTTP workflows with state and effect observations; `authenticated-worker`
+adds OAuth and MCP scenarios. The names describe the fixture boundary rather than
+an unrelated feature that first introduced it.
 
 ## Database and Worker isolation
 
@@ -37,7 +55,7 @@ Wrangler loads the prebuilt Worker and owns readiness, updates and disposal.
 Undici `MockAgent` supplies scoped network fixtures.
 HTTP routing belongs to SvelteKit; tests do not discover or dispatch route files.
 Self-contained platform checks can own a separate Wrangler harness without a DB;
-[request-ID checks](../tests/e2e/src/app/infrastructure/worker-request-id-platform.test.ts)
+[request-ID checks](../tests/e2e/pages/infrastructure/worker-request-id-platform.test.ts)
 are one example.
 
 ## Runner configuration and retries
@@ -66,7 +84,7 @@ does not establish safety: catalog-link resolution records visits.
 
 ## Browser coverage
 
-[Page inventory](../tests/e2e/src/app/_shared/page-inventory.ts) lists desktop/mobile
+[Page inventory](../tests/e2e/pages/_shared/page-inventory.ts) lists desktop/mobile
 route samples; it does not establish behavior coverage.
 [Mobile route health](../tests/e2e/mobile-pages/route-health.ts) owns generic
 status, title, overflow and accessibility smoke. The shared page helper only

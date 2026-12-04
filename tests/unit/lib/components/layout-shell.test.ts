@@ -17,8 +17,8 @@ describe("application shell template footer policy", () => {
     ["settings", true, "sidebar"],
     ["academic-detail", false, "sidebar"],
     ["academic-detail", true, "sidebar"],
-    ["young-detail", false, "public"],
-    ["young-detail", true, "public"],
+    ["poster-detail", false, "public"],
+    ["poster-detail", true, "public"],
     ["focused", false, "none"],
     ["focused", true, "none"],
   ])(
@@ -33,7 +33,7 @@ describe("application shell template footer policy", () => {
     "workspace",
     "settings",
     "academic-detail",
-    "young-detail",
+    "poster-detail",
     "standard",
     "home",
   ])("keeps %s in the full shell", (template) => {
@@ -44,7 +44,7 @@ describe("application shell template footer policy", () => {
       "workspace",
       "settings",
       "academic-detail",
-      "young-detail",
+      "poster-detail",
       "standard",
       "home",
       "focused",

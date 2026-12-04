@@ -5,6 +5,8 @@
   },
   "include": [
     "tests/unit/**/*.ts",
+    "tests/components/**/*.ts",
+    "vitest.components.config.ts",
     "tests/integration/**/*.ts",
     "src/app.d.ts",
     "src/cloudflare-workers.d.ts",

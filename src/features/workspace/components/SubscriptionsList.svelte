@@ -230,16 +230,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
               name: group.label,
             })}
           </h3>
-          <span class="text-muted-foreground">
-            {formatMessage(
-              group.sections.length === 1
-                ? subscriptionsCopy.sectionIncluded
-                : subscriptionsCopy.sectionsIncluded,
-              {
-                count: group.sections.length,
-              },
-            )}
-          </span>
+
         </div>
         <ResponsiveCollection workspace>
           {#snippet mobile()}
@@ -281,7 +272,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
                   <td>
                     <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                         <a
-                          class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-base font-medium"
+                          class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-sm font-medium"
                           href={`/catalog/sections/${section.jwId}`}
                           data-testid="subscription-course-link"
                         >

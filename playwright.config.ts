@@ -7,11 +7,7 @@ const reportRoot = process.env.E2E_REPORT_ROOT ?? "playwright-report";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: [
-    "src/app/**/*.spec.ts",
-    "src/app/**/*.test.ts",
-    "src/app/**/test.ts",
-  ],
+  testMatch: ["pages/**/*.spec.ts", "pages/**/*.test.ts", "pages/**/test.ts"],
   outputDir: `${reportRoot}/e2e-results`,
   preserveOutput: "failures-only",
   captureGitInfo: { commit: false, diff: false },

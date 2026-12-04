@@ -20,7 +20,8 @@ docker compose -f docker-compose.dev.yml up -d
 bun run app:prepare && bun run db:migrate:deploy
 ALLOW_DATABASE_SEED=true bunx prisma db seed
 bun run dev            # http://127.0.0.1:3000
-bun run check          # static, type, and unit checks
+bunx playwright install chromium  # once, for browser component tests
+bun run check          # static, type, unit, and component checks
 ```
 
 For tests, specification changes, and API contracts, read

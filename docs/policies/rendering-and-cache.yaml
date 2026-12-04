@@ -19,7 +19,7 @@ requirements:
     - Page-data explicitly resolves the viewer through the private client shell, and client navigation
       preserves the current authenticated shell without embedding it in public data.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.web-rendering-and-cache-1
 - id: rendering-and-cache.web-rendering-and-cache-2
   category: consistency
@@ -38,7 +38,7 @@ requirements:
       text or broken references remain observable.
     - Private shell projections retain their matching authenticated viewer and no-store headers.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.web-rendering-and-cache-2
 - id: rendering-and-cache.cacheable-public-pages-1
   category: consistency
@@ -219,7 +219,7 @@ requirements:
     - Browser navigation reaches the intended page, and anonymous landing HTML remains successful without
       any session user's identity.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.cacheable-public-pages-14
 - id: rendering-and-cache.cacheable-public-pages-15
   category: consistency
@@ -246,7 +246,7 @@ requirements:
     - Sign-out and pagehide clear every stored tab navigation entry; outstanding responses cannot restore cleared entries.
     - Workspace retains its private server-rendered viewer and never uses the public tab cache.
     test:
-      file: tests/e2e/src/app/cache-policy/public-navigation-admission.test.ts
+      file: tests/e2e/pages/cache-policy/public-navigation-admission.test.ts
       name: browser caches only attested successful public navigation responses
 - id: rendering-and-cache.cacheable-public-pages-16
   category: consistency
@@ -289,7 +289,7 @@ requirements:
     - Every response is private, no-store and varies on Cookie; hydrated pages obtain the identical
       projection through a private client fetch.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.personal-overlays-4
 - id: rendering-and-cache.personal-overlays-5
   category: privacy
@@ -303,7 +303,7 @@ requirements:
     - Server-rendered viewer identity and all workspace navigation badges match the private projection.
     - Hydration preserves those values without requesting shell bootstrap.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.personal-overlays-5
 - id: rendering-and-cache.personal-overlays-7
   category: privacy
@@ -320,7 +320,7 @@ requirements:
     - Private shell responses do not reuse another user's projection, and localStorage contains none
       of either user's identity fields before or after those transitions.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.personal-overlays-7
 - id: rendering-and-cache.personal-overlays-8
   category: privacy
@@ -669,7 +669,7 @@ requirements:
     - The previous owner's results disappear before the next response and cannot overwrite the new owner's results.
     - Anonymous searches omit workspace scope and private results.
     test:
-      file: tests/e2e/src/app/search/personal-overlay.test.ts
+      file: tests/e2e/pages/search/personal-overlay.test.ts
       name: an open search clears the previous viewer's results before receiving the next viewer's results
 - id: rendering-and-cache.sitemap-freshness
   category: consistency

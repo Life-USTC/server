@@ -13,7 +13,7 @@ import type {
   WorkspaceRootCopy,
   WorkspaceSectionCopy,
   WorkspaceSubscriptionsCopy,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import type { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 
 export type WorkspaceCalendarData = WorkspaceControllerCalendarData;

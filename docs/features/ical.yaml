@@ -69,7 +69,7 @@ requirements:
     - The clipboard contains the exact presented canonical personal or Section URL.
     - Both copied URLs return a valid text/calendar response.
     test:
-      file: tests/e2e/src/app/workspace/calendar/test.ts
+      file: tests/e2e/pages/workspace/calendar/test.ts
       name: ical.copyable-links
 - id: ical.rfc5545-dtstamp-utc
   category: consistency

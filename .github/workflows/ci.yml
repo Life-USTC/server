@@ -84,6 +84,24 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  test-components:
+    name: Components
+    runs-on: linux-cpu
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - uses: ./.github/actions/setup-bun-env
+      - name: Generate application, database, and Worker types
+        run: bun run app:prepare
+      - name: Install Chromium
+        run: |
+          bunx playwright install --only-shell chromium
+          if ! node --input-type=module -e 'import { chromium } from "playwright"; const browser = await chromium.launch(); await browser.close();'; then
+            bunx playwright install-deps chromium
+          fi
+      - name: Test components in Chromium
+        run: bun run test:components
+
   test-contracts:
     name: Test / ${{ matrix.suite }} (${{ matrix.shard }})
     runs-on: linux-cpu
@@ -235,7 +253,7 @@ jobs:
     name: CI
     runs-on: linux-cpu
     timeout-minutes: 5
-    needs: [check-static, test-static-import, test-unit, test-contracts, test-database-permissions]
+    needs: [check-static, test-static-import, test-unit, test-components, test-contracts, test-database-permissions]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:

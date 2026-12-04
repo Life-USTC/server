@@ -32,7 +32,7 @@ requirements:
     - All sections retain headings, and unaffected modules remain usable.
     - Only the failed module is retried, with no document navigation or uncaught exception.
     test:
-      file: tests/e2e/src/app/shared-policy/detail-module-recovery.test.ts
+      file: tests/e2e/pages/shared-policy/detail-module-recovery.test.ts
       name: detail.module failure recovers locally en-us 390
 - id: section.web-table-filters
   category: behavior
@@ -59,7 +59,7 @@ requirements:
     then:
     - The course-name text and neighboring non-monospace values share a vertical center within one pixel.
     test:
-      file: tests/e2e/src/app/sections/test.ts
+      file: tests/e2e/pages/sections/test.ts
       name: 中文目录在桌面宽度下不裁切或横向溢出
 - id: section.source-planning-metadata
   category: consistency
@@ -130,7 +130,7 @@ requirements:
     - Rendered list and detail text use course identity and Section code without displaying the opaque
       jwId.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: section.jwid-url-only
 - id: section.student-identity-teachers
   category: presentation
@@ -145,7 +145,7 @@ requirements:
     - Section codes use monospace in lists, search descriptions and Basic Info, stay out of search titles,
       and remain smaller than the detail heading.
     test:
-      file: tests/e2e/src/app/sections/student-identity.test.ts
+      file: tests/e2e/pages/sections/student-identity.test.ts
       name: section.student-identity-teachers
 - id: section.public-list-cache
   category: consistency
@@ -175,7 +175,7 @@ requirements:
     - The monospace Section code, localized semester and concise numeric metadata are directly reachable.
     - The Teacher reference displays the localized name and links to the exact Teacher.
     test:
-      file: tests/e2e/src/app/sections/mobile-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
       name: section.mobile-detail-actions
 - id: section.detail-canonical-url
   category: behavior
@@ -187,7 +187,7 @@ requirements:
     - The detail renders the course name.
     - The canonical URL identifies the introduction page and omits the query and legacy fragment.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: section.detail-canonical-url
 - id: section.public-teacher-reference
   category: privacy
@@ -314,7 +314,7 @@ requirements:
       Bearer is rejected.
     - No viewer projection is published in OpenAPI.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: section.private-section-projection
 - id: section.personal-deep-link-gate
   category: consistency
@@ -328,7 +328,7 @@ requirements:
     - Pending or failed personal state exposes no subscription dialog or write form and creates no subscription.
     - Only successful personal-state resolution enables the subscription confirmation.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: section.personal-deep-link-gate
 - id: section.source-future-clock-bound
   category: consistency
@@ -440,7 +440,7 @@ requirements:
     - Both actions remain enabled and receive pointer hits without an overlay or navigation obscuring them.
     - The calendar dialog opens and the subscription actions persist and remove the exact membership.
     test:
-      file: tests/e2e/src/app/sections/mobile-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
       name: section.mobile-sticky-actions Subscription
 - id: section.teacher-assignment-reference
   category: privacy
@@ -513,7 +513,7 @@ requirements:
     - The page displays a historical label and retains calendar access.
     - No new-subscription control or subscription dialog is offered.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/subscribe.test.ts
+      file: tests/e2e/pages/sections/[jwId]/subscribe.test.ts
       name: section.retired-detail-presentation
 - id: section.schedule-response-schema
   category: consistency
@@ -530,7 +530,7 @@ requirements:
       identity and participation facts.
     - Private teacher contact values never appear.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/schedule-schema.test.ts
+      file: tests/e2e/pages/sections/[jwId]/schedule-schema.test.ts
       name: section.schedule-response-schema
 - id: section.catalog-id-list-bound
   category: validation
@@ -548,7 +548,7 @@ requirements:
     then:
     - The exams section uses exam-specific copy while the class meeting remains present.
     test:
-      file: tests/e2e/src/app/shared-policy/empty-state-copy.test.ts
+      file: tests/e2e/pages/shared-policy/empty-state-copy.test.ts
       name: empty copy respects signed-in comments and exam scope zh-cn
 capabilities:
   section-list:

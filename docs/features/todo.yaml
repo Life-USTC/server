@@ -20,7 +20,7 @@ requirements:
     - The deadline field preserves 14:30 across date selection and clears completely.
     - Calendar dates and controls use the selected locale; cancelling creates no Todo.
     test:
-      file: tests/e2e/src/app/workspace/todos/date-time-picker.test.ts
+      file: tests/e2e/pages/workspace/todos/date-time-picker.test.ts
       name: todo.date-time-input zh-cn/1280
 - id: todo.web-table-filters
   category: presentation
@@ -96,7 +96,7 @@ requirements:
       unrelated records, and emits only the acting owner's calendar rebuild.
     - The other owner’s complete stored record remains unchanged after every transport.
     test:
-      file: tests/e2e/src/app/workspace/todos/ownership-contract.test.ts
+      file: tests/e2e/pages/workspace/todos/ownership-contract.test.ts
       name: consumer hides foreign rows at 390px
 - id: todo.web-list-state
   category: presentation
@@ -111,7 +111,7 @@ requirements:
     - Repeated selection does not fall back to another filter.
     - Explicitly clearing the filter removes the restriction and restores the populated list.
     test:
-      file: tests/e2e/src/app/workspace/todos/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
       name: todo.web-list-state 390
 - id: todo.web-due-order
   category: presentation
@@ -128,7 +128,7 @@ requirements:
     - Independently editing the oldest deadline moves the task to its new chronological position without
       a page reload while retaining completion state and all unrelated records.
     test:
-      file: tests/e2e/src/app/workspace/todos/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
       name: todo.web-due-order 390
 - id: todo.web-detail
   category: presentation
@@ -141,7 +141,7 @@ requirements:
     - Priority badge foreground, background and border colors match between the list/card and detail.
     - Raw priority enum values are not displayed in detail.
     test:
-      file: tests/e2e/src/app/workspace/todos/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
       name: todo.web-detail en-US/390
 - id: todo.purely-personal
   category: authorization
@@ -207,7 +207,7 @@ requirements:
     - The common-condition toolbar opens every completion filter, and each choice remains selectable; the mobile trigger and choices have at least 44px targets within the viewport.
     - No view-mode menu or list/card selector is shown, and the page does not overflow horizontally.
     test:
-      file: tests/e2e/src/app/workspace/todos/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
       name: todo.mobile-toolbar-priority 390
 - id: todo.rest-list-limit
   category: validation
@@ -499,7 +499,7 @@ requirements:
     then:
     - The visible buttons occur in the specified order.
     test:
-      file: tests/e2e/src/app/workspace/todos/test.ts
+      file: tests/e2e/pages/workspace/todos/test.ts
       name: todo.web-detail-actions
 - id: todo.web-create-target
   category: presentation
@@ -522,7 +522,7 @@ requirements:
     then:
     - Both CSS pixel dimensions meet the declared minimum.
     test:
-      file: tests/e2e/src/app/workspace/todos/test.ts
+      file: tests/e2e/pages/workspace/todos/test.ts
       name: todo.web-create-target
 - id: todo.web-completed-title
   category: presentation
@@ -543,7 +543,7 @@ requirements:
     then:
     - The rendered title has the declared computed text decoration.
     test:
-      file: tests/e2e/src/app/workspace/todos/test.ts
+      file: tests/e2e/pages/workspace/todos/test.ts
       name: todo.web-completed-title
 - id: todo.update-calendar-after-commit
   category: consistency
@@ -620,7 +620,7 @@ requirements:
     - Each case observes its own persisted result and calendar rebuild; completion additionally checks the native
       calendar export excludes completed and undated tasks while retaining the other dated incomplete task.
     test:
-      file: tests/e2e/src/app/workspace/todos/test.ts
+      file: tests/e2e/pages/workspace/todos/test.ts
       name: todo.web-local-delete
 - id: todo.completed-not-urgent
   category: presentation
