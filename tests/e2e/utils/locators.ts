@@ -36,10 +36,17 @@ export async function openShellNavigation(page: Page): Promise<Locator> {
   const navigation = page.locator(
     `nav[data-shell-navigation="${mobile ? "mobile" : "desktop"}"]`,
   );
-  if (mobile && !(await navigation.isVisible()))
-    await page
-      .locator('[data-shell-topbar] [data-slot="sidebar-trigger"]')
-      .click();
+  if (mobile) {
+    const trigger = page.locator(
+      '[data-shell-topbar] [data-slot="sidebar-trigger"]',
+    );
+    if ((await trigger.getAttribute("aria-expanded")) === "false") {
+      // The closing drawer can still be visible after its state changes.
+      await expect(navigation).toBeHidden();
+      await trigger.click();
+    }
+    await expect(trigger).toHaveAttribute("aria-expanded", "true");
+  }
   if (
     !mobile &&
     (await page
