@@ -45,20 +45,20 @@ $: tooltipBody = tooltipDetail || detail || title;
     >{badge}</Badge>
   {/if}
   <Item.Content class="w-full min-w-0 overflow-hidden gap-0.5">
-    <Item.Title class="block w-full min-w-0 max-w-full truncate">
+    <Item.Title class="block w-full min-w-0 max-w-full truncate text-foreground">
       {label}
     </Item.Title>
     {#if meta}
-      <Item.Description class="block w-full min-w-0 max-w-full truncate">
+      <Item.Description class="block w-full min-w-0 max-w-full truncate text-foreground">
         {meta}
       </Item.Description>
     {/if}
     {#if detail}
-      <Item.Description class="block w-full min-w-0 max-w-full truncate">
+      <Item.Description class="block w-full min-w-0 max-w-full truncate text-foreground">
         {detail}
       </Item.Description>
     {:else if title}
-      <Item.Description class="block w-full min-w-0 max-w-full truncate">
+      <Item.Description class="block w-full min-w-0 max-w-full truncate text-foreground">
         {title}
       </Item.Description>
     {/if}
@@ -96,7 +96,7 @@ $: tooltipBody = tooltipDetail || detail || title;
                   : tone === "neutral"
                     ? "border-border bg-background hover:border-primary/45 hover:bg-muted/50"
                     : "border-primary/25 bg-primary/10 hover:border-primary/45 hover:bg-primary/15",
-          done ? "grayscale opacity-60" : undefined,
+          done ? "grayscale [&_[data-slot=item-title]]:line-through" : undefined,
         )}
         size="xs"
         variant="outline"

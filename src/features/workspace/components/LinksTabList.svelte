@@ -17,7 +17,7 @@ import {
 import type {
   CatalogLinkGroupEntry,
   WorkspaceOverviewLinkItem,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import type { TableFilterField, TableFilterLabels } from "@/lib/table-filters";
 import CatalogLinkTableCell from "./CatalogLinkTableCell.svelte";
 

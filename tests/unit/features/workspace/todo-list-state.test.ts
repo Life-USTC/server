@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { sortTodosByDeadline } from "@/features/workspace/lib/todo-list-state";
+import { sortTodosByDeadline } from "@/features/workspace/lib/todos/state";
 
 describe("todo deadline ordering", () => {
   it("puts earliest deadlines first and undated tasks last without mutating input", () => {

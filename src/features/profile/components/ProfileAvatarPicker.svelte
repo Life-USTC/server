@@ -17,6 +17,9 @@ export let children: Snippet | undefined = undefined;
 export let previewImage: string;
 export let selectedImage: string | undefined;
 export let user: ProfileFormUser;
+$: hasAvatarChoices =
+  avatarOptions.length > 1 ||
+  avatarOptions.some((avatar) => avatar !== currentImage);
 </script>
 
 {#if selectedImage && selectedImage !== currentImage}
@@ -36,7 +39,7 @@ export let user: ProfileFormUser;
       </AvatarFallback>
     </Avatar>
 
-    {#if avatarOptions.length > 0}
+    {#if hasAvatarChoices}
       <ToggleGroup.Root
         aria-label={label}
         data-testid={selectorTestId}
@@ -60,7 +63,7 @@ export let user: ProfileFormUser;
           </ToggleGroup.Item>
         {/each}
       </ToggleGroup.Root>
-    {:else if emptyDescription}
+    {:else if avatarOptions.length === 0 && emptyDescription}
       <Field.Description>{emptyDescription}</Field.Description>
     {/if}
   </div>

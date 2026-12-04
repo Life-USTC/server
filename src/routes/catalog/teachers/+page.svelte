@@ -90,7 +90,7 @@ const activeFilters = $derived(
 </script>
 
 <CatalogListPage
-  title={teacherLabels.title} description={teacherLabels.subtitle}
+  title={teacherLabels.title}
   demo={data.demo} locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/teachers" filterTitle={teacherLabels.filterTitle}

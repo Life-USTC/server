@@ -26,7 +26,7 @@ requirements:
     - Two separate semester groups display their exact labels and counts.
     - Every subscribed offering appears only under its own semester.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/presentation-contract.test.ts
       name: subscribed-sections.grouped-by-semester
 - id: subscribed-sections.course-name-rows
   category: presentation
@@ -38,7 +38,7 @@ requirements:
     - Each title contains only the course name. Section codes remain available in filters and details. Semester tables share column widths and overflowing teacher lists reveal their full text.
     - Both widths fit the viewport without horizontal page overflow.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/presentation-contract.test.ts
       name: subscribed-sections.course-name-rows
 - id: subscribed-sections.sidebar-summary-only
   category: presentation
@@ -51,7 +51,7 @@ requirements:
     - Exactly one active Section Subscriptions link is visible in each sidebar.
     - No per-section links or section-code child navigation mirror the subscribed offerings.
     test:
-      file: tests/e2e/src/app/workspace/subscriptions/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/subscriptions/presentation-contract.test.ts
       name: subscribed-sections.sidebar-summary-only
 capabilities:
   subscribed-sections-tab:

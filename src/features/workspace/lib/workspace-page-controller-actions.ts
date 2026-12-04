@@ -1,9 +1,14 @@
 import { toast } from "@ui-sdk/svelte/toast";
 import { initialHomeworkTimestampDraft } from "@/features/homeworks/lib/homework-timestamp-defaults";
+import { createWorkspaceFormSubmitActions } from "@/features/workspace/lib/form-actions";
+import { createWorkspaceTodoActions } from "@/features/workspace/lib/todos/actions";
 import { createWorkspaceCalendarActions } from "@/features/workspace/lib/workspace-controller-calendar-actions";
 import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
 import { createWorkspaceDisplayActions } from "@/features/workspace/lib/workspace-controller-display-actions";
-import { createWorkspaceFormSubmitActions } from "@/features/workspace/lib/workspace-controller-form-actions";
+import { createWorkspaceHomeworkStateActions } from "@/features/workspace/lib/workspace-controller-homework-state-actions";
+import { createWorkspaceLinkStateActions } from "@/features/workspace/lib/workspace-controller-link-state-actions";
+import { mountWorkspaceController } from "@/features/workspace/lib/workspace-controller-mount";
+import { createWorkspaceSubscriptionActions } from "@/features/workspace/lib/workspace-controller-subscription-actions";
 import type {
   CalendarData,
   CatalogLinkItem,
@@ -12,12 +17,7 @@ import type {
   TodoItem,
   WorkspacePageData,
   WorkspaceRootCopy,
-} from "@/features/workspace/lib/workspace-controller-helpers";
-import { createWorkspaceHomeworkStateActions } from "@/features/workspace/lib/workspace-controller-homework-state-actions";
-import { createWorkspaceLinkStateActions } from "@/features/workspace/lib/workspace-controller-link-state-actions";
-import { mountWorkspaceController } from "@/features/workspace/lib/workspace-controller-mount";
-import { createWorkspaceSubscriptionActions } from "@/features/workspace/lib/workspace-controller-subscription-actions";
-import { createWorkspaceTodoActions } from "@/features/workspace/lib/workspace-controller-todo-actions";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { goto, invalidateAll } from "$app/navigation";
 
@@ -71,10 +71,8 @@ export function createWorkspacePageControllerActions(input: {
   }
 
   const todo = createWorkspaceTodoActions({
-    getEditingTodo: () => state.editingTodo,
-    getSelectedTodo: () => state.selectedTodo,
+    state,
     getTodoItems: input.getTodoSourceItems,
-    getTodoSavingById: () => state.todoSavingById,
     getTodosCopy,
     onSuccess: (action) => {
       const todosCopy = getTodosCopy();
@@ -86,11 +84,7 @@ export function createWorkspacePageControllerActions(input: {
             : todosCopy.uncompleteSuccess,
       );
     },
-    setEditingTodo: set("editingTodo"),
-    setSelectedTodo: set("selectedTodo"),
-    setTodoActionError: set("todoActionError"),
     setTodoItems: input.setTodoSourceItems,
-    setTodoSavingById: set("todoSavingById"),
   });
 
   const display = createWorkspaceDisplayActions({
@@ -101,6 +95,7 @@ export function createWorkspacePageControllerActions(input: {
   });
 
   const form = createWorkspaceFormSubmitActions({
+    state,
     getHomeworksCopy,
     getTodosCopy,
     onSuccess: (action) => {
@@ -115,14 +110,6 @@ export function createWorkspacePageControllerActions(input: {
         ),
       );
     },
-    setCreateHomeworkError: set("createHomeworkError"),
-    setCreateTodoError: set("createTodoError"),
-    setCreatingHomework: set("isCreatingHomework"),
-    setCreatingTodo: set("isCreatingTodo"),
-    setEditTodoError: set("editTodoError"),
-    setEditingTodo: set("editingTodo") as (value: null) => void,
-    setShowCreateTodo: set("showCreateTodo"),
-    setUpdatingTodo: set("isUpdatingTodo"),
   });
 
   const subscription = createWorkspaceSubscriptionActions({

@@ -219,19 +219,29 @@ async function save(next: boolean) {
 }
 </script>
 
-{#if readOnly}<div class="grid gap-1 text-sm" data-testid="demo-young-subscription-facts"><p>{readOnlyLabel}</p><Field.Field orientation="horizontal"><Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled /><Field.FieldLabel for={`${prefix}-fixed-fact`}>{kind === "events" ? copy.subscribed : copy.followed}</Field.FieldLabel></Field.Field>{#if readOnlyReason}<p>{readOnlyReason}</p>{/if}</div>{/if}
-{#if compact}
+{#if readOnly}
+  <div class="grid gap-2 text-sm" data-testid="demo-young-subscription-facts">
+    <p class="text-muted-foreground">{readOnlyLabel}</p>
+    <Field.Field orientation="horizontal">
+      <Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled />
+      <Field.FieldLabel for={`${prefix}-fixed-fact`}>{kind === "events" ? copy.subscribed : copy.followed}</Field.FieldLabel>
+    </Field.Field>
+    {#if kind === "events" && subscribed}<p>{copy.reminderSummary.replace("{value}", reminderSummary)}</p>{/if}
+    {#if readOnlyReason}<p class="text-muted-foreground">{readOnlyReason}</p>{/if}
+    {#if !compact}<Button class="justify-self-start" href={`/workspace/subscriptions/activities?view=${kind}`} variant="link">{copy.manage}</Button>{/if}
+  </div>
+{:else if compact}
   {#if failed}
     <span class="sr-only" role="alert">{copy.failed}</span>
-    <Button size="sm" variant="outline" onclick={retry}>{copy.retry}</Button>
+    <Button variant="outline" onclick={retry}>{copy.retry}</Button>
   {:else}
     <Button
-      class="shrink-0"
+      class="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       disabled={readOnly || !loaded || busy}
       variant="outline"
       onclick={() => save(!subscribed)}
     >
-      {subscribed && loaded ? copy.unsubscribe : copy.subscribe}
+      {!loaded ? copy.loading : kind === "organizers" ? (subscribed ? copy.unfollow : copy.follow) : (subscribed ? copy.unsubscribe : copy.subscribe)}
     </Button>
   {/if}
 {:else}
@@ -246,9 +256,7 @@ async function save(next: boolean) {
           variant="outline"
           onclick={() => save(!subscribed)}
         >
-          {readOnly
-            ? kind === "events" ? subscribed ? copy.unsubscribe : copy.subscribe : subscribed ? copy.unfollow : copy.follow
-            : !loaded
+          {!loaded
             ? copy.loading
             : !signedIn
               ? copy.signin
@@ -258,9 +266,9 @@ async function save(next: boolean) {
         </Button>
       {/if}
     {#if subscribed && loaded && !failed}<Badge variant="secondary">{kind === "events" ? copy.subscribed : copy.followed}</Badge>{/if}
-    {#if readOnly}<Button href={`/workspace/subscriptions/activities?view=${kind}`} variant="link">{copy.manage}</Button>{:else if !initialState}<Button href="/workspace/subscriptions/activities" variant="link">{copy.manage}</Button>{/if}
+    {#if !initialState}<Button href="/workspace/subscriptions/activities" variant="link">{copy.manage}</Button>{/if}
     </div>
-  {#if !initialState && !readOnly}<p class="text-muted-foreground text-sm">{kind === "events" ? copy.hint : copy.followHint}</p>{/if}
+  {#if !initialState}<p class="text-muted-foreground text-sm">{kind === "events" ? copy.hint : copy.followHint}</p>{/if}
     {#if kind === "events" && subscribed && loaded && !failed}
       <div class="text-muted-foreground text-sm">{copy.reminderSummary.replace("{value}", reminderSummary)}</div>
       <Collapsible class="group/reminders">

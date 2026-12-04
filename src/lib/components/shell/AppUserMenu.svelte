@@ -5,6 +5,7 @@ import SettingsIcon from "@lucide/svelte/icons/settings";
 import UserRoundIcon from "@lucide/svelte/icons/user-round";
 import WrenchIcon from "@lucide/svelte/icons/wrench";
 import { Avatar, AvatarFallback, AvatarImage } from "@ui-sdk/svelte/avatar";
+import { DEMO_EXIT_PATH } from "#lib/auth/demo-request-signal.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import type {
   LayoutCopy,
@@ -22,24 +23,26 @@ export let user: LayoutUserSummary;
 export let userMenuOpen: boolean;
 
 export let demo: DemoView | null = null;
+let exitDemoForm: HTMLFormElement;
 let signOutForm: HTMLFormElement;
 </script>
 
 {#if user || demo}
   <div id={demo ? "demo-navigation-menu" : "app-user-menu"}>
+    {#if demo}<form method="POST" action={DEMO_EXIT_PATH} bind:this={exitDemoForm}></form>{/if}
     {#if user}<form method="POST" action="/account/sign-out" bind:this={signOutForm}></form>{/if}
     <DropdownMenu.Root open={userMenuOpen} onOpenChange={setUserMenuOpen}>
       <DropdownMenu.ButtonTrigger
         variant="ghost"
         size="icon"
-        class="size-11 shrink-0 rounded-full"
+        class={demo ? "h-11 w-auto rounded-lg px-2 text-xs font-medium" : "size-11 shrink-0 rounded-full"}
         aria-label={demo?.displayName ?? copy.shell.profileMenu}
         title={user?.name ?? demo?.displayName ?? copy.shell.profileMenu}
       >
-        <Avatar class="size-8 rounded-full">
+        {#if demo}{demo.displayName}{:else}<Avatar class="size-8 rounded-full">
           {#if user?.image}<AvatarImage src={user.image} alt="" />{/if}
-          <AvatarFallback>{demo ? "D" : avatarFallback}</AvatarFallback>
-        </Avatar>
+          <AvatarFallback>{avatarFallback}</AvatarFallback>
+        </Avatar>{/if}
       </DropdownMenu.ButtonTrigger>
       <DropdownMenu.Content
         align="end"
@@ -55,6 +58,11 @@ let signOutForm: HTMLFormElement;
                 >@{user.username}</span
               >{/if}</DropdownMenu.Label
           >
+          {#if demo}
+            <DropdownMenu.Item onSelect={() => exitDemoForm.requestSubmit()}>
+              <LogOutIcon />{demo.exitLabel}
+            </DropdownMenu.Item>
+          {/if}
           {#if user}
             <DropdownMenu.Item onSelect={closeMenus}>
               {#snippet render({ props })}

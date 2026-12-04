@@ -5,7 +5,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import CalendarSubscriptionDialog from "@/features/calendar/components/CalendarSubscriptionDialog.svelte";
-import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-helpers";
+import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-types";
 import { buildReauthenticationPageUrl } from "@/lib/auth/auth-routing";
 import { writeClipboardText } from "@/lib/browser/clipboard";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";

@@ -1,10 +1,7 @@
 import type { AppLocale } from "@/i18n/config";
 import { examMetadataLabels, flattenExamRows } from "./exams";
 import { nameSecondary } from "./localized-names";
-import type {
-  ExamRow,
-  SubscriptionsData,
-} from "./workspace-controller-helpers";
+import type { ExamRow, SubscriptionsData } from "./workspace-controller-types";
 
 export function workspaceExamMetadataLabels(
   exam: ExamRow,

@@ -144,7 +144,7 @@ describe("home and signed workspace route boundary", () => {
     expect(loadSignedWorkspacePageMock).not.toHaveBeenCalled();
     expect(loadHomePageMock).toHaveBeenCalledTimes(2);
     // The loader is handed the request context and nothing viewer-shaped on
-    // top of it; `tests/e2e/src/app/cache-policy/shell-projection.test.ts`
+    // top of it; `tests/e2e/pages/cache-policy/shell-projection.test.ts`
     // proves the rendered HTML is identical for both visitors.
     for (const [args] of loadHomePageMock.mock.calls) {
       expect(Object.keys(args).toSorted()).toEqual([
