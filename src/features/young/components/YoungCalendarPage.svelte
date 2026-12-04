@@ -143,6 +143,7 @@ const calendarLabels = $derived({
   day: youngCopy.day,
   month: youngCopy.month,
   moreEvents: youngCopy.moreEvents,
+  sourceMissing: youngCopy.sourceMissing,
   next:
     view === "day"
       ? copy.workspace.calendarDay.next
@@ -155,7 +156,6 @@ const calendarLabels = $derived({
       : view === "week"
         ? copy.workspace.calendarWeek.prev
         : copy.sectionDetail.previousMonth,
-  sourceMissing: youngCopy.sourceMissing,
   today: youngCopy.today,
   week: youngCopy.week,
   calendarEmpty: youngCopy.calendarEmpty,
@@ -171,7 +171,6 @@ const calendarLabels = $derived({
 {/snippet}
 
 <CollectionPage
-  description={youngCopy.calendarDescription}
   footer={calendarFooter}
   title={youngCopy.calendarTitle}
 >

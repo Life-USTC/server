@@ -16,7 +16,7 @@ import type {
   WorkspaceTodoItem,
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
-import type { TodoDisplay } from "../lib/todos-tab-display";
+import type { TodoDisplay } from "../lib/todos/tab-display";
 
 type TodoCompletionToggle = (todo: WorkspaceTodoItem) => void | Promise<void>;
 

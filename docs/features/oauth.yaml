@@ -38,7 +38,7 @@ requirements:
     - The application name, client host, redirect host, readable permission controls, approve/deny actions,
       and loopback warning are visible without overflow or browser errors.
     test:
-      file: tests/e2e/src/app/oauth/authorize/test.ts
+      file: tests/e2e/pages/oauth/authorize/test.ts
       name: oauth.auth-page-clarity
 - id: oauth.user-consent-framing
   category: presentation
@@ -53,7 +53,7 @@ requirements:
       grant, and returns only the selected token scopes.
     - Approval and rejection controls are disabled while the consent request is pending.
     test:
-      file: tests/e2e/src/app/oauth/authorize/test.ts
+      file: tests/e2e/pages/oauth/authorize/test.ts
       name: oauth.user-consent-framing
 - id: oauth.signed-consent-integrity
   category: authorization
@@ -193,7 +193,7 @@ requirements:
     - Public clients receive no secret; confidential secrets are shown once and require acknowledgment
       before dismissing.
     test:
-      file: tests/e2e/src/app/admin/oauth/test.ts
+      file: tests/e2e/pages/admin/oauth/test.ts
       name: oauth.client-authentication-inventory
 - id: oauth.rotated-refresh-replay
   category: authorization
@@ -226,7 +226,7 @@ requirements:
     - Only authorization_code, refresh_token, and the custom device_code grant are advertised; the device
       endpoint points to the local authorization server.
     test:
-      file: tests/e2e/src/app/oauth/discovery.test.ts
+      file: tests/e2e/pages/oauth/discovery.test.ts
       name: oauth.user-delegated-grants-only
 - id: oauth.client-validation-from-provider
   category: consistency
@@ -408,7 +408,7 @@ requirements:
     - The canonical metadata responses identify the configured issuer or exact MCP/GraphQL resource.
     - MCP HEAD is bodyless and extra root/MCP-relative aliases return 404.
     test:
-      file: tests/e2e/src/app/oauth/discovery.test.ts
+      file: tests/e2e/pages/oauth/discovery.test.ts
       name: oauth.canonical-discovery-paths
   rationale: 'The issuer is /api/auth: RFC 8414 inserts well-known before its path, while OIDC Discovery
     appends openid-configuration to it; both supported issuer-derived forms remain. RFC 9728 inserts well-known
@@ -430,7 +430,7 @@ requirements:
       write scopes are absent.
     - DPoP metadata is absent.
     test:
-      file: tests/e2e/src/app/oauth/discovery.test.ts
+      file: tests/e2e/pages/oauth/discovery.test.ts
       name: oauth.protected-resource-scope-advertisement
 - id: oauth.discovery-cors
   category: behavior
@@ -445,7 +445,7 @@ requirements:
     - Metadata GET succeeds and OPTIONS returns 204; both provide wildcard origin and consistent discovery
       methods/headers.
     test:
-      file: tests/e2e/src/app/oauth/discovery.test.ts
+      file: tests/e2e/pages/oauth/discovery.test.ts
       name: oauth.discovery-cors
 - id: oauth.transport-cors
   category: behavior
@@ -526,7 +526,7 @@ requirements:
     - Session-based REST and GraphQL reads, MCP initialization, and the other user's session-based reads
       create no additional OAuth usage or transfer activity to another user or grant.
     test:
-      file: tests/e2e/src/app/workspace/calendar/transport-completeness.test.ts
+      file: tests/e2e/pages/workspace/calendar/transport-completeness.test.ts
       name: interface-hierarchy.representative-cross-surface-contract-6
 - id: oauth.authorization-management.recent-auth-for-consent
   category: authorization

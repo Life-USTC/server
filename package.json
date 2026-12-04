@@ -37,13 +37,14 @@
     "e2e:test": "playwright test",
     "rest:test": "playwright test --config playwright.api.config.ts",
     "hooks:install": "git config core.hooksPath .githooks",
-    "check": "bun run app:prepare && bunx biome check && bun run specs:check && bunx svelte-check --tsconfig ./tsconfig.json && bunx tsc --noEmit -p tsconfig.typecheck.json && bunx tsc --noEmit -p tsconfig.typecheck.tests.json && bunx vitest run && bun run openapi:check",
+    "check": "bun run app:prepare && bunx biome check && bun run specs:check && bunx svelte-check --tsconfig ./tsconfig.json && bunx tsc --noEmit -p tsconfig.typecheck.json && bunx tsc --noEmit -p tsconfig.typecheck.tests.json && bunx vitest run && bun run test:components && bun run openapi:check",
     "openapi:generate": "bun run scripts/openapi/generate.ts",
     "openapi:check": "bun run scripts/openapi/generate.ts --check",
     "release": "semantic-release",
     "specs:check": "bun run scripts/specifications/cli.ts check",
     "specs:list": "bun run scripts/specifications/cli.ts list",
-    "specs:show": "bun run scripts/specifications/cli.ts show"
+    "specs:show": "bun run scripts/specifications/cli.ts show",
+    "test:components": "svelte-check --tsconfig ./tests/components/tsconfig.json && vitest run --config vitest.components.config.ts"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",
@@ -111,6 +112,7 @@
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.5.1",
     "@types/pg": "8.23.1",
+    "@vitest/browser-playwright": "5.1.1",
     "@vitest/coverage-v8": "5.1.1",
     "ajv": "^8.20.0",
     "devalue": "6.0.3",
@@ -124,6 +126,7 @@
     "typescript": "^6.0.3",
     "vite": "8.3.5",
     "vitest": "5.1.1",
+    "vitest-browser-svelte": "^3.1.0",
     "wrangler": "4.151.1",
     "yaml": "2.9.1",
     "zod-openapi": "^6.0.2"

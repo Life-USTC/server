@@ -167,7 +167,7 @@ function removeFilter(event: MouseEvent, href: string) {
   <EndlessScroll state={endless} labels={copy.endlessScroll} />
 {/snippet}
 
-<CollectionPage description={copy.pageDescription} footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
+<CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
   {#snippet toolbar()}
     <div class="grid min-w-0 gap-3">
       <form id="publication-filters" method="get" action="/news" onsubmit={apply}>
@@ -209,7 +209,6 @@ function removeFilter(event: MouseEvent, href: string) {
           <ActiveFilters items={activeFilters.map(filter=>({...filter,removeLabel:copy.removeFilter.replace("{filter}",()=>filter.label)}))} ariaLabel={copy.activeFilters} clearLabel={copy.clearFilters} disabled={!ready} onremove={removeFilter} />
         </div>
       {/if}
-      <p class="text-sm text-muted-foreground">{data.filters.fold ? copy.foldedNewestFirst : copy.newestFirst}</p>
     </div>
   {/snippet}
 

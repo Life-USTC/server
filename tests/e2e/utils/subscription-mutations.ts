@@ -1,11 +1,8 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { type APIRequestContext, expect, type Page } from "@playwright/test";
-import type {
-  CalendarProtocol,
-  CalendarProtocolChecks,
-} from "./calendar-protocol-lifecycle";
 import { type OAuthOwner, parseTextContent } from "./mcp-helpers";
 import type { PrivateCalendar } from "./private-calendar-fixture";
+import type { Protocol, ProtocolChecks } from "./protocol-lifecycle";
 import {
   authorizeSubscription,
   expectMcpToolCalls,
@@ -137,13 +134,13 @@ export async function runSubscriptionScenario(
     page,
     oauthOwner: owner,
     createCalendar,
-    calendarProtocolRun,
+    protocolRun,
   }: {
     page: Page;
     oauthOwner: OAuthOwner;
     createCalendar: () => Promise<PrivateCalendar>;
-    calendarProtocolRun: (
-      work: (io: CalendarProtocol) => Promise<CalendarProtocolChecks>,
+    protocolRun: (
+      work: (io: Protocol) => Promise<ProtocolChecks>,
     ) => Promise<void>;
   },
   {
@@ -164,7 +161,7 @@ export async function runSubscriptionScenario(
     fixture: SubscriptionMutationFixture,
   ) => Promise<SubscriptionRelation[]>,
 ) {
-  await calendarProtocolRun(async ({ request, mcp, observeCalendar }) => {
+  await protocolRun(async ({ request, mcp, observeCalendar }) => {
     const fixture = await createSubscriptionMutationFixture(
       owner,
       createCalendar,

@@ -269,7 +269,7 @@ function matchesPage(route: string, concrete: string) {
 
 test("interface-hierarchy.transport-specific-exceptions-3", async () => {
   const { PAGE_INVENTORY } = await import(
-    "../../e2e/src/app/_shared/page-inventory"
+    "../../e2e/pages/_shared/page-inventory"
   );
   const { readFeatureSpecifications } = await import(
     "../../../scripts/specifications/repository"
@@ -358,7 +358,7 @@ test("interface-hierarchy.transport-specific-exceptions-3", async () => {
 
 test("interface-hierarchy.transport-specific-exceptions-4", async () => {
   const { PAGE_INVENTORY } = await import(
-    "../../e2e/src/app/_shared/page-inventory"
+    "../../e2e/pages/_shared/page-inventory"
   );
   const { workspaceNavTabIds, workspaceTabHref } = await import(
     "@/features/workspace/lib/workspace-nav"
@@ -419,7 +419,7 @@ test("interface-hierarchy.locale-caching-and-seo-1", async () => {
   const { APP_LOCALES } = await import("@/i18n/config");
   const { buildSocialMetadata } = await import("@/lib/social-metadata");
   const { PAGE_INVENTORY } = await import(
-    "../../e2e/src/app/_shared/page-inventory"
+    "../../e2e/pages/_shared/page-inventory"
   );
   for (const route of await pageRoutes()) {
     expect(route).not.toMatch(/^\/(en(?:-us)?|zh(?:-cn)?)(?:\/|$)/i);

@@ -14,7 +14,7 @@ import type {
   SignedWorkspaceData,
   TodoItem,
   WorkspacePageData,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 
 import { filterTodoTable } from "@/features/workspace/lib/workspace-task-table-filters";
 
