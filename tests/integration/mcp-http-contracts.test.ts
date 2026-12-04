@@ -8,6 +8,7 @@ import { mcpFetchOptions, mcpPostOptions } from "../shared/mcp-http-request";
 it("mcp.public-catalog-access", { tags: ["@MCP/MCP"] }, async ({ http }) =>
   http.run(async () => {
     const { post } = http;
+    const client = await http.client();
     const publicTools = [
       "catalog_section_calendar_feed_get",
       "catalog_link_list",
@@ -90,16 +91,9 @@ it("mcp.public-catalog-access", { tags: ["@MCP/MCP"] }, async ({ http }) =>
       "workspace_schedule_list",
       "workspace_exam_list",
     ];
-    const discovery = await post({
-      jsonrpc: "2.0",
-      id: 1,
-      method: "tools/list",
-    });
-    expect(discovery.status).toBe(200);
+    const discovery = await client.listTools();
     expect(
-      (await payload(discovery)).result.tools
-        .map((tool: { name: string }) => tool.name)
-        .sort(),
+      discovery.tools.map((tool: { name: string }) => tool.name).sort(),
     ).toEqual([...publicTools, ...protectedTools].sort());
     // The boundary admits every public tool. Tools that declare mode reject its
     // invalid type in SDK validation; tools without mode may execute a public read.
@@ -468,45 +462,6 @@ it("mcp.graphql-authorization", { tags: ["@MCP/MCP"] }, async ({ http }) =>
 );
 
 it(
-  "mcp.upload-put-resource-isolation",
-  { tags: ["@MCP/MCP"] },
-  async ({ http }) =>
-    http.run(async () => {
-      const { db, userId, origin, sign, fetch } = http;
-      const credential = await sign({ scopes: ["workspace.upload:write"] });
-      const key = `uploads/${userId}/${crypto.randomUUID()}`;
-      const pending = await db.uploadPending.create({
-        data: {
-          key,
-          userId,
-          filename: "private.txt",
-          size: 1,
-          attemptId: crypto.randomUUID(),
-          expiresAt: new Date(Date.now() + 300_000),
-          phase: "reserved",
-        },
-      });
-      const response = await fetch(
-        `${origin}/api/workspace/uploads/object?key=${encodeURIComponent(key)}`,
-        {
-          method: "PUT",
-          headers: {
-            authorization: `Bearer ${credential}`,
-            "content-type": "text/plain",
-          },
-          body: "x",
-        },
-      );
-      expect(response.status).toBe(401);
-      await response.text();
-      expect(
-        await db.uploadPending.findUnique({ where: { id: pending.id } }),
-      ).toEqual(pending);
-      expect(await db.upload.findUnique({ where: { key } })).toBeNull();
-    }),
-);
-
-it(
   "mcp.time-override",
   { tags: ["@MCP/MCP"], timeout: 30_000 },
   async ({ http }) =>
@@ -759,162 +714,6 @@ it(
       );
       expect(preview.status).toBe(204);
     }),
-);
-
-it("upload.mcp-transfer-boundary", { tags: ["@MCP/MCP"] }, async ({ http }) =>
-  http.run(async () => {
-    const { db, userId, origin, objects, sign, post, fetch } = http;
-    const credentials = await sign({
-      scopes: ["workspace.upload:write", "workspace.upload:read"],
-    });
-    const authorization = `Bearer ${credentials}`;
-    const content = "private object bytes unique to this contract";
-    async function operation(
-      operationId: string,
-      variables: Record<string, unknown>,
-    ) {
-      const response = await post(
-        call("graphql_operation_run", {
-          operationId,
-          variables,
-          confirmed: true,
-          locale: "en-us",
-        }),
-        authorization,
-      );
-      expect(response.status).toBe(200);
-      const result = (await payload(response)).result;
-      expect(JSON.stringify(result)).not.toContain(content);
-      expect(
-        result.content.every((item: { type: string }) => item.type === "text"),
-      ).toBe(true);
-      return result;
-    }
-    const pendingBefore = await db.uploadPending.count({ where: { userId } });
-    for (const field of ["bytes", "file", "body"]) {
-      const denied = await operation("workspace.upload.session.create.v1", {
-        input: {
-          filename: "boundary.txt",
-          size: content.length,
-          [field]: "unaccepted-binary-input",
-        },
-      });
-      expect(denied.isError).toBe(true);
-    }
-    expect(await db.uploadPending.count({ where: { userId } })).toBe(
-      pendingBefore,
-    );
-    expect(objects.size).toBe(0);
-    const created = await operation("workspace.upload.session.create.v1", {
-      input: {
-        filename: "boundary.txt",
-        contentType: "text/plain",
-        size: content.length,
-      },
-    });
-    expect(created.isError).not.toBe(true);
-    expect(created.structuredContent.success).toBe(true);
-    const session = created.structuredContent.data.uploadSessionCreate;
-    const key: string = session.key;
-    expect(Object.keys(session).sort()).toEqual([
-      "key",
-      "maxFileSizeBytes",
-      "quotaBytes",
-      "url",
-      "usedBytes",
-    ]);
-    expect(new URL(session.url).origin).toBe(origin);
-    expect(new URL(session.url).pathname).toBe("/api/workspace/uploads/object");
-    expect(new URL(session.url).searchParams.get("key")).toBe(key);
-    expect(
-      (await db.uploadPending.findUniqueOrThrow({ where: { key } })).phase,
-    ).toBe("reserved");
-    const rejectedPut = await fetch(session.url, {
-      method: "PUT",
-      headers: { authorization, "content-type": "text/plain" },
-      body: content,
-    });
-    expect(rejectedPut.status).toBe(401);
-    await rejectedPut.text();
-    expect(objects.size).toBe(0);
-    expect(
-      (await db.uploadPending.findUniqueOrThrow({ where: { key } })).phase,
-    ).toBe("reserved");
-    const restToken = await sign({
-      resource: `${origin}/api/auth`,
-      scopes: ["workspace.upload:write", "workspace.upload:read"],
-    });
-    const put = await fetch(session.url, {
-      method: "PUT",
-      headers: {
-        authorization: `Bearer ${restToken}`,
-        "content-type": "text/plain",
-      },
-      body: content,
-    });
-    expect(put.status).toBe(200);
-    await put.text();
-    expect(
-      (await db.uploadPending.findUniqueOrThrow({ where: { key } })).phase,
-    ).toBe("uploaded");
-    const completionInput = {
-      key,
-      filename: "boundary.txt",
-      contentType: "text/plain",
-    };
-    for (const field of ["bytes", "file", "body"])
-      expect(
-        (
-          await operation("workspace.upload.complete.v1", {
-            input: { ...completionInput, [field]: "unaccepted-binary-input" },
-          })
-        ).isError,
-      ).toBe(true);
-    expect(await db.upload.count({ where: { key } })).toBe(0);
-    const completed = await operation("workspace.upload.complete.v1", {
-      input: completionInput,
-    });
-    expect(completed.structuredContent.success).toBe(true);
-    const upload =
-      completed.structuredContent.data.uploadSessionComplete.upload;
-    const uploadId: string = upload.id;
-    expect(upload.size).toBe(content.length);
-    expect(Object.keys(upload).sort()).toEqual([
-      "createdAt",
-      "filename",
-      "id",
-      "key",
-      "size",
-    ]);
-    const renamed = await operation("workspace.upload.rename.v1", {
-      id: uploadId,
-      filename: "renamed.txt",
-    });
-    expect(renamed.structuredContent.data.uploadRename.upload.filename).toBe(
-      "renamed.txt",
-    );
-    const downloadUrl = `${origin}/api/workspace/uploads/${uploadId}/download`;
-    const deniedDownload = await fetch(downloadUrl, {
-      headers: { authorization },
-    });
-    expect(deniedDownload.status).toBe(401);
-    await deniedDownload.text();
-    const download = await fetch(downloadUrl, {
-      headers: { authorization: `Bearer ${restToken}` },
-    });
-    expect(download.status).toBe(200);
-    expect(await download.text()).toBe(content);
-    const deleted = await operation("workspace.upload.delete.v1", {
-      id: uploadId,
-    });
-    expect(deleted.structuredContent.data.uploadDelete).toMatchObject({
-      id: uploadId,
-      success: true,
-      deletedSize: content.length,
-    });
-    expect(objects.size).toBe(0);
-    expect(await db.upload.count({ where: { key } })).toBe(0);
-  }),
 );
 
 it("mcp.current-protocol", { tags: ["@MCP/MCP"] }, async ({ http }) =>

@@ -7,15 +7,6 @@ import {
 import { observedApiRoute } from "@/lib/log/api-observability";
 /**
  * Set personal events subscription state. This does not register attendance.
- * @body youngEventSubscriptionRequestSchema
- * @pathParams youngEventYoungIdPathParamsSchema
- * @response youngEventSubscriptionStateSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 503:openApiErrorSchema
- * @oauthScope workspace.young-subscription:write
  */
 export const PUT: RequestHandler = ({ request, params }) =>
   observedApiRoute(() =>
@@ -23,10 +14,6 @@ export const PUT: RequestHandler = ({ request, params }) =>
   )(request);
 /**
  * Read personal activity subscription state.
- * @pathParams youngEventYoungIdPathParamsSchema
- * @response youngEventSubscriptionStateSchema
- * @response 401:openApiErrorSchema
- * @oauthScope workspace.young-subscription:read
  */
 export const GET: RequestHandler = ({ request, params, locals }) =>
   locals.demo

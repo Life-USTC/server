@@ -30,12 +30,14 @@ jobs:
 
       - name: Fetch base branch
         shell: bash
-        run: >-
-          git fetch --no-tags --depth=1 origin
-          "+refs/heads/${{ github.base_ref }}:refs/remotes/origin/${{ github.base_ref }}"
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git show "$BASE_SHA:docs/graphql/schema.graphql" > "$RUNNER_TEMP/graphql-base.graphql"
 
       - name: Check GraphQL snapshot and base compatibility
         env:
-          GRAPHQL_SCHEMA_BASE_REF: "origin/${{ github.base_ref }}"
+          GRAPHQL_SCHEMA_BASE_PATH: ${{ runner.temp }}/graphql-base.graphql
           GRAPHQL_SCHEMA_SKIP_BASE_COMPATIBILITY: ${{ contains(github.event.pull_request.labels.*.name, 'graphql-breaking-approved') }}
         run: bunx vitest run tests/unit/lib/graphql/graphql-schema-snapshot.test.ts

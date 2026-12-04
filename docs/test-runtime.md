@@ -7,8 +7,9 @@ input to an observable result or persisted side effect; page visits alone are
 route smoke coverage, not business coverage. Do not retain one-off migration
 replays or diagnostic event instrumentation as permanent suites. Retain a
 regression only while its current invariant has a distinct failure mode that is
-not covered more cheaply at another boundary. Source-structure guards are for
-lasting architectural rules, not mirrors of the current implementation.
+not covered more cheaply at another boundary. Use native lint and type checks
+for source constraints. Tests assert application behavior, not source text,
+documentation inventories, registry parity or checker output.
 
 | Boundary                          | Entry point                                                                    | What it exercises                                                        |
 | --------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -50,24 +51,36 @@ observes persisted effects while application calls use restricted app/auth/maint
 connections. Worker cases, including anonymous reads, also own their process,
 origin and storage: a read can populate caches or enqueue background work.
 `createActor` / `createSession` bypass sign-in; use the real sign-in flow when testing it.
+Wrangler loads the prebuilt Worker and owns readiness, updates and disposal.
+Undici `MockAgent` supplies scoped network fixtures.
+HTTP routing belongs to SvelteKit; tests do not discover or dispatch route files.
 Self-contained platform checks can own a separate Wrangler harness without a DB;
 [request-ID checks](../tests/e2e/pages/infrastructure/worker-request-id-platform.test.ts)
 are one example.
 
 ## Runner configuration and retries
 
-[Test tags](../tests/ci/test-tags.ts) identify the operation under test and drive
-[CI grouping](../tests/ci/test-matrix.ts). Runner settings live in the
-[integration config](../vitest.integration.config.ts),
+Runner settings live in the [integration config](../vitest.integration.config.ts),
 [Worker HTTP config](../playwright.api.config.ts), and
-[browser config](../playwright.config.ts); CI overrides live in the
-[workflow](../.github/workflows/ci.yml).
+[browser config](../playwright.config.ts).
+
+The [CI workflow](../.github/workflows/ci.yml) uses native sharding and worker
+selectors. Integration tests exercise Node services and database contracts; HTTP
+tests exercise the compiled Worker without a browser; browser tests exercise its
+UI. Each case retains its own database and Worker resources.
+
+Database-permission tests run serially because role grants are PostgreSQL cluster
+state. Their opt-in flags select this separate suite; database-role validation
+remains mandatory for every database suite.
+
+Two capacity settings need special care: PostgreSQL's lock table must accommodate
+concurrent schema setup, and `GOMAXPROCS` bounds nested esbuild parallelism on large
+runner nodes. See the workflow for current values. Runner capacity and checkout
+volumes belong to infra; application dependency caches use GitHub Actions.
 
 Per-request `maxRetries: 1` is reserved for observations without side effects
 when a connection resets; the call site records why retrying is safe. A GET alone
 does not establish safety: catalog-link resolution records visits.
-[Retry regressions](../tests/integration/playwright-request-retry.test.ts)
-verify transport behavior, not call-site selection.
 
 ## Browser coverage
 
@@ -99,24 +112,18 @@ cookies, WebAuthn or OAuth origins. HTTPS and other hosts retain their original
 endpoint. Each phase still consumes its responses and disposes its context, even
 when observation fails.
 
-### Owned browser transport
-
-The isolated Worker fixture gives each case a loopback SOCKS5 proxy via
-Playwright's public context `proxy` option. Only the exact owned `localhost`
-hostname and port select IPv4; other authorities retain normal address selection.
-`@pondwader/socks5-server` handles the protocol through its documented connection
-handler and custom-Duplex entry point. The fixture owns both raw socket endpoints,
-without HTTP parsing, URL rewriting, cookie copying or process-global agents.
-HTTP, HTTPS and redirects retain the original browser-managed cookie jar.
-
+Node prefers IPv4 for API requests; Chromium resolves localhost to IPv4 through
+its native launch configuration.
+Playwright owns URLs, cookies, redirects and external resource connections.
 `withSettledPageWrites` retains native `route.fetch({ maxRedirects: 0 })`, zero
-retries, observation before fulfillment and its write drain. The original browser
-context and its associated requests close before the proxy, then the
-Worker/database owner. Proxy disposal joins listener startup
-and **both source and target socket close events**; late handshakes cannot allocate
-a target after teardown. Native cases cover HTTP/non-owned HTTPS, cookie boundaries,
-redirects, resets, cancellation and partial startup. HTTPS controls generate a
-disposable certificate with OpenSSL and verify default certificate rejection.
+retries and its write drain; the browser closes before the Worker/database owner.
+
+CI runs `bun test ./tests/bun` once in the first Integration shard. The static
+import image job also imports a demo snapshot and verifies committed records in
+PostgreSQL.
+Database fixtures
+clone the schema-only template prepared once before the test run. The workflow
+uses native `pg_dump`/`psql`; TypeScript fixtures do not launch CLI processes.
 
 ## Runtime role preflight
 

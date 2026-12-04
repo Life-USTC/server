@@ -83,14 +83,12 @@ export async function waitForUiSettled(
   } = {},
 ) {
   await page.waitForLoadState(options.waitUntil ?? "domcontentloaded");
-  await page.waitForFunction(
-    () => document.documentElement.dataset.lifeUstcHydrated === "true",
-    null,
+  await expect(page.locator("html")).toHaveAttribute(
+    "data-life-ustc-hydrated",
+    "true",
     { timeout: 10_000 },
   );
-  await page.waitForFunction(() => !/^Loading\b/i.test(document.title), null, {
-    timeout: 10_000,
-  });
+  await expect(page).not.toHaveTitle(/^Loading\b/i, { timeout: 10_000 });
   await expect(page.locator('[data-slot="page-loading"]:visible')).toHaveCount(
     0,
     {

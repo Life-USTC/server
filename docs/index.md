@@ -17,17 +17,10 @@ the reasons for architectural choices.
 | Audit events and retention                                       | [audit](policies/audit.yaml)                                         |
 | Homework writing guidance                                        | [homework-naming](policies/homework-naming.yaml)                     |
 | Why a retained architectural choice was made                     | [decisions/](decisions/)                                             |
-| GraphQL mutation coverage                                        | [mutation-capabilities](reference/mutation-capabilities.yaml)        |
 | GraphQL SDL                                                      | [schema.graphql](graphql/schema.graphql)                             |
 | Generated REST contract                                          | [openapi.generated.json](../public/openapi.generated.json)           |
 | Models and enums                                                 | [schema.prisma](../prisma/schema.prisma)                             |
-| Editing and validating specifications                            | [Specification authoring](specification-authoring.md)                |
+| Editing specifications                                           | [Specification authoring](specification-authoring.md)                |
 | Database-backed test setup and commands                          | [Local development](local-development.md)                            |
 | Test layers, isolation and coverage boundaries                   | [Test runtime](test-runtime.md)                                      |
 | Making changes, updating interface snapshots and submitting a PR | [Contributing](../CONTRIBUTING.md)                                   |
-
-```bash
-bun run specs:list
-bun run specs:show homework
-bun run specs:check
-```

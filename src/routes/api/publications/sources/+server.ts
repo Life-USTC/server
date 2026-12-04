@@ -10,7 +10,6 @@ const ordinaryGET = svelteRequestHandler(
 
 /**
  * List registered publication sources grouped by organization level.
- * @response publicPublicationSourceDirectoryResponseSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

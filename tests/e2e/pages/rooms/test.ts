@@ -128,6 +128,7 @@ test.describe("/catalog/rooms 教室地图", () => {
     await preferenceFlow.run(async () => {
       const requests = await mockRoomMap(page);
       await gotoAndWaitForReady(page, `${SECTION_URL}#calendar`);
+      await expect(page).toHaveURL(new RegExp(`${SECTION_URL}/schedule$`));
       const trigger = page
         .locator("#calendar")
         .getByTestId("room-map-preview")

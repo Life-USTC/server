@@ -673,6 +673,22 @@ test("demo search: held ordinary page response retires with same-query owner", {
               url: isolatedWorker.origin,
             },
           ]);
+          const ordinaryId = crypto.randomUUID();
+          const ordinaryProbe = `${isolatedWorker.origin}/__test/community-effects?id=${ordinaryId}`;
+          const observerHeaders = {
+            "x-test-storage-secret": "local-test-storage-observer",
+          };
+          expect(
+            (
+              await page.request.post(ordinaryProbe, {
+                headers: observerHeaders,
+              })
+            ).status(),
+          ).toBe(201);
+          await page.context().setExtraHTTPHeaders({
+            ...observerHeaders,
+            "x-test-community-probe": ordinaryId,
+          });
           await withHeld(
             page,
             /\/api\/search(?:\?|$)/,
@@ -700,6 +716,21 @@ test("demo search: held ordinary page response retires with same-query owner", {
                 token = await mark(page);
               await page.context().clearCookies({ name: actor.cookie.name });
               await cookies(page, isolatedWorker.origin);
+              // Keep the browser response held, but join ordinary waitUntil work
+              // before recording the demo-only database baseline.
+              const settled = await page.request.get(ordinaryProbe, {
+                headers: observerHeaders,
+              });
+              expect(settled.status()).toBe(200);
+              expect((await settled.json()).backgroundErrors).toEqual([]);
+              await page.context().setExtraHTTPHeaders({});
+              expect(
+                (
+                  await page.request.delete(ordinaryProbe, {
+                    headers: observerHeaders,
+                  })
+                ).status(),
+              ).toBe(204);
               await withDemoProbe(page, isolatedWorker, async () => {
                 await page.keyboard.press("Control+k");
                 await dialogInput(page).fill("algebra");

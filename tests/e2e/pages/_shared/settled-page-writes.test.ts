@@ -5,7 +5,6 @@ import { createDeferred } from "../../../shared/deferred";
 import { createAccountWriteObserver } from "../../utils/account-write-observer";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { withSettledPageWrites } from "../../utils/settled-page-writes";
-import { withWorkerTransport } from "../../utils/worker-transport";
 
 function gate() {
   let resolve!: () => void;
@@ -25,9 +24,6 @@ type Endpoint = {
 };
 
 const test = base.extend<{ endpoint: Endpoint }>({
-  proxy: async ({ endpoint }, use) => {
-    await withWorkerTransport(endpoint.origin, use);
-  },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads destructuring as the fixture dependency list.
   endpoint: async ({}, use) => {
     const received = gate();

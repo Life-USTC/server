@@ -8,9 +8,6 @@ const ordinaryGET = svelteRequestHandler(observedApiRoute(getYoungEventsRoute));
 
 /**
  * List second-classroom (Young) signup events.
- * @params youngEventsQuerySchema
- * @response paginatedYoungEventResponseSchema
- * @response 400:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo
