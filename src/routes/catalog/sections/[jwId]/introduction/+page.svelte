@@ -121,7 +121,9 @@ function observeComments(sectionId: number) {
           />
         {:else}
           <h2 class="mb-3 section-heading">{sectionCopy.tabs.comments}</h2>
-          <LazyModuleStatus failed={commentsModule.failed} heading={sectionCopy.tabs.comments} loadFailed={data.copy.comments.loadFailed} retry={data.copy.comments.retry} onRetry={commentsModule.retry} />
+          {#if visibleCommentsSection === data.section.id}
+            <LazyModuleStatus failed={commentsModule.failed} heading={sectionCopy.tabs.comments} loadFailed={data.copy.comments.loadFailed} retry={data.copy.comments.retry} onRetry={commentsModule.retry} />
+          {/if}
         {/if}
       {/key}
     </section>

@@ -197,6 +197,44 @@ async function expectKnownThread(
 test.describe("/catalog/sections/[jwId] 班级详情页", () => {
   test.describe.configure({ mode: "parallel" });
 
+  test("a long introduction settles before the offscreen comments list is read", {
+    tag: "@Comment/Web",
+  }, async ({ commentRun, page, community, isolatedWorker }) => {
+    await commentRun({ writes: [], auditActions: {} }, async () => {
+      const sectionId = community.section.id;
+      const content = Array.from(
+        { length: 50 },
+        (_, index) => `Week ${index + 1} course readings`,
+      ).join("\n\n");
+      await isolatedWorker.database.owner.description.upsert({
+        where: { sectionId },
+        create: { sectionId, content },
+        update: { content },
+      });
+      let reads = 0;
+      page.on("request", (request) => {
+        const url = new URL(request.url());
+        if (
+          url.pathname === "/api/community/comments" &&
+          url.searchParams.get("targetId") === String(sectionId) &&
+          url.searchParams.get("page") === "1"
+        )
+          reads++;
+      });
+      await gotoAndWaitForReady(
+        page,
+        `/catalog/sections/${community.section.jwId}/introduction`,
+      );
+      const comments = page.locator("#comments");
+      await expect(comments).not.toBeInViewport();
+      expect(reads).toBe(0);
+      await comments.scrollIntoViewIfNeeded();
+      await expect.poll(() => reads).toBe(1);
+      await waitForUiSettled(page);
+      expect(reads).toBe(1);
+    });
+  });
+
   test("bare section comment link loads its list once and reveals the target", {
     tag: "@Comment/Web",
   }, async ({ commentRun, page, account, community, isolatedWorker }) => {
