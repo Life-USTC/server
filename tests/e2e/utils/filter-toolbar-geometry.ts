@@ -30,7 +30,7 @@ export async function expectFilterToolbarGeometry(
     // The background starts at the padding edge, inside the transparent hit area.
     await expect(button).toHaveCSS(
       "border-top-left-radius",
-      width < 768 ? "12px" : "10px",
+      width < 768 ? "10px" : "8px",
     );
     await button.scrollIntoViewIfNeeded();
     const receivesEdgeClick = await button.evaluate((element) => {
