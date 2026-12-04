@@ -142,12 +142,15 @@
       {
         "queue": "life-ustc-calendar-export-rebuild",
         "max_batch_size": 5,
+        // Deliver real test messages immediately instead of waiting for a batch.
+        "max_batch_timeout": 0,
         "max_retries": 3,
         "dead_letter_queue": "life-ustc-calendar-export-rebuild-dlq"
       },
       {
         "queue": "life-ustc-audit-log-write",
         "max_batch_size": 20,
+        "max_batch_timeout": 0,
         "max_retries": 5,
         "dead_letter_queue": "life-ustc-audit-log-write-dlq"
       }

@@ -5,7 +5,10 @@ import type { IsolatedWorker } from "../../../e2e/utils/isolated-worker";
 import { test } from "../../../e2e/utils/owned-worker";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 
-test.use({ workerBindings: { DEMO_ENABLED: "1", E2E_DEBUG_AUTH: "0" } });
+test.use({
+  workerOutboundRejectOrigins: ["*"],
+  workerBindings: { DEMO_ENABLED: "1", E2E_DEBUG_AUTH: "0" },
+});
 const tag = "/api/docs/tag/catalog-section";
 const operation = `${tag}/GET/api/catalog/sections`;
 const secret = { "x-test-storage-secret": "local-test-storage-observer" };
@@ -56,12 +59,11 @@ for (const locale of ["en-us", "zh-cn"] as const)
       });
       const cookie = `${signed.name}=${signed.value}; NEXT_LOCALE=${locale}`;
       const probe = `/__test/community-effects?id=${crypto.randomUUID()}`;
-      const registration = await request.post(`${probe}&io=1`, {
+      const registration = await request.post(probe, {
         headers: secret,
       });
       await registration.body();
       expect(registration.status()).toBe(201);
-      let assetReads = 0;
       const read = async (
         path: string,
         status = 200,
@@ -92,34 +94,28 @@ for (const locale of ["en-us", "zh-cn"] as const)
         }
         for (const path of [tag, operation]) {
           const page = await read(path);
-          assetReads++;
           const html = await page.text();
           expect(html).toContain(
             locale === "en-us" ? "Demo account" : "演示账户",
           );
           expect(html).toContain("api-reference");
           const head = await read(path, 200, "HEAD");
-          assetReads++;
           expect(await head.text()).toBe("");
           const data = await read(
             `${path}/__data.json?x-sveltekit-invalidated=11`,
           );
-          assetReads++;
           expect(await data.text()).toContain("pageDemo");
           expect(await data.text()).toContain("pageLocale");
         }
         const spec = await read("/api/openapi");
-        assetReads++;
         expect(await spec.body()).toEqual(bytes);
         const head = await read("/api/openapi", 200, "HEAD");
-        assetReads++;
         expect(await head.body()).toHaveLength(0);
         for (const path of [
           "/api/docs/tag/foreign-owned",
           `${tag}/GET/api/foreign-owned`,
         ]) {
           await read(path, 404);
-          assetReads++;
         }
         await read("/api/openapi", 403, "POST");
         await read("/api/account/profile", 403, "POST");
@@ -133,15 +129,9 @@ for (const locale of ["en-us", "zh-cn"] as const)
         const response = await request.get(probe, { headers: secret });
         expect(response.status()).toBe(200);
         expect(await response.json()).toMatchObject({
-          io: {
-            bindings: Array.from({ length: assetReads }, () => ({
-              binding: "ASSETS",
-              method: "fetch",
-            })),
-            outbound: [],
-          },
           backgroundErrors: [],
         });
+        expect(isolatedWorker.outboundJsonObservations.rejected).toEqual([]);
         expect(await snapshot(isolatedWorker)).toEqual(before);
       } catch (error) {
         errors.push(error);

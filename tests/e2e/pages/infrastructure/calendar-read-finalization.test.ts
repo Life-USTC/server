@@ -1,7 +1,4 @@
-import { readdirSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
 import { expect, type Request, type Response } from "@playwright/test";
-import { parse } from "jsonc-parser";
 import { createDeferred } from "../../../shared/deferred";
 import type { ProducerObservation } from "../../utils/calendar-effects";
 import { withHomeworkEffects } from "../../utils/homework-effects";
@@ -40,11 +37,11 @@ for (const scenario of [
           checkpoint,
         }) => {
           const admitted = createDeferred<Request>();
-          const scriptAdmitted = createDeferred<Request>();
+          const assetAdmitted = createDeferred<Request>();
           const release = createDeferred();
           const continued = createDeferred();
-          let scriptPath: string | undefined;
-          let scriptOperation: Promise<void> | undefined;
+          let assetPath: string | undefined;
+          let assetOperation: Promise<void> | undefined;
           const settled = new Set<Request>();
           let routeError: unknown;
           await page.route(
@@ -74,22 +71,17 @@ for (const scenario of [
           try {
             await page.goto("/api/catalog/semesters");
             if (scenario === "canceled before dispatch") {
-              const config = parse(readFileSync("wrangler.e2e.jsonc", "utf8"));
-              const entries = readdirSync(
-                resolve(config.assets.directory, "_app/immutable/entry"),
-              ).filter((name) => /^start\..+\.js$/.test(name));
-              expect(entries).toHaveLength(1);
-              scriptPath = `/_app/immutable/entry/${entries[0]}`;
+              assetPath = "/openapi.generated.json";
               await page.route(
-                new URL(scriptPath, isolatedWorker.origin).href,
+                new URL(assetPath, isolatedWorker.origin).href,
                 (route) => {
-                  scriptAdmitted.resolve(route.request());
-                  scriptOperation = release.promise
+                  assetAdmitted.resolve(route.request());
+                  assetOperation = release.promise
                     .then(() => route.continue())
                     .catch((error) => {
                       assetErrors.push(error);
                     });
-                  return scriptOperation;
+                  return assetOperation;
                 },
               );
             }
@@ -114,21 +106,18 @@ for (const scenario of [
                 "net::ERR_ABORTED",
               );
             }
-            await page.evaluate((scriptPath) => {
-              if (scriptPath) {
-                const script = document.createElement("script");
-                script.type = "module";
-                script.src = scriptPath;
-                document.head.append(script);
+            await page.evaluate((assetPath) => {
+              if (assetPath) {
+                void fetch(assetPath).catch(() => undefined);
               }
               void fetch("/api/catalog/courses?search=retired-read").catch(
                 () => undefined,
               );
-            }, scriptPath);
+            }, assetPath);
             const api = await admitted.promise;
-            if (scriptPath) {
-              const script = await scriptAdmitted.promise;
-              expect(script.resourceType()).toBe("script");
+            if (assetPath) {
+              const script = await assetAdmitted.promise;
+              expect(script.resourceType()).toBe("fetch");
               for (const request of [api, script]) {
                 expect(request.failure()).toBeNull();
                 terminals.push(
@@ -152,7 +141,7 @@ for (const scenario of [
             expect(replacement?.request().isNavigationRequest()).toBe(true);
             release.resolve();
             await continued.promise;
-            await scriptOperation;
+            await assetOperation;
             if (routeError) throw routeError;
             const response = await page.request.get(
               "/__test/community-effects?id=" +
@@ -174,10 +163,10 @@ for (const scenario of [
                   ]
                 : [],
             );
-            if (scriptPath) {
+            if (assetPath) {
               expect(
                 producer.requests.filter(
-                  ({ value }) => value.path === scriptPath,
+                  ({ value }) => value.path === assetPath,
                 ),
               ).toEqual([]);
               expect(settled.size).toBe(0);
@@ -189,7 +178,7 @@ for (const scenario of [
             }
           } finally {
             release.resolve();
-            await scriptOperation;
+            await assetOperation;
           }
         },
       ),

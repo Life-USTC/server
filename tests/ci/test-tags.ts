@@ -1,6 +1,5 @@
 // Tags identify the operation under test, not setup or observation calls.
-// Shell/navigation uses @Site/Web. test-matrix.ts requires one legal tag per
-// integration/Worker/browser case and creates jobs only for collected groups.
+// Vitest registers these tags for native --tags-filter selection.
 export const testTags = [
   "Account",
   "Admin",

@@ -4,10 +4,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Get schedule groups.
- * @pathParams jwIdPathParamsSchema
- * @params catalogLocaleQuerySchema
- * @response 200:scheduleGroupsResponseSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = ({ request, params }) =>
   observedApiRoute(() =>

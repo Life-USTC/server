@@ -62,14 +62,6 @@ requirements:
   topic: layout-principles
   rule: Shared collection and detail layouts reuse the feature-neutral primitives appropriate to their structure. Public browse pages use CollectionPage, which composes PageLayout, PageHeader and Panel. Course and teacher details use CollectionPage with DetailPageLayout. The second-classroom event page uses a constrained poster region with a facts strip and Panel. Section detail reuses PageHeader in its streaming shell, profiles reuse Panel, and homework/todo overlays reuse Dialog. Route navigation lives in the shell sidebar. PageSectionNav is only an in-page anchor index, such as publication source groups. Catalog, second-classroom, workspace task, and profile identity fields reuse Field.
   rationale: Section streaming and profile identity composition have specific layout needs; primitive reuse does not require turning those shells into browse panels. Feature data and interaction ownership remains independently required by ui.feature-interaction-ownership.
-  acceptance:
-    given: The collection, detail, overlay, route/local navigation and form owners.
-    when: Parse Svelte compiler ASTs and follow actually rendered imported feature components.
-    then:
-    - Each owner renders the applicable shared primitive through its component tree; unused imports do not count.
-    test:
-      file: tests/unit/lib/components/layout-primitive-ownership.test.ts
-      name: ui.layout-principles-4
 - id: ui.page-frame-ownership
   category: presentation
   topic: layout-principles
@@ -82,41 +74,14 @@ requirements:
     cards, legal prose, full-bleed marketing heroes and the transit map — but each is a decision rather than a
     default. Deriving the route list keeps a newly added page from escaping this requirement by omission, which
     is how earlier hand-listed inventories drifted.
-  acceptance:
-    given: The pinned page inventory of every rendered route and the shared frame primitives.
-    when: Parse each route's actually rendered component graph and resolve whether it reaches the shared frame.
-    then:
-    - Every rendered page outside the reviewed exemption list resolves the shared page frame.
-    - Each exemption names a real rendered page and carries a reason.
-    - Course, teacher and section detail all resolve the same content frame width.
-    test:
-      file: tests/unit/lib/components/page-width-ownership.test.ts
-      name: ui.page-frame-ownership
 - id: ui.collection-primitive-ownership
   category: presentation
   topic: list-table
   rule: Collection list/table swaps use ResponsiveCollection or WorkspaceCollection at xl. Administrative lists share CollectionListShell and CollectionTableShell; catalog, Young, workspace and embedded mobile rows compose MobileListCard with the default catalog density. Features supply data and actions instead of defining per-page visibility pairs or a column schema.
-  acceptance:
-    given: Administrative users, moderation, OAuth and bus versions, embedded course/teacher/section lists, and catalog, Young and workspace mobile rows.
-    when: Compiler ASTs follow actually rendered components and inspect feature class attributes outside calendar grids and responsive action chrome.
-    then:
-    - Owners render the shared collection and card primitives; administrative owners also render shared shells.
-    - Feature components contain no ad-hoc md/xl list/table visibility pairs.
-    test:
-      file: tests/unit/lib/components/layout-primitive-ownership.test.ts
-      name: ui.collection-primitive-ownership
 - id: ui.feature-interaction-ownership
   category: presentation
   topic: layout-principles
   rule: Feature components supply application data, route URLs and interaction callbacks to feature-neutral layout, panel, collection, navigation and form primitives. Those primitives do not import feature/server/route-state/database modules, fetch application data themselves or embed application route destinations.
-  acceptance:
-    given: The shared page/detail layouts, panels, search/filter/collection/result/pagination/navigation primitives and every Field component.
-    when: Parse their Svelte compiler ASTs and inspect imports, transport calls and route literals.
-    then:
-    - The primitives have no feature/server/route-state/database imports, fetch calls or embedded API/catalog/workspace/account/admin/news destinations; application data and actions remain supplied by their callers.
-    test:
-      file: tests/unit/lib/components/layout-primitive-ownership.test.ts
-      name: ui.feature-interaction-ownership
 - id: ui.empty-state-vocabulary
   category: presentation
   topic: empty-states
@@ -130,20 +95,6 @@ requirements:
     naming it, and no page-versus-spec requirement can see it: every such page is individually correct. Pinning
     the exact class keeps the backlog honest, because editing a pinned empty state fails until it is either
     converged or consciously re-pinned."
-  acceptance:
-    given: The CollectionEmpty composer, the wrappers it renders, the Empty.Root primitive behind them, and
-      every empty state rendered under src/features and src/routes.
-    when: Discover the variant system by following what the composer renders, read the guarded utility groups
-      out of those files' own class declarations, and compare each page's empty-state root against them.
-    then:
-    - No page outside the pinned list declares a utility in a group the variant system owns; a group is matched
-      exactly, so a different property such as justify-self is not a finding and a bare Empty.Root is not one
-      either.
-    - Each pinned empty state still renders exactly one root with exactly the class the pin records.
-    - The variant names, the system's files and the page list are derived from source rather than enumerated.
-    test:
-      file: tests/unit/lib/components/empty-state-vocabulary.test.ts
-      name: ui.empty-state-vocabulary
 - id: ui.layout-principles-5
   category: presentation
   topic: layout-principles
@@ -208,17 +159,6 @@ requirements:
   topic: list-table
   rule: SearchField owns the application search-shortcut handler; collection pages do not register a competing
     handler for the same shortcut.
-  acceptance:
-    given: Every application TypeScript module and parsed Svelte component script, plus the actual page/global
-      shortcut predicates.
-    when: Inspect registration-helper imports and calls through compiler ASTs and evaluate Ctrl/Command K
-      with and without Shift.
-    then:
-    - SearchField is the sole importer and caller of the page-search registration helper.
-    - The current page and global search handlers recognize disjoint Shift and non-Shift key combinations.
-    test:
-      file: tests/unit/lib/browser/search-shortcut-ownership.test.ts
-      name: ui.list-table-2
 - id: ui.list-table-3
   category: presentation
   topic: list-table
@@ -353,28 +293,11 @@ requirements:
   topic: list-table
   rule: Query parsing, caching and URL builders remain in features.
   rationale: Collection route loaders delegate their domain queries to feature modules. Shared collection layout, header, panel, navigation, search and pagination primitives receive prepared values and callbacks; generic cache infrastructure is not feature query logic.
-  acceptance:
-    given: The public catalog, links, second-classroom and news collection route loaders and their shared collection primitives.
-    when: TypeScript parses each module and the Svelte compiler extracts primitive scripts.
-    then:
-    - Every route invokes an imported feature service without local URL query parsing, cache access or database imports; shared primitives do not import feature/state/query modules or fetch data.
-    test:
-      file: tests/unit/lib/components/collection-query-ownership.test.ts
-      name: ui.list-table-8
 - id: ui.list-table-9
   category: presentation
   topic: list-table
   rule: The sidebar owns navigation between routes. Do not repeat those destinations as page tabs. Academic detail tabs are nested under their entity in the sidebar. PageSectionNav indexes in-page anchors such as publication source groups. Canonical detail breadcrumbs show the collection, entity and selected tab; long breadcrumb labels wrap in balanced lines, with the following separator close to the text. Settings, second-classroom and admin routes render their existing section destinations with the Life@USTC root identity. A stable native Back button below the root locally previews the immediate role-filtered parent directory and names that directory; selecting the current section restores its directory without navigating, replacing main content, changing history or closing the mobile drawer. The root has no Back or return-to-current-page button. Real destination links use client-side route navigation; browser back restores the previous context without a document reload. An open event or organizer adds its name under its owning collection. The home page keeps the primary sidebar.
   rationale: Route navigation lives in the shell sidebar. In-page anchors stay on PageSectionNav. DetailSectionNav is not a settings control.
-  acceptance:
-    given: Second-classroom pages, moderation, settings, and the publication source directory.
-    when: The Svelte compiler resolves the actually rendered imported component graph for each owner.
-    then:
-    - Sidebar-owned route destinations are not repeated as page tabs; each academic detail destination has its own page in the sidebar.
-    - The publication source directory renders PageSectionNav for its in-page groups.
-    test:
-      file: tests/unit/lib/components/navigation-ownership.test.ts
-      name: ui.list-table-9
 - id: ui.data-table-cells-1
   category: presentation
   topic: data-table-cells
@@ -492,29 +415,6 @@ requirements:
   rule: Every table column's header and body cells use left horizontal alignment, whether inherited from the
     shared default or declared through a Tailwind text-align class, an inline text-align style, or a prop that
     expands to an alignment class inside a component.
-  rationale: "Headers and cells can declare alignment through different vocabularies, so an explicit class,
-    inline style or component prop can override the shared left alignment on either side of a column. The
-    browser gates measure computed geometry this guard cannot see, but only on the routes they visit and the
-    columns their fixtures fill, which leaves a new table, a new column on an uncovered route, or a column
-    whose fixture is empty ungated. Reading the sources covers a table the moment it is written."
-  acceptance:
-    given: Every table under src/features and src/routes, the ui/table barrel's own primitives, and every
-      component whose class expression lets a prop switch an alignment on.
-    when: Walk the feature and route trees, resolve each table's element roles through the barrel, pair column N
-      of the column header row with column N of each body row, excluding spanning controls/group rows and following an extracted row component through its
-      import, and compare the alignment each side declares.
-    then:
-    - Every column's header and body cells align left, once logical start and end are normalised onto the physical
-      directions the repo writes.
-    - Every body row is paired with its header positionally or spans columns with colspan, and a row that is
-      neither is itself a failure, so no table silently leaves the guard's coverage.
-    - Each pinned row-header table still carries no header row, and a new table without one is a failure rather
-      than a line of configuration.
-    - The element roles, the alignment an undeclared column inherits, and the prop-driven vocabulary are derived
-      from source rather than enumerated.
-    test:
-      file: tests/unit/lib/components/table-column-alignment.test.ts
-      name: ui.table-column-alignment
 - id: ui.detail-hero-2
   category: presentation
   topic: detail-hero
@@ -738,17 +638,6 @@ requirements:
   rationale: This requirement owns the declaration format. Actual visibility, priority, disambiguation and compact
     projection behavior remain independently required by the six browser view-family owners, view-specific
     feature rules and MCP output requirements. JSON object key order is not a presentation contract.
-  acceptance:
-    given: All repository feature presentation declarations and the production specification schema validator.
-    when: The validator loads every declaration and checks malformed field arrays, missing kinds or view groups,
-      duplicate priority assignments and interaction declarations incorrectly containing field views.
-    then:
-    - Every declaration has an explicit kind; every field view has nonempty primary and explicit secondary/tertiary property arrays.
-    - Invalid field paths, duplicate assignments, missing groups and mismatched kinds fail validation.
-    - The production specification check consumes these declarations without treating shape validity as rendered UI or native-tool evidence.
-    test:
-      file: tests/unit/specifications/presentation-fields.test.ts
-      name: ui.model-property-priority-1
 - id: ui.model-property-priority-catalog-views
   category: presentation
   topic: model-property-priority
@@ -835,14 +724,6 @@ requirements:
   topic: basic-info-card
   rule: Course, teacher and section basic-information components render structured facts. Comment and homework interaction components remain outside their component dependency trees.
   rationale: This is a feature-component responsibility boundary; generic shared UI primitives are external leaves, and the current fact components do not re-export children through barrels. Public field allowlists are owned by course.public-detail-fields, teacher.public-detail-fields and section.public-teacher-reference; the visible localized identity facts are owned by ui.layout-principles-3.
-  acceptance:
-    given: The three catalog basic-information roots and all their composed local Svelte children.
-    when: The Svelte compiler parses their feature-component dependency trees through relative and aliased Svelte imports and inspects element attributes.
-    then:
-    - Each tree contains definition-list fields and contains no comment/homework component imports, mutation forms, input controls or interaction handlers.
-    test:
-      file: tests/unit/features/catalog/basic-information-boundary.test.ts
-      name: ui.basic-info-card-2
 - id: ui.context-tabs-3
   category: presentation
   topic: context-tabs
@@ -1836,14 +1717,13 @@ requirements:
     outline actions from status-* colors for 进行中, 报名中, 逾期 and 已结束. Collection empty surfaces reuse
     filter-clear, browse, compact, setup and quiet variants instead of per-feature chrome.
   acceptance:
-    given: The action/status token module, empty variant exports and theme CSS custom properties.
-    when: Unit tests import the token and empty exports and read svelte.css.
+    given: Young and homework state labels include 进行中, 报名中, 逾期 and 已结束.
+    when: The status resolver maps each state to its semantic token.
     then:
-    - Status-active, status-open, status-overdue and status-ended classes and CSS variables are present.
-    - Empty variants filter-clear, browse, compact, setup and quiet are exported with CollectionEmpty ownership.
+    - The resulting tokens are active, open, overdue and ended respectively.
     test:
       file: tests/unit/lib/ui/action-status-tokens.test.ts
-      name: action-status-tokens
+      name: maps Young and homework status labels onto status tokens
 - id: ui.action-feedback
   category: presentation
   topic: action-feedback

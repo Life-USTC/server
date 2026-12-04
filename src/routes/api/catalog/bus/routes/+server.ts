@@ -10,10 +10,6 @@ const ordinaryGET = svelteRequestHandler(
 
 /**
  * Search shuttle bus route variants.
- * @params busRouteSearchQuerySchema
- * @response busRouteSearchResponseSchema
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

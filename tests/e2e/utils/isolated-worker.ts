@@ -1,7 +1,7 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { createHmac } from "node:crypto";
 import { createWriteStream, mkdirSync, mkdtempSync } from "node:fs";
-import { access, rm, writeFile } from "node:fs/promises";
+import { access, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { type APIRequestContext, test as base } from "@playwright/test";
@@ -16,7 +16,6 @@ import {
   ownIsolatedDatabase,
 } from "../../shared/isolated-database-lifecycle";
 import { getWorkerProcessEnvironment } from "./worker-database-env";
-import { withWorkerTransport } from "./worker-transport";
 
 const authSecret = "e2e-dev-secret-not-for-production";
 type Cookie = { name: string; value: string; url: string };
@@ -100,11 +99,6 @@ export const test = base.extend<
     _templateResources: OwnedDatabaseTemplate;
   }
 >({
-  proxy: async ({ isolatedWorker }, use) => {
-    // Both the original browser and its associated request context use this
-    // owned transport. The fixture closes them before releasing the proxy.
-    await withWorkerTransport(isolatedWorker.origin, use);
-  },
   workerBindings: {},
   workerOutboundJson: [undefined, { option: true }],
   workerOutboundRejectOrigins: [[], { option: true }],
@@ -121,16 +115,7 @@ export const test = base.extend<
       } catch (error) {
         errors.push(error);
       }
-      const cleanup = await Promise.allSettled([
-        writeFile(
-          join(
-            workerInfo.project.outputDir,
-            `template-state-${template.name}.json`,
-          ),
-          JSON.stringify(template.state()),
-        ),
-        template.dispose(),
-      ]);
+      const cleanup = await Promise.allSettled([template.dispose()]);
       errors.push(
         ...cleanup.flatMap((result) =>
           result.status === "rejected" ? [result.reason] : [],
@@ -196,13 +181,6 @@ export const test = base.extend<
       const start = () => {
         if (starting) throw new Error("Private Worker was started twice");
         starting = (async () => {
-          await writeFile(
-            testInfo.outputPath("isolated-worker-state.json"),
-            JSON.stringify({
-              database: database.name,
-              template: databaseTemplate.name,
-            }),
-          );
           abort.signal.throwIfAborted();
           const entrypoint = resolve(".svelte-kit/test-worker/entry.mjs");
           await access(entrypoint).catch((cause) => {
@@ -228,6 +206,7 @@ export const test = base.extend<
             CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE:
               database.connections.maintenance,
             WRANGLER_SEND_METRICS: "false",
+            WRANGLER_LOG_PATH: testInfo.outputPath("wrangler.log"),
           });
           child = fork(
             resolve("tests/ci/fixtures/isolated-worker-process.mjs"),
@@ -311,22 +290,11 @@ export const test = base.extend<
             );
           });
           void cancelled.catch(() => undefined);
-          await writeFile(
-            testInfo.outputPath("isolated-worker-state.json"),
-            JSON.stringify({
-              database: database.name,
-              template: databaseTemplate.name,
-              directory,
-              processGroup: child.pid,
-            }),
-          );
           abort.signal.throwIfAborted();
           const options: Parameters<typeof unstable_startWorker>[0] = {
             config: resolve("wrangler.e2e.jsonc"),
             entrypoint,
             build: {
-              // Wrangler bundles its dev middleware and this small entrypoint.
-              // Matching additional ES modules remain external, prebuilt code.
               bundle: true,
               moduleRules: [{ type: "ESModule", globs: ["**/*.js"] }],
               findAdditionalModules: true,
@@ -362,16 +330,6 @@ export const test = base.extend<
           );
           abort.signal.throwIfAborted();
           const origin = `http://localhost:${port}`;
-          await writeFile(
-            testInfo.outputPath("isolated-worker-state.json"),
-            JSON.stringify({
-              database: database.name,
-              template: databaseTemplate.name,
-              directory,
-              processGroup: child.pid,
-              origin,
-            }),
-          );
           abort.signal.throwIfAborted();
           const health = await fetch(`${origin}/api/health`, {
             signal: abort.signal,
