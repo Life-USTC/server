@@ -28,10 +28,15 @@ export async function expectFilterToolbarGeometry(
     await expect(button).toHaveCSS("border-top-width", inset);
     await expect(button).toHaveCSS("border-bottom-width", inset);
     // The background starts at the padding edge, inside the transparent hit area.
-    await expect(button).toHaveCSS(
-      "border-top-left-radius",
-      width < 768 ? "10px" : "8px",
-    );
+    await expect
+      .poll(() =>
+        button.evaluate(
+          (element) =>
+            Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) >=
+            element.getBoundingClientRect().height / 2,
+        ),
+      )
+      .toBe(true);
     await button.scrollIntoViewIfNeeded();
     const receivesEdgeClick = await button.evaluate((element) => {
       const box = element.getBoundingClientRect();

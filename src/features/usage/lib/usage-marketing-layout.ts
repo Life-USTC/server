@@ -55,4 +55,4 @@ export function usageMarketingStepIndex(index: number): string {
 }
 
 export const usageCopyFieldClass =
-  "group w-full min-w-0 justify-between rounded-xl p-3 text-left whitespace-normal md:p-3";
+  "group w-full min-w-0 justify-between rounded-[3.25rem] px-8 py-3 text-left whitespace-normal md:px-8 md:py-3";
