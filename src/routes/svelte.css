@@ -239,7 +239,8 @@ html {
 
 @theme static {
   --font-cjk:
-    "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei";
+    "Source Han Sans SC", "思源黑体", "Noto Sans CJK SC", "Noto Sans SC",
+    "PingFang SC", "Microsoft YaHei";
   --font-sans: "IBM Plex Sans", var(--font-cjk), system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", var(--font-cjk), ui-monospace, monospace;
   --radius-xs: calc(var(--radius) - 6px);
