@@ -35,7 +35,7 @@ requirements:
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 without reading as the Cookie actor.
     - The history count is unchanged and responses are private, no-store.
     test:
-      file: tests/integration/community-scoped-read-contract.test.ts
+      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
       name: description.scoped-rest-viewer
 - id: description.moderation-content-bound
   category: validation

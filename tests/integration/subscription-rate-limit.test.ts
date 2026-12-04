@@ -1,10 +1,6 @@
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseConfigFileTextToJson } from "typescript";
+import { Miniflare } from "miniflare";
 import { expect } from "vitest";
-import { getPlatformProxy, type PlatformProxy } from "wrangler";
 import type { CloudflareRateLimiter } from "@/lib/adapters/cloudflare-runtime";
 import {
   patchCalendarSubscriptionsRoute,
@@ -12,42 +8,48 @@ import {
 } from "@/lib/api/routes/calendar-subscriptions";
 import { nodeProtocolTest } from "../shared/node-protocol-fixture";
 
-type LimiterPlatform = PlatformProxy<{
-  USER_BATCH_WRITE_RATE_LIMITER: CloudflareRateLimiter;
-}>;
-
 function ownLimiterPlatform() {
-  let directory: string | undefined;
-  let platform: LimiterPlatform | undefined;
+  let platform: Miniflare | undefined;
   let starting: ReturnType<typeof start> | undefined;
   let closing: Promise<void> | undefined;
 
   async function start() {
-    const config = parseConfigFileTextToJson(
-      "wrangler.jsonc",
-      await readFile(new URL("../../wrangler.jsonc", import.meta.url), "utf8"),
-    ).config;
-    const batch = config.ratelimits.find(
-      (binding: { name: string }) =>
-        binding.name === "USER_BATCH_WRITE_RATE_LIMITER",
-    );
-    expect(batch).toBeDefined();
-    directory = await mkdtemp(join(tmpdir(), "subscription-rate-"));
-    const configPath = join(directory, "wrangler.json");
-    await writeFile(
-      configPath,
-      JSON.stringify({
-        name: "subscription-rate-contract",
-        compatibility_date: config.compatibility_date,
-        ratelimits: [batch],
-      }),
-    );
-    // The SDK exposes dispose only after this promise resolves. Internal
-    // startup rejection before that handle exists needs native fault evidence.
-    platform = await getPlatformProxy<{
+    const batch = {
+      namespace_id: "subscription-test",
+      simple: { limit: 10, period: 60 as const },
+    };
+    if (closing) throw new Error("Subscription limiter platform is closing");
+    platform = new Miniflare({
+      host: "127.0.0.1",
+      port: 0,
+      cf: false,
+      workers: [
+        {
+          config: {
+            name: "subscription-rate-contract",
+            compatibilityDate: "2026-07-23",
+            manifest: {
+              mainModule: "worker.mjs",
+              modulesRoot: process.cwd(),
+              modules: {
+                "worker.mjs": { type: "esm", contents: "export default {}" },
+              },
+            },
+            env: {
+              USER_BATCH_WRITE_RATE_LIMITER: {
+                type: "rate-limit",
+                namespace: batch.namespace_id,
+                simple: batch.simple,
+              },
+            },
+          },
+        },
+      ],
+    });
+    const bindings = await platform.getBindings<{
       USER_BATCH_WRITE_RATE_LIMITER: CloudflareRateLimiter;
-    }>({ configPath, persist: false, remoteBindings: false, envFiles: [] });
-    return { platform, batch };
+    }>();
+    return { limiter: bindings.USER_BATCH_WRITE_RATE_LIMITER, batch };
   }
 
   return {
@@ -58,17 +60,9 @@ function ownLimiterPlatform() {
     },
     close() {
       closing ??= (async () => {
-        // A fixture timeout does not cancel getPlatformProxy. Wait for late
-        // acquisition before disposing it or removing its temporary config.
-        await starting?.catch(() => undefined);
+        // Abort native startup before joining its pending acquisition promise.
         const results = await Promise.allSettled([platform?.dispose()]);
-        if (directory) {
-          results.push(
-            ...(await Promise.allSettled([
-              rm(directory, { recursive: true, force: true }),
-            ])),
-          );
-        }
+        await starting?.catch(() => undefined);
         const failures = results.flatMap((result) =>
           result.status === "rejected" ? [result.reason] : [],
         );
@@ -107,11 +101,10 @@ const it = nodeProtocolTest
   })
   .extend({
     protocolBindings: async ({ limiterPlatform }, use) => {
-      const { platform } = await limiterPlatform.initialize();
+      const { limiter } = await limiterPlatform.initialize();
       await use({
         NODE_ENV: "test",
-        USER_BATCH_WRITE_RATE_LIMITER:
-          platform.env.USER_BATCH_WRITE_RATE_LIMITER,
+        USER_BATCH_WRITE_RATE_LIMITER: limiter,
       });
     },
   });

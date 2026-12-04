@@ -11,9 +11,6 @@ const ordinaryGET = svelteRequestHandler(
 /**
  * List normalized Young organizers and their active, upcoming, and historical
  * event groups.
- * @params youngOrganizersQuerySchema
- * @response paginatedYoungOrganizerResponseSchema
- * @response 400:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

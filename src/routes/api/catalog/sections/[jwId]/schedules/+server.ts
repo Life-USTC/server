@@ -4,11 +4,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Get section schedules.
- * @pathParams jwIdPathParamsSchema
- * @params sectionSchedulesQuerySchema
- * @response 200:sectionSchedulesReadResponseSchema
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = ({ request, params }) =>
   observedApiRoute(() =>

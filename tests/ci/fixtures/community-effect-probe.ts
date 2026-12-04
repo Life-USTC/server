@@ -12,7 +12,7 @@ type IoObservation = {
 };
 const requestIo = new AsyncLocalStorage<IoObservation>();
 const originalFetch = globalThis.fetch;
-globalThis.fetch = (input, init) => {
+const observedFetch: typeof fetch = (input, init) => {
   const io = requestIo.getStore();
   if (io) {
     const url = new URL(input instanceof Request ? input.url : String(input));
@@ -323,6 +323,7 @@ export async function handleCommunityEffectProbe(
       messages: [],
       requests: [],
     });
+    if (probes.get(id)?.io) globalThis.fetch = observedFetch;
     return new Response(null, { status: 201 });
   }
   const probe = probes.get(id);
@@ -330,6 +331,8 @@ export async function handleCommunityEffectProbe(
   await drain(probe);
   if (request.method === "DELETE") {
     probes.delete(id);
+    if (![...probes.values()].some((active) => active.io))
+      globalThis.fetch = originalFetch;
     return new Response(null, { status: 204 });
   }
   if (request.method !== "GET") return new Response(null, { status: 405 });

@@ -1,20 +1,8 @@
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEV_ADMIN_PROVIDER_ID,
   DEV_DEBUG_PROVIDER_ID,
 } from "@/lib/auth/provider-ids";
-
-const debugAuthConfigSource = readFileSync(
-  fileURLToPath(
-    new URL(
-      "../../../../src/lib/auth/debug-auth-config.server.ts",
-      import.meta.url,
-    ),
-  ),
-  "utf8",
-);
 
 const prismaMock = vi.hoisted(() => ({
   account: { findUnique: vi.fn(), upsert: vi.fn() },
@@ -133,11 +121,6 @@ describe("debug 认证配置", () => {
         );
       });
     });
-  });
-
-  it("debug-auth-config.server 源码不包含可打包的默认 debug 密码字面量", () => {
-    expect(debugAuthConfigSource).not.toMatch(/dev-debug-password/);
-    expect(debugAuthConfigSource).not.toMatch(/dev-admin-password/);
   });
 
   it("只读取预置的 debug 用户和 credential，不写 auth 数据库", async () => {

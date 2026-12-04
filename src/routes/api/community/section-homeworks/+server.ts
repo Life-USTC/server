@@ -7,13 +7,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * List shared section homeworks.
- * @params homeworksQuerySchema
- * @response homeworksListResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @anonymous
- * @oauthScope community.section-homework:read
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo
@@ -22,14 +15,5 @@ export const GET: RequestHandler = (event) =>
 
 /**
  * Create one shared section homework.
- * @body homeworkCreateRequestSchema
- * @response 201:homeworkCreateResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 403:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 503:openApiErrorSchema
- * @oauthScope community.section-homework:write
  */
 export const POST = svelteRequestHandler(observedApiRoute(postHomeworkRoute));

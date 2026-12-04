@@ -8,9 +8,6 @@ const ordinaryGET = svelteRequestHandler(observedApiRoute(getBusRoute));
 
 /**
  * Query shuttle buses.
- * @params busQuerySchema
- * @response busQueryResponseSchema
- * @response 400:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo
