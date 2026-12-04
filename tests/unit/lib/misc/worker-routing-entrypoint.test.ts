@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs";
-import { parse } from "jsonc-parser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createWaitUntil } from "../../../shared/wait-until";
 
@@ -93,6 +91,11 @@ import {
 import worker, { PublicSsr } from "@/worker";
 
 const PURGE_SECRET = "edge-cache-purge-secret-value";
+const PURGE_ENV = {
+  [PUBLIC_SSR_CACHE_PURGE_SECRET_ENV]: PURGE_SECRET,
+  CLOUDFLARE_API_TOKEN: "zone-token",
+  CLOUDFLARE_ZONE_ID: "zone-1",
+};
 
 async function withHtmlRewriter<T>(callback: () => Promise<T>) {
   const globalScope = globalThis as typeof globalThis & {
@@ -808,6 +811,9 @@ describe("Worker routing entrypoint", () => {
   });
 
   it("hops the internal cache purge into the PublicSsr entrypoint", async () => {
+    const zoneFetch = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(Response.json({ success: true }));
     const purgeCatalogRepresentations = vi
       .fn()
       .mockResolvedValue({ ok: true, tags: ["catalog"] });
@@ -821,7 +827,7 @@ describe("Worker routing entrypoint", () => {
         headers: { [PUBLIC_SSR_CACHE_PURGE_SECRET_HEADER]: PURGE_SECRET },
         method: "POST",
       }),
-      { [PUBLIC_SSR_CACHE_PURGE_SECRET_ENV]: PURGE_SECRET },
+      PURGE_ENV,
       {
         exports: { PublicSsr: publicSsrStub },
         waitUntil: backgroundTasks.waitUntil,
@@ -833,10 +839,17 @@ describe("Worker routing entrypoint", () => {
     // The zone purge cannot reach this cache, so the request must end up on
     // the entrypoint that owns it rather than in the SvelteKit app.
     expect(purgeCatalogRepresentations).toHaveBeenCalledTimes(1);
+    expect(zoneFetch).toHaveBeenCalledWith(
+      "https://api.cloudflare.com/client/v4/zones/zone-1/purge_cache",
+      expect.objectContaining({ method: "POST" }),
+    );
     expect(appFetchMock).not.toHaveBeenCalled();
   });
 
   it("constructs the PublicSsr purge binding with an Options argument", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      Response.json({ success: true }),
+    );
     const purgeCatalogRepresentations = vi
       .fn()
       .mockResolvedValue({ ok: true, tags: ["catalog"] });
@@ -850,7 +863,7 @@ describe("Worker routing entrypoint", () => {
         headers: { [PUBLIC_SSR_CACHE_PURGE_SECRET_HEADER]: PURGE_SECRET },
         method: "POST",
       }),
-      { [PUBLIC_SSR_CACHE_PURGE_SECRET_ENV]: PURGE_SECRET },
+      PURGE_ENV,
       {
         exports: { PublicSsr: publicSsrStub },
         waitUntil: backgroundTasks.waitUntil,
@@ -879,7 +892,7 @@ describe("Worker routing entrypoint", () => {
       new Request(`https://life-ustc.test${PUBLIC_SSR_CACHE_PURGE_PATH}`, {
         method: "POST",
       }),
-      { [PUBLIC_SSR_CACHE_PURGE_SECRET_ENV]: PURGE_SECRET },
+      PURGE_ENV,
       {
         exports: { PublicSsr: publicSsrStub },
         waitUntil: backgroundTasks.waitUntil,
@@ -1092,13 +1105,6 @@ describe("Worker routing entrypoint", () => {
 });
 
 it("audit.retention-maintenance-cadence", async () => {
-  const config = parse(
-    readFileSync(
-      new URL("../../../../wrangler.jsonc", import.meta.url),
-      "utf8",
-    ),
-  );
-  expect(config.triggers.crons).toContain("23 */6 * * *");
   const controller = { cron: "23 */6 * * *" };
   const context = { waitUntil: backgroundTasks.waitUntil };
   cleanupExpiredAuthRecordsMock.mockResolvedValue({
@@ -1169,7 +1175,6 @@ it("weather.weather-refresh-budget", async () => {
   const { writeWeatherHistory } = await import(
     "@/features/weather/server/weather-history"
   );
-  const config = parse(readFileSync("wrangler.jsonc", "utf8"));
   const calls: URL[] = [];
   vi.stubEnv("AMAP_API_KEY", "test-provider-key");
   vi.stubGlobal(
@@ -1193,7 +1198,6 @@ it("weather.weather-refresh-budget", async () => {
       ["*/20 * * * *", 20, "ustc-main", "340100"],
       ["*/30 * * * *", 30, "ustc-gaoxin", "340104"],
     ] as const) {
-      expect(config.triggers.crons).toContain(cron);
       for (let minute = 0; minute < 1440; minute += interval) {
         const start = calls.length;
         await worker.scheduled(

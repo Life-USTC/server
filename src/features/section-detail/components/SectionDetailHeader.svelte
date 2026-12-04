@@ -6,12 +6,14 @@ import {
   type CatalogNamed,
   catalogLocalizedDisplayName,
 } from "@/features/catalog/lib/catalog-list-display";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page } from "$app/state";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
 
 type SectionHeaderCopy = {
+  subscriptions: SectionSubscriptionCopy;
+  teachers: string;
   addToCalendar: string;
   historicalSectionDescription: string;
   historicalSectionLabel: string;
@@ -23,6 +25,7 @@ type SectionHeaderCopy = {
 };
 
 type SectionHeaderSection = {
+  jwId: string | number;
   code: string;
   teachers?: (CatalogNamed & { id: string | number })[];
   semester?: { nameCn?: string | null } | null;
@@ -46,10 +49,11 @@ export let viewer: SectionHeaderViewer;
 let locale: "en-us" | "zh-cn";
 $: locale = page.data.locale === "en-us" ? "en-us" : "zh-cn";
 $: hasCourseName = courseName !== section.code;
-$: subscriptionsCopy = getWorkspacePageCopy(locale).subscriptions;
+$: subscriptionsCopy = sectionCopy.subscriptions;
 </script>
 
 <PageHeader
+  eyebrow={sectionCopy.teachingSection}
   title={courseName}
   titleClass={hasCourseName ? "" : "font-mono [overflow-wrap:anywhere]"}
   description={courseSecondaryName}
@@ -58,11 +62,18 @@ $: subscriptionsCopy = getWorkspacePageCopy(locale).subscriptions;
   density="detail"
 >
   {#snippet belowTitle()}
-    <div class="mt-1 flex flex-wrap items-baseline gap-x-3 text-sm text-muted-foreground">
+    <div data-detail-identity class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
       {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
-      {#each section.teachers ?? [] as teacher (teacher.id)}
-        <a class="inline-block min-h-6 min-w-6 leading-6" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" />{catalogLocalizedDisplayName(teacher, locale)}</a>
-      {/each}
+      {#if (section.teachers?.length ?? 0) > 3}
+        <a class="inline-flex min-h-6 items-baseline gap-1 underline-offset-4 hover:underline" href={`/catalog/sections/${section.jwId}/introduction#teachers`}>
+          <TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" />
+          <span class="whitespace-nowrap">{`${sectionCopy.teachers} (${section.teachers?.length})`}</span>
+        </a>
+      {:else}
+        {#each section.teachers ?? [] as teacher (teacher.id)}
+          <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span>{catalogLocalizedDisplayName(teacher, locale)}</span></a>
+        {/each}
+      {/if}
       {#if hasCourseName}<span class="font-mono" data-slot="catalog-code">{section.code}</span>{/if}
     </div>
   {/snippet}
@@ -86,16 +97,13 @@ $: subscriptionsCopy = getWorkspacePageCopy(locale).subscriptions;
     {#if section.retiredAt != null || formError}
       <div class="grid gap-4">
         {#if section.retiredAt != null}
-          <Alert.Root>
-            <Alert.Title>{sectionCopy.historicalSectionLabel}</Alert.Title>
-            <Alert.Description>{sectionCopy.historicalSectionDescription}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message heading={sectionCopy.historicalSectionLabel}>
+            {sectionCopy.historicalSectionDescription}
+          </Alert.Message>
         {/if}
 
         {#if formError}
-          <Alert.Root variant="destructive">
-            <Alert.Description>{formError}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message variant="destructive">{formError}</Alert.Message>
         {/if}
       </div>
     {/if}

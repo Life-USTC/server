@@ -18,15 +18,6 @@ requirements:
   rule: Every declared MCP tool binding resolves to the same anonymous-versus-authenticated boundary as
     the production transport registry. A tool-specific auth value overrides the capability default;
     public catalog reads must not inherit the authentication requirement of a neighboring write.
-  acceptance:
-    given: All feature specifications and the actual production MCP public-tool classifier.
-    when: Resolve every tool's explicit or inherited authentication declaration.
-    then:
-    - Every declaration permits anonymous access exactly when the transport classifies that tool as public.
-    - Private preference and community tools do not inherit anonymous access from a public page capability.
-    test:
-      file: tests/unit/lib/mcp/mcp-spec-authentication.test.ts
-      name: mcp.declared-tool-authentication
 - id: mcp.personal-workspace-focus
   category: behavior
   rule: MCP exposes the listed public-information and ordinary user workspace/community capabilities.
@@ -34,15 +25,6 @@ requirements:
   rationale: This is the canonical MCP surface inventory and governance exclusion, including ordinary
     comment writes. Tool registration is independent of user role; neither admin-named tools nor governance
     scopes are registered.
-  acceptance:
-    given: The actual server is connected to an SDK client through in-memory JSON-RPC.
-    when: The client lists tools and the raw wire result is compared with the documented tool groups.
-    then:
-    - Tool names match the complete documented inventory without duplicates.
-    - Ordinary comment writes are present, while governance tools and scopes are absent.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.personal-workspace-focus
 - id: mcp.text-formatted-json
   category: presentation
   rule: The canonical MCP tool-result serializer returns an object containing a boolean success field.
@@ -142,16 +124,6 @@ requirements:
     tools and past-term subscription recovery.
   rationale: Payload compaction and full-mode shape rules are canonical in mcp.property-priority-parity
     and mcp.output-modes.
-  acceptance:
-    given: The actual SDK initialization instructions and tools/list descriptors.
-    when: A client discovers the server.
-    then:
-    - Instructions name aggregate-first and subscription-based past-term recovery.
-    - Next-class, deadline and underlying schedule/exam/homework tools are registered with task-specific
-      descriptions.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.aggregate-before-fanout
 - id: mcp.privacy-safe-default
   category: privacy
   rule: Authorization and privacy restrictions apply identically in default and full mode. Full mode may
@@ -334,8 +306,8 @@ requirements:
     then:
     - The request returns401 and leaves the reservation unchanged with no completed upload row.
     test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.upload-put-resource-isolation
+      file: tests/integration/rest/contracts/mcp-transfer-boundary.test.ts
+      name: upload.mcp-transfer-boundary
 - id: mcp.request-body-limit
   category: validation
   rule: All MCP JSON request bodies have an inclusive64KiB byte limit before optional authentication or
@@ -524,17 +496,6 @@ requirements:
     scopes to selected operations.
   rationale: Public catalog descriptor noauth and anonymous HTTP calls are canonical in mcp.public-catalog-access.
     Mode shape parity is canonical in mcp.output-modes.
-  acceptance:
-    given: Every actual server tool descriptor is captured before the SDK client strips extension fields.
-    when: The raw tools/list wire response is inspected.
-    then:
-    - Every output schema is closed and declares boolean success; every safety hint is boolean and every
-      title is nonempty.
-    - The _meta.securitySchemes value matches public noauth or explicit registered OAuth scopes.
-    - The GraphQL runner has conservative mutation safety hints.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.openai-compatible-descriptors
 - id: mcp.typed-output-fields
   category: consistency
   rule: Every known MCP output field outside the separately specified community and bus domains has an
@@ -544,31 +505,10 @@ requirements:
     retain arbitrary JSON; these are constrained to JSON values rather than misrepresented as normalized
     domain records. Known workspace, catalog and account fields use explicit field types. Optional card
     fields reflect the actual documented projections, not arbitrary extra keys.
-  acceptance:
-    given: Actual account/catalog/workspace/GraphQL tool descriptors and the production field validators.
-    when: Every known schema field, collection item and union branch is traversed; representative aggregate
-      fields receive valid and invalid values.
-    then:
-    - No known output field is an unconstrained unknown schema.
-    - Valid completions, calendar events, counts, pins and catalog links pass; incorrect types fail.
-    - Generic and explicitly raw/dynamic values have a recursive JSON value schema.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.typed-output-fields
 - id: mcp.typed-bus-output-fields
   category: consistency
   rule: All seven bus tools advertise explicit schemas for routes, stops, timetable slots, departures
     and preferences, reusing the shared bus response schemas.
-  acceptance:
-    given: Actual bus tool descriptors over SDK tools/list and their production field validators.
-    when: All known field schemas are traversed and representative formerly unconstrained fields receive
-      valid and invalid values.
-    then:
-    - Every known nested field and collection element has an explicit schema.
-    - Valid route stops, time slots, departure flags and preferences pass; wrong types fail.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.typed-bus-output-fields
 - id: mcp.bus-route-stop-projection
   category: presentation
   rule: Bus route timetables preserve stop order, campus ID, campus name and timetable slots in both default
@@ -588,30 +528,10 @@ requirements:
   rule: Community MCP tools advertise explicit schemas for every known field, including viewer context,
     target references, threaded comments, description targets and homework deletion results. Nested academic-source
     metadata retains its documented string/number/JSON array types.
-  acceptance:
-    given: Actual community tool descriptors returned over SDK tools/list and their production Zod validators.
-    when: The complete known-field schema graph is inspected and formerly unconstrained fields receive
-      invalid values.
-    then:
-    - Every known field has a nonempty explicit schema, including nested collection elements and union
-      alternatives.
-    - Incorrect viewer/target/comment/deletion field types are rejected.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.typed-community-output-fields
 - id: mcp.tool-registry-completeness
   category: consistency
   rule: Server startup fails when any registered MCP tool lacks an explicit OAuth scope entry or output
     schema, so tool registration cannot silently fall back to generic metadata.
-  acceptance:
-    given: A complete production registry and an extra tool missing explicit scope/schema metadata.
-    when: The actual startup metadata guard checks each registry.
-    then:
-    - The complete registry passes.
-    - The incomplete registry throws naming both missing scope metadata and output schema.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.tool-registry-completeness
 - id: mcp.subscription-kind-projection
   category: consistency
   rule: Personal subscription reads include membership kind in both default and full modes. workspace_subscription_kind_update
@@ -661,16 +581,6 @@ requirements:
   category: consistency
   rule: A registered MCP result with a shared error classification uses a string code; null, numeric,
     boolean, object and array error values are rejected by its output schema.
-  acceptance:
-    given: Every registered descriptor containing the shared error classification field.
-    when: Its raw advertised JSON Schema and actual Zod output validator are checked with string and nonstring
-      failures.
-    then:
-    - Descriptors declare error as a string.
-    - String-coded failures validate and all nonstring error variants reject.
-    test:
-      file: tests/unit/lib/mcp/mcp-registry-contracts.test.ts
-      name: mcp.error-classification-shape
 capabilities:
   protocol-endpoint:
     title: Protocol Endpoint

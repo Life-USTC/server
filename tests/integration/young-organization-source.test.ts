@@ -18,40 +18,18 @@ import {
 import type { TestPrismaClient } from "../shared/prisma";
 import { staticImporterTest } from "../shared/static-importer-fixture";
 
+const it = staticImporterTest;
 const migrationSql = () =>
   readFileSync(
     "prisma/migrations/20261113010000_young_organization_source_shadow/migration.sql",
     "utf8",
   );
-const it = staticImporterTest.extend<{ organizationSourceSchema: void }>({
-  organizationSourceSchema: [
-    async ({ isolatedDatabase }, use) => {
-      // Existing fixture templates clone the configured schema without deploying
-      // pending branch migrations. Expand only this case's owned database.
-      const connection = new Client({
-        connectionString: isolatedDatabase.connections.owner,
-      });
-      await connection.connect();
-      try {
-        const {
-          rows: [row],
-        } = await connection.query<{ present: boolean }>(
-          `SELECT to_regclass('public."YoungEventOrganizationSource"') IS NOT NULL AS present`,
-        );
-        if (!row.present) await connection.query(migrationSql());
-      } finally {
-        await connection.end();
-      }
-      await use(undefined);
-    },
-    { auto: true },
-  ],
-});
 
 const at = new Date("2030-01-01T00:00:00Z");
 const later = new Date("2030-01-02T00:00:00Z");
 const table = "young_mobile_item_enrolment_list_result_records";
 const service = { tags: ["@Young/Service"] };
+
 function plan(
   id: string,
   input: Record<string, unknown> = {},

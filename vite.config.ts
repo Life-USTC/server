@@ -7,7 +7,6 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
-import { scalarEmbeddedReferencePlugin } from "./src/features/api-docs/lib/scalar-embedded-reference";
 
 const PRISMA_WASM_VIRTUAL_ID = "\0life-ustc:prisma-wasm-module";
 
@@ -24,7 +23,7 @@ function resolvePrismaWasmPath(source: string, importer?: string) {
   return fileURLToPath(new URL(withoutQuery, pathToFileURL(importer)));
 }
 
-export function prismaWasmModulePlugin(command: "build" | "serve") {
+function prismaWasmModulePlugin(command: "build" | "serve") {
   const wasmFile = "query_compiler_fast_bg.wasm";
   const wasmModuleSuffix = `${wasmFile}?module`;
   let resolvedWasmPath: string | null = null;
@@ -57,30 +56,7 @@ export function prismaWasmModulePlugin(command: "build" | "serve") {
   };
 }
 
-const KATEX_LEGACY_FONT_SOURCES =
-  /,url\(([^)]*\.woff)\) format\("woff"\),url\(([^)]*\.ttf)\) format\("truetype"\)/g;
-
-export function keepModernKatexFontSources(css: string) {
-  return css.replace(KATEX_LEGACY_FONT_SOURCES, "");
-}
-
-function katexModernFontsPlugin() {
-  return {
-    name: "katex-modern-fonts",
-    enforce: "pre" as const,
-    transform(code: string, id: string) {
-      if (!id.includes("/katex/dist/katex.min.css")) return null;
-      const transformed = keepModernKatexFontSources(code);
-      return transformed === code ? null : { code: transformed, map: null };
-    },
-  };
-}
-
 const FONT_ASSET_PATTERN = /\.(?:eot|otf|ttf|woff2?)(?:\?.*)?$/i;
-
-export function assetInlineDecision(filePath: string) {
-  return FONT_ASSET_PATTERN.test(filePath) ? false : undefined;
-}
 
 // Cloudflare Workers Builds exposes the commit it is building. Naming the app
 // version after that commit makes the version SvelteKit already publishes at
@@ -99,8 +75,22 @@ export function resolveAppVersionName(
 }
 
 export default defineConfig(({ command }) => ({
+  json: { stringify: false },
+  resolve: {
+    alias: {
+      // Always the Cloudflare/wasm client. Vitest aliases to prisma-node in
+      // vitest.base.ts; CLI/scripts import prisma-node directly. A NODE_ENV-based
+      // switch here broke E2E: per-shard `app:prepare` rewrote the Kit alias to
+      // prisma-node and wrangler rebundled that into the worker.
+      "@/generated/prisma/client": fileURLToPath(
+        new URL("./src/generated/prisma/client", import.meta.url),
+      ),
+      "@": fileURLToPath(new URL("./src", import.meta.url)),
+    },
+  },
   build: {
-    assetsInlineLimit: assetInlineDecision,
+    assetsInlineLimit: (path) =>
+      FONT_ASSET_PATTERN.test(path) ? false : undefined,
   },
   environments: {
     client: {
@@ -130,10 +120,9 @@ export default defineConfig(({ command }) => ({
   },
   plugins: [
     prismaWasmModulePlugin(command),
-    katexModernFontsPlugin(),
-    scalarEmbeddedReferencePlugin(),
     tailwindcss(),
     sveltekit({
+      inlineStyleThreshold: 1024,
       preprocess: vitePreprocess(),
       adapter: adapterCloudflare({
         config: "wrangler.adapter.jsonc",
@@ -145,14 +134,6 @@ export default defineConfig(({ command }) => ({
         // production hook in src/hooks.server.ts is the single CSRF gate so it can
         // exempt only those endpoints while rejecting cross-site forms elsewhere.
         trustedOrigins: ["*"],
-      },
-      alias: {
-        // Always the Cloudflare/wasm client. Vitest aliases to prisma-node in
-        // vitest.base.ts; CLI/scripts import prisma-node directly. A NODE_ENV-based
-        // switch here broke E2E: per-shard `app:prepare` rewrote the Kit alias to
-        // prisma-node and wrangler rebundled that into the worker.
-        "@/generated/prisma/client": "./src/generated/prisma/client",
-        "@/*": "./src/*",
       },
       files: { assets: "public" },
       version: { name: resolveAppVersionName(process.env) },

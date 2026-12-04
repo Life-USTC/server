@@ -6,13 +6,7 @@ Production: [life-ustc.tiankaima.dev](https://life-ustc.tiankaima.dev)
 
 Product requirements, feature scope, permissions, and interface presentation are
 maintained as structured specifications. Start with the [documentation index](docs/index.md)
-or inspect a feature:
-
-```bash
-bun run specs:list
-bun run specs:show homework
-bun run specs:check
-```
+and the YAML files in [docs/features/](docs/features/).
 
 ## Quick start
 
@@ -26,9 +20,9 @@ docker compose -f docker-compose.dev.yml up -d
 bun run app:prepare && bun run db:migrate:deploy
 ALLOW_DATABASE_SEED=true bunx prisma db seed
 bun run dev            # http://127.0.0.1:3000
-bun run check          # static, type, specification, and unit checks
+bunx playwright install chromium  # once, for browser component tests
+bun run check          # static, type, unit, and component checks
 ```
 
 For tests, specification changes, and API contracts, read
 [CONTRIBUTING.md](CONTRIBUTING.md).
-Production monitoring and deploy runbooks are kept out of the public tree.

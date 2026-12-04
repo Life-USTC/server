@@ -28,7 +28,7 @@ requirements:
     - Route choices combine with OR; station and time conditions intersect across fields.
     - Empty results retain accessible top controls and Clear can reset the draft.
     test:
-      file: tests/e2e/src/app/bus/table-filters.test.ts
+      file: tests/e2e/pages/bus/table-filters.test.ts
       name: bus.table-column-filters
 - id: bus.preference-owner-state
   category: authorization
@@ -70,7 +70,7 @@ requirements:
     then:
     - Public HTML has no saved preference fields; page-data contains routes/trips with null preferences and the server-rendered planner uses the public default destination.
     test:
-      file: tests/e2e/src/app/shared-policy/bus-public-projection.test.ts
+      file: tests/e2e/pages/shared-policy/bus-public-projection.test.ts
       name: bus.public-web-personal-overlay
 - id: bus.public-no-signin
   category: authorization
@@ -81,7 +81,7 @@ requirements:
     then:
     - The response is 200 with a visible planner heading and canonical public URL.
     test:
-      file: tests/e2e/src/app/bus/test.ts
+      file: tests/e2e/pages/bus/test.ts
       name: bus.public-no-signin
 - id: bus.weekday-by-shanghai-time
   category: consistency
@@ -123,7 +123,7 @@ requirements:
     - All required controls are available and the single Apply updates the selected route and visible timetable together.
     - The day type stays selected when it is chosen again, so the timetable always states which schedule it lists.
     test:
-      file: tests/e2e/src/app/bus/presentation-contract.test.ts
+      file: tests/e2e/pages/bus/presentation-contract.test.ts
       name: bus.core-filters-only
 - id: bus.visual-priority
   category: presentation
@@ -136,7 +136,7 @@ requirements:
     - Mobile leads with a large next-departure time and origin/destination/route before the full timetable.
     - Desktop highlights the first boardable trip in the first applicable route; the collection header opens the selected stop controls.
     test:
-      file: tests/e2e/src/app/bus/presentation-contract.test.ts
+      file: tests/e2e/pages/bus/presentation-contract.test.ts
       name: bus.visual-priority
 - id: bus.public-responsive-planner
   category: presentation
@@ -147,7 +147,7 @@ requirements:
     then:
     - The collection header opens origin/destination and day/departed/reverse controls while preserving the populated timetable.
     test:
-      file: tests/e2e/src/app/bus/test.ts
+      file: tests/e2e/pages/bus/test.ts
       name: bus.public-responsive-planner
 - id: bus.sort-by-next-boardable
   category: presentation
@@ -175,7 +175,7 @@ requirements:
     then:
     - One visible table contains all applicable route groups, each with its own route heading, stop columns and visible trip rows.
     test:
-      file: tests/e2e/src/app/bus/presentation-contract.test.ts
+      file: tests/e2e/pages/bus/presentation-contract.test.ts
       name: bus.merged-table-grouped-by-route
 - id: bus.raw-data-returned
   category: behavior
@@ -190,7 +190,7 @@ requirements:
     - Anonymous preferences are null; each authenticated REST response contains only its caller's saved preference.
     - GraphQL weekday, Saturday and Sunday pages preserve stop order, trip positions, totals and exhausted-page emptiness against the complete REST/MCP dataset.
     test:
-      file: tests/e2e/src/app/bus/data-contract.test.ts
+      file: tests/e2e/pages/bus/data-contract.test.ts
       name: bus.raw-data-returned
 - id: bus.version-topology-self-contained
   category: consistency
@@ -215,7 +215,7 @@ requirements:
     - Exact and trimmed keys resolve the same historical version on all three transports.
     - Every invalid input is rejected before querying timetable data.
     test:
-      file: tests/e2e/src/app/bus/data-contract.test.ts
+      file: tests/e2e/pages/bus/data-contract.test.ts
       name: bus.version-key-boundary
 - id: bus.current-version-only
   category: consistency
@@ -228,7 +228,7 @@ requirements:
     - REST and MCP route discovery IDs have the same order, omit both historical-only IDs, and equal the concatenated two-row GraphQL pages with stable totals and an empty exhausted page.
     - Explicit version selection still retrieves both historical routes.
     test:
-      file: tests/e2e/src/app/bus/data-contract.test.ts
+      file: tests/e2e/pages/bus/data-contract.test.ts
       name: bus.current-version-only
 - id: bus.public-version-metadata-omitted
   category: presentation
@@ -240,7 +240,7 @@ requirements:
     then:
     - Neither the opaque imported key nor the unlocalized source title is displayed.
     test:
-      file: tests/e2e/src/app/bus/test.ts
+      file: tests/e2e/pages/bus/test.ts
       name: bus.public-version-metadata-omitted
 - id: bus.responsive-route-surfaces
   category: presentation
@@ -251,7 +251,7 @@ requirements:
     then:
     - Neither route surface introduces page-level horizontal overflow.
     test:
-      file: tests/e2e/src/app/bus/presentation-contract.test.ts
+      file: tests/e2e/pages/bus/presentation-contract.test.ts
       name: bus.responsive-route-surfaces
 - id: bus.home-countdown-date
   category: presentation
@@ -279,7 +279,7 @@ requirements:
     - The graphic starts immediately after the guidance without a tall vertically centered gap.
     - Existing map geometry and readable campus labels remain intact, and the link opens the actual timetable.
     test:
-      file: tests/e2e/src/app/bus-map/test.ts
+      file: tests/e2e/pages/bus-map/test.ts
       name: bus.map-recovery-guidance
 - id: bus.map-active-routes-refresh
   category: presentation
@@ -292,7 +292,7 @@ requirements:
     - The same route updates inactive, active and highlighted stroke and opacity values, then returns to the correct current active style.
     - Removing the active service and refreshing restores the inactive style and removes the active dash pattern.
     test:
-      file: tests/e2e/src/app/bus-map/test.ts
+      file: tests/e2e/pages/bus-map/test.ts
       name: bus.map-active-routes-refresh
 - id: bus.map-usable-height
   category: presentation
@@ -306,7 +306,7 @@ requirements:
     - The map stays within the available canvas height and width without distortion or horizontal overflow.
     - Narrow screens retain a full-width map and a reachable refresh control.
     test:
-      file: tests/e2e/src/app/bus-map/test.ts
+      file: tests/e2e/pages/bus-map/test.ts
       name: 地图使用可用视口高度且随窗口缩放
 - id: bus.canonical-compact-mode
   category: presentation
@@ -320,7 +320,7 @@ requirements:
     - With no selected journey, departures are empty and the response directs the caller to the departure tool.
     - Full output retains matching counts and all route stops and trips.
     test:
-      file: tests/e2e/src/app/bus/data-contract.test.ts
+      file: tests/e2e/pages/bus/data-contract.test.ts
       name: bus.canonical-compact-mode
 - id: bus.cache-boundaries
   category: consistency
@@ -362,7 +362,7 @@ requirements:
     - Pending or failed reads produce no preference writes and leave persisted preferences unchanged.
     - A successful read preserves the in-progress route choice; only a subsequent Apply writes the new preference.
     test:
-      file: tests/e2e/src/app/bus/preferences-contract.test.ts
+      file: tests/e2e/pages/bus/preferences-contract.test.ts
       name: bus.preference-hydration-write-gate
 - id: bus.request-time-planning
   category: consistency
@@ -388,7 +388,7 @@ requirements:
     - The primary departure and exactly two following departures appear with route context; the fourth is omitted from the summary.
     - The summary appears before route controls.
     test:
-      file: tests/e2e/src/app/bus/presentation-contract.test.ts
+      file: tests/e2e/pages/bus/presentation-contract.test.ts
       name: bus.mobile-next-departures
 - id: bus.mobile-full-timetable
   category: presentation
@@ -401,7 +401,7 @@ requirements:
     - The full timetable starts visible with a working collapse action.
     - Route controls use disclosure and the compact summary reflects the selected route.
     test:
-      file: tests/e2e/src/app/bus/test.ts
+      file: tests/e2e/pages/bus/test.ts
       name: bus.mobile-full-timetable
 - id: bus.recent-route-precedence
   category: presentation
@@ -414,7 +414,7 @@ requirements:
     - The anonymous planner restores the valid recent route; the signed-in preference takes precedence without overwriting local storage.
     - Invalid local route IDs are ignored and the valid default route is selected.
     test:
-      file: tests/e2e/src/app/bus/preferences-contract.test.ts
+      file: tests/e2e/pages/bus/preferences-contract.test.ts
       name: bus.recent-route-precedence
 - id: bus.primary-route-action-size
   category: presentation
@@ -426,7 +426,7 @@ requirements:
     - Change route, full timetable, reverse, map and origin-campus controls are each at least 44 CSS pixels
       tall.
     test:
-      file: tests/e2e/src/app/bus/test.ts
+      file: tests/e2e/pages/bus/test.ts
       name: bus.primary-route-action-size
 - id: bus.stop-label-wrapping
   category: presentation
@@ -437,7 +437,7 @@ requirements:
     then:
     - Every stop after the first shares one non-wrapping token with its arrow, and each token occupies one client rectangle.
     test:
-      file: tests/e2e/src/app/bus/presentation-contract.test.ts
+      file: tests/e2e/pages/bus/presentation-contract.test.ts
       name: bus.stop-label-wrapping
 - id: bus.map-label-legibility
   category: presentation
@@ -448,7 +448,7 @@ requirements:
     then:
     - Every label has visible geometry, a contrasting background-colored stroke and stroke-before-fill paint order that separates text from route lines.
     test:
-      file: tests/e2e/src/app/bus/presentation-contract.test.ts
+      file: tests/e2e/pages/bus/presentation-contract.test.ts
       name: bus.map-label-legibility
 - id: bus.next-departures-uncached
   category: consistency

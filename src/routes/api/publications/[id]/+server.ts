@@ -10,10 +10,6 @@ const ordinaryGET: RequestHandler = ({ request, params }) =>
 
 /**
  * Get one public USTC news item or notice.
- * @pathParams publicationIdPathParamsSchema
- * @response publicPublicationDetailSchema
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

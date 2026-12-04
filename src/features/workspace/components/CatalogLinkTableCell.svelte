@@ -4,7 +4,7 @@ export let readOnlyReason: string | undefined = undefined;
 
 import { cn } from "#lib/utils.js";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
-import type { WorkspaceOverviewLinkItem } from "@/features/workspace/lib/workspace-controller-helpers";
+import type { WorkspaceOverviewLinkItem } from "@/features/workspace/lib/workspace-controller-types";
 
 export let link: WorkspaceOverviewLinkItem;
 

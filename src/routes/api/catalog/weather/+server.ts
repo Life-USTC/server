@@ -8,10 +8,6 @@ const ordinaryGET = svelteRequestHandler(observedApiRoute(getWeatherRoute));
 
 /**
  * Query weather for a USTC campus.
- * @params weatherQuerySchema
- * @response weatherSnapshotResponseSchema
- * @response 400:openApiErrorSchema
- * @response 503:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

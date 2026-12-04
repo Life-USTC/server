@@ -25,7 +25,7 @@ requirements:
     - Suspended shared creation is disabled with an explanation; a forged request is rejected with no business writes or queue effects.
     - Existing personal-state privacy and backend ownership controls remain in force.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/suspended-personal-completion.test.ts
+      file: tests/e2e/pages/workspace/homeworks/suspended-personal-completion.test.ts
       name: suspended owner completes and reopens homework across entrances 1280
 - id: homework.editor-context-parity
   category: presentation
@@ -39,7 +39,7 @@ requirements:
     - Fresh class reads use existing bounded paginated public schedules, without enlarging the initial workspace payload or inferring recurrences.
     - Failure offers a clear retry and manual due input; late responses cannot reset fields or replace the current section.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/entry-capabilities.test.ts
+      file: tests/e2e/pages/workspace/homeworks/entry-capabilities.test.ts
       name: homework create shortcuts and history agree across entrances en-us 1280
 - id: homework.section-personal-list-state
   category: presentation
@@ -59,7 +59,7 @@ requirements:
     - Actual completion changes refresh the section row and preserve the absolute due date.
     - The detail entry retains existing completion permissions and teaching-assistant exclusions.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/section-list-state.test.ts
+      file: tests/e2e/pages/workspace/homeworks/section-list-state.test.ts
       name: homework section list preserves personal state en-us 1280
 - id: homework.actor-aware-mutations
   category: consistency
@@ -109,7 +109,7 @@ requirements:
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
     - Completion rows remain unchanged and every response is private, no-store.
     test:
-      file: tests/integration/community-scoped-read-contract.test.ts
+      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
       name: homework.scoped-rest-viewer
 - id: homework.bounded-viewer-transaction
   category: behavior
@@ -210,7 +210,7 @@ requirements:
     - Each specified visible field remains visible on each target.
     - The specified reminder is hidden when complete and restored when incomplete.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/list-state.test.ts
+      file: tests/e2e/pages/workspace/homeworks/list-state.test.ts
       name: homework.completed-deadline-display (workspace-card, overdue)
 - id: homework.teaching-assistant-completion
   category: consistency
@@ -244,7 +244,7 @@ requirements:
     - Every direct filter and create control has a target at least 44 by 44 pixels, within a page without horizontal overflow.
     - Homework uses its responsive card surface without a view-mode menu.
     test:
-      file: tests/e2e/src/app/shared-policy/task-overlay-layout.test.ts
+      file: tests/e2e/pages/shared-policy/task-overlay-layout.test.ts
       name: homework.mobile-status-controls
 - id: homework.mobile-toolbar-priority
   category: presentation
@@ -267,7 +267,7 @@ requirements:
     then:
     - Its width and height meet the specified minimum CSS pixels.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/mobile.test.ts
+      file: tests/e2e/pages/workspace/homeworks/mobile.test.ts
       name: homework.mobile-toolbar-priority
   rationale: This requirement covers the create action touch target only. Responsive list/card layout
     and completion filters are specified independently.
@@ -283,7 +283,7 @@ requirements:
     - Major/team badges appear only for the corresponding non-default flags.
     - Default records have no redundant standard/default badge and compact summaries omit the full description.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/homeworks/presentation-contract.test.ts
       name: homework.compact-card-list-surface
 - id: homework.homework-style-guide-advisory
   category: presentation
@@ -298,7 +298,7 @@ requirements:
     - Every surface successfully persists the discouraged title and the unchanged description.
     - Transport create/edit writes retain the same owner and edits retain the original record ID.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/advisory-viewer-contract.test.ts
+      file: tests/e2e/pages/workspace/homeworks/advisory-viewer-contract.test.ts
       name: homework.homework-style-guide-advisory
 - id: homework.creator-only-delete
   category: authorization
@@ -470,7 +470,7 @@ requirements:
     - Anonymous views do not display the teaching-assistant status and REST returns neutral completion
       state without subscription-kind disclosure.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/advisory-viewer-contract.test.ts
+      file: tests/e2e/pages/workspace/homeworks/advisory-viewer-contract.test.ts
       name: homework.teaching-assistant-label
 - id: homework.rest-completion-batch-input
   category: behavior
@@ -599,7 +599,7 @@ requirements:
     - The common personal-status toolbar control opens completion filters and selection works, including recovery from empty results.
     - There is no display-mode selector or menu and no horizontal page overflow.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/homeworks/presentation-contract.test.ts
       name: homework.responsive-workspace-view
 - id: homework.detail-secondary-content
   category: presentation
@@ -613,22 +613,8 @@ requirements:
     - The detail displays the actual description and both timestamp values, plus the homework discussion.
     - The detail offers the corresponding public section link for further context and actions.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/homeworks/presentation-contract.test.ts
       name: homework.detail-secondary-content
-- id: homework.detail-dialog-dismissal
-  category: presentation
-  rule: Homework detail uses a centered desktop dialog with Escape and outside-click dismissal. On mobile
-    it fills the viewport and supports Escape and the visible close control.
-  acceptance:
-    given: An authenticated owner can open a homework from desktop and mobile workspace summaries.
-    when: The viewer opens the detail, checks its bounds and closes/reopens it using the available controls.
-    then:
-    - Desktop detail is centered in the modal backdrop and outside click closes it.
-    - Mobile detail fills the viewport and its close control dismisses it.
-    - Escape closes the reopened detail at both widths.
-    test:
-      file: tests/e2e/src/app/workspace/homeworks/presentation-contract.test.ts
-      name: homework.detail-dialog-dismissal
 - id: homework.section-style-guide
   category: presentation
   rule: Section homework create/edit forms expose the same initially collapsed homework-naming guide as workspace creation.
@@ -639,7 +625,7 @@ requirements:
     - Both forms expose the same title and description guidance with advisory wording.
     - The guide is collapsible and the relevant create/save action remains accessible.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/homeworks.test.ts
+      file: tests/e2e/pages/sections/[jwId]/homeworks.test.ts
       name: homework.section-style-guide
 - id: homework.workspace-shared-editor
   category: presentation
@@ -653,7 +639,7 @@ requirements:
     - The naming guide starts collapsed and can be opened without hiding the major/team controls.
     - The redundant dialog description is absent.
     test:
-      file: tests/e2e/src/app/workspace/homeworks/creation.test.ts
+      file: tests/e2e/pages/workspace/homeworks/creation.test.ts
       name: homework.workspace-shared-editor
 - id: homework.transport-creator-delete
   category: authorization
@@ -689,7 +675,7 @@ requirements:
     - Reopening the detail preserves the completed state and changing it back to incomplete restores the
       reminder.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/homeworks.test.ts
+      file: tests/e2e/pages/sections/[jwId]/homeworks.test.ts
       name: homework.section-completed-deadline-display
 capabilities:
   cross-section-homework-summary:

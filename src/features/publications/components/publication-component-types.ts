@@ -1,7 +1,7 @@
 import type { PublicationSourceOrganizationLevel } from "@/features/publications/lib/publication-source-levels";
 import type {
-  PublicPublicationDetail,
   PublicPublicationList,
+  PublicPublicationListItem,
   PublicPublicationObject,
 } from "@/features/publications/server/publication-public-read-service";
 import type {
@@ -30,7 +30,18 @@ export type PublicationSourceOption = {
 
 export type PublicationListPageData = {
   hasPublications: boolean;
-  publications: PublicPublicationList;
+  publications: {
+    pagination: PublicPublicationList["pagination"];
+    data: (Pick<
+      PublicPublicationListItem,
+      "id" | "publicationType" | "source" | "foldGroup"
+    > & {
+      revision: Pick<
+        PublicPublicationListItem["revision"],
+        "title" | "summary" | "publishedAt" | "updatedAtSource"
+      >;
+    })[];
+  };
   filters: PublicationListFilters;
   sourceOptions: PublicationSourceOption[];
 };
@@ -42,10 +53,6 @@ export type PublicationSourceDirectoryPageData = {
 };
 
 export type PublicationSourceSummary = PublicPublicationSourceSummary;
-
-export type PublicationDetailPageData = {
-  publication: PublicPublicationDetail;
-};
 
 export type PublicationObject = PublicPublicationObject;
 
@@ -123,6 +130,9 @@ export type PublicationPageCopy = {
   sourceSearchEmpty: string;
   articleInformation: string;
   showSummary: string;
+  openImage: string;
+  imageFailed: string;
+  retry: string;
   sourceFilterEmpty: string;
   organizationLevelLabels: Record<PublicationSourceOrganizationLevel, string>;
 };

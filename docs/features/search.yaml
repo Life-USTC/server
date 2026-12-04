@@ -80,7 +80,7 @@ requirements:
     - Signed-in searches wait for viewer resolution, repeat the URL query for the resolved owner, and clear
       stale private results before applying the next viewer's response.
     test:
-      file: tests/e2e/src/app/search/personal-overlay.test.ts
+      file: tests/e2e/pages/search/personal-overlay.test.ts
       name: an open search clears the previous viewer's results before receiving the next viewer's results
 - id: search.public-page
   category: presentation
@@ -93,7 +93,7 @@ requirements:
     - Catalog and link groups appear with working destinations.
     - Keyboard navigation can focus and follow a result link.
     test:
-      file: tests/e2e/src/app/search/test.ts
+      file: tests/e2e/pages/search/test.ts
       name: search page supports keyboard navigation into results
 - id: search.empty-guidance
   category: presentation
@@ -107,7 +107,7 @@ requirements:
     - Type chips and example queries are visible under the demoted page search field.
     - Activating an example fills the page query and begins search.
     test:
-      file: tests/e2e/src/app/search/test.ts
+      file: tests/e2e/pages/search/test.ts
       name: empty search page shows type chips and example queries
 capabilities:
   global-search:

@@ -1,9 +1,7 @@
 <script lang="ts">
-import { Button } from "#lib/components/ui/button/index.js";
 import BulkImportConfirmDialog from "@/features/subscriptions/components/BulkImportConfirmDialog.svelte";
 import BulkImportDialog from "@/features/subscriptions/components/BulkImportDialog.svelte";
 import type { BulkImportSectionView } from "@/features/subscriptions/components/bulk-import-types";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import SubscriptionsList from "./SubscriptionsList.svelte";
 import SubscriptionsQuickAddDialog from "./SubscriptionsQuickAddDialog.svelte";
@@ -60,19 +58,6 @@ function setBulkImportOpen(open: boolean) {
   isBulkImportOpen = open;
 }
 
-function cancelBulkImport() {
-  resetBulkImport();
-  isBulkImportOpen = false;
-}
-
-function setConfirmImportOpen(open: boolean) {
-  isConfirmImportOpen = open;
-}
-
-function cancelConfirmImport() {
-  isConfirmImportOpen = false;
-}
-
 function setImportSectionSelection(sectionId: number, checked: boolean) {
   if (selectedImportSectionIdSet.has(sectionId) !== checked) {
     toggleImportSectionSelection(sectionId);
@@ -94,7 +79,6 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
   }),
 );
 </script>
-<Button class="justify-self-start" href="/workspace/subscriptions/activities" variant="outline">{getWorkspacePageCopy(signedData.locale === "en-us" ? "en-us" : "zh-cn").youngEvents.workspace.manage}</Button>
 
 <section class="grid gap-4">
     <SubscriptionsTabToolbar
@@ -145,9 +129,8 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     bind:importText={bulkImportText}
     importMessage={bulkImportMessage}
     isMatching={isMatchingSections}
-    bind:isOpen={isBulkImportOpen}
+    isOpen={isBulkImportOpen}
     match={matchImportSections}
-    onCancel={cancelBulkImport}
     onOpenChange={setBulkImportOpen}
     bind:semesterId={bulkImportSemesterId}
     semesterOptions={signedData.subscriptions.semesters.map((semester) => ({
@@ -161,11 +144,10 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     {formatMessage}
     importError={bulkImportError}
     isImporting={isImportingSections}
-    bind:isOpen={isConfirmImportOpen}
+    isOpen={isConfirmImportOpen}
     matchedSections={bulkImportSections}
-    onCancel={cancelConfirmImport}
     onConfirm={confirmImportSections}
-    onOpenChange={setConfirmImportOpen}
+    onOpenChange={(open) => { isConfirmImportOpen = open; }}
     selectedSectionIdSet={selectedImportSectionIdSet}
     setSectionSelection={setImportSectionSelection}
     unmatchedCodes={unmatchedSectionCodes}

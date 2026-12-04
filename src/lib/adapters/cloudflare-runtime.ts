@@ -16,6 +16,10 @@ export type CloudflareR2Bucket = {
   ): Promise<
     (CloudflareR2Object & { body: ReadableStream<Uint8Array> }) | null
   >;
+  get(
+    key: string,
+    options: { onlyIf: Headers },
+  ): Promise<CloudflareR2Object | null>;
   head(key: string): Promise<CloudflareR2Object | null>;
   put(
     key: string,
@@ -29,6 +33,7 @@ export type CloudflareR2Bucket = {
       customMetadata?: Record<string, string>;
       httpMetadata?: { contentType?: string };
       sha256?: ArrayBuffer | string;
+      onlyIf?: { etagDoesNotMatch?: string; etagMatches?: string };
     },
   ): Promise<unknown>;
 };
@@ -117,10 +122,14 @@ export type CloudflareKVNamespace = {
     key: string,
     options: { cacheTtl?: number; type: "json" },
   ): Promise<T | null>;
+  getWithMetadata?<M>(
+    key: string,
+    options: { cacheTtl: number; type: "stream" },
+  ): Promise<{ value: ReadableStream<Uint8Array> | null; metadata: M | null }>;
   put(
     key: string,
     value: string,
-    options?: { expirationTtl?: number },
+    options?: { expirationTtl?: number; metadata?: object },
   ): Promise<void>;
 };
 

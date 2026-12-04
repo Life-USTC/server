@@ -1,11 +1,15 @@
 <script lang="ts">
 import { ChevronDownIcon } from "@lucide/svelte";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@ui-sdk/svelte/collapsible";
+import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy, untrack } from "svelte";
-import { toast } from "svelte-sonner";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Checkbox } from "#lib/components/ui/checkbox/index.js";
-import * as Collapsible from "#lib/components/ui/collapsible/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import {
   youngEventSubscriptionStateSchema,
@@ -215,19 +219,29 @@ async function save(next: boolean) {
 }
 </script>
 
-{#if readOnly}<div class="grid gap-1 text-sm" data-testid="demo-young-subscription-facts"><p>{readOnlyLabel}</p><Field.Field orientation="horizontal"><Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled /><Field.FieldLabel for={`${prefix}-fixed-fact`}>{kind === "events" ? copy.subscribed : copy.followed}</Field.FieldLabel></Field.Field>{#if readOnlyReason}<p>{readOnlyReason}</p>{/if}</div>{/if}
-{#if compact}
+{#if readOnly}
+  <div class="grid gap-2 text-sm" data-testid="demo-young-subscription-facts">
+    <p class="text-muted-foreground">{readOnlyLabel}</p>
+    <Field.Field orientation="horizontal">
+      <Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled />
+      <Field.FieldLabel for={`${prefix}-fixed-fact`}>{kind === "events" ? copy.subscribed : copy.followed}</Field.FieldLabel>
+    </Field.Field>
+    {#if kind === "events" && subscribed}<p>{copy.reminderSummary.replace("{value}", reminderSummary)}</p>{/if}
+    {#if readOnlyReason}<p class="text-muted-foreground">{readOnlyReason}</p>{/if}
+    {#if !compact}<Button class="justify-self-start" href={`/workspace/subscriptions/activities?view=${kind}`} variant="link">{copy.manage}</Button>{/if}
+  </div>
+{:else if compact}
   {#if failed}
     <span class="sr-only" role="alert">{copy.failed}</span>
-    <Button size="sm" variant="outline" onclick={retry}>{copy.retry}</Button>
+    <Button variant="outline" onclick={retry}>{copy.retry}</Button>
   {:else}
     <Button
-      class="shrink-0"
+      class="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       disabled={readOnly || !loaded || busy}
       variant="outline"
       onclick={() => save(!subscribed)}
     >
-      {subscribed && loaded ? copy.unsubscribe : copy.subscribe}
+      {!loaded ? copy.loading : kind === "organizers" ? (subscribed ? copy.unfollow : copy.follow) : (subscribed ? copy.unsubscribe : copy.subscribe)}
     </Button>
   {/if}
 {:else}
@@ -242,9 +256,7 @@ async function save(next: boolean) {
           variant="outline"
           onclick={() => save(!subscribed)}
         >
-          {readOnly
-            ? kind === "events" ? subscribed ? copy.unsubscribe : copy.subscribe : subscribed ? copy.unfollow : copy.follow
-            : !loaded
+          {!loaded
             ? copy.loading
             : !signedIn
               ? copy.signin
@@ -254,21 +266,21 @@ async function save(next: boolean) {
         </Button>
       {/if}
     {#if subscribed && loaded && !failed}<Badge variant="secondary">{kind === "events" ? copy.subscribed : copy.followed}</Badge>{/if}
-    {#if readOnly}<Button href={`/workspace/subscriptions/activities?view=${kind}`} variant="link">{copy.manage}</Button>{:else if !initialState}<Button href="/workspace/subscriptions/activities" variant="link">{copy.manage}</Button>{/if}
+    {#if !initialState}<Button href="/workspace/subscriptions/activities" variant="link">{copy.manage}</Button>{/if}
     </div>
-  {#if !initialState && !readOnly}<p class="text-muted-foreground text-sm">{kind === "events" ? copy.hint : copy.followHint}</p>{/if}
+  {#if !initialState}<p class="text-muted-foreground text-sm">{kind === "events" ? copy.hint : copy.followHint}</p>{/if}
     {#if kind === "events" && subscribed && loaded && !failed}
       <div class="text-muted-foreground text-sm">{copy.reminderSummary.replace("{value}", reminderSummary)}</div>
-      <Collapsible.Root class="group/reminders">
-        <Collapsible.Trigger>
-          {#snippet child({ props })}
+      <Collapsible class="group/reminders">
+        <CollapsibleTrigger>
+          {#snippet render({ props })}
             <Button {...props} variant="ghost" size="sm">
               {copy.reminderSettings} 
-            <ChevronDownIcon data-icon="inline-end" class="transition-transform group-data-[state=open]/reminders:rotate-180" />
+            <ChevronDownIcon data-icon="inline-end" class="transition-transform group-data-open/reminders:rotate-180" />
             </Button>
           {/snippet}
-        </Collapsible.Trigger>
-        <Collapsible.Content>
+        </CollapsibleTrigger>
+        <CollapsiblePanel>
           <div class="grid gap-3 pt-3">
             <Field.FieldSet disabled={readOnly || busy}>
               <Field.FieldLegend class="sr-only">{copy.reminderSettings}</Field.FieldLegend>
@@ -280,8 +292,8 @@ async function save(next: boolean) {
             </Field.FieldSet>
           <Button class="justify-self-start" disabled={readOnly || busy} variant="outline" onclick={() => save(true)}>{copy.save}</Button>
           </div>
-        </Collapsible.Content>
-      </Collapsible.Root>
+        </CollapsiblePanel>
+      </Collapsible>
     {/if}
   </div>
 {/if}

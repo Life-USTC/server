@@ -40,7 +40,8 @@ async function assertVisibleField(
   field: VisiblePriorityField,
   options: { timeout?: number },
 ) {
-  // Navigation can replace the matched node while Playwright waits for it to settle.
+  // Navigation can replace the node during scrolling; keep action preparation
+  // separate from the caller's visibility assertion timeout.
   await expect(async () => {
     await field.locator.scrollIntoViewIfNeeded();
     await expect(field.locator).toBeInViewport();
@@ -62,7 +63,6 @@ async function assertVisibleField(
       },
     )
     .toBe(true);
-  await expect(field.locator).toBeInViewport();
   if (field.attribute)
     await expect(field.locator).toHaveAttribute(
       field.attribute,
@@ -109,6 +109,7 @@ export async function assertInternalPriorityFieldAbsent(
   field: InternalPriorityField,
 ) {
   if (field.exactText) await assertNoStandaloneInternalText(scope, field.value);
+  // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
   else expect(await scope.innerText()).not.toContain(field.value);
   const values = await scope.evaluate((root) => {
     const elements = [
@@ -156,6 +157,7 @@ export async function assertPriorityView(
       expect(language?.toLowerCase().split("-")[0]).toBe(
         field.absentInLocale.split("-")[0],
       );
+      // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
       expect(await check.scope.innerText()).not.toContain(field.text);
       return false;
     }

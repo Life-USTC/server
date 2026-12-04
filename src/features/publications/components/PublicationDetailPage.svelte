@@ -1,10 +1,15 @@
 <script lang="ts">
-import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
 import Download from "@lucide/svelte/icons/download";
+import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@ui-sdk/svelte/collapsible";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import DetailPoster from "#lib/components/DetailPoster.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Collapsible from "#lib/components/ui/collapsible/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
 import { publicationAttributionValue } from "@/features/publications/lib/publication-attribution";
@@ -12,13 +17,9 @@ import {
   publicationDetailHref,
   publicationReturnHref,
 } from "@/features/publications/lib/publication-page-navigation";
-import { publicationSummary } from "@/features/publications/lib/publication-summary";
 import { page } from "$app/state";
-import PublicationTypeBadge from "./PublicationTypeBadge.svelte";
-import type {
-  PublicationDetailPageData,
-  PublicationPageCopy,
-} from "./publication-component-types";
+import type { PageServerData } from "../../../routes/news/[id]/$types";
+import type { PublicationPageCopy } from "./publication-component-types";
 
 let {
   data,
@@ -26,23 +27,16 @@ let {
   readOnly = false,
   readOnlyReason = "",
 }: {
-  data: PublicationDetailPageData;
+  data: Pick<PageServerData, "publication">;
   copy: PublicationPageCopy;
   readOnly?: boolean;
   readOnlyReason?: string;
 } = $props();
 const publication = $derived(data.publication);
 const revision = $derived(publication.revision);
-const attachments = $derived(
-  revision.objects.filter((object) => object.kind === "asset"),
-);
 const returnHref = $derived(
   publicationReturnHref(page.url.searchParams.get("from")),
 );
-const summary = $derived(
-  publicationSummary(revision.title, revision.summary, revision.bodyMarkdown),
-);
-
 const articleInformation = $derived(
   (
     [
@@ -64,78 +58,56 @@ const articleInformation = $derived(
 
 <svelte:head><title>{revision.title} - {copy.title}</title></svelte:head>
 
-{#snippet externalLink(className = "", placement = "")}
-  <svg
-    xmlns="http://www.w3.org/2000/svg"
-    width="24"
-    height="24"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    stroke-width="2"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-    class="lucide {className}"
-    data-icon={placement || undefined}
-    aria-hidden="true"
-  >
-    <path d="M15 3h6v6"></path>
-    <path d="M10 14 21 3"></path>
-
-    <path
-      d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"
-    ></path>
-  </svg>
-{/snippet}
-
+{#if publication.cover}
+  {#key publication.cover}
+    <DetailPoster src={publication.cover} name={revision.title} label={copy.openImage} failedLabel={copy.imageFailed} retryLabel={copy.retry} />
+  {/key}
+{/if}
+<div class="detail-frame-gutter pb-4" class:page-top-inset={!publication.cover}>
 <CollectionPage
+  eyebrow={publication.publicationType === "news" ? copy.news : copy.notice}
   headerClass="min-w-0"
   title={revision.title}
   titleClass="[overflow-wrap:anywhere]"
   width="reading"
 >
-  {#snippet lead()}
-      <nav aria-label={copy.backToList}>
-        <Button href={returnHref} variant="ghost" size="sm"><ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />{copy.backToList}</Button>
-      </nav>
-  {/snippet}
-
-  {#snippet eyebrowContent()}
-    <PublicationTypeBadge type={publication.publicationType} copy={copy} />
-  {/snippet}
-
   {#snippet belowTitle()}
-          <div class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            <a class="min-w-0 hover:underline" href={`/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
-            {#if revision.publishedAt}<span>{copy.publishedAt}: {formatShanghaiDate(revision.publishedAt)}</span>{/if}
+    <div class="mt-3 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+      <a class="min-w-0 hover:underline" href={`/news?source=${encodeURIComponent(publication.source.id)}`}>{publication.source.name}</a>
+      {#if revision.publishedAt}<time datetime={new Date(revision.publishedAt).toISOString()}>{formatShanghaiDate(revision.publishedAt)}</time>{/if}
       {#if revision.updatedAtSource && (!revision.publishedAt || formatShanghaiDate(revision.updatedAtSource) !== formatShanghaiDate(revision.publishedAt))}
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>
       {/if}
     </div>
-    {#if revision.sourcePageUrl}
-            <Button class="mt-3" href={readOnly ? undefined : revision.sourcePageUrl} disabled={readOnly} aria-describedby={readOnly ? "demo-news-external-unavailable" : undefined} variant="outline" size="sm" target={readOnly ? undefined : "_blank"} rel="noreferrer noopener">
-              {copy.sourcePage}{@render externalLink("", "inline-end")}
-            </Button>
-            {#if readOnly}<p class="mt-2 text-sm" id="demo-news-external-unavailable">{readOnlyReason}</p>{/if}
-    {/if}
-    {#if summary.length > 160}
-      <Collapsible.Root class="mt-3 min-w-0">
-              <Collapsible.Trigger class="text-sm text-muted-foreground underline underline-offset-4">{copy.showSummary}</Collapsible.Trigger>
-              <Collapsible.Content><p class="mt-3 min-w-0 max-w-prose text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{summary}</p></Collapsible.Content>
-      </Collapsible.Root>
-    {:else if summary}
-            <p class="mt-4 min-w-0 max-w-prose text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{summary}</p>
+    {#if revision.summary.length > 160}
+      <Collapsible class="mt-3 min-w-0">
+        <CollapsibleTrigger class="text-sm text-muted-foreground underline underline-offset-4">{copy.showSummary}</CollapsibleTrigger>
+        <CollapsiblePanel><p class="mt-3 min-w-0 max-w-prose text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{revision.summary}</p></CollapsiblePanel>
+      </Collapsible>
+    {:else if revision.summary}
+      <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{revision.summary}</p>
     {/if}
   {/snippet}
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <RenderedMarkdown class="publication-body min-w-0 text-base" html={data.publication.renderedBodyHtml} emptyLabel={copy.noBody} />
-    {#if attachments.length > 0}
+      <RenderedMarkdown class="publication-body min-w-0 text-base [--paragraph-indent:0]" html={data.publication.renderedBodyHtml} emptyLabel={copy.noBody} />
+    {#if revision.sourcePageUrl}
+      <footer class="flex flex-wrap items-center gap-x-3 border-t pt-3">
+        <Button href={readOnly ? undefined : revision.sourcePageUrl} disabled={readOnly}
+          variant="link" class="px-0 text-primary-text"
+          aria-describedby={readOnly ? "demo-news-external-unavailable" : undefined}
+          target={readOnly ? undefined : "_blank"} rel="noreferrer noopener">
+          {copy.sourcePage}<ExternalLinkIcon aria-hidden="true" />
+        </Button>
+        {#if readOnly}<span id="demo-news-external-unavailable" class="sr-only">{readOnlyReason}</span>{/if}
+      </footer>
+    {/if}
+    {#if revision.objects.length > 0}
       <Separator />
         <section class="grid min-w-0 gap-3" aria-label={copy.attachments}>
         <h2 class="section-heading">{copy.attachments}</h2>
         <ul class="grid min-w-0 gap-3">
-          {#each attachments as object, index (`${object.kind}:${object.sha256}`)}
+          {#each revision.objects as object, index (`${object.kind}:${object.sha256}`)}
             <li class="min-w-0">
                 <a class="inline-flex max-w-full min-w-0 flex-wrap items-center gap-2 text-primary-text hover:underline" href={object.url} download={object.filename ?? true}>
                 <span class="min-w-0 [overflow-wrap:anywhere]">{object.filename || object.altText || copy.attachmentNumber.replace("{number}", String(index + 1))}</span>
@@ -151,9 +123,9 @@ const articleInformation = $derived(
       <Separator />
         <section class="grid min-w-0 gap-3" aria-label={copy.articleInformation}>
         <h2 class="section-heading">{copy.articleInformation}</h2>
-          <dl class="grid min-w-0 gap-2 text-sm text-muted-foreground sm:grid-cols-2">
+          <dl class="grid min-w-0 gap-x-8 text-sm sm:grid-cols-2">
           {#each articleInformation as [label, value] (label)}
-              <div class="flex min-w-0 flex-wrap gap-x-2"><dt>{label}</dt><dd class="min-w-0 [overflow-wrap:anywhere]">{value}</dd></div>
+              <div class="academic-fact-row"><dt class="text-muted-foreground">{label}</dt><dd class="min-w-0 [overflow-wrap:anywhere]">{value}</dd></div>
           {/each}
         </dl>
       </section>
@@ -171,3 +143,4 @@ const articleInformation = $derived(
     {/if}
   </div>
 </CollectionPage>
+</div>

@@ -45,27 +45,6 @@ function authHeaderKind(
   return "malformed";
 }
 
-function addBootstrapScopeToBearerChallenges(response: Response): Response {
-  if (response.status !== 401) return response;
-
-  const challenge = response.headers.get("WWW-Authenticate");
-  if (!challenge?.includes("Bearer resource_metadata=")) return response;
-
-  const scopedChallenge = challenge.replace(
-    /Bearer resource_metadata="[^"]*"(?!, scope=)/g,
-    (value) => `${value}, scope="${MCP_BOOTSTRAP_SCOPE}"`,
-  );
-  if (scopedChallenge === challenge) return response;
-
-  const headers = new Headers(response.headers);
-  headers.set("WWW-Authenticate", scopedChallenge);
-  return new Response(response.body, {
-    status: response.status,
-    statusText: response.statusText,
-    headers,
-  });
-}
-
 function resolveClientId(jwtClaims: JWTPayload): string {
   const azp = typeof jwtClaims.azp === "string" ? jwtClaims.azp : undefined;
   const clientId =
@@ -177,6 +156,7 @@ export async function verifyMcpAccessTokenRequest(request: Request): Promise<
       {
         issuer: getCanonicalOAuthIssuer(),
         audience,
+        challengeScopes: [MCP_BOOTSTRAP_SCOPE],
         jwksUrl: getJwksUrlForOAuthVerification(),
       },
       (_request, verifiedClaims) => {
@@ -206,9 +186,7 @@ export async function verifyMcpAccessTokenRequest(request: Request): Promise<
               ? "unknown"
               : tokenFormat(token),
       },
-      response: addBootstrapScopeToBearerChallenges(
-        upstreamResponse ?? new Response(null, { status: 401 }),
-      ),
+      response: upstreamResponse ?? new Response(null, { status: 401 }),
     };
   }
 

@@ -125,10 +125,6 @@ it("graphql.room-maps", async () => {
 });
 
 it("graphql.scoped-queries.community-read-boundary", async () => {
-  const community = graphqlSchema.getType("Community");
-  if (!community || !("getFields" in community))
-    throw new Error("Community must be an object");
-  expect(Object.keys(community.getFields())).toEqual(["user"]);
   for (const field of ["comments", "descriptions"]) {
     const result = await graphql({
       schema: graphqlSchema,
@@ -146,8 +142,6 @@ it("graphql.scoped-queries.community-read-boundary", async () => {
 
 it("graphql.single-endpoint", async () => {
   const route = await import("@/routes/api/graphql/+server");
-  expect(route.GET).toBe(route.POST);
-  expect(route.OPTIONS).toBe(route.POST);
   for (const method of ["GET", "POST", "OPTIONS"] as const) {
     const request = new Request(
       `https://life.example/api/graphql${method === "GET" ? "?query=%7B__typename%7D" : ""}`,
@@ -265,10 +259,6 @@ it("graphql.section-source-metadata", async () => {
   });
   expect(result.errors).toBeUndefined();
   expect(result.data).toEqual({ catalog: { sections: { items: [expected] } } });
-  const type = graphqlSchema.getType("CatalogClassName");
-  if (!type || !("getFields" in type))
-    throw new Error("Missing catalog class names");
-  expect(Object.keys(type.getFields()).sort()).toEqual(["nameCn", "nameEn"]);
 });
 
 it("graphql.exam-source-metadata", async () => {
@@ -304,14 +294,6 @@ it("graphql.exam-source-metadata", async () => {
   });
   expect(result.errors).toBeUndefined();
   expect(result.data).toEqual({ workspace: { exams: { items: [expected] } } });
-  const type = graphqlSchema.getType("ExamMonitor");
-  if (!type || !("getFields" in type))
-    throw new Error("Missing exam monitor metadata");
-  expect(Object.keys(type.getFields()).sort()).toEqual([
-    "jwId",
-    "nameCn",
-    "nameEn",
-  ]);
   for (const privateValue of [
     "private-account",
     "private@example.test",

@@ -1,7 +1,4 @@
-import { readFileSync, statSync } from "node:fs";
-import { resolve, sep } from "node:path";
 import { expect, type Page, type Request, test } from "@playwright/test";
-import { parse } from "jsonc-parser";
 import { ownBrowserReads } from "./browser-read-lifecycle";
 import {
   type CalendarMessage,
@@ -39,28 +36,17 @@ export type HomeworkEffectContext = {
   ) => Promise<void>;
 };
 
-/** Only existing files on the configured assets-first routes bypass the Worker. */
-function configuredWorkerAssets() {
-  const config = parse(readFileSync(resolve("wrangler.e2e.jsonc"), "utf8"));
-  const routes: string[] = config.assets.run_worker_first;
-  if (
-    routes[0] !== "/*" ||
-    routes.slice(1).some((route) => !/^!\/[^*]*(?:\*)?$/.test(route))
-  )
-    throw new Error("Unsupported private Worker asset routing");
-  const directory = resolve(config.assets.directory);
-  return (path: string) => {
-    const excluded = routes.slice(1).some((route) => {
-      const pattern = route.slice(1);
-      return pattern.endsWith("*")
-        ? path.startsWith(pattern.slice(0, -1))
-        : path === pattern;
-    });
-    if (!excluded) return false;
-    const filename = resolve(directory, `.${decodeURIComponent(path)}`);
-    if (!filename.startsWith(`${directory}${sep}`)) return false;
-    return statSync(filename, { throwIfNoEntry: false })?.isFile() ?? false;
-  };
+// Static URLs used by browser fixtures bypass the Worker. Actual responses
+// must still succeed; no filesystem or deployment-config inspection is needed.
+function workerAsset(path: string) {
+  return (
+    ["/_app/", "/images/", "/static/"].some((prefix) =>
+      path.startsWith(prefix),
+    ) ||
+    ["/openapi.generated.json", "/favicon.ico", "/open-graph.png"].includes(
+      path,
+    )
+  );
 }
 
 /** Explicit scenario expectations; observers never derive them from the producer. */
@@ -88,7 +74,6 @@ export async function withHomeworkEffects(
   },
   work: (effects: HomeworkEffectContext) => Promise<void>,
 ) {
-  const workerAsset = observeReads ? configuredWorkerAssets() : () => false;
   const db = isolatedWorker.database.owner;
   const secret = { "x-test-storage-secret": "local-test-storage-observer" };
   const id = crypto.randomUUID();

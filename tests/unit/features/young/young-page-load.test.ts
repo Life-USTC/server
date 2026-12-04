@@ -184,21 +184,34 @@ describe("public Young page loaders", () => {
       expect.objectContaining({ search: "Club", page: 3, activeFirst: true }),
     );
     await loadYoungOrganizerDetailPage({
-      ...event("/catalog/young-events/organizers/club?page=4"),
+      ...event(
+        "/catalog/young-events/organizers/club?page=4&organizerId=other&location=hall",
+      ),
       organizerId: "club",
     });
     expect(service.getYoungOrganizer).toHaveBeenCalledWith("club");
     expect(service.listYoungEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ organizerId: "club", page: 4 }),
+      expect.objectContaining({
+        organizerId: "club",
+        page: 4,
+        tableFilters: { location: "hall", organizerId: "club" },
+      }),
     );
   });
   it("never embeds private comment state in public detail SSR", async () => {
-    service.getYoungEvent.mockResolvedValue({ youngId: "42" });
+    service.getYoungEvent.mockResolvedValue({
+      youngId: "42",
+    });
     const result = await loadYoungEventDetailPage({
       ...event("/catalog/young-events/42"),
       youngId: "42",
     });
+    expect(service.getYoungEvent).toHaveBeenCalledWith("42", "page");
     expect(result.event).toEqual({ youngId: "42" });
+    expect(Object.keys(result.copy).sort()).toEqual([
+      "comments",
+      "youngEvents",
+    ]);
     expect(result.commentsData).toBeNull();
     expect(result.source).toEqual(source);
   });
