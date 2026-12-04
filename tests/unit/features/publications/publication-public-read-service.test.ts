@@ -287,42 +287,63 @@ describe("public publication reads", () => {
     });
   });
 
-  it("loads current body_markdown bytes into bodyMarkdown without replacing bodyText", async () => {
-    const markdown = "# Markdown body";
-    const object = {
-      kind: "body_markdown" as const,
-      sha256: markdownDigest,
-      size: new TextEncoder().encode(markdown).byteLength,
-      contentType: "text/markdown",
-      r2Key: publicationObjectKey("body_markdown", markdownDigest),
-      status: "verified" as const,
-    };
-    mocks.publicationFindFirst.mockResolvedValue(
-      publication({
-        currentRevision: revision({
-          objectLinks: [
-            {
-              role: "body_markdown",
-              sortOrder: 0,
-              altText: null,
-              object,
-            },
-          ],
+  it.each(["single-view", "split-utf8", "truncated"])(
+    "loads validated Markdown bytes (%s)",
+    async (mode) => {
+      const markdown = "# 中文 Markdown body";
+      const object = {
+        kind: "body_markdown" as const,
+        sha256: markdownDigest,
+        size: new TextEncoder().encode(markdown).byteLength,
+        contentType: "text/markdown",
+        r2Key: publicationObjectKey("body_markdown", markdownDigest),
+        status: "verified" as const,
+      };
+      mocks.publicationFindFirst.mockResolvedValue(
+        publication({
+          currentRevision: revision({
+            objectLinks: [
+              {
+                role: "body_markdown",
+                sortOrder: 0,
+                altText: null,
+                object,
+              },
+            ],
+          }),
         }),
-      }),
-    );
-    mocks.bucket.get.mockResolvedValue({
-      size: object.size,
-      body: stream(markdown),
-    });
+      );
+      mocks.bucket.get.mockResolvedValue({
+        size: object.size,
+        body: new ReadableStream<Uint8Array>({
+          start(controller) {
+            const bytes = new TextEncoder().encode(markdown);
+            if (mode === "split-utf8") {
+              controller.enqueue(bytes.subarray(0, 3));
+              controller.enqueue(bytes.subarray(3));
+            } else if (mode === "truncated") {
+              controller.enqueue(bytes.subarray(0, bytes.length - 1));
+            } else {
+              const padded = new Uint8Array(bytes.length + 8);
+              padded.set(bytes, 4);
+              controller.enqueue(padded.subarray(4, 4 + bytes.length));
+            }
+            controller.close();
+          },
+        }),
+      });
 
-    await expect(
-      getPublicPublicationById("publication-1"),
-    ).resolves.toMatchObject({
-      revision: { bodyText: "Plain body", bodyMarkdown: markdown },
-    });
-    expect(mocks.bucket.get).toHaveBeenCalledWith(object.r2Key);
-  });
+      await expect(
+        getPublicPublicationById("publication-1"),
+      ).resolves.toMatchObject({
+        revision: {
+          bodyText: "Plain body",
+          bodyMarkdown: mode === "truncated" ? null : markdown,
+        },
+      });
+      expect(mocks.bucket.get).toHaveBeenCalledWith(object.r2Key);
+    },
+  );
 
   it("renders annotated images in source order with tables and formulas", async () => {
     const markdown = [

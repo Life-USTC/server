@@ -10,7 +10,7 @@
 		onclick,
 		children,
 		...restProps
-	}: WithElementRef<HTMLButtonAttributes, HTMLButtonElement> = $props();
+	}: WithElementRef<HTMLButtonAttributes, HTMLButtonElement> & { "aria-label": string } = $props();
 
 	const sidebar = useSidebar();
 </script>
@@ -29,5 +29,4 @@
 	{...restProps}
 >
 	{#if children}{@render children()}{:else}<PanelLeftIcon />{/if}
-	<span class="sr-only">Toggle Sidebar</span>
 </button>

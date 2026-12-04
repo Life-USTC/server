@@ -14,16 +14,13 @@ onMount(() => {
 });
 </script>
 
-<div class="compact-toolbar flex justify-end">
   <Button
-    class="max-md:icon-action"
     aria-label={label}
     data-testid={testId}
     disabled={!ready || disabled || Boolean(readOnlyReason)}
     title={readOnlyReason ?? undefined}
     {onclick}
   >
-    <Plus class="md:hidden" />
-    <span class="hidden md:inline">{label}</span>
+    <Plus aria-hidden="true" />
+    <span>{label}</span>
   </Button>
-</div>

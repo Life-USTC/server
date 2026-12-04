@@ -8,17 +8,14 @@ import {
   createAccountWriteObserver,
 } from "./account-write-observer";
 import { withBrowserWorkflow } from "./browser-workflow";
-import {
-  type CalendarBrowserWriteVerifier,
-  withCalendarProtocol,
-} from "./calendar-protocol-lifecycle";
 import { test as workerTest } from "./owned-worker";
+import { type BrowserWriteVerifier, withProtocol } from "./protocol-lifecycle";
 
 type AccountStateCheck = () => Promise<void>;
 type AccountPlan = {
   writes: readonly AccountWrite[];
   audits: readonly AuditAction[];
-  verifyWrite?: CalendarBrowserWriteVerifier;
+  verifyWrite?: BrowserWriteVerifier;
 };
 
 /** A signed-in account exists only for cases requesting it. */
@@ -53,7 +50,7 @@ export const test = workerTest.extend<{
         const observer = createAccountWriteObserver(writes, verifyWrite);
         return workflow.run(() =>
           run(() =>
-            withCalendarProtocol(
+            withProtocol(
               {
                 page,
                 isolatedWorker,

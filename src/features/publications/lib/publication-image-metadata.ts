@@ -10,7 +10,12 @@ export function annotatePublicationImages(
   html: string,
   images: PublicPublicationImage[],
 ): string {
-  if (!html || images.length === 0) return html;
+  if (
+    images.length === 0 ||
+    !html.includes("<img") ||
+    !images.some(({ altText, title, caption }) => altText || title || caption)
+  )
+    return html;
   const byUrl = new Map(images.map((image) => [image.url, image]));
   return String(
     unified()
@@ -59,4 +64,36 @@ export function annotatePublicationImages(
       .use(rehypeStringify)
       .processSync(html),
   );
+}
+
+/** Keep illustrations in context, but move a standalone opening photograph to the header. */
+export function publicationPoster(html: string) {
+  const parser = unified()
+    .use(rehypeParse, { fragment: true })
+    .use(rehypeStringify);
+  const body = parser.parse(html);
+  const index = body.children.findIndex(
+    (node) => node.type !== "text" || node.value.trim(),
+  );
+  const lead = body.children[index];
+  if (
+    lead?.type === "element" &&
+    lead.tagName === "p" &&
+    lead.children.length === 1
+  ) {
+    const image = lead.children[0];
+    if (
+      image.type === "element" &&
+      image.tagName === "img" &&
+      typeof image.properties.src === "string" &&
+      /^\/api\/publications\/images\/[\w-]+$/.test(image.properties.src)
+    ) {
+      body.children.splice(index, 1);
+      return {
+        cover: image.properties.src,
+        renderedBodyHtml: parser.stringify(body),
+      };
+    }
+  }
+  return { cover: null, renderedBodyHtml: html };
 }

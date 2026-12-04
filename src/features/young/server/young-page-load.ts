@@ -191,21 +191,34 @@ export async function loadYoungOrganizerDetailPage({
   url,
   organizerId,
 }: AppPageLoadEvent & { organizerId: string }) {
-  const [organizer, source, events] = await Promise.all([
+  const scopedUrl = new URL(url);
+  scopedUrl.searchParams.delete("organizerId");
+  const tableFilters = tableFiltersFromUrl(scopedUrl, "events");
+  const copy = getWorkspacePageCopy(locals.locale);
+  const [organizer, categories, events] = await Promise.all([
     getYoungOrganizer(organizerId),
-    getYoungSourceFreshness(),
+    listYoungEventCategories(),
     listYoungEvents({
       organizerId,
+      tableFilters: { ...tableFilters, organizerId },
+      dateUnknown: parseActiveParam(scopedUrl.searchParams.get("dateUnknown")),
+      timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
+      tableStatusLabels: {
+        statusOpen: copy.youngEvents.statusActive,
+        statusClosed: copy.youngEvents.statusEnded,
+      },
       page: parsePositivePage(url.searchParams.get("page")),
       pageSize: CATALOG_PAGE_SIZE,
     }),
   ]);
   return toLoadData({
-    copy: getWorkspacePageCopy(locals.locale),
+    copy,
     locale: locals.locale,
     organizer,
     events,
-    source,
+    categories,
+    tableFilters,
+    source: events.source,
   });
 }
 

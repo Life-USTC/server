@@ -130,6 +130,9 @@ export type PublicationPageCopy = {
   sourceSearchEmpty: string;
   articleInformation: string;
   showSummary: string;
+  openImage: string;
+  imageFailed: string;
+  retry: string;
   sourceFilterEmpty: string;
   organizationLevelLabels: Record<PublicationSourceOrganizationLevel, string>;
 };
