@@ -1,18 +1,18 @@
 import { describe, expect, test, vi } from "vitest";
-import { updateTodoSubmitAction } from "@/features/workspace/lib/todo-submit-actions";
+import { todoSubmitAction } from "@/features/workspace/lib/todos/submit";
 
-describe("updateTodoSubmitAction", () => {
+describe("todoSubmitAction", () => {
   test("closes the editor after the successful update has refreshed page data", async () => {
     const events: string[] = [];
     const onClose = vi.fn(() => events.push("close"));
     const setError = vi.fn();
     const setUpdating = vi.fn();
-    const submit = updateTodoSubmitAction({
+    const submit = todoSubmitAction({
       actionResultError: vi.fn(),
       fallbackMessage: "save failed",
       onClose,
       setError,
-      setUpdating,
+      setPending: setUpdating,
       validate: () => "",
     });
 
@@ -39,12 +39,12 @@ describe("updateTodoSubmitAction", () => {
   test("keeps the editor open when the update fails", async () => {
     const onClose = vi.fn();
     const setError = vi.fn();
-    const submit = updateTodoSubmitAction({
+    const submit = todoSubmitAction({
       actionResultError: () => "server error",
       fallbackMessage: "save failed",
       onClose,
       setError,
-      setUpdating: vi.fn(),
+      setPending: vi.fn(),
       validate: () => "",
     });
     const callback = submit({

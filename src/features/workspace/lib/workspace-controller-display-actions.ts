@@ -3,7 +3,7 @@ import {
   workspaceExamMetadataLabels,
   workspaceNameSecondary,
 } from "./workspace-controller-display";
-import type { ExamRow } from "./workspace-controller-helpers";
+import type { ExamRow } from "./workspace-controller-types";
 
 export function createWorkspaceDisplayActions(input: {
   getCountLabel: () => string;

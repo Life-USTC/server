@@ -184,12 +184,18 @@ describe("public Young page loaders", () => {
       expect.objectContaining({ search: "Club", page: 3, activeFirst: true }),
     );
     await loadYoungOrganizerDetailPage({
-      ...event("/catalog/young-events/organizers/club?page=4"),
+      ...event(
+        "/catalog/young-events/organizers/club?page=4&organizerId=other&location=hall",
+      ),
       organizerId: "club",
     });
     expect(service.getYoungOrganizer).toHaveBeenCalledWith("club");
     expect(service.listYoungEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ organizerId: "club", page: 4 }),
+      expect.objectContaining({
+        organizerId: "club",
+        page: 4,
+        tableFilters: { location: "hall", organizerId: "club" },
+      }),
     );
   });
   it("never embeds private comment state in public detail SSR", async () => {

@@ -4,7 +4,6 @@ import SearchIcon from "@lucide/svelte/icons/search";
 import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import FeatureDirectory from "#lib/components/shell/FeatureDirectory.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Card from "#lib/components/ui/card/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
@@ -251,12 +250,12 @@ const destinations = $derived([
     </div>
 
     {#if !hasPersonalOverview}
-      <Card.Root class="gap-4" data-testid="home-sign-in">
-        <Card.Header>
-          <Card.Title>{info.signInPrompt.title}</Card.Title>
-          <Card.Description>{info.signInPrompt.description}</Card.Description>
-        </Card.Header>
-        <Card.Content class="grid gap-4">
+      <aside class="grid content-start gap-4 border-t pt-4 xl:border-t-0 xl:border-s xl:ps-6 xl:pt-0" data-testid="home-sign-in">
+        <header class="grid gap-1">
+          <h2 class="section-heading">{info.signInPrompt.title}</h2>
+          <p class="text-sm leading-relaxed text-muted-foreground">{info.signInPrompt.description}</p>
+        </header>
+        <div class="grid gap-4">
           <Button class="justify-self-start xl:w-full" href="/account/sign-in">{home.actions.signIn}</Button>
           <nav aria-label={pub.exploreLabel} class="grid gap-1">
             <span class="text-muted-foreground text-sm">{pub.exploreLabel}</span>
@@ -273,8 +272,8 @@ const destinations = $derived([
               {/each}
             </div>
           </nav>
-        </Card.Content>
-      </Card.Root>
+        </div>
+      </aside>
     {/if}
   </div>
 

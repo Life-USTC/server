@@ -209,7 +209,7 @@ function crossesDate(event: YoungCalendarEvent) {
 
   <div class="hidden min-w-0 md:block" data-testid="young-calendar-grid">
     {#if view === "day"}
-      <div class="grid min-w-0 gap-2 rounded-xl border p-4">
+      <div class="grid min-w-0 gap-2">
         {@render agendaRows(days, "young-grid")}
       </div>
     {:else}

@@ -5,15 +5,11 @@ import type { AppLocale } from "@/i18n/config";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import ProfileContributionFooter from "./ProfileContributionFooter.svelte";
 import ProfileContributionHeatmap from "./ProfileContributionHeatmap.svelte";
-import type {
-  ContributionCell,
-  ProfileStat,
-} from "./profile-contribution-types";
+import type { ContributionCell } from "./profile-contribution-types";
 
 export let copy: ProfileCopy["publicProfile"];
 export let dateFormatter: Intl.DateTimeFormat;
 export let locale: AppLocale;
-export let stats: ProfileStat[];
 export let totalContributions: number;
 export let weeks: ContributionCell[][];
 
@@ -62,7 +58,7 @@ function heatmapClass(count: number) {
       {weeks}
     />
 
-    <ProfileContributionFooter {contributionLegend} {copy} {stats} />
+    <ProfileContributionFooter {contributionLegend} {copy} />
 
     {#if totalContributions === 0}
       <p class="text-muted-foreground text-sm">

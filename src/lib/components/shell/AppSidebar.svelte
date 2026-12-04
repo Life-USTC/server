@@ -1,6 +1,5 @@
 <script lang="ts">
 import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 import PanelLeftCloseIcon from "@lucide/svelte/icons/panel-left-close";
 import PanelLeftOpenIcon from "@lucide/svelte/icons/panel-left-open";
 import { type Snippet, tick } from "svelte";
@@ -45,6 +44,8 @@ let {
   navigationOwnerKey: string;
   mobilePreferences?: Snippet;
 } = $props();
+const navigationRow =
+  "h-auto min-h-11 rounded-lg py-2 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]";
 const sidebar = Sidebar.useSidebar();
 const compactTooltips = $derived(
   !sidebar.isMobile && sidebar.state === "collapsed",
@@ -55,13 +56,16 @@ const level = $derived(
   preview?.owner === navigationOwnerKey ? preview.level : currentLevel,
 );
 const scope = $derived(scopes[level] ?? scopes.root);
+const parentScope = $derived(scope.parent ? scopes[scope.parent] : undefined);
 const scopeLinks = $derived(
-  scope.groups.flatMap((group) =>
-    group.links.flatMap((link) => [
-      link,
-      ...navigationScopeChildren(scopes, level, link),
-    ]),
-  ),
+  scope.directoryCurrentHref
+    ? []
+    : scope.groups.flatMap((group) =>
+        group.links.flatMap((link) => [
+          link,
+          ...navigationScopeChildren(scopes, level, link),
+        ]),
+      ),
 );
 let nav: HTMLElement;
 $effect(() => {
@@ -205,17 +209,37 @@ function preloadScheduleOnHover(
   anchor.addEventListener("pointerleave", cancel, { signal: listeners.signal });
   anchor.addEventListener("pointerdown", cancel, { signal: listeners.signal });
 }
+function containsCurrent(link: ShellLink): boolean {
+  return (
+    link.href === scope.directoryCurrentHref ||
+    Boolean(link.items?.some(containsCurrent))
+  );
+}
 </script>
 
-{#snippet entry(link: ShellLink, depth: number, hasChildren: boolean)}
-  {@const active = (level !== "root" || new URL(link.href, "https://navigation.invalid").pathname === currentPathname) && isCurrentScopeLink(link, scopeLinks, isActiveLink)}
-  {@const ancestor = !active && (isActiveLink(link) || isAncestorLink(link) || (depth === 0 && level === "root" && primaryDestination(currentPathname) === link.id))}
+{#snippet directoryEntry(link: ShellLink, depth: number)}
+  <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
+    {@render entry(link, depth)}
+    {#if link.items?.length}
+      <ul class="ms-3 border-s border-sidebar-border ps-2 group-data-[collapsible=icon]:hidden">
+        {#each link.items as child (child.href)}
+          {@render directoryEntry(child, depth + 1)}
+        {/each}
+      </ul>
+    {/if}
+  </li>
+{/snippet}
+
+{#snippet entry(link: ShellLink, depth: number)}
+  {@const active = scope.directoryCurrentHref ? link.href === scope.directoryCurrentHref : (level !== "root" || new URL(link.href, "https://navigation.invalid").pathname === currentPathname) && isCurrentScopeLink(link, scopeLinks, isActiveLink)}
+  {@const ancestor = !active && ((scope.directoryCurrentHref && containsCurrent(link)) || isActiveLink(link) || isAncestorLink(link) || (depth === 0 && level === "root" && primaryDestination(currentPathname) === link.id))}
   <div class="relative">
     <Sidebar.MenuButton
       isActive={active}
       tooltipContent={compactTooltips ? link.label : undefined}
       class={cn(
-        "h-auto min-h-11 rounded-lg py-1 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]",
+        navigationRow,
+        active && "bg-accent text-accent-foreground ring-1 ring-inset ring-sidebar-border",
         ancestor && "font-medium text-sidebar-foreground",
         link.badge != null && link.badge > 0 && "pe-14!",
       )}
@@ -224,7 +248,7 @@ function preloadScheduleOnHover(
       {#snippet child({ props })}
         {#if link.disabledReason}
           <button {...props} type="button" disabled aria-label={link.label} title={link.disabledReason} data-navigation-depth={depth}>
-            {@render linkLabel(link, depth, hasChildren)}
+            {@render linkLabel(link, depth)}
           </button>
         {:else}
           <a {...props} href={link.href} data-detail-page={link.detail?.tab}
@@ -234,7 +258,7 @@ function preloadScheduleOnHover(
             aria-current={active ? "page" : ancestor ? "location" : undefined}
             use:revealCurrent={active}
             onclick={() => sidebar.setOpenMobile(false)}
-          >{@render linkLabel(link, depth, hasChildren)}</a>
+          >{@render linkLabel(link, depth)}</a>
         {/if}
       {/snippet}
     </Sidebar.MenuButton>
@@ -244,10 +268,9 @@ function preloadScheduleOnHover(
   </div>
 {/snippet}
 
-{#snippet linkLabel(link: ShellLink, depth: number, hasChildren: boolean)}
-  {#if link.icon}{@const Icon = link.icon}<Icon />{:else if link.glyph}<SettingsGlyph name={link.glyph} />{/if}
-  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium", level === "sections" && depth === 0 && "text-balance text-xs leading-[1.125rem]")}>{#if link.labelLines}{#each link.labelLines as line}<span class="block">{line}</span>{/each}{:else}{link.label}{/if}</span>
-  {#if hasChildren}<ChevronRightIcon class="ml-auto opacity-50 group-data-[collapsible=icon]:hidden" />{/if}
+{#snippet linkLabel(link: ShellLink, depth: number)}
+  {#if link.icon}{@const Icon = link.icon}<Icon />{:else if link.glyph}<SettingsGlyph name={link.glyph} />{:else}<span class="size-4 shrink-0" aria-hidden="true"></span>{/if}
+  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium", link.labelLines && "text-balance")}>{#if link.labelLines}{#each link.labelLines as line, index}<span class={cn("block", index > 0 && "text-xs font-normal text-muted-foreground")}>{line}</span>{/each}{:else}{link.label}{/if}</span>
 {/snippet}
 
 <Sidebar.Root
@@ -293,13 +316,19 @@ function preloadScheduleOnHover(
           </Sidebar.Trigger>
         {/if}
       </div>
-      {#if scope.parent}
+      {#if parentScope}
         <ul data-slot="sidebar-menu" data-sidebar="menu"><li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-          <Sidebar.MenuButton class="h-11 py-1" tooltipContent={compactTooltips ? copy.shell.primaryDestinations.back : undefined}>
+          <Sidebar.MenuButton class={navigationRow} tooltipContent={compactTooltips ? (scope.backHref ? copy.nav.backToNews : parentScope.label) : undefined}>
             {#snippet child({ props })}
-              <button {...props} type="button" data-local-navigation-back data-testid={`${currentScope}-sidebar-back`} onclick={() => changeLevel(scope.parent === "admin" ? "admin" : "root")}>
-                <ArrowLeftIcon /><span>{copy.shell.primaryDestinations.back}</span>
+              {#if scope.backHref}
+                <a {...props} href={scope.backHref} onclick={() => sidebar.setOpenMobile(false)} data-local-navigation-back>
+                  <ArrowLeftIcon /><span>{copy.nav.backToNews}</span>
+                </a>
+              {:else}
+              <button {...props} type="button" data-local-navigation-back data-testid={`${currentScope}-sidebar-back`} onclick={() => changeLevel(parentScope.id)}>
+                <ArrowLeftIcon /><span>{parentScope.label}</span>
               </button>
+              {/if}
             {/snippet}
           </Sidebar.MenuButton>
         </li></ul>
@@ -310,23 +339,27 @@ function preloadScheduleOnHover(
       <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow" class:sidebar-level-enter={true}>
         {#each scope.groups as group}
           <div data-slot="sidebar-group" data-sidebar="group">
-            {#if level === "courses" || level === "teachers"}
+            {#if level !== "root" && !group.links.some((link) => link.label === group.label)}
               <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
             {/if}
             <div data-slot="sidebar-group-content" data-sidebar="group-content">
               <ul data-slot="sidebar-menu" data-sidebar="menu">
                 {#each group.links as link}
+                  {#if scope.directoryCurrentHref}
+                    {@render directoryEntry(link, 0)}
+                  {:else}
                   {@const children = navigationScopeChildren(scopes, level, link)}
                   <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-                    {@render entry(link, 0, children.length > 0)}
+                    {@render entry(link, 0)}
                     {#if children.length}
                       <ul data-slot="sidebar-menu-sub" data-sidebar="menu-sub">
                         {#each children as child}
-                          <li data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item" class="group/menu-sub-item">{@render entry(child, 1, false)}</li>
+                          <li data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item" class="group/menu-sub-item">{@render entry(child, 1)}</li>
                         {/each}
                       </ul>
                     {/if}
                   </li>
+                  {/if}
                 {/each}
               </ul>
             </div>

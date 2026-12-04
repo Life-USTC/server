@@ -76,6 +76,7 @@ export function buildLayoutCopy(locale: LayoutLocale) {
       links: messages.workspace.nav.links.title,
       news: messages.publications.title,
       newsSources: messages.publications.sourcesTitle,
+      backToNews: messages.publications.backToList,
       todos: messages.workspace.nav.todos.title,
       transitMap: messages.metadata.pages.busMap,
       weather: messages.weather.title,
@@ -128,7 +129,6 @@ export function buildLayoutCopy(locale: LayoutLocale) {
     shell: {
       primaryDestinations: messages.shell.primaryDestinations,
       discovery: messages.shell.discovery,
-      currentLocation: messages.shell.currentLocation,
       detailNavigation: messages.shell.detailNavigation,
       closeNavigation: messages.shell.closeNavigation,
       backToApp: messages.shell.backToApp,

@@ -48,11 +48,11 @@ function diffSegmentClass(segment: DiffSegment) {
 {#if history.length === 0}
   <EmptyState description={copy.historyEmpty} />
 {:else}
-  <Item.Group>
+  <Item.Group class="divide-y">
     {#each history as item}
       {@const previousSegments = diffSegments(item.previousContent, item.nextContent, "previous")}
       {@const nextSegments = diffSegments(item.previousContent, item.nextContent, "next")}
-      <Item.Root variant="outline" class="items-start">
+      <Item.Root class="items-start px-0 py-4">
         <Item.Header>
           <Item.Content class="gap-0">
             <Item.Title>{formatDate(item.createdAt)}</Item.Title>
@@ -60,7 +60,7 @@ function diffSegmentClass(segment: DiffSegment) {
           </Item.Content>
         </Item.Header>
         <div class="grid w-full gap-3 sm:grid-cols-2">
-          <Item.Root variant="muted" size="sm" class="items-start">
+          <Item.Root size="sm" class="items-start rounded-none border-l-2 pl-3">
             <Item.Content class="gap-2">
               <Item.Title>{copy.previousLabel}</Item.Title>
               <ScrollArea class="h-40">
@@ -76,7 +76,7 @@ function diffSegmentClass(segment: DiffSegment) {
               </ScrollArea>
             </Item.Content>
           </Item.Root>
-          <Item.Root variant="muted" size="sm" class="items-start">
+          <Item.Root size="sm" class="items-start rounded-none border-l-2 pl-3">
             <Item.Content class="gap-2">
               <Item.Title>{copy.updatedLabel}</Item.Title>
               <ScrollArea class="h-40">

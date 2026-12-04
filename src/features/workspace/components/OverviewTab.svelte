@@ -32,7 +32,7 @@ import type {
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
   WorkspaceSubscriptionsCopy,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import {
   fetchPersonalCalendar,

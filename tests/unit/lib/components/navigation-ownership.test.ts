@@ -79,7 +79,7 @@ it("ui.list-table-9", async () => {
     directory?.current.items.map((item) =>
       new URL(item.href, "https://life.example").pathname.split("/").at(-1),
     ),
-  ).toEqual(["schedule", "homework"]);
+  ).toEqual(["introduction", "schedule", "homework"]);
   const sidebarRouteOwners = [
     "src/features/young/components/YoungEventsPage.svelte",
     "src/features/young/components/YoungEventDetailPage.svelte",

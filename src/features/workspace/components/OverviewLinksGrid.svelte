@@ -7,7 +7,7 @@ import type {
   WorkspaceCopy,
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import LinksTabPinButton from "./LinksTabPinButton.svelte";
 import OverviewSection from "./OverviewSection.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";

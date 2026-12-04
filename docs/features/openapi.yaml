@@ -446,7 +446,7 @@ requirements:
     - The labeled sheet contains all desktop navigation destinations; Escape closes it and restores focus.
     - Choosing an operation changes the path, closes the sheet and presents the selected reference in the first viewport.
     test:
-      file: tests/e2e/src/app/api/docs/test.ts
+      file: tests/e2e/pages/api/docs/test.ts
       name: openapi.api-docs-mobile-navigation
 - id: openapi.api-docs-desktop-navigation
   category: presentation
@@ -458,7 +458,7 @@ requirements:
     - The sidebar is visible to the left of the reference, uses sticky positioning and marks the selected group.
     - The mobile sheet trigger is hidden.
     test:
-      file: tests/e2e/src/app/api/docs/test.ts
+      file: tests/e2e/pages/api/docs/test.ts
       name: openapi.api-docs-desktop-navigation
 - id: openapi.room-maps
   category: validation

@@ -10,12 +10,12 @@ vi.mock("@/lib/auth/core", () => ({ authApi: { getJwks } }));
 const issuer = "https://life.example/api/auth";
 const audience = "https://life.example/api/graphql";
 
-async function signingKey(kid: string) {
+async function signingKey(kid: string, claims: Record<string, unknown> = {}) {
   const { privateKey, publicKey } = await generateKeyPair("EdDSA");
   const jwks = {
     keys: [{ ...(await exportJWK(publicKey)), kid, alg: "EdDSA" }],
   };
-  const token = await new SignJWT({ scope: "workspace.todo:read" })
+  const token = await new SignJWT({ scope: "workspace.todo:read", ...claims })
     .setProtectedHeader({ alg: "EdDSA", kid })
     .setSubject("user-1")
     .setIssuer(issuer)
@@ -120,5 +120,30 @@ describe("local JWKS verification cache", () => {
     await verify(key.token);
     await verify(key.token);
     expect(getJwks).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects a removed signing key after the cached key set expires", async () => {
+    const oldKey = await signingKey("removed");
+    const newKey = await signingKey("replacement");
+    const binding = {};
+    getJwks.mockResolvedValueOnce(oldKey.jwks).mockResolvedValue(newKey.jwks);
+    await verify(oldKey.token, binding);
+    vi.setSystemTime(new Date("2026-10-13T00:05:00Z"));
+    await expect(verify(oldKey.token, binding)).rejects.toThrow();
+    await expect(verify(newKey.token, binding)).resolves.toMatchObject({
+      sub: "user-1",
+    });
+    expect(getJwks).toHaveBeenCalledTimes(2);
+  });
+
+  it("rejects conflicting signed client claims without normalizing them away", async () => {
+    const key = await signingKey("current", {
+      azp: "client-a",
+      client_id: "client-b",
+    });
+    getJwks.mockResolvedValue(key.jwks);
+    await expect(verify(key.token, {})).rejects.toThrow(
+      "Conflicting OAuth client claims",
+    );
   });
 });
