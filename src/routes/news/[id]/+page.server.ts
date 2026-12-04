@@ -33,7 +33,11 @@ export const load: PageServerLoad = async (event) => {
       alsoPublishedIn: publication.alsoPublishedIn,
       revision: {
         title: revision.title,
-        summary: publicationSummary(revision.title, revision.summary),
+        summary: publicationSummary(
+          revision.title,
+          revision.summary,
+          revision.bodyMarkdown,
+        ),
         author: revision.author,
         reporter: revision.reporter,
         editor: revision.editor,
