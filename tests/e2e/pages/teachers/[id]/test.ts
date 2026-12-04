@@ -287,6 +287,7 @@ test.describe("/catalog/teachers/[id] 教师详情页", () => {
             page,
             preferenceFlow,
             DEV_SEED.section.jwId,
+            "anonymous",
           );
           await sectionLink.click();
           await expect(page).toHaveURL(/\/catalog\/sections\/\d+/);
@@ -350,6 +351,7 @@ test.describe("/catalog/teachers/[id] 教师详情页", () => {
             page,
             preferenceFlow,
             DEV_SEED.section.jwId,
+            "anonymous",
           );
           await sectionLink.click();
           await expect(page).toHaveURL(/\/catalog\/sections\/\d+/);

@@ -2,8 +2,8 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "../../utils/catalog-browser-fixture";
 import type { CommunityFlow } from "../../utils/community-flow";
 import type { IsolatedWorker } from "../../utils/isolated-worker";
-import { observeAction } from "../../utils/observed-action";
-import { gotoAndWaitForReady, waitForUiSettled } from "../../utils/page-ready";
+import { gotoAndWaitForReady } from "../../utils/page-ready";
+import { observeSectionDetailNavigation } from "../../utils/section-detail-navigation";
 
 // Isolated rows, never shared seed courses or teachers. Equal sort values force
 // the unique jwId tie-breaker to keep all 23 offerings reachable without repeats.
@@ -132,29 +132,18 @@ async function verifyHistory(
         expect(response?.status()).toBe(200);
       }
       await gotoAndWaitForReady(page, `${route}/sections?sectionsPage=2`);
-      const viewerPath = `/_internal/catalog/sections/${sectionBase + 22}/viewer`;
-      // Client navigation reads the destination section viewer. Observe that
-      // actual read before clicking and require it to complete successfully.
-      await observeAction(
-        async () => {
-          const request = await page.waitForEvent("requestfinished", {
-            predicate: (request) =>
-              request.method() === "GET" &&
-              new URL(request.url()).pathname === viewerPath,
-          });
-          const response = await request.response();
-          if (!response) throw new Error("Finished request has no response");
-          expect(response.status()).toBe(200);
-          await response.body();
-        },
-        () =>
-          page
-            .locator(
-              `#sections a[href="/catalog/sections/${sectionBase + 22}"]:visible`,
-            )
-            .first()
-            .click(),
+      const expectSectionReady = observeSectionDetailNavigation(
+        page,
+        flow,
+        sectionBase + 22,
+        "anonymous",
       );
+      await page
+        .locator(
+          `#sections a[href="/catalog/sections/${sectionBase + 22}"]:visible`,
+        )
+        .first()
+        .click();
       await expect(page).toHaveURL(
         new RegExp(`/catalog/sections/${sectionBase + 22}$`),
       );
@@ -162,7 +151,7 @@ async function verifyHistory(
       await expect(
         page.getByTestId("section-mobile-primary-actions"),
       ).toBeVisible();
-      await waitForUiSettled(page);
+      await expectSectionReady();
     },
     { anonymousCourseCount: 1 },
     {

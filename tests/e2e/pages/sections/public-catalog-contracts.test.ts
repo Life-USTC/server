@@ -104,7 +104,7 @@ async function opaqueIdentity(
     );
     const expectSectionDetailReady =
       kind === "sections"
-        ? observeSectionDetailNavigation(page, flow, entity.jwId)
+        ? observeSectionDetailNavigation(page, flow, entity.jwId, "anonymous")
         : undefined;
     await link.click();
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(
