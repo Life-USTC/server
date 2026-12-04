@@ -31,7 +31,7 @@ let {
             ? "page"
             : "location"
           : undefined}
-        class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-full text-xs text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground aria-[current=location]:bg-accent aria-[current=location]:font-medium aria-[current=location]:text-accent-foreground"
+        class="flex min-h-0 min-w-0 flex-col items-center justify-center gap-1 rounded-md text-xs text-muted-foreground aria-[current=page]:bg-accent aria-[current=page]:font-medium aria-[current=page]:text-accent-foreground aria-[current=location]:bg-accent aria-[current=location]:font-medium aria-[current=location]:text-accent-foreground"
         >{#if link.icon}{@const Icon = link.icon}<Icon
             class="size-5"
           />{/if}<span>{link.label}</span></a
