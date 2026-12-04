@@ -23,7 +23,7 @@ describe("route-owned shell capabilities", () => {
         footer: "sidebar",
         focused: false,
       });
-    for (const template of ["standard", "young-detail"])
+    for (const template of ["standard", "poster-detail"])
       expect(shellPresentation(template, false).footer).toBe("public");
     expect(shellPresentation("focused", false)).toMatchObject({
       focused: true,

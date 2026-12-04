@@ -167,7 +167,7 @@ function removeFilter(event: MouseEvent, href: string) {
   <EndlessScroll state={endless} labels={copy.endlessScroll} />
 {/snippet}
 
-<CollectionPage description={copy.pageDescription} footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
+<CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
   {#snippet toolbar()}
     <div class="grid min-w-0 gap-3">
       <form id="publication-filters" method="get" action="/news" onsubmit={apply}>

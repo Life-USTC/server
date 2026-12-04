@@ -132,10 +132,10 @@ async function navigateOperation(page: Page, width: number) {
     .click();
   await expect(page).toHaveURL(new RegExp(`${operation}$`));
   await ready(page, true);
-  // Scalar lazily mounts operation details below the endpoint overview.
+  // Open the endpoint from Scalar’s overview to mount its lazy details.
   await reference(page)
-    .getByRole("list", { name: "catalog.section endpoints" })
-    .scrollIntoViewIfNeeded();
+    .getByRole("link", { name: "get /api/catalog/sections", exact: true })
+    .click();
 }
 for (const [locale, width] of [
   ["en-us", 1280],

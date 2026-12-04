@@ -142,17 +142,6 @@ for (const [family, path] of scenes)
                 else if (family === "organizer-detail") {
                   await expect(events(page)).toHaveCount(20);
                   await fixedSubscription(page, true, locale, "organizers");
-                  const manage = page
-                    .locator("#main-content aside")
-                    .getByRole("link", {
-                      name: c.youngEvents.workspace.manage,
-                      exact: true,
-                    });
-                  await expect(manage).toHaveCount(1);
-                  await expect(manage).toHaveAttribute(
-                    "href",
-                    "/workspace/subscriptions/activities?view=organizers",
-                  );
                 } else if (family === "detail") {
                   await expect(
                     page.getByRole("heading", { level: 1 }),

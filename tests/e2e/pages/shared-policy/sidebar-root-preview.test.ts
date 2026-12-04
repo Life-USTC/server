@@ -714,16 +714,20 @@ test("sidebar.root-preview retires a held administrator bootstrap on Demo naviga
       await expect(page).toHaveURL(/\/catalog\/young-events$/);
       await waitForUiSettled(page);
       const young = page.locator("nav[data-shell-navigation]");
-      await expect(young).toHaveAttribute("data-shell-navigation-view", "root");
+      await expect(young).toHaveAttribute(
+        "data-shell-navigation-view",
+        "activities",
+      );
       expect(await original.evaluate((doc) => doc === document)).toBe(true);
       await expect(page.getByTestId("demo-notice")).toBeVisible();
-      await expect(page.getByTestId("activities-sidebar-back")).toHaveCount(0);
-      await expect(young).toHaveAttribute("data-shell-navigation-view", "root");
+      await expect(page.getByTestId("activities-sidebar-back")).toBeVisible();
       await expect(young.locator('a[aria-current="page"]')).toHaveCount(1);
       await expect(young.locator('a[aria-current="page"]')).toBeInViewport({
         ratio: 1,
       });
       await expect(young.locator('a[href^="/admin"]')).toHaveCount(0);
+      await young.getByTestId("activities-sidebar-back").click();
+      await expect(young).toHaveAttribute("data-shell-navigation-view", "root");
       await young
         .locator(
           '[data-slot="sidebar-content"] a[data-sidebar="menu-button"][href="/"]',

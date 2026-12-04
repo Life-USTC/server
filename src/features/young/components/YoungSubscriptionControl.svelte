@@ -233,15 +233,15 @@ async function save(next: boolean) {
 {:else if compact}
   {#if failed}
     <span class="sr-only" role="alert">{copy.failed}</span>
-    <Button size="sm" variant="outline" onclick={retry}>{copy.retry}</Button>
+    <Button variant="outline" onclick={retry}>{copy.retry}</Button>
   {:else}
     <Button
-      class="shrink-0"
+      class="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
       disabled={readOnly || !loaded || busy}
       variant="outline"
       onclick={() => save(!subscribed)}
     >
-      {subscribed && loaded ? copy.unsubscribe : copy.subscribe}
+      {!loaded ? copy.loading : kind === "organizers" ? (subscribed ? copy.unfollow : copy.follow) : (subscribed ? copy.unsubscribe : copy.subscribe)}
     </Button>
   {/if}
 {:else}

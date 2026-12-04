@@ -59,7 +59,7 @@ const CommentsPanel = $derived(commentsModule.component);
           <BookOpenIcon aria-hidden="true" class="size-4 shrink-0" />{primaryName(displaySection.course)}
         </a>
         <SectionBasicInfoDetails {commonCopy} {notAvailable} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
-        {#if displaySection.teachers.some((teacher) => teacher.teacherTitle || teacher.department)}
+        {#if displaySection.teachers.length > 3 || displaySection.teachers.some((teacher) => teacher.teacherTitle || teacher.department)}
           <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
         {/if}
         <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />

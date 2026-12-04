@@ -395,8 +395,9 @@ test("ui.shell-layout-4", { tag: "@Site/Web" }, async ({
           if (!endBox || !footerBox)
             throw new Error("Missing mobile content or footer bounds");
           expect(endBox.y + endBox.height).toBeLessThanOrEqual(footerBox.y);
+          // Scrolling rounds to CSS pixels; font layout retains fractional bounds.
           expect(footerBox.y + footerBox.height).toBeLessThanOrEqual(
-            primaryBox.y,
+            primaryBox.y + 1,
           );
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),

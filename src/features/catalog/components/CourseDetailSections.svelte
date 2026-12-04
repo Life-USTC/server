@@ -22,14 +22,17 @@ $: notAvailable = copy.courseDetail.notAvailable;
   title={copy.courseDetail.teachingSections}
   labels={copy.common.endlessScroll} emptyTitle={copy.courseDetail.noSections} emptyDescription={copy.courseDetail.emptySectionsDescription}>
   {#snippet card(section)}
-    <SectionCardIdentity {course} teachers={section.teachers} code={section.code} semester={section.semester} {locale} />
+    <SectionCardIdentity separateTeachers {course} teachers={section.teachers} code={section.code} semester={section.semester} {locale} />
     <Item.Footer class="flex-wrap justify-start">
       <span>{copy.courseDetail.campus}: {primaryName(section.campus) || notAvailable}</span>
-      <span>{copy.courseDetail.capacity}: {section.stdCount ?? 0} / {section.limitCount ?? notAvailable}</span>
+      <span>{copy.courseDetail.capacity}: {section.stdCount ?? notAvailable} / {section.limitCount ?? notAvailable}</span>
     </Item.Footer>
   {/snippet}
   {#snippet table(sections, href)}
-    <Table>
+    <Table class="table-fixed">
+      <colgroup>
+        <col class="w-[32%]" /><col class="w-[19%]" /><col class="w-[12%]" /><col class="w-[13%]" /><col />
+      </colgroup>
       <thead><tr>
         <th class="pl-8">{copy.courseDetail.teachingSections}</th>
         <th>{copy.courseDetail.sectionCode}</th>
@@ -42,12 +45,12 @@ $: notAvailable = copy.courseDetail.notAvailable;
           <tr>
             <td class="p-0">
               <CatalogTableLink class="font-medium" href={href(section)}>
-                {sectionSummary({ ...section, course }, locale)}
+                {sectionSummary({ course, semester: section.semester, code: section.code }, locale)}
               </CatalogTableLink>
             </td>
             <td><TruncatedCode text={section.code} /></td>
             <td>{primaryName(section.campus) || notAvailable}</td>
-            <td>{section.stdCount ?? 0} / {section.limitCount ?? notAvailable}</td>
+            <td>{section.stdCount ?? notAvailable} / {section.limitCount ?? notAvailable}</td>
             <td><TruncatedText
                   text={catalogLocalizedNames(section.teachers, locale) || notAvailable}
                 /></td>

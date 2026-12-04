@@ -68,11 +68,10 @@ test("young-event.display-known-values", { tag: "@Young/Web" }, async ({
           // upstream registration fields stay out of the rendered page.
           const banner = page.getByTestId("young-event-banner");
           await expect(banner.getByRole("heading", { level: 1 })).toBeVisible();
+          await expect(banner.getByTestId("young-event-signup")).toBeVisible();
           await expect(
-            banner.getByRole("link", {
-              name: /前往官方平台|official site|View official/i,
-            }),
-          ).toBeVisible();
+            banner.getByTestId("young-event-signup"),
+          ).toHaveAttribute("href", "https://young.ustc.edu.cn");
           await expect(
             banner.getByRole("button", {
               name: /^(订阅活动|Subscribe to event)$/,
@@ -226,11 +225,18 @@ test("young-event.occupancy-uncertainty", { tag: "@Young/Web" }, async ({
             await expect(
               page.locator(`a[href*="${youngId}"]:visible`).first(),
             ).toBeVisible();
-            await expect(
-              page.getByRole("cell", {
-                name: /0 \/ 20|未提供 \/ 20|Not provided/,
-              }),
-            ).toHaveCount(0);
+            if ((page.viewportSize()?.width ?? 0) >= 1024) {
+              await expect(
+                page.getByRole("cell", {
+                  name:
+                    appliedCount == null
+                      ? /未提供 \/ 20|Not provided \/ 20/
+                      : /^0 \/ 20$/,
+                }),
+              ).toBeVisible();
+            }
+            if (appliedCount == null)
+              await expect(page.locator("main")).not.toContainText("0 / 20");
           },
         );
       }

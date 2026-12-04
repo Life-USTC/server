@@ -66,11 +66,11 @@ test.describe("/catalog/young-events/[youngId] 第二课堂活动详情", () => 
           name: /更多活动资料|More activity details/,
         }),
       ).toHaveCount(0);
-      await expect(
-        banner.getByRole("link", {
-          name: /前往官方平台|official site|View official/i,
-        }),
-      ).toBeVisible();
+      await expect(banner.getByTestId("young-event-signup")).toBeVisible();
+      await expect(banner.getByTestId("young-event-signup")).toHaveAttribute(
+        "href",
+        "https://young.ustc.edu.cn",
+      );
 
       const youngNav = page.locator("nav[data-shell-navigation]");
       await expect(youngNav).toBeVisible();

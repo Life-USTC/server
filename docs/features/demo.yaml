@@ -339,12 +339,11 @@ requirements:
       name: demo calendar isolates real owners, paginates fixed facts and rejects writes and forged identities
 - id: demo.entry-gate
   category: authorization
-  rule: Only an explicitly enabled deployment offers demo entry. Entry and exit require same-origin POST
+  rule: Only a test deployment with DEMO_ENABLED set to 1 offers demo entry. Entry and exit require same-origin POST
     with an Origin header and fixed redirect destinations; encoded control aliases are rejected. Entry
     rejects existing real credentials and demo cookies. Exit clears only the demo cookie, including invalid
     or mixed cookies, without resolving or changing any real session.
-  rationale: The first complete path is for isolated acceptance. The production binding stays unset until
-    the wider ordinary-user demo boundary is complete.
+  rationale: Demo fixtures are for isolated acceptance. Production requests always use the ordinary data path; a stale demo cookie is cleared before an HTML navigation retries.
   acceptance:
     given: Disabled and enabled deployments, and anonymous, real-session and demo callers.
     when: Callers submit entry and exit requests, including missing or foreign origins and encoded paths.

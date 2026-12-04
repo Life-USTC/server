@@ -27,7 +27,7 @@ import {
   test as overlayTest,
   signInPrivateDebugUser,
 } from "../../catalog-personal-overlay-fixture";
-import { getDetailViewport, jumpToSection } from "./_helpers";
+import { getDetailViewport } from "./_helpers";
 
 const SECTION_URL = `/catalog/sections/${DEV_SEED.section.jwId}`;
 
@@ -74,7 +74,6 @@ test.describe("/catalog/sections/[jwId] 班级详情页", () => {
       await expect(
         heading.locator("xpath=following-sibling::*[1]"),
       ).toContainText(expectedSubtitle);
-      // section.code (plain monospace text)
       const sectionCode = page
         .locator('[data-slot="catalog-code"]')
         .filter({ hasText: DEV_SEED.section.code })

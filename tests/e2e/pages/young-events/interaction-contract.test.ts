@@ -228,7 +228,7 @@ test("young-event.web-detail-priority", { tag: "@Young/Web" }, async ({
       ).toBeVisible();
       await expect(
         banner.getByRole("link", {
-          name: /View and sign up on the official site|View official activity/,
+          name: /^Register$|View official activity/,
         }),
       ).toBeVisible();
       await expect(
@@ -237,9 +237,16 @@ test("young-event.web-detail-priority", { tag: "@Young/Web" }, async ({
       await expect(banner.getByTestId("young-event-badges")).toBeVisible();
       const facts = page.getByTestId("young-event-overview");
       await expect(facts).toContainText("Calendar activity room");
-      await expect(facts).toContainText("2.5 Hours");
-      await expect(facts).toContainText("Signup deadline: 2026-04-29 20:00");
-      await expect(banner.locator("img")).toHaveAttribute(
+      await expect(
+        facts.locator("dt").filter({ hasText: "Hours" }).locator("+ dd"),
+      ).toHaveText("2.5");
+      await expect(
+        facts
+          .locator("dt")
+          .filter({ hasText: "Signup deadline" })
+          .locator("+ dd"),
+      ).toHaveText("2026-04-29 20:00");
+      await expect(banner.locator("img:not([aria-hidden])")).toHaveAttribute(
         "src",
         "/api/catalog/young-events/images/group1/contract/poster.jpg",
       );

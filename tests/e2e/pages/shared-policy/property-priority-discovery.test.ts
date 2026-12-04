@@ -292,15 +292,15 @@ for (const locale of ["zh-cn", "en-us"] as const)
                       f.publication.sourceName,
                     ),
                     "revision.summary": visible(
-                      main.getByText("Priority article summary", {
-                        exact: true,
-                      }),
+                      main
+                        .locator("p")
+                        .filter({ hasText: "Priority article summary" }),
                       "Priority article summary",
                     ),
                     "revision.publishedAt": visible(
                       main
-                        .locator("span")
-                        .filter({ hasText: `${p.publishedAt}: 2026-09-01` })
+                        .locator("time[datetime]")
+                        .filter({ hasText: "2026-09-01" })
                         .first(),
                       "2026-09-01",
                     ),
@@ -426,7 +426,9 @@ for (const locale of ["zh-cn", "en-us"] as const)
                   primary: {
                     "event.name": visible(identity, f.young.name),
                     "event.startAt": visible(
-                      row.getByText("2035-09-15 10:00", { exact: true }),
+                      width === 1280
+                        ? row.getByRole("cell").nth(1)
+                        : row.getByText("2035-09-15 10:00", { exact: true }),
                       "2035-09-15 10:00",
                     ),
                     "event.status": visible(

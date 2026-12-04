@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
+import DetailPoster from "#lib/components/DetailPoster.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
@@ -8,7 +9,6 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { resolveStatusToken } from "#lib/ui/action-status-tokens.js";
-import { cn } from "#lib/utils.js";
 import type { CommentsInitialData } from "@/features/comments/lib/comment-panel-data";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import type {
@@ -20,10 +20,8 @@ import {
   youngCapacity,
   youngDateRange,
   youngDateTime,
-  youngDetailFacts,
   youngEventStatusLabel,
 } from "../lib/young-event-display";
-import YoungEventPoster from "./YoungEventPoster.svelte";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -129,20 +127,8 @@ const deadlineLabel = $derived(
     ? youngCopy.signupNotRequired
     : youngDateTime(event.applyEndAt),
 );
-const facts = $derived(
-  youngDetailFacts({
-    time: youngDateRange(event.startAt, event.endAt, youngCopy),
-    place: placeLabel,
-    hours: event.hours == null ? null : `${event.hours} ${youngCopy.hours}`,
-    capacity:
-      capacityLabel == null ? null : `${youngCopy.capacity}: ${capacityLabel}`,
-    deadline:
-      deadlineLabel == null
-        ? null
-        : event.requiresSignup === false
-          ? deadlineLabel
-          : `${youngCopy.signupDeadline}: ${deadlineLabel}`,
-  }),
+const eventTime = $derived(
+  youngDateRange(event.startAt, event.endAt, youngCopy),
 );
 const signupHref = "https://young.ustc.edu.cn";
 const signupLabel = $derived(
@@ -152,63 +138,78 @@ const signupLabel = $derived(
 );
 </script>
 
-<div class="detail-frame-gutter py-4"><div class="page-frame page-frame-content">
-  <header
-    class={cn("grid min-w-0 gap-6 lg:items-start", event.imageUrl && "lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]")}
-    data-testid="young-event-banner"
-  >
-    {#if event.imageUrl}
-      <YoungEventPoster src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
-    {/if}
+<header data-testid="young-event-banner">
+  {#if event.imageUrl}
+    {#key event.imageUrl}
+      <DetailPoster testId="young-event-poster" src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
+    {/key}
+  {/if}
+<div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
+  <div class="grid min-w-0 gap-4 border-b pb-6">
+    <PageHeader title={event.name} density="detail" />
     <div class="grid min-w-0 gap-4">
-      <div class="grid min-w-0 gap-3">
-        <PageHeader title={event.name} density="detail" />
-        <div class="flex min-w-0 flex-wrap gap-2" data-testid="young-event-badges">
-          <Badge
-            data-status-token={statusToken}
-            variant={`status-${statusToken}`}
-          >
-            {statusLabel}
-          </Badge>
-          {#each badges as badge (badge)}
-            <Badge variant="outline">{badge}</Badge>
-          {/each}
-        </div>
-        {#if facts.length > 0}
-          <p
-            class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere]"
-            data-testid="young-event-overview"
-          >
-            {#each facts as fact, index (index)}
-              {#if index > 0}<span aria-hidden="true"> · </span>{/if}<span
-                >{fact}</span
-              >
-            {/each}
-          </p>
-        {/if}
+      <div class="flex min-w-0 flex-wrap gap-2" data-testid="young-event-badges">
+        <Badge
+          data-status-token={statusToken}
+          variant={`status-${statusToken}`}
+        >
+          {statusLabel}
+        </Badge>
+        {#each badges as badge (badge)}
+          <Badge variant="outline">{badge}</Badge>
+        {/each}
       </div>
-      <div class="flex flex-wrap items-center gap-3">
+      <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" data-testid="young-event-overview">
+        {#if event.organizer}
+          <dt>{youngCopy.organizer}</dt>
+          <dd>
+            {#if event.organizerId}
+              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{event.organizer}</a>
+            {:else}{event.organizer}{/if}
+          </dd>
+        {/if}
+        {#if eventTime}
+          <dt>{youngCopy.eventTime}</dt><dd>{eventTime}</dd>
+        {/if}
+        {#if placeLabel}
+          <dt>{youngCopy.location}</dt><dd>{placeLabel}</dd>
+        {/if}
+        {#if deadlineLabel}
+          <dt>{event.requiresSignup === false ? youngCopy.signupWindow : youngCopy.signupDeadline}</dt><dd>{deadlineLabel}</dd>
+        {/if}
+        {#if capacityLabel}
+          <dt>{youngCopy.capacity}</dt><dd>{capacityLabel}</dd>
+        {/if}
+        {#if event.hours != null}
+          <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
+        {/if}
+      </dl>
+      <div class="flex flex-wrap items-center gap-2 [&>[data-testid=demo-young-subscription-facts]]:basis-full">
         <Button
+          variant="default"
           href={readOnly ? undefined : signupHref}
           disabled={readOnly}
-          title={readOnly ? readOnlyReason : undefined}
+          aria-describedby={readOnly ? "young-action-reason" : undefined}
           rel="noreferrer noopener"
           target="_blank"
           data-testid="young-event-signup"
         >
           {signupLabel}
         </Button>
-        <YoungSubscriptionControl {readOnly} {readOnlyReason} {readOnlyLabel} initialState={subscriptionState}
+        <YoungSubscriptionControl {readOnly} {readOnlyLabel} {readOnlyReason} initialState={subscriptionState}
           compact
           id={event.youngId}
           copy={youngCopy.workspace}
         />
       </div>
-      {#if !readOnly}<p class="text-sm text-muted-foreground">{youngCopy.signupHint}</p>{/if}
+      {#if readOnly}<span class="sr-only" id="young-action-reason">{readOnlyReason}</span>{/if}
     </div>
-  </header>
+  </div>
+</div>
+</header>
 
-  <div class="mt-8 grid min-w-0 gap-8">
+<div class="page-frame page-frame-content detail-frame-gutter pb-6">
+  <div class="grid min-w-0 gap-8">
     {#if event.description}
       <Panel>
         {#snippet header()}
@@ -216,7 +217,7 @@ const signupLabel = $derived(
             {youngCopy.sectionDescription}
           </h2>
         {/snippet}
-        <div class="young-event-copy" onerrorcapture={hideBrokenImage}>
+        <div class="young-event-copy [--paragraph-indent:0]" onerrorcapture={hideBrokenImage}>
           <RenderedMarkdown html={event.description} />
         </div>
       </Panel>
@@ -228,14 +229,12 @@ const signupLabel = $derived(
             {youngCopy.sectionNotes}
           </h2>
         {/snippet}
-        <div class="young-event-copy" onerrorcapture={hideBrokenImage}>
+        <div class="young-event-copy [--paragraph-indent:0]" onerrorcapture={hideBrokenImage}>
           <RenderedMarkdown html={event.participationNotes} />
         </div>
       </Panel>
     {/if}
-    {#if event.sourceMissing}
-      <Alert.Message>{youngCopy.sourceMissing}</Alert.Message>
-    {/if}
+    {#if event.sourceMissing}<Alert.Message>{youngCopy.sourceMissing}</Alert.Message>{/if}
     <YoungSourceNote
       labels={youngCopy}
       {source}
@@ -280,7 +279,7 @@ const signupLabel = $derived(
       {/key}
     </section>
   </div>
-</div></div>
+</div>
 
 <style>
   .young-event-copy :global(img) {

@@ -64,7 +64,6 @@ function eventsHref(id: string) {
 {/snippet}
 
 <CollectionPage
-  description={youngCopy.organizersDescription}
   footer={endless.hasMore ? paginationFooter : undefined}
   title={youngCopy.organizersTitle}
 >

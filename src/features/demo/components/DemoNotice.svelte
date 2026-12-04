@@ -14,7 +14,7 @@ let referenceTime = $derived(
 <details class="min-w-0 flex-1">
   <summary class="min-h-11 cursor-pointer rounded-sm py-3 font-medium md:min-h-8 md:py-1.5 focus-visible:outline-2 focus-visible:outline-ring">{demo.displayName}</summary>
   <div class="mt-3 grid gap-3 text-muted-foreground">
-    <p>{demo.readOnlyReason}</p>
+    <p id="demo-readonly-reason">{demo.readOnlyReason}</p>
     <p id="demo-unavailable">{demo.unavailableReason}</p>
     <p>{demo.referenceTimeLabel}: {referenceTime}</p>
   </div>

@@ -1,18 +1,4 @@
 <script lang="ts">
-import Award from "@lucide/svelte/icons/award";
-import BookOpen from "@lucide/svelte/icons/book-open";
-import Building from "@lucide/svelte/icons/building-2";
-import CalendarClock from "@lucide/svelte/icons/calendar-clock";
-import Clock from "@lucide/svelte/icons/clock";
-import DoorOpen from "@lucide/svelte/icons/door-open";
-import FilePen from "@lucide/svelte/icons/file-pen-line";
-import GraduationCap from "@lucide/svelte/icons/graduation-cap";
-import Languages from "@lucide/svelte/icons/languages";
-import MapPin from "@lucide/svelte/icons/map-pin";
-import Notebook from "@lucide/svelte/icons/notebook-pen";
-import Repeat from "@lucide/svelte/icons/repeat";
-import Timer from "@lucide/svelte/icons/timer";
-import Users from "@lucide/svelte/icons/users";
 import { page } from "$app/state";
 import type {
   SectionBasicInfo,
@@ -50,48 +36,43 @@ $: teachingRoles = [
       .filter(Boolean),
   ),
 ].join(" · ");
-type Fact = [string, string | number | null | undefined, typeof Clock];
+type Fact = [string, string | number | null | undefined];
 $: fields = [
-  [sectionCopy.campus, primaryName(section.campus), MapPin],
-  [sectionCopy.credits, section.credits ?? notAvailable, Award],
+  [sectionCopy.campus, primaryName(section.campus)],
+  [sectionCopy.credits, section.credits ?? notAvailable],
   [
     sectionCopy.summaryCapacityMeta,
     section.stdCount != null || section.limitCount != null
-      ? `${section.stdCount ?? 0} / ${section.limitCount ?? notAvailable}`
+      ? `${section.stdCount ?? notAvailable} / ${section.limitCount ?? notAvailable}`
       : null,
-    Users,
   ],
-  [sectionCopy.department, primaryName(section.openDepartment), Building],
-  [sectionCopy.teachLanguage, primaryName(section.teachLanguage), Languages],
+  [sectionCopy.department, primaryName(section.openDepartment)],
+  [sectionCopy.teachLanguage, primaryName(section.teachLanguage)],
   [
     commonCopy.undergraduateGraduate,
     section.graduateAndPostgraduate == null
       ? null
       : yesNo(section.graduateAndPostgraduate),
-    GraduationCap,
   ],
-  [sectionCopy.totalPeriods, section.period, Clock],
-  [sectionCopy.actualPeriods, section.actualPeriods, Timer],
-  [sectionCopy.timesPerWeek, section.timesPerWeek, Repeat],
-  [sectionCopy.periodsPerWeek, section.periodsPerWeek, CalendarClock],
-  ...periodDetailRows.map(([label, value]): Fact => [label, value, BookOpen]),
-  [sectionCopy.roomType, primaryName(section.roomType), DoorOpen],
-  [sectionCopy.teachingRole, teachingRoles, GraduationCap],
-  [sectionCopy.assessmentMode, assessmentModes, FilePen],
-  [sectionCopy.remark, section.remark?.trim(), Notebook],
-  [sectionCopy.scheduleRemark, section.scheduleRemark?.trim(), Notebook],
+  [sectionCopy.totalPeriods, section.period],
+  [sectionCopy.actualPeriods, section.actualPeriods],
+  [sectionCopy.timesPerWeek, section.timesPerWeek],
+  [sectionCopy.periodsPerWeek, section.periodsPerWeek],
+  ...periodDetailRows.map(([label, value]): Fact => [label, value]),
+  [sectionCopy.roomType, primaryName(section.roomType)],
+  [sectionCopy.teachingRole, teachingRoles],
+  [sectionCopy.assessmentMode, assessmentModes],
+  [sectionCopy.remark, section.remark?.trim()],
+  [sectionCopy.scheduleRemark, section.scheduleRemark?.trim()],
 ] satisfies Fact[];
 </script>
 
-<dl class="grid gap-x-6 text-sm @sm/detail:grid-cols-2 @3xl/detail:grid-cols-3">
-  {#each fields as [label, value, icon]}
+<dl class="grid gap-x-8 border-t text-sm @2xl/detail:grid-cols-2">
+  {#each fields as [label, value]}
     {#if value != null && value !== ""}
-      <div class="grid min-w-0 grid-cols-[minmax(7rem,0.8fr)_minmax(0,1fr)] items-baseline gap-3 border-b py-2.5">
-        <dt class="flex items-center gap-2 text-muted-foreground">
-          <svelte:component this={icon} aria-hidden="true" class="size-4 shrink-0" />
-          {label}
-        </dt>
-        <dd class="whitespace-pre-wrap font-medium [overflow-wrap:anywhere]">{value}</dd>
+      <div class="academic-fact-row" class:col-span-full={label === sectionCopy.remark || label === sectionCopy.scheduleRemark}>
+        <dt class="text-muted-foreground">{label}</dt>
+        <dd class:font-mono={label === sectionCopy.sectionCode} class="whitespace-pre-wrap tabular-nums [overflow-wrap:anywhere]">{value}</dd>
       </div>
     {/if}
   {/each}

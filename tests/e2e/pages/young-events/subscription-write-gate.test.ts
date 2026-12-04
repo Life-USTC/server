@@ -198,7 +198,7 @@ test("young-event.subscription-write-gate", { tag: "@Young/Web" }, async ({
         await entered;
         await expect(
           page.getByRole("button", {
-            name: kind === "event" ? "Subscribe to event" : "Loading…",
+            name: "Loading…",
             exact: true,
           }),
         ).toBeDisabled();

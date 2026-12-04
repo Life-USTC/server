@@ -60,11 +60,11 @@ function cases(width: number, fixture: EmbeddedTablePolicyFixture) {
     {
       name: "organizer-history",
       path: `/catalog/young-events/organizers/${c.organizers[0].id}`,
-      heading: "main h2",
-      filter: "",
+      heading: "main h1",
+      filter: "#young-event-filters",
       summary: "",
       continuation: true,
-      records: 'main [role="list"] > [role="listitem"]',
+      records: "main table:visible tbody tr",
     },
     {
       name: "section-homework",

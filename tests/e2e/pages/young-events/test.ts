@@ -324,7 +324,7 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
       await expect(page).toHaveURL(browseUrl);
       const youngNav = page.locator("nav[data-shell-navigation]");
       await expect(youngNav).toBeVisible();
-      await expect(page.getByTestId("activities-sidebar-back")).toHaveCount(0);
+      await expect(page.getByTestId("activities-sidebar-back")).toBeVisible();
       await expect(
         youngNav.locator('a[href="/catalog/young-events"]'),
       ).toHaveAttribute("aria-current", "page");
