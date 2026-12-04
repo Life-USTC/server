@@ -8,7 +8,7 @@
 		base: "focus-visible:border-ring focus-visible:ring-ring/50 aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50 rounded-lg border border-transparent bg-clip-padding text-sm font-medium focus-visible:ring-3 active:not-aria-[haspopup]:translate-y-px aria-invalid:ring-3 [&_svg:not([class*='size-'])]:size-4 group/button inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center whitespace-nowrap transition-all outline-none select-none md:min-h-0 md:min-w-0 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0",
 		variants: {
 			variant: {
-				primary: "bg-primary text-primary-foreground hover:bg-primary/90",
+				primary: "bg-[color-mix(in_srgb,var(--primary)_58%,black)] text-white hover:brightness-90",
 				default: "bg-accent text-accent-foreground hover:bg-accent/80",
 				outline: "border-border bg-background hover:bg-muted hover:text-foreground dark:bg-input/30 dark:border-input dark:hover:bg-input/50 aria-expanded:bg-muted aria-expanded:text-foreground",
 				secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80 aria-expanded:bg-secondary aria-expanded:text-secondary-foreground",
@@ -17,9 +17,9 @@
 				link: "text-primary-text underline-offset-4 hover:underline",
 			},
 			size: {
-				default: "h-8 gap-1 px-1.5",
-				xs: "h-6 gap-1 px-1 text-xs [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-7 gap-1 px-1.5 text-[0.8rem] [&_svg:not([class*='size-'])]:size-3.5",
+				default: "h-auto gap-1 px-3 py-2.5 md:h-8 md:px-1.5 md:py-0",
+				xs: "h-auto gap-1 px-3 py-2.5 text-xs md:h-6 md:px-1 md:py-0 [&_svg:not([class*='size-'])]:size-3",
+				sm: "h-auto gap-1 px-3 py-2.5 text-[0.8rem] md:h-7 md:px-1.5 md:py-0 [&_svg:not([class*='size-'])]:size-3.5",
 				icon: "size-8",
 				"icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",
 				"icon-sm": "size-7",
