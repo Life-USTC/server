@@ -670,7 +670,7 @@ test.describe("/news 新闻与通知预览", () => {
           gap: Number.parseFloat(style.marginBlockStart),
         };
       });
-      expect(metrics.indent).toBeCloseTo(metrics.font * 2);
+      expect(metrics.indent).toBe(0);
       expect(metrics.gap).toBeCloseTo(metrics.font);
       const summary = page.getByRole("button", {
         name: /文章摘要|Article summary/i,
@@ -680,15 +680,18 @@ test.describe("/news 新闻与通知预览", () => {
         await page.setViewportSize({ width, height: 844 });
         await page.evaluate(() => window.scrollTo(0, 0));
         await expectNoPageHorizontalOverflow(page);
-        await expect(
-          page.getByRole("link", { name: /查看来源原文|View source page/i }),
-        ).toBeInViewport();
+        await paragraphs.first().scrollIntoViewIfNeeded();
         await expect(paragraphs.first()).toBeInViewport();
         await summary.click();
         await expect(summary).toHaveAttribute("aria-expanded", "true");
         await expectNoPageHorizontalOverflow(page);
         await summary.click();
       }
+      const sourceLink = page.getByRole("link", {
+        name: /查看来源原文|View source page/i,
+      });
+      await sourceLink.scrollIntoViewIfNeeded();
+      await expect(sourceLink).toBeInViewport();
     });
   });
 

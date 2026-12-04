@@ -1,6 +1,11 @@
 <script lang="ts">
 import Download from "@lucide/svelte/icons/download";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@ui-sdk/svelte/collapsible";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import DetailPoster from "#lib/components/DetailPoster.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
@@ -29,7 +34,6 @@ let {
 } = $props();
 const publication = $derived(data.publication);
 const revision = $derived(publication.revision);
-const summary = $derived(Array.from(revision.summary.trim()));
 const returnHref = $derived(
   publicationReturnHref(page.url.searchParams.get("from")),
 );
@@ -75,8 +79,13 @@ const articleInformation = $derived(
         <span>{copy.updatedAt}: {formatShanghaiDate(revision.updatedAtSource)}</span>
       {/if}
     </div>
-    {#if summary.length}
-      <p class="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{copy.summaryLabel}{summary.length > 120 ? summary.slice(0, 119).join("") + "…" : revision.summary.trim()}</p>
+    {#if revision.summary.length > 160}
+      <Collapsible class="mt-3 min-w-0">
+        <CollapsibleTrigger class="text-sm text-muted-foreground underline underline-offset-4">{copy.showSummary}</CollapsibleTrigger>
+        <CollapsiblePanel><p class="mt-3 min-w-0 max-w-prose text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{revision.summary}</p></CollapsiblePanel>
+      </Collapsible>
+    {:else if revision.summary}
+      <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{revision.summary}</p>
     {/if}
   {/snippet}
 

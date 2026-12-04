@@ -1492,7 +1492,7 @@
     "searchSources": "Search source names",
     "sourceSearchEmpty": "No matching sources",
     "articleInformation": "Article information",
-    "summaryLabel": "Summary: ",
+    "showSummary": "Article summary",
     "openImage": "Open image",
     "imageFailed": "Image failed to load",
     "sourceCountOne": "{count} source",

@@ -129,7 +129,7 @@ export type PublicationPageCopy = {
   searchSources: string;
   sourceSearchEmpty: string;
   articleInformation: string;
-  summaryLabel: string;
+  showSummary: string;
   openImage: string;
   imageFailed: string;
   retry: string;

@@ -3194,7 +3194,7 @@
     "searchSources": "搜索来源名称",
     "sourceSearchEmpty": "没有匹配的来源",
     "articleInformation": "文章信息",
-    "summaryLabel": "摘要：",
+    "showSummary": "文章摘要",
     "openImage": "查看原图",
     "imageFailed": "图片加载失败",
     "sourceCountOne": "{count} 个来源",
