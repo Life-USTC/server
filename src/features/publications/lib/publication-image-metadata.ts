@@ -2,7 +2,7 @@ import type { Element, Root } from "hast";
 import rehypeParse from "rehype-parse";
 import rehypeStringify from "rehype-stringify";
 import { unified } from "unified";
-import { EXIT, visit } from "unist-util-visit";
+import { visit } from "unist-util-visit";
 import type { PublicPublicationImage } from "../server/publication-public-read-service";
 
 /** Add plain-text revision metadata after the shared Markdown sanitizer. */
@@ -67,25 +67,11 @@ export function annotatePublicationImages(
 }
 
 /** Keep illustrations in context, but move a standalone opening photograph to the header. */
-export function publicationPoster(
-  html: string,
-  images: PublicPublicationImage[],
-) {
+export function publicationPoster(html: string) {
   const parser = unified()
     .use(rehypeParse, { fragment: true })
     .use(rehypeStringify);
   const body = parser.parse(html);
-  let cover = images[0]?.url ?? null;
-  visit(body, "element", (node) => {
-    if (
-      node.tagName === "img" &&
-      typeof node.properties.src === "string" &&
-      /^\/api\/publications\/images\/[\w-]+$/.test(node.properties.src)
-    ) {
-      cover = node.properties.src;
-      return EXIT;
-    }
-  });
   const index = body.children.findIndex(
     (node) => node.type !== "text" || node.value.trim(),
   );
@@ -99,11 +85,15 @@ export function publicationPoster(
     if (
       image.type === "element" &&
       image.tagName === "img" &&
-      image.properties.src === cover
+      typeof image.properties.src === "string" &&
+      /^\/api\/publications\/images\/[\w-]+$/.test(image.properties.src)
     ) {
       body.children.splice(index, 1);
-      return { cover, renderedBodyHtml: parser.stringify(body) };
+      return {
+        cover: image.properties.src,
+        renderedBodyHtml: parser.stringify(body),
+      };
     }
   }
-  return { cover, renderedBodyHtml: html };
+  return { cover: null, renderedBodyHtml: html };
 }

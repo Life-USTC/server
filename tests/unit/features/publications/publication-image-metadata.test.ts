@@ -55,15 +55,15 @@ it("does not duplicate a caption already preserved in the article Markdown", () 
 it("promotes only a standalone opening image and preserves later illustrations", () => {
   const photo = '<p><img src="/api/publications/images/hash"></p>';
   const article = "<p>Body</p>";
-  expect(publicationPoster(photo + article, [])).toEqual({
+  expect(publicationPoster(photo + article)).toEqual({
     cover: image.url,
     renderedBodyHtml: article,
   });
-  expect(publicationPoster(article + photo, [])).toEqual({
-    cover: image.url,
+  expect(publicationPoster(article + photo)).toEqual({
+    cover: null,
     renderedBodyHtml: article + photo,
   });
-  expect(publicationPoster(article, [])).toEqual({
+  expect(publicationPoster(article)).toEqual({
     cover: null,
     renderedBodyHtml: article,
   });

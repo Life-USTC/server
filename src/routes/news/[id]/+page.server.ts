@@ -29,7 +29,7 @@ export const load: PageServerLoad = async (event) => {
       id: publication.id,
       publicationType: publication.publicationType,
       source: publication.source,
-      ...publicationPoster(publication.renderedBodyHtml, revision.images),
+      ...publicationPoster(publication.renderedBodyHtml),
       alsoPublishedIn: publication.alsoPublishedIn,
       revision: {
         title: revision.title,
