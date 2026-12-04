@@ -33,7 +33,7 @@ export let todayLabel: string;
         <Item.Group class="grid gap-2">
           {#each day.events as event}
             <Item.Root
-              class={event.done ? "relative opacity-60" : "relative"}
+              class="relative"
               size="sm"
               variant={event.done ? "muted" : "outline"}
             >

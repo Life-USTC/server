@@ -57,7 +57,7 @@ test.describe("/account/settings 设置中心", () => {
       const sidebar = page.getByTestId("settings-sidebar");
       const back = page.getByTestId("settings-sidebar-back");
       await expect(
-        sidebar.getByRole("link", { name: /浏览课程|Browse courses/i }),
+        sidebar.getByRole("link", { name: /课程|Courses/i }),
       ).toHaveCount(0);
       const activePanel = page.locator("[data-settings-active-panel]");
       await expect(

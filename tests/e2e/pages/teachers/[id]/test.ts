@@ -470,7 +470,7 @@ test.describe("/catalog/teachers/[id] 教师详情页", () => {
           // description.content rendered in the description tabpanel
           await expect(
             introduction
-              .getByRole("tabpanel", { name: /简介|Description/i })
+              .locator('[data-slot="markdown-preview"]')
               .getByText(content),
           ).toBeVisible();
           // description.lastEditedBy.name
@@ -507,7 +507,7 @@ test.describe("/catalog/teachers/[id] 教师详情页", () => {
           await page.reload();
           await expect(
             introduction
-              .getByRole("tabpanel", { name: /简介|Description/i })
+              .locator('[data-slot="markdown-preview"]')
               .getByText(content),
           ).toBeVisible();
         },

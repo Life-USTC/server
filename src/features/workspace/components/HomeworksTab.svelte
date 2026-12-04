@@ -31,7 +31,6 @@ import {
 import HomeworkCreateFormFields from "./HomeworkCreateFormFields.svelte";
 import HomeworksCollection from "./HomeworksCollection.svelte";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
-import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 import WorkspaceTaskFilterToolbar from "./WorkspaceTaskFilterToolbar.svelte";
 import type { WorkspaceHomeworkCreateSection } from "./workspace-homework-create-types";
 
@@ -60,7 +59,6 @@ export let homeworkActionError: string;
 
 export let locale: string;
 export let referenceDate: Date | string;
-export let openCreateHomeworkDialog: () => void;
 export let toggleHomeworkCompletion: (
   homework: WorkspaceHomeworkItem,
 ) => void | Promise<void>;
@@ -153,7 +151,6 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
 </script>
 
 
-
 <section class="grid gap-4">
   {#if !signedData.homeworks || !hasWorkspaceSubscriptions(signedData)}
     <WorkspaceNoSubscriptionsState
@@ -165,13 +162,6 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
       ]}
     />
   {:else}
-    <WorkspaceTaskAddButton
-      {readOnlyReason}
-      disabled={!canWriteShared}
-      label={homeworksCopy.addButton}
-      testId="workspace-homeworks-add"
-      onclick={openCreateHomeworkDialog}
-    />
 
     {#if signedData.homeworkCapabilities?.canComplete && !canWriteShared && !signedData.demo}
       <Alert.Message>{homeworksCopy.suspended}</Alert.Message>
@@ -181,7 +171,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
       <Alert.Message variant="destructive">{homeworkActionError}</Alert.Message>
     {/if}
 
-    <WorkspaceTaskFilterToolbar id="homework-table-filters" {fields} commonNames={["completion", "course", "semester", "submissionDueAt"]} bind:draft bind:applied copy={commonCopy} sortLabel={commonCopy.taskFilters.homeworkSort} onreset={clearHomeworkFilter} />
+    <WorkspaceTaskFilterToolbar id="homework-table-filters" {fields} commonNames={["completion", "course", "semester", "submissionDueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearHomeworkFilter} />
     <HomeworksCollection
       showPersonalStatus={!signedData.demo}
       {readOnlyReason}

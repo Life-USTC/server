@@ -300,8 +300,8 @@ for (const locale of ["en-us", "zh-cn"] as const)
                 );
                 await expect(page.getByTestId("demo-notice")).toContainText(
                   locale === "en-us"
-                    ? "Browse sample Home, calendar, todos, homework, exams, subscriptions, catalog details, account profile, news, sources, activities, organizers, weather, buses, route map, websites and room maps. Changes and external actions are disabled."
-                    : "你可以浏览首页、日历、待办、作业、考试、订阅、课程目录详情、账户资料、新闻、来源、活动、组织者、天气、校车、线路图、网站和教室地图样例，无法修改数据或执行外部操作。",
+                    ? "Demo data is read-only. Changes and external actions are disabled."
+                    : "演示数据仅供浏览，无法修改数据或执行外部操作。",
                 );
                 await expect(page.locator("#name")).toHaveValue(identity);
                 await expect(page.locator("#username")).toHaveValue(
@@ -416,7 +416,8 @@ for (const locale of ["en-us", "zh-cn"] as const)
                 await expect(toggle).toBeVisible();
                 await expect(toggle).toHaveAttribute("type", "button");
                 await expect(toggle).not.toHaveAttribute("href");
-                const rootLabel = locale === "en-us" ? "Back" : "返回";
+                const rootLabel =
+                  locale === "en-us" ? "Primary navigation" : "主导航";
                 await expect(toggle).toHaveAccessibleName(rootLabel);
                 await expect(form).toHaveCount(1);
                 await expect(form).toBeVisible();

@@ -490,7 +490,7 @@ html {
   }
 
   [data-sidebar="menu"] {
-    @apply gap-0 flex w-full min-w-0 flex-col;
+    @apply gap-1 flex w-full min-w-0 flex-col;
   }
 
   [data-sidebar="menu-item"] {

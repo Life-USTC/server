@@ -387,7 +387,8 @@ for (const locale of ["en-us", "zh-cn"]) {
             path: testInfo.outputPath(`map-${locale}-${width}.png`),
             fullPage: true,
           });
-          await legend
+          await page
+            .locator("#main-content")
             .getByRole("link", {
               name: locale === "en-us" ? "Back to timetable" : "返回时刻表",
             })

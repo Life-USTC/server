@@ -101,7 +101,7 @@ afterNavigate(({ to, shallow, type }) => {
 
 <svelte:head><title>{data.copy.pageTitle} - Life@USTC</title></svelte:head>
 
-<CollectionPage description={data.copy.pageDescription} title={data.copy.pageTitle}>
+<CollectionPage title={data.copy.pageTitle}>
   {#snippet toolbar()}
   <Field.Field class="max-w-xl gap-1">
     <Field.Label class="sr-only" for="global-search-page-input">

@@ -103,12 +103,13 @@ test.describe("/catalog/sections/[jwId] 班级详情页", () => {
 
       const overview = page.locator("#overview");
 
-      // section.semester.nameCn (locale-dependent: English short name on en-us)
+      // Semester is part of the header identity.
+      const identity = page.locator("[data-detail-identity]");
       await expect(
-        overview
+        identity
           .getByText(DEV_SEED.semesterNameCn)
           .or(
-            overview.getByText(
+            identity.getByText(
               formatSemesterName("en-us", DEV_SEED.semesterNameCn),
             ),
           )
@@ -121,7 +122,7 @@ test.describe("/catalog/sections/[jwId] 班级详情页", () => {
           .or(overview.getByText(DEV_SEED.campus.nameEn))
           .first(),
       ).toBeVisible();
-      await jumpToSection(page, SECTION_URL, /教师|Teachers/i, "#teachers");
+
       // section.teachers[] — teacher badge/link (locale-dependent)
       await expect(
         page
@@ -521,7 +522,7 @@ test.describe("/catalog/sections/[jwId] 班级详情页", () => {
           );
           await expect(
             introduction
-              .getByRole("tabpanel", { name: /简介|Description/i })
+              .locator('[data-slot="markdown-preview"]')
               .getByText(content),
           ).toBeVisible();
           const persisted = await storedDescription(
@@ -552,7 +553,7 @@ test.describe("/catalog/sections/[jwId] 班级详情页", () => {
           await page.reload();
           await expect(
             introduction
-              .getByRole("tabpanel", { name: /简介|Description/i })
+              .locator('[data-slot="markdown-preview"]')
               .getByText(content),
           ).toBeVisible();
         },

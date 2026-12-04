@@ -119,7 +119,10 @@ test("description.platform-maintained", { tag: "@Description/Web" }, async ({
     await expect(introduction).not.toContainText(
       /大学认证|官方认证|University.verified|University.approved/i,
     );
-    await introduction.getByRole("tab", { name: /历史|History/i }).click();
+    await introduction
+      .locator("summary")
+      .filter({ hasText: /历史|History/i })
+      .click();
     await expect(introduction).toContainText("Before supplement");
     await expect(introduction).toContainText(content);
     await expect(introduction).toContainText(account.name);
@@ -152,8 +155,11 @@ test("description.web-markdown-hydration", { tag: "@Description/Web" }, async ({
     await expect(page.locator("#introduction")).not.toContainText(
       "CLIENT_RENDERER_MUST_NOT_REPLACE_SERVER_HTML",
     );
-    await page.getByRole("tab", { name: /历史|History/i }).click();
-    await page.locator("#introduction").getByRole("tab").first().click();
+    await page
+      .locator("summary")
+      .filter({ hasText: /历史|History/i })
+      .click();
+    await page.locator("#introduction summary").click();
     await expect(page.getByTestId("server-description-html")).toBeVisible();
   }, {});
 });

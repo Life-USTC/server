@@ -43,6 +43,7 @@ import {
 import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
+import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { page as routePage } from "$app/state";
 import BusTab from "./BusTab.svelte";
 import CalendarTab from "./CalendarTab.svelte";
@@ -52,6 +53,7 @@ import LinksTab from "./LinksTab.svelte";
 import SubscriptionsTab from "./SubscriptionsTab.svelte";
 import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
 import TodosTab from "./TodosTab.svelte";
+import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
 
 type PageData = WorkspacePageData;
@@ -197,7 +199,26 @@ onMount(mount);
 
 <svelte:head><title>{pageTitle} - Life@USTC</title></svelte:head>
 
-<CollectionPage density="compact" panel={false} title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}>
+{#snippet pageActions()}
+  {#if signedData?.tab === "todos"}
+    <WorkspaceTaskAddButton
+      readOnlyReason={signedData.demo?.readOnlyReason}
+      label={String(todosCopy.addButton)}
+      testId="workspace-todos-add"
+      onclick={() => { state.createTodoError = ""; state.showCreateTodo = true; }}
+    />
+  {:else if signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)}
+    <WorkspaceTaskAddButton
+      readOnlyReason={signedData.demo?.readOnlyReason}
+      disabled={signedData.homeworkCapabilities?.canWriteShared !== true}
+      label={homeworksCopy.addButton}
+      testId="workspace-homeworks-add"
+      onclick={openCreateHomeworkDialog}
+    />
+  {/if}
+{/snippet}
+
+<CollectionPage density="compact" actions={signedData?.tab === "todos" || (signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)) ? pageActions : undefined} panel={false} title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}>
 
   {#if actionError}
     <Alert.Message variant="destructive">{actionError}</Alert.Message>
@@ -247,7 +268,6 @@ onMount(mount);
         locale={data.locale}
         {signedData}
         referenceDate={homeworkReferenceDate}
-        {openCreateHomeworkDialog}
         {toggleHomeworkCompletion}
         {createHomeworkAction}
         bind:showCreateHomework={state.showCreateHomework}

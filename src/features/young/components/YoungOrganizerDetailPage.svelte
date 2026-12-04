@@ -1,6 +1,5 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
-import DetailDefinitionList from "#lib/components/DetailDefinitionList.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
@@ -82,7 +81,7 @@ function formatRange(event: YoungEventSummary) {
           <Item.Group class="gap-0" role="list">
             {#each events.data as event, index (event.youngId)}
               <div role="listitem">
-                <MobileListCard variant={event.sourceMissing ? "muted" : "outline"} href={youngDetailHref(event.youngId)}>
+                <MobileListCard variant={event.sourceMissing ? "muted" : undefined} href={youngDetailHref(event.youngId)}>
                   <Item.Content>
                     <Item.Title>{event.name}</Item.Title>
                     <Item.Description>
@@ -109,14 +108,6 @@ function formatRange(event: YoungEventSummary) {
       </Panel>
   {#snippet aside()}
     <YoungSubscriptionControl {readOnly} {readOnlyReason} {readOnlyLabel} initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
-    <DetailDefinitionList
-      items={[
-        { label: youngCopy.organizerEvents, value: String(organizer.totalCount) },
-        { label: youngCopy.activeEvents, value: String(organizer.activeCount) },
-        { label: youngCopy.upcomingEvents, value: String(organizer.upcomingCount) },
-        { label: youngCopy.historyEvents, value: String(organizer.historyCount) },
-      ]}
-    />
     <YoungSourceNote labels={youngCopy} {source} />
   {/snippet}
 </CollectionPage>

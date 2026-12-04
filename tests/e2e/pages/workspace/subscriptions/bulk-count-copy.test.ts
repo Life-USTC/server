@@ -103,14 +103,9 @@ for (const count of [1, 2]) {
         ).toBeVisible();
         await expect(
           page
-            .getByText(
-              en
-                ? `${count} ${count === 1 ? "section" : "sections"} included`
-                : `包含 ${count} 个班级`,
-              { exact: true },
-            )
-            .first(),
-        ).toBeVisible();
+            .getByTestId("subscription-course-link")
+            .filter({ visible: true }),
+        ).toHaveCount(count);
 
         return observation.checks({
           sessionRefreshed: true,

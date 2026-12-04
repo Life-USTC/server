@@ -593,7 +593,7 @@ test("reading the last unread reminder on page two returns to the remaining remi
       await back.click();
       await expect(navigation).toHaveAttribute(
         "data-shell-navigation-view",
-        "root",
+        "workspace",
       );
       await expect(
         navigation.locator(`a[href="${remindersHref}"]`),

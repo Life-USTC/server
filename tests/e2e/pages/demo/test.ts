@@ -35,7 +35,7 @@ const copy = {
     heading: "Todos",
     identity: "Demo account · Read only",
     readOnly:
-      "Browse sample Home, calendar, todos, homework, exams, subscriptions, catalog details, account profile, news, sources, activities, organizers, weather, buses, route map, websites and room maps. Changes and external actions are disabled.",
+      "Demo data is read-only. Changes and external actions are disabled.",
     unavailable: "Other features are not available in this demo yet.",
     language: "Language selector",
     all: "All",
@@ -59,8 +59,7 @@ const copy = {
     exit: "退出演示",
     heading: "待办",
     identity: "演示账户 · 只读",
-    readOnly:
-      "你可以浏览首页、日历、待办、作业、考试、订阅、课程目录详情、账户资料、新闻、来源、活动、组织者、天气、校车、线路图、网站和教室地图样例，无法修改数据或执行外部操作。",
+    readOnly: "演示数据仅供浏览，无法修改数据或执行外部操作。",
     unavailable: "其他功能暂未开放演示。",
     language: "语言选择",
     all: "全部",
@@ -534,12 +533,7 @@ for (const locale of ["zh-cn", "en-us"] as const) {
         const activitySubscriptions = page
           .getByRole("main")
           .getByRole("link", { name: text.activities, exact: true });
-        await expect(activitySubscriptions).toBeVisible();
-        await expect(activitySubscriptions).toBeEnabled();
-        await expect(activitySubscriptions).toHaveAttribute(
-          "href",
-          "/workspace/subscriptions/activities",
-        );
+        await expect(activitySubscriptions).toHaveCount(0);
         await expect(
           page
             .getByRole("main")

@@ -1,5 +1,5 @@
 <script lang="ts">
-import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
+import BackLink from "#lib/components/BackLink.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import PageSectionNav from "#lib/components/PageSectionNav.svelte";
@@ -178,11 +178,8 @@ const levelIndex = $derived(filteredGroups);
   panel={false}
   title={copy.sourcesPageTitle}
 >
-  {#snippet actions()}
-        <Button href="/news" variant="outline" size="sm">
-          <ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />
-          {copy.backToList}
-        </Button>
+  {#snippet lead()}
+        <BackLink href="/news" label={copy.backToList} />
   {/snippet}
 
   {#if data.directory.groups.length === 0}

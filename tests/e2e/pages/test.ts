@@ -500,7 +500,7 @@ shellTest(
         await expect(page).toHaveURL(/\/campus$/);
         await expect(
           navigation.getByRole("link", {
-            name: /^(浏览课程|Browse courses)$/i,
+            name: /^(课程|Courses)$/i,
           }),
         ).toBeVisible();
         await expect(
@@ -663,7 +663,7 @@ shellTest(
         expect(page.url()).toBe(originalUrl);
         await expect(navigation).toHaveAttribute(
           "data-shell-navigation-view",
-          "root",
+          "workspace",
         );
         const parent = navigation.locator('a[href="/workspace/subscriptions"]');
         await expect(parent).toBeVisible();
@@ -722,7 +722,7 @@ shellTest(
           .click();
         await page
           .locator("[data-shell-scroll-container]")
-          .getByRole("link", { name: /浏览课程|Browse Courses/i })
+          .getByRole("link", { name: /课程|Browse Courses/i })
           .click();
         await page.waitForURL("**/catalog/courses");
         await waitForUiSettled(page);
@@ -734,7 +734,7 @@ shellTest(
         ).toHaveCount(0);
         await expect(
           navigation.getByRole("link", {
-            name: /^(浏览课程|Browse courses)$/i,
+            name: /^(课程|Courses)$/i,
           }),
         ).toHaveAttribute("aria-current", "page");
         await expect(navigation.locator('[aria-current="page"]')).toHaveCount(
@@ -965,9 +965,7 @@ test("/ shell 桌面导航后内容滚动回到顶部", { tag: "@Site/Web" }, as
         }),
       )
       .toBeLessThan(8);
-    await navigation
-      .getByRole("link", { name: /^(浏览课程|Browse courses)$/i })
-      .click();
+    await navigation.getByRole("link", { name: /^(课程|Courses)$/i }).click();
     await page.waitForURL("**/catalog/courses");
     await waitForUiSettled(page);
 
@@ -1060,13 +1058,13 @@ shellTest(
         content.getByRole("link", { name: /班级|Classes/i }),
       ).toBeVisible();
       await expect(
-        content.getByRole("link", { name: /浏览课程|Browse Courses/i }),
+        content.getByRole("link", { name: /课程|Browse Courses/i }),
       ).toBeVisible();
       await expect(
         content.getByRole("link", { name: /班级|Classes/i }),
       ).toHaveAttribute("href", "/catalog/sections");
       await expect(
-        content.getByRole("link", { name: /浏览课程|Browse Courses/i }),
+        content.getByRole("link", { name: /课程|Browse Courses/i }),
       ).toHaveAttribute("href", "/catalog/courses");
       await expect(
         content.getByRole("link", { name: /按代码匹配|Match by Code/i }),

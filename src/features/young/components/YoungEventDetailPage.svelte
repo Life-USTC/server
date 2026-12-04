@@ -1,5 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
@@ -151,7 +152,7 @@ const signupLabel = $derived(
 );
 </script>
 
-<div class="page-frame page-frame-content px-4 py-6 sm:px-5 lg:px-6">
+<div class="detail-frame-gutter py-4"><div class="page-frame page-frame-content">
   <header
     class={cn("grid min-w-0 gap-6 lg:items-start", event.imageUrl && "lg:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]")}
     data-testid="young-event-banner"
@@ -161,9 +162,7 @@ const signupLabel = $derived(
     {/if}
     <div class="grid min-w-0 gap-4">
       <div class="grid min-w-0 gap-3">
-        <h1 class="text-3xl font-semibold tracking-normal sm:text-4xl">
-          {event.name}
-        </h1>
+        <PageHeader title={event.name} density="detail" />
         <div class="flex min-w-0 flex-wrap gap-2" data-testid="young-event-badges">
           <Badge
             data-status-token={statusToken}
@@ -192,7 +191,7 @@ const signupLabel = $derived(
         <Button
           href={readOnly ? undefined : signupHref}
           disabled={readOnly}
-          aria-describedby={readOnly ? "demo-young-signup-unavailable" : undefined}
+          title={readOnly ? readOnlyReason : undefined}
           rel="noreferrer noopener"
           target="_blank"
           data-testid="young-event-signup"
@@ -205,7 +204,7 @@ const signupLabel = $derived(
           copy={youngCopy.workspace}
         />
       </div>
-      {#if readOnly}<p class="text-sm" id="demo-young-signup-unavailable">{readOnlyReason}</p>{:else}<p class="text-sm text-muted-foreground">{youngCopy.signupHint}</p>{/if}
+      {#if !readOnly}<p class="text-sm text-muted-foreground">{youngCopy.signupHint}</p>{/if}
     </div>
   </header>
 
@@ -239,7 +238,6 @@ const signupLabel = $derived(
     {/if}
     <YoungSourceNote
       labels={youngCopy}
-      missing={event.sourceMissing ? youngCopy.sourceMissing : null}
       {source}
     />
     <section id="comments" class="scroll-mt-4">
@@ -282,7 +280,7 @@ const signupLabel = $derived(
       {/key}
     </section>
   </div>
-</div>
+</div></div>
 
 <style>
   .young-event-copy :global(img) {

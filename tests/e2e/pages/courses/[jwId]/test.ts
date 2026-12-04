@@ -275,20 +275,18 @@ test.describe("/catalog/courses/[jwId] 课程详情", () => {
           );
           await expect(
             introduction
-              .getByRole("tabpanel", { name: /简介|Description/i })
+              .locator('[data-slot="markdown-preview"]')
               .getByText(content),
           ).toBeVisible();
 
-          const historyTab = introduction.getByRole("tab", {
-            name: /编辑记录|Edit History/i,
-          });
+          const historyTab = introduction
+            .locator("summary")
+            .filter({ hasText: /编辑记录|Edit History/i });
           await expect(historyTab).toBeVisible();
           await expect(historyTab).toBeEnabled();
           await historyTab.click();
-          await expect(historyTab).toHaveAttribute("aria-selected", "true");
-          const historyPanel = introduction.getByRole("tabpanel", {
-            name: /编辑记录|Edit History/i,
-          });
+          await expect(historyTab.locator("..")).toHaveAttribute("open", "");
+          const historyPanel = introduction.locator("details[open]");
           await expect(historyPanel).toBeVisible();
           await expect(historyPanel.getByText(content)).toBeVisible();
           await expect(
@@ -325,7 +323,7 @@ test.describe("/catalog/courses/[jwId] 课程详情", () => {
           await page.reload();
           await expect(
             introduction
-              .getByRole("tabpanel", { name: /简介|Description/i })
+              .locator('[data-slot="markdown-preview"]')
               .getByText(content),
           ).toBeVisible();
         },

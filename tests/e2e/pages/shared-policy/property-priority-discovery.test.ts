@@ -517,10 +517,7 @@ for (const locale of ["zh-cn", "en-us"] as const)
                     "event.updatedAtUpstream": { value: "2035-08-03 09:13" },
                     "event.sourceMissing": {
                       value: y.sourceMissing,
-                      locator: main
-                        .getByTestId("young-source-freshness")
-                        .locator("span")
-                        .last(),
+                      locator: main.getByText(y.sourceMissing, { exact: true }),
                     },
                     "event.signupDepartmentIds": {
                       value: `opaque-department-${f.marker}`,

@@ -1,11 +1,11 @@
 <script lang="ts">
-import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
 import Download from "@lucide/svelte/icons/download";
 import {
   Collapsible,
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "@ui-sdk/svelte/collapsible";
+import BackLink from "#lib/components/BackLink.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -89,9 +89,7 @@ const articleInformation = $derived(
   width="reading"
 >
   {#snippet lead()}
-      <nav aria-label={copy.backToList}>
-        <Button href={returnHref} variant="ghost" size="sm"><ArrowLeftIcon data-icon="inline-start" aria-hidden="true" />{copy.backToList}</Button>
-      </nav>
+      <BackLink href={returnHref} label={copy.backToList} />
   {/snippet}
 
   {#snippet eyebrowContent()}
