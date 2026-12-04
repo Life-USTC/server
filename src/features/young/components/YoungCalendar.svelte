@@ -46,6 +46,7 @@ export let labels: {
   week: string;
   day: string;
   moreEvents: string;
+  sourceMissing: string;
   calendarEmpty: string;
   dayTimes: string;
   crossDayRanges: string;
@@ -131,6 +132,7 @@ function crossesDate(event: YoungCalendarEvent) {
           <span class="text-muted-foreground text-xs tabular-nums" data-slot="item-description">{formatTime(event)}</span>
           {#if event.location}<span class="text-muted-foreground text-xs" data-slot="item-description">{event.location}</span>{/if}
           {#if conflictIds.has(event.youngId)}<Badge variant="secondary" class="justify-self-start">{conflictLabel}</Badge>{/if}
+          {#if event.sourceMissing}<span class="text-muted-foreground text-xs" data-slot="item-description">{labels.sourceMissing}</span>{/if}
         </a>
       </li>
     {/each}

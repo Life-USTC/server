@@ -19,7 +19,7 @@ $: notAvailable = copy.courseDetail.notAvailable;
 </script>
 
 <CatalogSectionHistory {data} rows={(value) => value.course.sections}
-  title={copy.courseDetail.teachingSections} description={copy.courseDetail.teachingSectionsDescription}
+  title={copy.courseDetail.teachingSections}
   labels={copy.common.endlessScroll} emptyTitle={copy.courseDetail.noSections} emptyDescription={copy.courseDetail.emptySectionsDescription}>
   {#snippet card(section)}
     <SectionCardIdentity separateTeachers {course} teachers={section.teachers} code={section.code} semester={section.semester} {locale} />

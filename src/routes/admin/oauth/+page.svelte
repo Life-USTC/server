@@ -119,7 +119,7 @@ onMount(() => {
 
 <AdminWorkspace>
   {#snippet header()}
-    <PageHeader title={_copy.adminTitle} description={_copy.adminSubtitle} eyebrow={data.copy.admin.title}>
+    <PageHeader title={_copy.adminTitle} description={_copy.adminSubtitle}>
       {#snippet after()}
         <p class="max-w-prose text-sm leading-relaxed text-muted-foreground">
           {_copy.publicationIngestionServiceNotice}

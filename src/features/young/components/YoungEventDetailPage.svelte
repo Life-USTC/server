@@ -1,5 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
+import DetailPoster from "#lib/components/DetailPoster.svelte";
+import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
@@ -20,7 +22,6 @@ import {
   youngDateTime,
   youngEventStatusLabel,
 } from "../lib/young-event-display";
-import DetailPoster from "#lib/components/DetailPoster.svelte";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -145,12 +146,7 @@ const signupLabel = $derived(
   {/if}
 <div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
-    <div class="isolate min-w-0">
-      <Badge class="mb-2" variant="secondary">{youngCopy.eventName}</Badge>
-      <h1 class="relative w-fit max-w-full text-balance text-3xl font-semibold leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-4xl">
-        {event.name}
-      </h1>
-    </div>
+    <PageHeader title={event.name} density="detail" />
     <div class="grid min-w-0 gap-4">
       <div class="flex min-w-0 flex-wrap gap-2" data-testid="young-event-badges">
         <Badge
@@ -188,9 +184,9 @@ const signupLabel = $derived(
           <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
         {/if}
       </dl>
-      <div class="grid grid-cols-1 items-stretch gap-2 min-[360px]:grid-cols-2 sm:flex sm:flex-wrap">
+      <div class="flex flex-wrap items-center gap-2 [&>[data-testid=demo-young-subscription-facts]]:basis-full">
         <Button
-          size="action" variant="primary"
+          variant="default"
           href={readOnly ? undefined : signupHref}
           disabled={readOnly}
           aria-describedby={readOnly ? "young-action-reason" : undefined}
@@ -200,7 +196,7 @@ const signupLabel = $derived(
         >
           {signupLabel}
         </Button>
-        <YoungSubscriptionControl {readOnly} {readOnlyLabel} initialState={subscriptionState}
+        <YoungSubscriptionControl {readOnly} {readOnlyLabel} {readOnlyReason} initialState={subscriptionState}
           compact
           id={event.youngId}
           copy={youngCopy.workspace}
@@ -238,6 +234,7 @@ const signupLabel = $derived(
         </div>
       </Panel>
     {/if}
+    {#if event.sourceMissing}<Alert.Message>{youngCopy.sourceMissing}</Alert.Message>{/if}
     <YoungSourceNote
       labels={youngCopy}
       {source}

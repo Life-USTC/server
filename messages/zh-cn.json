@@ -1378,7 +1378,7 @@
     }
   },
   "courses": {
-    "title": "所有课程",
+    "title": "课程",
     "subtitle": "浏览和搜索所有可用课程",
     "searchPlaceholder": "按课程名称或代码搜索...",
     "searchFor": "关于 \"{query}\"",
@@ -1434,7 +1434,7 @@
     }
   },
   "sections": {
-    "title": "所有班级",
+    "title": "班级",
     "subtitle": "浏览和筛选所有可用的班级",
     "searchPlaceholder": "搜索课程名称、课程编号或班级编号",
     "searchHelp": "?",
@@ -1748,7 +1748,7 @@
     "editProfileDescription": "在此处更改您的个人资料。完成后点击保存。",
     "profilePicture": "头像",
     "avatarUpload": "上传自己的头像",
-    "avatarUploadHint": "支持 JPG、PNG、WebP 或 AVIF，最大 5 MB。图片会在 Cloudflare 中心裁切为 256×256 并转换为 WebP。",
+    "avatarUploadHint": "支持 JPG、PNG、WebP 或 AVIF，最大 5 MB。",
     "name": "昵称",
     "namePlaceholder": "您的昵称",
     "nameRequired": "请输入昵称。",
@@ -1864,7 +1864,7 @@
     "description": "无需注册，浏览只读待办及订阅样例。",
     "displayName": "演示账户 · 只读",
     "linksSamples": "网站名称和地址沿用公开目录；下方置顶与访问次数均为虚构样例，无法访问外部网站或修改置顶。",
-    "readOnlyReason": "你可以浏览首页、日历、待办、作业、考试、订阅、课程目录详情、账户资料、新闻、来源、活动、组织者、天气、校车、线路图、网站和教室地图样例，无法修改数据或执行外部操作。",
+    "readOnlyReason": "演示数据仅供浏览，无法修改数据或执行外部操作。",
     "exit": "退出演示",
     "newsSamples": "此处新闻、来源、图片和附件均为固定虚构样例，并非学校发布。",
     "newsExternalUnavailable": "此只读演示不开放虚构的来源页外链。",
@@ -1895,7 +1895,7 @@
     "termsNotice": "登录即表示您同意我们的<terms>服务条款</terms>和<privacy>隐私政策</privacy>。"
   },
   "teachers": {
-    "title": "所有教师",
+    "title": "教师",
     "subtitle": "浏览和搜索所有教师",
     "searchPlaceholder": "按教师姓名搜索...",
     "noTeachersFound": "未找到教师",
@@ -1978,7 +1978,7 @@
     "loginToEdit": "登录后编辑",
     "lastEdited": "最后编辑于 {date}",
     "editedBy": "编辑者：{name}",
-    "historyTitle": "编辑记录（{count}）",
+    "historyTitle": "编辑记录",
     "historyEmpty": "暂无编辑记录",
     "historyError": "编辑记录加载失败。",
     "previousLabel": "之前",
@@ -2983,6 +2983,7 @@
     "dayTimes": "当日时间",
     "crossDayRanges": "跨日范围",
     "unknownDates": "日期未知的活动",
+    "sourceMissing": "本次同步未收录，请以官方平台为准",
     "sourceFresh": "数据源快照较新",
     "sourceStale": "数据源快照可能已过期",
     "sourceUnknown": "数据源新鲜度未知",
@@ -3312,7 +3313,7 @@
     },
     "destinations": {
       "subscriptions": "班级订阅",
-      "courses": "浏览课程",
+      "courses": "课程",
       "sections": "班级"
     },
     "discovery": {

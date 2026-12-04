@@ -81,7 +81,9 @@ for (const kind of ["course", "teacher", "section"] as const) {
             );
             const stream = page.locator("[data-detail-reading-stream]");
             await expect(stream).toBeVisible();
-            await expect(page.locator("[data-detail-identity]")).toHaveCount(0);
+            await expect(stream.locator("[data-detail-identity]")).toHaveCount(
+              0,
+            );
             const available = await page
               .locator("[data-detail-scroll-container]")
               .evaluate((node) => node.clientWidth);

@@ -11,9 +11,7 @@ import type {
   LayoutCopy,
   LayoutUserSummary,
 } from "#lib/shell/layout-server-data.js";
-import { campusTimestampFormatter } from "#lib/time/shanghai-format.js";
 import type { DemoView } from "@/features/demo/lib/demo-types";
-import { page } from "$app/state";
 
 export let avatarFallback: string;
 export let closeMenus: () => void;
@@ -24,7 +22,6 @@ export let setUserMenuOpen: (open: boolean) => void;
 export let user: LayoutUserSummary;
 export let userMenuOpen: boolean;
 
-export let locale: string;
 export let demo: DemoView | null = null;
 let exitDemoForm: HTMLFormElement;
 let signOutForm: HTMLFormElement;
@@ -62,13 +59,6 @@ let signOutForm: HTMLFormElement;
               >{/if}</DropdownMenu.Label
           >
           {#if demo}
-            <DropdownMenu.Label class="grid gap-2 whitespace-normal text-xs font-normal text-muted-foreground">
-              {#if page.data.newsSampleNotice}<span data-testid="demo-news-fictional">{page.data.newsSampleNotice}</span>
-              {:else if page.data.youngSampleNotice}<span data-testid="demo-young-fictional">{page.data.youngSampleNotice}</span>{/if}
-              <span>{demo.readOnlyReason}</span>
-              <span>{demo.unavailableReason}</span>
-              <span>{demo.referenceTimeLabel}: {campusTimestampFormatter(locale).format(new Date(demo.referenceNow))}</span>
-            </DropdownMenu.Label>
             <DropdownMenu.Item onSelect={() => exitDemoForm.requestSubmit()}>
               <LogOutIcon />{demo.exitLabel}
             </DropdownMenu.Item>

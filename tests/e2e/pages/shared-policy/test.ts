@@ -220,7 +220,7 @@ for (const domain of ["Course", "Section", "Teacher"] as const) {
             )
             .toBe(true);
           await expect(page.locator("[data-detail-identity]")).toHaveCount(
-            collection === "/catalog/sections" && id !== "homework" ? 1 : 0,
+            collection === "/catalog/sections" ? 1 : 0,
           );
         }
       }

@@ -401,6 +401,12 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             page.locator(
               `[data-shell-navigation="${width === 390 ? "mobile" : "desktop"}"]`,
             ),
+          ).toHaveAttribute("data-shell-navigation-view", "campus");
+          await nav.locator("[data-local-navigation-back]").click();
+          await expect(
+            page.locator(
+              `[data-shell-navigation="${width === 390 ? "mobile" : "desktop"}"]`,
+            ),
           ).toHaveAttribute("data-shell-navigation-view", "root");
           await expect(nav.locator("[data-local-navigation-back]")).toHaveCount(
             0,

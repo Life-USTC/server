@@ -187,14 +187,8 @@ test.describe("仪表盘班级订阅", () => {
       ]);
       await gotoAndWaitForReady(page, "/workspace/subscriptions");
       await expect(
-        page.getByText("3 sections included", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByText("1 section included", { exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByText("1 sections included", { exact: true }),
-      ).toHaveCount(0);
+        page.getByTestId("subscription-course-link").filter({ visible: true }),
+      ).toHaveCount(4);
     });
   });
   test("超宽屏按时间倒序分表并渐进增强为瀑布流", {
@@ -245,7 +239,7 @@ test.describe("仪表盘班级订阅", () => {
       const content = page.locator("[data-shell-scroll-container]");
       for (const [name, href] of [
         [/班级|Classes/i, "/catalog/sections"],
-        [/浏览课程|Browse Courses/i, "/catalog/courses"],
+        [/课程|Browse Courses/i, "/catalog/courses"],
       ] as const) {
         const link = content.getByRole("link", { name });
         await expect(link).toBeVisible();

@@ -292,15 +292,15 @@ for (const locale of ["zh-cn", "en-us"] as const)
                       f.publication.sourceName,
                     ),
                     "revision.summary": visible(
-                      main.getByText("Priority article summary", {
-                        exact: true,
-                      }),
+                      main
+                        .locator("p")
+                        .filter({ hasText: "Priority article summary" }),
                       "Priority article summary",
                     ),
                     "revision.publishedAt": visible(
                       main
-                        .locator("span")
-                        .filter({ hasText: `${p.publishedAt}: 2026-09-01` })
+                        .locator("time[datetime]")
+                        .filter({ hasText: "2026-09-01" })
                         .first(),
                       "2026-09-01",
                     ),
@@ -517,10 +517,7 @@ for (const locale of ["zh-cn", "en-us"] as const)
                     "event.updatedAtUpstream": { value: "2035-08-03 09:13" },
                     "event.sourceMissing": {
                       value: y.sourceMissing,
-                      locator: main
-                        .getByTestId("young-source-freshness")
-                        .locator("span")
-                        .last(),
+                      locator: main.getByText(y.sourceMissing, { exact: true }),
                     },
                     "event.signupDepartmentIds": {
                       value: `opaque-department-${f.marker}`,

@@ -78,7 +78,7 @@ async function fixedSubscription(
             : c.follow,
       exact: true,
     }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   await expect(
     page.getByRole("button", { name: c.signin, exact: true }),
   ).toHaveCount(0);
@@ -126,21 +126,12 @@ for (const [family, path] of scenes)
               page.on("request", observe);
               try {
                 await gotoAndWaitForReady(page, path);
-                if (family === "detail") {
-                  await expect(page.getByTestId("demo-notice")).toHaveCount(0);
-                  await page
-                    .locator("#demo-navigation-menu button")
-                    .first()
-                    .click();
-                } else {
-                  await expect(page.getByTestId("demo-notice")).toBeVisible();
-                }
+                await expect(page.getByTestId("demo-notice")).toBeVisible();
                 await expect(
                   page.getByTestId("demo-young-fictional"),
                 ).toContainText(
                   english ? "fixed fictional samples" : "固定虚构样例",
                 );
-                if (family === "detail") await page.keyboard.press("Escape");
                 await expect(
                   page.getByTestId("young-source-freshness"),
                 ).toContainText(c.youngEvents.sourceUnknown);
@@ -151,17 +142,6 @@ for (const [family, path] of scenes)
                 else if (family === "organizer-detail") {
                   await expect(events(page)).toHaveCount(20);
                   await fixedSubscription(page, true, locale, "organizers");
-                  const manage = page
-                    .locator("#main-content aside")
-                    .getByRole("link", {
-                      name: c.youngEvents.workspace.manage,
-                      exact: true,
-                    });
-                  await expect(manage).toHaveCount(1);
-                  await expect(manage).toHaveAttribute(
-                    "href",
-                    "/workspace/subscriptions/activities?view=organizers",
-                  );
                 } else if (family === "detail") {
                   await expect(
                     page.getByRole("heading", { level: 1 }),

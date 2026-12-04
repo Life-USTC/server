@@ -1,8 +1,8 @@
 <script lang="ts">
 import Download from "@lucide/svelte/icons/download";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
-import DetailPoster from "#lib/components/DetailPoster.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import DetailPoster from "#lib/components/DetailPoster.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
@@ -85,7 +85,7 @@ const articleInformation = $derived(
     {#if revision.sourcePageUrl}
       <footer class="flex flex-wrap items-center gap-x-3 border-t pt-3">
         <Button href={readOnly ? undefined : revision.sourcePageUrl} disabled={readOnly}
-          variant="link" size="action" class="px-0 text-primary-text"
+          variant="link" class="px-0 text-primary-text"
           aria-describedby={readOnly ? "demo-news-external-unavailable" : undefined}
           target={readOnly ? undefined : "_blank"} rel="noreferrer noopener">
           {copy.sourcePage}<ExternalLinkIcon aria-hidden="true" />

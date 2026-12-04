@@ -203,9 +203,11 @@ test("section.mobile-detail-actions", { tag: "@Section/Web" }, async ({
             page.locator('nav[data-shell-navigation="mobile"]'),
           ).toBeHidden();
           const overview = page.locator("#overview");
-          const code = overview.getByText(fixture.sections[0].code, {
-            exact: true,
-          });
+          const code = page
+            .locator("[data-detail-identity]")
+            .getByText(fixture.sections[0].code, {
+              exact: true,
+            });
           await expect(
             overview.locator("dd").filter({ hasText: /^32$/ }),
           ).toHaveCount(2);
@@ -214,9 +216,9 @@ test("section.mobile-detail-actions", { tag: "@Section/Web" }, async ({
           for (const value of ["3.5", "12 / 40"])
             await reachable(overview.getByText(value, { exact: true }));
           await reachable(
-            page.getByRole("definition").filter({
-              hasText: language === "zh-cn" ? "2026年秋季学期" : "Fall 2026",
-            }),
+            page
+              .locator("[data-detail-identity]")
+              .getByText(language === "zh-cn" ? "2026年秋季学期" : "Fall 2026"),
           );
           const teacher = page
             .locator("#main-content")

@@ -19,7 +19,6 @@ import {
 import TodoDetailDialog from "./TodoDetailDialog.svelte";
 import TodoFormDialog from "./TodoFormDialog.svelte";
 import TodosCollection from "./TodosCollection.svelte";
-import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 import WorkspaceTaskFilterToolbar from "./WorkspaceTaskFilterToolbar.svelte";
 
 type TodoCompletionToggle = (todo: WorkspaceTodoItem) => void | Promise<void>;
@@ -79,21 +78,12 @@ function clearTodoFilter() {
 </script>
 
 <section class="grid gap-4">
-  <WorkspaceTaskAddButton
-    {readOnlyReason}
-    label={String(todosCopy.addButton)}
-    testId="workspace-todos-add"
-    onclick={() => {
-      createTodoError = "";
-      showCreateTodo = true;
-    }}
-  />
 
   {#if todoActionError}
     <Alert.Message variant="destructive">{todoActionError}</Alert.Message>
   {/if}
 
-  <WorkspaceTaskFilterToolbar id="todo-table-filters" {fields} commonNames={["completion", "priority", "dueAt"]} bind:draft bind:applied copy={commonCopy} sortLabel={commonCopy.taskFilters.todoSort} onreset={clearTodoFilter} />
+  <WorkspaceTaskFilterToolbar id="todo-table-filters" {fields} commonNames={["completion", "priority", "dueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearTodoFilter} />
   <TodosCollection
     emptyTitle={commonCopy.taskFilters.emptyTodos}
     {readOnlyReason}

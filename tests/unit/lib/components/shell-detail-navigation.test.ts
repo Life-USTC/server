@@ -35,7 +35,7 @@ describe("route-owned shell capabilities", () => {
       shellPresentation("standard", false),
     );
   });
-  it("links the current section summary to its introduction and lists its two child pages", () => {
+  it("keeps the current section identity separate from its three child pages", () => {
     const model = detailNavigation(
       {
         shellDetail: "section",
@@ -50,11 +50,12 @@ describe("route-owned shell capabilities", () => {
       copy,
     );
     expect(model?.current).toMatchObject({
-      href: "/catalog/sections/1800/introduction",
+      href: "/catalog/sections/1800",
       label: "Course（2026年秋季学期，何志成）",
       labelLines: ["Course", "（2026秋季学期，何志成）"],
     });
     expect(model?.current.items.map((item) => item.detail?.tab)).toEqual([
+      "introduction",
       "schedule",
       "homework",
     ]);

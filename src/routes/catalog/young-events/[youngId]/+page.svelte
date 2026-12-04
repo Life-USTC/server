@@ -1,4 +1,5 @@
 <script lang="ts">
+import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
 import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
 import YoungEventDetailPage from "@/features/young/components/YoungEventDetailPage.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
@@ -16,11 +17,12 @@ const restricted = $derived(Boolean(demo || $shellViewer.demo));
 <svelte:head>
   <title>{data.event?.name ?? data.copy.youngEvents.notFound} - Life@USTC</title>
 </svelte:head>
+{#if demo}<div class="page-frame page-frame-content detail-frame-gutter pt-4"><DemoNotice {demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-young-fictional">{"youngSampleNotice" in data ? data.youngSampleNotice : ""}</p></div>{/if}
 {#if readable}
 
 
 {#if data.event}{#key `${readEpoch}:${demo ? data.locale : ""}`}
-  <YoungEventDetailPage readOnly={restricted} readOnlyReason={demo?.displayName ?? ""} readOnlyLabel={"youngSubscriptionFactsLabel" in data ? data.youngSubscriptionFactsLabel : ""} subscriptionState={"subscriptionState" in data ? data.subscriptionState ?? undefined : undefined}
+  <YoungEventDetailPage readOnly={restricted} readOnlyReason={demo?.readOnlyReason ?? ""} readOnlyLabel={"youngSubscriptionFactsLabel" in data ? data.youngSubscriptionFactsLabel : ""} subscriptionState={"subscriptionState" in data ? data.subscriptionState ?? undefined : undefined}
     commentsData={data.commentsData}
     copy={data.copy}
     event={data.event}

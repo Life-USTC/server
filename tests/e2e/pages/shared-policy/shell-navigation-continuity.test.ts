@@ -93,12 +93,12 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           }
           const current = nav.locator('a[aria-current="page"]');
           await expect(current).toHaveText(organizerName);
-          await expect(current).toHaveAttribute("data-navigation-depth", "1");
+          await expect(current).toHaveAttribute("data-navigation-depth", "2");
           await expect(
             nav.locator('a[href="/catalog/young-events/organizers"]'),
-          ).toHaveAttribute("data-navigation-depth", "0");
+          ).toHaveAttribute("data-navigation-depth", "1");
           await expect(nav.locator('[data-navigation-depth="2"]')).toHaveCount(
-            0,
+            1,
           );
           await expect(current).toHaveAttribute(
             "href",
@@ -325,6 +325,10 @@ for (const locale of ["en-us", "zh-cn"] as const) {
               'a[data-detail-page="schedule"][aria-current="page"]',
             ),
           ).toHaveText(locale === "en-us" ? "Schedule" : "日程");
+          await sectionNav.locator("[data-local-navigation-back]").click();
+          await expect(
+            sectionNav.locator("nav[data-shell-navigation]"),
+          ).toHaveAttribute("data-shell-navigation-view", "campus");
           await sectionNav.locator("[data-local-navigation-back]").click();
           await expect(
             sectionNav.locator("nav[data-shell-navigation]"),
@@ -598,7 +602,7 @@ for (const [locale, width] of [
         ]);
       await gotoAndWaitForReady(page, `/catalog/sections/${section.jwId}`);
       const relation = page.locator(
-        `#teachers a[href="/catalog/teachers/${teacher.id}"]`,
+        `[data-detail-identity] a[href="/catalog/teachers/${teacher.id}"]`,
       );
       await expect(relation).toBeVisible();
       await relation.click();

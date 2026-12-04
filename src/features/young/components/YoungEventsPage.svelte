@@ -225,9 +225,7 @@ function listStatus(event: YoungEventSummary) {
           <SearchField id="young-event-search" label={copy.common.search} placeholder={youngCopy.searchPlaceholder} bind:value={() => draft.search ?? "", (value) => patchDraft({ search: value })} />
         </div>
         <Button type="submit">{copy.common.applyFilters}</Button>
-        {#if Object.values(draft).some(Boolean)}
-          <Button type="button" variant="ghost" onclick={() => { draft = {}; }}>{copy.common.clear}</Button>
-        {/if}
+        <Button variant="outline" href={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"}>{copy.common.clear}</Button>
       </form>
       <div class="flex flex-wrap items-center gap-3">
         {#if organizerScope}

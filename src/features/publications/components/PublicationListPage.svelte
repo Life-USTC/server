@@ -209,7 +209,6 @@ function removeFilter(event: MouseEvent, href: string) {
           <ActiveFilters items={activeFilters.map(filter=>({...filter,removeLabel:copy.removeFilter.replace("{filter}",()=>filter.label)}))} ariaLabel={copy.activeFilters} clearLabel={copy.clearFilters} disabled={!ready} onremove={removeFilter} />
         </div>
       {/if}
-      <p class="text-sm text-muted-foreground">{data.filters.fold ? copy.foldedNewestFirst : copy.newestFirst}</p>
     </div>
   {/snippet}
 

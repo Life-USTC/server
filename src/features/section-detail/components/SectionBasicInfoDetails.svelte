@@ -1,5 +1,4 @@
 <script lang="ts">
-import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page } from "$app/state";
 import type {
   SectionBasicInfo,
@@ -39,24 +38,22 @@ $: teachingRoles = [
 ].join(" · ");
 type Fact = [string, string | number | null | undefined];
 $: fields = [
-  [sectionCopy.sectionCode, section.code],
-  [
-    sectionCopy.semester,
-    section.semester?.nameCn
-      ? formatSemesterName(page.data.locale ?? "zh-cn", section.semester.nameCn)
-      : notAvailable,
-  ],
-  [sectionCopy.campus, primaryName(section.campus) || notAvailable],
+  [sectionCopy.campus, primaryName(section.campus)],
   [sectionCopy.credits, section.credits ?? notAvailable],
   [
     sectionCopy.summaryCapacityMeta,
     section.stdCount != null || section.limitCount != null
       ? `${section.stdCount ?? notAvailable} / ${section.limitCount ?? notAvailable}`
-      : notAvailable,
+      : null,
   ],
   [sectionCopy.department, primaryName(section.openDepartment)],
   [sectionCopy.teachLanguage, primaryName(section.teachLanguage)],
-  [commonCopy.undergraduateGraduate, yesNo(section.graduateAndPostgraduate)],
+  [
+    commonCopy.undergraduateGraduate,
+    section.graduateAndPostgraduate == null
+      ? null
+      : yesNo(section.graduateAndPostgraduate),
+  ],
   [sectionCopy.totalPeriods, section.period],
   [sectionCopy.actualPeriods, section.actualPeriods],
   [sectionCopy.timesPerWeek, section.timesPerWeek],
@@ -65,7 +62,7 @@ $: fields = [
   [sectionCopy.roomType, primaryName(section.roomType)],
   [sectionCopy.teachingRole, teachingRoles],
   [sectionCopy.assessmentMode, assessmentModes],
-  [sectionCopy.remark, section.remark?.trim() || notAvailable],
+  [sectionCopy.remark, section.remark?.trim()],
   [sectionCopy.scheduleRemark, section.scheduleRemark?.trim()],
 ] satisfies Fact[];
 </script>

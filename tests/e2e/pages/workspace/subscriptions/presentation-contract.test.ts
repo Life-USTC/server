@@ -599,7 +599,6 @@ test("subscribed-sections.grouped-by-semester", {
               .getByTestId("subscription-course-link")
               .filter({ visible: true }),
           ).toHaveCount(expected.length);
-          await expect(group).toContainText(`${expected.length} 个班级`);
           for (const section of expected)
             await expect(
               group

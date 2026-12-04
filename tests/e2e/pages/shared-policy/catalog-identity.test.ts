@@ -917,15 +917,13 @@ test("cases.missing-data.section-missing-teacher-location-or-exam-1", {
         locale === "zh-cn" ? fixture.course.nameCn : fixture.course.nameEn;
       if (!name) throw new Error("Missing localized fixture name");
       await expect(page.getByRole("heading", { level: 1 })).toContainText(name);
-      await expect(page.locator("#teachers")).toContainText(
-        locale === "zh-cn" ? "暂无教师。" : "No teachers listed.",
-      );
+      await expect(
+        page.locator("[data-detail-identity] a[href^='/catalog/teachers/']"),
+      ).toHaveCount(0);
       const campus = page
         .locator("#overview dt")
         .filter({ hasText: locale === "zh-cn" ? "校区" : "Campus" });
-      await expect(campus.locator("+ dd")).toHaveText(
-        locale === "zh-cn" ? "暂无" : "N/A",
-      );
+      await expect(campus).toHaveCount(0);
       await gotoAndWaitForReady(
         page,
         `/catalog/sections/${fixture.section.jwId}/calendar`,

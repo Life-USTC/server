@@ -45,7 +45,7 @@ let {
   mobilePreferences?: Snippet;
 } = $props();
 const navigationRow =
-  "h-auto min-h-11 rounded-lg py-1 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]";
+  "h-auto min-h-11 rounded-lg py-2 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]";
 const sidebar = Sidebar.useSidebar();
 const compactTooltips = $derived(
   !sidebar.isMobile && sidebar.state === "collapsed",
@@ -56,6 +56,7 @@ const level = $derived(
   preview?.owner === navigationOwnerKey ? preview.level : currentLevel,
 );
 const scope = $derived(scopes[level] ?? scopes.root);
+const parentScope = $derived(scope.parent ? scopes[scope.parent] : undefined);
 const scopeLinks = $derived(
   scope.directoryCurrentHref
     ? []
@@ -268,8 +269,8 @@ function containsCurrent(link: ShellLink): boolean {
 {/snippet}
 
 {#snippet linkLabel(link: ShellLink, depth: number)}
-  {#if link.icon}{@const Icon = link.icon}<Icon />{:else if link.glyph}<SettingsGlyph name={link.glyph} />{/if}
-  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium", link.labelLines && "text-balance")}>{#if link.labelLines}{#each link.labelLines as line, index}<span class={cn("block", index > 0 && "text-xs font-normal")}>{line}</span>{/each}{:else}{link.label}{/if}</span>
+  {#if link.icon}{@const Icon = link.icon}<Icon />{:else if link.glyph}<SettingsGlyph name={link.glyph} />{:else}<span class="size-4 shrink-0" aria-hidden="true"></span>{/if}
+  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium", link.labelLines && "text-balance")}>{#if link.labelLines}{#each link.labelLines as line, index}<span class={cn("block", index > 0 && "text-xs font-normal text-muted-foreground")}>{line}</span>{/each}{:else}{link.label}{/if}</span>
 {/snippet}
 
 <Sidebar.Root
@@ -315,17 +316,17 @@ function containsCurrent(link: ShellLink): boolean {
           </Sidebar.Trigger>
         {/if}
       </div>
-      {#if scope.parent}
+      {#if parentScope}
         <ul data-slot="sidebar-menu" data-sidebar="menu"><li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-          <Sidebar.MenuButton class={navigationRow} tooltipContent={compactTooltips ? copy.shell.primaryDestinations.back : undefined}>
+          <Sidebar.MenuButton class={navigationRow} tooltipContent={compactTooltips ? (scope.backHref ? copy.nav.backToNews : parentScope.label) : undefined}>
             {#snippet child({ props })}
               {#if scope.backHref}
                 <a {...props} href={scope.backHref} onclick={() => sidebar.setOpenMobile(false)} data-local-navigation-back>
                   <ArrowLeftIcon /><span>{copy.nav.backToNews}</span>
                 </a>
               {:else}
-              <button {...props} type="button" data-local-navigation-back data-testid={`${currentScope}-sidebar-back`} onclick={() => changeLevel(scope.parent === "admin" ? "admin" : "root")}>
-                <ArrowLeftIcon /><span>{copy.shell.primaryDestinations.back}</span>
+              <button {...props} type="button" data-local-navigation-back data-testid={`${currentScope}-sidebar-back`} onclick={() => changeLevel(parentScope.id)}>
+                <ArrowLeftIcon /><span>{parentScope.label}</span>
               </button>
               {/if}
             {/snippet}
@@ -338,7 +339,7 @@ function containsCurrent(link: ShellLink): boolean {
       <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow" class:sidebar-level-enter={true}>
         {#each scope.groups as group}
           <div data-slot="sidebar-group" data-sidebar="group">
-            {#if level === "courses" || level === "teachers"}
+            {#if level !== "root" && !group.links.some((link) => link.label === group.label)}
               <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
             {/if}
             <div data-slot="sidebar-group-content" data-sidebar="group-content">

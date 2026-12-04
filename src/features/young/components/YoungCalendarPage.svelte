@@ -143,6 +143,7 @@ const calendarLabels = $derived({
   day: youngCopy.day,
   month: youngCopy.month,
   moreEvents: youngCopy.moreEvents,
+  sourceMissing: youngCopy.sourceMissing,
   next:
     view === "day"
       ? copy.workspace.calendarDay.next
