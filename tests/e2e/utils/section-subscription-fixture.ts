@@ -2,8 +2,8 @@ import { expect } from "@playwright/test";
 import type { TestPrismaClient } from "../../shared/prisma";
 import { withBrowserWorkflow } from "./browser-workflow";
 import type { CalendarMessage } from "./calendar-effects";
-import { withCalendarProtocol } from "./calendar-protocol-lifecycle";
 import { test as workerTest } from "./owned-worker";
+import { withProtocol } from "./protocol-lifecycle";
 
 type Section = { id: number; jwId: number; path: string };
 
@@ -32,7 +32,7 @@ export const test = workerTest.extend<{
         workflow.run(() =>
           run(async () => {
             let index = 0;
-            await withCalendarProtocol(
+            await withProtocol(
               {
                 page,
                 isolatedWorker,

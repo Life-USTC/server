@@ -78,7 +78,7 @@ requirements:
     - Workspace SSR and subsequent client navigation reuse the existing viewer without another shell-bootstrap request.
     - Navigating from sign-in with a newly established session initializes the viewer and navigation with one bootstrap request and replaces anonymous shell controls.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: user.shell-viewer
 - id: user.sign-in-providers
   category: behavior
@@ -133,7 +133,7 @@ requirements:
     - "The registered credential works for the same account and the renamed key persists."
     - "Deletion confirms the action and restores the empty list."
     test:
-      file: tests/e2e/src/app/settings/passkeys/test.ts
+      file: tests/e2e/pages/settings/passkeys/test.ts
       name: user.passkey-user-flow
 - id: user.debug-password-boundary
   category: authorization
@@ -175,7 +175,7 @@ requirements:
     - Anonymous access redirects to sign-in.
     - Every incomplete profile displays required profile inputs and cannot reach a later step.
     test:
-      file: tests/e2e/src/app/welcome/contracts.test.ts
+      file: tests/e2e/pages/welcome/contracts.test.ts
       name: user.welcome-flow-required
 - id: user.profile-field-write-boundary
   category: authorization
@@ -224,7 +224,7 @@ requirements:
     - The exact localized nickname and ID labels identify their corresponding editable fields, with the nickname autocomplete semantic.
     - Welcome keeps the unset fields empty; settings displays the chosen values.
     test:
-      file: tests/e2e/src/app/welcome/contracts.test.ts
+      file: tests/e2e/pages/welcome/contracts.test.ts
       name: user.profile-field-labels
 - id: user.welcome-staged-steps
   category: presentation
@@ -237,7 +237,7 @@ requirements:
     - Profile fields persist; back navigation restores subscriptions.
     - Revisiting profile after completion returns to the callback.
     test:
-      file: tests/e2e/src/app/welcome/contracts.test.ts
+      file: tests/e2e/pages/welcome/contracts.test.ts
       name: user.welcome-staged-steps
 - id: user.welcome-shell-isolation
   category: presentation
@@ -248,7 +248,7 @@ requirements:
     then:
     - Sidebar, global search trigger and mobile primary navigation are absent.
     test:
-      file: tests/e2e/src/app/welcome/contracts.test.ts
+      file: tests/e2e/pages/welcome/contracts.test.ts
       name: user.welcome-shell-isolation
 - id: user.welcome-subscription-guidance
   category: presentation
@@ -261,7 +261,7 @@ requirements:
     - Both academic-system links and the automatic-import limitation are visible.
     - The pasted-code import control and current-semester selection are visible.
     test:
-      file: tests/e2e/src/app/welcome/test.ts
+      file: tests/e2e/pages/welcome/test.ts
       name: user.welcome-subscription-guidance
 - id: user.welcome-avatar-upload
   category: validation
@@ -323,7 +323,7 @@ requirements:
     - The safe destination retains its query and fragment.
     - Every unsafe or absent callback resolves to the workspace overview without leaving the application.
     test:
-      file: tests/e2e/src/app/welcome/contracts.test.ts
+      file: tests/e2e/pages/welcome/contracts.test.ts
       name: user.welcome-completion-resume
 - id: user.auth-callback-not-intercepted
   category: behavior
@@ -346,7 +346,7 @@ requirements:
     - The safe destination and its query/fragment survive login.
     - Unsafe destinations land in the workspace overview with a verified authenticated session.
     test:
-      file: tests/e2e/src/app/signin/test.ts
+      file: tests/e2e/pages/signin/test.ts
       name: user.post-login-redirect
 - id: user.oauth-login-resume
   category: behavior
@@ -371,7 +371,7 @@ requirements:
     - The consent page preserves the original client, redirect, scope, state and PKCE query values.
     - The browser reaches the registered IP-literal callback with the original state and a usable authorization code.
     test:
-      file: tests/e2e/src/app/oauth/authorize/test.ts
+      file: tests/e2e/pages/oauth/authorize/test.ts
       name: user.oauth-consent-loopback-continuation
 - id: user.public-identity-display
   category: presentation
@@ -386,7 +386,7 @@ requirements:
     - Headings and profile titles follow the nonempty name, username, localized fallback order.
     - Internal IDs never become visible labels and anonymous comments always show the anonymous label.
     test:
-      file: tests/e2e/src/app/account-policy/public-identity.test.ts
+      file: tests/e2e/pages/account-policy/public-identity.test.ts
       name: user.public-identity-display
 - id: user.public-profile-canonical-route
   category: behavior
@@ -401,7 +401,7 @@ requirements:
     - All three addresses render the same public profile.
     - Canonical and Open Graph URLs identify the lowercase username address without query parameters.
     test:
-      file: tests/e2e/src/app/u/[username]/test.ts
+      file: tests/e2e/pages/u/[username]/test.ts
       name: user.public-profile-canonical-route
 - id: user.public-profile-id-addressability
   category: behavior
@@ -414,7 +414,7 @@ requirements:
     - The profile and canonical URL resolve successfully.
     - Primary heading and page title show the display name, not the internal ID.
     test:
-      file: tests/e2e/src/app/u/[username]/test.ts
+      file: tests/e2e/pages/u/[username]/test.ts
       name: user.public-profile-id-addressability
 - id: user.account-deletion-retention
   category: consistency
@@ -490,7 +490,7 @@ requirements:
     - A stale browser submission visibly asks the user to sign out and sign in again.
     - A recent session rotates the token, the previous feed returns410, and the new feed returns valid iCalendar data.
     test:
-      file: tests/e2e/src/app/account-policy/calendar-rotation.test.ts
+      file: tests/e2e/pages/account-policy/calendar-rotation.test.ts
       name: user.calendar-rotation-recent-auth
 - id: user.sign-in-identities-separate
   category: presentation
@@ -504,7 +504,7 @@ requirements:
     - Authorized apps shows the granted client with a revoke control and no identity connection controls.
     - Navigation preserves both the identity and grant records.
     test:
-      file: tests/e2e/src/app/account-policy/authorization-presentation.test.ts
+      file: tests/e2e/pages/account-policy/authorization-presentation.test.ts
       name: user.sign-in-identities-separate
 - id: user.oauth-authorization-management
   category: presentation
@@ -524,7 +524,7 @@ requirements:
     - The second user's authorization does not appear in the list.
     - No private metadata, credential, redirect URI or internal grant/client identifier appears in visible page content.
     test:
-      file: tests/e2e/src/app/account-policy/authorization-presentation.test.ts
+      file: tests/e2e/pages/account-policy/authorization-presentation.test.ts
       name: user.oauth-authorization-management
 - id: user.account-security-activity
   category: presentation
@@ -539,7 +539,7 @@ requirements:
     - Client names remain escaped text; raw IPs, user agents, private metadata and other-user events are absent.
     - Anonymous and verified bearer-only requests are redirected to sign-in; the same bearer works for its authorized profile API.
     test:
-      file: tests/e2e/src/app/account-policy/security-activity.test.ts
+      file: tests/e2e/pages/account-policy/security-activity.test.ts
       name: user.account-security-activity
 - id: user.oauth-client-activity-isolation
   category: authorization
@@ -627,7 +627,7 @@ requirements:
     - Loading and failed reads provide no enabled revocation action; retry restores the real list.
     - Device labels and dates are visible, while raw user agents and session tokens are absent.
     test:
-      file: tests/e2e/src/app/settings/security/sessions.test.ts
+      file: tests/e2e/pages/settings/security/sessions.test.ts
       name: session list failure retries without enabling mutations
 - id: user.session-list-reauthentication-web
   category: presentation
@@ -642,7 +642,7 @@ requirements:
     - No session list or enabled revocation action is shown, including when a successful revocation triggers the expired read.
     - The reauthentication link opens sign-in with reauth=1 and security settings as the callback.
     test:
-      file: tests/e2e/src/app/settings/security/sessions.test.ts
+      file: tests/e2e/pages/settings/security/sessions.test.ts
       name: stale session list offers reauthentication
 - id: user.session-revocation-web
   category: behavior
@@ -661,7 +661,7 @@ requirements:
     - Revoke-current and revoke-all return to sign-in and preserve the unrelated user's session.
     - Failed revocation keeps the selected session visible and an explicit retry can complete it.
     test:
-      file: tests/e2e/src/app/settings/security/sessions.test.ts
+      file: tests/e2e/pages/settings/security/sessions.test.ts
       name: revoke one other session retries and refreshes the list
 - id: user.session-revocation-valid-session
   category: authorization
@@ -734,7 +734,7 @@ requirements:
     then:
     - "The passkey control is disabled and the corresponding localized explanation is visible."
     test:
-      file: tests/e2e/src/app/settings/passkeys/test.ts
+      file: tests/e2e/pages/settings/passkeys/test.ts
       name: user.passkey-unsupported
 - id: user.passkey-cancelled
   category: presentation
@@ -745,7 +745,7 @@ requirements:
     then:
     - "The sign-in page remains visible with the cancellation explanation."
     test:
-      file: tests/e2e/src/app/settings/passkeys/test.ts
+      file: tests/e2e/pages/settings/passkeys/test.ts
       name: user.passkey-cancelled
 - id: user.passkey-sign-in-failure
   category: presentation
@@ -756,7 +756,7 @@ requirements:
     then:
     - "The page shows the generic failure message without exposing the internal error."
     test:
-      file: tests/e2e/src/app/settings/passkeys/test.ts
+      file: tests/e2e/pages/settings/passkeys/test.ts
       name: user.passkey-sign-in-failure
 - id: user.passkey-stale-session-guidance
   category: presentation
@@ -767,7 +767,7 @@ requirements:
     then:
     - "The settings card displays recent-sign-in guidance."
     test:
-      file: tests/e2e/src/app/settings/passkeys/test.ts
+      file: tests/e2e/pages/settings/passkeys/test.ts
       name: user.passkey-stale-session-guidance
 - id: user.passkey-list-retry
   category: presentation
@@ -779,7 +779,7 @@ requirements:
     - "The failure and retry control are visible."
     - "Retry reloads the real list and clears the failure."
     test:
-      file: tests/e2e/src/app/settings/passkeys/test.ts
+      file: tests/e2e/pages/settings/passkeys/test.ts
       name: user.passkey-list-retry
 - id: user.passkey-mobile-controls
   category: presentation
@@ -790,7 +790,7 @@ requirements:
     then:
     - "The input and Add control are visible, the target meets the minimum size and the page has no horizontal overflow."
     test:
-      file: tests/e2e/src/app/settings/passkeys/test.ts
+      file: tests/e2e/pages/settings/passkeys/test.ts
       name: user.passkey-mobile-controls
 - id: user.shell-navigation-failure
   category: behavior

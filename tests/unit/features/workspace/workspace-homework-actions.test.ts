@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { HomeworkItem } from "@/features/workspace/lib/workspace-controller-helpers";
+import type { HomeworkItem } from "@/features/workspace/lib/workspace-controller-types";
 
 const updateHomeworkCompletionMock = vi.fn();
 

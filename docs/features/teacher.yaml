@@ -40,7 +40,7 @@ requirements:
     - Title and email column headers are absent.
     - The positive section count is a link to the teacher detail sections anchor.
     test:
-      file: tests/e2e/src/app/teachers/test.ts
+      file: tests/e2e/pages/teachers/test.ts
       name: teacher.list-hides-sparse-columns
 - id: teacher.identified-by-name
   category: presentation
@@ -53,7 +53,7 @@ requirements:
     - Both remain independently linked records under their names.
     - Each record displays its own available department and title context.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: teacher.identified-by-name
 - id: teacher.section-code-auxiliary
   category: presentation
@@ -66,7 +66,7 @@ requirements:
     - The Teacher name remains the page heading.
     - The teaching history displays the course name and a monospace auxiliary Section code.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: teacher.section-code-auxiliary
 - id: teacher.public-list-cache
   category: consistency
@@ -97,7 +97,7 @@ requirements:
     - Public department and title details are reachable from More details.
     - The offering displays its course name and links to the exact Section.
     test:
-      file: tests/e2e/src/app/sections/mobile-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
       name: teacher.mobile-detail-hierarchy
 - id: teacher.detail-canonical-url
   category: behavior
@@ -109,7 +109,7 @@ requirements:
     - The detail renders the Teacher name.
     - The canonical URL uses the Teacher database id and omits the extra query and hash.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: teacher.detail-canonical-url
 - id: teacher.bounded-detail-history
   category: consistency
@@ -126,7 +126,7 @@ requirements:
     - 'Incremental reads use sectionsPage and #sections without changing the current URL; a direct page-two reload still returns 3 rows with no-store.'
     - Canonical URLs omit pagination and retired details remain reachable.
     test:
-      file: tests/e2e/src/app/courses/history-pagination.test.ts
+      file: tests/e2e/pages/courses/history-pagination.test.ts
       name: teacher.bounded-detail-history
 - id: teacher.chronological-history
   category: consistency
@@ -144,7 +144,7 @@ requirements:
     - The visible section destinations appear in 2009, 2006 and 2005 order.
     - Reading the history leaves the arranged offerings unchanged.
     test:
-      file: tests/e2e/src/app/courses/history-chronology.test.ts
+      file: tests/e2e/pages/courses/history-chronology.test.ts
       name: teacher.chronological-history
 - id: teacher.history-page-validation
   category: validation

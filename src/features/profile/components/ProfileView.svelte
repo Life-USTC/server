@@ -64,7 +64,6 @@ $: stats = [
     {copy}
     {dateFormatter}
     locale={profile.locale}
-    {stats}
     totalContributions={profile.totalContributions}
     weeks={profile.weeks}
   />

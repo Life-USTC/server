@@ -24,8 +24,6 @@ import DescriptionEditPanel from "./DescriptionEditPanel.svelte";
 import DescriptionReadPanel from "./DescriptionReadPanel.svelte";
 import type { DescriptionCopy } from "./description-component-types";
 
-type PanelTab = "description" | "history";
-
 export let targetType: DescriptionTargetType;
 export let targetId: number | string;
 export let initialData: DescriptionPayload;
@@ -96,7 +94,6 @@ let isEditing = false;
 let draft = "";
 let isSaving = false;
 let message = "";
-let activePanelTab: PanelTab = "description";
 
 $: formatDate = createCampusTimestampFormatter(locale);
 
@@ -182,12 +179,9 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
   {/if}
   <DescriptionCardHeader
     {copy}
-    {description}
     showTitle={showInlineTitle}
     showAction={showInlineAction && !readOnlyReason && !viewerLoading && !viewerFailed}
     editing={isEditing}
-    editorName={editorName}
-    formatDate={formatDate}
     onStartEdit={startEdit}
     viewer={viewer}
   />
@@ -214,7 +208,7 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
       <CollectionEmpty variant="quiet" description={`${copy.emptyTitle} · ${copy.empty}`} />
     {:else}
       <DescriptionReadPanel
-        bind:activePanelTab
+        {editorName}
         {copy}
         {description}
         formatDate={formatDate}

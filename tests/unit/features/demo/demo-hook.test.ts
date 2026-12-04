@@ -42,7 +42,8 @@ const publicReadingPaths = [
   "/api/openapi",
 ];
 beforeEach(async () => {
-  vi.stubEnv("NODE_ENV", "development");
+  vi.stubEnv("NODE_ENV", "test");
+  vi.stubEnv("DATABASE_URL", "postgresql://localhost/demo_hook_test");
   vi.stubEnv("DEMO_ENABLED", "1");
   vi.stubEnv("AUTH_SECRET", "unit-demo-hook-secret");
   vi.useFakeTimers();

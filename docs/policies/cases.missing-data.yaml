@@ -15,7 +15,7 @@ requirements:
     - The named section remains visible and its API returns the section with empty relation arrays.
     - Teachers, campus, calendar, and exams show their localized unavailable states without cancellation wording.
     test:
-      file: tests/e2e/src/app/shared-policy/catalog-identity.test.ts
+      file: tests/e2e/pages/shared-policy/catalog-identity.test.ts
       name: cases.missing-data.section-missing-teacher-location-or-exam-1
 
 - id: cases.missing-data.homework-no-due-date-1
@@ -30,7 +30,7 @@ requirements:
     - The homework remains visible with a Date TBD label and its API and database deadline stay null.
     - Every overview counts it as pending but returns zero due-window homework without assigning a date.
     test:
-      file: tests/e2e/src/app/shared-policy/catalog-identity.test.ts
+      file: tests/e2e/pages/shared-policy/catalog-identity.test.ts
       name: cases.missing-data.homework-no-due-date-1
 - id: cases.missing-data.ical-no-events-1
   category: behavior
@@ -45,7 +45,7 @@ requirements:
     - Successful responses contain a VCALENDAR with VERSION and PRODID but zero VEVENT or invented SUMMARY components.
     - Missing section and token-authenticated missing user return 404; absent credentials return 401, a wrong token returns 410, and a foreign session subject returns 403.
     test:
-      file: tests/e2e/src/app/shared-policy/catalog-identity.test.ts
+      file: tests/e2e/pages/shared-policy/catalog-identity.test.ts
       name: cases.missing-data.ical-no-events-1
 refs:
 - feature: schedule

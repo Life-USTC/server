@@ -1,4 +1,4 @@
-import type { CatalogLinkItem } from "./workspace-controller-helpers";
+import type { CatalogLinkItem } from "./workspace-controller-types";
 import {
   applyCatalogLinkPinnedSlugs,
   submitWorkspaceLinkPinRequest,
