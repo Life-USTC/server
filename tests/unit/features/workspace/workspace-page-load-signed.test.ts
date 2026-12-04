@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createDeferred } from "../../../shared/deferred";
 
 const {
   getViewerContextMock,
@@ -52,6 +53,37 @@ describe("signed workspace tab observability", () => {
       subscriptions: null,
       todos: null,
     });
+  });
+
+  it("waits for the viewer context before reading and returning that viewer's tab data", async () => {
+    const context = { sectionIds: [12], user: { id: "user-1" } };
+    const gate = createDeferred<typeof context>();
+    getWorkspaceUserContextMock.mockReturnValue(gate.promise);
+    loadSignedWorkspaceTabDataMock.mockResolvedValue({
+      todos: [{ id: "todo-1" }],
+    });
+    const loaded = loadSignedWorkspacePageData({
+      calendarSemesterId: undefined,
+      locale: "en-us",
+      overviewWeek: null,
+      pageCopy: {} as never,
+      referenceNow: new Date("2026-05-22T10:30:00.000Z"),
+      requestId: "request-1",
+      tab: "todos",
+      userId: "user-1",
+    });
+    await vi.waitFor(() =>
+      expect(getWorkspaceUserContextMock).toHaveBeenCalled(),
+    );
+    expect(loadSignedWorkspaceTabDataMock).not.toHaveBeenCalled();
+    gate.resolve(context);
+    expect(await loaded).toMatchObject({
+      todos: [{ id: "todo-1" }],
+      signedIn: true,
+    });
+    expect(loadSignedWorkspaceTabDataMock).toHaveBeenCalledWith(
+      expect.objectContaining({ context, userId: "user-1", tab: "todos" }),
+    );
   });
 
   it("records one unknown mixed-context tab stage for fan-out data", async () => {

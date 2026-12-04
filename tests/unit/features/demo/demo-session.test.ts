@@ -151,6 +151,21 @@ it("requires the explicit gate and same origin to enter, and never converts an a
   ).toEqual({ identity: null });
 });
 
+it("keeps the demo entry closed in production even with the fixture flag", async () => {
+  vi.stubEnv("NODE_ENV", "production");
+  try {
+    const { response } = await resolveDemoBoundary(
+      new Request("https://life.test/account/demo/enter", {
+        method: "POST",
+        headers: { origin: "https://life.test" },
+      }),
+    );
+    expect(response?.status).toBe(404);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+});
+
 it("rejects encoded control aliases both at the hook and at the actual handler", async () => {
   const { POST: enter } = await import("@/routes/account/demo/enter/+server");
   const { POST: exit } = await import("@/routes/account/demo/exit/+server");

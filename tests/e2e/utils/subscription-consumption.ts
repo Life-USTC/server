@@ -5,7 +5,6 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import type { CalendarProtocolObservation } from "./calendar-protocol-lifecycle";
 import type { IsolatedWorker } from "./isolated-worker";
 import {
   issueAccessTokenForClient,
@@ -14,6 +13,7 @@ import {
 } from "./mcp-helpers";
 import { gotoAndWaitForReady } from "./page-ready";
 import type { PrivateCalendar } from "./private-calendar-fixture";
+import type { ProtocolObservation } from "./protocol-lifecycle";
 
 export type SubscriptionFixture = PrivateCalendar;
 export const subscriptionSnapshotAt = "2026-04-29T09:30:00+08:00";
@@ -103,7 +103,7 @@ export async function verifySectionSubscriptionWrite(
 }
 
 export function expectMcpToolCalls(
-  { sdkRequests }: CalendarProtocolObservation,
+  { sdkRequests }: ProtocolObservation,
   tools: string[],
 ) {
   expect(

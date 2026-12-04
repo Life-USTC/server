@@ -5,7 +5,7 @@ Start with the [README quick start](README.md#quick-start).
 role setup for integration, Worker HTTP, and browser tests;
 [test runtime and fixtures](docs/test-runtime.md) explains which layer to use.
 Commands are defined in [package.json](package.json); `bun run check` runs the
-static, type, specification, unit, and generated OpenAPI checks.
+static, type, specification, unit, browser component, and generated OpenAPI checks.
 
 ## Behavior and specifications
 

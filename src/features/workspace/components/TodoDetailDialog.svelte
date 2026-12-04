@@ -14,8 +14,8 @@ import { cn } from "#lib/utils.js";
 import type {
   WorkspaceTodoItem,
   WorkspaceTodosCopy,
-} from "@/features/workspace/lib/workspace-controller-helpers";
-import type { TodoDisplay } from "../lib/todos-tab-display";
+} from "@/features/workspace/lib/workspace-controller-types";
+import type { TodoDisplay } from "../lib/todos/tab-display";
 
 export let display: TodoDisplay;
 export let deleteTodo: (todo: WorkspaceTodoItem) => void | Promise<void>;

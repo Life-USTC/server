@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import { mobilePageCases } from "../src/app/_shared/page-inventory";
+import { mobilePageCases } from "../pages/_shared/page-inventory";
 import { DEV_SEED, DEV_SEED_ANCHOR } from "../utils/dev-seed";
 import { test } from "../utils/mobile-page-fixture";
 import { gotoAndWaitForReady } from "../utils/page-ready";

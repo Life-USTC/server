@@ -1,10 +1,6 @@
 import type { Client } from "@modelcontextprotocol/client";
 import { expect, type Page } from "@playwright/test";
 import { auditLogProjection } from "./audit-log-projection";
-import type {
-  CalendarProtocol,
-  CalendarProtocolChecks,
-} from "./calendar-protocol-lifecycle";
 import {
   issueAccessTokenForClient,
   type OAuthOwner,
@@ -13,6 +9,7 @@ import {
 } from "./mcp-helpers";
 import { expectOAuthUsage, type OAuthUsageWindow } from "./oauth-usage";
 import type { PrivateCalendar } from "./private-calendar-fixture";
+import type { Protocol, ProtocolChecks } from "./protocol-lifecycle";
 import { expectMcpToolCalls } from "./subscription-consumption";
 
 type Database = OAuthOwner["worker"]["database"]["owner"];
@@ -49,7 +46,7 @@ export function readCalendarState(db: Database) {
 export async function prepareCalendarRead(
   page: Page,
   owner: OAuthOwner,
-  io: CalendarProtocol,
+  io: Protocol,
   fixture: PrivateCalendar,
   {
     name,
@@ -127,7 +124,7 @@ export async function prepareCalendarRead(
     },
     checks(
       expectedState: Awaited<ReturnType<typeof readCalendarState>>,
-    ): CalendarProtocolChecks {
+    ): ProtocolChecks {
       return {
         async verifyTransport(observation) {
           expectMcpToolCalls(

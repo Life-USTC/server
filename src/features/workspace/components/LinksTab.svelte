@@ -18,7 +18,7 @@ import type {
   WorkspaceCopy,
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { page } from "$app/state";
 import { filterLinkGroups, linkTableFields } from "../lib/link-table-filters";
