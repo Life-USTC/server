@@ -672,7 +672,9 @@ test.describe("/news 新闻与通知预览", () => {
       });
       expect(metrics.indent).toBe(0);
       expect(metrics.gap).toBeCloseTo(metrics.font);
-      const summary = page.locator("header p").filter({ hasText: /^(摘要：|Summary: )/ });
+      const summary = page
+        .locator("header p")
+        .filter({ hasText: /^(摘要：|Summary: )/ });
       await expect(summary).toBeVisible();
       await expect(summary).toHaveText(/…$/);
       for (const width of [320, 390, 768]) {
