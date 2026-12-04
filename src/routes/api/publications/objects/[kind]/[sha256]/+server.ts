@@ -13,12 +13,6 @@ const ordinaryGET: RequestHandler = ({ request, params }) =>
 
 /**
  * Read a verified object linked to a public publication revision.
- * @pathParams publicationObjectPathParamsSchema
- * @response binary
- * @response 304
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @response 503:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

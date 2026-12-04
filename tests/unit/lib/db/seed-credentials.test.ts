@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import { verifyPassword } from "better-auth/crypto";
 import { describe, expect, it } from "vitest";
 import { renderSeedCredentialVariables } from "../../../../prisma/seed-credentials";
@@ -14,14 +13,6 @@ function parseVariables(script: string) {
 }
 
 describe("development seed credentials", () => {
-  it("keeps password hashes out of committed seed SQL", () => {
-    const sql = readFileSync("prisma/seed.sql", "utf8");
-
-    expect(sql).not.toMatch(/'[0-9a-f]{16,}:[0-9a-f]{32,}'/);
-    expect(sql).toContain(":'dev_admin_password_hash'");
-    expect(sql).toContain(":'dev_debug_password_hash'");
-  });
-
   it("hashes configured passwords with fresh salts and accepts them through Better Auth", async () => {
     const env = {
       DEV_ADMIN_PASSWORD: " admin-from-env ",

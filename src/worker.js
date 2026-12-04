@@ -18,7 +18,6 @@ import {
 import { setDemoPrivateHeaders } from "./features/demo/server/demo-request-boundary";
 import { cleanupStaleUploadPendingStorage } from "./features/uploads/server/upload-pending-cleanup";
 import { runWeatherCronSnapshot } from "./features/weather/server/weather-cron";
-import { runYoungNotificationCron } from "./features/young/server/young-notification-cron";
 import {
   getCloudflareRuntimeTaskScheduler,
   runWithCloudflareRuntimeEnv,
@@ -31,6 +30,8 @@ import {
   handlePublicSsrCachePurgeRequest,
   isPublicSsrCachePurgeRequest,
   PUBLIC_SSR_CACHE_PURGE_PATH,
+  PUBLIC_SSR_CACHE_PURGE_TAGS,
+  purgeCloudflareZoneCacheByTags,
   purgeEntrypointCatalogCache,
   resolvePublicSsrCachePurgeSecret,
 } from "./lib/cloudflare/public-ssr-cache-purge";
@@ -322,6 +323,8 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       purge: () => context.exports.PublicSsr({}).purgeCatalogRepresentations(),
       request,
       secret: resolvePublicSsrCachePurgeSecret(env),
+      zonePurge: () =>
+        purgeCloudflareZoneCacheByTags(env, PUBLIC_SSR_CACHE_PURGE_TAGS),
     });
     return finish(purgeResponse, "dynamic", PUBLIC_SSR_CACHE_PURGE_PATH);
   }
@@ -459,9 +462,6 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   const cacheUrl = new URL(cachedRequest.url);
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";
-  edgeObservation.route = normalizePublicSsrObservedRoute(
-    new URL(request.url).pathname,
-  );
   const response = await context.exports
     .PublicSsr({ props: { locale, mode } })
     .fetch(cachedRequest, {
@@ -470,7 +470,7 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   return finish(
     personalizeCachedResponse(response, requestId),
     "public-ssr-cache",
-    normalizePublicSsrObservedRoute(new URL(request.url).pathname),
+    edgeObservation.route,
     resolveEdgeCacheOutcome(response),
   );
 }
@@ -492,9 +492,7 @@ export default {
           setCloudflareRequestContext({
             method: request.method,
             requestId,
-            route: normalizePublicSsrObservedRoute(
-              new URL(request.url).pathname,
-            ),
+            route: edgeObservation.route,
           });
           if (isDemoRequest(request)) {
             edgeObservation.completed = true;
@@ -639,6 +637,9 @@ export default {
 
               if (controller.cron === YOUNG_NOTIFICATION_CRON) {
                 task = "young-notifications";
+                const { runYoungNotificationCron } = await import(
+                  "./features/young/server/young-notification-cron"
+                );
                 const report =
                   await runYoungNotificationCron(maintenancePrisma);
                 logScheduledTaskFinish(task, report, elapsedMs(startMs));

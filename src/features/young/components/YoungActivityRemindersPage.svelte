@@ -1,11 +1,11 @@
 <script lang="ts">
+import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy } from "svelte";
-import { toast } from "svelte-sonner";
+import BackLink from "#lib/components/BackLink.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
-import ResultsEmpty from "#lib/components/ResultsEmpty.svelte";
-import ResultsSummary from "#lib/components/ResultsSummary.svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -110,7 +110,7 @@ async function markRead(id: string) {
     {#snippet primary()}
       {#if data.notifications}
         <ToggleGroup.Root
-          type="single"
+          required
           variant="outline"
           bind:value={() => (data.unread ? "unread" : "all"), filterNotifications}
           aria-label={copy.notificationFilter}
@@ -132,12 +132,11 @@ async function markRead(id: string) {
   toolbar={data.events || data.notifications ? filtersHeader : undefined}
 >
   {#snippet actions()}
-        <Button href="/workspace/subscriptions" variant="ghost" size="sm">{copy.back}</Button>
+        <BackLink href="/workspace/subscriptions" label={copy.back} />
         <Button href="/workspace/calendar" variant="outline" size="sm">{copy.calendar}</Button>
   {/snippet}
 
   <div class="grid gap-3">
-      <ResultsSummary summary={`${viewLabel} · ${result?.pagination.total ?? 0}`} />
     <Item.Group class="gap-3">
       {#if data.events}
         {#each data.events.data as row (row.youngId)}
@@ -202,7 +201,7 @@ async function markRead(id: string) {
       {/if}
     </Item.Group>
     {#if !result?.data.length}
-      <ResultsEmpty
+      <EmptyState variant="results"
         title={data.notifications
           ? data.unread ? copy.noUnread : copy.noNotifications
           : copy.empty}
@@ -213,7 +212,7 @@ async function markRead(id: string) {
         {:else}
           <Button href={data.organizers ? "/catalog/young-events/organizers" : "/catalog/young-events"} variant="outline">{data.organizers ? copy.browseOrganizers : copy.browseActivities}</Button>
         {/if}
-      </ResultsEmpty>
+      </EmptyState>
     {/if}
     </div>
 </CollectionPage>

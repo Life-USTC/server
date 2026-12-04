@@ -5,9 +5,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * List teachers.
- * @params teachersQuerySchema
- * @response paginatedTeacherResponseSchema
- * @response 400:openApiErrorSchema
  */
 export const GET: RequestHandler = ({ request, locals }) =>
   locals.demo

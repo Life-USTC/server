@@ -76,7 +76,7 @@ $: pageContent = {
 </script>
 
 <div class="grid flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-card lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
-  <div class="detail-frame-gutter border-b bg-card" data-testid="detail-pinned-summary">
+  <div class="page-top-inset detail-frame-gutter border-b bg-card" data-testid="detail-pinned-summary">
     <div class="page-frame page-frame-content">
       <SectionDetailHeader
         courseName={courseName}
@@ -117,7 +117,6 @@ $: pageContent = {
           <span>{sectionCopy.pleaseRetry}</span>
           <Button
             size="sm"
-            type="button"
             variant="outline"
             onclick={retryStreamPanels}
           >

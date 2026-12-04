@@ -54,7 +54,7 @@ requirements:
     - A mismatched course or semester rejects that profile.
     - Older snapshots without profiles retain previously imported official details.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: course.official-profile-import
 - id: course.static-section-course-link
   category: consistency
@@ -68,7 +68,7 @@ requirements:
     - Insert and conflict update resolve the exact upstream course jwId.
     - A missing parent mapping rejects the import without changing the prior Section or revision.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: course.static-section-course-link
 - id: course.jwid-url-only
   category: presentation
@@ -81,7 +81,7 @@ requirements:
     - Links use the exact upstream jwId.
     - Rendered list and detail text use course names and codes without displaying the opaque jwId.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: course.jwid-url-only
 - id: course.education-level-display-casing
   category: presentation
@@ -126,7 +126,7 @@ requirements:
     - The offering is reachable, displays its localized semester and Teacher, and links to the exact Section.
     - The document has no horizontal overflow.
     test:
-      file: tests/e2e/src/app/sections/mobile-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
       name: course.mobile-detail-hierarchy
 - id: course.detail-canonical-url
   category: behavior
@@ -138,7 +138,7 @@ requirements:
     - The detail renders the course name.
     - The canonical URL identifies the overview page and omits the query and legacy fragment.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: course.detail-canonical-url
 - id: course.static-classification-unsupported
   category: behavior
@@ -152,7 +152,7 @@ requirements:
     - Classification remains null on insert and is cleared on refresh instead of being inferred from category
       metadata.
     test:
-      file: tests/integration/static-import-contracts.test.ts
+      file: tests/bun/static-import.test.ts
       name: course.static-classification-unsupported
 - id: course.bounded-detail-history
   category: consistency
@@ -168,7 +168,7 @@ requirements:
     - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
     - The page-2 reload is no-store and retains the retired offerings.
     test:
-      file: tests/e2e/src/app/courses/history-pagination.test.ts
+      file: tests/e2e/pages/courses/history-pagination.test.ts
       name: course.bounded-detail-history
 - id: course.chronological-history
   category: consistency
@@ -186,7 +186,7 @@ requirements:
     - The visible section destinations appear in 2009, 2006 and 2005 order.
     - Reading the history leaves the arranged offerings unchanged.
     test:
-      file: tests/e2e/src/app/courses/history-chronology.test.ts
+      file: tests/e2e/pages/courses/history-chronology.test.ts
       name: course.chronological-history
 - id: course.history-page-validation
   category: validation
@@ -309,7 +309,7 @@ requirements:
       relation and SectionTeacher rows unchanged.
     - User, Session, UserSectionSubscription and AuditLog remain empty after the reads complete.
     test:
-      file: tests/e2e/src/app/teachers/[id]/test.ts
+      file: tests/e2e/pages/teachers/[id]/test.ts
       name: course.consume-section-identity
 - id: course.section-history-pagination
   category: consistency
@@ -407,6 +407,8 @@ capabilities:
       routes:
       - path: /api/catalog/courses/[jwId]
         notes:
+        - officialProfile is a nullable projection of school catalogue facts. It is scoped
+          to the course and is separate from the community description.
         - sections is a newest-first preview capped at 20 records; _count.sections is the complete historical
           total.
       - path: /api/catalog/courses/[jwId]/sections

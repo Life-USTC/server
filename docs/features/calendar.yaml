@@ -26,7 +26,7 @@ requirements:
     - Both calendar variants fetch and display only the new owner's activities without a document reload; academic course records also change owners.
     - Previous-owner course and activity records never render together with the new owner's shell identity, including after the held response settles.
     test:
-      file: tests/e2e/src/app/workspace/calendar/activity-owner.test.ts
+      file: tests/e2e/pages/workspace/calendar/activity-owner.test.ts
       name: calendar.activity-owner-transition
 - id: calendar.personal-feed-http-cache
   category: privacy
@@ -70,7 +70,7 @@ requirements:
       366-day request limit or duplicating activities that overlap adjacent request windows.
     - The selected activity view remains visibly and accessibly selected when its control is clicked again.
     test:
-      file: tests/e2e/src/app/workspace/calendar/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/calendar/presentation-contract.test.ts
       name: calendar.day-navigation en-us 390
 - id: calendar.mobile-agenda-first
   category: presentation
@@ -86,7 +86,7 @@ requirements:
     - View names identify day, week, month and semester; navigation names identify the actual period and keep previous, today, next in that order.
     - Navigation preserves the agenda without page-level horizontal overflow.
     test:
-      file: tests/e2e/src/app/workspace/calendar/test.ts
+      file: tests/e2e/pages/workspace/calendar/test.ts
       name: calendar.mobile-agenda-first
 - id: calendar.week-starts-sunday
   category: presentation
@@ -104,7 +104,7 @@ requirements:
     - The public Section lecture table retains the correct date, teaching week, time and location cells;
       it does not present a weekday grid.
     test:
-      file: tests/e2e/src/app/workspace/calendar/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/calendar/presentation-contract.test.ts
       name: calendar.week-starts-sunday academic week
 - id: calendar.subscription-badges
   category: presentation
@@ -120,7 +120,7 @@ requirements:
     - Course titles remain identical to regular-role titles and badges stay within card bounds.
     - No viewport gains page-level horizontal overflow.
     test:
-      file: tests/e2e/src/app/workspace/calendar/subscription-badge.test.ts
+      file: tests/e2e/pages/workspace/calendar/subscription-badge.test.ts
       name: 'calendar.subscription-badges: zh-CN'
 - id: calendar.event-card-types
   category: presentation
@@ -136,7 +136,7 @@ requirements:
     - The agenda places the 09:00 class, 12:00 homework, 13:00 exam and 15:00 todo in chronological order.
     - Course, exam and activity cards retain their respective navigation destinations.
     test:
-      file: tests/e2e/src/app/workspace/calendar/presentation-contract.test.ts
+      file: tests/e2e/pages/workspace/calendar/presentation-contract.test.ts
       name: calendar.event-card-types Asia/Shanghai › 390
 - id: calendar.feed-cache-refresh
   category: consistency
@@ -314,7 +314,7 @@ requirements:
     - Unknown source time remains marked unknown with no definite conflict interval, and teacher contact or source-private values are absent.
     - English requests localize course, teacher and room labels; custom places keep precedence and identifiers and source exam-room text remain unchanged.
     test:
-      file: tests/integration/workspace-native-read-contract.test.ts
+      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
       name: calendar.native-navigation-context
 - id: calendar.stored-teaching-week
   category: consistency

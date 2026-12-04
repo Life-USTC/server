@@ -4,6 +4,11 @@
   "main": "tests/ci/fixtures/e2e-storage-worker.ts",
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // Only PublicSsr opts into caching; deployments keep separate cache keys.
+  "cache": {
+    "enabled": false,
+    "cross_version_cache": false
+  },
   "exports": {
     "PublicSsr": {
       "type": "worker",
@@ -14,8 +19,7 @@
       // `POST /_internal/edge-cache/purge`, which hops into this entrypoint —
       // a zone purge cannot reach Workers Caching content.
       "cache": {
-        "enabled": true,
-        "cross_version_cache": false
+        "enabled": true
       }
     }
   },
@@ -49,6 +53,7 @@
       "!/images/*",
       "!/static/*",
       "!/openapi.generated.json",
+      "!/favicon.ico",
       "!/open-graph.png"
     ]
   },
@@ -137,12 +142,15 @@
       {
         "queue": "life-ustc-calendar-export-rebuild",
         "max_batch_size": 5,
+        // Deliver real test messages immediately instead of waiting for a batch.
+        "max_batch_timeout": 0,
         "max_retries": 3,
         "dead_letter_queue": "life-ustc-calendar-export-rebuild-dlq"
       },
       {
         "queue": "life-ustc-audit-log-write",
         "max_batch_size": 20,
+        "max_batch_timeout": 0,
         "max_retries": 5,
         "dead_letter_queue": "life-ustc-audit-log-write-dlq"
       }

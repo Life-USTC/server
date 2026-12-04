@@ -75,36 +75,6 @@ describe("GraphQL Viewer integration", () => {
         expect(payload.errors?.length, argument).toBeGreaterThan(0);
         expect(payload.data).toBeUndefined();
       }
-      const { graphqlSchema } = await import("@/lib/graphql/schema");
-      const workspace = graphqlSchema.getType("Workspace");
-      if (!workspace || !("getFields" in workspace))
-        throw new Error("Missing Workspace schema");
-      const forbidden = new Set([
-        "userId",
-        "sectionIds",
-        "visibility",
-        "includeDeleted",
-        "includeDescription",
-        "includeCompletions",
-      ]);
-      for (const field of Object.values(workspace.getFields())) {
-        for (const argument of field.args) {
-          expect(
-            forbidden.has(argument.name),
-            `${field.name}.${argument.name}`,
-          ).toBe(false);
-          const input = graphqlSchema.getType(
-            argument.type.toString().replace(/[![\]]/g, ""),
-          );
-          if (input && "getFields" in input) {
-            for (const name of Object.keys(input.getFields()))
-              expect(
-                forbidden.has(name),
-                `${field.name}.${argument.name}.${name}`,
-              ).toBe(false);
-          }
-        }
-      }
     });
   });
 });

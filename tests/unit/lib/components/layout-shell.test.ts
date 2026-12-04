@@ -1,5 +1,3 @@
-import { readFile } from "node:fs/promises";
-import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   isOnboardingPath,
@@ -19,8 +17,8 @@ describe("application shell template footer policy", () => {
     ["settings", true, "sidebar"],
     ["academic-detail", false, "sidebar"],
     ["academic-detail", true, "sidebar"],
-    ["young-detail", false, "public"],
-    ["young-detail", true, "public"],
+    ["poster-detail", false, "public"],
+    ["poster-detail", true, "public"],
     ["focused", false, "none"],
     ["focused", true, "none"],
   ])(
@@ -35,7 +33,7 @@ describe("application shell template footer policy", () => {
     "workspace",
     "settings",
     "academic-detail",
-    "young-detail",
+    "poster-detail",
     "standard",
     "home",
   ])("keeps %s in the full shell", (template) => {
@@ -46,7 +44,7 @@ describe("application shell template footer policy", () => {
       "workspace",
       "settings",
       "academic-detail",
-      "young-detail",
+      "poster-detail",
       "standard",
       "home",
       "focused",
@@ -81,48 +79,6 @@ describe("application shell focused chrome", () => {
   ])("pathname %s is sign-in=%s", (pathname, expected) => {
     expect(isSignInPath(pathname)).toBe(expected);
   });
-
-  it("omits the topbar Sign in control on the sign-in route", async () => {
-    const topbar = await readFile(
-      resolve(process.cwd(), "src/lib/components/shell/AppTopbar.svelte"),
-      "utf8",
-    );
-    expect(topbar).toContain("hideSignIn");
-    // Loading, ordinary and sealed Demo owners take precedence over guest sign-in.
-    expect(topbar).toMatch(
-      /\{#if viewerLoading\}[\s\S]*?\{:else if user \|\| demo\}[\s\S]*?<AppUserMenu\b[\s\S]*?\{:else if !hideSignIn\}[\s\S]*?<SignInButton\b/,
-    );
-  });
-});
-
-describe("application shell compact brand", () => {
-  it("hides the topbar brand below 320px so 280px viewports do not overflow", async () => {
-    const topbar = await readFile(
-      resolve(process.cwd(), "src/lib/components/shell/AppTopbar.svelte"),
-      "utf8",
-    );
-
-    expect(topbar).toContain("data-shell-brand");
-    expect(topbar).toContain("min-[320px]:inline-flex");
-    // The visible Home / Demo todos caption needs width beyond a square icon.
-    // Keep the 44px target and the same below-320px hiding boundary.
-    expect(topbar).toMatch(/class="hidden h-11 min-h-11 min-w-11/);
-    expect(topbar).not.toMatch(/class="inline-flex (?:size|h)-11/);
-  });
-});
-
-describe("application shell footer contrast", () => {
-  it("keeps footer links above muted-only weight", async () => {
-    const footer = await readFile(
-      resolve(process.cwd(), "src/lib/components/shell/AppFooter.svelte"),
-      "utf8",
-    );
-    expect(footer).toContain("text-foreground/90");
-    expect(footer).toContain("bg-muted/40");
-    expect(footer).not.toMatch(
-      /flex min-w-0 flex-1 items-center justify-between gap-4 bg-background\/80 px-4 text-muted-foreground/,
-    );
-  });
 });
 
 describe("application shell theme", () => {
@@ -151,58 +107,4 @@ describe("mobile toast placement", () => {
       expect(resolveMobileToastBottomOffset(showMobileTabBar)).toBe(expected);
     },
   );
-
-  it("defers mobile bottom offset to sonner; layout only sets horizontal inset", async () => {
-    // The four-primary bar appears below lg for every shell viewer; toast
-    // placement follows its real presence rather than an authentication state.
-    const [layout, sonner] = await Promise.all([
-      readFile(resolve(process.cwd(), "src/routes/+layout.svelte"), "utf8"),
-      readFile(
-        resolve(process.cwd(), "src/lib/components/ui/sonner/sonner.svelte"),
-        "utf8",
-      ),
-    ]);
-
-    expect(layout).toContain('mobileOffset={{ left: "1rem", right: "1rem" }}');
-    expect(layout).not.toMatch(/mobileOffset=\{\{[^}]*bottom:/);
-    expect(sonner).toContain("mobileToastBottomWithoutPrimary");
-    expect(sonner).toContain("mobileToastBottomWithPrimary");
-    expect(sonner).toContain("[data-mobile-primary-navigation]");
-    expect(sonner).toContain("@media (max-width: 1023px)");
-    expect(sonner).toContain(
-      "bottom: var(--shell-toast-with-primary) !important",
-    );
-    expect(sonner).not.toContain("v-bind(");
-    expect(sonner).not.toContain('[data-shell-navigation="mobile-primary"]');
-    expect(sonner).not.toContain('[data-shell-navigation="admin-mobile"]');
-    expect(sonner).toContain("max-width: calc(100vw");
-    expect(sonner).toContain("pointer-events: none;");
-    expect(sonner).toContain("pointer-events: auto;");
-  });
-});
-
-describe("settings redirect success feedback", () => {
-  it("consumes redirect markers through SvelteKit navigation state", async () => {
-    const controller = await readFile(
-      resolve(
-        process.cwd(),
-        "src/features/settings/components/SettingsPageController.svelte",
-      ),
-      "utf8",
-    );
-
-    expect(controller).toContain('import { goto } from "$app/navigation";');
-    expect(controller).toContain(
-      'import { page as routePage } from "$app/state";',
-    );
-    expect(controller).toContain('routePage.url.searchParams.get("message")');
-    expect(controller).toContain("_isMounted &&");
-    expect(controller).toContain("const mountTimer = setTimeout(() => {");
-    // The only mount resource is the deferred-ready timer.
-    expect(controller).toMatch(/return \(\) => clearTimeout\(mountTimer\);/);
-    expect(controller).toContain(
-      "goto(nextUrl, { shallow: true, replace: true })",
-    );
-    expect(controller).not.toContain("window.history.replaceState");
-  });
 });

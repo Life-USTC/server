@@ -13,7 +13,10 @@ const TOKEN_TYPE = "life-ustc-demo+jwt";
 export const DEMO_SESSION_SECONDS = 15 * 60;
 
 export function isDemoEnabled() {
-  return getOptionalTrimmedEnv("DEMO_ENABLED") === "1";
+  return (
+    getOptionalTrimmedEnv("NODE_ENV") === "test" &&
+    getOptionalTrimmedEnv("DEMO_ENABLED") === "1"
+  );
 }
 
 async function signingKey() {

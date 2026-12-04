@@ -392,12 +392,14 @@ function sidebarItems(
     case "youngEvents":
       items.push(...buildYoungNavGroups(copy, pathname, pageData)[0].links);
       break;
-    case "news":
-      items.push(
-        { href: "/news/sources", label: copy.nav.newsSources },
-        currentNewsItem(pathname, pageData),
-      );
+    case "news": {
+      const article = currentNewsItem(pathname, pageData);
+      items.push(article, {
+        href: "/news/sources",
+        label: copy.nav.newsSources,
+      });
       break;
+    }
     case "activityNotifications":
       items.push(
         {
@@ -499,15 +501,21 @@ export function buildAdminNavGroups(
 function youngEventSidebarItem(
   pathname: string,
   pageData: Record<string, unknown>,
-): ShellLink | null {
+) {
   const match = pathname.match(/^\/catalog\/young-events\/([^/]+)$/);
   if (!match || match[1] === "calendar" || match[1] === "organizers")
     return null;
   const event = pageData.event;
   if (!event || typeof event !== "object") return null;
-  const record = event as { name?: unknown; youngId?: unknown };
+  const record = event as {
+    name?: unknown;
+    youngId?: unknown;
+  };
   if (typeof record.name !== "string" || record.name.trim() === "") return null;
-  if (typeof record.youngId === "string" && record.youngId !== match[1])
+  if (
+    typeof record.youngId === "string" &&
+    encodeURIComponent(record.youngId) !== match[1]
+  )
     return null;
   return { href: pathname, label: record.name.trim() };
 }
@@ -651,7 +659,7 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
     return (
       (pathname === target.pathname ||
         (link.detail.tab === "introduction" &&
-          pathname + "/introduction" === target.pathname)) &&
+          `${pathname}/introduction` === target.pathname)) &&
       activeDetailTab(link.detail.kind, current) === link.detail.tab
     );
   if (target.searchParams.size > 0) return queryLinkMatches(target, current);

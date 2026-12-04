@@ -3,7 +3,6 @@ import type { YoungSourceFreshness } from "@/features/young/server/young-event-s
 import { youngDateTime } from "../lib/young-event-display";
 
 type Props = {
-  missing?: string | null;
   source: YoungSourceFreshness;
   labels: {
     sourceFresh: string;
@@ -12,7 +11,7 @@ type Props = {
   };
 };
 
-let { labels, missing = null, source }: Props = $props();
+let { labels, source }: Props = $props();
 
 const syncedAt = $derived(youngDateTime(source.lastSyncedAt));
 </script>
@@ -26,5 +25,4 @@ const syncedAt = $derived(youngDateTime(source.lastSyncedAt));
     {labels.sourceUnknown}
   {/if}
   {#if syncedAt} · {syncedAt}{/if}
-  {#if missing}<span> · {missing}</span>{/if}
 </p>

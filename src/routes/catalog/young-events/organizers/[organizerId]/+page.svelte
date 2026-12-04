@@ -33,12 +33,14 @@ const events = $derived({ ...data.events, data: feed.items });
 <svelte:head>
   <title>{data.organizer?.name ?? data.copy.youngEvents.organizerNotFound} - Life@USTC</title>
 </svelte:head>
-{#if demo}<DemoNotice {demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-young-fictional">{"youngSampleNotice" in data ? data.youngSampleNotice : ""}</p>{/if}
+{#if demo}<div class="page-frame"><DemoNotice {demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-young-fictional">{"youngSampleNotice" in data ? data.youngSampleNotice : ""}</p></div>{/if}
 {#if readable}
 
 
 {#if data.organizer}{#key `${readEpoch}:${demo ? data.locale : ""}`}
   <YoungOrganizerDetailPage readOnly={restricted} readOnlyReason={demo?.readOnlyReason ?? ""} readOnlyLabel={"youngSubscriptionFactsLabel" in data ? data.youngSubscriptionFactsLabel : ""} subscriptionState={"subscriptionState" in data ? data.subscriptionState ?? undefined : undefined}
+    categories={data.categories}
+    tableFilters={data.tableFilters}
     copy={data.copy}
     organizer={data.organizer}
     {events}

@@ -182,6 +182,7 @@ export const publicationIngestionBatchRequestSchema = z
     clientRunId: z.string().trim().min(1).max(200),
     batchId: z.string().trim().min(1).max(200),
     observedAt: publicationDateTimeSchema,
+    revisionPolicy: z.literal("missingOnly").optional(),
     sources: z.array(publicationSourceDescriptorSchema).min(1).max(500),
     items: z
       .array(publicationItemSchema)
@@ -245,3 +246,8 @@ export type PublicationObjectPlanRequest = z.output<
 export type PublicationObjectUploadParams = z.output<
   typeof publicationObjectUploadParamsSchema
 >;
+
+export const publicationImageArchiveQuerySchema = z.strictObject({
+  after: sha256Schema.optional(),
+  limit: z.coerce.number().int().min(1).max(60).default(60),
+});
