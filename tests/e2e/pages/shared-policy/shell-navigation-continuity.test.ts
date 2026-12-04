@@ -177,7 +177,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             await expect(page).toHaveURL(/\/catalog\/young-events$/);
             await expect(
               page.locator("nav[data-shell-navigation]"),
-            ).toHaveAttribute("data-shell-navigation-view", "root");
+            ).toHaveAttribute("data-shell-navigation-view", "activities");
             await page.goBack();
             await waitForUiSettled(page);
             await expect(

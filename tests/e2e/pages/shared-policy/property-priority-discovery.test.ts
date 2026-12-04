@@ -426,7 +426,9 @@ for (const locale of ["zh-cn", "en-us"] as const)
                   primary: {
                     "event.name": visible(identity, f.young.name),
                     "event.startAt": visible(
-                      row.getByText("2035-09-15 10:00", { exact: true }),
+                      width === 1280
+                        ? row.getByRole("cell").nth(1)
+                        : row.getByText("2035-09-15 10:00", { exact: true }),
                       "2035-09-15 10:00",
                     ),
                     "event.status": visible(
