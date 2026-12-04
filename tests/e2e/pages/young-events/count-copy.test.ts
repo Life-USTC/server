@@ -110,7 +110,7 @@ for (const count of [0, 1, 2]) {
           {
             name: "organizer-history",
             path: `/catalog/young-events/organizers/${f.contextOrganizer.id}`,
-            links: page.locator('main [role="list"] > [role="listitem"] a'),
+            links: page.locator("main table:visible tbody tr td:first-child a"),
             expected: eventLinks,
             empty: en ? "No events found" : "未找到活动",
           },

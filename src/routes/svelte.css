@@ -4,28 +4,28 @@
 /* IBM Plex, OFL-1.1; upstream revision ba3013d72a8419a22c758cc51c44e04ac7ea565b. */
 @font-face {
   font-family: "IBM Plex Sans";
-  src: url("/fonts/ibm-plex/PlexSans-Roman.woff2") format("woff2");
+  src: url("/static/fonts/ibm-plex/PlexSans-Roman.woff2") format("woff2");
   font-style: normal;
   font-weight: 100 700;
   font-display: swap;
 }
 @font-face {
   font-family: "IBM Plex Sans";
-  src: url("/fonts/ibm-plex/PlexSans-Italic.woff2") format("woff2");
+  src: url("/static/fonts/ibm-plex/PlexSans-Italic.woff2") format("woff2");
   font-style: italic;
   font-weight: 100 700;
   font-display: swap;
 }
 @font-face {
   font-family: "IBM Plex Mono";
-  src: url("/fonts/ibm-plex/PlexMono-Regular.woff2") format("woff2");
+  src: url("/static/fonts/ibm-plex/PlexMono-Regular.woff2") format("woff2");
   font-style: normal;
   font-weight: 400;
   font-display: swap;
 }
 @font-face {
   font-family: "IBM Plex Mono";
-  src: url("/fonts/ibm-plex/PlexMono-Bold.woff2") format("woff2");
+  src: url("/static/fonts/ibm-plex/PlexMono-Bold.woff2") format("woff2");
   font-style: normal;
   font-weight: 700;
   font-display: swap;

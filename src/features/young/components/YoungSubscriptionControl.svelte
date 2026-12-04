@@ -241,7 +241,7 @@ async function save(next: boolean) {
       variant="outline"
       onclick={() => save(!subscribed)}
     >
-      {kind === "organizers" ? (subscribed ? copy.unfollow : copy.follow) : (subscribed ? copy.unsubscribe : copy.subscribe)}
+      {!loaded ? copy.loading : kind === "organizers" ? (subscribed ? copy.unfollow : copy.follow) : (subscribed ? copy.unsubscribe : copy.subscribe)}
     </Button>
   {/if}
 {:else}
