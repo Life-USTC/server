@@ -53,3 +53,6 @@ export const usageMarketingStepTitleClass =
 export function usageMarketingStepIndex(index: number): string {
   return String(index + 1).padStart(2, "0");
 }
+
+export const usageCopyFieldClass =
+  "group h-auto w-full min-w-0 justify-between p-3 text-left whitespace-normal md:h-auto md:p-3";

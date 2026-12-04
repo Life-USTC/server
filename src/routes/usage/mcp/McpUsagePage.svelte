@@ -12,6 +12,7 @@ import * as Tabs from "#lib/components/ui/tabs/index.js";
 import { cn } from "#lib/utils.js";
 import CopyFeedback from "@/features/usage/components/CopyFeedback.svelte";
 import {
+  usageCopyFieldClass,
   usageMarketingBlurbClass,
   usageMarketingCtaRowClass,
   usageMarketingHeroCopyClass,
@@ -89,7 +90,7 @@ function selectClient(value: string) {
 
 {#snippet copyField(key: string, label: string, value: string)}
   <Button
-    class="group h-auto min-w-0 justify-between rounded-xl p-3 text-left whitespace-normal"
+    class={usageCopyFieldClass}
     variant="outline"
     onclick={() => copyValue(key, value)}
   >
@@ -105,7 +106,7 @@ function selectClient(value: string) {
   <div class="grid gap-2">
     <h4 class="font-medium text-sm">{title}</h4>
     <Button
-      class="group h-auto min-w-0 w-full justify-between rounded-xl p-3 text-left whitespace-normal"
+      class={usageCopyFieldClass}
       variant="outline"
       onclick={() => copyValue(key, value)}
     >

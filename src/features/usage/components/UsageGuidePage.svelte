@@ -7,6 +7,7 @@ import { writeClipboardText } from "#lib/browser/clipboard.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import {
+  usageCopyFieldClass,
   usageMarketingBlurbClass,
   usageMarketingCtaRowClass,
   usageMarketingExampleCardBodyClass,
@@ -294,7 +295,7 @@ async function copyInstallCommand() {
       >
         <h2 class="section-heading">{data.copy.installTitle}</h2>
         <Button
-          class="group h-auto min-w-0 w-full justify-between rounded-xl p-3 text-left whitespace-normal"
+          class={usageCopyFieldClass}
           variant="outline"
           onclick={copyInstallCommand}
         >

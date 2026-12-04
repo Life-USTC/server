@@ -369,6 +369,7 @@ html {
 }
 
 @utility compact-button-face {
+  --radius-md: calc(var(--radius) - 2px + var(--toolbar-face-inset));
   --radius-lg: calc(var(--radius) + var(--toolbar-face-inset));
   border: var(--toolbar-face-inset) solid transparent;
   background-clip: padding-box;

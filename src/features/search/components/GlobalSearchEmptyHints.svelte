@@ -1,4 +1,5 @@
 <script lang="ts">
+import { Button } from "#lib/components/ui/button/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import type { GlobalSearchResultGroupType } from "@/features/search/server/global-search-types";
@@ -45,18 +46,9 @@ $: exampleEntries = [
     </p>
     <div class="flex flex-wrap gap-2">
       {#each exampleEntries as example (example.key)}
-        <button
-          class="inline-flex"
-          onclick={() => onPickExample(example.query)}
-          type="button"
-        >
-          <Badge
-            class="cursor-pointer hover:bg-muted"
-            variant="secondary"
-          >
-            {example.query}
-          </Badge>
-        </button>
+        <Button size="sm" variant="secondary" onclick={() => onPickExample(example.query)}>
+          {example.query}
+        </Button>
       {/each}
     </div>
   </div>
