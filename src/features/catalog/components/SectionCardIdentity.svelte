@@ -27,7 +27,7 @@ $: summary = sectionSummary(
     {#if title}{@render title(summary)}{:else}<ClassIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" />{summary}{/if}
   </Item.Title>
   {#if separateTeachers && teachers.length}
-    <span class="text-sm text-muted-foreground [overflow-wrap:anywhere]">
+    <span class="text-sm text-muted-foreground group-hover/item:text-foreground [overflow-wrap:anywhere]">
       {catalogLocalizedNames(teachers.slice(0, 3), locale)}{#if teachers.length > 3} <span class="whitespace-nowrap">+{teachers.length - 3}</span>{/if}
     </span>
   {/if}
