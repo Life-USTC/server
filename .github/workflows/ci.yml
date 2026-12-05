@@ -73,7 +73,7 @@ jobs:
       - name: Generate application, database, and Worker types
         run: bun run app:prepare
       - name: Install Chromium
-        run: bunx playwright install --with-deps --only-shell chromium
+        run: bunx playwright install --only-shell chromium
       - name: Test components in Chromium
         run: bun run test:components
 
