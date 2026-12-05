@@ -37,6 +37,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE
 TO life_ustc_importer;
 
 GRANT SELECT ("jwId") ON TABLE "CourseAlias" TO life_ustc_importer;
+GRANT INSERT ("id") ON TABLE "StaticImportLease" TO life_ustc_importer;
 
 GRANT DELETE ON TABLE
   "ScheduleGroup", "Schedule", "Exam", "TeacherAssignment", "ExamRoom",
