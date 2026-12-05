@@ -303,6 +303,10 @@ describe("section page data selection", () => {
   });
 
   it("keeps edited descriptions fresh when the static page core is cached", async () => {
+    const transform = vi.spyOn(
+      await import("@/features/section-detail/server/section-page-shape"),
+      "buildSectionPageLoadData",
+    );
     let descriptionContent = "First description";
     sectionFindUnique.mockImplementation((query) => {
       if (query.select.course) {
@@ -325,6 +329,8 @@ describe("section page data selection", () => {
     const second = await getSectionPage(30, "zh-cn");
 
     expect(getPrisma).toHaveBeenCalledOnce();
+    expect(transform).toHaveBeenCalledOnce();
+    transform.mockRestore();
     expect(first?.description.content).toBe("First description");
     expect(second?.description.content).toBe("Edited description");
     expect(

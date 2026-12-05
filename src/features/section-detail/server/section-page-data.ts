@@ -1,4 +1,7 @@
-import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
+import {
+  cachedPublicDetailRuntimeData,
+  SECTION_PAGE_CORE_CACHE_SHAPE,
+} from "@/features/catalog/server/catalog-detail-runtime-cache";
 import {
   buildSectionPageLoadData,
   SECTION_RELATED_PREVIEW_LIMIT,
@@ -14,72 +17,65 @@ import { loadSectionPageExams } from "./section-page-exams";
 import { loadSectionPageLabels } from "./section-page-labels";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
 
-async function getSectionPageCore(jwId: number, locale: AppLocale) {
+async function loadSectionPageCore(jwId: number, locale: AppLocale) {
   const relatedWhere = {
     jwId: { not: jwId },
     retiredAt: null,
   } as const;
-  const section = await cachedPublicDetailRuntimeData({
-    id: jwId,
-    kind: "section",
-    locale,
-    shape: "page-core-v3",
-    load: () =>
-      runCloudflareTraceSpan(
-        "catalog.detail.section.query",
-        { "catalog.detail.kind": "section" },
-        async () => {
-          const db = getPrisma(locale);
-          const [core, sections, labels, exams] = await Promise.all([
-            db.section.findUnique({
-              where: { jwId },
+  const section = await runCloudflareTraceSpan(
+    "catalog.detail.section.query",
+    { "catalog.detail.kind": "section" },
+    async () => {
+      const db = getPrisma(locale);
+      const [core, sections, labels, exams] = await Promise.all([
+        db.section.findUnique({
+          where: { jwId },
+          select: {
+            ...sectionPageSelect,
+            course: {
               select: {
-                ...sectionPageSelect,
-                course: {
-                  select: {
-                    ...sectionPageSelect.course.select,
-                    _count: { select: { sections: { where: relatedWhere } } },
-                  },
-                },
-                campus: false,
-                roomType: false,
-                teachLanguage: false,
-                examMode: false,
-                openDepartment: false,
-                description: false,
-                teachers: sectionPageTeachersWithDepartmentSelect,
-                exams: false,
-                schedules: sectionPageSelect.schedules,
+                ...sectionPageSelect.course.select,
+                _count: { select: { sections: { where: relatedWhere } } },
               },
-            }),
-            db.section.findMany({
-              where: {
-                ...relatedWhere,
-                course: { sections: { some: { jwId } } },
-              },
-              orderBy: [
-                { semester: { jwId: "desc" } },
-                { code: "asc" },
-                { jwId: "asc" },
-              ],
-              take: SECTION_RELATED_PREVIEW_LIMIT,
-              select: sectionPageRelatedSectionSelect,
-            }),
-            loadSectionPageLabels(db, jwId, locale),
-            loadSectionPageExams(db, jwId, locale),
-          ]);
-          return (
-            core &&
-            labels && {
-              ...core,
-              ...labels,
-              exams,
-              course: { ...core.course, sections },
-            }
-          );
-        },
-      ),
-  });
+            },
+            campus: false,
+            roomType: false,
+            teachLanguage: false,
+            examMode: false,
+            openDepartment: false,
+            description: false,
+            teachers: sectionPageTeachersWithDepartmentSelect,
+            exams: false,
+            schedules: sectionPageSelect.schedules,
+          },
+        }),
+        db.section.findMany({
+          where: {
+            ...relatedWhere,
+            course: { sections: { some: { jwId } } },
+          },
+          orderBy: [
+            { semester: { jwId: "desc" } },
+            { code: "asc" },
+            { jwId: "asc" },
+          ],
+          take: SECTION_RELATED_PREVIEW_LIMIT,
+          select: sectionPageRelatedSectionSelect,
+        }),
+        loadSectionPageLabels(db, jwId, locale),
+        loadSectionPageExams(db, jwId, locale),
+      ]);
+      return (
+        core &&
+        labels && {
+          ...core,
+          ...labels,
+          exams,
+          course: { ...core.course, sections },
+        }
+      );
+    },
+  );
 
   if (!section) return null;
 
@@ -120,7 +116,13 @@ export async function getSectionPage(
   locale: AppLocale = "zh-cn",
 ) {
   const [core, mutable] = await Promise.all([
-    getSectionPageCore(jwId, locale),
+    cachedPublicDetailRuntimeData({
+      id: jwId,
+      kind: "section",
+      locale,
+      shape: SECTION_PAGE_CORE_CACHE_SHAPE,
+      load: () => loadSectionPageCore(jwId, locale),
+    }),
     runCloudflareTraceSpan(
       "catalog.detail.section.mutable.query",
       { "catalog.detail.kind": "section" },
