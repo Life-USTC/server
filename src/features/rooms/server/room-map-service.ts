@@ -53,8 +53,26 @@ export function lookupRoomMap(input: string, assets: RoomMapAssets): RoomMap {
   return lookupCanonicalRoomMap(roomCodeSchema.parse(input), assets);
 }
 
+type ManifestRoom = RoomMapManifest["rooms"][number];
+const roomsByManifest = new WeakMap<
+  RoomMapManifest,
+  Map<string, ManifestRoom>
+>();
+
+function roomsByCode(manifest: RoomMapManifest) {
+  let index = roomsByManifest.get(manifest);
+  if (!index) {
+    index = new Map();
+    for (const room of manifest.rooms) {
+      if (!index.has(room.code)) index.set(room.code, room);
+    }
+    roomsByManifest.set(manifest, index);
+  }
+  return index;
+}
+
 function lookupCanonicalRoomMap(code: string, assets: RoomMapAssets): RoomMap {
-  const room = assets.manifest.rooms.find((entry) => entry.code === code);
+  const room = roomsByCode(assets.manifest).get(code);
   if (room)
     return {
       code,
@@ -89,7 +107,9 @@ export async function listRoomMapBuildings(): Promise<RoomMapBuilding[]> {
   for (const room of manifest.rooms) {
     const floors = buildings.get(room.building) ?? new Map<string, string[]>();
     buildings.set(room.building, floors);
-    floors.set(room.floor, [...(floors.get(room.floor) ?? []), room.code]);
+    const codes = floors.get(room.floor);
+    if (codes) codes.push(room.code);
+    else floors.set(room.floor, [room.code]);
   }
 
   return [...buildings]
@@ -98,7 +118,7 @@ export async function listRoomMapBuildings(): Promise<RoomMapBuilding[]> {
       floors: [...floors]
         .map(([floor, codes]) => ({
           floor,
-          codes: [...codes].sort((left, right) => left.localeCompare(right)),
+          codes: codes.sort((left, right) => left.localeCompare(right)),
         }))
         .sort(compareFloors),
       roomCount: [...floors.values()].reduce(

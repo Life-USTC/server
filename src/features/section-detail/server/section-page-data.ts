@@ -14,12 +14,12 @@ import { loadSectionPageExams } from "./section-page-exams";
 import { loadSectionPageLabels } from "./section-page-labels";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
 
-async function getSectionPageCore(jwId: number, locale: AppLocale) {
+async function readSectionPageCore(jwId: number, locale: AppLocale) {
   const relatedWhere = {
     jwId: { not: jwId },
     retiredAt: null,
   } as const;
-  const section = await cachedPublicDetailRuntimeData({
+  return cachedPublicDetailRuntimeData({
     id: jwId,
     kind: "section",
     locale,
@@ -80,9 +80,11 @@ async function getSectionPageCore(jwId: number, locale: AppLocale) {
         },
       ),
   });
+}
 
-  if (!section) return null;
+type SectionCore = NonNullable<Awaited<ReturnType<typeof readSectionPageCore>>>;
 
+function prepareSectionPage(section: SectionCore) {
   return runCloudflareTraceSpan(
     "catalog.detail.section.transform",
     { "catalog.detail.kind": "section" },
@@ -113,6 +115,23 @@ async function getSectionPageCore(jwId: number, locale: AppLocale) {
       };
     },
   );
+}
+
+// The existing revision-scoped cache owns the raw records. Keep prepared pages
+// only as long as their source record is reachable in this isolate.
+const preparedPages = new WeakMap<
+  SectionCore,
+  ReturnType<typeof prepareSectionPage>
+>();
+
+async function getSectionPageCore(jwId: number, locale: AppLocale) {
+  const section = await readSectionPageCore(jwId, locale);
+  if (!section) return null;
+  const cached = preparedPages.get(section);
+  if (cached) return cached;
+  const prepared = prepareSectionPage(section);
+  preparedPages.set(section, prepared);
+  return prepared;
 }
 
 export async function getSectionPage(

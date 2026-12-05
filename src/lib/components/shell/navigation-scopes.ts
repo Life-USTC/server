@@ -6,7 +6,6 @@ import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
 import { detailNavigation } from "./detail-navigation";
 import {
-  buildAdminNavGroups,
   buildSettingsNavGroups,
   buildShellNavGroups,
   buildYoungNavGroups,
@@ -210,9 +209,11 @@ export function buildNavigationScopes(
   loading = false,
 ) {
   const all = buildShellNavGroups(copy, viewer, context);
-  const publicGroups = buildShellNavGroups(copy, null, context);
-  const find = (id: string) =>
-    all.flatMap((g) => g.links).find((link) => link.id === id);
+  const publicGroups = viewer?.signedIn
+    ? buildShellNavGroups(copy, null, context)
+    : all;
+  const links = all.flatMap((group) => group.links);
+  const find = (id: string) => links.find((link) => link.id === id);
   const scopes: Record<string, NavigationScope> = {};
   const add = (
     id: string,
@@ -343,9 +344,7 @@ export function buildNavigationScopes(
     publicGroups.filter((g) => g.id === "apps").flatMap((g) => g.links),
   );
   if (viewer?.isAdmin) {
-    const admin = buildAdminNavGroups(copy, viewer, context).flatMap(
-      (g) => g.links,
-    );
+    const admin = all.find((group) => group.id === "admin")?.links ?? [];
     add(
       "admin",
       copy.nav.admin.title,

@@ -4,10 +4,15 @@ import { getPublicationPageCopy } from "@/features/publications/server/publicati
 import {
   hasPublicPublications,
   listPublications,
+  type PublicationReadFilters,
+  type PublicPublicationSource,
+  publicPublicationWhereSql,
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
 import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { prisma } from "@/lib/db/prisma";
+import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 const FILTER_PARAMS = [
@@ -21,6 +26,103 @@ const FILTER_PARAMS = [
 function parsePage(value: string | null) {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+}
+
+async function readNewsPage(filters: PublicationReadFilters, page: number) {
+  const pageSize = 20;
+  if (filters.fold) {
+    const result = await listPublications({
+      filters,
+      pagination: { page, pageSize },
+    });
+    return {
+      pagination: result.pagination,
+      data: result.data.map(
+        ({ id, publicationType, source, revision, foldGroup }) => ({
+          id,
+          publicationType,
+          source,
+          revision: {
+            title: revision.title,
+            summary: revision.summary,
+            publishedAt: revision.publishedAt,
+            updatedAtSource: revision.updatedAtSource,
+          },
+          ...(foldGroup && { foldGroup }),
+        }),
+      ),
+    };
+  }
+
+  // Page IDs and the exact total share one statement snapshot. Only fetch
+  // display fields for the selected page, including when the offset is empty.
+  type Row = {
+    total: bigint;
+    id: string | null;
+    publicationType: "news" | "notice";
+    sourceId: string;
+    name: string;
+    organizationLevel: PublicPublicationSource["organizationLevel"];
+    title: string | null;
+    summary: string | null;
+    publishedAt: Date | null;
+    updatedAtSource: Date | null;
+  };
+  const rows = await prisma.$queryRaw<Row[]>`
+    WITH visible AS MATERIALIZED (
+      SELECT p.id, p."publicationType", p."sourceId", p."currentRevisionId",
+             p."publishedAt", p."lastSeenAt"
+      FROM "Publication" p
+      JOIN "PublicationSource" s ON s.id = p."sourceId"
+      JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+      WHERE ${publicPublicationWhereSql(filters, "pattern")}
+    ), page_rows AS (
+      SELECT * FROM visible
+      ORDER BY "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    )
+    SELECT totals.total, p.id, p."publicationType", p."sourceId", s.name,
+           s."organizationLevel", cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"
+    FROM (SELECT count(*) AS total FROM visible) totals
+    LEFT JOIN page_rows p ON true
+    LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"
+    LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+    ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
+  `;
+  return buildPaginatedResponse(
+    rows.flatMap(
+      ({
+        id,
+        publicationType,
+        sourceId,
+        name,
+        organizationLevel,
+        title,
+        summary,
+        publishedAt,
+        updatedAtSource,
+      }) =>
+        id === null
+          ? []
+          : [
+              {
+                id,
+                publicationType,
+                source: { id: sourceId, name, organizationLevel },
+                revision: {
+                  title: title ?? "",
+                  summary,
+                  publishedAt,
+                  updatedAtSource,
+                },
+                foldGroup: undefined,
+              },
+            ],
+    ),
+    page,
+    pageSize,
+    Number(rows[0].total),
+  );
 }
 
 export async function loadPublicationListPage(url: URL, locale: AppLocale) {
@@ -40,11 +142,7 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     runCloudflareTraceSpan(
       "publication.list.read",
       { "publication.folded": Boolean(filters.fold) },
-      () =>
-        listPublications({
-          filters,
-          pagination: { page: requestedPage, pageSize: 20 },
-        }),
+      () => readNewsPage(filters, requestedPage),
     ),
     runCloudflareTraceSpan(
       "publication.list.source_options",
@@ -66,23 +164,7 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     publications.data.length > 0 || (await hasPublicPublications());
   return {
     hasPublications,
-    publications: {
-      pagination: publications.pagination,
-      data: publications.data.map(
-        ({ id, publicationType, source, revision, foldGroup }) => ({
-          id,
-          publicationType,
-          source,
-          revision: {
-            title: revision.title,
-            summary: revision.summary,
-            publishedAt: revision.publishedAt,
-            updatedAtSource: revision.updatedAtSource,
-          },
-          ...(foldGroup && { foldGroup }),
-        }),
-      ),
-    },
+    publications,
     filters,
     sourceOptions,
     copy,

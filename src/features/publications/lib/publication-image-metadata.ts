@@ -68,6 +68,8 @@ export function annotatePublicationImages(
 
 /** Keep illustrations in context, but move a standalone opening photograph to the header. */
 export function publicationPoster(html: string) {
+  if (!/<(?:img|image)(?:[\s/>]|$)/i.test(html))
+    return { cover: null, renderedBodyHtml: html };
   const parser = unified()
     .use(rehypeParse, { fragment: true })
     .use(rehypeStringify);

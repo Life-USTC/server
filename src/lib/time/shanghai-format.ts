@@ -76,6 +76,10 @@ export function formatShanghaiDate(input: ConfigType): string {
 }
 
 export function formatShanghaiTime(input: ConfigType): string {
+  if (input instanceof Date) {
+    const iso = modernShanghaiIso(input);
+    if (iso) return iso.slice(11, 16);
+  }
   return shanghaiDayjs(input).format(APP_TIME_ONLY_FORMAT);
 }
 
@@ -85,7 +89,10 @@ export function toShanghaiDateTimeLocalValue(
   if (!value) return "";
   const parsed = value instanceof Date ? value : parseDateInput(value);
   if (!parsed) return "";
-  return shanghaiDayjs(parsed).format(APP_DATETIME_LOCAL_FORMAT);
+  const iso = modernShanghaiIso(parsed);
+  return iso
+    ? iso.slice(0, 16)
+    : shanghaiDayjs(parsed).format(APP_DATETIME_LOCAL_FORMAT);
 }
 
 export function parseShanghaiDateTimeLocalInput(
