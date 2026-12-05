@@ -343,23 +343,17 @@ publicTest(
       await expect(
         calendar.getByRole("link", { name: "Month", exact: true }),
       ).toHaveAttribute("aria-current", "page");
-      const headings = page
-        .getByTestId("young-calendar-agenda")
-        .getByRole("heading", { level: 3 });
-      await expect(headings.first()).toHaveAttribute(
-        "id",
-        "young-agenda-2035-09-25",
-      );
-      await expect(headings.last()).toHaveAttribute(
-        "id",
-        "young-agenda-2035-09-30",
-      );
-      await calendar
-        .getByRole("button", { name: "Show earlier dates", exact: true })
+      const grid = calendar.getByTestId("young-calendar-grid");
+      await expect(grid.getByRole("link")).toHaveCount(30);
+      await expect(grid.locator('[aria-current="date"]')).toHaveText("25");
+      await grid
+        .getByRole("link", { name: "September 1", exact: true })
         .click();
-      await expect(page.locator("#young-agenda-2035-09-01")).toBeVisible();
-      await expect(page.locator("#young-agenda-2035-08-31")).toHaveCount(0);
-      await expect(page.locator("#young-agenda-2035-10-01")).toHaveCount(0);
+      await expect(calendar.locator("#young-agenda-2035-09-01")).toBeVisible();
+      await grid
+        .getByRole("link", { name: "September 25", exact: true })
+        .click();
+      await expect(calendar.locator("#young-agenda-2035-09-25")).toBeVisible();
       for (const [label, value, heading] of [
         ["Day", "day", "Tuesday, September 25, 2035"],
         ["Week", "week", /Sep 23\s*–\s*29, 2035/],

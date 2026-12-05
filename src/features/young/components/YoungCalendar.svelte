@@ -29,6 +29,8 @@ import type {
   YoungEventTimeBasis,
 } from "../server/young-event-service";
 
+import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
+
 const calendarControl = "h-11 min-w-11 px-0 md:h-9 md:min-w-9";
 
 export let anchorDate: string;
@@ -203,6 +205,9 @@ function crossesDate(event: YoungCalendarEvent) {
     />
   {/if}
 
+  {#if view === "month" && timeBasis === "activity"}
+    <YoungMonthAgenda {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
+  {:else}
   <div class="md:hidden" data-testid="young-calendar-agenda">
     <div aria-label={labels.agenda} class="grid gap-5" role="region">
       {@render agendaRows(agenda.current)}
@@ -238,4 +243,5 @@ function crossesDate(event: YoungCalendarEvent) {
       />
     {/if}
   </div>
+  {/if}
 </section>

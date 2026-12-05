@@ -185,47 +185,21 @@ for (const [family, path] of scenes)
                     }),
                   ).toBeDisabled();
                 } else {
-                  const calendar = page.getByTestId(
-                    width === 1280
-                      ? "young-calendar-grid"
-                      : "young-calendar-agenda",
-                  );
-                  const conflict = calendar.locator(
+                  const agenda = page.getByTestId("young-calendar-agenda");
+                  const conflict = agenda.locator(
                     'a[href="/catalog/young-events/demo-young-1"]',
                   );
-                  await expect(conflict).toHaveCount(1);
-                  if (width === 1280) {
-                    await expect(conflict).toHaveAttribute(
-                      "title",
-                      new RegExp(c.youngEvents.workspace.conflict),
-                    );
-                    await expect(calendar.getByRole("gridcell")).toHaveCount(
-                      35,
-                    );
-                    await expect(
-                      calendar
-                        .getByRole("gridcell")
-                        .first()
-                        .locator("a")
-                        .first(),
-                    ).toHaveAttribute(
-                      "href",
-                      `${base}/calendar?view=day&date=2026-08-30`,
-                    );
-                    await expect(
-                      calendar
-                        .getByRole("gridcell")
-                        .last()
-                        .locator("a")
-                        .first(),
-                    ).toHaveAttribute(
-                      "href",
-                      `${base}/calendar?view=day&date=2026-10-03`,
-                    );
-                  } else
-                    await expect(conflict).toContainText(
-                      c.youngEvents.workspace.conflict,
-                    );
+                  await expect(conflict).toContainText(
+                    c.youngEvents.workspace.conflict,
+                  );
+                  await expect(
+                    agenda.getByRole("heading", { name: "德", exact: true }),
+                  ).toBeVisible();
+                  const dates = page.getByTestId("young-calendar-grid");
+                  await expect(dates.getByRole("link")).toHaveCount(30);
+                  await expect(
+                    dates.locator('[aria-current="date"]'),
+                  ).toHaveText("24");
                   await expect(
                     page.getByTestId("young-calendar-conflict-status"),
                   ).toContainText(c.youngEvents.conflictScope);

@@ -1,6 +1,5 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
-import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 import YoungCalendar from "@/features/young/components/YoungCalendar.svelte";
 import {
   fetchPersonalCalendar,
@@ -182,11 +181,6 @@ const calendarLabels = $derived({
           </a>
         </p>
       {/if}
-    {#if filters.timeBasis === "activity" && view === "month"}
-      <YoungMonthAgenda {anchorDate} events={data} {locale} {conflictIds} conflictLabel={youngCopy.workspace.conflict}
-        today={referenceNow?.slice(0,10) ?? new Intl.DateTimeFormat("en-CA", {timeZone:"Asia/Shanghai", year:"numeric", month:"2-digit", day:"2-digit"}).format(new Date())}
-        hrefFor={(date) => calendarHref("month", date)} eventHref={(event) => youngDetailHref(event.youngId)} />
-    {:else}
     <YoungCalendar {referenceNow}
       {conflictIds}
       conflictLabel={youngCopy.workspace.conflict}
@@ -199,7 +193,6 @@ const calendarLabels = $derived({
       timeBasis={filters.timeBasis}
       {view}
     />
-    {/if}
     {#if filters.timeBasis === "activity"}
       <p class="text-right text-xs text-muted-foreground" aria-live="polite" data-testid="young-calendar-conflict-status">
         {#if conflictStatus === "loading"}{youngCopy.conflictLoading}
