@@ -1,6 +1,6 @@
 <script lang="ts">
-import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-import ChevronRight from "@lucide/svelte/icons/chevron-right";
+import ArrowLeft from "@lucide/svelte/icons/arrow-left";
+import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -181,11 +181,11 @@ function crossesDate(event: YoungCalendarEvent) {
   <div class="flex min-w-0 flex-wrap items-center justify-between gap-y-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
     <div class="flex shrink-0 items-center gap-1 sm:gap-2">
       <Button size="icon" class={calendarControl} aria-label={labels.previous} variant="outline" href={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}>
-        <ChevronLeft class="size-6" aria-hidden="true" />
+        <ArrowLeft class="size-6" aria-hidden="true" />
       </Button>
       <Button size="icon" class={calendarLabelControl} variant="outline" href={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))}>{labels.today}</Button>
       <Button size="icon" class={calendarControl} aria-label={labels.next} variant="outline" href={hrefFor(view, youngCalendarNextDate(view, anchorDate))}>
-        <ChevronRight class="size-6" aria-hidden="true" />
+        <ArrowRight class="size-6" aria-hidden="true" />
       </Button>
     </div>
     <h2 class="order-first basis-full min-w-0 break-words font-medium text-sm sm:order-none sm:text-center sm:text-base">{heading}</h2>
