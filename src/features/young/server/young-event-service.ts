@@ -106,7 +106,7 @@ export type YoungCalendarEvent = Pick<
   | "applyEndAt"
   | "location"
   | "sourceMissing"
->;
+> & { module?: string | null };
 
 export type YoungEventDetail = YoungEventSummary & {
   /** Sanitized upstream HTML with inline images pointed at our own proxy. */
