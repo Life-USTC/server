@@ -351,10 +351,12 @@ test.describe("仪表盘", () => {
         await page.setViewportSize({ height: 844, width: 390 });
         await gotoAndWaitForReady(page, "/");
 
-        const focus = page.getByTestId("workspace-overview-focus");
-        const links = page.getByTestId("workspace-overview-links");
+        const focus = page.locator("[data-home-panel=schedule]");
+        const links = page.locator("[data-home-panel=shortcuts]");
         await expect(focus).toBeVisible();
-        await expect(focus.getByText(/此刻与下一步|Now & next/i)).toBeVisible();
+        await expect(
+          focus.getByText(/今日安排|Today.s schedule/i),
+        ).toBeVisible();
         await expect(links).toBeVisible();
 
         const focusBox = await focus.boundingBox();
@@ -393,13 +395,11 @@ test.describe("仪表盘", () => {
         await expect(page.getByTestId("workspace-overview-week")).toHaveCount(
           0,
         );
-        await expect(
-          page.getByTestId("workspace-overview-urgency"),
-        ).toBeVisible();
+        await expect(page.locator("[data-home-panel=schedule]")).toBeVisible();
         await expect(
           page
-            .getByTestId("workspace-overview-urgency")
-            .getByRole("heading", { name: "需要关注" }),
+            .locator("[data-home-panel=schedule]")
+            .getByRole("heading", { name: "今日安排" }),
         ).toBeVisible();
       },
       { calendarMessages: [], calendarTokenCreated: false },

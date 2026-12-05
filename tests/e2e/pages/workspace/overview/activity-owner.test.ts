@@ -126,7 +126,7 @@ test("overview.activity-owner-transition", { tag: "@Overview/Web" }, async ({
               { name: "NEXT_LOCALE", value: "en-us", url: calendar.origin },
             ]);
           await page.goto(`/?overviewWeek=${monday}`);
-          const focus = page.getByTestId("workspace-overview-focus");
+          const focus = page.locator("[data-overview-sections]");
           if (pending) {
             await expect
               .poll(() => held, {
@@ -140,7 +140,7 @@ test("overview.activity-owner-transition", { tag: "@Overview/Web" }, async ({
               ).toBeVisible();
               await expect(focus).toHaveCount(0);
             } else {
-              await expect(focus.getByRole("status")).toContainText("Loading");
+              await expect(focus).toHaveAttribute("aria-busy", "true");
               await expect(focus).not.toContainText(
                 "Nothing is due or scheduled",
               );
@@ -376,8 +376,8 @@ for (const [locale, width] of [
             ]);
           await page.goto(`/?snapshotAt=${encodeURIComponent(snapshotAt)}`);
           await expect.poll(() => held).toBe(true);
-          const focus = page.getByTestId("workspace-overview-focus");
-          const title = focus.getByTestId("overview-focus-title");
+          const focus = page.locator("[data-overview-sections]");
+          const title = focus.getByText(focusTitle, { exact: true });
           await expect(title).toHaveText(focusTitle);
           const sections = page.locator("[data-overview-sections]");
           if (width >= 1000) {
@@ -391,9 +391,7 @@ for (const [locale, width] of [
             await rail.click();
             await expect(sidebar).toHaveCSS("width", "48px");
           }
-          await expect(focus.getByRole("status")).toContainText(
-            locale === "en-us" ? "Loading" : "加载",
-          );
+
           await expect(sections).toHaveAttribute("aria-busy", "true");
           await expect(title).toHaveText(focusTitle);
           await page.screenshot({
@@ -403,9 +401,9 @@ for (const [locale, width] of [
           release();
           await Promise.all(operations);
           await expect.poll(() => terminal).toBe("finished");
-          await expect(
-            page.getByTestId("workspace-overview-upcoming"),
-          ).toContainText(activityTitle);
+          await expect(page.locator("[data-agenda-view]")).toContainText(
+            activityTitle,
+          );
           await expect(title).toHaveText(focusTitle);
           await expect(sections).toHaveAttribute("aria-busy", "false");
           await expect(focus.getByRole("status")).toHaveCount(0);

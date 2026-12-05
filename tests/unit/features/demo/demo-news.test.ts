@@ -51,7 +51,9 @@ for (const locale of ["en-us", "zh-cn"] as const) {
       notices.forEach((notice, index) => {
         expect(notice.key).toBe(`demo-notice-${index + 1}`);
         expect(notice.href).toBe(`/news/demo-news-${index + 1}`);
-        const detail = required(getDemoNewsDetail(locale, `demo-news-${index + 1}`));
+        const detail = required(
+          getDemoNewsDetail(locale, `demo-news-${index + 1}`),
+        );
         expect(notice.meta).toBe(detail.source.name);
         expect(notice.title).toBe(detail.revision.title);
       });

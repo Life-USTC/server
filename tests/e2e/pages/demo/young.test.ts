@@ -644,8 +644,16 @@ for (const transition of [
                 await expect(page).toHaveURL(/\/workspace\/todos$/);
                 await gotoAndWaitForReady(page, base);
               }
-              if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
-                await page.getByTestId("demo-notice").locator("summary").click();
+              if (
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("details:not([open])")
+                  .count()
+              )
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("summary")
+                  .click();
               await expect(
                 page.getByTestId("demo-young-fictional"),
               ).toBeVisible();

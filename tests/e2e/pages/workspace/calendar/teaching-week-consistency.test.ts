@@ -28,152 +28,12 @@ const meetings: Meeting[] = [
 ];
 
 function academicUrl(fixture: CalendarFixture, date: string) {
-  const url = new URL(fixture.academicUrl("week"), fixture.origin);
+  const url = new URL(fixture.academicUrl("day"), fixture.origin);
   url.searchParams.set("calendarDay", date);
   url.searchParams.set("calendarWeek", date);
   url.searchParams.set("calendarMonth", date.slice(0, 7));
   // Preserve the fixture's semester and fixed snapshotAt verbatim.
   return `${url.pathname}${url.search}`;
-}
-
-function labels(locale: Locale) {
-  return locale === "en-us"
-    ? { day: "Day", week: "Week", month: "Month", semester: "Semester" }
-    : { day: "日", week: "周", month: "月", semester: "学期" };
-}
-
-function rowForDate(grid: Locator, page: Page, date: string) {
-  return grid.getByRole("row").filter({
-    has: page.getByRole("gridcell").filter({
-      has: page.getByText(date.slice(5), { exact: true }),
-    }),
-  });
-}
-
-// These explicit fixture bounds are independent of the product range helpers.
-function expectedDates(view: "week" | "month" | "semester", date: string) {
-  const weekStarts: Record<string, string> = {
-    "2026-04-08": "2026-04-05",
-    "2026-04-29": "2026-04-26",
-    "2026-05-01": "2026-04-26",
-    "2026-05-12": "2026-05-10",
-    "2026-05-19": "2026-05-17",
-    "2026-05-20": "2026-05-17",
-    "2026-06-02": "2026-05-31",
-  };
-  const months: Record<string, { start: string; count: number }> = {
-    "2026-04": { start: "2026-03-29", count: 42 },
-    "2026-05": { start: "2026-04-26", count: 42 },
-    "2026-06": { start: "2026-05-31", count: 42 },
-  };
-  const range =
-    view === "semester"
-      ? { start: "2026-04-05", count: 161 }
-      : view === "month"
-        ? months[date.slice(0, 7)]
-        : { start: weekStarts[date], count: 7 };
-  if (!range?.start)
-    throw new Error("Missing explicit calendar fixture bounds");
-  return Array.from({ length: range.count }, (_, index) =>
-    new Date(Date.parse(`${range.start}T00:00:00Z`) + index * 86_400_000)
-      .toISOString()
-      .slice(0, 10),
-  );
-}
-
-async function expectDateRange(
-  page: Page,
-  view: "week" | "month" | "semester",
-  date: string,
-  width: number,
-) {
-  const expected = expectedDates(view, date);
-  if (width === 1280) {
-    const grid = page.getByTestId("workspace-calendar-grid");
-    await expect(grid.getByRole("rowheader")).toHaveCount(expected.length / 7);
-    const cells = grid.getByRole("gridcell");
-    await expect(cells).toHaveCount(expected.length);
-    await expect
-      .poll(() =>
-        cells.evaluateAll((elements) =>
-          elements.map((cell) => cell.firstElementChild?.textContent?.trim()),
-        ),
-      )
-      .toEqual(expected.map((key) => key.slice(5)));
-  } else {
-    // CalendarTab builds every agenda date, including dates without events.
-    const days = page
-      .getByTestId("calendar-agenda")
-      .filter({ visible: true })
-      .locator("section");
-    await expect(days).toHaveCount(expected.length);
-    await expect
-      .poll(() =>
-        days.evaluateAll((elements) =>
-          elements.map((day) => day.getAttribute("aria-labelledby")),
-        ),
-      )
-      .toEqual(expected.map((key) => `agenda-${key}`));
-  }
-}
-
-async function selectPeriod(
-  page: Page,
-  locale: Locale,
-  view: "week" | "month" | "semester",
-  date: string,
-) {
-  if (view === "semester") return;
-  const period = page
-    .getByTestId("workspace-calendar-mobile-toolbar")
-    .locator('p[aria-live="polite"]');
-  // Switching view deliberately returns to the fixture's reference date.
-  // Move the real period controls afterwards; do not change that product rule.
-  const shape = view === "month" ? /^\d{4}-\d{2}$/ : /\d{4}-\d{2}-\d{2}/;
-  await expect(period).toHaveText(shape);
-  // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
-  const value = (await period.innerText()).match(/\d{4}-\d{2}(?:-\d{2})?/);
-  if (!value)
-    throw new Error("Calendar period heading must identify its dates");
-  const current = value[0];
-  const target =
-    view === "month" ? date.slice(0, 7) : expectedDates("week", date)[0];
-  if (!target) throw new Error("Calendar fixture needs a target period");
-  const monthNumber = (key: string) =>
-    Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7));
-  const delta =
-    view === "month"
-      ? monthNumber(target) - monthNumber(current)
-      : (Date.parse(`${target}T00:00:00Z`) -
-          Date.parse(`${current}T00:00:00Z`)) /
-        604_800_000;
-  expect(Number.isInteger(delta)).toBe(true);
-  const previous =
-    locale === "en-us"
-      ? view === "month"
-        ? "Previous month"
-        : "Previous week"
-      : view === "month"
-        ? "上个月"
-        : "上一周";
-  const next =
-    locale === "en-us"
-      ? view === "month"
-        ? "Next month"
-        : "Next week"
-      : view === "month"
-        ? "下个月"
-        : "下一周";
-  for (let index = 0; index < Math.abs(delta); index++) {
-    // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
-    const before = await period.innerText();
-    await page
-      .getByRole("button", { name: delta > 0 ? next : previous, exact: true })
-      .click();
-    await expect(period).not.toHaveText(before);
-  }
-  if (view === "month") await expect(period).toHaveText(target);
-  else await expect(period).toContainText(target);
 }
 
 async function expectUnclipped(locator: Locator) {
@@ -432,146 +292,18 @@ for (const locale of ["en-us", "zh-cn"] as const) {
             locale === "en-us" ? fixture.course.nameEn : fixture.course.nameCn;
           if (!title)
             throw new Error("Calendar fixture needs both course titles");
-          const names = labels(locale);
-          for (const [index, meeting] of checkedMeetings.entries()) {
-            // Keep the cross-date journey in one document using the real period controls.
-            if (index === 0)
-              await gotoAndWaitForReady(
-                page,
-                academicUrl(fixture, meeting.date),
-              );
-            for (const name of Object.values(names)) {
-              await expect(
-                page.getByRole("radio", { name, exact: true }),
-              ).toHaveCount(1);
-            }
-            for (const view of ["week", "month", "semester"] as const) {
-              await page
-                .getByRole("radio", { name: names[view], exact: true })
-                .click();
-              if (view === "semester") {
-                await expect(page).toHaveURL(
-                  (url) =>
-                    url.pathname === "/workspace/calendar" &&
-                    url.searchParams.get("calendarSemester") ===
-                      String(fixture.section.semesterId) &&
-                    !url.searchParams.has("calendarView"),
-                );
-              } else {
-                await expect(page).toHaveURL(
-                  new RegExp(`calendarView=${view}`),
-                );
-              }
-              await expect(
-                page.getByRole("radio", { name: names[view], exact: true }),
-              ).toBeChecked();
-              await selectPeriod(page, locale, view, meeting.date);
-              await expectDateRange(page, view, meeting.date, width);
-              if (width === 1280) {
-                // The date grid can render before its activity response inserts
-                // records. Join the actual current module before hovering.
-                const calendarModule = page
-                  .getByTestId("workspace-calendar-mobile-toolbar")
-                  .locator("xpath=ancestor::section[1]");
-                await expect(calendarModule.getByRole("status")).toHaveCount(0);
-                const grid = page.getByTestId("workspace-calendar-grid");
-                const row = rowForDate(grid, page, meeting.date);
-                await expect(row).toHaveCount(1);
-                await expect(row.getByRole("rowheader")).toHaveText(
-                  locale === "en-us"
-                    ? `Week #${meeting.week}`
-                    : `第 ${meeting.week} 周`,
-                );
-                const cell = row.getByRole("gridcell").filter({
-                  has: page.getByText(meeting.date.slice(5), { exact: true }),
-                });
-                const course = cell.locator(
-                  `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
-                );
-                await expect(course).toHaveCount(1);
-                await expect(course).toContainText(title);
-                await expect(course).toContainText("09:00");
-                await expect(course).toContainText("10:00");
-                await expect(course).toContainText(meeting.place);
-                await course.hover();
-                let contentId = "";
-                await expect
-                  .poll(async () => {
-                    const observation = await course.evaluate(
-                      (link, fields) => {
-                        const id = link.getAttribute("aria-describedby");
-                        const content = id ? document.getElementById(id) : null;
-                        const linked =
-                          content?.matches("[role=tooltip]") === true;
-                        const style = content
-                          ? getComputedStyle(content)
-                          : null;
-                        return {
-                          id,
-                          linked,
-                          visible: Boolean(
-                            content?.getClientRects().length &&
-                              style?.visibility === "visible" &&
-                              Number(style.opacity) > 0,
-                          ),
-                          complete: fields.every((field) =>
-                            content?.textContent?.includes(field),
-                          ),
-                        };
-                      },
-                      [title, "09:00", "10:00", meeting.place],
-                    );
-                    contentId = observation.id ?? "";
-                    return observation;
-                  })
-                  .toMatchObject({
-                    id: expect.stringMatching(/\S+/),
-                    linked: true,
-                    visible: true,
-                    complete: true,
-                  });
-                const tooltip = page.locator(
-                  `[role=tooltip][id="${contentId}"]`,
-                );
-                await expect(tooltip).toContainText(title);
-                await expect(tooltip).toContainText("09:00");
-                await expect(tooltip).toContainText("10:00");
-                await expect(tooltip).toContainText(meeting.place);
-                await expectUnclipped(tooltip);
-                await page.mouse.move(0, 0);
-              } else {
-                const agenda = page
-                  .getByTestId("calendar-agenda")
-                  .filter({ visible: true });
-                const day = agenda.locator(
-                  `section[aria-labelledby="agenda-${meeting.date}"]`,
-                );
-                await expect(day).toHaveCount(1);
-                await expect(
-                  day.locator(`#agenda-${meeting.date}`),
-                ).toBeVisible();
-                const course = day.locator(
-                  `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
-                );
-                await expect(course).toHaveCount(1);
-                await expect(
-                  course.locator('[data-slot="item-title"]'),
-                ).toHaveText(title);
-                const description = course.locator(
-                  '[data-slot="item-description"]',
-                );
-                await expect(description).toContainText("09:00");
-                await expect(description).toContainText("10:00");
-                await expect(description).toContainText(meeting.place);
-                await course.scrollIntoViewIfNeeded();
-                await expectUnclipped(
-                  course.locator('[data-slot="item-title"]'),
-                );
-                await expectUnclipped(description);
-                // Mobile has a date agenda, not a teaching-week rowheader.
-                await expect(agenda.getByRole("rowheader")).toHaveCount(0);
-              }
-            }
+          for (const meeting of checkedMeetings) {
+            await gotoAndWaitForReady(page, academicUrl(fixture, meeting.date));
+            const selected = page.locator(`[data-date="${meeting.date}"]`);
+            await expect(selected).toHaveAttribute("aria-pressed", "true");
+            const course = page.locator(
+              `#agenda-${meeting.date} a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
+            );
+            await expect(course).toHaveCount(1);
+            for (const field of [title, "09:00", "10:00", meeting.place])
+              await expect(course).toContainText(field);
+            await course.scrollIntoViewIfNeeded();
+            await expectUnclipped(course);
           }
         },
         { accountIndex: 0, calendarTokenCreated: true },
@@ -622,48 +354,14 @@ for (const locale of ["en-us", "zh-cn"] as const) {
               await fixture.createSignedSessionCookie(fixture.users[0].id),
               { name: "NEXT_LOCALE", value: locale, url: fixture.origin },
             ]);
-          const names = labels(locale);
-          const anchor = rows[0];
-          if (!anchor)
-            throw new Error("Generic calendar fixture needs a meeting");
-          await gotoAndWaitForReady(page, academicUrl(fixture, anchor.date));
-          for (const view of ["week", "month", "semester"] as const) {
-            await page
-              .getByRole("radio", { name: names[view], exact: true })
-              .click();
-            if (view === "semester") {
-              await expect(page).toHaveURL(
-                (url) =>
-                  url.pathname === "/workspace/calendar" &&
-                  url.searchParams.get("calendarSemester") ===
-                    String(fixture.section.semesterId) &&
-                  !url.searchParams.has("calendarView"),
-              );
-            } else {
-              await expect(page).toHaveURL(new RegExp(`calendarView=${view}`));
-            }
-            await selectPeriod(page, locale, view, anchor.date);
-            await expectDateRange(page, view, anchor.date, 1280);
-            const grid = page.getByTestId("workspace-calendar-grid");
-            for (const meeting of rows) {
-              const row = rowForDate(grid, page, meeting.date);
-              await expect(row).toHaveCount(1);
-              await expect(row.getByRole("rowheader")).toHaveText(
-                locale === "en-us" ? "Week" : "周次",
-              );
-              const course = row
-                .getByRole("gridcell")
-                .filter({
-                  has: page.getByText(meeting.date.slice(5), { exact: true }),
-                })
-                .locator(
-                  `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
-                );
-              await expect(course).toHaveCount(1);
-              await expect(course).toContainText("11:00");
-              await expect(course).toContainText("12:00");
-              await expect(course).toContainText("Generic teaching room");
-            }
+          for (const meeting of rows) {
+            await gotoAndWaitForReady(page, academicUrl(fixture, meeting.date));
+            const course = page.locator(
+              `#agenda-${meeting.date} a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
+            );
+            await expect(course).toHaveCount(1);
+            for (const field of ["11:00", "12:00", "Generic teaching room"])
+              await expect(course).toContainText(field);
           }
         },
         { accountIndex: 0, calendarTokenCreated: true },

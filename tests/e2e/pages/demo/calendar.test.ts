@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page, type Route } from "@playwright/test";
+import { expect, type Route } from "@playwright/test";
 import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
@@ -21,139 +21,6 @@ const test = workerTest.extend<{
   },
 });
 test.use({ workerBindings: { DEMO_ENABLED: "1", E2E_DEBUG_AUTH: "0" } });
-
-async function expectDemoCalendarRange(
-  page: Page,
-  view: "day" | "week" | "month" | "semester",
-  width: number,
-  english: boolean,
-) {
-  // Independent published fixture facts: Sunday weeks, fixed six-row month,
-  // and the complete autumn semester including its final padded week.
-  const { start, count, events, gridEvents } = {
-    day: { start: "2026-09-24", count: 1, events: 5, gridEvents: 5 },
-    week: { start: "2026-09-20", count: 7, events: 11, gridEvents: 11 },
-    month: { start: "2026-08-30", count: 42, events: 29, gridEvents: 28 },
-    semester: { start: "2026-08-30", count: 154, events: 31, gridEvents: 30 },
-  }[view];
-  const dates = Array.from({ length: count }, (_, index) =>
-    new Date(Date.parse(`${start}T00:00:00Z`) + index * 86_400_000)
-      .toISOString()
-      .slice(0, 10),
-  );
-  const agenda = view === "day" || width === 390;
-  const surface = agenda
-    ? page.getByTestId("calendar-agenda").filter({ visible: true })
-    : page.getByTestId("workspace-calendar-grid");
-  const days = agenda
-    ? surface.locator("section")
-    : surface.getByRole("gridcell");
-  await expect(days).toHaveCount(count);
-  await expect
-    .poll(() =>
-      days.evaluateAll(
-        (elements, isAgenda) =>
-          elements.map((element) =>
-            isAgenda
-              ? element.getAttribute("aria-labelledby")
-              : element.firstElementChild?.textContent?.trim(),
-          ),
-        agenda,
-      ),
-    )
-    .toEqual(dates.map((date) => (agenda ? `agenda-${date}` : date.slice(5))));
-  if (!agenda)
-    await expect(surface.getByRole("rowheader")).toHaveCount(count / 7);
-  await expect(surface.locator("a[href]")).toHaveCount(
-    agenda ? events : gridEvents,
-  );
-  // Young 9 spans October 2–3 and is rendered once on each day, while the
-  // calendar API and navigation count its single subscribed record only once.
-  const youngIds =
-    view === "day"
-      ? [1, 28, 29]
-      : view === "week"
-        ? [1, 28, 29, 30, 31]
-        : [
-            1, 9, 9, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38,
-            39, 40, 41, 42,
-          ];
-  const gridLimited = !agenda && (view === "month" || view === "semester");
-  const displayedYoungIds = gridLimited
-    ? youngIds.filter((id) => id !== 28)
-    : youngIds;
-  await expect
-    .poll(() =>
-      surface
-        .locator('a[href^="/catalog/young-events/"]')
-        .evaluateAll((elements) =>
-          elements.map((element) => element.getAttribute("href")).sort(),
-        ),
-    )
-    .toEqual(
-      displayedYoungIds
-        .map((id) => `/catalog/young-events/demo-young-${id}`)
-        .sort(),
-    );
-  const day = (date: string): Locator =>
-    agenda
-      ? surface.locator(`section[aria-labelledby="agenda-${date}"]`)
-      : days.filter({ has: page.getByText(date.slice(5), { exact: true }) });
-  for (const [id, title] of [
-    [910001, english ? "Linear Algebra" : "线性代数"],
-    [910002, english ? "College Physics" : "大学物理"],
-  ] as const) {
-    const course = day("2026-09-24").locator(
-      `a[href="/catalog/sections/${id}/schedule"]`,
-    );
-    await expect(course).toContainText(title);
-    await expect(course).toContainText("08:00");
-    await expect(course).toContainText("09:45");
-  }
-  if (view === "month" || view === "semester") {
-    if (gridLimited) {
-      // The existing four-chip desktop cap leaves later-starting Young 28 in this summary;
-      // Day view retains all three Young links.
-      await expect(
-        day("2026-09-24").getByText(english ? "1 more" : "还有 1 项", {
-          exact: true,
-        }),
-      ).toBeVisible();
-    }
-    for (const date of ["2026-10-02", "2026-10-03"]) {
-      const crossDay = day(date).locator(
-        'a[href="/catalog/young-events/demo-young-9"]',
-      );
-      await expect(crossDay).toHaveCount(1);
-      await expect(crossDay).toContainText(
-        english ? "Fictional activity 09" : "虚构活动 09",
-      );
-      await expect(crossDay).toContainText("08:30");
-      await expect(crossDay).toContainText("10:30");
-    }
-    const homework = day("2026-09-27").locator(
-      'a[href="/catalog/sections/910002/homework?homeworkId=demo-homework-physics"]',
-    );
-    await expect(homework).toContainText(
-      english ? "Mechanics further reading" : "力学拓展阅读",
-    );
-    await expect(homework).toContainText("18:00");
-  }
-  if (view === "semester") {
-    const exams = day("2027-01-08").locator('a[href="/workspace/exams"]');
-    await expect(exams).toHaveCount(2);
-    await expect(
-      exams.filter({ hasText: english ? "Linear Algebra" : "线性代数" }),
-    ).toHaveCount(1);
-    await expect(
-      exams.filter({ hasText: english ? "College Physics" : "大学物理" }),
-    ).toHaveCount(1);
-    for (const exam of await exams.all()) {
-      await expect(exam).toContainText("14:00");
-      await expect(exam).toContainText("16:00");
-    }
-  }
-}
 
 test("demo.calendar: exit and history cannot restore a held previous demo calendar response", {
   tag: "@Account/Web",
@@ -183,7 +50,7 @@ test("demo.calendar: exit and history cannot restore a held previous demo calend
         const response = await route.fetch();
         expect(response.status()).toBe(200);
         const body = await response.json();
-        expect(body.pagination.total).toBe(30);
+        expect(body.pagination.total).toBe(body.data.length);
         expect(
           body.data.some((item: { type: string }) => item.type === "schedule"),
         ).toBe(true);
@@ -335,55 +202,18 @@ for (const locale of ["zh-cn", "en-us"] as const) {
             await expect(page.getByTestId("demo-notice")).toContainText(
               english ? "Read only" : "只读",
             );
-            await expect(
-              page.getByRole("radio", {
-                name: english ? "Day" : "日",
+            const agenda = page.getByTestId("calendar-agenda");
+            await expect(agenda.locator("[data-date]")).toHaveCount(30);
+            await expect(agenda.locator("#agenda-2026-09-24 a")).toHaveCount(5);
+            await agenda.locator('[data-date="2026-09-27"]').click();
+            const reading = agenda.locator('a[href*="demo-homework-physics"]');
+            await expect(reading).toContainText("18:00");
+            await page
+              .getByRole("button", {
+                name: english ? "Today" : "今天",
                 exact: true,
-              }),
-            ).toBeVisible();
-            for (const [view, name] of [
-              ["day", english ? "Day" : "日"],
-              ["week", english ? "Week" : "周"],
-              ["month", english ? "Month" : "月"],
-              ["semester", english ? "Semester" : "学期"],
-            ] as const) {
-              await page.getByRole("radio", { name, exact: true }).click();
-              await waitForUiSettled(page);
-              await expect(
-                page.getByRole("radio", { name, exact: true }),
-              ).toBeChecked();
-              const calendarModule = page
-                .getByTestId("workspace-calendar-mobile-toolbar")
-                .locator("xpath=ancestor::section[1]");
-              await expect(calendarModule.getByRole("status")).toHaveCount(0);
-              await expectDemoCalendarRange(page, view, width, english);
-              if (name === (english ? "Day" : "日")) {
-                await expect(
-                  page.getByRole("textbox", {
-                    name: english ? "Date" : "日期",
-                    exact: true,
-                  }),
-                ).toHaveValue("2026-09-24");
-                const course = page
-                  .getByTestId("calendar-agenda")
-                  .locator('a[href="/catalog/sections/910001/schedule"]')
-                  .filter({ visible: true })
-                  .first();
-                await expect(course).toContainText(
-                  english ? "Linear Algebra" : "线性代数",
-                );
-                await expect(course).toContainText("08:00");
-                await expect(course).toContainText("09:45");
-                await course.scrollIntoViewIfNeeded();
-                await expect(course).toBeInViewport({ ratio: 1 });
-                await page.screenshot({
-                  path: testInfo.outputPath(
-                    `after-calendar-day-${locale}-${width}.png`,
-                  ),
-                  fullPage: false,
-                });
-              }
-            }
+              })
+              .click();
             await expect(
               page
                 .locator('a[href="/catalog/sections/910001/schedule"]:visible')
@@ -415,22 +245,16 @@ for (const locale of ["zh-cn", "en-us"] as const) {
             });
             await page
               .getByRole("button", {
-                name: english ? "Previous semester" : "上一学期",
+                name: english ? "Next month" : "下个月",
                 exact: true,
               })
               .click();
-            await waitForUiSettled(page);
-            await expect(page).toHaveURL(/calendarSemester=2602/);
-            await expect(
-              page
-                .locator('a[href="/catalog/sections/910003/schedule"]:visible')
-                .first(),
-            ).toBeVisible();
-            await expect(
-              page.locator(
-                'a[href="/catalog/sections/910001/schedule"]:visible',
-              ),
-            ).toHaveCount(0);
+            for (const date of ["2026-10-02", "2026-10-03"]) {
+              await agenda.locator(`[data-date="${date}"]`).click();
+              await expect(
+                agenda.locator('a[href="/catalog/young-events/demo-young-9"]'),
+              ).toHaveCount(1);
+            }
             await page
               .getByRole("button", {
                 name: english ? "Today" : "今天",

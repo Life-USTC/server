@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
@@ -17,7 +18,6 @@ import type { AppLocale } from "@/i18n/config";
 import { HOME_VIEWER_PATH } from "@/lib/navigation/internal-routes";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { browser } from "$app/env";
-import type { Snippet } from "svelte";
 import OverviewLinksGrid from "./OverviewLinksGrid.svelte";
 import OverviewTab from "./OverviewTab.svelte";
 import type { OverviewSignedData } from "./overview-tab-types";

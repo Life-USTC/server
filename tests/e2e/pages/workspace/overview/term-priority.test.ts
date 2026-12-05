@@ -77,12 +77,11 @@ test("overview.current-semester-priority", { tag: "@Overview/Web" }, async ({
                 `/?snapshotAt=${encodeURIComponent(time)}&overviewWeek=2026-04-27`,
               );
 
-              const focus = page.getByTestId("workspace-overview-focus");
+              const focus = page.locator("[data-overview-sections]");
               await expect(focus).toContainText(title);
-              await expect(focus.getByRole("link")).toHaveAttribute(
-                "href",
-                destination,
-              );
+              await expect(
+                focus.locator(`a[href="${destination}"]`),
+              ).toHaveAttribute("href", destination);
               if (!mixed) {
                 const context = page.getByTestId(
                   "workspace-overview-term-context",
@@ -119,7 +118,7 @@ test("overview.current-semester-priority", { tag: "@Overview/Web" }, async ({
       }
       await page.setViewportSize({ width: 1280, height: 1000 });
       await page.goto(fixture.academicUrl("week"));
-      const selectedCalendar = page.getByTestId("workspace-calendar-grid");
+      const selectedCalendar = page.getByTestId("calendar-agenda");
       await expect(selectedCalendar).toBeVisible();
       await expect(
         selectedCalendar.locator(

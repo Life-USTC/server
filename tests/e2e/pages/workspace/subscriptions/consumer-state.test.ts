@@ -116,9 +116,11 @@ for (const domain of ["Subscription", "Calendar", "Overview"] as const) {
           if (domain === "Overview") {
             await page.reload();
             await waitForUiSettled(page);
-            const focus = page.getByTestId("workspace-overview-focus");
+            const focus = page.locator(
+              `[data-agenda-view] a[href="/catalog/sections/${own.section.jwId}/schedule"]`,
+            );
             await expect(focus).toContainText(String(own.course.nameEn));
-            await focus.getByRole("link").click();
+            await focus.click();
             await expect(page).toHaveURL(
               new URL(
                 `/catalog/sections/${own.section.jwId}/schedule`,

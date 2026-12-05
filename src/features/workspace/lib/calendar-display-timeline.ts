@@ -6,7 +6,10 @@ import type {
   CalendarSessionEvent,
   CalendarTodoEvent,
 } from "@/features/workspace/lib/calendar-display-types";
-import { calendarExamRoomsLabel, type CalendarEventChipFields } from "./calendar-display-details";
+import {
+  type CalendarEventChipFields,
+  calendarExamRoomsLabel,
+} from "./calendar-display-details";
 
 type TimelineOptions<
   Session extends CalendarSessionEvent,

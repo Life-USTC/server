@@ -33,12 +33,8 @@ async function checkEvent(
   data: WorkspacePriorityFixture,
   locale: Locale,
   kind: Kind,
-  layout: "agenda" | "desktop-grid",
 ) {
-  const grid = layout === "desktop-grid";
-  const scope = page
-    .getByTestId(grid ? "workspace-calendar-grid" : "calendar-agenda")
-    .filter({ visible: true });
+  const scope = page.getByTestId("calendar-agenda").locator("section");
   // Activity results rebuild the calendar, including dates without activities.
   // Wait for that render before scrolling to and measuring an event's fields.
   await expect(scope).toBeVisible();
@@ -69,7 +65,7 @@ async function checkEvent(
   )
     .filter({ hasText: title })
     .first();
-  const identity = event.locator('[data-slot="item-title"]');
+  const identity = event.locator(".record-title");
   const primary: Record<string, PriorityField> = {
     "event.title": field(identity, title),
   };
@@ -87,47 +83,16 @@ async function checkEvent(
       event,
       kind === "homework" ? "12:30" : "11:45",
     );
-  if (!grid && kind !== "activity")
-    primary["event.type"] = field(
-      event.locator('[data-slot="item-description"]'),
-      {
-        class: locale === "en-us" ? "Courses" : "课程",
-        exam: locale === "en-us" ? "Exam" : "考试",
-        homework: locale === "en-us" ? "Homework" : "作业",
-        todo: locale === "en-us" ? "To-do" : "待办",
-      }[kind],
+  const secondary: Record<string, PriorityField> = {};
+  if (kind === "class")
+    secondary["event.location"] = text(event, local(data.room, locale));
+  if (kind === "exam")
+    secondary["event.location"] = text(
+      event,
+      `ExamRoom-${data.catalog.marker}`,
     );
-  let secondary: Record<string, PriorityField>;
-  if (kind === "class") {
-    let teachers = event;
-    if (grid) {
-      await event.hover();
-      teachers = page.getByRole("tooltip");
-      await expect(teachers).toBeVisible();
-      // The hover actually reveals the full location, not only the clipped room.
-      await expect(teachers).toContainText(local(data.building, locale));
-      await expect(teachers).toContainText(local(data.campus, locale));
-    }
-    secondary = {
-      "event.location": text(event, local(data.room, locale)),
-      "event.teachers": text(teachers, local(data.catalog.teachers[0], locale)),
-    };
-  } else if (kind === "activity")
-    secondary = { "event.location": text(event, data.activity.location ?? "") };
-  else if (kind === "exam")
-    secondary = {
-      "event.mode": text(event, data.exam.examMode ?? ""),
-      "event.location": text(event, `ExamRoom-${data.catalog.marker}`),
-    };
-  else if (kind === "homework")
-    secondary = {
-      "event.description": text(event, `Instructions ${data.catalog.marker}`),
-    };
-  else
-    secondary = {
-      "event.priority": text(event, locale === "en-us" ? "High" : "高"),
-      "event.content": text(event, data.todo.content ?? ""),
-    };
+  if (kind === "activity")
+    secondary["event.location"] = text(event, data.activity.location ?? "");
   const id =
     kind === "activity"
       ? `young-${data.activity.youngId}`
@@ -143,12 +108,8 @@ async function checkEvent(
   });
   if (kind === "class") {
     await assertInternalPriorityFieldAbsent(scope, { value: id });
-    const day = grid
-      ? event.locator('xpath=ancestor::*[@role="gridcell"][1]')
-      : event.locator("xpath=ancestor::section[1]");
-    const date = grid
-      ? day.locator("div").first().locator("div").first()
-      : day.getByRole("heading");
+    const day = scope;
+    const date = day.getByRole("heading");
     await assertPriorityView({
       scope: day,
       identity,
@@ -156,20 +117,16 @@ async function checkEvent(
         "section.course.namePrimary": field(identity, title),
         "schedule.date": field(
           date,
-          grid
-            ? data.today.slice(5)
-            : new RegExp(String(Number(data.today.slice(8)))),
+          new RegExp(String(Number(data.today.slice(8)))),
         ),
         "schedule.startTime": text(event, "08:00"),
         "schedule.endTime": text(event, "09:35"),
       },
       secondary: {
         "schedule.room.namePrimary": secondary["event.location"],
-        "schedule.teachers.namePrimary": secondary["event.teachers"],
       },
       tertiary: { "schedule.id": { value: String(data.schedule.id) } },
     });
-    if (grid) await page.keyboard.press("Escape");
   }
 }
 
@@ -180,31 +137,17 @@ export async function checkWorkspaceEventPriorityViews(
   locale: Locale,
   width: number,
 ) {
-  const activityLink = (layout: "agenda" | "desktop-grid") =>
-    page
-      .getByTestId(
-        layout === "agenda" ? "calendar-agenda" : "workspace-calendar-grid",
-      )
-      .filter({ visible: true })
-      .locator(`a[href="/catalog/young-events/${data.activity.youngId}"]`);
   await gotoAndWaitForReady(page, calendarUrl(data, "day", data.today));
-  await expect(activityLink("agenda")).toBeVisible();
+  await expect(
+    page.locator(
+      `section a[href="/catalog/young-events/${data.activity.youngId}"]`,
+    ),
+  ).toBeVisible();
+  const summaries = page.locator(`[data-date="${data.today}"] .summaries`);
+  if (width >= 1280) await expect(summaries).toBeVisible();
+  else await expect(summaries).toBeHidden();
   for (const kind of ["class", "homework", "todo", "activity"] as const)
-    await checkEvent(page, data, locale, kind, "agenda");
+    await checkEvent(page, data, locale, kind);
   await gotoAndWaitForReady(page, calendarUrl(data, "day", data.tomorrow));
-  await checkEvent(page, data, locale, "exam", "agenda");
-  for (const mode of ["week", "month", "semester"]) {
-    await gotoAndWaitForReady(page, calendarUrl(data, mode, data.today));
-    const grid = page.getByTestId("workspace-calendar-grid");
-    if (width < 768) await expect(grid).toBeHidden();
-    else await expect(grid).toBeVisible();
-    const layout = width < 768 ? "agenda" : "desktop-grid";
-    // The real activity read rebuilds the event collection; wait for its result
-    // before hovering a class so the initial async render cannot replace it.
-    await expect(activityLink(layout)).toBeVisible();
-    for (const kind of ["class", "homework", "todo", "activity"] as const)
-      await checkEvent(page, data, locale, kind, layout);
-    await gotoAndWaitForReady(page, calendarUrl(data, mode, data.tomorrow));
-    await checkEvent(page, data, locale, "exam", layout);
-  }
+  await checkEvent(page, data, locale, "exam");
 }

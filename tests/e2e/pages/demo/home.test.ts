@@ -140,9 +140,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
                 demoHomeMode?: HomeModeObservation;
               };
               const observer = new MutationObserver(() => {
-                if (
-                  !document.querySelector('[data-testid="demo-notice"]')
-                )
+                if (!document.querySelector('[data-testid="demo-notice"]'))
                   return;
                 const personal = document.querySelector(
                   '[data-testid="home-personal-overview"]',
@@ -166,9 +164,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
                 personal: document.querySelector(
                   '[data-testid="home-personal-overview"]',
                 ),
-                campus: document.querySelector(
-                  '[data-testid="home-weather"]',
-                ),
+                campus: document.querySelector('[data-testid="home-weather"]'),
                 leak: false,
                 observer,
               };
@@ -403,7 +399,9 @@ test("demo.home: held bootstrap preserves read-only Home without a sign-in invit
             expect(html?.status()).toBe(200);
             const htmlBody = await html.text();
             expect(htmlBody).not.toContain('data-testid="home-sign-in"');
-            expect(htmlBody).toContain("Library access during the autumn holidays");
+            expect(htmlBody).toContain(
+              "Library access during the autumn holidays",
+            );
             expect(htmlBody).toContain("Demo account · Read only");
             await captured.promise;
             await expect(page.getByTestId("demo-notice")).toBeVisible();
@@ -615,9 +613,14 @@ for (const locale of ["en-us", "zh-cn"] as const)
                     .getByTestId(`home-${module}`)
                     .locator('[data-slot="item"]');
                   const count = module === "activities" ? 2 : 3;
-                  await expect(rows.filter({ visible: true })).toHaveCount(count);
+                  await expect(rows.filter({ visible: true })).toHaveCount(
+                    count,
+                  );
                   for (const link of await rows.all())
-                    await expect(link).toHaveAttribute("href", /^https:\/\/[\w.]+\.ustc\.edu\.cn\//);
+                    await expect(link).toHaveAttribute(
+                      "href",
+                      /^https:\/\/[\w.]+\.ustc\.edu\.cn\//,
+                    );
                   for (const row of await rows.filter({ visible: true }).all())
                     await expectReadable(row);
                 }
@@ -644,18 +647,31 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   await expect(
                     page
                       .getByTestId(`home-${family}`)
-                      .locator(family === "bus" ? 'a[href^="https://weixine.ustc.edu.cn/"]' : 'a[href="/catalog/weather"]'),
+                      .locator(
+                        family === "bus"
+                          ? 'a[href^="https://weixine.ustc.edu.cn/"]'
+                          : 'a[href="/catalog/weather"]',
+                      ),
                   ).toHaveCount(1);
-                await expect(page.locator("main [data-feature-directory]")).toHaveCount(0);
-                if (width === 390) await page.locator("[data-topbar-menu]").click();
-                const navigation = page.locator("nav[data-shell-navigation]:visible");
+                await expect(
+                  page.locator("main [data-feature-directory]"),
+                ).toHaveCount(0);
+                if (width === 390)
+                  await page.locator("[data-topbar-menu]").click();
+                const navigation = page.locator(
+                  "nav[data-shell-navigation]:visible",
+                );
                 await expect(navigation).toHaveCount(1);
-                const counts = navigation.locator("[data-shell-count-value]:visible");
+                const counts = navigation.locator(
+                  "[data-shell-count-value]:visible",
+                );
                 await expect.poll(() => counts.count()).toBeGreaterThan(1);
                 const rightEdges = await counts.evaluateAll((badges) =>
                   badges.map((badge) => badge.getBoundingClientRect().right),
                 );
-                expect(Math.max(...rightEdges) - Math.min(...rightEdges)).toBeLessThan(1);
+                expect(
+                  Math.max(...rightEdges) - Math.min(...rightEdges),
+                ).toBeLessThan(1);
                 await navigation.locator('a[href="/catalog/sections"]').click();
                 await expect(page).toHaveURL(/\/catalog\/sections$/);
                 await waitForUiSettled(page);
@@ -664,9 +680,10 @@ for (const locale of ["en-us", "zh-cn"] as const)
                 await expect(
                   page.getByTestId("home-personal-overview"),
                 ).toHaveAttribute("aria-busy", "false");
-                await expect(
-                  page.getByTestId("home-weather"),
-                ).toHaveAttribute("aria-busy", "false");
+                await expect(page.getByTestId("home-weather")).toHaveAttribute(
+                  "aria-busy",
+                  "false",
+                );
                 await expectNoPageHorizontalOverflow(page);
                 await expectRenderedUiQuality(page);
                 await page.evaluate(() => document.fonts.ready);

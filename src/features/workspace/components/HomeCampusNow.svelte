@@ -1,11 +1,11 @@
 <script lang="ts">
-import { homeSources } from "@/features/demo/lib/demo-home-sources";
 import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
+import { homeSources } from "@/features/demo/lib/demo-home-sources";
 import type { DemoView } from "@/features/demo/lib/demo-types";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import type { HomeCampusNow } from "@/features/workspace/server/anonymous-home-sections";

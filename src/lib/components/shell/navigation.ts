@@ -1,12 +1,3 @@
-import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
-import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
-import UserRoundIcon from "@lucide/svelte/icons/user-round";
-import TicketIcon from "@lucide/svelte/icons/ticket";
-import FileTextIcon from "@lucide/svelte/icons/file-text";
-import RssIcon from "@lucide/svelte/icons/rss";
-import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
-import UserRoundXIcon from "@lucide/svelte/icons/user-round-x";
-import CalendarHeartIcon from "@lucide/svelte/icons/calendar-heart";
 import AppWindowIcon from "@lucide/svelte/icons/app-window";
 import BellIcon from "@lucide/svelte/icons/bell";
 import BookOpenIcon from "@lucide/svelte/icons/book-open";
@@ -15,28 +6,37 @@ import BotIcon from "@lucide/svelte/icons/bot";
 import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CableIcon from "@lucide/svelte/icons/cable";
 import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
+import CalendarHeartIcon from "@lucide/svelte/icons/calendar-heart";
+import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
 import CircleUserIcon from "@lucide/svelte/icons/circle-user";
 import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
+import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
+import FilePenLineIcon from "@lucide/svelte/icons/file-pen-line";
+import FileTextIcon from "@lucide/svelte/icons/file-text";
 import FilesIcon from "@lucide/svelte/icons/files";
 import GavelIcon from "@lucide/svelte/icons/gavel";
-import FilePenLineIcon from "@lucide/svelte/icons/file-pen-line";
 import LandmarkIcon from "@lucide/svelte/icons/landmark";
 import LibraryBigIcon from "@lucide/svelte/icons/library-big";
 import LinkIcon from "@lucide/svelte/icons/link";
 import ListTodoIcon from "@lucide/svelte/icons/list-todo";
 import MapIcon from "@lucide/svelte/icons/map";
 import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
+import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
+import NewspaperIcon from "@lucide/svelte/icons/newspaper";
 import PartyPopperIcon from "@lucide/svelte/icons/party-popper";
 import PresentationIcon from "@lucide/svelte/icons/presentation";
-import NewspaperIcon from "@lucide/svelte/icons/newspaper";
+import RssIcon from "@lucide/svelte/icons/rss";
 import SettingsIcon from "@lucide/svelte/icons/settings";
 import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
 import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
 import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import SunriseIcon from "@lucide/svelte/icons/sunrise";
 import TerminalIcon from "@lucide/svelte/icons/terminal";
+import TicketIcon from "@lucide/svelte/icons/ticket";
 import UserCogIcon from "@lucide/svelte/icons/user-cog";
+import UserRoundIcon from "@lucide/svelte/icons/user-round";
+import UserRoundXIcon from "@lucide/svelte/icons/user-round-x";
 import UsersIcon from "@lucide/svelte/icons/users";
 import WrenchIcon from "@lucide/svelte/icons/wrench";
 import type { Component } from "svelte";
@@ -439,7 +439,12 @@ function sidebarItems(
       ] as const)
         items.push({
           href: `/admin/moderation?tab=${queue}`,
-          icon: { comments: MessagesSquareIcon, descriptions: FileTextIcon, homeworks: ClipboardCheckIcon, suspensions: UserRoundXIcon }[queue],
+          icon: {
+            comments: MessagesSquareIcon,
+            descriptions: FileTextIcon,
+            homeworks: ClipboardCheckIcon,
+            suspensions: UserRoundXIcon,
+          }[queue],
           label: copy.nav.admin.queues[queue],
         });
       break;

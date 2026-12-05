@@ -211,8 +211,16 @@ for (const [locale, width] of [
                   exact: true,
                 }),
               ).toBeDisabled();
-              if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
-                await page.getByTestId("demo-notice").locator("summary").click();
+              if (
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("details:not([open])")
+                  .count()
+              )
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("summary")
+                  .click();
               await expectTextFits(page.getByTestId("demo-links-fictional"));
               const jw = pin(page, "jw").locator("xpath=ancestor::tr[1]");
               if (width === 1280) await expect(jw).toContainText("Visits: 12");
@@ -509,7 +517,12 @@ test("demo links: same-document identity switch retires real private preferences
             );
             await expect(current).toHaveCount(1);
             await current.click();
-            if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
+            if (
+              await page
+                .getByTestId("demo-notice")
+                .locator("details:not([open])")
+                .count()
+            )
               await page.getByTestId("demo-notice").locator("summary").click();
             await expect(
               page.getByTestId("demo-links-fictional"),

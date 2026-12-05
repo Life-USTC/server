@@ -206,11 +206,16 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           weather.hourly.slice(0, 3).map((hour) => `${hour.temperature}°C`),
         );
       }
-      expect(home.bus.departures.map((trip) => trip.departureTime)).toEqual(
-        ["09:35", "12:50", "14:30", "16:00", "18:30"],
-      );
+      expect(home.bus.departures.map((trip) => trip.departureTime)).toEqual([
+        "09:35",
+        "12:50",
+        "14:30",
+        "16:00",
+        "18:30",
+      ]);
       expect(home.bus.departures[0]).toMatchObject({
-        destination: locale === "en-us" ? "East Campus via West Campus" : "东区（经西区）",
+        destination:
+          locale === "en-us" ? "East Campus via West Campus" : "东区（经西区）",
         relativeLabel: locale === "en-us" ? "In 35 min" : "35 分钟后",
       });
     });

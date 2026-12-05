@@ -303,8 +303,16 @@ for (const { family, locale, width } of scenes) {
                   page.locator('iframe, img[src^="http"], image'),
                 ).toHaveCount(0);
               }
-              if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
-                await page.getByTestId("demo-notice").locator("summary").click();
+              if (
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("details:not([open])")
+                  .count()
+              )
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("summary")
+                  .click();
               await expectTextFits(page.getByTestId("demo-campus-fictional"));
               await expectNoPageHorizontalOverflow(page);
               await expectRenderedUiQuality(page);
@@ -455,7 +463,12 @@ test("demo campus: same-page mode change discards held ordinary bus preferences"
             );
             await expect(link).toHaveCount(1);
             await link.click();
-            if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
+            if (
+              await page
+                .getByTestId("demo-notice")
+                .locator("details:not([open])")
+                .count()
+            )
               await page.getByTestId("demo-notice").locator("summary").click();
             await expect(
               page.getByTestId("demo-campus-fictional"),

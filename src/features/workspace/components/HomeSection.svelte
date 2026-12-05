@@ -1,8 +1,8 @@
 <script lang="ts">
-import * as Card from "#lib/components/ui/card/index.js";
 import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 import type { Component, Snippet } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
+import * as Card from "#lib/components/ui/card/index.js";
 import { isDemoNavigationDestination } from "@/features/demo/lib/demo-navigation";
 
 let {

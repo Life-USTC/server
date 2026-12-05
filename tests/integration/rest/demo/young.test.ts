@@ -252,7 +252,12 @@ for (const locale of ["en-us", "zh-cn"] as const) {
               ).range,
             ).toEqual({ start, end });
           const home = await (await read("/_internal/home/activities")).json();
-          expect(home.activities.map((item: { dateLabel: string }) => item.dateLabel)).toEqual(["2026-09-24", "2026-09-27"]);
+          expect(home).toMatchObject({
+            activities: [
+              { dateLabel: "2026-09-24" },
+              { dateLabel: "2026-09-27" },
+            ],
+          });
           const all = [];
           for (const page of [1, 2, 3]) {
             const body = paginatedYoungEventResponseSchema.parse(

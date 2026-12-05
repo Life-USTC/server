@@ -243,8 +243,16 @@ for (const { family, path, locale, width } of scenes) {
               await expect(
                 page.getByRole("heading", { level: 1 }),
               ).toBeVisible();
-              if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
-                await page.getByTestId("demo-notice").locator("summary").click();
+              if (
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("details:not([open])")
+                  .count()
+              )
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("summary")
+                  .click();
               await expect(
                 page.getByTestId("demo-news-fictional"),
               ).toBeVisible();
@@ -431,7 +439,12 @@ test("demo news: same-page mode change retires a real held next page", {
             );
             await expect(current).toHaveCount(1);
             await current.click();
-            if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
+            if (
+              await page
+                .getByTestId("demo-notice")
+                .locator("details:not([open])")
+                .count()
+            )
               await page.getByTestId("demo-notice").locator("summary").click();
             await expect(page.getByTestId("demo-news-fictional")).toBeVisible();
             await expect(rows(page).first()).toHaveText(

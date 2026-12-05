@@ -14,7 +14,10 @@ const eventTones = {
   homework_due: "warning",
   todo_due: "success",
   young_event: "success",
-} as const satisfies Record<PersonalCalendarItem["type"], WorkspaceTimelineItem["tone"]>;
+} as const satisfies Record<
+  PersonalCalendarItem["type"],
+  WorkspaceTimelineItem["tone"]
+>;
 
 export class PersonalCalendarRequestError extends Error {
   constructor(readonly status: number) {

@@ -360,8 +360,8 @@ for (const method of ["Web", "MCP"] as const) {
         for (const width of [1280, 390]) {
           await page.setViewportSize({ width, height: 1000 });
           await page.goto("/?snapshotAt=2026-04-29T09%3A30%3A00%2B08%3A00");
-          const focus = page.getByTestId("workspace-overview-focus");
-          await expect(focus.getByRole("link")).toBeVisible();
+          const focus = page.locator("[data-overview-sections]");
+          await expect(focus.getByRole("link").first()).toBeVisible();
           await expect(focus).not.toContainText(
             /createdAt|updatedAt|Created at|Updated at|创建时间|更新时间/,
           );

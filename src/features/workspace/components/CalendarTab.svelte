@@ -2,13 +2,20 @@
 import { onDestroy } from "svelte";
 import MonthCalendar from "#lib/components/calendar/MonthCalendar.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import { monthWeeks, addMonths } from "@/features/workspace/lib/calendar-date-keys";
-import { formatCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
+import {
+  addMonths,
+  monthWeeks,
+} from "@/features/workspace/lib/calendar-date-keys";
 import { workspaceCalendarOwner } from "@/features/workspace/lib/workspace-calendar-owner";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
-import { fetchPersonalCalendar, personalItemsForDay, type PersonalCalendarItem } from "@/features/young/lib/personal-calendar-client";
+import {
+  fetchPersonalCalendar,
+  type PersonalCalendarItem,
+  personalItemsForDay,
+} from "@/features/young/lib/personal-calendar-client";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { formatCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
 import { browser } from "$app/env";
 import CalendarTabToolbar from "./CalendarTabToolbar.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
@@ -25,11 +32,18 @@ export let calendarWeekStart: WorkspaceCalendarTabProps["calendarWeekStart"];
 export let calendarData: WorkspaceCalendarTabProps["calendarData"];
 export let calendarEventsForDay: WorkspaceCalendarTabProps["calendarEventsForDay"];
 export let calendarTimelineItemsForDay: WorkspaceCalendarTabProps["calendarTimelineItemsForDay"];
-$: today = calendarData?.todayDate || toCampusDateKey(new Date()) || calendarDay;
-$: selected = calendarView === "week" ? calendarWeekStart :
-  calendarView === "month" && !calendarDay.startsWith(calendarMonth) ? calendarMonth + "-01" : calendarDay || today;
+$: today =
+  calendarData?.todayDate || toCampusDateKey(new Date()) || calendarDay;
+$: selected =
+  calendarView === "week"
+    ? calendarWeekStart
+    : calendarView === "month" && !calendarDay.startsWith(calendarMonth)
+      ? calendarMonth + "-01"
+      : calendarDay || today;
 $: month = selected.slice(0, 7);
-$: rangeKeys = monthWeeks(month).filter(week => week.some(day => day.startsWith(month))).flat();
+$: rangeKeys = monthWeeks(month)
+  .filter((week) => week.some((day) => day.startsWith(month)))
+  .flat();
 $: academic = hasWorkspaceSubscriptions(signedData);
 const shellViewer = getShellViewer();
 let youngItems: PersonalCalendarItem[] = [];
@@ -45,8 +59,7 @@ $: activityCopy = getWorkspacePageCopy(
   signedData.locale === "en-us" ? "en-us" : "zh-cn",
 );
 $: requestKey =
-  signedData.navStats.user.id === ownerId &&
-  rangeKeys.length
+  signedData.navStats.user.id === ownerId && rangeKeys.length
     ? `${calendarOwner.epoch}:${signedData.locale}:${rangeKeys[0]}:${rangeKeys[rangeKeys.length - 1]}`
     : "";
 $: if (browser && requestKey !== requestedRange) {
@@ -99,15 +112,25 @@ async function loadYoung(
 onDestroy(() => youngController?.abort());
 
 $: termDays = new Set(academic ? calendarData?.semesterWeeks.flat() : []);
-$: activities = visibleYoungItems.filter(item => item.type === "young_event");
-$: days = rangeKeys.map(key => ({
+$: activities = visibleYoungItems.filter((item) => item.type === "young_event");
+$: days = rangeKeys.map((key) => ({
   key,
-  dateLabel: formatCampusDate(key, key, signedData.locale, { month: "short", day: "numeric" }),
-  weekdayLabel: formatCampusDate(key, key, signedData.locale, { weekday: "long" }),
+  dateLabel: formatCampusDate(key, key, signedData.locale, {
+    month: "short",
+    day: "numeric",
+  }),
+  weekdayLabel: formatCampusDate(key, key, signedData.locale, {
+    weekday: "long",
+  }),
   isToday: key === today,
   events: [
-    ...(termDays.has(key) && calendarData ? calendarTimelineItemsForDay(calendarEventsForDay(calendarData, key)) : []),
-    ...personalItemsForDay(termDays.has(key) ? activities : visibleYoungItems, key)
+    ...(termDays.has(key) && calendarData
+      ? calendarTimelineItemsForDay(calendarEventsForDay(calendarData, key))
+      : []),
+    ...personalItemsForDay(
+      termDays.has(key) ? activities : visibleYoungItems,
+      key,
+    ),
   ].sort((a, b) => a.sort - b.sort),
 }));
 </script>

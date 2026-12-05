@@ -1,24 +1,24 @@
 <script lang="ts">
+import ArrowDown from "@lucide/svelte/icons/arrow-down";
+import ArrowUp from "@lucide/svelte/icons/arrow-up";
+import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
+import LinkIcon from "@lucide/svelte/icons/link";
 import NewspaperIcon from "@lucide/svelte/icons/newspaper";
 import SearchIcon from "@lucide/svelte/icons/search";
 import SparklesIcon from "@lucide/svelte/icons/sparkles";
+import type { Snippet } from "svelte";
+import { onMount } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
-import { onMount } from "svelte";
-import ArrowUp from "@lucide/svelte/icons/arrow-up";
-import ArrowDown from "@lucide/svelte/icons/arrow-down";
-import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
-import LinkIcon from "@lucide/svelte/icons/link";
-import type { Snippet } from "svelte";
 import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
 import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
 import { isDemoNavigationDestination } from "@/features/demo/lib/demo-navigation";
 import type { DemoView } from "@/features/demo/lib/demo-types";
-import { homeMasonry } from "@/features/workspace/lib/home-masonry";
 import HomeCampusNow from "@/features/workspace/components/HomeCampusNow.svelte";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
+import { homeMasonry } from "@/features/workspace/lib/home-masonry";
 import type { loadHomePage } from "@/features/workspace/server/anonymous-home-page-load";
 import type {
   AnonymousHomeInformation,
@@ -142,14 +142,24 @@ const presets: Preset[] = ["day", "campus", "links"];
 type Panel = (typeof layouts.day)[number];
 type Tile = { id: Panel; full: boolean };
 function presetTiles(key: Preset): Tile[] {
-  return layouts[key].map((id) => ({ id, full: key === "day" && id === "schedule" }));
+  return layouts[key].map((id) => ({
+    id,
+    full: key === "day" && id === "schedule",
+  }));
 }
 const preferenceKey = "life-ustc-home-layout";
 let tiles = $state<Tile[]>(presetTiles("day"));
 let editing = $state(false);
 let useColumns = $state(true);
 const dailyColumns = $derived(hasPersonalOverview && useColumns);
-const panelNames = $derived({ schedule: pub.layout.schedule, shortcuts: pub.layout.shortcuts, weather: data.homeCopy.weather.title, bus: pub.cards.bus.title, news: info.notices.title, activities: info.activities.title });
+const panelNames = $derived({
+  schedule: pub.layout.schedule,
+  shortcuts: pub.layout.shortcuts,
+  weather: data.homeCopy.weather.title,
+  bus: pub.cards.bus.title,
+  news: info.notices.title,
+  activities: info.activities.title,
+});
 onMount(() => {
   try {
     const saved = localStorage.getItem(preferenceKey);
@@ -161,12 +171,25 @@ onMount(() => {
       return;
     }
     const parsed = JSON.parse(saved);
-    if (!Array.isArray(parsed) || parsed.some((tile) => !tile || typeof tile.full !== "boolean")) return;
+    if (
+      !Array.isArray(parsed) ||
+      parsed.some((tile) => !tile || typeof tile.full !== "boolean")
+    )
+      return;
     const migrated: Tile[] = parsed.flatMap((tile) =>
-      tile.id === "links" ? [{ ...tile, id: "weather" }, { ...tile, id: "bus" }] :
-      tile.id === "schedule" && parsed.some((item) => item.id === "links")
-        ? [tile, { ...tile, id: "shortcuts" }] : [tile]);
-    if (migrated.length === layouts.day.length && layouts.day.every((id) => migrated.some((tile) => tile.id === id))) {
+      tile.id === "links"
+        ? [
+            { ...tile, id: "weather" },
+            { ...tile, id: "bus" },
+          ]
+        : tile.id === "schedule" && parsed.some((item) => item.id === "links")
+          ? [tile, { ...tile, id: "shortcuts" }]
+          : [tile],
+    );
+    if (
+      migrated.length === layouts.day.length &&
+      layouts.day.every((id) => migrated.some((tile) => tile.id === id))
+    ) {
       useColumns = false;
       tiles = migrated;
     }

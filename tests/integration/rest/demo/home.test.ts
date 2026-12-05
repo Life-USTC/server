@@ -130,8 +130,11 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           const body = await response.json();
           expect(body[module]).toEqual(page.information[module]);
           expect(body[module]).toHaveLength(module === "notices" ? 3 : 2);
-          expect(body[module][0].dateLabel).toBe(module === "notices" ? "2026-09-14" : "2026-09-24");
-          for (const item of body[module]) expect(new URL(item.href).hostname).toMatch(/\.ustc\.edu\.cn$/);
+          expect(body[module][0].dateLabel).toBe(
+            module === "notices" ? "2026-09-14" : "2026-09-24",
+          );
+          for (const item of body[module])
+            expect(new URL(item.href).hostname).toMatch(/\.ustc\.edu\.cn$/);
         }
         const overview = await request.get(
           `/_internal/home/viewer?userId=${actor.id}`,

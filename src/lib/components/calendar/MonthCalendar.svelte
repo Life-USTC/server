@@ -1,17 +1,17 @@
 <script lang="ts">
-  import type { WorkspaceAgendaDay } from "@/features/workspace/lib/workspace-agenda";
-  import { calendarColor } from "./calendar-tone";
-  import DayTimeline from "./DayTimeline.svelte";
+import type { WorkspaceAgendaDay } from "@/features/workspace/lib/workspace-agenda";
+import { calendarColor } from "./calendar-tone";
+import DayTimeline from "./DayTimeline.svelte";
 
-  export let days: WorkspaceAgendaDay[];
-  export let month: string;
-  export let locale: string;
-  export let emptyLabel: string;
-  export let todayLabel: string;
-  export let picked: string;
-  export let pick: (date: string) => void;
-  $: selected = days.find(day => day.key === picked);
-  $: english = locale === "en-us";
+export let days: WorkspaceAgendaDay[];
+export let month: string;
+export let locale: string;
+export let emptyLabel: string;
+export let todayLabel: string;
+export let picked: string;
+export let pick: (date: string) => void;
+$: selected = days.find((day) => day.key === picked);
+$: english = locale === "en-us";
 </script>
 
 <div class="month-layout" data-testid="calendar-agenda">

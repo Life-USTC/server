@@ -1,7 +1,7 @@
 <script lang="ts">
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
-import HomeSection from "./HomeSection.svelte";
 import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
+import HomeSection from "./HomeSection.svelte";
 export let daily = false;
 export let readOnlyReason: string | undefined = undefined;
 
@@ -346,18 +346,7 @@ function overviewStack(
         />
       {/if}
 
-      {#if signedData.overview && !signedData.overview.hasCurrentTermSelection && hasWorkspaceSubscriptions(signedData)}
-        <OverviewTermSelectionCard
-          class={OVERVIEW_FULL_WIDTH_CLASS}
-          workspaceCopy={workspaceCopy}
-          workspaceTabHref={workspaceTabHref}
-          description={signedData.overview.currentTermName
-            ? workspaceCopy.termSelection.noCurrentTerm
-            : workspaceCopy.termSelection.noCurrentSemester}
-          historyCalendarSemesterId={signedData.overview.calendar.calendarSemesterPicker?.at(-1)?.id ?? null}
-          showHistoryActions={true}
-        />
-      {/if}
+
 
       {#if overviewLinkItems.length > 0}
       <OverviewLinksGrid
@@ -373,4 +362,16 @@ function overviewStack(
       {/if}
     </div>
     {/if}
+      {#if signedData.overview && !signedData.overview.hasCurrentTermSelection && hasWorkspaceSubscriptions(signedData)}
+        <OverviewTermSelectionCard
+          class={OVERVIEW_FULL_WIDTH_CLASS}
+          workspaceCopy={workspaceCopy}
+          workspaceTabHref={workspaceTabHref}
+          description={signedData.overview.currentTermName
+            ? workspaceCopy.termSelection.noCurrentTerm
+            : workspaceCopy.termSelection.noCurrentSemester}
+          historyCalendarSemesterId={signedData.overview.calendar.calendarSemesterPicker?.at(-1)?.id ?? null}
+          showHistoryActions={true}
+        />
+      {/if}
 {/if}

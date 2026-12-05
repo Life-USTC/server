@@ -5,7 +5,11 @@ import { Button } from "#lib/components/ui/button/index.js";
 import type { DemoView } from "@/features/demo/lib/demo-types";
 import { campusTimestampFormatter } from "@/lib/time/shanghai-format";
 
-let { demo, locale, children }: { demo: DemoView; locale: string; children?: Snippet } = $props();
+let {
+  demo,
+  locale,
+  children,
+}: { demo: DemoView; locale: string; children?: Snippet } = $props();
 let referenceTime = $derived(
   campusTimestampFormatter(locale).format(new Date(demo.referenceNow)),
 );

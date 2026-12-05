@@ -2,21 +2,11 @@ import { expect } from "@playwright/test";
 import { gotoAndWaitForReady } from "../../utils/page-ready";
 import { test } from "../../utils/personal-preferences-fixture";
 
-type Bounds = { x: number; y: number; width: number; height: number };
-/** The overview pairs its two lists from the shared `lg` breakpoint. */
-const DESKTOP_COLUMN_WIDTH = 1024;
-
 test("overview.card-order", { tag: "@Overview/Web" }, async ({
   page,
   isolatedWorker,
   preferenceFlow,
 }) => {
-  const items = [
-    "workspace-overview-focus",
-    "workspace-overview-urgency",
-    "workspace-overview-upcoming",
-    "workspace-overview-links",
-  ];
   const overviewUrl = "/?snapshotAt=2026-09-28T09%3A30%3A00%2B08%3A00";
   const actor = await preferenceFlow.prepare(async () => {
     const actor = await isolatedWorker.createActor();
@@ -117,7 +107,7 @@ test("overview.card-order", { tag: "@Overview/Web" }, async ({
     expect(session.status()).toBe(200);
     expect((await session.json()).user.id).toBe(actor.id);
     await gotoAndWaitForReady(page, overviewUrl);
-    await expect(page.getByTestId("workspace-overview-focus")).toBeVisible();
+    await expect(page.locator("[data-home-panel=schedule]")).toBeVisible();
     for (const locale of ["zh-cn", "en-us"]) {
       const response = await page.request.post("/api/account/preferences", {
         data: { locale },
@@ -126,129 +116,38 @@ test("overview.card-order", { tag: "@Overview/Web" }, async ({
       await gotoAndWaitForReady(page, overviewUrl);
       const courseName =
         locale === "zh-cn" ? "总览布局课程" : "Overview layout course";
-      await expect(page.getByTestId("workspace-overview-focus")).toContainText(
+      await expect(page.locator("[data-home-panel=schedule]")).toContainText(
         courseName,
       );
+      const schedule = page.locator("[data-home-panel=schedule]");
+      for (const title of ["Overview today task", "Overview assignment"])
+        await expect(schedule.getByText(title, { exact: true })).toBeVisible();
+      for (const title of ["Overview overdue task", "Overview future task"])
+        await expect(schedule.getByText(title, { exact: true })).toHaveCount(0);
+      const shortcuts = page.locator("[data-home-panel=shortcuts]");
       await expect(
-        page.getByTestId("workspace-overview-urgency"),
-      ).toContainText("Overview overdue task");
-      await expect(
-        page.getByTestId("workspace-overview-urgency"),
-      ).toContainText("Overview today task");
-      await expect(
-        page.getByTestId("workspace-overview-urgency"),
-      ).toContainText("Overview assignment");
-      await expect(
-        page.getByTestId("workspace-overview-upcoming"),
-      ).toContainText("Overview future task");
-      await expect(
-        page
-          .getByTestId("workspace-overview-links")
-          .locator('a[href="/api/catalog/links/resolve?slug=jw"]'),
-      ).toContainText(
-        locale === "zh-cn" ? "教务系统" : "Academic Affairs System",
-      );
+        shortcuts.locator('a[href="/api/catalog/links/resolve?slug=jw"]'),
+      ).toBeVisible();
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 1000 });
-        const observed = await page
-          .locator("[data-overview-sections] > *")
-          .evaluateAll((nodes) =>
-            nodes.map(
-              (node) =>
-                node.getAttribute("data-testid") ??
-                node
-                  .querySelector(":scope > [data-testid]")
-                  ?.getAttribute("data-testid") ??
-                null,
-            ),
-          );
-        expect(observed).toEqual(items);
+        const panels = page
+          .getByTestId("home-daily-columns")
+          .locator("[data-home-panel]");
+        await expect(panels).toHaveCount(6);
+        const boxes = await panels.evaluateAll((nodes) =>
+          nodes.map((el) => el.getBoundingClientRect().toJSON()),
+        );
+        expect(boxes[1].y).toBeGreaterThanOrEqual(boxes[0].bottom);
+        if (width >= 1024)
+          expect(boxes[3].x).toBeGreaterThanOrEqual(boxes[0].right);
+        else
+          for (let i = 1; i < boxes.length; i++)
+            expect(boxes[i].y).toBeGreaterThanOrEqual(boxes[i - 1].bottom);
         expect(
           await page.evaluate(
-            () => document.documentElement.scrollWidth <= window.innerWidth + 1,
+            () => document.documentElement.scrollWidth <= innerWidth,
           ),
         ).toBe(true);
-        for (const title of [
-          "Overview assignment",
-          "Overview overdue task",
-          "Overview today task",
-          "Overview future task",
-        ]) {
-          await expect(
-            page
-              .locator("[data-overview-sections] [data-slot='item-title']")
-              .filter({ hasText: title }),
-          ).toHaveCount(1);
-        }
-        await expect(
-          page
-            .getByTestId("workspace-overview-upcoming")
-            .locator('a[href="/catalog/sections/1"]'),
-        ).toHaveCount(0);
-        for (const tab of ["calendar", "homeworks", "todos", "exams"]) {
-          await expect(
-            page
-              .getByTestId("workspace-overview-upcoming")
-              .locator(`nav a[href="/workspace/${tab}"]`),
-          ).toBeVisible();
-        }
-        const bounds: Record<string, Bounds> = {};
-        for (const id of items) {
-          const section = page.getByTestId(id);
-          await expect(section).toBeVisible();
-          const box = await section.boundingBox();
-          if (!box) throw new Error(`Missing section bounds: ${id}`);
-          bounds[id] = box;
-        }
-        const frame = await page
-          .locator("[data-overview-sections]")
-          .boundingBox();
-        if (!frame) throw new Error("Missing overview frame bounds");
-        const focus = bounds["workspace-overview-focus"];
-        const urgency = bounds["workspace-overview-urgency"];
-        const upcoming = bounds["workspace-overview-upcoming"];
-        const links = bounds["workspace-overview-links"];
-        // Focus keeps the full content width above every list at both widths.
-        expect(focus.width).toBeGreaterThanOrEqual(frame.width - 1);
-        for (const band of [urgency, upcoming, links])
-          expect(band.y).toBeGreaterThanOrEqual(focus.y + focus.height);
-        if (width >= DESKTOP_COLUMN_WIDTH) {
-          // Desktop pairs the two lists in one row: urgency owns the left
-          // half, upcoming the right half, and neither may claim the width
-          // the other needs.
-          expect(Math.abs(urgency.y - upcoming.y)).toBeLessThanOrEqual(1);
-          expect(urgency.x).toBeLessThanOrEqual(frame.x + 1);
-          expect(urgency.x + urgency.width).toBeLessThanOrEqual(upcoming.x);
-          expect(upcoming.x + upcoming.width).toBeGreaterThanOrEqual(
-            frame.x + frame.width - 1,
-          );
-          for (const list of [urgency, upcoming])
-            expect(list.width).toBeLessThan(frame.width * 0.55);
-          // Shortcuts span the full width under both lists.
-          expect(links.width).toBeGreaterThanOrEqual(frame.width - 1);
-          expect(links.y).toBeGreaterThanOrEqual(
-            Math.max(urgency.y + urgency.height, upcoming.y + upcoming.height),
-          );
-          // The paired row is the point of the desktop layout: the first row
-          // of both lists is readable without scrolling.
-          for (const id of [
-            "workspace-overview-urgency",
-            "workspace-overview-upcoming",
-          ])
-            await expect(
-              page.getByTestId(id).locator("a[data-overview-item]").first(),
-            ).toBeInViewport();
-        } else {
-          // Mobile keeps one strictly stacked column.
-          let previousBottom = 0;
-          for (const id of items) {
-            const box = bounds[id];
-            expect(box.x).toBeLessThanOrEqual(frame.x + 1);
-            expect(box.width).toBeGreaterThanOrEqual(frame.width - 1);
-            expect(box.y).toBeGreaterThanOrEqual(previousBottom);
-            previousBottom = box.y + box.height;
-          }
-        }
       }
     }
   });
@@ -275,31 +174,15 @@ test("overview.omit-empty-bands", { tag: "@Overview/Web" }, async ({
           page,
           "/?snapshotAt=2026-09-28T09%3A30%3A00%2B08%3A00",
         );
-        const focus = page.getByTestId("workspace-overview-focus");
+        const focus = page.locator("[data-home-panel=schedule]");
         await expect(focus.getByRole("status")).toHaveCount(0);
-        await expect(focus.locator("p")).toHaveText(
-          locale === "en-us"
-            ? "Nothing is due or scheduled in the next 7 days."
-            : "未来 7 天没有待完成或已安排的事项。",
+        await expect(focus).toContainText(
+          locale === "en-us" ? "No items scheduled today" : "今天暂无安排",
         );
-        await expect(focus.getByRole("link")).toHaveCount(0);
-        expect((await focus.boundingBox())?.height).toBeLessThan(100);
-        for (const band of [
-          "urgency",
-          "upcoming",
-          "week",
-          "summaries",
-          "today-overdue",
-        ]) {
-          await expect(
-            page.getByTestId(`workspace-overview-${band}`),
-          ).toHaveCount(0);
-        }
-        const links = page.getByTestId("workspace-overview-links");
-        if (await links.count())
-          expect((await links.boundingBox())?.y).toBeGreaterThan(
-            (await focus.boundingBox())?.y ?? 0,
-          );
+        await expect(focus.locator("[data-agenda-view] li")).toHaveCount(0);
+        await expect(
+          focus.locator('a[href*="/workspace/calendar"]'),
+        ).toBeVisible();
         expect(
           await page.evaluate(
             () => document.documentElement.scrollWidth <= window.innerWidth + 1,

@@ -23,7 +23,10 @@ export function calendarHomeworkHref(
     : fallbackHref;
 }
 
-export function calendarExamRoomsLabel(exam: { rooms?: unknown }, includeCounts = true) {
+export function calendarExamRoomsLabel(
+  exam: { rooms?: unknown },
+  includeCounts = true,
+) {
   if (!Array.isArray(exam.rooms))
     return compactDetail(String(exam.rooms ?? ""));
   return compactDetail(

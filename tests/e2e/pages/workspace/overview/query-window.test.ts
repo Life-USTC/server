@@ -51,11 +51,11 @@ test("overview.legacy-preview-week", { tag: "@Overview/Web" }, async ({
             (session: { dateKey: string }) => session.dateKey,
           ),
         ).toEqual(overviewWeek ? ["2026-04-29", "2026-05-13"] : ["2026-04-29"]);
+        await expect(page.locator("[data-overview-sections]")).toContainText(
+          "Calendar teaching room",
+        );
         await expect(
-          page.getByTestId("workspace-overview-focus"),
-        ).toContainText("Calendar teaching room");
-        await expect(
-          page.getByTestId("workspace-overview-focus"),
+          page.locator("[data-overview-sections]"),
         ).not.toContainText("Later preview week room");
       }
     },

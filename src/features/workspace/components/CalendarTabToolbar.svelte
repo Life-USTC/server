@@ -1,9 +1,9 @@
 <script lang="ts">
 import ChevronLeft from "@lucide/svelte/icons/chevron-left";
 import ChevronRight from "@lucide/svelte/icons/chevron-right";
-import * as ButtonGroup from "#lib/components/ui/button-group/index.js";
 import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
+import * as ButtonGroup from "#lib/components/ui/button-group/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";

@@ -1,11 +1,20 @@
 <script lang="ts">
-  import { calendarColor } from "./calendar-tone";
-  import type { CalendarTone } from "./types";
-  import MapPin from "@lucide/svelte/icons/map-pin";
+import MapPin from "@lucide/svelte/icons/map-pin";
+import { calendarColor } from "./calendar-tone";
+import type { CalendarTone } from "./types";
 
-  export let items: { key: string; meta: string; title: string; href: string; place?: string; done?: boolean; tone?: CalendarTone }[];
-  export let locale: string;
-  export let emptyLabel: string;
+export let items: {
+  key: string;
+  meta: string;
+  title: string;
+  href: string;
+  place?: string;
+  done?: boolean;
+  tone?: CalendarTone;
+  badge?: string;
+}[];
+export let locale: string;
+export let emptyLabel: string;
 </script>
 
 {#if items.length}
@@ -13,7 +22,7 @@
     {#each items as item (item.key)}
       {@const [start, end] = item.meta.split(/\s*[–-]\s*/)}
       <li>
-        <a class="row" href={item.href} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
+        <a class="row" href={item.href} title={item.badge || undefined} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
           <span class="when tabular-nums" aria-label={item.meta || undefined}>
             <span>{start || (locale === "en-us" ? "Unscheduled" : "时间待定")}</span>
             {#if end}<span class="record-meta">{end}</span>{/if}

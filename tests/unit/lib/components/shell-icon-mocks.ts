@@ -11,9 +11,13 @@ vi.mock("@lucide/svelte/icons/calendar-clock", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/calendar-days", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/calendar-heart", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/calendar-range", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/chart-no-axes-column", () => ({ default: () => null }));
+vi.mock("@lucide/svelte/icons/chart-no-axes-column", () => ({
+  default: () => null,
+}));
 vi.mock("@lucide/svelte/icons/circle-user", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/clipboard-check", () => ({ default: () => null }));
+vi.mock("@lucide/svelte/icons/clipboard-check", () => ({
+  default: () => null,
+}));
 vi.mock("@lucide/svelte/icons/cloud-sun", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/contact-round", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/file-pen-line", () => ({ default: () => null }));
@@ -26,7 +30,9 @@ vi.mock("@lucide/svelte/icons/link", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/list-todo", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/map", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/map-pinned", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/messages-square", () => ({ default: () => null }));
+vi.mock("@lucide/svelte/icons/messages-square", () => ({
+  default: () => null,
+}));
 vi.mock("@lucide/svelte/icons/newspaper", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/party-popper", () => ({ default: () => null }));
 vi.mock("@lucide/svelte/icons/presentation", () => ({ default: () => null }));

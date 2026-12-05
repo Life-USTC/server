@@ -2,6 +2,7 @@
 export let title: string | undefined = undefined;
 export let readOnlyReason: string | undefined = undefined;
 
+import LinkIcon from "@lucide/svelte/icons/link";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
 import type {
@@ -9,9 +10,8 @@ import type {
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
-import LinksTabPinButton from "./LinksTabPinButton.svelte";
-import LinkIcon from "@lucide/svelte/icons/link";
 import HomeSection from "./HomeSection.svelte";
+import LinksTabPinButton from "./LinksTabPinButton.svelte";
 import OverviewSection from "./OverviewSection.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
 

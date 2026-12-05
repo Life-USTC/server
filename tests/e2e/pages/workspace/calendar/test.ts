@@ -60,12 +60,13 @@ test.describe("仪表盘日历", () => {
         // Weekday labels (Sun-Sat) — calendar.yml personal-calendar-view.display.fields
         await expect(
           page
-            .getByTestId("workspace-calendar-grid")
+            .getByTestId("calendar-agenda")
             .getByText(/Sun|Mon|Tue|Wed|Thu|Fri|Sat|日|一|二|三|四|五|六/)
             .first(),
         ).toBeVisible();
 
         // Section links from schedule events
+        await page.locator(`[data-date="${DEV_SEED_ANCHOR.date}"]`).click();
         const sectionLink = page
           .locator('a[href^="/catalog/sections/"]')
           .filter({ visible: true })
@@ -85,6 +86,7 @@ test.describe("仪表盘日历", () => {
       async () => {
         await gotoAndWaitForReady(page, calendarUrl);
 
+        await page.locator(`[data-date="${DEV_SEED_ANCHOR.date}"]`).click();
         const sectionLink = page
           .locator('a[href^="/catalog/sections/"]')
           .filter({ visible: true })
@@ -112,7 +114,7 @@ test.describe("仪表盘日历", () => {
 
         const examLink = page
           .getByTestId("calendar-agenda")
-          .locator(`section[aria-labelledby="agenda-${DEV_SEED_ANCHOR.date}"]`)
+          .locator(`section#agenda-${DEV_SEED_ANCHOR.date}`)
           .locator('a[href="/workspace/exams"]');
         await expect(examLink).toHaveCount(1);
         await expect(examLink).toContainText("13:00");
@@ -125,7 +127,7 @@ test.describe("仪表盘日历", () => {
     );
   });
 
-  test("学期导航控件可切换到其他学期", { tag: "@Calendar/Web" }, async ({
+  test("月历导航控件可切换到其他月份", { tag: "@Calendar/Web" }, async ({
     page,
     calendarUrl,
     homeworkRun,
@@ -136,10 +138,10 @@ test.describe("仪表盘日历", () => {
 
         // calendar.yml: Previous/next semester controls
         const previousSemester = page.getByRole("button", {
-          name: /上一学期|Previous semester/i,
+          name: /上个月|Previous month/i,
         });
         const nextSemester = page.getByRole("button", {
-          name: /下一学期|Next semester/i,
+          name: /下个月|Next month/i,
         });
         await expect(previousSemester).toBeVisible();
         await expect(nextSemester).toBeVisible();
@@ -151,7 +153,7 @@ test.describe("仪表盘日历", () => {
 
         const beforeUrl = page.url();
         await navigationButton.click();
-        await expect(page).toHaveURL(/calendarSemester=\d+/);
+        await expect(page).toHaveURL(/calendarDay=\d{4}-\d{2}-01/);
         await expect(page).not.toHaveURL(beforeUrl);
         await expect(page.locator("#main-content")).toBeVisible();
       },
@@ -159,7 +161,7 @@ test.describe("仪表盘日历", () => {
     );
   });
 
-  test("视图切换可在学期/月/周之间切换", { tag: "@Calendar/Web" }, async ({
+  test("所选日期在刷新后保留", { tag: "@Calendar/Web" }, async ({
     page,
     calendarUrl,
     homeworkRun,
@@ -168,25 +170,12 @@ test.describe("仪表盘日历", () => {
       async () => {
         await gotoAndWaitForReady(page, calendarUrl);
 
-        // calendar.yml: View tabs
-        const calendarTabs = page.getByRole("group", {
-          name: /日历|Calendar/i,
-        });
-        const monthTab = calendarTabs.getByRole("radio", {
-          name: /^月$|^Month$/i,
-        });
-        await monthTab.click();
-        await expect(page).toHaveURL(/calendarView=month/);
-        await expect(monthTab).toHaveAttribute("aria-checked", "true");
-        const weekTab = calendarTabs.getByRole("radio", {
-          name: /^周$|^Week$/i,
-        });
-        await weekTab.click();
-        await expect(page).toHaveURL(/calendarView=week/);
-        await expect(weekTab).toHaveAttribute("aria-checked", "true");
+        const day = page.locator("[data-date]").first();
+        const date = await day.getAttribute("data-date");
+        await day.click();
+        await expect(page).toHaveURL(new RegExp(`calendarDay=${date}`));
         await page.reload();
-        await expect(page).toHaveURL(/calendarView=week/);
-        await expect(weekTab).toHaveAttribute("aria-checked", "true");
+        await expect(day).toHaveAttribute("aria-pressed", "true");
       },
       { calendarMessages: [], calendarTokenCreated: true },
     );
@@ -291,18 +280,18 @@ test.describe("仪表盘日历", () => {
               `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
             )
             .first();
-          await expect(
-            courseEvent.locator(".record-title"),
-          ).not.toHaveText("");
-          await expect(
-            courseEvent.locator(".when"),
-          ).toContainText(/\d{1,2}:\d{2}/);
+          await expect(courseEvent.locator(".record-title")).not.toHaveText("");
+          await expect(courseEvent.locator(".when")).toContainText(
+            /\d{1,2}:\d{2}/,
+          );
           await expect(courseEvent).toContainText("Calendar teaching room");
           await expect(
             agenda.getByText(fixture.homework.title).first(),
           ).toBeVisible();
           await expect(page.getByRole("radio")).toHaveCount(0);
-          const previous = page.getByRole("button", { name: /上个月|Previous month/i });
+          const previous = page.getByRole("button", {
+            name: /上个月|Previous month/i,
+          });
           const today = page.getByRole("button", { name: /今天|Today/i });
           const next = page.getByRole("button", { name: /下个月|Next month/i });
           const more = page.getByRole("button", {
@@ -334,13 +323,17 @@ test.describe("仪表盘日历", () => {
           await expect(agenda.locator("[data-date]")).toHaveCount(31);
           await previous.click();
           await agenda.locator(`[data-date="${fixture.activityDate}"]`).click();
-          const activity = agenda.locator("section").getByRole("link", { name: new RegExp(fixture.young.name) });
+          const activity = agenda
+            .locator("section")
+            .getByRole("link", { name: new RegExp(fixture.young.name) });
           await expect(activity).toBeVisible();
           await page.reload();
           await expect(activity).toBeVisible();
           await page.setViewportSize({ width: 1440, height: 900 });
           await expect(activity).toBeVisible();
-          await expect(agenda.locator(".summaries:visible").first()).toBeVisible();
+          await expect(
+            agenda.locator(".summaries:visible").first(),
+          ).toBeVisible();
         },
         { accountIndex: 0, calendarTokenCreated: true },
       );

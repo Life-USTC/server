@@ -35,9 +35,18 @@ test("overview.decision-page", { tag: "@Overview/Web" }, async ({
           );
         const editor = page.locator('[aria-controls="home-layout-editor"]');
         for (const [preset, expected] of [
-          ["day", ["schedule", "shortcuts", "news", "activities", "weather", "bus"]],
-          ["campus", ["news", "activities", "weather", "bus", "schedule", "shortcuts"]],
-          ["links", ["shortcuts", "weather", "bus", "schedule", "news", "activities"]],
+          [
+            "day",
+            ["schedule", "shortcuts", "news", "activities", "weather", "bus"],
+          ],
+          [
+            "campus",
+            ["news", "activities", "weather", "bus", "schedule", "shortcuts"],
+          ],
+          [
+            "links",
+            ["shortcuts", "weather", "bus", "schedule", "news", "activities"],
+          ],
         ] as const) {
           await editor.click();
           await page.locator(`[data-preset="${preset}"]`).click();
@@ -56,7 +65,14 @@ test("overview.decision-page", { tag: "@Overview/Web" }, async ({
         await page.reload();
         await expect
           .poll(order)
-          .toEqual(["news", "schedule", "shortcuts", "activities", "weather", "bus"]);
+          .toEqual([
+            "news",
+            "schedule",
+            "shortcuts",
+            "activities",
+            "weather",
+            "bus",
+          ]);
         const news = await panels.nth(0).boundingBox();
         const schedule = await panels.nth(1).boundingBox();
         if (!news || !schedule) throw new Error("Missing home card");
@@ -126,99 +142,29 @@ test("overview.workspace-card-priority", { tag: "@Overview/Web" }, async ({
       await signIn(page, fixture);
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 1000 });
-        for (const [time, title, href, label, status, eventTime, detail] of [
+        for (const [time, title, href, when, place] of [
           [
             "09:30",
             String(course.nameEn),
             `/catalog/sections/${fixture.section.jwId}/schedule`,
-            "Courses",
-            "Happening now",
-            "09:00-10:00",
-            "CALFOCUS.01 · Calendar teaching room · —",
+            "09:00",
+            "Calendar teaching room",
           ],
           [
             "11:30",
             homework.title,
             `/catalog/sections/${fixture.section.jwId}/homework?homeworkId=${fixture.homework.id}`,
-            "Homework",
-            "Up next",
             "12:00",
-            "Submit the weekly problem set.",
+            null,
           ],
         ] as const) {
           await page.goto(overviewUrl(time));
-          const focus = page.getByTestId("workspace-overview-focus");
-          const action = focus.getByRole("link");
-          await expect(action).toHaveCount(1);
-          await expect(action).toHaveAttribute("href", href);
-          const primaryFields = [
-            ["overview-focus-title", title],
-            ["overview-focus-label", label],
-            ["overview-focus-status", status],
-            ["overview-focus-time", eventTime],
-          ] as const;
-          const secondaryFields = [
-            ["overview-focus-date", "Apr 29"],
-            ["overview-focus-weekday", "Wednesday"],
-            ["overview-focus-detail", detail],
-          ] as const;
-          const primary = Object.fromEntries(
-            primaryFields.map(([id, expected]) => [
-              id,
-              { locator: action.getByTestId(id), expected },
-            ]),
-          );
-          const secondary = Object.fromEntries(
-            secondaryFields.map(([id, expected]) => [
-              id,
-              { locator: action.getByTestId(id), expected },
-            ]),
-          );
-          await assertPriorityView({
-            scope: action,
-            identity: action.getByTestId("overview-focus-title"),
-            primary,
-            secondary,
-            tertiary: {},
-          });
-          for (const field of Object.values({ ...primary, ...secondary })) {
-            await expect(field.locator).toHaveCount(1);
-            await expect(field.locator).toHaveText(field.expected);
-            await expect(field.locator).toBeInViewport({ ratio: 1 });
-          }
-          const relationships = await action.evaluate(
-            (link, ids) => {
-              const field = (id: string) => {
-                const element = link.querySelector(`[data-testid="${id}"]`);
-                if (!element) throw new Error(`Missing focus field ${id}`);
-                return element;
-              };
-              return ids.primary.flatMap((primaryId) =>
-                ids.secondary.map((secondaryId) => {
-                  const leading = field(primaryId);
-                  const trailing = field(secondaryId);
-                  return {
-                    pair: `${primaryId} before ${secondaryId}`,
-                    above:
-                      leading.getBoundingClientRect().bottom <=
-                      trailing.getBoundingClientRect().top,
-                    domOrder: Boolean(
-                      leading.compareDocumentPosition(trailing) &
-                        Node.DOCUMENT_POSITION_FOLLOWING,
-                    ),
-                  };
-                }),
-              );
-            },
-            {
-              primary: Object.keys(primary),
-              secondary: Object.keys(secondary),
-            },
-          );
-          for (const relationship of relationships) {
-            expect(relationship.above, relationship.pair).toBe(true);
-            expect(relationship.domOrder, relationship.pair).toBe(true);
-          }
+          const action = page.locator(`[data-agenda-view] a[href="${href}"]`);
+          await expect(action.locator(".record-title")).toHaveText(title);
+          await expect(action.locator(".when")).toContainText(when);
+          if (place)
+            await expect(action.locator(".place")).toContainText(place);
+          else await expect(action.locator(".place")).toHaveCount(0);
           await action.click();
           await expect(page).toHaveURL(
             new URL(href, fixture.origin).toString(),
@@ -241,48 +187,17 @@ test("overview.personal-next-action-page", { tag: "@Overview/Web" }, async ({
       for (const width of [1280, 390]) {
         await page.setViewportSize({ width, height: 1000 });
         await page.goto(overviewUrl());
-        const focus = page.getByTestId("workspace-overview-focus");
-        await expect(focus.getByRole("link")).toContainText(
+        const schedule = page.locator("[data-home-panel=schedule]");
+        await expect(schedule.locator(".record-title").first()).toHaveText(
           String(fixture.course.nameEn),
         );
-        const status = focus.getByTestId("overview-focus-status");
-        await expect(status).toBeVisible();
-        await expect(status).toHaveText("Happening now");
         await expect(page.locator("[data-overview-sections]")).toHaveAttribute(
           "aria-busy",
           "false",
         );
-        // Compare one settled layout, not rectangles from either side of an
-        // activity response removing the focus card's pending-status line.
-        const geometry = await page.evaluate(() => {
-          const read = (id: string) => {
-            const nodes = document.querySelectorAll(`[data-testid="${id}"]`);
-            if (nodes.length !== 1 || !(nodes[0] instanceof HTMLElement))
-              throw new Error(`Expected one overview geometry target: ${id}`);
-            const node = nodes[0];
-            const { y, width, height, bottom } = node.getBoundingClientRect();
-            return { y, width, height, bottom };
-          };
-          return {
-            focus: read("workspace-overview-focus"),
-            modules: [
-              read("workspace-overview-urgency"),
-              read("workspace-overview-upcoming"),
-              read("workspace-overview-links"),
-            ],
-            personal: read("home-personal-overview"),
-          };
-        });
-        for (const box of [
-          geometry.focus,
-          ...geometry.modules,
-          geometry.personal,
-        ]) {
-          expect(box.width).toBeGreaterThan(0);
-          expect(box.height).toBeGreaterThan(0);
-        }
-        for (const box of geometry.modules)
-          expect(box.y).toBeGreaterThan(geometry.focus.bottom);
+        await expect(
+          schedule.locator('a[href*="calendarDay=2026-04-29"]'),
+        ).toBeVisible();
         await expect(page.getByTestId("home-directory")).toHaveCount(0);
         await expect(page.getByTestId("home-section-search")).toHaveAttribute(
           "href",
@@ -408,35 +323,22 @@ test("overview.workspace-card-disambiguation", {
           ["10:30", extra.section, extra.campuses[1]],
         ] as const) {
           await page.goto(overviewUrl(time));
-          const focus = page.getByTestId("workspace-overview-focus");
-          await expect(focus).toContainText(String(fixture.course.nameEn));
-          await expect(focus).toContainText(String(campus.nameEn));
-
-          await expect(focus).toContainText(String(section.code));
-          // The focused class is not repeated. The next class keeps its
-          // distinguishing section/campus context in the unified upcoming list.
-          const upcoming = page.getByTestId("workspace-overview-upcoming");
-          const currentHref = `/catalog/sections/${section.jwId}/schedule`;
-          await expect(
-            page.locator(`[data-overview-item][href="${currentHref}"]`),
-          ).toHaveCount(0);
-          if (time === "09:30") {
-            const row = upcoming.locator(
-              `a[data-slot="item"][href="/catalog/sections/${extra.section.jwId}/schedule"]`,
-            );
-            await expect(row).toContainText(extra.section.code);
-            await expect(row).toContainText(String(extra.campuses[1].nameEn));
-            await expect(row.locator('[data-slot="item-title"]')).toHaveText(
-              String(fixture.course.nameEn),
-            );
-          }
-          const todos = page
-            .getByTestId("workspace-overview-urgency")
-            .locator('a[data-slot="item"][href="/workspace/todos"]')
+          const timeline = page.locator("[data-agenda-view]");
+          const course = timeline.locator(
+            `a[href="/catalog/sections/${section.jwId}/schedule"]`,
+          );
+          await expect(course).toHaveCount(1);
+          await expect(course.locator(".record-title")).toHaveText(
+            String(fixture.course.nameEn),
+          );
+          await expect(course.locator(".place")).toContainText(
+            String(campus.nameEn),
+          );
+          const todos = timeline
+            .locator('a[href="/workspace/todos"]')
             .filter({ hasText: fixture.todo.title });
           await expect(todos).toHaveCount(2);
-          await expect(todos.filter({ hasText: "High" })).toHaveCount(1);
-          await expect(todos.filter({ hasText: "Low" })).toHaveCount(1);
+          await expect(todos.locator(".when")).toHaveText(["15:00", "16:00"]);
         }
       }
     },
