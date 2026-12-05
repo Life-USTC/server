@@ -4,10 +4,15 @@ import { getPublicationPageCopy } from "@/features/publications/server/publicati
 import {
   hasPublicPublications,
   listPublications,
+  type PublicationReadFilters,
+  publicPublicationWhere,
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { prisma } from "@/lib/db/prisma";
+import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 const FILTER_PARAMS = [
@@ -21,6 +26,87 @@ const FILTER_PARAMS = [
 function parsePage(value: string | null) {
   const parsed = Number(value);
   return Number.isInteger(parsed) && parsed > 0 ? parsed : 1;
+}
+
+async function readNewsPage(filters: PublicationReadFilters, page: number) {
+  const pageSize = 20;
+  if (filters.fold) {
+    const result = await listPublications({
+      filters,
+      pagination: { page, pageSize },
+    });
+    return {
+      pagination: result.pagination,
+      data: result.data.map(
+        ({ id, publicationType, source, revision, foldGroup }) => ({
+          id,
+          publicationType,
+          source,
+          revision: {
+            title: revision.title,
+            summary: revision.summary,
+            publishedAt: revision.publishedAt,
+            updatedAtSource: revision.updatedAtSource,
+          },
+          ...(foldGroup && { foldGroup }),
+        }),
+      ),
+    };
+  }
+
+  const where = publicPublicationWhere(filters);
+  // Both reads see one snapshot. The HTML list does not render attachment links.
+  const [rows, total] = await prisma.$transaction(
+    [
+      prisma.publication.findMany({
+        where,
+        select: {
+          id: true,
+          publicationType: true,
+          source: { select: { id: true, name: true, organizationLevel: true } },
+          currentRevision: {
+            select: {
+              title: true,
+              summary: true,
+              publishedAt: true,
+              updatedAtSource: true,
+            },
+          },
+        },
+        orderBy: [
+          { publishedAt: { sort: "desc", nulls: "last" } },
+          { lastSeenAt: "desc" },
+          { id: "asc" },
+        ],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+      }),
+      prisma.publication.count({ where }),
+    ],
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
+  return buildPaginatedResponse(
+    rows.flatMap(({ id, publicationType, source, currentRevision }) =>
+      currentRevision &&
+      (publicationType === "news" || publicationType === "notice")
+        ? [
+            {
+              id,
+              publicationType,
+              source,
+              revision: {
+                ...currentRevision,
+                title: currentRevision.title ?? "",
+              },
+              foldGroup: undefined,
+            },
+          ]
+        : [],
+    ),
+    page,
+    pageSize,
+    total,
+  );
 }
 
 export async function loadPublicationListPage(url: URL, locale: AppLocale) {
@@ -40,11 +126,7 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     runCloudflareTraceSpan(
       "publication.list.read",
       { "publication.folded": Boolean(filters.fold) },
-      () =>
-        listPublications({
-          filters,
-          pagination: { page: requestedPage, pageSize: 20 },
-        }),
+      () => readNewsPage(filters, requestedPage),
     ),
     runCloudflareTraceSpan(
       "publication.list.source_options",
@@ -66,23 +148,7 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     publications.data.length > 0 || (await hasPublicPublications());
   return {
     hasPublications,
-    publications: {
-      pagination: publications.pagination,
-      data: publications.data.map(
-        ({ id, publicationType, source, revision, foldGroup }) => ({
-          id,
-          publicationType,
-          source,
-          revision: {
-            title: revision.title,
-            summary: revision.summary,
-            publishedAt: revision.publishedAt,
-            updatedAtSource: revision.updatedAtSource,
-          },
-          ...(foldGroup && { foldGroup }),
-        }),
-      ),
-    },
+    publications,
     filters,
     sourceOptions,
     copy,
