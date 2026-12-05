@@ -4,10 +4,7 @@
  * Static documentation page showcasing Markdown features supported in comments.
  */
 import { expect } from "@playwright/test";
-import {
-  gotoAndWaitForReady,
-  waitForUiSettled,
-} from "../../../utils/page-ready";
+import { gotoAndWaitForReady } from "../../../utils/page-ready";
 import { test } from "../../../utils/public-worker";
 import { gotoContractPage } from "../../_shared/page-contract";
 
@@ -18,10 +15,6 @@ test.describe("/guides/markdown-support Markdown 支持页", () => {
   }) => {
     await publicFlow.run(async () => {
       await gotoContractPage(page, "/guides/markdown-support");
-      await waitForUiSettled(page);
-
-      await expect(page.locator("#main-content")).toBeVisible();
-      await expect(page.locator("h1")).toBeVisible();
       await expect(page.locator("pre").first()).toContainText("**Bold**");
 
       await expect(page.locator("table").first()).toBeVisible();
@@ -80,7 +73,6 @@ test.describe("/guides/markdown-support Markdown 支持页", () => {
       await gotoAndWaitForReady(page, "/guides/markdown-support", {
         waitUntil: "load",
       });
-      await waitForUiSettled(page);
       await expect(page.locator(".katex-display").first()).toBeVisible();
 
       const fontAssets = await page.evaluate(async () => {
