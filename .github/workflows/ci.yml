@@ -178,9 +178,7 @@ jobs:
           if os.environ["BENCHMARK_STANDARD"] == "true":
               plans = json.loads(os.environ["BENCHMARK_PLAN"])
               if not plans:
-                  workers = int(os.environ["STANDARD_WORKERS"])
-                  plans = [{"name": "standard", "browser_shards": 48 // workers,
-                            "http_shards": 24 // workers, "workers": workers, "files": (browser_files if suite == "Browser" else http_files) or []}]
+                  raise SystemExit("An explicit benchmark_plan is required")
               names = set()
               for plan in plans:
                   name = plan["name"]
