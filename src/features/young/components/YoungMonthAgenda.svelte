@@ -91,9 +91,13 @@ function clock(stamp: string) {
 }
 </script>
 
-{#snippet eventTitle(event: YoungCalendarEvent)}
+{#snippet eventInfo(event: YoungCalendarEvent, showDetails = false)}
     <span class="tag" class:circle={Object.hasOwn(palette, event.module ?? "")} style:--tag-color={palette[event.module ?? ""] || "var(--muted-foreground)"}>{event.module || other}</span>
-    <span class="title" title={event.name}>{event.name}</span>
+    <span class="event-copy">
+      <span class="title" title={event.name}>{event.name}</span>
+      {#if showDetails && event.location}<small>{event.location}</small>{/if}
+      {#if showDetails && conflictIds.has(event.youngId)}<small>{conflictLabel}</small>{/if}
+    </span>
 {/snippet}
 
 <div class="agenda">
@@ -130,9 +134,7 @@ function clock(stamp: string) {
       <a class="row" href={eventHref(event)}>
         <span class="time"><time datetime={slot.startAt}>{clock(slot.startAt)}</time>{slot.endAt ? "–" + clock(slot.endAt) : ""}</span>
         <span class="event-info">
-          {@render eventTitle(event)}
-          {#if event.location}<small>{event.location}</small>{/if}
-          {#if conflictIds.has(event.youngId)}<small>{conflictLabel}</small>{/if}
+          {@render eventInfo(event, true)}
         </span>
       </a>
     {/each}
@@ -145,7 +147,7 @@ function clock(stamp: string) {
         </summary>{#each ongoing as e}<a class="row" href={eventHref(e)}>
             <span class="time">
               {e.startAt?.slice(5, 10)}–{e.endAt?.slice(5, 10)}
-            </span><span class="event-info">{@render eventTitle(e)}</span>
+            </span><span class="event-info">{@render eventInfo(e)}</span>
           </a>{/each}
       </details>{/if}
   </section>
@@ -223,10 +225,11 @@ function clock(stamp: string) {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     column-gap: 0.375rem;
-    row-gap: 0.125rem;
   }
-  .event-info small {
-    grid-column: 2;
+  .event-copy {
+    display: grid;
+    gap: 0.125rem;
+    min-width: 0;
   }
   .tag {
     justify-self: start;
@@ -246,7 +249,10 @@ function clock(stamp: string) {
     color: inherit;
   }
   .row {
-    padding: 0.625rem 0;
+    box-sizing: border-box;
+    min-height: 3.75rem;
+    align-items: center;
+    padding: 0.5rem 0;
     display: grid;
     grid-template-columns: 7.4rem minmax(0, 1fr);
     gap: 0.65rem;
@@ -261,7 +267,6 @@ function clock(stamp: string) {
     color: var(--muted-foreground, #595d63);
   }
   .time {
-    align-self: center;
     line-height: 1.25rem;
     font-variant-numeric: tabular-nums;
   }
