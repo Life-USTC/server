@@ -1,8 +1,7 @@
 import {
   GraphQLError,
+  type GraphQLObjectType,
   type GraphQLResolveInfo,
-  getNamedType,
-  isObjectType,
 } from "graphql";
 import { collectSubfields } from "graphql/execution/collectFields";
 import { GRAPHQL_LIMITS } from "./constants";
@@ -28,10 +27,12 @@ export const graphqlPageResolvers = {
 };
 
 /** Honor aliases, fragments and @skip/@include exactly as the executor does. */
-export function needsExactPage(info: GraphQLResolveInfo) {
-  const pageType = getNamedType(info.returnType);
-  const infoType = info.schema.getType("PageInfo");
-  if (!isObjectType(pageType) || !isObjectType(infoType)) return true;
+export function needsExactPage(
+  info: GraphQLResolveInfo,
+  type: "CoursePage" | "YoungEventPage",
+) {
+  const pageType = info.schema.getType(type) as GraphQLObjectType;
+  const infoType = info.schema.getType("PageInfo") as GraphQLObjectType;
   const fields = collectSubfields(
     info.schema,
     info.fragments,
