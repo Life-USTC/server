@@ -492,7 +492,12 @@ for (const transition of [
                 const envelope = await response.json();
                 const data = unflatten(envelope.nodes.at(-1).data) as {
                   data: { youngId: string; name: string }[];
-                  pagination: { page: number; pageSize: number; total: number };
+                  pagination: {
+                    page: number;
+                    pageSize: number;
+                    hasNextPage?: boolean;
+                    total?: number;
+                  };
                 };
                 expect(data.pagination).toMatchObject({
                   page: 2,
@@ -507,7 +512,7 @@ for (const transition of [
                   ),
                 );
                 if (oldOrdinary) {
-                  expect(data.pagination.total).toBe(22);
+                  expect(data.pagination.hasNextPage).toBe(false);
                   expect(data.data).toHaveLength(2);
                 } else {
                   expect(data.pagination.total).toBe(42);
