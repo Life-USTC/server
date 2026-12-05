@@ -23,6 +23,43 @@ beforeEach(() => {
   clearPublicNavigationCache();
 });
 
+test.each([
+  { path: "/catalog/young-events", now: noon, age: "55", remaining: 5_000 },
+  { path: "/catalog/courses", now: noon, age: "55", remaining: 245_000 },
+  {
+    path: "/catalog/young-events",
+    now: beforeMidnight,
+    age: "55",
+    remaining: 5_000,
+  },
+  {
+    path: "/catalog/young-events",
+    now: beforeMidnight + 20_000,
+    age: "20",
+    remaining: 0,
+  },
+])(
+  "edge age respects the original lifetime and midnight: $path $now",
+  async ({ path, now, age, remaining }) => {
+    const fetcher = vi.fn(async () =>
+      jsonResponse({ page: "public" }, { age }),
+    );
+    const url = `https://life.example${path}/__data.json`;
+    await cachedPublicNavigationFetch(fetcher, url, undefined, now);
+    if (remaining > 0) {
+      await cachedPublicNavigationFetch(
+        fetcher,
+        url,
+        undefined,
+        now + remaining - 1,
+      );
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    }
+    await cachedPublicNavigationFetch(fetcher, url, undefined, now + remaining);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+  },
+);
+
 test("a full load mask on a new page can reuse data, while refreshing that page bypasses caches", async () => {
   vi.stubGlobal("location", new URL("https://life.example/catalog/courses"));
   const url =

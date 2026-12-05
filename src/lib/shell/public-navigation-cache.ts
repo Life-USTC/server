@@ -114,9 +114,18 @@ export async function cachedPublicNavigationFetch(
   if (!reusable || requestGeneration !== generation) {
     return new Response(body, response);
   }
+  // The shared response has already spent part of its lifetime at the edge.
+  // Count that age, including the original Shanghai midnight boundary.
+  const ageHeader = response.headers.get("age");
+  const ageMs =
+    ageHeader && /^\d+$/.test(ageHeader) ? Number(ageHeader) * 1000 : 0;
+  const remaining = lifetime(path, now - ageMs) - ageMs;
+  if (!Number.isFinite(remaining) || remaining <= 0) {
+    return new Response(body, response);
+  }
   entries.set(key, {
     body,
-    exp: now + lifetime(path, now),
+    exp: now + remaining,
     status: response.status,
     type: response.headers.get("content-type"),
   });
