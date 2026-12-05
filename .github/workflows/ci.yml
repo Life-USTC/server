@@ -190,9 +190,11 @@ jobs:
                   browser_shards, http_shards, workers = (
                       plan["browser_shards"], plan["http_shards"], plan["workers"]
                   )
-                  if any(type(value) is not int or not 1 <= value <= 48
-                         for value in (browser_shards, http_shards, workers)):
-                      raise SystemExit("Benchmark sizes must be integers between 1 and 48")
+                  if any(type(value) is not int or not 0 <= value <= 48
+                         for value in (browser_shards, http_shards)) or browser_shards + http_shards == 0:
+                      raise SystemExit("Benchmark shard counts must select at least one suite")
+                  if type(workers) is not int or not 1 <= workers <= 48:
+                      raise SystemExit("Benchmark worker count must be between 1 and 48")
                   runner = plan.get("runner", "linux-cpu-standard-canary")
                   if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary", "linux-cpu-4core-ram-canary", "linux-cpu-8core-ram-canary", "linux-cpu-16core-ram-canary"):
                       raise SystemExit("Benchmark runner must belong to a temporary experiment pool")
