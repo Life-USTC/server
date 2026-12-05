@@ -449,7 +449,10 @@ export function getYoungEvent(
   youngId: string,
   projection: "page",
 ): Promise<Omit<YoungEventDetail, "rawJson"> | null>;
-export async function getYoungEvent(youngId: string, projection?: "page") {
+export async function getYoungEvent(
+  youngId: string,
+  projection?: "page",
+): Promise<YoungEventDetail | Omit<YoungEventDetail, "rawJson"> | null> {
   const includeRawJson = projection !== "page";
   return cachedCatalogRuntimeData(
     "catalog:young-event-detail",
