@@ -1,4 +1,10 @@
-import { GraphQLError } from "graphql";
+import {
+  GraphQLError,
+  type GraphQLResolveInfo,
+  getNamedType,
+  isObjectType,
+} from "graphql";
+import { collectSubfields } from "graphql/execution/collectFields";
 import { GRAPHQL_LIMITS } from "./constants";
 
 export type GraphqlPageInput = {
@@ -20,6 +26,38 @@ export const graphqlPageResolvers = {
   items: (page: ServicePage) => page.data,
   pageInfo: (page: ServicePage) => page.pagination,
 };
+
+/** Honor aliases, fragments and @skip/@include exactly as the executor does. */
+export function needsExactPage(info: GraphQLResolveInfo) {
+  const pageType = getNamedType(info.returnType);
+  const infoType = info.schema.getType("PageInfo");
+  if (!isObjectType(pageType) || !isObjectType(infoType)) return true;
+  const fields = collectSubfields(
+    info.schema,
+    info.fragments,
+    info.variableValues,
+    pageType,
+    info.fieldNodes,
+  );
+  for (const nodes of fields.values()) {
+    if (nodes[0].name.value === "unknownDateCount") return true;
+    if (nodes[0].name.value !== "pageInfo") continue;
+    const meta = collectSubfields(
+      info.schema,
+      info.fragments,
+      info.variableValues,
+      infoType,
+      nodes,
+    );
+    if (
+      [...meta.values()].some(([field]) =>
+        ["total", "totalPages"].includes(field.name.value),
+      )
+    )
+      return true;
+  }
+  return false;
+}
 
 export function normalizeGraphqlPage(input: GraphqlPageInput | null = {}) {
   const page = input?.page ?? 1;

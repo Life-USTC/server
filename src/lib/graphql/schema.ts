@@ -55,6 +55,7 @@ import { graphqlMutationResolvers, graphqlMutationTypeDefs } from "./mutations";
 import {
   type GraphqlPageInput,
   graphqlPageResolvers,
+  needsExactPage,
   normalizeGraphqlPage,
   paginateGraphqlArray,
 } from "./pagination";
@@ -115,6 +116,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     pageSize: Int!
     total: Int!
     totalPages: Int!
+    hasNextPage: Boolean!
   }
 
   type NamedCatalogValue {
@@ -529,6 +531,13 @@ export const graphqlSchema = createSchema<
 >({
   typeDefs: graphqlTypeDefs,
   resolvers: {
+    PageInfo: {
+      hasNextPage: (value: {
+        hasNextPage?: boolean;
+        page: number;
+        totalPages: number;
+      }) => value.hasNextPage ?? value.page < value.totalPages,
+    },
     Date: graphqlDateScalar,
     DateTime: graphqlDateTimeScalar,
     SemesterPage: graphqlPageResolvers,
@@ -600,9 +609,10 @@ export const graphqlSchema = createSchema<
             page?: GraphqlPageInput | null;
           },
           context,
+          info,
         ) {
           const filter = args.filter;
-          return listCourseSummaries({
+          const input = {
             filters: {
               search: validateGraphqlSearch(filter?.search),
               educationLevelId: validateOptionalGraphqlId(
@@ -620,7 +630,10 @@ export const graphqlSchema = createSchema<
             },
             locale: context.locale,
             pagination: normalizeGraphqlPage(args.page),
-          });
+          };
+          return needsExactPage(info)
+            ? listCourseSummaries(input)
+            : listCourseSummaries(input, "window");
         },
         course(_parent, args: { jwId: number }, context) {
           return context.loaders.courseByJwId.load(
@@ -790,6 +803,8 @@ export const graphqlSchema = createSchema<
             } | null;
             page?: GraphqlPageInput | null;
           },
+          _context,
+          info,
         ) {
           const pagination = normalizeGraphqlPage(args.page);
           const dateFrom = validateGraphqlYoungDate(
@@ -801,7 +816,7 @@ export const graphqlSchema = createSchema<
             "dateTo",
           );
           try {
-            return await listYoungEvents({
+            const input = {
               active: args.filter?.active ?? undefined,
               dateUnknown: args.filter?.dateUnknown ?? undefined,
               category: validateGraphqlYoungText(
@@ -822,7 +837,10 @@ export const graphqlSchema = createSchema<
               timeBasis: args.filter?.timeBasis ?? undefined,
               page: pagination.page,
               pageSize: pagination.pageSize,
-            });
+            };
+            return await (needsExactPage(info)
+              ? listYoungEvents(input)
+              : listYoungEvents(input, "window"));
           } catch (error) {
             if (error instanceof RangeError) {
               throw new GraphQLError(error.message, {

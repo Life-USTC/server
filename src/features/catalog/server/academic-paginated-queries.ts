@@ -68,32 +68,31 @@ export function paginatedSectionCatalogQuery(
   );
 }
 
+export function readCourseSummaryRows(
+  where: Prisma.CourseWhereInput,
+  orderBy: Prisma.CourseOrderByWithRelationInput[],
+  locale: AppLocale,
+  skip: number,
+  take: number,
+) {
+  return getPrisma(locale)
+    .course.findMany({ where, skip, take, include: courseInclude, orderBy })
+    .then((rows) => rows.map((row) => toCourseDto(row, locale)));
+}
+
 export function paginatedCourseQuery(
   page: number,
-  pageSize?: number,
-  where?: Prisma.CourseWhereInput,
-  orderBy?:
-    | Prisma.CourseOrderByWithRelationInput
-    | Prisma.CourseOrderByWithRelationInput[],
-  locale: AppLocale = DEFAULT_LOCALE,
+  pageSize: number,
+  where: Prisma.CourseWhereInput,
+  orderBy: Prisma.CourseOrderByWithRelationInput[],
+  locale: AppLocale,
 ) {
-  const prisma = getPrisma(locale);
   return paginatedQuery(
-    (skip, take) =>
-      prisma.course.findMany({
-        where,
-        skip,
-        take,
-        include: courseInclude,
-        orderBy,
-      }),
-    () => prisma.course.count({ where }),
+    (skip, take) => readCourseSummaryRows(where, orderBy, locale, skip, take),
+    () => getPrisma(locale).course.count({ where }),
     page,
     pageSize,
-  ).then((result) => ({
-    ...result,
-    data: result.data.map((item) => toCourseDto(item, locale)),
-  }));
+  );
 }
 
 export function paginatedTeacherQuery(

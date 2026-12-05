@@ -314,6 +314,7 @@ const {
   setShowSubscribeDialog: set("showSubscribeDialog"),
   onSuccess: (action) => {
     void loadPersonalData();
+    void shellViewer.retry();
     state.showSubscribeDialog = false;
     toast.success(
       action === "subscribe"
