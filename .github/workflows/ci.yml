@@ -196,7 +196,7 @@ jobs:
                   if type(workers) is not int or not 1 <= workers <= 48:
                       raise SystemExit("Benchmark worker count must be between 1 and 48")
                   runner = plan.get("runner", "linux-cpu-standard-canary")
-                  if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary", "linux-cpu-4core-ram-canary", "linux-cpu-8core-ram-canary", "linux-cpu-16core-ram-canary"):
+                  if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary", "linux-cpu-4core-ram-canary", "linux-cpu-8core-ram-canary", "linux-cpu-16core-ram-canary", "linux-cpu-8core-24g-ram-canary"):
                       raise SystemExit("Benchmark runner must belong to a temporary experiment pool")
                   browser_workers = plan.get("browser_workers", workers)
                   http_workers = plan.get("http_workers", workers)
