@@ -43,16 +43,24 @@ export async function getResolvedDescriptionPayload(
 
   const description = await prisma.description.findFirst({
     where: target.where,
-    include: {
-      lastEditedBy: {
-        select: { id: true, name: true, image: true, username: true },
-      },
+    select: {
+      id: true,
+      content: true,
+      updatedAt: true,
+      lastEditedAt: true,
+      lastEditedById: true,
     },
   });
 
-  const history =
+  const [lastEditedBy, history] = await Promise.all([
+    description?.lastEditedById
+      ? prisma.user.findUnique({
+          where: { id: description.lastEditedById },
+          select: { id: true, name: true, image: true, username: true },
+        })
+      : null,
     description && includeHistory
-      ? await prisma.descriptionEdit.findMany({
+      ? prisma.descriptionEdit.findMany({
           where: { descriptionId: description.id },
           include: {
             editor: {
@@ -62,10 +70,13 @@ export async function getResolvedDescriptionPayload(
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: 20,
         })
-      : [];
+      : [],
+  ]);
 
   return {
-    description: serializeDescriptionRecord(description),
+    description: serializeDescriptionRecord(
+      description && { ...description, lastEditedBy },
+    ),
     history: serializeDescriptionHistory(history),
     viewer,
   };
