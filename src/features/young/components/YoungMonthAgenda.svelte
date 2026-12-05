@@ -261,7 +261,9 @@ function clock(stamp: string) {
     color: var(--muted-foreground, #595d63);
   }
   .time {
-    line-height: 1.25rem;    font-variant-numeric: tabular-nums;
+    align-self: center;
+    line-height: 1.25rem;
+    font-variant-numeric: tabular-nums;
   }
   small {
     display: block;
