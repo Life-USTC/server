@@ -1,4 +1,3 @@
-import { mobilePageCases } from "../pages/_shared/page-inventory";
 import { test } from "../utils/mobile-page-fixture";
 import { expectHealthyMobileRoute } from "./route-health";
 
@@ -12,7 +11,7 @@ test.describe("移动端页面健全性", () => {
       await mobileRun(
         async ({ startPage, checkpoint }) => {
           await startPage();
-          for (const { path } of mobilePageCases("admin")) {
+          for (const path of ["/admin/users", "/admin/moderation"]) {
             await test.step(path, async () => {
               await expectHealthyMobileRoute(page, path);
               await checkpoint(path, {

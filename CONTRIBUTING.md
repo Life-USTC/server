@@ -31,9 +31,7 @@ bunx vitest run --update tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
 bunx vitest run tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
 ```
 
-The [OpenAPI](.github/workflows/openapi-compatibility.yml) and
-[GraphQL](.github/workflows/graphql-compatibility.yml) PR jobs compare contracts
-with the base branch. GraphQL uses the breaking and dangerous change categories
+The [API compatibility workflow](.github/workflows/api-compatibility.yml) compares both contracts with the base branch. GraphQL uses the breaking and dangerous change categories
 from GraphQL.js, allowing optional argument and input-field additions. Their
 intentional-breaking-change labels are
 `api-breaking-approved` and `graphql-breaking-approved`; these waive base
@@ -44,7 +42,7 @@ compatibility, not validation of the current contract.
 Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) to explain the behavior
 change, validation results, and applicable compatibility or migration concerns.
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests; its jobs and
-the compatibility workflows provide the review checks.
+the compatibility workflow provide the review checks.
 
 ## Import school catalog data locally
 

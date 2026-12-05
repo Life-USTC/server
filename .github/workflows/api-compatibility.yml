@@ -1,4 +1,4 @@
-name: GraphQL compatibility
+name: API compatibility
 
 on:
   pull_request:
@@ -10,7 +10,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  breaking-changes:
+  openapi:
+    name: OpenAPI compatibility
+    runs-on: linux-cpu
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+
+      - name: Check OpenAPI compatibility
+        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        with:
+          base: ${{ github.event.pull_request.base.sha }}:public/openapi.generated.json
+          revision: HEAD:public/openapi.generated.json
+          fail-on: ${{ !contains(github.event.pull_request.labels.*.name, 'api-breaking-approved') && 'WARN' || '' }}
+          review: false
+
+  graphql:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'graphql-breaking-approved') }}
     name: GraphQL compatibility
     runs-on: linux-cpu

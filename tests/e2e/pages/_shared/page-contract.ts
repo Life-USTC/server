@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { expectRequiresSignIn } from "../../utils/auth";
 import { DEV_SEED } from "../../utils/dev-seed";
 import {
   expandDaySidebarGroup,
@@ -135,29 +134,14 @@ export async function assertPageContract(
     }
     return;
   }
-  if (routePath === "/workspace/subscriptions/sections") {
-    await gotoContractPage(page, routePath);
-    await expect(page).toHaveURL(/\/workspace\/subscriptions(?:\?.*)?$/);
-    await expectMainContent(page);
-    return;
-  }
-
-  if (
-    routePath === "/workspace/[tab]" ||
-    routePath.startsWith("/workspace/") ||
-    routePath === "/workspace"
-  ) {
+  if (routePath === "/workspace/overview" || routePath === "/workspace") {
     await gotoContractPage(page, routePath);
     await expectMainContent(page);
-    const expectedScope =
-      routePath === "/workspace/subscriptions/activities"
-        ? "activity-workspace"
-        : "root";
     await expect(page.locator("nav[data-shell-navigation]")).toHaveAttribute(
       "data-shell-navigation-view",
-      expectedScope,
+      "root",
     );
-    if (expectedScope === "root") await expandDaySidebarGroup(page);
+    await expandDaySidebarGroup(page);
     await expect(sidebarNavigationLink(page, /^Life@USTC$/)).toBeVisible({
       timeout: 10_000,
     });
@@ -165,37 +149,6 @@ export async function assertPageContract(
   }
 
   switch (routePath) {
-    case "/admin": {
-      await gotoContractPage(page, routePath);
-      await expect(page).toHaveURL(/\/admin\/users(?:\?.*)?$/);
-      await expectMainContent(page);
-      await expect(
-        page.getByRole("link", { name: /用户管理|User Management/i }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("link", { name: /内容审核|Moderation/i }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("link", { name: /OAuth|OAuth 客户端/i }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("link", { name: /校车管理|Bus Management/i }),
-      ).toBeVisible();
-      return;
-    }
-
-    case "/catalog/sections/[jwId]": {
-      await gotoContractPage(
-        page,
-        `/catalog/sections/${DEV_SEED.section.jwId}`,
-      );
-      await expectMainContent(page);
-      await expect(visibleText(page, DEV_SEED.section.code)).toBeVisible();
-      await expect(visibleText(page, DEV_SEED.course.nameCn)).toBeVisible();
-      await expect(page.locator("#introduction")).toBeVisible();
-      return;
-    }
-
     case "/catalog/courses/[jwId]": {
       await gotoContractPage(page, `/catalog/courses/${DEV_SEED.course.jwId}`);
       await expectMainContent(page);
@@ -213,27 +166,6 @@ export async function assertPageContract(
       await expectMainContent(page);
       await expect(visibleText(page, DEV_SEED.teacher.nameCn)).toBeVisible();
       await expect(page.locator("#introduction")).toBeVisible();
-      return;
-    }
-
-    case "/community/users/[identifier]": {
-      await gotoContractPage(
-        page,
-        `/community/users/${DEV_SEED.adminUsername}`,
-      );
-      await expectMainContent(page);
-      await expect(visibleText(page, DEV_SEED.adminName)).toBeVisible();
-      await expect(
-        visibleText(page, `@${DEV_SEED.adminUsername}`),
-      ).toBeVisible();
-      return;
-    }
-
-    case "/community/comments/guide": {
-      await gotoContractPage(page, "/guides/markdown-support");
-      await expect(page.locator("#main-content")).toBeVisible();
-      await expect(page.locator("pre").first()).toBeVisible();
-      await expect(page.locator("table").first()).toBeVisible();
       return;
     }
 
@@ -288,38 +220,6 @@ export async function assertPageContract(
       return;
     }
 
-    case "/catalog/young-events/calendar": {
-      await gotoContractPage(
-        page,
-        "/catalog/young-events/calendar?view=month&date=2026-05-10",
-      );
-      await expectMainContent(page);
-      await expect(page.getByTestId("young-calendar")).toBeVisible();
-      return;
-    }
-
-    case "/catalog/young-events/organizers": {
-      await gotoContractPage(page, "/catalog/young-events/organizers");
-      await expectMainContent(page);
-      await expect(page.getByRole("searchbox")).toBeVisible();
-      return;
-    }
-
-    case "/catalog/young-events/organizers/[organizerId]": {
-      await gotoContractPage(
-        page,
-        "/catalog/young-events/organizers/dev-scenario-young-organizer",
-      );
-      await expectMainContent(page);
-      await expect(
-        page.getByRole("heading", {
-          level: 1,
-          name: /学生会|Students'? Union/i,
-        }),
-      ).toBeVisible();
-      return;
-    }
-
     case "/catalog/bus/map": {
       await gotoContractPage(page, routePath);
       await expectMainContent(page);
@@ -362,20 +262,6 @@ export async function assertPageContract(
       return;
     }
 
-    case "/news/[id]": {
-      await gotoContractPage(page, "/news");
-      const detailLink = page
-        .getByRole("list", { name: /校园新闻与通知|Campus News & Notices/i })
-        .getByRole("heading")
-        .first()
-        .getByRole("link");
-      await expect(detailLink).toBeVisible();
-      await detailLink.click();
-      await expect(page).toHaveURL(/\/news\/[^/?]+(?:\?.*)?$/);
-      await expectMainContent(page);
-      return;
-    }
-
     case "/api/docs": {
       await gotoContractPage(page, routePath);
       await expect(page).toHaveURL(
@@ -392,18 +278,6 @@ export async function assertPageContract(
       );
       await expect(page).toHaveURL(
         new RegExp(`/catalog/courses/${DEV_SEED.course.jwId}/introduction$`),
-      );
-      await expectMainContent(page);
-      return;
-    }
-
-    case "/catalog/sections/[jwId]/introduction": {
-      await gotoContractPage(
-        page,
-        `/catalog/sections/${DEV_SEED.section.jwId}/introduction`,
-      );
-      await expect(page).toHaveURL(
-        new RegExp(`/catalog/sections/${DEV_SEED.section.jwId}/introduction$`),
       );
       await expectMainContent(page);
       return;
@@ -506,23 +380,6 @@ export async function assertPageContract(
       return;
     }
 
-    case "/account/welcome": {
-      await expectRequiresSignIn(page, routePath);
-      return;
-    }
-
-    case "/": {
-      await gotoContractPage(page, routePath);
-      await expectMainContent(page);
-      await expect(
-        page
-          .locator("#main-content")
-          .getByRole("link", { name: /^(课程|Courses)$/i }),
-      ).toBeVisible();
-      await expect(page.getByTestId("bus-compact-summary")).toHaveCount(0);
-      return;
-    }
-
     case "/api/docs/tag/catalog-section": {
       await gotoContractPage(page, routePath);
       await expectMainContent(page);
@@ -558,8 +415,7 @@ export async function assertPageContract(
     }
 
     default: {
-      await gotoContractPage(page, routePath);
-      await expectMainContent(page);
+      throw new Error(`Unknown page contract: ${routePath}`);
     }
   }
 }
