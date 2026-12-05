@@ -179,8 +179,13 @@ jobs:
                   runner = plan.get("runner", "linux-cpu-standard-canary")
                   if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary"):
                       raise SystemExit("Benchmark runner must belong to a temporary experiment pool")
+                  browser_workers = plan.get("browser_workers", workers)
+                  http_workers = plan.get("http_workers", workers)
+                  if any(type(value) is not int or not 1 <= value <= 48
+                         for value in (browser_workers, http_workers)):
+                      raise SystemExit("Suite worker counts must be integers between 1 and 48")
                   jobs.extend(contract_jobs(
-                      runner, name, browser_shards, http_shards, workers, workers,
+                      runner, name, browser_shards, http_shards, browser_workers, http_workers,
                   ))
               if len(jobs) > 102:
                   raise SystemExit("Benchmark exceeds the 96 standard runner capacity")
