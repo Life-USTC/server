@@ -100,7 +100,13 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
       "window",
     ),
     listYoungEventCategories(),
-    listYoungOrganizerOptions(),
+    tableFilters.organizerId
+      ? listYoungOrganizerOptions().then((rows) =>
+          rows.filter((row) =>
+            tableFilters.organizerId?.split(",").includes(row.id),
+          ),
+        )
+      : [],
   ]);
 
   return {

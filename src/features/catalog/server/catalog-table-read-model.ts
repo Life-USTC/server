@@ -1,6 +1,6 @@
-import { localizedNameSelect } from "@/features/section-detail/server/section-page-name-selects";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
+import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import {
   sectionSummarySelect,
@@ -92,32 +92,43 @@ export function listCourseTableSummaries(input: TableListInput) {
     shape: "web-course-window",
     load: async () => {
       const prisma = getPrisma(locale);
-      const keys = await prisma.$queryRaw<
-        { id: number }[]
-      >`SELECT ${id} AS id FROM ${from} WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}`;
-      const ids = keys.slice(0, pagination.pageSize).map((row) => row.id);
-
-      const rows = ids.length
-        ? await prisma.course.findMany({
-            where: { id: { in: ids } },
-            select: {
-              id: true,
-              jwId: true,
-              code: true,
-              ...localizedNameSelect,
-              category: { select: localizedNameSelect },
-              classType: { select: localizedNameSelect },
-              educationLevel: { select: localizedNameSelect },
-            },
-          })
-        : [];
-      const byId = new Map(rows.map((row) => [row.id, row]));
+      type Name = { nameCn: string; nameEn: string | null };
+      const rows = await prisma.$queryRaw<
+        Array<
+          Name & {
+            id: number;
+            jwId: number;
+            code: string;
+            category: Name | null;
+            classType: Name | null;
+            educationLevel: Name | null;
+          }
+        >
+      >`SELECT ${id} AS id, c."jwId", c.code, c."nameCn", c."nameEn",
+        CASE WHEN g.id IS NOT NULL THEN json_build_object('nameCn', g."nameCn", 'nameEn', g."nameEn") END AS category,
+        CASE WHEN l.id IS NOT NULL THEN json_build_object('nameCn', l."nameCn", 'nameEn', l."nameEn") END AS "classType",
+        CASE WHEN e.id IS NOT NULL THEN json_build_object('nameCn', e."nameCn", 'nameEn', e."nameEn") END AS "educationLevel"
+        FROM ${from}
+        LEFT JOIN "CourseCategory" g ON g.id = c."categoryId"
+        LEFT JOIN "ClassType" l ON l.id = c."classTypeId"
+        LEFT JOIN "EducationLevel" e ON e.id = c."educationLevelId"
+        WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}`;
+      const localized = (name: Name | null) =>
+        name && toLocalizedNameDto(name, locale);
       return {
-        data: ids.flatMap((id) => byId.get(id) ?? []),
+        data: rows.slice(0, pagination.pageSize).map((row) => ({
+          id: row.id,
+          jwId: row.jwId,
+          code: row.code,
+          ...toLocalizedNameDto(row, locale),
+          category: localized(row.category),
+          educationLevel: localized(row.educationLevel),
+          classType: localized(row.classType),
+        })),
         pagination: {
           page: pagination.page,
           pageSize: pagination.pageSize,
-          hasNextPage: keys.length > pagination.pageSize,
+          hasNextPage: rows.length > pagination.pageSize,
         },
       };
     },

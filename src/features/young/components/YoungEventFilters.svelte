@@ -13,6 +13,7 @@ let {
   prefix,
   label,
   formId,
+  deferOrganizers = false,
 }: {
   copy: AppPageCopy;
   fields: TableFilterField[];
@@ -22,9 +23,31 @@ let {
   prefix: string;
   label: string;
   formId: string;
+  deferOrganizers?: boolean;
 } = $props();
+let open = $state(false);
+let pending = $state<Promise<Array<{id: string; name: string}>> | null>(null);
+async function loadOptions() {
+  const response = await fetch("/_internal/catalog/young-organizer-options");
+  if (!response.ok) throw new Error("Unable to load organizers");
+  return response.json();
+}
+$effect(() => {
+  if (open && deferOrganizers && !pending) pending = loadOptions();
+  if (!deferOrganizers) pending = null;
+});
 </script>
 
-<TableColumnHeader {label} active={fields.some((field) => Boolean(applied[field.name]))}>
+<TableColumnHeader bind:open {label} active={fields.some((field) => Boolean(applied[field.name]))}>
+  {#if deferOrganizers && pending}
+    {#await pending}
+      <p>{copy.common.loading}</p>
+    {:then rows}
+      <TableFilterFields fields={fields.map(field => ({...field, options: rows.map(row => ({value: row.id, label: row.name}))}))} {values} {onchange} labels={copy.common.tableFilters} idPrefix={prefix} {formId} />
+    {:catch}
+      <button type="button" onclick={() => pending = loadOptions()}>{copy.comments.retry}</button>
+    {/await}
+  {:else}
   <TableFilterFields {fields} {values} {onchange} labels={copy.common.tableFilters} idPrefix={prefix} {formId} />
+  {/if}
 </TableColumnHeader>

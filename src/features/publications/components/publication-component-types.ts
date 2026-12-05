@@ -31,7 +31,9 @@ export type PublicationSourceOption = {
 export type PublicationListPageData = {
   hasPublications: boolean;
   publications: {
-    pagination: PublicPublicationList["pagination"];
+    pagination:
+      | PublicPublicationList["pagination"]
+      | { page: number; pageSize: number; hasNextPage: boolean };
     data: (Pick<
       PublicPublicationListItem,
       "id" | "publicationType" | "source" | "foldGroup"

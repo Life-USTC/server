@@ -232,7 +232,7 @@ function listStatus(event: YoungEventSummary) {
           <YoungEventFilters {copy} fields={fields.filter((field) => field.name !== "search" && field.name !== "status")} values={draft} applied={tableFilters} onchange={patchDraft} label={youngCopy.moreFilters} prefix="organizer-extra" formId="young-event-filters" />
         {:else}
         {#each extras as field}
-          <YoungEventFilters {copy} fields={[field]} values={draft} applied={tableFilters} onchange={patchDraft} label={field.label} prefix={`extra-${field.name}`} formId="young-event-filters" />
+          <YoungEventFilters deferOrganizers={!readOnly && field.name === "organizerId"} {copy} fields={[field]} values={draft} applied={tableFilters} onchange={patchDraft} label={field.label} prefix={`extra-${field.name}`} formId="young-event-filters" />
         {/each}
         {/if}
       </div>
