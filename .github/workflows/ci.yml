@@ -12,6 +12,11 @@ on:
         description: Compare the existing pool with 4-vCPU runners
         type: boolean
         default: false
+      benchmark_standard_workers:
+        description: Workers per shard on standard runners
+        type: choice
+        options: ["2", "3"]
+        default: "3"
   push:
     branches: ["main"]
   pull_request:
@@ -135,6 +140,7 @@ jobs:
         id: matrix
         env:
           BENCHMARK_STANDARD: ${{ inputs.benchmark_standard_runner }}
+          STANDARD_WORKERS: ${{ inputs.benchmark_standard_workers || '3' }}
           BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
         run: |
           python3 - <<'PYTHON'
@@ -148,7 +154,11 @@ jobs:
 
           jobs = list(contract_jobs("linux-cpu", "large", 4, 2, int(os.environ["BROWSER_WORKERS"]), 12))
           if os.environ["BENCHMARK_STANDARD"] == "true":
-              jobs.extend(contract_jobs("linux-cpu-standard-canary", "standard", 16, 8, 3, 3))
+              workers = int(os.environ["STANDARD_WORKERS"])
+              jobs.extend(contract_jobs(
+                  "linux-cpu-standard-canary", "standard",
+                  48 // workers, 24 // workers, workers, workers,
+              ))
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"contracts={json.dumps({'include': jobs})}", file=output)
           PYTHON
