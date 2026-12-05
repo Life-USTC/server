@@ -29,6 +29,7 @@
   },
   "vars": {
     "NODE_ENV": "production",
+    "PRISMA_QUERY_DEBUG": "standard",
     "APP_PUBLIC_ORIGIN": "https://life-ustc.tiankaima.dev"
   },
   "assets": {
