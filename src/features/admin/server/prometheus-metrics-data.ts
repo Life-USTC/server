@@ -74,6 +74,21 @@ export type PrometheusMetricsSnapshot = ReturnType<
   typeof decodePrometheusMetricsSnapshot
 >;
 
+/** Refresh the exact gauges on the maintenance connection, independently of scrapes. */
+export async function refreshPrometheusActivity() {
+  return withRuntimeDatabaseSnapshot(
+    "maintenance",
+    { maxWaitMs: 2_000, timeoutMs: 25_000 },
+    async (connection) => {
+      await connection.query("SET LOCAL statement_timeout = '20s'");
+      const { rows } = await connection.query<{ refreshed: boolean }>(
+        "SELECT public.refresh_prometheus_activity_snapshot() AS refreshed",
+      );
+      return { refreshed: rows[0]?.refreshed === true };
+    },
+  );
+}
+
 /** Fresh persistent counters and an independently cached exact activity snapshot. */
 export async function readPrometheusMetrics(): Promise<PrometheusMetricsSnapshot> {
   const row = await withRuntimeDatabaseSnapshot(

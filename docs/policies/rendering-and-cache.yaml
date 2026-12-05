@@ -1489,7 +1489,7 @@ cache_contracts:
   layers:
   - kind: database_metric_cache
     representations: [prometheus_gauges]
-    freshness: {kind: ttl, fresh_seconds: 60, stale_seconds: 60, stale_use: refresh_contention, age_from: metric_collected_at, expires_when: gt}
+    freshness: {kind: ttl, fresh_seconds: 120, stale_seconds: 0, stale_use: none, age_from: metric_collected_at, expires_when: gt}
     key_dimensions: [metric_snapshot]
     clock_boundaries: []
   - kind: browser

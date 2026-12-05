@@ -307,17 +307,17 @@ requirements:
       name: ignores retained observations that predate the counter epoch
 - id: admin.prometheus-gauge-cache
   category: behavior
-  rule: Expensive Prometheus activity/current-state gauges are cached sixty seconds and may remain at
-    most 120 seconds old during refresh contention. Empty or older caches fail promptly with a 503 scrape
-    rather than blocking or presenting zero activity. Collection recovers when refresh is available.
+  rule: Scheduled maintenance refreshes exact Prometheus activity and current-state gauges every
+    minute. Scrapes reuse a snapshot up to 120 seconds old. An empty or older cache can refresh
+    on demand and returns 503 promptly if another refresh holds the lock.
   acceptance:
     given: Each case owns a separate database with the production metric schema and permissions.
-    when: Independently prepared cases read fresh and 61-second-old snapshots, or scrape empty and
-      121-second-old caches while a separate transaction holds the advisory refresh lock; contention
-      cases also release the lock and verify recovery.
+    when: Read a fresh or 61-second-old snapshot, run scheduled refresh, or scrape an empty or
+      121-second-old cache while a separate transaction holds the advisory refresh lock.
     then:
-    - Fresh gauges are reused; expired gauges refresh normally or serve bounded stale data during contention.
-    - Unusable caches return 503 with no metric values and recover after lock release.
+    - Scrapes reuse usable snapshots and scheduled maintenance refreshes stale values.
+    - Contending refreshes skip work. Unusable caches return 503 with no metric values and recover
+      when a refresh can acquire the lock.
     test:
       file: tests/integration/prometheus-metrics-cache.test.ts
       name: returns native scrape 503 for empty activity while refresh is locked and recovers after release
