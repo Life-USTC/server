@@ -114,6 +114,16 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
+    {
+      name: "temporary-ssr-timing",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.endsWith("/runtime/server/page/render.js")) return;
+        const call = "return render(Root, { ...render_opts, props });";
+        if (!code.includes(call)) throw new Error("Unknown SSR entry point");
+        return code.replace(call, "return runCloudflareTraceSpan('perf.awaited_component_render', {}, async () => await render(Root, { ...render_opts, props }));").replace("import Root from", "import { runCloudflareTraceSpan } from '@/lib/ports/runtime';\nimport Root from");
+      },
+    },
     prismaWasmModulePlugin(command),
     tailwindcss(),
     sveltekit({
