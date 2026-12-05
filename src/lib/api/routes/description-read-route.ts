@@ -50,7 +50,9 @@ export async function getDescriptionRoute(request: Request) {
     const { getResolvedDescriptionPayload } = await import(
       "@/features/descriptions/server/descriptions-server"
     );
-    const payload = await getResolvedDescriptionPayload(target.target, viewer);
+    const payload = await getResolvedDescriptionPayload(target.target, viewer, {
+      includeHistory: parsedQuery.includeHistory,
+    });
     return jsonResponse(payload);
   } catch (error) {
     return handleRouteError("Failed to fetch description", error);

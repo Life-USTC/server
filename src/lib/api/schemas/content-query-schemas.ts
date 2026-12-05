@@ -82,6 +82,7 @@ export const uploadsQuerySchema = z
   .strict();
 
 export const descriptionsQuerySchema = z.object({
+  includeHistory: booleanQuerySchema.optional(),
   targetType: descriptionTargetTypeSchema,
   targetId: z.string().trim().min(1).optional(),
   sectionJwId: integerStringSchema.optional(),
