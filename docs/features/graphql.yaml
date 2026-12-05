@@ -728,7 +728,7 @@ requirements:
 - id: graphql.schema-change-review
   category: consistency
   rule: Pull requests compare the canonical snapshot with the base schema and require explicit graphql-breaking-approved
-    acknowledgement for breaking or dangerous changes. Approval skips only the base-schema gate. Intentional
+    acknowledgement for changes classified as breaking or dangerous by GraphQL.js, except optional argument and optional input-field additions. Approval skips only the base-schema gate. Intentional
     breaking changes update current contracts and clients without compatibility shims.
 - id: graphql.calendar-date-filter-normalization
   category: consistency

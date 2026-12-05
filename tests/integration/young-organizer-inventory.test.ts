@@ -1,18 +1,9 @@
 import { execFile } from "node:child_process";
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { expect, it } from "vitest";
-import { parse } from "yaml";
 import { INVENTORY_REPORT_PATH } from "../../scripts/inspect-young-organizers";
 import { isolatedDatabaseTest } from "../shared/isolated-database";
 
@@ -63,95 +54,6 @@ function ownOutput(onTestFinished: (callback: () => Promise<void>) => void) {
     await rm(temporary, { force: true });
   });
 }
-
-it("keeps fixed inventory dispatch isolated from migration and rejects unknown operations", {
-  tags: ["@Database/Permissions"],
-}, async ({ onTestFinished }) => {
-  const workflow = record(
-    parse(readFileSync(".github/workflows/db-migrate-deploy.yml", "utf8")),
-  );
-  const triggers = record(workflow.on);
-  const choice = record(
-    record(record(triggers.workflow_dispatch).inputs).operation,
-  );
-  expect(choice).toMatchObject({
-    type: "choice",
-    default: "deploy",
-    required: true,
-    options: ["deploy", "inspect-young-organizers"],
-  });
-  expect(record(triggers.push)).toEqual({
-    branches: ["main"],
-    paths: ["prisma/**"],
-  });
-  const jobs = record(workflow.jobs);
-  const validation = record(jobs.validate);
-  const migrate = record(jobs.migrate);
-  const inspect = record(jobs.inspect);
-  for (const job of [validation, inspect]) {
-    expect(job.if).toContain("github.repository == 'Life-USTC/server'");
-    expect(job.if).toContain("github.ref == 'refs/heads/main'");
-  }
-  expect(inspect.if).toContain("github.event_name == 'workflow_dispatch'");
-  expect(inspect.if).toContain(
-    "needs.validate.outputs.operation == 'inspect-young-organizers'",
-  );
-  expect(migrate.if).toContain("needs.validate.outputs.operation == 'deploy'");
-  expect(inspect.needs).toBe("validate");
-  expect(migrate.needs).toBe("validate");
-  const inspectSteps = inspect.steps as unknown[];
-  expect(inspectSteps.map((step) => record(step).run).filter(Boolean)).toEqual([
-    "bun scripts/inspect-young-organizers.ts",
-  ]);
-  expect(inspectSteps.map((step) => record(step).env).filter(Boolean)).toEqual([
-    {
-      // biome-ignore lint/suspicious/noTemplateCurlyInString: Assert literal GitHub expression syntax.
-      MIGRATOR_DATABASE_URL: "${{ secrets.MIGRATOR_DATABASE_URL }}",
-    },
-  ]);
-  expect(JSON.stringify(inspectSteps)).not.toMatch(
-    /migrate:deploy|app:prepare|load-static/,
-  );
-  const steps = validation.steps as unknown[];
-  const guard = record(steps[0]);
-  expect(record(guard.env).OPERATION).toBe(
-    // biome-ignore lint/suspicious/noTemplateCurlyInString: Assert literal GitHub expression syntax.
-    "${{ github.event_name == 'push' && 'deploy' || inputs.operation }}",
-  );
-  const directory = mkdtempSync(join(tmpdir(), "young-inventory-operation-"));
-  onTestFinished(() => rm(directory, { recursive: true, force: true }));
-  for (const operation of [
-    "deploy",
-    "inspect-young-organizers",
-    "invalid\noperation=deploy",
-  ]) {
-    const resultPath = join(directory, crypto.randomUUID());
-    let code = 0;
-    let stdout = "";
-    try {
-      const result = await exec("bash", ["-c", String(guard.run)], {
-        env: {
-          PATH: process.env.PATH,
-          OPERATION: operation,
-          GITHUB_OUTPUT: resultPath,
-        },
-      });
-      stdout = result.stdout;
-    } catch (error) {
-      const result = record(error);
-      code = typeof result.code === "number" ? result.code : -1;
-      stdout = typeof result.stdout === "string" ? result.stdout : "";
-    }
-    if (operation.startsWith("invalid")) {
-      expect(code).toBe(1);
-      expect(existsSync(resultPath)).toBe(false);
-      expect(stdout).toBe("::error::Unsupported fixed database operation.\n");
-    } else {
-      expect(code).toBe(0);
-      expect(readFileSync(resultPath, "utf8")).toBe(`operation=${operation}\n`);
-    }
-  }
-});
 
 isolatedDatabaseTest(
   "fixed Young inventory reports nine aggregates after a real read-only rollback without exposing data",

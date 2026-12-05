@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync } from "node:fs";
 import { mkdir, rename, rm, stat } from "node:fs/promises";
 import { Readable } from "node:stream";
@@ -17,13 +17,8 @@ import {
   type StaticSnapshotManifest,
   snapshotArtifactUrl,
 } from "./manifest";
+import { sha256File } from "./snapshot-hash";
 import { parseSnapshotGeneratedAt } from "./validation";
-
-async function sha256File(path: string) {
-  const hash = createHash("sha256");
-  for await (const chunk of createReadStream(path)) hash.update(chunk);
-  return hash.digest("hex");
-}
 
 async function download(url: string, path: string, fetchImpl: SnapshotFetch) {
   const response = await fetchImpl(url);

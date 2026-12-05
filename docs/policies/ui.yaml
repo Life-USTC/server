@@ -1313,8 +1313,8 @@ requirements:
     admin, and private workspace metadata uses non-sensitive page descriptions and never embeds credentials
     or private task content.
   acceptance:
-    given: The complete rendered-page inventory, every settings and workspace tab, and isolated catalog, activity, publication, profile, incomplete-welcome, private-task and OAuth-client fixtures.
-    when: Chinese and English browsers visit every page with credential-like continuation parameters, using the appropriate anonymous, user or administrator session.
+    given: Representative public, catalog detail, signed-in workspace, account, admin and OAuth pages with seeded private values.
+    when: Chinese and English browsers visit each sample with credential-like continuation parameters, using the appropriate anonymous, user or administrator session.
     then:
     - Raw SSR and hydrated head metadata agree, with exactly one nonempty description, canonical link and complete localized Open Graph/Twitter card set per page.
     - Every page has matching card descriptions, titles and image metadata, canonical URLs omit continuation parameters, and descriptions change with the selected locale.

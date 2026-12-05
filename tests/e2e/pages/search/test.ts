@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { observeAction } from "../../utils/observed-action";
 import { test as workerTest } from "../../utils/owned-page";
 import { gotoAndWaitForReady } from "../../utils/page-ready";
-import { assertPageContract } from "../_shared/page-contract";
+import { gotoContractPage } from "../_shared/page-contract";
 
 // The public search page needs its own catalog even without an account.
 const test = workerTest.extend<{
@@ -90,7 +90,7 @@ test("search page supports keyboard navigation into results", {
   tag: "@Search/Web",
 }, async ({ page, searchRun }) => {
   await searchRun(async () => {
-    await gotoAndWaitForReady(page, "/search?q=线性代数");
+    await gotoContractPage(page, "/search?q=线性代数");
 
     const input = page.getByRole("combobox", { name: /搜索|Search/i });
     await expect(input).toBeVisible();
@@ -170,11 +170,5 @@ test("search page matches course and teacher terms in one section", {
         .first(),
     ).toBeVisible();
     expect(runtimeErrors).toEqual([]);
-  });
-});
-
-test("页面契约", { tag: "@Search/Web" }, async ({ page, searchRun }) => {
-  await searchRun(async () => {
-    await assertPageContract(page, { routePath: "/search" });
   });
 });

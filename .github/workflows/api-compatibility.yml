@@ -1,0 +1,74 @@
+name: API compatibility
+
+on:
+  pull_request:
+    branches: ["**"]
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  openapi:
+    name: OpenAPI compatibility
+    runs-on: linux-cpu
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Fetch base commit
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+
+      - name: Check OpenAPI compatibility
+        uses: oasdiff/oasdiff-action/breaking@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
+        with:
+          base: ${{ github.event.pull_request.base.sha }}:public/openapi.generated.json
+          revision: HEAD:public/openapi.generated.json
+          fail-on: ${{ !contains(github.event.pull_request.labels.*.name, 'api-breaking-approved') && 'WARN' || '' }}
+          review: false
+
+  graphql:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'graphql-breaking-approved') }}
+    name: GraphQL compatibility
+    runs-on: linux-cpu
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare snapshot with PR base
+        id: schema
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          git show "$BASE_SHA:docs/graphql/schema.graphql" > "$RUNNER_TEMP/graphql-base.graphql"
+          if ! cmp -s "$RUNNER_TEMP/graphql-base.graphql" docs/graphql/schema.graphql; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/setup-bun-env
+        if: steps.schema.outputs.changed == 'true'
+
+      - name: Compare schemas with GraphQL.js
+        if: steps.schema.outputs.changed == 'true'
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { buildSchema, DangerousChangeType, findBreakingChanges, findDangerousChanges } from 'graphql';
+          const schema = path => buildSchema(readFileSync(path, 'utf8'));
+          const base = schema(process.env.RUNNER_TEMP + '/graphql-base.graphql');
+          const head = schema('docs/graphql/schema.graphql');
+          const optional = [DangerousChangeType.OPTIONAL_ARG_ADDED, DangerousChangeType.OPTIONAL_INPUT_FIELD_ADDED];
+          const changes = [...findBreakingChanges(base, head), ...findDangerousChanges(base, head).filter(c => !optional.includes(c.type))];
+          for (const change of changes) console.error(change.description);
+          if (changes.length) process.exitCode = 1;
+          JS
