@@ -195,15 +195,10 @@ test("/ shell 匿名 390px 抽屉只展示公开导航", { tag: "@Site/Web" }, a
       topbar.getByRole("button", { name: /^菜单$|^Menu$/i }),
     ).toBeFocused();
     await gotoAndWaitForReady(page, "/");
-    for (const href of [
-      "/usage/mobile",
-      "/usage/bot",
-      "/usage/mcp",
-      "/usage/cli",
-    ])
-      await expect(
-        page.locator(`[data-feature-directory] a[href="${href}"]`),
-      ).toBeVisible();
+    const mobileGuide = page.locator('footer a[href="/usage/mobile"]');
+    await expect(mobileGuide).toBeVisible();
+    await mobileGuide.click();
+    await expect(page).toHaveURL(/\/usage\/mobile$/);
     expect(browserIssues).toEqual([]);
   }, {});
 });

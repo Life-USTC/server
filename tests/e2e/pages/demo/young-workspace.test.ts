@@ -641,7 +641,9 @@ test("demo young workspace calendar and public detail share membership", {
             .getByRole("link", { name: "Personal calendar", exact: true })
             .click();
           await expect(page).toHaveURL(/\/workspace\/calendar/);
-          await page.getByRole("radio", { name: "Day", exact: true }).click();
+          await expect(
+            page.locator("button[aria-current=date]"),
+          ).toHaveAttribute("aria-pressed", "true");
           const link = page
             .getByTestId("calendar-agenda")
             .locator('a[href="/catalog/young-events/demo-young-28"]');

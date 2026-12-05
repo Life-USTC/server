@@ -317,7 +317,7 @@ onMount(mount);
         savePreferences={true}
       />
     {:else if signedData.tab === "calendar"}
-      <CalendarTab {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
+      <CalendarTab explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
         signedData={signedData as WorkspaceCalendarTabProps["signedData"]}
         {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
         calendarView={state.calendarView} calendarDay={state.calendarDay}

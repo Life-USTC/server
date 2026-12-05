@@ -276,9 +276,7 @@ function overviewStack(
             <p role="alert" class="text-sm">{activityCopy.youngEvents.workspace.failed}</p>
             <Button class="self-start" variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>
           {/if}
-          {#if !hasWorkspaceSubscriptions(signedData)}
-            <a class="text-sm underline" href="/catalog/sections">{subscriptionsCopy.browseSections}</a>
-          {/if}
+
         </HomeSection>
       </div>
     {:else}
@@ -333,18 +331,7 @@ function overviewStack(
         />
       {/if}
 
-      {#if !hasWorkspaceSubscriptions(signedData)}
-        <WorkspaceNoSubscriptionsState
-          class={OVERVIEW_FULL_WIDTH_CLASS}
-          title={subscriptionsCopy.noSubscriptions}
-          description={subscriptionsCopy.noSubscriptionsDescription}
-          actions={[
-            { href: "/catalog/sections", label: subscriptionsCopy.browseSections },
-            { href: "/catalog/courses", label: subscriptionsCopy.browseCourses, variant: "outline" },
-            { href: workspaceTabHref("subscriptions"), label: workspaceCopy.termSelection.matchByCode, variant: "outline" },
-          ]}
-        />
-      {/if}
+
 
 
 
@@ -362,6 +349,18 @@ function overviewStack(
       {/if}
     </div>
     {/if}
+      {#if !hasWorkspaceSubscriptions(signedData)}
+        <WorkspaceNoSubscriptionsState
+          class={OVERVIEW_FULL_WIDTH_CLASS}
+          title={subscriptionsCopy.noSubscriptions}
+          description={subscriptionsCopy.noSubscriptionsDescription}
+          actions={[
+            { href: "/catalog/sections", label: subscriptionsCopy.browseSections },
+            { href: "/catalog/courses", label: subscriptionsCopy.browseCourses, variant: "outline" },
+            { href: workspaceTabHref("subscriptions"), label: workspaceCopy.termSelection.matchByCode, variant: "outline" },
+          ]}
+        />
+      {/if}
       {#if signedData.overview && !signedData.overview.hasCurrentTermSelection && hasWorkspaceSubscriptions(signedData)}
         <OverviewTermSelectionCard
           class={OVERVIEW_FULL_WIDTH_CLASS}

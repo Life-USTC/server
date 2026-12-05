@@ -644,6 +644,7 @@ for (const transition of [
                 await expect(page).toHaveURL(/\/workspace\/todos$/);
                 await gotoAndWaitForReady(page, base);
               }
+              await expect(page.getByTestId("demo-notice")).toBeVisible();
               if (
                 await page
                   .getByTestId("demo-notice")

@@ -25,6 +25,7 @@ export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
 export let signedData: WorkspaceCalendarTabProps["signedData"];
 export let setCalendarDay: WorkspaceCalendarTabProps["setCalendarDay"];
+export let explicitSemester = false;
 export let calendarView: WorkspaceCalendarTabProps["calendarView"];
 export let calendarDay: WorkspaceCalendarTabProps["calendarDay"];
 export let calendarMonth: WorkspaceCalendarTabProps["calendarMonth"];
@@ -140,7 +141,7 @@ $: days = rangeKeys.map((key) => ({
     <p role="status">{activityCopy.youngEvents.workspace.loading}</p>
   {:else}
     <CalendarTabToolbar {workspaceCopy} {sectionCopy} {subscriptionsCopy} {signedData}
-      monthLabel={formatCampusDate(month + "-01", month, signedData.locale, { year: "numeric", month: "long" })}
+      monthLabel={(explicitSemester && calendarData?.activeCalendarSemesterName ? calendarData.activeCalendarSemesterName + " · " : "") + formatCampusDate(month + "-01", month, signedData.locale, { year: "numeric", month: "long" })}
       activitiesManageLabel={activityCopy.youngEvents.workspace.manage}
       previous={() => setCalendarDay(addMonths(month, -1) + "-01")}
       next={() => setCalendarDay(addMonths(month, 1) + "-01")}

@@ -243,6 +243,7 @@ for (const { family, path, locale, width } of scenes) {
               await expect(
                 page.getByRole("heading", { level: 1 }),
               ).toBeVisible();
+              await expect(page.getByTestId("demo-notice")).toBeVisible();
               if (
                 await page
                   .getByTestId("demo-notice")
@@ -439,6 +440,7 @@ test("demo news: same-page mode change retires a real held next page", {
             );
             await expect(current).toHaveCount(1);
             await current.click();
+            await expect(page.getByTestId("demo-notice")).toBeVisible();
             if (
               await page
                 .getByTestId("demo-notice")

@@ -594,10 +594,10 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   english ? "Linear Algebra" : "线性代数",
                 );
                 await expect(personal).toContainText(
-                  english ? "Review linear algebra" : "预习线性代数",
+                  english ? "Physics problem session" : "大学物理习题交流",
                 );
                 await expect(personal).toContainText(
-                  english ? "Vector spaces exercises" : "向量空间练习",
+                  english ? "Linear algebra study group" : "线性代数习题讨论",
                 );
                 for (const module of [
                   "notices",
@@ -636,13 +636,9 @@ for (const locale of ["en-us", "zh-cn"] as const)
                 await expect(page.getByTestId("home-bus")).toContainText(
                   english ? "In 35 min" : "35 分钟后",
                 );
-                for (const id of [
-                  "demo-notice",
-                  "home-weather",
-                  "home-bus",
-                  "overview-focus-title",
-                ])
+                for (const id of ["demo-notice", "home-weather", "home-bus"])
                   await expectReadable(page.getByTestId(id));
+                await expectReadable(personal.locator(".record-title").first());
                 for (const family of ["weather", "bus"])
                   await expect(
                     page

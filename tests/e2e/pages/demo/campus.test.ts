@@ -303,6 +303,7 @@ for (const { family, locale, width } of scenes) {
                   page.locator('iframe, img[src^="http"], image'),
                 ).toHaveCount(0);
               }
+              await expect(page.getByTestId("demo-notice")).toBeVisible();
               if (
                 await page
                   .getByTestId("demo-notice")
@@ -463,6 +464,7 @@ test("demo campus: same-page mode change discards held ordinary bus preferences"
             );
             await expect(link).toHaveCount(1);
             await link.click();
+            await expect(page.getByTestId("demo-notice")).toBeVisible();
             if (
               await page
                 .getByTestId("demo-notice")
