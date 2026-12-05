@@ -10,7 +10,10 @@ import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/
 import { hasDemoCookie } from "@/lib/auth/demo-request-signal";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
-import { isPublicNavigationPath } from "@/lib/shell/public-navigation-contract";
+import {
+  isPublicNavigationPath,
+  PUBLIC_NAVIGATION_REFRESH_HEADER,
+} from "@/lib/shell/public-navigation-contract";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 export { resolveSectionDetailTabQueryRedirect };
@@ -251,7 +254,7 @@ export function isCacheablePublicNavigation(request: Request) {
     request.headers.has("authorization") ||
     hasDemoCookie(request.headers) ||
     !url.pathname.endsWith("/__data.json") ||
-    /^1+$/.test(url.searchParams.get("x-sveltekit-invalidated") ?? "")
+    request.headers.get(PUBLIC_NAVIGATION_REFRESH_HEADER) === "1"
   )
     return false;
   return isPublicNavigationPath(url.pathname.slice(0, -"/__data.json".length));

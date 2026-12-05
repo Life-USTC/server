@@ -200,7 +200,10 @@ describe("Worker routing entrypoint", () => {
   });
 
   it.each([
-    ["/catalog/courses/__data.json?x-sveltekit-invalidated=11", {}],
+    [
+      "/catalog/courses/__data.json?x-sveltekit-invalidated=11",
+      { "x-life-navigation-refresh": "1" },
+    ],
     ["/workspace/overview/__data.json", {}],
     ["/catalog/courses/__data.json", { authorization: "Bearer private" }],
   ])(

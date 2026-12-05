@@ -3,7 +3,10 @@ import {
   cachedPublicNavigationFetch,
   clearPublicNavigationCache,
 } from "@/lib/shell/public-navigation-cache";
-import { PUBLIC_NAVIGATION_HEADER } from "@/lib/shell/public-navigation-contract";
+import {
+  PUBLIC_NAVIGATION_HEADER,
+  PUBLIC_NAVIGATION_REFRESH_HEADER,
+} from "@/lib/shell/public-navigation-contract";
 import { createDeferred } from "../../../shared/deferred";
 
 const noon = Date.parse("2026-09-28T04:00:00.000Z");
@@ -18,6 +21,30 @@ function jsonResponse(body: unknown, headers?: HeadersInit) {
 
 beforeEach(() => {
   clearPublicNavigationCache();
+});
+
+test("a full load mask on a new page can reuse data, while refreshing that page bypasses caches", async () => {
+  vi.stubGlobal("location", new URL("https://life.example/catalog/courses"));
+  const url =
+    "https://life.example/catalog/young-events/__data.json?x-sveltekit-invalidated=11";
+  const fetcher = vi.fn(
+    async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      jsonResponse({ page: "young" }),
+  );
+  await cachedPublicNavigationFetch(fetcher, url, undefined, noon);
+  await cachedPublicNavigationFetch(fetcher, url, undefined, noon + 1);
+  expect(fetcher).toHaveBeenCalledTimes(1);
+  vi.stubGlobal(
+    "location",
+    new URL("https://life.example/catalog/young-events#calendar"),
+  );
+  await cachedPublicNavigationFetch(fetcher, url, undefined, noon + 2);
+  expect(fetcher).toHaveBeenCalledTimes(2);
+  expect(
+    new Headers(fetcher.mock.calls[1][1]?.headers).get(
+      PUBLIC_NAVIGATION_REFRESH_HEADER,
+    ),
+  ).toBe("1");
 });
 
 test("consuming and mutating response bytes cannot change later cache hits", async () => {

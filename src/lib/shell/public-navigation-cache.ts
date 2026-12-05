@@ -2,6 +2,7 @@ import {
   isPublicNavigationPath,
   isSuccessfulPublicNavigationData,
   PUBLIC_NAVIGATION_HEADER,
+  PUBLIC_NAVIGATION_REFRESH_HEADER,
 } from "./public-navigation-contract";
 
 const entries = new Map<
@@ -65,12 +66,22 @@ export async function cachedPublicNavigationFetch(
   }
   const mask = url.searchParams.get("x-sveltekit-invalidated");
   const prefix = `${locale} ${url.origin}${url.pathname}`;
-  if (mask !== null && /^1+$/.test(mask)) {
+  const pageUrl = new URL(url);
+  pageUrl.pathname = path;
+  pageUrl.searchParams.delete("x-sveltekit-invalidated");
+  const refreshCurrentPage =
+    !globalThis.location ||
+    pageUrl.href === globalThis.location.href.split("#", 1)[0];
+  if (mask !== null && /^1+$/.test(mask) && refreshCurrentPage) {
     generation++;
     for (const key of entries.keys()) {
       if (key.startsWith(prefix)) entries.delete(key);
     }
-    return original(input, { ...init, cache: "no-store" });
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    );
+    headers.set(PUBLIC_NAVIGATION_REFRESH_HEADER, "1");
+    return original(input, { ...init, headers, cache: "no-store" });
   }
   const key = prefix + url.search;
   const hit = entries.get(key);
