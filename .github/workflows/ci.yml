@@ -152,10 +152,10 @@ jobs:
           import json
           import os
 
-          def contract_jobs(runner, profile, browser_shards, http_shards, browser_workers, http_workers):
+          def contract_jobs(runner, profile, browser_shards, http_shards, browser_workers, http_workers, browser_files=None, http_files=None):
               for suite, shards, workers in (("Browser", browser_shards, browser_workers), ("HTTP", http_shards, http_workers)):
                   for shard in range(1, shards + 1):
-                      yield {"runner": runner, "profile": profile, "suite": suite, "shard": f"{shard}/{shards}", "workers": workers}
+                      yield {"runner": runner, "profile": profile, "suite": suite, "shard": f"{shard}/{shards}", "workers": workers, "files": (browser_files if suite == "Browser" else http_files) or []}
 
           jobs = list(contract_jobs("linux-cpu", "large", 4, 2, int(os.environ["BROWSER_WORKERS"]), 12))
           if os.environ["BENCHMARK_STANDARD"] == "true":
@@ -163,7 +163,7 @@ jobs:
               if not plans:
                   workers = int(os.environ["STANDARD_WORKERS"])
                   plans = [{"name": "standard", "browser_shards": 48 // workers,
-                            "http_shards": 24 // workers, "workers": workers}]
+                            "http_shards": 24 // workers, "workers": workers, "files": (browser_files if suite == "Browser" else http_files) or []}]
               names = set()
               for plan in plans:
                   name = plan["name"]
@@ -184,8 +184,17 @@ jobs:
                   if any(type(value) is not int or not 1 <= value <= 48
                          for value in (browser_workers, http_workers)):
                       raise SystemExit("Suite worker counts must be integers between 1 and 48")
+                  browser_files = plan.get("browser_files", [])
+                  http_files = plan.get("http_files", [])
+                  for paths in (browser_files, http_files):
+                      if not isinstance(paths, list) or any(
+                          not isinstance(path, str) or not path.startswith("tests/") or "\n" in path
+                          for path in paths
+                      ):
+                          raise SystemExit("Probe paths must be repository test paths")
                   jobs.extend(contract_jobs(
                       runner, name, browser_shards, http_shards, browser_workers, http_workers,
+                      browser_files, http_files,
                   ))
               if len(jobs) > 102:
                   raise SystemExit("Benchmark exceeds the 96 standard runner capacity")
@@ -249,14 +258,21 @@ jobs:
         run: tar -xzf "$RUNNER_TEMP/worker-test-build/worker-test-build.tar.gz"
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
-        run: PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --config=playwright.api.config.ts --workers='${{ matrix.workers }}' --shard='${{ matrix.shard }}'
+        env:
+          BENCHMARK_FILES: ${{ toJSON(matrix.files) }}
+        run: |
+          mapfile -t files < <(python3 -c 'import json, os; print(*json.loads(os.environ["BENCHMARK_FILES"]), sep="\n", end="")')
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --config=playwright.api.config.ts --workers='${{ matrix.workers }}' --shard='${{ matrix.shard }}' "${files[@]}"
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
         env:
           E2E_TIMINGS_INPUT: ${{ runner.temp }}/worker-test-build/browser-timings.json
           E2E_TIMINGS_OUTPUT: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
           BROWSER_WORKERS: ${{ matrix.workers }}
-        run: PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}'
+          BENCHMARK_FILES: ${{ toJSON(matrix.files) }}
+        run: |
+          mapfile -t files < <(python3 -c 'import json, os; print(*json.loads(os.environ["BENCHMARK_FILES"]), sep="\n", end="")')
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}' "${files[@]}"
       - name: Publish browser timings for the next main run
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.suite == 'Browser' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
