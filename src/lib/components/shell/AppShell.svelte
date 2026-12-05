@@ -266,7 +266,8 @@ async function resolveClientShell(
   }
   // Home HTML has no viewer; returning home must resolve the current session.
   if (
-    !force && routePage.url.pathname !== "/" &&
+    !force &&
+    routePage.url.pathname !== "/" &&
     !shouldRequestClientShellBootstrap({
       navigationType,
       navigationUserId: serverNavigation?.userId,
@@ -345,8 +346,12 @@ onMount(() => {
     !window.matchMedia("(max-width: 1023px)").matches;
   void resolveClientShell();
   const refreshVisibleShell = () => {
-    if (document.visibilityState === "visible" && data.resolveViewerOnClient &&
-        !shellBootstrapAbortController && Date.now() - lastShellRead > 30_000) {
+    if (
+      document.visibilityState === "visible" &&
+      data.resolveViewerOnClient &&
+      !shellBootstrapAbortController &&
+      Date.now() - lastShellRead > 30_000
+    ) {
       void resolveClientShell("goto", true);
     }
   };
