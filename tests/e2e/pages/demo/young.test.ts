@@ -146,7 +146,7 @@ for (const [family, path] of scenes)
                   await expect(
                     page.getByRole("heading", { level: 1 }),
                   ).toHaveText(
-                    english ? "Fictional algebra discussion" : "虚构代数讨论",
+                    english ? "Linear algebra study group" : "线性代数习题讨论",
                   );
                   await fixedSubscription(page, true, locale);
                   await expect(
@@ -502,7 +502,9 @@ for (const transition of [
                   event.name.startsWith("Owned ordinary activity"),
                 );
                 const english = data.data.every((event) =>
-                  event.name.startsWith("Fictional"),
+                  /^(Fictional |Physics problem session$|Reading group$|Linear algebra study group$)/.test(
+                    event.name,
+                  ),
                 );
                 if (oldOrdinary) {
                   expect(data.pagination.total).toBe(22);
@@ -524,7 +526,11 @@ for (const transition of [
                 } else if (ordinary) expect(english).toBe(true);
                 else
                   expect(
-                    data.data.every((event) => event.name.startsWith("虚构")),
+                    data.data.every((event) =>
+                      /^(虚构|大学物理习题交流$|读书小组交流$|线性代数习题讨论$)/.test(
+                        event.name,
+                      ),
+                    ),
                   ).toBe(true);
                 await route.fulfill({ response }).catch((error: unknown) => {
                   if (
@@ -644,12 +650,25 @@ for (const transition of [
                 await expect(page).toHaveURL(/\/workspace\/todos$/);
                 await gotoAndWaitForReady(page, base);
               }
+              await expect(page.getByTestId("demo-notice")).toBeVisible();
+              if (
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("details:not([open])")
+                  .count()
+              )
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("summary")
+                  .click();
               await expect(
                 page.getByTestId("demo-young-fictional"),
               ).toBeVisible();
               await expect(events(page)).toHaveCount(20);
               await expect(events(page).first()).toContainText(
-                ordinary ? "Fictional" : "虚构",
+                ordinary
+                  ? /Fictional|Physics problem session|Reading group|Linear algebra study group/
+                  : /虚构|大学物理习题交流|读书小组交流|线性代数习题讨论/,
               );
               if (ordinary || transition === "same-page locale")
                 expect(
@@ -884,7 +903,7 @@ test("demo Young: a retired ordinary detail cannot apply a late false subscripti
               .click();
             await waitForUiSettled(page);
             await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-              "Fictional algebra discussion",
+              "Linear algebra study group",
             );
             await fixedSubscription(page, true, "en-us");
             expect(

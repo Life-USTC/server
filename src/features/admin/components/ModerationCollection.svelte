@@ -78,10 +78,9 @@ let {
       {@render emptyState()}
     {:else}
       <CollectionListShell>
-        <Item.Group class="gap-0" data-testid={mobileTestId}>
-          {#each items as item, index (item.id)}
+        <Item.Group rows data-testid={mobileTestId}>
+          {#each items as item (item.id)}
             <MobileListCard>{@render card(item)}</MobileListCard>
-            {#if index < items.length - 1}<Item.Separator class="my-0" />{/if}
           {/each}
         </Item.Group>
       </CollectionListShell>

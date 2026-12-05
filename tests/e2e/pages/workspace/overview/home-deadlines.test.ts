@@ -47,30 +47,21 @@ for (const locale of ["en-us", "zh-cn"]) {
             await page.goto(
               `/?snapshotAt=${encodeURIComponent("2026-04-29T09:30:00+08:00")}`,
             );
-            const urgency = page.getByTestId("workspace-overview-urgency");
-            const overdue = urgency.locator(
-              `[data-overview-item="todo-${calendar.todo.id}"]`,
-            );
-            const upcoming = urgency.locator(
-              `[data-overview-item="homework-${calendar.homework.id}"]`,
-            );
-            const label = locale === "en-us" ? "Overdue" : "已逾期";
-            await expect(overdue).toContainText(label);
-            await expect(upcoming).not.toContainText(label);
+            const timeline = page.locator("[data-agenda-view]");
+            await expect(timeline).not.toContainText("Earlier campus task");
+            const homework = timeline.getByRole("link", {
+              name: /Today campus homework/,
+            });
+            await expect(homework).toContainText("12:00");
             await page.getByTestId("home-personal-overview").screenshot({
               path: testInfo.outputPath(`deadlines-${locale}-${width}.png`),
             });
-            await overdue.click();
-            await expect(page).toHaveURL(/\/workspace\/todos/);
-            await expect(
-              page.locator(':text-is("Earlier campus task"):visible').first(),
-            ).toBeVisible();
+            await homework.click();
+            await expect(page).toHaveURL(/homeworkId=/);
             await page.goto(
               `/?snapshotAt=${encodeURIComponent("2026-04-29T12:30:00+08:00")}`,
             );
-            await expect(
-              page.getByTestId("workspace-overview-focus"),
-            ).toContainText(label);
+            await expect(homework).toContainText("12:00");
           },
           { accountIndex: 0, calendarTokenCreated: false },
         );

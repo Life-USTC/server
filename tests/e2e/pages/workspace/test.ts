@@ -35,8 +35,15 @@ test.describe("仪表盘", () => {
   test("登录后首页显示总览、所有标签和独立数据", { tag: "@Site/Web" }, async ({
     page,
     homeworkStates,
+    academicDb,
     homeworkRun,
   }) => {
+    await academicDb((db) =>
+      db.homework.update({
+        where: { id: homeworkStates[0].id },
+        data: { submissionDueAt: new Date() },
+      }),
+    );
     await homeworkRun(
       async () => {
         await page.setViewportSize({ width: 1280, height: 720 });
@@ -84,18 +91,18 @@ test.describe("仪表盘", () => {
           }),
         ).toHaveAttribute("href", "/");
 
-        const overdueTitle = page
+        const todayTitle = page
           .getByText(homeworkStates[0].title, { exact: true })
           .filter({ visible: true })
           .first();
-        await expect(overdueTitle).toBeVisible();
+        await expect(todayTitle).toBeVisible();
         await expect
-          .poll(async () => (await overdueTitle.boundingBox())?.width ?? 0)
+          .poll(async () => (await todayTitle.boundingBox())?.width ?? 0)
           .toBeGreaterThan(80);
         await expect
           .poll(
             async () =>
-              (await overdueTitle.boundingBox())?.height ??
+              (await todayTitle.boundingBox())?.height ??
               Number.POSITIVE_INFINITY,
           )
           .toBeLessThan(48);
@@ -351,10 +358,12 @@ test.describe("仪表盘", () => {
         await page.setViewportSize({ height: 844, width: 390 });
         await gotoAndWaitForReady(page, "/");
 
-        const focus = page.getByTestId("workspace-overview-focus");
-        const links = page.getByTestId("workspace-overview-links");
+        const focus = page.locator("[data-home-panel=schedule]");
+        const links = page.locator("[data-home-panel=shortcuts]");
         await expect(focus).toBeVisible();
-        await expect(focus.getByText(/此刻与下一步|Now & next/i)).toBeVisible();
+        await expect(
+          focus.getByText(/今日安排|Today.s schedule/i),
+        ).toBeVisible();
         await expect(links).toBeVisible();
 
         const focusBox = await focus.boundingBox();
@@ -393,13 +402,11 @@ test.describe("仪表盘", () => {
         await expect(page.getByTestId("workspace-overview-week")).toHaveCount(
           0,
         );
-        await expect(
-          page.getByTestId("workspace-overview-urgency"),
-        ).toBeVisible();
+        await expect(page.locator("[data-home-panel=schedule]")).toBeVisible();
         await expect(
           page
-            .getByTestId("workspace-overview-urgency")
-            .getByRole("heading", { name: "需要关注" }),
+            .locator("[data-home-panel=schedule]")
+            .getByRole("heading", { name: "今日安排" }),
         ).toBeVisible();
       },
       { calendarMessages: [], calendarTokenCreated: false },

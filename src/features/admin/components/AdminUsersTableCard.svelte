@@ -54,8 +54,8 @@ $: fields = adminUserTableFields(copy);
         </div>
         {#if users.length === 0}<CollectionEmpty variant="compact" description={copy.noResults} />{:else}
         <CollectionListShell>
-          <Item.Group class="gap-0" data-testid="admin-users-mobile-list">
-            {#each users as user, index (user.id)}
+          <Item.Group rows data-testid="admin-users-mobile-list">
+            {#each users as user (user.id)}
               <MobileListCard>
                 <Item.Content class="min-w-0">
                   <Item.Title>{displayName(user)}</Item.Title>
@@ -98,7 +98,6 @@ $: fields = adminUserTableFields(copy);
                   <AdminEditAction layout="card" label={copy.editTitle} onclick={() => onSelect(user)} />
                 </Item.Actions>
               </MobileListCard>
-              {#if index < users.length - 1}<Item.Separator class="my-0" />{/if}
             {/each}
           </Item.Group>
         </CollectionListShell>

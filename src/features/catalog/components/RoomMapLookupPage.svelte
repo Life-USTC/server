@@ -171,7 +171,7 @@ function floorLabel(floor: string) {
   {#if buildings.length > 0}
     <section class="grid gap-3" data-testid="room-map-building-index">
       <div class="grid gap-1">
-        <h2 class="font-medium text-sm">{copy.browseTitle}</h2>
+        <h2 class="section-heading">{copy.browseTitle}</h2>
         <p class="text-muted-foreground text-sm">{copy.browseGuidance}</p>
       </div>
       <Accordion.Root multiple bind:value={openedCampus}>

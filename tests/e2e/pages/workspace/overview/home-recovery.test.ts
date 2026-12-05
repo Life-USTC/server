@@ -118,7 +118,7 @@ for (const locale of ["en-us", "zh-cn"]) {
                   }),
                 )
                 .toBeGreaterThan(0);
-              await expect(page.getByTestId("home-campus-now")).toHaveAttribute(
+              await expect(page.getByTestId("home-weather")).toHaveAttribute(
                 "aria-busy",
                 "false",
               );

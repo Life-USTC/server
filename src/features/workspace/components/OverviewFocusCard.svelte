@@ -15,11 +15,11 @@ export { className as class };
 <OverviewSection class={className} testId="workspace-overview-focus" title={copy.title}>
   {#if focus}
     <a
-      class="-mx-2 grid gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-muted/40 lg:mx-0 lg:gap-1.5 lg:rounded-xl lg:border lg:bg-muted/25 lg:px-5 lg:py-4 lg:hover:bg-muted/50"
+      class="-mx-2 grid gap-2 rounded-lg px-2 py-1 transition-colors hover:bg-muted/40"
       href={focus.href}
     >
       <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
-        <div data-testid="overview-focus-title" class="min-w-0 break-words font-medium text-lg tracking-tight lg:text-xl">{focus.title}</div>
+        <div data-testid="overview-focus-title" class="min-w-0 record-title">{focus.title}</div>
         <div class="flex flex-wrap items-center gap-2 text-sm">
           <Badge data-testid="overview-focus-status" variant={focus.status === "urgent" ? "destructive" : "secondary"}>
             {copy[focus.status]}
@@ -31,8 +31,8 @@ export { className as class };
           {/if}
         </div>
       </div>
-      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 text-muted-foreground text-sm">
-        <span class="text-xs">
+      <div class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5 record-meta">
+        <span>
           <span data-testid="overview-focus-weekday">{focus.weekdayLabel}</span> · <span data-testid="overview-focus-date">{focus.dateLabel}</span>
         </span>
         {#if focus.detail}

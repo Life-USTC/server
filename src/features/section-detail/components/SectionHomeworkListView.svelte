@@ -52,8 +52,8 @@ onMount(() => {
     <ResponsiveCollection>
       {#snippet mobile()}
         <div data-testid="section-homeworks-items">
-          <Item.Group class="gap-0">
-            {#each homeworks as homework, index (homework.id)}
+          <Item.Group rows>
+            {#each homeworks as homework (homework.id)}
               <MobileListCard>
                 <Item.Content class="min-w-0 gap-1">
                   <Item.Title class="line-clamp-none w-full min-w-0">
@@ -93,9 +93,6 @@ onMount(() => {
                   {/if}
                 </Item.Content>
               </MobileListCard>
-              {#if index < homeworks.length - 1}
-                <Item.Separator class="my-0" />
-              {/if}
             {/each}
           </Item.Group>
         </div>

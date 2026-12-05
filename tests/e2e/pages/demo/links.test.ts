@@ -211,6 +211,17 @@ for (const [locale, width] of [
                   exact: true,
                 }),
               ).toBeDisabled();
+              await expect(page.getByTestId("demo-notice")).toBeVisible();
+              if (
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("details:not([open])")
+                  .count()
+              )
+                await page
+                  .getByTestId("demo-notice")
+                  .locator("summary")
+                  .click();
               await expectTextFits(page.getByTestId("demo-links-fictional"));
               const jw = pin(page, "jw").locator("xpath=ancestor::tr[1]");
               if (width === 1280) await expect(jw).toContainText("Visits: 12");
@@ -239,23 +250,12 @@ for (const [locale, width] of [
               await expect(
                 overview.locator('a[href*="/api/catalog/links/resolve"]'),
               ).toHaveCount(0);
-              for (const [slug, count] of [
-                ["jw", 12],
-                ["library", 7],
-                ["mail", 4],
-                ["icourse", 2],
-              ] as const) {
+              for (const slug of ["jw", "library", "mail", "icourse"]) {
                 const item = overview.locator("form").filter({
                   has: page.locator(`input[name="slug"][value="${slug}"]`),
                 });
                 await expect(item).toHaveCount(1);
                 await expect(item.getByRole("button")).toBeDisabled();
-                const row = item.locator(
-                  "xpath=ancestor::div[contains(concat(' ',normalize-space(@class),' '),' group ')][1]",
-                );
-                await expect(row).toContainText(
-                  `${english ? "Visits" : "访问次数"}: ${count}`,
-                );
               }
               await overview.scrollIntoViewIfNeeded();
               await expectTextFits(overview.getByRole("heading"));
@@ -507,6 +507,14 @@ test("demo links: same-document identity switch retires real private preferences
             );
             await expect(current).toHaveCount(1);
             await current.click();
+            await expect(page.getByTestId("demo-notice")).toBeVisible();
+            if (
+              await page
+                .getByTestId("demo-notice")
+                .locator("details:not([open])")
+                .count()
+            )
+              await page.getByTestId("demo-notice").locator("summary").click();
             await expect(
               page.getByTestId("demo-links-fictional"),
             ).toBeVisible();

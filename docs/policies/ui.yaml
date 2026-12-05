@@ -77,7 +77,7 @@ requirements:
 - id: ui.collection-primitive-ownership
   category: presentation
   topic: list-table
-  rule: Collection list/table swaps use ResponsiveCollection or WorkspaceCollection at xl. Administrative lists share CollectionListShell and CollectionTableShell; catalog, Young, workspace and embedded mobile rows compose MobileListCard with the default catalog density. Features supply data and actions instead of defining per-page visibility pairs or a column schema.
+  rule: Collection list/table swaps use ResponsiveCollection or WorkspaceCollection at xl. Administrative lists share CollectionListShell and CollectionTableShell; catalog, Young, workspace and embedded mobile rows compose MobileListCard with the default catalog density. Stacked records use the shared row list with one separator between adjacent records, a medium-weight record title and subordinate metadata. Shortcut grids and side-by-side weather readings use spacing. Features supply data and actions instead of defining per-page visibility pairs or a column schema.
 - id: ui.feature-interaction-ownership
   category: presentation
   topic: layout-principles

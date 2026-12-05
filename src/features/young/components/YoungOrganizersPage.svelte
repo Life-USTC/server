@@ -93,8 +93,8 @@ function eventsHref(id: string) {
         {#snippet mobile()}
           <div class="mb-3 flex flex-wrap gap-3" data-slot="collection-header">{#each fields as field}{@render columnFilter(field, "mobile")}{/each}</div>
           {#if data.length > 0}
-          <Item.Group class="gap-0" role="list">
-            {#each data as organizer, index (organizer.id)}
+          <Item.Group rows role="list">
+            {#each data as organizer (organizer.id)}
               <div role="listitem">
                 <MobileListCard href={organizerHref(organizer.id)}>
                   <Item.Content>
@@ -109,9 +109,6 @@ function eventsHref(id: string) {
                       <span class="text-xs underline underline-offset-4">{youngCopy.organizerEvents}</span>
                     </Item.Actions>
                 </MobileListCard>
-                {#if index < data.length - 1}
-                  <Item.Separator />
-                {/if}
               </div>
             {/each}
           </Item.Group>

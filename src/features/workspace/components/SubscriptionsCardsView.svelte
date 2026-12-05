@@ -23,8 +23,8 @@ export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
 </script>
 
 <div class="min-w-0" data-testid="subscription-semester-cards">
-  <Item.Group class="gap-0">
-    {#each sections as section, index}
+  <Item.Group rows>
+    {#each sections as section}
       <MobileListCard>
         <Item.Content class="min-w-0 basis-full">
           <Item.Title class="block w-full line-clamp-none text-sm">
@@ -40,9 +40,6 @@ export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
           {@render sectionActions(section)}
         </Item.Actions>
       </MobileListCard>
-      {#if index < sections.length - 1}
-        <Item.Separator class="my-0" />
-      {/if}
     {/each}
   </Item.Group>
 </div>

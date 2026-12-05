@@ -358,9 +358,47 @@ html {
   }
 }
 
+@utility page-heading {
+  @apply break-words text-2xl leading-tight font-semibold tracking-tight sm:text-3xl;
+}
+
 /* Headings for peer sections inside collection and detail pages. */
 @utility section-heading {
   @apply text-base font-semibold tracking-tight md:text-lg;
+}
+
+/* A stack of peer records owns its separators. Grids of controls and
+   continuous readings keep their own spatial grouping. */
+@utility record-list {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 0;
+
+  & > :not(:first-child) {
+    border-block-start: 1px solid var(--border);
+  }
+
+  & > [data-slot="item"],
+  & > [role="listitem"] > [data-slot="item"] {
+    border-radius: 0;
+    padding-block: 0.75rem;
+  }
+}
+
+@utility record-row {
+  @apply grid min-w-0 content-center gap-1 py-3;
+}
+
+@utility record-title {
+  @apply text-sm font-medium leading-5 text-foreground;
+  overflow-wrap: anywhere;
+}
+
+@utility record-meta {
+  @apply text-muted-foreground font-normal;
+  font-size: 0.8125rem;
+  line-height: 1.25rem;
 }
 
 /* Full-cell actions share the horizontal inset of table headings. */
@@ -563,7 +601,7 @@ html {
   }
 
   [data-sidebar="menu-sub"] {
-    @apply border-sidebar-border mx-3.5 translate-x-px gap-0 border-l px-2.5 py-0.5 group-data-[collapsible=icon]:hidden flex min-w-0 flex-col;
+    @apply border-sidebar-border ms-3.5 gap-0 border-s ps-2.5 py-0.5 group-data-[collapsible=icon]:hidden flex min-w-0 flex-col;
   }
 
   [data-sidebar="menu-sub-item"] {
@@ -571,7 +609,7 @@ html {
   }
 
   [data-slot="sidebar-menu-badge"] {
-    @apply text-sidebar-foreground peer-hover/menu-button:text-sidebar-accent-foreground peer-data-active/menu-button:text-sidebar-accent-foreground pointer-events-none absolute right-1 flex h-5 min-w-5 rounded-md px-1 text-xs font-medium peer-data-[size=default]/menu-button:top-1.5 peer-data-[size=lg]/menu-button:top-2.5 peer-data-[size=sm]/menu-button:top-1 flex items-center justify-center tabular-nums select-none group-data-[collapsible=icon]:hidden;
+    @apply pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-end text-xs font-medium leading-none tabular-nums text-sidebar-foreground select-none group-data-[collapsible=icon]:hidden;
   }
 
   [data-slot="sidebar-group-label"] {

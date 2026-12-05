@@ -199,7 +199,14 @@ export function createWorkspacePageControllerActions(input: {
       void goto(href, { reset: false, replaceState: true });
     },
     replaceUrl: (href) => {
-      window.history.replaceState({}, "", href);
+      const current = new URL(window.location.href);
+      const next = new URL(href, current);
+      for (const key of ["snapshotAt", "calendarSemester"]) {
+        const value = current.searchParams.get(key);
+        if (value && !next.searchParams.has(key))
+          next.searchParams.set(key, value);
+      }
+      window.history.replaceState(window.history.state, "", next);
     },
     setCalendarDay: set("calendarDay"),
     setCalendarMonth: set("calendarMonth"),

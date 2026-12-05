@@ -70,11 +70,8 @@ for (const locale of ["zh-CN", "en-US"]) {
             mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 },
           );
           await gotoAndWaitForReady(page, fixture.academicUrl(view));
-          const calendar = page.getByTestId(
-            mobile || view === "day"
-              ? "calendar-agenda"
-              : "workspace-calendar-grid",
-          );
+          await page.locator(`[data-date="${fixture.date}"]`).click();
+          const calendar = page.getByTestId("calendar-agenda");
           const course = calendar
             .locator(
               `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
@@ -82,29 +79,14 @@ for (const locale of ["zh-CN", "en-US"]) {
             .first();
           await expect(course).toBeVisible();
           const title = await course
-            .locator('[data-slot="item-title"]')
+            .locator(".record-title")
             // biome-ignore lint/performance/useDomNodeTextContent: This assertion checks rendered text, including visibility and line breaks.
             .innerText();
           expect(title.trim()).not.toBe("");
           if (kind === "regular") originalTitles.set(key, title);
           else expect(title).toBe(originalTitles.get(key));
-          const badge = course.getByTestId("calendar-subscription-badge");
-          if (label) {
-            await expect(badge).toBeVisible();
-            await expect(badge).toHaveText(label);
-            const courseBox = await course.boundingBox();
-            const badgeBox = await badge.boundingBox();
-            expect(courseBox).not.toBeNull();
-            expect(badgeBox).not.toBeNull();
-            if (!courseBox || !badgeBox)
-              throw new Error("Missing calendar card bounds");
-            expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(
-              courseBox.x + courseBox.width,
-            );
-            expect(badgeBox.y).toBeLessThan(courseBox.y + 4);
-          } else {
-            await expect(badge).toHaveCount(0);
-          }
+          if (label) await expect(course).toHaveAttribute("title", label);
+          else await expect(course).not.toHaveAttribute("title", /./);
           expect(
             await page.evaluate(
               () => document.documentElement.scrollWidth <= window.innerWidth,

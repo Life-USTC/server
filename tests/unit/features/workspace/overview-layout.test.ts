@@ -27,7 +27,7 @@ describe("overviewListPlacement", () => {
     }
   });
 
-  it("keeps the desktop split on the shared lg breakpoint", () => {
-    expect(OVERVIEW_FULL_WIDTH_CLASS).toBe("lg:col-span-2");
+  it("spans the available columns at any card width", () => {
+    expect(OVERVIEW_FULL_WIDTH_CLASS).toBe("col-span-full");
   });
 });

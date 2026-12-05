@@ -131,7 +131,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
             await expect(
               page.getByTestId("home-personal-overview"),
             ).toHaveAttribute("aria-busy", "true");
-            await expect(page.getByTestId("home-campus-now")).toHaveAttribute(
+            await expect(page.getByTestId("home-weather")).toHaveAttribute(
               "aria-busy",
               "true",
             );
@@ -140,9 +140,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
                 demoHomeMode?: HomeModeObservation;
               };
               const observer = new MutationObserver(() => {
-                if (
-                  !document.querySelector('[data-testid="demo-home-samples"]')
-                )
+                if (!document.querySelector('[data-testid="demo-notice"]'))
                   return;
                 const personal = document.querySelector(
                   '[data-testid="home-personal-overview"]',
@@ -157,7 +155,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
                   (weather?.getAttribute("aria-busy") === "false" &&
                     !weather.textContent?.includes("Fictional")) ||
                   (bus?.getAttribute("aria-busy") === "false" &&
-                    !bus.textContent?.includes("Fictional departures"))
+                    !bus.textContent?.includes("From Gaoxin Campus"))
                 ) {
                   if (state.demoHomeMode) state.demoHomeMode.leak = true;
                 }
@@ -166,9 +164,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
                 personal: document.querySelector(
                   '[data-testid="home-personal-overview"]',
                 ),
-                campus: document.querySelector(
-                  '[data-testid="home-campus-now"]',
-                ),
+                campus: document.querySelector('[data-testid="home-weather"]'),
                 leak: false,
                 observer,
               };
@@ -201,7 +197,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
               .filter({ visible: true })
               .click();
             await expect(page).toHaveURL(`${isolatedWorker.origin}/`);
-            await expect(page.getByTestId("demo-home-samples")).toBeVisible();
+            await expect(page.getByTestId("demo-notice")).toBeVisible();
             await expect(
               page.getByTestId("home-personal-overview"),
             ).toContainText("Linear Algebra");
@@ -212,7 +208,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
               page.getByTestId("home-bus").locator("li"),
             ).toHaveCount(5);
             await expect(page.getByTestId("home-bus")).toContainText(
-              "Fictional departures",
+              "From Gaoxin Campus",
             );
             release.resolve();
             await page.unroute(pattern, handler);
@@ -268,7 +264,7 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
                     ),
                   sameCampusNode:
                     state?.campus ===
-                    document.querySelector('[data-testid="home-campus-now"]'),
+                    document.querySelector('[data-testid="home-weather"]'),
                   leak: state?.leak,
                 };
               }),
@@ -403,7 +399,9 @@ test("demo.home: held bootstrap preserves read-only Home without a sign-in invit
             expect(html?.status()).toBe(200);
             const htmlBody = await html.text();
             expect(htmlBody).not.toContain('data-testid="home-sign-in"');
-            expect(htmlBody).toContain("Sample reading room hours");
+            expect(htmlBody).toContain(
+              "Library access during the autumn holidays",
+            );
             expect(htmlBody).toContain("Demo account · Read only");
             await captured.promise;
             await expect(page.getByTestId("demo-notice")).toBeVisible();
@@ -417,7 +415,7 @@ test("demo.home: held bootstrap preserves read-only Home without a sign-in invit
             await expect(
               page.getByTestId("home-personal-overview"),
             ).toHaveAttribute("aria-busy", "false");
-            await expect(page.getByTestId("home-campus-now")).toHaveAttribute(
+            await expect(page.getByTestId("home-weather")).toHaveAttribute(
               "aria-busy",
               "false",
             );
@@ -596,10 +594,10 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   english ? "Linear Algebra" : "线性代数",
                 );
                 await expect(personal).toContainText(
-                  english ? "Review linear algebra" : "预习线性代数",
+                  english ? "Physics problem session" : "大学物理习题交流",
                 );
                 await expect(personal).toContainText(
-                  english ? "Vector spaces exercises" : "向量空间练习",
+                  english ? "Linear algebra study group" : "线性代数习题讨论",
                 );
                 for (const module of [
                   "notices",
@@ -614,37 +612,15 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   const rows = page
                     .getByTestId(`home-${module}`)
                     .locator('[data-slot="item"]');
-                  await expect(rows).toHaveCount(5);
+                  const count = module === "activities" ? 2 : 3;
                   await expect(rows.filter({ visible: true })).toHaveCount(
-                    width === 390 ? 3 : 5,
+                    count,
                   );
-                  if (module === "activities") {
-                    await expect(
-                      page
-                        .getByTestId("home-activities")
-                        .locator(
-                          'a[data-slot="item"][href^="/catalog/young-events/demo-young-"]',
-                        ),
-                    ).toHaveCount(5);
-                    await expect(
-                      page
-                        .getByTestId("home-activities")
-                        .locator('a[href="/catalog/young-events"]'),
-                    ).toHaveCount(1);
-                  } else {
-                    await expect(
-                      page
-                        .getByTestId("home-notices")
-                        .locator(
-                          'a[data-slot="item"][href^="/news/demo-news-"]',
-                        ),
-                    ).toHaveCount(5);
-                    await expect(
-                      page
-                        .getByTestId("home-notices")
-                        .locator('a[href="/news"]'),
-                    ).toHaveCount(1);
-                  }
+                  for (const link of await rows.all())
+                    await expect(link).toHaveAttribute(
+                      "href",
+                      /^https:\/\/[\w.]+\.ustc\.edu\.cn\//,
+                    );
                   for (const row of await rows.filter({ visible: true }).all())
                     await expectReadable(row);
                 }
@@ -652,67 +628,47 @@ for (const locale of ["en-us", "zh-cn"] as const)
                   english ? "Fictional" : "虚构",
                 );
                 await expect(page.getByTestId("home-bus")).toContainText(
-                  english ? "Not a real timetable" : "非真实时刻表",
+                  english ? "From Gaoxin Campus" : "高新园区出发",
                 );
                 await expect(page.getByTestId("home-bus")).toContainText(
-                  "09:05",
+                  "09:35",
                 );
                 await expect(page.getByTestId("home-bus")).toContainText(
-                  english ? "In 5 min" : "5 分钟后",
+                  english ? "In 35 min" : "35 分钟后",
                 );
-                for (const id of [
-                  "demo-notice",
-                  "demo-home-samples",
-                  "home-weather",
-                  "home-bus",
-                  "overview-focus-title",
-                ])
+                for (const id of ["demo-notice", "home-weather", "home-bus"])
                   await expectReadable(page.getByTestId(id));
+                await expectReadable(personal.locator(".record-title").first());
                 for (const family of ["weather", "bus"])
                   await expect(
                     page
                       .getByTestId(`home-${family}`)
-                      .locator(`a[href="/catalog/${family}"]`),
+                      .locator(
+                        family === "bus"
+                          ? 'a[href^="https://weixine.ustc.edu.cn/"]'
+                          : 'a[href="/catalog/weather"]',
+                      ),
                   ).toHaveCount(1);
-                const directory = page.locator("[data-feature-directory]");
                 await expect(
-                  directory.locator('a[href="/catalog/sections"]'),
-                ).toHaveCount(1);
-                await expect(
-                  directory.locator('a[href="/catalog/courses"]'),
-                ).toHaveCount(1);
-                await expect(
-                  directory.locator('a[href="/catalog/teachers"]'),
-                ).toHaveCount(1);
-                await expect(
-                  directory.locator('a[href="/workspace/calendar"]'),
-                ).toHaveCount(1);
-                await expect(
-                  directory.locator('[aria-disabled="true"]'),
-                ).not.toHaveCount(0);
-                await expect(
-                  directory.locator('a[href="/catalog/links"]'),
-                ).toHaveCount(1);
-                for (const href of [
-                  "/catalog/weather",
-                  "/catalog/bus",
-                  "/catalog/young-events",
-                  "/news",
-                ])
-                  await expect(
-                    directory.locator(`a[href="${href}"]`),
-                  ).toHaveCount(1);
-                await expectReadable(
-                  directory.locator(`#home-feature-search-demo-unavailable`),
+                  page.locator("main [data-feature-directory]"),
+                ).toHaveCount(0);
+                if (width === 390)
+                  await page.locator("[data-topbar-menu]").click();
+                const navigation = page.locator(
+                  "nav[data-shell-navigation]:visible",
                 );
-                await directory
-                  .locator('input[type="search"]')
-                  .fill(english ? "Courses" : "课程");
-                await expect(
-                  directory.locator('a[href="/catalog/courses"]'),
-                ).toBeVisible();
-                await directory.locator('input[type="search"]').fill("");
-                await directory.locator('a[href="/catalog/sections"]').click();
+                await expect(navigation).toHaveCount(1);
+                const counts = navigation.locator(
+                  "[data-shell-count-value]:visible",
+                );
+                await expect.poll(() => counts.count()).toBeGreaterThan(1);
+                const rightEdges = await counts.evaluateAll((badges) =>
+                  badges.map((badge) => badge.getBoundingClientRect().right),
+                );
+                expect(
+                  Math.max(...rightEdges) - Math.min(...rightEdges),
+                ).toBeLessThan(1);
+                await navigation.locator('a[href="/catalog/sections"]').click();
                 await expect(page).toHaveURL(/\/catalog\/sections$/);
                 await waitForUiSettled(page);
                 await expect(page.getByTestId("demo-notice")).toBeVisible();
@@ -720,9 +676,10 @@ for (const locale of ["en-us", "zh-cn"] as const)
                 await expect(
                   page.getByTestId("home-personal-overview"),
                 ).toHaveAttribute("aria-busy", "false");
-                await expect(
-                  page.getByTestId("home-campus-now"),
-                ).toHaveAttribute("aria-busy", "false");
+                await expect(page.getByTestId("home-weather")).toHaveAttribute(
+                  "aria-busy",
+                  "false",
+                );
                 await expectNoPageHorizontalOverflow(page);
                 await expectRenderedUiQuality(page);
                 await page.evaluate(() => document.fonts.ready);
@@ -810,7 +767,7 @@ test("demo.home: exit and re-entry cannot restore a held previous overview", {
                 document.documentElement.dataset.lifeUstcHydrated === "true",
             );
             await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-            await expect(page.getByTestId("demo-home-samples")).toBeVisible();
+            await expect(page.getByTestId("demo-notice")).toBeVisible();
             await captured.promise;
             await page.evaluate((marker) => {
               (

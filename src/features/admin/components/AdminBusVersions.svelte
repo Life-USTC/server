@@ -118,8 +118,8 @@ function apply(event: SubmitEvent) {
         <CollectionEmpty variant="compact" description={copy.noVersions} />
       {:else}
         <CollectionListShell>
-          <Item.Group class="gap-0" data-testid="admin-bus-mobile-list">
-            {#each visibleVersions as version, index (version.id)}
+          <Item.Group rows data-testid="admin-bus-mobile-list">
+            {#each visibleVersions as version (version.id)}
               <MobileListCard>
               <Item.Content class="min-w-0">
                 <Item.Title title={version.title}>{version.title}</Item.Title>
@@ -155,7 +155,6 @@ function apply(event: SubmitEvent) {
                 {/if}
               </Item.Footer>
               </MobileListCard>
-              {#if index < visibleVersions.length - 1}<Item.Separator class="my-0" />{/if}
             {/each}
           </Item.Group>
         </CollectionListShell>

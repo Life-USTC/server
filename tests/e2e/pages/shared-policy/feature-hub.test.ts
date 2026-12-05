@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { test } from "../../utils/account-fixture";
 import { gotoAndWaitForReady } from "../../utils/page-ready";
 
@@ -36,46 +36,9 @@ const labels = {
     query: "作业 完成",
   },
 };
-const publicPaths = [
-  "/catalog/courses",
-  "/catalog/sections",
-  "/catalog/teachers",
-  "/catalog/rooms",
-  "/catalog/bus",
-  "/catalog/weather",
-  "/catalog/young-events",
-  "/news",
-  "/catalog/links",
-  "/usage/mobile",
-  "/usage/bot",
-  "/usage/mcp",
-  "/usage/cli",
-];
-const userPaths = [
-  "/workspace/calendar",
-  "/workspace/homeworks",
-  "/workspace/todos",
-  "/workspace/exams",
-  "/workspace/subscriptions",
-  "/workspace/subscriptions/activities?view=notifications",
-  "/workspace/uploads",
-  "/account/settings/profile",
-];
-const adminPaths = [
-  "/admin/users",
-  "/admin/moderation",
-  "/admin/oauth",
-  "/admin/bus",
-];
-async function hrefs(page: Page, selector: string) {
-  return page
-    .locator(selector)
-    .evaluateAll((links) => links.map((link) => link.getAttribute("href")));
-}
-
 for (const locale of ["en-us", "zh-cn"] as const) {
   for (const role of ["anonymous", "user", "admin"] as const) {
-    test(`feature hub ${locale} ${role}`, { tag: "@Site/Web" }, async ({
+    test(`homepage navigation ${locale} ${role}`, { tag: "@Site/Web" }, async ({
       page,
       isolatedWorker,
       run,
@@ -102,11 +65,6 @@ for (const locale of ["en-us", "zh-cn"] as const) {
         .addCookies([
           { name: "NEXT_LOCALE", value: locale, url: isolatedWorker.origin },
         ]);
-      const expected = [
-        ...publicPaths,
-        ...(role !== "anonymous" ? userPaths : []),
-        ...(role === "admin" ? adminPaths : []),
-      ].sort();
       let desktopLinks: (string | null)[] = [];
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
@@ -119,25 +77,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           copy.homeTitle,
         );
         await expect(page).toHaveTitle(`${copy.homeTitle} - Life@USTC`);
-        await expect
-          .poll(async () =>
-            (
-              await hrefs(page, "[data-feature-hub] [data-feature-entry] > a")
-            ).sort(),
-          )
-          .toEqual(expected);
-        await expect(
-          hub.getByRole("heading", { name: copy.courses, exact: true }),
-        ).toBeVisible();
-        await expect(
-          hub.getByRole("heading", { name: copy.campus, exact: true }),
-        ).toBeVisible();
-        await expect(
-          hub.getByRole("heading", { name: copy.account, exact: true }),
-        ).toHaveCount(role === "anonymous" ? 0 : 1);
-        await expect(
-          hub.getByRole("heading", { name: copy.admin, exact: true }),
-        ).toHaveCount(role === "admin" ? 1 : 0);
+        await expect(hub).toHaveCount(0);
         const mobilePrimary = page.locator("[data-mobile-primary-navigation]");
         if (width < 1024) await expect(mobilePrimary).toBeVisible();
         else await expect(mobilePrimary).toBeHidden();
@@ -145,42 +85,6 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           page
             .locator("[data-shell-topbar]")
             .getByRole("link", { name: copy.title, exact: true }),
-        ).toHaveCount(0);
-        const groupNames = [
-          ...(role === "anonymous" ? [] : [copy.day]),
-          copy.courses,
-          copy.campus,
-          copy.activities,
-          ...(role === "anonymous" ? [] : [copy.account]),
-          copy.apps,
-          ...(role === "admin" ? [copy.admin] : []),
-        ];
-        await expect(hub.locator("section > h3")).toHaveText(groupNames);
-        const courses = hub.getByRole("region", {
-          name: copy.courses,
-          exact: true,
-        });
-        await expect(
-          courses.locator('[data-feature-entry] [data-slot="item-title"]'),
-        ).toHaveText(
-          locale === "zh-cn"
-            ? ["班级", "课程", "教师"]
-            : ["Classes", "Courses", "Teachers"],
-        );
-        const activities = hub.getByRole("region", {
-          name: copy.activities,
-          exact: true,
-        });
-        await expect(
-          activities.locator('a[href="/catalog/young-events/calendar"]'),
-        ).toBeVisible();
-        await expect(
-          activities.locator('a[href="/catalog/young-events/organizers"]'),
-        ).toBeVisible();
-        await expect(
-          activities.locator(
-            'a[href="/workspace/subscriptions/activities?view=notifications"]',
-          ),
         ).toHaveCount(0);
         if (width < 768)
           await page
@@ -266,44 +170,10 @@ for (const locale of ["en-us", "zh-cn"] as const) {
               .locator('[data-shell-topbar] [data-sidebar="trigger"]')
               .click();
         }
-        if (width < 768) {
-          await page.keyboard.press("Escape");
-          await expect(navigation).toBeHidden();
-        }
-        const search = main.getByRole("searchbox", { name: copy.search });
-        if (role !== "anonymous") {
-          await search.fill(copy.query);
-          await expect(hub.locator("[data-feature-entry] > a")).toHaveCount(1);
-          // The row is the link, so its accessible name carries the
-          // description too; the name is asserted on the row title.
-          await expect(
-            hub.locator('[data-feature-entry] [data-slot="item-title"]'),
-          ).toHaveText(copy.homework);
-          await expect(hub.locator("[data-feature-entry] > a")).toHaveAttribute(
-            "href",
-            "/workspace/homeworks",
-          );
-          await main
-            .getByRole("button", { name: copy.clear, exact: true })
-            .click();
-        }
-        await search.fill("/catalog/bus/map");
-        await expect(hub.locator("[data-feature-entry] > a")).toHaveCount(1);
-        await expect(hub.locator('a[href="/catalog/bus/map"]')).toBeVisible();
-        await search.fill("no-such-feature-1215");
-        await expect(hub.getByRole("status")).toContainText(copy.empty);
-        await expect(hub.locator("[data-feature-entry] > a")).toHaveCount(0);
-        await hub
-          .getByRole("button", { name: copy.clear, exact: true })
-          .click();
-        await expect(search).toHaveValue("");
-        await expect(hub.locator("[data-feature-entry] > a")).toHaveCount(
-          expected.length,
-        );
         expect(
           await page.evaluate(() => document.documentElement.scrollWidth),
         ).toBeLessThanOrEqual(width);
-        await hub.locator('a[href="/catalog/courses"]').click();
+        await navigation.locator('a[href="/catalog/courses"]').click();
         await expect(page).toHaveURL(/\/catalog\/courses$/);
         await page
           .locator("#app-logo, [data-shell-brand]")

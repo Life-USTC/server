@@ -174,7 +174,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           home.bus.departures.map(
             (item: { departureTime: string }) => item.departureTime,
           ),
-        ).toEqual(["09:05", "09:20", "09:35", "09:50", "10:05"]);
+        ).toEqual(["09:35", "12:50", "14:30", "16:00", "18:30"]);
         for (const [path, status] of [
           ["/api/catalog/weather?locationKey=real-campus", 400],
           [

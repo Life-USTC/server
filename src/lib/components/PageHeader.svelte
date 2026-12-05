@@ -46,7 +46,7 @@ let {
       {:else if eyebrow}
         <Badge class="mb-2" variant="secondary">{eyebrow}</Badge>
       {/if}
-      <h1 class={cn("break-words text-2xl leading-tight font-semibold tracking-normal sm:text-3xl", titleClass)}>
+      <h1 class={cn("page-heading", titleClass)}>
         {title}{#if titleExtra}{@render titleExtra()}{/if}
       </h1>
       {#if description}

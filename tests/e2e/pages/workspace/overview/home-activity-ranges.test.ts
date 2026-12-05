@@ -108,22 +108,12 @@ for (const locale of ["en-us", "zh-cn"] as const) {
               `2029-08-${24 + i} 14:25 – 2030-01-15 14:25`,
             );
           }
-          expect(
-            await upcoming
-              .locator('[data-slot="item-description"]')
-              .first()
-              .evaluate((node) => {
-                const style = getComputedStyle(node);
-                return {
-                  display: style.display,
-                  direction: style.flexDirection,
-                };
-              }),
-          ).toEqual({ display: "flex", direction: "column" });
           // Prove complete title and date text fits its actual visible container.
           // Root no-overflow alone cannot catch a clipped activity range.
           const geometry = await activities
-            .locator('[data-slot="item-title"], [data-slot="item-description"]')
+            .locator(
+              '[data-slot="item-title"], [data-slot="item-description"], [data-slot="item"] .record-meta',
+            )
             .evaluateAll((nodes) =>
               nodes
                 .filter((node) => node.getBoundingClientRect().height > 0)

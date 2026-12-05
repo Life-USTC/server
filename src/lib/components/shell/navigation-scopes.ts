@@ -325,7 +325,7 @@ export function buildNavigationScopes(
       "workspace",
       notifications.items?.map((link) => ({
         ...link,
-        icon: notifications.icon,
+        icon: link.icon ?? notifications.icon,
       })) ?? [notifications],
     );
   add(
@@ -360,7 +360,7 @@ export function buildNavigationScopes(
         "admin",
         moderation.items?.map((link) => ({
           ...link,
-          icon: moderation.icon,
+          icon: link.icon ?? moderation.icon,
         })) ?? [moderation],
       );
   }

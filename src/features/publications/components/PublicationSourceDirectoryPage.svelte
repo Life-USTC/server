@@ -233,7 +233,7 @@ const levelIndex = $derived(filteredGroups);
             </tr>
             <tr class="xl:hidden">
               <td colspan={3} class="p-0">
-                <Item.Group class="gap-0" role="list">
+                <Item.Group rows role="list">
                   {#each group.sources as source (source.id)}
                     {@const lastPublished = formatLastPublished(source)}
                     <div role="listitem">
@@ -242,8 +242,8 @@ const levelIndex = $derived(filteredGroups);
                           <a href={sourceHref(source.id)} {...props}>
                             <Item.Content class="gap-0.5">
                               <Item.Title class="text-sm">{source.name}</Item.Title>
-                              <Item.Description class="text-xs [overflow-wrap:anywhere]">{source.hosts.join(" · ")}</Item.Description>
-                              <Item.Description class="text-xs">
+                              <Item.Description class="[overflow-wrap:anywhere]">{source.hosts.join(" · ")}</Item.Description>
+                              <Item.Description>
                                 {copy.sourceArticleCount}: {source.publicationCount}
                                 {#if lastPublished} · {copy.lastPublishedAt}: {lastPublished}{/if}
                               </Item.Description>

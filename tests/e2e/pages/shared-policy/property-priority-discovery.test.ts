@@ -77,17 +77,7 @@ for (const locale of ["zh-cn", "en-us"] as const)
                       copy.homepage.publicWorkspace.title,
                     ),
                   },
-                  secondary: {
-                    "catalog.description": visible(
-                      main.getByText(
-                        copy.homepage.publicWorkspace.description,
-                        {
-                          exact: true,
-                        },
-                      ),
-                      copy.homepage.publicWorkspace.description,
-                    ),
-                  },
+                  secondary: {},
                   tertiary: {},
                 });
               });
