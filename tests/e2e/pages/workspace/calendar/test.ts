@@ -286,7 +286,9 @@ test.describe("仪表盘日历", () => {
           );
           await expect(courseEvent).toContainText("Calendar teaching room");
           await expect(
-            agenda.getByText(fixture.homework.title).first(),
+            agenda
+              .locator("section")
+              .getByText(fixture.homework.title, { exact: true }),
           ).toBeVisible();
           await expect(page.getByRole("radio")).toHaveCount(0);
           const previous = page.getByRole("button", {

@@ -35,8 +35,15 @@ test.describe("仪表盘", () => {
   test("登录后首页显示总览、所有标签和独立数据", { tag: "@Site/Web" }, async ({
     page,
     homeworkStates,
+    academicDb,
     homeworkRun,
   }) => {
+    await academicDb((db) =>
+      db.homework.update({
+        where: { id: homeworkStates[0].id },
+        data: { submissionDueAt: new Date() },
+      }),
+    );
     await homeworkRun(
       async () => {
         await page.setViewportSize({ width: 1280, height: 720 });
@@ -84,18 +91,18 @@ test.describe("仪表盘", () => {
           }),
         ).toHaveAttribute("href", "/");
 
-        const overdueTitle = page
+        const todayTitle = page
           .getByText(homeworkStates[0].title, { exact: true })
           .filter({ visible: true })
           .first();
-        await expect(overdueTitle).toBeVisible();
+        await expect(todayTitle).toBeVisible();
         await expect
-          .poll(async () => (await overdueTitle.boundingBox())?.width ?? 0)
+          .poll(async () => (await todayTitle.boundingBox())?.width ?? 0)
           .toBeGreaterThan(80);
         await expect
           .poll(
             async () =>
-              (await overdueTitle.boundingBox())?.height ??
+              (await todayTitle.boundingBox())?.height ??
               Number.POSITIVE_INFINITY,
           )
           .toBeLessThan(48);

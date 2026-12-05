@@ -502,7 +502,9 @@ for (const transition of [
                   event.name.startsWith("Owned ordinary activity"),
                 );
                 const english = data.data.every((event) =>
-                  event.name.startsWith("Fictional"),
+                  /^(Fictional |Physics problem session$|Reading group$|Linear algebra study group$)/.test(
+                    event.name,
+                  ),
                 );
                 if (oldOrdinary) {
                   expect(data.pagination.total).toBe(22);
@@ -524,7 +526,11 @@ for (const transition of [
                 } else if (ordinary) expect(english).toBe(true);
                 else
                   expect(
-                    data.data.every((event) => event.name.startsWith("虚构")),
+                    data.data.every((event) =>
+                      /^(虚构|大学物理习题交流$|读书小组交流$|线性代数习题讨论$)/.test(
+                        event.name,
+                      ),
+                    ),
                   ).toBe(true);
                 await route.fulfill({ response }).catch((error: unknown) => {
                   if (
@@ -660,7 +666,9 @@ for (const transition of [
               ).toBeVisible();
               await expect(events(page)).toHaveCount(20);
               await expect(events(page).first()).toContainText(
-                ordinary ? "Fictional" : "虚构",
+                ordinary
+                  ? /Fictional|Physics problem session|Reading group|Linear algebra study group/
+                  : /虚构|大学物理习题交流|读书小组交流|线性代数习题讨论/,
               );
               if (ordinary || transition === "same-page locale")
                 expect(

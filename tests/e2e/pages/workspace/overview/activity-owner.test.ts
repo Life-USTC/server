@@ -20,6 +20,10 @@ test("overview.activity-owner-transition", { tag: "@Overview/Web" }, async ({
     .slice(0, 10);
   await calendarDb(async (db) => {
     for (const fixture of fixtures) {
+      await db.homework.update({
+        where: { id: fixture.homework.id },
+        data: { submissionDueAt: now },
+      });
       await db.youngEvent.update({
         where: { youngId: fixture.young.youngId },
         data: {
@@ -136,7 +140,9 @@ test("overview.activity-owner-transition", { tag: "@Overview/Web" }, async ({
               .toBe(true);
             if (pending === "overview") {
               await expect(
-                page.getByTestId("home-personal-loading"),
+                page
+                  .getByTestId("home-personal-overview")
+                  .getByTestId("home-personal-loading"),
               ).toBeVisible();
               await expect(focus).toHaveCount(0);
             } else {

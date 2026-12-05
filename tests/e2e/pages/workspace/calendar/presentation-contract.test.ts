@@ -120,12 +120,7 @@ for (const locale of ["en-us", "zh-cn"]) {
           await page.locator(`[data-date="${fixture.activityDate}"]`).click();
           await page.getByRole("button", { name: /^(Today|今天)$/ }).click();
           await expect(agenda.locator("section")).toHaveCount(1);
-          const today = new Intl.DateTimeFormat("en-CA", {
-            timeZone: "Asia/Shanghai",
-            year: "numeric",
-            month: "2-digit",
-            day: "2-digit",
-          }).format(new Date());
+          const today = fixture.date;
           await expect(page).toHaveURL(new RegExp(`calendarDay=${today}`));
           await expect(agenda.locator(`#agenda-${today}`)).toBeVisible();
           expect(

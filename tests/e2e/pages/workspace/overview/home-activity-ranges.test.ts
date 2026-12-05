@@ -111,7 +111,9 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           // Prove complete title and date text fits its actual visible container.
           // Root no-overflow alone cannot catch a clipped activity range.
           const geometry = await activities
-            .locator('[data-slot="item-title"], [data-slot="item-description"]')
+            .locator(
+              '[data-slot="item-title"], [data-slot="item-description"], [data-slot="item"] .record-meta',
+            )
             .evaluateAll((nodes) =>
               nodes
                 .filter((node) => node.getBoundingClientRect().height > 0)

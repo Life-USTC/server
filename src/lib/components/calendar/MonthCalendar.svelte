@@ -25,7 +25,6 @@ $: english = locale === "en-us";
           <span class="outside" aria-hidden="true"></span>
         {:else}
           <button type="button" class="cell" class:chosen={selected?.key === day.key} class:today={day.isToday}
-            aria-label={day.dateLabel + " " + day.weekdayLabel + (day.isToday ? " · " + todayLabel : "") + " · " + day.events.length + (english ? " events" : " 项安排")}
             aria-pressed={selected?.key === day.key} aria-current={day.isToday ? "date" : undefined}
             data-date={day.key} on:click={() => pick(day.key)}>
             <span class="num">{Number(day.key.slice(-2))}</span>
@@ -35,6 +34,7 @@ $: english = locale === "en-us";
               {/each}
               {#if day.events.length > 2}<span class="extra">+{day.events.length - 2}</span>{/if}
             </span>
+            <span class="sr-only">{day.dateLabel} {day.weekdayLabel} · {day.events.length} {english ? (day.events.length === 1 ? "event" : "events") : "项安排"}</span>
             <span class="dots" aria-hidden="true">
               {#each [...new Set(day.events.map(event => calendarColor(event.done ? "neutral" : event.tone)))] as color}
                 <i style:background={color}></i>
@@ -56,7 +56,7 @@ $: english = locale === "en-us";
 <style>
   .month-layout { display:grid; align-items:start; gap:1rem; min-width:0; }
   .month-board { padding:.5rem; overflow:hidden; }
-  .weekday { padding-block:.25rem; }
+  .weekday { padding-block:.25rem; color:var(--foreground); }
   .summaries { display:none; }
 
   .cell { display: grid; place-content: center; justify-items: center; position: relative; min-height: 2.75rem; border-radius: .375rem; font-size: .875rem; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -77,6 +77,6 @@ $: english = locale === "en-us";
     .dots { display:none; }
     .summaries { display:grid; gap:.1rem; width:100%; font-size:.75rem; }
     .summary { border-inline-start:2px solid var(--event-color); background:color-mix(in srgb, var(--event-color) 10%, transparent); padding-inline:.25rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-    .extra { color:var(--muted-foreground); }
+    .extra { color:inherit; }
   }
 </style>

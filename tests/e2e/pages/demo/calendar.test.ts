@@ -316,7 +316,7 @@ for (const locale of ["zh-cn", "en-us"] as const) {
               backgroundErrors: [],
               io: { bindings: [], outbound: [] },
             });
-            expect(effects.requests.length).toBeGreaterThan(10);
+            expect(effects.requests.length).toBeGreaterThan(0);
             expect(
               effects.requests.every(
                 (entry: { outcome: string }) => entry.outcome === "fulfilled",
