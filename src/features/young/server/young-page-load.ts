@@ -100,17 +100,19 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
     listYoungOrganizerOptions(),
   ]);
 
-  return toLoadData({
+  return {
     copy,
-    locale: locals.locale,
-    data: result.data,
-    pagination: result.pagination,
-    filters,
-    tableFilters,
-    categories,
-    organizers,
-    source: result.source,
-  });
+    ...toLoadData({
+      locale: locals.locale,
+      data: result.data,
+      pagination: result.pagination,
+      filters,
+      tableFilters,
+      categories,
+      organizers,
+      source: result.source,
+    }),
+  };
 }
 
 function parseCalendarView(value: string | null): YoungCalendarView {
@@ -148,17 +150,19 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
     timeBasis: filters.timeBasis,
   });
 
-  return toLoadData({
+  return {
     copy: getYoungCalendarPageCopy(locals.locale),
-    locale: locals.locale,
-    view,
-    anchorDate,
-    range,
-    filters,
-    data: result.data,
-    unknownDateCount: result.unknownDateCount,
-    source: result.source,
-  });
+    ...toLoadData({
+      locale: locals.locale,
+      view,
+      anchorDate,
+      range,
+      filters,
+      data: result.data,
+      unknownDateCount: result.unknownDateCount,
+      source: result.source,
+    }),
+  };
 }
 
 export async function loadYoungOrganizersPage({
@@ -178,15 +182,17 @@ export async function loadYoungOrganizersPage({
     }),
     getYoungSourceFreshness(),
   ]);
-  return toLoadData({
+  return {
     copy: getWorkspacePageCopy(locals.locale),
-    locale: locals.locale,
-    data: result.data,
-    pagination: result.pagination,
-    search,
-    tableFilters,
-    source,
-  });
+    ...toLoadData({
+      locale: locals.locale,
+      data: result.data,
+      pagination: result.pagination,
+      search,
+      tableFilters,
+      source,
+    }),
+  };
 }
 
 export async function loadYoungOrganizerDetailPage({
@@ -214,15 +220,17 @@ export async function loadYoungOrganizerDetailPage({
       pageSize: CATALOG_PAGE_SIZE,
     }),
   ]);
-  return toLoadData({
+  return {
     copy,
-    locale: locals.locale,
-    organizer,
-    events,
-    categories,
-    tableFilters,
-    source: events.source,
-  });
+    ...toLoadData({
+      locale: locals.locale,
+      organizer,
+      events,
+      categories,
+      tableFilters,
+      source: events.source,
+    }),
+  };
 }
 
 export async function loadYoungEventDetailPage({

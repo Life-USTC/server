@@ -490,7 +490,7 @@ let scopedNavigation = $derived(
   buildNavigationScopes(data.copy, navViewer, navContext, viewerLoading),
 );
 let navigationScopes = $derived(
-  Object.fromEntries(
+  !viewerDemo ? scopedNavigation.scopes : Object.fromEntries(
     Object.entries(scopedNavigation.scopes).map(([key, scope]) => [
       key,
       { ...scope, groups: projectNavigation(scope.groups) },

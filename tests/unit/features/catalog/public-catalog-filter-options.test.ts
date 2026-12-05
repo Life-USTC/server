@@ -98,14 +98,35 @@ describe("public catalog filter option reuse", () => {
     await getSectionListPage(new URL("https://life.example/catalog/sections"));
     await getTeacherListPage(new URL("https://life.example/catalog/teachers"));
     expect(mocks.options.courseCategory).toHaveBeenNthCalledWith(1, {
+      select: {
+        id: true,
+        nameCn: true,
+        nameEn: true,
+        namePrimary: true,
+        nameSecondary: true,
+      },
       orderBy: { nameCn: "asc" },
     });
     expect(mocks.options.courseCategory).toHaveBeenNthCalledWith(2, {
       where: { courses: { some: { sections: { some: { retiredAt: null } } } } },
+      select: {
+        id: true,
+        nameCn: true,
+        nameEn: true,
+        namePrimary: true,
+        nameSecondary: true,
+      },
       orderBy: { nameCn: "asc" },
     });
     expect(mocks.options.department).toHaveBeenNthCalledWith(1, {
       where: { sections: { some: { retiredAt: null } } },
+      select: {
+        id: true,
+        nameCn: true,
+        nameEn: true,
+        namePrimary: true,
+        nameSecondary: true,
+      },
       orderBy: { nameCn: "asc" },
     });
     expect(mocks.options.teacherTitle).toHaveBeenCalledWith({

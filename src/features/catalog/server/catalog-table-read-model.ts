@@ -1,13 +1,12 @@
+import { localizedNameSelect } from "@/features/section-detail/server/section-page-name-selects";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import {
-  courseInclude,
   sectionSummarySelect,
   teacherPublicListSelect,
 } from "./academic-query-includes";
 import {
-  toCourseDto,
   toSectionSummaryDto,
   toTeacherListDto,
 } from "./academic-summary-dto-mappers";
@@ -43,25 +42,28 @@ async function listTableRows<T extends { id: number }>(
     kind,
     locale,
     pagination,
-    shape: "web-table-v1",
+    shape: kind === "courses" ? "web-course-table-v2" : "web-table-v1",
     load: async () => {
       const prisma = getPrisma(locale);
-      const [ids, counts] = await Promise.all([
-        prisma.$queryRaw<
-          { id: number }[]
-        >`SELECT ${id} AS "id" FROM ${from} WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}`,
-        prisma.$queryRaw<
-          { total: bigint }[]
-        >`SELECT COUNT(*) AS "total" FROM ${from} WHERE ${where}`,
-      ]);
-      const rows = ids.length
-        ? await readRows(
-            ids.map((row) => row.id),
-            locale,
-          )
-        : [];
+      // An empty out-of-range page still needs the exact total. A nonempty
+      // short page (or an empty first page) proves it from the ordered IDs.
+      const [page] = await prisma.$queryRaw<{ ids: number[]; total: bigint }[]>`
+        WITH page AS MATERIALIZED (
+          SELECT ARRAY(
+            SELECT ${id} FROM ${from} WHERE ${where} ORDER BY ${orderBy}
+            LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}
+          ) AS ids
+        )
+        SELECT ids, CASE
+          WHEN cardinality(ids) < ${pagination.pageSize}
+            AND (cardinality(ids) > 0 OR ${pagination.skip} = 0)
+          THEN ${pagination.skip} + cardinality(ids)
+          ELSE (SELECT COUNT(*) FROM ${from} WHERE ${where})
+        END AS total FROM page
+      `;
+      const rows = page.ids.length ? await readRows(page.ids, locale) : [];
       const byId = new Map(rows.map((row) => [row.id, row]));
-      const data = ids.flatMap(({ id }) => {
+      const data = page.ids.flatMap((id) => {
         const row = byId.get(id);
         return row ? [row] : [];
       });
@@ -69,7 +71,7 @@ async function listTableRows<T extends { id: number }>(
         data,
         pagination.page,
         pagination.pageSize,
-        Number(counts[0].total),
+        Number(page.total),
       );
     },
   });
@@ -77,11 +79,18 @@ async function listTableRows<T extends { id: number }>(
 
 export function listCourseTableSummaries(input: TableListInput) {
   return listTableRows("courses", input, async (ids, locale) => {
-    const rows = await getPrisma(locale).course.findMany({
+    return getPrisma(locale).course.findMany({
       where: { id: { in: ids } },
-      include: courseInclude,
+      select: {
+        id: true,
+        jwId: true,
+        code: true,
+        ...localizedNameSelect,
+        category: { select: localizedNameSelect },
+        classType: { select: localizedNameSelect },
+        educationLevel: { select: localizedNameSelect },
+      },
     });
-    return rows.map((row) => toCourseDto(row, locale));
   });
 }
 
