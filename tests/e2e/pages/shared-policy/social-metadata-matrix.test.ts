@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { arrangeBusTimetable } from "../../../shared/bus-timetable";
 import { createCatalogContractFixture } from "../../../shared/catalog-contract-fixture";
 import { DEV_SEED_ANCHOR } from "../../utils/dev-seed";
 import { waitForUiSettled } from "../../utils/page-ready";
@@ -64,6 +65,9 @@ for (const [path, domain, auth] of [
     await preferenceFlow.run(async () => {
       const db = isolatedWorker.database.owner;
       const origin = isolatedWorker.origin;
+      if (path === "/oauth/authorize") {
+        await preferenceFlow.prepare(() => arrangeBusTimetable(db));
+      }
       await preferenceFlow.prepare(() => arrangeWeatherCache(origin));
       const browserErrors: string[] = [];
       page.on("pageerror", (error) => browserErrors.push(error.message));
