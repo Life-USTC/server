@@ -55,33 +55,21 @@ function times(e: YoungCalendarEvent, day: string) {
     : e.startAt && (!e.endAt || e.startAt.slice(0, 10) === e.endAt.slice(0, 10))
       ? [{ startAt: e.startAt, endAt: e.endAt }]
       : [];
-  return slots
-    .filter(
-      (s) =>
-        Date.parse(s.startAt) < end &&
-        (s.endAt
-          ? Date.parse(s.endAt) > start
-          : Date.parse(s.startAt) >= start),
-    )
-    .sort((a, b) => Date.parse(a.startAt) - Date.parse(b.startAt));
+  return slots.filter(
+    (slot) =>
+      Date.parse(slot.startAt) < end &&
+      (slot.endAt
+        ? Date.parse(slot.endAt) > start
+        : Date.parse(slot.startAt) >= start),
+  );
 }
-const groups = $derived.by(() => {
-  const rows = events
-    .map((e) => ({ e, t: times(e, anchorDate) }))
-    .filter((r) => r.t.length)
-    .sort((a, b) => Date.parse(a.t[0].startAt) - Date.parse(b.t[0].startAt));
-  return [
-    ...new Set([
-      ...Object.keys(palette),
-      ...rows.map((r) => r.e.module || other),
-    ]),
-  ]
-    .map((name) => ({
-      name,
-      rows: rows.filter((r) => (r.e.module || other) === name),
-    }))
-    .filter((g) => g.rows.length);
-});
+const sessions = $derived(
+  events
+    .flatMap((event) =>
+      times(event, anchorDate).map((slot) => ({ event, slot })),
+    )
+    .sort((a, b) => Date.parse(a.slot.startAt) - Date.parse(b.slot.startAt)),
+);
 const ongoing = $derived(
   events.filter(
     (e) =>
@@ -102,6 +90,11 @@ function clock(stamp: string) {
   }).format(new Date(stamp));
 }
 </script>
+
+{#snippet eventTitle(event: YoungCalendarEvent)}
+  <span class="tag" style:--tag-color={palette[event.module ?? ""] || "var(--muted-foreground)"}>{event.module || other}</span>
+  <strong>{event.name}</strong>
+{/snippet}
 
 <div class="agenda">
   <section class="month" data-testid="young-calendar-grid">
@@ -133,23 +126,17 @@ function clock(stamp: string) {
         {label(anchorDate, { month: "long", day: "numeric", weekday: "long" })}
       </h3>
     </header>
-    {#each groups as g}<h4>
-        <i style:background={palette[g.name] || "gray"}></i>{g.name}
-      </h4>
-      {#each g.rows as row}<a class="row" href={eventHref(row.e)}>
-          <span class="time">
-            {#each row.t as t}<span>
-                {clock(t.startAt)}{t.endAt ? "–" + clock(t.endAt) : ""}
-              </span>{/each}
-          </span><span>
-            <strong>{row.e.name}</strong>{#if row.e.location}<small>
-                {row.e.location}
-              </small>{/if}{#if conflictIds.has(row.e.youngId)}<small>
-                {conflictLabel}
-              </small>{/if}
-          </span>
-        </a>{/each}{/each}
-    {#if events.length && !groups.length}<p>
+    {#each sessions as { event, slot }}
+      <a class="row" href={eventHref(event)}>
+        <span class="time"><time datetime={slot.startAt}>{clock(slot.startAt)}</time>{slot.endAt ? "–" + clock(slot.endAt) : ""}</span>
+        <span>
+          {@render eventTitle(event)}
+          {#if event.location}<small>{event.location}</small>{/if}
+          {#if conflictIds.has(event.youngId)}<small>{conflictLabel}</small>{/if}
+        </span>
+      </a>
+    {/each}
+    {#if events.length && !sessions.length}<p>
         {en ? "No scheduled sessions" : "当天暂无定时场次"}
       </p>{/if}
     {#if ongoing.length}<details>
@@ -158,7 +145,7 @@ function clock(stamp: string) {
         </summary>{#each ongoing as e}<a class="row" href={eventHref(e)}>
             <span class="time">
               {e.startAt?.slice(5, 10)}–{e.endAt?.slice(5, 10)}
-            </span><strong>{e.name}</strong>
+            </span><span>{@render eventTitle(e)}</span>
           </a>{/each}
       </details>{/if}
   </section>
@@ -178,7 +165,6 @@ function clock(stamp: string) {
     padding: 1rem 1.25rem;
   }
   .agenda header,
-  h4,
   .dots {
     display: flex;
     align-items: center;
@@ -223,8 +209,7 @@ function clock(stamp: string) {
     height: 0.45rem;
     gap: 2px;
   }
-  .dots i,
-  h4 i {
+  .dots i {
     width: 5px;
     height: 5px;
     border-radius: 50%;
@@ -232,19 +217,21 @@ function clock(stamp: string) {
   .selected i {
     outline: 1px solid #ffffff88;
   }
-  .agenda h4 {
-    gap: 0.5rem;
-    font-size: 0.85rem;
-    margin: 1rem 0 0.25rem;
-  }
-  .agenda h4 i {
-    width: 8px;
-    height: 8px;
+  .tag {
+    display: inline-block;
+    vertical-align: 0.08em;
+    margin-inline-end: 0.3rem;
+    border: 1px solid color-mix(in srgb, var(--tag-color) 45%, transparent);
+    background: color-mix(in srgb, var(--tag-color) 12%, transparent);
+    border-radius: 999px;
+    padding: 0.05rem 0.4rem;
+    font-size: 0.75rem;
+    line-height: 1.25;
   }
   .row {
     padding: 0.65rem 0;
     display: grid;
-    grid-template-columns: 7.4rem 1fr;
+    grid-template-columns: 7.4rem minmax(0, 1fr);
     gap: 0.65rem;
     border-top: 1px solid var(--border, #ddd);
   }
@@ -259,12 +246,11 @@ function clock(stamp: string) {
   .time {
     font-variant-numeric: tabular-nums;
   }
-  .time span,
-  small,
-  strong {
+  small {
     display: block;
   }
   .row strong {
+    overflow-wrap: anywhere;
     font-weight: 550;
     font-size: 0.93rem;
   }
@@ -281,7 +267,7 @@ function clock(stamp: string) {
       padding: 0.85rem;
     }
     .row {
-      grid-template-columns: 5.5rem 1fr;
+      grid-template-columns: 5.5rem minmax(0, 1fr);
     }
   }
 </style>

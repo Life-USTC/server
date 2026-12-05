@@ -193,8 +193,17 @@ for (const [family, path] of scenes)
                     c.youngEvents.workspace.conflict,
                   );
                   await expect(
-                    agenda.getByRole("heading", { name: "德", exact: true }),
+                    conflict.getByText("德", { exact: true }),
                   ).toBeVisible();
+                  const starts = await agenda
+                    .locator("time[datetime]")
+                    .evaluateAll((nodes) =>
+                      nodes.map((node) =>
+                        Date.parse((node as HTMLTimeElement).dateTime),
+                      ),
+                    );
+                  expect(starts.length).toBeGreaterThan(1);
+                  expect(starts).toEqual([...starts].sort((a, b) => a - b));
                   const dates = page.getByTestId("young-calendar-grid");
                   await expect(dates.getByRole("link")).toHaveCount(30);
                   await expect(
