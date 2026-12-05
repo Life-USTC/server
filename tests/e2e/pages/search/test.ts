@@ -101,7 +101,7 @@ test("search page supports keyboard navigation into results", {
   });
 });
 
-test("empty search page shows type chips and example queries", {
+test("empty search page shows only example keyword buttons below the input", {
   tag: "@Search/Web",
 }, async ({ page, searchRun }) => {
   await searchRun(async () => {
@@ -115,8 +115,8 @@ test("empty search page shows type chips and example queries", {
       "placeholder",
       /^(搜索班级、教师、课程…|Search sections, teachers, courses…)$/,
     );
-    await expect(hints.getByText(/课程|Courses/)).toBeVisible();
-    await expect(hints.getByText(/教师|Teachers/)).toBeVisible();
+    await expect(hints.getByRole("button")).toHaveCount(4);
+    await expect(hints).not.toContainText(/搜索类型|Search types/i);
 
     const example = hints.getByRole("button").first();
     await expect(example).toBeVisible();

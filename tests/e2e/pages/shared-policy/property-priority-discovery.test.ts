@@ -507,10 +507,6 @@ for (const locale of ["zh-cn", "en-us"] as const)
                     "event.createdAtUpstream": { value: "2035-08-01 09:11" },
                     "event.auditedAt": { value: "2035-08-02 09:12" },
                     "event.updatedAtUpstream": { value: "2035-08-03 09:13" },
-                    "event.sourceMissing": {
-                      value: y.sourceMissing,
-                      locator: main.getByText(y.sourceMissing, { exact: true }),
-                    },
                     "event.signupDepartmentIds": {
                       value: `opaque-department-${f.marker}`,
                     },
@@ -532,7 +528,6 @@ for (const locale of ["zh-cn", "en-us"] as const)
                   '[data-slot="item-description"]',
                 );
                 const eventMeta = descriptions.first();
-                const withdrawn = descriptions.last();
                 await assertPriorityView({
                   scope: event,
                   identity: eventTitle,
@@ -546,7 +541,6 @@ for (const locale of ["zh-cn", "en-us"] as const)
                       descriptions.nth(1),
                       "Priority venue",
                     ),
-                    "event.sourceMissing": visible(withdrawn, y.sourceMissing),
                   },
                   tertiary: {},
                 });

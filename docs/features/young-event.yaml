@@ -815,7 +815,6 @@ capabilities:
           - event.createdAtUpstream
           - event.auditedAt
           - event.updatedAtUpstream
-          - event.sourceMissing
           - event.signupDepartmentIds
           - event.signupScopeCode
         web-calendar:
@@ -825,7 +824,6 @@ capabilities:
           - event.endAt
           secondary:
           - event.location
-          - event.sourceMissing
           tertiary: []
         web-organizers:
           primary:

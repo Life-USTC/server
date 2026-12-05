@@ -39,8 +39,9 @@ test("usage pages expose their primary handoff", { tag: "@Site/Web" }, async ({
       await expect(qrTrigger).toHaveCSS("height", edge);
       await expect(qrTrigger).toHaveCSS("padding-left", "0px");
       await expect(qrTrigger).toHaveCSS("padding-right", "0px");
-      await expect(prestoPrimaryAction).toHaveCSS("padding-left", "6px");
-      await expect(prestoPrimaryAction).toHaveCSS("padding-right", "6px");
+      const padding = width < 768 ? "20px" : "12px";
+      await expect(prestoPrimaryAction).toHaveCSS("padding-left", padding);
+      await expect(prestoPrimaryAction).toHaveCSS("padding-right", padding);
       await expect(prestoPrimaryAction).toHaveCSS("height", edge);
     }
     await qrTrigger.focus();
