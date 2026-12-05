@@ -130,8 +130,6 @@
     "openSearch": "打开搜索",
     "close": "关闭",
     "viewAllResults": "查看全部搜索结果",
-    "emptyLead": "从类型或示例开始，或使用顶部搜索栏。",
-    "typesLabel": "搜索类型",
     "examplesLabel": "试试这些",
     "examples": {
       "course": "微积分",

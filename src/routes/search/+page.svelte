@@ -140,7 +140,6 @@ afterNavigate(({ to, shallow, type }) => {
       onPickExample={pickExample}
       showHint={$showHint}
       showInitialHint={$showInitialHint}
-      signedIn={requestContext.includeWorkspace}
       variant="page"
       onResultKeydown={(event, itemIndex) =>
         handleResultKeydown(event, itemIndex, inputElement)}

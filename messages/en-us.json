@@ -130,8 +130,6 @@
     "openSearch": "Open search",
     "close": "Close",
     "viewAllResults": "View all search results",
-    "emptyLead": "Start from a type or example, or use the top search bar.",
-    "typesLabel": "Search types",
     "examplesLabel": "Try these",
     "examples": {
       "course": "calculus",
