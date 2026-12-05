@@ -92,8 +92,10 @@ function clock(stamp: string) {
 </script>
 
 {#snippet eventTitle(event: YoungCalendarEvent)}
-  <span class="tag" style:--tag-color={palette[event.module ?? ""] || "var(--muted-foreground)"}>{event.module || other}</span>
-  <strong>{event.name}</strong>
+  <span class="headline">
+    <span class="tag" class:circle={Object.hasOwn(palette, event.module ?? "")} style:--tag-color={palette[event.module ?? ""] || "var(--muted-foreground)"}>{event.module || other}</span>
+    <strong title={event.name}>{event.name}</strong>
+  </span>
 {/snippet}
 
 <div class="agenda">
@@ -217,16 +219,27 @@ function clock(stamp: string) {
   .selected i {
     outline: 1px solid #ffffff88;
   }
+  .headline {
+    display: flex;
+    align-items: baseline;
+    gap: 0.3rem;
+  }
   .tag {
-    display: inline-block;
-    vertical-align: 0.08em;
-    margin-inline-end: 0.3rem;
+    flex: none;
+    font-size: 0.75rem;
+    color: var(--muted-foreground);
+  }
+  .tag.circle {
+    display: inline-grid;
+    place-items: center;
+    box-sizing: border-box;
+    width: 1.25rem;
+    height: 1.25rem;
+    line-height: 1;
+    border-radius: 50%;
     border: 1px solid color-mix(in srgb, var(--tag-color) 45%, transparent);
     background: color-mix(in srgb, var(--tag-color) 12%, transparent);
-    border-radius: 999px;
-    padding: 0.05rem 0.4rem;
-    font-size: 0.75rem;
-    line-height: 1.25;
+    color: inherit;
   }
   .row {
     padding: 0.65rem 0;
@@ -267,7 +280,13 @@ function clock(stamp: string) {
       padding: 0.85rem;
     }
     .row {
-      grid-template-columns: 5.5rem minmax(0, 1fr);
+      grid-template-columns: max-content minmax(0, 1fr);
+      gap: 0.5rem;
+    }
+    .row strong {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
   }
 </style>
