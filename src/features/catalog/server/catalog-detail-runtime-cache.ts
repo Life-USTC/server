@@ -12,8 +12,6 @@ import {
 } from "@/lib/public-runtime-cache";
 import { getCanonicalOrigin } from "@/lib/site-url";
 
-export const SECTION_PAGE_CORE_CACHE_SHAPE = "page-core-v4";
-
 export type PublicDetailCacheResultValidator = (result: unknown) => boolean;
 
 /** L1 isolate + colo Cache API TTL for anonymous catalog entity core. */
@@ -33,7 +31,7 @@ export async function buildPublicDetailRuntimeCacheOptions<T>(input: {
   validateColoCacheResult?: (result: unknown) => boolean;
 }) {
   const revision = await getCatalogDetailCacheRevision(
-    input.kind === "section" && input.kvShape === SECTION_PAGE_CORE_CACHE_SHAPE
+    input.kind === "section" && input.kvShape === "page-core-v3"
       ? "section"
       : "global",
   );
