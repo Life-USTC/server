@@ -239,14 +239,15 @@ html {
 
 @theme static {
   --font-cjk:
-    "Noto Sans CJK SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei";
+    "Source Han Sans SC", "思源黑体", "Noto Sans CJK SC", "Noto Sans SC",
+    "PingFang SC", "Microsoft YaHei";
   --font-sans: "IBM Plex Sans", var(--font-cjk), system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", var(--font-cjk), ui-monospace, monospace;
-  --radius-xs: calc(var(--radius) - 6px);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-xs: calc(var(--radius) - 0.375rem);
+  --radius-sm: calc(var(--radius) - 0.25rem);
+  --radius-md: calc(var(--radius) - 0.125rem);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 0.25rem);
 }
 
 @theme inline {
@@ -367,7 +368,29 @@ html {
   @apply flex h-full min-h-12 w-full min-w-0 items-center overflow-hidden px-(--table-cell-inset) text-left text-foreground no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50;
 }
 
+/* Dense desktop controls keep a finger-sized target on touch displays. */
+@utility button-touch-target {
+  @media (width < 48rem), (any-pointer: coarse) {
+    &:is(button, a) {
+      min-height: max(2.75rem, 44px);
+      min-width: max(2.75rem, 44px);
+    }
+  }
+}
+
+/* Keep the full touch target while insetting the painted pill vertically. */
+@utility pill-button-face {
+  @media (width < 48rem), (any-pointer: coarse) {
+    border-block: 0.125rem solid transparent;
+    border-inline-color: transparent;
+    &[data-button-variant="outline"] {
+      @apply inset-shadow-[0_0_0_1px_var(--border)];
+    }
+  }
+}
+
 @utility compact-button-face {
+  --radius-md: calc(var(--radius) - 0.125rem + var(--toolbar-face-inset));
   --radius-lg: calc(var(--radius) + var(--toolbar-face-inset));
   border: var(--toolbar-face-inset) solid transparent;
   background-clip: padding-box;
@@ -380,10 +403,10 @@ html {
 /* The native target fills the toolbar row. Transparent borders inset
    the painted face without moving the label, icon, or focus ring. */
 .compact-toolbar {
-  --toolbar-face-inset: 4px;
+  --toolbar-face-inset: 0.25rem;
 
-  @media (min-width: 48rem) {
-    --toolbar-face-inset: 2px;
+  @media (min-width: 48rem) and (not (any-pointer: coarse)) {
+    --toolbar-face-inset: 0.125rem;
   }
 
   & [data-button-variant] {
@@ -397,6 +420,9 @@ html {
       [data-slot="input-group"]
     ) {
     @apply compact-button-face inset-shadow-[0_0_0_1px_var(--input)];
+    @media (any-pointer: coarse) {
+      min-height: max(2.75rem, 44px);
+    }
     &:focus-visible,
     &:has(:focus-visible) {
       --tw-inset-shadow-color: var(--ring);
@@ -436,10 +462,10 @@ html {
   &[data-button-variant] {
     @apply compact-button-face;
     @apply size-11 rounded-full p-0 md:size-8;
-    --toolbar-face-inset: 6px;
+    --toolbar-face-inset: 0.375rem;
 
-    @media (min-width: 48rem) {
-      --toolbar-face-inset: 2px;
+    @media (min-width: 48rem) and (not (any-pointer: coarse)) {
+      --toolbar-face-inset: 0.125rem;
     }
   }
 }
@@ -489,7 +515,7 @@ html {
   [data-slot="calendar-day"],
   [data-slot="calendar-previous"],
   [data-slot="calendar-next"] {
-    @apply inline-flex size-8 items-center justify-center rounded-md hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring;
+    @apply inline-flex size-8 items-center justify-center rounded-full hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring;
   }
 
   [data-slot="calendar-day"][data-outside],

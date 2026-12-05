@@ -146,7 +146,7 @@ const signupLabel = $derived(
   {/if}
 <div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
-    <PageHeader title={event.name} density="detail" />
+    <PageHeader eyebrow={youngCopy.eventName} title={event.name} />
     <div class="grid min-w-0 gap-4">
       <div class="flex min-w-0 flex-wrap gap-2" data-testid="young-event-badges">
         <Badge
@@ -186,7 +186,7 @@ const signupLabel = $derived(
       </dl>
       <div class="flex flex-wrap items-center gap-2 [&>[data-testid=demo-young-subscription-facts]]:basis-full">
         <Button
-          variant="default"
+          variant="primary"
           href={readOnly ? undefined : signupHref}
           disabled={readOnly}
           aria-describedby={readOnly ? "young-action-reason" : undefined}
@@ -234,7 +234,6 @@ const signupLabel = $derived(
         </div>
       </Panel>
     {/if}
-    {#if event.sourceMissing}<Alert.Message>{youngCopy.sourceMissing}</Alert.Message>{/if}
     <YoungSourceNote
       labels={youngCopy}
       {source}
