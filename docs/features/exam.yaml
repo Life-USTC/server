@@ -28,26 +28,6 @@ requirements:
     test:
       file: tests/unit/features/workspace/workspace-task-table-filters.test.ts
       name: filters exam time, room alternatives, mode, and numeric attendance on full rows
-- id: exam.source-audience-and-monitors
-  category: consistency
-  rule: Exam grades, source administrative-class names, and monitor school IDs/localized names are preserved
-    by import and exposed with exam records. Monitor school IDs are required, while missing names remain
-    null. Monitor identities are not inferred from teacher names; no contact information is included.
-  rationale: 'Confirmed publication decision: source grades and administrative-class names explain the
-    exam audience; monitor school IDs distinguish same-named monitors and retain identity when a localized
-    name is absent. Published monitor records contain only jwId, nameCn and nameEn. These facts do not
-    establish account links and never include contact details or personal participation state.'
-  acceptance:
-    given: Source exam metadata contains grades, a class name and three monitors including equal names,
-      absent names and private extra properties.
-    when: The actual mapper and importer persist the exam and public section DTOs read both locales.
-    then:
-    - Monitor IDs distinguish same-name rows; absent names remain null and missing IDs reject mapping.
-    - Only jwId/nameCn/nameEn monitor properties are published; no teacher/account identities are synthesized.
-    - Source metadata remains exact and fields removed in a later import clear previous values.
-    test:
-      file: tests/integration/static-source-metadata.test.ts
-      name: exam.source-audience-and-monitors
 - id: exam.attached-to-section
   category: behavior
   rule: Every exam belongs to a section; personal exam views include the section and semester context

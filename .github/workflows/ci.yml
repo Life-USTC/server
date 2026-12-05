@@ -25,7 +25,6 @@ env:
   # Only jobs declaring PostgreSQL connect; builds use the same datasource URL.
   FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
   DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
-  IMPORTER_DATABASE_URL: postgresql://life_ustc_importer:importer-test-password@127.0.0.1:5432/life_ustc_test
   AUTH_DATABASE_URL: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
   MAINTENANCE_DATABASE_URL: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
   CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
@@ -57,7 +56,6 @@ jobs:
         run: |
           bunx tsc --noEmit -p tsconfig.typecheck.json
           bunx tsc --noEmit -p tsconfig.typecheck.tests.json
-          bunx tsc --noEmit -p tsconfig.typecheck.bun.json
 
   test-unit:
     name: Test / Unit
@@ -154,9 +152,6 @@ jobs:
       - name: Service and in-process contracts
         if: ${{ matrix.suite == 'Integration' }}
         run: bunx vitest run --config vitest.integration.config.ts --shard='${{ matrix.shard }}'
-      - name: SQLite import contracts
-        if: ${{ matrix.suite == 'Integration' && matrix.shard == '1/2' }}
-        run: bun test ./tests/bun
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
         run: bunx playwright test --config=playwright.api.config.ts --workers=32 --shard='${{ matrix.shard }}'
@@ -203,52 +198,11 @@ jobs:
             --tags-filter=@Database/Permissions \
             tests/integration/feature-event-store.test.ts
 
-  test-static-import:
-    name: Test / Static import
-    runs-on: linux-cpu
-    timeout-minutes: 30
-    services: *test-database
-    env:
-      # Exercise the published importer against this PR's schema and grants.
-      BRIDGE_IMAGE: ghcr.io/life-ustc/static-import-bridge:0ec6a0c842463a80e4bbeb72e7e14e1f269a25ce
-    steps:
-      - *checkout
-      - name: Import demo SQLite and verify committed data
-        run: |
-          snapshot=$(mktemp --suffix=.sqlite)
-          trap 'rm -f "$snapshot"' EXIT
-          python3 -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(sys.stdin.read())' \
-            "$snapshot" < tests/fixtures/static-loader-snapshot.sql
-          chmod a+r "$snapshot"
-
-          docker run --rm --network host -e DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" \
-            -v "$PWD/prisma:/app/prisma:ro,Z" -v "$PWD/prisma.config.ts:/app/prisma.config.ts:ro,Z" \
-            "$BRIDGE_IMAGE" bunx prisma migrate deploy
-          psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction \
-            --set=ON_ERROR_STOP=1 --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
-
-          docker run --rm --network host \
-            -v "$snapshot:/tmp/demo.sqlite:ro,Z" \
-            -e DATABASE_URL="$IMPORTER_DATABASE_URL" -e STATIC_SNAPSHOT_PATH=/tmp/demo.sqlite \
-            -e ALLOW_SKIPPING_POST_IMPORT_CACHE_PURGE=true \
-            "$BRIDGE_IMAGE" bun run static:load
-
-          actual=$(psql "$FUNCTION_OWNER_DATABASE_URL" -XqAt --set=ON_ERROR_STOP=1 --command='
-            SELECT section.code, course."nameCn", semester.code
-            FROM "Section" section
-            JOIN "Course" course ON course.id = section."courseId"
-            JOIN "Semester" semester ON semester.id = section."semesterId"
-            WHERE section."jwId" = 101;')
-          if [ "$actual" != 'FIXTURE.01|Fixture course|202501' ]; then
-            echo "Unexpected imported section: $actual" >&2
-            exit 1
-          fi
-
   ci:
     name: CI
     runs-on: linux-cpu
     timeout-minutes: 5
-    needs: [check-static, test-static-import, test-unit, test-components, test-contracts, test-database-permissions]
+    needs: [check-static, test-unit, test-components, test-contracts, test-database-permissions]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:

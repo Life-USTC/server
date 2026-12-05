@@ -4,11 +4,6 @@ import {
   readYoungHomeActivityFacts,
 } from "@/features/young/server/young-home-activities";
 import { resetPublicRuntimeCacheForTest } from "@/lib/public-runtime-cache";
-import {
-  recordStaticImportState,
-  STATIC_IMPORT_TRANSFORM_REVISION,
-} from "@/static-loader/import-state";
-import { syncYoungSnapshot } from "@/static-loader/import-young";
 import { isolatedNodeTest as it } from "../shared/isolated-node-fixture";
 
 const today = new Date("2035-09-15T00:00:00+08:00");
@@ -178,16 +173,15 @@ it("refreshes cached home groups after committed Young import changes", {
   resetPublicRuntimeCacheForTest();
   try {
     await db.$transaction(async (tx) => {
-      const syncedAt = await syncYoungSnapshot(
-        tx,
-        builds,
-        date("2035-09-01T00:00:00Z"),
-      );
-      await recordStaticImportState(tx, {
-        observedAt: date("2035-09-01T00:00:00Z"),
-        snapshotSha256: "a".repeat(64),
-        transformRevision: STATIC_IMPORT_TRANSFORM_REVISION,
-        youngSyncedAt: syncedAt,
+      await tx.youngEvent.createMany({ data: builds });
+      await tx.staticImportState.create({
+        data: {
+          id: "global",
+          snapshotGeneratedAt: today,
+          youngSyncedAt: today,
+          snapshotSha256: "a".repeat(64),
+          transformRevision: 1,
+        },
       });
     });
     const first = await nodeRuntime.run(() =>
@@ -198,19 +192,20 @@ it("refreshes cached home groups after committed Young import changes", {
       ["withdrawn", false],
     ]);
     await db.$transaction(async (tx) => {
-      const syncedAt = await syncYoungSnapshot(
-        tx,
-        [
-          { ...builds[0], endAt: date("2035-09-16T12:00:00+08:00") },
-          { ...builds[1], isActive: false },
-        ],
-        date("2035-09-02T00:00:00Z"),
-      );
-      await recordStaticImportState(tx, {
-        observedAt: date("2035-09-02T00:00:00Z"),
-        snapshotSha256: "b".repeat(64),
-        transformRevision: STATIC_IMPORT_TRANSFORM_REVISION,
-        youngSyncedAt: syncedAt,
+      await tx.youngEvent.update({
+        where: { youngId: "lecture" },
+        data: { endAt: date("2035-09-16T12:00:00+08:00") },
+      });
+      await tx.youngEvent.update({
+        where: { youngId: "withdrawn" },
+        data: { isActive: false },
+      });
+      await tx.staticImportState.update({
+        where: { id: "global" },
+        data: {
+          snapshotSha256: "b".repeat(64),
+          youngSyncedAt: date("2035-09-16T00:00:00Z"),
+        },
       });
     });
     const next = await nodeRuntime.run(() => readYoungHomeActivities(today, 5));

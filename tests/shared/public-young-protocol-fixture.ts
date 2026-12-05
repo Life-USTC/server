@@ -1,8 +1,5 @@
 import { getYoungEventDetailRoute } from "@/lib/api/routes/young-event-routes";
 import { createGraphqlYoga } from "@/lib/graphql/server";
-import { syncYoungEvents } from "@/static-loader/import-young";
-import type { Snapshot } from "@/static-loader/snapshot";
-import { loadYoungEvents } from "@/static-loader/young-plan";
 import { publicCatalogProtocolTest } from "./public-catalog-protocol-fixture";
 
 export const publicYoungProtocolTest = publicCatalogProtocolTest.extend(
@@ -97,32 +94,36 @@ export const publicYoungProtocolTest = publicCatalogProtocolTest.extend(
         expect(mcp.found).toBe(true);
         return mcp.event;
       }
-      const table = "young_mobile_item_enrolment_list_result_records";
-      const tables: Record<string, Record<string, unknown>[]> = {
-        [table]: [{ ...upstream, store_id: 1 }],
-        [`${table}_itemPlaceDTO`]: [
-          { store_id: 10, parent_store_id: 1, itemId: youngId },
-        ],
-        [`${table}_itemPlaceDTO_places`]: [
-          { ...rawPlace, store_id: 100, parent_store_id: 10, position: 0 },
-        ],
-      };
-      const snapshot = {
-        metadata: () => ({ young_events_mode: "full" }),
-        hasTable: (name: string) => name in tables,
-        queryAll: (name: string) => tables[name] ?? [],
-        queryGrouped: (name: string, key = "parent_store_id") => {
-          const grouped = new Map<number, Record<string, unknown>[]>();
-          for (const row of tables[name] ?? [])
-            grouped.set(Number(row[key]), [
-              ...(grouped.get(Number(row[key])) ?? []),
-              row,
-            ]);
-          return grouped;
+      await db.youngEvent.create({
+        data: {
+          youngId,
+          name: upstream.itemName,
+          description,
+          participationNotes: notes,
+          module: upstream.module_dictText,
+          activityLevel: upstream.activityLevel_dictText,
+          form: upstream.form_dictText,
+          sponsor: upstream.sponsor_dictText,
+          contactName: upstream.linkMan,
+          contactTel: upstream.tel,
+          hours: upstream.validHour,
+          duration: upstream.duration,
+          serviceHour: upstream.serviceHour,
+          sumHours: upstream.sumHours,
+          sumPersons: upstream.sumPersons,
+          partakeNum: upstream.partakeNum,
+          favCount: upstream.favCount,
+          limitNum: upstream.itemLimitNum,
+          status: upstream.itemStatus_dictText,
+          activityStatusCode: upstream.itemStatus,
+          signupStatusCode: upstream.applyStatus,
+          requiresSignup: false,
+          isActive: true,
+          startAt: new Date("2026-09-20T08:30:00+08:00"),
+          endAt: new Date("2026-09-20T09:30:00+08:00"),
+          places: [rawPlace],
+          rawJson: expectedRaw,
         },
-      } as unknown as Snapshot;
-      await db.$transaction(async (tx) => {
-        await syncYoungEvents(tx, loadYoungEvents(snapshot) ?? []);
       });
       await publicCatalogMcp.initialize();
       const client = publicCatalogMcp.client;

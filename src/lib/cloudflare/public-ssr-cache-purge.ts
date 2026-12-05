@@ -4,8 +4,7 @@
  * Two different caches sit in front of these responses:
  *
  * - the **zone/CDN cache**, driven by `Cloudflare-CDN-Cache-Control` and purged
- *   by `POST /zones/{zoneId}/purge_cache` (see
- *   `src/static-loader/edge-cache-purge.ts`);
+ *   by `POST /zones/{zoneId}/purge_cache`;
  * - the **Workers entrypoint cache** (`exports.PublicSsr.cache` in
  *   `wrangler.jsonc`), driven by `Cache-Control` and *not* reachable by any
  *   zone-level purge. Cloudflare is explicit that no zone purge — dashboard,

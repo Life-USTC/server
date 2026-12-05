@@ -32,49 +32,6 @@ requirements:
     test:
       file: tests/integration/comment-write-contracts.test.ts
       name: audit.writer-2
-- id: audit.writer-3
-  category: privacy
-  topic: writer
-  rule: A Section retirement or reactivation performed by static import commits its lifecycle change and
-    corresponding audit row in the same transaction.
-  acceptance:
-    given: A static-import scope contains a missing active section and a reappearing retired section.
-    when: The actual restricted importer-connected reconciler encounters invalid JSON in its final audit write, then
-      retries.
-    then:
-    - Failure rolls back both lifecycle changes and every audit row.
-    - Successful reconciliation commits both lifecycle changes and their two events.
-    test:
-      file: tests/integration/audit-section-lifecycle.test.ts
-      name: audit.writer-3
-- id: audit.importer-identity
-  category: privacy
-  topic: writer
-  rule: The dedicated static-import database role is restricted to catalog facts and lifecycle audit insertion. It cannot read private or authentication data, impersonate audit actors, perform DDL, or assume privileged roles.
-  acceptance:
-    given: The production role bootstrap is applied to an isolated PostgreSQL database with independent importer credentials.
-    when: The importer exercises its actual privileges, forges a user context, and appends lifecycle audit records.
-    then:
-    - Catalog imports and their audit-trigger side effects work through the restricted role.
-    - Private reads, unrelated audit actions or targets, attributed audit insertion, DDL and role escalation fail.
-    - Existing application and authentication audit insertion remains valid.
-    test:
-      file: tests/integration/static-importer-rls.test.ts
-      name: only appends lifecycle audit rows without private attribution
-- id: audit.importer-young-source-shadow
-  category: privacy
-  topic: writer
-  rule: Among restricted application identities, only the dedicated importer may read or write unresolved Young organization source observations; database administrators retain inherent management privileges, and expansion grants no private-data, DDL or role-escalation capability.
-  acceptance:
-    given: Production role bootstrap and the additive source-shadow migration are applied to an isolated database.
-    when: Independent importer, application, auth and maintenance identities exercise their actual database privileges.
-    then:
-    - The importer can create, read, update and delete only the new source observations in addition to its existing explicit grants.
-    - Application, auth, maintenance and function-owner identities have no access to the shadow table.
-    - Importer private reads, DDL and role escalation remain denied, and source-role and event foreign-key constraints remain enforced.
-    test:
-      file: tests/integration/young-organization-source.test.ts
-      name: young-event.organization-source-permissions
 - id: audit.writer-4
   category: privacy
   topic: writer
@@ -246,36 +203,6 @@ requirements:
     test:
       file: tests/e2e/pages/account-policy/upload-audit.test.ts
       name: audit.action-upload-delete
-- id: audit.action-section-retire
-  category: privacy
-  topic: actions
-  rule: The importer marks one missing in-scope Section inactive without deleting the row or children.
-    The same transaction records the Section target, source snapshot SHA-256, observation time, and jwId.
-  acceptance:
-    given: A section is absent from a nonempty validated snapshot within one scoped semester.
-    when: The actual static importer reconciles presence twice.
-    then:
-    - The section is retained with retiredAt set, while out-of-scope sections remain active.
-    - Exactly one retirement event records target, source, snapshot hash, observation time and public
-      section ID.
-    test:
-      file: tests/integration/audit-section-lifecycle.test.ts
-      name: audit.action-section-retire
-- id: audit.action-section-reactivate
-  category: privacy
-  topic: actions
-  rule: The importer clears retiredAt when a Section reappears. The same transaction records the Section
-    target, source snapshot SHA-256, observation time, jwId, and previous retiredAt.
-  acceptance:
-    given: A previously retired section reappears in a scoped snapshot.
-    when: The actual static importer reconciles presence twice.
-    then:
-    - The same section ID is active again.
-    - Exactly one reactivation event records target, source, snapshot hash, observation time, public section
-      ID and previous retirement time.
-    test:
-      file: tests/integration/audit-section-lifecycle.test.ts
-      name: audit.action-section-reactivate
 - id: audit.action-admin-user-suspend
   category: privacy
   topic: actions
@@ -815,13 +742,11 @@ audit_actions:
 - action: section_retire
   trigger: Committed static Section snapshot import
   description: Audit event for section retire.
-  requirement_refs:
-  - audit.action-section-retire
+  # Writer contract is exercised by static-import-bridge.
 - action: section_reactivate
   trigger: Committed static Section snapshot import
   description: Audit event for section reactivate.
-  requirement_refs:
-  - audit.action-section-reactivate
+  # Writer contract is exercised by static-import-bridge.
 - action: admin_user_suspend
   trigger: POST /api/admin/suspensions
   description: Audit event for admin user suspend.
