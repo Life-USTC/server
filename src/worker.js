@@ -221,6 +221,8 @@ function publicSsrRequest(request, mode, locale, requestId) {
     }
   }
   url.search = canonicalQuery.toString();
+  const bucket = request.headers.get("x-perf1788-bucket");
+  if (url.pathname === "/catalog/young-events" && /^round-[0-9]{1,3}$/.test(bucket ?? "")) url.searchParams.set("__verify1788", bucket);
   url.searchParams.set(PUBLIC_SSR_LOCALE_CACHE_PARAM, locale);
   url.searchParams.set(PUBLIC_SSR_MODE_CACHE_PARAM, mode);
   const headers = new Headers(request.headers);
@@ -243,6 +245,7 @@ function svelteKitPublicSsrRequest(request) {
   const url = new URL(request.url);
   url.searchParams.delete(PUBLIC_SSR_LOCALE_CACHE_PARAM);
   url.searchParams.delete(PUBLIC_SSR_MODE_CACHE_PARAM);
+  url.searchParams.delete("__verify1788");
   return new Request(url, request);
 }
 
