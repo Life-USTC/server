@@ -21,6 +21,10 @@ on:
         description: Include the existing runner pool as a comparison cohort
         type: boolean
         default: true
+      benchmark_timings_key:
+        description: Exact browser timing cache key for repeatable experiments
+        type: string
+        default: browser-timings-v1-Linux-X64-47521420194-1
       benchmark_plan:
         description: JSON array of named worker and shard configurations
         type: string
@@ -114,12 +118,18 @@ jobs:
       - *checkout
       - uses: ./.github/actions/setup-bun-env
       - name: Restore recent browser timings
+        id: timings
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/browser-timings.json
-          key: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-
+          key: ${{ inputs.benchmark_timings_key || format('browser-timings-v1-{0}-{1}-{2}-{3}', runner.os, runner.arch, github.run_id, github.run_attempt) }}
+          restore-keys: ${{ inputs.benchmark_timings_key && 'frozen-benchmark-no-fallback-' || format('browser-timings-v1-{0}-{1}-', runner.os, runner.arch) }}
+      - name: Verify the selected benchmark timing input
+        if: ${{ inputs.benchmark_timings_key != '' }}
+        env:
+          CACHE_HIT: ${{ steps.timings.outputs.cache-hit }}
+        run: test "$CACHE_HIT" = true
       - name: Build and archive the app and Worker
         run: |
           bun run build
