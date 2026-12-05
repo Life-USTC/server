@@ -261,8 +261,9 @@ function publicSsrRequest(request, mode, locale, requestId) {
     : new URLSearchParams();
   if (mode === "page" && !catalogListPath) {
     for (const key of Array.from(new Set(url.searchParams.keys())).sort()) {
-      const value = url.searchParams.get(key);
-      if (value !== null) canonicalQuery.set(key, value);
+      for (const value of url.searchParams.getAll(key)) {
+        canonicalQuery.append(key, value);
+      }
     }
   }
   url.search = canonicalQuery.toString();

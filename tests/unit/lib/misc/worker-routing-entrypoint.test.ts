@@ -199,6 +199,29 @@ describe("Worker routing entrypoint", () => {
     expect(appFetchMock).not.toHaveBeenCalled();
   });
 
+  it("preserves all repeated filter choices in cached navigation requests", async () => {
+    const fetch = vi.fn((_request: Request) =>
+      Response.json({ type: "data", nodes: [] }),
+    );
+    const context = {
+      exports: { PublicSsr: publicSsrExportStub(() => ({ fetch })) },
+      waitUntil: backgroundTasks.waitUntil,
+    };
+    await worker.fetch(
+      new Request(
+        "https://life-ustc.test/news/__data.json?source=one&source=two&category=Workshop%2C+advanced&category=100%25+practice",
+      ),
+      {},
+      context,
+    );
+    const params = new URL(fetch.mock.calls[0][0].url).searchParams;
+    expect(params.getAll("source")).toEqual(["one", "two"]);
+    expect(params.getAll("category")).toEqual([
+      "Workshop, advanced",
+      "100% practice",
+    ]);
+  });
+
   it.each([
     [
       "/catalog/courses/__data.json?x-sveltekit-invalidated=11",

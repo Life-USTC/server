@@ -398,7 +398,14 @@ test("rendering-and-cache.web-rendering-and-cache-1", {
   tag: "@Site/Web",
 }, async ({ shell }) => {
   await shell.run(
-    { sessions: [{ user: 0 }, { user: 1 }, { user: 0 }, { user: 1 }] },
+    {
+      sessions: [
+        { user: 0 },
+        { user: 1, renewed: false },
+        { user: 0 },
+        { user: 1, renewed: false },
+      ],
+    },
     async ({ users, flow, origin, sessionCookie, teacher }) => {
       for (const locale of ["zh-cn", "en-us"]) {
         const anonymous = await flow.newContext();
