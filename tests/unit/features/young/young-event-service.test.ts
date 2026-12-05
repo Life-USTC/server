@@ -666,6 +666,34 @@ describe("young public runtime cache", () => {
     expect(youngEventMock.findUnique).toHaveBeenCalledTimes(2);
   });
 
+  it("returns role-specific organization memberships by source ID", async () => {
+    youngEventMock.findUnique.mockResolvedValue({
+      ...RECORD,
+      rawJson: {},
+      organizerId: "legacy-composite",
+      organizationMembers: [
+        {
+          role: "organizer",
+          organization: { sourceId: "01", name: "同名组织" },
+        },
+        {
+          role: "organizer",
+          organization: { sourceId: "02", name: "同名组织" },
+        },
+        { role: "sponsor", organization: { sourceId: "03", name: null } },
+      ],
+    });
+
+    expect(await getYoungEvent("42")).toMatchObject({
+      organizerId: "legacy-composite",
+      organizers: [
+        { sourceId: "01", name: "同名组织" },
+        { sourceId: "02", name: "同名组织" },
+      ],
+      sponsors: [{ sourceId: "03", name: null }],
+    });
+  });
+
   it("caches sanitized detail and categories but not missing detail", async () => {
     youngEventMock.findUnique.mockResolvedValue({
       ...RECORD,

@@ -103,6 +103,19 @@ requirements:
     test:
       file: tests/integration/mcp/catalog/young-public-static-snapshot-contract.test.ts
       name: young-event.static-snapshot-sourced
+- id: young-event.organization-members
+  category: consistency
+  rule: Activity detail exposes sponsors and organizers as separate arrays. Each entry identifies one
+    school organization by its source ID and uses an independently verified name when available.
+  acceptance:
+    given: An activity has distinct school role assignments, including an organization missing from the name dictionary.
+    when: The public detail is read.
+    then:
+    - Each role carries its own source IDs, and the unresolved organization has a null name.
+    - The existing organizer ID continues to identify the same legacy target.
+    test:
+      file: tests/unit/features/young/young-event-service.test.ts
+      name: returns role-specific organization memberships by source ID
 - id: young-event.raw-payload-preserved
   category: consistency
   rule: Curated columns cover the high-value upstream fields, including the rich-text description and
