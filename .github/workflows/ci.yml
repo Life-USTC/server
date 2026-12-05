@@ -8,6 +8,10 @@ on:
         type: choice
         options: ["8", "12"]
         default: "12"
+      benchmark_standard_runner:
+        description: Compare the existing pool with 4-vCPU runners
+        type: boolean
+        default: false
   push:
     branches: ["main"]
   pull_request:
@@ -84,8 +88,10 @@ jobs:
 
   build-test-worker:
     name: Build test Worker
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 15
+    outputs:
+      contract-matrix: ${{ steps.matrix.outputs.contracts }}
     env: &worker-env
       GOMAXPROCS: "2"
       AUTH_SECRET: e2e-dev-secret-not-for-production
@@ -125,21 +131,52 @@ jobs:
           overwrite: true
           retention-days: 30
 
+      - name: Plan the contract test jobs
+        id: matrix
+        env:
+          BENCHMARK_STANDARD: ${{ inputs.benchmark_standard_runner }}
+          BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+
+          def contract_jobs(runner, profile, browser_shards, http_shards, browser_workers, http_workers):
+              for suite, shards, workers in (("Browser", browser_shards, browser_workers), ("HTTP", http_shards, http_workers)):
+                  for shard in range(1, shards + 1):
+                      yield {"runner": runner, "profile": profile, "suite": suite, "shard": f"{shard}/{shards}", "workers": workers}
+
+          jobs = list(contract_jobs("linux-cpu", "large", 4, 2, int(os.environ["BROWSER_WORKERS"]), 12))
+          if os.environ["BENCHMARK_STANDARD"] == "true":
+              jobs.extend(contract_jobs("linux-cpu-standard-canary", "standard", 16, 8, 3, 3))
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              print(f"contracts={json.dumps({'include': jobs})}", file=output)
+          PYTHON
+
+  hosted-probe:
+    name: Hosted VM probe (${{ matrix.sample }})
+    if: ${{ inputs.benchmark_standard_runner }}
+    strategy:
+      matrix:
+        sample: [1, 2, 3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Record the VM capacity
+        run: |
+          nproc
+          grep '^MemTotal:' /proc/meminfo
+          df -h /mnt
+
   test-contracts:
-    name: Test / ${{ matrix.suite }} (${{ matrix.shard }})
-    runs-on: linux-cpu
+    name: Test / ${{ matrix.suite }} (${{ matrix.shard }}) [${{ matrix.profile }}]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     needs: build-test-worker
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - { suite: Browser, shard: "1/4" }
-          - { suite: Browser, shard: "2/4" }
-          - { suite: Browser, shard: "3/4" }
-          - { suite: Browser, shard: "4/4" }
-          - { suite: HTTP, shard: "1/2" }
-          - { suite: HTTP, shard: "2/2" }
+      matrix: ${{ fromJSON(needs.build-test-worker.outputs.contract-matrix) }}
     services: &test-database
       postgres:
         image: postgres:16
@@ -172,13 +209,13 @@ jobs:
         run: tar -xzf "$RUNNER_TEMP/worker-test-build/worker-test-build.tar.gz"
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
-        run: bunx playwright test --config=playwright.api.config.ts --workers=12 --shard='${{ matrix.shard }}'
+        run: bunx playwright test --config=playwright.api.config.ts --workers='${{ matrix.workers }}' --shard='${{ matrix.shard }}'
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
         env:
           E2E_TIMINGS_INPUT: ${{ runner.temp }}/worker-test-build/browser-timings.json
           E2E_TIMINGS_OUTPUT: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
-          BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
+          BROWSER_WORKERS: ${{ matrix.workers }}
         run: bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}'
       - name: Publish browser timings for the next main run
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.suite == 'Browser' }}
