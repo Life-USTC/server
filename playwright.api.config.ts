@@ -18,6 +18,9 @@ export default defineConfig({
   retries: 0,
   workers: 1,
   reporter: [
+    ...(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE
+      ? [["json"] as [string]]
+      : []),
     ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
   ],

@@ -15,8 +15,12 @@ on:
       benchmark_standard_workers:
         description: Workers per shard on standard runners
         type: choice
-        options: ["2", "3"]
+        options: ["2", "3", "4", "6", "8"]
         default: "3"
+      benchmark_plan:
+        description: JSON array of named worker and shard configurations
+        type: string
+        default: "[]"
   push:
     branches: ["main"]
   pull_request:
@@ -141,6 +145,7 @@ jobs:
         env:
           BENCHMARK_STANDARD: ${{ inputs.benchmark_standard_runner }}
           STANDARD_WORKERS: ${{ inputs.benchmark_standard_workers || '3' }}
+          BENCHMARK_PLAN: ${{ inputs.benchmark_plan || '[]' }}
           BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
         run: |
           python3 - <<'PYTHON'
@@ -154,11 +159,29 @@ jobs:
 
           jobs = list(contract_jobs("linux-cpu", "large", 4, 2, int(os.environ["BROWSER_WORKERS"]), 12))
           if os.environ["BENCHMARK_STANDARD"] == "true":
-              workers = int(os.environ["STANDARD_WORKERS"])
-              jobs.extend(contract_jobs(
-                  "linux-cpu-standard-canary", "standard",
-                  48 // workers, 24 // workers, workers, workers,
-              ))
+              plans = json.loads(os.environ["BENCHMARK_PLAN"])
+              if not plans:
+                  workers = int(os.environ["STANDARD_WORKERS"])
+                  plans = [{"name": "standard", "browser_shards": 48 // workers,
+                            "http_shards": 24 // workers, "workers": workers}]
+              names = set()
+              for plan in plans:
+                  name = plan["name"]
+                  if not name.replace("-", "").isalnum() or name in names:
+                      raise SystemExit("Benchmark names must be unique and alphanumeric")
+                  names.add(name)
+                  browser_shards, http_shards, workers = (
+                      plan["browser_shards"], plan["http_shards"], plan["workers"]
+                  )
+                  if any(type(value) is not int or not 1 <= value <= 48
+                         for value in (browser_shards, http_shards, workers)):
+                      raise SystemExit("Benchmark sizes must be integers between 1 and 48")
+                  jobs.extend(contract_jobs(
+                      "linux-cpu-standard-canary", name,
+                      browser_shards, http_shards, workers, workers,
+                  ))
+              if len(jobs) > 102:
+                  raise SystemExit("Benchmark exceeds the 96 standard runner capacity")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"contracts={json.dumps({'include': jobs})}", file=output)
           PYTHON
@@ -219,14 +242,14 @@ jobs:
         run: tar -xzf "$RUNNER_TEMP/worker-test-build/worker-test-build.tar.gz"
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
-        run: bunx playwright test --config=playwright.api.config.ts --workers='${{ matrix.workers }}' --shard='${{ matrix.shard }}'
+        run: PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --config=playwright.api.config.ts --workers='${{ matrix.workers }}' --shard='${{ matrix.shard }}'
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
         env:
           E2E_TIMINGS_INPUT: ${{ runner.temp }}/worker-test-build/browser-timings.json
           E2E_TIMINGS_OUTPUT: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
           BROWSER_WORKERS: ${{ matrix.workers }}
-        run: bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}'
+        run: PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}'
       - name: Publish browser timings for the next main run
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.suite == 'Browser' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -237,6 +260,14 @@ jobs:
           if-no-files-found: error
           overwrite: true
           retention-days: 3
+      - name: Publish benchmark test identity and timing data
+        if: ${{ always() && inputs.benchmark_standard_runner }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: benchmark-${{ matrix.profile }}-${{ matrix.suite }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/benchmark-results.json
+          if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
