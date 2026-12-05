@@ -177,7 +177,7 @@ jobs:
                          for value in (browser_shards, http_shards, workers)):
                       raise SystemExit("Benchmark sizes must be integers between 1 and 48")
                   runner = plan.get("runner", "linux-cpu-standard-canary")
-                  if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary"):
+                  if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary", "linux-cpu-4core-ram-canary", "linux-cpu-8core-ram-canary", "linux-cpu-16core-ram-canary"):
                       raise SystemExit("Benchmark runner must belong to a temporary experiment pool")
                   browser_workers = plan.get("browser_workers", workers)
                   http_workers = plan.get("http_workers", workers)
