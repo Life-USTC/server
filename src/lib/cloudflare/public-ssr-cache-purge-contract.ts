@@ -1,11 +1,8 @@
 /**
  * Wire contract for the internal Workers-cache purge endpoint.
  *
- * The static loader runs as a Node/Bun CLI in a Docker image that only copies
- * `src/static-loader` plus a few explicitly listed leaf modules (see
- * `Dockerfile`), and the `@/` path alias does not resolve there. Keep this
- * module free of imports so both the Worker handler and the loader client can
- * share one definition through a relative import instead of drifting copies.
+ * The Bridge image copies this module from its pinned Server revision. Keep it
+ * free of imports so the Worker and importer use the same wire contract.
  */
 
 /** Internal, non-public route. `/_internal` never enters the public SSR cache. */

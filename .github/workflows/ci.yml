@@ -24,7 +24,6 @@ env:
   # Only jobs declaring PostgreSQL connect; builds use the same datasource URL.
   FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
   DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
-  IMPORTER_DATABASE_URL: postgresql://life_ustc_importer:importer-test-password@127.0.0.1:5432/life_ustc_test
   AUTH_DATABASE_URL: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
   MAINTENANCE_DATABASE_URL: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
   CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
@@ -129,15 +128,12 @@ jobs:
       - name: Service and in-process contracts
         if: ${{ matrix.suite == 'Integration' }}
         run: bunx vitest run --config vitest.integration.config.ts --shard='${{ matrix.shard }}'
-      - name: SQLite import contracts
-        if: ${{ matrix.suite == 'Integration' && matrix.shard == '1/2' }}
-        run: bun test ./tests/bun
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
-        run: bunx playwright test --config=playwright.api.config.ts --workers=32 --shard='${{ matrix.shard }}'
+        run: bunx playwright test --config=playwright.api.config.ts --workers=12 --shard='${{ matrix.shard }}'
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
-        run: bunx playwright test --workers=32 --shard='${{ matrix.shard }}'
+        run: bunx playwright test --workers=12 --shard='${{ matrix.shard }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() && (matrix.suite == 'HTTP' || matrix.suite == 'Browser') }}
         with:
@@ -178,57 +174,11 @@ jobs:
             --tags-filter=@Database/Permissions \
             tests/integration/feature-event-store.test.ts
 
-  test-static-import:
-    name: Test / Static import
-    runs-on: linux-cpu
-    timeout-minutes: 30
-    services: *test-database
-    steps:
-      - *checkout
-      - name: Test static import webhook and worker runtime
-        run: python3 -m unittest discover -s deploy/static-import/tests -p 'test_*.py'
-      - name: Build static import image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/static-import/Dockerfile
-          tags: life-ustc-static-import:ci
-          load: true
-      - name: Import demo SQLite and verify committed data
-        run: |
-          snapshot=$(mktemp --suffix=.sqlite)
-          trap 'rm -f "$snapshot"' EXIT
-          python3 -c 'import sqlite3, sys; sqlite3.connect(sys.argv[1]).executescript(sys.stdin.read())' \
-            "$snapshot" < tests/fixtures/static-loader-snapshot.sql
-          chmod a+r "$snapshot"
-
-          docker run --rm --network host -e DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" \
-            life-ustc-static-import:ci bun run db:migrate:deploy
-          psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction \
-            --set=ON_ERROR_STOP=1 --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
-
-          docker run --rm --network host \
-            -v "$snapshot:/tmp/demo.sqlite:ro,Z" \
-            -e DATABASE_URL="$IMPORTER_DATABASE_URL" -e STATIC_SNAPSHOT_PATH=/tmp/demo.sqlite \
-            -e ALLOW_SKIPPING_POST_IMPORT_CACHE_PURGE=true \
-            life-ustc-static-import:ci scripts/load-static-sqlite.sh
-
-          actual=$(psql "$FUNCTION_OWNER_DATABASE_URL" -XqAt --set=ON_ERROR_STOP=1 --command='
-            SELECT section.code, course."nameCn", semester.code
-            FROM "Section" section
-            JOIN "Course" course ON course.id = section."courseId"
-            JOIN "Semester" semester ON semester.id = section."semesterId"
-            WHERE section."jwId" = 101;')
-          if [ "$actual" != 'FIXTURE.01|Fixture course|202501' ]; then
-            echo "Unexpected imported section: $actual" >&2
-            exit 1
-          fi
-
   ci:
     name: CI
     runs-on: linux-cpu
     timeout-minutes: 5
-    needs: [check-static, test-static-import, test-unit, test-components, test-contracts, test-database-permissions]
+    needs: [check-static, test-unit, test-components, test-contracts, test-database-permissions]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:

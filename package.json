@@ -32,15 +32,13 @@
     "svelte:sync": "svelte-kit sync",
     "db:generate": "prisma generate",
     "db:migrate:deploy": "prisma migrate deploy",
-    "static:load": "bun run src/static-loader/cli.ts",
-    "static:load:manifest": "bun run src/static-loader/manifest-cli.ts",
     "e2e:test": "playwright test",
     "rest:test": "playwright test --config playwright.api.config.ts",
     "hooks:install": "git config core.hooksPath .githooks",
     "check": "bun run check:static && bunx vitest run && bun run test:components",
     "release": "semantic-release",
     "test:components": "svelte-check --tsconfig ./tests/components/tsconfig.json && vitest run --config vitest.components.config.ts",
-    "check:static": "bun run app:prepare && bunx biome check && bunx svelte-check --tsconfig ./tsconfig.json && bunx tsc --noEmit -p tsconfig.typecheck.tests.json && bunx tsc --noEmit -p tsconfig.typecheck.bun.json"
+    "check:static": "bun run app:prepare && bunx biome check && bunx svelte-check --tsconfig ./tsconfig.json && bunx tsc --noEmit -p tsconfig.typecheck.tests.json"
   },
   "dependencies": {
     "@better-auth/cimd": "1.7.28",

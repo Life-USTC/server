@@ -455,33 +455,6 @@ requirements:
     test:
       file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
       name: rendering-and-cache.cache-layers-and-invalidation-4
-- id: rendering-and-cache.cache-layers-and-invalidation-5
-  category: consistency
-  topic: cache-layers-and-invalidation
-  rule: A committed static import purges both the zone and Workers entrypoint layers.
-  acceptance:
-    given: A static import has committed and both the zone and Workers entrypoint purge endpoints are configured.
-    when: The production post-import invalidator receives the committed report and both endpoints accept their
-      purge requests.
-    then:
-    - A committed static import purges both the zone and Workers entrypoint layers.
-    test:
-      file: tests/unit/static-loader/post-import-cache-purge.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-5
-- id: rendering-and-cache.cache-layers-and-invalidation-6
-  category: consistency
-  topic: cache-layers-and-invalidation
-  rule: A failed purge fails the sync; rerunning the same already-committed snapshot retries the purge.
-  acceptance:
-    given: The CLI imports a snapshot successfully, but both configured purge endpoints reject invalidation
-      with HTTP 503.
-    when: The CLI completes, then runs again with the same snapshot hash and an unchanged import report after
-      both purge endpoints recover.
-    then:
-    - A failed purge fails the sync; rerunning the same already-committed snapshot retries the purge.
-    test:
-      file: tests/unit/static-loader/cache-purge-cli-policy.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-6
 - id: rendering-and-cache.cache-layers-and-invalidation-7
   category: consistency
   topic: cache-layers-and-invalidation
@@ -577,20 +550,6 @@ requirements:
     test:
       file: tests/unit/features/catalog/catalog-detail-page-data.test.ts
       name: does not retain out-of-range history pages or promote old empty KV pages
-- id: rendering-and-cache.cache-layers-and-invalidation-12
-  category: consistency
-  topic: cache-layers-and-invalidation
-  rule: A committed static import fails when purge credentials are missing unless local development explicitly
-    opts out.
-  acceptance:
-    given: A static import has committed, the zone purge is configured, and the Workers entrypoint purge
-      origin is unset while the purge secret is present.
-    when: The post-import invalidator runs without `ALLOW_SKIPPING_POST_IMPORT_CACHE_PURGE=true`.
-    then:
-    - The run reports failure for the entrypoint layer and does not send the secret to an unconfigured origin.
-    test:
-      file: tests/unit/static-loader/post-import-cache-purge.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-12
 - id: rendering-and-cache.cache-layers-and-invalidation-13
   category: behavior
   topic: cache-layers-and-invalidation

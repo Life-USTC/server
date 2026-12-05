@@ -16,8 +16,6 @@
     "vitest.config.ts",
     "vitest.integration.config.ts",
     "tests/ci/fixtures/e2e-storage-worker.ts",
-    "tests/fixtures/static-import-snapshot.ts",
-    "tests/fixtures/static-loader-snapshot.ts",
     "tests/e2e/**/*.ts"
   ],
   "exclude": ["node_modules"]
