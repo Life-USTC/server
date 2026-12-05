@@ -269,6 +269,7 @@ export async function getSectionHomeworkAuditLogs(
 }
 
 export async function getSectionHomeworkDetail(input: {
+  includeHistory?: boolean;
   homeworkId: string;
   locale?: AppLocale;
   userId?: string | null;
@@ -283,7 +284,9 @@ export async function getSectionHomeworkDetail(input: {
 
   const [homeworkWithCompletion, auditLogs] = await Promise.all([
     withHomeworkCompletionsForViewer([homework], input.userId),
-    getSectionHomeworkAuditLogs(homework.id, homework.sectionId),
+    input.includeHistory === false
+      ? []
+      : getSectionHomeworkAuditLogs(homework.id, homework.sectionId),
   ]);
   const [item] = await withHomeworkCompletionRequiredForViewer(
     homeworkWithCompletion,

@@ -279,22 +279,11 @@ test.describe("/catalog/courses/[jwId] 课程详情", () => {
               .getByText(content),
           ).toBeVisible();
 
-          const historyTab = introduction
-            .locator("summary")
-            .filter({ hasText: /编辑记录|Edit History/i });
-          await expect(historyTab).toBeVisible();
-          await expect(historyTab).toBeEnabled();
-          await historyTab.click();
-          await expect(historyTab.locator("..")).toHaveAttribute("open", "");
-          const historyPanel = introduction.locator("details[open]");
-          await expect(historyPanel).toBeVisible();
-          await expect(historyPanel.getByText(content)).toBeVisible();
           await expect(
-            historyPanel.getByText(/之前|Previous/i).first(),
-          ).toBeVisible();
-          await expect(
-            historyPanel.getByText(/更新后|Updated/i).first(),
-          ).toBeVisible();
+            introduction
+              .locator("summary")
+              .filter({ hasText: /编辑记录|Edit History/i }),
+          ).toHaveCount(0);
           const persisted = await storedDescription(
             community.db,
             description.id,

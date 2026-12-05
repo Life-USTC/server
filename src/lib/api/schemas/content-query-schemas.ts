@@ -100,6 +100,10 @@ export const homeworksQuerySchema = z.object({
   pageSize: paginationPageSizeParam(homeworkPageSizeSchema),
 });
 
+export const homeworkDetailQuerySchema = z.object({
+  includeHistory: booleanQuerySchema.optional(),
+});
+
 export const homeworkAuditQuerySchema = z.object({
   sectionId: integerStringSchema.optional(),
   sectionIds: homeworkSectionIdsSchema.optional(),

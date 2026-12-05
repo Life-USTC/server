@@ -216,5 +216,11 @@ describe("section homework list read phases", () => {
         id: "homework-1",
       },
     });
+    auditFindManyMock.mockClear();
+    await getSectionHomeworkDetail({
+      homeworkId: "homework-1",
+      includeHistory: false,
+    });
+    expect(auditFindManyMock).not.toHaveBeenCalled();
   });
 });
