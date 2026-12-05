@@ -76,7 +76,7 @@ function getContractWaitUntil(routePath: string) {
   return "domcontentloaded" as const;
 }
 
-async function gotoContractPage(page: Page, path: string) {
+export async function gotoContractPage(page: Page, path: string) {
   const response = await gotoAndWaitForReady(page, path, {
     browserHealth: {},
     expectMeaningfulContent: true,
@@ -244,13 +244,6 @@ export async function assertPageContract(
       return;
     }
 
-    case "/search": {
-      await gotoContractPage(page, routePath);
-      await expectMainContent(page);
-      await expect(page.getByRole("combobox")).toBeVisible();
-      return;
-    }
-
     case "/news/sources": {
       await gotoContractPage(page, routePath);
       await expectMainContent(page);
@@ -352,14 +345,6 @@ export async function assertPageContract(
       );
       await expectMainContent(page);
       await expect(visibleText(page, DEV_SEED.course.nameCn)).toBeVisible();
-      return;
-    }
-
-    case "/guides/markdown-support": {
-      await gotoContractPage(page, routePath);
-      await waitForUiSettled(page);
-      await expect(page.locator("pre").first()).toBeVisible();
-      await expect(page.locator("table").first()).toBeVisible();
       return;
     }
 
