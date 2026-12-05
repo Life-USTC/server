@@ -108,7 +108,12 @@ export type YoungCalendarEvent = Pick<
   | "sourceMissing"
 > & { module?: string | null };
 
+type YoungOrganizationReference = { sourceId: string; name: string | null };
+
 export type YoungEventDetail = YoungEventSummary & {
+  /** School sponsor (主办) and organizer (承办) memberships, keyed by source ID. */
+  sponsors?: YoungOrganizationReference[];
+  organizers?: YoungOrganizationReference[];
   /** Sanitized upstream HTML with inline images pointed at our own proxy. */
   description: string | null;
   participationNotes: string | null;
@@ -449,7 +454,7 @@ export async function getYoungEvent(youngId: string, projection?: "page") {
   return cachedCatalogRuntimeData(
     "catalog:young-event-detail",
     JSON.stringify({
-      shape: includeRawJson ? "summary-v2" : "page-v1",
+      shape: includeRawJson ? "summary-v3" : "page-v2",
       youngId,
     }),
     getCanonicalOrigin(),
@@ -465,15 +470,35 @@ export async function getYoungEvent(youngId: string, projection?: "page") {
               rawJson: includeRawJson,
               description: true,
               participationNotes: true,
+              organizationMembers: {
+                orderBy: { organizationSourceId: "asc" },
+                select: {
+                  role: true,
+                  organization: { select: { sourceId: true, name: true } },
+                },
+              },
             },
           }),
       );
       if (record == null) return null;
       const { renderYoungEventHtml } = await import("./young-event-html");
-      const { rawJson, description, participationNotes, ...summaryRecord } =
-        record;
+      const {
+        rawJson,
+        description,
+        participationNotes,
+        organizationMembers,
+        ...summaryRecord
+      } = record;
       return {
         ...toYoungEventSummary(summaryRecord),
+        sponsors:
+          organizationMembers
+            ?.filter((member) => member.role === "sponsor")
+            .map((member) => member.organization) ?? [],
+        organizers:
+          organizationMembers
+            ?.filter((member) => member.role === "organizer")
+            .map((member) => member.organization) ?? [],
         // The column holds the upstream HTML verbatim; sanitizing and image
         // rewriting belong here, at the edge every interface shares.
         description:

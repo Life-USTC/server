@@ -158,7 +158,14 @@ export const youngEventSummarySchema = z.strictObject({
 
 // Long rich-text bodies stay out of list payloads: a single description can
 // reach tens of kilobytes.
+const youngOrganizationReferenceSchema = z.strictObject({
+  sourceId: z.string(),
+  name: z.string().nullable(),
+});
+
 export const youngEventDetailSchema = youngEventSummarySchema.extend({
+  sponsors: z.array(youngOrganizationReferenceSchema).optional(),
+  organizers: z.array(youngOrganizationReferenceSchema).optional(),
   description: z.string().nullable(),
   participationNotes: z.string().nullable(),
   rawJson: z.json(),
