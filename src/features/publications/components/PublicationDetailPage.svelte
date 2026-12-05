@@ -31,7 +31,9 @@ const publication = $derived(data.publication);
 const revision = $derived(publication.revision);
 const summary = $derived.by(() => {
   const characters = Array.from(revision.summary.trim());
-  return characters.length > 120 ? characters.slice(0, 119).join("") + "…" : characters.join("");
+  return characters.length > 120
+    ? characters.slice(0, 119).join("") + "…"
+    : characters.join("");
 });
 const returnHref = $derived(
   publicationReturnHref(page.url.searchParams.get("from")),

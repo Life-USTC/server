@@ -16,6 +16,7 @@ export type ButtonVariant =
 
 export type ButtonSize =
 	| "default"
+	| "block"
 	| "xs"
 	| "sm"
 	| "lg"

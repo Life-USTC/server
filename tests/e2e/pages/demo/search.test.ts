@@ -425,13 +425,16 @@ async function terminal(held: Held) {
   await expect.poll(held.terminal).toBeTruthy();
   expect(["finished", "net::ERR_ABORTED"]).toContain(held.terminal());
 }
-async function viewAll(page: Page, english = true) {
-  await dialog(page)
-    .getByRole("button", {
-      name: english ? "View all search results" : "查看全部搜索结果",
-      exact: true,
-    })
-    .click();
+// Follow a same-URL client link so SvelteKit refreshes the route data while
+// preserving the mounted search page and its in-flight request.
+async function refreshSearchRoute(page: Page) {
+  await page.evaluate(() => {
+    const link = document.createElement("a");
+    link.href = location.href;
+    document.body.append(link);
+    link.click();
+    link.remove();
+  });
 }
 
 for (const [locale, width] of [
@@ -499,36 +502,13 @@ for (const [locale, width] of [
                 path: `/tmp/life1554-after-search-page-${locale}-${width}.png`,
                 fullPage: width === 390,
               });
-              await page
-                .getByRole("button", {
-                  name: en ? /^Open search(?:\s|$)/ : /^打开搜索(?:\s|$)/,
-                })
-                .filter({ visible: true })
-                .click();
-              await expect(dialog(page)).toBeVisible();
-              await expect(
-                dialog(page).getByTestId("demo-search-notice"),
-              ).toContainText(en ? "Read only" : "只读");
-              await dialogInput(page).fill(query);
-              await fourGroups(page, true);
-              expect(
-                await page.locator("[id]").evaluateAll((nodes) => {
-                  const ids = nodes.map((node) => node.id);
-                  return ids.filter((id, i) => ids.indexOf(id) !== i);
-                }),
-              ).toEqual([]);
-              for (const item of await dialog(page).getByRole("option").all())
-                await textFits(item);
-              await textFits(dialog(page).getByTestId("demo-search-notice"));
-              await expectRenderedUiQuality(page);
-              await dialogInput(page).focus();
-              await dialogInput(page).press("ArrowDown");
-              await expect(
-                option(dialog(page), "section:910001", true),
-              ).toBeFocused();
+              await page.keyboard.press("Control+k");
+              await expect(input(page)).toBeFocused();
+              await expect(dialog(page)).toHaveCount(0);
+              await input(page).press("ArrowDown");
               await expect(
                 option(pageResults(page), "section:910001"),
-              ).not.toBeFocused();
+              ).toBeFocused();
               await page.keyboard.press("Enter");
               await expect(page).toHaveURL(/\/catalog\/sections\/910001$/);
               await waitForUiSettled(page);
@@ -701,9 +681,6 @@ test("demo search: held ordinary page response retires with same-query owner", {
               await page.context().clearCookies({ name: actor.cookie.name });
               await cookies(page, isolatedWorker.origin);
               await withDemoProbe(page, isolatedWorker, async () => {
-                await page.keyboard.press("Control+k");
-                await dialogInput(page).fill("algebra");
-                await fourGroups(page, true);
                 const fresh = page.waitForResponse((response) => {
                   const url = new URL(response.url());
                   return (
@@ -713,7 +690,7 @@ test("demo search: held ordinary page response retires with same-query owner", {
                     response.request() !== held.request
                   );
                 });
-                await viewAll(page);
+                await refreshSearchRoute(page);
                 const actual = await fresh;
                 expect(actual.status()).toBe(200);
                 await expect(page.getByTestId("demo-notice")).toBeVisible();
@@ -872,9 +849,6 @@ test("demo search: same-query locale change retires a held Demo response", {
                 },
               ]);
               await withDemoProbe(page, isolatedWorker, async () => {
-                await page.keyboard.press("Control+k");
-                await dialogInput(page).fill("algebra");
-                await fourGroups(page, true);
                 const actualZh = page.waitForResponse((response) => {
                   const url = new URL(response.url());
                   return (
@@ -884,7 +858,7 @@ test("demo search: same-query locale change retires a held Demo response", {
                     url.searchParams.get("limit") === "20"
                   );
                 });
-                await viewAll(page);
+                await refreshSearchRoute(page);
                 const zh = await actualZh;
                 expect(zh.status()).toBe(200);
                 const body: unknown = await zh.json();
