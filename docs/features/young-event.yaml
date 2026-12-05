@@ -338,7 +338,7 @@ requirements:
 - id: young-event.calendar-compact-facts
   category: consistency
   rule: Public calendar reads return the complete selected range using only event identity, name, activity
-    and registration start/end times, location, source-missing status and known conflict intervals. Range reads do not truncate at
+    and registration start/end times, module, location, source-missing status and known conflict intervals. Range reads do not truncate at
     list pagination boundaries or expose unused contact/detail fields. Filters, selected time basis,
     Shanghai date overlap, stable start-time/identity ordering, unknown-date counts and personal conflict
     calculations retain the same meaning as the public event list, including case-insensitive SQL search
@@ -449,15 +449,14 @@ requirements:
       name: excludes Young query variants from crawling while retaining canonical discovery
 - id: young-event.web-mobile-calendar
   category: presentation
-  rule: Month mobile agendas exclude adjacent-month padding and initially show the selected date onward;
-    earlier dates remain available by expanding the earlier-date section. Day/week/month controls identify
+  rule: The activity month picker shows the current month and the agenda for the selected date. Day/week/month controls identify
     their current view and title the matching date range.
   acceptance:
     given: An anonymous mobile visitor opens a month agenda with a selected date late in the month.
-    when: The visitor expands earlier dates and switches among day, week and month.
+    when: The visitor selects an earlier date and switches among day, week and month.
     then:
-    - The initial agenda starts on the selected day and ends on the last day of the month.
-    - Expansion includes earlier days but excludes adjacent-month padding.
+    - The agenda shows the selected date.
+    - Selecting another date updates the agenda and the current date indicator.
     - Every view identifies its current control and displays the exact matching day, week interval or month title.
     test:
       file: tests/e2e/pages/young-events/interaction-contract.test.ts

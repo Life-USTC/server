@@ -340,7 +340,7 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
     });
   });
 
-  test("手机日历从所选日期开始并可展开此前日期", { tag: "@Young/Web" }, async ({
+  test("手机月历可以选择本月较早的日期", { tag: "@Young/Web" }, async ({
     page,
     preferenceFlow,
   }) => {
@@ -354,18 +354,10 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
       await expect(
         calendar.getByRole("link", { name: /^(月|Month)$/ }),
       ).toHaveAttribute("aria-current", "page");
-      const headings = page
-        .getByTestId("young-calendar-agenda")
-        .getByRole("heading", { level: 3 });
-      await expect(headings.first()).toHaveAttribute(
-        "id",
-        "young-agenda-2026-09-25",
-      );
-      await calendar
-        .getByRole("button", { name: /查看此前日期|Show earlier dates/ })
-        .click();
+      await expect(page.locator("#young-agenda-2026-09-25")).toBeVisible();
+      await calendar.locator('a[href$="date=2026-09-01"]').click();
       await expect(page.locator("#young-agenda-2026-09-01")).toBeVisible();
-      await expect(page.locator("#young-agenda-2026-08-31")).toHaveCount(0);
+      await expect(calendar.locator('[aria-current="date"]')).toHaveText("1");
     });
   });
 
@@ -538,11 +530,15 @@ for (const width of [1280, 390]) {
             `/catalog/young-events/calendar?view=month&date=2035-09-15&organizerId=${marker}`,
           );
           const root = page.getByTestId("young-calendar");
-          if (width > 700)
-            await root
-              .getByRole("link", { name: /^(?:还有 103 场|103 more)$/ })
-              .click();
-          else await root.getByRole("link", { name: /^(日|Day)$/ }).click();
+          const agenda = root.getByTestId("young-calendar-agenda");
+          await expect(
+            agenda.getByRole("link", { name: /Calendar activity/ }),
+          ).toHaveCount(106);
+          await agenda.locator("summary").click();
+          await expect(
+            agenda.getByRole("link", { name: new RegExp(rangeName) }),
+          ).toBeVisible();
+          await root.getByRole("link", { name: /^(日|Day)$/ }).click();
           await expect(page).toHaveURL(/view=day/);
           await expect(
             root

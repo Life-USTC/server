@@ -338,6 +338,7 @@ export function getDemoYoungCalendar(
       applyEndAt,
       location,
       sourceMissing,
+      module,
       conflictIntervals,
     }) => ({
       youngId,
@@ -348,6 +349,7 @@ export function getDemoYoungCalendar(
       applyEndAt,
       location,
       sourceMissing,
+      module,
       conflictIntervals,
     }),
   );

@@ -143,6 +143,7 @@ describe("compact public calendar projection", () => {
     expect(result.data[0]).toEqual({
       youngId: id("overnight"),
       name: id("overnight"),
+      module: "智",
       location: "Library",
       sourceMissing: true,
       startAt: "2035-09-14T23:00:00+08:00",
@@ -151,7 +152,7 @@ describe("compact public calendar projection", () => {
       applyEndAt: null,
       conflictIntervals: [],
     });
-    expect(result.data.every((event) => Object.keys(event).length === 9)).toBe(
+    expect(result.data.every((event) => Object.keys(event).length === 10)).toBe(
       true,
     );
     const days = youngCalendarDays(
@@ -400,6 +401,7 @@ describe("compact public calendar projection", () => {
             applyEndAt,
             location,
             sourceMissing,
+            module,
             categoryCode,
             formCode,
             places,
@@ -412,6 +414,7 @@ describe("compact public calendar projection", () => {
             applyEndAt,
             location,
             sourceMissing,
+            module,
             conflictIntervals: youngEventConflictIntervals({
               startAt,
               endAt,

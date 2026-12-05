@@ -17,6 +17,7 @@ type CalendarRow = [
   string | null,
   string | null,
   string | null,
+  string | null,
 ];
 
 function timestamp(value: string): Date {
@@ -78,7 +79,7 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
     ? `${start} ASC, "youngId" ASC`
     : '"isActive" DESC, "startAt" DESC NULLS LAST, "youngId" ASC';
   const events = {
-    sql: `SELECT "youngId", "name", "startAt", "endAt", "applyStartAt", "applyEndAt", "location", "sourceMissing", "categoryCode", "formCode", "places" FROM "YoungEvent"${known.length ? ` WHERE ${known.join(" AND ")}` : ""} ORDER BY ${order}`,
+    sql: `SELECT "youngId", "name", "startAt", "endAt", "applyStartAt", "applyEndAt", "location", "sourceMissing", "module", "categoryCode", "formCode", "places" FROM "YoungEvent"${known.length ? ` WHERE ${known.join(" AND ")}` : ""} ORDER BY ${order}`,
     args,
     argTypes,
   };
@@ -100,6 +101,7 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
         applyEndAt,
         location,
         sourceMissing,
+        module,
         categoryCode,
         formCode,
         places,
@@ -112,6 +114,7 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
         applyEndAt: calendarDate(applyEndAt),
         location,
         sourceMissing,
+        module,
         conflictIntervals: youngEventConflictIntervals({
           startAt: calendarDate(startAt),
           endAt: calendarDate(endAt),
