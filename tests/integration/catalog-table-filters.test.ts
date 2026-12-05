@@ -54,8 +54,7 @@ it("course.web-table-filters", { tags: ["@Course/Service"] }, async ({
       expect(result.pagination).toEqual({
         page,
         pageSize: 1,
-        total: 2,
-        totalPages: 2,
+        hasNextPage: page === 1,
       });
       ids.push(...result.data.map((row) => row.id));
       if (page === 3) expect(result.data).toEqual([]);
@@ -78,7 +77,7 @@ it("course.web-table-filters", { tags: ["@Course/Service"] }, async ({
         pagination: { page: 1, pageSize: 20 },
       }),
     );
-    expect(injection.pagination.total).toBe(0);
+    expect(injection.pagination.hasNextPage).toBe(false);
     expect(injection.data).toEqual([]);
   });
 });

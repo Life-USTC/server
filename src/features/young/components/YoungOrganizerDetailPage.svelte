@@ -25,7 +25,7 @@ type Props = {
   source: YoungSourceFreshness;
   categories: string[];
   tableFilters: Record<string, string>;
-  events: Pick<YoungEventPage, "data" | "pagination">;
+  events: Pick<YoungEventPage, "data">;
   endless: EndlessScrollState;
 };
 

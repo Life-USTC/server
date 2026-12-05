@@ -140,13 +140,14 @@ const shellViewer = writable<ShellViewerState>(
 );
 setContext(SHELL_VIEWER_CONTEXT, {
   ...shellViewer,
-  retry: () => resolveClientShell("goto"),
+  retry: () => resolveClientShell("goto", true),
 });
 let workspaceNavigation: WorkspaceNavigationSummary | null = $state.raw(
   untrack(() => workspaceNavigationFromPageData(routePage.data, viewerOwnerId)),
 );
 let shellBootstrapAbortController: AbortController | null = null;
 let shellBootstrapGeneration = 0;
+let lastShellRead = 0;
 let shellMounted = false;
 let globalSearchGeneration = 0;
 let shellResolved = $state(false);
@@ -253,6 +254,7 @@ function cancelShellBootstrap() {
 
 async function resolveClientShell(
   navigationType: ClientShellNavigationType = "mount",
+  force = false,
 ) {
   const serverNavigation = workspaceNavigationFromPageData(
     routePage.data,
@@ -264,6 +266,7 @@ async function resolveClientShell(
   }
   // Home HTML has no viewer; returning home must resolve the current session.
   if (
+    !force &&
     routePage.url.pathname !== "/" &&
     !shouldRequestClientShellBootstrap({
       navigationType,
@@ -291,6 +294,7 @@ async function resolveClientShell(
     if (controller.signal.aborted || generation !== shellBootstrapGeneration) {
       return;
     }
+    lastShellRead = Date.now();
     viewerUser = bootstrap.viewer;
     viewerDemo = bootstrap.demo ?? null;
     workspaceNavigation = bootstrap.navigation;
@@ -341,6 +345,17 @@ onMount(() => {
     loadSidebarPreferences().open ??
     !window.matchMedia("(max-width: 1023px)").matches;
   void resolveClientShell();
+  const refreshVisibleShell = () => {
+    if (
+      document.visibilityState === "visible" &&
+      data.resolveViewerOnClient &&
+      !shellBootstrapAbortController &&
+      Date.now() - lastShellRead > 30_000
+    ) {
+      void resolveClientShell("goto", true);
+    }
+  };
+  document.addEventListener("visibilitychange", refreshVisibleShell);
   themeMode = loadStoredThemeMode(themeMode);
   applyShellTheme(themeMode);
   document.documentElement.dataset.lifeUstcHydrated = "true";
@@ -364,6 +379,7 @@ onMount(() => {
   systemTheme.addEventListener("change", applySystemTheme);
 
   return () => {
+    document.removeEventListener("visibilitychange", refreshVisibleShell);
     shellMounted = false;
     globalSearchGeneration += 1;
     cancelShellBootstrap();

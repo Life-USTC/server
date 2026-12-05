@@ -762,6 +762,20 @@ describe("GraphQL HTTP boundary", () => {
     expect(errorMessages(payload)).not.toHaveLength(0);
   });
 
+  it("requests exact totals only for active fields, including fragment aliases", async () => {
+    const query = `query Count($exact: Boolean!) {
+      catalog { courses { items { jwId } meta: pageInfo { ...Stats } } }
+    }
+    fragment Stats on PageInfo { more: hasNextPage count: total @include(if: $exact) }`;
+    for (const exact of [false, true]) {
+      courseService.listCourseSummaries.mockClear();
+      const { payload } = await execute({ query, variables: { exact } });
+      expect(errorMessages(payload)).toEqual([]);
+      const call = courseService.listCourseSummaries.mock.calls[0];
+      expect(call.slice(1)).toEqual(exact ? [] : ["window"]);
+    }
+  });
+
   it("accepts the maximum pageSize and rejects values outside its boundary", async () => {
     const accepted = await execute({
       query: `{ catalog { courses(page: { pageSize: ${GRAPHQL_LIMITS.pageSize} }) { items { jwId } } } }`,
@@ -771,6 +785,7 @@ describe("GraphQL HTTP boundary", () => {
       expect.objectContaining({
         pagination: { page: 1, pageSize: GRAPHQL_LIMITS.pageSize },
       }),
+      "window",
     );
 
     for (const pageSize of [0, GRAPHQL_LIMITS.pageSize + 1]) {

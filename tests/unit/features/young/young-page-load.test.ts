@@ -81,6 +81,7 @@ describe("public Young page loaders", () => {
           statusClosed: "Historical activity list",
         },
       }),
+      "window",
     );
     expect(result.organizers).toEqual([{ id: "club", name: "Club" }]);
     expect(service.listYoungOrganizers).not.toHaveBeenCalled();
@@ -98,6 +99,7 @@ describe("public Young page loaders", () => {
           statusClosed: "历史活动列表",
         },
       }),
+      "window",
     );
   });
   it("loads the complete calendar range and retains unknown-date counts separately", async () => {
@@ -196,6 +198,7 @@ describe("public Young page loaders", () => {
         page: 4,
         tableFilters: { location: "hall", organizerId: "club" },
       }),
+      "window",
     );
   });
   it("never embeds private comment state in public detail SSR", async () => {

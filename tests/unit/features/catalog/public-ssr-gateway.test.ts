@@ -171,6 +171,7 @@ describe("public SSR gateway", () => {
 
   test.each([
     "/campus",
+    "/news",
     "/catalog/courses",
     "/catalog/courses?page=2&search=math",
     "/catalog/courses?page=100&categoryId=7",
@@ -304,7 +305,6 @@ describe("public SSR gateway", () => {
     "/error?error=access_denied",
     "/llms.txt",
     "/metrics",
-    "/news",
     "/news/example-publication",
     "/news?type=notice",
     "/favicon.ico",

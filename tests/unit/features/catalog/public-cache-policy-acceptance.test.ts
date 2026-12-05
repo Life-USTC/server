@@ -145,8 +145,9 @@ describe("public cache policy acceptance", () => {
   });
 
   test("rendering-and-cache.cacheable-public-pages-13", () => {
+    expect(mode("/news")).toBe("page");
     for (const path of [
-      "/news",
+      "/news?query=math",
       "/news/sources",
       "/search",
       "/search?q=math",
