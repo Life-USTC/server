@@ -51,7 +51,7 @@ export type LayoutUserInput = {
   username?: unknown;
 } | null;
 
-export function buildLayoutCopy(locale: LayoutLocale) {
+function createLayoutCopy(locale: LayoutLocale) {
   const messages = layoutMessages[locale];
   return {
     description: messages.metadata.description,
@@ -158,6 +158,14 @@ export function buildLayoutCopy(locale: LayoutLocale) {
     theme: messages.theme,
     globalSearch: messages.globalSearch,
   };
+}
+
+const copyByLocale = {
+  "en-us": createLayoutCopy("en-us"),
+  "zh-cn": createLayoutCopy("zh-cn"),
+};
+export function buildLayoutCopy(locale: LayoutLocale) {
+  return copyByLocale[locale];
 }
 
 export type LayoutCopy = ReturnType<typeof buildLayoutCopy>;

@@ -4,28 +4,52 @@ import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 
-export const sectionCalendarInclude = {
-  course: true,
+const calendarCourse = { select: { nameCn: true, code: true } } as const;
+
+export const sectionCalendarSelect = {
+  id: true,
+  jwId: true,
+  semesterId: true,
+  code: true,
+  course: calendarCourse,
   schedules: {
-    include: {
-      room: {
-        include: {
-          building: {
-            include: {
-              campus: true,
-            },
-          },
-        },
+    select: {
+      id: true,
+      date: true,
+      startTime: true,
+      endTime: true,
+      customPlace: true,
+      experiment: true,
+      room: { select: { code: true, nameCn: true } },
+      teacherParticipations: {
+        select: { teacher: { select: { nameCn: true, nameEn: true } } },
       },
-      teacherParticipations: { include: { teacher: true } },
     },
   },
   exams: {
-    include: {
-      examRooms: true,
+    select: {
+      id: true,
+      examDate: true,
+      startTime: true,
+      endTime: true,
+      examType: true,
+      examMode: true,
+      examTakeCount: true,
+      examRooms: { select: { room: true } },
     },
   },
-} as const;
+} satisfies Prisma.SectionSelect;
+
+export const homeworkCalendarSelect = {
+  id: true,
+  sectionId: true,
+  submissionDueAt: true,
+  title: true,
+  isMajor: true,
+  requiresTeam: true,
+  description: { select: { content: true } },
+  section: { select: { code: true, course: calendarCourse } },
+} satisfies Prisma.HomeworkSelect;
 
 export async function getIncompleteHomeworkCalendarItems(
   userId: string,
@@ -42,50 +66,20 @@ export async function getIncompleteHomeworkCalendarItems(
   return withUserDbContext(userId, (tx) =>
     tx.homework.findMany({
       where: {
-        AND: [
+        deletedAt: null,
+        sectionId: { in: sectionIds },
+        submissionDueAt: { not: null },
+        homeworkCompletions: { none: { userId } },
+        OR: [
+          { submissionDueAt: { gt: now } },
           {
-            deletedAt: null,
-            sectionId: { in: sectionIds },
-            submissionDueAt: { not: null },
-            homeworkCompletions: {
-              none: {
-                userId,
-              },
+            section: {
+              sectionSubscriptions: { none: teachingAssistantSubscription },
             },
-          },
-          {
-            OR: [
-              {
-                section: {
-                  sectionSubscriptions: {
-                    none: teachingAssistantSubscription,
-                  },
-                },
-              },
-              {
-                section: {
-                  sectionSubscriptions: {
-                    some: teachingAssistantSubscription,
-                  },
-                },
-                submissionDueAt: { gt: now },
-              },
-            ],
           },
         ],
       },
-      include: {
-        description: {
-          select: {
-            content: true,
-          },
-        },
-        section: {
-          include: {
-            course: true,
-          },
-        },
-      },
+      select: homeworkCalendarSelect,
       orderBy: [{ submissionDueAt: "asc" }, { createdAt: "desc" }],
     }),
   );
@@ -94,7 +88,7 @@ export async function getIncompleteHomeworkCalendarItems(
 export async function getSectionForCalendar(sectionJwId: number) {
   return prisma.section.findUnique({
     where: { jwId: sectionJwId },
-    include: sectionCalendarInclude,
+    select: sectionCalendarSelect,
   });
 }
 
@@ -106,7 +100,7 @@ export async function getSectionsForCalendar(sectionIds: number[]) {
       },
       retiredAt: null,
     },
-    include: sectionCalendarInclude,
+    select: sectionCalendarSelect,
   });
 }
 
@@ -133,13 +127,29 @@ export async function getUserCalendarRecord(userId: string) {
   return withUserDbContext(userId, (tx) =>
     tx.user.findUnique({
       where: { id: userId },
-      include: {
-        youngEventSubscriptions: { include: { event: true } },
+      select: {
+        youngEventSubscriptions: {
+          select: {
+            event: {
+              select: {
+                youngId: true,
+                name: true,
+                startAt: true,
+                endAt: true,
+                location: true,
+                sourceMissing: true,
+                lastSeenAt: true,
+              },
+            },
+          },
+        },
         sectionSubscriptions: {
           where: { section: { retiredAt: null } },
-          include: {
+          select: {
+            kind: true,
+            sectionId: true,
             section: {
-              include: sectionCalendarInclude,
+              select: sectionCalendarSelect,
             },
           },
         },

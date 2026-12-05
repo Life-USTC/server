@@ -1,8 +1,11 @@
 import { toDateTimeFromHHmm } from "@/lib/time/date-time-from-hhmm";
-import { APP_TIME_ZONE, parseDateInput } from "@/lib/time/parse-date-input";
+import { parseDateInput } from "@/lib/time/parse-date-input";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
-import { toShanghaiDateTimeLocalValue } from "@/lib/time/shanghai-format";
+import {
+  createShanghaiDateTimeFormatter,
+  toShanghaiDateTimeLocalValue,
+} from "@/lib/time/shanghai-format";
 import { getWeekStart } from "@/shared/lib/date-utils";
 import { intlLocale, isZhLocale } from "@/shared/lib/time-locale";
 
@@ -52,23 +55,21 @@ function formatTemplate(
 }
 
 function formatShortcutDate(value: Date, locale: string) {
-  const date = shanghaiDayjs(value);
   if (isZhLocale(locale)) {
+    const date = shanghaiDayjs(value);
     return `${date.year()}年${date.month() + 1}月${date.date()}日 ${date.format("HH:mm")}`;
   }
-  return new Intl.DateTimeFormat(intlLocale(locale), {
+  return createShanghaiDateTimeFormatter(intlLocale(locale), {
     day: "numeric",
     hour: "numeric",
     minute: "2-digit",
     month: "short",
-    timeZone: APP_TIME_ZONE,
     year: "numeric",
   }).format(value);
 }
 
 function formatShortcutWeekday(value: Date, locale: string) {
-  return new Intl.DateTimeFormat(intlLocale(locale), {
-    timeZone: APP_TIME_ZONE,
+  return createShanghaiDateTimeFormatter(intlLocale(locale), {
     weekday: "short",
   }).format(value);
 }

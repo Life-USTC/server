@@ -10,18 +10,13 @@ import {
 import { getIcalLabels } from "@/features/calendar/server/ical-labels";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
-import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import type { CalendarSection } from "./ical-event-types";
 
 export function createScheduleEvent(
-  schedule: Prisma.ScheduleGetPayload<{
-    include: {
-      room: { include: { building: { include: { campus: true } } } };
-      teacherParticipations: { include: { teacher: true } };
-    };
-  }>,
-  section: Prisma.SectionGetPayload<{ include: { course: true } }>,
+  schedule: CalendarSection["schedules"][number],
+  section: CalendarSection,
   calendar: ICalCalendar,
   geoData: GeoData,
   roomMaps: RoomMaps,

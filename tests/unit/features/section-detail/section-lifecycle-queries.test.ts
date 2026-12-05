@@ -99,11 +99,7 @@ describe("retired Section query contracts", () => {
     expect(homeworkFindManyMock).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({
-          AND: expect.arrayContaining([
-            expect.objectContaining({
-              homeworkCompletions: { none: { userId: "user-1" } },
-            }),
-          ]),
+          homeworkCompletions: { none: { userId: "user-1" } },
         }),
       }),
     );
@@ -136,7 +132,7 @@ describe("retired Section query contracts", () => {
     );
     expect(transactionUserFindUniqueMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        include: expect.objectContaining({
+        select: expect.objectContaining({
           sectionSubscriptions: expect.objectContaining({
             where: { section: { retiredAt: null } },
           }),
