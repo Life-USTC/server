@@ -10,7 +10,7 @@ import {
   busTest as test,
 } from "../../utils/personal-preferences-fixture";
 import { absoluteTestUrl } from "../../utils/request-url";
-import { assertPageContract } from "../_shared/page-contract";
+import { gotoContractPage } from "../_shared/page-contract";
 
 async function setLocale(
   page: Page,
@@ -141,7 +141,7 @@ test.describe("校车面板标签页", () => {
     page,
   }) => {
     await preferenceFlow.run(async () => {
-      const response = await gotoAndWaitForReady(page, "/catalog/bus");
+      const response = await gotoContractPage(page, "/catalog/bus");
 
       expect(response?.status()).toBe(200);
       await expect(page).toHaveURL(/\/bus$/);
@@ -637,10 +637,4 @@ test.describe("校车面板标签页", () => {
       await expect(endSouthButton).toHaveAttribute("aria-checked", "true");
     }, "bus");
   });
-});
-
-test("页面契约", { tag: "@Bus/Web" }, async ({ preferenceFlow, page }) => {
-  await preferenceFlow.run(async () => {
-    await assertPageContract(page, { routePath: "/catalog/bus" });
-  }, "consume");
 });

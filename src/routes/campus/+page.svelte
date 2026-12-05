@@ -54,7 +54,7 @@ function directoryLinks(root: HTMLElement) {
 </script>
 
 <svelte:head
-  ><title>{data.campusCopy.shell.primaryDestinations.campus} · Life@USTC</title
+  ><title>{data.copy.shell.primaryDestinations.campus} · Life@USTC</title
   ></svelte:head
 >
 {#if readable}
@@ -63,7 +63,7 @@ function directoryLinks(root: HTMLElement) {
       use:directoryLinks
       class="min-w-0"
     >
-      <CollectionPage title={data.campusCopy.shell.primaryDestinations.campus} panel={false}>
+      <CollectionPage title={data.copy.shell.primaryDestinations.campus} panel={false}>
         {#snippet before()}
       {#if data.campusDemo}<DemoNotice
           demo={data.campusDemo}
@@ -71,7 +71,7 @@ function directoryLinks(root: HTMLElement) {
         />{/if}
         {/snippet}
       <FeatureDirectory
-        copy={data.campusCopy}
+        copy={data.copy}
         publicOnly
         groupFilter={["courses", "campus"]}
         searchId="campus-feature-search"

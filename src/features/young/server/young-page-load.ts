@@ -20,7 +20,10 @@ import {
   parsePositivePage,
   toLoadData,
 } from "@/lib/load-data-utils";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import {
+  getWorkspacePageCopy,
+  getYoungCalendarPageCopy,
+} from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
 import { listYoungOrganizerOptions } from "./young-organizer-service";
 import { parseYoungTableFilters } from "./young-table-filter-schema";
@@ -97,17 +100,19 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
     listYoungOrganizerOptions(),
   ]);
 
-  return toLoadData({
+  return {
     copy,
-    locale: locals.locale,
-    data: result.data,
-    pagination: result.pagination,
-    filters,
-    tableFilters,
-    categories,
-    organizers,
-    source: result.source,
-  });
+    ...toLoadData({
+      locale: locals.locale,
+      data: result.data,
+      pagination: result.pagination,
+      filters,
+      tableFilters,
+      categories,
+      organizers,
+      source: result.source,
+    }),
+  };
 }
 
 function parseCalendarView(value: string | null): YoungCalendarView {
@@ -145,17 +150,19 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
     timeBasis: filters.timeBasis,
   });
 
-  return toLoadData({
-    copy: getWorkspacePageCopy(locals.locale),
-    locale: locals.locale,
-    view,
-    anchorDate,
-    range,
-    filters,
-    data: result.data,
-    unknownDateCount: result.unknownDateCount,
-    source: result.source,
-  });
+  return {
+    copy: getYoungCalendarPageCopy(locals.locale),
+    ...toLoadData({
+      locale: locals.locale,
+      view,
+      anchorDate,
+      range,
+      filters,
+      data: result.data,
+      unknownDateCount: result.unknownDateCount,
+      source: result.source,
+    }),
+  };
 }
 
 export async function loadYoungOrganizersPage({
@@ -175,15 +182,17 @@ export async function loadYoungOrganizersPage({
     }),
     getYoungSourceFreshness(),
   ]);
-  return toLoadData({
+  return {
     copy: getWorkspacePageCopy(locals.locale),
-    locale: locals.locale,
-    data: result.data,
-    pagination: result.pagination,
-    search,
-    tableFilters,
-    source,
-  });
+    ...toLoadData({
+      locale: locals.locale,
+      data: result.data,
+      pagination: result.pagination,
+      search,
+      tableFilters,
+      source,
+    }),
+  };
 }
 
 export async function loadYoungOrganizerDetailPage({
@@ -211,15 +220,17 @@ export async function loadYoungOrganizerDetailPage({
       pageSize: CATALOG_PAGE_SIZE,
     }),
   ]);
-  return toLoadData({
+  return {
     copy,
-    locale: locals.locale,
-    organizer,
-    events,
-    categories,
-    tableFilters,
-    source: events.source,
-  });
+    ...toLoadData({
+      locale: locals.locale,
+      organizer,
+      events,
+      categories,
+      tableFilters,
+      source: events.source,
+    }),
+  };
 }
 
 export async function loadYoungEventDetailPage({
