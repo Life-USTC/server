@@ -92,10 +92,8 @@ function clock(stamp: string) {
 </script>
 
 {#snippet eventTitle(event: YoungCalendarEvent)}
-  <span class="headline">
     <span class="tag" class:circle={Object.hasOwn(palette, event.module ?? "")} style:--tag-color={palette[event.module ?? ""] || "var(--muted-foreground)"}>{event.module || other}</span>
-    <strong title={event.name}>{event.name}</strong>
-  </span>
+    <span class="title" title={event.name}>{event.name}</span>
 {/snippet}
 
 <div class="agenda">
@@ -131,7 +129,7 @@ function clock(stamp: string) {
     {#each sessions as { event, slot }}
       <a class="row" href={eventHref(event)}>
         <span class="time"><time datetime={slot.startAt}>{clock(slot.startAt)}</time>{slot.endAt ? "–" + clock(slot.endAt) : ""}</span>
-        <span>
+        <span class="event-info">
           {@render eventTitle(event)}
           {#if event.location}<small>{event.location}</small>{/if}
           {#if conflictIds.has(event.youngId)}<small>{conflictLabel}</small>{/if}
@@ -147,7 +145,7 @@ function clock(stamp: string) {
         </summary>{#each ongoing as e}<a class="row" href={eventHref(e)}>
             <span class="time">
               {e.startAt?.slice(5, 10)}–{e.endAt?.slice(5, 10)}
-            </span><span>{@render eventTitle(e)}</span>
+            </span><span class="event-info">{@render eventTitle(e)}</span>
           </a>{/each}
       </details>{/if}
   </section>
@@ -176,8 +174,8 @@ function clock(stamp: string) {
     gap: 0.5rem;
   }
   .agenda header h3 {
-    font-size: 1rem;
-    font-weight: 600;
+    font-size: 0.9375rem;
+    font-weight: 500;
     margin: 0;
   }
   .agenda a {
@@ -196,6 +194,7 @@ function clock(stamp: string) {
     display: grid;
     align-content: center;
     justify-items: center;
+    font-size: 0.875rem;
     min-height: 2.75rem;
     border-radius: 0.4rem;
     font-variant-numeric: tabular-nums;
@@ -219,13 +218,18 @@ function clock(stamp: string) {
   .selected i {
     outline: 1px solid #ffffff88;
   }
-  .headline {
-    display: flex;
-    align-items: baseline;
-    gap: 0.3rem;
+  .event-info {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    column-gap: 0.375rem;
+    row-gap: 0.125rem;
+  }
+  .event-info small {
+    grid-column: 2;
   }
   .tag {
-    flex: none;
+    justify-self: start;
     font-size: 0.75rem;
     color: var(--muted-foreground);
   }
@@ -242,48 +246,49 @@ function clock(stamp: string) {
     color: inherit;
   }
   .row {
-    padding: 0.65rem 0;
+    padding: 0.625rem 0;
     display: grid;
     grid-template-columns: 7.4rem minmax(0, 1fr);
     gap: 0.65rem;
     border-top: 1px solid var(--border, #ddd);
   }
-  .row:hover strong {
+  .row:hover .title {
     text-decoration: underline;
   }
   .time,
   small {
-    font-size: 0.81rem;
+    font-size: 0.75rem;
     color: var(--muted-foreground, #595d63);
   }
   .time {
-    font-variant-numeric: tabular-nums;
+    line-height: 1.25rem;    font-variant-numeric: tabular-nums;
   }
   small {
     display: block;
   }
-  .row strong {
+  .row .title {
     overflow-wrap: anywhere;
-    font-weight: 550;
-    font-size: 0.93rem;
+    font-weight: 400;
+    font-size: 0.875rem;
+    line-height: 1.4;
   }
   .agenda details {
     margin-top: 1rem;
   }
   .agenda summary {
     cursor: pointer;
-    font-weight: 550;
-    font-size: 0.9rem;
+    font-weight: 400;
+    font-size: 0.8125rem;
   }
   @media (max-width: 600px) {
     .agenda section {
       padding: 0.85rem;
     }
     .row {
-      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-columns: 5rem minmax(0, 1fr);
       gap: 0.5rem;
     }
-    .row strong {
+    .row .title {
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
