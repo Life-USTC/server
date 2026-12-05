@@ -885,7 +885,10 @@ cache_contracts:
       bus.route-search-public-cache
     ]
   rationale: Key dimensions are the applicable union across list/detail/directory readers within a representation family. Young facts are
-    locale-neutral; viewer identity is excluded from all shared values.
+    locale-neutral; viewer identity is excluded from all shared values. These data tiers serve API readers;
+    public HTTP renders load facts within the request and cache the completed response instead. Catalog import
+    invalidation tags public catalog responses and the imported landing-page seed; static directories, guides,
+    privacy pages and publications use their own response lifetimes.
 - id: public-catalog-http
   representations: [academic_json, academic_metadata_json, semester_list_json, young_json, bus_route_search_json]
   layers:

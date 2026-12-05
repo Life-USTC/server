@@ -154,7 +154,11 @@ async function prepareCachedRepresentation(
     headers.set("Cache-Control", cacheControl);
     headers.set("Cloudflare-CDN-Cache-Control", cacheControl);
   }
-  headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  if (pathname === "/" || pathname.startsWith("/catalog/")) {
+    headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  } else {
+    headers.delete("Cache-Tag");
+  }
   headers.delete("Vary");
   headers.delete("Content-Length");
   headers.delete("x-request-id");
@@ -255,10 +259,20 @@ function directRequest(request, requestId) {
 
 function publicSsrRequest(request, mode, locale, requestId) {
   const url = new URL(request.url);
-  const catalogListPath = isCatalogListPath(url.pathname);
+  const navigation = url.pathname.endsWith("/__data.json");
+  const pagePath = navigation
+    ? url.pathname.slice(0, -"/__data.json".length)
+    : url.pathname;
+  const catalogListPath = isCatalogListPath(pagePath);
   const canonicalQuery = catalogListPath
-    ? normalizeCatalogListQuery(url.pathname, url.searchParams)
+    ? normalizeCatalogListQuery(pagePath, url.searchParams)
     : new URLSearchParams();
+  if (navigation && catalogListPath) {
+    for (const [key, value] of url.searchParams) {
+      if (key.startsWith("x-sveltekit-")) canonicalQuery.append(key, value);
+    }
+    canonicalQuery.sort();
+  }
   if (mode === "page" && !catalogListPath) {
     for (const key of Array.from(new Set(url.searchParams.keys())).sort()) {
       for (const value of url.searchParams.getAll(key)) {

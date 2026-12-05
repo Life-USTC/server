@@ -222,6 +222,48 @@ describe("Worker routing entrypoint", () => {
     ]);
   });
 
+  it("normalizes navigation filters before selecting their shared cache key", async () => {
+    const fetch = vi.fn((_request: Request) =>
+      Response.json({ type: "data", nodes: [] }),
+    );
+    const context = {
+      exports: { PublicSsr: publicSsrExportStub(() => ({ fetch })) },
+      waitUntil: backgroundTasks.waitUntil,
+    };
+    const code = "M" + "%".repeat(200);
+    await worker.fetch(
+      new Request(
+        `https://life-ustc.test/catalog/courses/__data.json?${new URLSearchParams({ code, "x-sveltekit-invalidated": "101" })}`,
+      ),
+      {},
+      context,
+    );
+    const params = new URL(fetch.mock.calls[0][0].url).searchParams;
+    expect(params.get("code")).toHaveLength(128);
+    expect(params.get("x-sveltekit-invalidated")).toBe("101");
+  });
+
+  it.each([
+    ["/privacy", false],
+    ["/news", false],
+    ["/campus", false],
+    ["/catalog/courses", true],
+    ["/", true],
+  ])(
+    "limits catalog import invalidation to dependent pages at %s",
+    async (path, catalog) => {
+      appFetchMock.mockResolvedValueOnce(
+        new Response("public", { headers: { "Content-Type": "text/html" } }),
+      );
+      const response = await new PublicSsr().fetch(
+        new Request(`https://life-ustc.test${path}`),
+      );
+      expect(response.headers.get("Cache-Tag")).toBe(
+        catalog ? "catalog" : null,
+      );
+    },
+  );
+
   it.each([
     [
       "/catalog/courses/__data.json?x-sveltekit-invalidated=11",
