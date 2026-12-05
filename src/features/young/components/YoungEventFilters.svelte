@@ -26,7 +26,7 @@ let {
   deferOrganizers?: boolean;
 } = $props();
 let open = $state(false);
-let pending = $state<Promise<Array<{id: string; name: string}>> | null>(null);
+let pending = $state<Promise<Array<{ id: string; name: string }>> | null>(null);
 async function loadOptions() {
   const response = await fetch("/_internal/catalog/young-organizer-options");
   if (!response.ok) throw new Error("Unable to load organizers");

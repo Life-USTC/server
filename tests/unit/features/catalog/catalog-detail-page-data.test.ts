@@ -334,7 +334,7 @@ describe("catalog detail page data", () => {
       const run = (page: number) =>
         runWithCloudflareRuntimeEnv<PageCore>(
           { CATALOG_DETAIL_CORE: kv },
-          () => read(101, "zh-cn", page),
+          () => read(101, "en-us", page),
           { waitUntil: (task: Promise<unknown>) => scheduled.push(task) },
         );
       for (const page of [2, 3, 1000, 1000])
@@ -402,7 +402,7 @@ describe("catalog detail page data", () => {
     );
     const result = await runWithCloudflareRuntimeEnv(
       { CATALOG_DETAIL_CORE: namespace },
-      () => getCoursePage(course.jwId, "zh-cn"),
+      () => getCoursePage(course.jwId, "en-us"),
     );
 
     expect(result).toEqual(course);
