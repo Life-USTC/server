@@ -1,7 +1,9 @@
 import { localizedNameSelect } from "@/features/section-detail/server/section-page-name-selects";
+import type { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import { ilike, parseIdsFilter } from "@/lib/query-filter-helpers";
 import {
   sectionSummarySelect,
   teacherPublicListSelect,
@@ -15,7 +17,9 @@ import {
   buildCatalogTableQuery,
   type CatalogTableFilters,
   type CatalogTableKind,
+  normalizedTableFilters,
 } from "./catalog-table-query";
+import { buildCourseListWhere } from "./course-query-filters";
 
 type TableListInput = {
   filters: CatalogTableFilters;
@@ -80,10 +84,7 @@ async function listTableRows<T extends { id: number }>(
 export function listCourseTableSummaries(input: TableListInput) {
   const { locale = DEFAULT_LOCALE } = input;
   const pagination = normalizePagination(input.pagination);
-  const { filters, id, from, where, orderBy } = buildCatalogTableQuery(
-    "courses",
-    input.filters,
-  );
+  const filters = normalizedTableFilters("courses", input.filters);
   return cachedCatalogListRead({
     filters,
     kind: "courses",
@@ -92,32 +93,89 @@ export function listCourseTableSummaries(input: TableListInput) {
     shape: "web-course-window",
     load: async () => {
       const prisma = getPrisma(locale);
-      const keys = await prisma.$queryRaw<
-        { id: number }[]
-      >`SELECT ${id} AS id FROM ${from} WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}`;
-      const ids = keys.slice(0, pagination.pageSize).map((row) => row.id);
-
-      const rows = ids.length
-        ? await prisma.course.findMany({
+      const where: Prisma.CourseWhereInput = {
+        ...buildCourseListWhere({ search: filters.search }),
+      };
+      for (const field of [
+        "categoryId",
+        "classTypeId",
+        "educationLevelId",
+      ] as const) {
+        if (filters[field])
+          where[field] = { in: parseIdsFilter(filters[field]) };
+      }
+      if (filters.name)
+        where.AND = {
+          OR: [
+            { nameCn: ilike(filters.name) },
+            { nameEn: ilike(filters.name) },
+          ],
+        };
+      if (filters.code) where.code = ilike(filters.code);
+      const rows = await prisma.course.findMany({
+        where,
+        orderBy: [{ code: "asc" }, { jwId: "asc" }],
+        skip: pagination.skip,
+        take: pagination.pageSize + 1,
+        select: {
+          id: true,
+          jwId: true,
+          code: true,
+          ...localizedNameSelect,
+          categoryId: true,
+          classTypeId: true,
+          educationLevelId: true,
+        },
+      });
+      const page = rows.slice(0, pagination.pageSize);
+      async function readLabels<T extends { id: number }>(
+        field: "categoryId" | "classTypeId" | "educationLevelId",
+        read: (ids: number[]) => Promise<T[]>,
+      ) {
+        const ids = [
+          ...new Set(page.map((row) => row[field]).filter((id) => id !== null)),
+        ];
+        const values = ids.length ? await read(ids) : [];
+        return new Map(values.map(({ id, ...label }) => [id, label]));
+      }
+      const select = { id: true, ...localizedNameSelect } as const;
+      const [categories, classTypes, levels] = await Promise.all([
+        readLabels("categoryId", (ids) =>
+          prisma.courseCategory.findMany({
             where: { id: { in: ids } },
-            select: {
-              id: true,
-              jwId: true,
-              code: true,
-              ...localizedNameSelect,
-              category: { select: localizedNameSelect },
-              classType: { select: localizedNameSelect },
-              educationLevel: { select: localizedNameSelect },
-            },
-          })
-        : [];
-      const byId = new Map(rows.map((row) => [row.id, row]));
+            select,
+          }),
+        ),
+        readLabels("classTypeId", (ids) =>
+          prisma.classType.findMany({ where: { id: { in: ids } }, select }),
+        ),
+        readLabels("educationLevelId", (ids) =>
+          prisma.educationLevel.findMany({
+            where: { id: { in: ids } },
+            select,
+          }),
+        ),
+      ]);
       return {
-        data: ids.flatMap((id) => byId.get(id) ?? []),
+        data: page.map(
+          ({ categoryId, classTypeId, educationLevelId, ...row }) => ({
+            ...row,
+            category:
+              categoryId == null ? null : (categories.get(categoryId) ?? null),
+            classType:
+              classTypeId == null
+                ? null
+                : (classTypes.get(classTypeId) ?? null),
+            educationLevel:
+              educationLevelId == null
+                ? null
+                : (levels.get(educationLevelId) ?? null),
+          }),
+        ),
         pagination: {
           page: pagination.page,
           pageSize: pagination.pageSize,
-          hasNextPage: keys.length > pagination.pageSize,
+          hasNextPage: rows.length > pagination.pageSize,
         },
       };
     },
