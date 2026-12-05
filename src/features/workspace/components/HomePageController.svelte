@@ -248,9 +248,9 @@ const destinations = $derived([
         >
           {#snippet child({ props })}
             <svelte:element this={disabled ? "div" : "a"} href={disabled ? undefined : item.href} role={disabled ? "link" : undefined} aria-disabled={disabled ? true : undefined} aria-describedby={disabled ? "demo-unavailable" : undefined} tabindex={disabled ? -1 : undefined} {...props}>
-              <Item.Content class="grid! min-w-0 grid-cols-[minmax(0,1fr)_auto] items-baseline gap-x-3 gap-y-1">
+              <Item.Content class="grid! min-w-0 grid-cols-[minmax(0,1fr)_fit-content(48%)] items-baseline gap-x-3 gap-y-1">
                 <Item.Title class="block w-full min-w-0 line-clamp-none break-words">{item.title}</Item.Title>
-                {#if item.dateLabel}<span class="record-meta text-end tabular-nums">{item.dateLabel}</span>{/if}
+                {#if item.dateLabel}<span class="record-meta min-w-0 break-words text-end tabular-nums">{item.dateLabel}</span>{/if}
                 {#if item.meta}<Item.Description class="col-span-full line-clamp-none">{item.meta}</Item.Description>{/if}
               </Item.Content>
             </svelte:element>

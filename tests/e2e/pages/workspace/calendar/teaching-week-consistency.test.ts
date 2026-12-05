@@ -1,11 +1,10 @@
-import { expect, type Locator, type Page } from "@playwright/test";
+import { expect, type Locator } from "@playwright/test";
 import {
   type CalendarFixture,
   test,
 } from "../../../utils/calendar-presentation-fixture";
 import { gotoAndWaitForReady } from "../../../utils/page-ready";
 
-type Locale = "en-us" | "zh-cn";
 type Meeting = {
   date: string;
   weekday: number;

@@ -160,7 +160,8 @@ for (const accountIndex of [0, 1] as const) {
         const courseDay = month.locator(`[data-date="${fixture.date}"]`);
         expect(
           await courseDay.evaluate(
-            (el) => Array.from(el.parentElement!.children).indexOf(el) % 7,
+            (el) =>
+              Array.from(el.parentElement?.children ?? []).indexOf(el) % 7,
           ),
         ).toBe(3);
         await courseDay.click();

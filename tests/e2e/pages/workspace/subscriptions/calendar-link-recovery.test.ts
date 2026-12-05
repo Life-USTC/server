@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type Page } from "@playwright/test";
 import { createHomeworkAcademic } from "../../../utils/homework-state";
 import { gotoAndWaitForReady } from "../../../utils/page-ready";
 import { test } from "../../../utils/personal-preferences-fixture";
@@ -30,12 +30,7 @@ for (const route of ["/workspace/subscriptions", "/workspace/calendar"]) {
               contentType: "image/png",
             },
           );
-          const trigger = page
-            .getByRole("button", { name: "Copy iCal Link", exact: true })
-            .filter({ visible: true })
-            .first();
-          await expect(trigger).toBeVisible();
-          await trigger.click();
+          await openCalendarLink(page, route);
           const dialog = page.getByRole("dialog");
           await expect(dialog).toContainText(
             "Sign in again to reveal your private calendar link.",
@@ -64,15 +59,23 @@ for (const route of ["/workspace/subscriptions", "/workspace/calendar"]) {
   );
 }
 
-async function triggerReauthentication(
-  page: import("@playwright/test").Page,
-  route: string,
-) {
+async function openCalendarLink(page: Page, route: string) {
+  if (
+    route === "/workspace/calendar" &&
+    (page.viewportSize()?.width ?? 1280) < 1280
+  ) {
+    await page.getByRole("button", { name: "More calendar actions" }).click();
+    await page.getByRole("menuitem", { name: "Copy iCal Link" }).click();
+    return;
+  }
   await page
     .getByRole("button", { name: "Copy iCal Link", exact: true })
     .filter({ visible: true })
     .first()
     .click();
+}
+async function triggerReauthentication(page: Page, route: string) {
+  await openCalendarLink(page, route);
   await page
     .getByRole("dialog")
     .getByRole("link", { name: "Sign in again", exact: true })

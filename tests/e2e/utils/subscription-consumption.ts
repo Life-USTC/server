@@ -214,8 +214,10 @@ export async function expectSubscribedWebProjection(
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
+    await page.locator(`button[data-date="${fixture.activityDate}"]`).click();
     await expect(
       page
+        .locator("[data-agenda-view]")
         .getByText(fixture.young.name, { exact: true })
         .filter({ visible: true })
         .first(),
@@ -249,8 +251,10 @@ export async function expectIndependentCalendarItems(
       .filter({ visible: true })
       .first(),
   ).toBeVisible();
+  await page.locator(`button[data-date="${fixture.activityDate}"]`).click();
   await expect(
     page
+      .locator("[data-agenda-view]")
       .getByText(fixture.young.name, { exact: true })
       .filter({ visible: true })
       .first(),

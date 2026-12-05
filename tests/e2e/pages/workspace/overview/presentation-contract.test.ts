@@ -3,7 +3,6 @@ import {
   type CalendarFixture,
   test,
 } from "../../../utils/calendar-presentation-fixture";
-import { assertPriorityView } from "../../../utils/property-priority";
 
 async function signIn(page: Page, fixture: CalendarFixture) {
   await page.context().clearCookies();

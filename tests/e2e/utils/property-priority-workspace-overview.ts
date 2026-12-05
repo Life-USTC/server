@@ -42,7 +42,7 @@ export async function checkWorkspaceOverviewPriorityViews(
       tertiary: {},
     });
     if (title === activity.name)
-      await expect(row.locator(".place")).toHaveText(activity.location!);
+      await expect(row.locator(".place")).toHaveText(activity.location ?? "");
   }
   if (width < 768)
     await page.getByRole("button", { name: /^(菜单|Menu)$/i }).click();
