@@ -5,10 +5,10 @@ import {
   hasPublicPublications,
   listPublications,
   type PublicationReadFilters,
-  publicPublicationWhere,
+  type PublicPublicationSource,
+  publicPublicationWhereSql,
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
-import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { prisma } from "@/lib/db/prisma";
@@ -54,58 +54,74 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
     };
   }
 
-  const where = publicPublicationWhere(filters);
-  // Both reads see one snapshot. The HTML list does not render attachment links.
-  const [rows, total] = await prisma.$transaction(
-    [
-      prisma.publication.findMany({
-        where,
-        select: {
-          id: true,
-          publicationType: true,
-          source: { select: { id: true, name: true, organizationLevel: true } },
-          currentRevision: {
-            select: {
-              title: true,
-              summary: true,
-              publishedAt: true,
-              updatedAtSource: true,
-            },
-          },
-        },
-        orderBy: [
-          { publishedAt: { sort: "desc", nulls: "last" } },
-          { lastSeenAt: "desc" },
-          { id: "asc" },
-        ],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      prisma.publication.count({ where }),
-    ],
-    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
-  );
+  // Page IDs and the exact total share one statement snapshot. Only fetch
+  // display fields for the selected page, including when the offset is empty.
+  type Row = {
+    total: bigint;
+    id: string | null;
+    publicationType: "news" | "notice";
+    sourceId: string;
+    name: string;
+    organizationLevel: PublicPublicationSource["organizationLevel"];
+    title: string | null;
+    summary: string | null;
+    publishedAt: Date | null;
+    updatedAtSource: Date | null;
+  };
+  const rows = await prisma.$queryRaw<Row[]>`
+    WITH visible AS MATERIALIZED (
+      SELECT p.id, p."publicationType", p."sourceId", p."currentRevisionId",
+             p."publishedAt", p."lastSeenAt"
+      FROM "Publication" p
+      JOIN "PublicationSource" s ON s.id = p."sourceId"
+      JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+      WHERE ${publicPublicationWhereSql(filters, "pattern")}
+    ), page_rows AS (
+      SELECT * FROM visible
+      ORDER BY "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    )
+    SELECT totals.total, p.id, p."publicationType", p."sourceId", s.name,
+           s."organizationLevel", cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"
+    FROM (SELECT count(*) AS total FROM visible) totals
+    LEFT JOIN page_rows p ON true
+    LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"
+    LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+    ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
+  `;
   return buildPaginatedResponse(
-    rows.flatMap(({ id, publicationType, source, currentRevision }) =>
-      currentRevision &&
-      (publicationType === "news" || publicationType === "notice")
-        ? [
-            {
-              id,
-              publicationType,
-              source,
-              revision: {
-                ...currentRevision,
-                title: currentRevision.title ?? "",
+    rows.flatMap(
+      ({
+        id,
+        publicationType,
+        sourceId,
+        name,
+        organizationLevel,
+        title,
+        summary,
+        publishedAt,
+        updatedAtSource,
+      }) =>
+        id === null
+          ? []
+          : [
+              {
+                id,
+                publicationType,
+                source: { id: sourceId, name, organizationLevel },
+                revision: {
+                  title: title ?? "",
+                  summary,
+                  publishedAt,
+                  updatedAtSource,
+                },
+                foldGroup: undefined,
               },
-              foldGroup: undefined,
-            },
-          ]
-        : [],
+            ],
     ),
     page,
     pageSize,
-    total,
+    Number(rows[0].total),
   );
 }
 

@@ -115,6 +115,30 @@ test("news empty state existence uses only current public publications and a bou
   const publicBefore = await db.publication.findMany({
     orderBy: { id: "asc" },
   });
+  const visible = await protocolRuntime.request(() =>
+    loadPublicationListPage(new URL("https://example.test/news"), "zh-cn"),
+  );
+  expect(visible.publications.pagination).toEqual({
+    page: 1,
+    pageSize: 20,
+    total: 1,
+    totalPages: 1,
+  });
+  expect(visible.publications.data).toMatchObject([
+    {
+      id: pub.id,
+      source: { id: "visibility" },
+      revision: { title: "Public notice" },
+    },
+  ]);
+  await expect(
+    protocolRuntime.request(() =>
+      loadPublicationListPage(
+        new URL("https://example.test/news?page=2"),
+        "zh-cn",
+      ),
+    ),
+  ).rejects.toMatchObject({ status: 307, location: "/news?page=1" });
   const noMatch = await protocolRuntime.request(() =>
     loadPublicationListPage(
       new URL("https://example.test/news?source=not-registered&query=Private"),
