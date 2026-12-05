@@ -50,6 +50,7 @@ export type PublicSsrRouteResolver = (
 const STATIC_PUBLIC_PATHS = new Set([
   "/",
   "/campus",
+  "/news",
   "/account/sign-in",
   "/guides/markdown-support",
   "/api-docs",
@@ -119,6 +120,12 @@ export function publicSsrCacheHeaders(
    * cannot outlive the day its activities were selected for.
    */
   const dayScopedPage = pathname === "/" || youngPage;
+  if (pathname === "/news") {
+    return {
+      "Cache-Control": "public, max-age=0, s-maxage=60",
+      "Cloudflare-CDN-Cache-Control": "public, max-age=60",
+    };
+  }
   if (!dayScopedPage && !pathname.startsWith("/catalog/sections/")) {
     return {
       "Cache-Control": PUBLIC_SSR_BROWSER_CACHE_CONTROL,

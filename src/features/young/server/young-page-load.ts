@@ -79,23 +79,26 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
   const page = parsePositivePage(url.searchParams.get("page"));
 
   const [result, categories, organizers] = await Promise.all([
-    listYoungEvents({
-      tableFilters,
-      tableStatusLabels: {
-        statusOpen: copy.youngEvents.statusActive,
-        statusClosed: copy.youngEvents.statusEnded,
+    listYoungEvents(
+      {
+        tableFilters,
+        tableStatusLabels: {
+          statusOpen: copy.youngEvents.statusActive,
+          statusClosed: copy.youngEvents.statusEnded,
+        },
+        active: filters.active,
+        category: filters.category,
+        module: filters.module,
+        activityLevel: filters.activityLevel,
+        search: filters.search,
+        dateUnknown: filters.dateUnknown,
+        timeBasis: filters.timeBasis,
+        organizerId: filters.organizerId,
+        page,
+        pageSize: CATALOG_PAGE_SIZE,
       },
-      active: filters.active,
-      category: filters.category,
-      module: filters.module,
-      activityLevel: filters.activityLevel,
-      search: filters.search,
-      dateUnknown: filters.dateUnknown,
-      timeBasis: filters.timeBasis,
-      organizerId: filters.organizerId,
-      page,
-      pageSize: CATALOG_PAGE_SIZE,
-    }),
+      "window",
+    ),
     listYoungEventCategories(),
     listYoungOrganizerOptions(),
   ]);
@@ -207,18 +210,23 @@ export async function loadYoungOrganizerDetailPage({
   const [organizer, categories, events] = await Promise.all([
     getYoungOrganizer(organizerId),
     listYoungEventCategories(),
-    listYoungEvents({
-      organizerId,
-      tableFilters: { ...tableFilters, organizerId },
-      dateUnknown: parseActiveParam(scopedUrl.searchParams.get("dateUnknown")),
-      timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
-      tableStatusLabels: {
-        statusOpen: copy.youngEvents.statusActive,
-        statusClosed: copy.youngEvents.statusEnded,
+    listYoungEvents(
+      {
+        organizerId,
+        tableFilters: { ...tableFilters, organizerId },
+        dateUnknown: parseActiveParam(
+          scopedUrl.searchParams.get("dateUnknown"),
+        ),
+        timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
+        tableStatusLabels: {
+          statusOpen: copy.youngEvents.statusActive,
+          statusClosed: copy.youngEvents.statusEnded,
+        },
+        page: parsePositivePage(url.searchParams.get("page")),
+        pageSize: CATALOG_PAGE_SIZE,
       },
-      page: parsePositivePage(url.searchParams.get("page")),
-      pageSize: CATALOG_PAGE_SIZE,
-    }),
+      "window",
+    ),
   ]);
   return {
     copy,

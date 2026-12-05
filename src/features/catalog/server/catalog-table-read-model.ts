@@ -42,7 +42,7 @@ async function listTableRows<T extends { id: number }>(
     kind,
     locale,
     pagination,
-    shape: kind === "courses" ? "web-course-table-v2" : "web-table-v1",
+    shape: "web-table-v1",
     load: async () => {
       const prisma = getPrisma(locale);
       // An empty out-of-range page still needs the exact total. A nonempty
@@ -78,19 +78,49 @@ async function listTableRows<T extends { id: number }>(
 }
 
 export function listCourseTableSummaries(input: TableListInput) {
-  return listTableRows("courses", input, async (ids, locale) => {
-    return getPrisma(locale).course.findMany({
-      where: { id: { in: ids } },
-      select: {
-        id: true,
-        jwId: true,
-        code: true,
-        ...localizedNameSelect,
-        category: { select: localizedNameSelect },
-        classType: { select: localizedNameSelect },
-        educationLevel: { select: localizedNameSelect },
-      },
-    });
+  const { locale = DEFAULT_LOCALE } = input;
+  const pagination = normalizePagination(input.pagination);
+  const { filters, id, from, where, orderBy } = buildCatalogTableQuery(
+    "courses",
+    input.filters,
+  );
+  return cachedCatalogListRead({
+    filters,
+    kind: "courses",
+    locale,
+    pagination,
+    shape: "web-course-window",
+    load: async () => {
+      const prisma = getPrisma(locale);
+      const keys = await prisma.$queryRaw<
+        { id: number }[]
+      >`SELECT ${id} AS id FROM ${from} WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}`;
+      const ids = keys.slice(0, pagination.pageSize).map((row) => row.id);
+
+      const rows = ids.length
+        ? await prisma.course.findMany({
+            where: { id: { in: ids } },
+            select: {
+              id: true,
+              jwId: true,
+              code: true,
+              ...localizedNameSelect,
+              category: { select: localizedNameSelect },
+              classType: { select: localizedNameSelect },
+              educationLevel: { select: localizedNameSelect },
+            },
+          })
+        : [];
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      return {
+        data: ids.flatMap((id) => byId.get(id) ?? []),
+        pagination: {
+          page: pagination.page,
+          pageSize: pagination.pageSize,
+          hasNextPage: keys.length > pagination.pageSize,
+        },
+      };
+    },
   });
 }
 

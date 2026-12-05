@@ -322,9 +322,21 @@ export async function getYoungSourceFreshness(): Promise<YoungSourceFreshness> {
   };
 }
 
+export function listYoungEvents(
+  input?: YoungEventListInput,
+): Promise<YoungEventPage>;
+export function listYoungEvents(
+  input: YoungEventListInput,
+  mode: "window",
+): Promise<{
+  data: YoungEventSummary[];
+  pagination: { page: number; pageSize: number; hasNextPage: boolean };
+  source: YoungSourceFreshness;
+}>;
 export async function listYoungEvents(
   input: YoungEventListInput = {},
-): Promise<YoungEventPage> {
+  mode?: "window",
+) {
   const { page, pageSize, skip } = normalizePagination(input);
   const { where, unknownWhere, dateOrderBy, hasRange } =
     buildYoungEventListQuery(input);
@@ -333,7 +345,7 @@ export async function listYoungEvents(
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: "summary-v2",
+        shape: mode === "window" ? "summary-window" : "summary-v2",
         where,
         unknownWhere,
         dateOrderBy,
@@ -342,15 +354,28 @@ export async function listYoungEvents(
       }),
       getCanonicalOrigin(),
       async () => {
-        const [total, records, unknownDateCount] = await Promise.all([
-          prisma.youngEvent.count({ where }),
+        const read = (take: number) =>
           prisma.youngEvent.findMany({
             where,
             select: YOUNG_EVENT_SELECT,
             orderBy: dateOrderBy,
             skip,
-            take: pageSize,
-          }),
+            take,
+          });
+        if (mode === "window") {
+          const records = await read(pageSize + 1);
+          return {
+            data: records.slice(0, pageSize).map(toYoungEventSummary),
+            pagination: {
+              page,
+              pageSize,
+              hasNextPage: records.length > pageSize,
+            },
+          };
+        }
+        const [total, records, unknownDateCount] = await Promise.all([
+          prisma.youngEvent.count({ where }),
+          read(pageSize),
           hasRange
             ? prisma.youngEvent.count({ where: unknownWhere })
             : Promise.resolve(0),
