@@ -69,7 +69,7 @@ export function paginatedSectionCatalogQuery(
 }
 
 export function readCourseSummaryRows(
-  where: Prisma.CourseWhereInput,
+  where: Prisma.CourseWhereInput | undefined,
   orderBy: Prisma.CourseOrderByWithRelationInput[],
   locale: AppLocale,
   skip: number,
@@ -83,7 +83,7 @@ export function readCourseSummaryRows(
 export function paginatedCourseQuery(
   page: number,
   pageSize: number,
-  where: Prisma.CourseWhereInput,
+  where: Prisma.CourseWhereInput | undefined,
   orderBy: Prisma.CourseOrderByWithRelationInput[],
   locale: AppLocale,
 ) {
