@@ -114,6 +114,14 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
+    {
+      name: "temporary-ssr-window",
+      enforce: "pre",
+      transform(code, id) {
+        if (!id.endsWith("/runtime/server/page/render.js")) return;
+        return code.replace("return render(Root, { ...render_opts, props });", "await scheduler.wait(2);\nconst controlStart = performance.now();\nawait scheduler.wait(2);\nconst start = performance.now();\nconst result = await render(Root, { ...render_opts, props });\nawait scheduler.wait(2);\nconsole.log({event:'perf.course_render_window', durationMs:performance.now()-start, controlMs:start-controlStart});\nreturn result;");
+      },
+    },
     prismaWasmModulePlugin(command),
     tailwindcss(),
     sveltekit({
