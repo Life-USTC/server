@@ -22,44 +22,16 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Validate fixed operation
-    runs-on: linux-cpu
-    timeout-minutes: 2
-    if: >-
-      github.repository == 'Life-USTC/server' &&
-      github.ref == 'refs/heads/main' &&
-      (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    permissions: {}
-    outputs:
-      operation: ${{ steps.operation.outputs.operation }}
-    steps:
-      - name: Validate operation
-        id: operation
-        env:
-          OPERATION: ${{ github.event_name == 'push' && 'deploy' || inputs.operation }}
-        run: |
-          case "$OPERATION" in
-            deploy|inspect-young-organizers)
-              echo "operation=$OPERATION" >> "$GITHUB_OUTPUT"
-              ;;
-            *)
-              echo '::error::Unsupported fixed database operation.'
-              exit 1
-              ;;
-          esac
-
   migrate:
-    needs: validate
     name: Deploy Prisma migrations
     runs-on: linux-cpu
     timeout-minutes: 30
     if: >-
       github.repository == 'Life-USTC/server' &&
-      needs.validate.outputs.operation == 'deploy' &&
+      github.ref == 'refs/heads/main' &&
       (github.event_name == 'push' ||
       (github.event_name == 'workflow_dispatch' &&
-      github.ref == 'refs/heads/main'))
+      inputs.operation == 'deploy'))
     permissions:
       contents: read
     steps:
@@ -69,11 +41,6 @@ jobs:
       - name: Setup Bun environment
         uses: ./.github/actions/setup-bun-env
 
-      - name: Prepare application artifacts
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_generate
-        run: bun run app:prepare
-
       - name: Deploy migrations
         env:
           DATABASE_URL: ${{ secrets.MIGRATOR_DATABASE_URL }}
@@ -81,14 +48,13 @@ jobs:
 
   inspect:
     name: Inspect fixed Young organizer aggregates
-    needs: validate
     runs-on: linux-cpu
     timeout-minutes: 10
     if: >-
       github.repository == 'Life-USTC/server' &&
       github.event_name == 'workflow_dispatch' &&
       github.ref == 'refs/heads/main' &&
-      needs.validate.outputs.operation == 'inspect-young-organizers'
+      inputs.operation == 'inspect-young-organizers'
     permissions:
       contents: read
     steps:

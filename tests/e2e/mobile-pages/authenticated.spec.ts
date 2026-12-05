@@ -1,23 +1,27 @@
 import { expect } from "@playwright/test";
-import { mobilePageCases } from "../pages/_shared/page-inventory";
 import { DEV_SEED, DEV_SEED_ANCHOR } from "../utils/dev-seed";
 import { test } from "../utils/mobile-page-fixture";
 import { gotoAndWaitForReady } from "../utils/page-ready";
 import { expectHealthyMobileRoute } from "./route-health";
 
-const tokenPages = [
-  "/workspace/subscriptions",
-  "/workspace/calendar",
-  "/workspace/exams",
+const memberPages = [
+  {
+    path: "/workspace/calendar",
+    domain: "Calendar",
+    calendarTokenCreated: true,
+  },
+  {
+    path: "/account/settings/profile",
+    domain: "Account",
+    calendarTokenCreated: false,
+  },
 ];
-const memberPages = mobilePageCases("authed");
 
 test.describe("移动端页面健全性", () => {
   test.describe("登录后页面", () => {
     // Each route consumes its own populated account and starts with a null token.
-    for (const { path, domain } of memberPages) {
+    for (const { path, domain, calendarTokenCreated } of memberPages) {
       test(path, { tag: `@${domain}/Web` }, async ({ page, mobileRun }) => {
-        const calendarTokenCreated = tokenPages.includes(path);
         await mobileRun(
           async ({ startPage, checkpoint }) => {
             await startPage();

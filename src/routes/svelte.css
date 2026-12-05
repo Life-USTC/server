@@ -63,7 +63,7 @@
      4.32:1 at 90% opacity on white. The `-text` counterparts keep the role hue
      at L 0.5, which clears 4.5:1 on every light surface in this ramp. Use them
      where the role colour is the text, never where it is the fill;
-     `color-contrast` in the page-inventory audit enforces which is which. */
+     `color-contrast` in the browser accessibility audit enforces which is which. */
   --primary-text: oklch(0.5 0.13 203.3);
   --secondary: #eef2f1;
   --secondary-foreground: #27272a;

@@ -19,15 +19,6 @@ vi.mock("@/static-loader/prisma", () => ({
     staticImportState: { findUnique, upsert },
   }),
 }));
-vi.mock("@/static-loader/snapshot", () => ({
-  Snapshot: class {
-    metadata() {
-      return { version: 1 };
-    }
-    close() {}
-  },
-}));
-
 it("rendering-and-cache.cache-layers-and-invalidation-6", async () => {
   const directory = await mkdtemp(join(tmpdir(), "cache-purge-cli-"));
   const snapshot = join(directory, "snapshot.sqlite");
@@ -65,7 +56,7 @@ it("rendering-and-cache.cache-layers-and-invalidation-6", async () => {
     runImport.mockResolvedValue(report);
     process.exitCode = 0;
     await import("@/static-loader/cli");
-    await vi.waitFor(() => expect(disconnect).toHaveBeenCalledTimes(1));
+    expect(disconnect).toHaveBeenCalledTimes(1);
     expect(process.exitCode).toBe(1);
     expect(JSON.parse(await readFile(stats, "utf8"))).toEqual(report);
     expect(fetch).toHaveBeenCalledTimes(1);
@@ -77,7 +68,7 @@ it("rendering-and-cache.cache-layers-and-invalidation-6", async () => {
     fetch.mockImplementation(async () => Response.json({ success: true }));
     process.exitCode = 0;
     await import("@/static-loader/cli");
-    await vi.waitFor(() => expect(disconnect).toHaveBeenCalledTimes(2));
+    expect(disconnect).toHaveBeenCalledTimes(2);
     expect(process.exitCode).toBe(0);
     expect(fetch).toHaveBeenCalledTimes(2);
     for (const [input] of fetch.mock.calls) {
@@ -91,7 +82,7 @@ it("rendering-and-cache.cache-layers-and-invalidation-6", async () => {
       .mockResolvedValueOnce(generation)
       .mockResolvedValueOnce(upsert.mock.calls[0][0].create);
     await import("@/static-loader/cli");
-    await vi.waitFor(() => expect(disconnect).toHaveBeenCalledTimes(3));
+    expect(disconnect).toHaveBeenCalledTimes(3);
     expect(process.exitCode).toBe(0);
     expect(fetch).toHaveBeenCalledTimes(2);
     expect(runImport.mock.calls[0][1].snapshotSha256).toBe(

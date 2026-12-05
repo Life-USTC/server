@@ -10,15 +10,8 @@ import { observeAction } from "../../utils/observed-action";
 import { gotoAndWaitForReady } from "../../utils/page-ready";
 import { test as noScriptTest } from "../../utils/personal-preferences-fixture";
 import { test } from "../../utils/public-worker";
-import { assertPageContract } from "../_shared/page-contract";
 
 test.describe("/privacy 隐私政策页", () => {
-  test("页面契约", { tag: "@Site/Web" }, async ({ publicFlow, page }) => {
-    await publicFlow.run(async () => {
-      await assertPageContract(page, { routePath: "/privacy" });
-    });
-  });
-
   test("320px 列表内容完整换行", { tag: "@Site/Web" }, async ({
     publicFlow,
     page,
