@@ -2,6 +2,12 @@ name: CI
 
 on:
   workflow_dispatch:
+    inputs:
+      browser_workers:
+        description: Chromium workers per browser shard
+        type: choice
+        options: ["8", "12"]
+        default: "12"
   push:
     branches: ["main"]
   pull_request:
@@ -37,7 +43,7 @@ defaults:
 jobs:
   check-static:
     name: Check / Static
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 30
     env:
       NODE_OPTIONS: --max-old-space-size=6144
@@ -49,7 +55,7 @@ jobs:
 
   test-unit:
     name: Test / Unit
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 30
     steps:
       - *checkout
@@ -64,7 +70,7 @@ jobs:
 
   test-components:
     name: Components
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 15
     steps:
       - *checkout
@@ -76,10 +82,54 @@ jobs:
       - name: Test components in Chromium
         run: bun run test:components
 
+  build-test-worker:
+    name: Build test Worker
+    runs-on: linux-cpu
+    timeout-minutes: 15
+    env: &worker-env
+      GOMAXPROCS: "2"
+      AUTH_SECRET: e2e-dev-secret-not-for-production
+      WEBHOOK_SECRET: e2e-ci-secret
+      WEBHOOK_LOGIN_ENABLED: "true"
+    steps:
+      - *checkout
+      - uses: ./.github/actions/setup-bun-env
+      - name: Restore recent browser timings
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/browser-timings.json
+          key: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-
+      - name: Build and archive the app and Worker
+        run: |
+          bun run build
+          bun run build:test-worker
+          test -s .svelte-kit/test-worker/entry.mjs
+          test -s .svelte-kit/cloudflare/_sveltekit.js
+          # Browser contracts also inspect Vite's client module graph.
+          test -s .svelte-kit/output/client/.vite/manifest.json
+          tar -czf "$RUNNER_TEMP/worker-test-build.tar.gz" \
+            .svelte-kit/test-worker \
+            .svelte-kit/cloudflare \
+            .svelte-kit/output/client/.vite/manifest.json
+      - name: Publish the build for this workflow run
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: worker-test-build
+          path: |
+            ${{ runner.temp }}/worker-test-build.tar.gz
+            ${{ runner.temp }}/browser-timings.json
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+          retention-days: 30
+
   test-contracts:
     name: Test / ${{ matrix.suite }} (${{ matrix.shard }})
     runs-on: linux-cpu
     timeout-minutes: 60
+    needs: build-test-worker
     strategy:
       fail-fast: false
       matrix:
@@ -90,8 +140,6 @@ jobs:
           - { suite: Browser, shard: "4/4" }
           - { suite: HTTP, shard: "1/2" }
           - { suite: HTTP, shard: "2/2" }
-          - { suite: Integration, shard: "1/2" }
-          - { suite: Integration, shard: "2/2" }
     services: &test-database
       postgres:
         image: postgres:16
@@ -107,12 +155,7 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      # Bound build-tool parallelism on shared runner nodes.
-      GOMAXPROCS: "2"
-      AUTH_SECRET: e2e-dev-secret-not-for-production
-      WEBHOOK_SECRET: e2e-ci-secret
-      WEBHOOK_LOGIN_ENABLED: "true"
+    env: *worker-env
     steps:
       - *checkout
       - uses: ./.github/actions/setup-bun-env
@@ -120,31 +163,61 @@ jobs:
         if: ${{ matrix.suite == 'Browser' }}
         run: bunx playwright install --only-shell chromium
       - uses: ./.github/actions/setup-test-database
-      - name: Build application and Worker
-        if: ${{ matrix.suite == 'HTTP' || matrix.suite == 'Browser' }}
-        run: |
-          bunx vite build
-          bun run build:test-worker
-      - name: Service and in-process contracts
-        if: ${{ matrix.suite == 'Integration' }}
-        run: bunx vitest run --config vitest.integration.config.ts --shard='${{ matrix.shard }}'
+      - name: Download the shared build
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: worker-test-build
+          path: ${{ runner.temp }}/worker-test-build
+      - name: Unpack the shared build
+        run: tar -xzf "$RUNNER_TEMP/worker-test-build/worker-test-build.tar.gz"
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
         run: bunx playwright test --config=playwright.api.config.ts --workers=12 --shard='${{ matrix.shard }}'
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
-        run: bunx playwright test --workers=12 --shard='${{ matrix.shard }}'
+        env:
+          E2E_TIMINGS_INPUT: ${{ runner.temp }}/worker-test-build/browser-timings.json
+          E2E_TIMINGS_OUTPUT: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
+          BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
+        run: bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}'
+      - name: Publish browser timings for the next main run
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.suite == 'Browser' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: browser-timings-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && (matrix.suite == 'HTTP' || matrix.suite == 'Browser') }}
+        if: ${{ always() }}
         with:
           name: playwright-report-${{ matrix.suite }}-${{ strategy.job-index }}
           path: ${{ env.E2E_REPORT_ROOT }}
           if-no-files-found: ignore
           retention-days: 14
 
+  test-integration:
+    name: Test / Integration (${{ matrix.shard }})
+    runs-on: linux-cpu-integration
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/2", "2/2"]
+    services: *test-database
+    env: *worker-env
+    steps:
+      - *checkout
+      - uses: ./.github/actions/setup-bun-env
+      - uses: ./.github/actions/setup-test-database
+      - name: Service and in-process contracts
+        run: bunx vitest run --config vitest.integration.config.ts --shard='${{ matrix.shard }}'
+
   test-database-permissions:
     name: Test / Database permissions
-    runs-on: linux-cpu
+    runs-on: linux-cpu-integration
     timeout-minutes: 30
     services: *test-database
     steps:
@@ -176,12 +249,50 @@ jobs:
 
   ci:
     name: CI
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 5
-    needs: [check-static, test-unit, test-components, test-contracts, test-database-permissions]
+    needs: [check-static, test-unit, test-components, build-test-worker, test-contracts, test-integration, test-database-permissions]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:
       - name: Reject unsuccessful test or build jobs
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
         run: exit 1
+
+  update-browser-timings:
+    name: Update browser timings
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    needs: ci
+    runs-on: linux-cpu-light
+    timeout-minutes: 5
+    continue-on-error: true
+    permissions: {}
+    steps:
+      - name: Read successful browser shard timings
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: browser-timings-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/browser-shards
+      - name: Merge a complete set of shard timings
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+
+          scratch = Path(os.environ["RUNNER_TEMP"])
+          timings = {}
+          for shard in range(4):
+              path = scratch / "browser-shards" / f"browser-shard-{shard}.json"
+              entries = json.loads(path.read_text())
+              if not entries or timings.keys() & entries.keys():
+                  raise SystemExit(f"Missing or overlapping timings in {path.name}")
+              timings.update(entries)
+          (scratch / "browser-timings.json").write_text(json.dumps(timings))
+          PY
+      - name: Save browser timings
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/browser-timings.json
+          key: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}

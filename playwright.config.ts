@@ -21,6 +21,9 @@ export default defineConfig({
   reporter: [
     ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
+    ...(process.env.E2E_TIMINGS_INPUT || process.env.E2E_TIMINGS_OUTPUT
+      ? [["./tests/ci/browser-shard-reporter.ts"] as [string]]
+      : []),
   ],
   use: {
     launchOptions: {
