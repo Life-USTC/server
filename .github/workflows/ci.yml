@@ -6,7 +6,7 @@ on:
       browser_workers:
         description: Chromium workers per browser shard
         type: choice
-        options: ["8", "12"]
+        options: ["8", "12", "16"]
         default: "12"
   push:
     branches: ["main"]
