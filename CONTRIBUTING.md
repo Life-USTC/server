@@ -5,7 +5,8 @@ Start with the [README quick start](README.md#quick-start).
 role setup for integration, Worker HTTP, and browser tests;
 [test runtime and fixtures](docs/test-runtime.md) explains which layer to use.
 Commands are defined in [package.json](package.json); `bun run check` runs the
-static, type, unit, and browser component checks.
+static, type, unit, and browser component checks. Run `bunx vitest run --coverage`
+locally when reviewing coverage.
 
 ## Behavior and specifications
 
@@ -32,7 +33,9 @@ bunx vitest run tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
 
 The [OpenAPI](.github/workflows/openapi-compatibility.yml) and
 [GraphQL](.github/workflows/graphql-compatibility.yml) PR jobs compare contracts
-with the base branch. Their intentional-breaking-change labels are
+with the base branch. GraphQL uses the breaking and dangerous change categories
+from GraphQL.js, allowing optional argument and input-field additions. Their
+intentional-breaking-change labels are
 `api-breaking-approved` and `graphql-breaking-approved`; these waive base
 compatibility, not validation of the current contract.
 

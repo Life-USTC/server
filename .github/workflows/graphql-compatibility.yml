@@ -11,6 +11,7 @@ concurrency:
 
 jobs:
   breaking-changes:
+    if: ${{ !contains(github.event.pull_request.labels.*.name, 'graphql-breaking-approved') }}
     name: GraphQL compatibility
     runs-on: linux-cpu
     timeout-minutes: 15
@@ -20,24 +21,31 @@ jobs:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - name: Setup workspace
-        uses: ./.github/actions/setup-bun-env
-
-      - name: Prepare generated application types
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_graphql_contract
-        run: bun run app:prepare
-
-      - name: Fetch base branch
-        shell: bash
+      - name: Compare snapshot with PR base
+        id: schema
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           git fetch --no-tags --depth=1 origin "$BASE_SHA"
           git show "$BASE_SHA:docs/graphql/schema.graphql" > "$RUNNER_TEMP/graphql-base.graphql"
+          if ! cmp -s "$RUNNER_TEMP/graphql-base.graphql" docs/graphql/schema.graphql; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
 
-      - name: Check GraphQL snapshot and base compatibility
-        env:
-          GRAPHQL_SCHEMA_BASE_PATH: ${{ runner.temp }}/graphql-base.graphql
-          GRAPHQL_SCHEMA_SKIP_BASE_COMPATIBILITY: ${{ contains(github.event.pull_request.labels.*.name, 'graphql-breaking-approved') }}
-        run: bunx vitest run tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
+      - uses: ./.github/actions/setup-bun-env
+        if: steps.schema.outputs.changed == 'true'
+
+      - name: Compare schemas with GraphQL.js
+        if: steps.schema.outputs.changed == 'true'
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs';
+          import { buildSchema, DangerousChangeType, findBreakingChanges, findDangerousChanges } from 'graphql';
+          const schema = path => buildSchema(readFileSync(path, 'utf8'));
+          const base = schema(process.env.RUNNER_TEMP + '/graphql-base.graphql');
+          const head = schema('docs/graphql/schema.graphql');
+          const optional = [DangerousChangeType.OPTIONAL_ARG_ADDED, DangerousChangeType.OPTIONAL_INPUT_FIELD_ADDED];
+          const changes = [...findBreakingChanges(base, head), ...findDangerousChanges(base, head).filter(c => !optional.includes(c.type))];
+          for (const change of changes) console.error(change.description);
+          if (changes.length) process.exitCode = 1;
+          JS

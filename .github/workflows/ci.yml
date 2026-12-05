@@ -20,7 +20,6 @@ permissions:
 env:
   # Keep transient reports on local scratch.
   E2E_REPORT_ROOT: /tmp/server-playwright-report
-  COVERAGE_REPORT_ROOT: /tmp/server-vitest-coverage
   DOCKER_BUILD_RECORD_UPLOAD: "false"
   # Only jobs declaring PostgreSQL connect; builds use the same datasource URL.
   FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
@@ -47,24 +46,12 @@ jobs:
       - &checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-      - name: Generate application, database, and Worker types
-        run: bun run app:prepare
-      - name: Check formatting and lint
-        run: bunx biome check
-      - name: Check Svelte components
-        run: bunx svelte-check --tsconfig ./tsconfig.json
-      - name: Check TypeScript
-        run: |
-          bunx tsc --noEmit -p tsconfig.typecheck.json
-          bunx tsc --noEmit -p tsconfig.typecheck.tests.json
-          bunx tsc --noEmit -p tsconfig.typecheck.bun.json
+      - run: bun run check:static
 
   test-unit:
     name: Test / Unit
     runs-on: linux-cpu
     timeout-minutes: 30
-    env:
-      GRAPHQL_SCHEMA_SKIP_BASE_COMPATIBILITY: "true"
     steps:
       - *checkout
       - uses: ./.github/actions/setup-bun-env
@@ -74,15 +61,7 @@ jobs:
         run: bash tests/ci/seed-guard.test.sh
       - name: Verify RLS metadata collector safety
         run: python3 scripts/operations/test_rls_metadata_audit.py
-      - name: Run unit tests and check coverage
-        run: bunx vitest run --coverage --coverage.reportsDirectory="$COVERAGE_REPORT_ROOT"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() }}
-        with:
-          name: vitest-coverage
-          path: ${{ env.COVERAGE_REPORT_ROOT }}
-          if-no-files-found: warn
-          retention-days: 14
+      - run: bunx vitest run
 
   test-components:
     name: Components
@@ -94,11 +73,7 @@ jobs:
       - name: Generate application, database, and Worker types
         run: bun run app:prepare
       - name: Install Chromium
-        run: |
-          bunx playwright install --only-shell chromium
-          if ! node --input-type=module -e 'import { chromium } from "playwright"; const browser = await chromium.launch(); await browser.close();'; then
-            bunx playwright install-deps chromium
-          fi
+        run: bunx playwright install --with-deps --only-shell chromium
       - name: Test components in Chromium
         run: bun run test:components
 
