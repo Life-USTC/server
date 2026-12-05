@@ -1,5 +1,5 @@
 import { expect } from "@playwright/test";
-import type { CalendarBrowserWriteVerifier } from "./calendar-protocol-lifecycle";
+import type { BrowserWriteVerifier } from "./protocol-lifecycle";
 
 export type AccountWrite = readonly [
   path: string,
@@ -12,10 +12,10 @@ export type AccountWrite = readonly [
 /** Consume scenario expectations once; state never comes from response data. */
 export function createAccountWriteObserver(
   writes: readonly AccountWrite[],
-  verifyWrite?: CalendarBrowserWriteVerifier,
+  verifyWrite?: BrowserWriteVerifier,
 ) {
   const pending = [...writes];
-  const observe: CalendarBrowserWriteVerifier = async (response, incoming) => {
+  const observe: BrowserWriteVerifier = async (response, incoming) => {
     const url = new URL(incoming.url());
     const index = pending.findIndex(
       ([path, , action]) =>

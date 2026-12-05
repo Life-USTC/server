@@ -62,7 +62,7 @@ requirements:
     - Retry enables the real action without changing state; the real server rejects the cookie-less write with 401 and retains the subscribed state.
     - One subsequent authenticated write removes only the intended subscription and updates the control.
     test:
-      file: tests/e2e/src/app/young-events/subscription-write-gate.test.ts
+      file: tests/e2e/pages/young-events/subscription-write-gate.test.ts
       name: young-event.subscription-write-gate
 - id: young-event.private-client-overlays
   category: privacy
@@ -75,7 +75,7 @@ requirements:
     - Anonymous browsing makes no private overlay request; signed-in overlays use no-store.
     - The real 401 response restores the subscribe button on the detail page and the sign-in conflict status on the calendar.
     test:
-      file: tests/e2e/src/app/young-events/interaction-contract.test.ts
+      file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.private-client-overlays
 - id: young-event.public-no-signin
   category: authorization
@@ -88,7 +88,7 @@ requirements:
     - Activity facts, the official signup link, and public navigation are available without sign-in.
     - Returning through the second-classroom sidebar reaches the public activity list.
     test:
-      file: tests/e2e/src/app/young-events/[youngId]/test.ts
+      file: tests/e2e/pages/young-events/[youngId]/test.ts
       name: young-event.public-no-signin
 - id: young-event.static-snapshot-sourced
   category: behavior
@@ -296,7 +296,7 @@ requirements:
     - REST catalog writes return 405, GraphQL exposes only personal Young mutations, and MCP exposes only public catalog reads.
     - The detail offers no activity-edit control and the persisted source name remains unchanged.
     test:
-      file: tests/e2e/src/app/young-events/interaction-contract.test.ts
+      file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.read-only
 - id: young-event.structured-participation
   category: behavior
@@ -326,7 +326,7 @@ requirements:
     - The poster region, title, official signup link, and subscribe control are visible.
     - Those participation facts are not repeated on the default page.
     test:
-      file: tests/e2e/src/app/young-events/detail-contract.test.ts
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.display-known-values
 - id: young-event.web-browse-context
   category: presentation
@@ -339,7 +339,7 @@ requirements:
     - The calendar page does not show the filter toolbar.
     - The sidebar activity-list link returns to the activity list.
     test:
-      file: tests/e2e/src/app/young-events/public-browse-contract.test.ts
+      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
       name: young-event.web-browse-context
 - id: young-event.web-organizer-order
   category: presentation
@@ -354,7 +354,7 @@ requirements:
     - Loading more appends the exact remaining sequence without changing the list URL or search; a direct page URL beyond the result set is empty.
     - Organizer links resolve to the exact local organizer identity.
     test:
-      file: tests/e2e/src/app/young-events/public-browse-contract.test.ts
+      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
       name: young-event.web-organizer-order
 - id: young-event.unambiguous-poster-resolver
   category: behavior
@@ -382,7 +382,7 @@ requirements:
     - The header does not shift when the poster loads.
     - Retry restores the image inside the same frame, preserving its source and aspect ratio.
     test:
-      file: tests/e2e/src/app/shared-policy/detail-module-recovery.test.ts
+      file: tests/e2e/pages/shared-policy/detail-module-recovery.test.ts
       name: detail.poster retains geometry while image loads en-us 390
 - id: young-event.web-detail-priority
   category: presentation
@@ -397,7 +397,7 @@ requirements:
     - The poster region shows the title, facts strip, official signup link, and secondary subscribe control.
     - There is no back button or expandable statistics toggle.
     test:
-      file: tests/e2e/src/app/young-events/interaction-contract.test.ts
+      file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.web-detail-priority
 - id: young-event.web-list-scan
   category: presentation
@@ -415,7 +415,7 @@ requirements:
       alongside them. Long metadata fits narrow rows without horizontal overflow.
     - Status labels stay short open/closed badges when upstream status is absent.
     test:
-      file: tests/e2e/src/app/young-events/public-browse-contract.test.ts
+      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
       name: young-event.fixed-browse-filter-options
 - id: young-event.web-calendar-empty
   category: presentation
@@ -429,7 +429,7 @@ requirements:
     - Empty grid cells do not repeat the empty-range sentence.
     - A page-level empty appears only when the range has no dated events; unknown dates remain in the summary.
     test:
-      file: tests/e2e/src/app/young-events/interaction-contract.test.ts
+      file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.web-calendar-empty
 - id: young-event.calendar-compact-facts
   category: consistency
@@ -470,7 +470,7 @@ requirements:
     - Each owner receives only their own calendar; registration view never uses registration windows for conflicts.
     - Public SQL and private ORM projections preserve the same explicit venue slots and reject contradictory slots.
     test:
-      file: tests/e2e/src/app/young-events/calendar-conflicts.test.ts
+      file: tests/e2e/pages/young-events/calendar-conflicts.test.ts
       name: young-event.known-calendar-conflicts desktop owner 0
 - id: young-event.public-conflict-projection
   category: consistency
@@ -528,7 +528,7 @@ requirements:
     - The cross-month item is in the multi-day group with both activity dates, full title and location readable without clipping.
     - Registration mode shows the registration endpoints rather than the activity dates; all original pagination and read-only state assertions remain.
     test:
-      file: tests/e2e/src/app/young-events/test.ts
+      file: tests/e2e/pages/young-events/test.ts
       name: calendar has all pages, day drilldown, and independent registration times at 1280px
 - id: young-event.web-crawler-query-space
   category: presentation
@@ -556,7 +556,7 @@ requirements:
     - Expansion includes earlier days but excludes adjacent-month padding.
     - Every view identifies its current control and displays the exact matching day, week interval or month title.
     test:
-      file: tests/e2e/src/app/young-events/interaction-contract.test.ts
+      file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.web-mobile-calendar
 - id: young-event.fixed-browse-filter-options
   category: presentation
@@ -576,7 +576,7 @@ requirements:
     - Unchanged drafts preserve unknown filters; selecting standard choices or clearing a field updates the shared draft and takes effect only when the page Apply action is used.
     - The calendar page does not offer the list column filters.
     test:
-      file: tests/e2e/src/app/young-events/public-browse-contract.test.ts
+      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
       name: young-event.fixed-browse-filter-options
 - id: young-event.overlay-shared-viewer-state
   category: privacy
@@ -589,7 +589,7 @@ requirements:
     - Each surface makes exactly one root shell-bootstrap request and receives the authenticated viewer identity.
     - Personal controls become ready without a second bootstrap request.
     test:
-      file: tests/e2e/src/app/young-events/interaction-contract.test.ts
+      file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.overlay-shared-viewer-state
 - id: young-event.unknown-date-results
   category: consistency
@@ -642,7 +642,7 @@ requirements:
     - Only true displays the online-meeting option.
     - False and missing do not claim in-person attendance.
     test:
-      file: tests/e2e/src/app/young-events/detail-contract.test.ts
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.online-option-uncertainty
 - id: young-event.occupancy-uncertainty
   category: presentation
@@ -653,7 +653,7 @@ requirements:
     then:
     - Neither page shows a registration count or a zero-capacity cell.
     test:
-      file: tests/e2e/src/app/young-events/detail-contract.test.ts
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.occupancy-uncertainty
 - id: young-event.partial-time-uncertainty
   category: presentation
@@ -664,7 +664,7 @@ requirements:
     then:
     - The detail page has no activity summary and does not show an invalid date.
     test:
-      file: tests/e2e/src/app/young-events/detail-contract.test.ts
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.partial-time-uncertainty
 - id: young-event.scope-uncertainty
   category: presentation
@@ -676,7 +676,7 @@ requirements:
     - The page does not show the unrecognized scope code or the opaque department id.
     - It does not invent an eligibility claim or an official-eligibility sentence.
     test:
-      file: tests/e2e/src/app/young-events/detail-contract.test.ts
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.scope-uncertainty
 - id: young-event.organizer-detail-copy
   category: presentation
@@ -689,7 +689,7 @@ requirements:
     then:
     - The detail page describes its own activities and history without a name-search instruction.
     test:
-      file: tests/e2e/src/app/shared-policy/empty-state-copy.test.ts
+      file: tests/e2e/pages/shared-policy/empty-state-copy.test.ts
       name: organizer detail copy describes its own activities zh-cn
 capabilities:
   young-event:
@@ -815,7 +815,6 @@ capabilities:
           - event.createdAtUpstream
           - event.auditedAt
           - event.updatedAtUpstream
-          - event.sourceMissing
           - event.signupDepartmentIds
           - event.signupScopeCode
         web-calendar:
@@ -825,7 +824,6 @@ capabilities:
           - event.endAt
           secondary:
           - event.location
-          - event.sourceMissing
           tertiary: []
         web-organizers:
           primary:

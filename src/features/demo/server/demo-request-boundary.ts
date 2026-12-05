@@ -162,7 +162,22 @@ export async function resolveDemoBoundary(
     // Exit only deletes the reserved cookie, even if it is invalid or mixed.
     if (url.pathname === DEMO_EXIT_PATH) return { identity: null };
   }
-  if (!isDemoEnabled()) return reject(404, "DEMO_UNAVAILABLE");
+  if (!isDemoEnabled()) {
+    if (
+      present &&
+      !control &&
+      request.method === "GET" &&
+      request.headers.get("accept")?.includes("text/html")
+    ) {
+      const response = new Response(null, {
+        status: 303,
+        headers: { Location: url.href },
+      });
+      setDemoPrivateHeaders(response.headers);
+      return { identity: null, response, clearCookie: true };
+    }
+    return { ...reject(404, "DEMO_UNAVAILABLE"), clearCookie: present };
+  }
   if (
     hasRequestAuthSignal(request.headers) ||
     request.headers.has("authorization")

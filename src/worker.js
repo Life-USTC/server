@@ -9,8 +9,8 @@ import {
   maintainOAuthGrantUsageRetention,
   maintainObservabilityRetention,
 } from "./features/admin/server/audit-retention";
+import { refreshPrometheusActivity } from "./features/admin/server/prometheus-metrics-data";
 import { cleanupExpiredAuthRecords } from "./features/auth/server/auth-record-cleanup";
-import { handleCalendarExportRebuildBatch } from "./features/calendar/server/calendar-export-rebuild";
 import {
   isCatalogListPath,
   normalizeCatalogListQuery,
@@ -86,6 +86,7 @@ const app = svelteKitWorker;
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
 const YOUNG_NOTIFICATION_CRON = "*/10 * * * *";
+const PROMETHEUS_ACTIVITY_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
@@ -552,7 +553,11 @@ export default {
                 return handleAuditLogWriteBatch(batch);
               }
               if (queue === "calendar") {
-                return handleCalendarExportRebuildBatch(batch);
+                return import(
+                  "./features/calendar/server/calendar-export-rebuild"
+                ).then(({ handleCalendarExportRebuildBatch }) =>
+                  handleCalendarExportRebuildBatch(batch),
+                );
               }
               if (
                 queue === "audit-dead-letter" ||
@@ -640,6 +645,17 @@ export default {
                 const report =
                   await runYoungNotificationCron(maintenancePrisma);
                 logScheduledTaskFinish(task, report, elapsedMs(startMs));
+                return;
+              }
+
+              if (controller.cron === PROMETHEUS_ACTIVITY_CRON) {
+                task = "prometheus-activity-refresh";
+                const { refreshed } = await refreshPrometheusActivity();
+                logScheduledTaskFinish(
+                  task,
+                  { refreshed: Number(refreshed) },
+                  elapsedMs(startMs),
+                );
                 return;
               }
 

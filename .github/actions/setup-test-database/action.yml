@@ -19,3 +19,12 @@ runs:
         DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bunx prisma migrate deploy
         psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction \
           --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
+    - name: Create empty template for isolated tests
+      shell: bash
+      run: |
+        psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+          --command='CREATE DATABASE life_ustc_test_template TEMPLATE template0'
+        pg_dump --dbname="$FUNCTION_OWNER_DATABASE_URL" --schema-only | \
+          psql "${FUNCTION_OWNER_DATABASE_URL%/*}/life_ustc_test_template" \
+            -X --quiet --set=ON_ERROR_STOP=1 --single-transaction
+        echo "TEST_DATABASE_TEMPLATE=life_ustc_test_template" >> "$GITHUB_ENV"

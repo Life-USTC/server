@@ -7,13 +7,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * List comments.
- * @params commentsQuerySchema
- * @response commentsListResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @anonymous
- * @oauthScope community.comment:read
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo
@@ -21,14 +14,5 @@ export const GET: RequestHandler = (event) =>
     : svelteRequestHandler(observedApiRoute(getCommentsRoute))(event);
 /**
  * Create one comment.
- * @body commentCreateRequestSchema
- * @response 201:idResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 403:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 503:openApiErrorSchema
- * @oauthScope community.comment:write
  */
 export const POST = svelteRequestHandler(observedApiRoute(postCommentRoute));

@@ -28,10 +28,15 @@ export async function expectFilterToolbarGeometry(
     await expect(button).toHaveCSS("border-top-width", inset);
     await expect(button).toHaveCSS("border-bottom-width", inset);
     // The background starts at the padding edge, inside the transparent hit area.
-    await expect(button).toHaveCSS(
-      "border-top-left-radius",
-      width < 768 ? "12px" : "10px",
-    );
+    await expect
+      .poll(() =>
+        button.evaluate(
+          (element) =>
+            Number.parseFloat(getComputedStyle(element).borderTopLeftRadius) >=
+            element.getBoundingClientRect().height / 2,
+        ),
+      )
+      .toBe(true);
     await button.scrollIntoViewIfNeeded();
     const receivesEdgeClick = await button.evaluate((element) => {
       const box = element.getBoundingClientRect();
@@ -49,17 +54,8 @@ export async function expectFilterToolbarGeometry(
 
 export async function expectTaskCreateButton(button: Locator, width: number) {
   await expect(button).toHaveAccessibleName(/.+/);
-  if (width >= 768) {
-    await expect(button).toHaveCSS("border-top-left-radius", "10px");
-    return;
-  }
-  await expect(button).toHaveCSS("width", "44px");
-  await expect(button).toHaveCSS("height", "44px");
-  await expect(button).toHaveCSS("padding-left", "0px");
-  await expect(button).toHaveCSS("padding-right", "0px");
-  await expect(button).toHaveCSS("border-top-width", "6px");
-  const radius = await button.evaluate((element) =>
-    parseFloat(getComputedStyle(element).borderTopLeftRadius),
-  );
-  expect(radius).toBeGreaterThanOrEqual(22);
+  await expect(button).toHaveCSS("height", width < 768 ? "44px" : "32px");
+  await expect(button).toHaveText(/\S+/);
+  const box = await button.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(width < 768 ? 44 : 32);
 }

@@ -15,7 +15,6 @@ import type { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 
 let {
   title,
-  description,
   demo,
   locale,
   endless,
@@ -31,7 +30,6 @@ let {
   children,
 }: {
   title: string;
-  description: string;
   demo?: DemoView | null;
   locale: string;
   endless: EndlessScrollState;
@@ -58,7 +56,7 @@ let {
   <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />
 {/snippet}
 
-<CollectionPage {title} {description} footer={endless.hasMore ? pagination : undefined}>
+<CollectionPage {title} footer={endless.hasMore ? pagination : undefined}>
   {#snippet toolbar()}
     <div class="grid w-full min-w-0 gap-3" data-slot="table-filter-toolbar">
       <form id={formId} action={clearHref} method="get" onsubmit={draft.submit} class="compact-toolbar flex min-w-0 flex-wrap items-center gap-2">

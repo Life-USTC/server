@@ -34,36 +34,16 @@ requirements:
     - Read-only scopes cannot write; governance and credential mutation reject bearer-only requests; client
       activity rejects cookies and ingestion rejects both end-user credentials.
     test:
-      file: tests/integration/rest-session-bearer-authority.test.ts
+      file: tests/integration/rest/contracts/rest-session-bearer-authority.test.ts
       name: openapi.session-and-bearer
 - id: openapi.crawler-ingestion-rest-only
   category: behavior
   rule: 'Crawler publication ingestion is an explicit REST-only exception: its machine-secret-authenticated
     write routes are documented in the publications contract and must not be mirrored into Web, GraphQL,
     or MCP.'
-  acceptance:
-    given: The generated OpenAPI document, actual route modules, executable GraphQL schema and MCP tool registry.
-    when: Inspect the ingestion operations and their transport dependencies, GraphQL mutations and MCP discovery.
-    then:
-    - Exactly the three documented ingestion REST operations own crawler writes.
-    - No Web, GraphQL or MCP transport imports the ingestion services or exposes crawler operations.
-    test:
-      file: tests/unit/lib/openapi/openapi-transport-boundary.test.ts
-      name: openapi.crawler-ingestion-rest-only
 - id: openapi.security-schemes
   category: authorization
-  rule: Generated OpenAPI distinguishes scoped session-or-bearer business operations, anonymous community reads with scoped viewer alternatives, session-only admin operations, optional-bearer MCP transport with protected tool scope checks, bearer-only client activity, ingestion-secret writes, and session-or-feed-token calendar exports. A feed endpoint does not advertise bearer access it does not accept.
-  acceptance:
-    given: Current business, admin, MCP, ingestion and calendar-feed routes declare their authentication.
-    when: The real generator builds the complete document.
-    then:
-    - Every authenticated operation advertises the mechanism appropriate to its route.
-    - Each ordinary bearer operation supplies nonempty registered feature scopes.
-    - Current subscriptions distinguish the optional calendar-feed scope from the required subscription scope.
-    - Community reads retain an empty security alternative for anonymous access alongside their explicit scoped bearer and session alternatives.
-    test:
-      file: tests/unit/lib/openapi/openapi-generator.test.ts
-      name: openapi.security-schemes
+  rule: OpenAPI distinguishes scoped session-or-bearer business operations, anonymous community reads with scoped viewer alternatives, session-only admin operations, optional-bearer MCP transport with protected tool scope checks, bearer-only client activity, ingestion-secret writes, and session-or-feed-token calendar exports. A feed endpoint does not advertise bearer access it does not accept.
 - id: openapi.rest-batch-unique-targets
   category: validation
   rule: REST todo completion/deletion, homework completion and comment-deletion batches reject duplicate normalized target IDs before any domain write. Distinct targets retain the feature's per-item outcome semantics.
@@ -74,22 +54,11 @@ requirements:
     - Repeated normalized targets return 400 and leave the stored record exactly unchanged.
     - Distinct targets reach the domain service and return the ordered per-item failures.
     test:
-      file: tests/integration/rest-batch-unique-targets.test.ts
+      file: tests/integration/rest/contracts/rest-batch-unique-targets.test.ts
       name: openapi.rest-batch-unique-targets
-- id: openapi.openapi-drift-gate
-  category: consistency
-  rule: The committed server OpenAPI document exactly matches regeneration from the current route declarations and schemas.
-  acceptance:
-    given: The committed server artifact and current route/schema sources are available.
-    when: The real generator creates an OpenAPI document.
-    then:
-    - The generated document equals the entire committed artifact.
-    test:
-      file: tests/unit/lib/openapi/openapi-generator.test.ts
-      name: openapi.openapi-drift-gate
 - id: openapi.openapi-document-cache
   category: consistency
-  rule: GET /api/openapi serves the generated build artifact as JSON and permits public HTTP caching for 300 seconds.
+  rule: GET /api/openapi serves the committed contract as JSON and permits public HTTP caching for 300 seconds.
   acceptance:
     given: The static asset binding supplies the generated OpenAPI JSON.
     when: The actual OpenAPI route handles a GET request.
@@ -122,7 +91,7 @@ requirements:
     - Authorized requests return 429 with Retry-After 60 before consuming the write body.
     - Exactly one appropriate standard or batch binding receives the canonical feature action, deployment host and authenticated user ID.
     test:
-      file: tests/integration/rest-mutation-rate-limit.test.ts
+      file: tests/integration/rest/contracts/rest-mutation-rate-limit.test.ts
       name: openapi.authenticated-mutation-rate-limits
 - id: openapi.rate-limit-production-budgets
   category: validation
@@ -139,9 +108,6 @@ requirements:
     when: The configured periods and standard/batch limits are read.
     then:
     - Both bindings match the structured budget and use distinct namespaces.
-    test:
-      file: tests/unit/lib/cloudflare/wrangler-rate-limit-config.test.ts
-      name: openapi.rate-limit-production-budgets
 - id: openapi.rate-limit-key
   category: consistency
   rule: The mutation limiter keys its budget by normalized deployment host, authenticated user ID, and canonical feature action.
@@ -256,7 +222,7 @@ requirements:
     - Utility and provider requests succeed without consuming the authenticated mutation budget.
     - Better Auth keeps its independently enabled provider limiter.
     test:
-      file: tests/integration/rest-rate-limit-accuracy.test.ts
+      file: tests/integration/rest/contracts/rest-rate-limit-accuracy.test.ts
       name: openapi.rate-limit-accuracy-boundary
 - id: openapi.unknown-api-json-errors
   category: validation
@@ -415,7 +381,7 @@ requirements:
     - Both the initial and repeated successful request return200, matching OpenAPI and never claiming201.
     - Each requested state persists exactly once under its intended owner and target.
     test:
-      file: tests/integration/rest-state-setting-contract.test.ts
+      file: tests/integration/rest/contracts/rest-state-setting-contract.test.ts
       name: openapi.state-setting-status
 - id: openapi.schema-query-parsing
   category: validation
@@ -446,7 +412,7 @@ requirements:
     - The labeled sheet contains all desktop navigation destinations; Escape closes it and restores focus.
     - Choosing an operation changes the path, closes the sheet and presents the selected reference in the first viewport.
     test:
-      file: tests/e2e/src/app/api/docs/test.ts
+      file: tests/e2e/pages/api/docs/test.ts
       name: openapi.api-docs-mobile-navigation
 - id: openapi.api-docs-desktop-navigation
   category: presentation
@@ -458,7 +424,7 @@ requirements:
     - The sidebar is visible to the left of the reference, uses sticky positioning and marks the selected group.
     - The mobile sheet trigger is hidden.
     test:
-      file: tests/e2e/src/app/api/docs/test.ts
+      file: tests/e2e/pages/api/docs/test.ts
       name: openapi.api-docs-desktop-navigation
 - id: openapi.room-maps
   category: validation

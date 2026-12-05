@@ -57,6 +57,7 @@ type McpTransportAnalyticsInput = {
 };
 
 export type WorkerRequestAnalyticsInput = {
+  sectionDetailPage?: boolean;
   cacheOutcome: string;
   durationMs: number;
   method: string;
@@ -430,6 +431,7 @@ const SCHEDULED_EVENTS = new Set(["error", "finish", "unknown"]);
 const SCHEDULED_TASKS = new Set([
   "auth-and-audit-retention",
   "auth-record-cleanup",
+  "prometheus-activity-refresh",
   "upload-pending-cleanup",
   "weather-refresh-ustc-gaoxin",
   "weather-refresh-ustc-main",
@@ -960,6 +962,7 @@ export function writeWorkerRequestAnalytics(
       safeHttpMethod(input.method),
       statusClass(input.status),
       cacheOutcome,
+      ...(input.sectionDetailPage ? ["section-detail"] : []),
     ],
     doubles: [finiteNumber(input.durationMs), input.status],
   });

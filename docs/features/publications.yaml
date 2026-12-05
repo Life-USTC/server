@@ -159,7 +159,7 @@ requirements:
     - Structured attribution and the attachment name and object URL are visible.
     - Missing Markdown never falls back to bodyText, and rendering raises no page errors.
     test:
-      file: tests/e2e/src/app/news/presentation.test.ts
+      file: tests/e2e/pages/news/presentation.test.ts
       name: publications.markdown-presentation
 - id: publications.attribution-label-filter
   category: presentation
@@ -203,7 +203,7 @@ requirements:
     - Organization multi-select and numeric publication-count comparisons remain draft until the one page-level Apply filters action; an empty numeric result retains the column controls for recovery.
     - The original group fragment targets the visible group, and clearing an unmatched search restores both groups without horizontal document overflow.
     test:
-      file: tests/e2e/src/app/news/sources/test.ts
+      file: tests/e2e/pages/news/sources/test.ts
       name: 全局表头搜索在手机与桌面保留分组锚点和空态恢复
 - id: publications.source-directory-last-published
   category: presentation
@@ -274,7 +274,9 @@ requirements:
   category: consistency
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
     authorized reads reuse the archive and provider ETag for conditional requests; origin failures are
-    not archived or cached.
+    not archived or cached. The authenticated ingestion scheduler can fill the same archive from verified
+    raster bytes or the existing bounded origin loader. Writes are conditional so overlapping producers
+    preserve a valid existing object.
   acceptance:
     given: A current public registered image with actual local workerd R2 and a controlled origin that
       first fails and then succeeds.
@@ -720,7 +722,7 @@ requirements:
     - Applied chips describe only the target URL and preserve complete readable labels; dirty fields are explicitly marked unapplied. Native chip removal changes only its own intent, preserving other dirty fields and explicit empty/multiselect choices. Modified/new-tab clicks do not alter the current draft.
     - Reset/history follow their target URL; incremental loading does not clear drafts.
     test:
-      file: tests/e2e/src/app/news/filter-draft.test.ts
+      file: tests/e2e/pages/news/filter-draft.test.ts
       name: news latest draft survives a pending native Apply 390
 - id: publications.public-empty-state
   category: presentation
@@ -881,6 +883,19 @@ capabilities:
         - The server resolves the key from the registered manifest, streams the body through the Worker
           R2 binding, and supplies the manifest SHA-256 to R2 for upload-time verification before linking
           it.
+      - path: /api/ingestion/publications/images
+        method: GET
+        notes:
+        - Lists current public image hashes and archive status using an exclusive hash cursor.
+      - path: /api/ingestion/publications/images/{hash}
+        method: PUT
+        notes:
+        - Accepts verified crawler bytes for a current public image with a valid raster type, bounded length
+          and matching body checksum. A valid existing object wins concurrent writes.
+      - path: /api/ingestion/publications/images/{hash}
+        method: POST
+        notes:
+        - Fills a missing archive from the registered, validated origin using the public image loader.
     presentation:
       kind: protocol
       items:

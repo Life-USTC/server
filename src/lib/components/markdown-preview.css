@@ -10,7 +10,7 @@
 }
 
 .markdown-preview p {
-  text-indent: 2em;
+  text-indent: var(--paragraph-indent, 2em);
 }
 
 .markdown-preview :where(li, th, td, figcaption) p,
@@ -103,9 +103,7 @@
 }
 
 .markdown-preview code {
-  font-family:
-    ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo,
-    monospace;
+  font-family: var(--font-mono);
 }
 
 .markdown-preview :not(pre) > code {

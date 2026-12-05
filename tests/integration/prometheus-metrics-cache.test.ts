@@ -38,15 +38,26 @@ it("reuses a fresh exact activity snapshot", {
   });
 });
 
-it("refreshes activity after 60 seconds while preserving its values", {
+it("refreshes stale activity on the maintenance connection between scrapes", {
   tags: ["@Admin/Service"],
-}, async ({ metrics: { run, db, read } }) => {
+}, async ({ metrics: { run, db, app, read, refresh } }) => {
   await run(async () => {
     const first = await read();
+    expect(await refresh()).toEqual({ refreshed: false });
     await expireCache(db, 61);
+    const [cached] = await db.$queryRaw<
+      Array<{ generatedAt: Date }>
+    >`SELECT "generatedAt" FROM public."PrometheusMetricsCache"`;
+    expect((await read()).activityGeneratedAt).toBe(
+      cached.generatedAt.toISOString(),
+    );
+    await expect(
+      app.$queryRaw`SELECT public.refresh_prometheus_activity_snapshot()`,
+    ).rejects.toThrow("permission denied");
+    expect(await refresh()).toEqual({ refreshed: true });
     const refreshed = await read();
     expect(Date.parse(refreshed.activityGeneratedAt)).toBeGreaterThan(
-      Date.parse(first.activityGeneratedAt),
+      cached.generatedAt.getTime(),
     );
     expect(refreshed.summary).toEqual(first.summary);
   });
@@ -54,7 +65,7 @@ it("refreshes activity after 60 seconds while preserving its values", {
 
 it("serves the bounded stale activity snapshot while another refresh owns the lock", {
   tags: ["@Admin/Service"],
-}, async ({ metrics: { run, db, read } }) => {
+}, async ({ metrics: { run, db, read, refresh } }) => {
   await run(async () => {
     await read();
     await expireCache(db, 61);
@@ -62,10 +73,12 @@ it("serves the bounded stale activity snapshot while another refresh owns the lo
       Array<{ generatedAt: Date }>
     >`SELECT "generatedAt" FROM public."PrometheusMetricsCache"`;
     await whileRefreshLocked(db, async () => {
+      expect(await refresh()).toEqual({ refreshed: false });
       expect((await read()).activityGeneratedAt).toBe(
         cached.generatedAt.toISOString(),
       );
     });
+    expect(await refresh()).toEqual({ refreshed: true });
     expect(Date.parse((await read()).activityGeneratedAt)).toBeGreaterThan(
       cached.generatedAt.getTime(),
     );

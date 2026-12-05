@@ -19,6 +19,7 @@ import GlobalSearchTrigger from "./GlobalSearchTrigger.svelte";
 interface Props {
   avatarFallback?: string;
   currentPathname?: string;
+  searchPage?: boolean;
   profileHref?: string;
   setUserMenuOpen?: (open: boolean) => void;
   userMenuOpen?: boolean;
@@ -48,6 +49,7 @@ interface Props {
 let {
   avatarFallback = "",
   currentPathname = "/",
+  searchPage = false,
   profileHref = "/",
   setUserMenuOpen = () => {},
   userMenuOpen = false,
@@ -127,7 +129,7 @@ onMount(() => {
     {/if}
 
 
-    {#if !focused}
+    {#if !focused && !searchPage}
       <div class="compact-toolbar hidden min-w-0 flex-1 justify-center md:flex">
         <GlobalSearchTrigger
           copy={copy.globalSearch}
@@ -140,7 +142,7 @@ onMount(() => {
     {/if}
 
     <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 min-[360px]:gap-2">
-      {#if !focused}
+      {#if !focused && !searchPage}
         <div class="md:hidden">
           <GlobalSearchTrigger
             copy={copy.globalSearch}

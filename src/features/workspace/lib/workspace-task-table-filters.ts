@@ -4,7 +4,7 @@ import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import { formatTime } from "@/shared/lib/clock-time-format";
 import { namePrimary } from "./localized-names";
-import { sortTodosByDeadline } from "./todo-list-state";
+import { sortTodosByDeadline } from "./todos/state";
 import type {
   ExamRow,
   WorkspaceHomeworkItem,

@@ -12,5 +12,5 @@ const readEpoch = $derived(homePublicReadEpoch($shellViewer, data.demo));
 const readable = $derived(!browser || Boolean(readEpoch));
 </script>
 
-{#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-news-fictional">{data.newsSampleNotice}</p>{/if}
+{#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p data-testid="demo-news-fictional">{data.newsSampleNotice}</p></DemoNotice>{/if}
 {#if readable}{#key `${readEpoch}:${data.demo ? data.locale : ""}`}<PublicationSourceDirectoryPage data={data} copy={data.copy} />{/key}{/if}

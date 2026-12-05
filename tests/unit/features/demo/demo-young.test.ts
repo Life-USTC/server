@@ -32,14 +32,14 @@ for (const locale of ["en-us", "zh-cn"] as const) {
       const expected =
         locale === "en-us"
           ? [
-              "Fictional algebra discussion",
+              "Linear algebra study group",
               "Fictional physics reading",
               "Fictional programming workshop",
               "Fictional study exchange",
               "Fictional science sketching",
             ]
           : [
-              "虚构代数讨论",
+              "线性代数习题讨论",
               "虚构物理共读",
               "虚构编程工作坊",
               "虚构学习交流",
@@ -61,13 +61,9 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           href: `/catalog/young-events/${id}`,
           crossDay: false,
         });
-        expect(event.meta).toBe(
-          locale === "en-us"
-            ? "Fictional demo sample · Not a public event"
-            : "虚构演示样例 · 非真实公开活动",
-        );
         const detail = required(getDemoYoungEvent(locale, id));
         expect(detail.name).toBe(event.title);
+        expect(event.meta).toBe(detail.location);
         expect(detail.startAt?.slice(0, 10)).toBe(event.dateLabel);
       });
     });
@@ -392,7 +388,7 @@ it("rejects foreign targets and preserves ordinary range validation and fresh pr
   record.name = "Private user text";
   record.upstreamOrganizerIds.push("private-upstream");
   expect(required(getDemoYoungEvent("en-us", "demo-young-1")).name).toBe(
-    "Fictional algebra discussion",
+    "Linear algebra study group",
   );
   expect(
     required(getDemoYoungEvent("en-us", "demo-young-1")).upstreamOrganizerIds,

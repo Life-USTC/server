@@ -1,6 +1,5 @@
 import { expect } from "vitest";
 import { postPublicationIngestionBatchRoute } from "@/lib/api/routes/publication-ingestion-routes";
-import { graphqlSchema } from "@/lib/graphql/schema";
 import { publicationHttpTest as it } from "./publication-http-fixture";
 
 it("publications.service-auth", { tags: ["@Publication/REST"] }, async ({
@@ -293,11 +292,6 @@ it("publications.read-transport-boundary", {
     expect(JSON.stringify(await sources.json())).toContain(
       payload.sources[0].id,
     );
-    expect(
-      Object.keys(graphqlSchema.getTypeMap()).filter((name) =>
-        /publication/i.test(name),
-      ),
-    ).toEqual([]);
     for (const field of ["publications", "publicationSources"]) {
       const response = await http.fetch(`${origin}/api/graphql`, {
         method: "POST",

@@ -1,18 +1,13 @@
 <script lang="ts">
 import { onDestroy } from "svelte";
-import CalendarAgenda from "#lib/components/calendar/CalendarAgenda.svelte";
-import CalendarGrid from "#lib/components/calendar/CalendarGrid.svelte";
-import EmptyState from "#lib/components/EmptyState.svelte";
+import MonthCalendar from "#lib/components/calendar/MonthCalendar.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import { weekStartFor } from "@/features/workspace/lib/calendar";
-import { buildWorkspaceCalendarGridWeeks } from "@/features/workspace/lib/calendar-grid";
 import {
-  buildWorkspaceAgendaDays,
-  type WorkspaceAgendaDay,
-} from "@/features/workspace/lib/workspace-agenda";
+  addMonths,
+  monthWeeks,
+} from "@/features/workspace/lib/calendar-date-keys";
 import { workspaceCalendarOwner } from "@/features/workspace/lib/workspace-calendar-owner";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
-import PersonalActivityCalendar from "@/features/young/components/PersonalActivityCalendar.svelte";
 import {
   fetchPersonalCalendar,
   type PersonalCalendarItem,
@@ -20,97 +15,37 @@ import {
 } from "@/features/young/lib/personal-calendar-client";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { formatCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
 import { browser } from "$app/env";
 import CalendarTabToolbar from "./CalendarTabToolbar.svelte";
-import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
-import type { FormatMessage } from "./workspace-component-types";
 
-export let copy: WorkspaceCalendarTabProps["copy"];
-export let commonCopy: WorkspaceCalendarTabProps["commonCopy"];
 export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
 export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
-export let calendarWeekdayLabels: WorkspaceCalendarTabProps["calendarWeekdayLabels"];
 export let signedData: WorkspaceCalendarTabProps["signedData"];
-
-export let workspaceTabHref: WorkspaceCalendarTabProps["workspaceTabHref"];
-export let formatMessage: FormatMessage;
-export let sessionHref: WorkspaceCalendarTabProps["sessionHref"];
-
-export let setCalendarView: WorkspaceCalendarTabProps["setCalendarView"];
 export let setCalendarDay: WorkspaceCalendarTabProps["setCalendarDay"];
-export let setCalendarMonth: WorkspaceCalendarTabProps["setCalendarMonth"];
-export let setCalendarWeek: WorkspaceCalendarTabProps["setCalendarWeek"];
-export let setCalendarSemester: WorkspaceCalendarTabProps["setCalendarSemester"];
-export let addDays: WorkspaceCalendarTabProps["addDays"];
-export let addMonths: WorkspaceCalendarTabProps["addMonths"];
-export let monthWeeks: WorkspaceCalendarTabProps["monthWeeks"];
-export let calendarEventsForDay: WorkspaceCalendarTabProps["calendarEventsForDay"];
-export let calendarTimelineItemsForDay: WorkspaceCalendarTabProps["calendarTimelineItemsForDay"];
-export let calendarWeekLabel: WorkspaceCalendarTabProps["calendarWeekLabel"];
-export let calendarEventParts: WorkspaceCalendarTabProps["calendarEventParts"];
-export let calendarHomeworkHref: WorkspaceCalendarTabProps["calendarHomeworkHref"];
-export let calendarSessionChipFields: WorkspaceCalendarTabProps["calendarSessionChipFields"];
-export let calendarExamChipFields: WorkspaceCalendarTabProps["calendarExamChipFields"];
-export let calendarHomeworkChipFields: WorkspaceCalendarTabProps["calendarHomeworkChipFields"];
-export let calendarTodoChipFields: WorkspaceCalendarTabProps["calendarTodoChipFields"];
-export let calendarSemesterIndex: WorkspaceCalendarTabProps["calendarSemesterIndex"];
-
+export let explicitSemester = false;
 export let calendarView: WorkspaceCalendarTabProps["calendarView"];
 export let calendarDay: WorkspaceCalendarTabProps["calendarDay"];
 export let calendarMonth: WorkspaceCalendarTabProps["calendarMonth"];
 export let calendarWeekStart: WorkspaceCalendarTabProps["calendarWeekStart"];
-export let calendarSemesterId: WorkspaceCalendarTabProps["calendarSemesterId"];
 export let calendarData: WorkspaceCalendarTabProps["calendarData"];
-
-let baseCalendarGridWeeks: ReturnType<typeof buildWorkspaceCalendarGridWeeks> =
-  [];
-let baseAgendaDays: WorkspaceAgendaDay[] = [];
-let agendaWeekStart = "";
-let agendaKeys: string[] = [];
-
-$: agendaWeekStart =
-  calendarWeekStart ||
-  (calendarData ? weekStartFor(calendarData.todayDate) : "");
-$: agendaKeys =
-  calendarView === "day"
-    ? [calendarDay]
-    : baseCalendarGridWeeks.flatMap((week) => week.days.map((day) => day.key));
-$: baseAgendaDays =
-  calendarData && agendaKeys.length > 0
-    ? buildWorkspaceAgendaDays({
-        calendar: calendarData,
-        eventsForDay: calendarEventsForDay,
-        locale: signedData.locale,
-        startKey: agendaKeys[0],
-        dayCount: agendaKeys.length,
-        timelineItemsForDay: calendarTimelineItemsForDay,
-      })
-    : [];
-$: baseCalendarGridWeeks =
-  calendarData && calendarView !== "day"
-    ? buildWorkspaceCalendarGridWeeks({
-        addDays,
-        calendar: calendarData,
-        calendarEventParts,
-        calendarEventsForDay,
-        calendarExamChipFields,
-        calendarHomeworkChipFields,
-        calendarHomeworkHref,
-        calendarSessionChipFields,
-        calendarTodoChipFields,
-        calendarWeekLabel,
-        workspaceTabHref,
-        examLabel: copy.CalendarEventCard.exam,
-        month: calendarMonth,
-        monthWeeks,
-        sectionWeekLabel: sectionCopy.weekLabel,
-        sessionHref,
-        view: calendarView,
-        weekStart: calendarWeekStart,
-      })
-    : [];
+export let calendarEventsForDay: WorkspaceCalendarTabProps["calendarEventsForDay"];
+export let calendarTimelineItemsForDay: WorkspaceCalendarTabProps["calendarTimelineItemsForDay"];
+$: today =
+  calendarData?.todayDate || toCampusDateKey(new Date()) || calendarDay;
+$: selected =
+  calendarView === "week"
+    ? calendarWeekStart
+    : calendarView === "month" && !calendarDay.startsWith(calendarMonth)
+      ? calendarMonth + "-01"
+      : calendarDay || today;
+$: month = selected.slice(0, 7);
+$: rangeKeys = monthWeeks(month)
+  .filter((week) => week.some((day) => day.startsWith(month)))
+  .flat();
+$: academic = hasWorkspaceSubscriptions(signedData);
 const shellViewer = getShellViewer();
 let youngItems: PersonalCalendarItem[] = [];
 let youngFailed = false;
@@ -124,14 +59,8 @@ $: visibleYoungItems = youngOwnerId === ownerId ? youngItems : [];
 $: activityCopy = getWorkspacePageCopy(
   signedData.locale === "en-us" ? "en-us" : "zh-cn",
 );
-$: rangeKeys = [
-  ...baseCalendarGridWeeks.flatMap((week) => week.days.map((day) => day.key)),
-  ...baseAgendaDays.map((day) => day.key),
-].sort();
 $: requestKey =
-  signedData.navStats.user.id === ownerId &&
-  hasWorkspaceSubscriptions(signedData) &&
-  rangeKeys.length
+  signedData.navStats.user.id === ownerId && rangeKeys.length
     ? `${calendarOwner.epoch}:${signedData.locale}:${rangeKeys[0]}:${rangeKeys[rangeKeys.length - 1]}`
     : "";
 $: if (browser && requestKey !== requestedRange) {
@@ -164,7 +93,7 @@ async function loadYoung(
       signedData.navStats.user.id === requestOwnerId &&
       calendarOwner.epoch === requestEpoch
     )
-      youngItems = items.filter((item) => item.type === "young_event");
+      youngItems = items;
   } catch {
     if (
       !controller.signal.aborted &&
@@ -182,18 +111,27 @@ async function loadYoung(
   }
 }
 onDestroy(() => youngController?.abort());
-$: calendarGridWeeks = baseCalendarGridWeeks.map((week) => ({
-  ...week,
-  days: week.days.map((day) => ({
-    ...day,
-    events: [...day.events, ...personalItemsForDay(visibleYoungItems, day.key)],
-  })),
-}));
-$: agendaDays = baseAgendaDays.map((day) => ({
-  ...day,
+
+$: termDays = new Set(academic ? calendarData?.semesterWeeks.flat() : []);
+$: activities = visibleYoungItems.filter((item) => item.type === "young_event");
+$: days = rangeKeys.map((key) => ({
+  key,
+  dateLabel: formatCampusDate(key, key, signedData.locale, {
+    month: "short",
+    day: "numeric",
+  }),
+  weekdayLabel: formatCampusDate(key, key, signedData.locale, {
+    weekday: "long",
+  }),
+  isToday: key === today,
   events: [
-    ...day.events,
-    ...personalItemsForDay(visibleYoungItems, day.key),
+    ...(termDays.has(key) && calendarData
+      ? calendarTimelineItemsForDay(calendarEventsForDay(calendarData, key))
+      : []),
+    ...personalItemsForDay(
+      termDays.has(key) ? activities : visibleYoungItems,
+      key,
+    ),
   ].sort((a, b) => a.sort - b.sort),
 }));
 </script>
@@ -201,79 +139,15 @@ $: agendaDays = baseAgendaDays.map((day) => ({
 <section class="grid gap-4">
   {#if signedData.navStats.user.id !== ownerId}
     <p role="status">{activityCopy.youngEvents.workspace.loading}</p>
-  {:else if !hasWorkspaceSubscriptions(signedData)}
-    {#if signedData.calendarLinkState || signedData.calendarSubscriptionUrl}
-      <PersonalCalendarLinkButton
-        buttonLabel={subscriptionsCopy.iCalLink}
-        failureMessage={subscriptionsCopy.optOutRetry}
-        {sectionCopy}
-        subscriptionCalendarUrl={signedData.calendarSubscriptionUrl ?? ""}
-        calendarLinkState={signedData.calendarLinkState}
-        className="w-fit"
-      />
-    {/if}
-    <PersonalActivityCalendar
-      copy={activityCopy}
-      locale={signedData.locale}
-      ownerId={ownerId}
-    />
   {:else}
-    {#if youngLoading}<p role="status">{activityCopy.youngEvents.workspace.loading}</p>{/if}
-    {#if youngFailed}<p role="alert">{activityCopy.youngEvents.workspace.failed}</p><Button variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>{/if}
-    <CalendarTabToolbar
+    <CalendarTabToolbar {workspaceCopy} {sectionCopy} {subscriptionsCopy} {signedData}
+      monthLabel={(explicitSemester && calendarData?.activeCalendarSemesterName ? calendarData.activeCalendarSemesterName + " · " : "") + formatCampusDate(month + "-01", month, signedData.locale, { year: "numeric", month: "long" })}
       activitiesManageLabel={activityCopy.youngEvents.workspace.manage}
-      addDays={addDays}
-      addMonths={addMonths}
-      calendarData={calendarData}
-      calendarDay={calendarDay}
-      calendarMonth={calendarMonth}
-      calendarSemesterIndex={calendarSemesterIndex}
-      calendarView={calendarView}
-      calendarWeekStart={calendarWeekStart}
-      agendaWeekStart={agendaWeekStart}
-      commonCopy={commonCopy}
-      workspaceCopy={workspaceCopy}
-      formatMessage={formatMessage}
-      sectionCopy={sectionCopy}
-      setCalendarDay={setCalendarDay}
-      setCalendarMonth={setCalendarMonth}
-      setCalendarSemester={setCalendarSemester}
-      setCalendarView={setCalendarView}
-      setCalendarWeek={setCalendarWeek}
-      signedData={signedData}
-      subscriptionsCopy={subscriptionsCopy}
-    />
-
-    {#if calendarData && calendarData.semesterWeeks.length > 0}
-      {#key `${calendarView}-${calendarDay}-${calendarMonth}-${calendarWeekStart}-${calendarSemesterId ?? ""}`}
-        <div class={calendarView === "day" ? "" : "xl:hidden"}>
-          <CalendarAgenda
-            days={agendaDays}
-            emptyLabel={workspaceCopy.calendarAgendaEmpty}
-            label={calendarView === "day" ? workspaceCopy.calendarDayAgendaLabel : workspaceCopy.calendarAgendaLabel}
-            todayLabel={workspaceCopy.todayAction}
-          />
-        </div>
-        {#if calendarView !== "day"}
-        <div class="hidden xl:block" data-testid="workspace-calendar-grid">
-          <CalendarGrid
-            weeks={calendarGridWeeks}
-            weekdays={calendarWeekdayLabels}
-            weekHeaderLabel={sectionCopy.weekLabel}
-            showWeekLabels={true}
-            variant={calendarView === "week" ? "week" : "month"}
-            minWidth="760px"
-            eventLimit={calendarView === "week" ? 8 : 4}
-            moreLabel={(count) =>
-              formatMessage(workspaceCopy.moreItems, {
-                count: String(count),
-              })}
-          />
-        </div>
-        {/if}
-      {/key}
-    {:else}
-      <EmptyState variant="start" title={subscriptionsCopy.calendarEmpty} />
-    {/if}
+      previous={() => setCalendarDay(addMonths(month, -1) + "-01")}
+      next={() => setCalendarDay(addMonths(month, 1) + "-01")}
+      reset={() => setCalendarDay(today)} />
+    {#if youngFailed}<p role="alert">{activityCopy.youngEvents.workspace.failed}</p><Button variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>{/if}
+    <MonthCalendar {days} {month} picked={selected} pick={setCalendarDay} locale={signedData.locale}
+      emptyLabel={youngLoading ? "" : workspaceCopy.calendarAgendaEmpty} todayLabel={workspaceCopy.todayAction} />
   {/if}
 </section>

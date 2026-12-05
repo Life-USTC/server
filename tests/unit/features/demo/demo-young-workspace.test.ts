@@ -195,7 +195,7 @@ describe("fixed Young workspace graph", () => {
     });
     const home = getDemoYoungHomeActivities("en-us");
     expect(home.map(({ title }) => title)).toEqual([
-      "Fictional algebra discussion",
+      "Linear algebra study group",
       "Fictional physics reading",
       "Fictional programming workshop",
       "Fictional study exchange",
@@ -271,7 +271,7 @@ describe("fixed Young workspace graph", () => {
     expect(digests[0]).toMatchObject({
       youngId: null,
       organizerId: "demo-young-organizer-7",
-      body: "1 个新活动 / new events: Fictional activity 28",
+      body: "1 个新活动 / new events: Physics problem session",
       createdAt: "2026-09-24T00:00:00+08:00",
     });
     const follow = getDemoYoungOrganizerSubscriptions("en-us", {

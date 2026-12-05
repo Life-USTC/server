@@ -520,6 +520,8 @@ async function readBodyMarkdown(revision: PublicPublicationRevision) {
 
   if (total !== object.size) return null;
 
+  if (chunks.length === 1) return new TextDecoder().decode(chunks[0]);
+
   const bytes = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -657,20 +659,32 @@ export async function listPublications(
   }
 
   const where = publicPublicationWhere(input.filters);
-  const [records, total] = await prisma.$transaction([
-    prisma.publication.findMany({
-      where,
-      select: PUBLICATION_LIST_SELECT,
-      orderBy: [
-        { publishedAt: { sort: "desc", nulls: "last" } },
-        { lastSeenAt: "desc" },
-        { id: "asc" },
-      ],
-      skip: pagination.skip,
-      take: pagination.pageSize,
-    }),
-    prisma.publication.count({ where }),
-  ]);
+  const { records, total } = await prisma.$transaction(
+    async (tx) => {
+      const records = await tx.publication.findMany({
+        where,
+        select: PUBLICATION_LIST_SELECT,
+        orderBy: [
+          { publishedAt: { sort: "desc", nulls: "last" } },
+          { lastSeenAt: "desc" },
+          { id: "asc" },
+        ],
+        skip: pagination.skip,
+        take: pagination.pageSize,
+      });
+
+      // A short page proves the exact total if the page exists or starts at
+      // offset zero. An empty later page only gives an upper bound.
+      const reachesEnd =
+        records.length < pagination.pageSize &&
+        (records.length > 0 || pagination.skip === 0);
+      const total = reachesEnd
+        ? pagination.skip + records.length
+        : await tx.publication.count({ where });
+      return { records, total };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 
   const data = records.flatMap((record) => {
     const mapped = mapPublication(record);

@@ -281,7 +281,7 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
   {#if showPageHeader}
     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <div class="grid gap-1">
-        <h2 class="font-semibold text-xl tracking-normal">{busCopy.workspaceTitle}</h2>
+        <h2 class="section-heading">{busCopy.workspaceTitle}</h2>
       </div>
     </div>
   {/if}

@@ -6,10 +6,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * List section homework audit history after an explicit request.
- * @params homeworkAuditQuerySchema
- * @response homeworkAuditListResponseSchema
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

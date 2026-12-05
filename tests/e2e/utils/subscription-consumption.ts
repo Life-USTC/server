@@ -5,7 +5,6 @@ import {
   type Page,
   type Request,
 } from "@playwright/test";
-import type { CalendarProtocolObservation } from "./calendar-protocol-lifecycle";
 import type { IsolatedWorker } from "./isolated-worker";
 import {
   issueAccessTokenForClient,
@@ -14,6 +13,7 @@ import {
 } from "./mcp-helpers";
 import { gotoAndWaitForReady } from "./page-ready";
 import type { PrivateCalendar } from "./private-calendar-fixture";
+import type { ProtocolObservation } from "./protocol-lifecycle";
 
 export type SubscriptionFixture = PrivateCalendar;
 export const subscriptionSnapshotAt = "2026-04-29T09:30:00+08:00";
@@ -103,7 +103,7 @@ export async function verifySectionSubscriptionWrite(
 }
 
 export function expectMcpToolCalls(
-  { sdkRequests }: CalendarProtocolObservation,
+  { sdkRequests }: ProtocolObservation,
   tools: string[],
 ) {
   expect(
@@ -200,7 +200,7 @@ export async function expectSubscribedWebProjection(
     await expectOwnerIsolation();
   }
   if (domain === "Calendar") {
-    await gotoAndWaitForReady(page, fixture.academicUrl());
+    await gotoAndWaitForReady(page, fixture.academicUrl("day"));
     const calendar = page
       .locator(
         `#main-content a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
@@ -214,8 +214,10 @@ export async function expectSubscribedWebProjection(
         .filter({ visible: true })
         .first(),
     ).toBeVisible();
+    await page.locator(`button[data-date="${fixture.activityDate}"]`).click();
     await expect(
       page
+        .locator("[data-agenda-view]")
         .getByText(fixture.young.name, { exact: true })
         .filter({ visible: true })
         .first(),
@@ -224,13 +226,16 @@ export async function expectSubscribedWebProjection(
   }
   if (domain === "Overview") {
     await gotoAndWaitForReady(page, subscriptionOverviewUrl);
-    const focus = page.getByTestId("workspace-overview-focus");
-    await expect(focus.getByRole("link")).toHaveAttribute(
+    const focus = page.locator(
+      `[data-agenda-view] a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
+    );
+    await expect(focus).toHaveAttribute(
       "href",
       `/catalog/sections/${fixture.section.jwId}/schedule`,
     );
     await expect(focus).toContainText(String(fixture.course.nameEn));
-    await expect(focus).toContainText("09:00-10:00");
+    await expect(focus).toContainText("09:00");
+    await expect(focus).toContainText("10:00");
     await expectOwnerIsolation();
   }
 }
@@ -239,17 +244,17 @@ export async function expectIndependentCalendarItems(
   page: Page,
   fixture: SubscriptionFixture,
 ) {
-  await gotoAndWaitForReady(page, "/workspace/calendar");
-  // Without course subscriptions the personal calendar owns its own date control.
-  await page.locator("#personal-activity-date").fill(fixture.date);
+  await gotoAndWaitForReady(page, fixture.academicUrl("day"));
   await expect(
     page
       .getByText(fixture.todo.title, { exact: true })
       .filter({ visible: true })
       .first(),
   ).toBeVisible();
+  await page.locator(`button[data-date="${fixture.activityDate}"]`).click();
   await expect(
     page
+      .locator("[data-agenda-view]")
       .getByText(fixture.young.name, { exact: true })
       .filter({ visible: true })
       .first(),

@@ -43,10 +43,10 @@ function sortDirection(key: string) {
     {@const sectionHref = `/catalog/sections/${section.jwId}`}
     <MobileListCard href={sectionHref}>
       <Item.Content>
-        <Item.Title class="block w-full line-clamp-none break-words text-base">{primaryName(section.course) || section.code}</Item.Title>
+        <Item.Title class="block w-full line-clamp-none break-words">{primaryName(section.course) || section.code}</Item.Title>
         <Item.Description class="line-clamp-none">{catalogLocalizedNames(section.teachers, locale)}</Item.Description>
-        <span class="text-xs text-muted-foreground">{section.semester?.nameCn ? formatSemesterName(locale, section.semester.nameCn) : sectionLabels.noSemester}</span>
-        <span class="font-mono text-xs text-muted-foreground" data-slot="catalog-code">{section.code}</span>
+        <span class="record-meta">{section.semester?.nameCn ? formatSemesterName(locale, section.semester.nameCn) : sectionLabels.noSemester}</span>
+        <span class="font-mono record-meta" data-slot="catalog-code">{section.code}</span>
       </Item.Content>
       <Item.Footer class="flex-wrap justify-start">
         <span>{sectionLabels.credits}: {section.credits ?? "-"}</span>

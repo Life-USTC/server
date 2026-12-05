@@ -41,7 +41,7 @@ requirements:
     - Both governance queues remain on the same moderation page and expose their respective management
       controls.
     test:
-      file: tests/e2e/src/app/admin/moderation/test.ts
+      file: tests/e2e/pages/admin/moderation/test.ts
       name: admin.moderation-centralized
 - id: admin.high-risk-feedback
   category: presentation
@@ -56,7 +56,7 @@ requirements:
     - Deletion confirmation names the target, cancellation leaves the homework row unchanged, and confirmation
       marks the already-open row deleted and withdraws its delete control.
     test:
-      file: tests/e2e/src/app/admin/moderation/test.ts
+      file: tests/e2e/pages/admin/moderation/test.ts
       name: admin.high-risk-feedback
 - id: admin.admin-self-protection
   category: authorization
@@ -177,7 +177,7 @@ requirements:
     - The entry redirects to users; responsibility-specific users, moderation, OAuth, and bus pages each
       have one heading and exactly one current primary-navigation link.
     test:
-      file: tests/e2e/src/app/admin/test.ts
+      file: tests/e2e/pages/admin/test.ts
       name: admin.primary-admin-navigation
 - id: admin.feature-experience-telemetry
   category: behavior
@@ -250,7 +250,7 @@ requirements:
     - The page heading appears above the records with larger text; applicable search controls appear
       in the desktop table header or the mobile collection header.
     test:
-      file: tests/e2e/src/app/admin/test.ts
+      file: tests/e2e/pages/admin/test.ts
       name: admin.responsive-workspace
 - id: admin.platform-runtime-logs
   category: privacy
@@ -307,17 +307,17 @@ requirements:
       name: ignores retained observations that predate the counter epoch
 - id: admin.prometheus-gauge-cache
   category: behavior
-  rule: Expensive Prometheus activity/current-state gauges are cached sixty seconds and may remain at
-    most 120 seconds old during refresh contention. Empty or older caches fail promptly with a 503 scrape
-    rather than blocking or presenting zero activity. Collection recovers when refresh is available.
+  rule: Scheduled maintenance refreshes exact Prometheus activity and current-state gauges every
+    minute. Scrapes reuse a snapshot up to 120 seconds old. An empty or older cache can refresh
+    on demand and returns 503 promptly if another refresh holds the lock.
   acceptance:
     given: Each case owns a separate database with the production metric schema and permissions.
-    when: Independently prepared cases read fresh and 61-second-old snapshots, or scrape empty and
-      121-second-old caches while a separate transaction holds the advisory refresh lock; contention
-      cases also release the lock and verify recovery.
+    when: Read a fresh or 61-second-old snapshot, run scheduled refresh, or scrape an empty or
+      121-second-old cache while a separate transaction holds the advisory refresh lock.
     then:
-    - Fresh gauges are reused; expired gauges refresh normally or serve bounded stale data during contention.
-    - Unusable caches return 503 with no metric values and recover after lock release.
+    - Scrapes reuse usable snapshots and scheduled maintenance refreshes stale values.
+    - Contending refreshes skip work. Unusable caches return 503 with no metric values and recover
+      when a refresh can acquire the lock.
     test:
       file: tests/integration/prometheus-metrics-cache.test.ts
       name: returns native scrape 503 for empty activity while refresh is locked and recovers after release

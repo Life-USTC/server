@@ -11,7 +11,7 @@ import {
 import type {
   CalendarData,
   WorkspaceCalendarData,
-} from "./workspace-controller-helpers";
+} from "./workspace-controller-types";
 import type { workspaceTabHref } from "./workspace-nav";
 
 type WorkspaceTabHref = typeof workspaceTabHref;

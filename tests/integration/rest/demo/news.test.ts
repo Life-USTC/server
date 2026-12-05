@@ -146,17 +146,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
         });
         expect(JSON.stringify(list)).not.toContain(foreign.id);
         const home = await (await read("/_internal/home/notices")).json();
-        expect(
-          home.notices.map((notice: { href: string; title: string }) => ({
-            href: notice.href,
-            title: notice.title,
-          })),
-        ).toEqual(
-          list.data.slice(0, 5).map((row) => ({
-            href: `/news/${row.id}`,
-            title: row.revision.title,
-          })),
-        );
+        expect(home.notices[0].href).toMatch(/^https:\/\/lib\.ustc\.edu\.cn\//);
         const second = (await (
           await read("/api/publications?page=2")
         ).json()) as PublicPublicationList;

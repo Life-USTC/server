@@ -15,7 +15,7 @@ requirements:
     - The todo, historical homework, and subscribed activity remain reachable in their real workspace pages and the activity API retains the subscription.
     - An undated todo does not create an empty urgency or upcoming band; its full inventory stays reachable through workspace navigation.
     test:
-      file: tests/e2e/src/app/account-policy/semester-context.test.ts
+      file: tests/e2e/pages/account-policy/semester-context.test.ts
       name: cases.semester.no-current-semester-1
 - id: cases.semester.no-current-semester-2
   category: behavior
@@ -30,7 +30,7 @@ requirements:
     - Code matching starts with no selected semester and stays disabled until an available semester is selected.
     - Selecting the historical semester matches the actual section with its original code and semester label.
     test:
-      file: tests/e2e/src/app/account-policy/semester-context.test.ts
+      file: tests/e2e/pages/account-policy/semester-context.test.ts
       name: cases.semester.no-current-semester-2
 - id: cases.semester.only-non-current-semester-subscriptions-1
   category: behavior
@@ -44,7 +44,7 @@ requirements:
     - The overview reports no current-term subscriptions and explains the historical-only selection without claiming that current-semester data is unavailable.
     - Historical homework retains its Fall 2025 label and the sole subscribed section remains in the Fall 2025 group.
     test:
-      file: tests/e2e/src/app/account-policy/semester-context.test.ts
+      file: tests/e2e/pages/account-policy/semester-context.test.ts
       name: cases.semester.only-non-current-semester-subscriptions-1
 - id: cases.semester.only-non-current-semester-subscriptions-3
   category: behavior
@@ -62,7 +62,7 @@ requirements:
     - The homework link reaches the historical item, and the schedule link selects the previous semester and
       displays the subscribed course.
     test:
-      file: tests/e2e/src/app/test.ts
+      file: tests/e2e/pages/test.ts
       name: cases.semester.only-non-current-semester-subscriptions-3
 - id: cases.semester.cross-semester-browsing-3
   category: behavior
@@ -75,7 +75,7 @@ requirements:
     - Every homework row or card displays its actual section semester.
     - The missing-semester homework displays Unknown or 未知 without borrowing another section's term.
     test:
-      file: tests/e2e/src/app/account-policy/task-semester-labels.test.ts
+      file: tests/e2e/pages/account-policy/task-semester-labels.test.ts
       name: cases.semester.cross-semester-browsing-3
 - id: cases.semester.cross-semester-browsing-4
   category: behavior
@@ -88,7 +88,7 @@ requirements:
     - Every exam row or card displays its actual section semester.
     - The missing-semester exam displays Unknown or 未知 without borrowing another section's term.
     test:
-      file: tests/e2e/src/app/account-policy/task-semester-labels.test.ts
+      file: tests/e2e/pages/account-policy/task-semester-labels.test.ts
       name: cases.semester.cross-semester-browsing-4
 refs:
 - feature: overview

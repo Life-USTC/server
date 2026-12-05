@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import "./shell-icon-mocks";
+import { describe, expect, test } from "vitest";
 import { isShellLinkActive } from "@/lib/components/shell/navigation";
 import {
   buildNavigationScopes,
@@ -48,7 +49,6 @@ describe("four primary navigation and adjacent owned directories", () => {
     "/workspace/calendar",
     "/campus",
     "/catalog/sections",
-    "/catalog/young-events/calendar",
   ])("retains both visible root levels on %s", (pathname) => {
     const { current } = buildNavigationScopes(buildLayoutCopy("en-us"), user, {
       ...context,
@@ -266,6 +266,56 @@ describe("four primary navigation and adjacent owned directories", () => {
       );
     },
   );
+  test("activity and news directories contain only child routes", () => {
+    const base = "/catalog/young-events";
+    function activity(pathname: string, pageData: Record<string, unknown>) {
+      const { current, scopes } = buildNavigationScopes(
+        buildLayoutCopy("zh-cn"),
+        null,
+        { ...context, pathname, pageData },
+      );
+      expect(current).toBe("activities");
+      return scopes.activities.groups[0].links[0];
+    }
+    const event = {
+      youngId: "123",
+      name: "活动",
+      organizerId: "a b",
+      organizer: "社团",
+    };
+    const tree = activity(`${base}/123`, { event });
+    expect(tree.href).toBe(base);
+    expect(tree.items?.map((link) => link.href)).toEqual([
+      `${base}/123`,
+      `${base}/calendar`,
+      `${base}/organizers`,
+    ]);
+    expect(tree.items?.at(-1)?.items).toBeUndefined();
+    const organizers = activity(`${base}/organizers/a%20b`, {
+      organizer: { id: "a b", name: "社团" },
+    });
+    expect(organizers.items?.at(-1)?.items?.map((link) => link.href)).toEqual([
+      `${base}/organizers/a%20b`,
+    ]);
+    const news = buildNavigationScopes(buildLayoutCopy("zh-cn"), null, {
+      ...context,
+      pathname: "/news/p1",
+      search: "?from=%2Fnews%3Fpage%3D2",
+      pageData: {
+        publication: {
+          id: "p1",
+          revision: { title: "报道" },
+          source: { id: "a b", name: "新闻来源" },
+        },
+      },
+    }).scopes.news;
+    expect(news.backHref).toBe("/news?page=2");
+    expect(news.groups[0].links[0].href).toBe("/news");
+    expect(news.groups[0].links[0].items?.map((link) => link.href)).toEqual([
+      "/news/p1",
+      "/news/sources",
+    ]);
+  });
   test("root activities omit deeper record names while the actual directory retains them", () => {
     const copy = buildLayoutCopy("en-us");
     const { scopes } = buildNavigationScopes(copy, user, {
@@ -288,24 +338,14 @@ describe("four primary navigation and adjacent owned directories", () => {
     ]);
     expect(
       scopes.activities.groups[0].links[0].items?.map((link) => link.href),
-    ).toEqual(["/catalog/young-events/123"]);
+    ).toEqual([
+      "/catalog/young-events/123",
+      "/catalog/young-events/calendar",
+      "/catalog/young-events/organizers",
+    ]);
     expect(displayNavigationScope(scopes, "activities")).toBe("activities");
   });
   test.each([
-    {
-      name: "activity",
-      pathname: "/catalog/young-events/123",
-      pageData: { event: { youngId: "123", name: "Current activity" } },
-      scopeId: "activities",
-      collection: "/catalog/young-events",
-    },
-    {
-      name: "organizer",
-      pathname: "/catalog/young-events/organizers/abc",
-      pageData: { organizer: { id: "abc", name: "Current organizer" } },
-      scopeId: "activities",
-      collection: "/catalog/young-events/organizers",
-    },
     {
       name: "course",
       pathname: "/catalog/courses/12",
@@ -528,38 +568,3 @@ describe("four primary navigation and adjacent owned directories", () => {
     },
   );
 });
-
-vi.mock("@lucide/svelte/icons/app-window", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bell", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/book-open", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bookmark-check", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bot", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bus-front", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/cable", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/calendar-days", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/circle-user", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/clipboard-check", () => ({
-  default: () => null,
-}));
-vi.mock("@lucide/svelte/icons/cloud-sun", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/files", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/gavel", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/graduation-cap", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/landmark", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/library-big", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/link", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/list-todo", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/map", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/map-pinned", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/party-popper", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/route", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/scroll-text", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/settings", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/shield-check", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/smartphone", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/sparkles", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/sunrise", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/terminal", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/user-cog", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/users", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/wrench", () => ({ default: () => null }));

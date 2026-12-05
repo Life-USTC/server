@@ -2,7 +2,7 @@
 import CloudAlertIcon from "@lucide/svelte/icons/cloud-alert";
 import MenuIcon from "@lucide/svelte/icons/menu";
 import type { ApiReferenceConfiguration } from "@scalar/api-reference";
-import { onMount, tick } from "svelte";
+import { onMount, tick, untrack } from "svelte";
 import { get } from "svelte/store";
 import { OPENAPI_SPEC_API_PATH } from "#lib/openapi/spec.js";
 import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
@@ -28,7 +28,7 @@ type ReferenceConfig = Partial<ApiReferenceConfiguration> & {
   agent?: { disabled: boolean };
 };
 
-export let data: PageData;
+let { data }: { data: PageData } = $props();
 
 const specPath = OPENAPI_SPEC_API_PATH;
 const shellViewer = getShellViewer();
@@ -89,19 +89,21 @@ function syncReadOwner() {
 }
 
 let currentPath = "";
-let apiDocument: OpenApiDocument | undefined;
-let selectedDocs: ApiDocsSelection | undefined;
-let mounted = false;
+let apiDocument = $state.raw<OpenApiDocument | undefined>();
+let selectedDocs = $state.raw<ApiDocsSelection | undefined>();
+let mounted = $state(false);
 let reference: { destroy: () => void } | undefined;
 let sidebarScrollY: number | undefined;
-let mobileNavigationOpen = false;
-let loadError = false;
-let loading = true;
-$: if (mounted) {
-  $shellViewer;
-  data;
-  syncReadOwner();
-}
+let mobileNavigationOpen = $state(false);
+let loadError = $state(false);
+let loading = $state(true);
+$effect(() => {
+  if (mounted) {
+    $shellViewer;
+    data;
+    untrack(syncReadOwner);
+  }
+});
 
 const referenceConfig = (
   content: OpenApiDocument,
@@ -271,16 +273,15 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
 
 {#snippet apiNavigation(closeMobileNavigation = false)}
   {#if selectedDocs}
-    {#each selectedDocs.groups as group}
+    {#each selectedDocs.groups as group (group.name)}
       <section class="api-docs-nav-group">
         <h2>{group.name}</h2>
         <ul>
-          {#each group.tags as tag}
+          {#each group.tags as tag (tag.href)}
             <li>
               <a
                 aria-current={selectedDocs.activeHref === tag.href ? "page" : undefined}
-                class:active={selectedDocs.activeHref === tag.href}
-                class="api-docs-nav-tag"
+                class={["api-docs-nav-tag", { active: selectedDocs.activeHref === tag.href }]}
                 data-sveltekit-reset="false"
                 href={tag.href}
                 onclick={(event) => handleNavigationClick(event, closeMobileNavigation)}
@@ -288,12 +289,11 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
                 {tag.displayName}
               </a>
               <ul class="api-docs-nav-operations">
-                {#each tag.operations as operation}
+                {#each tag.operations as operation (operation.href)}
                   <li>
                     <a
                       aria-current={selectedDocs.activeHref === operation.href ? "page" : undefined}
-                      class:active={selectedDocs.activeHref === operation.href}
-                      class="api-docs-nav-operation"
+                      class={["api-docs-nav-operation", { active: selectedDocs.activeHref === operation.href }]}
                       data-sveltekit-reset="false"
                       href={operation.href}
                       onclick={(event) => handleNavigationClick(event, closeMobileNavigation)}
@@ -325,7 +325,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
   {#if data.pageDemo}<DemoNotice demo={data.pageDemo} locale={data.pageLocale} />{/if}
 
   {#if loadError}
-    <Empty.Root class="border border-border border-solid bg-card" data-testid="api-docs-load-error">
+    <Empty.Root role="main" aria-label={data.copy.apiDocs.title} class="border border-border border-solid bg-card" data-testid="api-docs-load-error">
       <Empty.Header>
         <Empty.Media class="bg-destructive/10 text-destructive" variant="icon">
           <CloudAlertIcon aria-hidden="true" />
@@ -386,7 +386,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
 
       <div id="api-reference" class="api-reference min-h-[42rem] overflow-hidden rounded-xl border border-border bg-background">
         {#if loading}
-          <div class="p-6">
+          <div class="p-6" role="main" aria-label={data.copy.apiDocs.title}>
             <p class="text-muted-foreground text-sm">{data.copy.common.loading}</p>
           </div>
         {/if}

@@ -4,17 +4,27 @@ description: Install Bun dependencies for this repository checkout.
 runs:
   using: composite
   steps:
+    - name: Install Node
+      id: node
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: "24"
     - name: Install Bun
       uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
       with:
         bun-version-file: .bun-version
-    - name: Cache dependency downloads
+    - name: Cache installed dependencies
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: |
-          ~/.bun/install/cache
+          node_modules
           ~/.cache/prisma
-        key: bun-prisma-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock', '.bun-version') }}
+        key: bun-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('bun.lock', '.bun-version', 'patches/**') }}
     - name: Install dependencies
+      env:
+        BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache
       shell: bash
-      run: bun install --frozen-lockfile --network-concurrency="${BUN_CONFIG_MAX_HTTP_REQUESTS:-16}"
+      run: bun install --frozen-lockfile --network-concurrency=16
+    - name: Prepare Worker runtime
+      shell: bash
+      run: npm rebuild workerd --foreground-scripts

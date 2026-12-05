@@ -64,7 +64,6 @@ function eventsHref(id: string) {
 {/snippet}
 
 <CollectionPage
-  description={youngCopy.organizersDescription}
   footer={endless.hasMore ? paginationFooter : undefined}
   title={youngCopy.organizersTitle}
 >
@@ -80,7 +79,7 @@ function eventsHref(id: string) {
           <SearchField id="young-organizer-search" label={copy.common.search} placeholder={youngCopy.organizerSearchPlaceholder} bind:value={() => draft.search ?? "", (value) => patchDraft({ search: value })} />
         </div>
         <Button type="submit">{copy.common.applyFilters}</Button>
-        <Button variant="ghost" onclick={() => { draft = {}; }}>{copy.common.clear}</Button>
+        <Button variant="outline" href="/catalog/young-events/organizers">{copy.common.clear}</Button>
       </form>
       </div>
       {#if fields.some((field) => tableFilters[field.name])}
@@ -94,8 +93,8 @@ function eventsHref(id: string) {
         {#snippet mobile()}
           <div class="mb-3 flex flex-wrap gap-3" data-slot="collection-header">{#each fields as field}{@render columnFilter(field, "mobile")}{/each}</div>
           {#if data.length > 0}
-          <Item.Group class="gap-0" role="list">
-            {#each data as organizer, index (organizer.id)}
+          <Item.Group rows role="list">
+            {#each data as organizer (organizer.id)}
               <div role="listitem">
                 <MobileListCard href={organizerHref(organizer.id)}>
                   <Item.Content>
@@ -110,9 +109,6 @@ function eventsHref(id: string) {
                       <span class="text-xs underline underline-offset-4">{youngCopy.organizerEvents}</span>
                     </Item.Actions>
                 </MobileListCard>
-                {#if index < data.length - 1}
-                  <Item.Separator />
-                {/if}
               </div>
             {/each}
           </Item.Group>

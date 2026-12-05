@@ -351,10 +351,7 @@ export function getDemoNewsHomeNotices(
       key: `demo-notice-${index + 1}`,
       href: `/news/${row.id}`,
       title: row.revision.title,
-      meta:
-        locale === "en-us"
-          ? "Fictional demo sample · Not a school announcement"
-          : "虚构演示样例 · 非学校通知",
+      meta: row.source.name,
       dateLabel: shanghaiDayjs(row.revision.publishedAt).format("YYYY-MM-DD"),
     }));
 }

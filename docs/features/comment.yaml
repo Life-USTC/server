@@ -37,7 +37,7 @@ requirements:
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
     - Public reads remain available and every response is private, no-store.
     test:
-      file: tests/integration/community-scoped-read-contract.test.ts
+      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
       name: comment.scoped-rest-viewer
 - id: comment.public-permission-recovery
   category: authorization
@@ -50,7 +50,7 @@ requirements:
     - Reading and retrying send zero writes. The server rejects the cookie-less write with 401 while the draft and stored comments remain unchanged.
     - A valid submission creates exactly one comment and renders its committed body.
     test:
-      file: tests/e2e/src/app/shared-policy/comment-permission-recovery.test.ts
+      file: tests/e2e/pages/shared-policy/comment-permission-recovery.test.ts
       name: comment.public-permission-recovery
 - id: comment.single-delete-replay
   category: consistency
@@ -145,7 +145,7 @@ requirements:
     - Every font URL is same-origin rather than a data URI.
     - All declared KaTeX faces load without font CSP errors, including Size3.
     test:
-      file: tests/e2e/src/app/guides/markdown-support/test.ts
+      file: tests/e2e/pages/guides/markdown-support/test.ts
       name: comment.markdown-font-csp
 - id: comment.visibility-modes
   category: authorization
@@ -248,7 +248,7 @@ requirements:
     then:
     - The visible comment uses the supplied renderedBody marker rather than rerendering the source Markdown.
     test:
-      file: tests/e2e/src/app/community/presentation-contracts.test.ts
+      file: tests/e2e/pages/community/presentation-contracts.test.ts
       name: comment.web-markdown-hydration
 - id: comment.mcp-markdown-projection
   category: presentation
@@ -718,7 +718,7 @@ requirements:
     - Only anonymous viewers receive sign-in guidance; eligible signed-in viewers are invited to comment, and restricted viewers keep their reason.
     - Read-only guidance is visible without hovering or focusing a disabled button and is not repeated in the empty description.
     test:
-      file: tests/e2e/src/app/shared-policy/empty-state-copy.test.ts
+      file: tests/e2e/pages/shared-policy/empty-state-copy.test.ts
       name: empty copy respects signed-in comments and exam scope zh-cn
 capabilities:
   object-comment-section:

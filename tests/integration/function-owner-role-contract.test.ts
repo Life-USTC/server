@@ -162,6 +162,12 @@ const expectedFunctions = [
   },
   {
     securityDefiner: true,
+    settings: ['search_path=""', "row_security=on"],
+    signature: "public.refresh_prometheus_activity_snapshot()",
+    volatility: "VOLATILE",
+  },
+  {
+    securityDefiner: true,
     settings: ['search_path=""'],
     signature:
       "public.release_upload_pending_storage_cleanup(p_id text, p_attempt_id text, p_now timestamp without time zone, p_retry_lease_seconds integer)",
@@ -467,8 +473,7 @@ describe.skipIf(process.env.FUNCTION_OWNER_ROLE_TEST_ENABLED !== "true")(
           })),
         );
 
-        // Function ownership is asserted above. PostgreSQL owner privileges are
-        // inherent and deliberately absent from the role's explicit ACL here.
+        // The snapshot reader calls the refresh function under this role.
         const functionAclEntries = await adminPrisma.$queryRaw<
           Array<{ isGrantable: boolean; signature: string }>
         >`
@@ -492,7 +497,12 @@ describe.skipIf(process.env.FUNCTION_OWNER_ROLE_TEST_ENABLED !== "true")(
         )
         ORDER BY signature
       `;
-        expect(functionAclEntries).toEqual([]);
+        expect(functionAclEntries).toEqual([
+          {
+            isGrantable: false,
+            signature: "public.refresh_prometheus_activity_snapshot():EXECUTE",
+          },
+        ]);
       });
     });
 

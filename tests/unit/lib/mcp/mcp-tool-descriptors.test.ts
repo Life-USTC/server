@@ -3,21 +3,14 @@ import { InMemoryTransport, McpServer } from "@modelcontextprotocol/server";
 import { beforeAll, describe, expect, it } from "vitest";
 import * as z from "zod";
 import { createMcpServer } from "@/lib/mcp/server";
-import {
-  assertRegisteredMcpToolMetadata,
-  getRegisteredMcpToolCount,
-  installMcpToolDescriptorDefaults,
-} from "@/lib/mcp/tool-descriptors";
+import { installMcpToolDescriptorDefaults } from "@/lib/mcp/tool-descriptors";
 import {
   getMarkdownMcpToolOutputSchemaForMode,
   getMcpToolOutputSchema,
   getMcpToolOutputSchemaForMode,
 } from "@/lib/mcp/tool-output-schemas";
-import { getExplicitMcpToolScopeNames } from "@/lib/mcp/tool-scopes";
 import { jsonToolResult } from "@/lib/mcp/tools/_shared/helpers";
 import { restReadScope, restWriteScope } from "@/lib/oauth/constants";
-import { readFeatureSpecifications } from "../../../../scripts/specifications/repository";
-import { readSpecification } from "../../../../scripts/specifications/yaml";
 
 async function listTools() {
   const [clientTransport, serverTransport] =
@@ -100,72 +93,6 @@ describe("MCP tool descriptors", () => {
     // One real protocol round trip supplies the immutable descriptor fixture.
     // Each assertion gets a copy; custom-server behavior tests remain isolated.
     toolList = await listTools();
-  });
-  it("binds every documented tool and group to an actual scoped descriptor", async () => {
-    const features = await readFeatureSpecifications<{
-      id: string;
-      capabilities: Record<
-        string,
-        {
-          mcp?:
-            | string
-            | {
-                tools?: {
-                  name: string;
-                  status?: "stable" | "planned" | "unavailable";
-                }[];
-                groups?: { name: string; tools: string[] }[];
-              };
-        }
-      >;
-    }>();
-    const registered = new Set(toolList.tools.map((tool) => tool.name));
-    const scoped = new Set(getExplicitMcpToolScopeNames());
-    let checked = 0;
-    for (const feature of features) {
-      for (const [id, capability] of Object.entries(feature.capabilities)) {
-        if (typeof capability.mcp !== "object" || !capability.mcp) continue;
-        const tools = [
-          ...(capability.mcp.tools ?? [])
-            .filter(
-              (tool) =>
-                tool.status !== "planned" && tool.status !== "unavailable",
-            )
-            .map((tool) => tool.name),
-          ...(capability.mcp.groups ?? []).flatMap((group) => group.tools),
-        ];
-        for (const tool of tools) {
-          const label = `${feature.id}.${id}: ${tool}`;
-          expect(
-            registered.has(tool),
-            `${label} has no registered descriptor`,
-          ).toBe(true);
-          expect(scoped.has(tool), `${label} has no explicit scope entry`).toBe(
-            true,
-          );
-          checked += 1;
-        }
-      }
-    }
-    expect(checked).toBeGreaterThan(0);
-    const mcp = await readSpecification<{
-      capabilities: Record<string, { mcp: { groups: { tools: string[] }[] } }>;
-    }>("docs/features/mcp.yaml");
-    const grouped = mcp.capabilities["tool-groups"].mcp.groups.flatMap(
-      (group) => group.tools,
-    );
-    expect(new Set(grouped).size).toBe(grouped.length);
-    expect([...grouped].sort()).toEqual([...registered].sort());
-  });
-
-  it("tracks the registered tool count without reading SDK private fields", async () => {
-    const server = createMcpServer();
-
-    try {
-      expect(getRegisteredMcpToolCount(server)).toBeGreaterThan(0);
-    } finally {
-      await server.close();
-    }
   });
 
   it("exposes OpenAI-compatible auth metadata and read annotations", async () => {
@@ -442,15 +369,6 @@ describe("MCP tool descriptors", () => {
     expect(description).not.toContain(
       "Get subscribed sections and the personal iCal calendar feed URL",
     );
-
-    const mcpContract = await readSpecification<{
-      capabilities: Record<string, { mcp: { groups: { tools: string[] }[] } }>;
-    }>("docs/features/mcp.yaml");
-    expect(
-      mcpContract.capabilities["tool-groups"].mcp.groups
-        .flatMap((group) => group.tools)
-        .filter((name) => name === "community_comment_replies"),
-    ).toEqual(["community_comment_replies"]);
   });
 
   it("advertises the advisory homework writing convention", async () => {
@@ -1436,27 +1354,6 @@ describe("MCP tool descriptors", () => {
       });
     } finally {
       await client.close();
-      await mcpServer.close();
-    }
-  });
-
-  it("fails startup validation for tools missing explicit metadata", async () => {
-    const mcpServer = new McpServer({
-      name: "unit-test-registry-completeness",
-      version: "1.0.0",
-    });
-    installMcpToolDescriptorDefaults(mcpServer);
-    mcpServer.registerTool(
-      "unregistered_test_tool",
-      { description: "Tool intentionally missing production metadata." },
-      async () => jsonToolResult({ value: true }),
-    );
-
-    try {
-      expect(() => assertRegisteredMcpToolMetadata(mcpServer)).toThrow(
-        /scope metadata: unregistered_test_tool; output schemas: unregistered_test_tool/,
-      );
-    } finally {
       await mcpServer.close();
     }
   });

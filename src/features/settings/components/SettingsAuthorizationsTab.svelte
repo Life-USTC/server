@@ -58,9 +58,9 @@ function revokeAction(consentId: string): SubmitFunction {
   {#if authorizations.length === 0}
     <EmptyState icon={KeyRoundIcon} title={copy.settings.authorizations.emptyTitle} description={copy.settings.authorizations.emptyDescription} />
   {:else}
-    <Item.Group role="list">
+    <Item.Group rows role="list">
       {#each authorizations as authorization}
-        <Item.Root role="listitem" variant="outline">
+        <Item.Root role="listitem">
           <Item.Content class="min-w-0">
             <Item.Title>
               {clientName(authorization)}

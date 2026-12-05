@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect, type Locator } from "@playwright/test";
 import { auditLogProjection } from "./audit-log-projection";
-import type { CalendarProtocolChecks } from "./calendar-protocol-lifecycle";
 import type { IsolatedWorker } from "./isolated-worker";
+import type { ProtocolChecks } from "./protocol-lifecycle";
 import { createUploadBucket } from "./upload-bucket";
 
 export function countCopyCheck(locale: string, count: number) {
@@ -53,7 +53,7 @@ export async function prepareCountObservation(
       sessionRefreshed: boolean;
       subscriptions: { userId: string; sectionId: number; kind: "regular" }[];
       writes: [string, string, number][];
-    }): CalendarProtocolChecks {
+    }): ProtocolChecks {
       const sessionFinished = Date.now();
       return {
         async verifyTransport({ effects, sdkRequests }) {

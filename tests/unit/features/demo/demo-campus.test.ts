@@ -187,7 +187,7 @@ for (const locale of ["en-us", "zh-cn"] as const) {
       expect(getDemoBusRoutes(locale, { destinationCampusId: 1 })).toBeNull();
     });
 
-    it("keeps Home readings and departures consistent with the complete pages", () => {
+    it("projects weather and the archived Gaoxin weekday timetable", () => {
       const home = getDemoHomeCampusNow(locale);
       const data = getDemoBusTimetable(locale);
       if (!home.weather || !home.bus || !data)
@@ -206,17 +206,18 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           weather.hourly.slice(0, 3).map((hour) => `${hour.temperature}°C`),
         );
       }
-      expect(home.bus.departures.map((trip) => trip.departureTime)).toEqual(
-        departures,
-      );
-      expect(home.bus.departures.map((trip) => trip.destination)).toEqual(
-        data.campuses.slice(1).map((campus) => campus.namePrimary),
-      );
-      expect(home.bus.departures.map((trip) => trip.relativeLabel)).toEqual(
-        [5, 20, 35, 50, 65].map((minutes) =>
-          locale === "en-us" ? `In ${minutes} min` : `${minutes} 分钟后`,
-        ),
-      );
+      expect(home.bus.departures.map((trip) => trip.departureTime)).toEqual([
+        "09:35",
+        "12:50",
+        "14:30",
+        "16:00",
+        "18:30",
+      ]);
+      expect(home.bus.departures[0]).toMatchObject({
+        destination:
+          locale === "en-us" ? "East Campus via West Campus" : "东区（经西区）",
+        relativeLabel: locale === "en-us" ? "In 35 min" : "35 分钟后",
+      });
     });
   });
 }

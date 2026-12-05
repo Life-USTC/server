@@ -7,15 +7,6 @@ import {
 import { observedApiRoute } from "@/lib/log/api-observability";
 /**
  * Set personal organizers subscription state. This does not register attendance.
- * @body youngOrganizerSubscriptionRequestSchema
- * @pathParams youngOrganizerIdPathParamsSchema
- * @response youngOrganizerSubscriptionStateSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 503:openApiErrorSchema
- * @oauthScope workspace.young-subscription:write
  */
 export const PUT: RequestHandler = ({ request, params }) =>
   observedApiRoute(() =>
@@ -23,10 +14,6 @@ export const PUT: RequestHandler = ({ request, params }) =>
   )(request);
 /**
  * Read personal organizer follow state.
- * @pathParams youngOrganizerIdPathParamsSchema
- * @response youngOrganizerSubscriptionStateSchema
- * @response 401:openApiErrorSchema
- * @oauthScope workspace.young-subscription:read
  */
 export const GET: RequestHandler = ({ request, params, locals }) =>
   locals.demo
