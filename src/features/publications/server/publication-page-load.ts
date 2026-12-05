@@ -9,7 +9,6 @@ import {
   publicPublicationWhereSql,
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
-import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { prisma } from "@/lib/db/prisma";
@@ -55,58 +54,75 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
     };
   }
 
-  const visible = Prisma.sql`FROM "Publication" p
-    JOIN "PublicationSource" s ON s.id = p."sourceId"
-    JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-    WHERE ${publicPublicationWhereSql(filters, "pattern")}`;
+  // Page IDs and the exact total share one statement snapshot. Only fetch
+  // display fields for the selected page, including when the offset is empty.
   type Row = {
-    id: string;
+    total: bigint;
+    id: string | null;
     publicationType: "news" | "notice";
     sourceId: string;
     name: string;
     organizationLevel: PublicPublicationSource["organizationLevel"];
-    title: string;
+    title: string | null;
     summary: string | null;
     publishedAt: Date | null;
     updatedAtSource: Date | null;
   };
-  const offset = (page - 1) * pageSize;
   const rows = await prisma.$queryRaw<Row[]>`
-    SELECT p.id, p."publicationType", p."sourceId", s.name, s."organizationLevel",
-      cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"
-    ${visible}
+    WITH visible AS MATERIALIZED (
+      SELECT p.id, p."publicationType", p."sourceId", p."currentRevisionId",
+             p."publishedAt", p."lastSeenAt"
+      FROM "Publication" p
+      JOIN "PublicationSource" s ON s.id = p."sourceId"
+      JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+      WHERE ${publicPublicationWhereSql(filters, "pattern")}
+    ), page_rows AS (
+      SELECT * FROM visible
+      ORDER BY "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC
+      LIMIT ${pageSize} OFFSET ${(page - 1) * pageSize}
+    )
+    SELECT totals.total, p.id, p."publicationType", p."sourceId", s.name,
+           s."organizationLevel", cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"
+    FROM (SELECT count(*) AS total FROM visible) totals
+    LEFT JOIN page_rows p ON true
+    LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"
+    LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
     ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
-    LIMIT ${pageSize + 1} OFFSET ${offset}`;
-  const data = rows.slice(0, pageSize).map((row) => ({
-    id: row.id,
-    publicationType: row.publicationType,
-    source: {
-      id: row.sourceId,
-      name: row.name,
-      organizationLevel: row.organizationLevel,
-    },
-    revision: {
-      title: row.title ?? "",
-      summary: row.summary,
-      publishedAt: row.publishedAt,
-      updatedAtSource: row.updatedAtSource,
-    },
-    foldGroup: undefined,
-  }));
-  if (rows.length > pageSize)
-    return { data, pagination: { page, pageSize, hasNextPage: true } };
-  // An empty deep link still redirects to the actual last page.
-  const total =
-    page > 1 && !rows.length
-      ? Number(
-          (
-            await prisma.$queryRaw<
-              { total: bigint }[]
-            >`SELECT count(*) AS total ${visible}`
-          )[0].total,
-        )
-      : offset + rows.length;
-  return buildPaginatedResponse(data, page, pageSize, total);
+  `;
+  return buildPaginatedResponse(
+    rows.flatMap(
+      ({
+        id,
+        publicationType,
+        sourceId,
+        name,
+        organizationLevel,
+        title,
+        summary,
+        publishedAt,
+        updatedAtSource,
+      }) =>
+        id === null
+          ? []
+          : [
+              {
+                id,
+                publicationType,
+                source: { id: sourceId, name, organizationLevel },
+                revision: {
+                  title: title ?? "",
+                  summary,
+                  publishedAt,
+                  updatedAtSource,
+                },
+                foldGroup: undefined,
+              },
+            ],
+    ),
+    page,
+    pageSize,
+    Number(rows[0].total),
+  );
 }
 
 export async function loadPublicationListPage(url: URL, locale: AppLocale) {
@@ -135,7 +151,6 @@ export async function loadPublicationListPage(url: URL, locale: AppLocale) {
     ),
   ]);
   if (
-    "totalPages" in publications.pagination &&
     publications.pagination.totalPages > 0 &&
     requestedPage > publications.pagination.totalPages
   ) {

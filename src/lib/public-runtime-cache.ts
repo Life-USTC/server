@@ -25,7 +25,7 @@ type CacheEntry<T> = {
 
 type PublicRuntimeCacheOptions<T> = {
   coloCacheKey?: string;
-  kvCacheKey?: string | null;
+  kvCacheKey?: string;
   kvTtlMs?: number;
   shouldCacheResult?: (result: T) => boolean;
   validateColoCacheResult?: (result: unknown) => boolean;
@@ -517,7 +517,7 @@ export function publicDetailKvCacheKey(
 
 function resolvePublicDetailKvCacheKey(options: {
   coloCacheKey?: string;
-  kvCacheKey?: string | null;
+  kvCacheKey?: string;
 }) {
   if (options.kvCacheKey) return options.kvCacheKey;
   if (!options.coloCacheKey) return undefined;
@@ -596,9 +596,7 @@ export function cachedPublicRuntimeData<T>(
   let value: Promise<T> | undefined;
   value = (async () => {
     const kvCacheKey =
-      options.kvCacheKey === null
-        ? undefined
-        : resolvePublicDetailKvCacheKey(options);
+      options.kvCacheKey ?? resolvePublicDetailKvCacheKey(options);
     const kvTtlMs = options.kvTtlMs ?? ttlMs;
     const coloCacheKey = options.coloCacheKey;
     const coloRead = coloCacheKey

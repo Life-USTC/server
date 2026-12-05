@@ -90,8 +90,6 @@ export async function cachedPublicDetailRuntimeData<T>(input: {
     options.kvCacheKey,
     PUBLIC_DETAIL_RUNTIME_CACHE_TTL_MS,
     input.load,
-    input.kind === "course" && input.locale === "zh-cn"
-      ? { ...options, kvCacheKey: null }
-      : options,
+    options,
   );
 }

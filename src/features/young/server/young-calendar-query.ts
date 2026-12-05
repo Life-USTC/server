@@ -105,28 +105,24 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
         categoryCode,
         formCode,
         places,
-      ]) => {
-        const start = calendarDate(startAt);
-        const end = calendarDate(endAt);
-        return {
-          youngId,
-          name,
-          startAt: start,
-          endAt: end,
-          applyStartAt: calendarDate(applyStartAt),
-          applyEndAt: calendarDate(applyEndAt),
-          location,
-          sourceMissing,
-          module,
-          conflictIntervals: youngEventConflictIntervals({
-            startAt: start,
-            endAt: end,
-            categoryCode,
-            formCode,
-            places: places == null ? null : JSON.parse(places),
-          }),
-        };
-      },
+      ]) => ({
+        youngId,
+        name,
+        startAt: calendarDate(startAt),
+        endAt: calendarDate(endAt),
+        applyStartAt: calendarDate(applyStartAt),
+        applyEndAt: calendarDate(applyEndAt),
+        location,
+        sourceMissing,
+        module,
+        conflictIntervals: youngEventConflictIntervals({
+          startAt: calendarDate(startAt),
+          endAt: calendarDate(endAt),
+          categoryCode,
+          formCode,
+          places: places == null ? null : JSON.parse(places),
+        }),
+      }),
     );
     return { data, unknownDateCount };
   });

@@ -124,9 +124,7 @@ it("rendering-and-cache.cache-layers-and-invalidation-11", async () => {
       expect(await cache.run(read)).toEqual(core.value);
       expect(load).toHaveBeenCalledTimes(3);
       expect(cache.colo.put).toHaveBeenCalledOnce();
-      expect(cache.kv.put).toHaveBeenCalledTimes(
-        core.kind === "course" ? 0 : 1,
-      );
+      expect(cache.kv.put).toHaveBeenCalledOnce();
       resetPublicRuntimeCacheForTest();
       expect(await cache.run(read)).toEqual(core.value);
       expect(load).toHaveBeenCalledTimes(3);
@@ -134,7 +132,7 @@ it("rendering-and-cache.cache-layers-and-invalidation-11", async () => {
       cache.coloValues.clear();
       expect(await cache.run(read)).toEqual(core.value);
       await cache.flush();
-      expect(load).toHaveBeenCalledTimes(core.kind === "course" ? 4 : 3);
+      expect(load).toHaveBeenCalledTimes(3);
     }
   }
 });
@@ -160,7 +158,7 @@ it("rendering-and-cache.cache-origin-recovery", async () => {
       await expect(cache.run(read)).rejects.toBe(rejection);
     expect(load).toHaveBeenCalledTimes(2);
     expect(cache.colo.match).toHaveBeenCalledTimes(2);
-    expect(cache.kv.get).toHaveBeenCalledTimes(core.kind === "course" ? 0 : 2);
+    expect(cache.kv.get).toHaveBeenCalledTimes(2);
     expect(cache.colo.put).not.toHaveBeenCalled();
     expect(cache.kv.put).not.toHaveBeenCalled();
     load.mockResolvedValue(core.value);
