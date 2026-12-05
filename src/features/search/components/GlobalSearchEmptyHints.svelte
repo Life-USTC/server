@@ -1,6 +1,5 @@
 <script lang="ts">
 import { Button } from "#lib/components/ui/button/index.js";
-import { Badge } from "#lib/components/ui/badge/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import type { GlobalSearchResultGroupType } from "@/features/search/server/global-search-types";
 
@@ -26,20 +25,7 @@ $: exampleEntries = [
 ];
 </script>
 
-<div class="grid gap-4 px-1 py-4" data-search-empty-hints>
-  <p class="text-center text-muted-foreground text-sm">{copy.emptyLead}</p>
-
-  <div class="grid gap-2">
-    <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-      {copy.typesLabel}
-    </p>
-    <div class="flex flex-wrap gap-2" role="list">
-      {#each typeChips as type (type)}
-        <Badge role="listitem" variant="outline">{copy.groups[type]}</Badge>
-      {/each}
-    </div>
-  </div>
-
+<div class="grid gap-5" data-search-empty-hints>
   <div class="grid gap-2">
     <p class="text-muted-foreground text-xs font-medium tracking-wide uppercase">
       {copy.examplesLabel}
@@ -51,5 +37,14 @@ $: exampleEntries = [
         </Button>
       {/each}
     </div>
+  </div>
+
+  <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t pt-3 text-sm text-muted-foreground">
+    <span>{copy.typesLabel}</span>
+    <ul class="flex flex-wrap gap-x-3 gap-y-1">
+      {#each typeChips as type (type)}
+        <li>{copy.groups[type]}</li>
+      {/each}
+    </ul>
   </div>
 </div>

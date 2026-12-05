@@ -198,6 +198,10 @@ async function handleGlobalSearchKeydown(event: KeyboardEvent) {
     return;
   if (!isGlobalSearchShortcut(event)) return;
   event.preventDefault();
+  if (routePage.route.id === "/search") {
+    document.getElementById("global-search-page-input")?.focus();
+    return;
+  }
   await openGlobalSearch();
 }
 
@@ -570,6 +574,7 @@ let globalSearchShortcutLabel = $derived(
     {hideSignIn}
     locale={data.locale}
     {localeMenuOpen}
+    searchPage={routePage.route.id === "/search"}
     onOpenGlobalSearch={openGlobalSearch}
     {setLocale}
     {setLocaleMenuOpen}
