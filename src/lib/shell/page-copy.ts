@@ -40,6 +40,28 @@ export function getWorkspacePageCopy(locale: AppLocale) {
   };
 }
 
+export function getYoungCalendarPageCopy(locale: AppLocale) {
+  const { youngEvents, workspace, sectionDetail } = messages[locale];
+  return {
+    youngEvents,
+    workspace: {
+      calendarViewLabel: workspace.calendarViewLabel,
+      calendarDay: {
+        next: workspace.calendarDay.next,
+        prev: workspace.calendarDay.prev,
+      },
+      calendarWeek: {
+        next: workspace.calendarWeek.next,
+        prev: workspace.calendarWeek.prev,
+      },
+    },
+    sectionDetail: {
+      nextMonth: sectionDetail.nextMonth,
+      previousMonth: sectionDetail.previousMonth,
+    },
+  };
+}
+
 export function getAnonymousHomePageCopy(locale: AppLocale) {
   const copy = messages[locale];
   return {

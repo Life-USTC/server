@@ -20,7 +20,10 @@ import {
   parsePositivePage,
   toLoadData,
 } from "@/lib/load-data-utils";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import {
+  getWorkspacePageCopy,
+  getYoungCalendarPageCopy,
+} from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
 import { listYoungOrganizerOptions } from "./young-organizer-service";
 import { parseYoungTableFilters } from "./young-table-filter-schema";
@@ -146,7 +149,7 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
   });
 
   return toLoadData({
-    copy: getWorkspacePageCopy(locals.locale),
+    copy: getYoungCalendarPageCopy(locals.locale),
     locale: locals.locale,
     view,
     anchorDate,

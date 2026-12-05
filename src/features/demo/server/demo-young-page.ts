@@ -15,7 +15,10 @@ import {
   parsePositivePage,
   toLoadData,
 } from "@/lib/load-data-utils";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import {
+  getWorkspacePageCopy,
+  getYoungCalendarPageCopy,
+} from "@/lib/shell/page-copy";
 import { getDemoCalendarEvents } from "./demo-calendar-events";
 import { getDemoCopy, getDemoView } from "./demo-workspace";
 import {
@@ -120,6 +123,7 @@ export function getDemoYoungCalendarPage(
   const range = youngCalendarRange(view, anchorDate);
   return toLoadData({
     ...common(identity, locale),
+    copy: getYoungCalendarPageCopy(locale),
     view,
     anchorDate,
     range,
