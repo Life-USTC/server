@@ -128,8 +128,8 @@ for (const [locale, width] of [
               if (view === "events") {
                 await expect(rows.first()).toContainText(
                   locale === "en-us"
-                    ? "Fictional algebra discussion"
-                    : "虚构代数讨论",
+                    ? "Linear algebra study group"
+                    : "线性代数习题讨论",
                 );
                 await expect(
                   rows.first().getByRole("checkbox").first(),
@@ -581,7 +581,7 @@ test("demo young workspace uses native locale, exit and re-entry", {
             await page.evaluate(() => "activityLocaleDocument" in window),
           ).toBe(false);
           await expect(row(page, "events").first()).toContainText(
-            "虚构代数讨论",
+            "线性代数习题讨论",
           );
           await page.evaluate(() =>
             Object.assign(window, { activityExitDocument: true }),
@@ -648,11 +648,11 @@ test("demo young workspace calendar and public detail share membership", {
           await expect(link).toHaveCount(1);
           await link.scrollIntoViewIfNeeded();
           await expect(link).toBeVisible();
-          await expect(link).toContainText("Fictional activity 28");
+          await expect(link).toContainText("Physics problem session");
           await expect(link).toContainText(/09:30.*10:30/);
           await link.click();
           await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-            "Fictional activity 28",
+            "Physics problem session",
           );
           const facts = page.getByTestId("demo-young-subscription-facts");
           await expect(facts).toHaveCount(1);
@@ -732,7 +732,7 @@ test("demo young workspace calendar and public detail share membership", {
             row(page, "events").filter({
               has: page.locator('[href="/catalog/young-events/demo-young-28"]'),
             }),
-          ).toContainText("Fictional activity 28");
+          ).toContainText("Physics problem session");
           const subscription = row(page, "events").filter({
             has: page.locator('[href="/catalog/young-events/demo-young-28"]'),
           });
@@ -935,12 +935,12 @@ test("demo young workspace retires an admitted ordinary subscription write", {
             await row(page, "events")
               .first()
               .getByRole("link", {
-                name: "Fictional algebra discussion",
+                name: "Linear algebra study group",
                 exact: true,
               })
               .click();
             await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-              "Fictional algebra discussion",
+              "Linear algebra study group",
             );
             expect(
               await originalDocument.evaluate((doc) => doc === document),

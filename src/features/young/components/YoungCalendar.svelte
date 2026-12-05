@@ -124,15 +124,15 @@ function crossesDate(event: YoungCalendarEvent) {
 </script>
 
 {#snippet eventRows(items: typeof events)}
-  <ul class="divide-y">
+  <ul class="record-list">
     {#each items as event (event.youngId)}
       <li>
-        <a class="grid min-w-0 gap-1 py-2 text-sm [overflow-wrap:anywhere] hover:bg-muted/60" href={eventHref(event)}>
-          <span class="font-medium" data-slot="item-title">{event.name}</span>
-          <span class="text-muted-foreground text-xs tabular-nums" data-slot="item-description">{formatTime(event)}</span>
-          {#if event.location}<span class="text-muted-foreground text-xs" data-slot="item-description">{event.location}</span>{/if}
+        <a class="record-row [overflow-wrap:anywhere] hover:bg-muted/60" href={eventHref(event)}>
+          <span class="record-title" data-slot="item-title">{event.name}</span>
+          <span class="record-meta tabular-nums" data-slot="item-description">{formatTime(event)}</span>
+          {#if event.location}<span class="record-meta" data-slot="item-description">{event.location}</span>{/if}
           {#if conflictIds.has(event.youngId)}<Badge variant="secondary" class="justify-self-start">{conflictLabel}</Badge>{/if}
-          {#if event.sourceMissing}<span class="text-muted-foreground text-xs" data-slot="item-description">{labels.sourceMissing}</span>{/if}
+          {#if event.sourceMissing}<span class="record-meta" data-slot="item-description">{labels.sourceMissing}</span>{/if}
         </a>
       </li>
     {/each}
@@ -166,7 +166,7 @@ function crossesDate(event: YoungCalendarEvent) {
       {:else}
         {@render eventRows(visible.slice(0, limit))}
         {#if visible.length > limit}
-          <a class="text-muted-foreground text-xs underline" href={hrefFor("day", day.key)}>{labels.moreEvents.replace("{count}", String(visible.length - limit))}</a>
+          <a class="record-meta underline" href={hrefFor("day", day.key)}>{labels.moreEvents.replace("{count}", String(visible.length - limit))}</a>
         {/if}
       {/if}
     </section>

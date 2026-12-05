@@ -1,4 +1,8 @@
 <script lang="ts">
+import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
+import HomeSection from "./HomeSection.svelte";
+import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
+export let daily = false;
 export let readOnlyReason: string | undefined = undefined;
 
 import { onDestroy } from "svelte";
@@ -261,8 +265,25 @@ function overviewStack(
       upcoming: stack.upcoming.length,
       urgency: stack.urgency.length,
     }).list}
+    {#if daily}
+      {@const today = agendaDays[0]}
+      {@const items = today.events.filter((item) => !item.done)}
+      {@const copy = activityCopy.homepage.publicWorkspace.layout}
+      <div class="grid min-w-0 gap-4" data-overview-sections aria-busy={youngLoading}>
+        <HomeSection title={copy.today} icon={CalendarClockIcon} href={workspaceTabHref("calendar", { calendarView: "day", calendarDay: today.key })} linkLabel={copy.calendar} meta={today.dateLabel + " · " + today.weekdayLabel}>
+          <DayTimeline {items} {locale} emptyLabel={youngLoading ? "" : copy.empty} />
+          {#if youngFailed}
+            <p role="alert" class="text-sm">{activityCopy.youngEvents.workspace.failed}</p>
+            <Button class="self-start" variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>
+          {/if}
+          {#if !hasWorkspaceSubscriptions(signedData)}
+            <a class="text-sm underline" href="/catalog/sections">{subscriptionsCopy.browseSections}</a>
+          {/if}
+        </HomeSection>
+      </div>
+    {:else}
     <div
-      class="grid min-w-0 gap-8 lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-10"
+      class="grid min-w-0 gap-8 @3xl/home-card:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-10"
       data-overview-sections
       aria-busy={youngLoading}
     >
@@ -351,4 +372,5 @@ function overviewStack(
       />
       {/if}
     </div>
+    {/if}
 {/if}

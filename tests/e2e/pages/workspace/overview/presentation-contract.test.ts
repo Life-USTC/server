@@ -28,68 +28,64 @@ test("overview.decision-page", { tag: "@Overview/Web" }, async ({
         await page.context().clearCookies();
         await page.goto("/");
 
-        // The anonymous landing page leads with public campus information;
-        // the catalog destinations sit in the sign-in prompt, which is a rail
-        // beside that information on desktop and a band under it when stacked.
-        for (const section of [
-          "home-campus-now",
-          "home-notices",
-          "home-activities",
-          "home-sign-in",
-        ]) {
-          await expect(
-            page.locator(`#main-content [data-testid="${section}"]`),
-          ).toBeVisible();
-        }
+        const panels = page.locator("[data-home-panel]");
+        const order = () =>
+          panels.evaluateAll((items) =>
+            items.map((item) => item.getAttribute("data-home-panel")),
+          );
+        const editor = page.locator('[aria-controls="home-layout-editor"]');
+        for (const [preset, expected] of [
+          ["day", ["schedule", "shortcuts", "news", "activities", "weather", "bus"]],
+          ["campus", ["news", "activities", "weather", "bus", "schedule", "shortcuts"]],
+          ["links", ["shortcuts", "weather", "bus", "schedule", "news", "activities"]],
+        ] as const) {
+          await editor.click();
+          await page.locator(`[data-preset="${preset}"]`).click();
+          await expect.poll(order).toEqual(expected);
+          await page.reload();
 
-        // Desktop puts the sign-in prompt in a rail beside the information
-        // columns instead of the full-width band it used to be under them, so
-        // the lists keep that width; the stacked layout still has it below.
-        // Every section and every destination stays present either way.
-        const noticesBox = await page.getByTestId("home-notices").boundingBox();
-        const signInBox = await page.getByTestId("home-sign-in").boundingBox();
-        if (!noticesBox || !signInBox)
-          throw new Error("Missing anonymous home section geometry");
-        if (width === 1280) {
-          expect(signInBox.x).toBeGreaterThanOrEqual(
-            noticesBox.x + noticesBox.width,
-          );
-          expect(signInBox.y).toBeLessThanOrEqual(noticesBox.y);
-        } else {
-          expect(signInBox.y).toBeGreaterThanOrEqual(
-            noticesBox.y + noticesBox.height,
-          );
+          await expect.poll(order).toEqual(expected);
         }
-
-        const destinations = page.locator(
-          '#main-content [data-testid="home-sign-in"] nav a',
-        );
-        // A student arrives looking for the teaching section they attend, so
-        // the section catalog leads and course and teacher rank behind the
-        // campus links. Asserting the whole order, not just the first few,
-        // keeps a reshuffle from passing unnoticed.
-        expect(
-          await destinations.evaluateAll((nodes) =>
-            nodes.map((node) => node.getAttribute("href")),
-          ),
-        ).toEqual([
-          "/catalog/sections",
-          "/catalog/links",
-          "/catalog/bus",
-          "/usage/mobile",
-          "/catalog/courses",
-          "/catalog/teachers",
-        ]);
-        for (const path of ["courses", "sections", "teachers"]) {
-          const link = page.locator(
-            `#main-content [data-testid="home-sign-in"] a[href="/catalog/${path}"]`,
-          );
-          await expect(link).toBeVisible();
-          await link.click();
-          await expect(page).toHaveURL(new RegExp(`/catalog/${path}`));
-          await expect(page.getByRole("searchbox")).toBeVisible();
-          await page.goto("/");
+        await editor.click();
+        await page.locator('[data-preset="day"]').click();
+        await page
+          .locator('[data-layout-row="schedule"] [data-width-toggle]')
+          .click();
+        await page.locator('[data-layout-row="news"] button').nth(1).click();
+        await page.locator('[data-layout-row="news"] button').nth(1).click();
+        await page.reload();
+        await expect
+          .poll(order)
+          .toEqual(["news", "schedule", "shortcuts", "activities", "weather", "bus"]);
+        const news = await panels.nth(0).boundingBox();
+        const schedule = await panels.nth(1).boundingBox();
+        if (!news || !schedule) throw new Error("Missing home card");
+        if (width === 390) expect(schedule.y).toBeGreaterThan(news.y);
+        else {
+          expect(schedule.y).toBe(news.y);
+          const third = panels.nth(2);
+          await panels.nth(0).evaluate((card) => {
+            (card as HTMLElement).style.minHeight = "1000px";
+          });
+          await expect
+            .poll(async () => (await third.boundingBox())?.x)
+            .toBe(schedule.x);
+          await panels.nth(1).evaluate((card) => {
+            (card as HTMLElement).style.minHeight = "1500px";
+          });
+          await expect
+            .poll(async () => (await third.boundingBox())?.x)
+            .toBe(news.x);
         }
+        await expect(
+          page.getByTestId("home-sign-in").getByRole("link"),
+        ).toHaveAttribute("href", "/account/sign-in");
+        await expect(
+          panels.locator('nav a[href="/catalog/links"]'),
+        ).toBeVisible();
+        await page.getByTestId("home-section-search").click();
+        await expect(page).toHaveURL(/\/catalog\/sections$/);
+        await expect(page.getByRole("searchbox")).toBeVisible();
       }
     },
     { accountIndex: 0, calendarTokenCreated: false },
@@ -274,14 +270,12 @@ test("overview.personal-next-action-page", { tag: "@Overview/Web" }, async ({
               read("workspace-overview-upcoming"),
               read("workspace-overview-links"),
             ],
-            directory: read("home-directory"),
             personal: read("home-personal-overview"),
           };
         });
         for (const box of [
           geometry.focus,
           ...geometry.modules,
-          geometry.directory,
           geometry.personal,
         ]) {
           expect(box.width).toBeGreaterThan(0);
@@ -289,7 +283,7 @@ test("overview.personal-next-action-page", { tag: "@Overview/Web" }, async ({
         }
         for (const box of geometry.modules)
           expect(box.y).toBeGreaterThan(geometry.focus.bottom);
-        expect(geometry.directory.y).toBeGreaterThan(geometry.personal.bottom);
+        await expect(page.getByTestId("home-directory")).toHaveCount(0);
         await expect(page.getByTestId("home-section-search")).toHaveAttribute(
           "href",
           "/catalog/sections",

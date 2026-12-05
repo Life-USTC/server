@@ -180,9 +180,9 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
           </Table>
         {/snippet}
         {#snippet mobile()}
-          <Item.Group role="list" class="gap-3">
+          <Item.Group rows role="list">
             {#each data.uploads as upload (upload.id)}
-              <Item.Root role="listitem" variant="outline">
+              <Item.Root role="listitem">
                 <Item.Content>
                   <p class="break-all font-medium">{upload.filename}</p>
                   <Item.Description>{formatBytes(upload.size)} · <time datetime={upload.createdAt}>{formatDate(upload.createdAt)}</time></Item.Description>

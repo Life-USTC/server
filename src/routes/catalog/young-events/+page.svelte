@@ -32,7 +32,7 @@ const feed = createEndlessList({
 <svelte:head>
   <title>{data.copy.youngEvents.title} - Life@USTC</title>
 </svelte:head>
-{#if demo}<DemoNotice {demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-young-fictional">{"youngSampleNotice" in data ? data.youngSampleNotice : ""}</p>{/if}
+{#if demo}<DemoNotice {demo} locale={data.locale}><p data-testid="demo-young-fictional">{"youngSampleNotice" in data ? data.youngSampleNotice : ""}</p></DemoNotice>{/if}
 {#if readable}
 
 

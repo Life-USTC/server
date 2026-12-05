@@ -283,35 +283,28 @@ test.describe("仪表盘日历", () => {
 
           const agenda = page.getByTestId("calendar-agenda");
           await expect(agenda).toBeVisible();
-          await expect(agenda.locator("section")).toHaveCount(7);
-          await expect(agenda.locator("a").first()).toBeVisible();
+          await expect(agenda.locator("[data-date]")).toHaveCount(30);
+
+          await agenda.locator(`[data-date="${fixture.date}"]`).click();
           const courseEvent = agenda
             .locator(
               `a[href="/catalog/sections/${fixture.section.jwId}/schedule"]`,
             )
             .first();
           await expect(
-            courseEvent.locator('[data-slot="item-title"]'),
+            courseEvent.locator(".record-title"),
           ).not.toHaveText("");
           await expect(
-            courseEvent.locator('[data-slot="item-description"]'),
+            courseEvent.locator(".when"),
           ).toContainText(/\d{1,2}:\d{2}/);
           await expect(courseEvent).toContainText("Calendar teaching room");
           await expect(
             agenda.getByText(fixture.homework.title).first(),
           ).toBeVisible();
-          await expect(
-            page.getByRole("radio", { name: /^(Day|日)$/ }),
-          ).toBeVisible();
-          await expect(
-            page.getByRole("radio", { name: /^(Week|周)$/ }),
-          ).toBeVisible();
-
-          const previous = page.getByRole("button", {
-            name: /上一周|Previous week/i,
-          });
+          await expect(page.getByRole("radio")).toHaveCount(0);
+          const previous = page.getByRole("button", { name: /上个月|Previous month/i });
           const today = page.getByRole("button", { name: /今天|Today/i });
-          const next = page.getByRole("button", { name: /下一周|Next week/i });
+          const next = page.getByRole("button", { name: /下个月|Next month/i });
           const more = page.getByRole("button", {
             name: /更多日历操作|More calendar actions/i,
           });
@@ -338,72 +331,16 @@ test.describe("仪表盘日历", () => {
           await expect(dialog).toBeHidden();
 
           await next.click();
-          await expect(page).toHaveURL(/calendarView=week/);
-          await expect(page).toHaveURL(/calendarWeek=\d{4}-\d{2}-\d{2}/);
-          await expect(agenda).toBeVisible();
-          expect(
-            await page.evaluate(
-              () => document.documentElement.scrollWidth <= window.innerWidth,
-            ),
-          ).toBe(true);
-
-          await page.getByRole("radio", { name: /^(Day|日)$/ }).click();
-          await expect(agenda.locator("section")).toHaveCount(1);
-          for (const label of [
-            /^(Previous day|前一天)$/,
-            /^(Today|今天)$/,
-            /^(Next day|后一天)$/,
-          ]) {
-            const box = await page
-              .getByRole("button", { name: label })
-              .boundingBox();
-            expect(box?.width).toBeGreaterThanOrEqual(44);
-            expect(box?.height).toBeGreaterThanOrEqual(44);
-          }
-          await page.getByRole("radio", { name: /^(Week|周)$/ }).click();
-          await expect(agenda.locator("section")).toHaveCount(7);
-          // Narrow screens retain complete month/semester ranges, not just the first week.
-          await page.getByRole("radio", { name: /^(Month|月)$/ }).click();
-          await expect(page).toHaveURL(/calendarView=month/);
-          expect(
-            await agenda.locator("section").count(),
-          ).toBeGreaterThanOrEqual(28);
-          await expect(
-            agenda.getByRole("link", { name: new RegExp(fixture.young.name) }),
-          ).toHaveAttribute(
-            "href",
-            `/catalog/young-events/${fixture.young.youngId}`,
-          );
-          const previousMonth = page.getByRole("button", {
-            name: /^(Previous month|上个月)$/,
-          });
-          const nextMonth = page.getByRole("button", {
-            name: /^(Next month|下个月)$/,
-          });
-          await expect(previousMonth).toBeVisible();
-          await expect(nextMonth).toBeVisible();
-          await nextMonth.click();
-          await expect(page).toHaveURL(/calendarView=month/);
-          await previousMonth.click();
-          await expect(
-            agenda.getByRole("link", { name: new RegExp(fixture.young.name) }),
-          ).toHaveCount(1);
-          await page.getByRole("radio", { name: /^(Semester|学期)$/ }).click();
-          expect(await agenda.locator("section").count()).toBeGreaterThan(28);
-          await expect(
-            agenda.getByRole("link", { name: new RegExp(fixture.young.name) }),
-          ).toHaveCount(1);
-          await expect(
-            page.getByRole("button", { name: /^(Today|今天)$/ }),
-          ).toBeVisible();
-          await page.getByRole("radio", { name: /^(Week|周)$/ }).click();
-          await page.setViewportSize({ width: 1280, height: 900 });
-          await expect(
-            page.getByTestId("workspace-calendar-grid"),
-          ).toBeVisible();
-          await expect(
-            page.getByRole("group", { name: /^(日历视图|Calendar view)$/ }),
-          ).toBeVisible();
+          await expect(agenda.locator("[data-date]")).toHaveCount(31);
+          await previous.click();
+          await agenda.locator(`[data-date="${fixture.activityDate}"]`).click();
+          const activity = agenda.locator("section").getByRole("link", { name: new RegExp(fixture.young.name) });
+          await expect(activity).toBeVisible();
+          await page.reload();
+          await expect(activity).toBeVisible();
+          await page.setViewportSize({ width: 1440, height: 900 });
+          await expect(activity).toBeVisible();
+          await expect(agenda.locator(".summaries:visible").first()).toBeVisible();
         },
         { accountIndex: 0, calendarTokenCreated: true },
       );

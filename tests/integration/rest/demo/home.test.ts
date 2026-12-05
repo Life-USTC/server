@@ -107,8 +107,8 @@ for (const locale of ["en-us", "zh-cn"] as const) {
         const text = await html.text();
         expect(text).toContain(
           locale === "en-us"
-            ? "Sample reading room hours"
-            : "虚构阅览室开放时间",
+            ? "Library access during the autumn holidays"
+            : "中秋、国庆期间图书馆开放安排",
         );
         expect(text).not.toContain(victim.title);
         expect(text).not.toContain(actor.id);
@@ -129,13 +129,9 @@ for (const locale of ["en-us", "zh-cn"] as const) {
           privateHeaders(response);
           const body = await response.json();
           expect(body[module]).toEqual(page.information[module]);
-          expect(body[module]).toHaveLength(5);
-          expect(body[module][0].dateLabel).toBe("2026-09-24");
-          expect(
-            body[module].every((item: { meta: string }) =>
-              item.meta.includes(locale === "en-us" ? "Fictional" : "虚构"),
-            ),
-          ).toBe(true);
+          expect(body[module]).toHaveLength(module === "notices" ? 3 : 2);
+          expect(body[module][0].dateLabel).toBe(module === "notices" ? "2026-09-14" : "2026-09-24");
+          for (const item of body[module]) expect(new URL(item.href).hostname).toMatch(/\.ustc\.edu\.cn$/);
         }
         const overview = await request.get(
           `/_internal/home/viewer?userId=${actor.id}`,
@@ -209,9 +205,9 @@ for (const locale of ["en-us", "zh-cn"] as const) {
                 (departure: { departureTime: string }) =>
                   departure.departureTime,
               ),
-            ).toEqual(["09:05", "09:20", "09:35", "09:50", "10:05"]);
+            ).toEqual(["09:35", "12:50", "14:30", "16:00", "18:30"]);
             expect(sample.bus.originNote).toContain(
-              locale === "en-us" ? "Not a real timetable" : "非真实时刻表",
+              locale === "en-us" ? "From Gaoxin Campus" : "高新园区出发",
             );
           }
         }

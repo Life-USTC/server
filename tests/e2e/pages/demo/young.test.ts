@@ -146,7 +146,7 @@ for (const [family, path] of scenes)
                   await expect(
                     page.getByRole("heading", { level: 1 }),
                   ).toHaveText(
-                    english ? "Fictional algebra discussion" : "虚构代数讨论",
+                    english ? "Linear algebra study group" : "线性代数习题讨论",
                   );
                   await fixedSubscription(page, true, locale);
                   await expect(
@@ -644,6 +644,8 @@ for (const transition of [
                 await expect(page).toHaveURL(/\/workspace\/todos$/);
                 await gotoAndWaitForReady(page, base);
               }
+              if (await page.getByTestId("demo-notice").locator("details:not([open])").count())
+                await page.getByTestId("demo-notice").locator("summary").click();
               await expect(
                 page.getByTestId("demo-young-fictional"),
               ).toBeVisible();
@@ -884,7 +886,7 @@ test("demo Young: a retired ordinary detail cannot apply a late false subscripti
               .click();
             await waitForUiSettled(page);
             await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-              "Fictional algebra discussion",
+              "Linear algebra study group",
             );
             await fixedSubscription(page, true, "en-us");
             expect(

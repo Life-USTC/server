@@ -9,27 +9,74 @@ import type {
 import { getAnonymousHomePageCopy } from "@/features/workspace/server/workspace-page-copy";
 import type { AppLocale } from "@/i18n/config";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
-import { DEMO_BUS_HUB, getDemoBusNext, getDemoBusTimetable } from "./demo-bus";
+import { homeSources } from "../lib/demo-home-sources";
 import { getDemoCalendar } from "./demo-calendar";
 import { getDemoHomeworksTabData } from "./demo-homeworks";
 import { getDemoCatalogLinksData } from "./demo-links";
-import { getDemoNewsHomeNotices } from "./demo-news";
 import { getDemoTodos } from "./demo-todos";
 import { getDemoWeatherSnapshot } from "./demo-weather";
-import {
-  getDemoCopy,
-  getDemoView,
-  getDemoWorkspacePage,
-} from "./demo-workspace";
-import { getDemoYoungHomeActivities } from "./demo-young";
+import { getDemoView, getDemoWorkspacePage } from "./demo-workspace";
 
-/** Sealed fictional editorial content: never a publication, provider or bus read. */
+/** Offline snapshot. Dates are publication dates for notices and event dates for activities. */
 export function getDemoHomeInformation(
   locale: AppLocale,
 ): AnonymousHomeInformation {
+  const en = locale === "en-us";
+  const library = en ? "USTC Library" : "中国科大图书馆";
   return {
-    notices: getDemoNewsHomeNotices(locale),
-    activities: getDemoYoungHomeActivities(locale),
+    notices: [
+      {
+        key: "library-hours",
+        href: homeSources.library,
+        title: en
+          ? "Library access during the autumn holidays"
+          : "中秋、国庆期间图书馆开放安排",
+        meta: library,
+        dateLabel: "2026-09-14",
+      },
+      {
+        key: "autumn-holidays",
+        href: homeSources.holidays,
+        title: en
+          ? "Mid-Autumn and National Day holidays"
+          : "中秋节、国庆节放假调休安排",
+        meta: en ? "USTC" : "中国科学技术大学",
+        dateLabel: "2026-09-08",
+      },
+      {
+        key: "information-literacy",
+        href: homeSources.literacy,
+        title: en
+          ? "AI and information literacy competition · Anhui division"
+          : "大学生「AI＋信息素养」大赛安徽赛区通知",
+        meta: library,
+        dateLabel: "2026-09-02",
+      },
+    ],
+    activities: [
+      {
+        key: "ict-seminar",
+        href: homeSources.seminar,
+        title: en
+          ? "Haiqing Zhou · Fermion–antifermion binding energies"
+          : "周海清学术报告：费米子与反费米子的束缚能",
+        meta: "16:00 · PCFT C1124",
+        dateLabel: "2026-09-24",
+        crossDay: false,
+      },
+      {
+        key: "nonlinear-meeting",
+        href: homeSources.meeting,
+        title: en
+          ? "Anhui Nonlinear Science Society annual meeting"
+          : "安徽省非线性科学学会年会",
+        meta: en
+          ? "08:30 · East Campus, Teaching Building 5"
+          : "08:30 · 东区第五教学楼",
+        dateLabel: "2026-09-27",
+        crossDay: false,
+      },
+    ],
   };
 }
 
@@ -37,7 +84,6 @@ export function getDemoHomePage(identity: DemoIdentity, locale: AppLocale) {
   const homeCopy = getAnonymousHomePageCopy(locale);
   return {
     demo: getDemoView(identity, locale),
-    homeSampleNotice: getDemoCopy(locale).homeSamples,
     homeCopy,
     information: getDemoHomeInformation(locale),
     locale,
@@ -74,26 +120,33 @@ export function getDemoHomeCampusNow(
         ? null
         : {
             originNote: english
-              ? "Fictional departures from Sample Campus · Not a real timetable"
-              : "虚构样例校区班次 · 非真实时刻表",
-            emptyNote: english ? "No fictional departures" : "暂无虚构班次",
-            departures: (getDemoBusTimetable(locale)?.campuses ?? [])
-              .filter((campus) => campus.id !== DEMO_BUS_HUB)
-              .flatMap(
-                (campus) =>
-                  getDemoBusNext(locale, {
-                    originCampusId: DEMO_BUS_HUB,
-                    destinationCampusId: campus.id,
-                  })?.departures ?? [],
-              )
-              .map((departure) => ({
-                key: `demo-bus-${departure.tripId}`,
-                destination: departure.destinationCampus?.namePrimary ?? "",
-                departureTime: departure.departureTime ?? "",
-                relativeLabel: english
-                  ? `In ${departure.minutesUntilDeparture} min`
-                  : `${departure.minutesUntilDeparture} 分钟后`,
-              })),
+              ? "From Gaoxin Campus · weekday service"
+              : "高新园区出发 · 工作日班次",
+            emptyNote: english ? "No more departures" : "今日班次已结束",
+            departures: ["09:35", "12:50", "14:30", "16:00", "18:30"].map(
+              (time) => {
+                const [hour, minute] = time.split(":").map(Number);
+                const reference = shanghaiDayjs(DEMO_REFERENCE_NOW);
+                const minutes =
+                  (hour - reference.hour()) * 60 + minute - reference.minute();
+                const hours = Math.floor(minutes / 60);
+                const rest = minutes % 60;
+                const interval = [
+                  hours && (english ? hours + " h" : hours + " 小时"),
+                  rest && (english ? rest + " min" : rest + " 分钟"),
+                ]
+                  .filter(Boolean)
+                  .join(" ");
+                return {
+                  key: "gaoxin-" + time,
+                  destination: english
+                    ? "East Campus via West Campus"
+                    : "东区（经西区）",
+                  departureTime: time,
+                  relativeLabel: english ? "In " + interval : interval + "后",
+                };
+              },
+            ),
           },
   };
 }

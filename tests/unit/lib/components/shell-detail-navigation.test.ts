@@ -1,3 +1,4 @@
+import "./shell-icon-mocks";
 import { describe, expect, it } from "vitest";
 import {
   activeDetailTab,

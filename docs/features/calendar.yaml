@@ -49,45 +49,23 @@ requirements:
       name: calendar.personal-feed-http-cache
 - id: calendar.views
   category: presentation
-  rule: Personal calendars provide day, week, and month views with individually subscribed activities.
-    Course subscriptions add a semester view while preserving day access on desktop and mobile. Visible
-    ranges longer than 366 inclusive days are loaded in bounded date windows, with all pages fetched and
-    overlapping activities displayed once.
-  rationale: Day, week, and month remain useful with or without courses; semester adds the academic planning
-    range without removing a shorter view. View controls identify Day, Week, Month and the academic Semester separately from returning to today. Academic, personal activity and public activity calendars keep previous period, today and next period in that order with period-specific accessible navigation names. A day agenda preserves course context and subscription badges.
+  rule: The workspace calendar opens on a month with one selected date. A selected day URL restores the same timeline. Academic and activity-only accounts use the same calendar.
   acceptance:
-    given: One isolated owner has a course and an activity subscription; another has only the same activity
-      subscription.
-    when: The actual desktop academic semester/month/week grids, desktop/mobile day agendas, and activity-only
-      day/week/month views render; users navigate days and reload the selected day URL.
+    given: A signed-in user opens the workspace calendar.
+    when: The user selects a date or navigates to another month.
     then:
-    - Academic grids include course events and subscribed activities; day agendas include only events
-      on the selected day.
-    - Previous day, next day, and today select the expected campus date; reloading preserves the selected
-      day and its events.
-    - Every activity-only mode displays the activity without requiring or leaking course subscriptions.
-    - Semester grids retain activities across their complete visible range without exceeding the API's
-      366-day request limit or duplicating activities that overlap adjacent request windows.
-    - The selected activity view remains visibly and accessibly selected when its control is clicked again.
-    test:
-      file: tests/e2e/pages/workspace/calendar/presentation-contract.test.ts
-      name: calendar.day-navigation en-us 390
+    - The selected date determines the timeline on both desktop and mobile.
+    - Desktop cells preview up to two titles with an overflow count. Compact cells mark dates containing events.
+    - Today returns to the reference date. Older day and month links continue to open their respective dates.
 - id: calendar.mobile-agenda-first
   category: presentation
-  rule: At narrow widths, the personal academic calendar retains day, week, month and semester as vertically readable agendas covering the complete selected range with time, title, type, and available location context. View selection is separate from previous period, today and next period navigation. iCal actions remain accessible without page-level horizontal scrolling; desktop retains week, month and semester grids.
+  rule: The compact layout places the selected timeline below the month grid. Wide layouts place the expanded month grid and the timeline side by side.
   acceptance:
-    given: An isolated signed-in course subscriber opens a selected week on a 390px screen.
-    when: The browser reads the agenda, uses its iCal action, navigates periods, and selects day, week, month and semester.
+    given: A user opens a month on a narrow screen.
+    when: The user selects an empty date and then a date containing events.
     then:
-    - Week mode shows seven vertical day groups and real event context; day mode shows one day group.
-    - Day/week navigation and today/actions controls have at least 44px touch bounds and copied iCal links
-      are usable.
-    - Month and semester modes retain their full date ranges and activity links, rather than silently displaying only seven days.
-    - View names identify day, week, month and semester; navigation names identify the actual period and keep previous, today, next in that order.
-    - Navigation preserves the agenda without page-level horizontal overflow.
-    test:
-      file: tests/e2e/pages/workspace/calendar/test.ts
-      name: calendar.mobile-agenda-first
+    - The timeline shows the selected date's empty state or time, title and available location.
+    - Previous month, today, next month and calendar actions remain accessible.
 - id: calendar.week-starts-sunday
   category: presentation
   rule: All academic, personal activity and public activity calendar grids start on Sunday and end on Saturday. Date cells
@@ -584,6 +562,6 @@ capabilities:
     - section.retired-read-semantics
 rationale:
 - Personal calendar day, week and month events are identified by their actual dates; semester context belongs to navigation instead of repeating on every event.
-- Calendar agenda views apply on desktop day view and mobile day/week/month/semester views. Desktop grid views apply to week/month/semester cells, where the business title and time identify each item; full class location and teachers remain available in the tooltip. Event type labels are explicit in the agenda, while compact grid cells use established type styling and exam labels.
+- The workspace month grid selects a date. Wide cells summarize event titles, and the selected timeline shows the time, title and available location.
 - Class and exam cards have start/end times and locations. Homework and todo cards have a due time and task context, so separate field views avoid pretending every event has a location or end time.
 - Campus event time is shared by calendar cards, agenda ordering and overview focus/week cards. Explicit Shanghai formatting prevents the server and browser host timezone from shifting a deadline, and the 24-hour display matches academic timetable slots.

@@ -17,7 +17,7 @@ $: readable = !browser || Boolean(homePublicReadEpoch($shellViewer, data.demo));
 </svelte:head>
 
 <CollectionPage description={data.copy.weather.description} panel={false} title={data.copy.weather.title}>
-  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-campus-fictional">{data.sampleNotice}</p>{/if}
+  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p data-testid="demo-campus-fictional">{data.sampleNotice}</p></DemoNotice>{/if}
   {#if readable}
   <WeatherPage
     locations={data.locations}

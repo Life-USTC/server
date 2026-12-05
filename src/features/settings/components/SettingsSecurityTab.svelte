@@ -89,10 +89,10 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
   {#if activity.items.length === 0}
     <EmptyState icon={ActivityIcon} title={copy.settings.security.emptyTitle} description={copy.settings.security.emptyDescription} />
   {:else}
-    <Item.Group role="list">
+    <Item.Group rows role="list">
       {#each groupedActivity as group (group.event.id)}
         {@const event = group.event}
-        <Item.Root role="listitem" variant="outline">
+        <Item.Root role="listitem">
           <Item.Content class="min-w-0">
             <Item.Title>
               {label(copy.settings.security.actions, event.action, copy.settings.security.unknownAction)}

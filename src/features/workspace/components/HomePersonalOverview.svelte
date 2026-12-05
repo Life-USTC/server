@@ -17,16 +17,20 @@ import type { AppLocale } from "@/i18n/config";
 import { HOME_VIEWER_PATH } from "@/lib/navigation/internal-routes";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { browser } from "$app/env";
+import type { Snippet } from "svelte";
+import OverviewLinksGrid from "./OverviewLinksGrid.svelte";
 import OverviewTab from "./OverviewTab.svelte";
 import type { OverviewSignedData } from "./overview-tab-types";
 
 let {
   copy,
+  children,
   locale,
   snapshotAt = null,
   overviewWeek = null,
   demo = null,
 }: {
+  children: Snippet<[Snippet<["schedule" | "shortcuts"]>]>;
   copy: { failed: string; retry: string; title: string };
   locale: AppLocale;
   snapshotAt?: string | null;
@@ -164,12 +168,12 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
 }
 </script>
 
-{#if demo || $shellViewer.demo || owner.id}
+{#snippet personal(panel: "schedule" | "shortcuts")}
   <section
     aria-label={copy.title}
     aria-busy={(!overview || overviewEpoch !== owner.epoch) && !failed}
     class="grid min-w-0 content-start gap-4"
-    data-testid="home-personal-overview"
+    data-testid={panel === "schedule" ? "home-personal-overview" : "home-shortcuts"}
   >
     {#if failed}
       <Alert.Root>
@@ -179,10 +183,15 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
         </Button>
       </Alert.Root>
     {:else if overview && overviewEpoch === owner.epoch && overview.navStats.user.id === owner.id}
-      {#if pinError}
+      {#if panel === "shortcuts" && pinError}
         <Alert.Message variant="destructive">{pinError}</Alert.Message>
       {/if}
-      <OverviewTab
+      {#if panel === "shortcuts"}
+        <OverviewLinksGrid title={workspacePageCopy.homepage.publicWorkspace.layout.shortcuts}
+          readOnlyReason={demo?.readOnlyReason} workspaceCopy={workspacePageCopy.workspace}
+          {workspaceTabHref} {linkIconLabel} links={overviewLinkItems} {submitWorkspaceLinkPin} {updatingCatalogLinkSlug} />
+      {:else}
+      <OverviewTab daily
         readOnlyReason={demo?.readOnlyReason}
         workspaceCopy={workspacePageCopy.workspace}
         subscriptionsCopy={workspacePageCopy.subscriptions}
@@ -195,6 +204,7 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
         {overviewLinkItems}
         {updatingCatalogLinkSlug}
       />
+      {/if}
     {:else}
       <div aria-hidden="true" class="grid gap-4" data-testid="home-personal-loading">
         <Skeleton class="h-6 w-24" />
@@ -206,4 +216,5 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
       </div>
     {/if}
   </section>
-{/if}
+{/snippet}
+{@render children(personal)}

@@ -261,13 +261,13 @@ function listStatus(event: YoungEventSummary) {
                   <h2 class="text-sm font-medium text-muted-foreground">
                     {youngListDayLabel(group.key, locale, youngCopy.unknownTime)}
                   </h2>
-                <Item.Group class="gap-0" role="list">
+                <Item.Group rows role="list">
                   {#each group.events as event (event.youngId)}
                     <div role="listitem">
                       <MobileListCard href={youngDetailHref(event.youngId)}>
                         <Item.Content class="min-w-0 basis-full [overflow-wrap:anywhere]">
                           <Item.Title>{event.name}</Item.Title>
-                          <p class="text-sm leading-normal text-muted-foreground">
+                          <p class="record-meta">
                             <span>{listTime(event)}</span>
                             {#if event.location}<span> · {event.location}</span>{/if}
                           </p>

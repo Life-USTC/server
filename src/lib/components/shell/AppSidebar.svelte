@@ -263,7 +263,7 @@ function containsCurrent(link: ShellLink): boolean {
       {/snippet}
     </Sidebar.MenuButton>
     {#if link.badge != null && link.badge > 0}
-      <div data-slot="sidebar-menu-badge" data-sidebar="menu-badge" class="top-1/2! -translate-y-1/2" role="img" aria-label={link.badgeLabel} data-shell-count-value={link.badge}>{link.badge}</div>
+      <div data-slot="sidebar-menu-badge" data-sidebar="menu-badge" role="img" aria-label={link.badgeLabel} data-shell-count-value={link.badge}>{link.badge}</div>
     {/if}
   </div>
 {/snippet}

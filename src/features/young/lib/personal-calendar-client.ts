@@ -8,6 +8,14 @@ import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 
 export type PersonalCalendarItem = z.infer<typeof personalCalendarItemSchema>;
 
+const eventTones = {
+  schedule: "info",
+  exam: "error",
+  homework_due: "warning",
+  todo_due: "success",
+  young_event: "success",
+} as const satisfies Record<PersonalCalendarItem["type"], WorkspaceTimelineItem["tone"]>;
+
 export class PersonalCalendarRequestError extends Error {
   constructor(readonly status: number) {
     super("Calendar request failed");
@@ -77,14 +85,10 @@ export function personalItemsForDay(
         .map((value) => shanghaiDayjs(value).format("HH:mm"))
         .join("–"),
       detail: item.location ?? "",
+      place: item.location ?? "",
       sort: item.at
         ? shanghaiDayjs(item.at).hour() * 100 + shanghaiDayjs(item.at).minute()
         : 2400,
-      tone:
-        item.type === "young_event"
-          ? "success"
-          : item.type === "exam"
-            ? "error"
-            : "info",
+      tone: eventTones[item.type],
     }));
 }

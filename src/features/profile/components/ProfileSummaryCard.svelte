@@ -25,7 +25,7 @@ export let user: ProfileSummaryUser;
         <AvatarFallback>{initials}</AvatarFallback>
       </Avatar>
       <div class="min-w-0">
-        <h1 class="text-2xl font-semibold tracking-normal [overflow-wrap:anywhere] sm:text-3xl">{displayName}</h1>
+        <h1 class="page-heading [overflow-wrap:anywhere]">{displayName}</h1>
         {#if user.username}
           <p class="truncate text-muted-foreground text-sm">@{user.username}</p>
         {/if}

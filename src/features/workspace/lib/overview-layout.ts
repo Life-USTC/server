@@ -2,12 +2,12 @@
  * Desktop placement for the overview stack.
  *
  * The signed overview keeps one column on phones and splits into two from the
- * shared `lg` breakpoint. Focus, term context and shortcuts always own the full
+ * card width threshold. Focus, term context and shortcuts always own the full
  * content width; the urgency and upcoming lists share one row when both exist.
  * A single remaining list keeps the full width and flows its items into two
  * columns instead of leaving a dead half-row.
  */
-export const OVERVIEW_FULL_WIDTH_CLASS = "lg:col-span-2";
+export const OVERVIEW_FULL_WIDTH_CLASS = "col-span-full";
 
 export type OverviewListPlacement = {
   /** Extra classes for the list section. */

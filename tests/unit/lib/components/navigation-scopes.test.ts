@@ -1,4 +1,5 @@
-import { describe, expect, test, vi } from "vitest";
+import "./shell-icon-mocks";
+import { describe, expect, test } from "vitest";
 import { isShellLinkActive } from "@/lib/components/shell/navigation";
 import {
   buildNavigationScopes,
@@ -567,38 +568,3 @@ describe("four primary navigation and adjacent owned directories", () => {
     },
   );
 });
-
-vi.mock("@lucide/svelte/icons/app-window", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bell", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/book-open", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bookmark-check", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bot", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/bus-front", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/cable", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/calendar-days", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/circle-user", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/clipboard-check", () => ({
-  default: () => null,
-}));
-vi.mock("@lucide/svelte/icons/cloud-sun", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/files", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/gavel", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/graduation-cap", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/landmark", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/library-big", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/link", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/list-todo", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/map", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/map-pinned", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/party-popper", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/route", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/scroll-text", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/settings", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/shield-check", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/smartphone", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/sparkles", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/sunrise", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/terminal", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/user-cog", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/users", () => ({ default: () => null }));
-vi.mock("@lucide/svelte/icons/wrench", () => ({ default: () => null }));

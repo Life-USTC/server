@@ -3,19 +3,7 @@ import { onMount, untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import CommentsPanel from "@/features/comments/components/CommentsPanel.svelte";
-import {
-  addDays,
-  addMonths,
-  calendarEventParts,
-  calendarEventsForDay,
-  monthWeeks,
-} from "@/features/workspace/lib/calendar";
-import {
-  calendarHomeworkChipFields as buildCalendarHomeworkChipFields,
-  calendarExamChipFields,
-  calendarSemesterIndex,
-  calendarSessionChipFields,
-} from "@/features/workspace/lib/calendar-display";
+import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
 import { examTimeLabel } from "@/features/workspace/lib/exams";
 import { namePrimary } from "@/features/workspace/lib/localized-names";
 import {
@@ -32,7 +20,6 @@ import {
   applyLocalTodoItemsToSignedData,
   buildWorkspaceControllerDerivedState,
 } from "@/features/workspace/lib/workspace-controller-derived-state";
-import { buildCalendarWeekdayLabels } from "@/features/workspace/lib/workspace-controller-labels";
 import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
   type CatalogLinkItem,
@@ -93,22 +80,10 @@ let todoPriorityOptions = $derived(
   buildTodoPriorityOptions(todoPriorityOrder, todosCopy),
 );
 
-function calendarHomeworkChipFields(
-  homework: Parameters<typeof buildCalendarHomeworkChipFields>[0],
-) {
-  return buildCalendarHomeworkChipFields(
-    homework,
-    homeworksCopy.noCompletionRequired,
-  );
-}
-let calendarWeekdayLabels = $derived(buildCalendarWeekdayLabels(sectionCopy));
 let catalogLinkGroupLabels = $derived(workspaceCopy.linkHub.groups);
 
 const {
-  calendarHomeworkHref,
   calendarTimelineItemsForDay,
-  calendarTodoChipFields,
-  calendarWeekLabel,
   confirmImportSections,
   createHomeworkAction,
   createTodoAction,
@@ -123,12 +98,7 @@ const {
   removeSubscribedSection,
   resetBulkImport,
   searchQuickAddSections,
-  sessionHref,
   setCalendarDay,
-  setCalendarMonth,
-  setCalendarSemester,
-  setCalendarView,
-  setCalendarWeek,
   submitWorkspaceLinkPin,
   subscribeQuickAddSections,
   syncCalendarStateFromUrl,
@@ -347,41 +317,11 @@ onMount(mount);
         savePreferences={true}
       />
     {:else if signedData.tab === "calendar"}
-      <CalendarTab
-        {copy}
-        {commonCopy}
-        {workspaceCopy}
-        {sectionCopy}
-        {subscriptionsCopy}
-        {calendarWeekdayLabels}
+      <CalendarTab {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
         signedData={signedData as WorkspaceCalendarTabProps["signedData"]}
-        {workspaceTabHref}
-        {formatMessage}
-        {sessionHref}
-        {setCalendarView}
-        {setCalendarDay}
-        {setCalendarMonth}
-        {setCalendarWeek}
-        {setCalendarSemester}
-        {addDays}
-        {addMonths}
-        {monthWeeks}
-        {calendarEventsForDay}
-        {calendarTimelineItemsForDay}
-        {calendarWeekLabel}
-        {calendarEventParts}
-        {calendarHomeworkHref}
-        {calendarSessionChipFields}
-        {calendarExamChipFields}
-        {calendarHomeworkChipFields}
-        {calendarTodoChipFields}
-        {calendarSemesterIndex}
-        calendarView={state.calendarView}
-        calendarDay={state.calendarDay}
-        calendarMonth={state.calendarMonth}
-        calendarWeekStart={state.calendarWeekStart}
-        calendarSemesterId={state.calendarSemesterId}
-        {calendarData}
+        {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
+        calendarView={state.calendarView} calendarDay={state.calendarDay}
+        calendarMonth={state.calendarMonth} calendarWeekStart={state.calendarWeekStart}
       />
     {/if}
   {:else if data.signedIn && data.userMissing}

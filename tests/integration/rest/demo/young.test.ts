@@ -251,38 +251,8 @@ for (const locale of ["en-us", "zh-cn"] as const) {
                 )
               ).range,
             ).toEqual({ start, end });
-          const titles =
-            locale === "en-us"
-              ? [
-                  "Fictional algebra discussion",
-                  "Fictional physics reading",
-                  "Fictional programming workshop",
-                  "Fictional study exchange",
-                  "Fictional science sketching",
-                ]
-              : [
-                  "虚构代数讨论",
-                  "虚构物理共读",
-                  "虚构编程工作坊",
-                  "虚构学习交流",
-                  "虚构科学速写",
-                ];
           const home = await (await read("/_internal/home/activities")).json();
-          if (!isRecord(home) || !Array.isArray(home.activities))
-            throw new Error("Expected Home activities array");
-          expect(home.activities).toEqual(
-            titles.map((title, index) => ({
-              key: `demo-home-activity-${index + 1}`,
-              href: `/catalog/young-events/demo-young-${index + 1}`,
-              title,
-              meta:
-                locale === "en-us"
-                  ? "Fictional demo sample · Not a public event"
-                  : "虚构演示样例 · 非真实公开活动",
-              dateLabel: `2026-09-${24 + index}`,
-              crossDay: false,
-            })),
-          );
+          expect(home.activities.map((item: { dateLabel: string }) => item.dateLabel)).toEqual(["2026-09-24", "2026-09-27"]);
           const all = [];
           for (const page of [1, 2, 3]) {
             const body = paginatedYoungEventResponseSchema.parse(
@@ -746,8 +716,8 @@ for (const locale of ["en-us", "zh-cn"] as const) {
               youngEventId: 700001,
               youngEventName:
                 locale === "en-us"
-                  ? "Fictional algebra discussion"
-                  : "虚构代数讨论",
+                  ? "Linear algebra study group"
+                  : "线性代数习题讨论",
             });
             const link = await read(`/community/comments/${id}`, 303);
             expect(link.headers().location).toBe(

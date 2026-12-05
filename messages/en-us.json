@@ -390,6 +390,28 @@
     "downloadBadgeAlt": "Download Life@USTC on the App Store",
     "appIconAlt": "Life@USTC app icon",
     "publicWorkspace": {
+      "layout": {
+        "label": "Homepage layout",
+        "day": "My day",
+        "campus": "Campus updates",
+        "links": "Campus services",
+        "edit": "Edit layout",
+        "done": "Done",
+        "schedule": "My schedule",
+        "full": "Full row",
+        "half": "Half row",
+        "up": "Move up",
+        "down": "Move down",
+        "help": "Reorder cards and set their desktop width. On phones, cards follow the same order in one column.",
+        "columns": "My day and campus",
+        "today": "Today’s schedule",
+        "shortcuts": "Quick links",
+        "more": "Show all of today’s items",
+        "less": "Show less",
+        "empty": "No items scheduled today",
+        "exam": "Upcoming exam",
+        "calendar": "View calendar"
+      },
       "title": "Overview",
       "description": "Your day and campus updates, with teaching sections and everyday services close at hand.",
       "exploreLabel": "Keep exploring",
@@ -461,7 +483,7 @@
       },
       "signInPrompt": {
         "title": "Sign in to sync your schedule and homework",
-        "description": "Everything above is public. Sign in to sync your personal schedule, homework, exams, and section subscriptions."
+        "description": "Sign in to see today’s classes, assignment deadlines, and exams."
       }
     },
     "personal": {

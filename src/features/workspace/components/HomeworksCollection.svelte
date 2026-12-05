@@ -105,8 +105,8 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
   {#snippet mobile()}
     <div class="min-w-0" data-testid="workspace-homeworks-cards">
       {#if filteredHomeworkItems.length > 0}
-        <Item.Group class="gap-0">
-          {#each filteredHomeworkItems as homework, index (homework.id)}
+        <Item.Group rows>
+          {#each filteredHomeworkItems as homework (homework.id)}
             <MobileListCard
 
               id={`homework-${homework.id}`}
@@ -153,9 +153,6 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                 {@render actions(homework)}
               </Item.Actions>
             </MobileListCard>
-            {#if index < filteredHomeworkItems.length - 1}
-              <Item.Separator class="my-0" />
-            {/if}
           {/each}
         </Item.Group>
       {:else}

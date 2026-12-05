@@ -31,7 +31,7 @@ let {
   <Item.Group
     class={cn(
       "min-w-0 gap-0",
-      wide && "lg:grid lg:grid-cols-2 lg:gap-x-10",
+      wide && "lg:grid @3xl/home-card:grid-cols-2 lg:gap-x-10",
     )}
   >
     {#each items.slice(0, WORKSPACE_OVERVIEW_PREVIEW_LIMIT) as item, index (item.key)}

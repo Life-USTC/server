@@ -51,15 +51,9 @@ for (const locale of ["en-us", "zh-cn"] as const) {
       notices.forEach((notice, index) => {
         expect(notice.key).toBe(`demo-notice-${index + 1}`);
         expect(notice.href).toBe(`/news/demo-news-${index + 1}`);
-        expect(notice.meta).toBe(
-          locale === "en-us"
-            ? "Fictional demo sample · Not a school announcement"
-            : "虚构演示样例 · 非学校通知",
-        );
-        expect(
-          required(getDemoNewsDetail(locale, `demo-news-${index + 1}`)).revision
-            .title,
-        ).toBe(notice.title);
+        const detail = required(getDemoNewsDetail(locale, `demo-news-${index + 1}`));
+        expect(notice.meta).toBe(detail.source.name);
+        expect(notice.title).toBe(detail.revision.title);
       });
     });
 

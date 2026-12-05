@@ -1,10 +1,12 @@
 import { academicEntityPath } from "@/features/catalog/lib/academic-detail-path";
 import type { ShellLink } from "@/lib/components/shell/types";
+import { homeSources } from "./demo-home-sources";
 import { isDemoNewsId } from "./demo-news-ids";
 import { isDemoYoungId, isDemoYoungOrganizerId } from "./demo-young-ids";
 
 /** Presentation capabilities only; the server request boundary remains authoritative. */
 export function isDemoNavigationDestination(href: string) {
+  if (Object.values(homeSources).includes(href)) return true;
   const path = href.split("?", 1)[0];
   if (path === "/news" || path === "/catalog/young-events/calendar")
     return true;
