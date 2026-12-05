@@ -400,6 +400,7 @@ export function logWorkerDeadLetterMessage(input: {
 export type ScheduledTask =
   | "auth-and-audit-retention"
   | "auth-record-cleanup"
+  | "prometheus-activity-refresh"
   | "upload-pending-cleanup"
   | "weather-refresh-ustc-gaoxin"
   | "weather-refresh-ustc-main"

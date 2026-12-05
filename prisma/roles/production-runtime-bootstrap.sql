@@ -364,6 +364,8 @@ ALTER FUNCTION public.release_upload_pending_storage_cleanup(
 ) OWNER TO life_ustc_function_owner;
 ALTER FUNCTION public.read_prometheus_metrics_snapshot()
   OWNER TO life_ustc_function_owner;
+ALTER FUNCTION public.refresh_prometheus_activity_snapshot()
+  OWNER TO life_ustc_function_owner;
 
 DROP POLICY IF EXISTS "Upload_definer_read" ON "Upload";
 CREATE POLICY "Upload_definer_read" ON "Upload"
@@ -527,6 +529,8 @@ GRANT EXECUTE ON FUNCTION public.maintain_observability_event_retention(
   timestamp without time zone,
   integer
 ) TO life_ustc_maintenance_runtime;
+GRANT EXECUTE ON FUNCTION public.refresh_prometheus_activity_snapshot()
+  TO life_ustc_maintenance_runtime;
 GRANT EXECUTE ON FUNCTION public.read_prometheus_metrics_snapshot()
   TO life_ustc_runtime;
 GRANT EXECUTE ON FUNCTION public.claim_upload_pending_storage_cleanup(
@@ -570,6 +574,10 @@ REVOKE ALL ON FUNCTION public.count_prometheus_deletions() FROM PUBLIC,life_ustc
 -- the function owner as a pure SECURITY DEFINER identity with no explicit ACL.
 REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA public
 FROM life_ustc_function_owner;
+
+-- A cold or expired scrape can call the same refresh used by maintenance.
+GRANT EXECUTE ON FUNCTION public.refresh_prometheus_activity_snapshot()
+  TO life_ustc_function_owner;
 
 GRANT SELECT ("userId") ON "UserYoungEventSubscription", "UserYoungOrganizerSubscription" TO life_ustc_function_owner;
 DROP POLICY IF EXISTS "UserYoungEventSubscription_recipients" ON "UserYoungEventSubscription";

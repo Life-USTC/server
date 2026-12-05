@@ -14,8 +14,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/db/prisma", () => ({
   prisma: {
-    $transaction: vi.fn(async (operations: Promise<unknown>[]) =>
-      Promise.all(operations),
+    $transaction: vi.fn(async (operation) =>
+      operation({
+        publication: {
+          findMany: mocks.publicationFindMany,
+          count: mocks.publicationCount,
+        },
+      }),
     ),
     $queryRaw: mocks.queryRaw,
     publication: {
@@ -169,7 +174,6 @@ describe("public publication reads", () => {
 
   it("returns paginated public news and filters unverified objects", async () => {
     mocks.publicationFindMany.mockResolvedValue([publication()]);
-    mocks.publicationCount.mockResolvedValue(1);
 
     const result = await listPublications({
       filters: { type: "news", source: ["ustc-news"], query: "Campus" },
@@ -179,9 +183,10 @@ describe("public publication reads", () => {
     expect(result.pagination).toEqual({
       page: 2,
       pageSize: 10,
-      total: 1,
-      totalPages: 1,
+      total: 11,
+      totalPages: 2,
     });
+    expect(mocks.publicationCount).not.toHaveBeenCalled();
     expect(result.data[0]).toMatchObject({
       id: "publication-1",
       publicationType: "news",
@@ -209,6 +214,30 @@ describe("public publication reads", () => {
     });
     expect(query.where.OR).toHaveLength(3);
   });
+
+  it.each([
+    { name: "full", records: [publication()], total: 3, page: 1 },
+    { name: "beyond the end", records: [], total: 1, page: 2 },
+  ])(
+    "counts matches when the requested page is $name",
+    async ({ records, total, page }) => {
+      mocks.publicationFindMany.mockResolvedValue(records);
+      mocks.publicationCount.mockResolvedValue(total);
+
+      const result = await listPublications({
+        pagination: { page, pageSize: 1 },
+      });
+
+      expect(result.data).toHaveLength(records.length);
+      expect(result.pagination).toEqual({
+        page,
+        pageSize: 1,
+        total,
+        totalPages: total,
+      });
+      expect(mocks.publicationCount).toHaveBeenCalledOnce();
+    },
+  );
 
   it("combines multi-select source and organization level filters", async () => {
     mocks.publicationFindMany.mockResolvedValue([]);

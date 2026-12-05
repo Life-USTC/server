@@ -431,6 +431,7 @@ const SCHEDULED_EVENTS = new Set(["error", "finish", "unknown"]);
 const SCHEDULED_TASKS = new Set([
   "auth-and-audit-retention",
   "auth-record-cleanup",
+  "prometheus-activity-refresh",
   "upload-pending-cleanup",
   "weather-refresh-ustc-gaoxin",
   "weather-refresh-ustc-main",
