@@ -156,6 +156,97 @@ describe("Worker routing entrypoint", () => {
     appFetchMock.mockResolvedValue(new Response("dynamic", { status: 200 }));
   });
 
+  it("shares anonymous navigation data while preserving locale and invalidation masks", async () => {
+    const cachedFetch = vi.fn((_request: Request) =>
+      Response.json(
+        { type: "data", nodes: [] },
+        { headers: { "cf-cache-status": "HIT" } },
+      ),
+    );
+    const context = {
+      exports: {
+        PublicSsr: publicSsrExportStub(() => ({ fetch: cachedFetch })),
+      },
+      waitUntil: backgroundTasks.waitUntil,
+    };
+    for (const cookie of [
+      "NEXT_LOCALE=en-us",
+      "NEXT_LOCALE=en-us; better-auth.session_token=private",
+    ]) {
+      const response = await worker.fetch(
+        new Request(
+          "https://life-ustc.test/catalog/courses/__data.json?x-sveltekit-invalidated=01&code=MA",
+          { headers: { cookie } },
+        ),
+        {},
+        context,
+      );
+      expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+      expect(await response.json()).toEqual({ type: "data", nodes: [] });
+    }
+    const requests = cachedFetch.mock.calls.map(
+      ([request]) => request as Request,
+    );
+    expect(requests[0].url).toBe(requests[1].url);
+    expect(
+      new URL(requests[0].url).searchParams.get("x-sveltekit-invalidated"),
+    ).toBe("01");
+    expect(new URL(requests[0].url).searchParams.get("__life_locale")).toBe(
+      "en-us",
+    );
+    for (const request of requests)
+      expect(request.headers.get("cookie")).toBeNull();
+    expect(appFetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["/catalog/courses/__data.json?x-sveltekit-invalidated=11", {}],
+    ["/workspace/overview/__data.json", {}],
+    ["/catalog/courses/__data.json", { authorization: "Bearer private" }],
+  ])(
+    "keeps refresh and private navigation dynamic at %s",
+    async (path, headers) => {
+      await worker.fetch(
+        new Request(`https://life-ustc.test${path}`, { headers }),
+        {},
+        { waitUntil: backgroundTasks.waitUntil },
+      );
+      expect(appFetchMock).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    [
+      { type: "data", nodes: [{ type: "data", data: [{ title: "public" }] }] },
+      "1",
+      false,
+      true,
+    ],
+    [{ type: "error", status: 500 }, "1", false, false],
+    [{ type: "redirect", location: "/workspace" }, "1", false, false],
+    [{ type: "data", nodes: [] }, "0", false, false],
+    [{ type: "data", nodes: [] }, "1", true, false],
+  ])(
+    "caches only attested complete navigation payloads %#",
+    async (body, attestation, cookie, cacheable) => {
+      const headers = new Headers({
+        "x-life-public-navigation": attestation,
+        "Cache-Control": "public, max-age=86400",
+      });
+      if (cookie) headers.set("Set-Cookie", "private=session");
+      appFetchMock.mockResolvedValueOnce(Response.json(body, { headers }));
+      const response = await new PublicSsr().fetch(
+        new Request("https://life-ustc.test/catalog/courses/__data.json"),
+      );
+      expect(response.headers.get("Cache-Control")).toBe(
+        cacheable
+          ? "public, max-age=60, stale-while-revalidate=0, stale-if-error=0"
+          : "private, no-store",
+      );
+      expect(await response.json()).toEqual(body);
+    },
+  );
+
   it("defaults early dynamic redirects to private caching without changing their payload or cookies", async () => {
     for (const [status, body, contentType, location] of [
       [303, null, null, "/account/welcome?callbackUrl=%2F"],

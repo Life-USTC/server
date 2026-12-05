@@ -171,6 +171,7 @@ type CloudflareRuntimeContext = {
 
 export type CloudflareRequestContext = {
   method: string;
+  publicResponse?: boolean;
   requestId: string;
   route: string;
 };

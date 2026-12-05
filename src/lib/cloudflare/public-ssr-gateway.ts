@@ -10,6 +10,7 @@ import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/
 import { hasDemoCookie } from "@/lib/auth/demo-request-signal";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
+import { isPublicNavigationPath } from "@/lib/shell/public-navigation-contract";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 export { resolveSectionDetailTabQueryRedirect };
@@ -240,6 +241,20 @@ export function shouldRoutePublicSsrCache(
     (mode === "page" &&
       isViewerIndependentPublicPath(new URL(request.url).pathname))
   );
+}
+
+/** Cache only public navigation; explicit refreshes still run the loader. */
+export function isCacheablePublicNavigation(request: Request) {
+  const url = new URL(request.url);
+  if (
+    request.method !== "GET" ||
+    request.headers.has("authorization") ||
+    hasDemoCookie(request.headers) ||
+    !url.pathname.endsWith("/__data.json") ||
+    /^1+$/.test(url.searchParams.get("x-sveltekit-invalidated") ?? "")
+  )
+    return false;
+  return isPublicNavigationPath(url.pathname.slice(0, -"/__data.json".length));
 }
 
 export function resolvePublicSsrMode(

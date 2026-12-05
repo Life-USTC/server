@@ -132,8 +132,11 @@ requirements:
 - id: rendering-and-cache.cacheable-public-pages-9
   category: consistency
   topic: cacheable-public-pages
-  rule: SvelteKit __data.json navigations are excluded from shared HTML cache admission. Their underlying public-data
-    reads may reuse the separately scoped public data caches.
+  rule: SvelteKit __data.json responses use separate cache keys from HTML. Complete, server-attested public
+    navigation payloads may use the public entrypoint cache for at most 60 seconds with locale and invalidation
+    mask isolation. Private, bearer, demo, explicit-refresh, redirect and failed payloads bypass that cache.
+    Public page and navigation reads deduplicate within the request without querying an import revision
+    or reading catalog KV; HTTP response caching owns their freshness. API data caches retain revision isolation.
   acceptance:
     given: Public and private SvelteKit __data.json navigation URLs.
     when: The public SSR admission resolver evaluates navigation requests.

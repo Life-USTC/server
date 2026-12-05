@@ -1,7 +1,10 @@
+import { catalogTableFilterValues } from "@/features/catalog/lib/catalog-list-query";
 import { localizedNameSelect } from "@/features/section-detail/server/section-page-name-selects";
+import type { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import { ilike, parseIdsFilter } from "@/lib/query-filter-helpers";
 import {
   sectionSummarySelect,
   teacherPublicListSelect,
@@ -16,6 +19,7 @@ import {
   type CatalogTableFilters,
   type CatalogTableKind,
 } from "./catalog-table-query";
+import { buildCourseListWhere } from "./course-query-filters";
 
 type TableListInput = {
   filters: CatalogTableFilters;
@@ -80,9 +84,13 @@ async function listTableRows<T extends { id: number }>(
 export function listCourseTableSummaries(input: TableListInput) {
   const { locale = DEFAULT_LOCALE } = input;
   const pagination = normalizePagination(input.pagination);
-  const { filters, id, from, where, orderBy } = buildCatalogTableQuery(
-    "courses",
-    input.filters,
+  const filters = catalogTableFilterValues(
+    "/catalog/courses",
+    new URLSearchParams(
+      Object.entries(input.filters).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined,
+      ),
+    ),
   );
   return cachedCatalogListRead({
     filters,
@@ -92,32 +100,46 @@ export function listCourseTableSummaries(input: TableListInput) {
     shape: "web-course-window",
     load: async () => {
       const prisma = getPrisma(locale);
-      const keys = await prisma.$queryRaw<
-        { id: number }[]
-      >`SELECT ${id} AS id FROM ${from} WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}`;
-      const ids = keys.slice(0, pagination.pageSize).map((row) => row.id);
-
-      const rows = ids.length
-        ? await prisma.course.findMany({
-            where: { id: { in: ids } },
-            select: {
-              id: true,
-              jwId: true,
-              code: true,
-              ...localizedNameSelect,
-              category: { select: localizedNameSelect },
-              classType: { select: localizedNameSelect },
-              educationLevel: { select: localizedNameSelect },
-            },
-          })
-        : [];
-      const byId = new Map(rows.map((row) => [row.id, row]));
+      const where: Prisma.CourseWhereInput = {
+        ...buildCourseListWhere({ search: filters.search }),
+      };
+      for (const field of [
+        "categoryId",
+        "classTypeId",
+        "educationLevelId",
+      ] as const) {
+        if (filters[field])
+          where[field] = { in: parseIdsFilter(filters[field]) };
+      }
+      if (filters.name)
+        where.AND = {
+          OR: [
+            { nameCn: ilike(filters.name) },
+            { nameEn: ilike(filters.name) },
+          ],
+        };
+      if (filters.code) where.code = ilike(filters.code);
+      const rows = await prisma.course.findMany({
+        where,
+        orderBy: [{ code: "asc" }, { jwId: "asc" }],
+        skip: pagination.skip,
+        take: pagination.pageSize + 1,
+        select: {
+          id: true,
+          jwId: true,
+          code: true,
+          ...localizedNameSelect,
+          category: { select: localizedNameSelect },
+          classType: { select: localizedNameSelect },
+          educationLevel: { select: localizedNameSelect },
+        },
+      });
       return {
-        data: ids.flatMap((id) => byId.get(id) ?? []),
+        data: rows.slice(0, pagination.pageSize),
         pagination: {
           page: pagination.page,
           pageSize: pagination.pageSize,
-          hasNextPage: keys.length > pagination.pageSize,
+          hasNextPage: rows.length > pagination.pageSize,
         },
       };
     },
