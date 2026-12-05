@@ -2075,6 +2075,7 @@ model YoungEvent {
   organizerEntity YoungOrganizer? @relation(fields: [organizerId], references: [id], onDelete: SetNull)
 
   organizationSources YoungEventOrganizationSource[]
+  organizationMembers YoungEventOrganizationMember[]
 
   comments Comment[]
 
@@ -2104,6 +2105,26 @@ model YoungEventOrganizationSource {
 
   @@id([eventId, role, sourceId])
   @@index([role, sourceId, eventId])
+}
+
+/// An organization identified by Young's opaque ID. A name needs separate source evidence.
+model YoungOrganization {
+  sourceId         String    @id
+  name             String?
+  nameObservedAt   DateTime? @db.Timestamp(3)
+  nameSourceSha256 String?
+  members          YoungEventOrganizationMember[]
+}
+
+model YoungEventOrganizationMember {
+  eventId              Int
+  role                 String
+  organizationSourceId String
+  event                YoungEvent        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organization         YoungOrganization @relation(fields: [organizationSourceId], references: [sourceId], onDelete: Restrict)
+
+  @@id([eventId, role, organizationSourceId], map: "YoungEventOrganizationMember_pkey")
+  @@index([organizationSourceId, role, eventId], map: "YoungEventOrganizationMember_org_role_event_idx")
 }
 
 // Internal durable monitoring aggregates; never contain identity labels.

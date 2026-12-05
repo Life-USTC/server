@@ -148,13 +148,13 @@ requirements:
 - id: description.platform-maintained
   category: authorization
   rule: Descriptions are collaboratively maintained supplements. The interface identifies the last editor
-    and edit history and must not present ordinary user edits as university-verified information.
+    without loading prior revisions and must not present ordinary user edits as university-verified information.
   rationale: A review or institutional-verification workflow is not currently part of this capability.
   acceptance:
     given: A real collaboratively edited supplement has a named editor and persisted edit history.
-    when: View its production page as a signed-in user and open its history tab.
+    when: View its production page as a signed-in user.
     then:
-    - The interface identifies the editor, previous content and updated content.
+    - The interface shows the current content and editor, without prior versions.
     - It exposes no university-verified or official-approval label for the ordinary edit.
     test:
       file: tests/e2e/pages/community/presentation-contracts.test.ts
@@ -250,10 +250,9 @@ requirements:
   acceptance:
     given: The real description API response is intercepted only to give source Markdown and renderedHtml
       deliberately distinct content.
-    when: Hydrate the production description surface and switch away from and back to its content tab.
+    when: Hydrate the production description surface using a read that omits history.
     then:
-    - The visible supplement uses renderedHtml rather than rerendering its source, including after the
-      tab switch.
+    - The visible supplement uses renderedHtml rather than rerendering its source.
     test:
       file: tests/e2e/pages/community/presentation-contracts.test.ts
       name: description.web-markdown-hydration
@@ -419,22 +418,12 @@ capabilities:
         web-content:
           primary:
           - description.content
-          - history.count
           secondary:
           - description.lastEditedBy.name
           - description.lastEditedAt
           tertiary:
           - description.id
           - description.updatedAt
-        web-history:
-          primary:
-          - history.createdAt
-          - history.previousContent
-          - history.nextContent
-          secondary:
-          - history.editor.name
-          tertiary:
-          - history.id
         mcp-community-description-get:
           primary:
           - description.content
@@ -492,7 +481,7 @@ capabilities:
     - description.editor-authorization
 
 rationale:
-- The public description leads with its text. Supporting attribution follows the text and uses lastEditedAt rather than the storage update timestamp. Edit history is a secondary disclosure after the text, closed by default; opening it preserves the description and does not replace the reading view. Each history version is identified by its creation time and presents previous and next content equally, with the editor as supporting attribution.
+- The public description leads with its text. Supporting attribution follows the text and uses lastEditedAt rather than the storage update timestamp. The web description requests includeHistory=false. Existing REST clients get history by default.
 - >-
   Governance display.editedAt is the rendered edit timestamp returned by adminModerationDescriptionEditedAt: lastEditedAt when present, otherwise updatedAt for a record without an explicit edit timestamp. It is a derived presentation value, not a Description record property; the raw updatedAt timestamp is reconstruction metadata.
 - The former description.public-cache-retry is part of description.public-cache-invalidation, whose real database acceptance verifies post-commit invalidation and unchanged-content retry without duplicate edit history.
