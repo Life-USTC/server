@@ -631,7 +631,7 @@ export const graphqlSchema = createSchema<
             locale: context.locale,
             pagination: normalizeGraphqlPage(args.page),
           };
-          return needsExactPage(info)
+          return needsExactPage(info, "CoursePage")
             ? listCourseSummaries(input)
             : listCourseSummaries(input, "window");
         },
@@ -838,7 +838,7 @@ export const graphqlSchema = createSchema<
               page: pagination.page,
               pageSize: pagination.pageSize,
             };
-            return await (needsExactPage(info)
+            return await (needsExactPage(info, "YoungEventPage")
               ? listYoungEvents(input)
               : listYoungEvents(input, "window"));
           } catch (error) {
