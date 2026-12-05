@@ -107,7 +107,12 @@ jobs:
           bun run build:test-worker
           test -s .svelte-kit/test-worker/entry.mjs
           test -s .svelte-kit/cloudflare/_sveltekit.js
-          tar -czf "$RUNNER_TEMP/worker-test-build.tar.gz" .svelte-kit/test-worker .svelte-kit/cloudflare
+          # Browser contracts also inspect Vite's client module graph.
+          test -s .svelte-kit/output/client/.vite/manifest.json
+          tar -czf "$RUNNER_TEMP/worker-test-build.tar.gz" \
+            .svelte-kit/test-worker \
+            .svelte-kit/cloudflare \
+            .svelte-kit/output/client/.vite/manifest.json
       - name: Publish the build for this workflow run
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
