@@ -221,7 +221,6 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
   event.locals.requestId = requestId;
   setCloudflareRequestContext({
     method: event.request.method,
-    publicResponse: publicSsr || isPublicNavigationPath(event.url.pathname),
     requestId,
     route: observedRoute(event.url.pathname, event.route.id),
   });

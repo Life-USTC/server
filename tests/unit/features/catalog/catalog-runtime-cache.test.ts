@@ -5,13 +5,8 @@ import {
 } from "@/features/catalog/server/catalog-list-cache";
 import {
   buildPublicCatalogRuntimeCacheOptions,
-  cachedCatalogRuntimeData,
   catalogListCacheNamespace,
 } from "@/features/catalog/server/catalog-runtime-cache";
-import {
-  runWithCloudflareRuntimeEnv,
-  setCloudflareRequestContext,
-} from "@/lib/adapters/cloudflare-runtime";
 
 const { revision } = vi.hoisted(() => ({
   revision: vi.fn(async () => "rev123"),
@@ -22,34 +17,6 @@ vi.mock("@/features/catalog/server/catalog-detail-cache-revision", () => ({
 beforeEach(() => revision.mockResolvedValue("rev123"));
 
 describe("catalog runtime cache keys", () => {
-  it("public response reads deduplicate within a request without a revision lookup", async () => {
-    revision.mockClear();
-    const load = vi.fn(async () => ({ name: "current course" }));
-    const read = () =>
-      cachedCatalogRuntimeData(
-        "catalog:courses-list:zh-cn",
-        "course",
-        "https://life.example",
-        load,
-      );
-    const render = () =>
-      runWithCloudflareRuntimeEnv({}, async () => {
-        setCloudflareRequestContext({
-          method: "GET",
-          requestId: "test",
-          route: "/catalog/courses",
-          publicResponse: true,
-        });
-        const [first, second] = await Promise.all([read(), read()]);
-        expect(first).toBe(second);
-      });
-    await render();
-    expect(load).toHaveBeenCalledTimes(1);
-    await render();
-    expect(load).toHaveBeenCalledTimes(2);
-    expect(revision).not.toHaveBeenCalled();
-  });
-
   it("uses a fixed SHA-256 key for all cache layers", async () => {
     const options = await buildPublicCatalogRuntimeCacheOptions({
       origin: "https://life.example",

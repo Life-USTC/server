@@ -2,41 +2,10 @@ import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog
 import type { AppLocale } from "@/i18n/config";
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
-import { getCloudflareRuntimeContext } from "@/lib/ports/runtime";
 import {
   cachedPublicRuntimeData,
   publicRuntimeCacheKey,
 } from "@/lib/public-runtime-cache";
-
-const responseReadsKey = Symbol("public-catalog-response-reads");
-
-/** The HTTP response cache owns freshness for public pages and navigation. */
-export function readPublicCatalogResponseData<T>(
-  namespace: string,
-  key: string,
-  load: () => Promise<T>,
-): Promise<T> | undefined {
-  const context = getCloudflareRuntimeContext();
-  if (!context?.request?.publicResponse) return undefined;
-  let reads = context.cache.get(responseReadsKey) as
-    | Map<string, Promise<unknown>>
-    | undefined;
-  if (!reads) {
-    reads = new Map();
-    context.cache.set(responseReadsKey, reads);
-  }
-  const requestKey = JSON.stringify([namespace, key]);
-  const existing = reads.get(requestKey) as Promise<T> | undefined;
-  if (existing) return existing;
-  const result = Promise.resolve()
-    .then(load)
-    .catch((error) => {
-      reads.delete(requestKey);
-      throw error;
-    });
-  reads.set(requestKey, result);
-  return result;
-}
 
 const HOUR_MS = 3_600_000;
 
@@ -80,8 +49,6 @@ export async function cachedCatalogRuntimeData<T>(
     ttlMs?: number;
   } = {},
 ) {
-  const responseRead = readPublicCatalogResponseData(namespace, cacheKey, load);
-  if (responseRead) return responseRead;
   const ttlMs = options.ttlMs ?? PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS;
   const cacheOptions = await buildPublicCatalogRuntimeCacheOptions({
     cacheKey,

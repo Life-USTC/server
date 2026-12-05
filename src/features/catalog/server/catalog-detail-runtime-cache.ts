@@ -2,7 +2,6 @@ import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog
 import {
   PUBLIC_CATALOG_KV_CACHE_TTL_MS,
   PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS,
-  readPublicCatalogResponseData,
 } from "@/features/catalog/server/catalog-runtime-cache";
 import type { AppLocale } from "@/i18n/config";
 import {
@@ -71,12 +70,6 @@ export async function cachedPublicDetailRuntimeData<T>(input: {
   shouldCacheResult?: (result: T) => boolean;
   validateResult?: PublicDetailCacheResultValidator;
 }) {
-  const responseRead = readPublicCatalogResponseData(
-    `catalog:${input.kind}-detail:${input.locale}`,
-    `${input.shape}:${input.id}`,
-    input.load,
-  );
-  if (responseRead) return responseRead;
   const validateResult = input.validateResult ?? isPublicDetailResult;
   const isValidResult = (result: unknown) =>
     isPublicDetailResult(result) &&
