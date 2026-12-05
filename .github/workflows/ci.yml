@@ -17,6 +17,10 @@ on:
         type: choice
         options: ["2", "3", "4", "6", "8"]
         default: "3"
+      benchmark_include_baseline:
+        description: Include the existing runner pool as a comparison cohort
+        type: boolean
+        default: true
       benchmark_plan:
         description: JSON array of named worker and shard configurations
         type: string
@@ -145,6 +149,7 @@ jobs:
         env:
           BENCHMARK_STANDARD: ${{ inputs.benchmark_standard_runner }}
           STANDARD_WORKERS: ${{ inputs.benchmark_standard_workers || '3' }}
+          INCLUDE_BASELINE: ${{ inputs.benchmark_include_baseline }}
           BENCHMARK_PLAN: ${{ inputs.benchmark_plan || '[]' }}
           BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
         run: |
@@ -157,7 +162,9 @@ jobs:
                   for shard in range(1, shards + 1):
                       yield {"runner": runner, "profile": profile, "suite": suite, "shard": f"{shard}/{shards}", "workers": workers, "files": (browser_files if suite == "Browser" else http_files) or []}
 
-          jobs = list(contract_jobs("linux-cpu", "large", 4, 2, int(os.environ["BROWSER_WORKERS"]), 12))
+          jobs = []
+          if os.environ["BENCHMARK_STANDARD"] != "true" or os.environ["INCLUDE_BASELINE"] != "false":
+              jobs = list(contract_jobs("linux-cpu", "large", 4, 2, int(os.environ["BROWSER_WORKERS"]), 12))
           if os.environ["BENCHMARK_STANDARD"] == "true":
               plans = json.loads(os.environ["BENCHMARK_PLAN"])
               if not plans:
@@ -167,7 +174,7 @@ jobs:
               names = set()
               for plan in plans:
                   name = plan["name"]
-                  if not name.replace("-", "").isalnum() or name in names:
+                  if name == "large" or not name.replace("-", "").isalnum() or name in names:
                       raise SystemExit("Benchmark names must be unique and alphanumeric")
                   names.add(name)
                   browser_shards, http_shards, workers = (
@@ -196,7 +203,7 @@ jobs:
                       runner, name, browser_shards, http_shards, browser_workers, http_workers,
                       browser_files, http_files,
                   ))
-              if len(jobs) > 102:
+              if sum(job["profile"] != "large" for job in jobs) > 96:
                   raise SystemExit("Benchmark exceeds the 96 standard runner capacity")
           with open(os.environ["GITHUB_OUTPUT"], "a") as output:
               print(f"contracts={json.dumps({'include': jobs})}", file=output)
@@ -204,7 +211,7 @@ jobs:
 
   hosted-probe:
     name: Hosted VM probe (${{ matrix.sample }})
-    if: ${{ inputs.benchmark_standard_runner }}
+    if: ${{ inputs.benchmark_standard_runner && inputs.benchmark_include_baseline }}
     strategy:
       matrix:
         sample: [1, 2, 3]
