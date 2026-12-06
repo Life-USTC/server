@@ -48,7 +48,7 @@ export function resolveWorkerDatabaseEnvironment(
     OWNER_DATABASE_ENV,
     ...runtimeConnections.map(({ env }) => env),
     ...runtimeConnections.map(({ hyperdrive }) => hyperdrive),
-  ]) {
+  ] as const) {
     environment[name] = requireEnvironmentValue(input, name);
   }
 
