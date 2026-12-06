@@ -1,8 +1,10 @@
 <script lang="ts">
+import MonthGrid from "#lib/components/calendar/MonthGrid.svelte";
 import type { YoungCalendarEvent } from "../server/young-event-service";
 
 let {
   events,
+  referenceNow,
   anchorDate,
   locale,
   hrefFor,
@@ -11,6 +13,7 @@ let {
   conflictLabel,
 }: {
   events: YoungCalendarEvent[];
+  referenceNow?: string;
   anchorDate: string;
   locale: string;
   hrefFor: (day: string) => string;
@@ -100,33 +103,18 @@ function clock(stamp: string) {
     </span>
 {/snippet}
 
-<div class="agenda">
-  <section class="month" data-testid="young-calendar-grid">
-    <div class="grid">
-      {#each en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"] as w}<small>
-          {w}
-        </small>{/each}
-      {#each Array(first.getUTCDay()) as _}<span></span>{/each}
-      {#each days as day}<a
-          class="day"
-          class:selected={day === anchorDate}
-          aria-current={day === anchorDate ? "date" : undefined}
-          aria-label={label(day, { month: "long", day: "numeric" })}
-          href={hrefFor(day)}
-        >
-          {Number(day.slice(-2))}<span class="dots">
-            {#each [...new Set(events
-                  .filter((e) => times(e, day).length)
-                  .map((e) => e.module || other))] as m}<i
-                style:background={palette[m] || "gray"}
-              ></i>{/each}
-          </span>
-        </a>{/each}
-    </div>
+<div class="agenda calendar-month-layout">
+  <section data-testid="young-calendar-grid">
+    <MonthGrid selected={anchorDate} {hrefFor}
+      weekdays={en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"]}
+      days={[
+        ...Array.from({length: first.getUTCDay()}, (_, index) => ({ key: `outside-${index}`, label: "", outside: true, events: [] })),
+        ...days.map(day => ({ key: day, label: label(day, {month: "long", day: "numeric", weekday: "long"}), isToday: day === referenceNow?.slice(0, 10), events: events.filter(event => times(event, day).length).map(event => ({ title: event.name, color: palette[event.module ?? ""] || "var(--muted-foreground)" })) }))
+      ]} />
   </section>
   <section data-testid="young-calendar-agenda">
-    <header>
-      <h3 id={"young-agenda-" + anchorDate}>
+    <header class="border-b pb-2">
+      <h3 class="section-heading" id={"young-agenda-" + anchorDate}>
         {label(anchorDate, { month: "long", day: "numeric", weekday: "long" })}
       </h3>
     </header>
@@ -138,7 +126,7 @@ function clock(stamp: string) {
         </span>
       </a>
     {/each}
-    {#if events.length && !sessions.length}<p>
+    {#if !sessions.length}<p class="record-meta py-4">
         {en ? "No scheduled sessions" : "当天暂无定时场次"}
       </p>{/if}
     {#if ongoing.length}<details>
@@ -154,72 +142,8 @@ function clock(stamp: string) {
 </div>
 
 <style>
-  .agenda {
-    max-width: 50rem;
-    width: 100%;
-    display: grid;
-    gap: 1rem;
-  }
-  .agenda section {
-    background: var(--card, #fff);
-    border: 1px solid var(--border, #ddd);
-    border-radius: 0.8rem;
-    padding: 1rem 1.25rem;
-  }
-  .agenda header,
-  .dots {
-    display: flex;
-    align-items: center;
-  }
-  .agenda header {
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .agenda header h3 {
-    font-size: 0.9375rem;
-    font-weight: 500;
-    margin: 0;
-  }
-  .agenda a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    text-align: center;
-  }
-  .grid small {
-    padding: 0.4rem;
-  }
-  .day {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    font-size: 0.875rem;
-    min-height: 2.75rem;
-    border-radius: 0.4rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .day:hover {
-    background: var(--muted, #eee);
-  }
-  .day.selected {
-    background: var(--foreground, #252525);
-    color: var(--background, white);
-  }
-  .dots {
-    height: 0.45rem;
-    gap: 2px;
-  }
-  .dots i {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-  }
-  .selected i {
-    outline: 1px solid #ffffff88;
-  }
+  .agenda section { min-width:0; }
+  .agenda a { color:inherit; text-decoration:none; }
   .event-info {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -254,17 +178,17 @@ function clock(stamp: string) {
     align-items: center;
     padding: 0.5rem 0;
     display: grid;
-    grid-template-columns: 7.4rem minmax(0, 1fr);
+    grid-template-columns: 5rem minmax(0, 1fr);
     gap: 0.65rem;
-    border-top: 1px solid var(--border, #ddd);
+    border-bottom: 1px solid var(--border);
   }
   .row:hover .title {
     text-decoration: underline;
   }
   .time,
   small {
-    font-size: 0.75rem;
-    color: var(--muted-foreground, #595d63);
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
   }
   .time {
     line-height: 1.25rem;
@@ -288,9 +212,6 @@ function clock(stamp: string) {
     font-size: 0.8125rem;
   }
   @media (max-width: 600px) {
-    .agenda section {
-      padding: 0.85rem;
-    }
     .row {
       grid-template-columns: 5rem minmax(0, 1fr);
       gap: 0.5rem;

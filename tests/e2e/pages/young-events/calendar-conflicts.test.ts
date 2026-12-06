@@ -192,7 +192,7 @@ for (const viewport of [
           const body = await response.json();
           await expect(
             page.getByTestId("young-calendar-conflict-status"),
-          ).toContainText("Conflicts use");
+          ).toHaveCount(0);
           const container = page.getByTestId(
             viewport.name === "mobile"
               ? "young-calendar-agenda"

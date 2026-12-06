@@ -112,7 +112,13 @@ test.describe("/catalog/teachers", () => {
       );
       await expect(
         page.locator('[data-slot="active-filters"]:visible'),
-      ).toBeVisible();
+      ).toHaveCount(0);
+      await expect(
+        page
+          .locator('[data-slot="table-filter-toolbar"]')
+          .getByRole("button", { name: /筛选|Filter/i })
+          .last(),
+      ).toContainText("1");
       await expectCatalogTableFilters(page, [/院系|Department/i]);
 
       const detailLink = page

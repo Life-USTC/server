@@ -12,7 +12,20 @@ export async function openCatalogColumnFilter(
   const trigger = page
     .locator('[data-slot="table-column-header"]')
     .getByRole("button", { name: label, exact: true });
-  await expect(trigger).toBeVisible();
+  if (!(await trigger.isVisible())) {
+    const sheet = page.locator('[data-slot="dialog-content"][data-open]');
+    if (!(await sheet.isVisible())) {
+      await page
+        .locator('[data-slot="table-filter-toolbar"]')
+        .getByRole("button", { name: /筛选|Filter/i })
+        .last()
+        .click();
+      await expect(sheet).toBeVisible();
+    }
+    const disclosure = sheet.locator("summary").filter({ hasText: label });
+    if (await disclosure.count()) await disclosure.click();
+    return sheet;
+  }
   await trigger.click();
   await expect(dialog).toBeVisible();
   return dialog;
@@ -59,12 +72,13 @@ export async function expectCatalogFilterValue(
 }
 
 export async function applyCatalogFilters(page: Page) {
-  const dialog = page.getByRole("dialog").and(page.locator("[data-open]"));
-  if (await dialog.isVisible()) {
+  const dialog = page.getByRole("dialog");
+  if (await dialog.and(page.locator("[data-open]")).isVisible()) {
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
   }
+  await expect(dialog).toBeHidden();
   await page
+    .locator('[data-slot="table-filter-toolbar"] form')
     .getByRole("button", { name: /^(应用筛选|Apply filters)$/i })
     .click();
 }
@@ -90,4 +104,22 @@ export async function expectCatalogTableFilters(page: Page, labels: RegExp[]) {
     .locator("a, button");
   for (const control of await activeFilters.all())
     await expect(control).toBeVisible();
+}
+
+export async function clearCatalogFilters(page: Page) {
+  const clear = page.getByRole("link", { name: /^(清除|Clear)$/i });
+  if (!(await clear.isVisible())) {
+    await page
+      .locator('[data-slot="table-filter-toolbar"]')
+      .getByRole("button", { name: /筛选|Filter/i })
+      .last()
+      .click();
+  }
+  const href = await clear.getAttribute("href");
+  if (!href) throw new Error("Missing clear filters destination");
+  await Promise.all([
+    page.waitForURL(new URL(href, page.url()).href),
+    clear.click(),
+  ]);
+  await expect(page.getByRole("dialog")).toBeHidden();
 }
