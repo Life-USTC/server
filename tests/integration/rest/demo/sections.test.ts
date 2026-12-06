@@ -177,6 +177,24 @@ test("demo section listing matches native Web and REST filters while isolating d
       "search=DEMO&pageSize=2&page=2",
       "search=DEMO&pageSize=2&page=3",
     ];
+    const listingCases = [
+      ...allWeb.map((query) => ({ query, web: true })),
+      ...allRest.map((query) => ({ query, web: false })),
+    ];
+    async function checkListings(
+      check: (query: string, web: boolean) => Promise<void>,
+    ) {
+      const batchSize = 4;
+      for (let index = 0; index < listingCases.length; index += batchSize) {
+        const results = await Promise.allSettled(
+          listingCases
+            .slice(index, index + batchSize)
+            .map(({ query, web }) => check(query, web)),
+        );
+        const failure = results.find((result) => result.status === "rejected");
+        if (failure) throw failure.reason;
+      }
+    }
     type Listing = {
       data: SectionSummaryDto[];
       pagination: {
@@ -205,23 +223,19 @@ test("demo section listing matches native Web and REST filters while isolating d
     };
     const expected = new Map<string, SectionSummaryDto[]>();
     const expectedPagination = new Map<string, Listing["pagination"]>();
-    for (const [web, queries] of [
-      [true, allWeb],
-      [false, allRest],
-    ] as const)
-      for (const query of queries) {
-        const ordinary = await read(query, web, {
-          cookie: "NEXT_LOCALE=en-us",
-        });
-        expected.set(
-          `${web}:${query}`,
-          normalized(ordinary.data.filter((row) => row.jwId !== 910099)),
-        );
-        // DEMO search excludes the independently seeded live-only row before
-        // pagination, so complete native metadata is directly comparable.
-        if (!web && query.startsWith("search=DEMO&pageSize="))
-          expectedPagination.set(query, ordinary.pagination);
-      }
+    await checkListings(async (query, web) => {
+      const ordinary = await read(query, web, {
+        cookie: "NEXT_LOCALE=en-us",
+      });
+      expected.set(
+        `${web}:${query}`,
+        normalized(ordinary.data.filter((row) => row.jwId !== 910099)),
+      );
+      // DEMO search excludes the independently seeded live-only row before
+      // pagination, so complete native metadata is directly comparable.
+      if (!web && query.startsWith("search=DEMO&pageSize="))
+        expectedPagination.set(query, ordinary.pagination);
+    });
     for (const cookie of ["", `${actor.cookie.name}=${actor.cookie.value}`]) {
       const ordinary = await read("search=LIVE-ONLY", false, { cookie });
       expect(ordinary.data.map((row) => row.jwId)).toEqual([910099]);
@@ -247,26 +261,22 @@ test("demo section listing matches native Web and REST filters while isolating d
       registered = registration.status() === 201;
       await registration.body();
       expect(registration.status()).toBe(201);
-      for (const [web, queries] of [
-        [true, allWeb],
-        [false, allRest],
-      ] as const)
-        for (const query of queries) {
-          const result = await read(query, web, headers);
-          expect(normalized(result.data), `${web}:${query}`).toEqual(
-            expected.get(`${web}:${query}`),
+      await checkListings(async (query, web) => {
+        const result = await read(query, web, headers);
+        expect(normalized(result.data), `${web}:${query}`).toEqual(
+          expected.get(`${web}:${query}`),
+        );
+        if (!web && expectedPagination.has(query)) {
+          expect(result.pagination, query).toEqual(
+            expectedPagination.get(query),
           );
-          if (!web && expectedPagination.has(query)) {
-            expect(result.pagination, query).toEqual(
-              expectedPagination.get(query),
-            );
-            expect(result.pagination).toMatchObject({
-              total: 3,
-              totalPages: 2,
-              pageSize: 2,
-            });
-          }
+          expect(result.pagination).toMatchObject({
+            total: 3,
+            totalPages: 2,
+            pageSize: 2,
+          });
         }
+      });
       for (const path of [
         "/catalog/sections",
         "/catalog/sections?semesterId=999999",
