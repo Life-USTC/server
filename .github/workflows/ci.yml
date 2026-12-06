@@ -99,8 +99,8 @@ jobs:
         continue-on-error: true
         with:
           path: ${{ runner.temp }}/browser-timings.json
-          key: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-
+          key: browser-timings-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: browser-timings-v2-${{ runner.os }}-${{ runner.arch }}-
       - name: Build and archive the app and Worker
         run: |
           bun run build
@@ -302,4 +302,4 @@ jobs:
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ${{ runner.temp }}/browser-timings.json
-          key: browser-timings-v1-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          key: browser-timings-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
