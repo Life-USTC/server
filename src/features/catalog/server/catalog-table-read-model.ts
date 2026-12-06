@@ -1,5 +1,8 @@
+import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma, prisma } from "@/lib/db/prisma";
+import { getPrisma } from "@/lib/db/prisma";
+import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import {
@@ -91,6 +94,28 @@ type CourseWindowRow = {
   educationLevelEn: string | null;
 };
 
+async function readCourseWindow(query: Prisma.Sql): Promise<CourseWindowRow[]> {
+  const tx = getUserRlsTransactionClient();
+  if (tx) return tx.$queryRaw<CourseWindowRow[]>(query);
+
+  return withRuntimeDatabaseAdapter("app", async (adapter) => {
+    const { columnNames, rows } = await adapter.queryRaw({
+      sql: query.text,
+      args: query.values,
+      argTypes: query.values.map((value) => ({
+        scalarType: typeof value === "number" ? "int" : "string",
+        arity: "scalar",
+      })),
+    });
+    return rows.map(
+      (row) =>
+        Object.fromEntries(
+          columnNames.map((column, index) => [column, row[index]]),
+        ) as CourseWindowRow,
+    );
+  });
+}
+
 function courseWindowLabel(
   nameCn: string | null,
   nameEn: string | null,
@@ -116,7 +141,7 @@ export function listCourseTableSummaries(input: TableListInput) {
     shape: "web-course-window",
     load: async () => {
       // Limit the ordered course window before looking up optional labels.
-      const rows = await prisma.$queryRaw<CourseWindowRow[]>`
+      const rows = await readCourseWindow(Prisma.sql`
         SELECT "c"."id", "c"."jwId", "c"."code", "c"."nameCn", "c"."nameEn",
           "g"."nameCn" AS "categoryCn", "g"."nameEn" AS "categoryEn",
           "l"."nameCn" AS "classTypeCn", "l"."nameEn" AS "classTypeEn",
@@ -131,7 +156,7 @@ export function listCourseTableSummaries(input: TableListInput) {
         LEFT JOIN "ClassType" AS "l" ON "l"."id" = "c"."classTypeId"
         LEFT JOIN "EducationLevel" AS "e" ON "e"."id" = "c"."educationLevelId"
         ORDER BY ${orderBy}
-      `;
+      `);
       return {
         data: rows.slice(0, pagination.pageSize).map((row) => ({
           id: row.id,
