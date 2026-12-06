@@ -26,11 +26,8 @@ import {
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
 import { isDemoRequest } from "./lib/auth/demo-request-signal";
-import {
-  getCacheGeneration,
-  invalidateCatalogDataCaches,
-  setCacheGeneration,
-} from "./lib/cache/cache-generation";
+import { invalidateCatalogDataCaches } from "./lib/cache/cache-generation";
+import { publicDataDeadline } from "./lib/cache/public-data-freshness";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
 import {
   handlePublicSsrCachePurgeRequest,
@@ -45,7 +42,6 @@ import {
   buildPublicNotFoundHtml,
   isLegacyCalendarSubscriptionFeedRequest,
   PUBLIC_SSR_DEGRADED_HEADER,
-  PUBLIC_SSR_GENERATION_HEADER,
   PUBLIC_SSR_GENERATION_PARAM,
   PUBLIC_SSR_HEADER,
   PUBLIC_SSR_LOCALE_CACHE_PARAM,
@@ -64,6 +60,7 @@ import {
   resolveSectionDetailTabQueryRedirect,
   resolveTeacherDetailTabQueryRedirect,
   shouldRoutePublicSsrCache,
+  usesImportedCatalogData,
 } from "./lib/cloudflare/public-ssr-gateway";
 import { maintenancePrisma } from "./lib/db/maintenance-prisma";
 import { prisma } from "./lib/db/prisma";
@@ -97,12 +94,6 @@ const PROMETHEUS_ACTIVITY_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
-const usesCatalogData = (pathname) =>
-  pathname === "/" ||
-  /^\/catalog\/(?:courses|sections|teachers|young-events)(?:\/|$)/.test(
-    pathname,
-  );
-
 function cacheablePublicResponse(response) {
   return (
     response.status >= 200 &&
@@ -118,11 +109,16 @@ function prepareCachedRepresentation(response, pathname, renderStartedAt) {
 
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(
-    publicSsrCacheHeaders(pathname, new Date(), renderStartedAt),
+    publicSsrCacheHeaders(
+      pathname,
+      new Date(),
+      renderStartedAt,
+      publicDataDeadline(),
+    ),
   )) {
     headers.set(name, value);
   }
-  if (usesCatalogData(pathname))
+  if (usesImportedCatalogData(pathname))
     headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
   else headers.delete("Cache-Tag");
   headers.delete("Vary");
@@ -223,7 +219,7 @@ function directRequest(request, requestId) {
   });
 }
 
-function publicSsrRequest(request, mode, locale, requestId, generation) {
+function publicSsrRequest(request, mode, locale, requestId) {
   const url = new URL(request.url);
   const catalogListPath = isCatalogListPath(url.pathname);
   const canonicalQuery = catalogListPath
@@ -239,7 +235,6 @@ function publicSsrRequest(request, mode, locale, requestId, generation) {
   url.searchParams.set(PUBLIC_SSR_LOCALE_CACHE_PARAM, locale);
   url.searchParams.set(PUBLIC_SSR_MODE_CACHE_PARAM, mode);
   url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
-  if (generation) url.searchParams.set(PUBLIC_SSR_GENERATION_PARAM, generation);
   const headers = new Headers(request.headers);
   headers.delete("authorization");
   headers.delete("cookie");
@@ -248,7 +243,6 @@ function publicSsrRequest(request, mode, locale, requestId, generation) {
   headers.set(PUBLIC_SSR_HEADER, "1");
   headers.set(PUBLIC_SSR_LOCALE_HEADER, locale);
   headers.set(PUBLIC_SSR_MODE_HEADER, mode);
-  if (generation) headers.set(PUBLIC_SSR_GENERATION_HEADER, generation);
   setTrustedRequestIdHeader(headers, requestId);
   return new Request(url, {
     headers,
@@ -277,22 +271,11 @@ export class PublicSsr extends WorkerEntrypoint {
     return await runWithCloudflareRuntimeEnv(
       this.env,
       async () => {
-        const generation = request.headers.get(PUBLIC_SSR_GENERATION_HEADER);
-        setCacheGeneration(generation);
         const response = await app.fetch(
           svelteKitPublicSsrRequest(request),
           this.env,
           this.ctx,
         );
-        // A failed generation lookup must not publish a long-lived HTML result.
-        if (usesCatalogData(new URL(request.url).pathname) && !generation) {
-          const headers = new Headers(response.headers);
-          setPrivateCacheDefaults(headers);
-          return new Response(response.body, {
-            status: response.status,
-            headers,
-          });
-        }
         return prepareCachedRepresentation(
           response,
           new URL(request.url).pathname,
@@ -491,29 +474,19 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       "public-not-found",
     );
   }
-  // The same KV generation scopes HTTP and data caches. A region still seeing
-  // the old marker can serve old-generation HTML only; it cannot poison the
-  // new generation's long-lived response while the marker propagates.
-  const generation = usesCatalogData(new URL(request.url).pathname)
-    ? await getCacheGeneration()
-    : null;
-  const cachedRequest = publicSsrRequest(
-    request,
-    mode,
-    locale,
-    requestId,
-    generation,
-  );
+  // Whole-page hits never invoke the renderer or read KV/database metadata.
+  // On a miss, the renderer caps HTML to its oldest data dependency's deadline.
+  const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
   const cacheUrl = new URL(cachedRequest.url);
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";
   const response = await context.exports
     .PublicSsr({ props: { locale, mode } })
     .fetch(cachedRequest, {
-      ...(usesCatalogData(new URL(request.url).pathname) && !generation
-        ? { cache: "no-store" }
-        : {}),
-      cf: { cacheKey: cacheUrl.pathname + cacheUrl.search },
+      // Do not reuse HTML written under the former 24-hour freshness policy.
+      cf: {
+        cacheKey: `/_life-ustc-ssr/v2${cacheUrl.pathname}${cacheUrl.search}`,
+      },
     });
   return finish(
     personalizeCachedResponse(response, requestId),

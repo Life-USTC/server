@@ -2,6 +2,7 @@ import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog
 import type { AppLocale } from "@/i18n/config";
 import { cacheKey } from "@/lib/cache/cache-key";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
 import {
@@ -59,7 +60,10 @@ export async function cachedCatalogRuntimeData<T>(
     namespace,
     origin,
   });
-  if (!cacheOptions.cacheEnabled) return load();
+  if (!cacheOptions.cacheEnabled) {
+    recordPublicDataDeadline(Date.now() + ttlMs);
+    return load();
+  }
   return cachedPublicRuntimeData(
     namespace,
     cacheOptions.kvCacheKey,

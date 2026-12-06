@@ -1022,7 +1022,7 @@ describe("Cloudflare Analytics Engine runtime events", () => {
         new Response(
           JSON.stringify({
             expiresAt: 60_000,
-            schema: "catalog-detail-core-v2",
+            schema: "catalog-detail-core-v3",
             value: cachedValue,
           }),
         ),

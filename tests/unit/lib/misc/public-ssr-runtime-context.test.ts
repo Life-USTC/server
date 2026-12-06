@@ -44,7 +44,7 @@ import {
   getCloudflareRuntimeTaskScheduler,
   runWithCloudflareRuntimeEnv,
 } from "@/lib/adapters/cloudflare-runtime";
-import { getCacheGeneration } from "@/lib/cache/cache-generation";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
 import { PUBLIC_SSR_GENERATION_HEADER } from "@/lib/cloudflare/public-ssr-gateway";
 import { PublicSsr } from "@/worker";
 
@@ -125,40 +125,35 @@ describe("public SSR runtime context", () => {
     },
   );
 
-  it("inherits the gateway generation through nested hooks without another KV read", async () => {
-    let generation: Promise<string | null> | undefined;
+  it("caps HTML to the oldest dependency deadline across nested hooks", async () => {
     appFetchMock.mockImplementation(
       renderThroughSvelteKit(() => {
-        generation = getCacheGeneration();
+        recordPublicDataDeadline(Date.now() + 12_500);
+        recordPublicDataDeadline(Date.now() + 100_000);
       }),
     );
-    const get = vi.fn(async () => ({
-      schema: 1,
-      token: "different-region-generation",
-    }));
     const response = await new PublicSsrEntrypoint(
       { waitUntil: backgroundTasks.waitUntil },
-      { CATALOG_DETAIL_CORE: { get, put: vi.fn(), delete: vi.fn() } },
-    ).fetch(
-      new Request("https://life-ustc.test/catalog/courses", {
-        headers: { [PUBLIC_SSR_GENERATION_HEADER]: "gateway-generation" },
-      }),
+      {},
+    ).fetch(new Request("https://life-ustc.test/catalog/courses"));
+    expect(response.headers.get("Cache-Control")).toContain("s-maxage=12,");
+    expect(response.headers.get("Cache-Control")).toContain(
+      "stale-while-revalidate=0",
     );
     await response.text();
-    expect(await generation).toBe("gateway-generation");
-    expect(get).not.toHaveBeenCalled();
   });
 
-  it("bypasses reusable HTML when the gateway could not resolve a generation", async () => {
-    appFetchMock.mockImplementation(renderThroughSvelteKit(() => undefined));
+  it("does not store HTML whose data expired during rendering", async () => {
+    appFetchMock.mockImplementation(
+      renderThroughSvelteKit(() => {
+        recordPublicDataDeadline(Date.now() - 1);
+      }),
+    );
     const response = await new PublicSsrEntrypoint(
       { waitUntil: backgroundTasks.waitUntil },
       {},
     ).fetch(new Request("https://life-ustc.test/catalog/courses"));
     expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
-      "no-store",
-    );
     await response.text();
   });
 

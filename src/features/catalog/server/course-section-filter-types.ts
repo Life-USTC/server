@@ -1,6 +1,8 @@
 import type { IntegerFilter } from "@/lib/query-filter-helpers";
 
 export type CourseListFilters = {
+  name?: string;
+  code?: string;
   search?: string | null;
   educationLevelId?: IntegerFilter;
   categoryId?: IntegerFilter;
@@ -17,6 +19,18 @@ export type SectionListFilters = {
   categoryId?: IntegerFilter;
   educationLevelId?: IntegerFilter;
   classTypeId?: IntegerFilter;
+  courseName?: string;
+  stdCount?: string;
+  stdCountOp?: string;
+  stdCountMax?: string;
+  limitCount?: string;
+  limitCountOp?: string;
+  limitCountMax?: string;
+  teacherCount?: string;
+  teacherCountOp?: string;
+  teacherCountMax?: string;
+  creditsOp?: string;
+  creditsMax?: string;
   teacherId?: IntegerFilter;
   teacherCode?: string | null;
   teacher?: string | null;

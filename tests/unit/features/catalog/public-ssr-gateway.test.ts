@@ -261,9 +261,8 @@ describe("public SSR gateway", () => {
       "/",
       new Date("2026-04-29T15:30:00+08:00"),
     );
-    const untilMidnight = 8 * 3_600 + 30 * 60;
     expect(headers["Cloudflare-CDN-Cache-Control"]).toBe(
-      `public, max-age=${untilMidnight}, stale-while-revalidate=0, stale-if-error=0`,
+      "public, max-age=300, stale-while-revalidate=0, stale-if-error=0",
     );
   });
 

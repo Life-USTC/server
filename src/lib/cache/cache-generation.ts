@@ -55,7 +55,7 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
       if (
         previous &&
         now >= previous.at &&
-        now - previous.at < CACHE_POLICIES.catalog.edgeSeconds * 1000
+        now - previous.at < CACHE_POLICIES.catalog.freshSeconds * 1000
       ) {
         span?.setAttribute("cache.layer", "memory");
         span?.setAttribute("cache.outcome", "hit");

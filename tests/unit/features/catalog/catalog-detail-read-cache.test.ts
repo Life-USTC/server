@@ -109,7 +109,7 @@ function detailCacheResponse(value: unknown, expiresAt = Date.now() + 60_000) {
   return new Response(
     JSON.stringify({
       expiresAt,
-      schema: "catalog-detail-core-v2",
+      schema: "catalog-detail-core-v3",
       value,
     }),
   );

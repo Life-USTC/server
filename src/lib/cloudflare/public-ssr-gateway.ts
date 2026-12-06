@@ -9,6 +9,7 @@ import { resolveCatalogDetailTabQueryRedirect } from "@/features/catalog/lib/cat
 import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { hasDemoCookie } from "@/lib/auth/demo-request-signal";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
@@ -106,11 +107,19 @@ export function isViewerIndependentPublicPath(pathname: string) {
   );
 }
 
+/** Pages whose imported facts follow the shared five-minute freshness budget. */
+export const usesImportedCatalogData = (pathname: string) =>
+  pathname === "/" ||
+  /^\/catalog\/(?:courses|sections|teachers|young-events)(?:\/|$)/.test(
+    pathname,
+  );
+
 /** Date-sensitive pages cannot reuse yesterday's calendar seed or SWR body. */
 export function publicSsrCacheHeaders(
   pathname: string,
   now = new Date(),
   renderStartedAt = now,
+  dataDeadline?: number,
 ) {
   const youngPage = YOUNG_PUBLIC_PATH.test(pathname);
   /**
@@ -128,27 +137,40 @@ export function publicSsrCacheHeaders(
       "Cloudflare-CDN-Cache-Control": "public, max-age=60",
     };
   }
-  if (!dayScopedPage && !pathname.startsWith("/catalog/sections/")) {
+  const imported = usesImportedCatalogData(pathname);
+  if (
+    !imported &&
+    !dayScopedPage &&
+    !pathname.startsWith("/catalog/sections/")
+  ) {
     return {
       "Cache-Control": PUBLIC_SSR_BROWSER_CACHE_CONTROL,
       "Cloudflare-CDN-Cache-Control": PUBLIC_SSR_PAGE_EDGE_CACHE_CONTROL,
     };
   }
   const midnight = nextShanghaiMidnightMs(now);
-  if (midnight !== nextShanghaiMidnightMs(renderStartedAt)) {
+  const dateSensitive =
+    dayScopedPage || pathname.startsWith("/catalog/sections/");
+  const ttl = Math.min(
+    youngPage
+      ? 60
+      : imported
+        ? CACHE_POLICIES.catalog.freshSeconds
+        : PUBLIC_SSR_SHARED_CACHE_MAX_AGE_SECONDS,
+    dateSensitive ? Math.floor((midnight - now.getTime()) / 1000) : Infinity,
+    dataDeadline === undefined
+      ? Infinity
+      : Math.floor((dataDeadline - now.getTime()) / 1000),
+  );
+  if (
+    (dateSensitive && midnight !== nextShanghaiMidnightMs(renderStartedAt)) ||
+    ttl <= 0
+  ) {
     return {
       "Cache-Control": "private, no-store",
       "Cloudflare-CDN-Cache-Control": "no-store",
     };
   }
-  const untilMidnight = Math.max(
-    1,
-    Math.floor((midnight - now.getTime()) / 1000),
-  );
-  const ttl = Math.min(
-    youngPage ? 60 : PUBLIC_SSR_SHARED_CACHE_MAX_AGE_SECONDS,
-    untilMidnight,
-  );
   return {
     "Cache-Control": `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=0, stale-if-error=0`,
     "Cloudflare-CDN-Cache-Control": `public, max-age=${ttl}, stale-while-revalidate=0, stale-if-error=0`,

@@ -68,10 +68,10 @@ describe("catalog KV invalidation", () => {
     try {
       expect(await read()).toBe("old");
       namespace.values.set(cacheGenerationKey(), { schema: 1, token: "new" });
-      clock.mockReturnValue(129_999);
+      clock.mockReturnValue(399_999);
       expect(await read()).toBe("old");
       expect(namespace.get).toHaveBeenCalledOnce();
-      clock.mockReturnValue(130_000);
+      clock.mockReturnValue(400_000);
       expect(await read()).toBe("new");
       expect(namespace.get).toHaveBeenCalledTimes(2);
     } finally {

@@ -4,6 +4,7 @@ import {
   PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS,
 } from "@/features/catalog/server/catalog-runtime-cache";
 import type { AppLocale } from "@/i18n/config";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
 import {
   cachedPublicRuntimeData,
   type PublicDetailColoCacheKind,
@@ -82,7 +83,10 @@ export async function cachedPublicDetailRuntimeData<T>(input: {
     shouldCacheResult: isValidResult,
     validateColoCacheResult: isValidResult,
   });
-  if (!options.cacheEnabled) return input.load();
+  if (!options.cacheEnabled) {
+    recordPublicDataDeadline(Date.now() + PUBLIC_DETAIL_RUNTIME_CACHE_TTL_MS);
+    return input.load();
+  }
 
   return cachedPublicRuntimeData(
     `catalog:${input.kind}-detail:${input.locale}`,

@@ -136,7 +136,7 @@ it.each(["HIT", "MISS"])(
     expect(cachedFetch.mock.calls[0][1]).toEqual({
       cf: {
         cacheKey:
-          "/catalog/courses?__life_locale=zh-cn&__life_mode=page&__life_cache_generation=test-generation",
+          "/_life-ustc-ssr/v2/catalog/courses?__life_locale=zh-cn&__life_mode=page",
       },
     });
     expect(appFetch).not.toHaveBeenCalled();

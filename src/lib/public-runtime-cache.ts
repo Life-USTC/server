@@ -14,6 +14,10 @@ import {
 import { cacheKey as platformCacheKey } from "@/lib/cache/cache-key";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { readKvJson, writeKvSerialized } from "@/lib/cache/kv-cache";
+import {
+  publicDataDeadline,
+  recordPublicDataDeadline,
+} from "@/lib/cache/public-data-freshness";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import {
   type PublicRuntimeCacheAnalyticsNamespace,
@@ -69,7 +73,7 @@ type RuntimeCacheEvent =
 
 const MAX_ENTRIES = 100;
 const PUBLIC_DETAIL_COLO_CACHE_NAME = "life-ustc-public-detail-core-v2";
-const PUBLIC_DETAIL_COLO_CACHE_SCHEMA = "catalog-detail-core-v2";
+const PUBLIC_DETAIL_COLO_CACHE_SCHEMA = "catalog-detail-core-v3";
 const PUBLIC_DETAIL_COLO_CACHE_PATH =
   "/_life-ustc-internal-cache/catalog-detail-core/v2";
 const publicDetailColoCacheKinds = ["course", "section", "teacher"] as const;
@@ -583,7 +587,10 @@ export function cachedPublicRuntimeData<T>(
       storeSize: store.size,
       ttlMs,
     });
-    return existing.value;
+    return existing.value.then((result) => {
+      recordPublicDataDeadline(existing.expiresAt);
+      return result;
+    });
   }
 
   pruneExpired(store, now);
@@ -596,6 +603,7 @@ export function cachedPublicRuntimeData<T>(
     ttlMs,
   });
   const expiresAt = now + ttlMs;
+  let resultExpiresAt = expiresAt;
   const initialStoreSize = store.size;
   let value: Promise<T> | undefined;
   value = (async () => {
@@ -624,6 +632,7 @@ export function cachedPublicRuntimeData<T>(
         )
       : undefined;
     if (coloRead?.hit) {
+      resultExpiresAt = Math.min(expiresAt, coloRead.expiresAt);
       if (value) {
         shortenCurrentEntryExpiry(store, storeKey, value, coloRead.expiresAt);
       }
@@ -651,6 +660,7 @@ export function cachedPublicRuntimeData<T>(
         )
       : undefined;
     if (kvRead?.hit) {
+      resultExpiresAt = Math.min(expiresAt, kvRead.expiresAt);
       if (value) {
         shortenCurrentEntryExpiry(store, storeKey, value, kvRead.expiresAt);
       }
@@ -705,6 +715,11 @@ export function cachedPublicRuntimeData<T>(
       });
       throw error;
     }
+    // A composed value cannot outlive any cached facts read by its loader.
+    const dependencyDeadline = publicDataDeadline() ?? Infinity;
+    resultExpiresAt = Math.min(expiresAt, dependencyDeadline);
+    if (value)
+      shortenCurrentEntryExpiry(store, storeKey, value, resultExpiresAt);
     const retain = options.shouldCacheResult?.(result) ?? true;
     if (!retain) {
       if (value) deleteCurrentEntry(store, storeKey, value);
@@ -720,7 +735,7 @@ export function cachedPublicRuntimeData<T>(
           scheduleKvCacheWrite(
             kvCacheKey,
             encode,
-            Date.now() + kvTtlMs,
+            Math.min(dependencyDeadline, now + kvTtlMs),
             kvTtlMs,
             analyticsNamespace,
             initialStoreSize,
@@ -731,7 +746,7 @@ export function cachedPublicRuntimeData<T>(
             coloRead.cache,
             coloRead.request,
             encode,
-            expiresAt,
+            resultExpiresAt,
             ttlMs,
             analyticsNamespace,
             initialStoreSize,
@@ -767,5 +782,8 @@ export function cachedPublicRuntimeData<T>(
   });
   store.set(storeKey, { expiresAt, value });
   pruneOldest(store);
-  return value;
+  return value.then((result) => {
+    recordPublicDataDeadline(resultExpiresAt);
+    return result;
+  });
 }

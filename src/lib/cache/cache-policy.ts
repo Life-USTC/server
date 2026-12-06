@@ -6,7 +6,7 @@ export type CachePolicy = {
 };
 
 export const CACHE_POLICIES = {
-  catalog: { freshSeconds: 86_400, retainSeconds: 86_400, edgeSeconds: 30 },
+  catalog: { freshSeconds: 300, retainSeconds: 300, edgeSeconds: 30 },
   calendar: { freshSeconds: 1_800, retainSeconds: 86_400, edgeSeconds: 60 },
   weather: { freshSeconds: 900, retainSeconds: 3_600, edgeSeconds: 30 },
 } as const satisfies Record<string, CachePolicy>;
