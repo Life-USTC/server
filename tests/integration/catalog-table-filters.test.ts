@@ -15,7 +15,7 @@ it("course.web-table-filters", { tags: ["@Course/Service"] }, async ({
     const categories = await Promise.all(
       [0, 1].map((i) =>
         db.courseCategory.create({
-          data: { nameCn: `分类${i}` },
+          data: { nameCn: `分类${i}`, nameEn: i === 0 ? "Category" : null },
         }),
       ),
     );
@@ -58,10 +58,19 @@ it("course.web-table-filters", { tags: ["@Course/Service"] }, async ({
       });
       ids.push(...result.data.map((row) => row.id));
       if (page === 3) expect(result.data).toEqual([]);
-      else
-        expect(result.data[0].namePrimary).toBe(
-          fixture.courses[page - 1].nameEn,
-        );
+      else {
+        expect(result.data[0]).toMatchObject({
+          namePrimary: fixture.courses[page - 1].nameEn,
+          category: {
+            nameCn: categories[page - 1].nameCn,
+            nameEn: categories[page - 1].nameEn,
+            namePrimary: page === 1 ? "Category" : "分类1",
+            nameSecondary: page === 1 ? "分类0" : null,
+          },
+          educationLevel: { namePrimary: "本科", nameSecondary: null },
+          classType: { namePrimary: "专业", nameSecondary: null },
+        });
+      }
     }
     expect(ids).toEqual(fixture.courses.map((row) => row.id));
     const single = await request(() =>
@@ -71,6 +80,24 @@ it("course.web-table-filters", { tags: ["@Course/Service"] }, async ({
       }),
     );
     expect(single.data.map((row) => row.id)).toEqual([fixture.courses[0].id]);
+    await db.course.update({
+      where: { id: fixture.courses[1].id },
+      data: { categoryId: null, classTypeId: null, educationLevelId: null },
+    });
+    const unlabelled = await request(() =>
+      listCourseTableSummaries({
+        filters: { code: fixture.marker },
+        pagination: { page: 2, pageSize: 1 },
+      }),
+    );
+    expect(unlabelled.data).toMatchObject([
+      {
+        id: fixture.courses[1].id,
+        category: null,
+        classType: null,
+        educationLevel: null,
+      },
+    ]);
     const injection = await request(() =>
       listCourseTableSummaries({
         filters: { name: "' OR TRUE --" },

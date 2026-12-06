@@ -1,9 +1,7 @@
-import { localizedNameSelect } from "@/features/section-detail/server/section-page-name-selects";
-import type { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
+import { getPrisma, prisma } from "@/lib/db/prisma";
+import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
-import { ilike, parseIdsFilter } from "@/lib/query-filter-helpers";
 import {
   sectionSummarySelect,
   teacherPublicListSelect,
@@ -17,9 +15,7 @@ import {
   buildCatalogTableQuery,
   type CatalogTableFilters,
   type CatalogTableKind,
-  normalizedTableFilters,
 } from "./catalog-table-query";
-import { buildCourseListWhere } from "./course-query-filters";
 
 type TableListInput = {
   filters: CatalogTableFilters;
@@ -28,7 +24,7 @@ type TableListInput = {
 };
 
 async function listTableRows<T extends { id: number }>(
-  kind: CatalogTableKind,
+  kind: Exclude<CatalogTableKind, "courses">,
   {
     filters: input,
     locale = DEFAULT_LOCALE,
@@ -81,10 +77,37 @@ async function listTableRows<T extends { id: number }>(
   });
 }
 
+type CourseWindowRow = {
+  id: number;
+  jwId: number;
+  code: string;
+  nameCn: string;
+  nameEn: string | null;
+  categoryCn: string | null;
+  categoryEn: string | null;
+  classTypeCn: string | null;
+  classTypeEn: string | null;
+  educationLevelCn: string | null;
+  educationLevelEn: string | null;
+};
+
+function courseWindowLabel(
+  nameCn: string | null,
+  nameEn: string | null,
+  locale: AppLocale,
+) {
+  return nameCn === null
+    ? null
+    : toLocalizedNameDto({ nameCn, nameEn }, locale);
+}
+
 export function listCourseTableSummaries(input: TableListInput) {
   const { locale = DEFAULT_LOCALE } = input;
   const pagination = normalizePagination(input.pagination);
-  const filters = normalizedTableFilters("courses", input.filters);
+  const { filters, from, where, orderBy } = buildCatalogTableQuery(
+    "courses",
+    input.filters,
+  );
   return cachedCatalogListRead({
     filters,
     kind: "courses",
@@ -92,86 +115,41 @@ export function listCourseTableSummaries(input: TableListInput) {
     pagination,
     shape: "web-course-window",
     load: async () => {
-      const prisma = getPrisma(locale);
-      const where: Prisma.CourseWhereInput = {
-        ...buildCourseListWhere({ search: filters.search }),
-      };
-      for (const field of [
-        "categoryId",
-        "classTypeId",
-        "educationLevelId",
-      ] as const) {
-        if (filters[field])
-          where[field] = { in: parseIdsFilter(filters[field]) };
-      }
-      if (filters.name)
-        where.AND = {
-          OR: [
-            { nameCn: ilike(filters.name) },
-            { nameEn: ilike(filters.name) },
-          ],
-        };
-      if (filters.code) where.code = ilike(filters.code);
-      const rows = await prisma.course.findMany({
-        where,
-        orderBy: [{ code: "asc" }, { jwId: "asc" }],
-        skip: pagination.skip,
-        take: pagination.pageSize + 1,
-        select: {
-          id: true,
-          jwId: true,
-          code: true,
-          ...localizedNameSelect,
-          categoryId: true,
-          classTypeId: true,
-          educationLevelId: true,
-        },
-      });
-      const page = rows.slice(0, pagination.pageSize);
-      async function readLabels<T extends { id: number }>(
-        field: "categoryId" | "classTypeId" | "educationLevelId",
-        read: (ids: number[]) => Promise<T[]>,
-      ) {
-        const ids = [
-          ...new Set(page.map((row) => row[field]).filter((id) => id !== null)),
-        ];
-        const values = ids.length ? await read(ids) : [];
-        return new Map(values.map(({ id, ...label }) => [id, label]));
-      }
-      const select = { id: true, ...localizedNameSelect } as const;
-      const [categories, classTypes, levels] = await Promise.all([
-        readLabels("categoryId", (ids) =>
-          prisma.courseCategory.findMany({
-            where: { id: { in: ids } },
-            select,
-          }),
-        ),
-        readLabels("classTypeId", (ids) =>
-          prisma.classType.findMany({ where: { id: { in: ids } }, select }),
-        ),
-        readLabels("educationLevelId", (ids) =>
-          prisma.educationLevel.findMany({
-            where: { id: { in: ids } },
-            select,
-          }),
-        ),
-      ]);
+      // Limit the ordered course window before looking up optional labels.
+      const rows = await prisma.$queryRaw<CourseWindowRow[]>`
+        SELECT "c"."id", "c"."jwId", "c"."code", "c"."nameCn", "c"."nameEn",
+          "g"."nameCn" AS "categoryCn", "g"."nameEn" AS "categoryEn",
+          "l"."nameCn" AS "classTypeCn", "l"."nameEn" AS "classTypeEn",
+          "e"."nameCn" AS "educationLevelCn", "e"."nameEn" AS "educationLevelEn"
+        FROM (
+          SELECT "c"."id", "c"."jwId", "c"."code", "c"."nameCn", "c"."nameEn",
+            "c"."categoryId", "c"."classTypeId", "c"."educationLevelId"
+          FROM ${from} WHERE ${where} ORDER BY ${orderBy}
+          LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}
+        ) AS "c"
+        LEFT JOIN "CourseCategory" AS "g" ON "g"."id" = "c"."categoryId"
+        LEFT JOIN "ClassType" AS "l" ON "l"."id" = "c"."classTypeId"
+        LEFT JOIN "EducationLevel" AS "e" ON "e"."id" = "c"."educationLevelId"
+        ORDER BY ${orderBy}
+      `;
       return {
-        data: page.map(
-          ({ categoryId, classTypeId, educationLevelId, ...row }) => ({
-            ...row,
-            category:
-              categoryId == null ? null : (categories.get(categoryId) ?? null),
-            classType:
-              classTypeId == null
-                ? null
-                : (classTypes.get(classTypeId) ?? null),
-            educationLevel:
-              educationLevelId == null
-                ? null
-                : (levels.get(educationLevelId) ?? null),
-          }),
-        ),
+        data: rows.slice(0, pagination.pageSize).map((row) => ({
+          id: row.id,
+          jwId: row.jwId,
+          code: row.code,
+          ...toLocalizedNameDto(row, locale),
+          category: courseWindowLabel(row.categoryCn, row.categoryEn, locale),
+          classType: courseWindowLabel(
+            row.classTypeCn,
+            row.classTypeEn,
+            locale,
+          ),
+          educationLevel: courseWindowLabel(
+            row.educationLevelCn,
+            row.educationLevelEn,
+            locale,
+          ),
+        })),
         pagination: {
           page: pagination.page,
           pageSize: pagination.pageSize,

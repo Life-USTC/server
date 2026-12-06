@@ -7,7 +7,7 @@ import { searchTerms } from "@/lib/query-filter-helpers";
 import { parseSectionSearchQuery } from "./section-search-parser";
 
 export type CatalogTableFilters = Record<string, string | undefined>;
-export type CatalogTableKind = "teachers" | "sections";
+export type CatalogTableKind = "courses" | "teachers" | "sections";
 
 const column = (alias: string, field: string) =>
   Prisma.raw(`"${alias}"."${field}"`);
@@ -75,6 +75,19 @@ function addNumeric(
       );
       break;
   }
+}
+
+function courseConditions(filters: CatalogTableFilters) {
+  const conditions: Prisma.Sql[] = [];
+  for (const key of ["categoryId", "classTypeId", "educationLevelId"])
+    addIds(conditions, filters, key, column("c", key));
+  if (filters.name) conditions.push(nameContains("c", filters.name));
+  addText(conditions, filters, "code", column("c", "code"));
+  if (filters.search)
+    conditions.push(
+      Prisma.sql`(${nameContains("c", filters.search)} OR ${contains(column("c", "code"), filters.search)})`,
+    );
+  return conditions;
 }
 
 function teacherConditions(filters: CatalogTableFilters) {
@@ -161,8 +174,9 @@ function sectionQuery(filters: CatalogTableFilters) {
   return { conditions, orderBy };
 }
 
-export function normalizedTableFilters(
-  kind: CatalogTableKind | "courses",
+/** Only static SQL identifiers/operators are interpolated; all form values are bound. */
+export function buildCatalogTableQuery(
+  kind: CatalogTableKind,
   input: CatalogTableFilters,
 ) {
   const params = new URLSearchParams(
@@ -170,18 +184,18 @@ export function normalizedTableFilters(
       (entry): entry is [string, string] => entry[1] !== undefined,
     ),
   );
-  return catalogTableFilterValues(
+  const filters = catalogTableFilterValues(
     `/catalog/${kind}` as CatalogListPath,
     params,
   );
-}
-
-/** Only static SQL identifiers/operators are interpolated; all form values are bound. */
-export function buildCatalogTableQuery(
-  kind: CatalogTableKind,
-  input: CatalogTableFilters,
-) {
-  const filters = normalizedTableFilters(kind, input);
+  if (kind === "courses")
+    return {
+      id: column("c", "id"),
+      from: Prisma.sql`"Course" AS "c"`,
+      where: conjunction(courseConditions(filters)),
+      orderBy: Prisma.sql`"c"."code" ASC, "c"."jwId" ASC`,
+      filters,
+    };
   if (kind === "teachers")
     return {
       id: column("t", "id"),
