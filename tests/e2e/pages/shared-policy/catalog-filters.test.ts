@@ -180,20 +180,27 @@ for (const domain of ["Course", "Section", "Teacher"] as const) {
             for (const input of await inputs.all())
               await expect(input).toHaveAccessibleName(/.+/);
           }
+          const isSheet =
+            (await dialog.getAttribute("data-slot")) === "dialog-content";
           await expect(
             dialog.getByRole("button", { name: /应用筛选|Apply filters/i }),
-          ).toHaveCount(0);
+          ).toHaveCount(isSheet ? 1 : 0);
           await expect(
-            page.getByRole("button", { name: /应用筛选|Apply filters/i }),
+            page
+              .locator('[data-slot="table-filter-toolbar"] form')
+              .getByRole("button", { name: /应用筛选|Apply filters/i }),
           ).toHaveCount(1);
           await page.keyboard.press("Escape");
           await expect(dialog).toBeHidden();
           await expect(
-            page
-              .locator('[data-slot="table-column-header"]')
-              .getByRole("button", {
-                name: column.label,
-              }),
+            isSheet
+              ? page
+                  .locator('[data-slot="table-filter-toolbar"]')
+                  .getByRole("button", { name: /筛选|Filter/i })
+                  .last()
+              : page
+                  .locator('[data-slot="table-column-header"]')
+                  .getByRole("button", { name: column.label }),
           ).toBeFocused();
         }
         await search.fill(fixture.search);
@@ -236,9 +243,12 @@ for (const domain of ["Course", "Section", "Teacher"] as const) {
             );
             await setDraft(dialog, name, "");
           }
-          if (dismissal === "outside")
-            await page.getByRole("heading", { level: 1 }).click();
-          else await page.keyboard.press("Escape");
+          if (dismissal === "outside") {
+            const overlay = page.locator('[data-slot="dialog-backdrop"]');
+            if (await overlay.isVisible())
+              await overlay.click({ position: { x: 5, y: 5 } });
+            else await page.getByRole("heading", { level: 1 }).click();
+          } else await page.keyboard.press("Escape");
           await expect(dialog).toBeHidden();
           expect(page.url()).toBe(beforeUrl);
           expect(await resultText(page)).toBe(beforeResults);
