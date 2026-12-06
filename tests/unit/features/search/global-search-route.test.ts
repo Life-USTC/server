@@ -134,10 +134,10 @@ describe("global search route", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers.get("Cache-Control")).toBe(
-      "public, max-age=0, s-maxage=120, stale-while-revalidate=300",
+      "public, max-age=0, must-revalidate",
     );
     expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
-      "public, max-age=120, stale-while-revalidate=300",
+      "public, max-age=120",
     );
     expect(response.headers.get("Cache-Tag")).toBe("catalog");
     expect(response.headers.get("Vary")).toBeNull();

@@ -99,10 +99,10 @@ describe("bus REST cache boundaries", () => {
 
       expect(response.status).toBe(200);
       expect(response.headers.get("Cache-Control")).toBe(
-        "public, max-age=0, s-maxage=3600, stale-while-revalidate=300",
+        "public, max-age=0, must-revalidate",
       );
       expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
-        "public, max-age=3600, stale-while-revalidate=300",
+        "public, max-age=300",
       );
       expect(response.headers.get("Cache-Tag")).toBe("catalog");
       // Cloudflare stores a response only when its `Vary` is absent or

@@ -719,7 +719,7 @@ test("bus.route-search-public-cache", async () => {
     const first = await read();
     expect(first.status).toBe(200);
     expect(first.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
-      "public, max-age=3600, stale-while-revalidate=300",
+      "public, max-age=300",
     );
     expect(first.headers.get("Cache-Tag")).toBe("catalog");
     const before = await first.json();

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const PUBLIC_CATALOG_CDN_CACHE =
-  "public, max-age=86400, stale-while-revalidate=300";
+const PUBLIC_CATALOG_CDN_CACHE = "public, max-age=300";
 
 const { listCourseSummariesMock, listTeacherSummariesMock } = vi.hoisted(
   () => ({
@@ -50,7 +49,7 @@ describe("academic 列表路由公共缓存策略", () => {
     );
 
     expect(first.headers.get("Cache-Control")).toBe(
-      "public, max-age=0, stale-while-revalidate=300",
+      "public, max-age=0, must-revalidate",
     );
     expect(first.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
       PUBLIC_CATALOG_CDN_CACHE,
@@ -77,7 +76,7 @@ describe("academic 列表路由公共缓存策略", () => {
     );
 
     expect(first.headers.get("Cache-Control")).toBe(
-      "public, max-age=0, stale-while-revalidate=300",
+      "public, max-age=0, must-revalidate",
     );
     expect(first.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
       PUBLIC_CATALOG_CDN_CACHE,
@@ -99,7 +98,7 @@ describe("academic 列表路由公共缓存策略", () => {
     );
 
     expect(response.headers.get("Cache-Control")).toBe(
-      "public, max-age=0, stale-while-revalidate=300",
+      "public, max-age=0, must-revalidate",
     );
     expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
       PUBLIC_CATALOG_CDN_CACHE,

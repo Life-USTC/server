@@ -37,7 +37,7 @@ it("rendering-and-cache.sitemap-freshness", { tags: ["@Search/Web"] }, async ({
       "public, max-age=0, must-revalidate",
     );
     expect(first.headers.get("cloudflare-cdn-cache-control")).toBe(
-      "public, max-age=3600, stale-while-revalidate=21600",
+      "public, max-age=300",
     );
     expect(first.headers.get("cache-tag")).toBe("catalog");
     expect(urls(original)).toContain(
@@ -84,7 +84,7 @@ it("rendering-and-cache.sitemap-freshness", { tags: ["@Search/Web"] }, async ({
         {
           index: "cache:sitemap",
           event: { memory: "hit", colo: "colo_hit", kv: "kv_hit" }[tier],
-          ttlMs: 86400000,
+          ttlMs: 300000,
         },
       ]);
     }
@@ -109,9 +109,9 @@ it("rendering-and-cache.sitemap-freshness", { tags: ["@Search/Web"] }, async ({
         nameCn: "New sitemap course",
       },
     });
-    vi.setSystemTime(h.start + 86_400_000 - 1);
+    vi.setSystemTime(h.start + 300_000 - 1);
     expect(await (await read()).text()).toBe(updated);
-    vi.setSystemTime(h.start + 86_400_000);
+    vi.setSystemTime(h.start + 300_000);
     const expired = await read();
     expect(urls(await expired.text())).toContain(
       `${origin}/catalog/courses/${extra.jwId}`,
