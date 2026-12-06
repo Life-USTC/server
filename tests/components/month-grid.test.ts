@@ -1,11 +1,9 @@
 import { expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-svelte";
-import MonthGrid, {
-  type MonthDay,
-} from "#lib/components/calendar/MonthGrid.svelte";
+import MonthGrid from "#lib/components/calendar/MonthGrid.svelte";
 
-const days: MonthDay[] = Array.from({ length: 31 }, (_, i) => ({
+const days = Array.from({ length: 31 }, (_, i) => ({
   key: `2026-03-${String(i + 1).padStart(2, "0")}`,
   label: `March ${i + 1}`,
   isToday: i === 5,
@@ -50,7 +48,7 @@ it("identifies the selected linked date independently of today", async () => {
     days,
     weekdays,
     selected: "2026-03-07",
-    hrefFor: (day) => `?date=${day}`,
+    hrefFor: (day: string) => `?date=${day}`,
   });
   const selected = page.getByRole("link", { name: "March 7", exact: true });
   await expect.element(selected).toHaveAttribute("aria-current", "date");
