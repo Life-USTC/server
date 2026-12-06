@@ -4,11 +4,9 @@ import {
   getBusRouteTimetable,
   listBusRoutes,
 } from "@/features/bus/server/bus-catalog";
-import {
-  getCachedCurrentSemester,
-  listSemesters,
-} from "@/features/catalog/server/academic-metadata-read-model";
+import { getCachedCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { listCourseSummaries } from "@/features/catalog/server/course-summary-read-model";
+import { listProtocolSemesters } from "@/features/catalog/server/public-semester-reader";
 import { listSections } from "@/features/catalog/server/section-summary-read-model";
 import { listTeacherSummaries } from "@/features/catalog/server/teacher-summary-read-model";
 import {
@@ -616,7 +614,7 @@ export const graphqlSchema = createSchema<
       {
         semesters(_parent, args: { page?: GraphqlPageInput | null }) {
           const pagination = normalizeGraphqlPage(args.page);
-          return listSemesters(pagination);
+          return listProtocolSemesters(pagination);
         },
         currentSemester() {
           return getCachedCurrentSemester(new Date());
