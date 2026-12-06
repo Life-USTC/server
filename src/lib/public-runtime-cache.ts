@@ -15,8 +15,8 @@ import { cacheKey as platformCacheKey } from "@/lib/cache/cache-key";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { readKvJson, writeKvSerialized } from "@/lib/cache/kv-cache";
 import {
-  publicDataDeadline,
   recordPublicDataDeadline,
+  withPublicDataDependencies,
 } from "@/lib/cache/public-data-freshness";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import {
@@ -682,6 +682,7 @@ export function cachedPublicRuntimeData<T>(
 
     const loadStart = monotonicNowMs();
     let result: T;
+    let dependencyDeadline = Infinity;
     try {
       result = await runCloudflareTraceSpan(
         "cache.origin_load",
@@ -691,9 +692,10 @@ export function cachedPublicRuntimeData<T>(
         },
         async (span) => {
           try {
-            const loaded = await load();
+            const loaded = await withPublicDataDependencies(load);
+            dependencyDeadline = loaded.deadline ?? Infinity;
             span?.setAttribute("cache.outcome", "success");
-            return loaded;
+            return loaded.value;
           } catch (error) {
             span?.setAttribute("cache.outcome", "error");
             throw error;
@@ -718,7 +720,6 @@ export function cachedPublicRuntimeData<T>(
       throw error;
     }
     // A composed value cannot outlive any cached facts read by its loader.
-    const dependencyDeadline = publicDataDeadline() ?? Infinity;
     resultExpiresAt = Math.min(expiresAt, dependencyDeadline);
     if (value)
       shortenCurrentEntryExpiry(store, storeKey, value, resultExpiresAt);

@@ -1383,6 +1383,45 @@ describe("public data freshness across cache layers", () => {
     });
   });
 
+  it("does not shorten an independent result to another page module's deadline", async () => {
+    const kv = kvNamespace();
+    kv.seed("old-fact", {
+      schema: "catalog-detail-core-v3",
+      expiresAt: 112_500,
+      value: { source: "kv" },
+    });
+    const { context, scheduled } = runtimeExecutionContext();
+    await runWithCloudflareRuntimeEnv(
+      { CATALOG_DETAIL_CORE: kv },
+      async () => {
+        await cachedPublicRuntimeData(
+          "api:metadata",
+          "metadata",
+          300_000,
+          async () => ({}),
+          { kvCacheKey: "old-fact" },
+        );
+        await cachedPublicRuntimeData(
+          "page:course-detail:en-us",
+          "independent",
+          300_000,
+          async () => ({ source: "fresh" }),
+          { kvCacheKey: "independent" },
+        );
+        // The complete page expires with the metadata, but the fresh course fact
+        // can be reused after that metadata has been refreshed.
+        expect(publicDataDeadline()).toBe(112_500);
+      },
+      context,
+    );
+    await Promise.all(scheduled);
+    expect(
+      JSON.parse(
+        kv.put.mock.calls.find(([key]) => key === "independent")?.[1] ?? "null",
+      ).expiresAt,
+    ).toBe(400_000);
+  });
+
   it("anchors freshness before origin work and rejects the previous long-lived schema", async () => {
     const kv = kvNamespace();
     kv.seed("old-fact", {
