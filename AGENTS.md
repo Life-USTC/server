@@ -3,7 +3,7 @@
 - Setup: [README](README.md). Contribution workflow: [CONTRIBUTING](CONTRIBUTING.md).
 - Specifications: [docs/index.md](docs/index.md);
   read the feature in `docs/features/` and follow its `policy_refs`.
-- Testing: [test runtime and fixtures](docs/test-runtime.md).
+- Testing: [business workflow tests](docs/test-runtime.md).
 - Business code: `src/features/<domain>/server`.
 
 - Before using ui-sdk, follow the ui-sdk skill if installed and read

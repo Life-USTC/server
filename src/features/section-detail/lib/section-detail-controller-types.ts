@@ -1,6 +1,5 @@
 import type { OfficialAcademicProfile } from "@/features/catalog/lib/official-academic-profile";
 import type { CommentsInitialData } from "@/features/comments/lib/comment-panel-data";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import type { DescriptionPayload } from "@/features/descriptions/lib/description-card-actions";
 import type { getSectionDetailPageCopy } from "@/features/section-detail/server/section-detail-page-copy";
 import type { AppLocale } from "@/i18n/config";
@@ -143,7 +142,6 @@ export type HomeworkAuditLog = {
 
 export type SectionDetailPageData = {
   officialProfile?: OfficialAcademicProfile | null;
-  demo?: DemoView | null;
   commentsData: CommentsInitialData | null;
   copy: SectionDetailCopy;
   descriptionData: DescriptionPayload;

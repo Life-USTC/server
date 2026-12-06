@@ -13,7 +13,6 @@ import type {
   NameFormatter,
   WorkspaceSubscriptionsTabProps,
 } from "./subscription-tab-types";
-
 export let workspaceCopy: WorkspaceSubscriptionsTabProps["workspaceCopy"];
 export let sectionCopy: WorkspaceSubscriptionsTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceSubscriptionsTabProps["subscriptionsCopy"];
@@ -47,7 +46,6 @@ export let matchedSections: MatchedImportSection[];
 export let unmatchedSectionCodes: string[];
 
 let isQuickAddOpen = false;
-$: readOnlyReason = signedData.demo?.readOnlyReason;
 
 function openQuickAddDialog() {
   isQuickAddOpen = true;
@@ -69,20 +67,19 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     campusName: section.campus ? namePrimary(section.campus) : undefined,
     code: section.code,
     courseName: namePrimary(section.course),
-    courseSecondaryName: nameSecondary(section.course) || undefined,
+    courseSecondaryName: nameSecondary(section.course),
     id: section.id,
     semesterName: section.semester
       ? formatSemesterName(signedData.locale, namePrimary(section.semester))
       : undefined,
-    teacherNames:
-      section.teachers.map(namePrimary).filter(Boolean).join(", ") || undefined,
+    teacherNames: section.teachers.map(namePrimary).filter(Boolean).join(", "),
   }),
 );
 </script>
 
 <section class="grid gap-4">
     <SubscriptionsTabToolbar
-      {readOnlyReason}
+
       calendarSubscriptionUrl={signedData.subscriptions.calendarSubscriptionUrl ?? null}
       calendarLinkState={signedData.calendarLinkState}
       showSubscriptionActions={signedData.subscriptions.subscriptions.length > 0}
@@ -99,7 +96,7 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
   />
 
   <SubscriptionsList
-    {readOnlyReason}
+
     {workspaceCopy}
     {formatMessage}
     {removeSubscribedSection}
@@ -111,7 +108,7 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     {openQuickAddDialog}
   />
 
-  {#if !readOnlyReason}
+
   <SubscriptionsQuickAddDialog
     bind:open={isQuickAddOpen}
     {formatMessage}
@@ -152,5 +149,5 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     setSectionSelection={setImportSectionSelection}
     unmatchedCodes={unmatchedSectionCodes}
   />
-  {/if}
+
 </section>

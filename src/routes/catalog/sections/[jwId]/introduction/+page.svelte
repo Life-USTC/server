@@ -83,7 +83,7 @@ function observeComments(sectionId: number) {
             copy={data.copy.descriptions}
             heading={data.copy.descriptions.title}
             showTitle={Boolean(data.officialProfile)}
-            readOnlyReason={data.demo?.readOnlyReason}
+
           />
         {:else}
           {#if descriptionData.description.renderedHtml}
@@ -117,7 +117,7 @@ function observeComments(sectionId: number) {
             targets={commentTargets}
             showAllTargets
             heading={sectionCopy.tabs.comments}
-            readOnlyReason={data.demo?.readOnlyReason}
+
           />
         {:else}
           <h2 class="mb-3 section-heading">{sectionCopy.tabs.comments}</h2>

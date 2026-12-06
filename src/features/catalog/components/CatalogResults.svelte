@@ -6,14 +6,13 @@ import * as Item from "#lib/components/ui/item/index.js";
 
 let {
   rows,
-  testId,
+
   card,
   title,
   description,
   table,
 }: {
   rows: Row[];
-  testId?: string;
   card: Snippet<[Row]>;
   title: string;
   description: string;
@@ -29,7 +28,7 @@ let {
   <ResponsiveCollection>
     {#snippet mobile()}
       {#if rows.length}
-        <Item.Group rows role="list" data-testid={testId}>
+        <Item.Group rows role="list" >
           {#each rows as row}
             <div role="listitem" class="relative">
               {@render card(row)}

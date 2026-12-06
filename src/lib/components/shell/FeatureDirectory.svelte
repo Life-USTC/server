@@ -12,7 +12,6 @@ import * as Empty from "#lib/components/ui/empty/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
-import { demoNavigationLink } from "@/features/demo/lib/demo-navigation";
 
 /**
  * The product directory: every destination the shell knows about, grouped by
@@ -41,25 +40,20 @@ let query = $state("");
 
 const hub = $derived(copy.nav.hub);
 const viewer = $derived($shellViewer.viewer);
-const demo = $derived($shellViewer.demo);
 const groups = $derived(
   filterShellFeatures(
     buildShellFeatureGroups(
       copy,
       publicOnly
         ? null
-        : demo
-          ? { signedIn: true, isAdmin: false }
-          : viewer
-            ? { signedIn: true, isAdmin: viewer.isAdmin }
-            : null,
+        : viewer
+          ? { signedIn: true, isAdmin: viewer.isAdmin }
+          : null,
     )
       .filter((group) => !groupFilter || groupFilter.includes(group.id))
       .map((group) => ({
         ...group,
-        features: group.features.map((feature) =>
-          demo ? demoNavigationLink(feature, demo.unavailableReason) : feature,
-        ),
+        features: group.features.map((feature) => feature),
       })),
     query,
   ),
@@ -67,14 +61,7 @@ const groups = $derived(
 </script>
 
 <div class="grid min-w-0 gap-4" data-feature-directory>
-  {#if demo}
-    <p
-      id={`${searchId}-demo-unavailable`}
-      class="text-muted-foreground text-sm"
-    >
-      {demo.unavailableReason}
-    </p>
-  {/if}
+
   <FilterToolbar>
     {#snippet primary()}
       <SearchField
@@ -103,7 +90,7 @@ const groups = $derived(
     stretched every card beside them to match.
   -->
   <div class="grid gap-5" data-feature-hub>
-    {#if !publicOnly && $shellViewer.status === "ready" && !viewer && !demo}
+    {#if !publicOnly && $shellViewer.status === "ready" && !viewer}
       <p class="text-muted-foreground text-sm">
         {hub.signInPrompt}
         <Button
@@ -147,9 +134,6 @@ const groups = $derived(
                     href={feature.disabledReason ? undefined : feature.href}
                     role={feature.disabledReason ? "link" : undefined}
                     aria-disabled={feature.disabledReason ? true : undefined}
-                    aria-describedby={feature.disabledReason
-                      ? `${searchId}-demo-unavailable`
-                      : undefined}
                     tabindex={feature.disabledReason ? -1 : undefined}
                     {...props}
                   >
@@ -186,9 +170,6 @@ const groups = $derived(
                     <Button
                       href={item.disabledReason ? undefined : item.href}
                       disabled={Boolean(item.disabledReason)}
-                      aria-describedby={item.disabledReason
-                        ? `${searchId}-demo-unavailable`
-                        : undefined}
                       variant="outline"
                       size="xs"
                       class="font-normal text-muted-foreground"

@@ -5,7 +5,6 @@ import type {
   DescriptionCopy,
   DescriptionViewer,
 } from "./description-component-types";
-
 export let copy: DescriptionCopy;
 export let showTitle = true;
 export let showAction = true;
@@ -29,7 +28,7 @@ export let viewer: DescriptionViewer;
     {#if showAction}
       {#if viewer.isAuthenticated && !viewer.isSuspended && !editing}
         <Button
-          data-testid="description-edit"
+
           variant="outline"
           onclick={onStartEdit}
         >
@@ -37,7 +36,7 @@ export let viewer: DescriptionViewer;
         </Button>
       {:else if !viewer.isAuthenticated}
         <SignInButton
-          data-testid="description-edit-login"
+
           variant="secondary"
         >
           {copy.loginToEdit}

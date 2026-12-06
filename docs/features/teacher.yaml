@@ -25,9 +25,6 @@ requirements:
     - Every comparison returns the exact ordered records and total across page boundaries.
     - All displayed text and metadata filters intersect; title options cover the available teacher directory.
     - The response retains the established public projection.
-    test:
-      file: tests/integration/catalog-table-filters.test.ts
-      name: teacher.web-table-filters
 - id: teacher.list-hides-sparse-columns
   category: presentation
   rule: The teachers browse table hides title and email columns when every row on the current page lacks
@@ -39,9 +36,6 @@ requirements:
     then:
     - Title and email column headers are absent.
     - The positive section count is a link to the teacher detail sections anchor.
-    test:
-      file: tests/e2e/pages/teachers/test.ts
-      name: teacher.list-hides-sparse-columns
 - id: teacher.identified-by-name
   category: presentation
   rule: Teacher names are the primary display labels. Teachers with equal names remain distinct records
@@ -52,9 +46,6 @@ requirements:
     then:
     - Both remain independently linked records under their names.
     - Each record displays its own available department and title context.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: teacher.identified-by-name
 - id: teacher.section-code-auxiliary
   category: presentation
   rule: Section codes retain value on teacher pages but appear only as auxiliary fields in the teaching
@@ -65,9 +56,6 @@ requirements:
     then:
     - The Teacher name remains the page heading.
     - The teaching history displays the course name and a monospace auxiliary Section code.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: teacher.section-code-auxiliary
 - id: teacher.public-list-cache
   category: consistency
   rule: Public teacher list REST output depends on URL locale/filter/pagination values, not Cookie or
@@ -82,9 +70,6 @@ requirements:
     - Omitted locale stays Chinese and explicit en-us selects English.
     - Cookie and Accept-Language do not change the same URL response or its public cache policy.
     - Different pages and supported filters return the correct isolated records and totals.
-    test:
-      file: tests/integration/rest/catalog/public-lists.test.ts
-      name: teacher.public-list-cache
 - id: teacher.mobile-detail-hierarchy
   category: presentation
   rule: At mobile widths, teacher detail presents a readable localized name and directly reachable public
@@ -96,9 +81,6 @@ requirements:
     - The localized name is a readable wrapping heading without horizontal overflow.
     - Public department and title details are reachable from More details.
     - The offering displays its course name and links to the exact Section.
-    test:
-      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
-      name: teacher.mobile-detail-hierarchy
 - id: teacher.detail-canonical-url
   category: behavior
   rule: The teacher detail entry point is /catalog/teachers/[id]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
@@ -108,9 +90,6 @@ requirements:
     then:
     - The detail renders the Teacher name.
     - The canonical URL uses the Teacher database id and omits the extra query and hash.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: teacher.detail-canonical-url
 - id: teacher.bounded-detail-history
   category: consistency
   rule: 'Detail returns 20 Section offerings per page and the full count, including retired offerings.
@@ -125,9 +104,6 @@ requirements:
     - The initial 20 offerings remain visible while the next 3 append once, including retired offerings.
     - 'Incremental reads use sectionsPage and #sections without changing the current URL; a direct page-two reload still returns 3 rows with no-store.'
     - Canonical URLs omit pagination and retired details remain reachable.
-    test:
-      file: tests/e2e/pages/courses/history-pagination.test.ts
-      name: teacher.bounded-detail-history
 - id: teacher.chronological-history
   category: consistency
   rule: Historical offerings sort by the semester start date descending before pagination,
@@ -143,9 +119,6 @@ requirements:
     then:
     - The visible section destinations appear in 2009, 2006 and 2005 order.
     - Reading the history leaves the arranged offerings unchanged.
-    test:
-      file: tests/e2e/pages/courses/history-chronology.test.ts
-      name: teacher.chronological-history
 - id: teacher.history-page-validation
   category: validation
   rule: Supplied sectionsPage values must be positive decimal integers without leading zeros, signs, fractions,
@@ -156,9 +129,6 @@ requirements:
     when: The real page loader validates the URL.
     then:
     - It returns 400 before catalog and viewer reads.
-    test:
-      file: tests/unit/lib/adapters/detail-page-loader-critical-path.test.ts
-      name: teacher.history-page-validation
 - id: teacher.public-detail-fields
   category: behavior
   rule: Public Teacher detail payloads retain identity identifiers, original and localized names,
@@ -177,9 +147,6 @@ requirements:
     - The exact public Teacher field set retains identity, both original names, localized primary and
       secondary names, all four contact values, department/title context and its offering with the count.
     - Source-only age, postcode, QQ and WeChat never appear in the public payload.
-    test:
-      file: tests/integration/catalog-public-read-contracts.test.ts
-      name: teacher.public-detail-fields
 - id: teacher.public-detail-cache
   category: consistency
   rule: Public teacher detail reads never mix different entity IDs, locales, include shapes or imported
@@ -196,9 +163,6 @@ requirements:
     - Before the revision advances, the already cached immutable representation stays stable.
     - The new committed revision refreshes API and page data and makes the previously missing identity
       readable.
-    test:
-      file: tests/integration/teacher-public-detail-cache.test.ts
-      name: teacher.public-detail-cache
 - id: teacher.history-page-default
   category: behavior
   rule: Omitting sectionsPage opens the first teacher-history page. Valid decimal pages through 450359962737050
@@ -209,9 +173,6 @@ requirements:
     then:
     - Omitted input selects page one; supplied valid values reach the page reader unchanged.
     - The maximum accepted page produces a safe row offset.
-    test:
-      file: tests/unit/lib/adapters/detail-page-loader-critical-path.test.ts
-      name: teacher.history-page-default
 - id: teacher.section-history-pagination
   category: consistency
   rule: The teacher-scoped Section history REST endpoint returns every active and retired offering
@@ -224,9 +185,6 @@ requirements:
     - Every related offering appears exactly once with stable newest-semester order and exact totals.
     - Retired state is explicit; unrelated offerings and private Teacher contacts are absent.
     - URL locale controls public output; bad pagination returns 400 and a missing teacher returns 404.
-    test:
-      file: tests/integration/rest/catalog/section-history.test.ts
-      name: teacher.section-history-pagination
 capabilities:
   teacher-list:
     title: Teacher List & Filter

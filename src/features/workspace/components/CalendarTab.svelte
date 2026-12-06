@@ -6,7 +6,6 @@ import {
   addMonths,
   monthWeeks,
 } from "@/features/workspace/lib/calendar-date-keys";
-import { workspaceCalendarOwner } from "@/features/workspace/lib/workspace-calendar-owner";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import {
   fetchPersonalCalendar,
@@ -19,7 +18,6 @@ import { formatCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
 import { browser } from "$app/env";
 import CalendarTabToolbar from "./CalendarTabToolbar.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
-
 export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
 export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
@@ -53,15 +51,14 @@ let youngLoading = true;
 let youngOwnerId = "";
 let youngController: AbortController | undefined;
 let requestedRange = "";
-$: calendarOwner = workspaceCalendarOwner($shellViewer, signedData.demo);
-$: ownerId = calendarOwner.id;
+$: ownerId = $shellViewer.viewer?.id ?? "";
 $: visibleYoungItems = youngOwnerId === ownerId ? youngItems : [];
 $: activityCopy = getWorkspacePageCopy(
   signedData.locale === "en-us" ? "en-us" : "zh-cn",
 );
 $: requestKey =
   signedData.navStats.user.id === ownerId && rangeKeys.length
-    ? `${calendarOwner.epoch}:${signedData.locale}:${rangeKeys[0]}:${rangeKeys[rangeKeys.length - 1]}`
+    ? `${ownerId}:${signedData.locale}:${rangeKeys[0]}:${rangeKeys[rangeKeys.length - 1]}`
     : "";
 $: if (browser && requestKey !== requestedRange) {
   requestedRange = requestKey;
@@ -72,7 +69,7 @@ $: if (browser && requestKey !== requestedRange) {
   if (requestKey)
     void loadYoung(
       ownerId,
-      calendarOwner.epoch,
+      ownerId,
       rangeKeys[0],
       rangeKeys[rangeKeys.length - 1],
     );
@@ -91,21 +88,21 @@ async function loadYoung(
     if (
       !controller.signal.aborted &&
       signedData.navStats.user.id === requestOwnerId &&
-      calendarOwner.epoch === requestEpoch
+      ownerId === requestEpoch
     )
       youngItems = items;
   } catch {
     if (
       !controller.signal.aborted &&
       signedData.navStats.user.id === requestOwnerId &&
-      calendarOwner.epoch === requestEpoch
+      ownerId === requestEpoch
     )
       youngFailed = true;
   } finally {
     if (
       !controller.signal.aborted &&
       signedData.navStats.user.id === requestOwnerId &&
-      calendarOwner.epoch === requestEpoch
+      ownerId === requestEpoch
     )
       youngLoading = false;
   }
