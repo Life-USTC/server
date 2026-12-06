@@ -669,7 +669,10 @@ export async function getYoungEvent(
         ...(includeRawJson ? { rawJson } : {}),
       };
     },
-    { shouldCacheResult: (result) => result != null },
+    {
+      cacheInKv: projection !== "web",
+      shouldCacheResult: (result) => result != null,
+    },
   );
 }
 
