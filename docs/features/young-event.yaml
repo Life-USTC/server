@@ -118,8 +118,9 @@ requirements:
       name: returns role-specific organization memberships by source ID
 - id: young-event.web-organization-members
   category: behavior
-  rule: The Web activity list and detail prioritize the school's organizing unit. The detail
-    also shows sponsorship and delivery as separate roles. Each source ID links to a filter
+  rule: The Web activity list and detail prioritize the school's organizing unit. The home
+    activity card uses the organizing unit when its venue is missing. The detail also shows
+    sponsorship and delivery as separate roles. Each source ID links to a filter
     for the organization's activities across its school roles. Legacy organizer IDs keep
     their existing associations.
   acceptance:
