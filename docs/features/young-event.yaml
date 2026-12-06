@@ -490,7 +490,7 @@ requirements:
 - id: young-event.web-mobile-calendar
   category: presentation
   rule: The activity month picker shows the current month and the agenda for the selected date. Day/week/month controls identify
-    their current view and title the matching date range.
+    their current view and title the matching date range. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
   acceptance:
     given: An anonymous mobile visitor opens a month agenda with a selected date late in the month.
     when: The visitor selects an earlier date and switches among day, week and month.

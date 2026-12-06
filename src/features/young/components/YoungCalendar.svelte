@@ -1,6 +1,4 @@
 <script lang="ts">
-import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import {
   Collapsible,
   CollapsiblePanel,
@@ -8,6 +6,7 @@ import {
 } from "@ui-sdk/svelte/collapsible";
 import CompactEmpty from "#lib/components/CompactEmpty.svelte";
 import CalendarGrid from "#lib/components/calendar/CalendarGrid.svelte";
+import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button, buttonVariants } from "#lib/components/ui/button/index.js";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
@@ -181,16 +180,11 @@ function crossesDate(event: YoungCalendarEvent) {
 
 <section class="grid gap-4" data-testid="young-calendar">
   <div class="flex min-w-0 flex-wrap items-center justify-between gap-y-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
-    <div class="flex shrink-0 items-center gap-1 sm:gap-2">
-      <Button size="icon" class={calendarControl} aria-label={labels.previous} variant="outline" href={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}>
-        <ArrowLeft class="size-6" aria-hidden="true" />
-      </Button>
-      <Button size="icon" class={calendarLabelControl} variant="outline" href={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))}>{labels.today}</Button>
-      <Button size="icon" class={calendarControl} aria-label={labels.next} variant="outline" href={hrefFor(view, youngCalendarNextDate(view, anchorDate))}>
-        <ArrowRight class="size-6" aria-hidden="true" />
-      </Button>
-    </div>
-    <h2 class="order-first basis-full min-w-0 break-words font-medium text-sm sm:order-none sm:text-center sm:text-base">{heading}</h2>
+    <CalendarNavigation label={labels.viewLabel} previousLabel={labels.previous} nextLabel={labels.next} todayLabel={labels.today}
+      previousHref={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}
+      nextHref={hrefFor(view, youngCalendarNextDate(view, anchorDate))}
+      todayHref={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))} />
+    <h2 class="order-first basis-full min-w-0 break-words calendar-heading sm:order-none sm:text-center">{heading}</h2>
     <nav aria-label={labels.viewLabel} class="inline-grid grid-flow-col auto-cols-fr items-center justify-self-end rounded-full bg-muted">
       {#each ["day", "week", "month"] as targetView}
         <Button size="icon" class={`${calendarLabelControl} border-[3px] border-transparent aria-[current=page]:bg-background aria-[current=page]:inset-shadow-[0_0_0_1px_var(--border)]`} variant="ghost" aria-current={view === targetView ? "page" : undefined} href={hrefFor(targetView as YoungCalendarView, anchorDate)}>{labels[targetView as YoungCalendarView]}</Button>
@@ -206,7 +200,7 @@ function crossesDate(event: YoungCalendarEvent) {
   {/if}
 
   {#if view === "month" && timeBasis === "activity"}
-    <YoungMonthAgenda {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
+    <YoungMonthAgenda {referenceNow} {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
   {:else}
   <div class="md:hidden" data-testid="young-calendar-agenda">
     <div aria-label={labels.agenda} class="grid gap-5" role="region">

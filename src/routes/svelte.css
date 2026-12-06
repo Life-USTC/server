@@ -390,6 +390,14 @@ html {
   @apply grid min-w-0 content-center gap-1 py-3;
 }
 
+@utility calendar-month-layout {
+  @apply grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2.45fr)_minmax(15rem,1fr)] xl:gap-6;
+}
+
+@utility calendar-heading {
+  @apply text-sm font-medium leading-5 sm:text-base;
+}
+
 @utility record-title {
   @apply text-sm font-medium leading-5 text-foreground;
   overflow-wrap: anywhere;
@@ -639,7 +647,7 @@ html {
   }
 
   [data-slot="table"] > thead {
-    @apply [&_tr]:border-b;
+    @apply bg-muted/30 [&_tr]:border-b;
   }
 
   [data-slot="table"] > :is(tbody, thead, tfoot) > tr {
