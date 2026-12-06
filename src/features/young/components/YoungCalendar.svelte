@@ -4,11 +4,10 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "@ui-sdk/svelte/collapsible";
-import CompactEmpty from "#lib/components/CompactEmpty.svelte";
 import CalendarGrid from "#lib/components/calendar/CalendarGrid.svelte";
 import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
-import { Button, buttonVariants } from "#lib/components/ui/button/index.js";
+import { buttonVariants } from "#lib/components/ui/button/index.js";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import {
   normalizeYoungCalendarDate,
@@ -30,14 +29,10 @@ import type {
 
 import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 
-const calendarControl = "h-11 min-w-11 px-0 md:h-9 md:min-w-9";
-
 export let anchorDate: string;
 export let events: YoungCalendarEvent[] = [];
 export let locale = "zh-cn";
 export let referenceNow: string | undefined = undefined;
-$: calendarLabelControl =
-  locale === "zh-cn" ? calendarControl : `${calendarControl} w-auto px-3`;
 export let timeBasis: YoungEventTimeBasis = "activity";
 export let view: YoungCalendarView = "month";
 export let conflictIds = new Set<string>();
@@ -179,25 +174,13 @@ function crossesDate(event: YoungCalendarEvent) {
 {/snippet}
 
 <section class="grid gap-4" data-testid="young-calendar">
-  <div class="flex min-w-0 flex-wrap items-center justify-between gap-y-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
+  <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
+    <h2 class="calendar-heading min-w-0 break-words">{heading}</h2>
     <CalendarNavigation label={labels.viewLabel} previousLabel={labels.previous} nextLabel={labels.next} todayLabel={labels.today}
       previousHref={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}
       nextHref={hrefFor(view, youngCalendarNextDate(view, anchorDate))}
       todayHref={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))} />
-    <h2 class="order-first basis-full min-w-0 break-words calendar-heading sm:order-none sm:text-center">{heading}</h2>
-    <nav aria-label={labels.viewLabel} class="inline-grid grid-flow-col auto-cols-fr items-center justify-self-end rounded-full bg-muted">
-      {#each ["day", "week", "month"] as targetView}
-        <Button size="icon" class={`${calendarLabelControl} border-[3px] border-transparent aria-[current=page]:bg-background aria-[current=page]:inset-shadow-[0_0_0_1px_var(--border)]`} variant="ghost" aria-current={view === targetView ? "page" : undefined} href={hrefFor(targetView as YoungCalendarView, anchorDate)}>{labels[targetView as YoungCalendarView]}</Button>
-      {/each}
-    </nav>
   </div>
-
-  {#if events.length === 0}
-    <CompactEmpty
-      class="justify-self-stretch"
-      description={labels.calendarEmpty}
-    />
-  {/if}
 
   {#if view === "month" && timeBasis === "activity"}
     <YoungMonthAgenda {referenceNow} {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />

@@ -16,6 +16,13 @@ let { days, weekdays, selected, hrefFor, onselect }: {
   hrefFor?: (key: string) => string;
   onselect?: (key: string) => void;
 } = $props();
+
+function accessibleName(day: MonthDay) {
+  if (!day.events.length) return day.label;
+  const summary = day.events.slice(0, 2).map((event) => event.title).join("");
+  const more = day.events.length > 2 ? ` +${day.events.length - 2}` : "";
+  return `${Number(day.key.slice(-2))} ${summary}${more} · ${day.label}`;
+}
 </script>
 
 {#snippet content(day: MonthDay)}
@@ -39,13 +46,13 @@ let { days, weekdays, selected, hrefFor, onselect }: {
         <span class="outside" aria-hidden="true"></span>
       {:else if hrefFor}
         <a class="cell" class:chosen={selected === day.key} class:today={day.isToday}
-          aria-label={day.label} aria-current={selected === day.key ? "date" : undefined}
+          aria-label={accessibleName(day)} aria-current={selected === day.key ? "date" : undefined}
           data-selected={selected === day.key} data-date={day.key} href={hrefFor(day.key)}>
           {@render content(day)}
         </a>
       {:else}
         <button type="button" class="cell" class:chosen={selected === day.key} class:today={day.isToday}
-          aria-label={day.label} aria-pressed={selected === day.key} aria-current={day.isToday ? "date" : undefined}
+          aria-label={accessibleName(day)} aria-pressed={selected === day.key} aria-current={day.isToday ? "date" : undefined}
           data-selected={selected === day.key} data-date={day.key} onclick={() => onselect?.(day.key)}>
           {@render content(day)}
         </button>
@@ -69,7 +76,7 @@ let { days, weekdays, selected, hrefFor, onselect }: {
   .chosen .dots i { outline:1px solid var(--background); }
   @media (min-width:80rem) {
     .month-board { padding:0; }
-    .weekday { padding-block:.5rem; background:var(--muted); }
+    .weekday { padding-block:.5rem; background:color-mix(in srgb, var(--muted) 30%, transparent); }
     .cell, .outside { border-radius:0; min-height:6.4rem; border-top:1px solid var(--border); border-right:1px solid var(--border); }
     .cell:nth-child(7n), .outside:nth-child(7n) { border-right:0; }
     .cell { display:flex; flex-direction:column; justify-content:flex-start; gap:.3rem; align-items:flex-start; text-align:start; padding:.4rem; }

@@ -32,7 +32,7 @@ it.each([390, 1440])(
       selected: "2026-03-06",
       onselect,
     });
-    const selected = page.getByRole("button", { name: "March 6", exact: true });
+    const selected = page.getByRole("button", { name: /March 6$/ });
     await expect.element(selected).toHaveAttribute("aria-pressed", "true");
     expect(
       selected.element().getBoundingClientRect().height,
@@ -54,6 +54,6 @@ it("identifies the selected linked date independently of today", async () => {
   await expect.element(selected).toHaveAttribute("aria-current", "date");
   await expect.element(selected).toHaveAttribute("href", "?date=2026-03-07");
   await expect
-    .element(page.getByRole("link", { name: "March 6", exact: true }))
+    .element(page.getByRole("link", { name: /March 6$/ }))
     .not.toHaveAttribute("aria-current");
 });

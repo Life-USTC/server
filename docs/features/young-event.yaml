@@ -363,15 +363,13 @@ requirements:
       name: young-event.fixed-browse-filter-options
 - id: young-event.web-calendar-empty
   category: presentation
-  rule: Month and week grid cells stay blank when they have no events. The calendar shows one page-level empty
-    message when the selected range has no dated events. Unknown-date counts appear in the page results
-    summary with a link to the filtered list.
+  rule: Empty calendar cells stay blank. Only the selected-day agenda shows an empty message, with spacing below its date heading; the calendar omits range-wide empty messages and unknown-date counts.
   acceptance:
     given: A month range with empty days and a separate unknown-date count greater than zero.
     when: The calendar page renders with and without dated events in range.
     then:
     - Empty grid cells do not repeat the empty-range sentence.
-    - A page-level empty appears only when the range has no dated events; unknown dates remain in the summary.
+    - No range-wide empty message or unknown-date summary appears above the calendar.
     test:
       file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.web-calendar-empty
@@ -489,15 +487,14 @@ requirements:
       name: excludes Young query variants from crawling while retaining canonical discovery
 - id: young-event.web-mobile-calendar
   category: presentation
-  rule: The activity month picker shows the current month and the agenda for the selected date. Day/week/month controls identify
-    their current view and title the matching date range. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
+  rule: The activity month picker shows the current month and the agenda for the selected date without day/week/month switching controls. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
   acceptance:
     given: An anonymous mobile visitor opens a month agenda with a selected date late in the month.
-    when: The visitor selects an earlier date and switches among day, week and month.
+    when: The visitor selects an earlier date.
     then:
     - The agenda shows the selected date.
     - Selecting another date updates the agenda and the current date indicator.
-    - Every view identifies its current control and displays the exact matching day, week interval or month title.
+    - The month title remains visible without redundant view controls.
     test:
       file: tests/e2e/pages/young-events/interaction-contract.test.ts
       name: young-event.web-mobile-calendar

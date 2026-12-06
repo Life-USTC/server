@@ -126,7 +126,7 @@ function clock(stamp: string) {
         </span>
       </a>
     {/each}
-    {#if !sessions.length}<p>
+    {#if !sessions.length}<p class="record-meta py-4">
         {en ? "No scheduled sessions" : "当天暂无定时场次"}
       </p>{/if}
     {#if ongoing.length}<details>
