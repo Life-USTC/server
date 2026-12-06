@@ -1,8 +1,10 @@
-import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
+import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog-detail-cache-revision";
+import { PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS } from "@/features/catalog/server/catalog-runtime-cache";
 import type { Prisma } from "@/generated/prisma/client";
+import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
-import { getCanonicalOrigin } from "@/lib/site-url";
+import { cachedPublicRuntimeData } from "@/lib/public-runtime-cache";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import { youngOrganizationSourceId } from "../lib/young-organization-filter";
@@ -177,6 +179,24 @@ function scalarCalendarReads({ filters, dateRange }: EventQuery) {
   };
 }
 
+async function cachedUnknownDateCount(
+  where: Prisma.YoungEventWhereInput,
+  load: () => Promise<number>,
+) {
+  const [revision, digest] = await Promise.all([
+    getCatalogDetailCacheRevision(),
+    sha256Base64Url(JSON.stringify(where)),
+  ]);
+  // Range changes reuse the count within an isolate. A cold isolate can query
+  // the count alongside the dated rows without waiting for another cache read.
+  return cachedPublicRuntimeData(
+    "catalog:young-calendar-unknown-count",
+    `${revision}:${digest}`,
+    PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS,
+    load,
+  );
+}
+
 /** Public snapshot facts only; private calendar data retains its RLS use-cases. */
 export async function readYoungCalendarFacts(query: EventQuery) {
   const { filters, where, unknownWhere, dateOrderBy } = query;
@@ -200,13 +220,7 @@ export async function readYoungCalendarFacts(query: EventQuery) {
 
   const [records, unknownDateCount] = await Promise.all([
     loadRecords(),
-    // The unknown-date predicate stays the same when the visible range moves.
-    cachedCatalogRuntimeData(
-      "catalog:young-events-list",
-      JSON.stringify({ shape: "calendar-unknown-count-v2", unknownWhere }),
-      getCanonicalOrigin(),
-      countUnknown,
-    ),
+    cachedUnknownDateCount(unknownWhere, countUnknown),
   ]);
   return { data: records.map(toCalendarEvent), unknownDateCount };
 }

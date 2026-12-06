@@ -100,6 +100,7 @@ export type PublicRuntimeCacheAnalyticsNamespace =
   | "api:semesters"
   | "catalog:current-semester"
   | "catalog:young-source"
+  | "catalog:young-calendar-unknown-count"
   | "catalog:young-events-list"
   | "catalog:young-event-detail"
   | "catalog:young-event-categories"
@@ -533,6 +534,7 @@ const CACHE_FIXED_NAMESPACES = new Set([
   "api:semesters",
   "catalog:current-semester",
   "catalog:young-source",
+  "catalog:young-calendar-unknown-count",
   "catalog:young-events-list",
   "catalog:young-event-detail",
   "catalog:young-event-categories",
