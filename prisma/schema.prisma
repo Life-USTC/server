@@ -2117,6 +2117,7 @@ model YoungOrganization {
   name             String?
   nameObservedAt   DateTime? @db.Timestamp(3)
   nameSourceSha256 String?
+  nameSourceYoungId String?
   members          YoungEventOrganizationMember[]
 }
 

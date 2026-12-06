@@ -212,6 +212,10 @@ function youngDepartmentNamesQuery(sourceIds?: string[]) {
     FROM "YoungEvent"
     WHERE "departmentId" IS NOT NULL AND NULLIF(btrim(department), '') IS NOT NULL
       ${filter}
+      AND NOT EXISTS (
+        SELECT 1 FROM "YoungEventOrganizationMember" m
+        WHERE m."eventId" = "YoungEvent".id AND m.role = 'organizing_unit'
+      )
     ORDER BY "departmentId", "lastSeenAt" DESC NULLS LAST, id
   `;
 }
@@ -231,9 +235,12 @@ function readYoungDirectoryRows() {
     WITH school_memberships AS (
       SELECT "eventId", "organizationSourceId" AS id
       FROM "YoungEventOrganizationMember"
-      WHERE role IN ('organizer', 'sponsor')
       UNION
-      SELECT id, "departmentId" FROM "YoungEvent" WHERE "departmentId" IS NOT NULL
+      SELECT e.id, e."departmentId" FROM "YoungEvent" e
+      WHERE e."departmentId" IS NOT NULL AND NOT EXISTS (
+        SELECT 1 FROM "YoungEventOrganizationMember" m
+        WHERE m."eventId" = e.id AND m.role = 'organizing_unit'
+      )
     ), department_names AS (
       ${youngDepartmentNamesQuery()}
     ), memberships AS (
@@ -264,7 +271,7 @@ function readYoungDirectoryRows() {
 export function listYoungOrganizerOptions() {
   return cachedCatalogRuntimeData(
     "catalog:young-organizer-options",
-    "web-school-roles",
+    "web-school-roles-v2",
     getCanonicalOrigin(),
     async () => {
       const rows = await readYoungDirectoryRows();

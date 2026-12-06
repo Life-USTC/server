@@ -118,7 +118,9 @@ requirements:
       name: returns role-specific organization memberships by source ID
 - id: young-event.web-organization-members
   category: behavior
-  rule: The Web activity list and detail prioritize the school's organizing unit. The home
+  rule: Each school ID identifies one organization. An activity may link it as its organizing
+    unit, sponsor, or delivery unit. The Web activity list and detail prioritize the school's
+    organizing unit. The home
     activity card uses the organizing unit when its venue is missing. The detail also shows
     sponsorship and delivery as separate roles. Each source ID links to a filter
     for the organization's activities across its school roles. Legacy organizer IDs keep
@@ -134,18 +136,18 @@ requirements:
       name: young-event.web-organization-members-and-series
 - id: young-event.web-historical-organization-name
   category: behavior
-  rule: The Web detail uses the school tree name when available. It can also resolve an
-    older organization from the organizing-unit name in an activity with the exact same
-    school ID. Directory and detail use the same observed name.
+  rule: The directory and activity detail display the stored organization name. School tree
+    evidence takes precedence. An organizing-unit name observed on an activity with the exact
+    same school ID can supply a historical name with its source activity recorded.
   acceptance:
-    given: An activity has a sponsor or delivery unit that is absent from the school tree.
-    when: The Web detail opens and another activity names that same organizing-unit ID.
+    given: The school named an older organization as the organizing unit on a published activity.
+    when: A visitor opens an activity with that organization as a sponsor or delivery unit.
     then:
     - Both role labels resolve the name using the exact ID.
     - Organizations without name evidence remain distinct.
     test:
-      file: tests/unit/features/young/young-event-service.test.ts
-      name: uses a school's organizing-unit name by the same ID in Web detail
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
+      name: young-event.web-organization-members-and-series
 - id: young-event.web-series-sessions
   category: behavior
   rule: Web series details show imported activities linked by the school series ID in start-time order.
