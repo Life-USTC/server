@@ -5,7 +5,6 @@ import {
   type Request,
   type Route,
 } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -252,8 +251,8 @@ test("demo API docs retire a real ordinary Scalar import across same-component m
               url: isolatedWorker.origin,
             },
           ]);
-          const release = createDeferred(),
-            captured = createDeferred<Request>(),
+          const release = Promise.withResolvers<void>(),
+            captured = Promise.withResolvers<Request>(),
             operations: Promise<void>[] = [],
             errors: unknown[] = [];
           void captured.promise.catch(() => undefined);

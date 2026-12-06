@@ -4,7 +4,6 @@ import * as z from "zod";
 import { handleMcpRequest } from "@/lib/api/routes/mcp-request-handler";
 import * as inspection from "@/lib/api/routes/mcp-response-inspection";
 import { installMcpToolDescriptorDefaults } from "@/lib/mcp/tool-descriptors";
-import { createDeferred } from "../../../shared/deferred";
 
 const { authenticateMock, createServerMock, rateLimitMock, scheduleUsageMock } =
   vi.hoisted(() => ({
@@ -494,8 +493,8 @@ describe("MCP OAuth usage from genuine SDK outcomes", () => {
   });
 
   it("records a delayed request only after the SDK delivers its result", async () => {
-    const entered = createDeferred();
-    const release = createDeferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     await withSdk(
       (server) => {
         server.registerTool("workspace_todo_list", {}, async () => {

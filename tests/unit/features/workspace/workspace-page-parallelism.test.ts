@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 type ReadShape = {
   name: string;
@@ -148,8 +147,8 @@ describe("signed workspace RLS fan-out benchmark", () => {
   it.each(READ_SHAPES)(
     "keeps fixed user reads independent for the $name subscription/todo shape",
     async ({ sectionCount, todoCount }) => {
-      const todoGate = createDeferred<void>();
-      const navGate = createDeferred<void>();
+      const todoGate = Promise.withResolvers<void>();
+      const navGate = Promise.withResolvers<void>();
       const todos = Array.from({ length: todoCount }, (_, index) => ({
         completed: index % 4 === 0,
         content: null,

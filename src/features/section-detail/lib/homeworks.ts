@@ -36,7 +36,9 @@ export async function loadSectionHomeworkDetail<Homework, AuditLog>(
   const result = await apiClient.GET<{
     auditLogs: AuditLog[];
     homework: Homework;
-  }>(`/api/community/section-homeworks/${homeworkId}`);
+  }>(`/api/community/section-homeworks/${homeworkId}`, {
+    params: { query: { includeHistory: "false" } },
+  });
   if (!result.response.ok || !result.data) throw new Error(errorMessage);
   return {
     auditLogs: result.data.auditLogs,

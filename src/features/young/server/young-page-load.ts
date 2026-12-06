@@ -12,7 +12,6 @@ import {
   listYoungCalendarEvents,
   listYoungEventCategories,
   listYoungEvents,
-  listYoungOrganizers,
   type YoungEventTimeBasis,
 } from "@/features/young/server/young-event-service";
 import {
@@ -25,7 +24,10 @@ import {
   getYoungCalendarPageCopy,
 } from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
-import { listYoungOrganizerOptions } from "./young-organizer-service";
+import {
+  listYoungOrganizerOptions,
+  listYoungWebOrganizers,
+} from "./young-organizer-service";
 import { parseYoungTableFilters } from "./young-table-filter-schema";
 
 function tableFiltersFromUrl(url: URL, kind: "events" | "organizers") {
@@ -182,7 +184,7 @@ export async function loadYoungOrganizersPage({
   const search = optionalValue(url.searchParams.get("search"));
   const tableFilters = tableFiltersFromUrl(url, "organizers");
   const [result, source] = await Promise.all([
-    listYoungOrganizers({
+    listYoungWebOrganizers({
       activeFirst: true,
       tableFilters,
       search,
@@ -213,13 +215,14 @@ export async function loadYoungOrganizerDetailPage({
   scopedUrl.searchParams.delete("organizerId");
   const tableFilters = tableFiltersFromUrl(scopedUrl, "events");
   const copy = getWorkspacePageCopy(locals.locale);
-  const [organizer, categories, events] = await Promise.all([
-    getYoungOrganizer(organizerId),
+  const organizer = await getYoungOrganizer(organizerId);
+  const organizerScope = organizer?.id ?? organizerId;
+  const [categories, events] = await Promise.all([
     listYoungEventCategories(),
     listYoungEvents(
       {
-        organizerId,
-        tableFilters: { ...tableFilters, organizerId },
+        organizerId: organizerScope,
+        tableFilters: { ...tableFilters, organizerId: organizerScope },
         dateUnknown: parseActiveParam(
           scopedUrl.searchParams.get("dateUnknown"),
         ),
@@ -252,7 +255,7 @@ export async function loadYoungEventDetailPage({
   youngId,
 }: AppPageLoadEvent & { youngId: string }) {
   const [event, source] = await Promise.all([
-    getYoungEvent(youngId, "page"),
+    getYoungEvent(youngId, "web"),
     getYoungSourceFreshness(),
   ]);
 

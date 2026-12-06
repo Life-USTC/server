@@ -3,6 +3,16 @@ import {
   toShanghaiDateTimeLocalValue,
 } from "@/lib/time/shanghai-format";
 
+export function youngLegacyOrganizerLabel(event: {
+  organizer: string | null;
+  sponsor: string | null;
+  upstreamOrganizerIds: string[];
+}) {
+  if (!event.upstreamOrganizerIds.length && event.organizer === event.sponsor)
+    return null;
+  return event.organizer;
+}
+
 export function youngDateTime(value: string | null | undefined): string | null {
   if (!value) return null;
   return toShanghaiDateTimeLocalValue(value).replace("T", " ") || null;

@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const {
   auditFindManyMock,
@@ -114,7 +113,7 @@ describe("section homework list read phases", () => {
   });
 
   it("loads the viewer and summary rows without an initial audit read", async () => {
-    const viewerDeferred = createDeferred<typeof viewer>();
+    const viewerDeferred = Promise.withResolvers<typeof viewer>();
     getViewerContextMock.mockReturnValueOnce(viewerDeferred.promise);
 
     const resultPromise = listSectionHomeworks({
@@ -216,5 +215,11 @@ describe("section homework list read phases", () => {
         id: "homework-1",
       },
     });
+    auditFindManyMock.mockClear();
+    await getSectionHomeworkDetail({
+      homeworkId: "homework-1",
+      includeHistory: false,
+    });
+    expect(auditFindManyMock).not.toHaveBeenCalled();
   });
 });

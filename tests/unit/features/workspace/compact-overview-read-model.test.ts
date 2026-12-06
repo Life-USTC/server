@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DEV_SEED_ANCHOR } from "../../../fixtures/dev-seed";
-import { createDeferred } from "../../../shared/deferred";
 
 const {
   analyticsMock,
@@ -250,14 +249,14 @@ describe("compact workspace overview read model", () => {
 
   it("overlaps todo loading with subscription bundle reads", async () => {
     const { promise: todoSummaryPromise, resolve: resolveTodoSummary } =
-      createDeferred<{
+      Promise.withResolvers<{
         counts: typeof TODO_COUNTS;
         todos: Array<{ id: string }>;
       }>();
     const {
       promise: subscriptionReadsPromise,
       resolve: resolveSubscriptionReads,
-    } = createDeferred<typeof SUBSCRIPTION_READS>();
+    } = Promise.withResolvers<typeof SUBSCRIPTION_READS>();
     loadOverviewTodoBundleMock.mockImplementation(
       async ({ runTodoSummary, runDueTodoCount, runDueTodoSample }) => ({
         todos: await runTodoSummary?.(() => todoSummaryPromise),

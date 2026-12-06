@@ -233,6 +233,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     activityLevel: String
     search: String
     organizerId: String
+    organizationId: String
     dateFrom: String
     dateTo: String
     timeBasis: YoungEventTimeBasis
@@ -255,6 +256,19 @@ export const graphqlTypeDefs = /* GraphQL */ `
     placeEt: String
   }
 
+  type YoungOrganizationReference {
+    sourceId: String!
+    name: String
+  }
+
+  type YoungSeriesEntry {
+    youngId: String!
+    name: String!
+    startAt: DateTime
+    endAt: DateTime
+    location: String
+  }
+
   type YoungEvent {
     youngId: String!
     name: String!
@@ -262,6 +276,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     department: String
     organizer: String
     organizerId: String
+    organizingUnit: YoungOrganizationReference
     status: String
     activityStatusCode: String
     signupStatusCode: String
@@ -317,6 +332,10 @@ export const graphqlTypeDefs = /* GraphQL */ `
     """
     description: String
     participationNotes: String
+    sponsors: [YoungOrganizationReference!]
+    organizers: [YoungOrganizationReference!]
+    seriesParent: YoungSeriesEntry
+    seriesSessions: [YoungSeriesEntry!]
     """
     The complete upstream record as a JSON string. Only populated by the
     single-event query.
@@ -338,6 +357,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
 
   type YoungOrganizer {
     id: String!
+    sourceId: String
     name: String!
     normalizedName: String!
     totalCount: Int!
@@ -349,6 +369,10 @@ export const graphqlTypeDefs = /* GraphQL */ `
   type YoungOrganizerPage {
     items: [YoungOrganizer!]!
     pageInfo: PageInfo!
+  }
+
+  enum YoungOrganizerScope {
+    school
   }
 
   type BusCampus {
@@ -481,7 +505,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     weather(locationKey: String!): WeatherSnapshot
     youngEvents(page: PageInput, filter: YoungEventFilter): YoungEventPage!
     youngEvent(youngId: String!): YoungEvent
-    youngOrganizers(page: PageInput, search: String): YoungOrganizerPage!
+    youngOrganizers(page: PageInput, search: String, scope: YoungOrganizerScope): YoungOrganizerPage!
     youngOrganizer(organizerId: String!): YoungOrganizer
   }
 
@@ -796,6 +820,7 @@ export const graphqlSchema = createSchema<
               activityLevel?: string | null;
               search?: string | null;
               organizerId?: string | null;
+              organizationId?: string | null;
               dateFrom?: string | null;
               dateTo?: string | null;
               dateUnknown?: boolean | null;
@@ -832,6 +857,10 @@ export const graphqlSchema = createSchema<
               organizerId: args.filter?.organizerId
                 ? requireGraphqlYoungOrganizerId(args.filter.organizerId)
                 : undefined,
+              organizationId: validateGraphqlYoungText(
+                args.filter?.organizationId,
+                "organizationId",
+              ),
               dateFrom,
               dateTo,
               timeBasis: args.filter?.timeBasis ?? undefined,
@@ -855,11 +884,16 @@ export const graphqlSchema = createSchema<
         },
         youngOrganizers(
           _parent,
-          args: { page?: GraphqlPageInput | null; search?: string | null },
+          args: {
+            page?: GraphqlPageInput | null;
+            search?: string | null;
+            scope?: "school" | null;
+          },
         ) {
           const pagination = normalizeGraphqlPage(args.page);
           return listYoungOrganizers({
             search: validateGraphqlYoungText(args.search, "search"),
+            scope: args.scope,
             page: pagination.page,
             pageSize: pagination.pageSize,
           });

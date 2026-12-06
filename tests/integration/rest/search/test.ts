@@ -1,6 +1,5 @@
 import { expect } from "@playwright/test";
 import type { GlobalSearchResponse } from "@/features/search/server/global-search-types";
-import { createDeferred } from "../../../shared/deferred";
 import { test } from "./_fixture";
 
 const search = (query: string, locale = "zh-cn", scope = "catalog") =>
@@ -253,8 +252,8 @@ test(
           ?.items.map((item) => item.id),
       ).toEqual([`course:${catalog.linearAlgebra.jwId}`]);
 
-      const acquired = createDeferred<void>();
-      const release = createDeferred<void>();
+      const acquired = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
       const db = isolatedWorker.database.owner;
       const lock = db.$transaction(async (tx) => {
         await tx.$executeRaw`LOCK TABLE "Course" IN ACCESS EXCLUSIVE MODE`;

@@ -2,7 +2,6 @@ import { expect, type Page, type Request, type Route } from "@playwright/test";
 import { unflatten } from "devalue";
 import en from "../../../../messages/en-us.json" with { type: "json" };
 import zh from "../../../../messages/zh-cn.json" with { type: "json" };
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -443,8 +442,8 @@ for (const transition of [
                 url: isolatedWorker.origin,
               },
             ]);
-            const captured = createDeferred(),
-              release = createDeferred();
+            const captured = Promise.withResolvers<void>(),
+              release = Promise.withResolvers<void>();
             void captured.promise.catch(() => undefined);
             const operations: Promise<void>[] = [],
               errors: unknown[] = [];
@@ -787,8 +786,8 @@ test("demo Young: a retired ordinary detail cannot apply a late false subscripti
               url: isolatedWorker.origin,
             },
           ]);
-          const captured = createDeferred(),
-            release = createDeferred();
+          const captured = Promise.withResolvers<void>(),
+            release = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           const operations: Promise<void>[] = [],
             errors: unknown[] = [];

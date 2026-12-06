@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const catalogService = vi.hoisted(() => ({
   getCachedCurrentSemester: vi.fn(),
@@ -259,8 +258,8 @@ describe("registered GraphQL operation runner", () => {
   it("graphql.registered-operation-timeout", async () => {
     expect(GRAPHQL_LIMITS.timeoutMs).toBe(5000);
     vi.useFakeTimers();
-    const result = createDeferred<typeof currentSemester>();
-    const started = createDeferred<void>();
+    const result = Promise.withResolvers<typeof currentSemester>();
+    const started = Promise.withResolvers<void>();
     catalogService.getCachedCurrentSemester.mockImplementation(() => {
       started.resolve(undefined);
       return result.promise;
@@ -280,8 +279,8 @@ describe("registered GraphQL operation runner", () => {
 
   it("times out a running serial mutation at the runner boundary", async () => {
     vi.useFakeTimers();
-    const result = createDeferred<{ id: string }>();
-    const started = createDeferred<void>();
+    const result = Promise.withResolvers<{ id: string }>();
+    const started = Promise.withResolvers<void>();
     todoService.createTodo.mockImplementation(() => {
       started.resolve(undefined);
       return result.promise;
@@ -303,8 +302,8 @@ describe("registered GraphQL operation runner", () => {
   });
 
   it("cancels a running query at the runner boundary", async () => {
-    const result = createDeferred<typeof currentSemester>();
-    const started = createDeferred<void>();
+    const result = Promise.withResolvers<typeof currentSemester>();
+    const started = Promise.withResolvers<void>();
     const controller = new AbortController();
     catalogService.getCachedCurrentSemester.mockImplementation(() => {
       started.resolve(undefined);
@@ -324,8 +323,8 @@ describe("registered GraphQL operation runner", () => {
   });
 
   it("cancels a running serial mutation at the runner boundary", async () => {
-    const result = createDeferred<{ id: string }>();
-    const started = createDeferred<void>();
+    const result = Promise.withResolvers<{ id: string }>();
+    const started = Promise.withResolvers<void>();
     const controller = new AbortController();
     todoService.createTodo.mockImplementation(() => {
       started.resolve(undefined);

@@ -94,6 +94,7 @@ describe("section homework page data", () => {
     const result = await getSectionHomeworkData(7, null, "homework-1");
 
     expect(getSectionHomeworkDetailMock).toHaveBeenCalledWith({
+      includeHistory: false,
       homeworkId: "homework-1",
       userId: null,
     });
@@ -108,6 +109,6 @@ describe("section homework page data", () => {
         },
       }),
     );
-    expect(result.auditLogs).toEqual([{ id: "audit-1" }]);
+    expect(result.auditLogs).toEqual([]);
   });
 });

@@ -46,25 +46,29 @@ export const mcpProtocolTest = nodeHttpTest.extend(
         });
       }
     });
+    function own(userId: string | null, scopes?: readonly string[]) {
+      if (closed) throw new Error("MCP protocol sessions are closed");
+      const runtime = { run: protocolRuntime.request };
+      const owned =
+        userId === null
+          ? ownAnonymousMcpHarness(runtime)
+          : ownMcpHarness(userId, scopes, runtime);
+      ownClient(owned.client);
+      return owned;
+    }
     async function createMcpHarness(
       userId: string,
       scopes?: readonly string[],
     ) {
-      if (closed) throw new Error("MCP protocol sessions are closed");
-      const owned = ownMcpHarness(userId, scopes, {
-        run: protocolRuntime.request,
-      });
-      ownClient(owned.client);
+      const owned = own(userId, scopes);
       await protocolRuntime.request(() => owned.initialize());
       return owned.client;
     }
     async function createAnonymousMcpHarness() {
-      if (closed) throw new Error("MCP protocol sessions are closed");
-      const owned = ownAnonymousMcpHarness({ run: protocolRuntime.request });
-      ownClient(owned.client);
+      const owned = own(null);
       await protocolRuntime.request(() => owned.initialize());
       return owned.client;
     }
-    return { createMcpHarness, createAnonymousMcpHarness, ownClient };
+    return { own, createMcpHarness, createAnonymousMcpHarness, ownClient };
   },
 );

@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { test } from "../../utils/owned-worker";
 import { gotoAndWaitForReady } from "../../utils/page-ready";
 
@@ -32,7 +31,7 @@ test("signed-in search waits for its private scope and repeats the initial URL q
 }, async ({ browser, isolatedWorker }) => {
   const { query, users } = await createSearchViewers(isolatedWorker);
   const context = await browser.newContext({ baseURL: isolatedWorker.origin });
-  const releaseBootstrap = createDeferred<void>();
+  const releaseBootstrap = Promise.withResolvers<void>();
   try {
     await context.addCookies([
       (await isolatedWorker.createSession(users[0].id)).cookie,
@@ -131,10 +130,10 @@ test("an open search clears the previous viewer's results before receiving the n
 }, async ({ browser, isolatedWorker }) => {
   const { query, users } = await createSearchViewers(isolatedWorker);
   const context = await browser.newContext({ baseURL: isolatedWorker.origin });
-  const nextBootstrap = createDeferred<void>();
-  const releaseBootstrap = createDeferred<void>();
-  const nextSearch = createDeferred<void>();
-  const releaseSearch = createDeferred<void>();
+  const nextBootstrap = Promise.withResolvers<void>();
+  const releaseBootstrap = Promise.withResolvers<void>();
+  const nextSearch = Promise.withResolvers<void>();
+  const releaseSearch = Promise.withResolvers<void>();
   let holdNextViewer = false;
   try {
     await context.addCookies([
