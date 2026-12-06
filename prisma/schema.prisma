@@ -2,14 +2,14 @@ generator client {
   provider        = "prisma-client"
   runtime         = "cloudflare"
   output          = "../src/generated/prisma"
-  previewFeatures = ["partialIndexes", "relationJoins"]
+  previewFeatures = ["partialIndexes"]
 }
 
 generator toolClient {
   provider        = "prisma-client"
   runtime         = "nodejs"
   output          = "../src/generated/prisma-node"
-  previewFeatures = ["partialIndexes", "relationJoins"]
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
