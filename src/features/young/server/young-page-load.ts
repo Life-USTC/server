@@ -209,13 +209,14 @@ export async function loadYoungOrganizerDetailPage({
   scopedUrl.searchParams.delete("organizerId");
   const tableFilters = tableFiltersFromUrl(scopedUrl, "events");
   const copy = getWorkspacePageCopy(locals.locale);
-  const [organizer, categories, events] = await Promise.all([
-    getYoungOrganizer(organizerId),
+  const organizer = await getYoungOrganizer(organizerId);
+  const organizerScope = organizer?.id ?? organizerId;
+  const [categories, events] = await Promise.all([
     listYoungEventCategories(),
     listYoungEvents(
       {
-        organizerId,
-        tableFilters: { ...tableFilters, organizerId },
+        organizerId: organizerScope,
+        tableFilters: { ...tableFilters, organizerId: organizerScope },
         dateUnknown: parseActiveParam(
           scopedUrl.searchParams.get("dateUnknown"),
         ),

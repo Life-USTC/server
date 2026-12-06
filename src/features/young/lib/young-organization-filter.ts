@@ -13,9 +13,6 @@ export function youngOrganizationSourceId(filter: string): string | null {
   }
 }
 
-export function youngOrganizationEventsHref(sourceId: string): string {
-  const params = new URLSearchParams({
-    organizerId: youngOrganizationFilter(sourceId),
-  });
-  return `/catalog/young-events?${params}`;
+export function youngOrganizerHref(organizerId: string): string {
+  return `/catalog/young-events/organizers/${encodeURIComponent(organizerId)}`;
 }

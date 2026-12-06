@@ -697,7 +697,7 @@ describe("young public runtime cache", () => {
     });
   });
 
-  it("uses a school's organizing-unit name by the same ID in Web detail", async () => {
+  it("uses a school's organizing-unit name by the same ID in public detail", async () => {
     youngEventMock.findUnique.mockResolvedValue({
       ...RECORD,
       categoryCode: "0",
@@ -734,10 +734,12 @@ describe("young public runtime cache", () => {
       "2100021",
       "2100023",
     ]);
-    expect((await getYoungEvent("42"))?.organizers?.[0]?.name).toBeNull();
+    expect((await getYoungEvent("42"))?.organizers?.[0]?.name).toBe(
+      "21级000院01班",
+    );
   });
 
-  it("shows the published series and its individual activities in the Web projection", async () => {
+  it("shows the published series and its individual activities in every detail projection", async () => {
     youngEventMock.findUnique.mockImplementation(async ({ where }) => {
       if (where.youngId === "series" && where.categoryCode === "1")
         return { youngId: "series", name: "Series" };
@@ -769,10 +771,9 @@ describe("young public runtime cache", () => {
       seriesParent: { youngId: "series", name: "Series" },
       seriesSessions: [],
     });
-    expect(await getYoungEvent("child")).not.toHaveProperty("seriesParent");
-    expect(await getYoungEvent("child", "page")).not.toHaveProperty(
-      "seriesParent",
-    );
+    const childSeries = { seriesParent: { youngId: "series", name: "Series" } };
+    expect(await getYoungEvent("child")).toMatchObject(childSeries);
+    expect(await getYoungEvent("child", "page")).toMatchObject(childSeries);
   });
 
   it("caches sanitized detail and categories but not missing detail", async () => {
