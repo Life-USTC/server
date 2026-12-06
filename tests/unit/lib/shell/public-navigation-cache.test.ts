@@ -7,7 +7,6 @@ import {
   PUBLIC_NAVIGATION_HEADER,
   PUBLIC_NAVIGATION_REFRESH_HEADER,
 } from "@/lib/shell/public-navigation-contract";
-import { createDeferred } from "../../../shared/deferred";
 
 const noon = Date.parse("2026-09-28T04:00:00.000Z");
 const beforeMidnight = Date.parse("2026-09-28T15:59:50.000Z");
@@ -131,7 +130,7 @@ test("clearPublicNavigationCache drops stored navigation entries", async () => {
 test.each(["clear", "invalidate"])(
   "%s prevents outstanding responses from repopulating the cache",
   async (action) => {
-    const pending = createDeferred<Response>();
+    const pending = Promise.withResolvers<Response>();
     const fetcher = vi.fn(() => pending.promise);
     const url =
       "https://life.example/news/__data.json?x-sveltekit-invalidated=01";
@@ -166,8 +165,8 @@ test.each(["clear", "invalidate"])(
 );
 
 test("clearing while a response body is pending prevents it from being retained", async () => {
-  const body = createDeferred<ArrayBuffer>();
-  const reading = createDeferred();
+  const body = Promise.withResolvers<ArrayBuffer>();
+  const reading = Promise.withResolvers<void>();
   const response = jsonResponse({ page: "old" });
   const bytes = await response.clone().arrayBuffer();
   vi.spyOn(response, "arrayBuffer").mockImplementation(() => {

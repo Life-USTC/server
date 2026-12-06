@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const { connectMock, executeRawMock, disposeMock, factoryMock } = vi.hoisted(
   () => ({
@@ -126,7 +125,7 @@ describe("writeObservabilityBatch", () => {
   });
 
   it("disposes only after the complete write settles, including a rejection", async () => {
-    const pending = createDeferred<number>();
+    const pending = Promise.withResolvers<number>();
     const failure = new Error("database unavailable");
     executeRawMock.mockReturnValueOnce(pending.promise);
     const write = writeObservabilityBatch({ features: [feature] });

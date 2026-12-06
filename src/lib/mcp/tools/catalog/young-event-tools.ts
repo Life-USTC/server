@@ -22,6 +22,7 @@ async function listYoungEventsTool({
   activityLevel,
   search,
   organizerId,
+  organizationId,
   dateFrom,
   dateTo,
   timeBasis,
@@ -37,6 +38,7 @@ async function listYoungEventsTool({
   activityLevel?: string;
   search?: string;
   organizerId?: string;
+  organizationId?: string;
   dateFrom?: string;
   dateTo?: string;
   timeBasis?: "activity" | "registration";
@@ -55,6 +57,7 @@ async function listYoungEventsTool({
       activityLevel,
       search,
       organizerId,
+      organizationId,
       dateFrom,
       dateTo,
       timeBasis,
@@ -110,17 +113,20 @@ async function getYoungEventTool({
 
 async function listYoungOrganizersTool({
   search,
+  scope,
   page,
   limit,
   mode,
 }: {
   search?: string;
+  scope?: "school";
   page: number;
   limit: number;
   mode?: McpModeInput;
 }) {
   const result = await listYoungOrganizers({
     search,
+    scope,
     page,
     pageSize: limit,
   });
@@ -199,7 +205,16 @@ export function registerYoungEventTools(server: McpServer) {
           .min(1)
           .max(100)
           .optional()
-          .describe("Stable local Young organizer ID."),
+          .describe("Legacy local organizer ID or a school: identifier."),
+        organizationId: z
+          .string()
+          .trim()
+          .min(1)
+          .max(100)
+          .optional()
+          .describe(
+            "School organization source ID across organizing, sponsoring, and delivery roles.",
+          ),
         dateFrom: flexDateInputSchema
           .max(50)
           .optional()
@@ -230,7 +245,7 @@ export function registerYoungEventTools(server: McpServer) {
     "catalog_young_event_get",
     {
       description:
-        "Fetch one second-classroom (第二课堂) signup event by its young.ustc.edu.cn identifier, including the sanitized description, participation notes and per-slot venues. Full mode also includes the raw upstream payload.",
+        "Fetch a second-classroom (第二课堂) activity by its school event ID. Includes the organizing unit, sponsors, organizers, and linked series or sessions. Full mode also includes the raw upstream payload.",
       inputSchema: {
         youngId: z.string().trim().min(1),
         mode: mcpModeInputSchema,
@@ -243,7 +258,7 @@ export function registerYoungEventTools(server: McpServer) {
     "catalog_young_organizer_list",
     {
       description:
-        "List normalized second-classroom organizers and their active, upcoming, and historical activities.",
+        "List second-classroom organizers and activity counts. Use scope=school to list school organizations across all roles.",
       inputSchema: {
         search: z
           .string()
@@ -252,6 +267,7 @@ export function registerYoungEventTools(server: McpServer) {
           .max(100)
           .optional()
           .describe("Case-insensitive substring match on organizer name."),
+        scope: z.literal("school").optional(),
         page: z.number().int().min(1).max(1000).default(1),
         limit: z.number().int().min(1).max(100).default(20),
         mode: mcpModeInputSchema,
@@ -264,7 +280,7 @@ export function registerYoungEventTools(server: McpServer) {
     "catalog_young_organizer_get",
     {
       description:
-        "Fetch one normalized second-classroom organizer by its stable local ID, including active, upcoming, and historical activities.",
+        "Fetch a second-classroom organization by school source ID, school: identifier, or legacy local ID. Includes activity counts. To list its activities, pass the returned ID to catalog_young_event_list as organizerId.",
       inputSchema: {
         organizerId: z.string().trim().min(1).max(100),
         mode: mcpModeInputSchema,

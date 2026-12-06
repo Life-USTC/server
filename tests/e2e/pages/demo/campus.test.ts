@@ -5,7 +5,6 @@ import {
   type Route,
 } from "@playwright/test";
 import { arrangeBusTimetable } from "../../../shared/bus-timetable";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -376,8 +375,8 @@ test("demo campus: same-page mode change discards held ordinary bus preferences"
               url: isolatedWorker.origin,
             },
           ]);
-          const release = createDeferred();
-          const captured = createDeferred();
+          const release = Promise.withResolvers<void>();
+          const captured = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           let held: Request | undefined;
           let terminal: "finished" | "failed" | undefined;

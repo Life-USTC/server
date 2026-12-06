@@ -1,6 +1,11 @@
 import { expect } from "@playwright/test";
 import { DEV_SEED, DEV_SEED_ANCHOR } from "../../../e2e/utils/dev-seed";
-import { test } from "./_fixture";
+import { test } from "../../../e2e/utils/owned-worker";
+import { arrangeBusTimetable } from "../../../shared/bus-timetable";
+
+test.beforeEach(async ({ isolatedWorker, run }) => {
+  await run(() => arrangeBusTimetable(isolatedWorker.database.owner));
+});
 
 const BASE = "/api/catalog/bus";
 const PREF_BASE = "/api/workspace/bus-preferences";

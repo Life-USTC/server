@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { createOAuthAccountIssuer } from "@/lib/auth/account-issuer";
 import {
   OAUTH_DEVICE_CODE_GRANT_TYPE,
@@ -6,7 +7,6 @@ import {
 import type { TestPrismaClient } from "../../shared/prisma";
 import { withBrowserWorkflow } from "./browser-workflow";
 import { DEV_SEED } from "./dev-seed";
-import { generateToken } from "./e2e-db/core";
 import { test as workerTest } from "./owned-worker";
 import { withSettledPageWrites } from "./settled-page-writes";
 
@@ -35,8 +35,8 @@ async function createAccountPriorityFixture(
     const authorization = {
       name: "Priority Calendar",
       scopes: ["profile", "workspace.calendar:read"],
-      clientId: generateToken(16),
-      clientSecret: `hidden-secret-${generateToken(12)}`,
+      clientId: randomBytes(16).toString("base64url"),
+      clientSecret: `hidden-secret-${randomBytes(12).toString("base64url")}`,
       redirectUri: `${origin}/hidden-oauth-callback`,
       clientUri: "https://calendar.example",
     };
@@ -69,7 +69,7 @@ async function createAccountPriorityFixture(
         tokenEndpointAuthMethod: OAUTH_PUBLIC_CLIENT_AUTH_METHOD,
         grantTypes: ["authorization_code", OAUTH_DEVICE_CODE_GRANT_TYPE],
         redirectUris: ["https://priority-callback.example.test/return"],
-        clientSecret: generateToken(24),
+        clientSecret: randomBytes(24).toString("base64url"),
         type: "public",
         disabled: false,
         responseTypes: ["code"],
@@ -88,7 +88,7 @@ async function createAccountPriorityFixture(
     const account = {
       provider: "github",
       providerAccountId: `priority-${marker}`,
-      email: `github-${Date.now()}-${generateToken(6)}@example.test`,
+      email: `github-${Date.now()}-${randomBytes(6).toString("base64url")}@example.test`,
     };
     await db.account.create({
       data: {

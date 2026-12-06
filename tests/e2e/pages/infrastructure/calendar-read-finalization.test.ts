@@ -1,5 +1,4 @@
 import { expect, type Request, type Response } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import type { ProducerObservation } from "../../utils/calendar-effects";
 import { withHomeworkEffects } from "../../utils/homework-effects";
 import { test } from "../../utils/owned-worker";
@@ -36,10 +35,10 @@ for (const scenario of [
           expectReadCancellation,
           checkpoint,
         }) => {
-          const admitted = createDeferred<Request>();
-          const assetAdmitted = createDeferred<Request>();
-          const release = createDeferred();
-          const continued = createDeferred();
+          const admitted = Promise.withResolvers<Request>();
+          const assetAdmitted = Promise.withResolvers<Request>();
+          const release = Promise.withResolvers<void>();
+          const continued = Promise.withResolvers<void>();
           let assetPath: string | undefined;
           let assetOperation: Promise<void> | undefined;
           const settled = new Set<Request>();
@@ -221,7 +220,7 @@ test("calendar finalization rejects a missing active browser terminal", {
   tag: "@Infrastructure/Runtime",
 }, async ({ page, isolatedWorker, run }) => {
   const account = await run(() => isolatedWorker.createActor());
-  const admitted = createDeferred();
+  const admitted = Promise.withResolvers<void>();
   const failure: unknown = await run(() =>
     withHomeworkEffects(
       {
@@ -338,9 +337,9 @@ test("calendar finalization rejects a failed Worker completion for a retired rea
         observeReads: true,
       },
       async ({ readHeaders, headers }) => {
-        const admitted = createDeferred();
-        const release = createDeferred();
-        const completed = createDeferred();
+        const admitted = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        const completed = Promise.withResolvers<void>();
         let routeError: unknown;
         await page.route(
           "**/api/catalog/courses?search=failed-read",
@@ -411,7 +410,7 @@ test("calendar finalization audits unmatched Worker requests after page closure"
   tag: "@Infrastructure/Runtime",
 }, async ({ page, isolatedWorker, run }) => {
   const account = await run(() => isolatedWorker.createActor());
-  const ready = createDeferred();
+  const ready = Promise.withResolvers<void>();
   const closed = page.waitForEvent("close");
   let completedAfterClose = false;
   const failure: unknown = await run(() =>

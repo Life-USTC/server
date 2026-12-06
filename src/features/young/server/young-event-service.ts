@@ -19,6 +19,7 @@ import {
 } from "./young-calendar-query";
 import { youngEventImageUrl } from "./young-event-image-service";
 import { buildYoungEventListQuery } from "./young-event-query";
+import { readYoungDepartmentNames } from "./young-organizer-service";
 
 export type YoungEventTimeBasis = "activity" | "registration";
 
@@ -41,6 +42,9 @@ export type YoungEventSummary = {
   department: string | null;
   organizer: string | null;
   organizerId: string | null;
+  organizingUnit?: YoungOrganizationReference;
+  /** Role-aware organization units in Web list projections. */
+  organizers?: YoungOrganizationReference[];
   status: string | null;
   activityStatusCode: string | null;
   signupStatusCode: string | null;
@@ -109,11 +113,17 @@ export type YoungCalendarEvent = Pick<
 > & { module?: string | null };
 
 type YoungOrganizationReference = { sourceId: string; name: string | null };
+type YoungSeriesEntry = Pick<
+  YoungEventSummary,
+  "youngId" | "name" | "startAt" | "endAt" | "location"
+>;
 
 export type YoungEventDetail = YoungEventSummary & {
   /** School sponsor (主办) and organizer (承办) memberships, keyed by source ID. */
   sponsors?: YoungOrganizationReference[];
   organizers?: YoungOrganizationReference[];
+  seriesParent?: Pick<YoungSeriesEntry, "youngId" | "name"> | null;
+  seriesSessions?: YoungSeriesEntry[];
   /** Sanitized upstream HTML with inline images pointed at our own proxy. */
   description: string | null;
   participationNotes: string | null;
@@ -131,6 +141,7 @@ export type YoungEventListInput = PaginationInput & {
   activityLevel?: string | null;
   search?: string | null;
   organizerId?: string | null;
+  organizationId?: string | null;
   dateFrom?: Date | string | null;
   dateTo?: Date | string | null;
   timeBasis?: YoungEventTimeBasis | null;
@@ -139,6 +150,12 @@ export type YoungEventListInput = PaginationInput & {
 export type YoungEventPage = PaginatedResponse<YoungEventSummary> & {
   /** Missing starts are discoverable through the paginated dateUnknown filter. */
   unknownDateCount: number;
+  source: YoungSourceFreshness;
+};
+
+type YoungEventWindow = {
+  data: YoungEventSummary[];
+  pagination: { page: number; pageSize: number; hasNextPage: boolean };
   source: YoungSourceFreshness;
 };
 
@@ -215,6 +232,105 @@ type YoungEventRecord = Prisma.YoungEventGetPayload<{
 }>;
 
 const YOUNG_SOURCE_STALE_AFTER_MS = 36 * 60 * 60 * 1_000;
+
+const selectOrganization = {
+  orderBy: { organizationSourceId: "asc" },
+  select: {
+    role: true,
+    organization: { select: { sourceId: true, name: true } },
+  },
+} as const;
+const selectOrganizingUnit = {
+  ...selectOrganization,
+  where: { role: "organizing_unit" },
+} as const;
+
+type YoungOrganizationMember = {
+  role: string;
+  organization: YoungOrganizationReference;
+};
+
+function withYoungOrganizingUnit(
+  record: YoungEventRecord,
+  members: YoungOrganizationMember[],
+): YoungEventSummary {
+  const organizingUnit =
+    members.find(({ role }) => role === "organizing_unit")?.organization ??
+    (record.departmentId
+      ? { sourceId: record.departmentId, name: record.department }
+      : undefined);
+  return {
+    ...toYoungEventSummary(record),
+    ...(organizingUnit ? { organizingUnit } : {}),
+  };
+}
+
+function toYoungWebEventSummary(
+  record: YoungEventRecord,
+  members: YoungOrganizationMember[],
+) {
+  const summary = withYoungOrganizingUnit(record, members);
+  if (summary.organizingUnit) {
+    summary.departmentId = summary.organizingUnit.sourceId;
+    summary.department = summary.organizingUnit.name;
+  }
+  return summary;
+}
+
+function organizationsInRole(
+  members: YoungOrganizationMember[],
+  role: "organizer" | "sponsor",
+  departmentNames?: Map<string, string>,
+) {
+  return members
+    .filter((member) => member.role === role)
+    .map(({ organization }) => ({
+      ...organization,
+      name:
+        organization.name ??
+        departmentNames?.get(organization.sourceId) ??
+        null,
+    }));
+}
+
+async function readYoungSeries(
+  youngId: string,
+  categoryCode: string | null,
+  parentId: string | null,
+) {
+  const [seriesParent, sessions] = await Promise.all([
+    parentId
+      ? prisma.youngEvent.findUnique({
+          where: { youngId: parentId, categoryCode: "1" },
+          select: { youngId: true, name: true },
+        })
+      : null,
+    categoryCode === "1"
+      ? prisma.youngEvent.findMany({
+          where: { seriesParentYoungId: youngId },
+          select: {
+            youngId: true,
+            name: true,
+            startAt: true,
+            endAt: true,
+            location: true,
+          },
+          orderBy: [
+            { startAt: { sort: "asc", nulls: "last" } },
+            { youngId: "asc" },
+          ],
+        })
+      : [],
+  ]);
+  return {
+    seriesParent,
+    seriesSessions: sessions.map((session) => ({
+      ...session,
+      startAt: toShanghaiIso(session.startAt),
+      endAt: toShanghaiIso(session.endAt),
+    })),
+  };
+}
 
 function toShanghaiIso(date: Date | null | undefined): string | null {
   return date == null ? null : formatShanghaiTimestamp(date);
@@ -333,24 +449,22 @@ export function listYoungEvents(
 export function listYoungEvents(
   input: YoungEventListInput,
   mode: "window",
-): Promise<{
-  data: YoungEventSummary[];
-  pagination: { page: number; pageSize: number; hasNextPage: boolean };
-  source: YoungSourceFreshness;
-}>;
+): Promise<YoungEventWindow>;
 export async function listYoungEvents(
   input: YoungEventListInput = {},
   mode?: "window",
-) {
+): Promise<YoungEventPage | YoungEventWindow> {
   const { page, pageSize, skip } = normalizePagination(input);
   const { where, unknownWhere, dateOrderBy, hasRange } =
     buildYoungEventListQuery(input);
+  const webList = mode === "window" && input.tableFilters != null;
 
   const [result, source] = await Promise.all([
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: mode === "window" ? "summary-window" : "summary-v2",
+        shape: mode === "window" ? "summary-window-v4" : "summary-v3",
+        webList,
         where,
         unknownWhere,
         dateOrderBy,
@@ -359,18 +473,32 @@ export async function listYoungEvents(
       }),
       getCanonicalOrigin(),
       async () => {
-        const read = (take: number) =>
-          prisma.youngEvent.findMany({
+        if (mode === "window") {
+          const records = await prisma.youngEvent.findMany({
             where,
-            select: YOUNG_EVENT_SELECT,
+            select: {
+              ...YOUNG_EVENT_SELECT,
+              organizationMembers: webList
+                ? {
+                    ...selectOrganization,
+                    where: { role: { in: ["organizing_unit", "organizer"] } },
+                  }
+                : selectOrganizingUnit,
+            },
             orderBy: dateOrderBy,
             skip,
-            take,
+            take: pageSize + 1,
           });
-        if (mode === "window") {
-          const records = await read(pageSize + 1);
           return {
-            data: records.slice(0, pageSize).map(toYoungEventSummary),
+            data: records.slice(0, pageSize).map((record) => {
+              const members = record.organizationMembers ?? [];
+              return webList
+                ? {
+                    ...toYoungWebEventSummary(record, members),
+                    organizers: organizationsInRole(members, "organizer"),
+                  }
+                : withYoungOrganizingUnit(record, members);
+            }),
             pagination: {
               page,
               pageSize,
@@ -380,14 +508,25 @@ export async function listYoungEvents(
         }
         const [total, records, unknownDateCount] = await Promise.all([
           prisma.youngEvent.count({ where }),
-          read(pageSize),
+          prisma.youngEvent.findMany({
+            where,
+            select: {
+              ...YOUNG_EVENT_SELECT,
+              organizationMembers: selectOrganizingUnit,
+            },
+            orderBy: dateOrderBy,
+            skip,
+            take: pageSize,
+          }),
           hasRange
             ? prisma.youngEvent.count({ where: unknownWhere })
             : Promise.resolve(0),
         ]);
         return {
           ...buildPaginatedResponse(
-            records.map(toYoungEventSummary),
+            records.map((record) =>
+              withYoungOrganizingUnit(record, record.organizationMembers ?? []),
+            ),
             page,
             pageSize,
             total,
@@ -447,17 +586,22 @@ export function getYoungEvent(
 ): Promise<YoungEventDetail | null>;
 export function getYoungEvent(
   youngId: string,
-  projection: "page",
+  projection: "page" | "web",
 ): Promise<Omit<YoungEventDetail, "rawJson"> | null>;
 export async function getYoungEvent(
   youngId: string,
-  projection?: "page",
+  projection?: "page" | "web",
 ): Promise<YoungEventDetail | Omit<YoungEventDetail, "rawJson"> | null> {
-  const includeRawJson = projection !== "page";
+  const includeRawJson = projection == null;
   return cachedCatalogRuntimeData(
     "catalog:young-event-detail",
     JSON.stringify({
-      shape: includeRawJson ? "summary-v3" : "page-v2",
+      shape:
+        projection === "web"
+          ? "web-v4"
+          : includeRawJson
+            ? "summary-v4"
+            : "page-v3",
       youngId,
     }),
     getCanonicalOrigin(),
@@ -473,13 +617,8 @@ export async function getYoungEvent(
               rawJson: includeRawJson,
               description: true,
               participationNotes: true,
-              organizationMembers: {
-                orderBy: { organizationSourceId: "asc" },
-                select: {
-                  role: true,
-                  organization: { select: { sourceId: true, name: true } },
-                },
-              },
+              seriesParentYoungId: true,
+              organizationMembers: selectOrganization,
             },
           }),
       );
@@ -490,18 +629,35 @@ export async function getYoungEvent(
         description,
         participationNotes,
         organizationMembers,
+        seriesParentYoungId,
         ...summaryRecord
       } = record;
+      const members = organizationMembers ?? [];
+      const [series, departmentNames] = await Promise.all([
+        readYoungSeries(
+          youngId,
+          record.categoryCode,
+          seriesParentYoungId ?? null,
+        ),
+        // Older databases and activity fixtures can still have the source
+        // department columns without a migrated organizing-unit relation.
+        members.some(({ role }) => role === "organizing_unit")
+          ? undefined
+          : readYoungDepartmentNames([
+              ...new Set(
+                members.flatMap(({ organization }) =>
+                  organization.name == null ? [organization.sourceId] : [],
+                ),
+              ),
+            ]),
+      ]);
       return {
-        ...toYoungEventSummary(summaryRecord),
-        sponsors:
-          organizationMembers
-            ?.filter((member) => member.role === "sponsor")
-            .map((member) => member.organization) ?? [],
-        organizers:
-          organizationMembers
-            ?.filter((member) => member.role === "organizer")
-            .map((member) => member.organization) ?? [],
+        ...(projection === "web"
+          ? toYoungWebEventSummary(summaryRecord, members)
+          : withYoungOrganizingUnit(summaryRecord, members)),
+        ...series,
+        sponsors: organizationsInRole(members, "sponsor", departmentNames),
+        organizers: organizationsInRole(members, "organizer", departmentNames),
         // The column holds the upstream HTML verbatim; sanitizing and image
         // rewriting belong here, at the edge every interface shares.
         description:

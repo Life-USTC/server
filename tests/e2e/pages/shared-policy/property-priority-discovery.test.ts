@@ -436,9 +436,9 @@ for (const locale of ["zh-cn", "en-us"] as const)
                       "Priority category",
                     ),
                     "event.module": visible(meta("智"), "智"),
-                    "event.organizer": visible(
-                      meta(f.organizer.name),
-                      f.organizer.name,
+                    "event.department": visible(
+                      meta("Priority department"),
+                      "Priority department",
                     ),
                   },
                   tertiary: {},
@@ -463,6 +463,12 @@ for (const locale of ["zh-cn", "en-us"] as const)
                     "event.activityLevel": visible(
                       badges.getByText("校级", { exact: true }),
                       "校级",
+                    ),
+                    "event.department": visible(
+                      main
+                        .getByTestId("young-event-overview")
+                        .getByText("Priority department", { exact: true }),
+                      "Priority department",
                     ),
                     "event.description": visible(
                       main.getByText("Priority event description", {

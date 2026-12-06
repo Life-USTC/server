@@ -1,4 +1,3 @@
-import { createDeferred } from "../../shared/deferred";
 import type { TestPrismaClient } from "../../shared/prisma";
 import { withBrowserWorkflow } from "./browser-workflow";
 import type { IsolatedWorker } from "./isolated-worker";
@@ -116,7 +115,7 @@ export const test = workerTest.extend<{
   },
   // biome-ignore lint/correctness/noEmptyPattern: Playwright reads fixture dependencies.
   communityUploadGate: async ({}, use) => {
-    await use(createDeferred());
+    await use(Promise.withResolvers<void>());
   },
   communityPriorityRun: async (
     {

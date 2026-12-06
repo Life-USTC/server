@@ -5,7 +5,6 @@ import {
   type Request,
   type Route,
 } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -57,8 +56,8 @@ test("demo.home: same-page mode change discards held ordinary Home responses", {
               url: isolatedWorker.origin,
             },
           ]);
-          const release = createDeferred();
-          const captured = createDeferred();
+          const release = Promise.withResolvers<void>();
+          const captured = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           const heldKinds = new Set<string>();
           const heldRequests: Request[] = [];
@@ -328,8 +327,8 @@ test("demo.home: held bootstrap preserves read-only Home without a sign-in invit
             },
             { name: "NEXT_LOCALE", value: "en-us", url: isolatedWorker.origin },
           ]);
-          const release = createDeferred();
-          const captured = createDeferred();
+          const release = Promise.withResolvers<void>();
+          const captured = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           const secret = {
             "x-test-storage-secret": "local-test-storage-observer",
@@ -337,7 +336,7 @@ test("demo.home: held bootstrap preserves read-only Home without a sign-in invit
           const probeId = crypto.randomUUID();
           const probe = `/__test/community-effects?id=${probeId}`;
           let probeRegistered = false;
-          const viewerData = createDeferred<{
+          const viewerData = Promise.withResolvers<{
             navStats: { user: { id: string } };
             demo: { fixtureVersion: string; expiresAt: number };
           }>();
@@ -719,8 +718,8 @@ test("demo.home: exit and re-entry cannot restore a held previous overview", {
             },
             { name: "NEXT_LOCALE", value: "en-us", url: isolatedWorker.origin },
           ]);
-          const release = createDeferred();
-          const captured = createDeferred();
+          const release = Promise.withResolvers<void>();
+          const captured = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           const operations: Promise<void>[] = [];
           const errors: unknown[] = [];

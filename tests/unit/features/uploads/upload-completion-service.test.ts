@@ -5,7 +5,6 @@ import {
   completeUploadSession,
   deleteOwnedUpload,
 } from "@/features/uploads/server/upload-service";
-import { createDeferred } from "../../../shared/deferred";
 
 const {
   auditLogCreateMock,
@@ -504,7 +503,7 @@ describe("deleteOwnedUpload", () => {
   });
 
   it("在返回前等待上传删除审计写入", async () => {
-    const auditWrite = createDeferred<void>();
+    const auditWrite = Promise.withResolvers<void>();
     auditLogCreateMock.mockReturnValue(auditWrite.promise);
     const settled = vi.fn();
 
