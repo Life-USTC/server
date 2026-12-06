@@ -1,7 +1,6 @@
 import type { APIResponse, Request } from "@playwright/test";
 import { expect, it, vi } from "vitest";
 import { createAccountWriteObserver } from "../../e2e/utils/account-write-observer";
-import { createDeferred } from "../../shared/deferred";
 
 const request = (action = "updateProfile") =>
   ({
@@ -16,7 +15,7 @@ const response = (status = 200) =>
   }) as APIResponse;
 
 it("observes save and rollback separately before releasing each response", async () => {
-  const gate = createDeferred();
+  const gate = Promise.withResolvers<void>();
   let stored = "saved";
   let returned = false;
   const saved = vi.fn(async () => {

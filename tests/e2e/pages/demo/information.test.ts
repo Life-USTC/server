@@ -1,7 +1,6 @@
 import { expect, type Page, type Request, type Route } from "@playwright/test";
 import { unflatten } from "devalue";
 import { isRecord } from "../../../../src/lib/is-record";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -438,8 +437,8 @@ test("demo information retires a held real ordinary document after same-document
             "https://developers.openai.com/api/docs/guides/custom-mcp-server",
           );
           const originalDocument = await page.evaluateHandle(() => document);
-          const captured = createDeferred(),
-            release = createDeferred();
+          const captured = Promise.withResolvers<void>(),
+            release = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           const operations: Promise<void>[] = [],
             errors: unknown[] = [];

@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const { getAuditQueueMock, getTaskSchedulerMock, logAppEventMock, prismaMock } =
   vi.hoisted(() => ({
@@ -114,7 +113,7 @@ describe("fireAuditLog", () => {
   it("在调度 Worker waitUntil 后完成，无需等待审计写入", async () => {
     const waitUntilMock = vi.fn();
     getTaskSchedulerMock.mockReturnValue(waitUntilMock);
-    const auditWrite = createDeferred<unknown>();
+    const auditWrite = Promise.withResolvers<unknown>();
     prismaMock.auditLog.createMany.mockReturnValue(auditWrite.promise);
     const { fireAuditLog } = await import("@/lib/audit/write-audit-log");
 
@@ -166,7 +165,7 @@ describe("fireAuditLog", () => {
   });
 
   it("当 waitUntil 不可用时等待审计写入", async () => {
-    const auditWrite = createDeferred<unknown>();
+    const auditWrite = Promise.withResolvers<unknown>();
     prismaMock.auditLog.createMany.mockReturnValue(auditWrite.promise);
     const { fireAuditLog } = await import("@/lib/audit/write-audit-log");
 

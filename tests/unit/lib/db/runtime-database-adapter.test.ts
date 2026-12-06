@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
-import { createDeferred } from "../../../shared/deferred";
 
 const { connect, configurations } = vi.hoisted(() => ({
   connect: vi.fn(),
@@ -24,8 +23,8 @@ afterEach(() => {
 
 describe("owned runtime database adapters", () => {
   it("uses the selected role and closes only after its work settles", async () => {
-    const result = createDeferred<string>();
-    const started = createDeferred();
+    const result = Promise.withResolvers<string>();
+    const started = Promise.withResolvers<void>();
     const dispose = vi.fn().mockResolvedValue(undefined);
     const adapter = { dispose };
     connect.mockResolvedValue(adapter);

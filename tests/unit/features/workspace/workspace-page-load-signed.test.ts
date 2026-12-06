@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const {
   getViewerContextMock,
@@ -57,7 +56,7 @@ describe("signed workspace tab observability", () => {
 
   it("waits for the viewer context before reading and returning that viewer's tab data", async () => {
     const context = { sectionIds: [12], user: { id: "user-1" } };
-    const gate = createDeferred<typeof context>();
+    const gate = Promise.withResolvers<typeof context>();
     getWorkspaceUserContextMock.mockReturnValue(gate.promise);
     loadSignedWorkspaceTabDataMock.mockResolvedValue({
       todos: [{ id: "todo-1" }],
