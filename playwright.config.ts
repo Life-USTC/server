@@ -19,6 +19,9 @@ export default defineConfig({
   // Bound per-runner resource use independently of test-state isolation.
   workers: 1,
   reporter: [
+    ...(process.env.CI_PROFILE_DIR
+      ? [["./tests/ci/profile-reporter.mjs"] as [string]]
+      : []),
     ...(process.env.PLAYWRIGHT_JSON_OUTPUT_FILE ? [["json"] as [string]] : []),
     ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],

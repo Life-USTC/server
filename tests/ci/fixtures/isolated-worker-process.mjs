@@ -1,6 +1,9 @@
 import { once } from "node:events";
+import { getCompileCacheDir } from "node:module";
 import { MockAgent, setGlobalDispatcher } from "undici";
-import { unstable_startWorker } from "wrangler";
+import { emit, span } from "../ci-profile.mjs";
+
+emit("child.boot", { compile_cache: getCompileCacheDir() ?? null });
 
 let server;
 let network;
@@ -46,20 +49,31 @@ function mockNetwork(outboundJson, rejectOrigins) {
   }
 }
 async function start(options, outboundJson, rejectOrigins = []) {
-  server = await unstable_startWorker({
-    ...options,
-    dev: {
-      ...options.dev,
-      outboundService: (request) => globalThis.fetch(request.url, request),
-    },
-  });
+  const { unstable_startWorker } = await span(
+    "wrangler.import",
+    () => import("wrangler"),
+  );
+  server = await span("wrangler.construct", () =>
+    unstable_startWorker({
+      ...options,
+      dev: {
+        ...options.dev,
+        outboundService: (request) => globalThis.fetch(request.url, request),
+      },
+    }),
+  );
   // Listener readiness precedes runtime reload; wait for the SDK event as well.
   const initialReload = once(server.raw, "reloadComplete");
-  await server.ready;
-  await initialReload;
+  await span("worker.initial_reload", async () => {
+    await server.ready;
+    await initialReload;
+  });
   const url = await server.url;
   const origin = `http://localhost:${url.port}`;
   const reloaded = once(server.raw, "reloadComplete");
+  const finishPatch = (await import("../ci-profile.mjs")).begin(
+    "worker.origin_reload",
+  );
   const updated = await server.patchConfig({
     bindings: {
       ...options.bindings,
@@ -68,6 +82,7 @@ async function start(options, outboundJson, rejectOrigins = []) {
   });
   if (!updated) throw new Error("Private Worker origin update failed");
   await reloaded;
+  finishPatch();
   // Runtime initialization may perform tool requests; mocks belong to app traffic.
   mockNetwork(outboundJson, rejectOrigins);
   return Number(url.port);
@@ -75,7 +90,7 @@ async function start(options, outboundJson, rejectOrigins = []) {
 function stop() {
   stopping ??= (async () => {
     await starting?.catch(() => undefined);
-    await server?.dispose();
+    await span("worker.sdk_dispose", () => server?.dispose());
     await network?.close();
   })();
   return stopping;

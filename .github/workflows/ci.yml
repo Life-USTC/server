@@ -3,6 +3,11 @@ name: CI
 on:
   workflow_dispatch:
     inputs:
+      profile_variant:
+        description: Fixed protocol variant
+        type: choice
+        options: [baseline, optimized]
+        default: baseline
       browser_workers:
         description: Chromium workers per browser shard
         type: choice
@@ -170,7 +175,7 @@ jobs:
           def contract_jobs(runner, profile, browser_shards, http_shards, browser_workers, http_workers, browser_files=None, http_files=None):
               for suite, shards, workers in (("Browser", browser_shards, browser_workers), ("HTTP", http_shards, http_workers)):
                   for shard in range(1, shards + 1):
-                      yield {"runner": runner, "profile": profile, "suite": suite, "shard": f"{shard}/{shards}", "workers": workers, "files": (browser_files if suite == "Browser" else http_files) or []}
+                      yield {"runner": (f"linux-cpu-reliable-n{shard if suite == 'Browser' else shard+1}" if profile == "reliable" else runner), "profile": profile, "suite": suite, "shard": f"{shard}/{shards}", "workers": workers, "files": (browser_files if suite == "Browser" else http_files) or []}
 
           jobs = []
           if os.environ["BENCHMARK_STANDARD"] != "true" or os.environ["INCLUDE_BASELINE"] != "false":
@@ -194,7 +199,7 @@ jobs:
                   if type(workers) is not int or not 1 <= workers <= 48:
                       raise SystemExit("Benchmark worker count must be between 1 and 48")
                   runner = plan.get("runner", "linux-cpu-standard-canary")
-                  if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary", "linux-cpu-4core-ram-canary", "linux-cpu-8core-ram-canary", "linux-cpu-16core-ram-canary", "linux-cpu-8core-24g-ram-canary", "linux-cpu-burst-ram-canary"):
+                  if runner not in ("linux-cpu-standard-canary", "linux-cpu-8core-canary", "linux-cpu-16core-canary", "linux-cpu-4core-ram-canary", "linux-cpu-8core-ram-canary", "linux-cpu-16core-ram-canary", "linux-cpu-8core-24g-ram-canary", "linux-cpu-burst-ram-canary", "linux-cpu-reliable-n1"):
                       raise SystemExit("Benchmark runner must belong to a temporary experiment pool")
                   browser_workers = plan.get("browser_workers", workers)
                   http_workers = plan.get("http_workers", workers)
@@ -245,12 +250,12 @@ jobs:
       matrix: ${{ fromJSON(needs.build-test-worker.outputs.contract-matrix) }}
     services: &test-database
       postgres:
-        image: postgres:16
+        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
         env:
           POSTGRES_DB: life_ustc_test
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: postgres
-          POSTGRES_INITDB_ARGS: --set=max_connections=500 --set=max_locks_per_transaction=256
+          POSTGRES_INITDB_ARGS: --set=max_connections=500 --set=max_locks_per_transaction=256 --set=shared_preload_libraries=pg_stat_statements --set=pg_stat_statements.max=500000 --set=track_io_timing=on
         ports: [5432:5432]
         options: >-
           --tmpfs /var/lib/postgresql/data:rw,size=4g
@@ -273,23 +278,43 @@ jobs:
           path: ${{ runner.temp }}/worker-test-build
       - name: Unpack the shared build
         run: tar -xzf "$RUNNER_TEMP/worker-test-build/worker-test-build.tar.gz"
+      - name: Capture fixed benchmark configuration
+        run: |
+          node --version
+          bun --version
+          psql --version
+          cat /proc/sys/net/ipv4/ip_local_port_range
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
         env:
+          CI_PROFILE_DIR: ${{ runner.temp }}/ci-profile
+          CI_PROFILE_DB_CONTAINER: ${{ job.services.postgres.id }}
+          CI_BENCH_VARIANT: ${{ inputs.profile_variant || 'baseline' }}
           BENCHMARK_FILES: ${{ toJSON(matrix.files) }}
         run: |
           mapfile -t files < <(python3 -c 'import json, os; print(*json.loads(os.environ["BENCHMARK_FILES"]), sep="\n", end="")')
-          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --config=playwright.api.config.ts --workers='${{ matrix.workers }}' --shard='${{ matrix.shard }}' "${files[@]}"
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" node tests/ci/profile-system.mjs -- bunx playwright test --config=playwright.api.config.ts --workers='${{ matrix.workers }}' --shard='${{ matrix.shard }}' "${files[@]}"
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
         env:
           E2E_TIMINGS_INPUT: ${{ runner.temp }}/worker-test-build/browser-timings.json
           E2E_TIMINGS_OUTPUT: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
           BROWSER_WORKERS: ${{ matrix.workers }}
+          CI_PROFILE_DIR: ${{ runner.temp }}/ci-profile
+          CI_PROFILE_DB_CONTAINER: ${{ job.services.postgres.id }}
+          CI_BENCH_VARIANT: ${{ inputs.profile_variant || 'baseline' }}
           BENCHMARK_FILES: ${{ toJSON(matrix.files) }}
         run: |
           mapfile -t files < <(python3 -c 'import json, os; print(*json.loads(os.environ["BENCHMARK_FILES"]), sep="\n", end="")')
-          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}' "${files[@]}"
+          PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/benchmark-results.json" node tests/ci/profile-system.mjs -- bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}' "${files[@]}"
+      - name: Upload lifecycle, CPU, HTTP and database profiles
+        if: ${{ always() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: profile-${{ matrix.suite }}-${{ strategy.job-index }}
+          path: ${{ runner.temp }}/ci-profile
+          if-no-files-found: error
+          retention-days: 14
       - name: Publish browser timings for the next main run
         if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.suite == 'Browser' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

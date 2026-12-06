@@ -8,6 +8,12 @@ import { type APIRequestContext, test as base } from "@playwright/test";
 import { getCookies } from "better-auth/cookies";
 import type { unstable_startWorker } from "wrangler";
 import {
+  begin,
+  profilePlaywright,
+  setCase,
+  span,
+} from "../../ci/ci-profile.mjs";
+import {
   type DatabaseTemplate,
   databaseConnectionsFromEnvironment,
   type IsolatedDatabase,
@@ -99,6 +105,12 @@ export const test = base.extend<
     _templateResources: OwnedDatabaseTemplate;
   }
 >({
+  playwright: [
+    async ({ playwright }, use) => {
+      await profilePlaywright(playwright, use);
+    },
+    { scope: "worker" },
+  ],
   workerBindings: {},
   workerOutboundJson: [undefined, { option: true }],
   workerOutboundRejectOrigins: [[], { option: true }],
@@ -146,6 +158,8 @@ export const test = base.extend<
       use,
       testInfo,
     ) => {
+      setCase(testInfo.testId);
+      const lifecycle = begin("case.lifecycle", { case: testInfo.testId });
       const database = ownIsolatedDatabase(databaseTemplate);
       const abort = new AbortController();
       let starting: Promise<IsolatedWorker> | undefined;
@@ -189,7 +203,9 @@ export const test = base.extend<
               { cause },
             );
           });
-          await database.initialize(abort.signal);
+          await span("db.initialize", () => database.initialize(abort.signal), {
+            case: testInfo.testId,
+          });
           abort.signal.throwIfAborted();
           directory = mkdtempSync(join(tmpdir(), "life-ustc-worker-"));
           let port: number | undefined;
@@ -208,6 +224,9 @@ export const test = base.extend<
             WRANGLER_SEND_METRICS: "false",
             WRANGLER_LOG_PATH: testInfo.outputPath("wrangler.log"),
           });
+          const forkReady = begin("worker.fork_to_ready", {
+            case: testInfo.testId,
+          });
           child = fork(
             resolve("tests/ci/fixtures/isolated-worker-process.mjs"),
             [],
@@ -215,7 +234,11 @@ export const test = base.extend<
               // Wrangler's project-local bundles must also belong to this case,
               // including when a killed child cannot remove them itself.
               cwd: directory,
-              env: environment,
+              env: {
+                ...environment,
+                CI_PROFILE_DIR: process.env.CI_PROFILE_DIR,
+                CI_PROFILE_CASE: testInfo.testId,
+              },
               detached: true,
               execArgv: [],
               silent: true,
@@ -328,12 +351,18 @@ export const test = base.extend<
             60_000,
             "Private Worker startup timed out; see isolated-worker.log",
           );
+          forkReady();
           abort.signal.throwIfAborted();
           const origin = `http://localhost:${port}`;
           abort.signal.throwIfAborted();
-          const health = await fetch(`${origin}/api/health`, {
-            signal: abort.signal,
-          });
+          const health = await span(
+            "worker.health",
+            () =>
+              fetch(`${origin}/api/health`, {
+                signal: abort.signal,
+              }),
+            { case: testInfo.testId },
+          );
           const healthBody = await health.text();
           abort.signal.throwIfAborted();
           if (health.status !== 200 || healthBody !== "ok\n")
@@ -419,7 +448,15 @@ export const test = base.extend<
         // could reconnect to a database after fixture cleanup has begun.
         if (child && exited) {
           try {
-            await stopWorker(child, exited);
+            const workerChild = child;
+            const workerExited = exited;
+            await span(
+              "worker.stop",
+              () => stopWorker(workerChild, workerExited),
+              {
+                case: testInfo.testId,
+              },
+            );
           } catch (error) {
             results.push({ status: "rejected", reason: error });
           }
@@ -428,9 +465,18 @@ export const test = base.extend<
         await logClosed;
         results.push(
           ...(await Promise.allSettled([
-            database.dispose(),
+            span("db.dispose", () => database.dispose(), {
+              case: testInfo.testId,
+            }),
             ...(directory
-              ? [rm(directory, { recursive: true, force: true })]
+              ? [
+                  span(
+                    "worker.remove_persistence",
+                    () =>
+                      rm(String(directory), { recursive: true, force: true }),
+                    { case: testInfo.testId },
+                  ),
+                ]
               : []),
           ])),
         );
@@ -439,6 +485,8 @@ export const test = base.extend<
             result.status === "rejected" ? [result.reason] : [],
           ),
         );
+        lifecycle(errors.length === 0);
+        setCase(undefined);
         if (errors.length === 1) throw errors[0];
         if (errors.length)
           throw new AggregateError(errors, "Private Worker lifecycle failed");
