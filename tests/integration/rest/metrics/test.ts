@@ -1,5 +1,15 @@
 import { expect } from "@playwright/test";
-import { test } from "./_fixture";
+import { test } from "../../../e2e/utils/owned-worker";
+
+test.beforeEach(async ({ isolatedWorker, run }) => {
+  await run(() =>
+    isolatedWorker.database.owner.$transaction(async (db) => {
+      // Private schema clones need the counters normally created by migrations.
+      await db.$executeRaw`INSERT INTO public."PrometheusCounterEpoch" DEFAULT VALUES`;
+      await db.$executeRaw`INSERT INTO public."PrometheusCounter" VALUES ('registrations', '{}', 0), ('deletions', '{}', 0)`;
+    }),
+  );
+});
 
 const authorization = "Bearer e2e-metrics-secret-not-for-production";
 

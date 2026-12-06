@@ -1,5 +1,4 @@
 import { withUserDbContext } from "@/lib/db/prisma";
-import { createDeferred } from "../../shared/deferred";
 import { isolatedMcpTest } from "./_harness/isolated-context";
 
 isolatedMcpTest(
@@ -7,9 +6,9 @@ isolatedMcpTest(
   { tags: ["@MCP/MCP"] },
   async ({ mcpWorkflow, mcpSessions, isolatedDatabase, expect, signal }) =>
     mcpWorkflow.run(async () => {
-      const created = createDeferred();
-      const release = createDeferred();
-      const cancelled = createDeferred<never>();
+      const created = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
+      const cancelled = Promise.withResolvers<never>();
       void cancelled.promise.catch(() => undefined);
       const cancel = () => {
         release.resolve();
@@ -54,13 +53,13 @@ for (const authenticated of [true, false]) {
         const session = authenticated
           ? mcpSessions.own(userId)
           : mcpSessions.ownAnonymous();
-        const entered = createDeferred();
-        const aborted = createDeferred();
-        const release = createDeferred();
-        const completed = createDeferred();
+        const entered = Promise.withResolvers<void>();
+        const aborted = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        const completed = Promise.withResolvers<void>();
         // Observe a failed write before the close promise finishes draining it.
         void completed.promise.catch(() => undefined);
-        const cancelled = createDeferred<never>();
+        const cancelled = Promise.withResolvers<never>();
         void cancelled.promise.catch(() => undefined);
         const cancel = () => {
           release.resolve();

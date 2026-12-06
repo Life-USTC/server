@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import type { BusStaticPayload } from "@/features/bus/lib/bus-types";
-import { createDeferred } from "../../../shared/deferred";
 
 const db = vi.hoisted(() => {
   const east = { id: 1, name: "东区", latitude: 31.1, longitude: 117.1 };
@@ -463,8 +462,8 @@ describe("getBusTimetableData 班车时刻表数据", () => {
 
   it("并发启动 enabled versions 与显式版本读取", async () => {
     vi.useRealTimers();
-    const versions = createDeferred<unknown>();
-    const explicitVersion = createDeferred<unknown>();
+    const versions = Promise.withResolvers<unknown>();
+    const explicitVersion = Promise.withResolvers<unknown>();
     db.busScheduleVersionFindMany.mockReturnValueOnce(versions.promise);
     db.busScheduleVersionFindUnique.mockReturnValueOnce(
       explicitVersion.promise,
@@ -491,7 +490,7 @@ describe("getBusTimetableData 班车时刻表数据", () => {
 
   it("版本检查后合并同 key 并发静态加载", async () => {
     vi.useRealTimers();
-    const explicitVersion = createDeferred<unknown>();
+    const explicitVersion = Promise.withResolvers<unknown>();
     db.busScheduleVersionFindUnique.mockReturnValueOnce(
       explicitVersion.promise,
     );
@@ -565,8 +564,8 @@ describe("getBusTimetableData 班车时刻表数据", () => {
 
   it("有其他并发 key 时仍合并同 key 加载", async () => {
     vi.useRealTimers();
-    const raceVersion = createDeferred<unknown>();
-    const blockedVersions = createDeferred<unknown>();
+    const raceVersion = Promise.withResolvers<unknown>();
+    const blockedVersions = Promise.withResolvers<unknown>();
     let raceLookups = 0;
     db.busScheduleVersionFindUnique.mockImplementation(
       async (args: unknown) => {

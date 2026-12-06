@@ -1,5 +1,4 @@
 import type { Prisma } from "../../src/generated/prisma-node/client";
-import type { TestPrismaClient } from "./prisma";
 
 export async function createCatalogContractFixture(client: {
   $transaction<T>(
@@ -94,42 +93,9 @@ export async function createCatalogContractFixture(client: {
       teachers,
       courses,
       sections,
-      cleanupIds: {
-        sections: sections.map(({ id }) => id),
-        courses: courses.map(({ id }) => id),
-        teachers: teachers.map(({ id }) => id),
-        titles: titles.map(({ id }) => id),
-        departments: departments.map(({ id }) => id),
-        semesters: [semester.id],
-      },
     };
   });
 }
 export type CatalogContractFixture = Awaited<
   ReturnType<typeof createCatalogContractFixture>
 >;
-export async function cleanupCatalogContractFixture(
-  db: TestPrismaClient,
-  fixture: CatalogContractFixture,
-) {
-  // Extra records created by a case must be registered explicitly by exact ID.
-  // A random JW-ID range is not an ownership boundary.
-  const ids = fixture.cleanupIds;
-  const sectionIds = ids.sections;
-  await db.$transaction(async (db) => {
-    await db.schedule.deleteMany({ where: { sectionId: { in: sectionIds } } });
-    await db.scheduleGroup.deleteMany({
-      where: { sectionId: { in: sectionIds } },
-    });
-    await db.exam.deleteMany({ where: { sectionId: { in: sectionIds } } });
-    await db.teacherAssignment.deleteMany({
-      where: { sectionId: { in: sectionIds } },
-    });
-    await db.section.deleteMany({ where: { id: { in: ids.sections } } });
-    await db.course.deleteMany({ where: { id: { in: ids.courses } } });
-    await db.teacher.deleteMany({ where: { id: { in: ids.teachers } } });
-    await db.teacherTitle.deleteMany({ where: { id: { in: ids.titles } } });
-    await db.department.deleteMany({ where: { id: { in: ids.departments } } });
-    await db.semester.deleteMany({ where: { id: { in: ids.semesters } } });
-  });
-}

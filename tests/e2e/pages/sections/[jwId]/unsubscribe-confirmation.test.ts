@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { createDeferred } from "../../../../shared/deferred";
 import { gotoAndWaitForReady } from "../../../utils/page-ready";
 import {
   getUserSubscribedSectionIds,
@@ -73,7 +72,7 @@ for (const width of [1280, 390]) {
 test("section cancellation stays open during failure and explicit retry", {
   tag: "@Subscription/Web",
 }, async ({ page, sectionRun, memberSection: section, isolatedWorker }) => {
-  const gate = createDeferred<void>();
+  const gate = Promise.withResolvers<void>();
   let attempts = 0;
   await sectionRun({ writes: [], calendar: null }, async () => {
     const db = isolatedWorker.database.owner;

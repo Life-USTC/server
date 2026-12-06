@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const { invalidateMock, withUserDbContextMock } = vi.hoisted(() => ({
   invalidateMock: vi.fn(),
@@ -26,8 +25,8 @@ describe("todo calendar export invalidation", () => {
   });
 
   function holdUpdateCommit() {
-    const commit = createDeferred();
-    const callbackFinished = createDeferred();
+    const commit = Promise.withResolvers<void>();
+    const callbackFinished = Promise.withResolvers<void>();
     withUserDbContextMock.mockImplementation(async (_userId, work) => {
       const result = await work({
         todo: {

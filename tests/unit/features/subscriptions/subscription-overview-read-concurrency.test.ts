@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const {
   examCountMock,
@@ -43,7 +42,7 @@ describe("subscription overview count and sample reads", () => {
 
   it("starts the schedule sample without waiting for the count", async () => {
     const { promise: countPromise, resolve: resolveCount } =
-      createDeferred<number>();
+      Promise.withResolvers<number>();
     scheduleCountMock.mockReturnValue(countPromise);
     scheduleFindManyMock.mockResolvedValue([
       { id: 101, teacherParticipations: [] },
@@ -69,7 +68,7 @@ describe("subscription overview count and sample reads", () => {
 
   it("starts the exam sample without waiting for the count", async () => {
     const { promise: countPromise, resolve: resolveCount } =
-      createDeferred<number>();
+      Promise.withResolvers<number>();
     examCountMock.mockReturnValue(countPromise);
     examFindManyMock.mockResolvedValue([{ id: 201 }]);
     const { listUpcomingSubscribedExamsWithCount } = await import(

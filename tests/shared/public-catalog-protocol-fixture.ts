@@ -1,9 +1,8 @@
-import { ownAnonymousMcpHarness } from "../integration/mcp/_harness/client";
-import { withMcpSdkLifecycle } from "./mcp-sdk-lifecycle";
-import { nodeProtocolTest } from "./node-protocol-fixture";
+import type { ownAnonymousMcpHarness } from "../integration/mcp/_harness/client";
+import { mcpProtocolTest } from "./mcp-protocol-fixture";
 
 /** Private catalog state, SDK transport, and workflow/request lifetimes. */
-export const publicCatalogProtocolTest = nodeProtocolTest.extend<{
+export const publicCatalogProtocolTest = mcpProtocolTest.extend<{
   _publicCatalogRevision: undefined;
   publicCatalogMcp: ReturnType<typeof ownAnonymousMcpHarness>;
 }>({
@@ -24,17 +23,7 @@ export const publicCatalogProtocolTest = nodeProtocolTest.extend<{
     );
     await use(undefined);
   },
-  publicCatalogMcp: async (
-    { protocolRuntime, _publicCatalogRevision, onTestFinished },
-    use,
-  ) => {
-    const owned = ownAnonymousMcpHarness({ run: protocolRuntime.request });
-    // Own the transport before any dependent fixture can initialize it.
-    await withMcpSdkLifecycle(
-      { protocolRuntime, onTestFinished },
-      [owned],
-      "Public catalog MCP lifecycle failed",
-      () => use(owned),
-    );
+  publicCatalogMcp: async ({ mcpSessions, _publicCatalogRevision }, use) => {
+    await use(mcpSessions.own(null));
   },
 });

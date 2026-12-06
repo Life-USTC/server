@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceOverviewStage } from "@/lib/metrics/analytics-engine";
 import { DEV_SEED_ANCHOR } from "../../../fixtures/dev-seed";
-import { createDeferred } from "../../../shared/deferred";
 
 const AT_TIME = new Date(DEV_SEED_ANCHOR.recommendedAtTime);
 const TODAY_START = new Date(DEV_SEED_ANCHOR.startOfDayAtTime);
@@ -252,7 +251,7 @@ describe("compact overview subscription bundle", () => {
 
   it("runs item_state while counts and schedule list work are still pending", async () => {
     const { promise: homeworkRlsDeferred, resolve: resolveHomeworkRls } =
-      createDeferred<{
+      Promise.withResolvers<{
         pendingHomeworksCount: number;
         dueSoonRls: {
           total: number;

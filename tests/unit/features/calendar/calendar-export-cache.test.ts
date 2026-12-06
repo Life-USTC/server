@@ -16,7 +16,6 @@ import {
   runWithCloudflareRuntimeEnv,
   setCloudflareRuntimeEnv,
 } from "@/lib/adapters/cloudflare-runtime";
-import { createDeferred } from "../../../shared/deferred";
 
 const calendarExport = {
   cacheControl: "private, no-store",
@@ -453,7 +452,7 @@ describe("用户 iCal 导出缓存", () => {
         calendarExport,
       );
       vi.advanceTimersByTime(60_000);
-      const pendingRead = createDeferred<typeof previous | null>();
+      const pendingRead = Promise.withResolvers<typeof previous | null>();
       namespace.get.mockReturnValueOnce(pendingRead.promise);
       const updated = { ...calendarExport, text: "after invalidation" };
       const buildExport = vi.fn().mockResolvedValue(updated);
@@ -487,7 +486,7 @@ describe("用户 iCal 导出缓存", () => {
         calendarExport,
       );
       vi.advanceTimersByTime(60_000);
-      const pendingRead = createDeferred<typeof previous | null>();
+      const pendingRead = Promise.withResolvers<typeof previous | null>();
       namespace.get.mockReturnValueOnce(pendingRead.promise);
       const buildExport = vi.fn().mockResolvedValue(calendarExport);
       const request = getCachedUserCalendarExport("user-1", buildExport);
@@ -515,7 +514,7 @@ describe("用户 iCal 导出缓存", () => {
     setCloudflareRuntimeEnv({ CALENDAR_EXPORTS: namespace });
     const stored = await storeBuiltUserCalendarExport("user-1", calendarExport);
     resetUserCalendarExportCacheForTest();
-    const pendingRead = createDeferred<typeof stored | null>();
+    const pendingRead = Promise.withResolvers<typeof stored | null>();
     namespace.get.mockReturnValueOnce(pendingRead.promise);
     const buildExport = vi.fn().mockResolvedValue(calendarExport);
     const first = getCachedUserCalendarExport("user-1", buildExport);

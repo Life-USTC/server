@@ -1,18 +1,17 @@
 import { describe, expect, it } from "vitest";
-import { youngOrganizationEventsHref } from "@/features/young/lib/young-organization-filter";
+import { youngOrganizationFilter } from "@/features/young/lib/young-organization-filter";
 import { buildYoungEventListQuery } from "@/features/young/server/young-event-query";
 import { parseYoungTableFilters } from "@/features/young/server/young-table-filter-schema";
 import { matchTableFilter } from "@/lib/table-filters";
 
 describe("Young Web table filters", () => {
   it("matches each school organizer by ID alongside existing organizer filters", () => {
-    const url = new URL(
-      youngOrganizationEventsHref("opaque,school-id"),
-      "https://test.example",
-    );
-    url.searchParams.append("organizerId", "legacy-club");
-    url.searchParams.set("status", "结束");
-    const tableFilters = parseYoungTableFilters(url.searchParams, "events");
+    const params = new URLSearchParams([
+      ["organizerId", youngOrganizationFilter("opaque,school-id")],
+      ["organizerId", "legacy-club"],
+      ["status", "结束"],
+    ]);
+    const tableFilters = parseYoungTableFilters(params, "events");
     expect(buildYoungEventListQuery({ tableFilters }).where).toEqual({
       OR: [{ status: { contains: "结束", mode: "insensitive" } }],
       AND: [
@@ -22,10 +21,13 @@ describe("Young Web table filters", () => {
             {
               organizationMembers: {
                 some: {
-                  role: "organizer",
                   organizationSourceId: { in: ["opaque,school-id"] },
                 },
               },
+            },
+            {
+              departmentId: { in: ["opaque,school-id"] },
+              organizationMembers: { none: { role: "organizing_unit" } },
             },
           ],
         },

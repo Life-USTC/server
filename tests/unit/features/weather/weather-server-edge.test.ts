@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WeatherSnapshot } from "@/features/weather/server/weather-types";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
-import { createDeferred } from "../../../shared/deferred";
 
 const mocks = vi.hoisted(() => ({
   getCloudflareWeatherNamespace: vi.fn(),
@@ -132,8 +131,8 @@ describe("weather server edges", () => {
     const { loadWeatherPage } = await import(
       "@/features/weather/server/weather-page-load"
     );
-    const mainSnapshot = createDeferred<WeatherSnapshot>();
-    const gaoxinSnapshot = createDeferred<WeatherSnapshot | null>();
+    const mainSnapshot = Promise.withResolvers<WeatherSnapshot>();
+    const gaoxinSnapshot = Promise.withResolvers<WeatherSnapshot | null>();
     const started: string[] = [];
     mocks.getWeatherSnapshot.mockImplementation((locationKey: string) => {
       started.push(locationKey);
