@@ -26,7 +26,20 @@ async function graph(
 }
 
 for (const method of ["REST", "GraphQL", "MCP"] as const) {
-  it(`semester.list-order-pagination (${method})`, {
+  const test = it.extend({
+    protocolBindings: async ({ isolatedDatabase }, use) => {
+      await use({
+        HYPERDRIVE_SEMESTER_READ: {
+          // REST must still work when the dedicated binding cannot connect.
+          connectionString:
+            method === "REST"
+              ? "postgresql://[invalid"
+              : isolatedDatabase.connections.app,
+        },
+      });
+    },
+  });
+  test(`semester.list-order-pagination (${method})`, {
     tags: [`@Semester/${method}`],
   }, async ({ isolatedDatabase, protocolRuntime, publicCatalogMcp }) => {
     await protocolRuntime.run(async () => {
@@ -45,6 +58,7 @@ for (const method of ["REST", "GraphQL", "MCP"] as const) {
                 jwId: base + index,
                 code: `${marker}-${index}`,
                 nameCn: `契约学期${index}`,
+                endDate: index < 3 ? new Date("2036-01-01T00:00:00Z") : null,
                 startDate:
                   index < 3
                     ? new Date(
@@ -68,9 +82,11 @@ for (const method of ["REST", "GraphQL", "MCP"] as const) {
         all[4].id,
         all[3].id,
       ];
+      const byId = new Map(all.map((row) => [row.id, row]));
       const pageSize = 2;
       const pages = Math.ceil(expected.length / pageSize);
       for (let page = 1; page <= pages + 1; page++) {
+        const slice = expected.slice((page - 1) * pageSize, page * pageSize);
         let rows: { id: number }[];
         let pagination: unknown;
         if (method === "REST") {
@@ -89,13 +105,24 @@ for (const method of ["REST", "GraphQL", "MCP"] as const) {
           const gql = (
             await protocolRuntime.request(() =>
               graph(
-                "query($page: PageInput) { catalog { semesters(page: $page) { items { id } pageInfo { page pageSize total totalPages } } } }",
+                "query($page: PageInput) { catalog { semesters(page: $page) { items { id startDate endDate } pageInfo { page pageSize total totalPages } } } }",
                 { page: { page, pageSize } },
               ),
             )
           ).semesters;
           rows = gql.items;
           pagination = gql.pageInfo;
+          expect(gql.items).toEqual(
+            slice.map((id) => {
+              const semester = byId.get(id);
+              return {
+                id,
+                startDate:
+                  semester?.startDate?.toISOString().slice(0, 10) ?? null,
+                endDate: semester?.endDate?.toISOString().slice(0, 10) ?? null,
+              };
+            }),
+          );
         } else {
           const native = await mcp.call<{
             success: boolean;
@@ -106,7 +133,6 @@ for (const method of ["REST", "GraphQL", "MCP"] as const) {
           rows = native.data;
           pagination = native.pagination;
         }
-        const slice = expected.slice((page - 1) * pageSize, page * pageSize);
         const ids = rows.map((row) => row.id);
         observed.push(...ids);
         expect(ids).toEqual(slice);
@@ -118,7 +144,6 @@ for (const method of ["REST", "GraphQL", "MCP"] as const) {
           totalPages: pages,
         });
       }
-      const byId = new Map(all.map((row) => [row.id, row]));
       {
         const ids = observed;
         const rows = ids.map((id) => {
