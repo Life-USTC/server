@@ -15,7 +15,6 @@ type SectionActionsCopy = {
 export let onOpenCalendar: () => void;
 export let onOpenSubscribe: () => void;
 export let retired = false;
-export let readOnlyReason: string | undefined = undefined;
 export let sectionCopy: SectionActionsCopy;
 export let stretched = false;
 export let viewer: {
@@ -29,7 +28,7 @@ export let viewer: {
   {#if viewer.loading}
     <Skeleton class="h-9 w-28" />
   {:else if retired && !viewer.isSubscribed}
-    <Button icon={CalendarIcon} variant="outline" disabled={Boolean(readOnlyReason)} onclick={onOpenCalendar}>{sectionCopy.addToCalendar}</Button>
+    <Button icon={CalendarIcon} variant="outline" onclick={onOpenCalendar}>{sectionCopy.addToCalendar}</Button>
   {:else if !viewer.failed}
     <form class={stretched ? "w-full" : undefined} method="GET">
       <input name="subscribe" type="hidden" value="1" />
@@ -38,8 +37,6 @@ export let viewer: {
         class={stretched ? "w-full" : undefined}
         aria-haspopup="dialog"
         type="submit"
-        disabled={Boolean(readOnlyReason)}
-        title={readOnlyReason}
         onclick={(event) => {
           // Keep the GET form as a no-JavaScript deep-link fallback, but avoid
           // reloading the page when the local subscribe dialog is available.

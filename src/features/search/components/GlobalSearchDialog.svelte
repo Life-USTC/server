@@ -22,7 +22,6 @@ import type { GlobalSearchResultItem } from "@/features/search/server/global-sea
 import type { AppLocale } from "@/i18n/config";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { goto } from "$app/navigation";
-
 export let copy: LayoutCopy["globalSearch"];
 export let locale: AppLocale;
 export let open = false;
@@ -33,11 +32,7 @@ const dispatch = createEventDispatcher<{
 const shellViewer = getShellViewer();
 let mounted = false;
 const scopeId = "global-search-dialog";
-$: requestContext = globalSearchRequestContext(
-  $shellViewer,
-  locale,
-  $shellViewer.demo,
-);
+$: requestContext = globalSearchRequestContext($shellViewer, locale);
 $: searchContext = {
   ...requestContext,
   enabled: requestContext.enabled !== false && open,
@@ -51,7 +46,7 @@ const search = createGlobalSearchController({
   scopeId,
   getRequestContext: () => {
     const shell = get(shellViewer);
-    const context = globalSearchRequestContext(shell, locale, shell.demo);
+    const context = globalSearchRequestContext(shell, locale);
     return { ...context, enabled: context.enabled !== false && open };
   },
   limit: GLOBAL_SEARCH_DIALOG_LIMIT,
@@ -166,9 +161,7 @@ $: if (open) {
       </div>
     </Dialog.Header>
 
-    {#if $shellViewer.demo}
-      <p class="px-4 py-2 text-sm text-muted-foreground" data-testid="demo-search-notice">{$shellViewer.demo.displayName}</p>
-    {/if}
+
     <ScrollArea class="max-h-[min(60vh,28rem)]">
       <div class="min-h-32 p-2">
         <GlobalSearchResults

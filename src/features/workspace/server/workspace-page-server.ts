@@ -1,8 +1,6 @@
 import { isWorkspaceTab } from "@/features/workspace/lib/workspace-nav";
-import { allowE2EDebugAuth } from "@/lib/auth/auth-config";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import { parseInteger } from "@/lib/integers";
-import { parseDateInput } from "@/lib/time/parse-date-input";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 
 export async function getWorkspaceUserId(request: Request) {
@@ -51,12 +49,6 @@ export function workspaceHomeworkItem(homework: {
 
 export function calendarDateKey(value: Date | string | null | undefined) {
   return value ? shanghaiDayjs(value).format("YYYY-MM-DD") : null;
-}
-
-export function parseSnapshotReferenceTime(value: string | null) {
-  if (!allowE2EDebugAuth() || !value) return undefined;
-  const parsed = parseDateInput(value);
-  return parsed instanceof Date ? parsed : undefined;
 }
 
 export function parsePositiveCalendarSemester(value: string | null) {

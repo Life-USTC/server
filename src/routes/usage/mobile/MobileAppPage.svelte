@@ -1,10 +1,7 @@
 <script lang="ts">
 import { Button } from "#lib/components/ui/button/index.js";
-
 import type { PageData } from "./$types";
-
 export let data: PageData;
-$: readOnlyReason = data.demo?.readOnlyReason ?? "";
 
 const HERO_COUNT = 3;
 
@@ -191,14 +188,10 @@ let frontIndex = 0;
           </p>
         </div>
 
-        <svelte:element
-          this={readOnlyReason ? "button" : "a"}
-          type={readOnlyReason ? "button" : undefined}
-          disabled={readOnlyReason ? true : undefined}
-          aria-describedby={readOnlyReason ? "demo-information-reason" : undefined}
-          title={readOnlyReason || undefined}
+        <a
+          title={undefined}
           class="inline-flex w-fit rounded-md no-underline transition hover:opacity-90"
-          href={readOnlyReason ? undefined : "https://apps.apple.com/us/app/life-ustc/id1660437438"}
+          href={"https://apps.apple.com/us/app/life-ustc/id1660437438"}
           rel="noreferrer"
           target="_blank"
         >
@@ -208,7 +201,7 @@ let frontIndex = 0;
             src="/images/appstore.svg"
             width="150"
           />
-        </svelte:element>
+        </a>
       </div>
 
       <div

@@ -41,8 +41,6 @@ export let busCopy: WorkspaceBusCopy;
 export let bus: WorkspaceBusData | null;
 export let compact = false;
 export let savePreferences = false;
-/** Trusted page mode: never use ordinary browser/account preferences. */
-export let readOnly = false;
 export let showPageHeader = false;
 export let onPlannerChange: (() => void) | undefined = undefined;
 
@@ -68,8 +66,8 @@ let busController: AbortController | null = null;
 const state = createBusTabState({
   getBus: () => loadedBus,
   getBusCopy: () => busCopy,
-  getSavePreferences: () => savePreferences && !readOnly,
-  getFixedClock: () => readOnly,
+  getSavePreferences: () => savePreferences,
+  getFixedClock: () => false,
   invalidate: () => {
     busStateVersion += 1;
   },
@@ -77,7 +75,7 @@ const state = createBusTabState({
 let busApplicableRoutes: ReturnType<typeof state.applicableRoutes> = [];
 
 async function loadPublicBusData() {
-  if (loadedBus || readOnly) return;
+  if (loadedBus) return;
   busController?.abort();
   const controller = new AbortController();
   busController = controller;
@@ -93,20 +91,20 @@ async function loadPublicBusData() {
       return;
     }
     const result = (await response.json()) as WorkspaceBusData;
-    if (controller.signal.aborted || readOnly) return;
+    if (controller.signal.aborted) return;
     loadedBus = result;
     state.initializeWhenNeeded();
     restoreRecentRoute();
     synchronizeDraft();
   } catch {
-    if (!controller.signal.aborted && !readOnly) busLoadFailed = true;
+    if (!controller.signal.aborted) busLoadFailed = true;
   } finally {
-    if (!controller.signal.aborted && !readOnly) busLoading = false;
+    if (!controller.signal.aborted) busLoading = false;
   }
 }
 
 function restoreRecentRoute() {
-  if (readOnly || savePreferences || !loadedBus) return;
+  if (savePreferences || !loadedBus) return;
 
   try {
     const stored = JSON.parse(
@@ -142,7 +140,6 @@ function restoreRecentRoute() {
 
 function saveRecentRoute() {
   if (
-    readOnly ||
     savePreferences ||
     state.values.busStartCampusId == null ||
     state.values.busEndCampusId == null
@@ -260,7 +257,7 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
       <BusTabSettings
         bus={loadedBus}
         idPrefix="bus-settings"
-        wrapLabels={readOnly}
+        wrapLabels={false}
         {busCopy}
         busDayType={plannerDraft.dayType}
         busEndCampusId={plannerDraft.endCampusId}
@@ -287,7 +284,7 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
   {/if}
 
   {#if loadedBus}
-    <div data-testid="bus-responsive-planner" class="grid min-w-0 gap-3">
+    <div  class="grid min-w-0 gap-3">
       {#if compact}
         <div class="lg:hidden">
           <BusTabCompactSummary {busApplicableRoutes} {busCopy} {busPlannerReady} {reverseBusStops} />

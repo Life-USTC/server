@@ -24,9 +24,6 @@ requirements:
     when: An anonymous GraphQL caller selects current source and observedAt.
     then:
     - The selected fields match the shared snapshot without substituting fetchedAt.
-    test:
-      file: tests/integration/mcp/catalog/weather.test.ts
-      name: weather.current-observation-provenance / GraphQL
 - id: graphql.scoped-mutations
   category: authorization
   rule: Every personal mutation requires authentication, the matching feature:write OAuth scope for bearer
@@ -41,9 +38,6 @@ requirements:
     - Session and write-scope callers reach the shared per-user feature action budget before input validation
       or business services.
     - Batch fields use the stricter batch-write action key.
-    test:
-      file: tests/unit/lib/graphql/graphql-all-mutation-authority.test.ts
-      name: graphql.scoped-mutations
 - id: graphql.todo-batch-results
   category: behavior
   rule: Todo completion and deletion batches return ordered per-item results while preserving ownership
@@ -54,9 +48,6 @@ requirements:
     then:
     - Owned items change successfully; foreign and missing items return NOT_FOUND, and foreign data remains
       unchanged.
-    test:
-      file: tests/integration/graphql-batch-mutations.test.ts
-      name: todo deletion batch returns ordered owned, missing, and foreign results
 - id: graphql.homework-batch-results
   category: behavior
   rule: Homework completion batches retain per-item success, DELETED and NOT_FOUND outcomes.
@@ -65,9 +56,6 @@ requirements:
     when: GraphQL completes all targets in one batch.
     then:
     - Each result matches its input target and contains the correct completion state or error.
-    test:
-      file: tests/integration/graphql-batch-mutations.test.ts
-      name: graphql.homework-batch-results
 - id: graphql.subscription-batch-results
   category: behavior
   rule: GraphQL subscription import uses the shared owner-scoped add/remove service and preserves matched/unmatched
@@ -78,9 +66,6 @@ requirements:
     then:
     - Results report matching codes and affected counts, and the database reflects only the requested
       membership changes.
-    test:
-      file: tests/integration/graphql-batch-mutations.test.ts
-      name: subscription import removes only the seeded owner's membership
 - id: graphql.comment-batch-results
   category: behavior
   rule: Comment deletion batches return ordered success or ownership-failure results independently for
@@ -90,9 +75,6 @@ requirements:
     when: GraphQL deletes both in one batch.
     then:
     - The owned comment succeeds and the foreign comment returns FORBIDDEN.
-    test:
-      file: tests/integration/graphql-comment-batch-results.test.ts
-      name: graphql.comment-batch-results
 - id: graphql.pin-batch-order
   category: behavior
   rule: Workspace pin batches preserve input order, including repeated slugs.
@@ -101,9 +83,6 @@ requirements:
     when: GraphQL pins then unpins mail in one batch.
     then:
     - The final pinned list is empty and the response reports the shared maximum pin count.
-    test:
-      file: tests/integration/graphql-pin-batch-order.test.ts
-      name: graphql.pin-batch-order
 - id: graphql.pin-batch-failure
   category: behavior
   rule: Workspace pin batches validate every slug before writes, then execute sequentially without rollback
@@ -115,9 +94,6 @@ requirements:
     - Invalid input produces zero primitive writes.
     - A later failure leaves the earlier effect intact; retry invokes that earlier operation again in
       order.
-    test:
-      file: tests/unit/lib/graphql/graphql-batch-contracts.test.ts
-      name: graphql.pin-batch-failure
 - id: graphql.batch-unique-ids
   category: validation
   rule: Todo completion/delete, homework completion and comment-delete batches reject duplicate normalized
@@ -127,9 +103,6 @@ requirements:
     when: The authenticated resolvers pass their shared rate limit and validate inputs.
     then:
     - Every duplicate batch returns BAD_USER_INPUT before any feature mutation service is called.
-    test:
-      file: tests/unit/lib/graphql/graphql-batch-contracts.test.ts
-      name: graphql.batch-unique-ids
 - id: graphql.single-endpoint
   category: behavior
   rule: GraphQL HTTP requests use /api/graphql with GET, POST, and OPTIONS handlers.
@@ -138,9 +111,6 @@ requirements:
     when: GET, POST and OPTIONS invoke the exported HTTP route.
     then:
     - GET and POST execute the query at /api/graphql; OPTIONS returns a successful preflight.
-    test:
-      file: tests/unit/lib/graphql/graphql-platform-contracts.test.ts
-      name: graphql.single-endpoint
 - id: graphql.production-discovery
   category: behavior
   rule: The GraphiQL interactive IDE is available in development only and is not served by the production
@@ -151,9 +121,6 @@ requirements:
     then:
     - Development serves the IDE, production does not.
     - Production still executes a public GET query.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.production-discovery
 - id: graphql.request-budgets
   category: validation
   rule: GraphQL HTTP request bodies have an inclusive 64 KiB UTF-8 byte limit. A larger body returns 413
@@ -164,9 +131,6 @@ requirements:
     then:
     - A 65536-byte body is processed.
     - A 65537-byte body returns413 REQUEST_TOO_LARGE.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-budgets
 - id: graphql.graphql-operation-runner
   category: behavior
   rule: MCP accepts exactly one GraphQL document or registered operation ID and executes the selected
@@ -179,9 +143,6 @@ requirements:
     when: The runner receives neither, both, or exactly one operation source.
     then:
     - Neither and both are BAD_USER_INPUT; either single source executes successfully.
-    test:
-      file: tests/integration/graphql-mcp-resources.test.ts
-      name: graphql.graphql-operation-runner
 - id: graphql.graphql-operation-prompt
   category: presentation
   rule: MCP exposes plan_graphql_operation, which embeds the canonical SDL and document-free registered-operation
@@ -194,9 +155,6 @@ requirements:
     - The prompt embeds the exact canonical SDL and document-free manifest.
     - Guidance requires one bounded call, minimum challenged scopes, explicit mutation confirmation and
       state inspection after timeout or cancellation.
-    test:
-      file: tests/integration/graphql-mcp-resources.test.ts
-      name: graphql.graphql-operation-prompt
 - id: graphql.mutation-timeout-ambiguity
   category: consistency
   rule: A GraphQL timeout or caller cancellation stops waiting for the result but cannot guarantee rollback
@@ -209,9 +167,6 @@ requirements:
     - Each transport stops waiting while the resolver remains pending.
     - Releasing the already-started resolver still permits its side effect, so timeout or cancellation
       does not establish rollback.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.mutation-timeout-ambiguity
 - id: graphql.registered-operation-coverage
   category: consistency
   rule: The registered-operation manifest covers current public Query root fields, each Workspace or Account
@@ -232,9 +187,6 @@ requirements:
     - Unknown bytes/file fields are rejected before reservation or storage changes.
     - The workflow URL points to the on-site object endpoint; completion records the authoritative stored
       size, and rename/delete update owner metadata.
-    test:
-      file: tests/integration/graphql-upload-workflow-boundary.test.ts
-      name: graphql.upload-workflow-boundary
 - id: graphql.upload-ownership
   category: authorization
   rule: Upload rename, delete and completion mutations enforce the shared owner boundary.
@@ -244,9 +196,6 @@ requirements:
     then:
     - All attempts reject without disclosing private filenames, changing records or deleting the stored
       object.
-    test:
-      file: tests/integration/graphql-upload-ownership.test.ts
-      name: graphql.upload-ownership
 - id: graphql.upload-suspension
   category: authorization
   rule: Active suspension denies every GraphQL upload mutation, including registered MCP operations.
@@ -255,9 +204,6 @@ requirements:
     when: HTTP and registered MCP invoke create-session, complete-session, rename and delete.
     then:
     - Every mutation returns FORBIDDEN and existing upload and reservation records remain unchanged.
-    test:
-      file: tests/integration/graphql-upload-suspension.test.ts
-      name: graphql.upload-suspension
 - id: graphql.upload-quota
   category: validation
   rule: Upload session creation and completion enforce the shared total quota; completion uses authoritative
@@ -268,9 +214,6 @@ requirements:
     then:
     - At-quota creation rejects; the one-byte reservation succeeds after space is freed.
     - Completion rejects the larger stored object without creating upload metadata or exceeding the quota.
-    test:
-      file: tests/integration/graphql-upload-quota.test.ts
-      name: graphql.upload-quota
 - id: graphql.upload-audit
   category: consistency
   rule: Successful GraphQL upload deletion records the shared upload_delete audit with actor, target,
@@ -281,9 +224,6 @@ requirements:
     then:
     - Metadata is removed and exactly one audit records actor/subject, upload target, OAuth client/grant,
       graphql channel and deleted size.
-    test:
-      file: tests/integration/graphql-upload-audit.test.ts
-      name: graphql.upload-audit
 - id: graphql.upload-storage-delete-failure
   category: behavior
   rule: Upload storage deletion failure returns SERVICE_UNAVAILABLE and preserves metadata when the object
@@ -294,9 +234,6 @@ requirements:
     then:
     - The HTTP response is503 with SERVICE_UNAVAILABLE and no private storage exception text.
     - The upload metadata and object remain, and no success audit is written.
-    test:
-      file: tests/integration/graphql-upload-storage-delete-failure.test.ts
-      name: graphql.upload-storage-delete-failure
 - id: graphql.pagination
   category: validation
   rule: 'Every GraphQL collection is bounded: Workspace todos, subscriptions, homeworks, schedules, and
@@ -311,9 +248,6 @@ requirements:
     - Defaults are page 1/pageSize 20; page and pageSize 1-100 are accepted and 0/101 rejected.
     - Nested schedule teachers/participations and exam rooms preserve page metadata and cap 101-item inputs
       at the requested 20 or 100.
-    test:
-      file: tests/integration/graphql-viewer-pagination.test.ts
-      name: graphql.pagination
 - id: graphql.search-boundary
   category: validation
   rule: GraphQL search filter strings accept 2-200 characters, matching public catalog REST, Web, and
@@ -324,9 +258,6 @@ requirements:
     then:
     - Lengths2 and200 are accepted.
     - Lengths1 and201 are rejected.
-    test:
-      file: tests/unit/lib/graphql/graphql-input-boundaries.test.ts
-      name: graphql.search-boundary
 - id: graphql.resolver-boundary
   category: consistency
   rule: Resolvers call feature-owned services only; they do not issue internal HTTP requests or access
@@ -341,9 +272,6 @@ requirements:
     then:
     - The first request performs one batch and caches duplicates.
     - The next request performs a new read.
-    test:
-      file: tests/unit/lib/graphql/graphql-loaders.test.ts
-      name: graphql.request-cache
 - id: graphql.safe-errors
   category: privacy
   rule: Expected authentication, authorization, bad-input, not-found, rate-limit, and availability GraphQLErrors
@@ -355,9 +283,6 @@ requirements:
     then:
     - All six safe classifications preserve messages, codes and transport status metadata.
     - Unexpected or forged failures become INTERNAL_SERVER_ERROR without private details.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.safe-errors
 - id: graphql.semantic-observability
   category: privacy
   rule: Each attempted HTTP or MCP GraphQL operation records one sanitized semantic observation with its
@@ -373,9 +298,6 @@ requirements:
     - Exactly one semantic Analytics observation records the operation and bounded counts.
     - Structured log severity is informational for expected outcomes and error for internal failures.
     - Operation metadata includes its server request ID and excludes private inputs and error details.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.semantic-observability
 - id: graphql.scoped-query-auth
   category: authorization
   rule: Each protected Workspace and Account child field independently checks its required OAuth feature
@@ -387,9 +309,6 @@ requirements:
     then:
     - Matching fields return the authenticated data; every missing feature produces a 403 with its exact
       required scope.
-    test:
-      file: tests/integration/graphql-viewer-scoped-query-auth.test.ts
-      name: graphql.scoped-query-auth
 - id: graphql.workspace-ownership
   category: authorization
   rule: Workspace collections derive ownership from the authenticated user relation in feature services
@@ -402,9 +321,6 @@ requirements:
     - Core workspace collections contain only the authenticated user's records or subscribed sections.
     - Workspace field arguments and filter schemas do not accept userId, sectionIds or internal visibility/shape
       switches.
-    test:
-      file: tests/integration/graphql-viewer-workspace-ownership.test.ts
-      name: graphql.workspace-ownership
 - id: graphql.homework-completion-requirement
   category: consistency
   rule: Workspace.homeworks and community homework create/update payloads expose completionRequired from
@@ -422,9 +338,6 @@ requirements:
     - Assistant pending results exclude past-deadline homework and actual completions; regular subscriber
       pending results retain their incomplete homework.
     - Changing subscription kind updates completionRequired without rewriting any completion record.
-    test:
-      file: tests/integration/graphql-workspace-domain-contracts.test.ts
-      name: graphql.homework-completion-requirement
 - id: graphql.zoned-datetime
   category: consistency
   rule: DateTime accepts only valid ISO 8601 datetimes with an explicit Z or numeric timezone offset,
@@ -436,9 +349,6 @@ requirements:
     then:
     - Valid zoned values retain their instant representation.
     - Invalid forms reject consistently.
-    test:
-      file: tests/unit/lib/graphql/graphql-input-boundaries.test.ts
-      name: graphql.zoned-datetime
 - id: graphql.schema-evolution
   category: consistency
   rule: The current executable GraphQL schema must exactly match the canonical SDL snapshot; CI fails
@@ -448,9 +358,6 @@ requirements:
     when: The real generated SDL is compared with the canonical file.
     then:
     - The documents match exactly.
-    test:
-      file: tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
-      name: graphql.schema-evolution
 - id: graphql.room-maps
   category: behavior
   rule: 'Catalog.roomMap(code: String!): RoomMap! provides public room map lookup with highlighted, overview,
@@ -461,9 +368,6 @@ requirements:
     then:
     - The GraphQL result preserves the status, public URLs, nullable metadata and requested code for each
       supported outcome.
-    test:
-      file: tests/unit/lib/graphql/graphql-platform-contracts.test.ts
-      name: graphql.room-maps
 - id: graphql.subscription-kind
   category: behavior
   rule: Workspace.subscribedSections returns SubscribedSectionPage with { kind, section } items. subscriptionKindUpdate
@@ -475,9 +379,6 @@ requirements:
     then:
     - The owner can change among all three kinds and receives typed kind/section page items.
     - The nonmember receives NOT_FOUND and cannot create or modify the owner membership.
-    test:
-      file: tests/integration/graphql-workspace-domain-contracts.test.ts
-      name: graphql.subscription-kind
 - id: graphql.young-event-subscriptions
   category: behavior
   rule: Young activity subscription mutations and state/list queries use the authenticated owner and preserve
@@ -488,9 +389,6 @@ requirements:
     then:
     - Only the owner sees their subscription and explicit reminder preferences; another user cannot remove
       it.
-    test:
-      file: tests/integration/graphql-workspace-domain-contracts.test.ts
-      name: graphql.young-event-subscriptions
 - id: graphql.young-organizer-subscriptions
   category: behavior
   rule: Young organizer subscriptions use the authenticated owner and do not imply event subscriptions.
@@ -500,9 +398,6 @@ requirements:
     then:
     - State and list fields agree, foreign state remains empty, and organizer following creates no event
       subscription.
-    test:
-      file: tests/integration/graphql-workspace-domain-contracts.test.ts
-      name: graphql.young-organizer-subscriptions
 - id: graphql.young-reminders
   category: behavior
   rule: GraphQL exposes the shared owner-scoped activity reminders with deduplicated delivery and owner-only
@@ -514,9 +409,6 @@ requirements:
     - Exactly the two due reminders appear with stable IDs; the other inbox is empty.
     - A foreign mark returns success=false without changing readAt; the owner mark removes the reminder
       from unread results.
-    test:
-      file: tests/integration/graphql-workspace-domain-contracts.test.ts
-      name: graphql.young-reminders
 - id: graphql.young-daily-digests
   category: behavior
   rule: GraphQL exposes the shared completed-day organizer digest once per owner and organizer, without
@@ -527,9 +419,6 @@ requirements:
     when: GraphQL reads both users’ inboxes repeatedly.
     then:
     - One stable organizer_digest appears only for the follower and no event subscription is created.
-    test:
-      file: tests/integration/graphql-workspace-domain-contracts.test.ts
-      name: graphql.young-daily-digests
 - id: graphql.young-calendar
   category: behavior
   rule: GraphQL date-range calendars expose full subscribed event metadata for the authenticated owner
@@ -541,9 +430,6 @@ requirements:
     - The owner receives event type, ID, exact start instant, end and location only within the requested
       day.
     - Both overlapping dates include the same event; the day after its end is empty. The other user receives no private calendar event.
-    test:
-      file: tests/integration/graphql-workspace-domain-contracts.test.ts
-      name: graphql.young-calendar
 - id: graphql.source-metadata
   category: consistency
   rule: YoungEvent exposes the same typed upstream participation requirements, audience and eligibility
@@ -559,9 +445,6 @@ requirements:
     then:
     - The result preserves exact scalar/source-ID values, empty arrays, and null unknowns.
     - Private account and participation-state properties are not queryable.
-    test:
-      file: tests/unit/lib/graphql/graphql-platform-contracts.test.ts
-      name: graphql.source-metadata
 - id: graphql.scoped-queries.community-read-boundary
   category: authorization
   rule: Community exposes user profiles only; comment and shared-description reads are unavailable in
@@ -577,9 +460,6 @@ requirements:
     when: Authenticated callers request comment or description reads.
     then:
     - Community has only the user field and rejects either unavailable read before execution.
-    test:
-      file: tests/unit/lib/graphql/graphql-platform-contracts.test.ts
-      name: graphql.scoped-queries.community-read-boundary
 - id: graphql.request-single-operation
   category: validation
   rule: GraphQL HTTP accepts one operation request per HTTP call and rejects JSON arrays of batched operation
@@ -589,9 +469,6 @@ requirements:
     when: The actual GraphQL HTTP handler processes the request.
     then:
     - The request is rejected before domain execution.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-single-operation
 - id: graphql.request-depth
   category: validation
   rule: A GraphQL operation may nest selections at most eight levels deep; over-depth documents fail before
@@ -601,9 +478,6 @@ requirements:
     when: The actual GraphQL HTTP handler processes the request.
     then:
     - A depth-specific validation error is returned before domain execution.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-depth
 - id: graphql.request-top-level
   category: validation
   rule: A GraphQL query or mutation has at most ten top-level fields after fragment expansion.
@@ -613,9 +487,6 @@ requirements:
     then:
     - The declared numeric limit is enforced independently of other budgets.
     - Over-limit input fails before domain execution.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-top-level
 - id: graphql.request-aliases
   category: validation
   rule: A GraphQL document contains at most fifteen aliases.
@@ -625,9 +496,6 @@ requirements:
     then:
     - The declared numeric limit is enforced independently of other budgets.
     - Over-limit input fails before domain execution.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-aliases
 - id: graphql.request-directives
   category: validation
   rule: A GraphQL document contains at most ten directives.
@@ -637,9 +505,6 @@ requirements:
     then:
     - The declared numeric limit is enforced independently of other budgets.
     - Over-limit input fails before domain execution.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-directives
 - id: graphql.request-tokens
   category: validation
   rule: The GraphQL parser accepts at most 1000 lexical tokens per document.
@@ -649,9 +514,6 @@ requirements:
     then:
     - The declared numeric limit is enforced independently of other budgets.
     - Over-limit input fails before domain execution.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-tokens
 - id: graphql.request-cost
   category: validation
   rule: A GraphQL operation with estimated cost greater than 5000 is rejected before resolver execution.
@@ -662,9 +524,6 @@ requirements:
     then:
     - The cost ceiling is5000.
     - A cost-specific validation failure occurs before the catalog service is called.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-cost
 - id: graphql.client-activity-cost
   category: consistency
   rule: Account.clientActivity is priced like every other paginated field, by the rows its page returns
@@ -677,9 +536,6 @@ requirements:
     then:
     - An omitted limit prices identically to the declared default.
     - The stated maximum prices proportionally to its row count.
-    test:
-      file: tests/unit/lib/graphql/graphql-operation-analysis.test.ts
-      name: graphql.client-activity-cost
 - id: graphql.request-timeout
   category: validation
   rule: GraphQL HTTP execution stops waiting after a five-second request deadline and reports REQUEST_TIMEOUT.
@@ -688,9 +544,6 @@ requirements:
     when: The production handler reaches its five-second deadline.
     then:
     - The response reports REQUEST_TIMEOUT without waiting for the resolver result.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.request-timeout
 - id: graphql.production-introspection
   category: authorization
   rule: Production GraphQL requests cannot introspect the schema.
@@ -699,9 +552,6 @@ requirements:
     when: The actual GraphQL HTTP handler processes the request.
     then:
     - The response contains a validation error and no schema data.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.production-introspection
 - id: graphql.request-principal
   category: authorization
   rule: The GraphQL principal is resolved once per request and reused by independently scoped resolver
@@ -711,9 +561,6 @@ requirements:
     when: The real context and resolver authorization use one verified bearer principal.
     then:
     - Token verification runs exactly once; the session fallback is not queried.
-    test:
-      file: tests/unit/lib/graphql/graphql-auth.test.ts
-      name: graphql.request-principal
 - id: graphql.response-no-store
   category: privacy
   rule: GraphQL HTTP responses, including successful public reads, are marked no-store.
@@ -722,9 +569,6 @@ requirements:
     when: The actual GraphQL HTTP handler processes the request.
     then:
     - The successful response contains the expected public data and Cache-Control:no-store.
-    test:
-      file: tests/unit/lib/graphql/graphql-server.test.ts
-      name: graphql.response-no-store
 - id: graphql.schema-change-review
   category: consistency
   rule: Pull requests compare the canonical snapshot with the base schema and require explicit graphql-breaking-approved
@@ -740,9 +584,6 @@ requirements:
     then:
     - Both feature services receive the Shanghai day as UTC midnight, together with the authenticated
       user ID.
-    test:
-      file: tests/unit/lib/graphql/graphql-platform-contracts.test.ts
-      name: graphql.calendar-date-filter-normalization
 - id: graphql.registered-operation-timeout
   category: validation
   rule: Registered GraphQL operation execution through MCP stops waiting after a five-second deadline
@@ -752,9 +593,6 @@ requirements:
     when: The production runner passes its5000ms deadline.
     then:
     - It rejects with REQUEST_TIMEOUT at the five-second boundary.
-    test:
-      file: tests/unit/lib/graphql/graphql-operation-runner.test.ts
-      name: graphql.registered-operation-timeout
 - id: graphql.anonymous-roots
   category: authorization
   rule: Anonymous requests receive null for Query.account and Query.workspace; public catalog and community
@@ -764,9 +602,6 @@ requirements:
     when: The HTTP handler evaluates protected and public root fields.
     then:
     - The response respects the principal boundary and returns only the permitted root data.
-    test:
-      file: tests/integration/graphql-viewer-anonymous-roots.test.ts
-      name: graphql.anonymous-roots
 - id: graphql.session-query-authority
   category: authorization
   rule: Trusted-origin cookie sessions use their authenticated first-party authority to read Account and
@@ -776,9 +611,6 @@ requirements:
     when: The HTTP handler evaluates protected and public root fields.
     then:
     - The response respects the principal boundary and returns only the permitted root data.
-    test:
-      file: tests/integration/graphql-viewer-session-query-authority.test.ts
-      name: graphql.session-query-authority
 - id: graphql.mcp-mutation-confirmation
   category: validation
   rule: Every GraphQL mutation submitted through MCP requires confirmed=true before executing its feature
@@ -794,9 +626,6 @@ requirements:
     - Explicit confirmation persists exactly one owner-scoped row.
     - Confirmed read-only creation returns FORBIDDEN with no row; confirmed foreign deletion returns NOT_FOUND
       and preserves the exact owned row. HTTP token verification is covered by its separate transport owner.
-    test:
-      file: tests/integration/graphql-mcp-resources.test.ts
-      name: graphql.mcp-mutation-confirmation
 - id: graphql.mcp-validation-parity
   category: validation
   rule: Arbitrary MCP GraphQL documents enforce the production schema validation and request budgets used
@@ -810,9 +639,6 @@ requirements:
     then:
     - Both document transports reject the invalid requests.
     - Registered operations reject extra variables, oversized variable bodies, and invalid page sizes.
-    test:
-      file: tests/integration/graphql-mcp-resources.test.ts
-      name: graphql.mcp-validation-parity
 - id: graphql.section-source-metadata
   category: presentation
   rule: Section exposes requiredWeeks and catalogAdminClasses localized names independently of ID-backed
@@ -823,9 +649,6 @@ requirements:
     then:
     - Required weeks and localized class names are preserved exactly.
     - CatalogClassName exposes only localized names.
-    test:
-      file: tests/unit/lib/graphql/graphql-platform-contracts.test.ts
-      name: graphql.section-source-metadata
 - id: graphql.exam-source-metadata
   category: presentation
   rule: Exam exposes grades, adminClassNames and monitors containing only school IDs and localized names,
@@ -837,9 +660,6 @@ requirements:
     then:
     - Grades, class names, school IDs and localized monitor names are preserved.
     - ExamMonitor exposes only jwId/nameCn/nameEn and excludes private account/contact properties.
-    test:
-      file: tests/unit/lib/graphql/graphql-platform-contracts.test.ts
-      name: graphql.exam-source-metadata
 capabilities:
   public-query-endpoint:
     title: Public Queries and Scoped Personal Mutations

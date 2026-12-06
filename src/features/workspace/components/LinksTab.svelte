@@ -1,8 +1,4 @@
 <script lang="ts">
-export let readOnlyReason: string | undefined = undefined;
-export let personal = true;
-export let revealRequest = 0;
-
 import EmptyState from "#lib/components/EmptyState.svelte";
 import FilterActions from "#lib/components/FilterActions.svelte";
 import FilterDialog from "#lib/components/FilterDialog.svelte";
@@ -27,6 +23,8 @@ import { filterLinkGroups, linkTableFields } from "../lib/link-table-filters";
 import CatalogLinkVisitAction from "./CatalogLinkVisitAction.svelte";
 import LinksTabList from "./LinksTabList.svelte";
 import LinksTabPinButton from "./LinksTabPinButton.svelte";
+export let personal = true;
+export let revealRequest = 0;
 
 export let workspaceCopy: WorkspaceCopy;
 export let submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
@@ -72,7 +70,7 @@ function apply(event: SubmitEvent) {
 {#snippet pin(link: WorkspaceOverviewLinkItem)}
   <LinksTabPinButton
     {link}
-    {readOnlyReason}
+
     {linkReturnTo}
     {workspaceCopy}
     {submitWorkspaceLinkPin}
@@ -106,8 +104,8 @@ function apply(event: SubmitEvent) {
               {#each entry.links as link}
                 {#if personal}
                   <div class="group relative min-w-0" data-catalog-link-slug={link.slug} tabindex="-1">
-                    <CatalogLinkVisitAction visitCountLabel={readOnlyReason ? workspaceCopy.linkHub.filterVisits : undefined} {readOnlyReason} {link} {linkIconLabel} reserveActionSpace />
-                    <div class={`absolute top-2 right-2 opacity-100 transition-opacity ${link.isPinned || readOnlyReason ? "" : "md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"}`}>
+                    <CatalogLinkVisitAction  {link} {linkIconLabel} reserveActionSpace />
+                    <div class={`absolute top-2 right-2 opacity-100 transition-opacity ${link.isPinned ? "" : "md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"}`}>
                       {@render pin(link)}
                     </div>
                   </div>
@@ -127,8 +125,7 @@ function apply(event: SubmitEvent) {
     {/snippet}
     {#snippet desktop()}
       <LinksTabList
-        visitCountLabel={readOnlyReason ? workspaceCopy.linkHub.filterVisits : undefined}
-        {readOnlyReason}
+
         colName={workspaceCopy.linkHub.colName}
         colDescription={workspaceCopy.linkHub.colDescription}
         colActions={workspaceCopy.linkHub.colActions}
@@ -156,9 +153,7 @@ function apply(event: SubmitEvent) {
     {workspaceCopy.linkHub.credit}
     <Button
       class="h-auto p-0 text-xs md:p-0 md:text-xs"
-      href={readOnlyReason ? undefined : "https://github.com/SmartHypercube/ustclife"}
-      disabled={Boolean(readOnlyReason)}
-      title={readOnlyReason}
+      href="https://github.com/SmartHypercube/ustclife"
       rel="noreferrer"
       target="_blank"
       variant="link"

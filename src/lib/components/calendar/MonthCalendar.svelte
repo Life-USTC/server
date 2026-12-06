@@ -15,7 +15,7 @@ $: selected = days.find((day) => day.key === picked);
 $: english = locale === "en-us";
 </script>
 
-<div class="calendar-month-layout" data-testid="calendar-agenda">
+<div class="calendar-month-layout" >
   <MonthGrid selected={picked} onselect={pick}
     weekdays={days.slice(0, 7).map(day => english ? day.weekdayLabel.slice(0, 3) : day.weekdayLabel.slice(-1))}
     days={days.map(day => ({ key: day.key, label: `${day.dateLabel} ${day.weekdayLabel} · ${day.events.length} ${english ? "events" : "项安排"}`, isToday: day.isToday, outside: !day.key.startsWith(month), events: day.events.map(event => ({ title: event.title, color: calendarColor(event.done ? "neutral" : event.tone) })) }))} />

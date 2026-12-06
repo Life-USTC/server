@@ -78,16 +78,6 @@
       "formatter": {
         "enabled": false
       }
-    },
-    {
-      "includes": ["tests/unit/**/*.ts", "tests/integration/**/*.ts"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "usePlaywrightValidDescribeCallback": "off"
-          }
-        }
-      }
     }
   ]
 }

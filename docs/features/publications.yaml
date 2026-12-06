@@ -32,9 +32,6 @@ requirements:
     then:
     - Only nondeleted news and notice appear in lists and return200 detail.
     - Other, deleted, and nonexistent detail IDs return404.
-    test:
-      file: tests/integration/publication-http-contracts.test.ts
-      name: publications.public-read
 - id: publications.reprint-folding
   category: presentation
   rule: Publication lists default to unfolded rows. Explicit fold=1 groups matching normalized titles
@@ -52,9 +49,6 @@ requirements:
     - Folded representatives prefer university, then latest observation, then lowest ID; equal titles
       on different Shanghai days remain separate.
     - Totals and pages count groups, and source filtering happens before representative selection.
-    test:
-      file: tests/integration/publication-persistence-contracts.test.ts
-      name: publications.reprint-folding
 - id: publications.reprint-fold-title-normalization
   category: consistency
   rule: 'Reprint grouping uses the persisted Postgres-generated title key: NFKC normalization, configured
@@ -70,9 +64,6 @@ requirements:
     - Every stored fold key equals its independent expected NFKC, invisible-stripped, whitespace-collapsed
       lowercase form.
     - Distinct CJK punctuation styles and identifying suffixes remain distinct.
-    test:
-      file: tests/integration/publication-ingestion-contracts.test.ts
-      name: publications.reprint-fold-title-normalization
 - id: publications.reprint-sibling-exposure
   category: presentation
   rule: A folded row representing two or more members carries foldGroup.siblingCount; an unfolded request
@@ -87,9 +78,6 @@ requirements:
     - Only folded groups with multiple members expose siblingCount, excluding the representative itself.
     - The detail includes all twenty-two other same-title/day siblings with source links and excludes
       itself and the different-day publication; singleton detail has an empty array.
-    test:
-      file: tests/integration/publication-persistence-contracts.test.ts
-      name: publications.reprint-sibling-exposure
 - id: publications.public-object-read
   category: authorization
   rule: Object reads require a verified or linked object associated with the current non-tombstone revision
@@ -105,9 +93,6 @@ requirements:
     - Only verified or linked objects authorized by the current live public revision are readable.
     - Ineligible relationships, noncanonical keys, missing bytes, or mismatched storage metadata return
       404, including conditional requests.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.public-object-read
 - id: publications.publication-markdown
   category: presentation
   rule: Detail loads a verified body_markdown object from R2 and returns bodyMarkdown or null, never substituting
@@ -124,9 +109,6 @@ requirements:
       HTML.
     - Lists contain summaries and object links without bodyText/bodyMarkdown/rawMetadata. Detail adds
       local image proxy URLs and revision image metadata.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.publication-markdown
 - id: publications.server-rendered-markdown
   category: presentation
   rule: Public detail returns renderedBodyHtml from the shared sanitized Markdown renderer and revision image
@@ -141,9 +123,6 @@ requirements:
     - Tables and formulas are rendered, and unavailable Markdown produces an empty renderedBodyHtml without using bodyText.
     - Clock ranges, seconds and ordinary colon text remain literal text in the rendered body.
     - List rows do not include rendered bodies.
-    test:
-      file: tests/integration/rest/publications/read.test.ts
-      name: publication detail returns canonical rendered Markdown over HTTP
 - id: publications.markdown-presentation
   category: presentation
   rule: The public Web detail annotates sanitized Markdown with plain-text image captions and revision
@@ -158,9 +137,6 @@ requirements:
     - Schedule table cells retain their complete clock ranges on desktop and mobile.
     - Structured attribution and the attachment name and object URL are visible.
     - Missing Markdown never falls back to bodyText, and rendering raises no page errors.
-    test:
-      file: tests/e2e/pages/news/presentation.test.ts
-      name: publications.markdown-presentation
 - id: publications.attribution-label-filter
   category: presentation
   rule: Detail attribution omits crawler site/栏目 placeholders, bare punctuation, and URL-only values so
@@ -171,9 +147,6 @@ requirements:
     then:
     - Useful labels are retained.
     - Site, column, home, unknown, punctuation-only, and URL-only values are dropped.
-    test:
-      file: tests/unit/features/publications/publication-attribution.test.ts
-      name: publicationAttributionValue
 - id: publications.list-summary-url-truncate
   category: presentation
   rule: News list rows omit empty summaries and truncate long URL-like summaries so row height stays even
@@ -184,9 +157,6 @@ requirements:
     then:
     - Empty and URL-only summaries are omitted.
     - Long embedded URLs are shortened and marked for a single-line clamp.
-    test:
-      file: tests/unit/features/publications/publication-summary.test.ts
-      name: publicationSummary
 - id: publications.source-directory-global-search
   category: presentation
   rule: The source directory has one global name-and-host search across organization groups, data-column filters for source identity, host, publication count and last publication date, and an organization-level multi-select above the table. Search and column drafts take effect together through one Apply filters action. Its header remains reachable after an empty result, and the same group anchors work on mobile and desktop.
@@ -202,9 +172,6 @@ requirements:
     - Exactly one search input appears in the table header and filters across all groups.
     - Organization multi-select and numeric publication-count comparisons remain draft until the one page-level Apply filters action; an empty numeric result retains the column controls for recovery.
     - The original group fragment targets the visible group, and clearing an unmatched search restores both groups without horizontal document overflow.
-    test:
-      file: tests/e2e/pages/news/sources/test.ts
-      name: 全局表头搜索在手机与桌面保留分组锚点和空态恢复
 - id: publications.source-directory-last-published
   category: presentation
   rule: The source directory never shows the empty-state never-published label when a source already has
@@ -216,9 +183,6 @@ requirements:
     - Dated revisions format to a date.
     - Content without a date omits the never-published label.
     - Empty sources keep the never-published label.
-    test:
-      file: tests/unit/features/publications/publication-source-last-published.test.ts
-      name: publicationSourceLastPublishedLabel
 - id: publications.publication-images
   category: presentation
   rule: Ingestion registers image identities as the SHA-256 of the exact source URL, and detail exposes
@@ -235,9 +199,6 @@ requirements:
     - A mismatched registry mapping rejects without creating the wrong identity.
     - Archived bytes become unreadable when only a historical revision links them, including conditional
       requests.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.publication-images
 - id: publications.image-origin-policy
   category: authorization
   rule: Image origin fetches and every redirect allow the registered exact public hostname, USTC, or source
@@ -250,9 +211,6 @@ requirements:
     then:
     - Forbidden initial origins make no fetch. Allowed redirect targets are fetched and returned; forbidden
       targets are never fetched and failures are not cached.
-    test:
-      file: tests/integration/publication-image-origin-policy.test.ts
-      name: publications.image-origin-policy
 - id: publications.image-response-validation
   category: validation
   rule: Origin responses must be nonempty raster images of at most 10 MiB. Non-raster, empty, unsuccessful,
@@ -267,9 +225,6 @@ requirements:
     then:
     - Invalid responses return 502 with no-store and leave R2 empty.
     - Streaming overflow cancels after bounded over-read; exactly 10 MiB succeeds and is archived.
-    test:
-      file: tests/integration/publication-image-response-validation.test.ts
-      name: publications.image-response-validation
 - id: publications.image-archive
   category: consistency
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
@@ -286,9 +241,6 @@ requirements:
     - Failure creates no archive; success stores exact bytes/type.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
-    test:
-      file: tests/integration/publication-image-archive.test.ts
-      name: publications.image-archive
 - id: publications.public-cache
   category: consistency
   rule: Successful public list/detail responses are JSON with browser max-age=0, shared-cache max-age=120
@@ -299,9 +251,6 @@ requirements:
     then:
     - Successful JSON reads expose the exact bounded browser/shared cache policy without setting a cookie.
     - Missing detail returns404 and no-store.
-    test:
-      file: tests/integration/publication-http-contracts.test.ts
-      name: publications.public-cache
 - id: publications.object-cache-revalidation
   category: consistency
   rule: Content-addressed object bytes may be stored by browsers but require origin revalidation before
@@ -315,9 +264,6 @@ requirements:
     then:
     - The first200 and conditional304 require browser revalidation and disable CDN storage.
     - Withdrawal causes404/no-store instead of304 or cached bytes.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.object-cache-revalidation
 - id: publications.object-content-disposition
   category: privacy
   rule: Verified image/audio/video media objects may render inline. All other kinds and HTML media download
@@ -330,9 +276,6 @@ requirements:
     - Only supported media MIME families render inline; other cases receive generated safe attachment names.
     - Content-Type and nosniff match the object and hostile filenames cannot add response headers.
     - Returned bytes equal the verified stored fixture.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.object-content-disposition
 - id: publications.read-transport-boundary
   category: behavior
   rule: The current product needs a public website preview plus public REST for read/list/detail, the
@@ -350,9 +293,6 @@ requirements:
     - Public REST list/detail/source-directory reads succeed without credentials.
     - The executable GraphQL schema has no publication types and rejects publication/source queries.
     - MCP discovery contains no publication tools and rejects a publication-list tool name.
-    test:
-      file: tests/integration/publication-http-contracts.test.ts
-      name: publications.read-transport-boundary
 - id: publications.service-auth
   category: authorization
   rule: Ingestion writes require the X-Publication-Ingestion-Secret header, compared against the Worker
@@ -366,9 +306,6 @@ requirements:
     then:
     - Every unauthorized case returns the same401 Unauthorized body and creates no batch.
     - The dedicated header succeeds when configured and the returned payload contains no secret.
-    test:
-      file: tests/integration/publication-http-contracts.test.ts
-      name: publications.service-auth
 - id: publications.service-principal
   category: authorization
   rule: All crawler batches, runs, and object claims use the stable service:publication-crawler principal
@@ -381,9 +318,6 @@ requirements:
     - The exact service:publication-crawler principal owns the batch and run; both principalId fields
       are null.
     - The object claim belongs to that batch and no User row represents the service key.
-    test:
-      file: tests/integration/publication-ingestion-contracts.test.ts
-      name: publications.service-principal
 - id: publications.source-registration
   category: behavior
   rule: Every batch carries source descriptors, either the full id/name/organizationLevel/allowedHosts/seedUrls
@@ -398,9 +332,6 @@ requirements:
     then:
     - The minimal descriptor updates the name but retains persisted level and host restrictions.
     - Permitted items commit; blocked/outside hosts and disabled/discovery-only sources reject.
-    test:
-      file: tests/integration/publication-ingestion-contracts.test.ts
-      name: publications.source-registration
 - id: publications.identity
   category: consistency
   rule: A publication is identified by (sourceId, canonicalUrl). A revision is identified by (publicationId,
@@ -419,9 +350,6 @@ requirements:
       sort order reject under the old hash without rewriting stored data.
     - New revisions retain separate metadata while reusing the shared object and image identities; another
       source produces another publication.
-    test:
-      file: tests/integration/publication-persistence-contracts.test.ts
-      name: publications.identity
 - id: publications.revision-ordering
   category: consistency
   rule: observedAt is the source observation time. An older observation never overwrites the current revision;
@@ -433,9 +361,6 @@ requirements:
     then:
     - Date-only and timezone-less inputs persist as independently expected Shanghai-local instants.
     - Older observations cannot replace the current revision; equal-time larger hash wins.
-    test:
-      file: tests/integration/publication-ingestion-contracts.test.ts
-      name: publications.revision-ordering
 - id: publications.missing-only-repair
   category: consistency
   rule: An explicit revisionPolicy=missingOnly repair batch creates publications that are absent but never moves an existing publication's current revision or observation fields. Ordinary batches omit revisionPolicy and retain observedAt ordering. Redelivery of an already current revision still re-registers missing object claims.
@@ -445,9 +370,6 @@ requirements:
     then:
     - Existing title, current revision and revision count remain unchanged and the stale item is reported unchanged.
     - The previously missing publication is created normally.
-    test:
-      file: tests/integration/publication-ingestion-contracts.test.ts
-      name: publications.missing-only-repair
 - id: publications.tombstones
   category: consistency
   rule: 'Deletion is explicit: a tombstone item creates a tombstone revision for an existing publication
@@ -460,9 +382,6 @@ requirements:
     then:
     - Unknown deletion is unchanged with null publication/revision IDs and creates no publication.
     - Existing deletion is updated, sets deletedAt, and installs a tombstone revision.
-    test:
-      file: tests/integration/publication-ingestion-contracts.test.ts
-      name: publications.tombstones
 - id: publications.batch-idempotency
   category: consistency
   rule: Batch identity is scoped by principalKey and batchId. Replaying the same canonical payload returns
@@ -474,9 +393,6 @@ requirements:
     then:
     - Replay returns200 and exactly the stored result.
     - Changed content returns409; only one batch, run, and revision exist.
-    test:
-      file: tests/integration/publication-http-contracts.test.ts
-      name: publications.batch-idempotency
 - id: publications.batch-size
   category: validation
   rule: A publication ingestion request body is at most 8 MiB. An oversized body returns 413 while streaming
@@ -490,9 +406,6 @@ requirements:
     then:
     - The inclusive byte boundary succeeds; the oversized request returns413 without persisting its batch.
     - The direct streaming route returns413 and cancels the stream after bounded over-read.
-    test:
-      file: tests/integration/publication-http-contracts.test.ts
-      name: publications.batch-size
 - id: publications.partial-item-rejection
   category: consistency
   rule: A source or item validation error is returned as a per-item rejected result and does not roll
@@ -504,9 +417,6 @@ requirements:
     then:
     - The valid item is created while the invalid item is rejected.
     - Only the accepted publication and revision persist.
-    test:
-      file: tests/integration/publication-ingestion-contracts.test.ts
-      name: publications.partial-item-rejection
 - id: publications.objects
   category: consistency
   rule: The server generates content-addressed object keys from registered manifests. Metadata may arrive
@@ -522,9 +432,6 @@ requirements:
     - Keys are server-derived; absent bytes require upload and claims from another batch are rejected.
     - Wrong sizes or hashes never link the object. Correct bytes persist with canonical metadata and status
       linked; a repeated plan returns already_present.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.objects
 - id: publications.unchanged-objects
   category: consistency
   rule: An unchanged item still re-registers its object claims against the current batch so a redelivery
@@ -541,9 +448,6 @@ requirements:
       unverified.
     - The new batch can upload the bytes; verified redelivery omits objectsNeedingUpload without duplicating
       the revision.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.unchanged-objects
 - id: publications.outbox
   category: consistency
   rule: Accepted revisions write a durable PublicationEventOutbox row in the same transaction. A future
@@ -559,9 +463,6 @@ requirements:
       and replay does not duplicate it.
     - Outbox failure rolls back source/run/batch/publication/revision writes and leaves prior publication
       and outbox state unchanged.
-    test:
-      file: tests/integration/publication-persistence-contracts.test.ts
-      name: publications.outbox
 - id: publications.content-type
   category: validation
   rule: The first accepted content type for an object kind and SHA-256 is canonical. Later equivalent
@@ -577,9 +478,6 @@ requirements:
       use the first type.
     - PUT requires the canonical type. Conflicting sizes reject without silently rewriting pending or
       linked object metadata.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.content-type
 - id: publications.required-upload-headers
   category: validation
   rule: An upload plan returns the authenticated on-site Worker PUT URL and its required Content-Type
@@ -595,9 +493,6 @@ requirements:
       credentials.
     - Invalid credentials or Content-Type cannot write bytes. Forged metadata headers cannot override
       kind, SHA-256, or the generated storage key.
-    test:
-      file: tests/integration/publication-object-contracts.test.ts
-      name: publications.required-upload-headers
 - id: publications.source-registry
   category: behavior
   rule: PublicationSource is the registry of who publishes. organizationLevel is a closed enum (university,
@@ -615,9 +510,6 @@ requirements:
     - Known levels normalize case and whitespace; unknown and absent levels persist as unknown.
     - Only enabled non-discovery sources appear, including empty sources with zero counts and null lastPublishedAt.
     - Groups follow the declared enum order and public projections omit crawler-private fields.
-    test:
-      file: tests/integration/publication-persistence-contracts.test.ts
-      name: publications.source-registry
 - id: publications.object-size-limit
   category: validation
   rule: Each object manifest declares at most 32 MiB of object bytes. The bound is inclusive and is separate
@@ -628,9 +520,6 @@ requirements:
     then:
     - Exactly 32 MiB is accepted.
     - 32 MiB plus one byte is rejected.
-    test:
-      file: tests/unit/features/publications/publication-ingestion-contract.test.ts
-      name: publications.object-size-limit
 - id: publications.batch-item-count
   category: validation
   applies_to:
@@ -650,9 +539,6 @@ requirements:
     - The empty batch is rejected.
     - 100 items are accepted.
     - 101 items are rejected.
-    test:
-      file: tests/unit/features/publications/publication-ingestion-contract.test.ts
-      name: publications.batch-item-count
 - id: publications.ingestion-query-budget
   category: behavior
   rule: Publication and revision decisions retain input order while state reads and object, image,
@@ -665,9 +551,6 @@ requirements:
     then:
     - First ingestion stays within 150 queries and unchanged redelivery within 40 queries.
     - Replay returns the stored result, revisions remain unique, and each batch owns all 150 object claims.
-    test:
-      file: tests/integration/publication-ingestion-volume.test.ts
-      name: publications.ingestion-query-budget
 - id: publications.transaction-timeout
   category: consistency
   rule: A timed-out ingestion transaction returns its failure without immediately repeating the same
@@ -679,9 +562,6 @@ requirements:
     then:
     - A timeout is returned after the first attempt without writes.
     - Serialization conflicts may retry, with a maximum of three attempts.
-    test:
-      file: tests/unit/features/publications/publication-ingestion-service.test.ts
-      name: returns an interactive transaction timeout without repeating the same work
 - id: publications.manifest-content-type
   category: validation
   rule: Object manifests require a bare MIME type. MIME parameters such as charset are rejected.
@@ -691,9 +571,6 @@ requirements:
     then:
     - The bare MIME value is accepted.
     - The parameterized value is rejected.
-    test:
-      file: tests/unit/features/publications/publication-ingestion-contract.test.ts
-      name: publications.manifest-content-type
 - id: publications.public-list-filters
   category: behavior
   rule: Public lists support type=news|notice, query, page, pageSize, and source/organizationLevel facets.
@@ -707,9 +584,6 @@ requirements:
     - Both records appear once across paginated results; intersecting filters return only the matching
       notice.
     - 21 repetitions of one source remain valid;20 unique sources succeed and21 unique sources return400.
-    test:
-      file: tests/integration/publication-http-contracts.test.ts
-      name: publications.public-list-filters
 - id: publications.filter-draft-toolbar
   category: presentation
   rule: News filters use search, common type, More source/organization/fold fields, and URL-applied chips in that order. These controls share one native GET draft, one Apply and adjacent Reset. Type edits and closing More do not submit or discard the draft. Pending and superseded responses preserve newer edits; explicit Reset, history and unrelated navigation initialize the target URL state.
@@ -721,9 +595,6 @@ requirements:
     - Source alternatives retain OR semantics and type/organization conditions intersect; fold, repeated/canonical URLs, page reset, unknown filters, endless append and detail return retain their existing rules.
     - Applied chips describe only the target URL and preserve complete readable labels; dirty fields are explicitly marked unapplied. Native chip removal changes only its own intent, preserving other dirty fields and explicit empty/multiselect choices. Modified/new-tab clicks do not alter the current draft.
     - Reset/history follow their target URL; incremental loading does not clear drafts.
-    test:
-      file: tests/e2e/pages/news/filter-draft.test.ts
-      name: news latest draft survives a pending native Apply 390
 - id: publications.public-empty-state
   category: presentation
   rule: An empty News result distinguishes no public publications from no matches within an existing public collection. A bounded existence read reuses the complete public visibility predicate, excluding deleted, tombstoned, missing-current and nonpublic publication/revision records. Ordinary lists describe publication-date descending order with undated records last; folded lists retain their existing representative and order semantics.
@@ -734,9 +605,6 @@ requirements:
     - Hidden rows do not change the no-public-data result or expose their titles; public data with no matching rows offers a distinct no-match message and Reset.
     - Existence uses one bounded public-only read rather than an unfiltered count. Reads preserve stored data.
     - No sorting affordance claims unsupported order changes; the visible fixed order matches actual reads and fold behavior is unchanged.
-    test:
-      file: tests/integration/publication-page-empty-state.test.ts
-      name: news empty state existence uses only current public publications and a bounded read
 capabilities:
   publication-read:
     title: Public publication list, detail, and verified object read
@@ -860,7 +728,7 @@ capabilities:
       - path: /api/ingestion/publications/batches
         method: POST
         notes:
-        - Request and response use the shared camelCase fixture shape in tests/fixtures/publication-batch.json.
+        - Request and response use camelCase field names.
         - Each non-tombstone item may include imageSources, mapping lowercase SHA-256(UTF-8 original absolute
           image URL) keys to original URLs; the server stores the map in the indexed image-source registry,
           and body_markdown Markdown must reference the same-origin /api/publications/images/{hash} paths.

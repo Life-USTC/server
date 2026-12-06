@@ -1,5 +1,3 @@
-import type { DemoIdentity } from "@/features/demo/lib/demo-types";
-import { getDemoHomePage } from "@/features/demo/server/demo-home";
 import { getAnonymousHomePageCopy } from "@/features/workspace/server/workspace-page-copy";
 import type { WorkspacePageLoadEvent } from "@/features/workspace/server/workspace-page-load-types";
 import { logAppEvent } from "@/lib/log/app-logger";
@@ -19,9 +17,8 @@ import { loadAnonymousHomeInformation } from "./anonymous-home-sections";
 export async function loadHomePage({
   locals,
 }: WorkspacePageLoadEvent & {
-  locals: WorkspacePageLoadEvent["locals"] & { demo?: DemoIdentity | null };
+  locals: WorkspacePageLoadEvent["locals"];
 }) {
-  if (locals.demo) return getDemoHomePage(locals.demo, locals.locale);
   const startMs = monotonicNowMs();
   const locale = locals.locale;
   const homeCopy = getAnonymousHomePageCopy(locale);

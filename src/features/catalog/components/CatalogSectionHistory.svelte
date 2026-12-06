@@ -46,7 +46,7 @@ const href = (section: Row) => `/catalog/sections/${section.jwId}`;
 
 <section id="sections" data-detail-tab="sections" class="scroll-mt-4">
   <h2 class="mb-3 section-heading">{title}</h2>
-  <div class="grid gap-4" data-testid="section-history">
+  <div class="grid gap-4" >
     {#if state.items.length}
       <ResponsiveCollection>
         {#snippet mobile()}

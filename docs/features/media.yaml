@@ -29,9 +29,6 @@ requirements:
     then:
     - Valid references return image/webp bytes with no-store cache semantics.
     - After reference removal or object deletion, every request returns 404.
-    test:
-      file: tests/integration/profile-avatar-contract.test.ts
-      name: user.avatar-current-reference
 - id: media.avatar-upload-boundary
   category: validation
   rule: Avatar processing accepts nonempty JPG, PNG, WebP, or AVIF files of at most 5 MiB and rejects unsupported
@@ -42,9 +39,6 @@ requirements:
     then:
     - Supported in-bounds files proceed to transform.
     - Unsupported, empty, and oversized files fail before storage.
-    test:
-      file: tests/unit/features/profile/profile-avatar-service.test.ts
-      name: user.welcome-avatar-upload
 capabilities:
   profile-avatar:
     title: Profile Avatar Delivery
