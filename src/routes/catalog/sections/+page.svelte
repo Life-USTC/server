@@ -1,5 +1,4 @@
 <script lang="ts">
-import TableColumnHeader from "#lib/components/TableColumnHeader.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import CatalogColumnFilter from "@/features/catalog/components/CatalogColumnFilter.svelte";
 import CatalogListPage from "@/features/catalog/components/CatalogListPage.svelte";
@@ -186,18 +185,18 @@ const description = $derived(
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/sections" filterTitle={sectionLabels.summary.filters}
   searchLabel={commonLabels.search} searchPlaceholder={sectionLabels.searchPlaceholder}
-  {draft} {formId}
+  {draft} {formId} {columnFilters}
 >
   {#snippet extraFilters()}
-    {#each extraFields as field (field.name)}<CatalogColumnFilter {...defaults} label={field.label} fields={[field]} idPrefix={"section-extra-" + field.name} />{/each}
-    <TableColumnHeader label={sectionLabels.searchHelpTitle}>
+    {#each extraFields as field (field.name)}<CatalogColumnFilter inline {...defaults} label={field.label} fields={[field]} idPrefix={"section-extra-" + field.name} />{/each}
+    <details class="text-sm"><summary class="cursor-pointer py-2">{sectionLabels.searchHelpTitle}</summary>
       <p class="mb-3 text-sm text-muted-foreground">{sectionLabels.searchHelpDescription}</p>
       <Item.Group>
         {#each sectionLabels.searchHelpExamples as example}
           <Item.Root size="sm"><Item.Content><Item.Title class="line-clamp-none break-all"><code>{example.syntax}</code></Item.Title><Item.Description class="line-clamp-none">{example.description}</Item.Description><Item.Description class="line-clamp-none break-all"><code>{example.example}</code></Item.Description></Item.Content></Item.Root>
         {/each}
       </Item.Group>
-    </TableColumnHeader>
+    </details>
   {/snippet}
   <SectionsResults {columnFilters} rows={endless.items} filters={data.filters} {description} {sectionLabels} />
 </CatalogListPage>

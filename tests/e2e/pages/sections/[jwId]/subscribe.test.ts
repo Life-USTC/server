@@ -12,7 +12,7 @@ import {
 const subscribeName = /^(订阅|Subscribe)$/i;
 const unsubscribeName = /取消订阅|Unsubscribe from section/i;
 
-test("匿名订阅入口说明非选课含义并要求登录", {
+test("匿名订阅入口要求登录", {
   tag: "@Subscription/Web",
 }, async ({ sectionRun, page, section }) => {
   await sectionRun({ writes: [], calendar: null }, async () => {
@@ -33,7 +33,7 @@ test("匿名订阅入口说明非选课含义并要求登录", {
     await expect(dialog).toBeVisible();
     await expect(
       dialog.getByText(/非官方|非正式|not.*official|not.*enrollment/i).first(),
-    ).toBeVisible();
+    ).toHaveCount(0);
     await expect(
       dialog.getByRole("link", { name: /登录|Sign in/i }),
     ).toBeVisible();

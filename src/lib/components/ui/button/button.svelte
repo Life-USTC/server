@@ -17,9 +17,9 @@
 				link: "text-primary-text underline-offset-4 hover:underline",
 			},
 			size: {
-				default: "h-auto gap-1.5 px-5 py-2 pill-button-face max-md:text-[0.9375rem] max-md:leading-5 md:min-h-8 md:gap-1 md:px-3 md:py-0",
-				xs: "h-auto gap-1 px-3 py-2 pill-button-face text-xs md:min-h-6 md:px-1 md:py-0 [&_svg:not([class*='size-'])]:size-3",
-				sm: "h-auto gap-1 px-3 py-2 pill-button-face text-[0.8rem] md:min-h-7 md:px-2 md:py-0 [&_svg:not([class*='size-'])]:size-3.5",
+				default: "h-auto gap-1.5 px-5 py-2 max-md:text-[0.9375rem] max-md:leading-5 md:min-h-8 md:gap-1 md:px-3 md:py-0",
+				xs: "h-auto gap-1 px-3 py-2 text-xs md:min-h-6 md:px-1 md:py-0 [&_svg:not([class*='size-'])]:size-3",
+				sm: "h-auto gap-1 px-3 py-2 text-[0.8rem] md:min-h-7 md:px-2 md:py-0 [&_svg:not([class*='size-'])]:size-3.5",
 				block: "group h-auto w-full min-w-0 justify-between gap-1.5 rounded-xl p-3 text-left whitespace-normal max-md:text-[0.9375rem] max-md:leading-5",
 				icon: "size-8",
 				"icon-xs": "size-6 [&_svg:not([class*='size-'])]:size-3",

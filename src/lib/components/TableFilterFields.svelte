@@ -41,6 +41,7 @@ function toggle(name: string, value: string, checked: boolean) {
 <Field.Group class="gap-3">
   {#each fields as field (field.name)}
     {@const id = `${idPrefix}-${field.name}`}
+    {@const temporal = field.type === "date" || field.type === "time"}
     {#if field.options}
       {@const selected = tableFilterValues(values[field.name])}
       <Field.Set class="gap-2" data-filter-field={field.name} aria-labelledby={`${id}-legend`}>
@@ -62,18 +63,21 @@ function toggle(name: string, value: string, checked: boolean) {
       </Field.Set>
     {:else}
       <Field.Field data-filter-field={field.name} for={id} label={field.label}>
+        <div class={temporal ? "grid min-w-0 gap-2" : "flex min-w-0 items-center gap-2"}>
         {#if field.type && field.type !== "text"}
-          <NativeSelect.Root aria-label={`${field.label} · ${labels.operator}`} value={values[`${field.name}Op`] || "eq"} onchange={(event) => onchange({ [`${field.name}Op`]: event.currentTarget.value })} class="w-full">
+          <NativeSelect.Root aria-label={`${field.label} · ${labels.operator}`} value={values[`${field.name}Op`] || "eq"} onchange={(event) => onchange({ [`${field.name}Op`]: event.currentTarget.value })} class={temporal ? "w-full" : "w-28 shrink-0"}>
             {#each Object.entries(labels.operators) as [operator, label]}
-              <option value={operator as NumericFilterOperator}>{label}</option>
+              <option value={operator as NumericFilterOperator}>{({eq:"=",ne:"≠",gt:">",gte:"≥",lt:"<",lte:"≤",between:"↔"} as Record<string,string>)[operator]} {label}</option>
             {/each}
           </NativeSelect.Root>
         {/if}
-        <Input {id} form={formId} type={field.type ?? "text"} min={field.min} step={field.step} placeholder={labels.any} value={values[field.name] ?? ""} oninput={(event) => onchange({ [field.name]: event.currentTarget.value })} />
+        <Input class="min-w-0 flex-1" {id} form={formId} type={field.type ?? "text"} min={field.min} step={field.step} placeholder={labels.any} value={values[field.name] ?? ""} oninput={(event) => onchange({ [field.name]: event.currentTarget.value })} />
         {#if field.type && field.type !== "text" && values[`${field.name}Op`] === "between"}
-          <Field.Label for={`${id}-maximum`}>{labels.maximum}</Field.Label>
-          <Input id={`${id}-maximum`} form={formId} type={field.type} min={field.min} step={field.step} placeholder={labels.any} value={values[`${field.name}Max`] ?? ""} oninput={(event) => onchange({ [`${field.name}Max`]: event.currentTarget.value })} />
+          <span aria-hidden="true" class={temporal ? "hidden" : "text-muted-foreground"}>–</span>
+          <label class="sr-only" for={`${id}-maximum`}>{field.label} · {labels.maximum}</label>
+          <Input class="min-w-0 flex-1" id={`${id}-maximum`} form={formId} type={field.type} min={field.min} step={field.step} placeholder={labels.any} value={values[`${field.name}Max`] ?? ""} oninput={(event) => onchange({ [`${field.name}Max`]: event.currentTarget.value })} />
         {/if}
+        </div>
         {#if field.description}<Field.Description>{field.description}</Field.Description>{/if}
       </Field.Field>
     {/if}
