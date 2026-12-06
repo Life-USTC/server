@@ -529,17 +529,22 @@ export function getYoungEvent(
 ): Promise<YoungEventDetail | null>;
 export function getYoungEvent(
   youngId: string,
-  projection: "page",
+  projection: "page" | "web",
 ): Promise<Omit<YoungEventDetail, "rawJson"> | null>;
 export async function getYoungEvent(
   youngId: string,
-  projection?: "page",
+  projection?: "page" | "web",
 ): Promise<YoungEventDetail | Omit<YoungEventDetail, "rawJson"> | null> {
-  const includeRawJson = projection !== "page";
+  const includeRawJson = projection == null;
+  const includeSeries = projection === "web";
   return cachedCatalogRuntimeData(
     "catalog:young-event-detail",
     JSON.stringify({
-      shape: includeRawJson ? "summary-v3" : "page-v3",
+      shape: includeSeries
+        ? "web-v1"
+        : includeRawJson
+          ? "summary-v3"
+          : "page-v2",
       youngId,
     }),
     getCanonicalOrigin(),
@@ -555,7 +560,7 @@ export async function getYoungEvent(
               rawJson: includeRawJson,
               description: true,
               participationNotes: true,
-              seriesParentYoungId: !includeRawJson,
+              seriesParentYoungId: includeSeries,
               organizationMembers: selectOrganization,
             },
           }),
@@ -570,13 +575,13 @@ export async function getYoungEvent(
         seriesParentYoungId,
         ...summaryRecord
       } = record;
-      const series = includeRawJson
-        ? {}
-        : await readYoungSeries(
+      const series = includeSeries
+        ? await readYoungSeries(
             youngId,
             record.categoryCode,
             seriesParentYoungId ?? null,
-          );
+          )
+        : {};
       return {
         ...toYoungEventSummary(summaryRecord),
         ...series,

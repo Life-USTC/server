@@ -717,7 +717,7 @@ describe("young public runtime cache", () => {
         endAt: null,
       },
     ]);
-    expect(await getYoungEvent("series", "page")).toMatchObject({
+    expect(await getYoungEvent("series", "web")).toMatchObject({
       seriesSessions: [
         { youngId: "child", name: "Weekly practice", location: "GH304" },
       ],
@@ -725,11 +725,14 @@ describe("young public runtime cache", () => {
     expect(youngEventMock.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { seriesParentYoungId: "series" } }),
     );
-    expect(await getYoungEvent("child", "page")).toMatchObject({
+    expect(await getYoungEvent("child", "web")).toMatchObject({
       seriesParent: { youngId: "series", name: "Series" },
       seriesSessions: [],
     });
     expect(await getYoungEvent("child")).not.toHaveProperty("seriesParent");
+    expect(await getYoungEvent("child", "page")).not.toHaveProperty(
+      "seriesParent",
+    );
   });
 
   it("caches sanitized detail and categories but not missing detail", async () => {
