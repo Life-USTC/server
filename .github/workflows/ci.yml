@@ -8,7 +8,7 @@ on:
 
 # Replace obsolete CI on each ref; publishing has its own concurrency group.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
