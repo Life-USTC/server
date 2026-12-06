@@ -6,11 +6,10 @@ on:
     branches: ["main"]
   pull_request: {}
 
-# Keep PR checks on their pull-request ref, separate from manual branch runs.
-# New runs replace obsolete work on that ref without stopping main.
+# Replace obsolete CI on each ref; publishing has its own concurrency group.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
