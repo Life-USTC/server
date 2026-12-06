@@ -31,6 +31,7 @@ export function catalogListReadCacheNamespace(
 }
 
 export function cachedCatalogListRead<T>(input: {
+  cacheInKv?: boolean;
   filters: Readonly<Record<string, unknown>>;
   kind: CatalogListKind;
   load: () => Promise<T>;
@@ -48,5 +49,6 @@ export function cachedCatalogListRead<T>(input: {
     }),
     getCanonicalOrigin(),
     input.load,
+    { cacheInKv: input.cacheInKv },
   );
 }

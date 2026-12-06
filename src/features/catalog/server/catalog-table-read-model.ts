@@ -72,6 +72,8 @@ export function listCourseTableSummaries(input: TableListInput) {
     input.filters,
   );
   return cachedCatalogListRead({
+    // Search terms rarely repeat across regions, and the bounded query is cheap.
+    cacheInKv: !filters.search,
     filters,
     kind: "courses",
     locale,
