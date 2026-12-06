@@ -290,6 +290,7 @@ jobs:
           CI_PROFILE_DIR: ${{ runner.temp }}/ci-profile
           CI_PROFILE_DB_CONTAINER: ${{ job.services.postgres.id }}
           CI_BENCH_VARIANT: ${{ inputs.profile_variant || 'baseline' }}
+          E2E_WORKER_PORT_BASE: ${{ inputs.profile_variant == 'optimized' && '20000' || '' }}
           BENCHMARK_FILES: ${{ toJSON(matrix.files) }}
         run: |
           mapfile -t files < <(python3 -c 'import json, os; print(*json.loads(os.environ["BENCHMARK_FILES"]), sep="\n", end="")')
@@ -303,6 +304,7 @@ jobs:
           CI_PROFILE_DIR: ${{ runner.temp }}/ci-profile
           CI_PROFILE_DB_CONTAINER: ${{ job.services.postgres.id }}
           CI_BENCH_VARIANT: ${{ inputs.profile_variant || 'baseline' }}
+          E2E_WORKER_PORT_BASE: ${{ inputs.profile_variant == 'optimized' && '20000' || '' }}
           BENCHMARK_FILES: ${{ toJSON(matrix.files) }}
         run: |
           mapfile -t files < <(python3 -c 'import json, os; print(*json.loads(os.environ["BENCHMARK_FILES"]), sep="\n", end="")')

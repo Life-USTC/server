@@ -48,7 +48,12 @@ function mockNetwork(outboundJson, rejectOrigins) {
       .persist();
   }
 }
-async function start(options, outboundJson, rejectOrigins = []) {
+async function start(
+  options,
+  outboundJson,
+  rejectOrigins = [],
+  expectedOrigin,
+) {
   const { unstable_startWorker } = await span(
     "wrangler.import",
     () => import("wrangler"),
@@ -70,6 +75,18 @@ async function start(options, outboundJson, rejectOrigins = []) {
   });
   const url = await server.url;
   const origin = `http://localhost:${url.port}`;
+  if (expectedOrigin) {
+    if (
+      origin !== expectedOrigin ||
+      options.bindings.APP_PUBLIC_ORIGIN?.value !== origin
+    )
+      throw new Error(
+        "Private Worker origin differs from its reserved listener",
+      );
+    emit("worker.origin_configured_once", { port: Number(url.port) });
+    mockNetwork(outboundJson, rejectOrigins);
+    return Number(url.port);
+  }
   const reloaded = once(server.raw, "reloadComplete");
   const finishPatch = (await import("../ci-profile.mjs")).begin(
     "worker.origin_reload",
@@ -101,6 +118,7 @@ process.on("message", (message) => {
       message.options,
       message.outboundJson,
       message.rejectOrigins,
+      message.expectedOrigin,
     );
     void starting.then(
       (port) => process.connected && process.send?.({ type: "ready", port }),
