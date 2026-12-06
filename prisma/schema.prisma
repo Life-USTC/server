@@ -547,6 +547,11 @@ model Section {
   @@index([teachLanguageId])
 }
 
+/// Singleton used by the importer to hold the transaction's import lock.
+model StaticImportLease {
+  id Int @id
+}
+
 model StaticImportState {
   id String @id
 
@@ -2075,6 +2080,10 @@ model YoungEvent {
   organizerEntity YoungOrganizer? @relation(fields: [organizerId], references: [id], onDelete: SetNull)
 
   organizationSources YoungEventOrganizationSource[]
+  organizationMembers YoungEventOrganizationMember[]
+
+  /// School series key. The referenced event can be absent from the student catalog.
+  seriesParentYoungId String? @default(dbgenerated())
 
   comments Comment[]
 
@@ -2082,6 +2091,7 @@ model YoungEvent {
   @@index([category])
   @@index([organizerId, startAt])
   @@index([sourceMissing, startAt])
+  @@index([seriesParentYoungId, startAt, youngId])
 }
 
 model YoungOrganizer {
@@ -2104,6 +2114,27 @@ model YoungEventOrganizationSource {
 
   @@id([eventId, role, sourceId])
   @@index([role, sourceId, eventId])
+}
+
+/// An organization identified by Young's opaque ID. A name needs separate source evidence.
+model YoungOrganization {
+  sourceId         String    @id
+  name             String?
+  nameObservedAt   DateTime? @db.Timestamp(3)
+  nameSourceSha256 String?
+  nameSourceYoungId String?
+  members          YoungEventOrganizationMember[]
+}
+
+model YoungEventOrganizationMember {
+  eventId              Int
+  role                 String
+  organizationSourceId String
+  event                YoungEvent        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organization         YoungOrganization @relation(fields: [organizationSourceId], references: [sourceId], onDelete: Restrict)
+
+  @@id([eventId, role, organizationSourceId], map: "YoungEventOrganizationMember_pkey")
+  @@index([organizationSourceId, role, eventId], map: "YoungEventOrganizationMember_org_role_event_idx")
 }
 
 // Internal durable monitoring aggregates; never contain identity labels.

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createDescriptionCardActions } from "@/features/descriptions/lib/description-card-controller";
-import { createDeferred } from "../../../shared/deferred";
 
 const { fetchPayload, savePayload } = vi.hoisted(() => ({
   fetchPayload: vi.fn(),
@@ -35,7 +34,6 @@ function setup() {
     setDescription: vi.fn(),
     setDraft: vi.fn(),
     setEditing: vi.fn(),
-    setHistory: vi.fn(),
     setMessage: vi.fn(),
     setSaving: vi.fn(),
     setViewer: vi.fn(),
@@ -57,7 +55,7 @@ describe("description editor identity changes", () => {
   });
 
   it("description.editor-stale-save", async () => {
-    const pending = createDeferred<{ ok: boolean }>();
+    const pending = Promise.withResolvers<{ ok: boolean }>();
     savePayload.mockReturnValue(pending.promise);
     const { session, input, actions } = setup();
     const saving = actions.saveDescription();
@@ -71,7 +69,7 @@ describe("description editor identity changes", () => {
   });
 
   it("description.editor-stale-permissions", async () => {
-    const pending = createDeferred<unknown>();
+    const pending = Promise.withResolvers<unknown>();
     fetchPayload.mockReturnValue(pending.promise);
     const { session, input, actions } = setup();
     const loading = actions.reloadDescription();

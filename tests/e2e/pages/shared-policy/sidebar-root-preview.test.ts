@@ -1,5 +1,4 @@
 import { expect, type Request } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { requiredValue } from "../../../shared/required-value";
 import { gotoAndWaitForReady, waitForUiSettled } from "../../utils/page-ready";
@@ -617,12 +616,12 @@ test("sidebar.root-preview retires a held administrator bootstrap on Demo naviga
         actor.cookie,
         { name: "NEXT_LOCALE", value: "en-us", url: isolatedWorker.origin },
       ]);
-    const captured = createDeferred();
+    const captured = Promise.withResolvers<void>();
     void captured.promise.catch(() => {});
-    const release = createDeferred();
-    const terminal = createDeferred();
+    const release = Promise.withResolvers<void>();
+    const terminal = Promise.withResolvers<void>();
     void terminal.promise.catch(() => {});
-    const handlerCompleted = createDeferred();
+    const handlerCompleted = Promise.withResolvers<void>();
     void handlerCompleted.promise.catch(() => {});
     let held: Request | undefined;
     let first = true;

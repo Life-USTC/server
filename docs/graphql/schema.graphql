@@ -118,7 +118,7 @@ type Catalog {
   youngEvent(youngId: String!): YoungEvent
   youngEvents(filter: YoungEventFilter, page: PageInput): YoungEventPage!
   youngOrganizer(organizerId: String!): YoungOrganizer
-  youngOrganizers(page: PageInput, search: String): YoungOrganizerPage!
+  youngOrganizers(page: PageInput, scope: YoungOrganizerScope, search: String): YoungOrganizerPage!
 }
 
 type CatalogClassName {
@@ -962,6 +962,8 @@ type YoungEvent {
   onlineMeetingInfo: String
   organizer: String
   organizerId: String
+  organizers: [YoungOrganizationReference!]
+  organizingUnit: YoungOrganizationReference
   partakeNum: Int
   participationNotes: String
   places: [YoungEventPlace!]
@@ -973,12 +975,15 @@ type YoungEvent {
   rawJson: String
   requiresSignup: Boolean
   requiresSignupInfo: Boolean
+  seriesParent: YoungSeriesEntry
+  seriesSessions: [YoungSeriesEntry!]
   serviceHour: Float
   signupDepartmentIds: [String!]!
   signupScopeCode: String
   signupStatusCode: String
   sourceMissing: Boolean!
   sponsor: String
+  sponsors: [YoungOrganizationReference!]
   startAt: DateTime
   status: String
   sumHours: Float
@@ -998,6 +1003,7 @@ input YoungEventFilter {
   dateTo: String
   dateUnknown: Boolean
   module: String
+  organizationId: String
   organizerId: String
   search: String
   timeBasis: YoungEventTimeBasis
@@ -1067,12 +1073,18 @@ type YoungNotificationPage {
   pageInfo: PageInfo!
 }
 
+type YoungOrganizationReference {
+  name: String
+  sourceId: String!
+}
+
 type YoungOrganizer {
   activeCount: Int!
   historyCount: Int!
   id: String!
   name: String!
   normalizedName: String!
+  sourceId: String
   totalCount: Int!
   upcomingCount: Int!
 }
@@ -1085,6 +1097,10 @@ type YoungOrganizerPage {
 type YoungOrganizerReference {
   id: ID!
   name: String!
+}
+
+enum YoungOrganizerScope {
+  school
 }
 
 type YoungOrganizerSubscription {
@@ -1101,6 +1117,14 @@ type YoungOrganizerSubscriptionPage {
 type YoungOrganizerSubscriptionState {
   organizerId: ID!
   subscribed: Boolean!
+}
+
+type YoungSeriesEntry {
+  endAt: DateTime
+  location: String
+  name: String!
+  startAt: DateTime
+  youngId: String!
 }
 
 type YoungSourceFreshness {

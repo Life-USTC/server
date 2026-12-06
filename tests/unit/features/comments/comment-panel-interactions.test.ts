@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createCommentPanelInteractions } from "@/features/comments/lib/comment-panel-interactions";
 import type { CommentNode } from "@/features/comments/server/comment-types";
 import type { ViewerContext } from "@/lib/auth/viewer-context";
-import { createDeferred } from "../../../shared/deferred";
 
 function comment(overrides: Partial<CommentNode> = {}): CommentNode {
   return {
@@ -101,7 +100,7 @@ describe("评论面板交互", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
     const events: string[] = [];
-    const reload = createDeferred();
+    const reload = Promise.withResolvers<void>();
 
     const interactions = createCommentPanelInteractions({
       applyReactionUpdate: vi.fn(),

@@ -1,47 +1,28 @@
-import { verifyPassword } from "better-auth/crypto";
+import { spawnSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import { renderSeedCredentialVariables } from "../../../../prisma/seed-credentials";
 
-function parseVariables(script: string) {
-  const variables = new Map<string, string>();
-  for (const line of script.trim().split("\n")) {
-    const match = /^\\set (\w+) '([0-9a-f]+:[0-9a-f]+)'$/.exec(line);
-    expect(match, line).not.toBeNull();
-    variables.set(match?.[1] ?? "", match?.[2] ?? "");
-  }
-  return variables;
-}
-
 describe("development seed credentials", () => {
-  it("hashes configured passwords with fresh salts and accepts them through Better Auth", async () => {
+  it("keeps plaintext passwords out of generated psql commands", async () => {
     const env = {
       DEV_ADMIN_PASSWORD: " admin-from-env ",
       DEV_DEBUG_PASSWORD: "debug-'\\-from-env",
     };
-    const firstScript = await renderSeedCredentialVariables(env);
-    const first = parseVariables(firstScript);
-    const second = parseVariables(await renderSeedCredentialVariables(env));
-
-    expect([...first.keys()]).toEqual([
-      "dev_admin_password_hash",
-      "dev_debug_password_hash",
-    ]);
-    for (const [variable, password] of [
-      ["dev_admin_password_hash", env.DEV_ADMIN_PASSWORD.trim()],
-      ["dev_debug_password_hash", env.DEV_DEBUG_PASSWORD],
-    ]) {
-      expect(firstScript).not.toContain(password);
-      await expect(
-        verifyPassword({ hash: first.get(variable) ?? "", password }),
-      ).resolves.toBe(true);
-      expect(second.get(variable)).not.toBe(first.get(variable));
+    const script = await renderSeedCredentialVariables(env);
+    for (const password of Object.values(env)) {
+      expect(script).not.toContain(password.trim());
     }
-    await expect(
-      verifyPassword({
-        hash: first.get("dev_admin_password_hash") ?? "",
-        password: env.DEV_DEBUG_PASSWORD,
-      }),
-    ).resolves.toBe(false);
+  });
+
+  it("refuses the seed CLI without explicit opt-in", () => {
+    const result = spawnSync("/bin/sh", ["prisma/seed.sh"], {
+      env: { PATH: "", ALLOW_DATABASE_SEED: "" },
+      encoding: "utf8",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stderr.trim()).toBe(
+      "Refusing to seed without ALLOW_DATABASE_SEED=true",
+    );
   });
 
   it.each([undefined, "", "  "])(

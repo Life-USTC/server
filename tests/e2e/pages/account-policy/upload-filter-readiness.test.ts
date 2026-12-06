@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { gotoAndWaitForReady, waitForUiSettled } from "../../utils/page-ready";
 import { test } from "../../utils/personal-preferences-fixture";
 import { absoluteTestUrl } from "../../utils/request-url";
@@ -23,7 +22,7 @@ test("upload filters initialize SSR drafts and wait for hydration", {
         url: absoluteTestUrl("/", baseURL),
       },
     ]);
-    const release = createDeferred<void>();
+    const release = Promise.withResolvers<void>();
     preferenceFlow.onClosing(() => release.resolve());
     await preferenceFlow.route(
       page,

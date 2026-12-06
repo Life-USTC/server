@@ -45,7 +45,12 @@ function mockNetwork(outboundJson, rejectOrigins) {
       .persist();
   }
 }
-async function start(options, outboundJson, rejectOrigins = []) {
+async function start(
+  options,
+  outboundJson,
+  rejectOrigins = [],
+  expectedOrigin,
+) {
   server = await unstable_startWorker({
     ...options,
     dev: {
@@ -59,6 +64,17 @@ async function start(options, outboundJson, rejectOrigins = []) {
   await initialReload;
   const url = await server.url;
   const origin = `http://localhost:${url.port}`;
+  if (expectedOrigin) {
+    if (
+      origin !== expectedOrigin ||
+      options.bindings.APP_PUBLIC_ORIGIN?.value !== origin
+    )
+      throw new Error(
+        "Private Worker origin differs from its reserved listener",
+      );
+    mockNetwork(outboundJson, rejectOrigins);
+    return Number(url.port);
+  }
   const reloaded = once(server.raw, "reloadComplete");
   const updated = await server.patchConfig({
     bindings: {
@@ -86,6 +102,7 @@ process.on("message", (message) => {
       message.options,
       message.outboundJson,
       message.rejectOrigins,
+      message.expectedOrigin,
     );
     void starting.then(
       (port) => process.connected && process.send?.({ type: "ready", port }),

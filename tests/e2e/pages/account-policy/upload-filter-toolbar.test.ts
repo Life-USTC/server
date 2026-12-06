@@ -1,6 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { expectFilterToolbarGeometry } from "../../utils/filter-toolbar-geometry";
 import { gotoAndWaitForReady } from "../../utils/page-ready";
 import { test } from "../../utils/personal-preferences-fixture";
@@ -92,7 +91,7 @@ for (const width of [390, 1280])
       await gotoAndWaitForReady(page, "/workspace/uploads");
       const input = page.locator("#uploads-filename");
       await input.fill("alpha");
-      const release = createDeferred<void>();
+      const release = Promise.withResolvers<void>();
       let captured = 0;
       preferenceFlow.onClosing(() => release.resolve());
       await preferenceFlow.route(

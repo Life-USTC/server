@@ -3,7 +3,6 @@ import { GraphQLError } from "graphql";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 import { GRAPHQL_LIMITS } from "@/lib/graphql/constants";
-import { createDeferred } from "../../../shared/deferred";
 
 const courseService = vi.hoisted(() => ({
   listCourseSummaries: vi.fn(),
@@ -999,9 +998,9 @@ describe("GraphQL HTTP boundary", () => {
     try {
       for (const transport of ["http", "mcp"] as const) {
         for (const stop of ["timeout", "cancel"] as const) {
-          const release = createDeferred<void>();
-          const started = createDeferred<void>();
-          const completed = createDeferred<void>();
+          const release = Promise.withResolvers<void>();
+          const started = Promise.withResolvers<void>();
+          const completed = Promise.withResolvers<void>();
           let committed = false;
           todoService.createTodo.mockImplementation(async () => {
             started.resolve();
@@ -1079,7 +1078,7 @@ describe("GraphQL HTTP boundary", () => {
   it("graphql.request-timeout", async () => {
     expect(GRAPHQL_LIMITS.timeoutMs).toBe(5000);
     vi.useFakeTimers();
-    const pending = createDeferred<{
+    const pending = Promise.withResolvers<{
       data: unknown[];
       pagination: {
         page: number;
@@ -1088,7 +1087,7 @@ describe("GraphQL HTTP boundary", () => {
         totalPages: number;
       };
     }>();
-    const started = createDeferred<void>();
+    const started = Promise.withResolvers<void>();
     courseService.listCourseSummaries.mockImplementation(() => {
       started.resolve(undefined);
       return pending.promise;

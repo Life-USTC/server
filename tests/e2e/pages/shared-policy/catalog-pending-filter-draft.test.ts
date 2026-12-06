@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import {
   applyCatalogFilters,
   openCatalogColumnFilter,
@@ -118,7 +117,7 @@ for (const domain of ["Section", "Course", "Teacher"] as const) {
             .first()
             .fill(domain === "Section" ? "4" : "DRAFT-");
 
-          const release = createDeferred<void>();
+          const release = Promise.withResolvers<void>();
           let captured = 0;
           preferenceFlow.onClosing(() => release.resolve());
           await preferenceFlow.route(
@@ -270,8 +269,14 @@ test("catalog draft follows the latest native Apply when responses finish out of
       '#main-content a[href^="/catalog/courses/"]:visible',
     );
     await expect(rows).toHaveCount(2);
-    const releases = [createDeferred<void>(), createDeferred<void>()];
-    const fulfilled = [createDeferred<void>(), createDeferred<void>()];
+    const releases = [
+      Promise.withResolvers<void>(),
+      Promise.withResolvers<void>(),
+    ];
+    const fulfilled = [
+      Promise.withResolvers<void>(),
+      Promise.withResolvers<void>(),
+    ];
     let captured = 0;
     preferenceFlow.onClosing(() => {
       for (const gate of releases) gate.resolve();

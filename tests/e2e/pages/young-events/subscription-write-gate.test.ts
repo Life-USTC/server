@@ -1,5 +1,4 @@
 import { expect, type Route } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { createCalendarContractFixture } from "../../utils/calendar-contract";
 import { DEV_SEED } from "../../utils/dev-seed";
@@ -116,8 +115,10 @@ test("young-event.subscription-write-gate", { tag: "@Young/Web" }, async ({
         name: kind === "event" ? "Unsubscribe from activity" : "Unfollow",
         exact: true,
       });
-      const { promise: entered, resolve: enterRead } = createDeferred();
-      const { promise: held, resolve: releaseRead } = createDeferred();
+      const { promise: entered, resolve: enterRead } =
+        Promise.withResolvers<void>();
+      const { promise: held, resolve: releaseRead } =
+        Promise.withResolvers<void>();
       let writes = 0;
       let rejectWrite = true;
       let failRead = true;

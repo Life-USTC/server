@@ -7,7 +7,6 @@ import {
   OAUTH_PROFILE_SCOPE,
   OAUTH_REFRESH_TOKEN_GRANT_TYPE,
 } from "@/lib/oauth/constants";
-import { createDeferred } from "../../../shared/deferred";
 
 const {
   betterAuthHandlerMock,
@@ -323,7 +322,7 @@ describe("OAuth 令牌路由", () => {
   });
 
   it("并行执行互相独立的 refresh grant 与 resource 预检", async () => {
-    const grantValidation = createDeferred<{
+    const grantValidation = Promise.withResolvers<{
       clientId: string;
       grantId: string;
       scopes: string[];

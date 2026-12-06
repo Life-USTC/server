@@ -26,12 +26,20 @@ const rows = [
   },
   {
     youngId: "lecture",
+    location: null,
+    department: "School organizing club",
+    departmentId: "source-organizing-club",
+    organizer: "Combined university,club",
+    upstreamOrganizerIds: ["source-university", "source-organizing-club"],
     startAt: date("2035-09-15T10:00:00+08:00"),
     endAt: date("2035-09-15T12:00:00+08:00"),
   },
   // Same UTC date, different Shanghai dates: must be a range.
   {
     youngId: "cross-shanghai-midnight",
+    departmentId: "unnamed-organizing-club",
+    organizer: "Combined university,club",
+    upstreamOrganizerIds: ["source-university", "unnamed-organizing-club"],
     startAt: date("2035-09-15T15:30:00Z"),
     endAt: date("2035-09-15T16:30:00Z"),
   },
@@ -122,13 +130,18 @@ describe("homepage activity date groups with real PostgreSQL timestamps", () => 
       startAt: "2035-09-16T00:30:00+08:00",
       endAt: "2035-09-16T09:00:00+08:00",
       location: "Library",
-      organizer: "Campus club",
+      organizingUnit: "Campus club",
+    });
+    expect(data.find((row) => row.youngId === "lecture")).toMatchObject({
+      location: null,
+      organizingUnit: "School organizing club",
     });
     expect(
       data.find((row) => row.youngId === "cross-shanghai-midnight"),
     ).toMatchObject({
       startAt: "2035-09-15T23:30:00+08:00",
       endAt: "2035-09-16T00:30:00+08:00",
+      organizingUnit: null,
     });
     expect(data.find((row) => row.youngId === "start-only")?.endAt).toBeNull();
     const bounded = await nodeRuntime.run(() =>

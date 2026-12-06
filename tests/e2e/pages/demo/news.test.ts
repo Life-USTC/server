@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import { expect, type Request, type Route } from "@playwright/test";
 import { unflatten } from "devalue";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -317,8 +316,8 @@ test("demo news: same-page mode change retires a real held next page", {
               url: isolatedWorker.origin,
             },
           ]);
-          const captured = createDeferred(),
-            release = createDeferred();
+          const captured = Promise.withResolvers<void>(),
+            release = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           const operations: Promise<void>[] = [],
             errors: unknown[] = [];
@@ -535,8 +534,8 @@ for (const transition of [
                 url: isolatedWorker.origin,
               },
             ]);
-            const captured = createDeferred(),
-              release = createDeferred();
+            const captured = Promise.withResolvers<void>(),
+              release = Promise.withResolvers<void>();
             void captured.promise.catch(() => undefined);
             const operations: Promise<void>[] = [],
               errors: unknown[] = [];
