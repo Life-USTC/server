@@ -220,7 +220,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
   {#if sectionGroups.length === 0}<CollectionEmpty variant="compact" description={subscriptionsCopy.noSubscriptions} />{/if}
   <div
     class="subscription-semester-groups grid min-w-0 gap-6"
-    data-testid="subscription-semester-groups"
+
   >
     {#each sectionGroups as group}
       <section class="grid min-w-0 gap-3">
@@ -246,7 +246,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
           {#snippet desktop()}
           <Table
             class="w-full table-fixed"
-            data-testid="subscription-semester-table"
+
           >
             <colgroup>
               <col />
@@ -274,7 +274,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
                         <a
                           class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-sm font-medium"
                           href={`/catalog/sections/${section.jwId}`}
-                          data-testid="subscription-course-link"
+
                         >
                           <ClassIcon aria-hidden="true" class="size-4 shrink-0" /><TruncatedText text={courseName(section)} />
                         </a>

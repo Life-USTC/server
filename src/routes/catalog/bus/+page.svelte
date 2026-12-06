@@ -104,7 +104,7 @@ onMount(() => {
 
 <CollectionPage description={data.copy.workspace.nav.bus.description} panel={false} title={data.copy.workspace.nav.bus.title}>
 
-  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p data-testid="demo-campus-fictional">{data.sampleNotice}</p></DemoNotice>{/if}
+  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p >{data.sampleNotice}</p></DemoNotice>{/if}
   {#if preferencesFailed && !demoRestricted}
     <Alert.Root variant="destructive">
       <Alert.Description>{data.copy.bus.preferencesLoadFailed}</Alert.Description>

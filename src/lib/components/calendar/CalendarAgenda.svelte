@@ -12,7 +12,7 @@ export let todayLabel: string;
 <div
   aria-label={label}
   class="grid gap-5"
-  data-testid="calendar-agenda"
+
   role="region"
 >
   {#each days as day}
@@ -43,7 +43,7 @@ export let todayLabel: string;
                     <Badge
                       variant="destructive"
                       class="absolute -top-2 right-2 rounded-md bg-destructive px-1 text-destructive-foreground"
-                      data-testid="calendar-subscription-badge"
+
                     >{event.badge}</Badge>
                   {/if}
                   <Item.Content>

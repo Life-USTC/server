@@ -199,7 +199,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
         copy={homeworksCopy}
         submitAction={createHomeworkAction}
         saving={isCreatingHomework}
-        testId="workspace-homework-create"
+
         onClose={() => {
           showCreateHomework = false;
           createHomeworkError = "";

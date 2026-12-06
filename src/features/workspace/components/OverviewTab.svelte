@@ -303,7 +303,7 @@ function overviewStack(
         <OverviewTimelineSection
           class={listPlacement.class}
           wide={listPlacement.wide}
-          testId="workspace-overview-urgency"
+
           title={workspaceCopy.stack.urgency}
           items={stack.urgency.map(deadlineBadge)}
           destinations={[
@@ -318,7 +318,7 @@ function overviewStack(
         <OverviewTimelineSection
           class={listPlacement.class}
           wide={listPlacement.wide}
-          testId="workspace-overview-upcoming"
+
           title={workspaceCopy.stack.upcoming}
           items={stack.upcoming}
           destinations={[

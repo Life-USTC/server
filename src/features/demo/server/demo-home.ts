@@ -158,15 +158,9 @@ export function getDemoHomeOverview(
   query = new URLSearchParams(),
 ) {
   const calendar = getDemoCalendar(identity, locale);
-  const snapshotAt = query.get("snapshotAt");
   const overviewWeek = query.get("overviewWeek");
   const firstVisibleDate = calendar.semesterWeeks[0]?.[0];
   const lastVisibleDate = calendar.semesterWeeks.at(-1)?.at(-1);
-  if (
-    snapshotAt !== null &&
-    new Date(snapshotAt).getTime() !== new Date(DEMO_REFERENCE_NOW).getTime()
-  )
-    return null;
   if (
     overviewWeek !== null &&
     (!/^\d{4}-\d{2}-\d{2}$/.test(overviewWeek) ||

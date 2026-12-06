@@ -10,7 +10,7 @@ let {
   rows,
   filters,
   prefix,
-  testId,
+
   card,
   title,
   description,
@@ -19,7 +19,6 @@ let {
   rows: Row[];
   filters: Record<string, CatalogColumnFilterProps>;
   prefix: string;
-  testId?: string;
   card: Snippet<[Row]>;
   title: string;
   description: string;
@@ -42,7 +41,7 @@ let {
         </div>
       </div>
       {#if rows.length}
-        <Item.Group rows role="list" data-testid={testId}>
+        <Item.Group rows role="list" >
           {#each rows as row}
             <div role="listitem" class="relative">
               {@render card(row)}

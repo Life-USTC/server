@@ -51,7 +51,7 @@ function teacherSectionsHref(teacher: TeacherListRow) {
             aria-hidden="true"
           >{sectionCount}</span>
         {:else}
-          <span class="tabular-nums text-muted-foreground text-sm" data-testid="teacher-section-count">0</span>
+          <span class="tabular-nums text-muted-foreground text-sm" >0</span>
         {/if}
       </Item.Actions>
 
@@ -74,7 +74,7 @@ function teacherSectionsHref(teacher: TeacherListRow) {
       <a
         href={teacherSectionsHref(teacher)}
         class="absolute right-3 top-0 flex min-h-11 min-w-11 items-center justify-end text-sm tabular-nums text-muted-foreground underline-offset-2"
-        data-testid="teacher-section-count"
+
       >{sectionCount}</a>
     {/if}
   {/snippet}
@@ -139,12 +139,12 @@ function teacherSectionsHref(teacher: TeacherListRow) {
                 href={teacherSectionsHref(teacher)}
                 numeric
               >
-                <span data-testid="teacher-section-count">{sectionCount}</span>
+                <span >{sectionCount}</span>
               </CatalogTableLink>
             {:else}
               <span
                 class="flex h-full min-h-12 min-w-0 w-full items-center pr-3 pl-8 tabular-nums"
-                data-testid="teacher-section-count"
+
               >0</span>
             {/if}
           </td>

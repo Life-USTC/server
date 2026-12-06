@@ -27,12 +27,12 @@ export let course: CourseDetailCourse;
 {/snippet}
 
 <div data-detail-identity>
-  <dl class={detailDefinitionListClass} data-testid="course-detail-facts">
+  <dl class={detailDefinitionListClass} >
     {@render fact(copy.course.level, course.educationLevel)}
     {@render fact(copy.course.category, course.category)}
   </dl>
 </div>
-<dl class={detailDefinitionListClass} data-testid="course-detail-aside-facts">
+<dl class={detailDefinitionListClass} >
   {@render fact(copy.courseDetail.classType, course.classType, true)}
   {@render fact(copy.courseDetail.courseType, course.type, true)}
 </dl>

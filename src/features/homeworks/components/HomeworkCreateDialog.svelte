@@ -15,7 +15,6 @@ let {
   submitAction,
   onsubmit,
   saving = false,
-  testId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -24,7 +23,6 @@ let {
   submitAction?: SubmitFunction;
   onsubmit?: (event: SubmitEvent) => void;
   saving?: boolean;
-  testId?: string;
 } = $props();
 
 function enhanceSubmission(form: HTMLFormElement) {
@@ -61,7 +59,7 @@ function enhanceSubmission(form: HTMLFormElement) {
         <Dialog.Actions class="mx-0 mb-0 shrink-0 border-t-0 sm:px-6" cancelLabel={copy.cancel} onCancel={onClose} cancelDisabled={saving}>
           <Button
             loading={saving}
-            data-testid={testId}
+
             disabled={saving}
             type="submit"
           >

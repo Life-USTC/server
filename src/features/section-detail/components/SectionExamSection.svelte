@@ -37,7 +37,7 @@ export let sectionCopy: SectionExamCopy;
     <Table
       class="min-w-[52rem] md:min-w-0"
       containerLabel={heading}
-      data-testid="section-exams-list"
+
     >
       <caption class="sr-only">{heading}</caption>
       <thead>

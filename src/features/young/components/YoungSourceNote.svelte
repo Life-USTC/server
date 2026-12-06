@@ -16,7 +16,7 @@ let { labels, source }: Props = $props();
 const syncedAt = $derived(youngDateTime(source.lastSyncedAt));
 </script>
 
-<p class="w-full text-right text-xs text-muted-foreground" data-testid="young-source-freshness">
+<p class="w-full text-right text-xs text-muted-foreground" >
   {#if source.status === "fresh"}
     {labels.sourceFresh}
   {:else if source.status === "stale"}

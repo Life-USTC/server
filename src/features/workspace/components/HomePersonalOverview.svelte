@@ -26,14 +26,12 @@ let {
   copy,
   children,
   locale,
-  snapshotAt = null,
   overviewWeek = null,
   demo = null,
 }: {
   children: Snippet<[Snippet<["schedule" | "shortcuts"]>]>;
   copy: { failed: string; retry: string; title: string };
   locale: AppLocale;
-  snapshotAt?: string | null;
   overviewWeek?: string | null;
   demo?: DemoView | null;
 } = $props();
@@ -72,14 +70,12 @@ const { calendarTimelineItemsForDay } = createWorkspaceCalendarDisplayActions({
 async function load(
   ownerId: string,
   ownerEpoch: string,
-  atTime: string | null,
   previewWeek: string | null,
   requestLocale: AppLocale,
   controller: AbortController,
 ) {
   try {
     const query = new URLSearchParams();
-    if (atTime) query.set("snapshotAt", atTime);
     if (previewWeek) query.set("overviewWeek", previewWeek);
     const search = query.toString();
     const response = await fetch(
@@ -113,7 +109,6 @@ async function load(
 }
 
 $effect(() => {
-  const atTime = snapshotAt;
   const previewWeek = overviewWeek;
   const requestLocale = locale;
   void retry;
@@ -124,14 +119,7 @@ $effect(() => {
   updatingCatalogLinkSlug = null;
   if (!browser || !ownerId) return;
   const controller = new AbortController();
-  void load(
-    ownerId,
-    ownerEpoch,
-    atTime,
-    previewWeek,
-    requestLocale,
-    controller,
-  );
+  void load(ownerId, ownerEpoch, previewWeek, requestLocale, controller);
   return () => controller.abort();
 });
 
@@ -173,7 +161,7 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
     aria-label={copy.title}
     aria-busy={(!overview || overviewEpoch !== owner.epoch) && !failed}
     class="grid min-w-0 content-start gap-4"
-    data-testid={panel === "schedule" ? "home-personal-overview" : "home-shortcuts"}
+
   >
     {#if failed}
       <Alert.Root>
@@ -206,7 +194,7 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
       />
       {/if}
     {:else}
-      <div aria-hidden="true" class="grid gap-4" data-testid="home-personal-loading">
+      <div aria-hidden="true" class="grid gap-4" >
         <Skeleton class="h-6 w-24" />
         <Skeleton class="h-20 w-full" />
         <div class="grid gap-4 lg:grid-cols-2">

@@ -300,7 +300,7 @@ function handleWheel(event: WheelEvent) {
       </div>
 {/snippet}
 
-<span class={cn("inline-flex max-w-full", tableCell && "align-middle", className)} data-testid="room-map-preview">
+<span class={cn("inline-flex max-w-full", tableCell && "align-middle", className)} >
   {#if inline}
     <div class="w-full">{@render mapDetails()}</div>
   {:else}
@@ -324,7 +324,7 @@ function handleWheel(event: WheelEvent) {
       anchor={trigger}
       align="start"
       class="w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-      data-testid="room-map-preview-popover"
+
       sideOffset={8}
       bind:ref={previewContent}
       initialFocus="none"
@@ -343,7 +343,7 @@ function handleWheel(event: WheelEvent) {
   <Dialog.Root bind:open={dialogOpen} onOpenChange={(open) => (dialogOpen = open)}>
     <Dialog.Content
       class="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col gap-3 overflow-hidden sm:max-w-6xl"
-      data-testid="room-map-dialog"
+
       finalFocus={restoreTriggerFocus}
     >
       <Dialog.Header heading={dialogTitle} description={dialogDescription} />
@@ -356,7 +356,7 @@ function handleWheel(event: WheelEvent) {
       {:else if imageUrl}
         <div
           class="max-h-[calc(100dvh-14rem)] min-h-0 w-full flex-1 overflow-auto rounded-xl border border-border bg-muted/20"
-          data-testid="room-map-scroll"
+
           onwheel={handleWheel}
         >
           <div style={`width: ${zoom * 100}%`}>

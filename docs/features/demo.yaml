@@ -32,9 +32,6 @@ requirements:
     - Both fictional authors agree with the shared discussion graph and the fixed contribution window.
     - A colliding real username never supplies real profile data to Demo; foreign identifiers return 404.
     - Native heatmap navigation remains readable while writes and expired reads remain refused.
-    test:
-      file: tests/unit/features/demo/demo-public-profile.test.ts
-      name: projects both established authors and their complete discussion graph in en-us
 - id: demo.information-reading
   category: privacy
   rule: Existing legal, Markdown, mobile, bot, CLI and MCP information pages retain their actual
@@ -52,9 +49,6 @@ requirements:
     - Actual text, Markdown and local illustrations remain readable without business writes or foreign requests.
     - External actions are visibly unavailable, including before legal-page hydration.
     - Language, mode and exit transitions cannot restore retired documents or clipboard feedback.
-    test:
-      file: tests/integration/rest/demo/information.test.ts
-      name: demo information retains real reading content and seals effects en-us
 - id: demo.api-reference-reading
   category: privacy
   rule: Existing API reference navigation and raw OpenAPI reads use the actual local specification
@@ -73,9 +67,6 @@ requirements:
     - Readable reference content matches the actual specification without executing requests or foreign navigation.
     - Retired ordinary credentials, client modals and late imports cannot enter the Demo reference.
     - Unknown paths and unavailable specifications fail closed; direct mutations remain forbidden.
-    test:
-      file: tests/integration/rest/demo/api-docs.test.ts
-      name: demo API docs read the real local specification and seal effects en-us
 - id: demo.young-workspace-projection
   category: privacy
   rule: Existing personal activity subscriptions and notifications project fixed fictional facts from the
@@ -96,9 +87,6 @@ requirements:
     - Exact list, detail, calendar and navigation facts agree across SSR and API without database changes.
     - Reminder flags and all five notification kinds remain visibly fixed fictional read-only examples.
     - Late ordinary reads and retired samples cannot restore previous rows or counts; writes never run.
-    test:
-      file: tests/e2e/pages/demo/young-workspace.test.ts
-      name: demo young workspace reads fixed facts en-us 1280
 - id: demo.room-map-projection
   category: privacy
   rule: The existing classroom directory, lookup, preview and zoom controls project one closed
@@ -119,9 +107,6 @@ requirements:
     - Directory, page data, map JSON and associated images agree without durable or external effects.
     - Only valid closed codes and image names succeed; unknown codes return 404 without a real-service fallback.
     - All previews discard old identity and language responses while preserving ordinary lookup and zoom behavior.
-    test:
-      file: tests/e2e/pages/demo/rooms.test.ts
-      name: 'demo rooms: fixed directory, map statuses and zoom en-us 1280'
 - id: demo.search-projection
   category: privacy
   rule: The existing global search page, top-bar dialog and GET /api/search browse the same
@@ -140,9 +125,6 @@ requirements:
     - Groups, identifiers, localized labels and destinations agree with the existing fictional graph.
     - Ordinary positive controls return their own records; Demo never returns those private records.
     - Complete persisted state remains unchanged and Demo performs no binding or external effects.
-    test:
-      file: tests/integration/rest/demo/search.test.ts
-      name: demo search seals shared catalog and workspace facts and effects en-us
 - id: demo.website-projection
   category: privacy
   rule: The existing website directory retains its static names, URLs, slugs, groups and bilingual
@@ -162,9 +144,6 @@ requirements:
     - Empty results, pinyin search and same-field and cross-field filters remain available.
     - Disabled native controls and the authoritative request boundary prevent every durable or external effect.
     - A late ordinary preference response cannot replace the current fictional pin or visit counts.
-    test:
-      file: tests/integration/rest/demo/links.test.ts
-      name: demo websites seal shared facts, private preferences and effects en-us
 - id: demo.young-projection
   category: privacy
   rule: The existing Young event list, detail, calendar, organizer directory and organizer detail
@@ -194,9 +173,6 @@ requirements:
     - Named discussion pagination, focus and local poster bytes preserve the ordinary read contracts.
     - Unknown IDs or poster paths never fall back; writes and external actions remain disabled.
     - Late ordinary rows or retired locale samples cannot overwrite the current Demo owner.
-    test:
-      file: tests/integration/rest/demo/young.test.ts
-      name: demo Young graph, fixed dates and sealed effects en-us
 - id: demo.news-projection
   category: privacy
   rule: Existing news list, detail and source pages project 22 sealed bilingual fictional publications.
@@ -222,9 +198,6 @@ requirements:
     - Known revision objects, image URL IDs, bytes, content types, HEAD and conditional ETags agree.
     - Unknown IDs, hashes, kinds and invalid values never fall through to real data or providers.
     - External actions stay disabled and late ordinary rows cannot reappear in demo mode.
-    test:
-      file: tests/integration/rest/demo/news.test.ts
-      name: demo news seals pages, queries, revision bytes and effects en-us
 - id: demo.campus-projection
   category: privacy
   rule: The existing weather, bus planner and SVG route map share sealed fictional data and the
@@ -246,9 +219,6 @@ requirements:
     - Fictional labeling is visible; no real provider, bus, database or storage effects occur.
     - Demo browsing does not access ordinary recent-route preferences, and late ordinary reads cannot reappear.
     - Existing anonymous and signed-in behavior remains available outside demo mode.
-    test:
-      file: tests/integration/rest/demo/campus.test.ts
-      name: demo campus isolates fixed weather, bus graph and effects en-us
 - id: demo.home-projection
   category: privacy
   rule: The existing Home retains personal overview, campus snapshot, notice and activity summaries and
@@ -269,9 +239,6 @@ requirements:
     - SSR, data and API responses remain private and no-store with no real service or durable effects.
     - Every public module contains clearly fictional content and unfinished destinations explain their restriction.
     - Identity changes discard old reads, while ordinary session Home continues to read its actual owner.
-    test:
-      file: tests/integration/rest/demo/home.test.ts
-      name: demo Home isolates fixed overview, public samples and effects en-us
 - id: demo.community-projection
   category: privacy
   rule: Existing catalog and homework discussions share 25 fixed public active roots and 36 named,
@@ -294,9 +261,6 @@ requirements:
     - Focused reads and canonical links locate the existing fixed target and requested node, including nested replies.
     - Writes and real-user profile routes remain forbidden; failures never fall back to real services or produce durable effects.
     - Identity transitions discard old responses, and ordinary session and OAuth comment behavior remains unchanged.
-    test:
-      file: tests/integration/rest/demo/community.test.ts
-      name: demo community reads share fixed threads, pagination and no live effects en-us
 - id: demo.profile-projection
   category: privacy
   rule: The existing /account/settings/profile page, page-data and same-origin account profile GET/HEAD API
@@ -315,9 +279,6 @@ requirements:
     - Every editing control stays disabled; unknown profile routes and other settings fail closed.
     - Invalid HTML refresh clears the demo cookie and returns to sign-in; API/data remain unauthorized and mixed identities forbidden.
     - Responses and failures stay private and no-store, and identity changes cannot restore another viewer's profile.
-    test:
-      file: tests/integration/rest/demo/profile.test.ts
-      name: demo profile isolates fixed page and API facts, identities and effects en-us
 - id: demo.calendar-projection
   category: privacy
   rule: The existing personal calendar is a read-only projection of the fixed subscribed sections,
@@ -334,9 +295,6 @@ requirements:
     - Page, API and navigation derive from the same existing fixed facts; historical and unknown semester selection stay fixture-only.
     - Demo reads have no database, storage, queue or outbound effects and never reveal the ordinary owner's record.
     - Invalid or mixed identities and writes fail closed; the ordinary authenticated API still reads its actual owner.
-    test:
-      file: tests/integration/rest/demo/calendar.test.ts
-      name: demo calendar isolates real owners, paginates fixed facts and rejects writes and forged identities
 - id: demo.entry-gate
   category: authorization
   rule: Only a test deployment with DEMO_ENABLED set to 1 offers demo entry. Entry and exit require same-origin POST
@@ -351,9 +309,6 @@ requirements:
     - Only enabled same-origin anonymous entry establishes a demo cookie.
     - Rejected requests create no real users or sessions and issue no demo cookie.
     - Exit preserves real account state and redirects to sign-in.
-    test:
-      file: tests/integration/rest/demo/test.ts
-      name: demo entry is explicit, same-origin and separate from real sessions
 - id: demo.identity
   category: privacy
   rule: A demo identity is a separately signed, purpose-bound cookie with a fifteen-minute lifetime and
@@ -368,9 +323,6 @@ requirements:
     - Only a valid independent identity reads fixtures; real account identifiers are never accepted from demo inputs.
     - Invalid API requests are unauthorized and a failed HTML refresh can return safely to sign-in.
     - Normal authenticated requests retain their own principal and permissions.
-    test:
-      file: tests/unit/features/demo/demo-session.test.ts
-      name: fails closed for old fixture versions and account claims even with a valid signature
 - id: demo.no-live-writes
   category: authorization
   rule: Public demo flags, victim IDs and unsigned legacy inputs cannot impersonate a real user or change
@@ -381,9 +333,6 @@ requirements:
     then:
     - The signed request retains its session principal and the unsigned request has no principal.
     - The session owner is unchanged and no victim session is created.
-    test:
-      file: tests/integration/demo-identity-boundary.test.ts
-      name: demo.no-live-writes
 - id: demo.read-only-boundary
   category: authorization
   applies_to:
@@ -435,9 +384,6 @@ requirements:
     then:
     - Unsupported requests are forbidden before real authentication or business adapters run.
     - Independent database snapshots and native side-effect observations remain unchanged.
-    test:
-      file: tests/integration/rest/demo/test.ts
-      name: demo requests cannot reach durable data or external side effects
 - id: demo.todos-projection
   category: consistency
   rule: The existing Todos page, its same-origin GET API and shell navigation share version workspace-v1,
@@ -452,9 +398,6 @@ requirements:
     - Page, API, detail and navigation show matching fixed samples and two pending tasks.
     - Business mutation controls explain that the demo is read-only.
     - Entry and exit use the existing app shell rather than a separate workbench.
-    test:
-      file: tests/e2e/pages/demo/test.ts
-      name: 'demo.todos: read-only browsing zh-cn 1280'
 - id: demo.subscriptions-projection
   category: consistency
   rule: The existing subscriptions page, current-subscription GET API and shell navigation share fixture
@@ -470,9 +413,6 @@ requirements:
     - Page, API and navigation agree on the three fixed sections and two pending Todos.
     - Filters remain usable while mutations, exports and unimplemented destinations remain unavailable.
     - Calendar path and URL are null and there are no live database or external effects.
-    test:
-      file: tests/e2e/pages/demo/test.ts
-      name: 'demo.subscriptions: read-only browsing zh-cn 1280'
 - id: demo.catalog-projection
   category: consistency
   rule: Demo subscription links open the existing section, course and teacher detail pages using the same
@@ -488,9 +428,6 @@ requirements:
     - The linked pages, detail APIs, schedule, exam and section histories agree on the fixed sample identities.
     - Read-only controls and a visible explanation replace sign-in or mutation prompts.
     - No database access, external requests or writes occur, including for unknown and mixed identifiers.
-    test:
-      file: tests/e2e/pages/demo/test.ts
-      name: 'demo.catalog: linked read-only details zh-cn 1280'
 - id: demo.homework-projection
   category: consistency
   rule: The existing workspace homework list, detail dialog and section context share six fixed workspace-v1
@@ -506,9 +443,6 @@ requirements:
     - Workspace, section, detail API, comments and navigation project the same six sample assignments.
     - Fixed deadlines and completion/advisory states remain consistent after a timer tick and navigation.
     - Write controls stay disabled and no live database or external effects occur.
-    test:
-      file: tests/e2e/pages/demo/homeworks.test.ts
-      name: 'demo.homeworks: read-only browsing zh-cn 1280'
 - id: demo.course-list-projection
   category: consistency
   rule: The existing course listing and its page-data share the three fixed subscription courses with
@@ -525,9 +459,6 @@ requirements:
     - Page, page-data, REST and details agree on course identities, text matching, ordering and counts.
     - Pagination beyond the sample set is empty; unknown classifications cannot expose live records.
     - Read-only labeling remains visible and business writes, exports and unsupported destinations stay blocked.
-    test:
-      file: tests/e2e/pages/demo/courses.test.ts
-      name: 'demo.courses: read-only browsing zh-cn 1280'
 - id: demo.section-list-projection
   category: consistency
   rule: The existing section listing and page-data project the same three subscription sections, two
@@ -545,9 +476,6 @@ requirements:
     - Page, page-data, REST and linked details agree on fixed identities, localized relations, filtering, order and pagination.
     - Missing classifications and numeric metadata remain empty or null; unknown and mixed targets expose no real records.
     - Demo notice remains visible, writes and external exports stay refused, and ordinary filters retain their behavior.
-    test:
-      file: tests/e2e/pages/demo/sections.test.ts
-      name: 'demo.sections: read-only browsing zh-cn 1280'
 - id: demo.teacher-list-projection
   category: consistency
   rule: The existing teacher listing and page-data, read-only collection API and linked details share the two subscription teachers and their complete fixed section counts. Web keeps normalized name, code, email, classification and numeric-count filters; REST retains its existing validated search, scalar department and pagination schema. Ordering is Chinese name then upstream ID. Missing contact/classification metadata stays null with no live options. Unknown filters never reach real data. Demo reads remain private and perform no database, cache or external access; ordinary callers retain their existing services.
@@ -558,9 +486,6 @@ requirements:
     - Page, page-data, REST and details agree on identities, names and section counts.
     - Filters and pagination operate only on fixed samples; unavailable metadata cannot match live records.
     - Read-only notices remain visible, direct writes and unsupported exports stay refused, with no durable or external effects.
-    test:
-      file: tests/e2e/pages/demo/teachers.test.ts
-      name: 'demo.teachers: read-only browsing zh-cn 1280'
 - id: demo.cache-isolation
   category: privacy
   rule: Demo cookie presence, including invalid cookies, bypasses shared HTML admission before cache hits
@@ -575,9 +500,6 @@ requirements:
     then:
     - No real account detail or shell can overwrite the demo projection.
     - Invalid-cookie responses never enter shared caches or acquire public navigation attestations.
-    test:
-      file: tests/e2e/pages/demo/test.ts
-      name: 'demo.session: late real-account responses cannot restore the previous viewer'
 - id: demo.exams-projection
   category: consistency
   rule: The existing Exams page and its page-data use the same three fixed exams as demo section details, across two semesters at reference time 2026-09-24T09:00:00+08:00. Two upcoming exams and one completed exam retain existing desktop/mobile filters and section links. Shell navigation counts only the two upcoming exams. No calendar credentials, exports or real account reads are introduced.
@@ -588,9 +510,6 @@ requirements:
     - Page, section API and shell counts share the same fixed dates, times and identities.
     - Upcoming, completed and all filters show the corresponding samples in existing layouts.
     - Read-only identity remains visible and writes, exports and invalid credentials retain the fail-closed boundary without database or external effects.
-    test:
-      file: tests/e2e/pages/demo/exams.test.ts
-      name: 'demo.exams: read-only browsing zh-cn 1280'
 capabilities:
   demo-room-maps:
     title: Read-only Demo Room Maps

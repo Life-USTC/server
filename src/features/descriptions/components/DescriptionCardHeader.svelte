@@ -29,7 +29,7 @@ export let viewer: DescriptionViewer;
     {#if showAction}
       {#if viewer.isAuthenticated && !viewer.isSuspended && !editing}
         <Button
-          data-testid="description-edit"
+
           variant="outline"
           onclick={onStartEdit}
         >
@@ -37,7 +37,7 @@ export let viewer: DescriptionViewer;
         </Button>
       {:else if !viewer.isAuthenticated}
         <SignInButton
-          data-testid="description-edit-login"
+
           variant="secondary"
         >
           {copy.loginToEdit}

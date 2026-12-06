@@ -64,7 +64,7 @@ $: canMatch = importText.trim().length > 0 && !state.isMatching;
         <Alert.Description>
           {state.importMessage}
           {#if state.importIncludedSummary}
-            <span class="block text-muted-foreground" data-testid="welcome-import-included">
+            <span class="block text-muted-foreground" >
               {state.importIncludedSummary}
             </span>
           {/if}
@@ -96,7 +96,7 @@ $: canMatch = importText.trim().length > 0 && !state.isMatching;
     </Field.Group>
 
     {#if state.areResultsVisible}
-      <div class="grid gap-3" data-testid="welcome-import-results">
+      <div class="grid gap-3" >
         <div class="grid gap-0.5">
           <p class="font-medium text-sm">{welcomeCopy.confirmImportTitle}</p>
           <p class="text-muted-foreground text-xs leading-5">

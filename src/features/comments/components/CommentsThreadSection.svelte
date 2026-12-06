@@ -76,7 +76,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
   {#if targetLoadStates.some(hasTargetContinuation)}
     <div
       class="mb-4 flex min-w-0 flex-wrap gap-2"
-      data-testid="comment-target-load-controls"
+
     >
       {#each targetLoadStates as state}
         {#if !state.loaded && canLoadTarget(state)}

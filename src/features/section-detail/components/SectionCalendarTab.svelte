@@ -23,7 +23,7 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
 </script>
 
 {#if rows.length}
-  <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:whitespace-normal" containerLabel={sectionCopy.lecture} data-testid="section-calendar-table">
+  <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:whitespace-normal" containerLabel={sectionCopy.lecture} >
     <caption class="sr-only">{sectionCopy.lecture}</caption>
     <thead>
       <tr>

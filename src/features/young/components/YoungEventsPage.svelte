@@ -126,7 +126,7 @@ function listStatus(event: YoungEventSummary) {
 
 {#snippet metaBadges(event: YoungEventSummary)}
   {@const legacyOrganizer = youngLegacyOrganizerLabel(event)}
-  <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="young-list-metadata">
+  <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5" >
     {#each [event.category, event.module, event.activityLevel] as value}
       {#if value?.trim()}
         <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{value}</Badge>

@@ -514,9 +514,7 @@ let cloudflareWorkersModulePromise:
 /**
  * adapter-cloudflare 8 no longer provides `event.platform`: the Workers env is
  * exposed through the `cloudflare:workers` module instead (during `vite dev`
- * it is a virtual module backed by `getPlatformProxy`). The import rejects
- * outside a Workers runtime, such as Vitest, where tests keep injecting a
- * `platform` object on the event.
+ * it is a virtual module backed by `getPlatformProxy`).
  */
 function loadCloudflareWorkersModule() {
   cloudflareWorkersModulePromise ??= import("cloudflare:workers").then(
@@ -527,21 +525,12 @@ function loadCloudflareWorkersModule() {
 }
 
 export const handle: Handle = async (input) => {
-  const platform = input.event.platform as
-    | { env?: unknown; context?: unknown; ctx?: unknown }
-    | undefined;
-  // In the deployed Worker the entry (src/worker.js) has already established
-  // the shared runtime context with the per-request env and execution context
-  // (waitUntil, ctx.exports, tracing) it was invoked with, which test
-  // harnesses may have instrumented; inherit it instead of reading the
-  // `cloudflare:workers` module, which only exposes the raw bindings. The
-  // module is the env source for `vite dev`, where no Worker entry runs, and
-  // unit tests keep injecting `event.platform`.
+  // Worker entrypoints establish the request context; Vite supplies raw bindings.
   const workers = hasCloudflareRuntimeEnv()
     ? undefined
     : await loadCloudflareWorkersModule();
   return await runWithCloudflareRuntimeEnv(
-    platform?.env ?? workers?.env,
+    workers?.env,
     () =>
       isDemoRequest(input.event.request)
         ? handleWithRuntimeEnv(input)
@@ -555,7 +544,7 @@ export const handle: Handle = async (input) => {
                   ),
             getCloudflareRuntimeTaskScheduler(),
           ),
-    platform?.ctx ?? platform?.context,
+    undefined,
   );
 };
 

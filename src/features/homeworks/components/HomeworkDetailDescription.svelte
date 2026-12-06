@@ -9,7 +9,7 @@ export let copy: HomeworkDetailCopy;
 export let homework: HomeworkDetailModel;
 </script>
 
-<section class="grid min-w-0 gap-3" data-testid="homework-description">
+<section class="grid min-w-0 gap-3" >
   <h2 class="section-heading">{copy.descriptionLabel}</h2>
   <div class="text-sm leading-6">
   {#if homework.description?.trim()}

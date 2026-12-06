@@ -167,7 +167,7 @@ $: if (open) {
     </Dialog.Header>
 
     {#if $shellViewer.demo}
-      <p class="px-4 py-2 text-sm text-muted-foreground" data-testid="demo-search-notice">{$shellViewer.demo.displayName}</p>
+      <p class="px-4 py-2 text-sm text-muted-foreground" >{$shellViewer.demo.displayName}</p>
     {/if}
     <ScrollArea class="max-h-[min(60vh,28rem)]">
       <div class="min-h-32 p-2">

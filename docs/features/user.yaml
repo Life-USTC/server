@@ -33,9 +33,6 @@ requirements:
     - Active suspension blocks governance writes while expired or lifted suspension restores them. Demotion is effective on the next statement; the application cannot create or delete users or rewrite authentication fields.
     - Existing authentication profile fields, public projections and account-deletion cascades work, while importer and maintenance User access remain denied.
     - Applying the migration to existing roles enforces the same boundary without rerunning role bootstrap.
-    test:
-      file: tests/integration/user-rls.test.ts
-      name: User PostgreSQL write boundaries
 - id: user.application-write-context
   category: authorization
   rule: Application-role writes to calendar tokens, reusable avatar choices and administrative profile or role fields carry the authenticated actor on the same database transaction as the write. Administrative updates retain serializable retries and establish their actor on each attempt. Authentication profile fields retain the existing separate auth role and column grants.
@@ -49,9 +46,6 @@ requirements:
     - Both avatar paths persist their reusable choice, with other users unchanged.
     - Administrative writes identify the acting administrator rather than the target and preserve audit attribution.
     - A conflicting nested actor fails and later unscoped writes remain denied.
-    test:
-      file: tests/integration/user-write-context.test.ts
-      name: User application writes before row security
 - id: user.public-contribution-window
   category: consistency
   rule: The public contribution heatmap and its total cover exactly 365 Asia/Shanghai calendar days ending today. Padding to full Sunday-through-Saturday weeks has zero contributions outside that interval. Future dates never increase the annual total, which equals the sum of displayed cells.
@@ -61,9 +55,6 @@ requirements:
     then:
     - Only contributions in the inclusive 365-day window count.
     - Padding cells remain zero, every week has seven cells and the total equals their sum.
-    test:
-      file: tests/integration/user-profile-contributions.test.ts
-      name: user.public-contribution-window
 - id: user.shell-viewer
   category: behavior
   rule: "The root layout owns client viewer state. A public full-page load issues one shell bootstrap request; a client navigation resolves an identity that the previous page could not initialize, including return from sign-in. Public controls and subsequent navigation reuse an initialized viewer and navigation summary rather than issuing duplicate identity requests."
@@ -77,9 +68,6 @@ requirements:
     - A failed identity read is retried directly by the existing feature Retry control. Repeated failure remains recoverable; success initializes the matching private projection without reloading the document or invalidating unrelated public page data.
     - Workspace SSR and subsequent client navigation reuse the existing viewer without another shell-bootstrap request.
     - Navigating from sign-in with a newly established session initializes the viewer and navigation with one bootstrap request and replaces anonymous shell controls.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: user.shell-viewer
 - id: user.sign-in-providers
   category: behavior
   rule: Configured USTC, GitHub and Google providers support OAuth sign-in, creating a session linked to the authenticated upstream identity. New accounts retain an empty nickname and unset ID even when the provider supplies a name; no nickname is generated from upstream identity.
@@ -92,9 +80,6 @@ requirements:
     - The callback returns to the requested workspace and creates a usable session for the upstream profile.
     - The session and persisted new account retain an empty nickname, with no generated ID.
     - Exactly one account links the user to the expected provider subject, without a password credential.
-    test:
-      file: tests/integration/social-login-providers.test.ts
-      name: user.sign-in-providers
 - id: user.explicit-provider-linking
   category: authorization
   rule: OAuth provider identities are linked to an existing account only through an explicit authenticated account-link flow. A matching verified email alone cannot merge accounts; a provider identity already owned by another user cannot be reassigned by linking.
@@ -106,9 +91,6 @@ requirements:
     - Ordinary same-email sign-in creates no link or session.
     - Explicit owner linking succeeds.
     - The second user's attempt fails and the identity remains attached only to its original owner.
-    test:
-      file: tests/integration/social-login-provider-linking.test.ts
-      name: user.explicit-provider-linking
 - id: user.passkey-server-boundary
   category: authorization
   rule: The passkey plugin requires an explicit production origin. Canonical deployments and their configured subdomains use the canonical hostname as RP ID. An unrelated HTTPS public deployment uses its own hostname as RP ID and permits only its own origin; credentials cannot be reused across unrelated relying parties. Local loopback configuration uses localhost as the RP and allowed browser origin; it does not authorize ceremonies from an IP-literal browser origin.
@@ -120,9 +102,6 @@ requirements:
     - Production requires a configured origin and permits only compatible explicitly trusted origins.
     - Unrelated HTTPS previews use an isolated RP and their sole origin; insecure nonlocal and non-HTTP protocols are rejected before plugin registration.
     - Loopback configuration emits only localhost origins and requires a session for registration.
-    test:
-      file: tests/unit/lib/auth/better-auth-passkey-plugin.test.ts
-      name: user.passkey-server-boundary
 - id: user.passkey-user-flow
   category: presentation
   rule: "Supported browsers offer passkey sign-in. Linked-account settings let users register, list, rename and delete their own passkeys, with an explicit empty state after deleting the last passkey when another usable sign-in method remains."
@@ -132,9 +111,6 @@ requirements:
     then:
     - "The registered credential works for the same account and the renamed key persists."
     - "Deletion confirms the action and restores the empty list."
-    test:
-      file: tests/e2e/pages/settings/passkeys/test.ts
-      name: user.passkey-user-flow
 - id: user.debug-password-boundary
   category: authorization
   rule: Email/password authentication is enabled only for local development or the explicit non-production
@@ -148,9 +124,6 @@ requirements:
     - Password sign-in is enabled only for development or explicit non-production E2E.
     - Password signup stays disabled in every mode; enabling the debug flag in production throws.
     - Both debug providers reject missing or blank passwords and use explicitly configured environment passwords.
-    test:
-      file: tests/unit/lib/auth/better-auth-options.test.ts
-      name: user.debug-password-boundary
 - id: user.oauth-callback-integrity
   category: authorization
   rule: Same-origin social login callbacks validate both state and its browser cookie before exchanging a code. Successful callbacks create the linked account/session and return directly to the original application destination; callback state cannot be replayed.
@@ -161,9 +134,6 @@ requirements:
     - Invalid state or missing cookies never exchange an upstream token or create a user/session.
     - The valid callback persists the provider account and one usable session, then returns directly to the app callback.
     - Replaying the callback performs no token exchange and creates no extra session.
-    test:
-      file: tests/integration/social-login-contract.test.ts
-      name: user.oauth-callback-integrity
 - id: user.welcome-flow-required
   category: behavior
   rule: A signed-in user missing either nickname (name) or ID (username) must complete profile entry before proceeding to ordinary pages or later welcome steps. Anonymous users must sign in first.
@@ -174,9 +144,6 @@ requirements:
     then:
     - Anonymous access redirects to sign-in.
     - Every incomplete profile displays required profile inputs and cannot reach a later step.
-    test:
-      file: tests/e2e/pages/welcome/contracts.test.ts
-      name: user.welcome-flow-required
 - id: user.profile-field-write-boundary
   category: authorization
   rule: The authenticated profile update endpoint permits nickname (name) and valid ID (username) edits.
@@ -192,9 +159,6 @@ requirements:
     then:
     - Each invalid request returns 400 with its field error and preserves both users' complete persisted profiles.
     - A valid nickname and ID update returns 200 and persists the values without changing administrator status or picture history.
-    test:
-      file: tests/integration/better-auth-update-user-security.test.ts
-      name: rejects self-promotion while preserving legitimate profile updates
 - id: user.profile-update-session-owner
   category: authorization
   rule: Ordinary nickname and ID updates require a valid session but do not require recent authentication.
@@ -211,9 +175,6 @@ requirements:
     - Forbidden fields and invalid usernames are rejected without partial changes.
     - Valid edits succeed for the session owner, including when unused id and userId fields name the other user.
     - The other user's profile remains unchanged.
-    test:
-      file: tests/integration/better-auth-update-user-security.test.ts
-      name: valid older sessions retain the same profile field and ownership boundaries
 - id: user.profile-field-labels
   category: presentation
   rule: Welcome and profile settings label the user-controlled name field 昵称 in Chinese and Nickname in English, and the username field ID in both languages. Required-field indicators may follow these labels; neither field is presented as a legal name.
@@ -223,9 +184,6 @@ requirements:
     then:
     - The exact localized nickname and ID labels identify their corresponding editable fields, with the nickname autocomplete semantic.
     - Welcome keeps the unset fields empty; settings displays the chosen values.
-    test:
-      file: tests/e2e/pages/welcome/contracts.test.ts
-      name: user.profile-field-labels
 - id: user.welcome-staged-steps
   category: presentation
   rule: Welcome renders only the current profile, subscriptions or orientation step. Completing profile persists its fields and advances to skippable subscriptions; skipping advances to orientation. A completed profile revisiting the profile URL leaves welcome for its safe callback.
@@ -236,9 +194,6 @@ requirements:
     - Only the current step is rendered and the URL tracks each transition.
     - Profile fields persist; back navigation restores subscriptions.
     - Revisiting profile after completion returns to the callback.
-    test:
-      file: tests/e2e/pages/welcome/contracts.test.ts
-      name: user.welcome-staged-steps
 - id: user.welcome-shell-isolation
   category: presentation
   rule: Every welcome step hides the application sidebar, global search and mobile primary navigation.
@@ -247,9 +202,6 @@ requirements:
     when: The step has rendered.
     then:
     - Sidebar, global search trigger and mobile primary navigation are absent.
-    test:
-      file: tests/e2e/pages/welcome/contracts.test.ts
-      name: user.welcome-shell-isolation
 - id: user.welcome-subscription-guidance
   category: presentation
   rule: The optional subscription step explains that official enrollment cannot be read automatically, provides undergraduate and graduate academic-system links, and exposes a pasted-course-code import form with the current semester selected.
@@ -260,9 +212,6 @@ requirements:
     then:
     - Both academic-system links and the automatic-import limitation are visible.
     - The pasted-code import control and current-semester selection are visible.
-    test:
-      file: tests/e2e/pages/welcome/test.ts
-      name: user.welcome-subscription-guidance
 - id: user.welcome-avatar-upload
   category: validation
   rule: The avatar processing boundary accepts nonempty JPG, PNG, WebP or AVIF files of at most 5 MiB (5242880 bytes). Unsupported types, empty files and oversized files are rejected before image processing or storage.
@@ -272,9 +221,6 @@ requirements:
     then:
     - Accepted inputs reach image processing and storage.
     - Invalid inputs have a specific failure reason and never reach either dependency.
-    test:
-      file: tests/unit/features/profile/profile-avatar-service.test.ts
-      name: user.welcome-avatar-upload
 - id: user.avatar-transform-request
   category: behavior
   rule: Valid avatar uploads request Cloudflare Images auto-cropping to 256-by-256 WebP, then store the returned stream as image/webp under an owner-specific private R2 key.
@@ -285,9 +231,6 @@ requirements:
     then:
     - It requests width/height 256, cover fit and auto gravity, followed by WebP encoding.
     - It sends the returned stream and WebP MIME to the owner-specific object key.
-    test:
-      file: tests/unit/features/profile/profile-avatar-service.test.ts
-      name: user.avatar-transform-request
 - id: user.avatar-current-reference
   category: authorization
   rule: Public avatar delivery checks the owning profile's current image or available picture references on every request. Removed references, missing/deleted owners, malformed avatar IDs and missing objects return 404; responses must not allow stale cached delivery to bypass that check.
@@ -297,9 +240,6 @@ requirements:
     then:
     - Referenced images return their stored bytes with no-store caching.
     - All invalid requests return 404; requests failing profile/ID checks never read object storage.
-    test:
-      file: tests/integration/profile-avatar-contract.test.ts
-      name: user.avatar-current-reference
 - id: user.welcome-oauth-refresh
   category: consistency
   rule: A signed-in user may refresh an already linked provider's upstream profile options. Missing image values may be filled and new avatar choices added, while name and username remain user-controlled, even when empty, and a user-entered image remains unchanged. Refresh neither links a previously unlinked provider nor grants a third-party application access to Life@USTC APIs.
@@ -310,9 +250,6 @@ requirements:
     - User-entered fields are preserved and new avatar choices are recorded.
     - Missing image fields are filled from the provider without filling or changing name or username.
     - The account remains singly linked and no delegated API consent is created.
-    test:
-      file: tests/integration/social-login-welcome-refresh.test.ts
-      name: user.welcome-oauth-refresh
 - id: user.welcome-completion-resume
   category: consistency
   rule: The final welcome action returns to a safe app-relative callback including its query and fragment. Missing, external, encoded authority, backslash and recursive welcome callbacks fall back through home to the signed-in workspace overview.
@@ -322,9 +259,6 @@ requirements:
     then:
     - The safe destination retains its query and fragment.
     - Every unsafe or absent callback resolves to the workspace overview without leaving the application.
-    test:
-      file: tests/e2e/pages/welcome/contracts.test.ts
-      name: user.welcome-completion-resume
 - id: user.auth-callback-not-intercepted
   category: behavior
   rule: "Authorization continuation URLs carrying OAuth code/error and state bypass the incomplete-profile welcome redirect; a state-only ordinary URL does not."
@@ -333,9 +267,6 @@ requirements:
     when: "The actual welcome redirect policy checks each URL."
     then:
     - "Code/error continuation is allowed, while a state-only URL remains subject to profile completion."
-    test:
-      file: tests/unit/features/welcome/welcome-redirect.test.ts
-      name: user.auth-callback-not-intercepted
 - id: user.post-login-redirect
   category: behavior
   rule: After successful login, return to the original safe app-relative callback including its query and fragment. Unsafe external callbacks fall back through home to the signed-in workspace overview.
@@ -345,9 +276,6 @@ requirements:
     then:
     - The safe destination and its query/fragment survive login.
     - Unsafe destinations land in the workspace overview with a verified authenticated session.
-    test:
-      file: tests/e2e/pages/signin/test.ts
-      name: user.post-login-redirect
 - id: user.oauth-login-resume
   category: behavior
   rule: "Raw OAuth authorization parameters on the sign-in page reconstruct the exact app-relative authorization continuation, preserving PKCE, state, resource and signed-query fields."
@@ -356,9 +284,6 @@ requirements:
     when: "The actual callback resolver builds the continuation."
     then:
     - "The app-relative authorization URL preserves all supplied protocol fields and their encoding."
-    test:
-      file: tests/unit/lib/auth/signin-callback-url.test.ts
-      name: user.oauth-login-resume
 - id: user.oauth-consent-loopback-continuation
   category: behavior
   rule: The OAuth consent step must continue working for loopback public clients even when the client
@@ -370,9 +295,6 @@ requirements:
     then:
     - The consent page preserves the original client, redirect, scope, state and PKCE query values.
     - The browser reaches the registered IP-literal callback with the original state and a usable authorization code.
-    test:
-      file: tests/e2e/pages/oauth/authorize/test.ts
-      name: user.oauth-consent-loopback-continuation
 - id: user.public-identity-display
   category: presentation
   rule: Public identity uses the display name, then username, then a non-identifying localized fallback.
@@ -385,9 +307,6 @@ requirements:
     then:
     - Headings and profile titles follow the nonempty name, username, localized fallback order.
     - Internal IDs never become visible labels and anonymous comments always show the anonymous label.
-    test:
-      file: tests/e2e/pages/account-policy/public-identity.test.ts
-      name: user.public-identity-display
 - id: user.public-profile-canonical-route
   category: behavior
   rule: Username, differently cased username and stable user-ID addresses resolve the same public profile;
@@ -400,9 +319,6 @@ requirements:
     then:
     - All three addresses render the same public profile.
     - Canonical and Open Graph URLs identify the lowercase username address without query parameters.
-    test:
-      file: tests/e2e/pages/u/[username]/test.ts
-      name: user.public-profile-canonical-route
 - id: user.public-profile-id-addressability
   category: behavior
   rule: A profile without a username is addressable by its stable ID, with its display name as primary
@@ -413,9 +329,6 @@ requirements:
     then:
     - The profile and canonical URL resolve successfully.
     - Primary heading and page title show the display name, not the internal ID.
-    test:
-      file: tests/e2e/pages/u/[username]/test.ts
-      name: user.public-profile-id-addressability
 - id: user.account-deletion-retention
   category: consistency
   rule: Account deletion removes the user and anonymizes retained actor/subject relations, user-target audit identifiers and suspension attribution. The successful deletion event must not retain the deleted user ID.
@@ -426,9 +339,6 @@ requirements:
     then:
     - The user is deleted; audit and suspension records remain with the deleted account's relations anonymized.
     - Exactly one successful deletion event is stored and contains no deleted user ID.
-    test:
-      file: tests/integration/collaborative-invariants.test.ts
-      name: user.account-deletion-retention
 - id: user.account-deletion-session-authority
   category: authorization
   rule: The database account-deletion boundary accepts only a live session owned by the subject with a creation age of at least zero and strictly less than 15 minutes. Stale, future-dated, expired, revoked and other-user sessions cannot delete the subject.
@@ -439,9 +349,6 @@ requirements:
     - Every invalid authority is denied with the subject preserved.
     - A fresh owned session deletes only its owner.
     - At the database clock boundary, ages of -1 and 900000 milliseconds are denied; ages of 0 and 899999 milliseconds permit deletion.
-    test:
-      file: tests/integration/account-deletion-contract.test.ts
-      name: user.account-deletion-session-authority deletes only the fresh session owner
 - id: user.account-deletion-last-admin
   category: authorization
   rule: Self-service administrator deletion is allowed only while another administrator remains.
@@ -451,9 +358,6 @@ requirements:
     then:
     - The first deletion succeeds and deleting the last administrator is denied.
     - One administrator remains, and rolling back restores the original administrator population.
-    test:
-      file: tests/integration/account-deletion-contract.test.ts
-      name: user.account-deletion-last-admin
 - id: user.sensitive-account-recent-auth
   category: authorization
   rule: Credential mutation endpoints (provider linking/unlinking, passkey registration/rename/deletion,
@@ -474,9 +378,6 @@ requirements:
       and linked-account collection remain unchanged, including the existing account targeted for unlinking.
     - Missing, expired and revoked sessions return401; stale and future sessions return403 SESSION_NOT_FRESH.
     - A valid recent session successfully renames the persisted passkey.
-    test:
-      file: tests/integration/credential-freshness-contract.test.ts
-      name: user.sensitive-account-recent-auth
 - id: user.calendar-rotation-recent-auth
   category: authorization
   rule: Rotating a calendar feed credential requires the owning user's valid authoritative session created
@@ -489,9 +390,6 @@ requirements:
     - Invalid authority leaves the existing token unchanged and cannot rotate it.
     - A stale browser submission visibly asks the user to sign out and sign in again.
     - A recent session rotates the token, the previous feed returns410, and the new feed returns valid iCalendar data.
-    test:
-      file: tests/e2e/pages/account-policy/calendar-rotation.test.ts
-      name: user.calendar-rotation-recent-auth
 - id: user.sign-in-identities-separate
   category: presentation
   rule: Settings separates linked sign-in identities on the Accounts page from delegated OAuth grants on
@@ -503,9 +401,6 @@ requirements:
     - Accounts shows the connected GitHub identity with a disconnect control and no application grant row.
     - Authorized apps shows the granted client with a revoke control and no identity connection controls.
     - Navigation preserves both the identity and grant records.
-    test:
-      file: tests/e2e/pages/account-policy/authorization-presentation.test.ts
-      name: user.sign-in-identities-separate
 - id: user.oauth-authorization-management
   category: presentation
   rule: Authorized application entries belong to the signed-in user and display escaped client name, client URI, granted permissions and
@@ -523,9 +418,6 @@ requirements:
     - Read, write and error counts include exactly the current grant's 30-day rows; latest channel and feature are labeled.
     - The second user's authorization does not appear in the list.
     - No private metadata, credential, redirect URI or internal grant/client identifier appears in visible page content.
-    test:
-      file: tests/e2e/pages/account-policy/authorization-presentation.test.ts
-      name: user.oauth-authorization-management
 - id: user.account-security-activity
   category: presentation
   rule: The session-only /account/settings/security page lists the owning user's sensitive account events
@@ -538,9 +430,6 @@ requirements:
     - Exactly the owner's events appear across both pages with masked network prefixes and coarse device names.
     - Client names remain escaped text; raw IPs, user agents, private metadata and other-user events are absent.
     - Anonymous and verified bearer-only requests are redirected to sign-in; the same bearer works for its authorized profile API.
-    test:
-      file: tests/e2e/pages/account-policy/security-activity.test.ts
-      name: user.account-security-activity
 - id: user.oauth-client-activity-isolation
   category: authorization
   rule: REST, GraphQL, and MCP expose only events whose subject user and OAuth client both come from the
@@ -553,9 +442,6 @@ requirements:
     - All three transports return exactly the two current-delegation events and only the public event fields.
     - Pagination follows descending event IDs across the equal-timestamp cursor boundary; forged query identities cannot change ownership.
     - The REST client-specific view rejects a cookie session.
-    test:
-      file: tests/integration/account-client-activity-isolation.test.ts
-      name: user.oauth-client-activity-isolation
 - id: user.account-profile-oauth-projection
   category: privacy
   rule: Cookie sessions receive their full private account profile. OAuth account.profile:read returns
@@ -567,9 +453,6 @@ requirements:
     - Session projections retain the owner's email and admin status.
     - OAuth projections always hide admin status and expose email only with its scope.
     - A caller-supplied userId cannot replace the authenticated profile owner.
-    test:
-      file: tests/integration/account-profile-oauth-projection.test.ts
-      name: user.account-profile-oauth-projection
 - id: user.public-comment-contribution-privacy
   category: privacy
   rule: Named public profile comment totals and contribution dates include only active, public, non-anonymous
@@ -581,9 +464,6 @@ requirements:
     then:
     - Only active, public, non-anonymous and non-deleted comments contribute to counts or dates.
     - Changing a comment to anonymous immediately removes its attributed contribution.
-    test:
-      file: tests/integration/user-profile-contributions.test.ts
-      name: user.public-comment-contribution-privacy
 - id: user.public-upload-contribution-privacy
   category: privacy
   rule: Named public profile upload totals and contribution dates include only uploads attached to active,
@@ -596,9 +476,6 @@ requirements:
     then:
     - Only uploads attached to active public non-anonymous comments by the same owner contribute.
     - Unattached, anonymous, restricted and deleted attachments do not change either projection.
-    test:
-      file: tests/integration/user-profile-contributions.test.ts
-      name: user.public-upload-contribution-privacy
 - id: user.private-workspace-profile-exclusion
   category: privacy
   rule: Public profiles do not expose private section subscription counts or homework completion state.
@@ -609,9 +486,6 @@ requirements:
     then:
     - Public output and contribution counts do not change.
     - Neither subscription totals nor the removed privileged subscription-count function remain available.
-    test:
-      file: tests/integration/user-profile-contributions.test.ts
-      name: user.private-workspace-profile-exclusion
 - id: user.session-list-web
   category: presentation
   rule: The account security page lists the signed-in owner's active sessions with a current-session
@@ -626,9 +500,6 @@ requirements:
     - Only the owner's active sessions appear with the current session marked.
     - Loading and failed reads provide no enabled revocation action; retry restores the real list.
     - Device labels and dates are visible, while raw user agents and session tokens are absent.
-    test:
-      file: tests/e2e/pages/settings/security/sessions.test.ts
-      name: session list failure retries without enabling mutations
 - id: user.session-list-reauthentication-web
   category: presentation
   rule: The session list retains Better Auth's recent-login requirement. SESSION_NOT_FRESH provides
@@ -641,9 +512,6 @@ requirements:
     then:
     - No session list or enabled revocation action is shown, including when a successful revocation triggers the expired read.
     - The reauthentication link opens sign-in with reauth=1 and security settings as the callback.
-    test:
-      file: tests/e2e/pages/settings/security/sessions.test.ts
-      name: stale session list offers reauthentication
 - id: user.session-revocation-web
   category: behavior
   rule: Security settings provides confirmed single-session, other-session and all-session revocation
@@ -660,9 +528,6 @@ requirements:
     - Single-other and revoke-other keep the current session and refresh the visible list.
     - Revoke-current and revoke-all return to sign-in and preserve the unrelated user's session.
     - Failed revocation keeps the selected session visible and an explicit retry can complete it.
-    test:
-      file: tests/e2e/pages/settings/security/sessions.test.ts
-      name: revoke one other session retries and refreshes the list
 - id: user.session-revocation-valid-session
   category: authorization
   rule: Session revocation requires a valid authoritative session and does not require a recent sign-in.
@@ -677,9 +542,6 @@ requirements:
     - The selected owned sessions are removed.
     - Another user's sessions are retained.
     - The current session is retained except for revoke-all.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: user.session-revocation-valid-session
 - id: user.session-revocation-ownership
   category: authorization
   rule: Single-session revocation cannot delete a session belonging to another user, even when its token
@@ -692,9 +554,6 @@ requirements:
     then:
     - The other user's session is not deleted.
     - The actor session remains valid.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: user.session-revocation-ownership
 - id: user.session-revocation-origin
   category: authorization
   rule: Cookie-authenticated session revocation rejects untrusted request origins before changing any
@@ -707,9 +566,6 @@ requirements:
     then:
     - Each response is 403.
     - Neither session is deleted.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: user.session-revocation-origin
 - id: user.session-revocation-authoritative
   category: authorization
   rule: A revoked session cannot authorize session revocation; session validity is checked against authoritative
@@ -722,9 +578,6 @@ requirements:
     then:
     - Each request is unauthorized.
     - Other owned sessions are unchanged.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: user.session-revocation-authoritative
 - id: user.passkey-unsupported
   category: presentation
   rule: "When WebAuthn is unavailable, passkey sign-in is disabled and explains the unsupported state in the selected locale."
@@ -733,9 +586,6 @@ requirements:
     when: "The sign-in page renders in Chinese and English."
     then:
     - "The passkey control is disabled and the corresponding localized explanation is visible."
-    test:
-      file: tests/e2e/pages/settings/passkeys/test.ts
-      name: user.passkey-unsupported
 - id: user.passkey-cancelled
   category: presentation
   rule: "Cancelling the browser passkey ceremony keeps the sign-in page available and shows a recoverable cancellation message."
@@ -744,9 +594,6 @@ requirements:
     when: "The user attempts passkey sign-in."
     then:
     - "The sign-in page remains visible with the cancellation explanation."
-    test:
-      file: tests/e2e/pages/settings/passkeys/test.ts
-      name: user.passkey-cancelled
 - id: user.passkey-sign-in-failure
   category: presentation
   rule: "A failed passkey authentication request preserves the sign-in page and shows a generic failure message."
@@ -755,9 +602,6 @@ requirements:
     when: "The user attempts passkey sign-in."
     then:
     - "The page shows the generic failure message without exposing the internal error."
-    test:
-      file: tests/e2e/pages/settings/passkeys/test.ts
-      name: user.passkey-sign-in-failure
 - id: user.passkey-stale-session-guidance
   category: presentation
   rule: "A stale-session registration response displays explicit instructions to sign out and sign in again."
@@ -766,9 +610,6 @@ requirements:
     when: "The signed-in user attempts to add a passkey."
     then:
     - "The settings card displays recent-sign-in guidance."
-    test:
-      file: tests/e2e/pages/settings/passkeys/test.ts
-      name: user.passkey-stale-session-guidance
 - id: user.passkey-list-retry
   category: presentation
   rule: "When the passkey list fails to load, settings presents the failure and a usable retry control."
@@ -778,9 +619,6 @@ requirements:
     then:
     - "The failure and retry control are visible."
     - "Retry reloads the real list and clears the failure."
-    test:
-      file: tests/e2e/pages/settings/passkeys/test.ts
-      name: user.passkey-list-retry
 - id: user.passkey-mobile-controls
   category: presentation
   rule: "At 390x844, passkey settings remain within the viewport and the Add passkey control has a touch target of at least 44 by 44 CSS pixels."
@@ -789,9 +627,6 @@ requirements:
     when: "The browser inspects the passkey form."
     then:
     - "The input and Add control are visible, the target meets the minimum size and the page has no horizontal overflow."
-    test:
-      file: tests/e2e/pages/settings/passkeys/test.ts
-      name: user.passkey-mobile-controls
 - id: user.shell-navigation-failure
   category: behavior
   rule: "A shell navigation-summary failure preserves the authenticated viewer and returns null navigation without serializing the internal error."
@@ -800,9 +635,6 @@ requirements:
     when: "The actual shell route builds its response."
     then:
     - "The viewer remains present, navigation is null and the response is private/no-store."
-    test:
-      file: tests/unit/lib/shell/shell-bootstrap-route.test.ts
-      name: user.shell-navigation-failure
 - id: user.shell-identity-failure
   category: behavior
   rule: "A failed shell identity request remains distinguishable from a successful anonymous result."
@@ -811,9 +643,6 @@ requirements:
     when: "The actual client loader processes the response."
     then:
     - "It rejects with a bootstrap failure instead of returning an anonymous viewer."
-    test:
-      file: tests/unit/lib/shell/shell-bootstrap-client.test.ts
-      name: user.shell-identity-failure
 - id: user.shell-private-fetch
   category: privacy
   rule: "Client shell bootstrap fetches use same-origin credentials and no-store caching."
@@ -822,9 +651,6 @@ requirements:
     when: "The actual client loader sends the request."
     then:
     - "It uses the internal same-origin endpoint, same-origin credentials and cache=no-store."
-    test:
-      file: tests/unit/lib/shell/shell-bootstrap-client.test.ts
-      name: user.shell-private-fetch
 - id: user.shell-navigation-owner
   category: privacy
   rule: "The shell rejects malformed navigation counts and navigation belonging to a different viewer."
@@ -833,9 +659,6 @@ requirements:
     when: "The actual client payload parser handles them."
     then:
     - "Both payloads are rejected."
-    test:
-      file: tests/unit/lib/shell/shell-bootstrap-client.test.ts
-      name: user.shell-navigation-owner
 capabilities:
   sign-in:
     title: Sign In

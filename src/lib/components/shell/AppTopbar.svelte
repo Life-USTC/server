@@ -172,7 +172,7 @@ onMount(() => {
         <Skeleton
           aria-hidden="true"
           class="h-8 w-20 rounded-md"
-          data-testid="viewer-loading"
+
         />
       {:else if user || demo}
         <AppUserMenu

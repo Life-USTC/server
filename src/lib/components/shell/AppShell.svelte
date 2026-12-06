@@ -358,7 +358,6 @@ onMount(() => {
   document.addEventListener("visibilitychange", refreshVisibleShell);
   themeMode = loadStoredThemeMode(themeMode);
   applyShellTheme(themeMode);
-  document.documentElement.dataset.lifeUstcHydrated = "true";
   window.addEventListener("keydown", handleGlobalSearchKeydown);
 
   const syncThemeMode = (event: Event) => {

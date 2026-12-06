@@ -12,7 +12,7 @@ export let readOnlyReason: string | undefined = undefined;
 export let permalinkBaseHref: string | null = null;
 </script>
 
-<section class="min-w-0" data-testid="homework-discussion">
+<section class="min-w-0" >
   {#key `comments:homework:${homework.id}`}
     <CommentsPanel
       heading={copy.commentsTitle}

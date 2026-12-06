@@ -71,7 +71,7 @@ export let readOnlyReason: string | undefined = undefined;
 
 <ResponsiveCollection workspace>
   {#snippet mobile()}
-    <div class="min-w-0" data-testid="workspace-todos-cards">
+    <div class="min-w-0" >
       {#if filteredTodos.length > 0}
         <Item.Group rows>
           {#each filteredTodos as todo (todo.id)}

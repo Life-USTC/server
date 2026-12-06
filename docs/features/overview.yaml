@@ -38,9 +38,6 @@ requirements:
     then:
     - The home content ends after the cards, and the search still opens the teaching-section catalog.
     - The chosen preset controls panel order and survives reload. The campus website directory remains accessible.
-    test:
-      file: tests/e2e/pages/workspace/overview/presentation-contract.test.ts
-      name: overview.decision-page
 - id: overview.home-section-recovery
   category: behavior
   rule: Homepage sections isolate bounded reads and distinguish timeout from exception in sanitized
@@ -55,9 +52,6 @@ requirements:
     - The rest of the homepage stays usable, timeout and exception are observed, and degraded HTML is not retained by the shared SSR cache admission boundary.
     - Module retries recover the actual notice, activity and bus read after the failure is removed, without application business writes.
     - Chinese and English desktop and mobile visitors retain the working archive and article links.
-    test:
-      file: tests/e2e/pages/workspace/overview/home-recovery.test.ts
-      name: overview.home-section-recovery
 - id: overview.home-activity-recovery
   category: behavior
   rule: A failed public campus-activity summary has its own no-store retry. Retrying preserves the
@@ -68,9 +62,6 @@ requirements:
     then:
     - The actual activity and its working detail link recover without a page reload.
     - The browser makes only the activities-module request and the activity's persisted facts remain unchanged.
-    test:
-      file: tests/e2e/pages/workspace/overview/home-activity-recovery.test.ts
-      name: overview.home-activity-recovery
 - id: overview.home-weather-recovery
   category: behavior
   rule: A cold homepage weather module retries independently after its actual weather cache becomes
@@ -81,9 +72,6 @@ requirements:
     then:
     - Both actual campus snapshots appear and the browser requests only the weather module.
     - Original fetchedAt and snapshot facts remain identical in KV, and observation history remains unchanged.
-    test:
-      file: tests/e2e/pages/workspace/overview/home-weather-recovery.test.ts
-      name: overview.home-weather-recovery
 - id: overview.deadline-state-labels
   category: presentation
   rule: Home urgency and focus items retain their actual due date and explicitly label incomplete due
@@ -95,9 +83,6 @@ requirements:
     then:
     - The old todo carries the overdue label and original date; the future homework has no overdue label.
     - The direct task destination remains reachable and agrees with the task state.
-    test:
-      file: tests/e2e/pages/workspace/overview/home-deadlines.test.ts
-      name: overview.home-deadline-state
 - id: overview.activity-date-groups
   category: behavior
   rule: The anonymous home selects active same-Shanghai-day activities and known starts without an end
@@ -111,9 +96,6 @@ requirements:
     then:
     - Concrete sessions survive the limit independently of earlier long ranges, with deterministic ties.
     - Shanghai-midnight classification and all original activity timestamps remain accurate without writes.
-    test:
-      file: tests/integration/young-home-activities.test.ts
-      name: classifies Shanghai dates before each bounded group and preserves facts
 - id: overview.public-notice-headlines
   category: behavior
   rule: The home notice summary reads only a bounded prefix of public current publication headlines,
@@ -125,9 +107,6 @@ requirements:
     then:
     - The selected headline facts match the public list prefix, including current revision titles and stable ordering.
     - No total count or publication object query is issued, and empty results remain empty.
-    test:
-      file: tests/integration/publication-headlines.test.ts
-      name: home headlines preserve public ordering without count or attachment queries
 - id: overview.legacy-preview-week
   category: behavior
   rule: Legacy overview links redirect to / while preserving snapshotAt and overviewWeek. The private
@@ -138,9 +117,6 @@ requirements:
     then:
     - Both requests arrive at / with their original date parameters.
     - The later class is included only when its preview week is requested, while the focus stays on the current class.
-    test:
-      file: tests/e2e/pages/workspace/overview/query-window.test.ts
-      name: overview.legacy-preview-week
 - id: overview.now-next-first
   category: presentation
   rule: 'The overview focus is selected from today and the next six Shanghai calendar days: first the
@@ -154,9 +130,6 @@ requirements:
     - Current events precede today overdue tasks; those precede the next incomplete item.
     - Later days are eligible within the seven Shanghai calendar-day agenda, and an all-completed agenda
       returns no action.
-    test:
-      file: tests/unit/features/workspace/workspace-agenda.test.ts
-      name: overview.now-next-first
 - id: overview.current-semester-priority
   category: presentation
   rule: The overview prioritizes actionable events from every subscribed Section within its rolling
@@ -173,9 +146,6 @@ requirements:
       remains visible in the action stack.
     - With only historical subscriptions, the term context and history links follow the focus instead of
       replacing it.
-    test:
-      file: tests/e2e/pages/workspace/overview/term-priority.test.ts
-      name: overview.current-semester-priority
 - id: overview.homework-todo-layered
   category: presentation
   rule: 'Homework and todo deadline groups use Shanghai calendar days: due today, due in the next three
@@ -191,9 +161,6 @@ requirements:
     - The upcoming bucket begins tomorrow at 00:00 and ends before the fourth day at 00:00.
     - Undated pending items appear only in all-pending; completed items appear in none of the pending
       buckets.
-    test:
-      file: tests/unit/features/workspace/overview-deadline-buckets.test.ts
-      name: overview.homework-todo-layered
 - id: overview.upcoming-exam-counts
   category: behavior
   rule: Upcoming exam counts are shared between the workspace web navigation, REST overview, and MCP overview.
@@ -206,9 +173,6 @@ requirements:
     then:
     - All four surfaces report the same four upcoming exams.
     - REST and MCP samples contain exactly the known-date all-day, ongoing, later-today and tomorrow records.
-    test:
-      file: tests/e2e/pages/workspace/overview/read-contract.test.ts
-      name: overview.upcoming-exam-counts
 - id: overview.historical-subscriptions-remain-discoverable
   category: presentation
   rule: A zero current-semester subscription count must not be presented as no course history when total
@@ -221,9 +185,6 @@ requirements:
     - Every web history link displays the owner's historical record, including the mobile calendar agenda.
     - The MCP snapshot reports one total and zero current-term subscriptions; the subscription list preserves the past semester.
     - Personal homework, schedule and exam tools return the historical section for its semester and no records for the current semester.
-    test:
-      file: tests/e2e/pages/workspace/overview/history-contract.test.ts
-      name: overview.historical-subscriptions-remain-discoverable
 - id: overview.focused-extracts-share-window
   category: consistency
   rule: With the same atTime and default inputs, the workspace snapshot, next-class and deadline tools
@@ -238,9 +199,6 @@ requirements:
     - Snapshot and next-class agree; a class beyond seven days is absent from both.
     - Default full deadline lists match the snapshot, include the start and exclude the seven-day end.
     - Explicit deadline windows change only that call and leave the snapshot unchanged.
-    test:
-      file: tests/e2e/pages/workspace/overview/read-contract.test.ts
-      name: overview.focused-extracts-share-window
 - id: overview.workspace-card-priority
   category: presentation
   rule: Workspace cards present the actionable title, type, known time, status and direct destination
@@ -252,9 +210,6 @@ requirements:
     then:
     - The title, type, time and status are individually visible before the date, weekday and context.
     - The card's direct link opens the precise class or homework destination.
-    test:
-      file: tests/e2e/pages/workspace/overview/presentation-contract.test.ts
-      name: overview.workspace-card-priority
 - id: overview.public-html-viewer-independent
   category: privacy
   rule: Public homepage HTML and page data contain no viewer identity, personal counts or private workspace
@@ -266,9 +221,6 @@ requirements:
     then:
     - Signed-in requests render the public homepage without either owner's task titles or counts in the response body.
     - Anonymous homepage HTML and page-data expose neither owner's identity or task titles and contain no personal navigation projection.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: overview.public-html-viewer-independent
 - id: overview.personal-next-action-page
   category: presentation
   rule: The authenticated overview on / defaults to the next personal learning action above campus information
@@ -278,9 +230,6 @@ requirements:
     when: The signed overview renders on desktop and mobile.
     then:
     - The current class focus precedes the merged urgency list, unified upcoming list and frequent links; a full catalog directory does not replace the personal action.
-    test:
-      file: tests/e2e/pages/workspace/overview/presentation-contract.test.ts
-      name: overview.personal-next-action-page
 - id: overview.workspace-card-disambiguation
   category: presentation
   rule: Course, section, campus and relevant priority context remain available to distinguish similarly
@@ -291,9 +240,6 @@ requirements:
     then:
     - Focus and upcoming rows retain the exact section code and campus while keeping the course title separate; the focused class is not duplicated.
     - Both same-title todos retain their individual high/low priority labels.
-    test:
-      file: tests/e2e/pages/workspace/overview/presentation-contract.test.ts
-      name: overview.workspace-card-disambiguation
 - id: overview.compact-operational-fields
   category: presentation
   rule: Compact workspace cards and default MCP output omit platform audit timestamps and repeated parent
@@ -304,9 +250,6 @@ requirements:
     then:
     - MCP samples retain operational IDs, titles, times and offering context but omit audit timestamps and repeated nested child collections.
     - Visible cards omit audit labels and timestamps.
-    test:
-      file: tests/e2e/pages/workspace/overview/read-contract.test.ts
-      name: overview.compact-operational-fields
 - id: overview.activity-owner-transition
   category: privacy
   rule: The homepage overview and activity reads and rendered state are keyed by the authenticated owner as well as locale
@@ -321,9 +264,6 @@ requirements:
     - The second owner triggers a fresh read and displays only their own activity; a DOM observer detects
       no frame combining the second owner’s workspace with the first owner’s activity.
     - Pending activity reads display loading and suppress the empty-agenda claim; removing the session clears personal content.
-    test:
-      file: tests/e2e/pages/workspace/overview/activity-owner.test.ts
-      name: overview.activity-owner-transition
 - id: overview.card-order
   category: presentation
   applies_to:
@@ -347,9 +287,6 @@ requirements:
     - Mobile stacks every section as one full-width column in that order.
     - Desktop keeps focus at full content width above the lists, pairs urgency and upcoming as the left and right halves of one row with the first row of each visible without scrolling, and places the full-width shortcuts below both.
     - A focus item is omitted from urgency and upcoming; each remaining task appears only once, and full calendar, homework, todo and exam destinations remain linked.
-    test:
-      file: tests/e2e/pages/workspace/overview-order.test.ts
-      name: overview.card-order
 - id: overview.omit-empty-bands
   category: presentation
   rule: Empty urgency and upcoming bands are omitted. Focus retains a quiet one-line empty state after activity loading finishes; optional term context and compact shortcuts follow decisions.
@@ -359,9 +296,6 @@ requirements:
     then:
     - Focus displays its empty sentence without a large empty panel, and no urgency, upcoming or week placeholders appear.
     - Any website shortcuts follow focus without horizontal page overflow.
-    test:
-      file: tests/e2e/pages/workspace/overview-order.test.ts
-      name: overview.omit-empty-bands
 - id: overview.native-actionable-projection
   category: privacy
   applies_to:
@@ -407,9 +341,6 @@ requirements:
     - TA homework due exactly at the anchor or earlier and completed work are excluded, while future and undated TA work remain.
     - Only the declared projection is returned, without account data, a calendar feed credential or the other owner's state.
     - English requests localize course and teacher labels while preserving section codes, custom places and source exam-mode text.
-    test:
-      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
-      name: overview.native-actionable-projection
 - id: overview.native-read-authorization
   category: authorization
   rule: GET /api/workspace/overview/actionable accepts an authenticated session or a valid workspace.overview:read
@@ -420,9 +351,6 @@ requirements:
     when: Anonymous, cookie, narrowly scoped and invalid Bearer requests reach the real HTTP endpoint.
     then:
     - Only the session and correctly scoped token receive the private owner projection; denied Bearers do not fall back to the cookie.
-    test:
-      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
-      name: overview.native-read-authorization
 capabilities:
   authenticated-overview:
     title: Authenticated Workspace Overview

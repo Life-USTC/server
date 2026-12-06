@@ -36,9 +36,3 @@ export async function getCachedSitemap(
     () => generateSitemap(loadUrls),
   );
 }
-
-import { resetPublicRuntimeCacheForTest } from "@/lib/public-runtime-cache";
-
-export function resetSitemapCacheForTest() {
-  resetPublicRuntimeCacheForTest();
-}

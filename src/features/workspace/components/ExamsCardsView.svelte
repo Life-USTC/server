@@ -15,7 +15,7 @@ export let empty: Snippet;
 export let sectionCopy: WorkspaceSectionCopy;
 </script>
 
-<div class="min-w-0" data-testid="workspace-exams-cards">
+<div class="min-w-0" >
   <Item.Group rows>
   {#each exams as exam (exam.id)}
     <MobileListCard>

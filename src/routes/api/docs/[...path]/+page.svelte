@@ -325,7 +325,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
   {#if data.pageDemo}<DemoNotice demo={data.pageDemo} locale={data.pageLocale} />{/if}
 
   {#if loadError}
-    <Empty.Root role="main" aria-label={data.copy.apiDocs.title} class="border border-border border-solid bg-card" data-testid="api-docs-load-error">
+    <Empty.Root role="main" aria-label={data.copy.apiDocs.title} class="border border-border border-solid bg-card" >
       <Empty.Header>
         <Empty.Media class="bg-destructive/10 text-destructive" variant="icon">
           <CloudAlertIcon aria-hidden="true" />
@@ -347,7 +347,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
             {#snippet render({ props })}
               <Button
                 class="w-full justify-between"
-                data-testid="api-docs-mobile-navigation-trigger"
+
                 type="button"
                 variant="outline"
                 {...props}
@@ -360,7 +360,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
           </Sheet.Trigger>
           <Sheet.Content
             class="w-[min(22rem,calc(100%-1rem))] overflow-y-auto p-0"
-            data-testid="api-docs-mobile-navigation-panel"
+
             side="left"
           >
             <div data-slot="sheet-header" class="border-b pr-12">
@@ -379,7 +379,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
       <aside
         class="api-docs-navigation api-docs-sidebar"
         aria-label={data.copy.apiDocs.navigationLabel}
-        data-testid="api-docs-desktop-navigation"
+
       >
         {@render apiNavigation()}
       </aside>

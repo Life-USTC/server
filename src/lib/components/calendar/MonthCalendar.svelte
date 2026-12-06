@@ -14,7 +14,7 @@ $: selected = days.find((day) => day.key === picked);
 $: english = locale === "en-us";
 </script>
 
-<div class="month-layout" data-testid="calendar-agenda">
+<div class="month-layout" >
   <div class="month-board rounded-lg border">
     <div class="grid grid-cols-7 text-center">
       {#each days.slice(0, 7) as day}

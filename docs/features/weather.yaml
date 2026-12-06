@@ -29,9 +29,6 @@ requirements:
     - Valid Amap timestamps retain the exact instant independently of fetchedAt.
     - Absent or invalid times and modeled current weather do not claim an actual observation timestamp.
     - All machine transports preserve the selected source and available observation time.
-    test:
-      file: tests/integration/mcp/catalog/weather.test.ts
-      name: weather.current-observation-provenance / REST
 - id: weather.public-no-signin
   category: authorization
   rule: REST and GraphQL weather reads are anonymous; the MCP weather tool is viewer-independent under
@@ -41,9 +38,6 @@ requirements:
     when: Anonymous REST/GraphQL and the viewer-independent registered MCP tool read each campus.
     then:
     - Each transport returns the current weather successfully without user context.
-    test:
-      file: tests/integration/mcp/catalog/weather.test.ts
-      name: weather.public-no-signin
 - id: weather.two-locations-only
   category: presentation
   applies_to:
@@ -75,9 +69,6 @@ requirements:
     then:
     - Desktop shows both campus panels in order with localized headings and charts.
     - Mobile shows a dual tab control switching between the same campuses without stacking both forecasts.
-    test:
-      file: tests/e2e/pages/weather/test.ts
-      name: weather.two-locations-only
 - id: weather.amap-primary
   category: behavior
   rule: Current conditions prefer an available Amap current observation and otherwise use an available
@@ -90,9 +81,6 @@ requirements:
     - Amap current takes precedence when present.
     - Missing Amap current falls back to actual Open-Meteo current; missing observations from both yield
       null temperature and unknown condition.
-    test:
-      file: tests/unit/features/weather/weather-merge.test.ts
-      name: weather.amap-primary
 - id: weather.rolling-hourly-forecast
   category: behavior
   rule: The shared weather service returns available hourly points in [request time, request time + 24
@@ -104,9 +92,6 @@ requirements:
     then:
     - Exactly the points in the next half-open 24-hour window are returned.
     - The cached full series is not mutated and no provider call is needed.
-    test:
-      file: tests/unit/features/weather/weather-service.test.ts
-      name: weather.rolling-hourly-forecast
 - id: weather.raw-extensions-preserved
   category: behavior
   rule: Provider response payloads are preserved under extensions in REST and MCP full weather snapshots,
@@ -120,9 +105,6 @@ requirements:
     then:
     - REST and MCP full preserve both original JSON payloads exactly alongside normalized current conditions.
     - MCP default omits extensions without changing normalized current weather.
-    test:
-      file: tests/integration/mcp/catalog/weather.test.ts
-      name: weather.raw-extensions-preserved
 - id: weather.cache-and-history
   category: consistency
   expectation:
@@ -146,9 +128,6 @@ requirements:
     - Fresh hits are reused without provider calls.
     - Expired or invalid/future hits refresh through providers.
     - A failed refresh returns unavailable rather than relabeling the stale snapshot.
-    test:
-      file: tests/unit/features/weather/weather-freshness-specification.test.ts
-      name: "weather cache: exactly fifteen minutes old"
 - id: weather.location-key-boundary
   category: consistency
   rule: REST, GraphQL, and MCP accept only the canonical locationKey values ustc-main and ustc-gaoxin;
@@ -158,9 +137,6 @@ requirements:
     when: The real REST, GraphQL and registered MCP boundaries parse the key.
     then:
     - Every boundary rejects the key as bad input before reading the weather cache.
-    test:
-      file: tests/integration/mcp/catalog/weather.test.ts
-      name: weather.location-key-boundary
 - id: weather.location-provider-mapping
   category: behavior
   rule: Amap requests use adcode 340100 for main campuses and 340104 for Gaoxin; Open-Meteo uses coordinates
@@ -171,9 +147,6 @@ requirements:
     then:
     - Main requests adcode 340100 and coordinates 31.826,117.27; Gaoxin requests 340104 and 31.839,117.094.
     - Open-Meteo requests Asia/Shanghai and its unzoned hourly times receive +08:00.
-    test:
-      file: tests/unit/features/weather/weather-adapters.test.ts
-      name: weather.location-provider-mapping
 - id: weather.hourly-forecast-expiry
   category: behavior
   rule: Unavailable or expired hourly data is empty; past hourly points never masquerade as the current
@@ -183,9 +156,6 @@ requirements:
     when: The real weather service selects its current hourly window.
     then:
     - No past hourly point appears in the result.
-    test:
-      file: tests/unit/features/weather/weather-freshness-specification.test.ts
-      name: weather.hourly-forecast-expiry
 - id: weather.weather-observation-history
   category: consistency
   rule: Successful refreshes persist the first merged snapshot and provider payloads for each campus and
@@ -196,9 +166,6 @@ requirements:
     then:
     - The first timestamped snapshot and raw provider payload persist once for that campus/hour.
     - A later refresh returns new data without rewriting the historical observation.
-    test:
-      file: tests/integration/weather-history-runtime.test.ts
-      name: weather.weather-observation-history
 - id: weather.weather-refresh-budget
   category: consistency
   rule: Scheduled weather refreshes run every 20 minutes for ustc-main and every 30 minutes for ustc-gaoxin.
@@ -212,9 +179,6 @@ requirements:
     then:
     - Both campus schedules dispatch their correct location, producing 72 and 48 refreshes and exactly 240 Amap and 120 Open-Meteo requests.
     - Scheduled runs bypass reads from cache; failures do not retry provider requests or persist failed snapshots.
-    test:
-      file: tests/unit/lib/misc/worker-routing-entrypoint.test.ts
-      name: weather.weather-refresh-budget
 - id: weather.hourly-provider-supplement
   category: behavior
   rule: Hourly forecasts and precipitation fields come from Open-Meteo and remain aligned with their timestamps.
@@ -223,9 +187,6 @@ requirements:
     when: The real merge normalizes hourly points.
     then:
     - Every timestamp remains aligned with its temperature, condition, precipitation probability and amount.
-    test:
-      file: tests/unit/features/weather/weather-merge.test.ts
-      name: weather.hourly-provider-supplement
 - id: weather.daily-provider-fallback
   category: behavior
   rule: Daily forecasts prefer nonempty Amap casts; if Amap has no casts, available Open-Meteo daily forecasts
@@ -235,9 +196,6 @@ requirements:
     when: The real merge selects daily forecasts.
     then:
     - Nonempty Amap daily data wins; absent Amap casts fall back to Open-Meteo daily values.
-    test:
-      file: tests/unit/features/weather/weather-merge.test.ts
-      name: weather.daily-provider-fallback
 - id: weather.provider-attribution
   category: behavior
   rule: The snapshot providers list includes only providers contributing selected current, hourly or daily
@@ -247,9 +205,6 @@ requirements:
     when: The real merge computes source attribution.
     then:
     - Only providers supplying selected current, hourly or daily values appear.
-    test:
-      file: tests/unit/features/weather/weather-merge.test.ts
-      name: weather.provider-attribution
 - id: weather.missing-current-display
   category: presentation
   rule: The weather page displays an em dash for unknown current temperature rather than a numeric zero.
@@ -258,9 +213,6 @@ requirements:
     when: The real weather component renders the campus panel.
     then:
     - The temperature is displayed as an em dash.
-    test:
-      file: tests/e2e/pages/weather/test.ts
-      name: weather.missing-current-display
 capabilities:
   weather:
     title: Campus Weather

@@ -220,7 +220,7 @@ async function save(next: boolean) {
 </script>
 
 {#if readOnly}
-  <div class="grid gap-2 text-sm" data-testid="demo-young-subscription-facts">
+  <div class="subscription-facts grid gap-2 text-sm">
     <p class="text-muted-foreground">{readOnlyLabel}</p>
     <Field.Field orientation="horizontal">
       <Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled />
@@ -275,7 +275,7 @@ async function save(next: boolean) {
         <CollapsibleTrigger>
           {#snippet render({ props })}
             <Button {...props} variant="ghost" size="sm">
-              {copy.reminderSettings} 
+              {copy.reminderSettings}
             <ChevronDownIcon data-icon="inline-end" class="transition-transform group-data-open/reminders:rotate-180" />
             </Button>
           {/snippet}

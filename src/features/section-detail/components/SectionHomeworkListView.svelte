@@ -45,13 +45,13 @@ onMount(() => {
   </div>
 {/snippet}
 
-<div data-testid="section-homeworks-list">
+<div >
   {#if homeworks.length === 0}
     <CollectionEmpty variant="quiet" description={sectionCopy.noHomework} />
   {:else}
     <ResponsiveCollection>
       {#snippet mobile()}
-        <div data-testid="section-homeworks-items">
+        <div >
           <Item.Group rows>
             {#each homeworks as homework (homework.id)}
               <MobileListCard>

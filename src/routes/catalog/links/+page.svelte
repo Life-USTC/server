@@ -193,7 +193,7 @@ $: personal = Boolean(
 
 <CollectionPage description={data.copy.workspace.nav.links.description} panel={false} title={data.copy.workspace.nav.links.title}>
 
-  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p data-testid="demo-links-fictional">{data.linksSampleNotice}</p></DemoNotice>{/if}
+  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p >{data.linksSampleNotice}</p></DemoNotice>{/if}
   {#if !readable}
     <Skeleton class="h-20 w-full" />
   {:else}

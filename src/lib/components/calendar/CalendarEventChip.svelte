@@ -41,7 +41,7 @@ $: tooltipBody = tooltipDetail || detail || title;
     <Badge
       variant="destructive"
       class="absolute -top-2 right-1 z-10 rounded-md bg-destructive px-1 text-destructive-foreground"
-      data-testid="calendar-subscription-badge"
+
     >{badge}</Badge>
   {/if}
   <Item.Content class="w-full min-w-0 overflow-hidden gap-0.5">

@@ -147,7 +147,7 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
       <Skeleton class="h-9 w-24" />
     {:else if !viewerFailed && viewer.isAuthenticated && !viewer.isSuspended && !isEditing}
       <Button
-        data-testid="description-edit"
+
         variant="outline"
         onclick={startEdit}
       >
@@ -155,7 +155,7 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
       </Button>
     {:else if !viewerFailed && !viewer.isAuthenticated}
       <SignInButton
-        data-testid="description-edit-login"
+
         variant="secondary"
       >
         {copy.loginToEdit}

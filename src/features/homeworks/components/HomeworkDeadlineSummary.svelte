@@ -34,7 +34,7 @@ $: showRelativeLabel = Boolean(
 );
 </script>
 
-<div class="min-w-0" data-testid="homework-deadline-summary">
+<div class="min-w-0" >
   <p class="text-muted-foreground text-sm">{copy.submissionDue}</p>
   <p class="mt-1 text-xl font-semibold tracking-tight sm:text-2xl">
     {dueLabel}

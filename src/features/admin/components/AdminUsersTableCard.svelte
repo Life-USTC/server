@@ -54,7 +54,7 @@ $: fields = adminUserTableFields(copy);
         </div>
         {#if users.length === 0}<CollectionEmpty variant="compact" description={copy.noResults} />{:else}
         <CollectionListShell>
-          <Item.Group rows data-testid="admin-users-mobile-list">
+          <Item.Group rows >
             {#each users as user (user.id)}
               <MobileListCard>
                 <Item.Content class="min-w-0">

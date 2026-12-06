@@ -101,7 +101,7 @@ function clock(stamp: string) {
 {/snippet}
 
 <div class="agenda">
-  <section class="month" data-testid="young-calendar-grid">
+  <section class="month" >
     <div class="grid">
       {#each en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"] as w}<small>
           {w}
@@ -124,7 +124,7 @@ function clock(stamp: string) {
         </a>{/each}
     </div>
   </section>
-  <section data-testid="young-calendar-agenda">
+  <section >
     <header>
       <h3 id={"young-agenda-" + anchorDate}>
         {label(anchorDate, { month: "long", day: "numeric", weekday: "long" })}

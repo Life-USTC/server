@@ -43,7 +43,7 @@ const updateProfile: SubmitFunction = ({ cancel }) => {
     avatarOptions={avatarOptions}
     label={copy.profile.profilePicture}
     avatarOptionLabel={copy.accessibility.avatarOption}
-    previewTestId="current-avatar"
+
     currentImage={currentImage}
     disabled={readOnly || !isMounted}
     previewImage={previewImage}

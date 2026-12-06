@@ -12,7 +12,7 @@ export let title = "";
 
 <Field.Field data-disabled={disabled ? "true" : undefined} for={`${idPrefix}-title`} label={copy.titleLabel}>
   <Input
-    data-testid={`${idPrefix}-title`}
+
     {disabled}
     id={`${idPrefix}-title`}
     maxlength={HOMEWORK_TITLE_MAX_LENGTH}

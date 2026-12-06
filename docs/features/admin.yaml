@@ -28,9 +28,6 @@ requirements:
     - Each moderation list returns its historical match even though an unfiltered capped list would omit it.
     - User count and disjoint pages include exactly the twenty-five matches and exclude role and Shanghai-day decoys. Equal creation timestamps use descending unique IDs to preserve row order after profile edits.
     - User name filters match only the first populated display field; separate username and email filters still match their own fields.
-    test:
-      file: tests/integration/admin-table-filter-queries.test.ts
-      name: admin.table-column-filters-before-limits
 - id: admin.moderation-centralized
   category: presentation
   rule: Comment and description governance are currently centralized on the moderation page.
@@ -40,9 +37,6 @@ requirements:
     then:
     - Both governance queues remain on the same moderation page and expose their respective management
       controls.
-    test:
-      file: tests/e2e/pages/admin/moderation/test.ts
-      name: admin.moderation-centralized
 - id: admin.high-risk-feedback
   category: presentation
   rule: High-risk admin actions such as delete, suspend, and hide must have clear feedback.
@@ -55,9 +49,6 @@ requirements:
     - Each successful high-risk action shows its own specific feedback and changes only the record it targets.
     - Deletion confirmation names the target, cancellation leaves the homework row unchanged, and confirmation
       marks the already-open row deleted and withdraws its delete control.
-    test:
-      file: tests/e2e/pages/admin/moderation/test.ts
-      name: admin.high-risk-feedback
 - id: admin.admin-self-protection
   category: authorization
   rule: Admin user management must reject self-suspension, self-demotion, and removing the final remaining
@@ -70,9 +61,6 @@ requirements:
     - Self actions return 400 without changing authority or suspension state.
     - The real app-role count rejects removal of the last administrator, rejects self-demotion, and leaves
       the case-owned administrator population unchanged.
-    test:
-      file: tests/integration/admin-governance-contracts.test.ts
-      name: admin.admin-self-protection
 - id: admin.admin-rest-session-only
   category: authorization
   rule: Admin REST endpoints require the in-site Better Auth session cookie and do not accept OAuth bearer
@@ -85,9 +73,6 @@ requirements:
     then:
     - Only administrator-cookie list reads succeed; bearer and mixed profile mutations return 401 without
       acquiring governance authority or changing the user.
-    test:
-      file: tests/integration/admin-governance-contracts.test.ts
-      name: admin.admin-rest-session-only
 - id: admin.paginated-moderation-lists
   category: behavior
   rule: Admin comments, descriptions, homeworks, and users accept page and pageSize and return the shared
@@ -100,9 +85,6 @@ requirements:
     then:
     - All four lists return the shared data/pagination envelope with disjoint pages and correct totals.
     - The retired limit field and invalid page sizes are rejected.
-    test:
-      file: tests/integration/admin-governance-contracts.test.ts
-      name: admin.paginated-moderation-lists
 - id: admin.suspended-admin-write-gate
   category: authorization
   rule: Admins with an active suspension may load read-only admin pages and list endpoints that do not
@@ -118,9 +100,6 @@ requirements:
     - Ordinary governance reads remain available while anonymous-identity comments and all tested writes
       return suspended 403 without changes.
     - Lifting the suspension restores the real mutation path.
-    test:
-      file: tests/integration/admin-governance-contracts.test.ts
-      name: admin.suspended-admin-write-gate
 - id: admin.suspension-expiration-validation
   category: validation
   rule: Suspension expiration is either permanent or a valid date-time. Omitted, null, and empty form
@@ -135,9 +114,6 @@ requirements:
     - Omitted, null and blank inputs are accepted as permanent representations.
     - Malformed and impossible dates are rejected.
     - A valid explicit timezone date-time is accepted.
-    test:
-      file: tests/unit/features/admin/admin-suspension-expiration.test.ts
-      name: admin.suspension-expiration-validation
 - id: admin.single-open-suspension
   category: consistency
   rule: Each user can have at most one open suspension. Creating a new suspension closes any previous
@@ -151,9 +127,6 @@ requirements:
     - Both historical records remain, exactly one stays open after creation, and the replaced record names
       its lifting administrator.
     - Lifting the open record clears active and open state without deleting history.
-    test:
-      file: tests/integration/admin-governance-contracts.test.ts
-      name: admin.single-open-suspension
 - id: admin.admin-mutation-not-found
   category: validation
   rule: PATCH /api/admin/comments/[id], POST /api/admin/suspensions, and PATCH /api/admin/users/[id] return
@@ -163,9 +136,6 @@ requirements:
     when: Invoke the real Node PATCH user/comment and POST suspension handlers for a missing target.
     then:
     - Each actual route returns 404 and creates no successful mutation audit.
-    test:
-      file: tests/integration/admin-governance-contracts.test.ts
-      name: admin.admin-mutation-not-found
 - id: admin.primary-admin-navigation
   category: presentation
   rule: The global shell groups responsibility-specific users, moderation, OAuth clients, and bus management
@@ -176,9 +146,6 @@ requirements:
     then:
     - The entry redirects to users; responsibility-specific users, moderation, OAuth, and bus pages each
       have one heading and exactly one current primary-navigation link.
-    test:
-      file: tests/e2e/pages/admin/test.ts
-      name: admin.primary-admin-navigation
 - id: admin.feature-experience-telemetry
   category: behavior
   rule: PostgreSQL stores unsampled feature observations for machine metrics. Collection records bounded
@@ -193,9 +160,6 @@ requirements:
     then:
     - All twenty operations persist with exact verified identity, dimensions, and durations.
     - Database constraints reject unbounded dimensions and invalid durations without storing them.
-    test:
-      file: tests/integration/admin-observability-contracts.test.ts
-      name: admin.feature-experience-telemetry
 - id: admin.feature-experience-outcomes
   category: consistency
   rule: Uninspected successful SvelteKit page data envelopes have unknown application outcomes and no
@@ -207,9 +171,6 @@ requirements:
     - The response remains unconsumed and unchanged; usage records unknown outcome with no identified
       error.
     - No issue row or warning log is generated.
-    test:
-      file: tests/integration/admin-observability-outcomes.test.ts
-      name: admin.feature-experience-outcomes
 - id: admin.feature-experience-retention
   category: consistency
   rule: Observation capture is best effort and is bounded to 256 events per request. Records older than
@@ -229,9 +190,6 @@ requirements:
     - Each maintenance batch removes at most its configured rows per event type while preserving recent
       records.
     - Metrics rendering marks absent retained history unavailable and omits unknown active-user values.
-    test:
-      file: tests/integration/admin-observability-retention.test.ts
-      name: admin.feature-experience-retention
 - id: admin.responsive-workspace
   category: presentation
   rule: Admin pages present the page identity and applicable feedback, then records with search in their collection header and data-column filters in the corresponding headers. Extra properties appear above the collection. One Apply filters action commits all draft search and filter changes; popovers never submit separately. The
@@ -249,9 +207,6 @@ requirements:
       bus versions expose activation and deletion.
     - The page heading appears above the records with larger text; applicable search controls appear
       in the desktop table header or the mobile collection header.
-    test:
-      file: tests/e2e/pages/admin/test.ts
-      name: admin.responsive-workspace
 - id: admin.platform-runtime-logs
   category: privacy
   rule: Runtime issue rows contain safe event names, status and request IDs only. They omit arbitrary
@@ -265,9 +220,6 @@ requirements:
     - Only safe event, status, and request correlation fields persist; private messages, paths, bodies,
       search, IP, credentials, and stacks do not.
     - Writer failures and telemetry diagnostics never generate recursive issue rows.
-    test:
-      file: tests/integration/admin-runtime-logs-contract.test.ts
-      name: admin.platform-runtime-logs
 - id: admin.prometheus-export
   category: behavior
   rule: GET /metrics accepts only the dedicated METRICS_SECRET as a Bearer credential. Missing configuration
@@ -282,9 +234,6 @@ requirements:
     - Unauthorized requests return 401 without invoking database collection.
     - Authorized scrapes expose counters, histograms, and gauges with Prometheus content type and no raw
       identifiers or secrets.
-    test:
-      file: tests/integration/admin-prometheus-contracts.test.ts
-      name: admin.prometheus-export
 - id: admin.prometheus-collection
   category: behavior
   rule: Counters begin at the recorded installation epoch, with no backfill, and update atomically with
@@ -302,9 +251,6 @@ requirements:
       deletion do not corrupt cumulative totals.
     - Each scrape refreshes counters independently of gauge cache; histogram count, sum, and cumulative
       boundaries match recorded durations.
-    test:
-      file: tests/integration/admin-prometheus-contracts.test.ts
-      name: ignores retained observations that predate the counter epoch
 - id: admin.prometheus-gauge-cache
   category: behavior
   rule: Scheduled maintenance refreshes exact Prometheus activity and current-state gauges every
@@ -318,9 +264,6 @@ requirements:
     - Scrapes reuse usable snapshots and scheduled maintenance refreshes stale values.
     - Contending refreshes skip work. Unusable caches return 503 with no metric values and recover
       when a refresh can acquire the lock.
-    test:
-      file: tests/integration/prometheus-metrics-cache.test.ts
-      name: returns native scrape 503 for empty activity while refresh is locked and recovers after release
 - id: admin.prometheus-windows
   category: behavior
   rule: Only exact distinct-user/client gauges use rolling 24-hour, 7-day and 30-day windows. Feature
@@ -336,9 +279,6 @@ requirements:
       and keep feature/protocol groups separate.
     - Only activity gauges carry window labels; duration histograms have only feature, operation, protocol,
       and bucket boundary labels.
-    test:
-      file: tests/integration/admin-prometheus-contracts.test.ts
-      name: admin.prometheus-windows
 capabilities:
   admin-entry:
     title: Admin Entry

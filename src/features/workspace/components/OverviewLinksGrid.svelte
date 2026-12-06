@@ -72,12 +72,12 @@ $: previewLinks = links.slice(0, previewLimit);
     </div>
 {/snippet}
 {#if title}
-  <HomeSection {title} icon={LinkIcon} href="/catalog/links" linkLabel={workspaceCopy.viewAll as string} testId="workspace-overview-links">{@render linksBody()}</HomeSection>
+  <HomeSection {title} icon={LinkIcon} href="/catalog/links" linkLabel={workspaceCopy.viewAll as string} >{@render linksBody()}</HomeSection>
 {:else}
 <OverviewSection
   class={className}
   href="/catalog/links"
-  testId="workspace-overview-links"
+
   title={title ?? workspaceCopy.linkHub.title}
   viewAllHref="/catalog/links"
   viewAllLabel={workspaceCopy.viewAll as string}

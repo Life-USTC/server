@@ -77,7 +77,7 @@ function documentLinks(root: HTMLElement) {
 
 {#if readable}
   {#key `${readEpoch}:${pageDemo ? pageLocale : ""}`}
-    <div class="min-w-0" data-testid="demo-information-document" use:documentLinks>
+    <div class="min-w-0"  use:documentLinks>
       {#if pageDemo && demo}
         <DemoNotice {demo} {locale} />
         <span id="demo-information-reason" class="sr-only">{demo.readOnlyReason}</span>

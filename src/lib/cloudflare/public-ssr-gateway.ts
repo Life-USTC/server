@@ -160,7 +160,6 @@ const DYNAMIC_OR_PRIVATE_ROOTS = [
   "/api",
   "/catalog",
   "/community",
-  "/e2e",
   "/news",
   "/oauth",
   "/search",

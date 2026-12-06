@@ -37,7 +37,7 @@ const secondary = $derived(catalogSecondaryName(entity));
 </script>
 
 {#snippet courseCode()}
-  <p class="font-mono text-sm text-muted-foreground" data-testid="course-public-code">{course?.code}</p>
+  <p class="font-mono text-sm text-muted-foreground" >{course?.code}</p>
 {/snippet}
 
 <svelte:head>

@@ -15,7 +15,7 @@ let referenceTime = $derived(
 );
 </script>
 
-<div class="mb-4 flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm" data-testid="demo-notice">
+<div class="mb-4 flex items-start justify-between gap-3 rounded-lg border px-3 py-2 text-sm" >
 <details class="min-w-0 flex-1">
   <summary class="min-h-11 cursor-pointer rounded-sm py-3 font-medium md:min-h-8 md:py-1.5 focus-visible:outline-2 focus-visible:outline-ring">{demo.displayName}</summary>
   <div class="mt-3 grid gap-3 text-muted-foreground">

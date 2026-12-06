@@ -26,7 +26,7 @@ function displayDate(value: HomeworkDateValue) {
 }
 </script>
 
-<section class="min-w-0" data-testid="homework-secondary-details">
+<section class="min-w-0" >
   <Table>
     <tbody>
       {#if showPersonalStatus || flagLabels.length > 0}

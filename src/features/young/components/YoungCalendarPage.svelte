@@ -175,7 +175,7 @@ const calendarLabels = $derived({
 >
     <div class="grid gap-3">
       {#if unknownDateCount > 0}
-        <p class="text-sm text-muted-foreground" data-testid="young-calendar-unknown-dates">
+        <p class="text-sm text-muted-foreground" >
           <a class="underline underline-offset-4" href={unknownDatesHref()}>
             {unknownDateCount} {youngCopy.unknownDates}
           </a>
@@ -194,7 +194,7 @@ const calendarLabels = $derived({
       {view}
     />
     {#if filters.timeBasis === "activity"}
-      <p class="text-right text-xs text-muted-foreground" aria-live="polite" data-testid="young-calendar-conflict-status">
+      <p class="text-right text-xs text-muted-foreground" aria-live="polite" >
         {#if conflictStatus === "loading"}{youngCopy.conflictLoading}
         {:else if conflictStatus === "signin"}<a class="underline" href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}>{youngCopy.conflictSignin}</a>
         {:else if conflictStatus === "failed"}{youngCopy.conflictUnavailable}

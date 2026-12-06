@@ -156,17 +156,17 @@ const signupLabel = $derived(
   </ul>
 {/snippet}
 
-<header data-testid="young-event-banner">
+<header >
   {#if event.imageUrl}
     {#key event.imageUrl}
-      <DetailPoster testId="young-event-poster" src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
+      <DetailPoster  src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
     {/key}
   {/if}
 <div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
     <PageHeader eyebrow={youngCopy.eventName} title={event.name} />
     <div class="grid min-w-0 gap-4">
-      <div class="flex min-w-0 flex-wrap gap-2" data-testid="young-event-badges">
+      <div class="flex min-w-0 flex-wrap gap-2" >
         <Badge
           data-status-token={statusToken}
           variant={`status-${statusToken}`}
@@ -177,7 +177,7 @@ const signupLabel = $derived(
           <Badge variant="outline">{badge}</Badge>
         {/each}
       </div>
-      <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" data-testid="young-event-overview">
+      <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" >
         {#if event.department || event.departmentId}
           <dt>{youngCopy.organizingUnits}</dt>
           <dd>
@@ -221,7 +221,7 @@ const signupLabel = $derived(
           <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
         {/if}
       </dl>
-      <div class="flex flex-wrap items-center gap-2 [&>[data-testid=demo-young-subscription-facts]]:basis-full">
+      <div class="flex flex-wrap items-center gap-2 [&>.subscription-facts]:basis-full">
         <Button
           variant="primary"
           href={readOnly ? undefined : signupHref}
@@ -229,7 +229,7 @@ const signupLabel = $derived(
           aria-describedby={readOnly ? "young-action-reason" : undefined}
           rel="noreferrer noopener"
           target="_blank"
-          data-testid="young-event-signup"
+
         >
           {signupLabel}
         </Button>

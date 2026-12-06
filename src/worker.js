@@ -285,10 +285,7 @@ export class PublicSsr extends WorkerEntrypoint {
     // Local workerd does not implement Workers Caching, even when enabled in
     // Wrangler. There is no stored representation to invalidate in that case.
     // A missing cache in production remains a configuration error.
-    if (
-      !this.ctx?.cache &&
-      (this.env?.NODE_ENV === "development" || this.env?.NODE_ENV === "test")
-    ) {
+    if (!this.ctx?.cache && this.env?.NODE_ENV === "development") {
       return { ok: true, tags: [] };
     }
     return purgeEntrypointCatalogCache(this.ctx?.cache);

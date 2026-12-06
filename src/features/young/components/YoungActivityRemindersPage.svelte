@@ -140,7 +140,7 @@ async function markRead(id: string) {
     <Item.Group class="gap-3">
       {#if data.events}
         {#each data.events.data as row (row.youngId)}
-          <Item.Root variant="outline" data-testid="young-workspace-event-row" data-record-id={row.youngId}>
+          <Item.Root variant="outline"  data-record-id={row.youngId}>
             <Item.Content>
               <div class="grid gap-3">
             <a class="font-medium [overflow-wrap:anywhere]" href={`/catalog/young-events/${encodeURIComponent(row.youngId)}`}>{row.event.name}</a>
@@ -152,7 +152,7 @@ async function markRead(id: string) {
         {/each}
       {:else if data.organizers}
         {#each data.organizers.data as row (row.organizerId)}
-          <Item.Root variant="outline" data-testid="young-workspace-organizer-row" data-record-id={row.organizerId}>
+          <Item.Root variant="outline"  data-record-id={row.organizerId}>
             <Item.Content>
               <div class="grid gap-3">
                 <a
@@ -174,7 +174,7 @@ async function markRead(id: string) {
         {/each}
       {:else if data.notifications}
         {#each data.notifications.data as row (row.id)}
-          <Item.Root variant="outline" data-testid="young-workspace-notification-row" data-record-id={row.id}>
+          <Item.Root variant="outline"  data-record-id={row.id}>
             <Item.Content>
               <div class="grid gap-3">
                 <div class="flex flex-wrap items-center gap-3">

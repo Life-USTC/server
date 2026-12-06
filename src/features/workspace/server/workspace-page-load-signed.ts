@@ -19,7 +19,6 @@ export async function loadSignedWorkspacePageData(input: {
   locale: AppLocale;
   overviewWeek: string | null;
   pageCopy: WorkspacePageCopy;
-  referenceNow: Date | null | undefined;
   revealCalendarFeed?: boolean;
   requestId: string | undefined;
   tab: string;
@@ -101,7 +100,6 @@ export async function loadSignedWorkspacePageData(input: {
         context,
         locale: input.locale,
         overviewWeek: input.overviewWeek,
-        referenceNow: input.referenceNow ?? undefined,
         requestId: input.requestId,
         revealCalendarFeed: input.revealCalendarFeed,
         tab: input.tab,
@@ -114,7 +112,7 @@ export async function loadSignedWorkspacePageData(input: {
     homeworkCapabilities: capabilities,
     copy: input.pageCopy,
     locale: input.locale,
-    referenceNow: toShanghaiIsoString(input.referenceNow ?? new Date()),
+    referenceNow: toShanghaiIsoString(new Date()),
     signedIn: true,
     tab: input.tab,
     overviewWeek: input.overviewWeek,

@@ -4,7 +4,6 @@ import { onMount } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 
 export let label: string;
-export let testId: string;
 export let disabled = false;
 export let readOnlyReason: string | null | undefined = undefined;
 export let onclick: () => void;
@@ -16,7 +15,7 @@ onMount(() => {
 
   <Button
     aria-label={label}
-    data-testid={testId}
+
     disabled={!ready || disabled || Boolean(readOnlyReason)}
     title={readOnlyReason ?? undefined}
     {onclick}

@@ -36,11 +36,9 @@ type HomePageData = Awaited<ReturnType<typeof loadHomePage>> & {
 
 let {
   data,
-  snapshotAt = null,
   overviewWeek = null,
 }: {
   data: HomePageData;
-  snapshotAt?: string | null;
   overviewWeek?: string | null;
 } = $props();
 
@@ -274,7 +272,7 @@ const destinations = $derived([
       <h1 class="page-heading text-pretty">{pub.title}</h1>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" data-testid="home-section-search">
+      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" >
         {pub.cards.sections.title}
       </Button>
       <Button variant="outline" aria-expanded={editing} aria-controls="home-layout-editor" onclick={() => editing = !editing}>
@@ -316,7 +314,7 @@ const destinations = $derived([
         {#if personal}
           {@render personal(panel)}
         {:else if panel === "schedule"}
-          <HomeSection title={info.signInPrompt.title} icon={CalendarClockIcon} testId="home-sign-in">
+          <HomeSection title={info.signInPrompt.title} icon={CalendarClockIcon} >
             <Button class="justify-self-start" href="/account/sign-in">{home.actions.signIn}</Button>
           </HomeSection>
         {:else}
@@ -332,7 +330,7 @@ const destinations = $derived([
         <HomeCampusNow section={panel} demo={pageDemo} busTitle={pub.cards.bus.title} locale={data.locale}
           {campusNow} weatherLocationNames={data.homeCopy.weather.locationNames} weatherTitle={data.homeCopy.weather.title} />
         {:else if panel === "news"}
-          <HomeSection demo={Boolean(demo)} testId="home-notices" busy={!publicDataReady || noticeList.loading}
+          <HomeSection demo={Boolean(demo)}  busy={!publicDataReady || noticeList.loading}
             title={info.notices.title} icon={NewspaperIcon} href={demo ? undefined : "/news"} linkLabel={info.notices.viewAll}
           >
             {#if !publicDataReady}
@@ -345,7 +343,7 @@ const destinations = $derived([
             {/if}
           </HomeSection>
         {:else}
-          <HomeSection demo={Boolean(demo)} testId="home-activities" busy={!publicDataReady || activityList.loading}
+          <HomeSection demo={Boolean(demo)}  busy={!publicDataReady || activityList.loading}
             title={info.activities.title} icon={SparklesIcon} href={demo ? undefined : "/catalog/young-events"} linkLabel={info.activities.viewAll}
           >
             {#if !publicDataReady}
@@ -372,7 +370,7 @@ const destinations = $derived([
   {/snippet}
   {#snippet board(personal?: Snippet<["schedule" | "shortcuts"]>)}
     {#if dailyColumns}
-      <div data-testid="home-daily-columns" class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+      <div  class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
         <div class="grid min-w-0 gap-4">
           {@render boardCard("schedule", personal)}
           {@render boardCard("shortcuts", personal)}
@@ -396,7 +394,7 @@ const destinations = $derived([
     {#await import("./HomePersonalOverview.svelte")}
       <Skeleton class="h-48 w-full" aria-hidden="true" />
     {:then { default: HomePersonalOverview }}
-      <HomePersonalOverview copy={home.personal} locale={data.locale} {snapshotAt} {overviewWeek} demo={pageDemo} children={board} />
+      <HomePersonalOverview copy={home.personal} locale={data.locale} {overviewWeek} demo={pageDemo} children={board} />
     {/await}
   {:else}
     {@render board()}

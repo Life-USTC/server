@@ -25,9 +25,6 @@ requirements:
     - Both selected categories match as an OR within that field and intersect the other fields.
     - Localized DTOs, stable page order, empty terminal pages and exact filtered totals are preserved.
     - Untrusted text remains a bound SQL value.
-    test:
-      file: tests/integration/catalog-table-filters.test.ts
-      name: course.web-table-filters
 - id: course.jwid-url-only
   category: presentation
   rule: jwId is used only for URLs, APIs, MCP, and backend logic; it should not be directly displayed
@@ -38,9 +35,6 @@ requirements:
     then:
     - Links use the exact upstream jwId.
     - Rendered list and detail text use course names and codes without displaying the opaque jwId.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: course.jwid-url-only
 - id: course.education-level-display-casing
   category: presentation
   rule: English education-level filter labels preserve source acronyms and readable localized casing;
@@ -52,9 +46,6 @@ requirements:
     - English prose receives a readable initial capital without lowercasing PhD, MBA or MSc.
     - Acronyms inside a longer label retain their source case.
     - Chinese labels remain unchanged and each option retains the exact education-level identifier.
-    test:
-      file: tests/unit/features/catalog/courses-page-view-model.test.ts
-      name: course.education-level-display-casing
 - id: course.public-list-cache
   category: consistency
   rule: Public course list REST output depends on URL locale/filter/pagination values, not Cookie or Accept-Language.
@@ -69,9 +60,6 @@ requirements:
     - Omitted locale stays Chinese and explicit en-us selects English.
     - Cookie and Accept-Language do not change the same URL response or its public cache policy.
     - Different pages and supported filters return the correct isolated records and totals.
-    test:
-      file: tests/integration/rest/catalog/public-lists.test.ts
-      name: course.public-list-cache
 - id: course.mobile-detail-hierarchy
   category: presentation
   rule: At mobile widths, course detail shows the public course code and localized name prominently, with
@@ -83,9 +71,6 @@ requirements:
     - The course name is a readable wrapping heading and the monospace public code is visible in the initial viewport.
     - The offering is reachable, displays its localized semester and Teacher, and links to the exact Section.
     - The document has no horizontal overflow.
-    test:
-      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
-      name: course.mobile-detail-hierarchy
 - id: course.detail-canonical-url
   category: behavior
   rule: The course detail entry point is /catalog/courses/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
@@ -95,9 +80,6 @@ requirements:
     then:
     - The detail renders the course name.
     - The canonical URL identifies the overview page and omits the query and legacy fragment.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: course.detail-canonical-url
 - id: course.bounded-detail-history
   category: consistency
   rule: Web course history exposes all Section offerings, including retired offerings, through stable
@@ -111,9 +93,6 @@ requirements:
     - All 23 offerings are reachable without duplicates.
     - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
     - The page-2 reload is no-store and retains the retired offerings.
-    test:
-      file: tests/e2e/pages/courses/history-pagination.test.ts
-      name: course.bounded-detail-history
 - id: course.chronological-history
   category: consistency
   rule: Historical offerings sort by the semester start date descending before pagination,
@@ -129,9 +108,6 @@ requirements:
     then:
     - The visible section destinations appear in 2009, 2006 and 2005 order.
     - Reading the history leaves the arranged offerings unchanged.
-    test:
-      file: tests/e2e/pages/courses/history-chronology.test.ts
-      name: course.chronological-history
 - id: course.history-page-validation
   category: validation
   rule: Supplied values must be positive decimal integers without leading zeros, signs, fractions, exponent
@@ -143,9 +119,6 @@ requirements:
     when: The page loader validates the query parameter.
     then:
     - The request fails with 400 before any course, teacher or viewer lookup.
-    test:
-      file: tests/unit/lib/adapters/detail-page-loader-critical-path.test.ts
-      name: course.history-page-validation
   surfaces:
   - web
 - id: course.public-detail-fields
@@ -158,9 +131,6 @@ requirements:
     then:
     - The reference retains public identity and localized name.
     - Contact, age, postcode, QQ and WeChat are excluded from the payload.
-    test:
-      file: tests/integration/catalog-public-read-contracts.test.ts
-      name: course.public-detail-fields
 - id: course.public-detail-cache
   category: consistency
   rule: Public course detail reads never mix different entity IDs, locales, include shapes or imported
@@ -177,9 +147,6 @@ requirements:
     - Before the revision advances, the already cached immutable representation stays stable.
     - The new committed revision refreshes API and page data and makes the previously missing identity
       readable.
-    test:
-      file: tests/integration/course-public-detail-cache.test.ts
-      name: course.public-detail-cache
 - id: course.history-cache-page-isolation
   category: consistency
   rule: Course history page-core cache entries distinguish pages and retain the complete historical relation
@@ -191,9 +158,6 @@ requirements:
     - The page-core cache keeps the pages separate.
     - The second query skips 20 and takes 20, with no retired filter.
     - The full relation count is 23 and ordering ends in unique jwId.
-    test:
-      file: tests/unit/features/catalog/catalog-detail-page-data.test.ts
-      name: course.history-cache-page-isolation
 - id: course.history-page-default
   category: validation
   rule: Omitting sectionsPage opens the first course-history page; an explicitly invalid value never silently
@@ -204,9 +168,6 @@ requirements:
     then:
     - Omitted input selects page one; supplied valid values reach the page reader unchanged.
     - The maximum accepted page produces a safe row offset.
-    test:
-      file: tests/unit/lib/adapters/detail-page-loader-critical-path.test.ts
-      name: course.history-page-default
 - id: course.section-entry-consistency
   category: consistency
   applies_to:
@@ -229,9 +190,6 @@ requirements:
     - Completed reads leave the arranged Course, Teacher, Section, Semester and Campus rows, Section.teachers
       relation and SectionTeacher rows unchanged.
     - User, Session, UserSectionSubscription and AuditLog remain empty after the reads complete.
-    test:
-      file: tests/e2e/pages/teachers/[id]/test.ts
-      name: course.consume-section-identity
 - id: course.section-history-pagination
   category: consistency
   rule: The course-scoped Section history REST endpoint returns every active and retired offering
@@ -244,9 +202,6 @@ requirements:
     - Every related offering appears exactly once with stable newest-semester order and exact totals.
     - Retired state is explicit; unrelated offerings and private Teacher contacts are absent.
     - URL locale controls public output; bad pagination returns 400 and a missing course returns 404.
-    test:
-      file: tests/integration/rest/catalog/section-history.test.ts
-      name: course.section-history-pagination
 capabilities:
   course-list:
     title: Course List & Filter

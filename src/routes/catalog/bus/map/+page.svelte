@@ -41,7 +41,7 @@ onMount(() => {
 
 <svelte:head><title>{data.copy.metadata.busMap} - Life@USTC</title></svelte:head>
 
-{#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p data-testid="demo-campus-fictional">{data.sampleNotice}</p></DemoNotice>{/if}
+{#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p >{data.sampleNotice}</p></DemoNotice>{/if}
 {#if readable}
 <BusMapContent
   {copy}

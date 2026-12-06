@@ -11,7 +11,7 @@ export let onMobileViewChange: (value: WorkspaceCardView) => void;
 </script>
 
   <div class={collectionCompactClass}>
-    <MoreActionsMenu label={workspaceCopy.nav.exams.viewMode} data-testid="workspace-exams-view-menu">
+    <MoreActionsMenu label={workspaceCopy.nav.exams.viewMode} >
       <DropdownMenu.RadioGroup value={mobileView} onValueChange={(value) => {
         if (value === "cards" || value === "list") onMobileViewChange(value);
       }}>

@@ -120,7 +120,7 @@ const bus = $derived(busBoard.value);
   Matches the shell's `viewer-loading` skeleton treatment.
 -->
 {#snippet weatherPlaceholder()}
-  <div aria-hidden="true" class="grid grid-cols-2 gap-x-4 gap-y-2" data-testid="home-campus-now-loading">
+  <div aria-hidden="true" class="grid grid-cols-2 gap-x-4 gap-y-2" >
     {#each [0, 1] as tile (tile)}
       <div aria-hidden="true" class="grid min-w-0 gap-1">
         <Skeleton class="h-5 w-16 rounded" />
@@ -133,7 +133,7 @@ const bus = $derived(busBoard.value);
 {/snippet}
 
 {#snippet busPlaceholder()}
-  <div aria-hidden="true" class="grid gap-1.5" data-testid="home-campus-now-loading">
+  <div aria-hidden="true" class="grid gap-1.5" >
     <Skeleton aria-hidden="true" class="h-5 w-28 rounded" />
     {#each Array.from({ length: HOME_COMPACT_ITEM_COUNT }, (_, index) => index) as row (row)}
       <Skeleton aria-hidden="true" class="h-6 w-full rounded" />
@@ -142,7 +142,7 @@ const bus = $derived(busBoard.value);
 {/snippet}
 
 {#if activeSection === "weather"}
-    <HomeSection testId="home-weather" busy={weather === undefined}
+    <HomeSection  busy={weather === undefined}
       title={weatherTitle} icon={CloudSunIcon} href="/catalog/weather" linkLabel={campusNow.weatherViewAll}
     >
       {#if weather === null || weather?.length === 0}
@@ -194,7 +194,7 @@ const bus = $derived(busBoard.value);
     </HomeSection>
 
 {:else}
-    <HomeSection testId="home-bus" busy={bus === undefined}
+    <HomeSection  busy={bus === undefined}
       title={busTitle} icon={BusFrontIcon} href={demo ? homeSources.shuttle : "/catalog/bus"} linkLabel={campusNow.busViewAll}
     >
       {#if bus === null}

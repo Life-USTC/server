@@ -46,7 +46,7 @@ let advancedOpen = false;
       isMajor={homework.isMajor}
       bind:publishedAt={editHomeworkPublishedAt}
       requiresTeam={homework.requiresTeam}
-      styleGuidePrefix="section-edit-homework"
+
       bind:submissionDueAt={editHomeworkSubmissionDueAt}
       bind:submissionStartAt={editHomeworkSubmissionStartAt}
       title={homework.title}

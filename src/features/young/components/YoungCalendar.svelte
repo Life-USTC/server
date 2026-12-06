@@ -179,7 +179,7 @@ function crossesDate(event: YoungCalendarEvent) {
   {/each}
 {/snippet}
 
-<section class="grid gap-4" data-testid="young-calendar">
+<section class="grid gap-4" >
   <div class="flex min-w-0 flex-wrap items-center justify-between gap-y-2 sm:grid sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] sm:gap-3">
     <div class="flex shrink-0 items-center gap-1 sm:gap-2">
       <Button size="icon" class={calendarControl} aria-label={labels.previous} variant="outline" href={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}>
@@ -208,7 +208,7 @@ function crossesDate(event: YoungCalendarEvent) {
   {#if view === "month" && timeBasis === "activity"}
     <YoungMonthAgenda {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
   {:else}
-  <div class="md:hidden" data-testid="young-calendar-agenda">
+  <div class="md:hidden" >
     <div aria-label={labels.agenda} class="grid gap-5" role="region">
       {@render agendaRows(agenda.current)}
       {#if agenda.earlier.length}
@@ -220,7 +220,7 @@ function crossesDate(event: YoungCalendarEvent) {
     </div>
   </div>
 
-  <div class="hidden min-w-0 md:block" data-testid="young-calendar-grid">
+  <div class="hidden min-w-0 md:block" >
     {#if view === "day"}
       <div class="grid min-w-0 gap-2">
         {@render agendaRows(days, "young-grid")}

@@ -76,7 +76,7 @@ async function confirmDelete(event: MouseEvent) {
           {#if readOnlyReason}
             <Alert.Message>{readOnlyReason}</Alert.Message>
           {/if}
-          <div class="min-w-0" data-testid="todo-detail-summary">
+          <div class="min-w-0" >
             <p class="text-muted-foreground text-sm">{todosCopy.dueAtLabel}</p>
             <p class="mt-1 text-xl font-semibold tracking-tight">
               {display.fmtDate(todo.dueAt)}

@@ -287,7 +287,7 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
   {/if}
 
   {#if loadedBus}
-    <div data-testid="bus-responsive-planner" class="grid min-w-0 gap-3">
+    <div  class="grid min-w-0 gap-3">
       {#if compact}
         <div class="lg:hidden">
           <BusTabCompactSummary {busApplicableRoutes} {busCopy} {busPlannerReady} {reverseBusStops} />

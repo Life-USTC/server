@@ -62,7 +62,7 @@ onDestroy(() => {
         bind:selectedImage
         {user}
         emptyDescription={welcomeCopy.avatarLater}
-        selectorTestId="avatar-selector"
+
       >
         <Field.Field for="avatar" label={profileCopy.avatarUpload}>
           <Input

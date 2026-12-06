@@ -39,7 +39,7 @@ export let submissionStartAt: string;
     copy={homeworkCopy}
     idPrefix="section-homework"
     bind:publishedAt={publishedAt}
-    styleGuidePrefix="section-create-homework"
+
     bind:submissionDueAt={submissionDueAt}
     bind:submissionStartAt={submissionStartAt}
   />

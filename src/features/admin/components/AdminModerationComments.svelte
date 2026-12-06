@@ -42,7 +42,7 @@ export let targetLabel: AdminModerationCommentFormatter;
     items={comments}
     label={copy.content}
     emptyDescription={copy.noComments}
-    mobileTestId="admin-moderation-mobile-list"
+
     fields={["search", "content", "author", "target", "createdAt", "status"]}
   >
     {#snippet card(comment: AdminModerationComment)}
