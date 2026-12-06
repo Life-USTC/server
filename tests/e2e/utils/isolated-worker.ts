@@ -1,6 +1,11 @@
 import { type ChildProcess, fork } from "node:child_process";
 import { createHmac } from "node:crypto";
-import { createWriteStream, mkdirSync, mkdtempSync } from "node:fs";
+import {
+  createWriteStream,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+} from "node:fs";
 import { access, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -16,6 +21,30 @@ import {
   ownIsolatedDatabase,
 } from "../../shared/isolated-database-lifecycle";
 import { getWorkerProcessEnvironment } from "./worker-database-env";
+
+// A CI job has one Playwright invocation in its own network namespace. Each
+// worker runs cases serially and tears down its process group before reuse.
+// Keep listeners below the kernel's ephemeral range, used by clients/inspectors.
+function privateWorkerPort(workerIndex: number) {
+  const base = process.env.E2E_WORKER_PORT_BASE;
+  if (!base) return 0;
+  const port = Number(base) + workerIndex;
+  const ephemeralStart = Number(
+    readFileSync("/proc/sys/net/ipv4/ip_local_port_range", "utf8").split(
+      /\s+/,
+    )[0],
+  );
+  if (
+    !/^\d+$/.test(base) ||
+    !Number.isSafeInteger(port) ||
+    Number(base) < 1024 ||
+    port >= ephemeralStart
+  )
+    throw new Error(
+      "Private Worker port must be below the ephemeral port range",
+    );
+  return port;
+}
 
 const authSecret = "e2e-dev-secret-not-for-production";
 type Cookie = { name: string; value: string; url: string };
@@ -192,6 +221,10 @@ export const test = base.extend<
           await database.initialize(abort.signal);
           abort.signal.throwIfAborted();
           directory = mkdtempSync(join(tmpdir(), "life-ustc-worker-"));
+          const requestedPort = privateWorkerPort(testInfo.workerIndex);
+          const expectedOrigin = requestedPort
+            ? `http://localhost:${requestedPort}`
+            : undefined;
           let port: number | undefined;
           const environment = getWorkerProcessEnvironment({
             ...process.env,
@@ -302,14 +335,19 @@ export const test = base.extend<
             },
             envFiles: [],
             bindings: Object.fromEntries(
-              Object.entries(workerBindings).map(([name, value]) => [
+              Object.entries({
+                ...workerBindings,
+                ...(expectedOrigin
+                  ? { APP_PUBLIC_ORIGIN: expectedOrigin }
+                  : {}),
+              }).map(([name, value]) => [
                 name,
                 { type: "plain_text" as const, value },
               ]),
             ),
             dev: {
               remote: false,
-              server: { hostname: "127.0.0.1", port: 0 },
+              server: { hostname: "127.0.0.1", port: requestedPort },
               inspector: { port: 0 },
               persist: directory,
               logLevel: "error",
@@ -320,6 +358,7 @@ export const test = base.extend<
           child.send({
             type: "start",
             options,
+            expectedOrigin,
             outboundJson: workerOutboundJson,
             rejectOrigins: workerOutboundRejectOrigins,
           });
