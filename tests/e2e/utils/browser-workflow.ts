@@ -1,5 +1,4 @@
 import type { Page } from "@playwright/test";
-import { createDeferred } from "../../shared/deferred";
 import { isolateBrowserAnalytics } from "./browser-analytics";
 
 type Outcome = { ok: true } | { ok: false; error: unknown };
@@ -23,7 +22,7 @@ export async function withBrowserWorkflow(
   page: Page,
   use: (workflow: BrowserWorkflow) => Promise<void>,
 ) {
-  const interrupted = createDeferred();
+  const interrupted = Promise.withResolvers<void>();
   const bodies: Promise<Outcome>[] = [];
   const errors: unknown[] = [];
   let operation: Promise<void> | undefined;

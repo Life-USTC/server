@@ -25,6 +25,7 @@ import {
   youngCapacity,
   youngDateRange,
   youngEventStatusLabel,
+  youngLegacyOrganizerLabel,
   youngListDayLabel,
   youngListTimeLabel,
 } from "../lib/young-event-display";
@@ -124,14 +125,23 @@ function listStatus(event: YoungEventSummary) {
 </script>
 
 {#snippet metaBadges(event: YoungEventSummary)}
+  {@const legacyOrganizer = youngLegacyOrganizerLabel(event)}
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="young-list-metadata">
     {#each [event.category, event.module, event.activityLevel] as value}
       {#if value?.trim()}
         <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{value}</Badge>
       {/if}
     {/each}
-    {#if event.organizer && !organizerScope}
-      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{event.organizer}</span>
+    {#if (event.department || event.departmentId) && !organizerScope}
+      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{event.department ?? event.departmentId}</span>
+    {:else if event.organizers?.length && !organizerScope}
+      <ul class="flex flex-wrap gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        {#each event.organizers as organizer (organizer.sourceId)}
+          <li>{organizer.name ?? organizer.sourceId}</li>
+        {/each}
+      </ul>
+    {:else if legacyOrganizer && !organizerScope}
+      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{legacyOrganizer}</span>
     {/if}
   </div>
 {/snippet}

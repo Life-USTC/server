@@ -7,6 +7,7 @@ import {
   youngDateTime,
   youngDetailFacts,
   youngEventStatusLabel,
+  youngLegacyOrganizerLabel,
   youngListDayLabel,
   youngListTimeLabel,
   youngMonthDay,
@@ -15,6 +16,21 @@ import {
 const copy = { startsAt: "开始：{value}", endsAt: "截止：{value}" };
 
 describe("young event display", () => {
+  it("hides a legacy organizer label derived only from a sponsor", () => {
+    const sponsorOnly = {
+      organizer: "School",
+      sponsor: "School",
+      upstreamOrganizerIds: [],
+    };
+    expect(youngLegacyOrganizerLabel(sponsorOnly)).toBeNull();
+    expect(
+      youngLegacyOrganizerLabel({
+        ...sponsorOnly,
+        upstreamOrganizerIds: ["school"],
+      }),
+    ).toBe("School");
+  });
+
   it("distinguishes unknown occupancy from a known zero", () => {
     expect(youngCapacity(null, 20, "未提供")).toBe("未提供 / 20");
     expect(youngCapacity(0, 20, "未提供")).toBe("0 / 20");

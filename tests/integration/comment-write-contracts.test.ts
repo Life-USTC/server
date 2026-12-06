@@ -12,7 +12,6 @@ import { getCommentRoute } from "@/lib/api/routes/comments-thread-route";
 import { patchCommentRoute } from "@/lib/api/routes/comments-update-route";
 import { postDescriptionRoute } from "@/lib/api/routes/description-upsert-route";
 import { prisma as runtimePrisma, withUserDbContext } from "@/lib/db/prisma";
-import { createDeferred } from "../shared/deferred";
 import {
   type DomainState,
   domainStateTest,
@@ -557,8 +556,8 @@ it("comment.reply-moderation-lock", {
   await comment.runtime(async () => {
     for (const first of ["moderation", "reply"] as const) {
       const root = await seed();
-      const reached = createDeferred<void>();
-      const release = createDeferred<void>();
+      const reached = Promise.withResolvers<void>();
+      const release = Promise.withResolvers<void>();
       // Hold only this case's parent. PostgreSQL queues the two real requests;
       // no application function is replaced or paused by a process-global spy.
       const holder = db.$transaction(async (tx) => {

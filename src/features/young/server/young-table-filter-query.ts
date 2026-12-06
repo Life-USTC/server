@@ -3,6 +3,7 @@ import {
   youngEventChoiceFields,
   youngEventNumberFields,
 } from "../lib/young-table-filters";
+import { youngOrganizerWhere } from "./young-organization-query";
 
 function selected(value: string | undefined) {
   return [
@@ -68,6 +69,10 @@ export function buildYoungTableWhere(
     );
     if (name === "active") {
       if (options.length === 1) where.isActive = options[0] === "true";
+    } else if (name === "organizerId" && options.length) {
+      const organizer = youngOrganizerWhere(options);
+      if (organizer.OR) where.AND = [organizer];
+      else Object.assign(where, organizer);
     } else if (options.length)
       where[name] = options.length === 1 ? options[0] : { in: options };
   }

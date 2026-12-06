@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { gotoAndWaitForReady, waitForUiSettled } from "../../utils/page-ready";
 import { test } from "../../utils/personal-preferences-fixture";
 import { expectRenderedUiQuality } from "../../utils/ui-quality";
@@ -546,11 +545,11 @@ test(
         .addCookies([
           { name: "NEXT_LOCALE", value: "en-us", url: isolatedWorker.origin },
         ]);
-      const captured = createDeferred();
+      const captured = Promise.withResolvers<void>();
       // Observe early rejection without replacing the promise awaited below.
       void captured.promise.catch(() => {});
-      const release = createDeferred();
-      const handlerCompleted = createDeferred();
+      const release = Promise.withResolvers<void>();
+      const handlerCompleted = Promise.withResolvers<void>();
       void handlerCompleted.promise.catch(() => {});
       preferenceFlow.onClosing(() => {
         release.resolve();

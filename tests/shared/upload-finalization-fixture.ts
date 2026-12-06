@@ -10,7 +10,6 @@ import type { CloudflareR2Bucket } from "@/lib/adapters/cloudflare-runtime";
 import { getUploadsRoute } from "@/lib/api/routes/upload-management-routes";
 import { getBetterAuthInstance } from "@/lib/auth/core";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
-import { createDeferred } from "./deferred";
 import { mcpProtocolTest } from "./mcp-protocol-fixture";
 
 class MemoryUploadBucket implements CloudflareR2Bucket {
@@ -69,7 +68,7 @@ export const uploadFinalizationTest = uploadBucketTest
       },
       { onCleanup },
     ) => {
-      const gates: ReturnType<typeof createDeferred<void>>[] = [];
+      const gates: PromiseWithResolvers<void>[] = [];
       let finishing = false;
       // Release race gates before the runtime owner drains admitted workflows.
       // The private database owns rows; no shared-user restoration is necessary.
@@ -102,7 +101,7 @@ export const uploadFinalizationTest = uploadBucketTest
         return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${token}.${await makeSignature(token, context.secret)}`)}`;
       });
       function defer() {
-        const gate = createDeferred<void>();
+        const gate = Promise.withResolvers<void>();
         if (finishing) gate.resolve();
         else gates.push(gate);
         return gate;

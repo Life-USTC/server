@@ -6,7 +6,6 @@ import { getBetterAuthInstance } from "@/lib/auth/core";
 import { OAUTH_GRANT_ID_CLAIM } from "@/lib/oauth/constants";
 import { getCanonicalOAuthIssuer } from "@/lib/oauth/resource-urls";
 import { hashOAuthClientSecretForDbStorage } from "@/lib/oauth/utils";
-import { createDeferred } from "../shared/deferred";
 import { oauthProviderTest } from "../shared/oauth-provider-runtime";
 
 const scope = ["profile", "offline_access"];
@@ -112,8 +111,8 @@ oauthProviderTest(
 
         const auth = getBetterAuthInstance();
         const original = auth.handler.bind(auth);
-        const reached = createDeferred<Response>();
-        const release = createDeferred<void>();
+        const reached = Promise.withResolvers<Response>();
+        const release = Promise.withResolvers<void>();
         const provider = vi
           .spyOn(auth, "handler")
           .mockImplementation(async (incoming) => {

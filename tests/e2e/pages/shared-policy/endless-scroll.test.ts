@@ -1,5 +1,4 @@
 import { expect, type Page } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import type { TestPrismaClient } from "../../../shared/prisma";
 import {
   applyCatalogFilters,
@@ -71,8 +70,8 @@ test("ui.endless-scroll-discards-stale-batches", {
       .poll(() => visibleCourses(page))
       .toEqual(expectedCourses("A", 20));
 
-    const entered = createDeferred();
-    const release = createDeferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     let attempts = 0;
     flow.onClosing(() => {
       entered.resolve();
@@ -211,8 +210,8 @@ test("ui.endless-scroll-preserves-filter-drafts", {
     await expect
       .poll(() => visibleCourses(page))
       .toEqual(expectedCourses("A", 20));
-    const entered = createDeferred();
-    const release = createDeferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     flow.onClosing(() => {
       entered.resolve();
       release.resolve();

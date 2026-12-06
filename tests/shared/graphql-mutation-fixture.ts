@@ -4,12 +4,11 @@ import type { CloudflareR2Bucket } from "@/lib/adapters/cloudflare-runtime";
 import { createGraphqlRequestHandler } from "@/lib/graphql/server";
 import { getOAuthGraphqlResourceUrl } from "@/lib/oauth/resource-urls";
 import { restWriteScope } from "@/lib/oauth/scope-registry";
-import {
-  type McpHarness,
+import type {
+  McpHarness,
   ownMcpHarness,
 } from "../integration/mcp/_harness/client";
-import { withMcpSdkLifecycle } from "./mcp-sdk-lifecycle";
-import { nodeProtocolTest } from "./node-protocol-fixture";
+import { mcpProtocolTest } from "./mcp-protocol-fixture";
 import type { TestPrismaClient } from "./prisma";
 
 type GraphqlPayload = {
@@ -105,7 +104,7 @@ type GraphqlMutationState = {
 
 // Installed Better Auth caches are process-owned: each consumer of this fixture
 // has one native Vitest case per file, as in the other OAuth protocol contracts.
-export const graphqlMutationTest = nodeProtocolTest.extend<{
+export const graphqlMutationTest = mcpProtocolTest.extend<{
   protocolBindings: Record<string, unknown>;
   mutationBucket: MemoryR2Bucket;
   mutationMcp: { userId: string; owned: ReturnType<typeof ownMcpHarness> };
@@ -124,18 +123,9 @@ export const graphqlMutationTest = nodeProtocolTest.extend<{
   protocolBindings: async ({ mutationBucket }, use) => {
     await use({ R2_UPLOADS: mutationBucket });
   },
-  mutationMcp: async ({ protocolRuntime, onTestFinished }, use) => {
+  mutationMcp: async ({ mcpSessions }, use) => {
     const userId = `graphql-owner-${crypto.randomUUID()}`;
-    const owned = ownMcpHarness(userId, undefined, {
-      run: protocolRuntime.request,
-    });
-    // Register transport ownership before dependent setup initializes it.
-    await withMcpSdkLifecycle(
-      { protocolRuntime, onTestFinished },
-      [owned],
-      "GraphQL MCP lifecycle failed",
-      () => use({ userId, owned }),
-    );
+    await use({ userId, owned: mcpSessions.own(userId) });
   },
   graphql: async (
     {
