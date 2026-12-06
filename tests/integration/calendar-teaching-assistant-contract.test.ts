@@ -112,7 +112,7 @@ it("calendar.teaching-assistant-homework", {
     );
     if (!record) throw new Error("Missing calendar owner");
     const exported = await protocolRuntime.request(() =>
-      buildUserCalendarExport(record, user.id),
+      buildUserCalendarExport(record),
     );
     expect(exported.text).toContain("ta-future");
     for (const title of [
