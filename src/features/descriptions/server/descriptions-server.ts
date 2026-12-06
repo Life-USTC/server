@@ -4,6 +4,8 @@ import {
 } from "@/features/descriptions/server/description-targets";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { prisma } from "@/lib/db/prisma";
+import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 import {
   type DescriptionPayload,
   type DescriptionViewer,
@@ -15,6 +17,51 @@ import {
 type ResolvedDescriptionTarget = NonNullable<
   ReturnType<typeof resolveDescriptionTarget>
 >;
+
+type CourseDescriptionRow = [
+  id: string,
+  content: string,
+  updatedAt: string,
+  lastEditedAt: string | null,
+  editorId: string | null,
+  editorName: string,
+  editorImage: string | null,
+  editorUsername: string | null,
+];
+
+function readPublicCourseDescription(courseId: number) {
+  return withRuntimeDatabaseAdapter("app", async (adapter) => {
+    const result = await adapter.queryRaw({
+      sql: `SELECT d.id, d.content, d."updatedAt", d."lastEditedAt",
+                   editor.id, COALESCE(editor.name, ''), editor.image, editor.username
+            FROM "Description" d
+            LEFT JOIN "User" editor ON editor.id = d."lastEditedById"
+            WHERE d."courseId" = $1`,
+      args: [courseId],
+      argTypes: [{ scalarType: "int", arity: "scalar" }],
+    });
+    const row = result.rows[0] as CourseDescriptionRow | undefined;
+    if (!row) return serializeDescriptionRecord(null);
+    const [
+      id,
+      content,
+      updatedAt,
+      lastEditedAt,
+      editorId,
+      name,
+      image,
+      username,
+    ] = row;
+    return serializeDescriptionRecord({
+      id,
+      content,
+      updatedAt,
+      lastEditedAt,
+      lastEditedBy:
+        editorId == null ? null : { id: editorId, name, image, username },
+    });
+  });
+}
 
 export async function getDescriptionPayload(
   targetType: DescriptionTargetType,
@@ -41,18 +88,40 @@ export async function getResolvedDescriptionPayload(
   const viewer =
     viewerOverride ?? (await getViewerContext({ includeAdmin: false }));
 
+  const { courseId } = target.where;
+  if (
+    courseId != null &&
+    viewer.userId == null &&
+    !includeHistory &&
+    !getUserRlsTransactionClient()
+  ) {
+    return {
+      description: await readPublicCourseDescription(courseId),
+      history: [],
+      viewer,
+    };
+  }
+
   const description = await prisma.description.findFirst({
     where: target.where,
-    include: {
-      lastEditedBy: {
-        select: { id: true, name: true, image: true, username: true },
-      },
+    select: {
+      id: true,
+      content: true,
+      updatedAt: true,
+      lastEditedAt: true,
+      lastEditedById: true,
     },
   });
 
-  const history =
+  const [lastEditedBy, history] = await Promise.all([
+    description?.lastEditedById
+      ? prisma.user.findUnique({
+          where: { id: description.lastEditedById },
+          select: { id: true, name: true, image: true, username: true },
+        })
+      : null,
     description && includeHistory
-      ? await prisma.descriptionEdit.findMany({
+      ? prisma.descriptionEdit.findMany({
           where: { descriptionId: description.id },
           include: {
             editor: {
@@ -62,10 +131,13 @@ export async function getResolvedDescriptionPayload(
           orderBy: [{ createdAt: "desc" }, { id: "desc" }],
           take: 20,
         })
-      : [];
+      : [],
+  ]);
 
   return {
-    description: serializeDescriptionRecord(description),
+    description: serializeDescriptionRecord(
+      description && { ...description, lastEditedBy },
+    ),
     history: serializeDescriptionHistory(history),
     viewer,
   };
