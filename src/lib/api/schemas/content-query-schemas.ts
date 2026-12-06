@@ -82,6 +82,7 @@ export const uploadsQuerySchema = z
   .strict();
 
 export const descriptionsQuerySchema = z.object({
+  includeHistory: booleanQuerySchema.optional(),
   targetType: descriptionTargetTypeSchema,
   targetId: z.string().trim().min(1).optional(),
   sectionJwId: integerStringSchema.optional(),
@@ -97,6 +98,10 @@ export const homeworksQuerySchema = z.object({
   includeDeleted: booleanQuerySchema.optional(),
   page: homeworkPageSchema.optional(),
   pageSize: paginationPageSizeParam(homeworkPageSizeSchema),
+});
+
+export const homeworkDetailQuerySchema = z.object({
+  includeHistory: booleanQuerySchema.optional(),
 });
 
 export const homeworkAuditQuerySchema = z.object({

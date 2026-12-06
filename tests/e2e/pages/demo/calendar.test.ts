@@ -1,5 +1,4 @@
 import { expect, type Route } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { expectNavigationCount } from "../../utils/navigation-count";
@@ -35,7 +34,7 @@ test("demo.calendar: exit and history cannot restore a held previous demo calend
       },
       { name: "NEXT_LOCALE", value: "en-us", url: isolatedWorker.origin },
     ]);
-    const release = createDeferred();
+    const release = Promise.withResolvers<void>();
     const operations: Promise<void>[] = [];
     const errors: unknown[] = [];
     let captured = 0;

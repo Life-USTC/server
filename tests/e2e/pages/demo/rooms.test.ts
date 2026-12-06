@@ -5,7 +5,6 @@ import {
   type Request,
   type Route,
 } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -399,8 +398,8 @@ for (const transition of ["ordinary mode", "same-page locale"] as const) {
                 url: isolatedWorker.origin,
               },
             ]);
-            const captured = createDeferred(),
-              release = createDeferred();
+            const captured = Promise.withResolvers<void>(),
+              release = Promise.withResolvers<void>();
             void captured.promise.catch(() => undefined);
             const operations: Promise<void>[] = [],
               errors: unknown[] = [];

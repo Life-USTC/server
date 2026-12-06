@@ -19,6 +19,7 @@ import {
 import { schemaJsonResponse } from "@/lib/api/responses";
 import {
   homeworkAuditQuerySchema,
+  homeworkDetailQuerySchema,
   homeworksQuerySchema,
   subscribedHomeworksQuerySchema,
 } from "@/lib/api/schemas/content-query-schemas";
@@ -96,7 +97,14 @@ export function getDemoHomeworkDetailRoute(
   id: string,
   locale: AppLocale,
 ) {
-  if (new URL(request.url).search) return notFound("Homework not found");
+  if (
+    parseRouteSearchParams(
+      new URL(request.url).searchParams,
+      homeworkDetailQuerySchema.strict(),
+      "Invalid homework query",
+    ) instanceof Response
+  )
+    return notFound("Homework not found");
   const homework = getDemoHomework(id, locale);
   return homework
     ? schemaJsonResponse(homeworkDetailResponseSchema, {

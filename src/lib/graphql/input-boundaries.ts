@@ -74,7 +74,7 @@ export function validateGraphqlSearch(value: string | null | undefined) {
 /** Young taxonomy values and searches accept one character, unlike catalog search. */
 export function validateGraphqlYoungText(
   value: string | null | undefined,
-  field: "category" | "module" | "activityLevel" | "search",
+  field: "category" | "module" | "activityLevel" | "search" | "organizationId",
 ) {
   if (value == null) return undefined;
   const parsed = youngEventsQuerySchema.shape[field].safeParse(value);

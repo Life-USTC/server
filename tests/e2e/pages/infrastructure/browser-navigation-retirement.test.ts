@@ -1,5 +1,4 @@
 import { expect, type Request, type Route } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { ownBrowserReads } from "../../utils/browser-read-lifecycle";
 import { test } from "../../utils/owned-worker";
 
@@ -8,9 +7,9 @@ test("document retirement survives intervening same-document navigation", {
 }, async ({ page, isolatedWorker, run }) => {
   await run(async () => {
     const reader = ownBrowserReads(page, isolatedWorker.origin, () => true);
-    const replacementAdmitted = createDeferred();
-    const releaseReplacement = createDeferred();
-    const historySignal = createDeferred<Route>();
+    const replacementAdmitted = Promise.withResolvers<void>();
+    const releaseReplacement = Promise.withResolvers<void>();
+    const historySignal = Promise.withResolvers<Route>();
     const reads = new Map<string, Request>();
     const routeOperations: Promise<void>[] = [];
     let replacement: Promise<unknown> | undefined;
@@ -108,7 +107,7 @@ for (const outcome of ["no-content", "download"] as const) {
   }, async ({ page, isolatedWorker, run }) => {
     await run(async () => {
       const reader = ownBrowserReads(page, isolatedWorker.origin, () => true);
-      const admitted = createDeferred<Request>();
+      const admitted = Promise.withResolvers<Request>();
       reader.start();
       await page.route("**/api/catalog/courses?search=active", (route) => {
         admitted.resolve(route.request());

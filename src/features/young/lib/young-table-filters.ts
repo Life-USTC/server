@@ -61,7 +61,7 @@ export function youngEventTableFields(
     },
     {
       name: "organizerId",
-      label: c.organizer,
+      label: c.organizationFilter,
       options: organizers.map((o) => ({ value: o.id, label: o.name })),
     },
     {

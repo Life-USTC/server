@@ -2,7 +2,6 @@ import type { Handle } from "@sveltejs/kit/hooks";
 import { afterEach, expect, it, vi } from "vitest";
 import { handle } from "@/hooks.server";
 import { PUBLIC_NAVIGATION_HEADER } from "@/lib/shell/public-navigation-contract";
-import { createDeferred } from "../../../shared/deferred";
 import { createWaitUntil } from "../../../shared/wait-until";
 
 const { session, writeObservabilityBatch } = vi.hoisted(() => ({
@@ -63,7 +62,7 @@ async function respond(
 }
 
 it("schedules observation persistence separately from the cache-controlled response", async () => {
-  const pendingWrite = createDeferred<void>();
+  const pendingWrite = Promise.withResolvers<void>();
   writeObservabilityBatch.mockReturnValueOnce(pendingWrite.promise);
   try {
     const response = await respond(
