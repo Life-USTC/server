@@ -149,6 +149,9 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   HYPERDRIVE_MAINTENANCE?: {
     connectionString?: unknown;
   };
+  HYPERDRIVE_SEMESTER_READ?: {
+    connectionString?: unknown;
+  };
   IMAGES?: CloudflareImagesBinding;
   R2_UPLOADS?: CloudflareR2Bucket;
   R2_PUBLICATIONS?: CloudflareR2Bucket;
@@ -462,6 +465,13 @@ export function getCloudflareAuthHyperdriveConnectionString() {
 export function getCloudflareMaintenanceHyperdriveConnectionString() {
   const value =
     getCurrentCloudflareRuntimeEnv()?.HYPERDRIVE_MAINTENANCE?.connectionString;
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
+export function getCloudflareSemesterReadConnectionString() {
+  const value =
+    getCurrentCloudflareRuntimeEnv()?.HYPERDRIVE_SEMESTER_READ
+      ?.connectionString;
   return typeof value === "string" ? value.trim() || undefined : undefined;
 }
 

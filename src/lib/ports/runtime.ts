@@ -17,6 +17,7 @@ export {
   getCloudflareR2PublicationsBucket,
   getCloudflareRuntimeContext,
   getCloudflareRuntimeTaskScheduler,
+  getCloudflareSemesterReadConnectionString,
   getCloudflareWeatherNamespace,
   invalidateCloudflareCatalogRepresentations,
   runCloudflareTraceSpan,
