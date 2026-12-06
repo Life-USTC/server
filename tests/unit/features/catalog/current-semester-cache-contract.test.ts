@@ -11,25 +11,31 @@ vi.mock("@/lib/db/prisma", () => ({
     semester: { findFirst },
   },
 }));
-vi.mock("@/lib/db/prisma-adapter", () => ({
-  withRuntimeDatabaseAdapter: async (
-    _database: string,
-    action: (adapter: unknown) => Promise<unknown>,
-  ) =>
-    action({
-      queryRaw: async () => {
+
+import { setCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
+
+function useKvGeneration() {
+  setCloudflareRuntimeEnv({
+    CATALOG_DETAIL_CORE: {
+      get: async () => {
         const state = await findRevision();
         return {
-          rows: [[state.snapshotSha256, state.updatedAt.toISOString()]],
+          schema: 1,
+          token: `${state.snapshotSha256.slice(0, 8)}:${state.updatedAt.toISOString()}`,
         };
       },
-    }),
-}));
+      put: async () => {},
+      delete: async () => {},
+    },
+  });
+}
 afterEach(() => {
   resetPublicRuntimeCacheForTest();
+  setCloudflareRuntimeEnv(undefined);
   vi.clearAllMocks();
 });
 it("semester.current-semester-cache-invalidation", async () => {
+  useKvGeneration();
   resetPublicRuntimeCacheForTest();
   const firstDay = new Date("2049-08-31T15:59:59.999Z");
   const nextDay = new Date("2049-08-31T16:00:00Z");

@@ -1,274 +1,205 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog-detail-cache-revision";
-import {
-  buildPublicDetailRuntimeCacheOptions,
-  cachedPublicDetailRuntimeData,
-} from "@/features/catalog/server/catalog-detail-runtime-cache";
-import {
-  buildPublicCatalogRuntimeCacheOptions,
-  cachedCatalogRuntimeData,
-} from "@/features/catalog/server/catalog-runtime-cache";
+import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 import {
-  cachedPublicRuntimeData,
-  resetPublicRuntimeCacheForTest,
-} from "@/lib/public-runtime-cache";
+  cacheGenerationKey,
+  invalidateCatalogDataCaches,
+} from "@/lib/cache/cache-generation";
+import { cacheKey, canonicalCacheInput } from "@/lib/cache/cache-key";
+import { resetPublicRuntimeCacheForTest } from "@/lib/public-runtime-cache";
 
-const { queryRawMock } = vi.hoisted(() => ({
-  queryRawMock: vi.fn(),
-}));
-
-vi.mock("@/lib/db/prisma-adapter", () => ({
-  withRuntimeDatabaseAdapter: vi.fn(async (database, action) => {
-    expect(database).toBe("app");
-    return action({ queryRaw: queryRawMock });
+const { databaseRead } = vi.hoisted(() => ({
+  databaseRead: vi.fn(() => {
+    throw new Error("No database preflight allowed");
   }),
 }));
+vi.mock("@/lib/db/prisma-adapter", () => ({
+  withRuntimeDatabaseAdapter: databaseRead,
+}));
 
-function revisionRows(
-  state: { snapshotSha256: string; updatedAt: Date } | null,
-) {
+function storage() {
+  const values = new Map<string, unknown>();
   return {
-    rows: state ? [[state.snapshotSha256, state.updatedAt.toISOString()]] : [],
+    values,
+    get: vi.fn(async (key: string) => values.get(key) ?? null),
+    put: vi.fn(async (key: string, text: string) => {
+      values.set(key, JSON.parse(text));
+    }),
+    delete: vi.fn(async (key: string) => {
+      values.delete(key);
+    }),
   };
 }
 
-describe("catalog detail cache revision", () => {
-  afterEach(() => {
-    resetPublicRuntimeCacheForTest();
-    queryRawMock.mockReset();
-  });
+afterEach(() => {
+  resetPublicRuntimeCacheForTest();
+  vi.clearAllMocks();
+});
 
-  it("scopes the snapshot SHA and materialization time by payload schema", async () => {
-    queryRawMock.mockResolvedValue(
-      revisionRows({
-        snapshotSha256:
-          "abcdef0123456789abcdef0123456789abcdef0123456789abcdef01",
-        updatedAt: new Date("2026-08-16T03:00:00.000Z"),
-      }),
-    );
-
-    await runWithCloudflareRuntimeEnv({}, async () => {
-      const revisions = await Promise.all([
-        getCatalogDetailCacheRevision(),
-        getCatalogDetailCacheRevision(),
-      ]);
-      expect(revisions).toEqual([
-        "schema2:abcdef0123456789-msv7vmo0",
-        "schema2:abcdef0123456789-msv7vmo0",
-      ]);
-      await expect(getCatalogDetailCacheRevision()).resolves.toBe(revisions[0]);
+describe("catalog KV invalidation", () => {
+  it("reads a generation once per request without a database preflight", async () => {
+    const namespace = storage();
+    const env = { CATALOG_DETAIL_CORE: namespace };
+    await runWithCloudflareRuntimeEnv(env, async () => {
+      expect(
+        await Promise.all([
+          getCatalogDetailCacheRevision(),
+          getCatalogDetailCacheRevision(),
+        ]),
+      ).toEqual(["initial", "initial"]);
+      expect(namespace.get).toHaveBeenCalledOnce();
+      expect(namespace.get).toHaveBeenCalledWith(cacheGenerationKey("global"), {
+        type: "json",
+        cacheTtl: 30,
+      });
     });
-    expect(queryRawMock).toHaveBeenCalledOnce();
-  });
-
-  it("memoizes the section page revision separately from the global revision", async () => {
-    const updatedAt = new Date("2026-08-16T03:00:00.000Z");
-    queryRawMock
-      .mockResolvedValueOnce(
-        revisionRows({ snapshotSha256: "section", updatedAt }),
-      )
-      .mockResolvedValueOnce(
-        revisionRows({ snapshotSha256: "global", updatedAt }),
-      );
-    await runWithCloudflareRuntimeEnv({}, async () => {
-      const section = await getCatalogDetailCacheRevision("section");
-      expect(await getCatalogDetailCacheRevision()).not.toBe(section);
-      expect(await getCatalogDetailCacheRevision("section")).toBe(section);
-    });
-    expect(queryRawMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("changes revision when the same snapshot is rematerialized", async () => {
-    queryRawMock.mockResolvedValue(
-      revisionRows({
-        snapshotSha256: "abcdef0123456789",
-        updatedAt: new Date("2026-08-16T03:00:00.000Z"),
-      }),
-    );
-    const first = await getCatalogDetailCacheRevision();
-
-    queryRawMock.mockResolvedValue(
-      revisionRows({
-        snapshotSha256: "abcdef0123456789",
-        updatedAt: new Date("2026-08-16T03:01:00.000Z"),
-      }),
-    );
-
-    await expect(getCatalogDetailCacheRevision()).resolves.not.toBe(first);
+    expect(databaseRead).not.toHaveBeenCalled();
   });
 
   it("rendering-and-cache.cache-layers-and-invalidation-7", async () => {
-    const state = {
-      snapshotSha256: "snapshot-before",
-      updatedAt: new Date("2026-08-16T03:00:00.000Z"),
-    };
-    queryRawMock.mockImplementation(async () => revisionRows(state));
-    const load = vi.fn(async () => ({ title: "before import" }));
-    const render = () =>
-      runWithCloudflareRuntimeEnv({}, () =>
+    const namespace = storage();
+    const env = { CATALOG_DETAIL_CORE: namespace };
+    const read = () =>
+      runWithCloudflareRuntimeEnv(env, () => getCatalogDetailCacheRevision());
+    expect(await read()).toBe("initial");
+    await runWithCloudflareRuntimeEnv(env, invalidateCatalogDataCaches);
+    const next = await read();
+    expect(next).toBeTypeOf("string");
+    expect(next).not.toBe("initial");
+    await runWithCloudflareRuntimeEnv(env, invalidateCatalogDataCaches);
+    expect(await read()).not.toBe(next);
+    expect(databaseRead).not.toHaveBeenCalled();
+    expect(namespace.put).toHaveBeenCalledTimes(2);
+  });
+
+  it("a cache hit performs no database or loader calls; import invalidation reloads facts", async () => {
+    const namespace = storage();
+    const env = { CATALOG_DETAIL_CORE: namespace };
+    const load = vi.fn(async () => ({ id: 7 }));
+    const read = () =>
+      runWithCloudflareRuntimeEnv(env, () =>
         cachedCatalogRuntimeData(
-          "page:courses-list:zh-cn",
-          "page=1",
-          "https://life-ustc.test",
+          "catalog:courses-list:zh-cn",
+          "same-query",
+          "https://life.example",
           load,
         ),
       );
-    expect(await render()).toEqual({ title: "before import" });
-    // Both external HTML caches were purged; the old data cache remains.
-    state.snapshotSha256 = "snapshot-after";
-    load.mockResolvedValue({ title: "after import" });
-    expect(await render()).toEqual({ title: "after import" });
+    expect(await read()).toEqual({ id: 7 });
+    expect(await read()).toEqual({ id: 7 });
+    expect(load).toHaveBeenCalledOnce();
+    await runWithCloudflareRuntimeEnv(env, invalidateCatalogDataCaches);
+    await read();
     expect(load).toHaveBeenCalledTimes(2);
-    expect(queryRawMock).toHaveBeenCalledTimes(2);
+    expect(databaseRead).not.toHaveBeenCalled();
   });
 
-  it("retries a failed revision read within a request", async () => {
-    queryRawMock
-      .mockRejectedValueOnce(new Error("database unavailable"))
-      .mockResolvedValue(revisionRows(null));
-    await runWithCloudflareRuntimeEnv({}, async () => {
-      await expect(getCatalogDetailCacheRevision()).rejects.toThrow(
-        "database unavailable",
+  it("a KV hit after isolate eviction avoids both the loader and database preflight", async () => {
+    const namespace = storage();
+    const env = { CATALOG_DETAIL_CORE: namespace };
+    const tasks: Promise<unknown>[] = [];
+    const load = vi.fn(async () => ({ id: 7 }));
+    const read = () =>
+      runWithCloudflareRuntimeEnv(
+        env,
+        () =>
+          cachedCatalogRuntimeData(
+            "catalog:courses-list:zh-cn",
+            "kv-hit",
+            "https://life.example",
+            load,
+          ),
+        { waitUntil: (task: Promise<unknown>) => tasks.push(task) },
       );
-      await expect(getCatalogDetailCacheRevision()).resolves.toBe(
-        "schema2:bootstrap",
-      );
-    });
-    expect(queryRawMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("falls back to bootstrap when static import state is missing", async () => {
-    queryRawMock.mockResolvedValue(revisionRows(null));
-
-    await expect(getCatalogDetailCacheRevision()).resolves.toBe(
-      "schema2:bootstrap",
+    await read();
+    await Promise.all(tasks);
+    resetPublicRuntimeCacheForTest();
+    load.mockRejectedValue(
+      new Error("An actual cache hit must not query the origin"),
     );
+    expect(await read()).toEqual({ id: 7 });
+    expect(load).toHaveBeenCalledOnce();
+    expect(databaseRead).not.toHaveBeenCalled();
   });
 
-  it("rejects an invalid timestamp rather than caching an invalid revision", async () => {
-    queryRawMock
-      .mockResolvedValueOnce({ rows: [["snapshot", "infinity"]] })
-      .mockResolvedValueOnce(revisionRows(null));
-    await runWithCloudflareRuntimeEnv({}, async () => {
-      await expect(getCatalogDetailCacheRevision()).rejects.toThrow(
-        "Invalid catalog revision timestamp",
-      );
-      await expect(getCatalogDetailCacheRevision()).resolves.toBe(
-        "schema2:bootstrap",
-      );
+  it("an in-flight old read cannot repopulate the new generation", async () => {
+    const namespace = storage();
+    const env = { CATALOG_DETAIL_CORE: namespace };
+    let release!: (value: string) => void;
+    const pending = new Promise<string>((resolve) => {
+      release = resolve;
     });
-  });
-
-  it.each([
-    {
-      state: {
-        snapshotSha256: "abcdef0123456789",
-        updatedAt: new Date("2026-08-16T03:00:00.000Z"),
-      },
-      oldRevision: "schema1:abcdef0123456789-msv7vmo0",
-      dataRevision: "abcdef0123456789-msv7vmo0",
-    },
-    {
-      state: null,
-      oldRevision: "schema1:bootstrap",
-      dataRevision: "bootstrap",
-    },
-  ])(
-    "isolates every list/detail cache layer from old payloads ($oldRevision)",
-    async ({ state, oldRevision, dataRevision }) => {
-      queryRawMock.mockResolvedValue(revisionRows(state));
-      const namespace = "page:teachers-list:zh-cn";
-      const origin = "https://life-ustc.example";
-      const detailKey = `v2:${oldRevision}:teacher:zh-cn:1:detail-v1`;
-      const listKey = `list:v2:${oldRevision}:${namespace}:xcNPD98JGknXXMUbT2SrNMuuSc9JFLsKChwMWZt6Q3M`;
-      const oldPayload = { id: 1 };
-      await cachedPublicRuntimeData(
-        "catalog:teacher-detail:zh-cn",
-        detailKey,
-        60_000,
-        async () => oldPayload,
+    let started!: () => void;
+    const loading = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    const read = (load: () => Promise<string>) =>
+      runWithCloudflareRuntimeEnv(env, () =>
+        cachedCatalogRuntimeData(
+          "catalog:courses-list:zh-cn",
+          "race",
+          "https://life.example",
+          load,
+        ),
       );
-      await cachedPublicRuntimeData(
-        namespace,
-        listKey,
-        60_000,
-        async () => oldPayload,
-      );
-
-      const detailOptions = await buildPublicDetailRuntimeCacheOptions({
-        id: 1,
-        kind: "teacher",
-        kvShape: "detail-v1",
-        locale: "zh-cn",
-        origin,
-      });
-      const listOptions = await buildPublicCatalogRuntimeCacheOptions({
-        cacheKey: "page=1",
-        namespace,
-        origin,
-      });
-      for (const options of [detailOptions, listOptions]) {
-        expect(options.kvCacheKey).toContain(`schema2:${dataRevision}`);
-        expect(decodeURIComponent(options.coloCacheKey)).toContain(
-          `/schema2:${dataRevision}/`,
-        );
-      }
-      expect(detailOptions.kvCacheKey).not.toBe(detailKey);
-      expect(listOptions.kvCacheKey).not.toBe(listKey);
-
-      const freshPayload = { id: 1, sections: [] };
-      const loadDetail = vi.fn(async () => freshPayload);
-      const loadList = vi.fn(async () => freshPayload);
-      await expect(
-        cachedPublicDetailRuntimeData({
-          id: 1,
-          kind: "teacher",
-          locale: "zh-cn",
-          shape: "detail-v1",
-          load: loadDetail,
-        }),
-      ).resolves.toEqual(freshPayload);
-      await expect(
-        cachedCatalogRuntimeData(namespace, "page=1", origin, loadList),
-      ).resolves.toEqual(freshPayload);
-      expect(loadDetail).toHaveBeenCalledOnce();
-      expect(loadList).toHaveBeenCalledOnce();
-    },
-  );
-
-  it("traces only the revision origin read with fixed cache attributes", async () => {
-    queryRawMock.mockResolvedValue(
-      revisionRows({
-        snapshotSha256: "abcdef0123456789",
-        updatedAt: new Date("2026-08-16T03:00:00.000Z"),
+    const old = read(() => {
+      started();
+      return pending;
+    });
+    await loading;
+    await runWithCloudflareRuntimeEnv(env, invalidateCatalogDataCaches);
+    expect(await read(async () => "new")).toBe("new");
+    release("old");
+    expect(await old).toBe("old");
+    expect(
+      await read(async () => {
+        throw Error("unexpected miss");
       }),
-    );
-    const setAttribute = vi.fn();
-    const enterSpan = vi.fn(
-      <T>(
-        name: string,
-        callback: (span: { setAttribute: typeof setAttribute }) => T,
-      ) => {
-        expect(name).toBe("cache.catalog_revision.read");
-        return callback({ setAttribute });
-      },
-    );
+    ).toBe("new");
+  });
 
-    await runWithCloudflareRuntimeEnv(
-      {},
-      async () => {
-        await getCatalogDetailCacheRevision();
-        await getCatalogDetailCacheRevision();
-      },
-      { tracing: { enterSpan } },
-    );
+  it("unavailable or malformed control state bypasses caches, never the database version", async () => {
+    const namespace = storage();
+    namespace.get.mockRejectedValueOnce(new Error("KV unavailable"));
+    const load = vi.fn(async () => 7);
+    const read = () =>
+      runWithCloudflareRuntimeEnv({ CATALOG_DETAIL_CORE: namespace }, () =>
+        cachedCatalogRuntimeData(
+          "catalog:courses-list:zh-cn",
+          "fallback",
+          "https://life.example",
+          load,
+        ),
+      );
+    expect(await read()).toBe(7);
+    namespace.values.set(cacheGenerationKey("global"), { token: "bad" });
+    expect(await read()).toBe(7);
+    expect(load).toHaveBeenCalledTimes(2);
+    expect(namespace.put).not.toHaveBeenCalled();
+    expect(databaseRead).not.toHaveBeenCalled();
+  });
 
-    expect(enterSpan).toHaveBeenCalledOnce();
-    expect(setAttribute.mock.calls).toEqual([
-      ["cache.layer", "origin"],
-      ["cache.namespace", "catalog:revision"],
-      ["cache.outcome", "success"],
-    ]);
+  it("missing KV bypasses persistent caching and cannot acknowledge invalidation", async () => {
+    await runWithCloudflareRuntimeEnv({}, async () => {
+      expect(await getCatalogDetailCacheRevision()).toBeNull();
+      await expect(invalidateCatalogDataCaches()).rejects.toThrow(
+        "Catalog KV is required",
+      );
+    });
+  });
+
+  it("uses platform/resource/object keys and preserves sort precedence", () => {
+    expect(cacheKey("calendar", "user:a", "ics-v2")).toBe(
+      "life-ustc:cache:v1:calendar:user%3Aa:ics-v2",
+    );
+    expect(canonicalCacheInput({ b: 2, a: 1 })).toBe(
+      canonicalCacheInput({ a: 1, b: 2 }),
+    );
+    expect(
+      canonicalCacheInput({ order: [{ code: "asc" }, { id: "desc" }] }),
+    ).not.toBe(
+      canonicalCacheInput({ order: [{ id: "desc" }, { code: "asc" }] }),
+    );
   });
 });

@@ -247,7 +247,7 @@ describe("public runtime cache", () => {
         "core-without-exams-schedules-related",
       ),
     ).toBe(
-      "v2:abc123def4567890:section:zh-cn:12345:core-without-exams-schedules-related",
+      "life-ustc:cache:v1:catalog:section:12345:zh-cn:core-without-exams-schedules-related:abc123def4567890",
     );
     expect(
       publicDetailKvCacheKey(
@@ -257,7 +257,9 @@ describe("public runtime cache", () => {
         683001,
         "core-without-sections",
       ),
-    ).toBe("v2:abc123def4567890:course:en-us:683001:core-without-sections");
+    ).toBe(
+      "life-ustc:cache:v1:catalog:course:683001:en-us:core-without-sections:abc123def4567890",
+    );
   });
 
   it("falls through a colo miss to a KV hit and then serves it from L1", async () => {
@@ -326,7 +328,7 @@ describe("public runtime cache", () => {
 
     expect(namespace.get).toHaveBeenCalledOnce();
     expect(namespace.get).toHaveBeenCalledWith(kvCacheKey, {
-      cacheTtl: 60,
+      cacheTtl: 30,
       type: "json",
     });
     expect(open).toHaveBeenCalledOnce();

@@ -1,3 +1,4 @@
+import { invalidateCatalogDataCaches } from "@/lib/cache/cache-generation";
 import {
   type CatalogContractFixture,
   createCatalogContractFixture,
@@ -30,6 +31,7 @@ export const catalogReadTest = nodeProtocolTest.extend<{
         create: { id: "global", ...data },
         update: data,
       });
+      await protocolRuntime.request(invalidateCatalogDataCaches);
     }
     // Local database IDs can repeat. An owned initial revision also separates
     // their production cache keys without clearing another case's memory cache.

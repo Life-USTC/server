@@ -160,17 +160,20 @@ describe("用户 iCal 导出缓存", () => {
     expect(second.status).toBe("fresh");
     expect(buildExport).toHaveBeenCalledTimes(1);
     expect(namespace.put).toHaveBeenCalledWith(
-      "user-calendar:v2:user-1",
+      "life-ustc:cache:v1:calendar:user-1:ics-v2",
       expect.any(String),
       expect.objectContaining({
         expirationTtl: 86_400,
         metadata: expect.objectContaining({ etag: expect.any(String) }),
       }),
     );
-    expect(namespace.get).toHaveBeenLastCalledWith("user-calendar:v2:user-1", {
-      cacheTtl: 60,
-      type: "json",
-    });
+    expect(namespace.get).toHaveBeenLastCalledWith(
+      "life-ustc:cache:v1:calendar:user-1:ics-v2",
+      {
+        cacheTtl: 60,
+        type: "json",
+      },
+    );
     expect(second.calendar?.etag).toMatch(/^"sha256-[A-Za-z0-9_-]+"$/);
 
     expect(writeDataPoint).toHaveBeenCalledWith({
@@ -339,7 +342,7 @@ describe("用户 iCal 导出缓存", () => {
 
     expect(namespace.put).toHaveBeenCalledTimes(3);
     expect(namespace.put).toHaveBeenLastCalledWith(
-      "user-calendar:v2:user-1",
+      "life-ustc:cache:v1:calendar:user-1:ics-v2",
       expect.any(String),
       expect.objectContaining({
         expirationTtl: 86_400,
@@ -427,7 +430,9 @@ describe("用户 iCal 导出缓存", () => {
     await getCachedUserCalendarExport("user-1", buildExport);
     vi.advanceTimersByTime(USER_CALENDAR_EXPORT_FRESH_TTL_MS + 1);
     await getCachedUserCalendarExport("user-1", buildExport);
-    const oldKvValue = await namespace.get("user-calendar:v2:user-1");
+    const oldKvValue = await namespace.get(
+      "life-ustc:cache:v1:calendar:user-1:ics-v2",
+    );
 
     await invalidateUserCalendarExportCache("user-1");
     // An edge may still see the old value during KV delete propagation.
@@ -743,6 +748,8 @@ describe("用户 iCal 导出缓存", () => {
     await getCachedUserCalendarExport("user-1", buildExport);
 
     expect(buildExport).toHaveBeenCalledTimes(2);
-    expect(namespace.delete).toHaveBeenCalledWith("user-calendar:v2:user-1");
+    expect(namespace.delete).toHaveBeenCalledWith(
+      "life-ustc:cache:v1:calendar:user-1:ics-v2",
+    );
   });
 });

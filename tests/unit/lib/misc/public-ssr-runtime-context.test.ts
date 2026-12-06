@@ -44,6 +44,8 @@ import {
   getCloudflareRuntimeTaskScheduler,
   runWithCloudflareRuntimeEnv,
 } from "@/lib/adapters/cloudflare-runtime";
+import { getCacheGeneration } from "@/lib/cache/cache-generation";
+import { PUBLIC_SSR_GENERATION_HEADER } from "@/lib/cloudflare/public-ssr-gateway";
 import { PublicSsr } from "@/worker";
 
 /**
@@ -100,7 +102,11 @@ describe("public SSR runtime context", () => {
       const response = await new PublicSsrEntrypoint(
         { waitUntil: () => undefined },
         {},
-      ).fetch(new Request("https://life-ustc.test/"));
+      ).fetch(
+        new Request("https://life-ustc.test/", {
+          headers: { [PUBLIC_SSR_GENERATION_HEADER]: "gateway-generation" },
+        }),
+      );
       if (degraded) {
         expect(response.headers.get("Cache-Control")).toBe("private, no-store");
         expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
@@ -118,6 +124,43 @@ describe("public SSR runtime context", () => {
       }
     },
   );
+
+  it("inherits the gateway generation through nested hooks without another KV read", async () => {
+    let generation: Promise<string | null> | undefined;
+    appFetchMock.mockImplementation(
+      renderThroughSvelteKit(() => {
+        generation = getCacheGeneration();
+      }),
+    );
+    const get = vi.fn(async () => ({
+      schema: 1,
+      token: "different-region-generation",
+    }));
+    const response = await new PublicSsrEntrypoint(
+      { waitUntil: backgroundTasks.waitUntil },
+      { CATALOG_DETAIL_CORE: { get, put: vi.fn(), delete: vi.fn() } },
+    ).fetch(
+      new Request("https://life-ustc.test/catalog/courses", {
+        headers: { [PUBLIC_SSR_GENERATION_HEADER]: "gateway-generation" },
+      }),
+    );
+    await response.text();
+    expect(await generation).toBe("gateway-generation");
+    expect(get).not.toHaveBeenCalled();
+  });
+
+  it("bypasses reusable HTML when the gateway could not resolve a generation", async () => {
+    appFetchMock.mockImplementation(renderThroughSvelteKit(() => undefined));
+    const response = await new PublicSsrEntrypoint(
+      { waitUntil: backgroundTasks.waitUntil },
+      {},
+    ).fetch(new Request("https://life-ustc.test/catalog/courses"));
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
+      "no-store",
+    );
+    await response.text();
+  });
 
   it("rendering-and-cache.cache-layers-and-invalidation-13", async () => {
     let scheduler: unknown;

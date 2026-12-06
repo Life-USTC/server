@@ -16,6 +16,7 @@ afterEach(async () => {
 
 const {
   appFetchMock,
+  getCacheGenerationMock,
   maintainAuditLogRetentionMock,
   cleanupExpiredAuthRecordsMock,
   handleAuditLogWriteBatchMock,
@@ -25,6 +26,7 @@ const {
   setCloudflareRequestContextMock,
 } = vi.hoisted(() => ({
   appFetchMock: vi.fn(),
+  getCacheGenerationMock: vi.fn(),
   maintainAuditLogRetentionMock: vi.fn(),
   cleanupExpiredAuthRecordsMock: vi.fn(),
   handleAuditLogWriteBatchMock: vi.fn(),
@@ -74,6 +76,11 @@ vi.mock("@/lib/adapters/cloudflare-runtime", () => ({
   getCloudflareRuntimeTaskScheduler: () => backgroundTasks.waitUntil,
   runWithCloudflareRuntimeEnv: runWithCloudflareRuntimeEnvMock,
   setCloudflareRequestContext: setCloudflareRequestContextMock,
+}));
+vi.mock("@/lib/cache/cache-generation", () => ({
+  getCacheGeneration: getCacheGenerationMock,
+  setCacheGeneration: vi.fn(),
+  invalidateCatalogDataCaches: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/log/app-logger", () => ({
   logAppEvent: logAppEventMock,
@@ -147,6 +154,7 @@ function publicSsrExportStub<T>(build: () => T) {
 
 describe("Worker routing entrypoint", () => {
   beforeEach(() => {
+    getCacheGenerationMock.mockReset().mockResolvedValue("test-generation");
     appFetchMock.mockReset();
     handleAuditLogWriteBatchMock.mockReset();
     handleCalendarExportRebuildBatchMock.mockReset();
@@ -408,7 +416,7 @@ describe("Worker routing entrypoint", () => {
         const dispatched = dispatches.at(-1);
         expect(dispatched?.locale).toBe(scenario.locale);
         expect(dispatched?.key).toBe(
-          `${path}?__life_locale=${scenario.locale}&__life_mode=page`,
+          `${path}?__life_locale=${scenario.locale}&__life_mode=page&__life_cache_generation=test-generation`,
         );
         const prior = keys.get(scenario.locale);
         if (prior) expect(dispatched?.key).toBe(prior);
@@ -419,6 +427,75 @@ describe("Worker routing entrypoint", () => {
     }
     expect(appFetchMock).not.toHaveBeenCalled();
     expect(publicSsrFetch).toHaveBeenCalledTimes(12);
+  });
+
+  it("partitions public HTML by KV generation and replaces untrusted generation headers", async () => {
+    const publicSsrFetch = vi.fn(async () => new Response("public"));
+    const context = {
+      exports: {
+        PublicSsr: publicSsrExportStub(() => ({ fetch: publicSsrFetch })),
+      },
+      waitUntil: backgroundTasks.waitUntil,
+    };
+    for (const generation of ["import-a", "import-b"]) {
+      getCacheGenerationMock.mockResolvedValueOnce(generation);
+      await withHtmlRewriter(() =>
+        worker.fetch(
+          new Request("https://life-ustc.test/catalog/courses", {
+            headers: {
+              accept: "text/html",
+              "x-life-public-cache-generation": "forged",
+            },
+          }),
+          {},
+          context,
+        ),
+      );
+      const [forwarded, options] = publicSsrFetch.mock.calls.at(
+        -1,
+      ) as unknown as [Request, { cf: { cacheKey: string } }];
+      expect(forwarded.headers.get("x-life-public-cache-generation")).toBe(
+        generation,
+      );
+      expect(
+        new URL(forwarded.url).searchParams.get("__life_cache_generation"),
+      ).toBe(generation);
+      expect(options.cf.cacheKey).toContain(
+        `__life_cache_generation=${generation}`,
+      );
+      expect(options.cf.cacheKey).not.toContain("forged");
+    }
+  });
+
+  it("bypasses shared HTML when KV generation is unavailable", async () => {
+    getCacheGenerationMock.mockResolvedValue(null);
+    const publicSsrFetch = vi.fn(async () => new Response("public"));
+    await withHtmlRewriter(() =>
+      worker.fetch(
+        new Request("https://life-ustc.test/catalog/courses", {
+          headers: {
+            accept: "text/html",
+            "x-life-public-cache-generation": "forged",
+          },
+        }),
+        {},
+        {
+          exports: {
+            PublicSsr: publicSsrExportStub(() => ({ fetch: publicSsrFetch })),
+          },
+          waitUntil: backgroundTasks.waitUntil,
+        },
+      ),
+    );
+    const [forwarded, options] = publicSsrFetch.mock.calls[0] as unknown as [
+      Request,
+      { cache: string },
+    ];
+    expect(options.cache).toBe("no-store");
+    expect(forwarded.headers.has("x-life-public-cache-generation")).toBe(false);
+    expect(
+      new URL(forwarded.url).searchParams.has("__life_cache_generation"),
+    ).toBe(false);
   });
 
   it("records exactly one completion for a public SSR response", async () => {

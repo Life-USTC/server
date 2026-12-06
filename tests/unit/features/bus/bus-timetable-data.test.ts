@@ -125,10 +125,6 @@ vi.mock("@/lib/db/prisma", () => ({
 import { PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS } from "@/features/catalog/server/catalog-runtime-cache";
 import { resetPublicRuntimeCacheForTest } from "@/lib/public-runtime-cache";
 
-async function flushAsyncWork() {
-  await new Promise((resolve) => setImmediate(resolve));
-}
-
 type TimetableModule =
   typeof import("@/features/bus/server/bus-timetable-data");
 type QueryServiceModule =
@@ -239,8 +235,8 @@ describe("getBusTimetableData 班车时刻表数据", () => {
 
     expect(data?.departures[0]?.departureTime).toBe("08:00");
     expect(db.busTripFindMany).not.toHaveBeenCalled();
-    expect(db.busScheduleVersionFindMany).toHaveBeenCalledTimes(1);
-    expect(versionLookupCount("old-bus")).toBe(1);
+    expect(db.busScheduleVersionFindMany).not.toHaveBeenCalled();
+    expect(versionLookupCount("old-bus")).toBe(0);
     expect(db.busCampusFindMany).not.toHaveBeenCalled();
     expect(db.busRouteFindMany).not.toHaveBeenCalled();
   });
@@ -305,11 +301,11 @@ describe("getBusTimetableData 班车时刻表数据", () => {
 
     expect(first?.fetchedAt).toBe("2026-02-01T00:00:00.000Z");
     expect(second?.fetchedAt).toBe("2026-02-01T01:00:00.000Z");
-    expect(versionLookupCount("old-bus")).toBe(2);
+    expect(versionLookupCount("old-bus")).toBe(1);
     expect(db.busTripFindMany).toHaveBeenCalledTimes(1);
   });
 
-  it("同一版本重新导入后按 importedAt 刷新静态数据", async () => {
+  it("导入失效通知后重新读取同一版本的静态数据", async () => {
     const input = {
       locale: "zh-cn" as const,
       now: "2026-02-01T00:00:00.000Z",
@@ -341,6 +337,12 @@ describe("getBusTimetableData 班车时刻表数据", () => {
       },
     ]);
 
+    const { getCatalogDetailCacheRevision } = await import(
+      "@/features/catalog/server/catalog-detail-cache-revision"
+    );
+    vi.mocked(getCatalogDetailCacheRevision).mockResolvedValueOnce(
+      "after-import",
+    );
     const second = await timetable.getStaticBusTimetableData(input);
 
     expect(first?.trips[0]?.departureTime).toBe("08:00");
@@ -376,7 +378,7 @@ describe("getBusTimetableData 班车时刻表数据", () => {
       preferredOriginCampusId: 2,
       showDepartedTrips: true,
     });
-    expect(versionLookupCount("old-bus")).toBe(2);
+    expect(versionLookupCount("old-bus")).toBe(1);
     expect(db.busPreferenceFindUnique).toHaveBeenCalledTimes(2);
     const publicInput = {
       locale: "zh-cn" as const,
@@ -473,7 +475,9 @@ describe("getBusTimetableData 班车时刻表数据", () => {
       now: "2026-02-01T00:00:00.000Z",
       versionKey: "old-bus",
     });
-    await flushAsyncWork();
+    await vi.waitFor(() =>
+      expect(db.busScheduleVersionFindMany).toHaveBeenCalledTimes(1),
+    );
 
     expect(db.busScheduleVersionFindMany).toHaveBeenCalledTimes(1);
     expect(versionLookupCount("old-bus")).toBe(1);
@@ -502,9 +506,9 @@ describe("getBusTimetableData 班车时刻表数据", () => {
       now: "2026-02-01T01:00:00.000Z",
       versionKey: "old-bus",
     });
-    await flushAsyncWork();
+    await vi.waitFor(() => expect(versionLookupCount("old-bus")).toBe(1));
 
-    expect(versionLookupCount("old-bus")).toBe(2);
+    expect(versionLookupCount("old-bus")).toBe(1);
     vi.setSystemTime("2026-07-30T00:01:01.000Z");
     explicitVersion.resolve(db.oldVersion);
 
@@ -518,7 +522,7 @@ describe("getBusTimetableData 班车时刻表数据", () => {
     expect(firstData?.fetchedAt).toBe("2026-02-01T00:00:00.000Z");
     expect(secondData?.fetchedAt).toBe("2026-02-01T01:00:00.000Z");
     expect(third?.fetchedAt).toBe("2026-02-01T02:00:00.000Z");
-    expect(versionLookupCount("old-bus")).toBe(3);
+    expect(versionLookupCount("old-bus")).toBe(1);
   });
 
   it("不缓存最终 null", async () => {
@@ -584,7 +588,7 @@ describe("getBusTimetableData 班车时刻表数据", () => {
       now: "2026-02-01T00:00:00.000Z",
       versionKey: "race-bus",
     });
-    await flushAsyncWork();
+    await vi.waitFor(() => expect(raceLookups).toBe(1));
     const blocked = Array.from({ length: 10 }, (_, index) =>
       timetable.getStaticBusTimetableData({
         locale: "zh-cn",
@@ -597,9 +601,9 @@ describe("getBusTimetableData 班车时刻表数据", () => {
       now: "2026-02-01T00:00:00.000Z",
       versionKey: "race-bus",
     });
-    await flushAsyncWork();
+    await Promise.resolve();
 
-    expect(raceLookups).toBe(2);
+    expect(raceLookups).toBe(1);
     raceVersion.resolve({ ...db.oldVersion, key: "race-bus" });
     await expect(Promise.all([first, second])).resolves.toEqual([
       expect.objectContaining({
@@ -656,7 +660,7 @@ describe("getBusTimetableData 班车时刻表数据", () => {
       versionKey: "valid-0",
     });
 
-    expect(versionLookupCount("valid-0")).toBe(2);
+    expect(versionLookupCount("valid-0")).toBe(1);
   });
 
   it("每次访问都会清理所有过期成功项", async () => {

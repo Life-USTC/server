@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { vi } from "vitest";
 import type { CloudflareAnalyticsEngineDataPoint } from "@/lib/adapters/cloudflare-runtime";
+import { invalidateCatalogDataCaches } from "@/lib/cache/cache-generation";
 import {
   type CatalogContractFixture,
   createCatalogContractFixture,
@@ -138,6 +139,7 @@ export const publicDiscoveryTest = isolatedDatabaseTest.extend<{
           create: { id: "global", ...data },
           update: data,
         });
+        await lifetime.request(invalidateCatalogDataCaches);
       }
       await revise("initial");
       return { ...lifetime, db, catalog, users, revise };

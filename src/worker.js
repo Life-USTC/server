@@ -26,6 +26,11 @@ import {
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
 import { isDemoRequest } from "./lib/auth/demo-request-signal";
+import {
+  getCacheGeneration,
+  invalidateCatalogDataCaches,
+  setCacheGeneration,
+} from "./lib/cache/cache-generation";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
 import {
   handlePublicSsrCachePurgeRequest,
@@ -40,6 +45,8 @@ import {
   buildPublicNotFoundHtml,
   isLegacyCalendarSubscriptionFeedRequest,
   PUBLIC_SSR_DEGRADED_HEADER,
+  PUBLIC_SSR_GENERATION_HEADER,
+  PUBLIC_SSR_GENERATION_PARAM,
   PUBLIC_SSR_HEADER,
   PUBLIC_SSR_LOCALE_CACHE_PARAM,
   PUBLIC_SSR_LOCALE_HEADER,
@@ -90,6 +97,9 @@ const PROMETHEUS_ACTIVITY_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
+const usesCatalogData = (pathname) =>
+  pathname === "/" || pathname.startsWith("/catalog/");
+
 function cacheablePublicResponse(response) {
   return (
     response.status >= 200 &&
@@ -109,7 +119,9 @@ function prepareCachedRepresentation(response, pathname, renderStartedAt) {
   )) {
     headers.set(name, value);
   }
-  headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  if (usesCatalogData(pathname))
+    headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  else headers.delete("Cache-Tag");
   headers.delete("Vary");
   headers.delete("Content-Length");
   headers.delete("x-request-id");
@@ -208,7 +220,7 @@ function directRequest(request, requestId) {
   });
 }
 
-function publicSsrRequest(request, mode, locale, requestId) {
+function publicSsrRequest(request, mode, locale, requestId, generation) {
   const url = new URL(request.url);
   const catalogListPath = isCatalogListPath(url.pathname);
   const canonicalQuery = catalogListPath
@@ -223,6 +235,8 @@ function publicSsrRequest(request, mode, locale, requestId) {
   url.search = canonicalQuery.toString();
   url.searchParams.set(PUBLIC_SSR_LOCALE_CACHE_PARAM, locale);
   url.searchParams.set(PUBLIC_SSR_MODE_CACHE_PARAM, mode);
+  url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
+  if (generation) url.searchParams.set(PUBLIC_SSR_GENERATION_PARAM, generation);
   const headers = new Headers(request.headers);
   headers.delete("authorization");
   headers.delete("cookie");
@@ -231,6 +245,7 @@ function publicSsrRequest(request, mode, locale, requestId) {
   headers.set(PUBLIC_SSR_HEADER, "1");
   headers.set(PUBLIC_SSR_LOCALE_HEADER, locale);
   headers.set(PUBLIC_SSR_MODE_HEADER, mode);
+  if (generation) headers.set(PUBLIC_SSR_GENERATION_HEADER, generation);
   setTrustedRequestIdHeader(headers, requestId);
   return new Request(url, {
     headers,
@@ -243,6 +258,7 @@ function svelteKitPublicSsrRequest(request) {
   const url = new URL(request.url);
   url.searchParams.delete(PUBLIC_SSR_LOCALE_CACHE_PARAM);
   url.searchParams.delete(PUBLIC_SSR_MODE_CACHE_PARAM);
+  url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
   return new Request(url, request);
 }
 
@@ -258,11 +274,22 @@ export class PublicSsr extends WorkerEntrypoint {
     return await runWithCloudflareRuntimeEnv(
       this.env,
       async () => {
+        const generation = request.headers.get(PUBLIC_SSR_GENERATION_HEADER);
+        setCacheGeneration(generation);
         const response = await app.fetch(
           svelteKitPublicSsrRequest(request),
           this.env,
           this.ctx,
         );
+        // A failed generation lookup must not publish a long-lived HTML result.
+        if (usesCatalogData(new URL(request.url).pathname) && !generation) {
+          const headers = new Headers(response.headers);
+          setPrivateCacheDefaults(headers);
+          return new Response(response.body, {
+            status: response.status,
+            headers,
+          });
+        }
         return prepareCachedRepresentation(
           response,
           new URL(request.url).pathname,
@@ -319,6 +346,7 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   // public SSR cache.
   if (isPublicSsrCachePurgeRequest(request)) {
     const purgeResponse = await handlePublicSsrCachePurgeRequest({
+      invalidateData: invalidateCatalogDataCaches,
       // `ctx.exports.X()` requires an Options argument: calling it bare throws
       // `TypeError: parameter 1 is not of type 'Options'` before the RPC is
       // ever dispatched, so the purge never reached `cache.purge()` at all.
@@ -460,13 +488,28 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       "public-not-found",
     );
   }
-  const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
+  // The same KV generation scopes HTTP and data caches. A region still seeing
+  // the old marker can serve old-generation HTML only; it cannot poison the
+  // new generation's long-lived response while the marker propagates.
+  const generation = usesCatalogData(new URL(request.url).pathname)
+    ? await getCacheGeneration()
+    : null;
+  const cachedRequest = publicSsrRequest(
+    request,
+    mode,
+    locale,
+    requestId,
+    generation,
+  );
   const cacheUrl = new URL(cachedRequest.url);
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";
   const response = await context.exports
     .PublicSsr({ props: { locale, mode } })
     .fetch(cachedRequest, {
+      ...(usesCatalogData(new URL(request.url).pathname) && !generation
+        ? { cache: "no-store" }
+        : {}),
       cf: { cacheKey: cacheUrl.pathname + cacheUrl.search },
     });
   return finish(

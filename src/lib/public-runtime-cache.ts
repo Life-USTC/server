@@ -11,6 +11,9 @@ import {
   getCloudflareRuntimeTaskScheduler,
   runCloudflareTraceSpan,
 } from "@/lib/adapters/cloudflare-runtime";
+import { cacheKey as platformCacheKey } from "@/lib/cache/cache-key";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import { readKvJson, writeKvSerialized } from "@/lib/cache/kv-cache";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import {
   type PublicRuntimeCacheAnalyticsNamespace,
@@ -183,12 +186,12 @@ async function readKvCache<T>(
 
   const start = monotonicNowMs();
   let failureOutcome: "error" | "invalid" = "error";
-  const cacheTtlSeconds = Math.ceil(ttlMs / 1_000);
   try {
-    const parsed = await kv.get<Partial<RuntimeCacheEnvelope>>(cacheKey, {
-      cacheTtl: cacheTtlSeconds,
-      type: "json",
-    });
+    const parsed = await readKvJson<Partial<RuntimeCacheEnvelope>>(
+      kv,
+      cacheKey,
+      CACHE_POLICIES.catalog,
+    );
     const now = Date.now();
     if (!parsed || !validRuntimeCacheEnvelope(parsed, now, ttlMs)) {
       const reason =
@@ -286,8 +289,9 @@ function scheduleKvCacheWrite(
 
   let kvWrite: Promise<void>;
   try {
-    kvWrite = kv.put(cacheKey, serialized, {
-      expirationTtl: Math.ceil(remainingTtlMs / 1_000),
+    kvWrite = writeKvSerialized(kv, cacheKey, serialized, {
+      ...CACHE_POLICIES.catalog,
+      retainSeconds: Math.ceil(remainingTtlMs / 1_000),
     });
   } catch {
     writeRuntimeCacheEvent(
@@ -512,7 +516,7 @@ export function publicDetailKvCacheKey(
   id: number,
   shape: string,
 ) {
-  return `v2:${revision}:${kind}:${locale}:${id}:${shape}`;
+  return platformCacheKey("catalog", kind, id, locale, shape, revision);
 }
 
 function resolvePublicDetailKvCacheKey(options: {
@@ -535,7 +539,7 @@ function resolvePublicDetailKvCacheKey(options: {
     const locale = parts[versionIndex + 4];
     const id = decodeURIComponent(parts[versionIndex + 5] ?? "");
     if (!revision || !kind || !shape || !locale || !id) return undefined;
-    return `v2:${revision}:${kind}:${locale}:${id}:${shape}`;
+    return platformCacheKey("catalog", kind, id, locale, shape, revision);
   } catch {
     return undefined;
   }

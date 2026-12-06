@@ -458,18 +458,32 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-7
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: After a committed revision change and successful purge, a reused isolate cannot repopulate the public
-    HTML cache using a previous revision. Revision memoization does not cross request boundaries.
+  rule: Public reads resolve one opaque generation from KV per request, never from the database.
+    The importer publishes a new generation after commit and before purging public HTTP responses.
+    Data and imported-data HTML keys include that generation; a late loader can only write its original generation.
+    KV propagation is eventually consistent, so purge acknowledgement is not a global visibility barrier.
   acceptance:
-    given: A reused runtime data cache contains a value under the previous committed snapshot revision.
-    when: A new request reads a changed committed revision and asks the same cache instance for the same catalog-list
-      key.
+    given: A reused isolate has old data and an old in-flight load, with controlled KV and a database adapter that rejects any preflight query.
+    when: The post-import invalidator publishes a new generation and the old load completes.
     then:
-    - After a committed revision change and successful purge, a reused isolate cannot repopulate the public
-      HTML cache using a previous revision. Revision memoization does not cross request boundaries.
+    - A request observing the new generation cannot reuse the old data, even after the old load finishes.
+    - Warm persistent hits require no database query; failed generation reads bypass reusable caches.
+    - Nested SSR hooks keep the gateway generation rather than reading a different regional marker.
     test:
       file: tests/unit/features/catalog/catalog-detail-cache-revision.test.ts
       name: rendering-and-cache.cache-layers-and-invalidation-7
+- id: rendering-and-cache.shared-kv-boundary
+  category: consistency
+  topic: cache-layers-and-invalidation
+  rule: Catalog, weather and private ICS storage use one key builder and KV read/write boundary with explicit
+    business freshness, retention and edge-read lifetimes. Web, REST, GraphQL and MCP call the shared catalog
+    read layer rather than owning transport-specific KV caches. Equivalent normalized inputs reuse keys;
+    locale, pagination, ordered sorting and projection shapes remain distinct. Private user data is never
+    placed in the public catalog namespace.
+  rationale: Shared mechanics do not require identical freshness. Imported facts use an opaque post-commit KV
+    generation, weather replaces provider snapshots, and private calendar writes invalidate the owning user's
+    export. Calendar stale rebuilds remain Queue jobs. KV controls have no expiration, and a control read failure
+    bypasses public data and imported-data HTML caches rather than consulting database revisions.
 - id: rendering-and-cache.cache-layers-and-invalidation-9
   category: consistency
   topic: cache-layers-and-invalidation
@@ -478,7 +492,7 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-10
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Catalog public data keys include revision, locale where applicable, entity kind, ID or canonical filters,
+  rule: All KV keys use the life-ustc:cache:v1 platform prefix. Catalog public data keys include a KV generation, locale where applicable, entity kind, ID or canonical filters,
     and payload shape. Canonical list/filter keys use a fixed-length digest so supported multibyte queries
     stay within the KV key limit without truncating distinguishing input.
   acceptance:
@@ -494,8 +508,8 @@ requirements:
 - id: rendering-and-cache.catalog-filter-options-cache
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Academic list filter options are cached independently of search and pagination, scoped by import
-    revision, list kind and locale. Course, active-section and teacher option eligibility remain distinct.
+  rule: Academic list filter options are cached independently of search and pagination, scoped by the post-import KV
+    generation, list kind and locale. Course, active-section and teacher option eligibility remain distinct.
   acceptance:
     given: Different searches and pages share one revision and locale, with separately scoped list option loaders.
     when: Read those variants, then change locale or the committed import revision.
@@ -594,7 +608,7 @@ requirements:
 - id: rendering-and-cache.global-search-freshness
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Global search shares only public catalog groups, keyed by imported revision, locale, normalized query
+  rule: Global search shares only public catalog groups, keyed by post-import KV generation, locale, normalized query
     and limit. Every runtime tier expires those groups at five minutes; private todos and subscribed homework
     are read on every request for the current owner and are never serialized into shared caches. Public REST
     responses separately allow 120 seconds fresh and 300 seconds stale-while-revalidate with the catalog tag.
@@ -633,8 +647,8 @@ requirements:
 - id: rendering-and-cache.sitemap-freshness
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Sitemap generation caches current public catalog URLs in revision-scoped memory, colo and KV for
-    twenty-four hours. A new imported revision regenerates URLs and ETag; retired sections and inactive Young
+  rule: Sitemap generation caches current public catalog URLs in generation-scoped memory, colo and KV for
+    twenty-four hours. A post-import KV invalidation regenerates URLs and ETag; retired sections and inactive Young
     events are excluded. Browser responses require revalidation; CDN freshness is 3600 seconds with 21600
     seconds of stale-while-revalidate and the catalog purge tag.
   acceptance:
@@ -685,21 +699,26 @@ cache_contracts:
     ]
   layers:
   - kind: workers_entrypoint
-    representations: [academic_list_and_course_teacher_html, campus_links_html, static_guides_html, sign_in_html]
+    representations: [academic_list_and_course_teacher_html]
+    freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 300, stale_use: while_revalidate, age_from: cache_entry, expires_when: gte}
+    key_dimensions: [build, cache_generation, url, locale]
+    clock_boundaries: []
+  - kind: workers_entrypoint
+    representations: [campus_links_html, static_guides_html, sign_in_html]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 300, stale_use: while_revalidate, age_from: cache_entry, expires_when: gte}
     key_dimensions: [build, url, locale]
     clock_boundaries: []
   - kind: workers_entrypoint
     representations: [young_html, young_calendar_html]
     freshness: {kind: ttl, fresh_seconds: 60, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [build, url, locale]
+    key_dimensions: [build, cache_generation, url, locale]
     clock_boundaries:
     - {kind: shanghai_midnight, timezone: Asia/Shanghai, effect: expire, rounding: floor, minimum_seconds: 1}
     - {kind: render_crosses_midnight, effect: no_store, timezone: Asia/Shanghai}
   - kind: workers_entrypoint
     representations: [section_detail_html]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [build, url, locale]
+    key_dimensions: [build, cache_generation, url, locale]
     clock_boundaries:
     - {kind: shanghai_midnight, timezone: Asia/Shanghai, effect: expire, rounding: floor, minimum_seconds: 1}
     - {kind: render_crosses_midnight, effect: no_store, timezone: Asia/Shanghai}
@@ -735,16 +754,7 @@ cache_contracts:
   - trigger: static_import_commit
     effect: purge
     layers: [workers_entrypoint, zone_cdn]
-    representations:
-      [
-        academic_list_and_course_teacher_html,
-        campus_links_html,
-        static_guides_html,
-        sign_in_html,
-        young_html,
-        young_calendar_html,
-        section_detail_html
-      ]
+    representations: [academic_list_and_course_teacher_html, young_html, young_calendar_html, section_detail_html]
   - trigger: description_commit
     effect: purge
     layers: [workers_entrypoint]
@@ -794,62 +804,62 @@ cache_contracts:
   - kind: isolate_memory
     representations: [academic_list_facts, schedule_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, filters, page, shape]
+    key_dimensions: [cache_generation, locale, filters, page, shape]
     clock_boundaries: []
   - kind: colo_cache_api
     representations: [academic_list_facts, schedule_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, filters, page, shape, origin]
+    key_dimensions: [cache_generation, locale, filters, page, shape, origin]
     clock_boundaries: []
   - kind: catalog_kv
     representations: [academic_list_facts, schedule_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, filters, page, shape]
+    key_dimensions: [cache_generation, locale, filters, page, shape]
     clock_boundaries: []
   - kind: isolate_memory
     representations: [academic_detail_cores]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, entity, shape]
+    key_dimensions: [cache_generation, locale, entity, shape]
     clock_boundaries: []
   - kind: colo_cache_api
     representations: [academic_detail_cores]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, entity, shape, origin]
+    key_dimensions: [cache_generation, locale, entity, shape, origin]
     clock_boundaries: []
   - kind: catalog_kv
     representations: [academic_detail_cores]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, entity, shape]
+    key_dimensions: [cache_generation, locale, entity, shape]
     clock_boundaries: []
   - kind: isolate_memory
     representations: [young_event_facts, young_organizer_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, entity, filters, page, shape]
+    key_dimensions: [cache_generation, entity, filters, page, shape]
     clock_boundaries: []
   - kind: colo_cache_api
     representations: [young_event_facts, young_organizer_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, entity, filters, page, shape, origin]
+    key_dimensions: [cache_generation, entity, filters, page, shape, origin]
     clock_boundaries: []
   - kind: catalog_kv
     representations: [young_event_facts, young_organizer_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, entity, filters, page, shape]
+    key_dimensions: [cache_generation, entity, filters, page, shape]
     clock_boundaries: []
   - kind: isolate_memory
     representations: [bus_timetable_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, timetable_version, shape]
+    key_dimensions: [cache_generation, locale, requested_version, date, shape]
     clock_boundaries: []
   - kind: colo_cache_api
     representations: [bus_timetable_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, timetable_version, shape, origin]
+    key_dimensions: [cache_generation, locale, requested_version, date, shape, origin]
     clock_boundaries: []
   - kind: catalog_kv
     representations: [bus_timetable_facts]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, timetable_version, shape]
+    key_dimensions: [cache_generation, locale, requested_version, date, shape]
     clock_boundaries: []
   - kind: request_projection
     representations: [young_clock_projection]
@@ -881,7 +891,9 @@ cache_contracts:
       young-event.shared-public-cache,
       bus.route-search-public-cache
     ]
-  rationale: Key dimensions are the applicable union across list/detail/directory readers within a representation family. Young facts are
+  rationale: The importer publishes the KV generation before HTTP purge. Control and catalog KV reads use a 30-second edge TTL;
+    this is separate from payload freshness and retention, and KV propagation can take longer. Old generation values
+    expire naturally. Key dimensions are the applicable union across list/detail/directory readers within a representation family. Young facts are
     locale-neutral; viewer identity is excluded from all shared values.
 - id: public-catalog-http
   representations: [academic_json, academic_metadata_json, semester_list_json, young_json, bus_route_search_json]
@@ -968,17 +980,17 @@ cache_contracts:
   - kind: isolate_memory
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, normalized_query, limit, shape]
+    key_dimensions: [cache_generation, locale, normalized_query, limit, shape]
     clock_boundaries: []
   - kind: colo_cache_api
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, normalized_query, limit, shape, origin]
+    key_dimensions: [cache_generation, locale, normalized_query, limit, shape, origin]
     clock_boundaries: []
   - kind: catalog_kv
     representations: [public_search_groups]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, locale, normalized_query, limit, shape]
+    key_dimensions: [cache_generation, locale, normalized_query, limit, shape]
     clock_boundaries: []
   - kind: browser
     representations: [public_search_groups]
@@ -1029,17 +1041,17 @@ cache_contracts:
   - kind: isolate_memory
     representations: [sitemap_xml]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, shape]
+    key_dimensions: [cache_generation, shape]
     clock_boundaries: []
   - kind: colo_cache_api
     representations: [sitemap_xml]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, shape, origin]
+    key_dimensions: [cache_generation, shape, origin]
     clock_boundaries: []
   - kind: catalog_kv
     representations: [sitemap_xml]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, shape]
+    key_dimensions: [cache_generation, shape]
     clock_boundaries: []
   - kind: browser
     representations: [sitemap_xml]
@@ -1069,19 +1081,19 @@ cache_contracts:
   - kind: isolate_memory
     representations: [current_semester]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, shanghai_date, shape]
+    key_dimensions: [cache_generation, shanghai_date, shape]
     clock_boundaries:
     - {kind: shanghai_midnight, timezone: Asia/Shanghai, effect: key_change}
   - kind: colo_cache_api
     representations: [current_semester]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, shanghai_date, shape]
+    key_dimensions: [cache_generation, shanghai_date, shape]
     clock_boundaries:
     - {kind: shanghai_midnight, timezone: Asia/Shanghai, effect: key_change}
   - kind: catalog_kv
     representations: [current_semester]
     freshness: {kind: ttl, fresh_seconds: 86400, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [import_revision, shanghai_date, shape]
+    key_dimensions: [cache_generation, shanghai_date, shape]
     clock_boundaries:
     - {kind: shanghai_midnight, timezone: Asia/Shanghai, effect: key_change}
   - kind: browser

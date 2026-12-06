@@ -1,11 +1,11 @@
+import { cacheKey } from "@/lib/cache/cache-key";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import { readKvJson, writeKvJson } from "@/lib/cache/kv-cache";
 import { getCloudflareWeatherNamespace } from "@/lib/ports/runtime";
 import type { WeatherSnapshot } from "./weather-types";
 
-const WEATHER_CACHE_TTL_SECONDS = 15 * 60;
-const WEATHER_CACHE_EXPIRATION_TTL_SECONDS = 60 * 60;
-
 export function buildWeatherCacheKey(locationKey: string): string {
-  return `weather:${locationKey}:v2`;
+  return cacheKey("weather", locationKey, "snapshot-v2");
 }
 
 export async function readWeatherCache(
@@ -13,10 +13,11 @@ export async function readWeatherCache(
 ): Promise<WeatherSnapshot | null> {
   const namespace = getCloudflareWeatherNamespace();
   if (!namespace) return null;
-  return namespace.get<WeatherSnapshot>(buildWeatherCacheKey(locationKey), {
-    cacheTtl: WEATHER_CACHE_TTL_SECONDS,
-    type: "json",
-  });
+  return readKvJson<WeatherSnapshot>(
+    namespace,
+    buildWeatherCacheKey(locationKey),
+    CACHE_POLICIES.weather,
+  );
 }
 
 export async function writeWeatherCache(
@@ -25,9 +26,10 @@ export async function writeWeatherCache(
 ): Promise<void> {
   const namespace = getCloudflareWeatherNamespace();
   if (!namespace) return;
-  await namespace.put(
+  await writeKvJson(
+    namespace,
     buildWeatherCacheKey(locationKey),
-    JSON.stringify(snapshot),
-    { expirationTtl: WEATHER_CACHE_EXPIRATION_TTL_SECONDS },
+    snapshot,
+    CACHE_POLICIES.weather,
   );
 }
