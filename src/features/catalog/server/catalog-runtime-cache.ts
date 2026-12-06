@@ -71,6 +71,12 @@ export async function cachedCatalogRuntimeData<T>(
     load,
     {
       ...cacheOptions,
+      // Keep the Young list on the isolate and colo paths. Its origin query
+      // is cheaper than the extra cross-region KV lookup on a cold key.
+      kvCacheKey:
+        namespace === "catalog:young-events-list"
+          ? undefined
+          : cacheOptions.kvCacheKey,
       kvTtlMs: ttlMs,
       shouldCacheResult: options.shouldCacheResult,
     },

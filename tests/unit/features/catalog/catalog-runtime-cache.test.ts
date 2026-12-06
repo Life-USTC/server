@@ -5,8 +5,10 @@ import {
 } from "@/features/catalog/server/catalog-list-cache";
 import {
   buildPublicCatalogRuntimeCacheOptions,
+  cachedCatalogRuntimeData,
   catalogListCacheNamespace,
 } from "@/features/catalog/server/catalog-runtime-cache";
+import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 
 const { revision } = vi.hoisted(() => ({
   revision: vi.fn(async () => "rev123"),
@@ -51,6 +53,25 @@ describe("catalog runtime cache keys", () => {
     expect(first.kvCacheKey).not.toBe(changed.kvCacheKey);
     expect(first.coloCacheKey).not.toBe(changed.coloCacheKey);
     expect(first.kvCacheKey).not.toContain("%E6");
+  });
+
+  it("reuses Young list results without reading the KV payload cache", async () => {
+    const get = vi.fn(async () => null);
+    const load = vi.fn(async () => ["event"]);
+    const read = () =>
+      runWithCloudflareRuntimeEnv({ CATALOG_DETAIL_CORE: { get } }, () =>
+        cachedCatalogRuntimeData(
+          "catalog:young-events-list",
+          "young-list-without-kv-payload",
+          "https://life.example",
+          load,
+        ),
+      );
+
+    await expect(read()).resolves.toEqual(["event"]);
+    await expect(read()).resolves.toEqual(["event"]);
+    expect(load).toHaveBeenCalledOnce();
+    expect(get).not.toHaveBeenCalled();
   });
 
   it("rendering-and-cache.cache-layers-and-invalidation-10", async () => {
