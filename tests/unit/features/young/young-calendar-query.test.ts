@@ -1,8 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { queryRaw, withAdapter } = vi.hoisted(() => ({
+const { cachedRead, queryRaw, withAdapter } = vi.hoisted(() => ({
+  cachedRead: vi.fn(),
   queryRaw: vi.fn(),
   withAdapter: vi.fn(),
+}));
+vi.mock("@/features/catalog/server/catalog-runtime-cache", () => ({
+  cachedCatalogRuntimeData: cachedRead,
 }));
 vi.mock("@/lib/db/prisma-adapter", () => ({
   withRuntimeDatabaseAdapter: withAdapter,
@@ -19,12 +23,32 @@ beforeEach(() => {
   withAdapter.mockImplementation(async (_database, action) =>
     action({ queryRaw }),
   );
+  cachedRead.mockImplementation((_namespace, _key, _origin, load) => load());
   queryRaw.mockImplementation(async ({ sql }) => ({
     rows: sql.includes("COUNT(*)") ? [["7"]] : [],
   }));
 });
 
 describe("Young fixed calendar queries", () => {
+  it("keys the unknown count by normalized filters and time basis, independent of the visible range", async () => {
+    const read = (
+      dateFrom: string,
+      timeBasis: "activity" | "registration",
+      active: boolean,
+    ) =>
+      readYoungCalendarFacts(
+        buildYoungEventListQuery({ dateFrom, timeBasis, active }),
+      );
+    await read("2035-09-15", "activity", true);
+    await read("2035-11-15", "activity", true);
+    await read("2035-09-15", "registration", true);
+    await read("2035-09-15", "activity", false);
+
+    const keys = cachedRead.mock.calls.map(([, key]) => key);
+    expect(keys[0]).toBe(keys[1]);
+    expect(new Set(keys).size).toBe(3);
+  });
+
   it("binds hostile filters and Shanghai bounds without restricting the unknown count to the range", async () => {
     const search = "%' OR true --";
     const query = buildYoungEventListQuery({

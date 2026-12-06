@@ -1,4 +1,6 @@
+import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { getCanonicalOrigin } from "@/lib/site-url";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import type { buildYoungEventListQuery } from "./young-event-query";
@@ -84,13 +86,29 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
     argTypes,
   };
   return withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const [records, count] = await Promise.all([
+    const [records, unknownDateCount] = await Promise.all([
       adapter.queryRaw(events),
-      adapter.queryRaw(unknown),
+      // Moving the visible range does not change this count. The catalog
+      // revision still fences the count and the dated rows on import.
+      cachedCatalogRuntimeData(
+        "catalog:young-events-list",
+        JSON.stringify({
+          shape: "calendar-unknown-count-v1",
+          filters,
+          timeBasis: dateRange.timeBasis,
+        }),
+        getCanonicalOrigin(),
+        async () => {
+          const count = await withRuntimeDatabaseAdapter("app", (client) =>
+            client.queryRaw(unknown),
+          );
+          const value = Number(count.rows[0]?.[0]);
+          if (!Number.isSafeInteger(value) || value < 0)
+            throw new Error("Invalid Young unknown-date count");
+          return value;
+        },
+      ),
     ]);
-    const unknownDateCount = Number(count.rows[0]?.[0]);
-    if (!Number.isSafeInteger(unknownDateCount) || unknownDateCount < 0)
-      throw new Error("Invalid Young unknown-date count");
     const data: YoungCalendarEvent[] = (records.rows as CalendarRow[]).map(
       ([
         youngId,
@@ -105,24 +123,28 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
         categoryCode,
         formCode,
         places,
-      ]) => ({
-        youngId,
-        name,
-        startAt: calendarDate(startAt),
-        endAt: calendarDate(endAt),
-        applyStartAt: calendarDate(applyStartAt),
-        applyEndAt: calendarDate(applyEndAt),
-        location,
-        sourceMissing,
-        module,
-        conflictIntervals: youngEventConflictIntervals({
-          startAt: calendarDate(startAt),
-          endAt: calendarDate(endAt),
-          categoryCode,
-          formCode,
-          places: places == null ? null : JSON.parse(places),
-        }),
-      }),
+      ]) => {
+        const activityStart = calendarDate(startAt);
+        const activityEnd = calendarDate(endAt);
+        return {
+          youngId,
+          name,
+          startAt: activityStart,
+          endAt: activityEnd,
+          applyStartAt: calendarDate(applyStartAt),
+          applyEndAt: calendarDate(applyEndAt),
+          location,
+          sourceMissing,
+          module,
+          conflictIntervals: youngEventConflictIntervals({
+            startAt: activityStart,
+            endAt: activityEnd,
+            categoryCode,
+            formCode,
+            places: places == null ? null : JSON.parse(places),
+          }),
+        };
+      },
     );
     return { data, unknownDateCount };
   });
