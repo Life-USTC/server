@@ -63,7 +63,18 @@ export const youngEventsQuerySchema = z.object({
     .min(1)
     .max(100)
     .optional()
-    .describe("Stable local Young organizer ID."),
+    .describe(
+      "Legacy local organizer ID or a school: identifier from the organizer directory.",
+    ),
+  organizationId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe(
+      "School organization source ID. Matches the organizing unit, sponsor, or organizer role.",
+    ),
   dateFrom: dateInputStringSchema
     .optional()
     .describe("Inclusive Shanghai date/time range start."),
@@ -83,6 +94,11 @@ export const youngEventsQuerySchema = z.object({
 
 export type YoungEventsQuery = z.output<typeof youngEventsQuerySchema>;
 
+const youngOrganizationReferenceSchema = z.strictObject({
+  sourceId: z.string(),
+  name: z.string().nullable(),
+});
+
 export const youngEventSummarySchema = z.strictObject({
   youngId: z.string(),
   name: z.string(),
@@ -90,6 +106,7 @@ export const youngEventSummarySchema = z.strictObject({
   department: z.string().nullable(),
   organizer: z.string().nullable(),
   organizerId: z.string().nullable(),
+  organizingUnit: youngOrganizationReferenceSchema.optional(),
   status: z.string().nullable(),
   activityStatusCode: z.string().nullable(),
   signupStatusCode: z.string().nullable(),
@@ -158,14 +175,24 @@ export const youngEventSummarySchema = z.strictObject({
 
 // Long rich-text bodies stay out of list payloads: a single description can
 // reach tens of kilobytes.
-const youngOrganizationReferenceSchema = z.strictObject({
-  sourceId: z.string(),
-  name: z.string().nullable(),
+const youngSeriesReferenceSchema = z.strictObject({
+  youngId: z.string(),
+  name: z.string(),
 });
 
 export const youngEventDetailSchema = youngEventSummarySchema.extend({
   sponsors: z.array(youngOrganizationReferenceSchema).optional(),
   organizers: z.array(youngOrganizationReferenceSchema).optional(),
+  seriesParent: youngSeriesReferenceSchema.nullable().optional(),
+  seriesSessions: z
+    .array(
+      youngSeriesReferenceSchema.extend({
+        startAt: dateTimeSchema.nullable(),
+        endAt: dateTimeSchema.nullable(),
+        location: z.string().nullable(),
+      }),
+    )
+    .optional(),
   description: z.string().nullable(),
   participationNotes: z.string().nullable(),
   rawJson: z.json(),
@@ -185,6 +212,7 @@ export const paginatedYoungEventResponseSchema = createPaginatedSchema(
 
 export const youngOrganizerSummarySchema = z.strictObject({
   id: z.string(),
+  sourceId: z.string().optional(),
   name: z.string(),
   normalizedName: z.string(),
   totalCount: z.number().int().nonnegative(),
@@ -195,6 +223,10 @@ export const youngOrganizerSummarySchema = z.strictObject({
 
 export const youngOrganizersQuerySchema = z.object({
   search: z.string().trim().min(1).max(100).optional(),
+  scope: z
+    .literal("school")
+    .optional()
+    .describe("List organizations by school ID across all activity roles."),
   page: integerStringRangeSchema({
     minimum: 1,
     maximum: 1000,
