@@ -1,8 +1,11 @@
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
+import type { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getCanonicalOrigin } from "@/lib/site-url";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
+import { youngOrganizationSourceId } from "../lib/young-organization-filter";
 import type { buildYoungEventListQuery } from "./young-event-query";
 import type { YoungCalendarEvent } from "./young-event-service";
 
@@ -22,6 +25,24 @@ type CalendarRow = [
   string | null,
 ];
 
+const calendarSelect = {
+  youngId: true,
+  name: true,
+  startAt: true,
+  endAt: true,
+  applyStartAt: true,
+  applyEndAt: true,
+  location: true,
+  sourceMissing: true,
+  module: true,
+  categoryCode: true,
+  formCode: true,
+  places: true,
+} satisfies Prisma.YoungEventSelect;
+type CalendarFacts = Prisma.YoungEventGetPayload<{
+  select: typeof calendarSelect;
+}>;
+
 function timestamp(value: string): Date {
   // PrismaPg converts both PostgreSQL timestamp types to UTC strings.
   const date = new Date(value);
@@ -30,12 +51,64 @@ function timestamp(value: string): Date {
   return date;
 }
 
-function calendarDate(value: string | null): string | null {
-  return value == null ? null : formatShanghaiTimestamp(timestamp(value));
+function calendarDate(value: Date | null): string | null {
+  return value == null ? null : formatShanghaiTimestamp(value);
 }
 
-/** Public snapshot facts only; private calendar data retains its RLS use-cases. */
-export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
+function toCalendarEvent(record: CalendarFacts): YoungCalendarEvent {
+  const startAt = calendarDate(record.startAt);
+  const endAt = calendarDate(record.endAt);
+  return {
+    youngId: record.youngId,
+    name: record.name,
+    startAt,
+    endAt,
+    applyStartAt: calendarDate(record.applyStartAt),
+    applyEndAt: calendarDate(record.applyEndAt),
+    location: record.location,
+    sourceMissing: record.sourceMissing,
+    module: record.module,
+    conflictIntervals: youngEventConflictIntervals({
+      startAt,
+      endAt,
+      categoryCode: record.categoryCode,
+      formCode: record.formCode,
+      places: record.places,
+    }),
+  };
+}
+
+function unmarshalCalendarRow([
+  youngId,
+  name,
+  startAt,
+  endAt,
+  applyStartAt,
+  applyEndAt,
+  location,
+  sourceMissing,
+  module,
+  categoryCode,
+  formCode,
+  places,
+]: CalendarRow): CalendarFacts {
+  return {
+    youngId,
+    name,
+    startAt: startAt == null ? null : timestamp(startAt),
+    endAt: endAt == null ? null : timestamp(endAt),
+    applyStartAt: applyStartAt == null ? null : timestamp(applyStartAt),
+    applyEndAt: applyEndAt == null ? null : timestamp(applyEndAt),
+    location,
+    sourceMissing,
+    module,
+    categoryCode,
+    formCode,
+    places: places == null ? null : JSON.parse(places),
+  };
+}
+
+function scalarCalendarReads({ filters, dateRange }: EventQuery) {
   // Column names and operators are fixed here. Every input value is bound.
   const args: (string | boolean)[] = [];
   const argTypes: { scalarType: "string" | "boolean"; arity: "scalar" }[] = [];
@@ -85,69 +158,57 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
     args,
     argTypes,
   };
-  return withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const [records, unknownDateCount] = await Promise.all([
-      adapter.queryRaw(events),
-      // Moving the visible range does not change this count. The catalog
-      // revision still fences the count and the dated rows on import.
-      cachedCatalogRuntimeData(
-        "catalog:young-events-list",
-        JSON.stringify({
-          shape: "calendar-unknown-count-v1",
-          filters,
-          timeBasis: dateRange.timeBasis,
-        }),
-        getCanonicalOrigin(),
-        async () => {
-          const count = await withRuntimeDatabaseAdapter("app", (client) =>
-            client.queryRaw(unknown),
-          );
-          const value = Number(count.rows[0]?.[0]);
-          if (!Number.isSafeInteger(value) || value < 0)
-            throw new Error("Invalid Young unknown-date count");
-          return value;
-        },
-      ),
-    ]);
-    const data: YoungCalendarEvent[] = (records.rows as CalendarRow[]).map(
-      ([
-        youngId,
-        name,
-        startAt,
-        endAt,
-        applyStartAt,
-        applyEndAt,
-        location,
-        sourceMissing,
-        module,
-        categoryCode,
-        formCode,
-        places,
-      ]) => {
-        const activityStart = calendarDate(startAt);
-        const activityEnd = calendarDate(endAt);
-        return {
-          youngId,
-          name,
-          startAt: activityStart,
-          endAt: activityEnd,
-          applyStartAt: calendarDate(applyStartAt),
-          applyEndAt: calendarDate(applyEndAt),
-          location,
-          sourceMissing,
-          module,
-          conflictIntervals: youngEventConflictIntervals({
-            startAt: activityStart,
-            endAt: activityEnd,
-            categoryCode,
-            formCode,
-            places: places == null ? null : JSON.parse(places),
+  return {
+    async loadRecords() {
+      const records = await withRuntimeDatabaseAdapter("app", (adapter) =>
+        adapter.queryRaw(events),
+      );
+      return (records.rows as CalendarRow[]).map(unmarshalCalendarRow);
+    },
+    async countUnknown() {
+      const count = await withRuntimeDatabaseAdapter("app", (adapter) =>
+        adapter.queryRaw(unknown),
+      );
+      const value = Number(count.rows[0]?.[0]);
+      if (!Number.isSafeInteger(value) || value < 0)
+        throw new Error("Invalid Young unknown-date count");
+      return value;
+    },
+  };
+}
+
+/** Public snapshot facts only; private calendar data retains its RLS use-cases. */
+export async function readYoungCalendarFacts(query: EventQuery) {
+  const { filters, where, unknownWhere, dateOrderBy } = query;
+  // Keep the direct driver for scalar filters. Organization membership uses
+  // the list predicates for role matching and its department fallback.
+  const hasSchoolOrganization =
+    filters.organizationId ||
+    (filters.organizerId &&
+      youngOrganizationSourceId(filters.organizerId) != null);
+  const { loadRecords, countUnknown } = hasSchoolOrganization
+    ? {
+        loadRecords: () =>
+          prisma.youngEvent.findMany({
+            where,
+            orderBy: dateOrderBy,
+            select: calendarSelect,
           }),
-        };
-      },
-    );
-    return { data, unknownDateCount };
-  });
+        countUnknown: () => prisma.youngEvent.count({ where: unknownWhere }),
+      }
+    : scalarCalendarReads(query);
+
+  const [records, unknownDateCount] = await Promise.all([
+    loadRecords(),
+    // The unknown-date predicate stays the same when the visible range moves.
+    cachedCatalogRuntimeData(
+      "catalog:young-events-list",
+      JSON.stringify({ shape: "calendar-unknown-count-v2", unknownWhere }),
+      getCanonicalOrigin(),
+      countUnknown,
+    ),
+  ]);
+  return { data: records.map(toCalendarEvent), unknownDateCount };
 }
 
 /** Keep the source timestamp cached separately from its moving freshness state. */
