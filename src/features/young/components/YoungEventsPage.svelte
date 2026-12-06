@@ -134,7 +134,9 @@ let filterOpen = $state(false);
         <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{value}</Badge>
       {/if}
     {/each}
-    {#if event.organizers?.length && !organizerScope}
+    {#if (event.department || event.departmentId) && !organizerScope}
+      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{event.department ?? event.departmentId}</span>
+    {:else if event.organizers?.length && !organizerScope}
       <ul class="flex flex-wrap gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
         {#each event.organizers as organizer (organizer.sourceId)}
           <li>{organizer.name ?? organizer.sourceId}</li>

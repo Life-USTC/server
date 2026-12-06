@@ -17,6 +17,7 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import { youngOrganizerHref } from "../lib/young-organization-filter";
 import { youngOrganizerTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
 
@@ -37,10 +38,6 @@ function patchDraft(patch: Record<string, string>) {
 }
 const youngCopy = $derived(copy.youngEvents);
 const commonLabels = $derived(copy.common);
-
-function organizerHref(id: string) {
-  return `/catalog/young-events/organizers/${id}`;
-}
 
 function eventsHref(id: string) {
   return `/catalog/young-events?active=true&organizerId=${encodeURIComponent(id)}`;
@@ -107,7 +104,7 @@ let filterOpen = $state(false);
           <Item.Group rows role="list">
             {#each data as organizer (organizer.id)}
               <div role="listitem">
-                <MobileListCard href={organizerHref(organizer.id)}>
+                <MobileListCard href={youngOrganizerHref(organizer.id)}>
                   <Item.Content>
                     <Item.Title>{organizer.name}</Item.Title>
                     <Item.Description title={youngCopy.organizerCountsHint}>
@@ -141,7 +138,7 @@ let filterOpen = $state(false);
               {#each data as organizer (organizer.id)}
                 <tr class="has-[a:hover]:bg-muted/50">
                   <td class="p-0">
-                      <a class="block px-4 py-3 font-medium underline-offset-4 hover:underline" href={organizerHref(organizer.id)}>
+                      <a class="block px-4 py-3 font-medium underline-offset-4 hover:underline" href={youngOrganizerHref(organizer.id)}>
                         {organizer.name}
                       </a>
                   </td>

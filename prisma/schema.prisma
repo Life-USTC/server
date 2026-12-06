@@ -547,6 +547,11 @@ model Section {
   @@index([teachLanguageId])
 }
 
+/// Singleton used by the importer to hold the transaction's import lock.
+model StaticImportLease {
+  id Int @id
+}
+
 model StaticImportState {
   id String @id
 
@@ -2117,6 +2122,7 @@ model YoungOrganization {
   name             String?
   nameObservedAt   DateTime? @db.Timestamp(3)
   nameSourceSha256 String?
+  nameSourceYoungId String?
   members          YoungEventOrganizationMember[]
 }
 

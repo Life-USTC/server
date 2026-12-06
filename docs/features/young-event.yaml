@@ -105,41 +105,77 @@ requirements:
       name: young-event.static-snapshot-sourced
 - id: young-event.organization-members
   category: consistency
-  rule: Activity detail exposes sponsors and organizers as separate arrays. Each entry identifies one
-    school organization by its source ID and uses an independently verified name when available.
+  rule: Activity list and detail expose the primary organizing unit. Detail also exposes sponsors
+    and organizers separately. Each entry identifies one school organization by its source ID and
+    uses an independently verified name when available. Public event lists accept a school organization
+    ID and count each matching activity once across all roles.
   acceptance:
     given: An activity has distinct school role assignments, including an organization missing from the name dictionary.
-    when: The public detail is read.
+    when: REST, GraphQL, and MCP read the activity and the activities belonging to an organization.
     then:
     - Each role carries its own source IDs, and the unresolved organization has a null name.
     - The existing organizer ID continues to identify the same legacy target.
+    - The organizing unit and all participating organizations find the activity once per organization.
     test:
-      file: tests/unit/features/young/young-event-service.test.ts
-      name: returns role-specific organization memberships by source ID
+      file: tests/integration/mcp/catalog/young-public-organizations-contract.test.ts
+      name: young-event.public-school-organizations-and-series
 - id: young-event.web-organization-members
   category: behavior
-  rule: The Web activity list and detail prioritize the school's organization role. Each source
-    ID is shown individually and links to an activity filter that matches its organization role.
-    Legacy organizer IDs continue to resolve through their own associations.
+  rule: Each school ID identifies one organization. An activity may link it as its organizing
+    unit, sponsor, or delivery unit. The Web activity list and detail prioritize the school's
+    organizing unit. The home
+    activity card uses the organizing unit when its venue is missing. The detail also shows
+    sponsorship and delivery as separate roles. Each source ID links to its own organization page
+    with activities across its school roles. Legacy organizer IDs keep
+    their existing associations.
   acceptance:
-    given: An activity has multiple organization members and a separate sponsor.
-    when: The visitor opens the activity and follows either organization link.
+    given: An activity has an organizing unit, multiple delivery units, and a separate sponsor.
+    when: The visitor opens the activity or follows any of the unit links.
     then:
-    - Both organization members are shown individually and either filter finds the same activity.
-    - A sponsor-only association does not appear in the organization field.
+    - The organizing unit is listed first.
+    - The sponsor and delivery units have separate labels. Every organization page finds the activity.
+    test:
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
+      name: young-event.web-organization-members-and-series
+- id: young-event.web-historical-organization-name
+  category: behavior
+  rule: The directory and activity detail display the stored organization name. School tree
+    evidence takes precedence. An organizing-unit name observed on an activity with the exact
+    same school ID can supply a historical name with its source activity recorded.
+  acceptance:
+    given: The school named an older organization as the organizing unit on a published activity.
+    when: A visitor opens an activity with that organization as a sponsor or delivery unit.
+    then:
+    - Both role labels resolve the name using the exact ID.
+    - Organizations without name evidence remain distinct.
     test:
       file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.web-organization-members-and-series
 - id: young-event.web-series-sessions
   category: behavior
-  rule: Web series details show imported activities linked by the school series ID in start-time order.
-    Each activity opens its own details and links back to an imported series when available.
+  rule: Public series details show imported activities linked by the school series ID in start-time order.
+    Each activity links back to an imported series when available. Public list responses omit the session list.
   acceptance:
     given: Two activities carry the same school's parent ID and an unrelated activity shares their title.
     when: A visitor opens the series and follows a child activity link.
     then:
     - The series lists both linked activities with their own times and venue.
     - The child links back to its series.
+    test:
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
+      name: young-event.web-organization-members-and-series
+- id: young-event.web-organization-directory
+  category: behavior
+  rule: The Web organizer directory and the school scope of the public organizer directory list organizations by source ID, with activity counts
+    counted once per organization across the school roles. Names from the school dictionary remain intact. Activities
+    without school membership can still be represented by their existing organizer.
+  acceptance:
+    given: A joint activity has a legacy combined organizer and two school organization members,
+      including an official name with punctuation.
+    when: The visitor searches the Web organizer directory.
+    then:
+    - Each school organization has its own result. The combined legacy label is absent.
+    - The official name with punctuation remains a single organization.
     test:
       file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.web-organization-members-and-series
@@ -707,7 +743,7 @@ capabilities:
           - event.location
           - event.category
           - event.module
-          - event.organizer
+          - event.department
           tertiary: []
         web-detail:
           primary:
@@ -715,6 +751,7 @@ capabilities:
           - event.status
           secondary:
           - event.activityLevel
+          - event.department
           - event.description
           - event.form
           - event.imageUrl

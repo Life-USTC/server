@@ -1,9 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { youngOrganizationSourceId } from "../lib/young-organization-filter";
 import {
   youngEventChoiceFields,
   youngEventNumberFields,
 } from "../lib/young-table-filters";
+import { youngOrganizerWhere } from "./young-organization-query";
 
 function selected(value: string | undefined) {
   return [
@@ -14,26 +14,6 @@ function selected(value: string | undefined) {
         .filter(Boolean),
     ),
   ];
-}
-
-function organizerWhere(options: string[]): Prisma.YoungEventWhereInput {
-  const legacyIds: string[] = [];
-  const sourceIds: string[] = [];
-  for (const option of options) {
-    const sourceId = youngOrganizationSourceId(option);
-    if (sourceId == null) legacyIds.push(option);
-    else if (sourceId) sourceIds.push(sourceId);
-  }
-  const legacy = legacyIds.length === 1 ? legacyIds[0] : { in: legacyIds };
-  if (!sourceIds.length) return { organizerId: legacy };
-  const membership = {
-    organizationMembers: {
-      some: { role: "organizer", organizationSourceId: { in: sourceIds } },
-    },
-  };
-  return legacyIds.length
-    ? { OR: [{ organizerId: legacy }, membership] }
-    : membership;
 }
 
 export function youngNumberWhere(values: Record<string, string>, name: string) {
@@ -90,7 +70,7 @@ export function buildYoungTableWhere(
     if (name === "active") {
       if (options.length === 1) where.isActive = options[0] === "true";
     } else if (name === "organizerId" && options.length) {
-      const organizer = organizerWhere(options);
+      const organizer = youngOrganizerWhere(options);
       if (organizer.OR) where.AND = [organizer];
       else Object.assign(where, organizer);
     } else if (options.length)

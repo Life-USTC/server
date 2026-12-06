@@ -12,7 +12,6 @@ import { servePrometheusMetrics } from "@/features/admin/server/prometheus-metri
 import { readPrometheusMetrics } from "@/features/admin/server/prometheus-metrics-data";
 import { createBasePrisma } from "@/lib/db/prisma-query-events";
 import { withRuntimeDatabaseSnapshot } from "@/lib/db/runtime-database-snapshot";
-import { createDeferred } from "../shared/deferred";
 import { createFixturePrisma } from "../shared/prisma";
 
 const fixture = createFixturePrisma();
@@ -212,8 +211,8 @@ describe("bounded direct SQL snapshots", () => {
   it("keeps the metrics ten-second SQL limit while blocked on a database lock", {
     tags: ["@Infrastructure/Runtime"],
   }, async () => {
-    const locked = createDeferred();
-    const unlock = createDeferred();
+    const locked = Promise.withResolvers<void>();
+    const unlock = Promise.withResolvers<void>();
     const holder = fixture.$transaction(
       async (tx) => {
         await tx.$executeRawUnsafe(

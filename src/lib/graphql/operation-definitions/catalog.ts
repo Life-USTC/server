@@ -319,6 +319,7 @@ export const catalogGraphqlOperationDefinitions = [
               department
               organizer
               organizerId
+              organizingUnit { sourceId name }
               status
               location
               imageUrl
@@ -385,6 +386,7 @@ export const catalogGraphqlOperationDefinitions = [
             department
             organizer
             organizerId
+            organizingUnit { sourceId name }
             status
             location
             imageUrl
@@ -423,6 +425,10 @@ export const catalogGraphqlOperationDefinitions = [
             }
             description
             participationNotes
+            sponsors { sourceId name }
+            organizers { sourceId name }
+            seriesParent { youngId name }
+            seriesSessions { youngId name startAt endAt location }
             rawJson
           }
         }
@@ -434,17 +440,18 @@ export const catalogGraphqlOperationDefinitions = [
     id: "catalog.young_organizer.list.v1",
     title: "List Young organizers",
     description:
-      "Lists normalized Young organizers with counts; list activities using the organizerId event filter.",
+      "Lists Young organizers with counts. Use scope=school for organizations across all roles.",
     document: /* GraphQL */ `
-      query CatalogYoungOrganizers($page: PageInput, $search: String) {
+      query CatalogYoungOrganizers($page: PageInput, $search: String, $scope: YoungOrganizerScope) {
         catalog {
-          youngOrganizers(page: $page, search: $search) {
+          youngOrganizers(page: $page, search: $search, scope: $scope) {
             items {
               id
+              sourceId
               name
               normalizedName
               totalCount
-            activeCount
+              activeCount
               upcomingCount
               historyCount
             }
@@ -461,12 +468,13 @@ export const catalogGraphqlOperationDefinitions = [
     id: "catalog.young_organizer.get.v1",
     title: "Get Young organizer",
     description:
-      "Returns one normalized Young organizer with counts; list activities using the organizerId event filter.",
+      "Returns one school or legacy Young organizer with counts. Filter activities by the returned ID.",
     document: /* GraphQL */ `
       query CatalogYoungOrganizer($organizerId: String!) {
         catalog {
           youngOrganizer(organizerId: $organizerId) {
             id
+            sourceId
             name
             normalizedName
             totalCount

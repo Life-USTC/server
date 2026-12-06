@@ -50,7 +50,9 @@ const youngCopy = $derived(copy.youngEvents);
   {#snippet header()}
     <PageHeader title={organizer.name} eyebrow={youngCopy.organizer} actionsClass="justify-start sm:justify-end">
       {#snippet actions()}
-        <YoungSubscriptionControl compact {readOnly} {readOnlyReason} {readOnlyLabel} initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
+        {#if !organizer.sourceId}
+          <YoungSubscriptionControl compact {readOnly} {readOnlyReason} {readOnlyLabel} initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
+        {/if}
       {/snippet}
 
     </PageHeader>

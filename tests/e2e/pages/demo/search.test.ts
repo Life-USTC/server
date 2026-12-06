@@ -6,7 +6,6 @@ import {
   type Request,
   type Route,
 } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import type { IsolatedWorker } from "../../utils/isolated-worker";
@@ -332,8 +331,8 @@ async function withHeld(
   accepts: (request: Request, response: APIResponse) => Promise<boolean>,
   body: (captured: Promise<Held>) => Promise<void>,
 ) {
-  const release = createDeferred(),
-    captured = createDeferred<Held>(),
+  const release = Promise.withResolvers<void>(),
+    captured = Promise.withResolvers<Held>(),
     errors: unknown[] = [],
     operations: Promise<void>[] = [];
   void captured.promise.catch(() => undefined);

@@ -2,7 +2,6 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { createWorkspaceTodoActions } from "@/features/workspace/lib/todos/actions";
 import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
 import type { TodoItem } from "@/features/workspace/lib/workspace-controller-types";
-import { createDeferred } from "../../../shared/deferred";
 
 const { update, remove } = vi.hoisted(() => ({
   update: vi.fn(),
@@ -43,7 +42,7 @@ function arrange() {
 
 it("optimistically updates list and open dialogs, prevents duplicate writes, and rolls all views back on failure", async () => {
   const { actions, state, todo, items } = arrange();
-  const pending = createDeferred<void>();
+  const pending = Promise.withResolvers<void>();
   update.mockReturnValue(pending.promise);
   const work = actions.toggleTodoCompletion(todo);
   expect(items()[0].completed).toBe(true);

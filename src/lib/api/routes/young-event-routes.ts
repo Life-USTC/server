@@ -50,6 +50,7 @@ export async function getYoungEventsRoute(request: Request) {
       activityLevel: query.activityLevel,
       search: query.search,
       organizerId: query.organizerId,
+      organizationId: query.organizationId,
       dateFrom: query.dateFrom,
       dateTo: query.dateTo,
       timeBasis: query.timeBasis,
@@ -84,6 +85,7 @@ export async function getYoungOrganizersRoute(request: Request) {
   try {
     const result = await listYoungOrganizers({
       search: parsed.query.search,
+      scope: parsed.query.scope,
       page: parsed.pagination.page,
       pageSize: parsed.pagination.pageSize,
     });

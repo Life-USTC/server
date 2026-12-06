@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { buildYoungEventListQuery } from "@/features/young/server/young-event-query";
 
-const youngOrganizationMock = vi.hoisted(() => ({ findMany: vi.fn() }));
+const youngDirectoryReadMock = vi.hoisted(() => vi.fn());
 const { youngEventMock, youngOrganizerMock, sourceReadMock, calendarReadMock } =
   vi.hoisted(() => ({
     youngEventMock: {
@@ -24,7 +24,7 @@ vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     youngEvent: youngEventMock,
     youngOrganizer: youngOrganizerMock,
-    youngOrganization: youngOrganizationMock,
+    $queryRaw: youngDirectoryReadMock,
   },
 }));
 
@@ -108,7 +108,7 @@ beforeEach(() => {
   resetPublicRuntimeCacheForTest();
   revision.value = "snapshot-1";
   youngEventMock.groupBy.mockResolvedValue([]);
-  youngOrganizationMock.findMany.mockResolvedValue([]);
+  youngDirectoryReadMock.mockResolvedValue([]);
   sourceReadMock.mockResolvedValue(null);
   calendarReadMock.mockResolvedValue({ data: [], unknownDateCount: 0 });
 });
@@ -697,7 +697,49 @@ describe("young public runtime cache", () => {
     });
   });
 
-  it("shows the published series and its individual activities in the Web projection", async () => {
+  it("uses a school's organizing-unit name by the same ID in public detail", async () => {
+    youngEventMock.findUnique.mockResolvedValue({
+      ...RECORD,
+      categoryCode: "0",
+      organizationMembers: [
+        {
+          role: "organizer",
+          organization: { sourceId: "2100021", name: null },
+        },
+        { role: "sponsor", organization: { sourceId: "2100021", name: null } },
+        {
+          role: "sponsor",
+          organization: { sourceId: "2100022", name: "Tree name" },
+        },
+        {
+          role: "organizer",
+          organization: { sourceId: "2100023", name: null },
+        },
+      ],
+    });
+    youngDirectoryReadMock.mockResolvedValue([
+      { sourceId: "2100021", name: "21级000院01班" },
+    ]);
+    expect(await getYoungEvent("42", "web")).toMatchObject({
+      organizers: [
+        { sourceId: "2100021", name: "21级000院01班" },
+        { sourceId: "2100023", name: null },
+      ],
+      sponsors: [
+        { sourceId: "2100021", name: "21级000院01班" },
+        { sourceId: "2100022", name: "Tree name" },
+      ],
+    });
+    expect(youngDirectoryReadMock.mock.calls[0]?.[0].values).toEqual([
+      "2100021",
+      "2100023",
+    ]);
+    expect((await getYoungEvent("42"))?.organizers?.[0]?.name).toBe(
+      "21级000院01班",
+    );
+  });
+
+  it("shows the published series and its individual activities in every detail projection", async () => {
     youngEventMock.findUnique.mockImplementation(async ({ where }) => {
       if (where.youngId === "series" && where.categoryCode === "1")
         return { youngId: "series", name: "Series" };
@@ -729,10 +771,9 @@ describe("young public runtime cache", () => {
       seriesParent: { youngId: "series", name: "Series" },
       seriesSessions: [],
     });
-    expect(await getYoungEvent("child")).not.toHaveProperty("seriesParent");
-    expect(await getYoungEvent("child", "page")).not.toHaveProperty(
-      "seriesParent",
-    );
+    const childSeries = { seriesParent: { youngId: "series", name: "Series" } };
+    expect(await getYoungEvent("child")).toMatchObject(childSeries);
+    expect(await getYoungEvent("child", "page")).toMatchObject(childSeries);
   });
 
   it("caches sanitized detail and categories but not missing detail", async () => {
@@ -801,19 +842,19 @@ describe("young public runtime cache", () => {
     await getYoungOrganizer(identity.id);
     await getYoungOrganizer(identity.id);
     expect(youngOrganizerMock.findUnique).toHaveBeenCalledTimes(1);
-    youngOrganizationMock.findMany.mockResolvedValue([
-      { sourceId: "a,b", name: "School club" },
+    youngDirectoryReadMock.mockResolvedValue([
+      { school: true, id: "a,b", name: "School club" },
     ]);
     expect(await listYoungOrganizerOptions()).toContainEqual({
       id: "school:a%2Cb",
       name: "School club",
     });
     await listYoungOrganizerOptions();
-    expect(youngOrganizationMock.findMany).toHaveBeenCalledTimes(1);
-    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(2);
+    expect(youngDirectoryReadMock).toHaveBeenCalledTimes(1);
+    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(1);
     await listYoungOrganizers({ activeFirst: true });
     await listYoungOrganizers({ search: "different" });
-    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(5);
+    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(4);
   });
 });
 

@@ -1,7 +1,21 @@
 import { expect } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { gotoAndWaitForReady, waitForUiSettled } from "../../utils/page-ready";
-import { test } from "../../utils/publication-filter-fixture";
+import {
+  type PreferenceFlow,
+  withPreferenceFlow,
+} from "../../utils/preference-flow";
+import { test as publicationTest } from "../../utils/publication-fixture";
+
+const test = publicationTest.extend<{ filterFlow: PreferenceFlow }>({
+  filterFlow: async ({ page, browser, request, isolatedWorker, run }, use) => {
+    await run(() =>
+      withPreferenceFlow(
+        { page, browser, observer: request, isolatedWorker },
+        use,
+      ),
+    );
+  },
+});
 
 const applyName = "Apply filters";
 const moreName = /^More filters/;
@@ -162,7 +176,7 @@ for (const width of [1280, 390]) {
   test(`news latest draft survives a pending native Apply ${width}`, {
     tag: "@Publication/Web",
   }, async ({ page, publication: f, isolatedWorker, filterFlow }) => {
-    const release = createDeferred<void>();
+    const release = Promise.withResolvers<void>();
     let captured = 0;
     filterFlow.onClosing(() => release.resolve());
     await filterFlow.run(async () => {
@@ -250,8 +264,14 @@ for (const width of [1280, 390]) {
 test("news winning native Apply preserves newer edits and history resets from the target URL", {
   tag: "@Publication/Web",
 }, async ({ page, publication: f, isolatedWorker, filterFlow }) => {
-  const releases = [createDeferred<void>(), createDeferred<void>()];
-  const fulfilled = [createDeferred<void>(), createDeferred<void>()];
+  const releases = [
+    Promise.withResolvers<void>(),
+    Promise.withResolvers<void>(),
+  ];
+  const fulfilled = [
+    Promise.withResolvers<void>(),
+    Promise.withResolvers<void>(),
+  ];
   let captured = 0;
   filterFlow.onClosing(() => {
     for (const gate of releases) gate.resolve();

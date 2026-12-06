@@ -5,7 +5,6 @@ import {
   cachedPublicRuntimeData,
   publicDetailKvCacheKey,
 } from "@/lib/public-runtime-cache";
-import { createDeferred } from "../../../shared/deferred";
 
 function clearPublicRuntimeCache() {
   delete (
@@ -336,7 +335,7 @@ describe("public runtime cache", () => {
   });
 
   it("falls through colo and KV misses and schedules KV and colo writes", async () => {
-    const pending = createDeferred<{ source: string }>();
+    const pending = Promise.withResolvers<{ source: string }>();
     const toJSON = vi.fn(() => ({ source: "database" }));
     const namespace = kvNamespace();
     const { match, put } = installNamedCache();
@@ -693,7 +692,7 @@ describe("public runtime cache", () => {
   });
 
   it("returns one in-flight promise for concurrent callers of the same key", async () => {
-    const pending = createDeferred<{ source: string }>();
+    const pending = Promise.withResolvers<{ source: string }>();
     const load = vi.fn(() => pending.promise);
 
     const first = cachedPublicRuntimeData(
@@ -835,8 +834,8 @@ describe("public runtime cache", () => {
   it("does not let an expired null load delete its successor", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
-    const expired = createDeferred<{ source: string } | null>();
-    const successor = createDeferred<{ source: string } | null>();
+    const expired = Promise.withResolvers<{ source: string } | null>();
+    const successor = Promise.withResolvers<{ source: string } | null>();
     const options = {
       shouldCacheResult: (result: { source: string } | null) => result !== null,
     };
@@ -877,8 +876,8 @@ describe("public runtime cache", () => {
   it("does not let an expired failed load delete its successor", async () => {
     vi.useFakeTimers();
     vi.setSystemTime(0);
-    const expired = createDeferred<{ source: string }>();
-    const successor = createDeferred<{ source: string }>();
+    const expired = Promise.withResolvers<{ source: string }>();
+    const successor = Promise.withResolvers<{ source: string }>();
 
     const first = cachedPublicRuntimeData(
       "api:metadata",
@@ -970,7 +969,7 @@ describe("public runtime cache", () => {
   });
 
   it("coalesces one colo miss and schedules one JSON-clean write", async () => {
-    const pending = createDeferred<{ source: string }>();
+    const pending = Promise.withResolvers<{ source: string }>();
     const { match, put } = installNamedCache();
     const load = vi.fn(() => pending.promise);
     const { context, scheduled } = runtimeExecutionContext();

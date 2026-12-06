@@ -1,5 +1,4 @@
 import { expect, type Page, type Route } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { selectDetailTab } from "../../utils/locators";
@@ -830,9 +829,9 @@ test("demo.session: late real-account responses cannot restore the previous view
       page.getByRole("button", { name: title, exact: true }),
     ).toBeVisible();
 
-    const shellReady = createDeferred();
-    const todosReady = createDeferred();
-    const released = createDeferred();
+    const shellReady = Promise.withResolvers<void>();
+    const todosReady = Promise.withResolvers<void>();
+    const released = Promise.withResolvers<void>();
     const operations: Promise<void>[] = [];
     const errors: unknown[] = [];
     let shellReads = 0;

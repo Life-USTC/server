@@ -7,13 +7,12 @@ import { patchSubscriptionKindRoute } from "@/lib/api/routes/subscription-kind-r
 import { getBetterAuthInstance } from "@/lib/auth/core";
 import { createGraphqlRequestHandler } from "@/lib/graphql/server";
 
-import { ownMcpHarness } from "../integration/mcp/_harness/client";
 import { createCatalogContractFixture } from "./catalog-contract-fixture";
-import { nodeHttpTest } from "./node-http-contract-fixture";
+import { mcpProtocolTest } from "./mcp-protocol-fixture";
 import { requiredValue } from "./required-value";
 
 const graphqlHandler = createGraphqlRequestHandler(false);
-export const restSubscriptionTest = nodeHttpTest
+export const restSubscriptionTest = mcpProtocolTest
   .extend({
     // biome-ignore lint/correctness/noEmptyPattern: Vitest fixture dependency syntax.
     httpHandler: async ({}, use) => {
@@ -48,45 +47,15 @@ export const restSubscriptionTest = nodeHttpTest
   })
   .extend(
     "subscription",
-    async (
-      {
-        http,
-        isolatedDatabase: { owner: db },
-        protocolRuntime,
-        onTestFinished,
-      },
-      { onCleanup },
-    ) => {
+    async ({
+      http,
+      isolatedDatabase: { owner: db },
+      protocolRuntime,
+      mcpSessions,
+    }) => {
       const users: string[] = [];
-      const clients: ReturnType<typeof ownMcpHarness>[] = [];
-      onCleanup(async () => {
-        // Preserve the workflow barrier; the enclosing runtime owns its error.
-        await Promise.allSettled([protocolRuntime.drain()]);
-        const results = await Promise.allSettled(
-          clients.map((client) => client.client.close()),
-        );
-        const failures = results.flatMap((result) =>
-          result.status === "rejected" ? [result.reason] : [],
-        );
-        if (failures.length) {
-          const error = new AggregateError(
-            failures,
-            "Subscription MCP cleanup failed",
-          );
-          onTestFinished(() => {
-            throw error;
-          });
-        }
-      });
       await protocolRuntime.run(() => createCatalogContractFixture(db));
-      async function createMcpHarness(userId: string) {
-        const owned = ownMcpHarness(userId, undefined, {
-          run: protocolRuntime.request,
-        });
-        clients.push(owned);
-        await owned.initialize();
-        return owned.client;
-      }
+      const createMcpHarness = mcpSessions.createMcpHarness;
       async function user() {
         return protocolRuntime.request(async () => {
           const row = await db.user.create({

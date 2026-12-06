@@ -19,6 +19,7 @@ import {
 } from "./young-calendar-query";
 import { youngEventImageUrl } from "./young-event-image-service";
 import { buildYoungEventListQuery } from "./young-event-query";
+import { readYoungDepartmentNames } from "./young-organizer-service";
 
 export type YoungEventTimeBasis = "activity" | "registration";
 
@@ -41,6 +42,7 @@ export type YoungEventSummary = {
   department: string | null;
   organizer: string | null;
   organizerId: string | null;
+  organizingUnit?: YoungOrganizationReference;
   /** Role-aware organization units in Web list projections. */
   organizers?: YoungOrganizationReference[];
   status: string | null;
@@ -139,6 +141,7 @@ export type YoungEventListInput = PaginationInput & {
   activityLevel?: string | null;
   search?: string | null;
   organizerId?: string | null;
+  organizationId?: string | null;
   dateFrom?: Date | string | null;
   dateTo?: Date | string | null;
   timeBasis?: YoungEventTimeBasis | null;
@@ -237,14 +240,57 @@ const selectOrganization = {
     organization: { select: { sourceId: true, name: true } },
   },
 } as const;
+const selectOrganizingUnit = {
+  ...selectOrganization,
+  where: { role: "organizing_unit" },
+} as const;
+
+type YoungOrganizationMember = {
+  role: string;
+  organization: YoungOrganizationReference;
+};
+
+function withYoungOrganizingUnit(
+  record: YoungEventRecord,
+  members: YoungOrganizationMember[],
+): YoungEventSummary {
+  const organizingUnit =
+    members.find(({ role }) => role === "organizing_unit")?.organization ??
+    (record.departmentId
+      ? { sourceId: record.departmentId, name: record.department }
+      : undefined);
+  return {
+    ...toYoungEventSummary(record),
+    ...(organizingUnit ? { organizingUnit } : {}),
+  };
+}
+
+function toYoungWebEventSummary(
+  record: YoungEventRecord,
+  members: YoungOrganizationMember[],
+) {
+  const summary = withYoungOrganizingUnit(record, members);
+  if (summary.organizingUnit) {
+    summary.departmentId = summary.organizingUnit.sourceId;
+    summary.department = summary.organizingUnit.name;
+  }
+  return summary;
+}
 
 function organizationsInRole(
-  members: { role: string; organization: YoungOrganizationReference }[],
+  members: YoungOrganizationMember[],
   role: "organizer" | "sponsor",
+  departmentNames?: Map<string, string>,
 ) {
   return members
     .filter((member) => member.role === role)
-    .map((member) => member.organization);
+    .map(({ organization }) => ({
+      ...organization,
+      name:
+        organization.name ??
+        departmentNames?.get(organization.sourceId) ??
+        null,
+    }));
 }
 
 async function readYoungSeries(
@@ -411,12 +457,14 @@ export async function listYoungEvents(
   const { page, pageSize, skip } = normalizePagination(input);
   const { where, unknownWhere, dateOrderBy, hasRange } =
     buildYoungEventListQuery(input);
+  const webList = mode === "window" && input.tableFilters != null;
 
   const [result, source] = await Promise.all([
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: mode === "window" ? "summary-window-v2" : "summary-v2",
+        shape: mode === "window" ? "summary-window-v4" : "summary-v3",
+        webList,
         where,
         unknownWhere,
         dateOrderBy,
@@ -430,23 +478,27 @@ export async function listYoungEvents(
             where,
             select: {
               ...YOUNG_EVENT_SELECT,
-              organizationMembers: {
-                ...selectOrganization,
-                where: { role: "organizer" },
-              },
+              organizationMembers: webList
+                ? {
+                    ...selectOrganization,
+                    where: { role: { in: ["organizing_unit", "organizer"] } },
+                  }
+                : selectOrganizingUnit,
             },
             orderBy: dateOrderBy,
             skip,
             take: pageSize + 1,
           });
           return {
-            data: records.slice(0, pageSize).map((record) => ({
-              ...toYoungEventSummary(record),
-              organizers: organizationsInRole(
-                record.organizationMembers ?? [],
-                "organizer",
-              ),
-            })),
+            data: records.slice(0, pageSize).map((record) => {
+              const members = record.organizationMembers ?? [];
+              return webList
+                ? {
+                    ...toYoungWebEventSummary(record, members),
+                    organizers: organizationsInRole(members, "organizer"),
+                  }
+                : withYoungOrganizingUnit(record, members);
+            }),
             pagination: {
               page,
               pageSize,
@@ -458,7 +510,10 @@ export async function listYoungEvents(
           prisma.youngEvent.count({ where }),
           prisma.youngEvent.findMany({
             where,
-            select: YOUNG_EVENT_SELECT,
+            select: {
+              ...YOUNG_EVENT_SELECT,
+              organizationMembers: selectOrganizingUnit,
+            },
             orderBy: dateOrderBy,
             skip,
             take: pageSize,
@@ -469,7 +524,9 @@ export async function listYoungEvents(
         ]);
         return {
           ...buildPaginatedResponse(
-            records.map(toYoungEventSummary),
+            records.map((record) =>
+              withYoungOrganizingUnit(record, record.organizationMembers ?? []),
+            ),
             page,
             pageSize,
             total,
@@ -536,15 +593,15 @@ export async function getYoungEvent(
   projection?: "page" | "web",
 ): Promise<YoungEventDetail | Omit<YoungEventDetail, "rawJson"> | null> {
   const includeRawJson = projection == null;
-  const includeSeries = projection === "web";
   return cachedCatalogRuntimeData(
     "catalog:young-event-detail",
     JSON.stringify({
-      shape: includeSeries
-        ? "web-v1"
-        : includeRawJson
-          ? "summary-v3"
-          : "page-v2",
+      shape:
+        projection === "web"
+          ? "web-v4"
+          : includeRawJson
+            ? "summary-v4"
+            : "page-v3",
       youngId,
     }),
     getCanonicalOrigin(),
@@ -560,7 +617,7 @@ export async function getYoungEvent(
               rawJson: includeRawJson,
               description: true,
               participationNotes: true,
-              seriesParentYoungId: includeSeries,
+              seriesParentYoungId: true,
               organizationMembers: selectOrganization,
             },
           }),
@@ -575,18 +632,32 @@ export async function getYoungEvent(
         seriesParentYoungId,
         ...summaryRecord
       } = record;
-      const series = includeSeries
-        ? await readYoungSeries(
-            youngId,
-            record.categoryCode,
-            seriesParentYoungId ?? null,
-          )
-        : {};
+      const members = organizationMembers ?? [];
+      const [series, departmentNames] = await Promise.all([
+        readYoungSeries(
+          youngId,
+          record.categoryCode,
+          seriesParentYoungId ?? null,
+        ),
+        // Older databases and activity fixtures can still have the source
+        // department columns without a migrated organizing-unit relation.
+        members.some(({ role }) => role === "organizing_unit")
+          ? undefined
+          : readYoungDepartmentNames([
+              ...new Set(
+                members.flatMap(({ organization }) =>
+                  organization.name == null ? [organization.sourceId] : [],
+                ),
+              ),
+            ]),
+      ]);
       return {
-        ...toYoungEventSummary(summaryRecord),
+        ...(projection === "web"
+          ? toYoungWebEventSummary(summaryRecord, members)
+          : withYoungOrganizingUnit(summaryRecord, members)),
         ...series,
-        sponsors: organizationsInRole(organizationMembers ?? [], "sponsor"),
-        organizers: organizationsInRole(organizationMembers ?? [], "organizer"),
+        sponsors: organizationsInRole(members, "sponsor", departmentNames),
+        organizers: organizationsInRole(members, "organizer", departmentNames),
         // The column holds the upstream HTML verbatim; sanitizing and image
         // rewriting belong here, at the edge every interface shares.
         description:
