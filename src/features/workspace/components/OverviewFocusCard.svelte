@@ -3,7 +3,6 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import type { WorkspaceFocusItem } from "@/features/workspace/lib/workspace-agenda";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import OverviewSection from "./OverviewSection.svelte";
-
 export let copy: AppPageCopy["workspace"]["focus"];
 export let focus: WorkspaceFocusItem | null;
 export let loadingLabel: string | null;

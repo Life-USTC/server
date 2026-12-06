@@ -30,9 +30,6 @@ import {
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
-  readOnly?: boolean;
-  readOnlyReason?: string;
-  readOnlyLabel?: string;
   subscriptionState?: {
     subscribed: boolean;
     remindSignup?: boolean;
@@ -49,9 +46,6 @@ type Props = {
 };
 
 let {
-  readOnly = false,
-  readOnlyReason = "",
-  readOnlyLabel = "",
   subscriptionState,
   commentsData = null,
   copy,
@@ -223,22 +217,20 @@ const signupLabel = $derived(
       <div class="flex flex-wrap items-center gap-2 [&>.subscription-facts]:basis-full">
         <Button
           variant="primary"
-          href={readOnly ? undefined : signupHref}
-          disabled={readOnly}
-          aria-describedby={readOnly ? "young-action-reason" : undefined}
+          href={signupHref}
           rel="noreferrer noopener"
           target="_blank"
 
         >
           {signupLabel}
         </Button>
-        <YoungSubscriptionControl {readOnly} {readOnlyLabel} {readOnlyReason} initialState={subscriptionState}
+        <YoungSubscriptionControl    initialState={subscriptionState}
           compact
           id={event.youngId}
           copy={youngCopy.workspace}
         />
       </div>
-      {#if readOnly}<span class="sr-only" id="young-action-reason">{readOnlyReason}</span>{/if}
+
     </div>
   </div>
 </div>
@@ -295,7 +287,7 @@ const signupLabel = $derived(
       {#key `comments:young-event:${event.youngId}`}
         {#if CommentsPanel}
           <CommentsPanel
-            readOnlyReason={readOnly ? readOnlyReason : undefined}
+
             heading={copy.comments.title}
             initialData={commentsData}
             permalinkBaseHref={commentTargetPermalinkBaseHref({

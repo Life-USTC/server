@@ -1,11 +1,7 @@
 <script lang="ts">
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
-import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
-import HomeSection from "./HomeSection.svelte";
-export let daily = false;
-export let readOnlyReason: string | undefined = undefined;
-
 import { onDestroy } from "svelte";
+import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
 import {
@@ -46,6 +42,7 @@ import {
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { toCampusDateKey } from "@/lib/time/campus-date";
 import { browser } from "$app/env";
+import HomeSection from "./HomeSection.svelte";
 import OverviewFocusCard from "./OverviewFocusCard.svelte";
 import OverviewLinksGrid from "./OverviewLinksGrid.svelte";
 import OverviewTermSelectionCard from "./OverviewTermSelectionCard.svelte";
@@ -56,6 +53,7 @@ import type {
 } from "./overview-tab-types";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
+export let daily = false;
 
 export let workspaceCopy: WorkspaceCopy;
 export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
@@ -337,7 +335,7 @@ function overviewStack(
 
       {#if overviewLinkItems.length > 0}
       <OverviewLinksGrid
-        {readOnlyReason}
+
         class={OVERVIEW_FULL_WIDTH_CLASS}
         workspaceCopy={workspaceCopy}
         workspaceTabHref={workspaceTabHref}

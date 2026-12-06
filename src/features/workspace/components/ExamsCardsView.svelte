@@ -8,7 +8,6 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-types";
 import type { ExamDisplayRow } from "./workspace-exam-component-types";
-
 export let exams: ExamDisplayRow[];
 export let roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
 export let empty: Snippet;

@@ -10,7 +10,6 @@ import type {
   HomeworkDetailDateFormatter,
   HomeworkDetailRelativeFormatter,
 } from "./homework-detail-types";
-
 export let showPersonalStatus = false;
 export let copy: HomeworkDetailCopy;
 export let dateFallback: string;

@@ -2,7 +2,6 @@
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import type { CalendarAgendaDay } from "./types";
-
 export let days: CalendarAgendaDay[];
 export let emptyLabel: string;
 export let label: string;

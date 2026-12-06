@@ -12,7 +12,6 @@ import type {
   CourseDetailCopy,
   CourseDetailCourse,
 } from "./catalog-detail-component-types";
-
 export let copy: CourseDetailCopy;
 export let course: CourseDetailCourse;
 </script>

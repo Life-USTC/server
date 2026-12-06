@@ -1,17 +1,15 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
-export let content: Snippet<[typeof pageContent]>;
-
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
 import type { SectionDetailPageData } from "@/features/section-detail/lib/section-detail-controller-helpers";
 import type { SectionDetailSection } from "@/features/section-detail/lib/section-detail-controller-types";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
 import type { SectionDetailMainContentProps } from "./section-detail-dialog-types";
+export let content: Snippet<[typeof pageContent]>;
 
 export let canWriteHomework: boolean;
 export let commentTargets: SectionDetailMainContentProps["commentTargets"];
@@ -87,7 +85,7 @@ $: pageContent = {
         section={displaySection}
         sectionCopy={sectionCopy}
         viewer={viewer}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     </div>
   </div>
@@ -97,9 +95,7 @@ $: pageContent = {
     aria-busy={streamLoading}
     data-detail-scroll-container
   >
-    {#if data.demo}
-      <div class="page-frame page-frame-content"><DemoNotice demo={data.demo} locale={data.locale} /></div>
-    {/if}
+
     {#if streamLoading}
       <div
         class="page-frame page-frame-content text-muted-foreground flex items-center justify-center gap-2 px-2 py-6 text-sm"
@@ -144,7 +140,7 @@ $: pageContent = {
         sectionCopy={sectionCopy}
         stretched
         viewer={viewer}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     </div>
   </div>

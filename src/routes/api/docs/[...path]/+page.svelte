@@ -3,12 +3,7 @@ import CloudAlertIcon from "@lucide/svelte/icons/cloud-alert";
 import MenuIcon from "@lucide/svelte/icons/menu";
 import type { ApiReferenceConfiguration } from "@scalar/api-reference";
 import { onMount, tick, untrack } from "svelte";
-import { get } from "svelte/store";
 import { OPENAPI_SPEC_API_PATH } from "#lib/openapi/spec.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import { guardDemoDocumentLinks } from "@/features/demo/lib/demo-document-links";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
-import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { afterNavigate } from "$app/navigation";
 import "@scalar/api-reference/style.css";
 import "@/features/api-docs/components/api-docs-scalar.css";
@@ -21,7 +16,6 @@ import {
   getApiDocsSelection,
   type OpenApiDocument,
 } from "@/features/api-docs/lib/docs-navigation";
-
 import type { PageData } from "./$types";
 
 type ReferenceConfig = Partial<ApiReferenceConfiguration> & {
@@ -31,22 +25,14 @@ type ReferenceConfig = Partial<ApiReferenceConfiguration> & {
 let { data }: { data: PageData } = $props();
 
 const specPath = OPENAPI_SPEC_API_PATH;
-const shellViewer = getShellViewer();
 let ownerEpoch = "";
 let generation = 0;
 let controller: AbortController | undefined;
-let expiryTimer: ReturnType<typeof setTimeout> | undefined;
-let stopLinks: (() => void) | undefined;
 const animationFrames = new Set<number>();
 function currentEpoch() {
-  if (
-    data.locale !== data.pageLocale ||
-    (data.pageDemo && data.pageDemo.expiresAt <= Date.now())
-  )
-    return "";
-  const epoch = homePublicReadEpoch(get(shellViewer), data.pageDemo);
-  return epoch ? `${epoch}:${data.pageLocale}` : "";
+  return data.locale;
 }
+
 function owns(expected: number, epoch: string) {
   return (
     mounted &&
@@ -59,12 +45,8 @@ function retireReference() {
   generation++;
   controller?.abort();
   controller = undefined;
-  if (expiryTimer) clearTimeout(expiryTimer);
-  expiryTimer = undefined;
   for (const frame of animationFrames) cancelAnimationFrame(frame);
   animationFrames.clear();
-  stopLinks?.();
-  stopLinks = undefined;
   reference?.destroy();
   reference = undefined;
   document.getElementById("api-reference")?.replaceChildren();
@@ -80,11 +62,7 @@ function syncReadOwner() {
   loading = true;
   loadError = false;
   if (!epoch) return;
-  if (data.pageDemo)
-    expiryTimer = setTimeout(
-      syncReadOwner,
-      Math.max(0, data.pageDemo.expiresAt - Date.now()),
-    );
+
   void loadSpec();
 }
 
@@ -99,7 +77,6 @@ let loadError = $state(false);
 let loading = $state(true);
 $effect(() => {
   if (mounted) {
-    $shellViewer;
     data;
     untrack(syncReadOwner);
   }
@@ -124,14 +101,7 @@ const referenceConfig = (
     documentDownloadType: "none",
     withDefaultFonts: false,
     persistAuth: false,
-    ...(data.pageDemo
-      ? {
-          hideTestRequestButton: true,
-          customFetch: async () => {
-            throw new Error("Demo API documentation cannot execute requests");
-          },
-        }
-      : {}),
+    ...{},
     onLoaded: () => scheduleReferenceRouteRestore(expected, epoch),
     setPageTitle: ({ title }) => {
       if (!owns(expected, epoch)) return document.title;
@@ -170,7 +140,7 @@ async function loadSpec() {
   try {
     const response = await fetch(specPath, {
       signal: request.signal,
-      ...(data.pageDemo ? { cache: "no-store" as const } : {}),
+      ...{},
     });
     if (!response.ok)
       throw new Error(`OpenAPI request failed: ${response.status}`);
@@ -202,8 +172,6 @@ async function renderReference(expected = ++generation) {
   if (!owns(expected, epoch)) return;
   const container = document.getElementById("api-reference");
   if (!container) return;
-  stopLinks?.();
-  stopLinks = undefined;
   reference?.destroy();
   reference = undefined;
   container.replaceChildren();
@@ -213,16 +181,7 @@ async function renderReference(expected = ++generation) {
     container,
     referenceConfig(selectedDocs.document, expected, epoch),
   );
-  if (data.pageDemo)
-    stopLinks = guardDemoDocumentLinks(container, {
-      isCurrent: () => owns(expected, epoch),
-      isAllowed: (url) =>
-        url.origin === location.origin &&
-        ((url.pathname === location.pathname &&
-          url.search === location.search) ||
-          (url.pathname === specPath && !url.search)),
-      reason: data.pageDemo.readOnlyReason,
-    });
+
   // The render generation supersedes the fetch generation after the real body is read.
   if (owns(expected, epoch)) loading = false;
 }
@@ -322,7 +281,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
       <Button class="w-full sm:w-auto" href={specPath} variant="outline">{data.copy.apiDocs.rawSpecLink}</Button>
   {/snippet}
 
-  {#if data.pageDemo}<DemoNotice demo={data.pageDemo} locale={data.pageLocale} />{/if}
+
 
   {#if loadError}
     <Empty.Root role="main" aria-label={data.copy.apiDocs.title} class="border border-border border-solid bg-card" >

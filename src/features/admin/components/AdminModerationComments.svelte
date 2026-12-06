@@ -11,7 +11,6 @@ import type {
 import type { AdminModerationFilterControls } from "./admin-moderation-page-types";
 import ModerationCollection from "./ModerationCollection.svelte";
 import ModerationStatusBadge from "./ModerationStatusBadge.svelte";
-
 export let filterControls: AdminModerationFilterControls;
 export let comments: AdminModerationComment[];
 export let copy: AdminModerationCommentsCopy;

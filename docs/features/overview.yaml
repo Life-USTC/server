@@ -109,7 +109,7 @@ requirements:
     - No total count or publication object query is issued, and empty results remain empty.
 - id: overview.legacy-preview-week
   category: behavior
-  rule: Legacy overview links redirect to / while preserving snapshotAt and overviewWeek. The private
+  rule: Legacy overview links redirect to / while preserving overviewWeek. The private
     homepage projection includes the requested preview week without changing the snapshot's current-day focus.
   acceptance:
     given: An isolated subscriber has one class on the snapshot date and another two weeks later.

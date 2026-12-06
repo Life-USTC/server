@@ -8,7 +8,6 @@ import type {
   HomeworkFormCommentsCopy,
   HomeworkSemesterDates,
 } from "@/features/homeworks/components/homework-form-types";
-
 export let semester: HomeworkSemesterDates;
 export let classSectionJwId: number | string | null | undefined = undefined;
 export let classStarts: string[] = [];

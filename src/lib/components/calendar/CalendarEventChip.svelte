@@ -4,7 +4,6 @@ import * as Item from "#lib/components/ui/item/index.js";
 import * as Tooltip from "#lib/components/ui/tooltip/index.js";
 import { cn } from "#lib/utils.js";
 import type { CalendarTone } from "./types";
-
 export let href: string | undefined = undefined;
 export let label = "";
 export let badge: string | undefined = undefined;

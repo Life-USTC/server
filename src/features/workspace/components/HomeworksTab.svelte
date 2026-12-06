@@ -45,7 +45,6 @@ type HomeworkCopy = WorkspaceMyHomeworksCopy;
 type HomeworksCopy = WorkspaceHomeworksCopy;
 
 export let canWriteShared = false;
-export let readOnlyReason: string | null | undefined = null;
 export let CommentsPanel: typeof CommentsPanelComponent;
 
 export let commonCopy: WorkspaceCommonCopy;
@@ -163,7 +162,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
     />
   {:else}
 
-    {#if signedData.homeworkCapabilities?.canComplete && !canWriteShared && !signedData.demo}
+    {#if signedData.homeworkCapabilities?.canComplete && !canWriteShared}
       <Alert.Message>{homeworksCopy.suspended}</Alert.Message>
     {/if}
 
@@ -173,8 +172,8 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
 
     <WorkspaceTaskFilterToolbar id="homework-table-filters" {fields} commonNames={["completion", "course", "semester", "submissionDueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearHomeworkFilter} />
     <HomeworksCollection
-      showPersonalStatus={!signedData.demo}
-      {readOnlyReason}
+      showPersonalStatus={true}
+
       {locale}
       unknownSemesterLabel={commonCopy.unknown}
       {filteredHomeworkItems}
@@ -193,7 +192,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
       {toggleHomeworkCompletion}
     />
 
-    {#if canWriteShared && !readOnlyReason}
+    {#if canWriteShared}
       <HomeworkCreateDialog
         open={showCreateHomework}
         copy={homeworksCopy}
@@ -223,9 +222,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
     {/if}
 
     <HomeworkDetailDialog
-      showPersonalStatus={!signedData.demo}
-      {readOnlyReason}
-      freezeReferenceTime={Boolean(readOnlyReason)}
+      showPersonalStatus={true}
       {CommentsPanel}
       completionSaving={selectedHomework ? homeworkSavingById[selectedHomework.id] : false}
       contextHref={selectedHomeworkDetail?.contextHref}
@@ -250,7 +247,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
           homeworksCopy.dateTBD,
         )}
       {referenceDate}
-      showCompletion={(canCompletePersonalHomework({isAuthenticated: !signedData.demo}) && selectedHomework !== null) || Boolean(readOnlyReason)}
+      showCompletion={(canCompletePersonalHomework({isAuthenticated: true}) && selectedHomework !== null)}
     >
       {#snippet contextActions()}
         {#if selectedHomeworkPermalinkBaseHref}

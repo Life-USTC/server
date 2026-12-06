@@ -14,7 +14,6 @@ import {
   busTripStopTimeForOrder,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
-
 export let busNextTripHighlightKey: string | null;
 export let routes: BusApplicableRoute[];
 export let label: string;

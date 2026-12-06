@@ -45,7 +45,6 @@ requirements:
   expectation:
     kind: localized_regions
     route: /catalog/weather
-    selector: "#main-content [data-testid='weather-campus-grid'] h2"
     labels:
       zh-cn:
       - 本部

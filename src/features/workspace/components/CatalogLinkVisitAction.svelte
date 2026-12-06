@@ -1,12 +1,8 @@
 <script lang="ts">
-export let visitCountLabel: string | undefined = undefined;
-export let readOnlyReason: string | undefined = undefined;
-
 import * as Item from "#lib/components/ui/item/index.js";
 import { cn } from "#lib/utils.js";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
 import type { WorkspaceOverviewLinkItem } from "@/features/workspace/lib/workspace-controller-types";
-
 export let link: WorkspaceOverviewLinkItem;
 export let linkIconLabel: (icon: string) => string;
 export let reserveActionSpace = false;
@@ -25,14 +21,10 @@ function visitLinkClass(props: Record<string, unknown>) {
     variant="outline"
   >
     {#snippet child({ props })}
-      <svelte:element
-            this={readOnlyReason ? "button" : "a"}
-            disabled={readOnlyReason ? true : undefined}
-            type={readOnlyReason ? "button" : undefined}
-            title={readOnlyReason}
+      <a
         {...props}
         class={visitLinkClass(props)}
-        href={readOnlyReason ? undefined : catalogLinkVisitHref(link.slug)}
+        href={catalogLinkVisitHref(link.slug)}
         rel="noopener noreferrer"
         target="_blank"
       >
@@ -44,9 +36,9 @@ function visitLinkClass(props: Record<string, unknown>) {
           <Item.Description class="line-clamp-2">
             {link.description}
           </Item.Description>
-          {#if readOnlyReason && visitCountLabel}<p class="text-muted-foreground text-xs">{visitCountLabel}: {link.clickCount}</p>{/if}
+
         </Item.Content>
-      </svelte:element>
+      </a>
     {/snippet}
   </Item.Root>
 </div>

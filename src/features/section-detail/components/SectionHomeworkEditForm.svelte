@@ -10,7 +10,6 @@ import type {
   SectionHomeworkSemesterDate,
   SectionHomeworkSubmitHandler,
 } from "./section-homework-display-types";
-
 export let classSectionJwId: number | string | null | undefined = undefined;
 export let classStarts: string[] = [];
 export let locale: string;

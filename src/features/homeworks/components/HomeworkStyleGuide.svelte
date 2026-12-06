@@ -1,7 +1,6 @@
 <script lang="ts">
 import * as Accordion from "#lib/components/ui/accordion/index.js";
 import type { HomeworkStyleGuideCopy } from "@/features/homeworks/lib/homework-style-guide";
-
 export let copy: HomeworkStyleGuideCopy;
 
 let guideValue: string[] = [];

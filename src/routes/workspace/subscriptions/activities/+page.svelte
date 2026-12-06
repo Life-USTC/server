@@ -1,6 +1,4 @@
 <script lang="ts">
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import { workspaceCalendarOwner } from "@/features/workspace/lib/workspace-calendar-owner";
 import YoungActivityRemindersPage from "@/features/young/components/YoungActivityRemindersPage.svelte";
 import { createEndlessList } from "@/lib/navigation/endless-list.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
@@ -10,10 +8,10 @@ import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
 const shellViewer = getShellViewer();
-const owner = $derived(workspaceCalendarOwner($shellViewer, data.demo));
+const ownerId = $derived($shellViewer.viewer?.id ?? "");
 const readEpoch = $derived(
-  owner.id && owner.id === data.userId && $shellViewer.status === "ready"
-    ? `${owner.epoch}:${data.locale}`
+  ownerId && ownerId === data.userId && $shellViewer.status === "ready"
+    ? `${ownerId}:${data.locale}`
     : "",
 );
 const readable = $derived(!browser || Boolean(readEpoch));
@@ -57,6 +55,6 @@ const listData = $derived({
 </script>
 
 {#if readable}
-  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p >{data.youngWorkspaceSampleNotice}</p></DemoNotice>{/if}
+
   <YoungActivityRemindersPage data={listData} endless={feed} />
 {/if}

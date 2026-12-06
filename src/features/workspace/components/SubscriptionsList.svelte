@@ -33,7 +33,6 @@ type SubscriptionListData = SubscriptionsData["subscriptions"];
 type SubscriptionSection = SubscriptionListData[number]["sections"][number];
 
 interface Props {
-  readOnlyReason?: string;
   workspaceCopy: WorkspaceCopy;
   formatMessage: FormatMessage;
   removeSubscribedSection: (
@@ -48,7 +47,6 @@ interface Props {
 }
 
 let {
-  readOnlyReason = undefined,
   workspaceCopy,
   formatMessage,
   removeSubscribedSection,
@@ -189,7 +187,6 @@ function handleRemoveDialogOpenChange(open: boolean) {
 {#snippet sectionActions(section: SubscriptionSection)}
   <TableIconButton
     label={subscriptionsCopy.kindEditor.title}
-    disabled={Boolean(readOnlyReason)}
     onclick={() => requestEditKind(section)}
     icon={Pencil}
   />
@@ -200,7 +197,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
     icon={ArrowUpRight}
   />
   <TableIconButton
-    disabled={Boolean(readOnlyReason) || removingSectionId === section.id}
+    disabled={removingSectionId === section.id}
     label={subscriptionsCopy.unsubscribe}
     variant="destructive"
     onclick={() => requestRemoveSection(section)}

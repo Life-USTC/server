@@ -4,7 +4,6 @@ import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import type { WorkspaceCopy } from "@/features/workspace/lib/workspace-controller-types";
 import type { WorkspaceCardView } from "./workspace-exam-component-types";
-
 export let workspaceCopy: WorkspaceCopy;
 export let mobileView: WorkspaceCardView;
 export let onMobileViewChange: (value: WorkspaceCardView) => void;

@@ -1,8 +1,6 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import {
   catalogLocalizedDisplayName,
   catalogPrimaryName,
@@ -17,11 +15,7 @@ import type {
 type DetailData = Awaited<
   ReturnType<typeof loadCourseDetailPage | typeof loadTeacherDetailPage>
 >;
-let {
-  data,
-  children,
-}: { data: DetailData & { demo?: DemoView | null }; children: Snippet } =
-  $props();
+let { data, children }: { data: DetailData; children: Snippet } = $props();
 const entity = $derived("course" in data ? data.course : data.teacher);
 const course = $derived("course" in data ? data.course : undefined);
 const titleTemplate = $derived(
@@ -42,15 +36,12 @@ const secondary = $derived(catalogSecondaryName(entity));
 
 <svelte:head>
   <title>{formatMessage(titleTemplate, { name: displayName })} - Life@USTC</title>
-  {#if !data.demo}{@html `<script type="application/ld+json">${data.structuredDataJson}</script>`}{/if}
+  {@html `<script type="application/ld+json">${data.structuredDataJson}</script>`}
 </svelte:head>
 
-{#snippet demoNotice()}
-  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} />{/if}
-{/snippet}
 
 <CollectionPage
-  lead={data.demo ? demoNotice : undefined}
+  lead={undefined}
   eyebrow={course ? (data.locale === "en-us" ? "Course" : "课程") : (data.locale === "en-us" ? "Teacher" : "教师")}
   layout="detail"
   density="detail"

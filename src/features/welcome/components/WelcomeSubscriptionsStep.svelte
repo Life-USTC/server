@@ -21,7 +21,6 @@ import {
   formatWelcomeCopy as formatCopy,
 } from "../lib/welcome-display";
 import type { WelcomePageData } from "./welcome-component-types";
-
 export let data: WelcomePageData;
 export let state: ReturnType<typeof createWelcomeControllerDefaultState>;
 export let actions: ReturnType<typeof createWelcomeBulkImportActions>;

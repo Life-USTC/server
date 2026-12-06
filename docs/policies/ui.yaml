@@ -738,7 +738,7 @@ requirements:
     given: Anonymous, ordinary and administrator viewers use Chinese and English on desktop and mobile.
     when: They open the feature hub, search, clear and use its links and the sidebar.
     then:
-    - Campus public page and data contain the same public destination projection for guest, ordinary and administrator viewers; sealed Demo uses its existing supported links and disabled reasons without public API fallback.
+    - Campus public page and data contain the same public destination projection for guest, ordinary and administrator viewers.
     - Home matching, empty and cleared searches still work; private and admin entries remain viewer-authorized and public utilities remain reachable.
     - Sidebar directories are physically flat and the mobile bottom primary navigation has exactly the same four-root source.
 - id: ui.shell-layout-5
@@ -750,7 +750,7 @@ requirements:
     when: The user opens language, theme, and profile menus with the keyboard and closes them with Escape.
     then:
     - Language and theme controls expose their existing selectable items and Escape focus restoration.
-    - One visible Topbar profile trigger opens personal page, settings, uploads and sign out, with administration only for a current authorized admin; Demo retains only its sealed supported settings entry.
+    - One visible Topbar profile trigger opens personal page, settings, uploads and sign out, with administration only for a current authorized admin.
     - Menu navigation preserves canonical destinations and original sign-out POST behavior; Escape restores focus to the trigger.
 - id: ui.shell-layout-7
   category: presentation
@@ -910,7 +910,7 @@ requirements:
 - id: ui.settings-navigation-1
   category: presentation
   topic: settings-navigation
-  rule: Settings and second-classroom routes show their existing section destinations. The context header retains the Life@USTC Home link and a local button to view main navigation or return to the current section. Local view changes preserve document, URL, history, main content and keyboard focus; they keep an open mobile drawer open. Route, search, locale, viewer identity or role and Demo owner changes retire the preview, while same-owner count refreshes preserve it. Desktop shows the flat current directory beside the active panel; mobile retains its localized dialog name, Escape and explicit Close control.
+  rule: Settings and second-classroom routes show their existing section destinations. The context header retains the Life@USTC Home link and a local button to view main navigation or return to the current section. Local view changes preserve document, URL, history, main content and keyboard focus; they keep an open mobile drawer open. Route, search, locale, viewer identity or role changes retire the preview, while same-owner count refreshes preserve it. Desktop shows the flat current directory beside the active panel; mobile retains its localized dialog name, Escape and explicit Close control.
   acceptance:
     given: A signed-in user opens profile settings at desktop width, previews and restores main navigation, follows the Home link, then opens danger settings on a phone.
     when: The browser measures the sidebar against the panel, uses the local preview control, follows the Home link, and opens the mobile menu.
@@ -1461,10 +1461,10 @@ requirements:
 - id: ui.navigation-discovery
   category: presentation
   topic: navigation-landmarks
-  rule: Existing shell destinations retain their URLs, role visibility and count algorithms. MCP keeps its AI assistants name and destination without an adjacent information control. The six positive personal summary counts display only numbers, with their original units and exact scope available accessibly and a data-shell-count-value marker. There are no adjacent information icons, details, summaries or explanation controls. Zero and unknown counts do not render indicators; anonymous navigation exposes no private counts. The root brand retains its actual Home or Demo destination and Chinese Activities remains distinct from Second Classroom. Feature-directory descriptions and page help are unchanged.
+  rule: Existing shell destinations retain their URLs, role visibility and count algorithms. MCP keeps its AI assistants name and destination without an adjacent information control. The six positive personal summary counts display only numbers, with their original units and exact scope available accessibly and a data-shell-count-value marker. There are no adjacent information icons, details, summaries or explanation controls. Zero and unknown counts do not render indicators; anonymous navigation exposes no private counts. The root brand retains its actual Home destination and Chinese Activities remains distinct from Second Classroom. Feature-directory descriptions and page help are unchanged.
   acceptance:
     given: A signed-in user has real subscribed-section, schedule, exam, homework, todo and notification records.
-    when: They inspect desktop and mobile navigation, including a late bootstrap and ordinary-to-Demo owner transition.
+    when: They inspect desktop and mobile navigation, including a late bootstrap and viewer identity transition.
     then:
     - Each numeric badge equals the real summary field and retains its accessible incomplete, unread, future or summary scope.
     - No adjacent information disclosure renders, no zero is invented, and neither stable nor transient old-owner counts leak.

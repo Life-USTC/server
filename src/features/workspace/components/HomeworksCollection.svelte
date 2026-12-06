@@ -27,7 +27,6 @@ type HomeworkOverduePredicate = (
 type HomeworkAction = (homework: WorkspaceHomeworkItem) => string;
 
 export let showPersonalStatus = false;
-export let readOnlyReason: string | null | undefined = null;
 export let locale: string;
 export let unknownSemesterLabel: string;
 export let filteredHomeworkItems: WorkspaceHomeworkItem[];
@@ -68,7 +67,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
   {#if homework.completionRequired !== false}
     <TaskCompletionButton
       iconOnly
-      {readOnlyReason}
+
       completed={Boolean(homework.completion)}
       saving={homeworkSavingById[homework.id]}
       savingLabel={homeworksCopy.saving}

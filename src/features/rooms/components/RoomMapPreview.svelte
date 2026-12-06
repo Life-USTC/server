@@ -12,19 +12,14 @@ import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { cn } from "#lib/utils.js";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
-import type { DemoIdentity } from "@/features/demo/lib/demo-types";
-import { getShellViewer } from "@/lib/shell/shell-viewer";
 import {
   formatRoomMapCopy,
   isRoomMapResult,
   type RoomMapCopy,
   type RoomMapResult,
 } from "../lib/room-map-types";
-
 export let code = "";
 export let initialMap: RoomMapResult | null = null;
-export let pageDemo: DemoIdentity | null | undefined = null;
 export let locale = "";
 export let label: string | undefined = undefined;
 export let copy: RoomMapCopy;
@@ -35,7 +30,6 @@ export let className = "";
 export let tableCell = false;
 export let refreshRevision = 0;
 
-const shellViewer = getShellViewer();
 let mounted = false;
 let settledOwner = "";
 let mapEpoch = "";
@@ -54,18 +48,15 @@ let suppressPreview = false;
 let requestController: AbortController | null = null;
 
 $: normalizedCode = code.trim().normalize("NFKC").toUpperCase();
-$: readEpoch = homePublicReadEpoch($shellViewer, pageDemo);
-$: ownerEpoch = readEpoch ? `${readEpoch}:${locale}:${refreshRevision}` : "";
+$: ownerEpoch = `${locale}:${refreshRevision}`;
 $: visibleMap =
   ownerEpoch && mapEpoch === ownerEpoch && map?.code === normalizedCode
     ? map
     : initialMap?.code === normalizedCode
       ? initialMap
       : null;
-$: imageUrl = allowedImage(
-  visibleMap?.imageUrl ?? visibleMap?.sourceImageUrl ?? null,
-);
-$: sourceImageUrl = allowedImage(visibleMap?.sourceImageUrl ?? null);
+$: imageUrl = visibleMap?.imageUrl ?? visibleMap?.sourceImageUrl ?? null;
+$: sourceImageUrl = visibleMap?.sourceImageUrl ?? null;
 $: statusLabel = visibleMap ? statusCopy(visibleMap.status) : "";
 $: if (mounted) synchronizeOwner(ownerEpoch, normalizedCode, loadOnMount);
 
@@ -102,16 +93,6 @@ function retireOwner(epoch: string) {
   previewOpen = false;
   dialogOpen = false;
   zoom = 1;
-}
-
-function allowedImage(url: string | null) {
-  if (!pageDemo || !url) return url;
-  return [
-    "/api/catalog/rooms/images/demo-floor.svg",
-    "/api/catalog/rooms/images/demo-room-101.svg",
-  ].includes(url)
-    ? url
-    : null;
 }
 
 onDestroy(() => {
@@ -174,7 +155,7 @@ async function loadMap() {
       `/api/catalog/rooms/${encodeURIComponent(code.trim())}/map`,
       {
         headers: { accept: "application/json" },
-        cache: pageDemo ? "no-store" : "default",
+        cache: "default",
         signal: controller.signal,
       },
     );

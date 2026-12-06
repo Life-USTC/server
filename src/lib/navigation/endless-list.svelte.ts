@@ -31,8 +31,8 @@ function viewerIdentity(data: typeof routePage.data) {
   return JSON.stringify([
     data.locale,
     data.user?.id ?? data.userId ?? data.navStats?.user?.id,
-    data.demo?.fixtureVersion,
-    data.demo?.expiresAt,
+    undefined,
+    undefined,
   ]);
 }
 

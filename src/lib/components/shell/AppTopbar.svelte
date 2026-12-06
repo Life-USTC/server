@@ -11,7 +11,6 @@ import type {
   LayoutCopy,
   LayoutUserSummary,
 } from "#lib/shell/layout-server-data.js";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
 import AppUserMenu from "./AppUserMenu.svelte";
 import GlobalSearchTrigger from "./GlobalSearchTrigger.svelte";
@@ -23,7 +22,6 @@ interface Props {
   profileHref?: string;
   setUserMenuOpen?: (open: boolean) => void;
   userMenuOpen?: boolean;
-  demo?: DemoView | null;
   closeMenus: () => void;
   copy: LayoutCopy;
   focused?: boolean;
@@ -53,7 +51,7 @@ let {
   profileHref = "/",
   setUserMenuOpen = () => {},
   userMenuOpen = false,
-  demo = null,
+
   closeMenus,
   copy,
   focused = false,
@@ -174,7 +172,7 @@ onMount(() => {
           class="h-8 w-20 rounded-md"
 
         />
-      {:else if user || demo}
+      {:else if user}
         <AppUserMenu
           {avatarFallback}
           {closeMenus}
@@ -184,7 +182,7 @@ onMount(() => {
           {setUserMenuOpen}
           {user}
           {userMenuOpen}
-          {demo}
+
         />
       {:else if !hideSignIn}
         <SignInButton class="icon-action" size="icon" aria-label={copy.menu.signIn} title={copy.menu.signIn} data-shell-sign-in>

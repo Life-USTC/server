@@ -2250,23 +2250,6 @@
     "schedule": "Schedule",
     "textbooks": "Textbooks"
   },
-  "demo": {
-    "enter": "Enter demo",
-    "description": "Browse read-only sample todos and subscriptions without creating an account.",
-    "displayName": "Demo account · Read only",
-    "linksSamples": "Website names and destinations come from the public catalog. Pins and visit counts below are fictional examples; visiting external sites and changing pins are disabled.",
-    "readOnlyReason": "Demo data is read-only. Changes and external actions are disabled.",
-    "exit": "Exit demo",
-    "newsSamples": "All news, sources, images and attachments here are fixed fictional samples, not school publications.",
-    "newsExternalUnavailable": "The fictional source page is unavailable in this read-only demo.",
-    "campusSamples": "Fictional weather, timetable and schematic map at a fixed sample time. Not live weather, real departures or real campus locations.",
-    "homeSamples": "Campus snapshot, notices and activities below are fictional demo samples, not school announcements, live weather or real departures.",
-    "unavailableReason": "Other features are not available in this demo yet.",
-    "referenceTime": "Sample time (Shanghai)",
-    "youngSamples": "All activities, organizers, posters and subscription facts here are fixed fictional samples, not school activities or live collection results.",
-    "youngWorkspaceSamples": "Fixed fictional subscriptions and notifications.",
-    "youngSubscriptionFacts": "Fixed fictional subscription facts · Read only"
-  },
   "signIn": {
     "title": "Sign In",
     "description": "Choose a provider to sign in to your account",
@@ -3349,7 +3332,6 @@
       "information": "Info",
       "explainDestination": "{destination}: details",
       "home": "Home",
-      "demoHome": "Demo Home",
       "counts": {
         "activityNotifications": {
           "unit": "unread",

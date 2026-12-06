@@ -10,7 +10,6 @@ import {
   nextBusDepartures,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
-
 export let busApplicableRoutes: BusApplicableRoute[];
 export let busCopy: WorkspaceBusCopy;
 export let busPlannerReady: boolean;

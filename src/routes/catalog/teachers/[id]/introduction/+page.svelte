@@ -17,7 +17,7 @@ let { data }: { data: PageData } = $props();
         locale={data.locale}
         copy={data.copy.descriptions}
         heading={data.copy.descriptions.title}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     {/key}
   </section>

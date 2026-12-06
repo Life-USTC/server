@@ -21,14 +21,13 @@ requirements:
 - id: search.request-authority
   category: authorization
   rule: Search page and dialog responses belong to the current root identity, locale and scope.
-    Demo is distinct from anonymous even though both have no real principal; its matching root/page
-    fixture generation and expiry own fictional results. Getters read current authority before
-    accepting responses, including before a UI refresh. Identity, language, expiry, URL-query clearing
+    Getters read current authority before
+    accepting responses, including before a UI refresh. Identity, language, URL-query clearing
     and destruction retire old requests and visible results. Page and dialog use separate accessible
     result identities so keyboard focus stays inside the active search surface. Explicit View all
     navigation refreshes target layout and page data even when the query URL is unchanged.
   acceptance:
-    given: A real-owner search response is held while the current authority changes to Demo.
+    given: A signed-in search response is held while the current viewer signs out.
     when: Release the old response before a presentation refresh or reset has run.
     then:
     - The old private result is rejected using current authority rather than a stale cached context.
@@ -104,7 +103,7 @@ capabilities:
         method: GET
         notes:
         - Accepts q or query, locale, optional limit, and scope catalog or workspace.
-        - Real personal results require a resolved signed-in viewer; trusted Demo returns its fictional graph without a real principal.
+        - Personal results require a resolved signed-in viewer.
     graphql: unavailable
     mcp: unavailable
     presentation:

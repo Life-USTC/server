@@ -4,7 +4,6 @@ import type { Snippet } from "svelte";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type { ProfileFormUser } from "./profile-form-types";
-
 export let avatarOptions: string[];
 export let label: string;
 export let avatarOptionLabel: string;

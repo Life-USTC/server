@@ -19,7 +19,6 @@ import type {
   AdminUsersCommonCopy,
   AdminUsersCopy,
 } from "./admin-user-types";
-
 export let commonCopy: AdminUsersCommonCopy;
 export let values: Record<string, string>;
 export let onchange: (patch: Record<string, string>) => void;

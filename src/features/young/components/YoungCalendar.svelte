@@ -26,7 +26,6 @@ import type {
   YoungCalendarEvent,
   YoungEventTimeBasis,
 } from "../server/young-event-service";
-
 import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 
 export let anchorDate: string;

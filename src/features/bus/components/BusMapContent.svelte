@@ -1,7 +1,6 @@
 <script lang="ts">
 import BackLink from "#lib/components/BackLink.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
-import { Button } from "#lib/components/ui/button/index.js";
 import BusMapPageHeader from "@/features/bus/components/BusMapPageHeader.svelte";
 import BusMapVehicleGlyph from "@/features/bus/components/BusMapVehicleGlyph.svelte";
 import BusTransitSvg from "@/features/bus/components/BusTransitSvg.svelte";
@@ -11,7 +10,6 @@ import type {
   BusMapDayTypeLabels,
 } from "@/features/bus/lib/bus-map-types";
 import { buildBusMapViewState } from "@/features/bus/lib/bus-map-view-state";
-
 export let copy: BusMapCopy;
 export let dayTypeLabels: BusMapDayTypeLabels;
 export let locale: string;

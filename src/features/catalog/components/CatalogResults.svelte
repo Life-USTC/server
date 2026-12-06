@@ -6,7 +6,7 @@ import * as Item from "#lib/components/ui/item/index.js";
 
 let {
   rows,
-  
+
   card,
   title,
   description,

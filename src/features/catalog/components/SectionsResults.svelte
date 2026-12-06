@@ -49,7 +49,7 @@ function sortDirection(key: string) {
         <span class="record-meta">{section.semester?.nameCn ? formatSemesterName(locale, section.semester.nameCn) : sectionLabels.noSemester}</span>
         <span class="font-mono record-meta" data-slot="catalog-code">{section.code}</span>
       </Item.Content>
-      <RecordMetadata values={[`${sectionLabels.credits}: ${section.credits ?? "-"}`, `${sectionLabels.capacity}: ${section.stdCount ?? (routePage.data.demo ? "-" : 0)} / ${section.limitCount ?? "-"}`, section.campus ? primaryName(section.campus) : null]} />
+      <RecordMetadata values={[`${sectionLabels.credits}: ${section.credits ?? "-"}`, `${sectionLabels.capacity}: ${section.stdCount ?? 0} / ${section.limitCount ?? "-"}`, section.campus ? primaryName(section.campus) : null]} />
     </MobileListCard>
   {/snippet}
   {#snippet table(empty)}
@@ -101,7 +101,7 @@ function sortDirection(key: string) {
             {section.credits ?? "-"}
           </td>
           <td class="text-left tabular-nums">
-            {section.stdCount ?? (routePage.data.demo ? "-" : 0)} / {section.limitCount ?? "-"}
+            {section.stdCount ?? (0)} / {section.limitCount ?? "-"}
           </td>
           <td >
             {section.campus ? primaryName(section.campus) : "-"}

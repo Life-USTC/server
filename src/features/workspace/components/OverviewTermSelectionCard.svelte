@@ -7,7 +7,6 @@ import { Button } from "#lib/components/ui/button/index.js";
 import type { WorkspaceCopy } from "@/features/workspace/lib/workspace-controller-types";
 import OverviewSection from "./OverviewSection.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
-
 export let workspaceCopy: WorkspaceCopy;
 export let workspaceTabHref: WorkspaceCalendarTabHref;
 export let description: string;

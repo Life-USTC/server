@@ -3,10 +3,6 @@ import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { getShellViewer } from "#lib/shell/shell-viewer.js";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
-import { homeSources } from "@/features/demo/lib/demo-home-sources";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import type { HomeCampusNow } from "@/features/workspace/server/anonymous-home-sections";
 import type { AppLocale } from "@/i18n/config";
@@ -32,7 +28,6 @@ let {
   locale,
   weatherTitle,
   weatherLocationNames,
-  demo = null,
 }: {
   section: "bus" | "weather";
   busTitle: string;
@@ -54,11 +49,8 @@ let {
   };
   weatherTitle: string;
   weatherLocationNames: Record<string, string>;
-  demo?: DemoView | null;
 } = $props();
 
-const shellViewer = getShellViewer();
-const readEpoch = $derived(homePublicReadEpoch($shellViewer, demo));
 async function readCampusNow(
   section: "weather" | "bus",
   controller: AbortController,
@@ -73,18 +65,16 @@ async function readCampusNow(
 }
 function campusBoard<K extends "weather" | "bus">(section: K) {
   let attempt = $state(0);
-  let result = $state<{ epoch: string; value: HomeCampusNow[K] | null }>();
+  let result = $state<HomeCampusNow[K] | null>();
 
   $effect(() => {
     void attempt;
     void locale;
-    const epoch = readEpoch;
     result = undefined;
-    if (!browser || !epoch || section !== activeSection) return;
+    if (!browser || section !== activeSection) return;
     const controller = new AbortController();
     function publish(value: HomeCampusNow[K] | null) {
-      if (!controller.signal.aborted && readEpoch === epoch)
-        result = { epoch, value };
+      if (!controller.signal.aborted) result = value;
     }
     void readCampusNow(section, controller).then(
       (body) => publish(body[section]),
@@ -95,7 +85,7 @@ function campusBoard<K extends "weather" | "bus">(section: K) {
 
   return {
     get value() {
-      return result && result.epoch === readEpoch ? result.value : undefined;
+      return result;
     },
     retry() {
       attempt += 1;
@@ -195,7 +185,7 @@ const bus = $derived(busBoard.value);
 
 {:else}
     <HomeSection  busy={bus === undefined}
-      title={busTitle} icon={BusFrontIcon} href={demo ? homeSources.shuttle : "/catalog/bus"} linkLabel={campusNow.busViewAll}
+      title={busTitle} icon={BusFrontIcon} href={"/catalog/bus"} linkLabel={campusNow.busViewAll}
     >
       {#if bus === null}
         {@render note(campusNow.busUnavailable)}

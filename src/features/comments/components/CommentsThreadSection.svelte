@@ -6,7 +6,6 @@ import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { CommentTargetLoadState } from "@/features/comments/lib/comment-panel-data";
 import type { CommentNodeWithContext } from "@/features/comments/lib/comment-ui";
 import type { CommentsCopy } from "./comment-component-types";
-
 export let commentCopy: CommentsCopy;
 export let comments: CommentNodeWithContext[];
 export let highlightedId: string | null;

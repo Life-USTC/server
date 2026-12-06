@@ -9,7 +9,6 @@ import type {
   WorkspaceBusData,
 } from "@/features/workspace/lib/bus-tab-types";
 import BusCampusPickerGroup from "./BusCampusPickerGroup.svelte";
-
 export let idPrefix: string;
 export let wrapLabels = false;
 export let bus: WorkspaceBusData;

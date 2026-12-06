@@ -1,8 +1,4 @@
 <script lang="ts">
-import type { DemoIdentity } from "@/features/demo/lib/demo-types";
-export let pageDemo: DemoIdentity | null | undefined = null;
-export let locale = "";
-
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
@@ -13,6 +9,7 @@ import {
   calendarEventTime,
 } from "@/features/section-detail/lib/section-calendar-display";
 import type { SectionCalendarEvent } from "./section-calendar-tab-types";
+export let locale = "";
 
 type SectionExamCopy = {
   examEmpty: string;
@@ -66,7 +63,7 @@ export let sectionCopy: SectionExamCopy;
               {#if event.roomCodes?.length}
                 <div class="flex flex-wrap items-center gap-x-1 gap-y-0.5">
                   {#each event.roomCodes as room (room)}
-                    <RoomMapPreview tableCell {pageDemo} {locale} code={room} copy={roomMapCopy} />
+                    <RoomMapPreview tableCell  {locale} code={room} copy={roomMapCopy} />
                   {/each}
                 </div>
               {:else}

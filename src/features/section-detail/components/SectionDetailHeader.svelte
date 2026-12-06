@@ -38,7 +38,6 @@ type SectionHeaderViewer = {
 };
 
 export let courseName: string;
-export let readOnlyReason: string | undefined = undefined;
 export let courseSecondaryName: string;
 export let formError: string | null | undefined;
 export let onOpenCalendar: () => void;
@@ -84,7 +83,7 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
       retired={section.retiredAt != null}
       sectionCopy={sectionCopy}
       viewer={viewer}
-      {readOnlyReason}
+
     />
   {/snippet}
   {#snippet after()}

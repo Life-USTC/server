@@ -26,9 +26,6 @@ let {
   copy,
   initialState,
   compact = false,
-  readOnly = false,
-  readOnlyReason = "",
-  readOnlyLabel = "",
 }: {
   id: string;
   kind?: "events" | "organizers";
@@ -40,9 +37,6 @@ let {
     remindStart?: boolean;
   };
   compact?: boolean;
-  readOnly?: boolean;
-  readOnlyReason?: string;
-  readOnlyLabel?: string;
 } = $props();
 let subscribed = $state(untrack(() => initialState?.subscribed ?? false));
 let loaded = $state(untrack(() => initialState != null));
@@ -72,9 +66,9 @@ const actionOwner = $derived(
     endpoint,
     viewerId,
     viewerStatus,
-    readOnly,
-    $shellViewer.demo?.fixtureVersion,
-    $shellViewer.demo?.expiresAt,
+    false,
+    undefined,
+    undefined,
   ]),
 );
 $effect(() => {
@@ -93,16 +87,7 @@ const reminderSummary = $derived(
 
 $effect(() => {
   const url = endpoint;
-  if (readOnly) {
-    subscribed = initialState?.subscribed ?? false;
-    remindSignup = initialState?.remindSignup ?? false;
-    remindDeadline = initialState?.remindDeadline ?? false;
-    remindStart = initialState?.remindStart ?? false;
-    loaded = true;
-    signedIn = false;
-    failed = false;
-    return;
-  }
+
   if (initialState) {
     const serverState = [
       id,
@@ -177,13 +162,11 @@ $effect(() => {
 });
 
 async function retry() {
-  if (readOnly) return;
   if (viewerStatus === "error") await shellViewer.retry();
   else refresh++;
 }
 
 async function save(next: boolean) {
-  if (readOnly) return;
   if (!signedIn) {
     await goto(
       `/account/sign-in?callbackUrl=${encodeURIComponent(page.url.pathname + page.url.search)}`,
@@ -192,7 +175,7 @@ async function save(next: boolean) {
     return;
   }
   const owner = actionOwner;
-  const current = () => !destroyed && !readOnly && owner === actionOwner;
+  const current = () => !destroyed && owner === actionOwner;
   busy = true;
   try {
     const response = await fetch(endpoint, {
@@ -219,25 +202,14 @@ async function save(next: boolean) {
 }
 </script>
 
-{#if readOnly}
-  <div class="subscription-facts grid gap-2 text-sm">
-    <p class="text-muted-foreground">{readOnlyLabel}</p>
-    <Field.Field orientation="horizontal">
-      <Checkbox id={`${prefix}-fixed-fact`} checked={subscribed} disabled />
-      <Field.FieldLabel for={`${prefix}-fixed-fact`}>{kind === "events" ? copy.subscribed : copy.followed}</Field.FieldLabel>
-    </Field.Field>
-    {#if kind === "events" && subscribed}<p>{copy.reminderSummary.replace("{value}", reminderSummary)}</p>{/if}
-    {#if readOnlyReason}<p class="text-muted-foreground">{readOnlyReason}</p>{/if}
-    {#if !compact}<Button class="justify-self-start" href={`/workspace/subscriptions/activities?view=${kind}`} variant="link">{copy.manage}</Button>{/if}
-  </div>
-{:else if compact}
+{#if compact}
   {#if failed}
     <span class="sr-only" role="alert">{copy.failed}</span>
     <Button variant="outline" onclick={retry}>{copy.retry}</Button>
   {:else}
     <Button
       class="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-      disabled={readOnly || !loaded || busy}
+      disabled={!loaded || busy}
       variant="outline"
       onclick={() => save(!subscribed)}
     >
@@ -252,7 +224,7 @@ async function save(next: boolean) {
         <Button size="sm" variant="outline" onclick={retry}>{copy.retry}</Button>
       {:else}
         <Button
-          disabled={readOnly || !loaded || busy}
+          disabled={!loaded || busy}
           variant="outline"
           onclick={() => save(!subscribed)}
         >
@@ -282,7 +254,7 @@ async function save(next: boolean) {
         </CollapsibleTrigger>
         <CollapsiblePanel>
           <div class="grid gap-3 pt-3">
-            <Field.FieldSet disabled={readOnly || busy}>
+            <Field.FieldSet disabled={busy}>
               <Field.FieldLegend class="sr-only">{copy.reminderSettings}</Field.FieldLegend>
               <Field.FieldGroup>
               <Field.Field orientation="horizontal"><Checkbox id={`${prefix}-signup`} bind:checked={remindSignup} /><Field.FieldLabel for={`${prefix}-signup`}>{copy.signupReminder}</Field.FieldLabel></Field.Field>
@@ -290,7 +262,7 @@ async function save(next: boolean) {
               <Field.Field orientation="horizontal"><Checkbox id={`${prefix}-start`} bind:checked={remindStart} /><Field.FieldLabel for={`${prefix}-start`}>{copy.startReminder}</Field.FieldLabel></Field.Field>
               </Field.FieldGroup>
             </Field.FieldSet>
-          <Button class="justify-self-start" disabled={readOnly || busy} variant="outline" onclick={() => save(true)}>{copy.save}</Button>
+          <Button class="justify-self-start" disabled={busy} variant="outline" onclick={() => save(true)}>{copy.save}</Button>
           </div>
         </CollapsiblePanel>
       </Collapsible>

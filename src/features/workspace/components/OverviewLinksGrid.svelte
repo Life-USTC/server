@@ -1,7 +1,4 @@
 <script lang="ts">
-export let title: string | undefined = undefined;
-export let readOnlyReason: string | undefined = undefined;
-
 import LinkIcon from "@lucide/svelte/icons/link";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
@@ -14,6 +11,7 @@ import HomeSection from "./HomeSection.svelte";
 import LinksTabPinButton from "./LinksTabPinButton.svelte";
 import OverviewSection from "./OverviewSection.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
+export let title: string | undefined = undefined;
 
 export let workspaceCopy: WorkspaceCopy;
 export let workspaceTabHref: WorkspaceCalendarTabHref;
@@ -33,14 +31,10 @@ $: previewLinks = links.slice(0, previewLimit);
     <div class="grid min-w-0 grid-cols-1 gap-1 @md/home-card:grid-cols-2 @4xl/home-card:grid-cols-4">
       {#each previewLinks as link}
         <div class="group relative min-w-0">
-          <svelte:element
-            this={readOnlyReason ? "button" : "a"}
-            disabled={readOnlyReason ? true : undefined}
-            type={readOnlyReason ? "button" : undefined}
-            title={readOnlyReason}
+          <a
             class="flex w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/50"
             class:pe-10={true}
-            href={readOnlyReason ? undefined : catalogLinkVisitHref(link.slug)}
+            href={catalogLinkVisitHref(link.slug)}
             rel="noopener noreferrer"
             target="_blank"
           >
@@ -52,14 +46,14 @@ $: previewLinks = links.slice(0, previewLimit);
             </span>
             <span class="grid min-w-0 gap-0.5">
               <span class="record-title">{link.title}</span>
-              {#if readOnlyReason && !title}<span class="text-muted-foreground text-xs">{workspaceCopy.linkHub.filterVisits}: {link.clickCount}</span>{/if}
+
             </span>
-          </svelte:element>
+          </a>
           <div
-            class={`absolute top-2 right-1 ${link.isPinned || readOnlyReason ? "" : "md:pointer-events-none md:opacity-0 md:transition-opacity md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"}`}
+            class={`absolute top-2 right-1 ${link.isPinned ? "" : "md:pointer-events-none md:opacity-0 md:transition-opacity md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"}`}
           >
             <LinksTabPinButton
-              {readOnlyReason}
+
               {link}
               linkReturnTo={workspaceTabHref("overview")}
               {workspaceCopy}

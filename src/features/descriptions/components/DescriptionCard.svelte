@@ -22,12 +22,10 @@ import DescriptionCardHeader from "./DescriptionCardHeader.svelte";
 import DescriptionEditPanel from "./DescriptionEditPanel.svelte";
 import DescriptionReadPanel from "./DescriptionReadPanel.svelte";
 import type { DescriptionCopy } from "./description-component-types";
-
 export let targetType: DescriptionTargetType;
 export let targetId: number | string;
 export let initialData: DescriptionPayload;
 export let resolveViewer = false;
-export let readOnlyReason: string | undefined = undefined;
 /** When set, renders a page-style h2 + primary action row above the body. */
 export let heading: string | null = null;
 export let showTitle = true;
@@ -106,7 +104,6 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
     getGeneration: () => viewerGeneration,
     canEdit: () =>
       !destroyed &&
-      !readOnlyReason &&
       !viewerLoading &&
       !viewerFailed &&
       viewer.isAuthenticated &&
@@ -141,9 +138,7 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
 {#if usePageHeading}
   <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
     <h2 class="section-heading">{heading}</h2>
-    {#if readOnlyReason}
-      <Button variant="outline" disabled title={readOnlyReason}>{copy.edit}</Button>
-    {:else if viewerLoading}
+    {#if viewerLoading}
       <Skeleton class="h-9 w-24" />
     {:else if !viewerFailed && viewer.isAuthenticated && !viewer.isSuspended && !isEditing}
       <Button
@@ -174,7 +169,7 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
   <DescriptionCardHeader
     {copy}
     showTitle={showInlineTitle}
-    showAction={showInlineAction && !readOnlyReason && !viewerLoading && !viewerFailed}
+    showAction={showInlineAction && !viewerLoading && !viewerFailed}
     editing={isEditing}
     onStartEdit={startEdit}
     viewer={viewer}

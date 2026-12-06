@@ -5,7 +5,6 @@ import type {
   DescriptionCopy,
   DescriptionViewer,
 } from "./description-component-types";
-
 export let copy: DescriptionCopy;
 export let showTitle = true;
 export let showAction = true;

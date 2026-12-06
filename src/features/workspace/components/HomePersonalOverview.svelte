@@ -4,8 +4,6 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
-import type { DemoView } from "@/features/demo/lib/demo-types";
-import { workspaceCalendarOwner } from "@/features/workspace/lib/workspace-calendar-owner";
 import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
 import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import {
@@ -27,25 +25,17 @@ let {
   children,
   locale,
   overviewWeek = null,
-  demo = null,
 }: {
   children: Snippet<[Snippet<["schedule" | "shortcuts"]>]>;
   copy: { failed: string; retry: string; title: string };
   locale: AppLocale;
   overviewWeek?: string | null;
-  demo?: DemoView | null;
 } = $props();
 
 const shellViewer = getShellViewer();
 const viewer = $derived($shellViewer.viewer);
-const owner = $derived.by(() => {
-  const current = workspaceCalendarOwner($shellViewer, demo);
-  return demo && current.id !== `demo:${demo.fixtureVersion}`
-    ? { id: "", epoch: "" }
-    : current;
-});
-const ownerId = $derived(owner.id);
-const ownerEpoch = $derived(owner.epoch);
+const ownerId = $derived(viewer?.id ?? "");
+const ownerEpoch = $derived(ownerId);
 const workspacePageCopy = $derived(getWorkspacePageCopy(locale));
 let overview = $state<OverviewSignedData | null>(null);
 let overviewEpoch = $state("");
@@ -88,21 +78,15 @@ async function load(
     );
     if (!response.ok) throw new Error(`overview ${response.status}`);
     const body = (await response.json()) as OverviewSignedData;
-    if (controller.signal.aborted || owner.epoch !== ownerEpoch) return;
-    if (
-      !body.signedIn ||
-      body.navStats?.user.id !== ownerId ||
-      (demo &&
-        (body.demo?.fixtureVersion !== demo.fixtureVersion ||
-          body.demo?.expiresAt !== demo.expiresAt))
-    ) {
+    if (controller.signal.aborted || (viewer?.id ?? "") !== ownerEpoch) return;
+    if (!body.signedIn || body.navStats?.user.id !== ownerId) {
       failed = true;
       return;
     }
     overview = { ...body, copy: getWorkspacePageCopy(requestLocale) };
     overviewEpoch = ownerEpoch;
   } catch {
-    if (!controller.signal.aborted && owner.epoch === ownerEpoch) {
+    if (!controller.signal.aborted && (viewer?.id ?? "") === ownerEpoch) {
       failed = true;
     }
   }
@@ -125,7 +109,7 @@ $effect(() => {
 
 async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
   const ownerId = viewer?.id;
-  if (demo || !ownerId || updatingCatalogLinkSlug) return;
+  if (!ownerId || updatingCatalogLinkSlug) return;
   updatingCatalogLinkSlug = slug;
   pinError = null;
   try {
@@ -159,7 +143,7 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
 {#snippet personal(panel: "schedule" | "shortcuts")}
   <section
     aria-label={copy.title}
-    aria-busy={(!overview || overviewEpoch !== owner.epoch) && !failed}
+    aria-busy={(!overview || overviewEpoch !== (viewer?.id ?? "")) && !failed}
     class="grid min-w-0 content-start gap-4"
 
   >
@@ -170,17 +154,17 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
           {copy.retry}
         </Button>
       </Alert.Root>
-    {:else if overview && overviewEpoch === owner.epoch && overview.navStats.user.id === owner.id}
+    {:else if overview && overviewEpoch === (viewer?.id ?? "") && overview.navStats.user.id === ownerId}
       {#if panel === "shortcuts" && pinError}
         <Alert.Message variant="destructive">{pinError}</Alert.Message>
       {/if}
       {#if panel === "shortcuts"}
         <OverviewLinksGrid title={workspacePageCopy.homepage.publicWorkspace.layout.shortcuts}
-          readOnlyReason={demo?.readOnlyReason} workspaceCopy={workspacePageCopy.workspace}
+           workspaceCopy={workspacePageCopy.workspace}
           {workspaceTabHref} {linkIconLabel} links={overviewLinkItems} {submitWorkspaceLinkPin} {updatingCatalogLinkSlug} />
       {:else}
       <OverviewTab daily
-        readOnlyReason={demo?.readOnlyReason}
+
         workspaceCopy={workspacePageCopy.workspace}
         subscriptionsCopy={workspacePageCopy.subscriptions}
         signedData={overview}

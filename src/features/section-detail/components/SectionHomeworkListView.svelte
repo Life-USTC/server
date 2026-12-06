@@ -17,7 +17,6 @@ import type {
   SectionHomework,
   SectionHomeworkCopy,
 } from "./section-homework-tab-types";
-
 export let fmtDateTime: (value: string | Date | null | undefined) => string;
 export let homeworkCopy: SectionHomeworkCopy;
 export let homeworks: SectionHomework[];

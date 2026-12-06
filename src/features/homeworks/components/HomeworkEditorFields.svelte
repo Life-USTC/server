@@ -15,7 +15,6 @@ import type {
   HomeworkFormCommentsCopy,
   HomeworkSemesterDates,
 } from "./homework-form-types";
-
 export let semester: HomeworkSemesterDates;
 export let advancedOpen = false;
 export let commentsCopy: HomeworkFormCommentsCopy;

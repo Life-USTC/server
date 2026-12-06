@@ -38,7 +38,6 @@ function enhanceSubmission(form: HTMLFormElement) {
     }}
   >
     <Dialog.Content
-      aria-describedby={undefined}
       class="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] min-h-0 max-w-2xl flex-col gap-0 overflow-clip p-0 sm:h-[min(78vh,48rem)] sm:max-h-[min(78vh,48rem)] sm:max-w-2xl"
     >
       <form

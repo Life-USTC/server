@@ -33,13 +33,12 @@ export let onSelect: (
 export let todoSavingById: Record<string, boolean>;
 export let todosCopy: WorkspaceTodosCopy;
 export let toggleTodoCompletion: TodoCompletionToggle;
-export let readOnlyReason: string | undefined = undefined;
 </script>
 
 {#snippet completion(todo: WorkspaceTodoItem)}
   <TaskCompletionButton
     iconOnly
-    {readOnlyReason}
+
     completed={todo.completed}
     saving={todoSavingById[todo.id]}
     savingLabel={todosCopy.saving}
@@ -100,9 +99,9 @@ export let readOnlyReason: string | undefined = undefined;
               </Item.Content>
               <Item.Actions class="shrink-0 self-start">
                 {@render completion(todo)}
-                <MoreActionsMenu label={todosCopy.editAriaLabel} disabled={Boolean(readOnlyReason)} title={readOnlyReason}>
+                <MoreActionsMenu label={todosCopy.editAriaLabel}>
                   <DropdownMenu.Group>
-                    <DropdownMenu.Item disabled={Boolean(readOnlyReason)} onSelect={() => openTodoEditor(todo)}>
+                    <DropdownMenu.Item onSelect={() => openTodoEditor(todo)}>
                       <Pencil />
                       {todosCopy.editTitle}
                     </DropdownMenu.Item>
@@ -153,7 +152,6 @@ export let readOnlyReason: string | undefined = undefined;
                 {@render completion(todo)}
                 <TableIconButton
                   label={todosCopy.editTitle}
-                  disabled={Boolean(readOnlyReason)}
                   variant="outline"
                   onclick={() => openTodoEditor(todo)}
                   icon={Pencil}
