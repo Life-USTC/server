@@ -170,7 +170,7 @@ describe("personal subscription kinds", () => {
       });
       const regularRecord = await getUserCalendarRecord(userIds[0]);
       if (!regularRecord) throw new Error("Expected test user");
-      const regular = await buildUserCalendarExport(regularRecord, userIds[0]);
+      const regular = await buildUserCalendarExport(regularRecord);
       await updateSubscriptionKind({
         userId: userIds[0],
         sectionJwId,
@@ -178,7 +178,7 @@ describe("personal subscription kinds", () => {
       });
       const taRecord = await getUserCalendarRecord(userIds[0]);
       if (!taRecord) throw new Error("Expected test user");
-      const ta = await buildUserCalendarExport(taRecord, userIds[0]);
+      const ta = await buildUserCalendarExport(taRecord);
       expect(ta.text).toContain("SUMMARY:[TA] ");
       expect(regular.text).not.toContain("SUMMARY:[TA] ");
       const courseEventIds = (text: string) =>
