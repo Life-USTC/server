@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import {
   applyCatalogFilters,
+  clearCatalogFilters,
   openCatalogColumnFilter,
 } from "../../utils/catalog-table-filters";
 import { gotoAndWaitForReady } from "../../utils/page-ready";
@@ -222,7 +223,7 @@ for (const domain of ["Section", "Course", "Teacher"] as const) {
               ).toEqual({ ...applied, search: "Physics" });
             }
             await search.fill("Discard on clear");
-            await page.getByRole("link", { name: /^(Clear|清除)$/ }).click();
+            await clearCatalogFilters(page);
             await expect(page).toHaveURL(
               (url) => url.pathname === path && !url.search,
             );

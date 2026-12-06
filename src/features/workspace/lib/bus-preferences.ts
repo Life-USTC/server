@@ -3,7 +3,6 @@ import { apiClient } from "@/lib/api/client";
 export type BusPreferenceSaveState = "idle" | "saving" | "saved" | "error";
 
 export function busPreferenceStatusText({
-  autosaveHint,
   error,
   saveFailed,
   saved,
@@ -20,7 +19,7 @@ export function busPreferenceStatusText({
   if (state === "saving") return saving;
   if (state === "saved") return saved;
   if (state === "error") return error || saveFailed;
-  return autosaveHint;
+  return "";
 }
 
 export async function saveBusPlannerPreference(input: {

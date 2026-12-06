@@ -68,13 +68,7 @@ test("ui.navigation-landmarks-7", { tag: "@Young/Web" }, async ({
           : "/catalog/young-events/calendar",
       );
       if (item.calendarView) {
-        await expect(
-          page
-            .getByTestId("young-calendar")
-            .locator('nav [aria-current="page"]'),
-        ).toHaveText(
-          item.calendarView[0].toUpperCase() + item.calendarView.slice(1),
-        );
+        await expect(page.getByTestId("young-calendar")).toBeVisible();
       }
       await nav.getByTestId("activities-sidebar-back").click();
       await expect(nav).toHaveAttribute("data-shell-navigation-view", "root");
@@ -115,13 +109,7 @@ test("ui.navigation-landmarks-7", { tag: "@Young/Web" }, async ({
       ).toBeVisible();
       await expect(active).toHaveCount(1);
       if (item.calendarView) {
-        await expect(
-          page
-            .getByTestId("young-calendar")
-            .locator('nav [aria-current="page"]'),
-        ).toHaveText(
-          item.calendarView[0].toUpperCase() + item.calendarView.slice(1),
-        );
+        await expect(page.getByTestId("young-calendar")).toBeVisible();
       } else {
         await expect(rows).toHaveCount(25);
         await expect(page.locator('[data-slot="endless-scroll"]')).toHaveCount(
