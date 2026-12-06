@@ -1,13 +1,7 @@
 name: CI
 
 on:
-  workflow_dispatch:
-    inputs:
-      browser_workers:
-        description: Chromium workers per browser shard
-        type: choice
-        options: ["8", "12"]
-        default: "12"
+  workflow_dispatch: {}
   push:
     branches: ["main"]
   pull_request:
@@ -94,13 +88,6 @@ jobs:
     steps:
       - *checkout
       - uses: ./.github/actions/setup-bun-env
-      - name: Restore recent browser timings
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        continue-on-error: true
-        with:
-          path: ${{ runner.temp }}/browser-timings.json
-          key: browser-timings-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: browser-timings-v2-${{ runner.os }}-${{ runner.arch }}-
       - name: Build and archive the app and Worker
         run: |
           bun run build
@@ -117,9 +104,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: worker-test-build
-          path: |
-            ${{ runner.temp }}/worker-test-build.tar.gz
-            ${{ runner.temp }}/browser-timings.json
+          path: ${{ runner.temp }}/worker-test-build.tar.gz
           if-no-files-found: error
           compression-level: 0
           overwrite: true
@@ -177,26 +162,13 @@ jobs:
           E2E_WORKER_PORT_BASE: "20000"
           # Reuse metadata only. Worker persistence remains private to each case.
           MINIFLARE_CACHE_DIR: ${{ runner.temp }}/miniflare-metadata
-        run: bunx playwright test --config=playwright.api.config.ts --workers=12 --shard='${{ matrix.shard }}'
+        run: bunx playwright test --config=playwright.api.config.ts --workers=16 --shard='${{ matrix.shard }}'
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
         env:
           E2E_WORKER_PORT_BASE: "20000"
           MINIFLARE_CACHE_DIR: ${{ runner.temp }}/miniflare-metadata
-          E2E_TIMINGS_INPUT: ${{ runner.temp }}/worker-test-build/browser-timings.json
-          E2E_TIMINGS_OUTPUT: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
-          BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
-        run: bunx playwright test --workers="$BROWSER_WORKERS" --shard='${{ matrix.shard }}'
-      - name: Publish browser timings for the next main run
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.suite == 'Browser' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        continue-on-error: true
-        with:
-          name: browser-timings-${{ strategy.job-index }}
-          path: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
-          if-no-files-found: error
-          overwrite: true
-          retention-days: 3
+        run: bunx playwright test --workers=16 --shard='${{ matrix.shard }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ always() }}
         with:
@@ -265,41 +237,3 @@ jobs:
       - name: Reject unsuccessful test or build jobs
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
         run: exit 1
-
-  update-browser-timings:
-    name: Update browser timings
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    needs: ci
-    runs-on: linux-cpu-light
-    timeout-minutes: 5
-    continue-on-error: true
-    permissions: {}
-    steps:
-      - name: Read successful browser shard timings
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: browser-timings-*
-          merge-multiple: true
-          path: ${{ runner.temp }}/browser-shards
-      - name: Merge a complete set of shard timings
-        run: |
-          python3 - <<'PY'
-          import json
-          import os
-          from pathlib import Path
-
-          scratch = Path(os.environ["RUNNER_TEMP"])
-          timings = {}
-          for shard in range(4):
-              path = scratch / "browser-shards" / f"browser-shard-{shard}.json"
-              entries = json.loads(path.read_text())
-              if not entries or timings.keys() & entries.keys():
-                  raise SystemExit(f"Missing or overlapping timings in {path.name}")
-              timings.update(entries)
-          (scratch / "browser-timings.json").write_text(json.dumps(timings))
-          PY
-      - name: Save browser timings
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ runner.temp }}/browser-timings.json
-          key: browser-timings-v2-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
