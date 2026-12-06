@@ -114,12 +114,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { suite: Browser, shard: "1/4" }
-          - { suite: Browser, shard: "2/4" }
-          - { suite: Browser, shard: "3/4" }
-          - { suite: Browser, shard: "4/4" }
-          - { suite: HTTP, shard: "1/2" }
-          - { suite: HTTP, shard: "2/2" }
+          - { suite: Browser, config: playwright.config.ts, shard: "1/4" }
+          - { suite: Browser, config: playwright.config.ts, shard: "2/4" }
+          - { suite: Browser, config: playwright.config.ts, shard: "3/4" }
+          - { suite: Browser, config: playwright.config.ts, shard: "4/4" }
+          - { suite: HTTP, config: playwright.api.config.ts, shard: "1/2" }
+          - { suite: HTTP, config: playwright.api.config.ts, shard: "2/2" }
     services: &test-database
       postgres:
         image: postgres:16
@@ -150,20 +150,13 @@ jobs:
           path: ${{ runner.temp }}/worker-test-build
       - name: Unpack the shared build
         run: tar -xzf "$RUNNER_TEMP/worker-test-build/worker-test-build.tar.gz"
-      - name: Worker HTTP contracts
-        if: ${{ matrix.suite == 'HTTP' }}
+      - name: Test contracts
         env:
           # The job owns this network namespace; preconfigure its private origin.
           E2E_WORKER_PORT_BASE: "20000"
           # Reuse metadata only. Worker persistence remains private to each case.
           MINIFLARE_CACHE_DIR: ${{ runner.temp }}/miniflare-metadata
-        run: bunx playwright test --config=playwright.api.config.ts --workers=16 --shard='${{ matrix.shard }}'
-      - name: Browser contracts
-        if: ${{ matrix.suite == 'Browser' }}
-        env:
-          E2E_WORKER_PORT_BASE: "20000"
-          MINIFLARE_CACHE_DIR: ${{ runner.temp }}/miniflare-metadata
-        run: bunx playwright test --workers=16 --shard='${{ matrix.shard }}'
+        run: bunx playwright test --config='${{ matrix.config }}' --workers=16 --shard='${{ matrix.shard }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
