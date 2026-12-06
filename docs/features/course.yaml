@@ -28,48 +28,6 @@ requirements:
     test:
       file: tests/integration/catalog-table-filters.test.ts
       name: course.web-table-filters
-- id: course.static-course-identity
-  category: consistency
-  rule: Static ingestion preserves upstream Course id as Course.jwId; code, names and classifications
-    do not determine entity identity.
-  acceptance:
-    given: Two upstream courses have the same display name but distinct identities.
-    when: The actual course selection stage processes the occurrences.
-    then:
-    - Both identities survive as separate course records.
-    test:
-      file: tests/unit/static-loader/static-direct-identity.test.ts
-      name: course.static-course-identity
-- id: course.official-profile-import
-  category: consistency
-  rule: The public directory can supply a course before it appears in a timetable. Store its
-    official profile separately from each class profile and preserve the school's stable identities.
-  acceptance:
-    given: The directory includes an existing course, a directory-only course, and class profiles.
-    when: The loader imports successive snapshots with updated directory names and timetable coverage.
-    then:
-    - Directory-only courses refresh their names until the timetable supplies their base fields.
-    - Class profiles attach by school section ID, with matching course and semester.
-    - Reused class codes do not block profiles or change historical section identities.
-    - A mismatched course or semester rejects that profile.
-    - Older snapshots without profiles retain previously imported official details.
-    test:
-      file: tests/integration/static-import-contracts.test.ts
-      name: course.official-profile-import
-- id: course.static-section-course-link
-  category: consistency
-  rule: Each imported Section resolves the upstream Course jwId attached to its lesson parent. Static
-    sync updates courseId on both insert and conflict update; missing Course jwId mappings abort the transaction.
-  acceptance:
-    given: A real complete SQLite snapshot links a lesson to one upstream course, then changes that course
-      identity or removes its parent mapping.
-    when: The complete importer runs through its own database connection and commits real transactions.
-    then:
-    - Insert and conflict update resolve the exact upstream course jwId.
-    - A missing parent mapping rejects the import without changing the prior Section or revision.
-    test:
-      file: tests/integration/static-import-contracts.test.ts
-      name: course.static-section-course-link
 - id: course.jwid-url-only
   category: presentation
   rule: jwId is used only for URLs, APIs, MCP, and backend logic; it should not be directly displayed
@@ -81,7 +39,7 @@ requirements:
     - Links use the exact upstream jwId.
     - Rendered list and detail text use course names and codes without displaying the opaque jwId.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: course.jwid-url-only
 - id: course.education-level-display-casing
   category: presentation
@@ -126,7 +84,7 @@ requirements:
     - The offering is reachable, displays its localized semester and Teacher, and links to the exact Section.
     - The document has no horizontal overflow.
     test:
-      file: tests/e2e/src/app/sections/mobile-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
       name: course.mobile-detail-hierarchy
 - id: course.detail-canonical-url
   category: behavior
@@ -138,22 +96,8 @@ requirements:
     - The detail renders the course name.
     - The canonical URL identifies the overview page and omits the query and legacy fragment.
     test:
-      file: tests/e2e/src/app/sections/public-catalog-contracts.test.ts
+      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
       name: course.detail-canonical-url
-- id: course.static-classification-unsupported
-  category: behavior
-  rule: When a static snapshot has no classification source value, the imported course classification
-    remains null; no classification is inferred from other metadata.
-  acceptance:
-    given: A real snapshot has a course category but no course classification; an existing course also
-      has an obsolete classification.
-    when: The complete importer inserts and then refreshes the course.
-    then:
-    - Classification remains null on insert and is cleared on refresh instead of being inferred from category
-      metadata.
-    test:
-      file: tests/integration/static-import-contracts.test.ts
-      name: course.static-classification-unsupported
 - id: course.bounded-detail-history
   category: consistency
   rule: Web course history exposes all Section offerings, including retired offerings, through stable
@@ -168,7 +112,7 @@ requirements:
     - All 23 offerings remain visible after loading, no range summary is rendered, and the sections page canonical URL is preserved.
     - The page-2 reload is no-store and retains the retired offerings.
     test:
-      file: tests/e2e/src/app/courses/history-pagination.test.ts
+      file: tests/e2e/pages/courses/history-pagination.test.ts
       name: course.bounded-detail-history
 - id: course.chronological-history
   category: consistency
@@ -186,7 +130,7 @@ requirements:
     - The visible section destinations appear in 2009, 2006 and 2005 order.
     - Reading the history leaves the arranged offerings unchanged.
     test:
-      file: tests/e2e/src/app/courses/history-chronology.test.ts
+      file: tests/e2e/pages/courses/history-chronology.test.ts
       name: course.chronological-history
 - id: course.history-page-validation
   category: validation
@@ -250,29 +194,6 @@ requirements:
     test:
       file: tests/unit/features/catalog/catalog-detail-page-data.test.ts
       name: course.history-cache-page-isolation
-- id: course.static-course-code-conflict
-  category: consistency
-  rule: Conflicting codes for one upstream Course jwId reject the import before it commits.
-  acceptance:
-    given: One upstream course identity appears with conflicting codes.
-    when: The actual course selection stage validates all occurrences.
-    then:
-    - The conflict rejects the source selection instead of choosing an arbitrary code.
-    test:
-      file: tests/unit/static-loader/static-direct-identity.test.ts
-      name: course.static-course-code-conflict
-- id: course.static-course-metadata-precedence
-  category: consistency
-  rule: When the same Course occurs across semesters, non-identity metadata is selected deterministically
-    from its latest semester occurrence.
-  acceptance:
-    given: One course has old and new metadata in different semesters.
-    when: The actual course selector runs in both input orders.
-    then:
-    - The latest semester metadata wins independently of source order.
-    test:
-      file: tests/unit/static-loader/static-direct-identity.test.ts
-      name: course.static-course-metadata-precedence
 - id: course.history-page-default
   category: validation
   rule: Omitting sectionsPage opens the first course-history page; an explicitly invalid value never silently
@@ -309,7 +230,7 @@ requirements:
       relation and SectionTeacher rows unchanged.
     - User, Session, UserSectionSubscription and AuditLog remain empty after the reads complete.
     test:
-      file: tests/e2e/src/app/teachers/[id]/test.ts
+      file: tests/e2e/pages/teachers/[id]/test.ts
       name: course.consume-section-identity
 - id: course.section-history-pagination
   category: consistency

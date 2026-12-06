@@ -1,27 +1,31 @@
+import { setDefaultResultOrder } from "node:dns";
 import { defineConfig, devices } from "@playwright/test";
+
+setDefaultResultOrder("ipv4first");
 
 const reportRoot = process.env.E2E_REPORT_ROOT ?? "playwright-report";
 
 export default defineConfig({
   testDir: "./tests/e2e",
-  testMatch: [
-    "src/app/**/*.spec.ts",
-    "src/app/**/*.test.ts",
-    "src/app/**/test.ts",
-  ],
+  testMatch: ["pages/**/*.spec.ts", "pages/**/*.test.ts", "pages/**/test.ts"],
   outputDir: `${reportRoot}/e2e-results`,
-  fullyParallel: false,
-  forbidOnly: !!process.env.CI,
-  failOnFlakyTests: !!process.env.CI,
+  preserveOutput: "failures-only",
+  captureGitInfo: { commit: false, diff: false },
+  fullyParallel: true,
+  forbidOnly: true,
+  failOnFlakyTests: true,
   // Preserve deterministic failures; each case owns its runtime lifecycle.
   retries: 0,
-  // Bound local resource use independently of test-state isolation.
+  // Bound per-runner resource use independently of test-state isolation.
   workers: 1,
   reporter: [
-    [process.env.CI ? "dot" : "list"],
+    ["dot"],
     ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
   ],
   use: {
+    launchOptions: {
+      args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
+    },
     trace: "retain-on-failure",
     screenshot: { mode: "only-on-failure", fullPage: true },
   },

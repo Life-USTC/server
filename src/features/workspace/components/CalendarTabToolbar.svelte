@@ -1,65 +1,33 @@
 <script lang="ts">
+import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
 import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
-import { toolbarFieldClass } from "#lib/components/toolbar-control.js";
 import { Button } from "#lib/components/ui/button/index.js";
+import * as ButtonGroup from "#lib/components/ui/button-group/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
-import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
-import CalendarTabNavigationControls from "./CalendarTabNavigationControls.svelte";
 import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
-import type { FormatMessage } from "./workspace-component-types";
-
-export let addDays: WorkspaceCalendarTabProps["addDays"];
-export let addMonths: WorkspaceCalendarTabProps["addMonths"];
-export let calendarData: WorkspaceCalendarTabProps["calendarData"];
-export let agendaWeekStart: string;
-export let calendarDay: WorkspaceCalendarTabProps["calendarDay"];
-export let calendarMonth: WorkspaceCalendarTabProps["calendarMonth"];
-export let calendarSemesterIndex: WorkspaceCalendarTabProps["calendarSemesterIndex"];
-export let calendarView: WorkspaceCalendarTabProps["calendarView"];
-export let calendarWeekStart: WorkspaceCalendarTabProps["calendarWeekStart"];
-export let commonCopy: WorkspaceCalendarTabProps["commonCopy"];
 export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
-export let formatMessage: FormatMessage;
 export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
-export let setCalendarDay: WorkspaceCalendarTabProps["setCalendarDay"];
-export let setCalendarMonth: WorkspaceCalendarTabProps["setCalendarMonth"];
-export let setCalendarSemester: WorkspaceCalendarTabProps["setCalendarSemester"];
-export let setCalendarView: WorkspaceCalendarTabProps["setCalendarView"];
-export let setCalendarWeek: WorkspaceCalendarTabProps["setCalendarWeek"];
-export let signedData: WorkspaceCalendarTabProps["signedData"];
 export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
+export let signedData: WorkspaceCalendarTabProps["signedData"];
 export let activitiesManageLabel: string;
+export let monthLabel: string;
+export let previous: () => void;
+export let next: () => void;
+export let reset: () => void;
 const activitiesManageHref = "/workspace/subscriptions/activities";
 
 let personalCalendarLink: PersonalCalendarLinkButton | undefined;
 </script>
 
-<div class="compact-toolbar grid min-w-0 gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start" data-testid="workspace-calendar-mobile-toolbar">
-  <div class="grid min-w-0 gap-2">
-    <ToggleGroup.Root
-      aria-label={workspaceCopy.calendarViewLabel}
-      class="w-full sm:w-fit"
-      required
-      value={calendarView}
-      variant="outline"
-      onValueChange={(value) => {
-        if (value === "semester" || value === "month" || value === "week" || value === "day") setCalendarView(value);
-      }}
-    >
-      <ToggleGroup.Item class={`${toolbarFieldClass} flex-1`} value="day">{workspaceCopy.calendarViewDay}</ToggleGroup.Item>
-      <ToggleGroup.Item class={`${toolbarFieldClass} flex-1`} value="week">{workspaceCopy.calendarViewWeek}</ToggleGroup.Item>
-      <ToggleGroup.Item class={`${toolbarFieldClass} flex-1`} value="month">{workspaceCopy.calendarViewMonth}</ToggleGroup.Item>
-      <ToggleGroup.Item class={`${toolbarFieldClass} flex-1`} value="semester">{workspaceCopy.calendarViewSemester}</ToggleGroup.Item>
-    </ToggleGroup.Root>
-    <div class="flex min-w-0 items-start justify-between gap-2">
-      <CalendarTabNavigationControls
-        {addDays} {addMonths} {calendarData} {calendarDay} {calendarMonth}
-        {calendarSemesterIndex} {calendarView}
-        calendarWeekStart={calendarWeekStart || agendaWeekStart}
-        {commonCopy} {workspaceCopy} {formatMessage} {sectionCopy}
-        {setCalendarDay} {setCalendarMonth} {setCalendarSemester} {setCalendarWeek}
-      />
+<div class="flex flex-wrap items-center gap-2" data-testid="workspace-calendar-mobile-toolbar">
+  <h2 class="section-heading mr-auto">{monthLabel}</h2>
+  <ButtonGroup.Root aria-label={workspaceCopy.calendarNavigationLabel}>
+    <Button icon={ChevronLeft} variant="outline" size="icon" aria-label={sectionCopy.previousMonth} onclick={previous} />
+    <Button variant="outline" onclick={reset}>{workspaceCopy.todayAction}</Button>
+    <Button icon={ChevronRight} variant="outline" size="icon" aria-label={sectionCopy.nextMonth} onclick={next} />
+  </ButtonGroup.Root>
       <div class="xl:hidden">
       <MoreActionsMenu label={workspaceCopy.calendarMoreActions}>
         <DropdownMenu.Group>
@@ -76,8 +44,6 @@ let personalCalendarLink: PersonalCalendarLinkButton | undefined;
         </DropdownMenu.Group>
       </MoreActionsMenu>
       </div>
-    </div>
-  </div>
   <div class="hidden flex-wrap items-center gap-2 xl:flex xl:justify-end">
     <Button href={activitiesManageHref} variant="outline">
       {activitiesManageLabel}

@@ -15,7 +15,10 @@ import {
   parsePositivePage,
   toLoadData,
 } from "@/lib/load-data-utils";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import {
+  getWorkspacePageCopy,
+  getYoungCalendarPageCopy,
+} from "@/lib/shell/page-copy";
 import { getDemoCalendarEvents } from "./demo-calendar-events";
 import { getDemoCopy, getDemoView } from "./demo-workspace";
 import {
@@ -120,6 +123,7 @@ export function getDemoYoungCalendarPage(
   const range = youngCalendarRange(view, anchorDate);
   return toLoadData({
     ...common(identity, locale),
+    copy: getYoungCalendarPageCopy(locale),
     view,
     anchorDate,
     range,
@@ -159,16 +163,19 @@ export function getDemoYoungOrganizerPage(
   url: URL,
   id: string,
 ) {
+  const scopedUrl = new URL(url);
+  scopedUrl.searchParams.set("organizerId", id);
+  const { tableFilters, categories, data, pagination, source } =
+    getDemoYoungEventsPage(identity, locale, scopedUrl);
+  delete tableFilters.organizerId;
   return toLoadData({
     ...common(identity, locale),
     organizer: getDemoYoungOrganizer(locale, id),
     subscriptionState: getDemoYoungSubscriptionFacts("organizers", id),
-    events: getDemoYoungEvents(locale, {
-      organizerId: id,
-      page: parsePositivePage(url.searchParams.get("page")),
-      pageSize: 20,
-    }),
-    source: getDemoYoungSource(),
+    events: { data, pagination },
+    tableFilters,
+    categories,
+    source,
   });
 }
 export function getDemoYoungEventPage(

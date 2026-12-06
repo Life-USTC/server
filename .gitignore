@@ -31,6 +31,9 @@
 # misc
 .DS_Store
 *.pem
+# Public, self-signed loopback certificate and key used only by TLS tests.
+!tests/fixtures/tls/cert.pem
+!tests/fixtures/tls/key.pem
 
 # debug
 npm-debug.log*

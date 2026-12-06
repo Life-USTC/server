@@ -114,7 +114,7 @@ describe("public page loaders", () => {
       {
         location: "Auditorium",
         name: "Quantum lecture",
-        organizer: null,
+        organizingUnit: null,
         startAt: "2026-11-07T10:00:00+08:00",
         endAt: "2026-11-07T12:00:00+08:00",
         youngId: "young-1",
@@ -123,7 +123,7 @@ describe("public page loaders", () => {
       {
         location: null,
         name: "Weekly club",
-        organizer: "Music club",
+        organizingUnit: "Music club",
         startAt: "2026-08-19T10:38:00+08:00",
         endAt: "2027-01-02T10:38:00+08:00",
         youngId: "young-2",
@@ -132,7 +132,7 @@ describe("public page loaders", () => {
       {
         location: null,
         name: "Start known",
-        organizer: null,
+        organizingUnit: null,
         startAt: "2026-11-08T10:00:00+08:00",
         endAt: null,
         youngId: "young-3",

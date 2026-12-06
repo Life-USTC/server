@@ -111,7 +111,7 @@ describe("public catalog list loaders", () => {
       pagination: { page: 1, pageSize: 20 },
     });
   });
-  test("bounds course page/search and keys the runtime cache by normalized values", async () => {
+  test("bounds course page/search and passes canonical filters to the shared table read", async () => {
     const search = "x".repeat(CATALOG_SEARCH_MAX_LENGTH + 20);
     const firstUrl = new URL(
       `https://life-ustc.test/catalog/courses?page=999999&search=%20${search}%20&categoryId=0007&unknown=value`,
@@ -131,12 +131,8 @@ describe("public catalog list loaders", () => {
       locale: "zh-cn",
       pagination: { page: CATALOG_WEB_MAX_PAGE, pageSize: 20 },
     });
-    expect(mocks.cacheList.mock.calls[0]?.[0]).toBe("page:courses-list:zh-cn");
-    expect(mocks.cacheList.mock.calls[0]?.[2].toString()).toBe(
-      mocks.cacheList.mock.calls[1]?.[2].toString(),
-    );
-    expect(mocks.cacheList.mock.calls[0]?.[2].toString()).toContain(
-      "categoryId=7",
+    expect(mocks.listCourseTableSummaries.mock.calls[1]).toEqual(
+      mocks.listCourseTableSummaries.mock.calls[0],
     );
   });
 

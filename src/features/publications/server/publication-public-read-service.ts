@@ -330,14 +330,14 @@ function escapeLikePattern(value: string) {
 }
 
 /**
- * Raw-SQL WHERE fragment mirroring publicPublicationWhere(), used by the
- * fold query below (Prisma's query builder has no window-function support,
- * so folding is expressed as $queryRaw). The current-revision join
- * intentionally requires isTombstone = false and a matching publicationType
- * so a tombstoned or "other" current revision drops the row from fold
- * groups exactly as it does from the unfolded list.
+ * Mirrors the public list's Prisma visibility filter for SQL page reads.
+ * Folded searches treat LIKE wildcards literally; unfolded searches retain
+ * the existing Prisma contains/ILIKE semantics.
  */
-function foldPublicationWhereSql(filters: PublicationReadFilters = {}) {
+export function publicPublicationWhereSql(
+  filters: PublicationReadFilters = {},
+  searchMode: "literal" | "pattern" = "literal",
+) {
   const types = filters.type ? [filters.type] : [...PUBLIC_PUBLICATION_TYPES];
   const conditions = [
     Prisma.sql`p."deletedAt" IS NULL`,
@@ -357,7 +357,7 @@ function foldPublicationWhereSql(filters: PublicationReadFilters = {}) {
   }
 
   if (filters.query) {
-    const pattern = `%${escapeLikePattern(filters.query)}%`;
+    const pattern = `%${searchMode === "literal" ? escapeLikePattern(filters.query) : filters.query}%`;
     conditions.push(Prisma.sql`(
       p."canonicalUrl" ILIKE ${pattern}
       OR p."title" ILIKE ${pattern}
@@ -381,7 +381,7 @@ async function queryFoldedPublicationPage(
   filters: PublicationReadFilters,
   pagination: { skip: number; pageSize: number },
 ) {
-  const whereSql = foldPublicationWhereSql(filters);
+  const whereSql = publicPublicationWhereSql(filters);
   const rows = await prisma.$queryRaw<
     { id: string; groupSize: bigint; total: bigint }[]
   >(Prisma.sql`
@@ -520,6 +520,8 @@ async function readBodyMarkdown(revision: PublicPublicationRevision) {
 
   if (total !== object.size) return null;
 
+  if (chunks.length === 1) return new TextDecoder().decode(chunks[0]);
+
   const bytes = new Uint8Array(total);
   let offset = 0;
   for (const chunk of chunks) {
@@ -657,20 +659,32 @@ export async function listPublications(
   }
 
   const where = publicPublicationWhere(input.filters);
-  const [records, total] = await prisma.$transaction([
-    prisma.publication.findMany({
-      where,
-      select: PUBLICATION_LIST_SELECT,
-      orderBy: [
-        { publishedAt: { sort: "desc", nulls: "last" } },
-        { lastSeenAt: "desc" },
-        { id: "asc" },
-      ],
-      skip: pagination.skip,
-      take: pagination.pageSize,
-    }),
-    prisma.publication.count({ where }),
-  ]);
+  const { records, total } = await prisma.$transaction(
+    async (tx) => {
+      const records = await tx.publication.findMany({
+        where,
+        select: PUBLICATION_LIST_SELECT,
+        orderBy: [
+          { publishedAt: { sort: "desc", nulls: "last" } },
+          { lastSeenAt: "desc" },
+          { id: "asc" },
+        ],
+        skip: pagination.skip,
+        take: pagination.pageSize,
+      });
+
+      // A short page proves the exact total if the page exists or starts at
+      // offset zero. An empty later page only gives an upper bound.
+      const reachesEnd =
+        records.length < pagination.pageSize &&
+        (records.length > 0 || pagination.skip === 0);
+      const total = reachesEnd
+        ? pagination.skip + records.length
+        : await tx.publication.count({ where });
+      return { records, total };
+    },
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+  );
 
   const data = records.flatMap((record) => {
     const mapped = mapPublication(record);

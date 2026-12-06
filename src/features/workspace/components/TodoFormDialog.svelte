@@ -17,7 +17,7 @@ import type {
   WorkspaceTodoItem,
   WorkspaceTodoPriorityOption,
   WorkspaceTodosCopy,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { toShanghaiDateTimeLocalValue } from "@/lib/time/shanghai-format";
 import { enhance, type SubmitFunction } from "$app/forms";
 

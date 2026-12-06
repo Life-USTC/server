@@ -130,8 +130,6 @@
     "openSearch": "Open search",
     "close": "Close",
     "viewAllResults": "View all search results",
-    "emptyLead": "Start from a type or example, or use the top search bar.",
-    "typesLabel": "Search types",
     "examplesLabel": "Try these",
     "examples": {
       "course": "calculus",
@@ -390,6 +388,28 @@
     "downloadBadgeAlt": "Download Life@USTC on the App Store",
     "appIconAlt": "Life@USTC app icon",
     "publicWorkspace": {
+      "layout": {
+        "label": "Homepage layout",
+        "day": "My day",
+        "campus": "Campus updates",
+        "links": "Campus services",
+        "edit": "Edit layout",
+        "done": "Done",
+        "schedule": "My schedule",
+        "full": "Full row",
+        "half": "Half row",
+        "up": "Move up",
+        "down": "Move down",
+        "help": "Reorder cards and set their desktop width. On phones, cards follow the same order in one column.",
+        "columns": "My day and campus",
+        "today": "Today’s schedule",
+        "shortcuts": "Quick links",
+        "more": "Show all of today’s items",
+        "less": "Show less",
+        "empty": "No items scheduled today",
+        "exam": "Upcoming exam",
+        "calendar": "View calendar"
+      },
       "title": "Overview",
       "description": "Your day and campus updates, with teaching sections and everyday services close at hand.",
       "exploreLabel": "Keep exploring",
@@ -461,7 +481,7 @@
       },
       "signInPrompt": {
         "title": "Sign in to sync your schedule and homework",
-        "description": "Everything above is public. Sign in to sync your personal schedule, homework, exams, and section subscriptions."
+        "description": "Sign in to see today’s classes, assignment deadlines, and exams."
       }
     },
     "personal": {
@@ -1216,6 +1236,7 @@
     "platformName": "USTC second classroom platform",
     "searchPlaceholder": "Search by event name...",
     "searchFor": "for \"{query}\"",
+    "organizerEmptyDescription": "No activities from this organizer match the current filters.",
     "noEventsFound": "No events found",
     "signupStatus": "Activity scope",
     "statusAll": "All events",
@@ -1230,6 +1251,12 @@
     "signupWindow": "Signup window",
     "location": "Location",
     "organizer": "Organizer",
+    "organizingUnits": "Organizing unit",
+    "organizationFilter": "Organizations",
+    "deliveryUnits": "Host organizations",
+    "organizationNamePending": "Name unconfirmed",
+    "seriesParent": "Series",
+    "seriesSessions": "Activities in this series",
     "department": "Department",
     "hours": "Hours",
     "capacity": "Capacity",
@@ -1261,8 +1288,7 @@
     "sectionOrganization": "Organization and contact",
     "sectionPlaces": "Venues",
     "sectionNotes": "Before you attend",
-    "signupCta": "View and sign up on the official site",
-    "signupHint": "Official registration happens on young.ustc.edu.cn. Life@USTC can help you follow activities and add reminders to your calendar.",
+    "signupCta": "Register",
     "notFound": "Event not found",
     "notFoundDescription": "This event does not exist or has been removed.",
     "organizerNotFound": "Organizer not found",
@@ -1282,7 +1308,6 @@
     "dayTimes": "Times on this date",
     "crossDayRanges": "Multi-day ranges",
     "unknownDates": "Events with unknown dates",
-    "sourceMissing": "Missing from the latest sync; check the official platform",
     "sourceFresh": "Source snapshot is fresh",
     "sourceStale": "Source snapshot may be stale",
     "sourceUnknown": "Source freshness is unknown",
@@ -1493,7 +1518,9 @@
     "searchSources": "Search source names",
     "sourceSearchEmpty": "No matching sources",
     "articleInformation": "Article information",
-    "showSummary": "Article summary",
+    "summaryPrefix": "Summary: ",
+    "openImage": "Open image",
+    "imageFailed": "Image failed to load",
     "sourceCountOne": "{count} source",
     "sourceCountOther": "{count} sources",
     "publicationCountOne": "{count} publication",
@@ -1740,7 +1767,7 @@
     }
   },
   "courses": {
-    "title": "All Courses",
+    "title": "Courses",
     "subtitle": "Browse and search through all available courses",
     "searchPlaceholder": "Search by course name or code...",
     "searchFor": "for \"{query}\"",
@@ -1796,7 +1823,7 @@
     }
   },
   "sections": {
-    "title": "All Sections",
+    "title": "Sections",
     "subtitle": "Browse and filter through all available course sections",
     "searchPlaceholder": "Search course names, course codes, or section codes",
     "searchHelp": "?",
@@ -2110,7 +2137,7 @@
     "editProfileDescription": "Make changes to your profile here. Click save when you're done.",
     "profilePicture": "Profile Picture",
     "avatarUpload": "Upload your own avatar",
-    "avatarUploadHint": "JPG, PNG, WebP, or AVIF up to 5 MB. Cloudflare center-crops it to 256×256 and converts it to WebP.",
+    "avatarUploadHint": "JPG, PNG, WebP, or AVIF up to 5 MB.",
     "name": "Nickname",
     "namePlaceholder": "Your nickname",
     "nameRequired": "Nickname is required.",
@@ -2226,7 +2253,7 @@
     "description": "Browse read-only sample todos and subscriptions without creating an account.",
     "displayName": "Demo account · Read only",
     "linksSamples": "Website names and destinations come from the public catalog. Pins and visit counts below are fictional examples; visiting external sites and changing pins are disabled.",
-    "readOnlyReason": "Browse sample Home, calendar, todos, homework, exams, subscriptions, catalog details, account profile, news, sources, activities, organizers, weather, buses, route map, websites and room maps. Changes and external actions are disabled.",
+    "readOnlyReason": "Demo data is read-only. Changes and external actions are disabled.",
     "exit": "Exit demo",
     "newsSamples": "All news, sources, images and attachments here are fixed fictional samples, not school publications.",
     "newsExternalUnavailable": "The fictional source page is unavailable in this read-only demo.",
@@ -2257,7 +2284,7 @@
     "termsNotice": "By signing in, you agree to our <terms>Terms of Service</terms> and <privacy>Privacy Policy</privacy>."
   },
   "teachers": {
-    "title": "All Teachers",
+    "title": "Teachers",
     "subtitle": "Browse and search through all teachers",
     "searchPlaceholder": "Search by teacher name...",
     "noTeachersFound": "No teachers found",
@@ -2340,7 +2367,7 @@
     "loginToEdit": "Sign in to edit",
     "lastEdited": "Last edited {date}",
     "editedBy": "Edited by {name}",
-    "historyTitle": "Edit History ({count})",
+    "historyTitle": "Edit history",
     "historyEmpty": "No edits yet",
     "historyError": "Unable to load edit history.",
     "previousLabel": "Previous",
@@ -3241,7 +3268,6 @@
       "campusDescription": "Public courses and campus services",
       "back": "Back"
     },
-    "currentLocation": "Current location",
     "detailNavigation": {
       "schedule": "Schedule",
       "label": "On this page",
@@ -3313,7 +3339,7 @@
     },
     "destinations": {
       "subscriptions": "Section subscriptions",
-      "courses": "Browse courses",
+      "courses": "Courses",
       "sections": "Classes"
     },
     "discovery": {

@@ -24,7 +24,7 @@ export let isMounted: boolean;
   data-settings-danger-region
 >
   <div class="grid gap-1">
-    <h2 class="text-destructive text-base font-normal tracking-tight" id="settings-danger-title">
+    <h2 class="text-destructive section-heading" id="settings-danger-title">
       {copy.profile.deleteAccountTitle}
     </h2>
     <p class="text-muted-foreground text-sm">

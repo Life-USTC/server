@@ -8,10 +8,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Get section subscriptions.
- * @response currentCalendarSubscriptionResponseSchema
- * @response 401:openApiErrorSchema
- * @oauthScope workspace.subscription:read
- * @oauthOptionalScope workspace.calendar-feed:read
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

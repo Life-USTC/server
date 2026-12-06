@@ -23,7 +23,6 @@ export FUNCTION_OWNER_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:554
 export DATABASE_URL="postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:55432/life_ustc_test"
 export AUTH_DATABASE_URL="postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:55432/life_ustc_test"
 export MAINTENANCE_DATABASE_URL="postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:55432/life_ustc_test"
-export IMPORTER_DATABASE_URL="postgresql://life_ustc_importer:importer-test-password@127.0.0.1:55432/life_ustc_test"
 export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
 export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
 export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
@@ -32,11 +31,19 @@ bun run app:prepare
 DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bunx prisma migrate deploy
 psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction \
   --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
+# Freeze an empty template before integration or Worker tests connect.
+export TEST_DATABASE_TEMPLATE=life_ustc_test_template
+psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+  --command='CREATE DATABASE life_ustc_test_template TEMPLATE template0'
+pg_dump --dbname="$FUNCTION_OWNER_DATABASE_URL" --schema-only | \
+  psql "${FUNCTION_OWNER_DATABASE_URL%/*}/life_ustc_test_template" \
+    -X --quiet --set=ON_ERROR_STOP=1 --single-transaction
 
 # Include every role contract in a complete local integration run.
 export RLS_TEST_ENABLED=true AUTH_ROLE_TEST_ENABLED=true
 export FUNCTION_OWNER_ROLE_TEST_ENABLED=true MAINTENANCE_ROLE_TEST_ENABLED=true
 bunx vitest run --config vitest.integration.config.ts
+bun test ./tests/bun --timeout 60000
 
 # Native filters, projects and worker counts pass directly to Playwright.
 bun run build && bun run build:test-worker

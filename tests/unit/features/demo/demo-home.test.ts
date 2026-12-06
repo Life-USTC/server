@@ -199,8 +199,8 @@ describe("sealed demo Home", () => {
       expect(page).toMatchObject({
         demo: { ...identity, referenceNow: body.referenceNow },
       });
-      expect(page.information.notices).toHaveLength(5);
-      expect(page.information.activities).toHaveLength(5);
+      expect(page.information.notices).toHaveLength(3);
+      expect(page.information.activities).toHaveLength(2);
       for (const [route, key] of [
         [notices, "notices"],
         [activities, "activities"],
@@ -219,7 +219,7 @@ describe("sealed demo Home", () => {
         sample.bus.departures.map(
           (bus: { departureTime: string }) => bus.departureTime,
         ),
-      ).toEqual(["09:05", "09:20", "09:35", "09:50", "10:05"]);
+      ).toEqual(["09:35", "12:50", "14:30", "16:00", "18:30"]);
       expect(JSON.stringify(sample)).toMatch(
         locale === "en-us" ? /Fictional/ : /虚构/,
       );
@@ -304,7 +304,7 @@ describe("sealed demo Home", () => {
       );
     }
     expect(getDemoHomeInformation("en-us").notices?.[0].dateLabel).toBe(
-      "2026-09-24",
+      "2026-09-14",
     );
   });
 });

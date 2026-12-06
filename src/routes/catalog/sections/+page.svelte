@@ -181,7 +181,7 @@ const description = $derived(
 </script>
 
 <CatalogListPage
-  title={sectionLabels.title} description={sectionLabels.subtitle}
+  title={sectionLabels.title}
   demo={data.demo} locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/sections" filterTitle={sectionLabels.summary.filters}

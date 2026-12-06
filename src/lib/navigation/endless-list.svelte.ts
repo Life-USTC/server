@@ -17,7 +17,15 @@ export type EndlessScrollState = {
   loadMore: () => Promise<void>;
 };
 
-type Slice<T> = { items: T[]; page: number; totalPages: number };
+export type ListPageBoundary = { page: number } & (
+  | { totalPages: number }
+  | { hasNextPage: boolean }
+);
+type Slice<T> = { items: T[] } & ListPageBoundary;
+
+function hasNext(page: ListPageBoundary) {
+  return "hasNextPage" in page ? page.hasNextPage : page.page < page.totalPages;
+}
 
 function viewerIdentity(data: typeof routePage.data) {
   return JSON.stringify([
@@ -46,7 +54,13 @@ export function createEndlessList<Data, Row>(options: {
 }) {
   function session(source: Data, identity: string) {
     const initial = options.select(source);
-    let value = $state.raw({ ...initial, loading: false, error: false });
+    let value = $state.raw({
+      items: initial.items,
+      page: initial.page,
+      hasNextPage: hasNext(initial),
+      loading: false,
+      error: false,
+    });
     return {
       identity,
       get value() {
@@ -104,7 +118,7 @@ export function createEndlessList<Data, Row>(options: {
   async function loadMore() {
     const target = current;
     const state = target.value;
-    if (disposed || state.loading || state.page >= state.totalPages) return;
+    if (disposed || state.loading || !state.hasNextPage) return;
     target.value = { ...state, loading: true, error: false };
     const nextPage = state.page + 1;
     try {
@@ -140,7 +154,7 @@ export function createEndlessList<Data, Row>(options: {
       target.value = {
         items: [...target.value.items, ...added],
         page: next.page,
-        totalPages: next.items.length ? next.totalPages : next.page,
+        hasNextPage: next.items.length > 0 && hasNext(next),
         loading: false,
         error: false,
       };
@@ -164,7 +178,7 @@ export function createEndlessList<Data, Row>(options: {
       return current.value.error;
     },
     get hasMore() {
-      return current.value.page < current.value.totalPages;
+      return current.value.hasNextPage;
     },
     get nextHref() {
       return options.pageHref(current.value.page + 1);

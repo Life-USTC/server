@@ -49,6 +49,7 @@ import type { DemoView } from "@/features/demo/lib/demo-types";
 import { afterNavigate, goto } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
 import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
+import { legacyDetailDestination } from "./detail-navigation";
 import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
 import {
   buildShellNavGroups,
@@ -56,7 +57,6 @@ import {
   isShellLinkAncestor,
 } from "./navigation";
 import { buildNavigationScopes } from "./navigation-scopes";
-import ShellDetailNavigation from "./ShellDetailNavigation.svelte";
 import { shellPresentation } from "./shell-templates";
 import {
   loadSidebarPreferences,
@@ -140,13 +140,14 @@ const shellViewer = writable<ShellViewerState>(
 );
 setContext(SHELL_VIEWER_CONTEXT, {
   ...shellViewer,
-  retry: () => resolveClientShell("goto"),
+  retry: () => resolveClientShell("goto", true),
 });
 let workspaceNavigation: WorkspaceNavigationSummary | null = $state.raw(
   untrack(() => workspaceNavigationFromPageData(routePage.data, viewerOwnerId)),
 );
 let shellBootstrapAbortController: AbortController | null = null;
 let shellBootstrapGeneration = 0;
+let lastShellRead = 0;
 let shellMounted = false;
 let globalSearchGeneration = 0;
 let shellResolved = $state(false);
@@ -198,6 +199,10 @@ async function handleGlobalSearchKeydown(event: KeyboardEvent) {
     return;
   if (!isGlobalSearchShortcut(event)) return;
   event.preventDefault();
+  if (routePage.route.id === "/search") {
+    document.getElementById("global-search-page-input")?.focus();
+    return;
+  }
   await openGlobalSearch();
 }
 
@@ -249,6 +254,7 @@ function cancelShellBootstrap() {
 
 async function resolveClientShell(
   navigationType: ClientShellNavigationType = "mount",
+  force = false,
 ) {
   const serverNavigation = workspaceNavigationFromPageData(
     routePage.data,
@@ -260,6 +266,7 @@ async function resolveClientShell(
   }
   // Home HTML has no viewer; returning home must resolve the current session.
   if (
+    !force &&
     routePage.url.pathname !== "/" &&
     !shouldRequestClientShellBootstrap({
       navigationType,
@@ -287,6 +294,7 @@ async function resolveClientShell(
     if (controller.signal.aborted || generation !== shellBootstrapGeneration) {
       return;
     }
+    lastShellRead = Date.now();
     viewerUser = bootstrap.viewer;
     viewerDemo = bootstrap.demo ?? null;
     workspaceNavigation = bootstrap.navigation;
@@ -337,6 +345,17 @@ onMount(() => {
     loadSidebarPreferences().open ??
     !window.matchMedia("(max-width: 1023px)").matches;
   void resolveClientShell();
+  const refreshVisibleShell = () => {
+    if (
+      document.visibilityState === "visible" &&
+      data.resolveViewerOnClient &&
+      !shellBootstrapAbortController &&
+      Date.now() - lastShellRead > 30_000
+    ) {
+      void resolveClientShell("goto", true);
+    }
+  };
+  document.addEventListener("visibilitychange", refreshVisibleShell);
   themeMode = loadStoredThemeMode(themeMode);
   applyShellTheme(themeMode);
   document.documentElement.dataset.lifeUstcHydrated = "true";
@@ -360,6 +379,7 @@ onMount(() => {
   systemTheme.addEventListener("change", applySystemTheme);
 
   return () => {
+    document.removeEventListener("visibilitychange", refreshVisibleShell);
     shellMounted = false;
     globalSearchGeneration += 1;
     cancelShellBootstrap();
@@ -486,12 +506,14 @@ let scopedNavigation = $derived(
   buildNavigationScopes(data.copy, navViewer, navContext, viewerLoading),
 );
 let navigationScopes = $derived(
-  Object.fromEntries(
-    Object.entries(scopedNavigation.scopes).map(([key, scope]) => [
-      key,
-      { ...scope, groups: projectNavigation(scope.groups) },
-    ]),
-  ),
+  !viewerDemo
+    ? scopedNavigation.scopes
+    : Object.fromEntries(
+        Object.entries(scopedNavigation.scopes).map(([key, scope]) => [
+          key,
+          { ...scope, groups: projectNavigation(scope.groups) },
+        ]),
+      ),
 );
 let primaryLinks = $derived(
   projectNavigation([
@@ -520,6 +542,15 @@ let presentation = $derived(
   shellPresentation(routePage.data.shellTemplate, Boolean(viewerUser)),
 );
 let detailWorkspace = $derived(presentation.detailScroll);
+$effect(() => {
+  if (!detailWorkspace) return;
+  const destination = legacyDetailDestination(
+    routePage.data.shellDetail,
+    routePage.url,
+  );
+  if (destination) void goto(destination, { replaceState: true });
+});
+
 let focusedShell = $derived(presentation.focused);
 let hideSignIn = $derived(
   Boolean(viewerDemo) || isSignInPath(routePage.url.pathname),
@@ -530,6 +561,9 @@ const homeLabel = $derived(
   viewerDemo
     ? data.copy.shell.discovery.demoHome
     : data.copy.shell.discovery.home,
+);
+let contentTag = $derived(
+  routePage.url.pathname.startsWith("/api/docs") ? "div" : "main",
 );
 let mainContentLabel = $derived(resolveMainContentLabel(routePage.data));
 let globalSearchShortcutLabel = $derived(
@@ -561,6 +595,7 @@ let globalSearchShortcutLabel = $derived(
     {hideSignIn}
     locale={data.locale}
     {localeMenuOpen}
+    searchPage={routePage.route.id === "/search"}
     onOpenGlobalSearch={openGlobalSearch}
     {setLocale}
     {setLocaleMenuOpen}
@@ -585,7 +620,9 @@ let globalSearchShortcutLabel = $derived(
     {@render topbar()}
 
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -- skip_link target -->
-    <main
+    <svelte:element
+      this={contentTag}
+      role={contentTag === "div" ? "region" : undefined}
       aria-label={mainContentLabel}
       bind:this={contentScrollContainer}
       class="flex min-w-0 flex-1 flex-col overflow-y-auto px-4 py-4 sm:px-5 lg:px-6"
@@ -594,7 +631,7 @@ let globalSearchShortcutLabel = $derived(
       tabindex={-1}
     >
       {@render children?.()}
-    </main>
+    </svelte:element>
   </div>
 {:else}
   <Sidebar.Provider
@@ -626,7 +663,9 @@ let globalSearchShortcutLabel = $derived(
         {/snippet}
       </AppSidebar>
 
-      <main
+      <svelte:element
+        this={contentTag}
+        role={contentTag === "div" ? "region" : undefined}
         data-slot="sidebar-inset"
         aria-label={mainContentLabel}
         id="main-content"
@@ -654,13 +693,6 @@ let globalSearchShortcutLabel = $derived(
               : "lg:min-h-0 lg:overflow-y-auto",
           )}
         >
-          {#if detailWorkspace}
-            <ShellDetailNavigation
-              pageData={routePage.data}
-              pathname={routePage.url.pathname}
-              copy={data.copy}
-            />
-          {/if}
           <div
             class={cn(
               "w-full flex-1",
@@ -668,14 +700,14 @@ let globalSearchShortcutLabel = $derived(
                 ? "bg-card p-0 lg:min-h-0 lg:overflow-hidden"
                 : presentation.edgeToEdge
                   ? "p-0"
-                  : "px-4 py-4 sm:px-5 lg:px-6",
+                  : "page-top-inset px-4 pb-4 sm:px-5 lg:px-6",
               !showFooter && !detailWorkspace && "pb-4",
             )}
           >
             {@render children?.()}
           </div>
         </div>
-      </main>
+      </svelte:element>
     </div>
 
     {#if showFooter}

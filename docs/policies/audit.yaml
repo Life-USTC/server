@@ -32,49 +32,6 @@ requirements:
     test:
       file: tests/integration/comment-write-contracts.test.ts
       name: audit.writer-2
-- id: audit.writer-3
-  category: privacy
-  topic: writer
-  rule: A Section retirement or reactivation performed by static import commits its lifecycle change and
-    corresponding audit row in the same transaction.
-  acceptance:
-    given: A static-import scope contains a missing active section and a reappearing retired section.
-    when: The actual restricted importer-connected reconciler encounters invalid JSON in its final audit write, then
-      retries.
-    then:
-    - Failure rolls back both lifecycle changes and every audit row.
-    - Successful reconciliation commits both lifecycle changes and their two events.
-    test:
-      file: tests/integration/audit-section-lifecycle.test.ts
-      name: audit.writer-3
-- id: audit.importer-identity
-  category: privacy
-  topic: writer
-  rule: The dedicated static-import database role is restricted to catalog facts and lifecycle audit insertion. It cannot read private or authentication data, impersonate audit actors, perform DDL, or assume privileged roles.
-  acceptance:
-    given: The production role bootstrap is applied to an isolated PostgreSQL database with independent importer credentials.
-    when: The importer exercises its actual privileges, forges a user context, and appends lifecycle audit records.
-    then:
-    - Catalog imports and their audit-trigger side effects work through the restricted role.
-    - Private reads, unrelated audit actions or targets, attributed audit insertion, DDL and role escalation fail.
-    - Existing application and authentication audit insertion remains valid.
-    test:
-      file: tests/integration/static-importer-rls.test.ts
-      name: only appends lifecycle audit rows without private attribution
-- id: audit.importer-young-source-shadow
-  category: privacy
-  topic: writer
-  rule: Among restricted application identities, only the dedicated importer may read or write unresolved Young organization source observations; database administrators retain inherent management privileges, and expansion grants no private-data, DDL or role-escalation capability.
-  acceptance:
-    given: Production role bootstrap and the additive source-shadow migration are applied to an isolated database.
-    when: Independent importer, application, auth and maintenance identities exercise their actual database privileges.
-    then:
-    - The importer can create, read, update and delete only the new source observations in addition to its existing explicit grants.
-    - Application, auth, maintenance and function-owner identities have no access to the shadow table.
-    - Importer private reads, DDL and role escalation remain denied, and source-role and event foreign-key constraints remain enforced.
-    test:
-      file: tests/integration/young-organization-source.test.ts
-      name: young-event.organization-source-permissions
 - id: audit.writer-4
   category: privacy
   topic: writer
@@ -117,7 +74,7 @@ requirements:
       categories without session credentials, passkey names, user profile values, or audit metadata.
     - Removing the constraint lets the real queue persist one successful audit for that same session.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.auth-hook-failure-isolation
 - id: audit.retention-maintenance-cadence
   category: privacy
@@ -244,38 +201,8 @@ requirements:
       client and grant, size, and source=mcp, without content, filename, storage key, or credentials.
     - Repeating the completed deletion returns not_found and adds no event.
     test:
-      file: tests/e2e/src/app/account-policy/upload-audit.test.ts
+      file: tests/e2e/pages/account-policy/upload-audit.test.ts
       name: audit.action-upload-delete
-- id: audit.action-section-retire
-  category: privacy
-  topic: actions
-  rule: The importer marks one missing in-scope Section inactive without deleting the row or children.
-    The same transaction records the Section target, source snapshot SHA-256, observation time, and jwId.
-  acceptance:
-    given: A section is absent from a nonempty validated snapshot within one scoped semester.
-    when: The actual static importer reconciles presence twice.
-    then:
-    - The section is retained with retiredAt set, while out-of-scope sections remain active.
-    - Exactly one retirement event records target, source, snapshot hash, observation time and public
-      section ID.
-    test:
-      file: tests/integration/audit-section-lifecycle.test.ts
-      name: audit.action-section-retire
-- id: audit.action-section-reactivate
-  category: privacy
-  topic: actions
-  rule: The importer clears retiredAt when a Section reappears. The same transaction records the Section
-    target, source snapshot SHA-256, observation time, jwId, and previous retiredAt.
-  acceptance:
-    given: A previously retired section reappears in a scoped snapshot.
-    when: The actual static importer reconciles presence twice.
-    then:
-    - The same section ID is active again.
-    - Exactly one reactivation event records target, source, snapshot hash, observation time, public section
-      ID and previous retirement time.
-    test:
-      file: tests/integration/audit-section-lifecycle.test.ts
-      name: audit.action-section-reactivate
 - id: audit.action-admin-user-suspend
   category: privacy
   topic: actions
@@ -291,7 +218,7 @@ requirements:
     - Success lifts the previous suspension, creates one active replacement, and records one event identifying
       the administrator and subject with only reasonProvided metadata, excluding reason, note, and credentials.
     test:
-      file: tests/e2e/src/app/account-policy/admin-audit.test.ts
+      file: tests/e2e/pages/account-policy/admin-audit.test.ts
       name: audit.action-admin-user-suspend
 - id: audit.action-admin-user-unsuspend
   category: privacy
@@ -306,7 +233,7 @@ requirements:
     - Success records the lift time and administrator and commits one event identifying the subject and
       suspension, excluding reason, note, user profile values, and credentials.
     test:
-      file: tests/e2e/src/app/account-policy/admin-audit.test.ts
+      file: tests/e2e/pages/account-policy/admin-audit.test.ts
       name: audit.action-admin-user-unsuspend
 - id: audit.action-admin-comment-moderate
   category: privacy
@@ -322,7 +249,7 @@ requirements:
       identifying the actor, author, and comment with only status and moderationNoteProvided metadata.
     - The event excludes comment content, moderation note, user profile values, and credentials.
     test:
-      file: tests/e2e/src/app/account-policy/admin-audit.test.ts
+      file: tests/e2e/pages/account-policy/admin-audit.test.ts
       name: audit.action-admin-comment-moderate
 - id: audit.action-admin-description-moderate
   category: privacy
@@ -340,7 +267,7 @@ requirements:
       and next content, and commits one event containing only changedFields=content metadata.
     - The audit event excludes previous and next content, user profile values, and credentials.
     test:
-      file: tests/e2e/src/app/account-policy/admin-audit.test.ts
+      file: tests/e2e/pages/account-policy/admin-audit.test.ts
       name: audit.action-admin-description-moderate
 - id: audit.action-admin-user-role-update
   category: privacy
@@ -357,7 +284,7 @@ requirements:
       changedFields=isAdmin metadata, excluding profile values and credentials.
     - Repeating the unchanged grant adds no event and never creates a profile-update audit.
     test:
-      file: tests/e2e/src/app/account-policy/admin-audit.test.ts
+      file: tests/e2e/pages/account-policy/admin-audit.test.ts
       name: audit.action-admin-user-role-update
 - id: audit.action-admin-user-profile-update
   category: privacy
@@ -374,7 +301,7 @@ requirements:
       name and username field names, excluding all previous and next values and credentials.
     - An unchanged retry adds no event and never creates a role-update audit.
     test:
-      file: tests/e2e/src/app/account-policy/admin-audit.test.ts
+      file: tests/e2e/pages/account-policy/admin-audit.test.ts
       name: audit.action-admin-user-profile-update
 - id: audit.action-admin-oauth-client-create
   category: privacy
@@ -431,7 +358,7 @@ requirements:
       version, without raw import data, source URL, title, profile values, or credentials.
     - Repeating deletion returns not found and adds no event; active timetable versions remain unchanged.
     test:
-      file: tests/e2e/src/app/account-policy/admin-audit.test.ts
+      file: tests/e2e/pages/account-policy/admin-audit.test.ts
       name: audit.action-admin-bus-version-delete
 - id: audit.action-admin-bus-import
   category: privacy
@@ -463,7 +390,7 @@ requirements:
     - The event contains the verified actor, REST channel, client ID, grant ID, section, and changed fields,
       without title, content, token, cookie, or personal identity values.
     test:
-      file: tests/e2e/src/app/account-policy/homework-audit.test.ts
+      file: tests/e2e/pages/account-policy/homework-audit.test.ts
       name: audit.action-homework-create
 - id: audit.action-homework-update
   category: privacy
@@ -480,7 +407,7 @@ requirements:
     - One event records the verified client/grant attribution, section and changed-field names while omitting
       the private title and description.
     test:
-      file: tests/e2e/src/app/account-policy/homework-audit.test.ts
+      file: tests/e2e/pages/account-policy/homework-audit.test.ts
       name: audit.action-homework-update
 - id: audit.action-homework-delete
   category: privacy
@@ -497,7 +424,7 @@ requirements:
     - The event identifies the creator, target, verified client/grant and section; metadata contains no
       title snapshot or private content.
     test:
-      file: tests/e2e/src/app/account-policy/homework-audit.test.ts
+      file: tests/e2e/pages/account-policy/homework-audit.test.ts
       name: audit.action-homework-delete
 - id: audit.action-webhook-login
   category: privacy
@@ -543,7 +470,7 @@ requirements:
     - Exactly one successful sign-in event names the user and the new persisted session.
     - The event contains neither the session token nor the private passkey name.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-sign-in
 - id: audit.action-account-sign-out
   category: privacy
@@ -591,7 +518,7 @@ requirements:
     - One successful credential-update event records only changedFields=password, omitting passwords,
       hashes, and the session cookie.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-credential-update
 - id: audit.action-account-link
   category: privacy
@@ -642,7 +569,7 @@ requirements:
       or target identifiers, and clears the deleted user's raw identifier from the earlier audit rows.
     - Audit records contain no email, name, signed session cookie, or private form value.
     test:
-      file: tests/e2e/src/app/account-policy/account-deletion-audit.test.ts
+      file: tests/e2e/pages/account-policy/account-deletion-audit.test.ts
       name: audit.action-account-delete
 - id: audit.action-account-passkey-create
   category: privacy
@@ -657,7 +584,7 @@ requirements:
     - One successful registration event identifies the user and committed passkey.
     - Audit rows omit the public key, credential ID, private name, session cookie, and email.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-passkey-create
 - id: audit.action-account-passkey-update
   category: privacy
@@ -671,7 +598,7 @@ requirements:
     - The committed name changes and one successful audit event identifies the passkey and user.
     - Audit rows omit the name, key material, credential ID, session cookie, and email.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-passkey-update
 - id: audit.action-account-passkey-delete
   category: privacy
@@ -686,7 +613,7 @@ requirements:
     - The key is absent and one successful deletion event identifies the removed passkey and user.
     - Audit rows omit the name, key material, credential ID, session cookie, and email.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-passkey-delete
 - id: audit.action-account-session-revoke
   category: privacy
@@ -699,7 +626,7 @@ requirements:
     - Only the selected session is removed and one successful audit event names its ID and user.
     - Neither session token nor the signed cookie appears in the audit rows.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-session-revoke
 - id: audit.action-account-calendar-token-create
   category: privacy
@@ -715,7 +642,7 @@ requirements:
     - Repeated reads do not add creation events; token values, session cookies, and email are absent from
       the audit rows.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-calendar-token-create
 - id: audit.action-account-calendar-token-rotate
   category: privacy
@@ -730,7 +657,7 @@ requirements:
     - Refused and failed attempts retain the old token; success changes it. Neither token, session cookie,
       email, nor private request body appears in audit rows.
     test:
-      file: tests/e2e/src/app/account-policy/audit.test.ts
+      file: tests/e2e/pages/account-policy/audit.test.ts
       name: audit.action-account-calendar-token-rotate
 - id: audit.action-oauth-authorization-grant
   category: privacy
@@ -815,13 +742,11 @@ audit_actions:
 - action: section_retire
   trigger: Committed static Section snapshot import
   description: Audit event for section retire.
-  requirement_refs:
-  - audit.action-section-retire
+  # Writer contract is exercised by static-import-bridge.
 - action: section_reactivate
   trigger: Committed static Section snapshot import
   description: Audit event for section reactivate.
-  requirement_refs:
-  - audit.action-section-reactivate
+  # Writer contract is exercised by static-import-bridge.
 - action: admin_user_suspend
   trigger: POST /api/admin/suspensions
   description: Audit event for admin user suspend.

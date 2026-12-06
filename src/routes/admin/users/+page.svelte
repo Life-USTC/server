@@ -137,7 +137,7 @@ function apply(event: SubmitEvent) {
 
 <AdminWorkspace>
   {#snippet header()}
-    <PageHeader title={copy.title} description={copy.subtitle} eyebrow={data.copy.admin.title}>
+    <PageHeader title={copy.title} description={copy.subtitle}>
       {#snippet meta()}
         <div class="flex items-center gap-2 text-sm">
           <span class="text-muted-foreground">{copy.currentFilter}</span>

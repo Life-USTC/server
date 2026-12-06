@@ -179,7 +179,6 @@ $: if (open) {
           isSearching={$isSearching}
           showHint={$showHint}
           showInitialHint={$showInitialHint}
-          signedIn={requestContext.includeWorkspace}
           onResultKeydown={(event, itemIndex) =>
             handleResultKeydown(event, itemIndex, inputElement)}
           onSelect={navigateTo}

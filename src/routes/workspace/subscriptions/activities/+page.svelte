@@ -57,6 +57,6 @@ const listData = $derived({
 </script>
 
 {#if readable}
-  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} /><p class="mb-4 text-sm" data-testid="demo-young-workspace-fictional">{data.youngWorkspaceSampleNotice}</p>{/if}
+  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p data-testid="demo-young-workspace-fictional">{data.youngWorkspaceSampleNotice}</p></DemoNotice>{/if}
   <YoungActivityRemindersPage data={listData} endless={feed} />
 {/if}

@@ -4,11 +4,6 @@ import {
   readYoungHomeActivityFacts,
 } from "@/features/young/server/young-home-activities";
 import { resetPublicRuntimeCacheForTest } from "@/lib/public-runtime-cache";
-import {
-  recordStaticImportState,
-  STATIC_IMPORT_TRANSFORM_REVISION,
-} from "@/static-loader/import-state";
-import { syncYoungSnapshot } from "@/static-loader/import-young";
 import { isolatedNodeTest as it } from "../shared/isolated-node-fixture";
 
 const today = new Date("2035-09-15T00:00:00+08:00");
@@ -31,12 +26,20 @@ const rows = [
   },
   {
     youngId: "lecture",
+    location: null,
+    department: "School organizing club",
+    departmentId: "source-organizing-club",
+    organizer: "Combined university,club",
+    upstreamOrganizerIds: ["source-university", "source-organizing-club"],
     startAt: date("2035-09-15T10:00:00+08:00"),
     endAt: date("2035-09-15T12:00:00+08:00"),
   },
   // Same UTC date, different Shanghai dates: must be a range.
   {
     youngId: "cross-shanghai-midnight",
+    departmentId: "unnamed-organizing-club",
+    organizer: "Combined university,club",
+    upstreamOrganizerIds: ["source-university", "unnamed-organizing-club"],
     startAt: date("2035-09-15T15:30:00Z"),
     endAt: date("2035-09-15T16:30:00Z"),
   },
@@ -127,13 +130,18 @@ describe("homepage activity date groups with real PostgreSQL timestamps", () => 
       startAt: "2035-09-16T00:30:00+08:00",
       endAt: "2035-09-16T09:00:00+08:00",
       location: "Library",
-      organizer: "Campus club",
+      organizingUnit: "Campus club",
+    });
+    expect(data.find((row) => row.youngId === "lecture")).toMatchObject({
+      location: null,
+      organizingUnit: "School organizing club",
     });
     expect(
       data.find((row) => row.youngId === "cross-shanghai-midnight"),
     ).toMatchObject({
       startAt: "2035-09-15T23:30:00+08:00",
       endAt: "2035-09-16T00:30:00+08:00",
+      organizingUnit: null,
     });
     expect(data.find((row) => row.youngId === "start-only")?.endAt).toBeNull();
     const bounded = await nodeRuntime.run(() =>
@@ -178,16 +186,15 @@ it("refreshes cached home groups after committed Young import changes", {
   resetPublicRuntimeCacheForTest();
   try {
     await db.$transaction(async (tx) => {
-      const syncedAt = await syncYoungSnapshot(
-        tx,
-        builds,
-        date("2035-09-01T00:00:00Z"),
-      );
-      await recordStaticImportState(tx, {
-        observedAt: date("2035-09-01T00:00:00Z"),
-        snapshotSha256: "a".repeat(64),
-        transformRevision: STATIC_IMPORT_TRANSFORM_REVISION,
-        youngSyncedAt: syncedAt,
+      await tx.youngEvent.createMany({ data: builds });
+      await tx.staticImportState.create({
+        data: {
+          id: "global",
+          snapshotGeneratedAt: today,
+          youngSyncedAt: today,
+          snapshotSha256: "a".repeat(64),
+          transformRevision: 1,
+        },
       });
     });
     const first = await nodeRuntime.run(() =>
@@ -198,19 +205,20 @@ it("refreshes cached home groups after committed Young import changes", {
       ["withdrawn", false],
     ]);
     await db.$transaction(async (tx) => {
-      const syncedAt = await syncYoungSnapshot(
-        tx,
-        [
-          { ...builds[0], endAt: date("2035-09-16T12:00:00+08:00") },
-          { ...builds[1], isActive: false },
-        ],
-        date("2035-09-02T00:00:00Z"),
-      );
-      await recordStaticImportState(tx, {
-        observedAt: date("2035-09-02T00:00:00Z"),
-        snapshotSha256: "b".repeat(64),
-        transformRevision: STATIC_IMPORT_TRANSFORM_REVISION,
-        youngSyncedAt: syncedAt,
+      await tx.youngEvent.update({
+        where: { youngId: "lecture" },
+        data: { endAt: date("2035-09-16T12:00:00+08:00") },
+      });
+      await tx.youngEvent.update({
+        where: { youngId: "withdrawn" },
+        data: { isActive: false },
+      });
+      await tx.staticImportState.update({
+        where: { id: "global" },
+        data: {
+          snapshotSha256: "b".repeat(64),
+          youngSyncedAt: date("2035-09-16T00:00:00Z"),
+        },
       });
     });
     const next = await nodeRuntime.run(() => readYoungHomeActivities(today, 5));

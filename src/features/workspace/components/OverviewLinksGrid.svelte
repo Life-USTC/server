@@ -1,13 +1,16 @@
 <script lang="ts">
+export let title: string | undefined = undefined;
 export let readOnlyReason: string | undefined = undefined;
 
+import LinkIcon from "@lucide/svelte/icons/link";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
 import type {
   WorkspaceCopy,
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
+import HomeSection from "./HomeSection.svelte";
 import LinksTabPinButton from "./LinksTabPinButton.svelte";
 import OverviewSection from "./OverviewSection.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
@@ -26,16 +29,8 @@ const previewLimit = WORKSPACE_OVERVIEW_PREVIEW_LIMIT;
 $: previewLinks = links.slice(0, previewLimit);
 </script>
 
-<OverviewSection
-  class={className}
-  href="/catalog/links"
-  testId="workspace-overview-links"
-  title={workspaceCopy.linkHub.title}
-  viewAllHref="/catalog/links"
-  viewAllLabel={workspaceCopy.viewAll as string}
-  viewAllVisible={links.length > previewLimit}
->
-    <div class="grid min-w-0 grid-cols-1 gap-1 sm:grid-cols-2 xl:grid-cols-4">
+{#snippet linksBody()}
+    <div class="grid min-w-0 grid-cols-1 gap-1 @md/home-card:grid-cols-2 @4xl/home-card:grid-cols-4">
       {#each previewLinks as link}
         <div class="group relative min-w-0">
           <svelte:element
@@ -43,7 +38,7 @@ $: previewLinks = links.slice(0, previewLimit);
             disabled={readOnlyReason ? true : undefined}
             type={readOnlyReason ? "button" : undefined}
             title={readOnlyReason}
-            class="flex w-full min-w-0 items-start gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/50"
+            class="flex w-full min-w-0 items-center gap-3 rounded-lg px-2 py-2.5 text-left transition-colors hover:bg-muted/50"
             class:pe-10={true}
             href={readOnlyReason ? undefined : catalogLinkVisitHref(link.slug)}
             rel="noopener noreferrer"
@@ -56,11 +51,8 @@ $: previewLinks = links.slice(0, previewLimit);
               {linkIconLabel(link.icon)}
             </span>
             <span class="grid min-w-0 gap-0.5">
-              <span class="truncate font-medium text-sm">{link.title}</span>
-              <span class="line-clamp-2 text-muted-foreground text-xs"
-                >{link.description}</span
-              >
-              {#if readOnlyReason}<span class="text-muted-foreground text-xs">{workspaceCopy.linkHub.filterVisits}: {link.clickCount}</span>{/if}
+              <span class="record-title">{link.title}</span>
+              {#if readOnlyReason && !title}<span class="text-muted-foreground text-xs">{workspaceCopy.linkHub.filterVisits}: {link.clickCount}</span>{/if}
             </span>
           </svelte:element>
           <div
@@ -78,4 +70,19 @@ $: previewLinks = links.slice(0, previewLimit);
         </div>
       {/each}
     </div>
+{/snippet}
+{#if title}
+  <HomeSection {title} icon={LinkIcon} href="/catalog/links" linkLabel={workspaceCopy.viewAll as string} testId="workspace-overview-links">{@render linksBody()}</HomeSection>
+{:else}
+<OverviewSection
+  class={className}
+  href="/catalog/links"
+  testId="workspace-overview-links"
+  title={title ?? workspaceCopy.linkHub.title}
+  viewAllHref="/catalog/links"
+  viewAllLabel={workspaceCopy.viewAll as string}
+  viewAllVisible={Boolean(title) || links.length > previewLimit}
+>
+  {@render linksBody()}
 </OverviewSection>
+{/if}

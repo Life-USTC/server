@@ -65,7 +65,6 @@ const {
 } = search;
 
 function pickExample(example: string) {
-  // Debounced path updates ?q= and keeps the page search secondary to the top bar.
   applyQueryFromUrl(example);
   queueMicrotask(() => inputElement?.focus());
 }
@@ -82,7 +81,6 @@ onMount(() => {
     getPageUrl: () => new URL(routePage.url.href),
   });
   mounted = true;
-  // Keep the top-bar Ctrl-K control primary: only autofocus when a query is already present.
   if (new URL(routePage.url.href).searchParams.get("q")?.trim()) {
     queueMicrotask(() => inputElement?.focus());
   }
@@ -101,9 +99,9 @@ afterNavigate(({ to, shallow, type }) => {
 
 <svelte:head><title>{data.copy.pageTitle} - Life@USTC</title></svelte:head>
 
-<CollectionPage description={data.copy.pageDescription} title={data.copy.pageTitle}>
+<CollectionPage title={data.copy.pageTitle} width="reading" panel={false}>
   {#snippet toolbar()}
-  <Field.Field class="max-w-xl gap-1">
+  <Field.Field class="gap-1">
     <Field.Label class="sr-only" for="global-search-page-input">
       {data.copy.pageTitle}
     </Field.Label>
@@ -142,7 +140,6 @@ afterNavigate(({ to, shallow, type }) => {
       onPickExample={pickExample}
       showHint={$showHint}
       showInitialHint={$showInitialHint}
-      signedIn={requestContext.includeWorkspace}
       variant="page"
       onResultKeydown={(event, itemIndex) =>
         handleResultKeydown(event, itemIndex, inputElement)}

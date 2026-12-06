@@ -10,7 +10,7 @@ import type {
 import type { TestPrismaClient } from "../../shared/prisma";
 import { test as adminTest, adminWriteChecks } from "./admin-fixture";
 import { withBrowserWorkflow } from "./browser-workflow";
-import { withCalendarProtocol } from "./calendar-protocol-lifecycle";
+import { withProtocol } from "./protocol-lifecycle";
 
 type ModerationFixture = {
   admin: User;
@@ -104,7 +104,7 @@ export const test = adminTest.extend<{
             const checks = adminWriteChecks([
               ["POST", "/admin/moderation", 200],
             ]);
-            return withCalendarProtocol(
+            return withProtocol(
               {
                 page,
                 isolatedWorker,

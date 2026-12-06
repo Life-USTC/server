@@ -15,7 +15,6 @@ let {
   data,
   rows,
   title,
-  description,
   labels,
   emptyTitle,
   emptyDescription,
@@ -25,7 +24,6 @@ let {
   data: Data;
   rows: (value: Data) => Row[];
   title: string;
-  description: string;
   labels: EndlessScrollLabels;
   emptyTitle?: string;
   emptyDescription: string;
@@ -48,14 +46,13 @@ const href = (section: Row) => `/catalog/sections/${section.jwId}`;
 
 <section id="sections" data-detail-tab="sections" class="scroll-mt-4">
   <h2 class="mb-3 section-heading">{title}</h2>
-  <p class="mb-4 text-sm text-muted-foreground">{description}</p>
   <div class="grid gap-4" data-testid="section-history">
     {#if state.items.length}
       <ResponsiveCollection>
         {#snippet mobile()}
-          <Item.Group class="min-w-0">
+          <Item.Group rows>
             {#each state.items as section}
-              <MobileListCard variant="outline" href={href(section)}>{@render card(section)}</MobileListCard>
+              <MobileListCard class="rounded-none border-0 px-0 py-3" href={href(section)}>{@render card(section)}</MobileListCard>
             {/each}
           </Item.Group>
         {/snippet}

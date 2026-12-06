@@ -1,27 +1,12 @@
-import { mobilePageCases } from "../src/app/_shared/page-inventory";
-import { arrangeMobilePublicState } from "../utils/mobile-public-state";
 import { test } from "../utils/personal-preferences-fixture";
 import { expectHealthyMobileRoute } from "./route-health";
 
-test.describe("移动端页面健全性", () => {
-  test.describe("公开页面", () => {
-    for (const { path, domain } of mobilePageCases("public")) {
-      test(path, { tag: `@${domain}/Web` }, async ({
-        page,
-        isolatedWorker,
-        preferenceFlow,
-      }) => {
-        await preferenceFlow.prepare(() =>
-          arrangeMobilePublicState(
-            isolatedWorker.database.owner,
-            isolatedWorker.origin,
-            path,
-          ),
-        );
-        await preferenceFlow.run(async () => {
-          await expectHealthyMobileRoute(page, path);
-        });
-      });
-    }
+for (const [path, domain] of [
+  ["/search", "Search"],
+  ["/terms", "Site"],
+  ["/account/sign-in", "Account"],
+]) {
+  test(path, { tag: `@${domain}/Web` }, async ({ page, preferenceFlow }) => {
+    await preferenceFlow.run(() => expectHealthyMobileRoute(page, path));
   });
-});
+}

@@ -5,7 +5,8 @@ Start with the [README quick start](README.md#quick-start).
 role setup for integration, Worker HTTP, and browser tests;
 [test runtime and fixtures](docs/test-runtime.md) explains which layer to use.
 Commands are defined in [package.json](package.json); `bun run check` runs the
-static, type, specification, unit, and generated OpenAPI checks.
+static, type, unit, and browser component checks. Run `bunx vitest run --coverage`
+locally when reviewing coverage.
 
 ## Behavior and specifications
 
@@ -18,16 +19,8 @@ explains the YAML vocabulary and validation.
 
 ## API contracts
 
-REST route declarations generate [OpenAPI](public/openapi.generated.json):
-
-```bash
-bun run openapi:generate
-bun run openapi:check
-```
-
-Generation updates the tracked artifact; the check compares it with the generated
-document without changing files or depending on Git staging. The application
-build also regenerates OpenAPI.
+Edit the REST contract in [OpenAPI](public/openapi.generated.json) alongside API changes.
+The compatibility workflow checks it against the base branch with oasdiff.
 
 For GraphQL behavior changes, update affected requirements, including
 [graphql.yaml](docs/features/graphql.yaml) where applicable. When the executable
@@ -38,9 +31,9 @@ bunx vitest run --update tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
 bunx vitest run tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
 ```
 
-The [OpenAPI](.github/workflows/openapi-compatibility.yml) and
-[GraphQL](.github/workflows/graphql-compatibility.yml) PR jobs compare contracts
-with the base branch. Their intentional-breaking-change labels are
+The [API compatibility workflow](.github/workflows/api-compatibility.yml) compares both contracts with the base branch. GraphQL uses the breaking and dangerous change categories
+from GraphQL.js, allowing optional argument and input-field additions. Their
+intentional-breaking-change labels are
 `api-breaking-approved` and `graphql-breaking-approved`; these waive base
 compatibility, not validation of the current contract.
 
@@ -49,35 +42,11 @@ compatibility, not validation of the current contract.
 Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) to explain the behavior
 change, validation results, and applicable compatibility or migration concerns.
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests; its jobs and
-the compatibility workflows provide the review checks.
+the compatibility workflow provide the review checks.
 
-## Import school catalog data locally
+## Catalog database
 
-Run `uv run python main.py --course-catalog` in the sibling static checkout
-to add official profiles to a complete curriculum snapshot. Apply Prisma
-migrations, then run the loader with the local importer connection.
-
-```sh
-STATIC_SNAPSHOT_PATH=../static/build/life-ustc-static.sqlite \
-ALLOW_SKIPPING_POST_IMPORT_CACHE_PURGE=true scripts/load-static-sqlite.sh
-```
-
-The script accepts raw and gzip snapshots. The default download falls back to
-the old raw URL during rollout. If an enriched build's compatibility file was
-already imported, wait for the next build before switching to the full file.
-
-`OfficialCatalogRecord` indexes substitution and directory records by course
-code. Study documents use `plan/<id>` and `module/<id>` keys. Expanded study-plan
-memberships remain in SQLite.
-
-Static import reads `snapshot-manifest.json` before downloading. If the raw snapshot SHA and transform revision are already committed, it returns an unchanged report without downloading either artifact. Otherwise `static:load:manifest` verifies compressed and raw SHA-256/size values while streaming them into the snapshot cache, then uses the normal importer with a restricted database role. Apply schema migrations before importing. `STATIC_SNAPSHOT_PATH` and `STATIC_SNAPSHOT_URL` loading remains available for local and recovery use.
-
-The loader compares mapped content by semester before writing sections, schedules,
-exams and their relations. Official profiles have a separate content digest.
-Group digests use namespaced rows in `StaticImportState`, committed with the data
-under the existing import lock and transaction. Exam availability participates in
-the digest so a failed source cannot be confused with a confirmed empty result.
-The first run after a transform revision change processes every group; subsequent
-runs skip unchanged groups while still reconciling section presence. Complete
-SQLite snapshots remain the recovery input; no delta files or extra migration
-are required.
+Server owns the PostgreSQL schema, migrations, API and cache endpoint. Seed
+application tests with PostgreSQL rows. Snapshot generation and import testing
+belong to [Static](https://github.com/Life-USTC/static) and
+[Bridge](https://github.com/Life-USTC/static-import-bridge), respectively.

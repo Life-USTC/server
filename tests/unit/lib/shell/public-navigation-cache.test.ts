@@ -20,6 +20,26 @@ beforeEach(() => {
   clearPublicNavigationCache();
 });
 
+test("consuming and mutating response bytes cannot change later cache hits", async () => {
+  const fetcher = vi.fn(async () => jsonResponse({ page: "课程" }));
+  const url = "https://life.example/catalog/courses/__data.json";
+  for (let index = 0; index < 3; index++) {
+    const response = await cachedPublicNavigationFetch(
+      fetcher,
+      url,
+      undefined,
+      noon + index,
+      "zh-cn",
+    );
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    expect(
+      JSON.parse(new TextDecoder().decode(bytes)).nodes[1].data[0],
+    ).toEqual({ page: "课程" });
+    bytes.fill(0);
+  }
+  expect(fetcher).toHaveBeenCalledTimes(1);
+});
+
 test("clearPublicNavigationCache drops stored navigation entries", async () => {
   const fetcher = vi.fn(async () => jsonResponse({ page: "news" }));
   const url =

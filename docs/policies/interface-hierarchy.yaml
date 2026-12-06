@@ -7,96 +7,33 @@ requirements:
   topic: canonical-tree
   rule: Canonical product Web and business REST route segments, capability IDs, GraphQL business fields and MCP tools do not use me, viewer, my, own, or dashboard as hierarchy names. This rule does not rename
     third-party protocol fields, private internal hydration routes or internal helper variables. CLI command naming is verified in its own repository.
-  acceptance:
-    given: The complete product route tree, executable GraphQL business fields, MCP scope registry and persisted-operation registry.
-    when: Inspect published hierarchy segments and operation identifiers.
-    then:
-    - No published product hierarchy uses me, viewer, my, own or dashboard as a segment.
-    - Dynamic parameters and internal-only hydration paths remain implementation details.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.canonical-tree-2
 - id: interface-hierarchy.surface-mapping-1
   category: consistency
   topic: surface-mapping
   rule: GraphQL business queries are organized below Query.catalog, Query.workspace, Query.community, and Query.account
     rather than underscore-encoded RPC query fields.
-  acceptance:
-    given: The executable GraphQL schema and the canonical business scopes declared by this policy.
-    when: The test enumerates Query fields and the fields exposed by each scope object.
-    then:
-    - Query contains exactly account, catalog, community, and workspace objects.
-    - Each scope exposes business fields without underscore-encoded RPC names.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.surface-mapping-1
 - id: interface-hierarchy.surface-mapping-2
   category: consistency
   topic: surface-mapping
   rule: Business mutation fields are defined directly on GraphQL Mutation, not beneath nested query or mutation
     objects.
-  acceptance:
-    given: The executable GraphQL schema and every compiled registered mutation document.
-    when: The test compares every mutation document root with Mutation fields and traverses every Query-reachable object type.
-    then:
-    - Every business mutation is selected directly below Mutation and has a matching executable root field.
-    - No Query-reachable object exposes a Mutation root field or nests the Mutation object.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.surface-mapping-2
 - id: interface-hierarchy.surface-mapping-3
   category: consistency
   topic: surface-mapping
   rule: A mutation's capability ID still contains its full scope.
-  acceptance:
-    given: The mutation capability document, executable persisted operations and MCP scope registry.
-    when: Resolve every mutation binding to its compiled operation and native or registered MCP entry.
-    then:
-    - Each mutation capability and its registered operation retain the same canonical scope.
-    - A generic GraphQL runner points to a scoped registered operation rather than defining an unscoped business capability.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.surface-mapping-3
 - id: interface-hierarchy.canonical-actions-1
   category: consistency
   topic: canonical-actions
   rule: Published capability action names do not use view, query, or by_id. Internal implementation helper
     names are outside this naming rule.
-  acceptance:
-    given: The actual MCP tool scope and GraphQL operation registries.
-    when: Inspect the published action component of every identifier.
-    then:
-    - Published actions do not end in view, query or by_id.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.canonical-actions-1
 - id: interface-hierarchy.canonical-actions-3
   category: consistency
   topic: canonical-actions
   rule: 'Todo and comment record-deletion capabilities distinguish singular domains for single-item deletion from plural domains for batch deletion. Batch results and registered-runner support are explicit; collective state domains such as bus preferences do not imply batch semantics.'
-  acceptance:
-    given: Single and batch todo/comment deletion capabilities and compiled operation variable types.
-    when: Compare domain names, cardinality, result semantics and MCP transport mode.
-    then:
-    - Singular record deletion accepts a single identifier; plural deletion accepts a collection and per-item results.
-    - Native single-item calls and registered batch execution remain explicitly distinguished.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.canonical-actions-3
 - id: interface-hierarchy.canonical-actions-4
   category: consistency
   topic: canonical-actions
   rule: Each batch capability declares structured per-surface identifier types, raw input limits and duplicate handling, separately from result shape, transaction atomicity and safe retry behavior. The canonical mutation contract references the owning feature requirements.
-  acceptance:
-    given: The complete canonical mutation document, strict schema, executable operation registry and requirement IDs.
-    when: Validate each batch contract and try removing typed contract fields or substituting an undefined duplicate policy.
-    then:
-    - Every batch declares identifiers, limits and duplicate handling for its supported batch surfaces.
-    - Result shape, accepted-write atomicity and uncertain-result retry behavior are independent fields.
-    - References resolve to actual requirements; missing or free-form substitutes fail schema validation.
-    test:
-      file: tests/unit/policies/batch-specification-contract.test.ts
-      name: interface-hierarchy.canonical-actions-4
 - id: interface-hierarchy.representative-cross-surface-contract-4
   category: consistency
   topic: representative-cross-surface-contract
@@ -125,33 +62,17 @@ requirements:
     - Every page reports the full total and exact continuation state, while native MCP returns the complete range without sample truncation.
     - Out-of-range and undated tasks are excluded; a different owner sees only that owner's eligible events.
     test:
-      file: tests/e2e/src/app/workspace/calendar/transport-completeness.test.ts
+      file: tests/e2e/pages/workspace/calendar/transport-completeness.test.ts
       name: interface-hierarchy.representative-cross-surface-contract-6
 - id: interface-hierarchy.transport-specific-exceptions-3
   category: consistency
   topic: transport-specific-exceptions
-  rule: Public academic and campus resource pages use /catalog/*. Public landing, community, news, search, guides, usage, policy and API-documentation pages keep their explicit public routes; account sign-in, OAuth and error pages retain their protocol roles. The public page inventory records these exceptions.
-  acceptance:
-    given: The actual page route tree, public page inventory and academic/campus feature Web bindings.
-    when: Compare every catalog binding with a real route and check public exception and obsolete root inventories.
-    then:
-    - Academic and campus pages use /catalog; public utility and protocol pages retain their explicit roots, and obsolete unscoped catalog pages do not exist.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.transport-specific-exceptions-3
+  rule: Public academic and campus resource pages use /catalog/*. Public landing, community, news, search, guides, usage, policy and API-documentation pages keep their explicit public routes; account sign-in, OAuth and error pages retain their protocol roles.
 - id: interface-hierarchy.transport-specific-exceptions-4
   category: consistency
   topic: transport-specific-exceptions
   rule: Personal campus-work pages use /workspace/*; account settings use /account/settings/* and governance
     pages use /admin/*. A capability without a Web binding does not create a corresponding page route.
-  acceptance:
-    given: The real page routes, workspace and settings navigation constants, governance inventory and feature Web bindings.
-    when: Resolve every workspace/settings link and every declared protected Web binding against the actual route tree.
-    then:
-    - Workspace, account-settings and governance routes retain their correct namespaces; Web uploads exist while API-only schedules do not create a page.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.transport-specific-exceptions-4
 - id: interface-hierarchy.transport-specific-exceptions-11
   category: consistency
   topic: transport-specific-exceptions
@@ -436,7 +357,7 @@ requirements:
     - All transports return the same seven events and exact start/end instants with explicit timestamp offsets.
     - Both endpoints are inclusive and the two outside records are absent.
     test:
-      file: tests/e2e/src/app/workspace/calendar/time-boundaries.test.ts
+      file: tests/e2e/pages/workspace/calendar/time-boundaries.test.ts
       name: interface-hierarchy.semantic-parity-4
 - id: interface-hierarchy.public-detail-not-found-parity
   category: consistency
@@ -504,15 +425,6 @@ requirements:
   topic: semantic-parity
   rule: OAuth feature scopes use the complete canonical feature name, for example `community.comment:write`,
     `workspace.subscription:write`, and `workspace.upload:write`.
-  acceptance:
-    given: The canonical OAuth feature registry, compiled operations and complete MCP scope bindings.
-    when: Inspect every declared business scope.
-    then:
-    - Business scopes use the complete catalog, workspace, community or account feature name and a read/write action.
-    - GraphQL and MCP bindings reference registered scopes and never expose reserved admin scopes.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.semantic-parity-9
 - id: interface-hierarchy.semantic-parity-12
   category: consistency
   topic: semantic-parity
@@ -531,15 +443,6 @@ requirements:
   topic: semantic-parity
   rule: Subscription bindings declare every numeric identifier input in identifier_inputs using its exact
     model field, including section row IDs, section JW IDs and semester row IDs. Nested GraphQL inputs use dotted paths.
-  acceptance:
-    given: The subscription specification, generated REST schemas, executable GraphQL schema and real MCP tool registry.
-    when: Inspect the numeric identifier inputs of every supported subscription operation.
-    then:
-    - Every input has one unambiguous structured model-field declaration matching its actual wire name.
-    - REST row-ID collection operations remain distinct from JW-ID single-section operations; semester selectors use Semester.id.
-    test:
-      file: tests/unit/contracts/subscription-identifier-bindings.test.ts
-      name: interface-hierarchy.semantic-parity-13
 - id: interface-hierarchy.semantic-parity-15
   category: consistency
   topic: semantic-parity
@@ -557,14 +460,6 @@ requirements:
   category: consistency
   topic: locale-caching-and-seo
   rule: Canonical product Web URLs have no locale prefix or locale query segment. Explicit REST locale parameters are request inputs, not separate Web document identities.
-  acceptance:
-    given: The actual Web page route tree, complete concrete page inventory and production social metadata builder.
-    when: Inspect locale route segments and generate canonical metadata for each page in every supported locale with locale and tracking queries.
-    then:
-    - All locales retain the same path identity and canonical metadata strips locale, tracking and fragment state.
-    test:
-      file: tests/unit/policies/interface-hierarchy.test.ts
-      name: interface-hierarchy.locale-caching-and-seo-1
 - id: interface-hierarchy.locale-caching-and-seo-3
   category: consistency
   topic: locale-caching-and-seo
@@ -576,7 +471,7 @@ requirements:
     then:
     - Default HTML is Chinese and indexable; translated presentation retains the identical canonical URL without locale-prefixed alternatives.
     test:
-      file: tests/e2e/src/app/courses/social-metadata.test.ts
+      file: tests/e2e/pages/courses/social-metadata.test.ts
       name: interface-hierarchy.locale-caching-and-seo-3 Course
 - id: interface-hierarchy.locale-caching-and-seo-5
   category: consistency
@@ -1188,7 +1083,7 @@ rationale:
   describe the committed write, while a subsequent read still follows its own cache contract; identity-only
   or success-only response shapes do not promise a complete entity snapshot.
 - The former semantic-parity-8 is indexed by destructive-effects-and-intent and the finite effects/retry
-  contracts in mutation-capabilities. Permanent todo deletion, comment tombstones, replayable homework
+  contracts in the owning feature requirements. Permanent todo deletion, comment tombstones, replayable homework
   tombstones and storage-first upload deletion retain distinct results. Replacing subscription, follow,
   completion or pin state uses its existing set/batch owner. Uncertain timed-out mutations may still commit;
   clients inspect current state before retrying. Web account/comment/upload dialogs and MCP GraphQL intent
@@ -1233,8 +1128,7 @@ rationale:
 - Code-based subscription matching is canonically owned by cases.mcp-assistant-workflows.preview-before-write-1; preview and import resolve within the selected semester, with the current semester as the documented omitted-input default.
 
 - The former semantic-parity-5 combined independent batch transaction, result ordering and retry obligations.
-  Their canonical owners are the structured mutation-result-contracts topic and the per-capability batch_contract
-  entries in mutation-capabilities. Native single-item calls retain single-item effects; registered GraphQL batch
+  Their canonical owners are the mutation-result-contracts topic and the owning feature requirements. Native single-item calls retain single-item effects; registered GraphQL batch
   calls retain the selected batch contract. A successful prefix and a lost response never imply whole-batch rollback.
 - The former semantic-parity-2 and semantic-parity-3 duplicate the indexed domain read contracts.
   Common-filter, target-identifier, stable-order and explicit-page equivalence is verified separately for

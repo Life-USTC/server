@@ -1,5 +1,8 @@
 import { servePrometheusMetrics } from "@/features/admin/server/prometheus-metrics";
-import { readPrometheusMetrics } from "@/features/admin/server/prometheus-metrics-data";
+import {
+  readPrometheusMetrics,
+  refreshPrometheusActivity,
+} from "@/features/admin/server/prometheus-metrics-data";
 import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
 import { writeObservabilityBatch } from "@/lib/db/feature-event-store";
 import { GET } from "@/routes/metrics/+server";
@@ -12,6 +15,7 @@ type MetricsFixture = {
   app: TestPrismaClient;
   run: NodeProtocolRuntime["run"];
   read: typeof readPrometheusMetrics;
+  refresh: typeof refreshPrometheusActivity;
   write: typeof writeObservabilityBatch;
   serve: typeof servePrometheusMetrics;
   scrape: (request: Request, secret?: string) => Promise<Response>;
@@ -34,6 +38,7 @@ export const metricsTest = nodeProtocolTest
         app,
         run: protocolRuntime.run,
         read: () => protocolRuntime.request(readPrometheusMetrics),
+        refresh: () => protocolRuntime.request(refreshPrometheusActivity),
         write: (batch) =>
           protocolRuntime.request(() => writeObservabilityBatch(batch)),
         serve: (request) =>

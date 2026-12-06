@@ -450,6 +450,7 @@ type NamedCatalogValue {
 }
 
 type PageInfo {
+  hasNextPage: Boolean!
   page: Int!
   pageSize: Int!
   total: Int!

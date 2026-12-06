@@ -79,6 +79,7 @@ describe("Young fixed calendar queries", () => {
           "2035-09-14T03:00:00+00:00",
           null,
           true,
+          "智",
           "0",
           "0",
           null,
@@ -101,6 +102,7 @@ describe("Young fixed calendar queries", () => {
         applyEndAt: "2035-09-14T11:00:00+08:00",
         location: null,
         sourceMissing: true,
+        module: "智",
         conflictIntervals: [],
       },
     ]);

@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { annotatePublicationImages } from "@/features/publications/lib/publication-image-metadata";
+import {
+  annotatePublicationImages,
+  publicationPoster,
+} from "@/features/publications/lib/publication-image-metadata";
 
 const image = {
   id: "hash",
@@ -47,4 +50,21 @@ it("does not duplicate a caption already preserved in the article Markdown", () 
   );
   expect(html).not.toContain("<figcaption>");
   expect(html).toContain("Existing <em>caption</em>");
+});
+
+it("promotes only a standalone opening image and preserves later illustrations", () => {
+  const photo = '<p><img src="/api/publications/images/hash"></p>';
+  const article = "<p>Body</p>";
+  expect(publicationPoster(photo + article)).toEqual({
+    cover: image.url,
+    renderedBodyHtml: article,
+  });
+  expect(publicationPoster(article + photo)).toEqual({
+    cover: null,
+    renderedBodyHtml: article + photo,
+  });
+  expect(publicationPoster(article)).toEqual({
+    cover: null,
+    renderedBodyHtml: article,
+  });
 });

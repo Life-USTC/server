@@ -169,9 +169,9 @@ async function revoke(action: RevokeAction) {
   {#if loaded && sessions.length === 0}
     <EmptyState icon={LaptopIcon} title={labels.empty} />
   {:else if loaded && sessions.length > 0}
-    <Item.Group role="list">
+    <Item.Group rows role="list">
       {#each sessions as session (session.id)}
-        <Item.Root role="listitem" variant="outline" class="flex-col items-stretch sm:flex-row sm:items-center" data-session-id={session.id}>
+        <Item.Root role="listitem" class="flex-col items-stretch sm:flex-row sm:items-center" data-session-id={session.id}>
           <Item.Content>
             <Item.Title class="flex-wrap line-clamp-none">
               {summarizeAuditUserAgent(session.userAgent ?? null) ?? labels.unknownDevice}

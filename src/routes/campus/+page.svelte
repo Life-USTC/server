@@ -1,5 +1,6 @@
 <script lang="ts">
 import { get } from "svelte/store";
+import CollectionPage from "#lib/components/CollectionPage.svelte";
 import FeatureDirectory from "#lib/components/shell/FeatureDirectory.svelte";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
@@ -53,34 +54,30 @@ function directoryLinks(root: HTMLElement) {
 </script>
 
 <svelte:head
-  ><title>{data.campusCopy.shell.primaryDestinations.campus} · Life@USTC</title
+  ><title>{data.copy.shell.primaryDestinations.campus} · Life@USTC</title
   ></svelte:head
 >
 {#if readable}
   {#key `${epoch}:${data.pageLocale}`}
     <div
       use:directoryLinks
-      class="page-frame flex flex-col gap-6"
+      class="min-w-0"
     >
+      <CollectionPage title={data.copy.shell.primaryDestinations.campus} panel={false}>
+        {#snippet before()}
       {#if data.campusDemo}<DemoNotice
           demo={data.campusDemo}
           locale={data.pageLocale}
         />{/if}
-      <header class="flex flex-col gap-2">
-        <h1 class="text-2xl font-semibold tracking-tight">
-          {data.campusCopy.shell.primaryDestinations.campus}
-        </h1>
-        <p class="text-muted-foreground">
-          {data.campusCopy.shell.primaryDestinations.campusDescription}
-        </p>
-      </header>
+        {/snippet}
       <FeatureDirectory
-        copy={data.campusCopy}
+        copy={data.copy}
         publicOnly
         groupFilter={["courses", "campus"]}
         searchId="campus-feature-search"
         signInCallbackUrl="/campus"
       />
+      </CollectionPage>
     </div>
   {/key}
 {/if}

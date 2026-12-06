@@ -6,11 +6,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * List subscribed homeworks.
- * @params subscribedHomeworksQuerySchema
- * @response subscribedHomeworksResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @oauthScope workspace.homework:read
  */
 export const GET: RequestHandler = (event) =>
   event.locals.demo

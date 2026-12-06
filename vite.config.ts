@@ -1,13 +1,12 @@
 import adapterCloudflare from "@sveltejs/adapter-cloudflare";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import "dotenv/config";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync } from "node:fs";
 import { basename, dirname } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig, type Plugin } from "vite";
-import { scalarEmbeddedReferencePlugin } from "./src/features/api-docs/lib/scalar-embedded-reference.ts";
+import { defineConfig } from "vite";
 
 const PRISMA_WASM_VIRTUAL_ID = "\0life-ustc:prisma-wasm-module";
 
@@ -24,7 +23,7 @@ function resolvePrismaWasmPath(source: string, importer?: string) {
   return fileURLToPath(new URL(withoutQuery, pathToFileURL(importer)));
 }
 
-export function prismaWasmModulePlugin(command: "build" | "serve") {
+function prismaWasmModulePlugin(command: "build" | "serve") {
   const wasmFile = "query_compiler_fast_bg.wasm";
   const wasmModuleSuffix = `${wasmFile}?module`;
   let resolvedWasmPath: string | null = null;
@@ -57,63 +56,9 @@ export function prismaWasmModulePlugin(command: "build" | "serve") {
   };
 }
 
-// Isolate the section UI's named JSON imports from routes that use entire dictionaries.
-function sectionMessageSubsets(): Plugin {
-  const suffix = "?section-copy";
-  return {
-    name: "section-message-subsets",
-    enforce: "pre",
-    resolveId(source, importer) {
-      if (
-        !importer?.endsWith("/src/i18n/section-copy.ts") ||
-        !source.endsWith(".json")
-      )
-        return;
-      return fileURLToPath(new URL(source, pathToFileURL(importer))) + suffix;
-    },
-    load(id) {
-      if (!id.endsWith(suffix)) return;
-      const path = id.slice(0, -suffix.length);
-      this.addWatchFile(path);
-      const messages = JSON.parse(readFileSync(path, "utf8"));
-      return ["comments", "uploads"]
-        .map((key) => `export const ${key} = ${JSON.stringify(messages[key])};`)
-        .join("\n");
-    },
-  };
-}
-
-const KATEX_LEGACY_FONT_SOURCES =
-  /,url\(([^)]*\.woff)\) format\("woff"\),url\(([^)]*\.ttf)\) format\("truetype"\)/g;
-
-export function keepModernKatexFontSources(css: string) {
-  return css.replace(KATEX_LEGACY_FONT_SOURCES, "");
-}
-
-function katexModernFontsPlugin() {
-  return {
-    name: "katex-modern-fonts",
-    enforce: "pre" as const,
-    transform(code: string, id: string) {
-      if (!id.includes("/katex/dist/katex.min.css")) return null;
-      const transformed = keepModernKatexFontSources(code);
-      return transformed === code ? null : { code: transformed, map: null };
-    },
-  };
-}
-
 const FONT_ASSET_PATTERN = /\.(?:eot|otf|ttf|woff2?)(?:\?.*)?$/i;
 
-export function assetInlineDecision(filePath: string) {
-  return FONT_ASSET_PATTERN.test(filePath) ? false : undefined;
-}
-
-// Cloudflare Workers Builds exposes the commit it is building. Naming the app
-// version after that commit makes the version SvelteKit already publishes at
-// `/_app/version.json` state which main commit the live deployment was built
-// from, which is what deployment-ordering verification compares against the
-// newest successfully built main commit. Builds without the variable keep
-// SvelteKit's build-time default.
+// Expose the deployed commit through SvelteKit’s /_app/version.json.
 const BUILD_COMMIT_ENV = "WORKERS_CI_COMMIT_SHA";
 
 export function resolveAppVersionName(
@@ -125,6 +70,7 @@ export function resolveAppVersionName(
 }
 
 export default defineConfig(({ command }) => ({
+  json: { stringify: false },
   resolve: {
     alias: {
       // Always the Cloudflare/wasm client. Vitest aliases to prisma-node in
@@ -138,7 +84,8 @@ export default defineConfig(({ command }) => ({
     },
   },
   build: {
-    assetsInlineLimit: assetInlineDecision,
+    assetsInlineLimit: (path) =>
+      FONT_ASSET_PATTERN.test(path) ? false : undefined,
   },
   environments: {
     client: {
@@ -167,10 +114,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
-    sectionMessageSubsets(),
     prismaWasmModulePlugin(command),
-    katexModernFontsPlugin(),
-    scalarEmbeddedReferencePlugin(),
     tailwindcss(),
     sveltekit({
       inlineStyleThreshold: 1024,

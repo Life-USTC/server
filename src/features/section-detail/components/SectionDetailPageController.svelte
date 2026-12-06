@@ -28,7 +28,6 @@ import {
   buildSectionPeriodDetailRows,
   canManageSectionHomework,
   canWriteSectionHomework,
-  sectionHomeworkAuditLogs,
 } from "@/features/section-detail/lib/section-detail-derived-state";
 import { createSectionDetailDisplayActions } from "@/features/section-detail/lib/section-detail-display-actions";
 import { createSectionDetailHomeworkActions } from "@/features/section-detail/lib/section-detail-homework-actions";
@@ -77,6 +76,17 @@ async function loadPersonalData() {
     personalFailed = $shellViewer.status === "error";
     personalLoading = !personalFailed;
     if (personalFailed) await shellViewer.retry();
+    return;
+  }
+  if (
+    !$shellViewer.viewer &&
+    !data.demo &&
+    (data.detailSection === "introduction" ||
+      data.detailSection === "schedule") &&
+    !data.focusedHomeworkId
+  ) {
+    personalLoading = false;
+    personalFailed = false;
     return;
   }
   personalAbortController?.abort();
@@ -303,6 +313,7 @@ const {
   setShowSubscribeDialog: set("showSubscribeDialog"),
   onSuccess: (action) => {
     void loadPersonalData();
+    void shellViewer.retry();
     state.showSubscribeDialog = false;
     toast.success(
       action === "subscribe"
@@ -377,10 +388,6 @@ const {
 function setAuditOpen(open: boolean) {
   state.isHomeworkAuditDialogOpen = open;
   if (open) void loadHomeworkAuditLogs();
-}
-
-function _auditLogsForHomework(homeworkId: string) {
-  return sectionHomeworkAuditLogs(state.homeworkAuditLogs, homeworkId);
 }
 
 onMount(() => {
@@ -504,21 +511,16 @@ $: if (state.isCalendarDialogOpen) {
     readOnlyReason={data.demo?.readOnlyReason}
     referenceDate={data.demo?.referenceNow}
     CommentsPanel={homeworkDialogs.CommentsPanel}
-    {_auditLogsForHomework}
     {_canManageSelectedHomework}
     _canWriteHomework={!personalLoading && !personalFailed && _canWriteHomework}
     _completionSaving={state.completionSaving}
     {_cancelEditHomework}
     {_commentsCopy}
-    {_commonCopy}
     _editHomeworkMessage={state.editHomeworkMessage}
     bind:_editHomeworkPublishedAt={state.editHomeworkPublishedAt}
     bind:_editHomeworkSubmissionDueAt={state.editHomeworkSubmissionDueAt}
     bind:_editHomeworkSubmissionStartAt={state.editHomeworkSubmissionStartAt}
     _editingHomework={state.editingHomework}
-    {_fmtDateTime}
-    {_formatMessage}
-    {_homeworkAuditActionLabel}
     {_homeworkCopy}
     {_sectionCopy}
     _selectedHomework={state.selectedHomework}

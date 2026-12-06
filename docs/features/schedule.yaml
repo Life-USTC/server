@@ -43,7 +43,7 @@ requirements:
     - Each teacher from the actual meeting appears with a working public identity link.
     - Desktop and mobile timetable screenshots preserve readable meeting context.
     test:
-      file: tests/e2e/src/app/sections/[jwId]/calendar.test.ts
+      file: tests/e2e/pages/sections/[jwId]/calendar.test.ts
       name: schedule.schedule-as-context
 - id: schedule.public-rest-locale-cache
   category: consistency

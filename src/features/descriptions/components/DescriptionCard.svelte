@@ -10,7 +10,6 @@ import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import {
   createDescriptionCardActions,
   type DescriptionData,
-  type DescriptionHistoryItem,
   type DescriptionPayload,
   type DescriptionTargetType,
   type DescriptionViewer,
@@ -24,8 +23,6 @@ import DescriptionEditPanel from "./DescriptionEditPanel.svelte";
 import DescriptionReadPanel from "./DescriptionReadPanel.svelte";
 import type { DescriptionCopy } from "./description-component-types";
 
-type PanelTab = "description" | "history";
-
 export let targetType: DescriptionTargetType;
 export let targetId: number | string;
 export let initialData: DescriptionPayload;
@@ -38,7 +35,6 @@ export let locale: AppLocale = "zh-cn";
 export let copy: DescriptionCopy;
 
 let description = initialData.description;
-let history = initialData.history;
 let viewer = initialData.viewer;
 let viewerLoading = resolveViewer;
 let viewerFailed = false;
@@ -70,7 +66,6 @@ async function loadViewer() {
     if (!result.ok || !result.payload) throw new Error(copy.loadFailed);
     if (destroyed || generation !== viewerGeneration) return;
     viewer = result.payload.viewer;
-    history = result.payload.history;
     description = result.payload.description;
   } catch {
     if (!destroyed && generation === viewerGeneration) viewerFailed = true;
@@ -96,11 +91,10 @@ let isEditing = false;
 let draft = "";
 let isSaving = false;
 let message = "";
-let activePanelTab: PanelTab = "description";
 
 $: formatDate = createCampusTimestampFormatter(locale);
 
-$: softEmpty = !description.content && history.length === 0 && !message;
+$: softEmpty = !description.content && !message;
 
 $: usePageHeading = Boolean(heading);
 $: showInlineTitle = showTitle && !usePageHeading;
@@ -130,9 +124,6 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
     },
     setEditing: (value: boolean) => {
       isEditing = value;
-    },
-    setHistory: (value: DescriptionHistoryItem[]) => {
-      history = value;
     },
     setMessage: (value: string) => {
       message = value;
@@ -182,12 +173,9 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
   {/if}
   <DescriptionCardHeader
     {copy}
-    {description}
     showTitle={showInlineTitle}
     showAction={showInlineAction && !readOnlyReason && !viewerLoading && !viewerFailed}
     editing={isEditing}
-    editorName={editorName}
-    formatDate={formatDate}
     onStartEdit={startEdit}
     viewer={viewer}
   />
@@ -214,11 +202,10 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
       <CollectionEmpty variant="quiet" description={`${copy.emptyTitle} · ${copy.empty}`} />
     {:else}
       <DescriptionReadPanel
-        bind:activePanelTab
+        {editorName}
         {copy}
         {description}
         formatDate={formatDate}
-        {history}
       />
     {/if}
   </div>

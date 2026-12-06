@@ -30,14 +30,14 @@ const source = (): YoungSourceFreshness => ({
 });
 const titles = {
   "en-us": [
-    "Fictional algebra discussion",
+    "Linear algebra study group",
     "Fictional physics reading",
     "Fictional programming workshop",
     "Fictional study exchange",
     "Fictional science sketching",
   ],
   "zh-cn": [
-    "虚构代数讨论",
+    "线性代数习题讨论",
     "虚构物理共读",
     "虚构编程工作坊",
     "虚构学习交流",
@@ -79,7 +79,15 @@ export function getDemoYoungRecords(locale: AppLocale): YoungEventDetail[] {
     const record: YoungEventDetail = {
       youngId,
       name:
-        titles[locale][index] ??
+        (number === 28
+          ? english
+            ? "Physics problem session"
+            : "大学物理习题交流"
+          : number === 29
+            ? english
+              ? "Reading group"
+              : "读书小组交流"
+            : titles[locale][index]) ??
         (english
           ? `Fictional activity ${String(number).padStart(2, "0")}`
           : `虚构活动 ${String(number).padStart(2, "0")}`),
@@ -330,6 +338,7 @@ export function getDemoYoungCalendar(
       applyEndAt,
       location,
       sourceMissing,
+      module,
       conflictIntervals,
     }) => ({
       youngId,
@@ -340,6 +349,7 @@ export function getDemoYoungCalendar(
       applyEndAt,
       location,
       sourceMissing,
+      module,
       conflictIntervals,
     }),
   );
@@ -419,10 +429,7 @@ export function getDemoYoungHomeActivities(locale: AppLocale) {
       key: `demo-home-activity-${index + 1}`,
       href: `/catalog/young-events/${event.youngId}`,
       title: event.name,
-      meta:
-        locale === "en-us"
-          ? "Fictional demo sample · Not a public event"
-          : "虚构演示样例 · 非真实公开活动",
+      meta: event.location,
       dateLabel: event.startAt?.slice(0, 10) ?? "",
       crossDay: false,
     }));

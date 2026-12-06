@@ -15,6 +15,10 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import {
+  youngOrganizationEventsHref,
+  youngOrganizationSourceId,
+} from "../lib/young-organization-filter";
 import { youngOrganizerTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
 import YoungSourceNote from "./YoungSourceNote.svelte";
@@ -38,7 +42,10 @@ const youngCopy = $derived(copy.youngEvents);
 const commonLabels = $derived(copy.common);
 
 function organizerHref(id: string) {
-  return `/catalog/young-events/organizers/${id}`;
+  const sourceId = youngOrganizationSourceId(id);
+  return sourceId
+    ? youngOrganizationEventsHref(sourceId)
+    : `/catalog/young-events/organizers/${encodeURIComponent(id)}`;
 }
 
 function eventsHref(id: string) {
@@ -64,7 +71,6 @@ function eventsHref(id: string) {
 {/snippet}
 
 <CollectionPage
-  description={youngCopy.organizersDescription}
   footer={endless.hasMore ? paginationFooter : undefined}
   title={youngCopy.organizersTitle}
 >
@@ -80,7 +86,7 @@ function eventsHref(id: string) {
           <SearchField id="young-organizer-search" label={copy.common.search} placeholder={youngCopy.organizerSearchPlaceholder} bind:value={() => draft.search ?? "", (value) => patchDraft({ search: value })} />
         </div>
         <Button type="submit">{copy.common.applyFilters}</Button>
-        <Button variant="ghost" onclick={() => { draft = {}; }}>{copy.common.clear}</Button>
+        <Button variant="outline" href="/catalog/young-events/organizers">{copy.common.clear}</Button>
       </form>
       </div>
       {#if fields.some((field) => tableFilters[field.name])}
@@ -94,8 +100,8 @@ function eventsHref(id: string) {
         {#snippet mobile()}
           <div class="mb-3 flex flex-wrap gap-3" data-slot="collection-header">{#each fields as field}{@render columnFilter(field, "mobile")}{/each}</div>
           {#if data.length > 0}
-          <Item.Group class="gap-0" role="list">
-            {#each data as organizer, index (organizer.id)}
+          <Item.Group rows role="list">
+            {#each data as organizer (organizer.id)}
               <div role="listitem">
                 <MobileListCard href={organizerHref(organizer.id)}>
                   <Item.Content>
@@ -110,9 +116,6 @@ function eventsHref(id: string) {
                       <span class="text-xs underline underline-offset-4">{youngCopy.organizerEvents}</span>
                     </Item.Actions>
                 </MobileListCard>
-                {#if index < data.length - 1}
-                  <Item.Separator />
-                {/if}
               </div>
             {/each}
           </Item.Group>

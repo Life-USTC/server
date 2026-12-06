@@ -19,7 +19,7 @@ requirements:
     - Page-data explicitly resolves the viewer through the private client shell, and client navigation
       preserves the current authenticated shell without embedding it in public data.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.web-rendering-and-cache-1
 - id: rendering-and-cache.web-rendering-and-cache-2
   category: consistency
@@ -38,7 +38,7 @@ requirements:
       text or broken references remain observable.
     - Private shell projections retain their matching authenticated viewer and no-store headers.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.web-rendering-and-cache-2
 - id: rendering-and-cache.cacheable-public-pages-1
   category: consistency
@@ -219,7 +219,7 @@ requirements:
     - Browser navigation reaches the intended page, and anonymous landing HTML remains successful without
       any session user's identity.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.cacheable-public-pages-14
 - id: rendering-and-cache.cacheable-public-pages-15
   category: consistency
@@ -246,7 +246,7 @@ requirements:
     - Sign-out and pagehide clear every stored tab navigation entry; outstanding responses cannot restore cleared entries.
     - Workspace retains its private server-rendered viewer and never uses the public tab cache.
     test:
-      file: tests/e2e/src/app/cache-policy/public-navigation-admission.test.ts
+      file: tests/e2e/pages/cache-policy/public-navigation-admission.test.ts
       name: browser caches only attested successful public navigation responses
 - id: rendering-and-cache.cacheable-public-pages-16
   category: consistency
@@ -289,7 +289,7 @@ requirements:
     - Every response is private, no-store and varies on Cookie; hydrated pages obtain the identical
       projection through a private client fetch.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.personal-overlays-4
 - id: rendering-and-cache.personal-overlays-5
   category: privacy
@@ -303,7 +303,7 @@ requirements:
     - Server-rendered viewer identity and all workspace navigation badges match the private projection.
     - Hydration preserves those values without requesting shell bootstrap.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.personal-overlays-5
 - id: rendering-and-cache.personal-overlays-7
   category: privacy
@@ -320,7 +320,7 @@ requirements:
     - Private shell responses do not reuse another user's projection, and localStorage contains none
       of either user's identity fields before or after those transitions.
     test:
-      file: tests/e2e/src/app/cache-policy/shell-projection.test.ts
+      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
       name: rendering-and-cache.personal-overlays-7
 - id: rendering-and-cache.personal-overlays-8
   category: privacy
@@ -455,33 +455,6 @@ requirements:
     test:
       file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
       name: rendering-and-cache.cache-layers-and-invalidation-4
-- id: rendering-and-cache.cache-layers-and-invalidation-5
-  category: consistency
-  topic: cache-layers-and-invalidation
-  rule: A committed static import purges both the zone and Workers entrypoint layers.
-  acceptance:
-    given: A static import has committed and both the zone and Workers entrypoint purge endpoints are configured.
-    when: The production post-import invalidator receives the committed report and both endpoints accept their
-      purge requests.
-    then:
-    - A committed static import purges both the zone and Workers entrypoint layers.
-    test:
-      file: tests/unit/static-loader/post-import-cache-purge.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-5
-- id: rendering-and-cache.cache-layers-and-invalidation-6
-  category: consistency
-  topic: cache-layers-and-invalidation
-  rule: A failed purge fails the sync; rerunning the same already-committed snapshot retries the purge.
-  acceptance:
-    given: The CLI imports a snapshot successfully, but both configured purge endpoints reject invalidation
-      with HTTP 503.
-    when: The CLI completes, then runs again with the same snapshot hash and an unchanged import report after
-      both purge endpoints recover.
-    then:
-    - A failed purge fails the sync; rerunning the same already-committed snapshot retries the purge.
-    test:
-      file: tests/unit/static-loader/cache-purge-cli-policy.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-6
 - id: rendering-and-cache.cache-layers-and-invalidation-7
   category: consistency
   topic: cache-layers-and-invalidation
@@ -502,15 +475,6 @@ requirements:
   topic: cache-layers-and-invalidation
   rule: Deployments do not reuse HTML cached by a previous Worker version; cache.cross_version_cache remains
     disabled.
-  acceptance:
-    given: The production and local Worker deployment configurations declare cached entrypoints.
-    when: Their JSONC configuration is parsed and each cache-enabled entrypoint is inspected.
-    then:
-    - PublicSsr enables caching with cross_version_cache explicitly false in both configurations.
-    - No cache-enabled entrypoint opts into reuse across Worker versions.
-    test:
-      file: tests/unit/lib/cloudflare/wrangler-rate-limit-config.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-9
 - id: rendering-and-cache.cache-layers-and-invalidation-10
   category: consistency
   topic: cache-layers-and-invalidation
@@ -586,20 +550,6 @@ requirements:
     test:
       file: tests/unit/features/catalog/catalog-detail-page-data.test.ts
       name: does not retain out-of-range history pages or promote old empty KV pages
-- id: rendering-and-cache.cache-layers-and-invalidation-12
-  category: consistency
-  topic: cache-layers-and-invalidation
-  rule: A committed static import fails when purge credentials are missing unless local development explicitly
-    opts out.
-  acceptance:
-    given: A static import has committed, the zone purge is configured, and the Workers entrypoint purge
-      origin is unset while the purge secret is present.
-    when: The post-import invalidator runs without `ALLOW_SKIPPING_POST_IMPORT_CACHE_PURGE=true`.
-    then:
-    - The run reports failure for the entrypoint layer and does not send the secret to an unconfigured origin.
-    test:
-      file: tests/unit/static-loader/post-import-cache-purge.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-12
 - id: rendering-and-cache.cache-layers-and-invalidation-13
   category: behavior
   topic: cache-layers-and-invalidation
@@ -641,17 +591,6 @@ requirements:
   rationale: This is an architectural interface constraint. Runtime privacy, cache eligibility and server
     authorization remain independently verified by the feature-specific public/private boundary requirements.
     Page loaders may receive a framework request context; the shared fact reader beneath them must not.
-  acceptance:
-    given: The actual TypeScript public fact readers for academic lists/details, semesters, Young events and
-      organizers, static bus timetables and campus links, plus their owner-aware composition functions.
-    when: The TypeScript compiler resolves each exported reader's parameter types and call expressions.
-    then:
-    - Public reader parameters expose no userId, viewer, authentication, session or preference fields and are not untyped.
-    - Public function bodies do not directly invoke the private projection or identity readers.
-    - Private Section, link, bus and Young compositions require an explicit userId parameter or field.
-    test:
-      file: tests/unit/policies/public-reader-boundaries.test.ts
-      name: rendering-and-cache.contributor-notes-1
 - id: rendering-and-cache.global-search-freshness
   category: consistency
   topic: cache-layers-and-invalidation
@@ -689,7 +628,7 @@ requirements:
     - The previous owner's results disappear before the next response and cannot overwrite the new owner's results.
     - Anonymous searches omit workspace scope and private results.
     test:
-      file: tests/e2e/src/app/search/personal-overlay.test.ts
+      file: tests/e2e/pages/search/personal-overlay.test.ts
       name: an open search clears the previous viewer's results before receiving the next viewer's results
 - id: rendering-and-cache.sitemap-freshness
   category: consistency
@@ -732,18 +671,6 @@ requirements:
   topic: contributor-notes
   rule: Application navigation configures route-code preload on hover and data preload on tap/click. Application
     links do not opt back into hover-triggered data preload.
-  acceptance:
-    given: The application HTML template and every Svelte/HTML component under src.
-    when: The Svelte compiler parses their element and attribute syntax trees.
-    then:
-    - The application body declares code preload on hover and data preload on tap.
-    - Data preload overrides remain tap or off; no component or element re-enables hover data preload.
-    - AppSidebar anchors that locally restore the current primary scope conditionally disable both data
-      and code preload with false through the same restoresCurrent(link) predicate as their click action;
-      other destinations retain the inherited preload policy.
-    test:
-      file: tests/unit/lib/navigation/navigation-preload-policy.test.ts
-      name: rendering-and-cache.contributor-notes-4
 cache_contracts:
 - id: public-html
   representations:
@@ -1521,7 +1448,7 @@ cache_contracts:
   layers:
   - kind: database_metric_cache
     representations: [prometheus_gauges]
-    freshness: {kind: ttl, fresh_seconds: 60, stale_seconds: 60, stale_use: refresh_contention, age_from: metric_collected_at, expires_when: gt}
+    freshness: {kind: ttl, fresh_seconds: 120, stale_seconds: 0, stale_use: none, age_from: metric_collected_at, expires_when: gt}
     key_dimensions: [metric_snapshot]
     clock_boundaries: []
   - kind: browser

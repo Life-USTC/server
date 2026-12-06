@@ -167,7 +167,7 @@ function removeFilter(event: MouseEvent, href: string) {
   <EndlessScroll state={endless} labels={copy.endlessScroll} />
 {/snippet}
 
-<CollectionPage description={copy.pageDescription} footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
+<CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
   {#snippet toolbar()}
     <div class="grid min-w-0 gap-3">
       <form id="publication-filters" method="get" action="/news" onsubmit={apply}>
@@ -209,21 +209,20 @@ function removeFilter(event: MouseEvent, href: string) {
           <ActiveFilters items={activeFilters.map(filter=>({...filter,removeLabel:copy.removeFilter.replace("{filter}",()=>filter.label)}))} ariaLabel={copy.activeFilters} clearLabel={copy.clearFilters} disabled={!ready} onremove={removeFilter} />
         </div>
       {/if}
-      <p class="text-sm text-muted-foreground">{data.filters.fold ? copy.foldedNewestFirst : copy.newestFirst}</p>
     </div>
   {/snippet}
 
     {#if data.publications.data.length === 0}
       <EmptyState variant="results" title={data.hasPublications ? copy.noMatchTitle : copy.emptyTitle} description={data.hasPublications ? copy.noMatchDescription : copy.emptyDescription} />
     {:else}
-      <ul class="grid min-w-0 divide-y" aria-label={copy.pageTitle}>
+      <ul class="record-list" aria-label={copy.pageTitle}>
         {#each data.publications.data as item (item.id)}
           {@const summary = publicationListSummary(item.revision.title, item.revision.summary)}
-          <li class="grid min-w-0 gap-1.5 py-3">
-            <h2 class="min-w-0 text-base font-semibold leading-snug [overflow-wrap:anywhere]">
+          <li class="record-row">
+            <h2 class="record-title min-w-0">
               <a class="hover:underline" href={publicationDetailHref(item.id, returnHref)}>{item.revision.title}</a>
             </h2>
-            <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <div class="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 record-meta">
               <PublicationTypeBadge type={item.publicationType} {copy} />
               <a class="min-w-0 hover:underline [overflow-wrap:anywhere]" href={publicationListHref({ source: [item.source.id] })}>{item.source.name}</a>
               <span>{copy.organizationLevelLabels[item.source.organizationLevel]}</span>

@@ -51,7 +51,7 @@ export type LayoutUserInput = {
   username?: unknown;
 } | null;
 
-export function buildLayoutCopy(locale: LayoutLocale) {
+function createLayoutCopy(locale: LayoutLocale) {
   const messages = layoutMessages[locale];
   return {
     description: messages.metadata.description,
@@ -76,6 +76,7 @@ export function buildLayoutCopy(locale: LayoutLocale) {
       links: messages.workspace.nav.links.title,
       news: messages.publications.title,
       newsSources: messages.publications.sourcesTitle,
+      backToNews: messages.publications.backToList,
       todos: messages.workspace.nav.todos.title,
       transitMap: messages.metadata.pages.busMap,
       weather: messages.weather.title,
@@ -128,7 +129,6 @@ export function buildLayoutCopy(locale: LayoutLocale) {
     shell: {
       primaryDestinations: messages.shell.primaryDestinations,
       discovery: messages.shell.discovery,
-      currentLocation: messages.shell.currentLocation,
       detailNavigation: messages.shell.detailNavigation,
       closeNavigation: messages.shell.closeNavigation,
       backToApp: messages.shell.backToApp,
@@ -158,6 +158,14 @@ export function buildLayoutCopy(locale: LayoutLocale) {
     theme: messages.theme,
     globalSearch: messages.globalSearch,
   };
+}
+
+const copyByLocale = {
+  "en-us": createLayoutCopy("en-us"),
+  "zh-cn": createLayoutCopy("zh-cn"),
+};
+export function buildLayoutCopy(locale: LayoutLocale) {
+  return copyByLocale[locale];
 }
 
 export type LayoutCopy = ReturnType<typeof buildLayoutCopy>;

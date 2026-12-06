@@ -1,9 +1,9 @@
 import { describe } from "vitest";
 import { mutateUserSectionSubscriptionsInTransaction } from "@/features/subscriptions/server/subscription-write-model";
-import { reconcileSectionPresence } from "@/static-loader/section-lifecycle";
+import { acquireSectionLifecycleAdvisoryLocks } from "@/lib/db/section-lifecycle-lock";
 import { createDeferred } from "../shared/deferred";
+import { nodeProtocolTest as it } from "../shared/node-protocol-fixture";
 import type { TestPrismaClient } from "../shared/prisma";
-import { staticImporterTest as it } from "../shared/static-importer-fixture";
 
 async function waitForSignal(
   signal: Promise<void>,
@@ -98,7 +98,6 @@ describe("Section subscription retirement linearization", () => {
     tags: ["@Subscription/Service"],
   }, async ({
     isolatedDatabase: { owner: fixturePrisma, app: subscriberPrisma },
-    importer: importerPrisma,
     protocolRuntime,
     expect,
   }) => {
@@ -121,12 +120,12 @@ describe("Section subscription retirement linearization", () => {
         | undefined;
 
       try {
-        importer = importerPrisma.$transaction(async (tx) => {
-          await reconcileSectionPresence(tx, {
-            observedAt: retiredAt,
-            scopedSemesterIds: [fixture.semester.id],
-            seenSectionJwIds: [fixture.sections[2].jwId],
-            snapshotSha256: "importer-first",
+        importer = fixturePrisma.$transaction(async (tx) => {
+          const ids = fixture.sections.slice(0, 2).map((s) => s.id);
+          await acquireSectionLifecycleAdvisoryLocks(tx, ids, "exclusive");
+          await tx.section.updateMany({
+            where: { id: { in: ids } },
+            data: { retiredAt },
           });
           importerLocked.resolve();
           await releaseImporter.promise;
@@ -200,7 +199,6 @@ describe("Section subscription retirement linearization", () => {
     tags: ["@Subscription/Service"],
   }, async ({
     isolatedDatabase: { owner: fixturePrisma, app: subscriberPrisma },
-    importer: importerPrisma,
     protocolRuntime,
     expect,
   }) => {
@@ -240,20 +238,17 @@ describe("Section subscription retirement linearization", () => {
           "Subscription transaction completed before acquiring its advisory lock",
         );
 
-        importer = importerPrisma.$transaction(async (tx) => {
+        importer = fixturePrisma.$transaction(async (tx) => {
           const [backend] = await tx.$queryRaw<Array<{ pid: number }>>`
           SELECT pg_backend_pid()::integer AS pid
         `;
           importerPid = backend.pid;
           importerPidReady.resolve();
-          await reconcileSectionPresence(tx, {
-            observedAt: retiredAt,
-            scopedSemesterIds: [fixture.semester.id],
-            seenSectionJwIds: [
-              fixture.sections[1].jwId,
-              fixture.sections[2].jwId,
-            ],
-            snapshotSha256: "subscriber-first",
+          const ids = [fixture.sections[0].id];
+          await acquireSectionLifecycleAdvisoryLocks(tx, ids, "exclusive");
+          await tx.section.updateMany({
+            where: { id: { in: ids } },
+            data: { retiredAt },
           });
         });
         await waitForSignal(

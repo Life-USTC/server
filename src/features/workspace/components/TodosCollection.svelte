@@ -16,7 +16,7 @@ import type {
   WorkspaceTodoItem,
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
-import type { TodoDisplay } from "../lib/todos-tab-display";
+import type { TodoDisplay } from "../lib/todos/tab-display";
 
 type TodoCompletionToggle = (todo: WorkspaceTodoItem) => void | Promise<void>;
 
@@ -73,8 +73,8 @@ export let readOnlyReason: string | undefined = undefined;
   {#snippet mobile()}
     <div class="min-w-0" data-testid="workspace-todos-cards">
       {#if filteredTodos.length > 0}
-        <Item.Group class="gap-0">
-          {#each filteredTodos as todo, index (todo.id)}
+        <Item.Group rows>
+          {#each filteredTodos as todo (todo.id)}
             <MobileListCard>
               <Item.Content class="min-w-0 gap-1">
                 <Item.Title class="line-clamp-none w-full min-w-0">
@@ -110,9 +110,6 @@ export let readOnlyReason: string | undefined = undefined;
                 </MoreActionsMenu>
               </Item.Actions>
             </MobileListCard>
-            {#if index < filteredTodos.length - 1}
-              <Item.Separator class="my-0" />
-            {/if}
           {/each}
         </Item.Group>
       {:else}

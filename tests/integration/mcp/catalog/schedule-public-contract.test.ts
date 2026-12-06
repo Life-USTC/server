@@ -1,8 +1,6 @@
 import { getSchedulesRoute } from "@/lib/api/routes/academic-schedule-routes";
 import { getSectionSchedulesRoute } from "@/lib/api/routes/academic-section-routes";
 import { createGraphqlYoga } from "@/lib/graphql/server";
-import { mapSchedule, mergeSchedule } from "@/static-loader/mappers";
-import { writeSchedules } from "@/static-loader/schedule-writes";
 import { publicCatalogProtocolTest } from "../../../shared/public-catalog-protocol-fixture";
 
 const contractTest = publicCatalogProtocolTest.extend(
@@ -24,37 +22,6 @@ const contractTest = publicCatalogProtocolTest.extend(
         { periods: 4, exerciseClass: true },
         { periods: null, exerciseClass: null },
       ];
-      function source(index: number) {
-        return {
-          lessonId: marker,
-          scheduleGroupId: marker,
-          date: "2026-09-11",
-          weekday: 5,
-          weekIndex: 1,
-          startTime: 750,
-          endTime: 925,
-          startUnit: 0,
-          endUnit: 0,
-          ...facts[index],
-        };
-      }
-      async function importMeeting(order: number[]) {
-        const first = order[0];
-        const meeting = mapSchedule(source(first), marker + first);
-        for (const index of order.slice(1))
-          mergeSchedule(meeting, source(index), marker + index);
-        await db.$transaction((tx) =>
-          writeSchedules(
-            tx,
-            [meeting],
-            new Map([[marker, sectionId]]),
-            new Map([[marker, groupId]]),
-            new Map(),
-            new Map(teacherIds.map((id, index) => [marker + index, id])),
-            [sectionId],
-          ),
-        );
-      }
       async function listRest(locale = "", headers?: HeadersInit) {
         const response = await protocolRuntime.request(() =>
           getSchedulesRoute(
@@ -123,7 +90,26 @@ const contractTest = publicCatalogProtocolTest.extend(
           });
           return { courseId, sectionId, groupId, teacherIds };
         });
-      await importMeeting([0, 1, 2]);
+      await db.schedule.create({
+        data: {
+          sectionId,
+          scheduleGroupId: groupId,
+          weekday: 5,
+          weekIndex: 1,
+          periods: 4,
+          date: new Date("2026-09-11T00:00:00Z"),
+          startTime: 750,
+          endTime: 925,
+          startUnit: 1,
+          endUnit: 2,
+          teacherParticipations: {
+            create: facts.map((fact, index) => ({
+              teacherId: teacherIds[index],
+              ...fact,
+            })),
+          },
+        },
+      });
       await publicCatalogMcp.initialize();
       const client = publicCatalogMcp.client;
 
@@ -138,8 +124,6 @@ const contractTest = publicCatalogProtocolTest.extend(
         ownerId,
         otherId,
         facts,
-        source,
-        importMeeting,
         listRest,
       };
     }),
@@ -163,53 +147,42 @@ for (const method of ["Service", "REST"] as const) {
     { tags: [`@Schedule/${method}`] },
     async ({ state, protocolRuntime, expect }) =>
       protocolRuntime.run(async () => {
-        const { db, sectionId, teacherIds, facts, importMeeting, listRest } =
-          state;
+        const { db, sectionId, teacherIds, facts, listRest } = state;
 
-        let scheduleId: number | undefined;
-        for (const order of [
-          [0, 1, 2],
-          [2, 1, 0],
-          [1, 0, 2],
-        ]) {
-          await importMeeting(order);
-          const schedules = await db.schedule.findMany({
-            where: { sectionId },
-            include: {
-              teacherParticipations: { orderBy: { teacherId: "asc" } },
-            },
-          });
-          if (method === "Service") {
-            expect(schedules).toHaveLength(1);
-            if (scheduleId) expect(schedules[0].id).toBe(scheduleId);
-            scheduleId = schedules[0].id;
-            expect(
-              schedules[0].teacherParticipations.map(
-                ({ teacherId, periods, exerciseClass }) => ({
-                  teacherId,
-                  periods,
-                  exerciseClass,
-                }),
-              ),
-            ).toEqual(
-              facts.map((fact, index) => ({
-                teacherId: teacherIds[index],
-                ...fact,
-              })),
-            );
-            expect(schedules[0].exerciseClass).toBeNull();
-          }
-          if (method === "REST") {
-            const { body } = await listRest();
-            expect(
-              body.data[0].teacherParticipations.map(
-                ({ periods, exerciseClass }) => ({
-                  periods,
-                  exerciseClass,
-                }),
-              ),
-            ).toEqual(facts);
-          }
+        const schedules = await db.schedule.findMany({
+          where: { sectionId },
+          include: {
+            teacherParticipations: { orderBy: { teacherId: "asc" } },
+          },
+        });
+        if (method === "Service") {
+          expect(schedules).toHaveLength(1);
+          expect(
+            schedules[0].teacherParticipations.map(
+              ({ teacherId, periods, exerciseClass }) => ({
+                teacherId,
+                periods,
+                exerciseClass,
+              }),
+            ),
+          ).toEqual(
+            facts.map((fact, index) => ({
+              teacherId: teacherIds[index],
+              ...fact,
+            })),
+          );
+          expect(schedules[0].exerciseClass).toBeNull();
+        }
+        if (method === "REST") {
+          const { body } = await listRest();
+          expect(
+            body.data[0].teacherParticipations.map(
+              ({ periods, exerciseClass }) => ({
+                periods,
+                exerciseClass,
+              }),
+            ),
+          ).toEqual(facts);
         }
       }),
   );

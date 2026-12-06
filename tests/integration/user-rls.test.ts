@@ -6,7 +6,6 @@ import { deleteOwnAccount } from "@/features/settings/server/account-deletion-se
 import { ensureUserCalendarFeedToken } from "@/features/subscriptions/server/calendar-feed-token";
 import type { Prisma } from "@/generated/prisma/client";
 import { rlsTest as it } from "../shared/rls-fixture";
-import { staticImporterConnection } from "../shared/static-importer-connection";
 
 describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
   "User PostgreSQL write boundaries",
@@ -242,8 +241,8 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
       }
     });
 
-    it("retains auth column grants and denies importer and maintenance access", async ({
-      isolatedDatabase: { app, auth, maintenance, name },
+    it("retains auth column grants and denies maintenance access", async ({
+      isolatedDatabase: { app, auth, maintenance },
       rlsActors: { firstUserId },
     }) => {
       await auth.user.update({
@@ -278,20 +277,6 @@ describe.skipIf(process.env.RLS_TEST_ENABLED !== "true")(
         await expect(
           client.user.updateMany({ data: { name: "Forbidden" } }),
         ).rejects.toThrow(/permission denied/);
-      }
-      const importer = new Client({
-        connectionString: staticImporterConnection(name),
-      });
-      await importer.connect();
-      try {
-        await expect(
-          importer.query('SELECT id FROM public."User"'),
-        ).rejects.toThrow(/permission denied/);
-        await expect(
-          importer.query('UPDATE public."User" SET name = $1', ["Forbidden"]),
-        ).rejects.toThrow(/permission denied/);
-      } finally {
-        await importer.end();
       }
       expect(
         await app.user.findUnique({

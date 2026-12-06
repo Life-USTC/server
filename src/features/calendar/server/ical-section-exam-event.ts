@@ -13,13 +13,13 @@ import {
 } from "@/features/calendar/server/ical-labels";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
-import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import type { CalendarSection } from "./ical-event-types";
 
 export function createExamEvent(
-  exam: Prisma.ExamGetPayload<{ include: { examRooms: true } }>,
-  section: Prisma.SectionGetPayload<{ include: { course: true } }>,
+  exam: CalendarSection["exams"][number],
+  section: CalendarSection,
   calendar: ICalCalendar,
   geoData: GeoData,
   roomMaps: RoomMaps,

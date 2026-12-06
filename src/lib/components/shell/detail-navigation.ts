@@ -1,3 +1,9 @@
+import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
+import ChartNoAxesColumnIcon from "@lucide/svelte/icons/chart-no-axes-column";
+import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
+import FileTextIcon from "@lucide/svelte/icons/file-text";
+import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
+import PresentationIcon from "@lucide/svelte/icons/presentation";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { catalogDetailTabs } from "@/features/catalog/lib/catalog-detail-tab";
 import {
@@ -105,21 +111,21 @@ export function detailNavigation(
     },
     current: {
       ...current,
-      ...(kind === "section"
-        ? {
-            href: `${current.href}/introduction${sharedSearch}`,
-            detail: { kind: "section" as const, tab: "introduction" as const },
-          }
-        : {}),
-      items: tabs
-        .filter((tab) => kind !== "section" || tab !== "introduction")
-        .map(
-          (tab): ShellLink => ({
-            href: `${current.href}/${tab}${tab === "homework" ? search : sharedSearch}`,
-            label: labels[tab],
-            detail: { tab, kind },
-          }),
-        ),
+      items: tabs.map(
+        (tab): ShellLink => ({
+          href: `${current.href}/${tab}${tab === "homework" ? search : sharedSearch}`,
+          icon: {
+            introduction: FileTextIcon,
+            schedule: CalendarClockIcon,
+            homework: ClipboardCheckIcon,
+            sections: PresentationIcon,
+            comments: MessagesSquareIcon,
+            overview: ChartNoAxesColumnIcon,
+          }[tab],
+          label: labels[tab],
+          detail: { tab, kind },
+        }),
+      ),
     },
   };
 }

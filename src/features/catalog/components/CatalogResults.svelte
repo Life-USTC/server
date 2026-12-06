@@ -42,14 +42,11 @@ let {
         </div>
       </div>
       {#if rows.length}
-        <Item.Group class="gap-0" role="list" data-testid={testId}>
-          {#each rows as row, index}
+        <Item.Group rows role="list" data-testid={testId}>
+          {#each rows as row}
             <div role="listitem" class="relative">
               {@render card(row)}
             </div>
-            {#if index < rows.length - 1}
-              <Item.Separator aria-hidden="true" />
-            {/if}
           {/each}
         </Item.Group>
       {:else}

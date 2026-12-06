@@ -7,10 +7,6 @@ import type { RequestHandler } from "./$types";
  * Resolve any event ID to its current immutable poster representation.
  * Canonical resolver; legacy ordinary /{youngId}/image requests remain compatible.
  * The old /images/image URI retains its immutable inline-image meaning.
- * @pathParams youngEventYoungIdPathParamsSchema
- * @response 302
- * @response 400:openApiErrorSchema
- * @response 404:openApiErrorSchema
  */
 export const GET: RequestHandler = ({ request, params, locals }) =>
   locals.demo

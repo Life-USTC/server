@@ -12,7 +12,7 @@ import type {
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
 import type { YoungCalendarPageFilters } from "@/features/young/server/young-page-load";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { getYoungCalendarPageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { youngDetailHref } from "../lib/young-navigation";
 import YoungSourceNote from "./YoungSourceNote.svelte";
@@ -22,7 +22,7 @@ type Props = {
   referenceNow?: string;
   demoCalendarItems?: PersonalCalendarItem[];
   anchorDate: string;
-  copy: AppPageCopy;
+  copy: ReturnType<typeof getYoungCalendarPageCopy>;
   data: YoungCalendarEvent[];
   filters: YoungCalendarPageFilters;
   locale: string;
@@ -155,7 +155,6 @@ const calendarLabels = $derived({
       : view === "week"
         ? copy.workspace.calendarWeek.prev
         : copy.sectionDetail.previousMonth,
-  sourceMissing: youngCopy.sourceMissing,
   today: youngCopy.today,
   week: youngCopy.week,
   calendarEmpty: youngCopy.calendarEmpty,
@@ -171,7 +170,6 @@ const calendarLabels = $derived({
 {/snippet}
 
 <CollectionPage
-  description={youngCopy.calendarDescription}
   footer={calendarFooter}
   title={youngCopy.calendarTitle}
 >

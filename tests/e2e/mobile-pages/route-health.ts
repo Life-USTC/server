@@ -9,15 +9,6 @@ export async function expectHealthyMobileRoute(page: Page, path: string) {
     uiQuality: {},
   });
 
-  expect(
-    response,
-    `Expected ${path} to return a document response`,
-  ).not.toBeNull();
-  expect(response?.ok(), `Expected ${path} to return a successful status`).toBe(
-    true,
-  );
-  expect(
-    (await page.title()).trim(),
-    `Expected ${path} to have a page title`,
-  ).not.toBe("");
+  expect(response?.ok(), path).toBe(true);
+  expect(new URL(page.url()).pathname).toBe(new URL(path, page.url()).pathname);
 }

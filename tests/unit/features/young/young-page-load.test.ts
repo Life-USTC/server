@@ -4,7 +4,7 @@ const service = vi.hoisted(() => ({
   listYoungEvents: vi.fn(),
   listYoungCalendarEvents: vi.fn(),
   listYoungEventCategories: vi.fn(),
-  listYoungOrganizers: vi.fn(),
+  listYoungWebOrganizers: vi.fn(),
   getYoungOrganizer: vi.fn(),
   getYoungEvent: vi.fn(),
   getYoungSourceFreshness: vi.fn(),
@@ -13,6 +13,7 @@ const options = vi.hoisted(() => vi.fn());
 vi.mock("@/features/young/server/young-event-service", () => service);
 vi.mock("@/features/young/server/young-organizer-service", () => ({
   listYoungOrganizerOptions: options,
+  listYoungWebOrganizers: service.listYoungWebOrganizers,
 }));
 
 import {
@@ -55,7 +56,7 @@ beforeEach(() => {
   });
   service.listYoungEventCategories.mockResolvedValue(["Workshop"]);
   service.getYoungSourceFreshness.mockResolvedValue(source);
-  service.listYoungOrganizers.mockResolvedValue(page());
+  service.listYoungWebOrganizers.mockResolvedValue(page());
   service.getYoungOrganizer.mockResolvedValue(null);
   service.getYoungEvent.mockResolvedValue(null);
   options.mockResolvedValue([{ id: "club", name: "Club" }]);
@@ -81,9 +82,10 @@ describe("public Young page loaders", () => {
           statusClosed: "Historical activity list",
         },
       }),
+      "window",
     );
     expect(result.organizers).toEqual([{ id: "club", name: "Club" }]);
-    expect(service.listYoungOrganizers).not.toHaveBeenCalled();
+    expect(service.listYoungWebOrganizers).not.toHaveBeenCalled();
   });
   it("passes Chinese membership fallback labels without changing upstream status filters", async () => {
     await loadYoungEventsPage({
@@ -98,6 +100,7 @@ describe("public Young page loaders", () => {
           statusClosed: "历史活动列表",
         },
       }),
+      "window",
     );
   });
   it("loads the complete calendar range and retains unknown-date counts separately", async () => {
@@ -180,16 +183,23 @@ describe("public Young page loaders", () => {
     await loadYoungOrganizersPage(
       event("/catalog/young-events/organizers?search=Club&page=3"),
     );
-    expect(service.listYoungOrganizers).toHaveBeenCalledWith(
+    expect(service.listYoungWebOrganizers).toHaveBeenCalledWith(
       expect.objectContaining({ search: "Club", page: 3, activeFirst: true }),
     );
     await loadYoungOrganizerDetailPage({
-      ...event("/catalog/young-events/organizers/club?page=4"),
+      ...event(
+        "/catalog/young-events/organizers/club?page=4&organizerId=other&location=hall",
+      ),
       organizerId: "club",
     });
     expect(service.getYoungOrganizer).toHaveBeenCalledWith("club");
     expect(service.listYoungEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ organizerId: "club", page: 4 }),
+      expect.objectContaining({
+        organizerId: "club",
+        page: 4,
+        tableFilters: { location: "hall", organizerId: "club" },
+      }),
+      "window",
     );
   });
   it("never embeds private comment state in public detail SSR", async () => {
@@ -200,7 +210,7 @@ describe("public Young page loaders", () => {
       ...event("/catalog/young-events/42"),
       youngId: "42",
     });
-    expect(service.getYoungEvent).toHaveBeenCalledWith("42", "page");
+    expect(service.getYoungEvent).toHaveBeenCalledWith("42", "web");
     expect(result.event).toEqual({ youngId: "42" });
     expect(Object.keys(result.copy).sort()).toEqual([
       "comments",
