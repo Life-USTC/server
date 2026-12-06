@@ -169,10 +169,6 @@ for (const locale of ["en-us", "zh-cn"] as const)
                     introduction,
                     f.description.content,
                   ),
-                  "history.count": field(
-                    introduction,
-                    m.descriptions.historyTitle.replace("{count}", "1"),
-                  ),
                 },
                 secondary: {
                   "description.lastEditedBy.name": field(
@@ -193,62 +189,9 @@ for (const locale of ["en-us", "zh-cn"] as const)
               },
               "description",
             );
-            await introduction
-              .locator("summary")
-              .filter({ hasText: m.descriptions.historyTitle })
-              .click();
-            const history = introduction.locator("details[open]");
-            await check(
-              {
-                scope: history,
-                identity: history.getByText(date(f.edit.createdAt), {
-                  exact: true,
-                }),
-                primary: {
-                  "history.createdAt": field(history, date(f.edit.createdAt)),
-                  "history.previousContent": {
-                    locator: history.locator(".whitespace-pre-wrap").first(),
-                    expected: previousContent,
-                  },
-                  "history.nextContent": {
-                    locator: history.locator(".whitespace-pre-wrap").last(),
-                    expected: f.edit.nextContent,
-                  },
-                },
-                secondary: {
-                  "history.editor.name": field(history, authorName),
-                },
-                tertiary: { "history.id": { value: f.edit.id } },
-              },
-              "history",
-            );
-
-            const revision = history.locator('[data-slot="item"]').filter({
-              has: page.getByText(date(f.edit.createdAt), { exact: true }),
-            });
-            await expect(revision).toHaveCount(1);
-            const historyStyles = await revision
-              .locator(".whitespace-pre-wrap")
-              .evaluateAll(async (bodies) => {
-                await document.fonts.ready;
-                const typography = (element: Element) => {
-                  const style = getComputedStyle(element);
-                  return { size: style.fontSize, lineHeight: style.lineHeight };
-                };
-                return bodies.map((body) => ({
-                  base: typography(body),
-                  segments: [...body.querySelectorAll("span")].map(typography),
-                }));
-              });
-            expect(historyStyles).toHaveLength(2);
-            // These are peer versions of one revision, including when desktop puts
-            // them in different columns. Diff colors carry meaning and may differ.
-            expect(historyStyles[0].base).toEqual(historyStyles[1].base);
-            for (const body of historyStyles) {
-              expect(body.segments.length).toBeGreaterThan(0);
-              for (const segment of body.segments)
-                expect(segment).toEqual(body.base);
-            }
+            await expect(
+              introduction.getByText(previousContent, { exact: true }),
+            ).toHaveCount(0);
           }
           if (domain === "Upload") {
             await page

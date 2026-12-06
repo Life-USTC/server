@@ -2121,12 +2121,23 @@
             "in": "query",
             "name": "organizerId",
             "schema": {
-              "description": "Stable local Young organizer ID.",
+              "description": "Legacy local organizer ID or a school: identifier from the organizer directory.",
               "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
-            "description": "Stable local Young organizer ID."
+            "description": "Legacy local organizer ID or a school: identifier from the organizer directory."
+          },
+          {
+            "in": "query",
+            "name": "organizationId",
+            "schema": {
+              "description": "School organization source ID. Matches the organizing unit, sponsor, or organizer role.",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 100
+            },
+            "description": "School organization source ID. Matches the organizing unit, sponsor, or organizer role."
           },
           {
             "in": "query",
@@ -2223,6 +2234,18 @@
               "minLength": 1,
               "maxLength": 100
             }
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "description": "List organizations by school ID across all activity roles.",
+              "type": "string",
+              "enum": [
+                "school"
+              ]
+            },
+            "description": "List organizations by school ID across all activity roles."
           },
           {
             "in": "query",
@@ -6266,10 +6289,10 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "Stable local Young organizer identifier."
+              "description": "Legacy local organizer ID, school: identifier, or school source ID."
             },
             "required": true,
-            "description": "Stable local Young organizer identifier."
+            "description": "Legacy local organizer ID, school: identifier, or school source ID."
           }
         ],
         "responses": {
@@ -11775,6 +11798,9 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991
+          },
+          "sourceId": {
+            "type": "string"
           }
         },
         "required": [
@@ -17229,6 +17255,23 @@
                     ],
                     "additionalProperties": false
                   }
+                },
+                "organizingUnit": {
+                  "type": "object",
+                  "properties": {
+                    "sourceId": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "sourceId",
+                    "name"
+                  ],
+                  "additionalProperties": false
                 }
               },
               "required": [
@@ -32898,8 +32941,120 @@
             "nullable": true,
             "type": "string"
           },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceId",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "organizers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceId",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
           "rawJson": {
             "$ref": "#/components/schemas/__schema9"
+          },
+          "organizingUnit": {
+            "type": "object",
+            "properties": {
+              "sourceId": {
+                "type": "string"
+              },
+              "name": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "sourceId",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "seriesParent": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "youngId": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "youngId",
+              "name"
+            ],
+            "additionalProperties": false
+          },
+          "seriesSessions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "youngId": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                },
+                "startAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "endAt": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "location": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "youngId",
+                "name",
+                "startAt",
+                "endAt",
+                "location"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [

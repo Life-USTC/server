@@ -1,5 +1,4 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const {
   countIncompleteTodosMock,
@@ -95,7 +94,7 @@ describe("仪表盘导航统计", () => {
   });
 
   it("reuses the already loaded todo count while aggregate work runs", async () => {
-    const pendingTodos = createDeferred<number>();
+    const pendingTodos = Promise.withResolvers<number>();
     getWorkspaceNavigationAggregateMock.mockResolvedValue({
       unreadActivityNotificationsCount: 2,
       calendarItemsCount: 9,
@@ -136,7 +135,7 @@ describe("仪表盘导航统计", () => {
   });
 
   it("records nav telemetry when the aggregate finishes without waiting for todos", async () => {
-    const pendingTodos = createDeferred<number>();
+    const pendingTodos = Promise.withResolvers<number>();
     const aggregate = {
       unreadActivityNotificationsCount: 2,
       calendarItemsCount: 9,

@@ -10,7 +10,6 @@ import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import {
   createDescriptionCardActions,
   type DescriptionData,
-  type DescriptionHistoryItem,
   type DescriptionPayload,
   type DescriptionTargetType,
   type DescriptionViewer,
@@ -36,7 +35,6 @@ export let locale: AppLocale = "zh-cn";
 export let copy: DescriptionCopy;
 
 let description = initialData.description;
-let history = initialData.history;
 let viewer = initialData.viewer;
 let viewerLoading = resolveViewer;
 let viewerFailed = false;
@@ -68,7 +66,6 @@ async function loadViewer() {
     if (!result.ok || !result.payload) throw new Error(copy.loadFailed);
     if (destroyed || generation !== viewerGeneration) return;
     viewer = result.payload.viewer;
-    history = result.payload.history;
     description = result.payload.description;
   } catch {
     if (!destroyed && generation === viewerGeneration) viewerFailed = true;
@@ -97,7 +94,7 @@ let message = "";
 
 $: formatDate = createCampusTimestampFormatter(locale);
 
-$: softEmpty = !description.content && history.length === 0 && !message;
+$: softEmpty = !description.content && !message;
 
 $: usePageHeading = Boolean(heading);
 $: showInlineTitle = showTitle && !usePageHeading;
@@ -127,9 +124,6 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
     },
     setEditing: (value: boolean) => {
       isEditing = value;
-    },
-    setHistory: (value: DescriptionHistoryItem[]) => {
-      history = value;
     },
     setMessage: (value: string) => {
       message = value;
@@ -212,7 +206,6 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
         {copy}
         {description}
         formatDate={formatDate}
-        {history}
       />
     {/if}
   </div>

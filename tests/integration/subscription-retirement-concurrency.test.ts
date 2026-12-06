@@ -1,7 +1,6 @@
 import { describe } from "vitest";
 import { mutateUserSectionSubscriptionsInTransaction } from "@/features/subscriptions/server/subscription-write-model";
 import { acquireSectionLifecycleAdvisoryLocks } from "@/lib/db/section-lifecycle-lock";
-import { createDeferred } from "../shared/deferred";
 import { nodeProtocolTest as it } from "../shared/node-protocol-fixture";
 import type { TestPrismaClient } from "../shared/prisma";
 
@@ -105,9 +104,9 @@ describe("Section subscription retirement linearization", () => {
       const fixture = await createFixture(fixturePrisma, {
         subscribedToFirst: true,
       });
-      const importerLocked = createDeferred();
-      const releaseImporter = createDeferred();
-      const subscriberPidReady = createDeferred();
+      const importerLocked = Promise.withResolvers<void>();
+      const releaseImporter = Promise.withResolvers<void>();
+      const subscriberPidReady = Promise.withResolvers<void>();
       const retiredAt = new Date("2026-07-18T04:00:00.000Z");
       let subscriberPid = 0;
       let importer: Promise<void> | undefined;
@@ -206,9 +205,9 @@ describe("Section subscription retirement linearization", () => {
       const fixture = await createFixture(fixturePrisma, {
         subscribedToFirst: false,
       });
-      const subscriberMutated = createDeferred();
-      const releaseSubscriber = createDeferred();
-      const importerPidReady = createDeferred();
+      const subscriberMutated = Promise.withResolvers<void>();
+      const releaseSubscriber = Promise.withResolvers<void>();
+      const importerPidReady = Promise.withResolvers<void>();
       const retiredAt = new Date("2026-07-18T05:00:00.000Z");
       let importerPid = 0;
       let subscriber: Promise<void> | undefined;

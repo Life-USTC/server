@@ -2,7 +2,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { signResourceBoundOAuthAccessToken } from "@/features/oauth/server/device-token-issuer.server";
 import { createGraphqlRequestHandler } from "@/lib/graphql/server";
 import { getOAuthGraphqlResourceUrl } from "@/lib/oauth/resource-urls";
-import { nodeProtocolTest } from "./node-protocol-fixture";
+import { mcpProtocolTest } from "./mcp-protocol-fixture";
 import type { NodeProtocolRuntime } from "./node-protocol-runtime";
 
 export type GraphqlPayload = {
@@ -24,7 +24,7 @@ type GraphqlRuntime = Pick<NodeProtocolRuntime, "run" | "request" | "drain"> & {
 };
 
 /** Direct GraphQL/MCP contracts retain the real restricted app/auth roles. */
-export const isolatedGraphqlTest = nodeProtocolTest
+export const isolatedGraphqlTest = mcpProtocolTest
   .extend({
     protocolBindings: {
       APP_PUBLIC_ORIGIN: "https://life.example",

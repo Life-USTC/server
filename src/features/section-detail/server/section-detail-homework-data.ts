@@ -70,7 +70,11 @@ export async function getSectionHomeworkData(
       userId,
     }),
     focusedHomeworkId
-      ? getSectionHomeworkDetail({ homeworkId: focusedHomeworkId, userId })
+      ? getSectionHomeworkDetail({
+          homeworkId: focusedHomeworkId,
+          userId,
+          includeHistory: false,
+        })
       : Promise.resolve(null),
   ]);
   const focusedDetail =
@@ -89,7 +93,7 @@ export async function getSectionHomeworkData(
 
   return {
     viewer: result.viewer,
-    auditLogs: focusedDetail ? serializeDatesDeep(focusedDetail.auditLogs) : [],
+    auditLogs: [],
     homeworks,
   } satisfies SectionDetailPageData["homeworkData"];
 }

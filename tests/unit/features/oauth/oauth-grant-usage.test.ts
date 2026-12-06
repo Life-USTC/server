@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 const { executeRawMock, connectMock, factoryMock, logAppEventMock } =
   vi.hoisted(() => ({
@@ -123,7 +122,7 @@ describe("OAuth grant usage aggregation", { concurrent: false }, () => {
 
   it("Worker 内合并同维度请求，并继续刷新首批写入期间到达的数据", async () => {
     vi.useFakeTimers();
-    const firstWrite = createDeferred<unknown>();
+    const firstWrite = Promise.withResolvers<unknown>();
     executeRawMock
       .mockImplementationOnce(() => firstWrite.promise)
       .mockResolvedValue(1);
@@ -253,7 +252,7 @@ describe("OAuth grant usage aggregation", { concurrent: false }, () => {
 
   it("waits for every in-flight write before disposing a failed batch", async () => {
     vi.useFakeTimers();
-    const heldWrite = createDeferred<number>();
+    const heldWrite = Promise.withResolvers<number>();
     executeRawMock
       .mockRejectedValueOnce(new Error("failed query"))
       .mockImplementationOnce(() => heldWrite.promise);

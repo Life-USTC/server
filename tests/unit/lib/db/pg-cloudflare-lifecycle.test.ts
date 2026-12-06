@@ -2,7 +2,6 @@ import type { EventEmitter } from "node:events";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { createDeferred } from "../../../shared/deferred";
 
 type Socket = EventEmitter & {
   _cfReader: { read: () => Promise<ReadableStreamReadResult<Uint8Array>> };
@@ -22,8 +21,8 @@ const { CloudflareSocket } = require(
 describe("pg-cloudflare socket lifecycle", () => {
   it("settles a pending read without an error when end closes the socket", async () => {
     const socket = new CloudflareSocket(false);
-    const read = createDeferred<ReadableStreamReadResult<Uint8Array>>();
-    const closed = createDeferred();
+    const read = Promise.withResolvers<ReadableStreamReadResult<Uint8Array>>();
+    const closed = Promise.withResolvers<void>();
     socket._cfReader = { read: () => read.promise };
     socket._cfSocket = {
       close: async () => {
@@ -45,8 +44,8 @@ describe("pg-cloudflare socket lifecycle", () => {
 
   it("settles a pending read after the peer closure has already been reported", async () => {
     const socket = new CloudflareSocket(false);
-    const read = createDeferred<ReadableStreamReadResult<Uint8Array>>();
-    const closed = createDeferred();
+    const read = Promise.withResolvers<ReadableStreamReadResult<Uint8Array>>();
+    const closed = Promise.withResolvers<void>();
     socket._cfReader = { read: () => read.promise };
     socket._cfSocket = { closed: closed.promise };
     socket._addClosedHandler();

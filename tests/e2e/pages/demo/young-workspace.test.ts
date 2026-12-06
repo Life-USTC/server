@@ -6,7 +6,6 @@ import {
   type Route,
 } from "@playwright/test";
 import { unflatten } from "devalue";
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -306,8 +305,8 @@ for (const mode of ["ordinary", "locale"] as const) {
                 },
               ]);
             } else await demo(page, isolatedWorker.origin);
-            const captured = createDeferred(),
-              release = createDeferred();
+            const captured = Promise.withResolvers<void>(),
+              release = Promise.withResolvers<void>();
             void captured.promise.catch(() => undefined);
             const operations: Promise<void>[] = [],
               errors: unknown[] = [];
@@ -791,8 +790,8 @@ test("demo young workspace retires an admitted ordinary subscription write", {
             { ...actor.cookie, url: isolatedWorker.origin },
             { name: "NEXT_LOCALE", value: "en-us", url: isolatedWorker.origin },
           ]);
-          const captured = createDeferred(),
-            release = createDeferred();
+          const captured = Promise.withResolvers<void>(),
+            release = Promise.withResolvers<void>();
           void captured.promise.catch(() => undefined);
           const operations: Promise<void>[] = [],
             errors: unknown[] = [];

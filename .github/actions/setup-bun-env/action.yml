@@ -25,6 +25,3 @@ runs:
         BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache
       shell: bash
       run: bun install --frozen-lockfile --network-concurrency=16
-    - name: Prepare Worker runtime
-      shell: bash
-      run: npm rebuild workerd --foreground-scripts
