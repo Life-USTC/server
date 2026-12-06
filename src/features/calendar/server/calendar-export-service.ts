@@ -1,10 +1,7 @@
 import { createUserCalendar } from "@/features/calendar/server/ical";
 import type { CalendarTodo } from "@/features/calendar/server/ical-event-builders";
 import { REVALIDATED_PRIVATE_CACHE_CONTROL } from "@/lib/http-cache-control";
-import {
-  getIncompleteHomeworkCalendarItems,
-  type getUserCalendarRecord,
-} from "./calendar-export-data";
+import type { getUserCalendarRecord } from "./calendar-export-data";
 
 type UserCalendarRecord = NonNullable<
   Awaited<ReturnType<typeof getUserCalendarRecord>>
@@ -34,10 +31,7 @@ function userCalendarTodoItems(
   );
 }
 
-export async function buildUserCalendarExport(
-  user: UserCalendarRecord,
-  userId: string,
-) {
+export async function buildUserCalendarExport(user: UserCalendarRecord) {
   const subscribedSections = user.sectionSubscriptions.map(
     ({ section, kind }) => ({
       ...section,
@@ -50,34 +44,20 @@ export async function buildUserCalendarExport(
       },
     }),
   );
-  const taSectionIds = new Set(
-    user.sectionSubscriptions
-      .filter((row) => row.kind === "teaching_assistant")
-      .map((row) => row.sectionId),
-  );
-  const sectionIds = subscribedSections.map((section) => section.id);
-  const homeworks = await getIncompleteHomeworkCalendarItems(
-    userId,
-    sectionIds,
+  const sectionsById = new Map(
+    subscribedSections.map((section) => [section.id, section]),
   );
   const todos = userCalendarTodoItems(user.todos);
 
   const calendar = await createUserCalendar({
     sections: subscribedSections,
-    homeworks: homeworks.map((homework) =>
-      taSectionIds.has(homework.sectionId)
-        ? {
-            ...homework,
-            section: {
-              ...homework.section,
-              course: {
-                ...homework.section.course,
-                nameCn: `[TA] ${homework.section.course.nameCn}`,
-              },
-            },
-          }
-        : homework,
-    ),
+    homeworks: user.homeworks.map((homework) => {
+      // The homework query is restricted to the IDs in this map.
+      const section = sectionsById.get(homework.sectionId);
+      if (!section)
+        throw new Error("Calendar homework outside subscribed sections");
+      return { ...homework, section };
+    }),
     todos,
     youngEvents: user.youngEventSubscriptions.map(({ event }) => event),
   });

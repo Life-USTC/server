@@ -13,6 +13,7 @@ export const sectionCalendarSelect = {
   code: true,
   course: calendarCourse,
   schedules: {
+    where: { date: { not: null } },
     select: {
       id: true,
       date: true,
@@ -27,6 +28,7 @@ export const sectionCalendarSelect = {
     },
   },
   exams: {
+    where: { examDate: { not: null } },
     select: {
       id: true,
       examDate: true,
@@ -48,7 +50,6 @@ export const homeworkCalendarSelect = {
   isMajor: true,
   requiresTeam: true,
   description: { select: { content: true } },
-  section: { select: { code: true, course: calendarCourse } },
 } satisfies Prisma.HomeworkSelect;
 
 export async function getIncompleteHomeworkCalendarItems(
@@ -124,11 +125,12 @@ export async function getUserCalendarAccessRecord(userId: string) {
 }
 
 export async function getUserCalendarRecord(userId: string) {
-  return withUserDbContext(userId, (tx) =>
-    tx.user.findUnique({
+  return withUserDbContext(userId, async (tx) => {
+    const user = await tx.user.findUnique({
       where: { id: userId },
       select: {
         youngEventSubscriptions: {
+          where: { event: { startAt: { not: null } } },
           select: {
             event: {
               select: {
@@ -168,6 +170,12 @@ export async function getUserCalendarRecord(userId: string) {
           },
         },
       },
-    }),
-  );
+    });
+    if (!user) return null;
+    const homeworks = await getIncompleteHomeworkCalendarItems(
+      userId,
+      user.sectionSubscriptions.map(({ sectionId }) => sectionId),
+    );
+    return { ...user, homeworks };
+  });
 }

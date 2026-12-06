@@ -96,6 +96,6 @@ describe("personal calendar route cache ordering", () => {
     );
 
     expect(getUserRecordMock).toHaveBeenCalledOnce();
-    expect(buildUserCalendarExportMock).toHaveBeenCalledWith(user, "user-1");
+    expect(buildUserCalendarExportMock).toHaveBeenCalledWith(user);
   });
 });
