@@ -467,6 +467,33 @@ describe("Worker routing entrypoint", () => {
     }
   });
 
+  it("serves static campus links without an imported-data generation read", async () => {
+    const publicSsrFetch = vi.fn(async () => new Response("public"));
+    await withHtmlRewriter(() =>
+      worker.fetch(
+        new Request("https://life-ustc.test/catalog/links", {
+          headers: { accept: "text/html" },
+        }),
+        {},
+        {
+          exports: {
+            PublicSsr: publicSsrExportStub(() => ({ fetch: publicSsrFetch })),
+          },
+          waitUntil: backgroundTasks.waitUntil,
+        },
+      ),
+    );
+    expect(getCacheGenerationMock).not.toHaveBeenCalled();
+    const [forwarded, options] = publicSsrFetch.mock.calls[0] as unknown as [
+      Request,
+      { cf: { cacheKey: string } },
+    ];
+    expect(forwarded.headers.has("x-life-public-cache-generation")).toBe(false);
+    expect(options.cf.cacheKey).toBe(
+      "/catalog/links?__life_locale=zh-cn&__life_mode=page",
+    );
+  });
+
   it("bypasses shared HTML when KV generation is unavailable", async () => {
     getCacheGenerationMock.mockResolvedValue(null);
     const publicSsrFetch = vi.fn(async () => new Response("public"));

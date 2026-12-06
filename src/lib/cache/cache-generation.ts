@@ -1,5 +1,6 @@
 import { randomUUID } from "@/lib/crypto/web-crypto";
 import {
+  type CloudflareKVNamespace,
   getCloudflareCatalogDetailCoreNamespace,
   getCloudflareRuntimeContext,
   runCloudflareTraceSpan,
@@ -10,6 +11,16 @@ import { readKvJson, writeKvControl } from "./kv-cache";
 
 export type CatalogCacheScope = "global" | "section";
 type Generation = { schema: 1; token: string };
+// Cache resolved metadata only: pending Worker I/O belongs to its own request.
+// Both bundles share the marker cache, so local writes invalidate either reader.
+type LocalGeneration = { token: string; at: number };
+const runtime = globalThis as typeof globalThis & {
+  __lifeUstcCacheGenerations?: WeakMap<CloudflareKVNamespace, LocalGeneration>;
+};
+const localGenerations =
+  runtime.__lifeUstcCacheGenerations ??
+  new WeakMap<CloudflareKVNamespace, LocalGeneration>();
+runtime.__lifeUstcCacheGenerations = localGenerations;
 // Worker gateway and SvelteKit are separate bundles in the same invocation.
 const requestKey = Symbol.for("life-ustc.cache-generation");
 export const cacheGenerationKey = (_scope?: CatalogCacheScope) =>
@@ -39,6 +50,24 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
         span?.setAttribute("cache.outcome", "unavailable");
         return null;
       }
+      const previous = localGenerations.get(namespace);
+      const now = Date.now();
+      if (
+        previous &&
+        now >= previous.at &&
+        now - previous.at < CACHE_POLICIES.catalog.edgeSeconds * 1000
+      ) {
+        span?.setAttribute("cache.layer", "memory");
+        span?.setAttribute("cache.outcome", "hit");
+        return previous.token;
+      }
+      const remember = (token: string) => {
+        // A slow read must not overwrite a post-import invalidation in this isolate.
+        if (localGenerations.get(namespace) === previous) {
+          localGenerations.set(namespace, { token, at: now });
+        }
+        return token;
+      };
       try {
         const value = await readKvJson<Generation>(
           namespace,
@@ -47,7 +76,7 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
         );
         if (value === null) {
           span?.setAttribute("cache.outcome", "initial");
-          return "initial";
+          return remember("initial");
         }
         if (
           value.schema === 1 &&
@@ -56,7 +85,7 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
           value.token.length <= 64
         ) {
           span?.setAttribute("cache.outcome", "hit");
-          return value.token;
+          return remember(value.token);
         }
         span?.setAttribute("cache.outcome", "invalid");
         return null;
@@ -79,5 +108,6 @@ export async function invalidateCatalogDataCaches() {
   // list/delete sweep, or read-modify-write transaction in eventually consistent KV.
   const value: Generation = { schema: 1, token: randomUUID() };
   await writeKvControl(namespace, cacheGenerationKey(), value);
+  localGenerations.set(namespace, { token: value.token, at: Date.now() });
   setCacheGeneration(value.token);
 }

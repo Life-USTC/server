@@ -5,6 +5,9 @@ import type {
   MessageBatch,
   R2Bucket,
 } from "@cloudflare/workers-types";
+import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
+import { invalidateCatalogDataCaches } from "@/lib/cache/cache-generation";
+import { cacheKey } from "@/lib/cache/cache-key";
 import productionWorker, {
   PublicSsr as ProductionPublicSsr,
 } from "../../../src/worker.js";
@@ -43,6 +46,7 @@ export class PublicSsr extends PublicSsrBase {
 
 const storagePath = "/__test/storage/uploads";
 const publicationStoragePath = "/__test/storage/publications";
+const catalogGenerationStoragePath = "/__test/storage/catalog-generation";
 const weatherStoragePath = "/__test/storage/weather";
 const ownedPrefix = /^uploads\/[0-9a-f-]{36}\/$/;
 const ownedKey = /^uploads\/[0-9a-f-]{36}\/(?:\d+-)?[0-9a-f-]{36}$/;
@@ -146,7 +150,8 @@ export default {
     if (
       url.pathname !== storagePath &&
       url.pathname !== publicationStoragePath &&
-      url.pathname !== weatherStoragePath
+      url.pathname !== weatherStoragePath &&
+      url.pathname !== catalogGenerationStoragePath
     )
       return observed.fetch(() =>
         productionWorker.fetch(
@@ -164,6 +169,16 @@ export default {
     )
       return new Response(null, { status: 404 });
 
+    if (url.pathname === catalogGenerationStoragePath) {
+      if (request.method !== "POST") return new Response(null, { status: 405 });
+      await runWithCloudflareRuntimeEnv(
+        env,
+        invalidateCatalogDataCaches,
+        context,
+      );
+      return new Response(null, { status: 204 });
+    }
+
     if (
       url.pathname === storagePath &&
       request.method === "GET" &&
@@ -178,7 +193,7 @@ export default {
         return new Response("Expected a supported weather fixture location", {
           status: 400,
         });
-      const key = `weather:${locationKey}:v2`;
+      const key = cacheKey("weather", locationKey, "snapshot-v2");
       if (request.method === "GET") {
         const stored = await env.WEATHER.get(key);
         return stored === null

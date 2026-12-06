@@ -98,7 +98,10 @@ const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
 const usesCatalogData = (pathname) =>
-  pathname === "/" || pathname.startsWith("/catalog/");
+  pathname === "/" ||
+  /^\/catalog\/(?:courses|sections|teachers|young-events)(?:\/|$)/.test(
+    pathname,
+  );
 
 function cacheablePublicResponse(response) {
   return (

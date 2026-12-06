@@ -57,6 +57,49 @@ describe("catalog KV invalidation", () => {
     expect(databaseRead).not.toHaveBeenCalled();
   });
 
+  it("reuses a resolved generation briefly across requests, then revalidates KV", async () => {
+    const namespace = storage();
+    namespace.values.set(cacheGenerationKey(), { schema: 1, token: "old" });
+    const read = () =>
+      runWithCloudflareRuntimeEnv({ CATALOG_DETAIL_CORE: namespace }, () =>
+        getCatalogDetailCacheRevision(),
+      );
+    const clock = vi.spyOn(Date, "now").mockReturnValue(100_000);
+    try {
+      expect(await read()).toBe("old");
+      namespace.values.set(cacheGenerationKey(), { schema: 1, token: "new" });
+      clock.mockReturnValue(129_999);
+      expect(await read()).toBe("old");
+      expect(namespace.get).toHaveBeenCalledOnce();
+      clock.mockReturnValue(130_000);
+      expect(await read()).toBe("new");
+      expect(namespace.get).toHaveBeenCalledTimes(2);
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
+  it("a slow control read cannot undo a completed local invalidation", async () => {
+    const namespace = storage();
+    let release!: (value: { schema: 1; token: string }) => void;
+    namespace.get.mockImplementationOnce(
+      () =>
+        new Promise<{ schema: 1; token: string }>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const env = { CATALOG_DETAIL_CORE: namespace };
+    const read = () =>
+      runWithCloudflareRuntimeEnv(env, () => getCatalogDetailCacheRevision());
+    const old = read();
+    await runWithCloudflareRuntimeEnv(env, invalidateCatalogDataCaches);
+    const published = await read();
+    release({ schema: 1, token: "old" });
+    expect(await old).toBe("old");
+    expect(await read()).toBe(published);
+    expect(namespace.get).toHaveBeenCalledOnce();
+  });
+
   it("rendering-and-cache.cache-layers-and-invalidation-7", async () => {
     const namespace = storage();
     const env = { CATALOG_DETAIL_CORE: namespace };

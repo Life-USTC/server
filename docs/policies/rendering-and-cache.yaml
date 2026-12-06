@@ -458,8 +458,10 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-7
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Public reads resolve one opaque generation from KV per request, never from the database.
+  rule: Public reads resolve one opaque generation from a 30-second isolate metadata cache or KV, never from the database.
+    Each request keeps its resolved generation across nested hooks.
     The importer publishes a new generation after commit and before purging public HTTP responses.
+    Bus administration also invalidates after successful activate, delete and import commits.
     Data and imported-data HTML keys include that generation; a late loader can only write its original generation.
     KV propagation is eventually consistent, so purge acknowledgement is not a global visibility barrier.
   acceptance:
@@ -891,7 +893,8 @@ cache_contracts:
       young-event.shared-public-cache,
       bus.route-search-public-cache
     ]
-  rationale: The importer publishes the KV generation before HTTP purge. Control and catalog KV reads use a 30-second edge TTL;
+  rationale: The importer publishes the KV generation before HTTP purge. Control markers also use a 30-second resolved-value isolate cache; local invalidation replaces it immediately.
+    Control and catalog KV reads use a 30-second edge TTL;
     this is separate from payload freshness and retention, and KV propagation can take longer. Old generation values
     expire naturally. Key dimensions are the applicable union across list/detail/directory readers within a representation family. Young facts are
     locale-neutral; viewer identity is excluded from all shared values.
