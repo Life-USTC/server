@@ -87,6 +87,28 @@ describe("public Young page loaders", () => {
     expect(result.organizers).toEqual([{ id: "club", name: "Club" }]);
     expect(service.listYoungWebOrganizers).not.toHaveBeenCalled();
   });
+  it("does not read organizer options for the default event list", async () => {
+    options.mockRejectedValue(new Error("organizer options unavailable"));
+    const result = await loadYoungEventsPage(event("/catalog/young-events"));
+    expect(result.organizers).toEqual([]);
+    expect(options).not.toHaveBeenCalled();
+  });
+  it("keeps only the selected organizer labels for a filtered event list", async () => {
+    options.mockResolvedValue([
+      { id: "club", name: "Club" },
+      { id: "school:42", name: "School" },
+      { id: "other", name: "Other" },
+    ]);
+    const result = await loadYoungEventsPage(
+      event(
+        "/catalog/young-events?organizerId=club&organizerId=%20school%3A42",
+      ),
+    );
+    expect(result.organizers).toEqual([
+      { id: "club", name: "Club" },
+      { id: "school:42", name: "School" },
+    ]);
+  });
   it("passes Chinese membership fallback labels without changing upstream status filters", async () => {
     await loadYoungEventsPage({
       ...event("/catalog/young-events?status=审核中"),

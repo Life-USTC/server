@@ -26,28 +26,38 @@ let {
   deferOrganizers?: boolean;
 } = $props();
 let open = $state(false);
-let pending = $state<Promise<Array<{ id: string; name: string }>> | null>(null);
-async function loadOptions() {
-  const response = await fetch("/_internal/catalog/young-organizer-options");
+type OrganizerOption = { id: string; name: string };
+let pending = $state.raw<Promise<OrganizerOption[]> | null>(null);
+
+async function loadOptions(): Promise<OrganizerOption[]> {
+  const response = await fetch("/_internal/catalog/young-organizer-options", {
+    credentials: "omit",
+  });
   if (!response.ok) throw new Error("Unable to load organizers");
   return response.json();
 }
-$effect(() => {
+
+function setOpen(value: boolean) {
+  open = value;
   if (open && deferOrganizers && !pending) pending = loadOptions();
-  if (!deferOrganizers) pending = null;
-});
+}
 </script>
 
-<TableColumnHeader bind:open {label} active={fields.some((field) => Boolean(applied[field.name]))}>
+{#snippet renderFields(filterFields: TableFilterField[])}
+  <TableFilterFields fields={filterFields} {values} {onchange} labels={copy.common.tableFilters} idPrefix={prefix} {formId} />
+{/snippet}
+
+<TableColumnHeader bind:open={() => open, setOpen} {label} active={fields.some((field) => Boolean(applied[field.name]))}>
   {#if deferOrganizers && pending}
     {#await pending}
       <p>{copy.common.loading}</p>
     {:then rows}
-      <TableFilterFields fields={fields.map(field => ({...field, options: rows.map(row => ({value: row.id, label: row.name}))}))} {values} {onchange} labels={copy.common.tableFilters} idPrefix={prefix} {formId} />
+      {@const options = rows.map(({ id, name }) => ({ value: id, label: name }))}
+      {@render renderFields(fields.map((field) => field.name === "organizerId" ? { ...field, options } : field))}
     {:catch}
       <button type="button" onclick={() => pending = loadOptions()}>{copy.comments.retry}</button>
     {/await}
   {:else}
-  <TableFilterFields {fields} {values} {onchange} labels={copy.common.tableFilters} idPrefix={prefix} {formId} />
+    {@render renderFields(fields)}
   {/if}
 </TableColumnHeader>
