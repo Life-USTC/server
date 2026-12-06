@@ -1,8 +1,10 @@
 import { readFile, writeFile } from "node:fs/promises";
+import { performance } from "node:perf_hooks";
 import type { Reporter, TestCase, TestResult } from "@playwright/test/reporter";
 
 export default class BrowserShardReporter implements Reporter {
   private readonly timings = new Map<string, number>();
+  private readonly starts = new Map<string, number>();
 
   async preprocess({
     config,
@@ -72,13 +74,21 @@ export default class BrowserShardReporter implements Reporter {
     );
   }
 
+  onTestBegin(test: TestCase) {
+    this.starts.set(test.id, performance.now());
+  }
+
   onTestEnd(test: TestCase, result: TestResult) {
+    const started = this.starts.get(test.id);
+    this.starts.delete(test.id);
     if (
       result.status === "passed" &&
       result.retry === 0 &&
-      result.duration > 0
+      started !== undefined
     ) {
-      this.timings.set(test.id, result.duration);
+      // TestResult.duration excludes fixtures with their own timeout and teardown.
+      // Balance the full time a worker occupies, including startup and cleanup.
+      this.timings.set(test.id, performance.now() - started);
     }
   }
 
