@@ -1,142 +1,70 @@
-import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
+import { prisma } from "@/lib/db/prisma";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import type { buildYoungEventListQuery } from "./young-event-query";
 import type { YoungCalendarEvent } from "./young-event-service";
 
 type EventQuery = ReturnType<typeof buildYoungEventListQuery>;
-type CalendarRow = [
-  string,
-  string,
-  string | null,
-  string | null,
-  string | null,
-  string | null,
-  string | null,
-  boolean,
-  string | null,
-  string | null,
-  string | null,
-  string | null,
-];
 
-function timestamp(value: string): Date {
-  // PrismaPg converts both PostgreSQL timestamp types to UTC strings.
-  const date = new Date(value);
-  if (!Number.isFinite(date.getTime()))
-    throw new Error("Invalid Young event timestamp");
-  return date;
+function calendarDate(value: Date | null): string | null {
+  return value == null ? null : formatShanghaiTimestamp(value);
 }
 
-function calendarDate(value: string | null): string | null {
-  return value == null ? null : formatShanghaiTimestamp(timestamp(value));
-}
-
-/** Public snapshot facts only; private calendar data retains its RLS use-cases. */
-export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
-  // Column names and operators are fixed here. Every input value is bound.
-  const args: (string | boolean)[] = [];
-  const argTypes: { scalarType: "string" | "boolean"; arity: "scalar" }[] = [];
-  function bind(value: string | boolean) {
-    args.push(value);
-    argTypes.push({
-      scalarType: typeof value === "boolean" ? "boolean" : "string",
-      arity: "scalar",
-    });
-    return `$${args.length}`;
-  }
-  const base: string[] = [];
-  if (filters.active != null) base.push(`"isActive" = ${bind(filters.active)}`);
-  for (const field of [
-    "category",
-    "module",
-    "activityLevel",
-    "organizerId",
-  ] as const) {
-    const value = filters[field];
-    if (value) base.push(`"${field}" = ${bind(value)}`);
-  }
-  // Match Prisma's insensitive contains semantics, including SQL wildcards.
-  if (filters.search) base.push(`"name" ILIKE ${bind(`%${filters.search}%`)}`);
-  const start =
-    dateRange.timeBasis === "registration" ? '"applyStartAt"' : '"startAt"';
-  const end =
-    dateRange.timeBasis === "registration" ? '"applyEndAt"' : '"endAt"';
-  const unknown = {
-    sql: `SELECT COUNT(*) FROM "YoungEvent" WHERE ${[...base, `${start} IS NULL`].join(" AND ")}`,
-    args: [...args],
-    argTypes: [...argTypes],
-  };
-  const known = [...base];
-  if (dateRange.hasRange) known.push(`${start} IS NOT NULL`);
-  if (dateRange.to)
-    known.push(`${start} <= ${bind(dateRange.to.toISOString())}::timestamp`);
-  if (dateRange.from) {
-    const from = `${bind(dateRange.from.toISOString())}::timestamp`;
-    known.push(`(${end} > ${from} OR ${start} >= ${from})`);
-  }
-  const order = dateRange.hasRange
-    ? `${start} ASC, "youngId" ASC`
-    : '"isActive" DESC, "startAt" DESC NULLS LAST, "youngId" ASC';
-  const events = {
-    sql: `SELECT "youngId", "name", "startAt", "endAt", "applyStartAt", "applyEndAt", "location", "sourceMissing", "module", "categoryCode", "formCode", "places" FROM "YoungEvent"${known.length ? ` WHERE ${known.join(" AND ")}` : ""} ORDER BY ${order}`,
-    args,
-    argTypes,
-  };
-  return withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const [records, count] = await Promise.all([
-      adapter.queryRaw(events),
-      adapter.queryRaw(unknown),
-    ]);
-    const unknownDateCount = Number(count.rows[0]?.[0]);
-    if (!Number.isSafeInteger(unknownDateCount) || unknownDateCount < 0)
-      throw new Error("Invalid Young unknown-date count");
-    const data: YoungCalendarEvent[] = (records.rows as CalendarRow[]).map(
-      ([
-        youngId,
-        name,
+export async function readYoungCalendarFacts({
+  where,
+  unknownWhere,
+  dateOrderBy,
+}: EventQuery) {
+  const [records, unknownDateCount] = await Promise.all([
+    prisma.youngEvent.findMany({
+      where,
+      orderBy: dateOrderBy,
+      select: {
+        youngId: true,
+        name: true,
+        startAt: true,
+        endAt: true,
+        applyStartAt: true,
+        applyEndAt: true,
+        location: true,
+        sourceMissing: true,
+        module: true,
+        categoryCode: true,
+        formCode: true,
+        places: true,
+      },
+    }),
+    prisma.youngEvent.count({ where: unknownWhere }),
+  ]);
+  const data: YoungCalendarEvent[] = records.map((record) => {
+    const startAt = calendarDate(record.startAt);
+    const endAt = calendarDate(record.endAt);
+    return {
+      youngId: record.youngId,
+      name: record.name,
+      startAt,
+      endAt,
+      applyStartAt: calendarDate(record.applyStartAt),
+      applyEndAt: calendarDate(record.applyEndAt),
+      location: record.location,
+      sourceMissing: record.sourceMissing,
+      module: record.module,
+      conflictIntervals: youngEventConflictIntervals({
         startAt,
         endAt,
-        applyStartAt,
-        applyEndAt,
-        location,
-        sourceMissing,
-        module,
-        categoryCode,
-        formCode,
-        places,
-      ]) => ({
-        youngId,
-        name,
-        startAt: calendarDate(startAt),
-        endAt: calendarDate(endAt),
-        applyStartAt: calendarDate(applyStartAt),
-        applyEndAt: calendarDate(applyEndAt),
-        location,
-        sourceMissing,
-        module,
-        conflictIntervals: youngEventConflictIntervals({
-          startAt: calendarDate(startAt),
-          endAt: calendarDate(endAt),
-          categoryCode,
-          formCode,
-          places: places == null ? null : JSON.parse(places),
-        }),
+        categoryCode: record.categoryCode,
+        formCode: record.formCode,
+        places: record.places,
       }),
-    );
-    return { data, unknownDateCount };
+    };
   });
+  return { data, unknownDateCount };
 }
 
-/** Keep the source timestamp cached separately from its moving freshness state. */
-export function readYoungSyncedAt(): Promise<number | null> {
-  return withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const result = await adapter.queryRaw({
-      sql: 'SELECT "youngSyncedAt" FROM "StaticImportState" WHERE "id" = $1',
-      args: ["global"],
-      argTypes: [{ scalarType: "string", arity: "scalar" }],
-    });
-    const value = result.rows[0]?.[0] as string | null | undefined;
-    return value == null ? null : timestamp(value).getTime();
+export async function readYoungSyncedAt(): Promise<number | null> {
+  const state = await prisma.staticImportState.findUnique({
+    where: { id: "global" },
+    select: { youngSyncedAt: true },
   });
+  return state?.youngSyncedAt?.getTime() ?? null;
 }
