@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { adminBusActions } from "@/features/admin/server/admin-bus-page-server";
+import { getCacheGeneration } from "@/lib/cache/cache-generation";
 import { busAuditTest as it } from "../shared/bus-audit-fixture";
 
 it("audit.action-admin-bus-version-activate", {
@@ -15,6 +16,7 @@ it("audit.action-admin-bus-version-activate", {
       isEnabled: false,
     },
   });
+  const generation = await run(getCacheGeneration);
   const before = await db.busScheduleVersion.findMany({
     orderBy: { id: "asc" },
   });
@@ -25,6 +27,7 @@ it("audit.action-admin-bus-version-activate", {
       ),
     ),
   ).rejects.toThrow();
+  expect(await run(getCacheGeneration)).toBe(generation);
   expect(
     await db.busScheduleVersion.findMany({ orderBy: { id: "asc" } }),
   ).toEqual(before);
@@ -42,6 +45,7 @@ it("audit.action-admin-bus-version-activate", {
       select: { id: true },
     }),
   ).toEqual([{ id: version.id }]);
+  expect(await run(getCacheGeneration)).not.toBe(generation);
   const rows = await db.auditLog.findMany({
     where: { userId, action: "admin_bus_version_activate" },
   });
