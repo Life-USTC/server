@@ -130,7 +130,13 @@ function listStatus(event: YoungEventSummary) {
         <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{value}</Badge>
       {/if}
     {/each}
-    {#if event.organizer && !organizerScope}
+    {#if event.organizers?.length && !organizerScope}
+      <ul class="flex flex-wrap gap-x-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
+        {#each event.organizers as organizer (organizer.sourceId)}
+          <li>{organizer.name ?? organizer.sourceId}</li>
+        {/each}
+      </ul>
+    {:else if event.organizer && !organizerScope}
       <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{event.organizer}</span>
     {/if}
   </div>
