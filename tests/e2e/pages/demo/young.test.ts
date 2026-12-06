@@ -134,7 +134,7 @@ for (const [family, path] of scenes)
                 );
                 await expect(
                   page.getByTestId("young-source-freshness"),
-                ).toContainText(c.youngEvents.sourceUnknown);
+                ).toHaveCount(0);
                 if (family === "list")
                   await expect(events(page)).toHaveCount(20);
                 else if (family === "organizers")
@@ -211,7 +211,7 @@ for (const [family, path] of scenes)
                   ).toHaveAttribute("data-date", "2026-09-24");
                   await expect(
                     page.getByTestId("young-calendar-conflict-status"),
-                  ).toContainText(c.youngEvents.conflictScope);
+                  ).toHaveCount(0);
                 }
                 await expectRenderedUiQuality(page);
                 await expectNoPageHorizontalOverflow(page);
@@ -348,11 +348,10 @@ for (const [family, path] of scenes)
                     c.youngEvents.signupNotRequired,
                   );
                 } else {
-                  await page
-                    .locator(
-                      `#main-content a[href="${base}/calendar?view=week&date=2026-09-24"]`,
-                    )
-                    .click();
+                  await gotoAndWaitForReady(
+                    page,
+                    `${base}/calendar?view=week&date=2026-09-24`,
+                  );
                   await waitForUiSettled(page);
                   await expect(page).toHaveURL(/view=week&date=2026-09-24$/);
                   if (width === 1280)
@@ -361,12 +360,10 @@ for (const [family, path] of scenes)
                         .getByTestId("young-calendar-grid")
                         .getByRole("gridcell"),
                     ).toHaveCount(7);
-                  await page
-                    .locator(
-                      `#main-content a[href="${base}/calendar?view=day&date=2026-09-24"]`,
-                    )
-                    .first()
-                    .click();
+                  await gotoAndWaitForReady(
+                    page,
+                    `${base}/calendar?view=day&date=2026-09-24`,
+                  );
                   await waitForUiSettled(page);
                   await expect(page).toHaveURL(/view=day&date=2026-09-24$/);
                   await gotoAndWaitForReady(
@@ -388,7 +385,7 @@ for (const [family, path] of scenes)
                   );
                   await expect(
                     page.getByTestId("young-calendar-unknown-dates"),
-                  ).toContainText(`2 ${c.youngEvents.unknownDates}`);
+                  ).toHaveCount(0);
                   await expect(
                     page.getByTestId("young-calendar-conflict-status"),
                   ).toHaveCount(0);

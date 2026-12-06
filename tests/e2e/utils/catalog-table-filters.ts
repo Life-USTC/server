@@ -12,7 +12,15 @@ export async function openCatalogColumnFilter(
   const trigger = page
     .locator('[data-slot="table-column-header"]')
     .getByRole("button", { name: label, exact: true });
-  await expect(trigger).toBeVisible();
+  if (!(await trigger.isVisible())) {
+    const filters = page
+      .locator('[data-slot="table-filter-toolbar"]')
+      .getByRole("button", { name: /筛选|Filter/i });
+    await filters.last().click();
+    const sheet = page.locator('[data-slot="dialog-content"][data-open]');
+    await expect(sheet).toBeVisible();
+    return sheet;
+  }
   await trigger.click();
   await expect(dialog).toBeVisible();
   return dialog;

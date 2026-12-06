@@ -39,7 +39,7 @@ function sortDirection(key: string) {
 }
 </script>
 
-<CatalogResults {rows} filters={columnFilters} prefix="mobile-section-" testId="catalog-results-cards" title={sectionLabels.noSectionsFound} {description}>
+<CatalogResults {rows} testId="catalog-results-cards" title={sectionLabels.noSectionsFound} {description}>
   {#snippet card(section)}
     {@const sectionHref = `/catalog/sections/${section.jwId}`}
     <MobileListCard href={sectionHref}>

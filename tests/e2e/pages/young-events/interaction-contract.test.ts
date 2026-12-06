@@ -90,7 +90,7 @@ test("young-event.private-client-overlays", { tag: "@Young/Web" }, async ({
       );
       await page.goto(target);
       if (surface === "detail") await expect(ready()).toBeEnabled();
-      else await expect(ready()).toContainText("Conflicts use");
+      else await expect(ready()).toHaveCount(0);
       const signedReads = await page.evaluate(
         () => window.youngContractFetches,
       );
@@ -168,7 +168,7 @@ test("young-event.overlay-shared-viewer-state", { tag: "@Young/Web" }, async ({
         if (target.startsWith("/catalog/young-events/calendar?"))
           await expect(
             page.getByTestId("young-calendar-conflict-status"),
-          ).toContainText("Conflicts use");
+          ).toHaveCount(0);
         else
           await expect(
             page.getByRole("button", {

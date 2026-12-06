@@ -5,9 +5,10 @@ export let revealRequest = 0;
 
 import EmptyState from "#lib/components/EmptyState.svelte";
 import FilterActions from "#lib/components/FilterActions.svelte";
+import FilterDialog from "#lib/components/FilterDialog.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
-import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
+import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import {
@@ -37,6 +38,7 @@ export let linkActionError: string;
 export let updatingCatalogLinkSlug: string | null;
 export let groups: CatalogLinkGroupEntry[];
 let draft: Record<string, string> = { search: linkSearchQuery };
+let filterOpen = false;
 let applied: Record<string, string> = {};
 $: if (revealRequest) {
   draft = {};
@@ -62,6 +64,7 @@ function change(patch: Record<string, string>) {
 function apply(event: SubmitEvent) {
   event.preventDefault();
   applied = { ...draft };
+  filterOpen = false;
   linkSearchQuery = draft.search ?? "";
 }
 </script>
@@ -79,19 +82,22 @@ function apply(event: SubmitEvent) {
 
 <section class="grid gap-4">
   <div class="grid min-w-0 gap-3" data-slot="table-filter-toolbar">
-    <form id="links-filters" onsubmit={apply} class="compact-toolbar flex min-w-0 flex-wrap items-center gap-2">
+    <div class="flex min-w-0 items-center gap-2">
+    <form id="links-filters" onsubmit={apply} class="flex min-w-0 flex-1 items-center gap-2">
       <SearchField id="catalog-link-search" label={workspaceCopy.linkHub.searchPlaceholder} placeholder={workspaceCopy.linkHub.searchPlaceholder} value={draft.search ?? ""} oninput={(event) => change({ search: event.currentTarget.value })} />
-      <FilterActions applyLabel={common.applyFilters} resetLabel={common.clear} onreset={() => { draft = {}; applied = {}; linkSearchQuery = ""; }} />
+      <Button type="submit">{common.applyFilters}</Button>
     </form>
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-      {#each filterFields.extras as field}<TableFieldFilter label={field.label} fields={[field]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`links-extra-${field.name}`} formId="links-filters" />{/each}
+    <FilterDialog title={common.filterTitle} bind:open={filterOpen} count={filterFields.columns.concat(filterFields.extras).filter(field => Boolean(applied[field.name])).length}>
+      <div><TableFilterFields fields={filterFields.columns} values={draft} onchange={change} labels={common.tableFilters} idPrefix="links-dialog-columns" formId="links-filters" /></div>
+      <TableFilterFields fields={filterFields.extras} values={draft} onchange={change} labels={common.tableFilters} idPrefix="links-dialog-extras" formId="links-filters" />
+      {#snippet actions()}
+        <FilterActions form="links-filters" applyLabel={common.applyFilters} resetLabel={common.clear} onreset={() => { draft = {}; applied = {}; linkSearchQuery = ""; filterOpen = false; }} />
+      {/snippet}
+    </FilterDialog>
     </div>
   </div>
   <ResponsiveCollection workspace={personal}>
     {#snippet mobile()}
-      <div class="mb-3 flex flex-wrap items-center gap-2" data-slot="collection-header">
-        {#each filterFields.columns as field}<TableFieldFilter label={field.label} fields={[field]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`links-mobile-${field.name}`} formId="links-filters" />{/each}
-      </div>
       <div class={linkGroupColumnsClass}>
         {#each filteredGroups as entry}
           <section class={linkGroupSectionClass}>

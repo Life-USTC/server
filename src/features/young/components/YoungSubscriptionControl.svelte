@@ -268,7 +268,7 @@ async function save(next: boolean) {
     {#if subscribed && loaded && !failed}<Badge variant="secondary">{kind === "events" ? copy.subscribed : copy.followed}</Badge>{/if}
     {#if !initialState}<Button href="/workspace/subscriptions/activities" variant="link">{copy.manage}</Button>{/if}
     </div>
-  {#if !initialState}<p class="text-muted-foreground text-sm">{kind === "events" ? copy.hint : copy.followHint}</p>{/if}
+  {#if !initialState && kind !== "events"}<p class="text-muted-foreground text-sm">{copy.followHint}</p>{/if}
     {#if kind === "events" && subscribed && loaded && !failed}
       <div class="text-muted-foreground text-sm">{copy.reminderSummary.replace("{value}", reminderSummary)}</div>
       <Collapsible class="group/reminders">

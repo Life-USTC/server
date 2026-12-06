@@ -33,7 +33,7 @@ let { columnFilters, description, courseLabels, rows }: Props = $props();
 let locale = $derived(routePage.data.locale ?? "zh-cn");
 </script>
 
-<CatalogResults {rows} filters={columnFilters} prefix="mobile-course-" title={courseLabels.noCoursesFound} {description}>
+<CatalogResults {rows} title={courseLabels.noCoursesFound} {description}>
   {#snippet card(course)}
     {@const courseHref = `/catalog/courses/${course.jwId}`}
     <MobileListCard href={courseHref}>

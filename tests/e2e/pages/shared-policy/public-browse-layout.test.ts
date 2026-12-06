@@ -109,33 +109,39 @@ for (const [domain, names] of [
               ),
               `${item.name}: whole-page controls precede the column header`,
             ).toBe(false);
-            const header = panel.locator(
-              width < COLLECTION_DESKTOP_MIN_WIDTH_PX
-                ? '[data-slot="collection-header"]:visible'
-                : "table:visible thead",
-            );
-            await expect(header).toHaveCount(1);
-            await expect(
-              header.locator('[data-slot="table-column-header"]'),
-            ).toHaveCount(filterCounts[item.name].columns);
-            await expect(
-              toolbar.locator('[data-slot="table-column-header"]'),
-            ).toHaveCount(filterCounts[item.name].toolbar);
             await expectCollectionOrder(
               frame.getByRole("heading", { level: 1 }),
               toolbar,
-              `${item.name}: heading before whole-page controls`,
+              "heading precedes controls",
             );
-            await expectCollectionOrder(
-              toolbar,
-              header,
-              `${item.name}: whole-page controls before column controls`,
-            );
-            await expectCollectionOrder(
-              header,
-              records(page, item.name, width).first(),
-              `${item.name}: column controls before records`,
-            );
+            if (width < COLLECTION_DESKTOP_MIN_WIDTH_PX) {
+              await expect(
+                panel.locator('[data-slot="collection-header"]:visible'),
+              ).toHaveCount(0);
+              const trigger = toolbar
+                .getByRole("button", { name: /筛选|Filter/i })
+                .last();
+              await trigger.click();
+              const dialog = page.locator(
+                '[data-slot="dialog-content"][data-open]',
+              );
+              await expect(dialog).toBeVisible();
+              await expect(
+                dialog.locator("[data-filter-field]").first(),
+              ).toBeVisible();
+              await page.keyboard.press("Escape");
+              await expect(dialog).toBeHidden();
+            } else {
+              const header = panel.locator("table:visible thead");
+              await expect(
+                header.locator('[data-slot="table-column-header"]'),
+              ).toHaveCount(filterCounts[item.name].columns);
+              await expectCollectionOrder(
+                toolbar,
+                header,
+                "controls precede table",
+              );
+            }
           }
           await expect(
             panel.locator('[data-slot="results-summary"]'),

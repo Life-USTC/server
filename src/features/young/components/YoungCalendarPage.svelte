@@ -15,7 +15,6 @@ import type { YoungCalendarPageFilters } from "@/features/young/server/young-pag
 import type { getYoungCalendarPageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { youngDetailHref } from "../lib/young-navigation";
-import YoungSourceNote from "./YoungSourceNote.svelte";
 
 type Props = {
   readOnly?: boolean;
@@ -150,12 +149,8 @@ const calendarLabels = $derived({
 });
 </script>
 
-{#snippet calendarFooter()}
-  <YoungSourceNote labels={youngCopy} {source} />
-{/snippet}
 
 <CollectionPage
-  footer={calendarFooter}
   title={youngCopy.calendarTitle}
 >
     <div class="grid gap-3">
@@ -171,12 +166,12 @@ const calendarLabels = $derived({
       timeBasis={filters.timeBasis}
       {view}
     />
-    {#if filters.timeBasis === "activity"}
+    {#if filters.timeBasis === "activity" && conflictStatus !== "ready"}
       <p class="text-right text-xs text-muted-foreground" aria-live="polite" data-testid="young-calendar-conflict-status">
         {#if conflictStatus === "loading"}{youngCopy.conflictLoading}
         {:else if conflictStatus === "signin"}<a class="underline" href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}>{youngCopy.conflictSignin}</a>
         {:else if conflictStatus === "failed"}{youngCopy.conflictUnavailable}
-        {:else}{youngCopy.conflictScope}{/if}
+        {/if}
       </p>
     {/if}
     </div>

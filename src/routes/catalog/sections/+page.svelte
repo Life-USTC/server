@@ -186,10 +186,10 @@ const description = $derived(
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/sections" filterTitle={sectionLabels.summary.filters}
   searchLabel={commonLabels.search} searchPlaceholder={sectionLabels.searchPlaceholder}
-  {draft} {formId}
+  {draft} {formId} {columnFilters}
 >
   {#snippet extraFilters()}
-    {#each extraFields as field (field.name)}<CatalogColumnFilter {...defaults} label={field.label} fields={[field]} idPrefix={"section-extra-" + field.name} />{/each}
+    {#each extraFields as field (field.name)}<CatalogColumnFilter inline {...defaults} label={field.label} fields={[field]} idPrefix={"section-extra-" + field.name} />{/each}
     <TableColumnHeader label={sectionLabels.searchHelpTitle}>
       <p class="mb-3 text-sm text-muted-foreground">{sectionLabels.searchHelpDescription}</p>
       <Item.Group>

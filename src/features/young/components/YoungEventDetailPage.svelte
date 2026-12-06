@@ -24,7 +24,6 @@ import {
   youngLegacyOrganizerLabel,
 } from "../lib/young-event-display";
 import { youngOrganizationEventsHref } from "../lib/young-organization-filter";
-import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
@@ -283,10 +282,6 @@ const signupLabel = $derived(
         </div>
       </Panel>
     {/if}
-    <YoungSourceNote
-      labels={youngCopy}
-      {source}
-    />
     <section id="comments" class="scroll-mt-4">
       {#key `comments:young-event:${event.youngId}`}
         {#if CommentsPanel}

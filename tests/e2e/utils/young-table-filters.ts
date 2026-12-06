@@ -19,7 +19,14 @@ export async function openYoungTableField(page: Page, name: string) {
   const trigger = page
     .locator('[data-slot="table-column-header"]:visible')
     .getByRole("button", { name: labels[name] });
-  await trigger.click();
+  if (await trigger.isVisible()) await trigger.click();
+  else
+    await page
+      .locator('[data-slot="table-filter-toolbar"]')
+      .getByRole("button", {
+        name: /更多筛选|More filters|筛选与排序|Filter and sort/i,
+      })
+      .click();
   const field = page.locator(`[data-filter-field="${name}"]:visible`);
   await expect(field).toBeVisible();
   return field;

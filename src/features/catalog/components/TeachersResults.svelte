@@ -39,7 +39,7 @@ function teacherSectionsHref(teacher: TeacherListRow) {
 }
 </script>
 
-<CatalogResults rows={teachers} filters={columnFilters} prefix="mobile-teacher-" title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription}>
+<CatalogResults rows={teachers} title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription}>
   {#snippet card(teacher)}
     {@const teacherHref = `/catalog/teachers/${teacher.id}`}
     {@const sectionCount = teacher._count.sections}

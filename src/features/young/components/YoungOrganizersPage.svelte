@@ -2,9 +2,11 @@
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
+import FilterDialog from "#lib/components/FilterDialog.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
+import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -17,7 +19,6 @@ import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import { youngOrganizerTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
-import YoungSourceNote from "./YoungSourceNote.svelte";
 
 type Props = {
   copy: AppPageCopy;
@@ -44,6 +45,7 @@ function organizerHref(id: string) {
 function eventsHref(id: string) {
   return `/catalog/young-events?active=true&organizerId=${encodeURIComponent(id)}`;
 }
+let filterOpen = $state(false);
 </script>
 
 {#snippet paginationFooter()}
@@ -71,19 +73,28 @@ function eventsHref(id: string) {
     class="flex min-h-[calc(100dvh-16rem)] min-w-0 flex-col gap-3"
   >
       <div class="grid min-w-0 gap-3" data-slot="table-filter-toolbar">
-      <form id="young-organizer-filters" action="/catalog/young-events/organizers" method="get" class="flex min-w-0 flex-wrap items-center gap-3" data-slot="table-filter-apply">
+      <div class="flex min-w-0 items-center gap-2">
+      <form id="young-organizer-filters" onsubmit={() => { filterOpen = false; }} action="/catalog/young-events/organizers" method="get" class="flex min-w-0 flex-1 items-center gap-2" data-slot="table-filter-apply">
         {#each Object.entries(draft).filter(([, value]) => value) as [name, value]}
           <input type="hidden" {name} {value} />
         {/each}
-        <div class="flex w-full min-w-0 sm:w-auto sm:flex-1">
+        <div class="flex min-w-0 flex-1">
           <SearchField id="young-organizer-search" label={copy.common.search} placeholder={youngCopy.organizerSearchPlaceholder} bind:value={() => draft.search ?? "", (value) => patchDraft({ search: value })} />
         </div>
         <Button type="submit">{copy.common.applyFilters}</Button>
-        <Button variant="outline" href="/catalog/young-events/organizers">{copy.common.clear}</Button>
+
       </form>
+      <FilterDialog title={copy.common.filterTitle} bind:open={filterOpen} count={fields.filter(field => Boolean(tableFilters[field.name])).length}>
+        <TableFilterFields {fields} values={draft} onchange={patchDraft} labels={copy.common.tableFilters} idPrefix="organizers-dialog" formId="young-organizer-filters" />
+        {#snippet actions()}
+          <Button variant="outline" href="/catalog/young-events/organizers">{copy.common.clear}</Button>
+          <Button type="submit" form="young-organizer-filters">{copy.common.applyFilters}</Button>
+        {/snippet}
+      </FilterDialog>
+      </div>
       </div>
       {#if fields.some((field) => tableFilters[field.name])}
-        <div class="flex flex-wrap gap-2" role="group" aria-label={youngCopy.activeFilters}>
+        <div class="hidden flex-wrap gap-2 md:flex" role="group" aria-label={youngCopy.activeFilters}>
           {#each fields.filter((field) => tableFilters[field.name]) as field}
             <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{field.label}: {tableFilters[field.name]}</Badge>
           {/each}
@@ -91,7 +102,7 @@ function eventsHref(id: string) {
       {/if}
       <ResponsiveCollection>
         {#snippet mobile()}
-          <div class="mb-3 flex flex-wrap gap-3" data-slot="collection-header">{#each fields as field}{@render columnFilter(field, "mobile")}{/each}</div>
+
           {#if data.length > 0}
           <Item.Group rows role="list">
             {#each data as organizer (organizer.id)}
@@ -148,6 +159,6 @@ function eventsHref(id: string) {
       </ResponsiveCollection>
 
 
-    <div class="mt-auto grid justify-items-end gap-1 pt-8"><YoungSourceNote labels={youngCopy} source={source} /></div>
+
   </section>
 </CollectionPage>

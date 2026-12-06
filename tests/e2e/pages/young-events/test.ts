@@ -351,9 +351,7 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
         "/catalog/young-events/calendar?view=month&date=2026-09-25",
       );
       const calendar = page.getByTestId("young-calendar");
-      await expect(
-        calendar.getByRole("link", { name: /^(月|Month)$/ }),
-      ).toHaveAttribute("aria-current", "page");
+      await expect(calendar.getByTestId("young-calendar-grid")).toBeVisible();
       await expect(page.locator("#young-agenda-2026-09-25")).toBeVisible();
       await calendar.locator('a[href$="date=2026-09-01"]').click();
       await expect(page.locator("#young-agenda-2026-09-01")).toBeVisible();
@@ -538,7 +536,10 @@ for (const width of [1280, 390]) {
           await expect(
             agenda.getByRole("link", { name: new RegExp(rangeName) }),
           ).toBeVisible();
-          await root.getByRole("link", { name: /^(日|Day)$/ }).click();
+          await gotoAndWaitForReady(
+            page,
+            page.url().replace(/view=(?:month|week|day)/, "view=day"),
+          );
           await expect(page).toHaveURL(/view=day/);
           await expect(
             root
@@ -577,7 +578,10 @@ for (const width of [1280, 390]) {
               ),
             ).toBe(false);
           }
-          await root.getByRole("link", { name: /^(周|Week)$/ }).click();
+          await gotoAndWaitForReady(
+            page,
+            page.url().replace(/view=(?:month|week|day)/, "view=week"),
+          );
           await expect(page).toHaveURL(/view=week/);
           // The calendar keeps filters in its own links; it no longer renders
           // filter controls, so the registration basis arrives through the URL.
@@ -585,10 +589,11 @@ for (const width of [1280, 390]) {
             page,
             `/catalog/young-events/calendar?view=week&date=2035-09-15&organizerId=${marker}&timeBasis=registration`,
           );
-          await expect(
-            root.getByRole("link", { name: /^(日|Day)$/ }),
-          ).toHaveAttribute("href", /timeBasis=registration/);
-          await root.getByRole("link", { name: /^(日|Day)$/ }).click();
+
+          await gotoAndWaitForReady(
+            page,
+            page.url().replace(/view=(?:month|week|day)/, "view=day"),
+          );
           await expect(page).toHaveURL(/view=day/);
           await expect(page).toHaveURL(/timeBasis=registration/);
           await expect(
@@ -686,11 +691,11 @@ for (const status of [200, 401]) {
             },
           );
           await gotoAndWaitForReady(page, "/catalog/young-events/calendar");
-          await expect(
-            page.getByTestId("young-calendar-conflict-status"),
-          ).toContainText(
-            status === 200 ? /仅基于|Conflicts use/ : /登录后|Sign in/,
+          const conflictStatus = page.getByTestId(
+            "young-calendar-conflict-status",
           );
+          if (status === 200) await expect(conflictStatus).toHaveCount(0);
+          else await expect(conflictStatus).toContainText(/登录后|Sign in/);
           await expect.poll(() => bootstrapRequests).toBe(1);
         });
         await expectPrivateViewerState(

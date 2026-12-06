@@ -3,9 +3,11 @@ import type { Snippet } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
+import FilterDialog from "#lib/components/FilterDialog.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
+import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -32,7 +34,6 @@ import {
 import { youngDetailHref } from "../lib/young-navigation";
 import { youngEventTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
-import YoungSourceNote from "./YoungSourceNote.svelte";
 
 type Props = {
   header?: Snippet;
@@ -122,6 +123,7 @@ function listTime(event: YoungEventSummary) {
 function listStatus(event: YoungEventSummary) {
   return youngEventStatusLabel(event, youngCopy);
 }
+let filterOpen = $state(false);
 </script>
 
 {#snippet metaBadges(event: YoungEventSummary)}
@@ -159,7 +161,6 @@ function listStatus(event: YoungEventSummary) {
 {#snippet paginationFooter()}
   <div class="grid w-full gap-3">
     <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />
-    <YoungSourceNote labels={youngCopy} source={source} />
   </div>
 {/snippet}
 
@@ -213,13 +214,14 @@ function listStatus(event: YoungEventSummary) {
   </Table>
 {/snippet}
 
-<CollectionPage {header} footer={paginationFooter} title={youngCopy.title}>
+<CollectionPage {header} footer={endless.hasMore ? paginationFooter : undefined} title={youngCopy.title}>
   {#snippet belowTitle()}
     {@render description()}
   {/snippet}
   <section class="grid min-w-0 gap-3">
       <div class="grid min-w-0 gap-3" data-slot="table-filter-toolbar">
-      <form id="young-event-filters" action={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"} method="get" class="flex min-w-0 flex-wrap items-center gap-3" data-slot="table-filter-apply">
+      <div class="flex min-w-0 items-center gap-2">
+      <form id="young-event-filters" onsubmit={() => { filterOpen = false; }} action={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"} method="get" class="flex min-w-0 flex-1 items-center gap-2" data-slot="table-filter-apply">
         {#each Object.entries(draft).filter(([, value]) => value) as [name, value]}
           {#if name === "category"}
             {#each tableFilterValues(value) as category}
@@ -229,24 +231,22 @@ function listStatus(event: YoungEventSummary) {
             <input type="hidden" {name} {value} />
           {/if}
         {/each}
-        <div class="flex w-full min-w-0 sm:w-auto sm:flex-1">
+        <div class="flex min-w-0 flex-1">
           <SearchField id="young-event-search" label={copy.common.search} placeholder={youngCopy.searchPlaceholder} bind:value={() => draft.search ?? "", (value) => patchDraft({ search: value })} />
         </div>
         <Button type="submit">{copy.common.applyFilters}</Button>
-        <Button variant="outline" href={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"}>{copy.common.clear}</Button>
       </form>
-      <div class="flex flex-wrap items-center gap-3">
-        {#if organizerScope}
-          <YoungEventFilters {copy} fields={fields.filter((field) => field.name !== "search" && field.name !== "status")} values={draft} applied={tableFilters} onchange={patchDraft} label={youngCopy.moreFilters} prefix="organizer-extra" formId="young-event-filters" />
-        {:else}
-        {#each extras as field}
-          <YoungEventFilters {copy} fields={[field]} values={draft} applied={tableFilters} onchange={patchDraft} label={field.label} prefix={`extra-${field.name}`} formId="young-event-filters" />
-        {/each}
-        {/if}
+      <FilterDialog title={youngCopy.moreFilters} bind:open={filterOpen} count={appliedFields.filter(field => Boolean(tableFilters[field.name])).length}>
+        <TableFilterFields {fields} values={draft} onchange={patchDraft} labels={copy.common.tableFilters} idPrefix="young-dialog" formId="young-event-filters" />
+        {#snippet actions()}
+          <Button variant="outline" href={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"}>{copy.common.clear}</Button>
+          <Button type="submit" form="young-event-filters">{copy.common.applyFilters}</Button>
+        {/snippet}
+      </FilterDialog>
       </div>
       </div>
       {#if appliedFields.some((field) => tableFilters[field.name])}
-        <div class="flex flex-wrap gap-2" role="group" aria-label={youngCopy.activeFilters}>
+        <div class="hidden flex-wrap gap-2 md:flex" role="group" aria-label={youngCopy.activeFilters}>
           {#each appliedFields.filter((field) => tableFilters[field.name]) as field}
             <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{field.label}: {summaryValue(field, tableFilters[field.name])}</Badge>
           {/each}
@@ -257,11 +257,7 @@ function listStatus(event: YoungEventSummary) {
       {:else}
       <ResponsiveCollection desktop={eventTable}>
         {#snippet mobile()}
-          <div class="mb-3 flex flex-wrap gap-3" data-slot="collection-header">
-            {#each columns as column}
-              {@render columnFilter(column.label, column.names, "mobile")}
-            {/each}
-          </div>
+
           {#if data.length > 0}
           <div class="grid gap-6">
             {#each groups as group (group.key || "unknown")}
