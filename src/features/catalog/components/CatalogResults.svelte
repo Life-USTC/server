@@ -3,13 +3,9 @@ import type { Snippet } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
-import CatalogColumnFilter from "./CatalogColumnFilter.svelte";
-import type { CatalogColumnFilterProps } from "./catalog-column-filters";
 
 let {
   rows,
-  filters,
-  prefix,
   testId,
   card,
   title,
@@ -17,8 +13,6 @@ let {
   table,
 }: {
   rows: Row[];
-  filters: Record<string, CatalogColumnFilterProps>;
-  prefix: string;
   testId?: string;
   card: Snippet<[Row]>;
   title: string;
@@ -34,13 +28,6 @@ let {
 <section class="grid min-w-0 gap-3">
   <ResponsiveCollection>
     {#snippet mobile()}
-      <div class="grid gap-3" data-slot="collection-header">
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {#each Object.entries(filters) as [key, column] (key)}
-            <CatalogColumnFilter {...column} idPrefix={prefix + key} />
-          {/each}
-        </div>
-      </div>
       {#if rows.length}
         <Item.Group rows role="list" data-testid={testId}>
           {#each rows as row}

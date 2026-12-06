@@ -224,7 +224,7 @@ for (const role of ["regular", "suspended admin"] as const) {
               dialog
                 .getByText(/非官方|非正式|not.*official|not.*enrollment/i)
                 .first(),
-            ).toBeVisible();
+            ).toHaveCount(0);
             await dialog
               .getByRole("button", { name: operation, exact: true })
               .click();

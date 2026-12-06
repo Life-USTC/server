@@ -38,6 +38,8 @@
     }
   },
   "common": {
+    "sortLabel": "排序",
+    "filterTitle": "筛选与排序",
     "home": "首页",
     "courses": "课程",
     "sections": "班级",
@@ -110,7 +112,7 @@
         "gte": "大于等于",
         "lt": "小于",
         "lte": "小于等于",
-        "between": "区间（含边界）"
+        "between": "区间"
       },
       "yes": "是",
       "no": "否"
@@ -1616,7 +1618,7 @@
     "sameTeacherOtherSemesters": "同教师其他学期",
     "viewAllCourseSections": "查看全部班级",
     "addToCalendar": "添加到日历",
-    "calendarDescription": "此班级的上课与考试安排。",
+    "calendarDescription": "查看活动日历与每日安排。",
     "calendarMiniDescription": "快速查看上课与考试日期。",
     "classLegend": "上课",
     "examLegend": "考试",
@@ -2927,7 +2929,7 @@
     "activitiesTitle": "活动列表",
     "calendarTitle": "活动日历",
     "organizersTitle": "主办方",
-    "calendarDescription": "按日、周或月浏览第二课堂活动。",
+    "calendarDescription": "查看活动日历与每日安排。",
     "conflictLoading": "正在核对个人日程…",
     "conflictSignin": "登录后可查看与个人日程的冲突",
     "conflictUnavailable": "暂时无法核对个人日程，请稍后刷新重试。",

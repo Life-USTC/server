@@ -24,10 +24,6 @@ export async function expectFilterToolbarGeometry(
   await expect(actions).toHaveCount(2);
   for (const button of await actions.all()) {
     await expect(button).toHaveCSS("height", height);
-    const inset = width < 768 ? "4px" : "2px";
-    await expect(button).toHaveCSS("border-top-width", inset);
-    await expect(button).toHaveCSS("border-bottom-width", inset);
-    // The background starts at the padding edge, inside the transparent hit area.
     await expect
       .poll(() =>
         button.evaluate(

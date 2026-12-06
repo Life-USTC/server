@@ -300,9 +300,7 @@ test("upload.web-list", { tag: "@Upload/Web" }, async ({
     await more
       .getByRole("spinbutton", { name: "Size", exact: true })
       .fill("1024");
-    await more
-      .getByRole("spinbutton", { name: "Upper bound", exact: true })
-      .fill("1024");
+    await more.getByRole("spinbutton", { name: /Upper bound$/ }).fill("1024");
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Uploaded", exact: true }).click();
     await page
