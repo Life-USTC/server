@@ -9,12 +9,14 @@ let {
   title,
   open = $bindable(false),
   count = 0,
+  onintent,
   children,
   actions,
 }: {
   title: string;
   open?: boolean;
   count?: number;
+  onintent?: () => void;
   children: Snippet;
   actions: Snippet;
 } = $props();
@@ -24,7 +26,7 @@ afterNavigate(({ shallow, type }) => {
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Trigger>
+  <Dialog.Trigger onpointerenter={onintent} onfocus={onintent}>
     {#snippet render({ props })}
       <Button {...props} variant="outline" class="max-md:px-3" icon={SlidersHorizontal}>
         <span class="max-md:sr-only">{title}</span>{#if count}<span class="text-xs tabular-nums">{count}</span>{/if}

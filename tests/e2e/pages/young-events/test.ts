@@ -432,6 +432,18 @@ for (const width of [1280, 390]) {
         "/catalog/young-events?search=applied&organizerId=dev-scenario-young-organizer&module=智",
       );
       const search = `unsubmitted-search-${width}`;
+      const organizerTrigger = page.getByRole("button", {
+        name: /更多筛选|More filters/i,
+      });
+      const organizerOptions = page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+          "/_internal/catalog/young-organizer-options",
+      );
+      if (width === 1280) await organizerTrigger.hover();
+      else await organizerTrigger.focus();
+      expect((await organizerOptions).ok()).toBe(true);
+      await expect(page.getByRole("dialog")).toBeHidden();
       await fillYoungTableSearch(page, search);
       await setYoungTableChoices(page, "module", ["体", "劳"]);
       await setYoungTableChoices(page, "organizerId", []);

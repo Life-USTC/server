@@ -62,11 +62,15 @@ let {
 }: Props = $props();
 
 let draft = $derived({ ...tableFilters });
+const deferOrganizers = $derived(!readOnly && !organizerScope);
+let loadedOrganizers = $state.raw<Props["organizers"]>();
+let loadingOrganizers = $state(false);
+let organizerLoadFailed = $state(false);
 const fields = $derived(
   youngEventTableFields(
     copy,
     categories,
-    organizers,
+    deferOrganizers ? (loadedOrganizers ?? organizers) : organizers,
     draft.timeBasis,
     draft.category,
   ).filter((field) => !organizerScope || field.name !== "organizerId"),
@@ -87,13 +91,34 @@ const columns = $derived([
   { label: copy.youngEvents.capacity, names: ["capacity", "appliedCount"] },
   { label: copy.youngEvents.status, names: ["status"] },
 ]);
-const extras = $derived(
-  fields.filter(
-    (field) => !columns.some((column) => column.names.includes(field.name)),
-  ),
-);
 function patchDraft(patch: Record<string, string>) {
   draft = { ...draft, ...patch };
+}
+
+async function preloadOrganizers() {
+  if (!deferOrganizers || loadedOrganizers || loadingOrganizers || organizerLoadFailed) return;
+  loadingOrganizers = true;
+  try {
+    const response = await fetch("/_internal/catalog/young-organizer-options", {
+      credentials: "omit",
+    });
+    if (!response.ok) throw new Error("Unable to load organizers");
+    loadedOrganizers = await response.json();
+  } catch {
+    organizerLoadFailed = true;
+  } finally {
+    loadingOrganizers = false;
+  }
+}
+
+function setFilterOpen(open: boolean) {
+  filterOpen = open;
+  if (open) void preloadOrganizers();
+}
+
+function retryOrganizers() {
+  organizerLoadFailed = false;
+  void preloadOrganizers();
 }
 
 function summaryValue(field: (typeof fields)[number], value: string) {
@@ -238,7 +263,12 @@ let filterOpen = $state(false);
         </div>
         <Button type="submit">{copy.common.applyFilters}</Button>
       </form>
-      <FilterDialog title={youngCopy.moreFilters} bind:open={filterOpen} count={appliedFields.filter(field => Boolean(tableFilters[field.name])).length}>
+      <FilterDialog title={youngCopy.moreFilters} bind:open={() => filterOpen, setFilterOpen} onintent={deferOrganizers ? preloadOrganizers : undefined} count={appliedFields.filter(field => Boolean(tableFilters[field.name])).length}>
+        {#if deferOrganizers && loadingOrganizers}
+          <p role="status">{copy.common.loading}</p>
+        {:else if deferOrganizers && organizerLoadFailed}
+          <Button variant="outline" onclick={retryOrganizers}>{copy.comments.retry}</Button>
+        {/if}
         <TableFilterFields {fields} values={draft} onchange={patchDraft} labels={copy.common.tableFilters} idPrefix="young-dialog" formId="young-event-filters" />
         {#snippet actions()}
           <Button variant="outline" href={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"}>{copy.common.clear}</Button>
