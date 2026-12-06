@@ -1,11 +1,10 @@
 import { setImmediate } from "node:timers/promises";
 import { expect, it } from "vitest";
-import { createDeferred } from "../../shared/deferred";
 import { createWaitUntil } from "../../shared/wait-until";
 
 it("waits for every background task before reporting a task failure", async () => {
   const tasks = createWaitUntil();
-  const pending = createDeferred();
+  const pending = Promise.withResolvers<void>();
   const error = new Error("write failed");
   tasks.waitUntil(Promise.reject(error));
   tasks.waitUntil(pending.promise);
@@ -26,7 +25,7 @@ it("waits for every background task before reporting a task failure", async () =
 
 it("drains tasks scheduled while earlier background tasks settle", async () => {
   const tasks = createWaitUntil();
-  const nested = createDeferred();
+  const nested = Promise.withResolvers<void>();
   tasks.waitUntil(
     Promise.resolve().then(() => tasks.waitUntil(nested.promise)),
   );

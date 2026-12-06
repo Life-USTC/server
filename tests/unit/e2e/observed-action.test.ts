@@ -1,10 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { observeAction } from "../../e2e/utils/observed-action";
-import { createDeferred } from "../../shared/deferred";
 
 describe("observeAction", () => {
   it("registers observation before the action and returns the observed value", async () => {
-    const observation = createDeferred<{ status: number }>();
+    const observation = Promise.withResolvers<{ status: number }>();
     const order: string[] = [];
     const response = { status: 200 };
     const operation = observeAction(
@@ -40,8 +39,8 @@ describe("observeAction", () => {
   });
 
   it("keeps a rejected action pending until its observation settles", async () => {
-    const observation = createDeferred<string>();
-    const action = createDeferred();
+    const observation = Promise.withResolvers<string>();
+    const action = Promise.withResolvers<void>();
     const actionError = new Error("click failed before response");
     let settled = false;
     const operation = observeAction(

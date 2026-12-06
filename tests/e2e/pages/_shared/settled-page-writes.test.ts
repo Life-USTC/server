@@ -1,7 +1,6 @@
 import { createServer } from "node:http";
 import { gzipSync } from "node:zlib";
 import { test as base, expect, type Page } from "@playwright/test";
-import { createDeferred } from "../../../shared/deferred";
 import { createAccountWriteObserver } from "../../utils/account-write-observer";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { withSettledPageWrites } from "../../utils/settled-page-writes";
@@ -358,12 +357,12 @@ for (const observerFails of [false, true]) {
   test(`interrupted body joins a submitted write, observer and actual callback (${observerFails ? "observer fails" : "observer succeeds"})`, {
     tag: "@Infrastructure/Runtime",
   }, async ({ page, endpoint }) => {
-    const bodyWaiting = createDeferred();
-    const finalizing = createDeferred();
-    const observerEntered = createDeferred();
-    const releaseObserver = createDeferred();
-    const bodyRejected = createDeferred();
-    const releaseBody = createDeferred();
+    const bodyWaiting = Promise.withResolvers<void>();
+    const finalizing = Promise.withResolvers<void>();
+    const observerEntered = Promise.withResolvers<void>();
+    const releaseObserver = Promise.withResolvers<void>();
+    const bodyRejected = Promise.withResolvers<void>();
+    const releaseBody = Promise.withResolvers<void>();
     const useError = new Error("Fixture use ended during a write");
     const observerError = new Error("Original write observer failure");
     const events: string[] = [];
@@ -520,8 +519,8 @@ for (const observerFails of [false, true]) {
 test("interruption during preparation does not start a late business callback", {
   tag: "@Infrastructure/Runtime",
 }, async ({ page, endpoint }) => {
-  const preparing = createDeferred();
-  const releasePreparation = createDeferred();
+  const preparing = Promise.withResolvers<void>();
+  const releasePreparation = Promise.withResolvers<void>();
   const useError = new Error("Fixture use ended during preparation");
   let bodyStarted = false;
   const fixture = withBrowserWorkflow(page, async (workflow) => {
@@ -566,9 +565,9 @@ for (const interrupted of [false, true]) {
   test(`pre-fetch PUT gate releases before drain after ${interrupted ? "fixture interruption" : "body failure"}`, {
     tag: "@Infrastructure/Runtime",
   }, async ({ page, endpoint }) => {
-    const beforePut = createDeferred();
-    const releasePut = createDeferred();
-    const failBody = createDeferred();
+    const beforePut = Promise.withResolvers<void>();
+    const releasePut = Promise.withResolvers<void>();
+    const failBody = Promise.withResolvers<void>();
     const bodyError = new Error("Original gated PUT body failure");
     const useError = new Error("Fixture use ended before PUT was sent");
     const events: string[] = [];
@@ -697,8 +696,8 @@ for (const stateFails of [false, true]) {
   test(`account write state gates browser continuation, failure=${stateFails}`, {
     tag: "@Infrastructure/Runtime",
   }, async ({ page, endpoint }) => {
-    const entered = createDeferred();
-    const release = createDeferred();
+    const entered = Promise.withResolvers<void>();
+    const release = Promise.withResolvers<void>();
     const stateError = new Error("Independent account state mismatch");
     const observer = createAccountWriteObserver([
       [

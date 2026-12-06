@@ -4,7 +4,6 @@ import {
   getCloudflareRuntimeTaskScheduler,
   registerCloudflareRuntimeCleanup,
 } from "@/lib/adapters/cloudflare-runtime";
-import { createDeferred } from "../../shared/deferred";
 import { createNodeRuntime } from "../../shared/node-runtime";
 
 it("preserves native business errors and includes simultaneous background failures", async () => {
@@ -73,7 +72,7 @@ it("owns the wrapped response when background failure prevents returning it to t
 
 it("waits for requests before closing their returned responses and rejects later work", async () => {
   const runtime = createNodeRuntime({});
-  const gate = createDeferred();
+  const gate = Promise.withResolvers<void>();
   const cancel = vi.fn();
   const request = runtime.run(async () => {
     await gate.promise;
@@ -109,7 +108,7 @@ it("waits for requests before closing their returned responses and rejects later
 
 it("drains tasks created by response cancellation even if another cancellation fails", async () => {
   const runtime = createNodeRuntime({});
-  const gate = createDeferred();
+  const gate = Promise.withResolvers<void>();
   let cleanupOutcome: Promise<PromiseSettledResult<void>[]> | undefined;
   onTestFinished(async () => {
     gate.resolve();
@@ -170,7 +169,7 @@ it("drains tasks created by response cancellation even if another cancellation f
 
 it("drains cleanup scheduled at EOF without cancelling a consumed response again", async () => {
   const runtime = createNodeRuntime({});
-  const gate = createDeferred();
+  const gate = Promise.withResolvers<void>();
   let cleanupOutcome: Promise<PromiseSettledResult<void>[]> | undefined;
   onTestFinished(async () => {
     gate.resolve();

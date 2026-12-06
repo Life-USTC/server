@@ -1,7 +1,6 @@
 import { expect, type Locator, type Route } from "@playwright/test";
 import en from "../../../../messages/en-us.json" with { type: "json" };
 import zh from "../../../../messages/zh-cn.json" with { type: "json" };
-import { createDeferred } from "../../../shared/deferred";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import { test } from "../../utils/owned-worker";
@@ -363,7 +362,7 @@ test("demo.community: late private-owner responses and history cannot restore an
               url: isolatedWorker.origin,
             },
           ]);
-          const release = createDeferred();
+          const release = Promise.withResolvers<void>();
           const operations: Promise<void>[] = [];
           const failures: unknown[] = [];
           let captured = 0;

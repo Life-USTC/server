@@ -1,6 +1,5 @@
 import { expect, it, onTestFinished } from "vitest";
 import { getPublicOrigin } from "@/lib/site-url";
-import { createDeferred } from "../../shared/deferred";
 import { createNodeProtocolRuntime } from "../../shared/node-protocol-runtime";
 
 it("uses the configured origin for workflows and requests without changing another runtime", async () => {
@@ -47,7 +46,7 @@ it.each(["run", "request"] as const)(
     const runtime = createNodeProtocolRuntime({
       APP_PUBLIC_ORIGIN: "http://localhost:3000",
     });
-    const gate = createDeferred();
+    const gate = Promise.withResolvers<void>();
     const work = runtime[entry](async () => {
       await gate.promise;
       return getPublicOrigin();

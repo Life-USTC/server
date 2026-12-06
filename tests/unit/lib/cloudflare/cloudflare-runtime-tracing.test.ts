@@ -9,7 +9,6 @@ import {
   runWithCloudflareRuntimeEnv,
   setCloudflareRequestContext,
 } from "@/lib/adapters/cloudflare-runtime";
-import { createDeferred } from "../../../shared/deferred";
 
 describe("Cloudflare runtime tracing", () => {
   afterEach(() => {
@@ -245,7 +244,7 @@ describe("Cloudflare runtime tracing", () => {
   it("releases a client first acquired by background work after response EOF", async () => {
     const scheduled: Promise<unknown>[] = [];
     const cleanup = vi.fn();
-    const gate = createDeferred();
+    const gate = Promise.withResolvers<void>();
     let cache!: Map<symbol, unknown>;
     const response = await runWithCloudflareRuntimeEnv(
       {},
@@ -277,7 +276,7 @@ describe("Cloudflare runtime tracing", () => {
   it.each(["cancel", "bodyless", "throw"])(
     "keeps resources alive for deferred work when the request ends by %s",
     async (end) => {
-      const gate = createDeferred();
+      const gate = Promise.withResolvers<void>();
       const scheduled: Promise<unknown>[] = [];
       const cleanup = vi.fn();
       const failure = new Error("request failed");
@@ -307,8 +306,8 @@ describe("Cloudflare runtime tracing", () => {
   );
 
   it("drains background followups before cleanup even when a task rejects", async () => {
-    const first = createDeferred();
-    const followup = createDeferred();
+    const first = Promise.withResolvers<void>();
+    const followup = Promise.withResolvers<void>();
     const scheduled: Promise<unknown>[] = [];
     const cleanup = vi.fn();
     const failure = new Error("background write failed");

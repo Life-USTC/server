@@ -1,5 +1,4 @@
 import { expect } from "vitest";
-import { createDeferred } from "../shared/deferred";
 import { metricsTest as it } from "../shared/metrics-fixture";
 import type { TestPrismaClient } from "../shared/prisma";
 
@@ -11,8 +10,8 @@ async function whileRefreshLocked(
   db: TestPrismaClient,
   action: () => Promise<void>,
 ) {
-  const locked = createDeferred();
-  const release = createDeferred();
+  const locked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
   const holder = db.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('life-ustc.prometheus-metrics-cache', 0))`;
     locked.resolve(undefined);
