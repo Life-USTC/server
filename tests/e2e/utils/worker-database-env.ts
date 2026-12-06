@@ -16,15 +16,11 @@ const runtimeConnections = [
   },
 ] as const;
 
-export type WorkerDatabaseEnvironment = {
-  [OWNER_DATABASE_ENV]: string;
-  DATABASE_URL: string;
-  AUTH_DATABASE_URL: string;
-  MAINTENANCE_DATABASE_URL: string;
-  CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: string;
-  CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH: string;
-  CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE: string;
-};
+export type WorkerDatabaseEnvironment = Record<
+  | typeof OWNER_DATABASE_ENV
+  | (typeof runtimeConnections)[number]["env" | "hyperdrive"],
+  string
+>;
 
 function requireEnvironmentValue(
   input: NodeJS.ProcessEnv,
@@ -47,60 +43,27 @@ function requireEnvironmentValue(
 export function resolveWorkerDatabaseEnvironment(
   input: NodeJS.ProcessEnv = process.env,
 ): WorkerDatabaseEnvironment {
-  const owner = requireEnvironmentValue(input, OWNER_DATABASE_ENV);
-  const environment = {
-    [OWNER_DATABASE_ENV]: owner,
-    DATABASE_URL: requireEnvironmentValue(input, "DATABASE_URL"),
-    AUTH_DATABASE_URL: requireEnvironmentValue(input, "AUTH_DATABASE_URL"),
-    MAINTENANCE_DATABASE_URL: requireEnvironmentValue(
-      input,
-      "MAINTENANCE_DATABASE_URL",
-    ),
-    CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE:
-      requireEnvironmentValue(
-        input,
-        "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE",
-      ),
-    CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH:
-      requireEnvironmentValue(
-        input,
-        "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH",
-      ),
-    CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE:
-      requireEnvironmentValue(
-        input,
-        "CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE",
-      ),
-  } satisfies WorkerDatabaseEnvironment;
+  const environment = {} as WorkerDatabaseEnvironment;
+  for (const name of [
+    OWNER_DATABASE_ENV,
+    ...runtimeConnections.map(({ env }) => env),
+    ...runtimeConnections.map(({ hyperdrive }) => hyperdrive),
+  ]) {
+    environment[name] = requireEnvironmentValue(input, name);
+  }
 
-  const runtimeValues = runtimeConnections.map(({ env, hyperdrive }) => ({
-    env,
-    hyperdrive,
-    value: environment[env],
-    hyperdriveValue: environment[hyperdrive],
-  }));
-
-  const ownerMatches = runtimeValues
-    .filter(({ value, hyperdriveValue }) =>
-      [value, hyperdriveValue].includes(owner),
-    )
-    .flatMap(
-      ({ env, hyperdrive, value, hyperdriveValue }) =>
-        [
-          [env, value],
-          [hyperdrive, hyperdriveValue],
-        ] as const,
-    )
-    .filter(([, value]) => value === owner)
-    .map(([name]) => name);
+  const owner = environment[OWNER_DATABASE_ENV];
+  const ownerMatches = runtimeConnections
+    .flatMap(({ env, hyperdrive }) => [env, hyperdrive])
+    .filter((name) => environment[name] === owner);
   if (ownerMatches.length > 0) {
     throw new Error(
       `${ownerMatches.join(", ")} must not use ${OWNER_DATABASE_ENV}; the Worker may only receive restricted runtime URLs`,
     );
   }
 
-  const mismatchedHyperdrives = runtimeValues.filter(
-    ({ value, hyperdriveValue }) => value !== hyperdriveValue,
+  const mismatchedHyperdrives = runtimeConnections.filter(
+    ({ env, hyperdrive }) => environment[env] !== environment[hyperdrive],
   );
   if (mismatchedHyperdrives.length > 0) {
     throw new Error(
@@ -110,7 +73,9 @@ export function resolveWorkerDatabaseEnvironment(
     );
   }
 
-  const distinctRuntimeUrls = new Set(runtimeValues.map(({ value }) => value));
+  const distinctRuntimeUrls = new Set(
+    runtimeConnections.map(({ env }) => environment[env]),
+  );
   if (distinctRuntimeUrls.size !== runtimeConnections.length) {
     throw new Error(
       "DATABASE_URL, AUTH_DATABASE_URL, and MAINTENANCE_DATABASE_URL must be three distinct restricted runtime URLs",
@@ -127,9 +92,9 @@ export function resolveWorkerDatabaseEnvironment(
 export function getWorkerProcessEnvironment(
   input: NodeJS.ProcessEnv = process.env,
 ) {
-  const environment = resolveWorkerDatabaseEnvironment(input);
-  const { [OWNER_DATABASE_ENV]: _owner, ...withoutOwner } = input;
-  const { [OWNER_DATABASE_ENV]: _resolvedOwner, ...runtimeEnvironment } =
-    environment;
-  return { ...withoutOwner, ...runtimeEnvironment };
+  const { [OWNER_DATABASE_ENV]: _owner, ...environment } = {
+    ...input,
+    ...resolveWorkerDatabaseEnvironment(input),
+  };
+  return environment;
 }
