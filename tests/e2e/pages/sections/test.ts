@@ -141,7 +141,13 @@ test.describe("/catalog/sections 班级搜索页", () => {
       );
       await expect(
         page.locator('[data-slot="active-filters"]:visible'),
-      ).toBeVisible();
+      ).toHaveCount(0);
+      await expect(
+        page
+          .locator('[data-slot="table-filter-toolbar"]')
+          .getByRole("button", { name: /筛选|Filter/i })
+          .last(),
+      ).toContainText("1");
       await expect(page.getByRole("heading", { name: "班级" })).toBeVisible();
       await expect(page.locator("html")).toHaveAttribute("lang", "zh-cn");
       await expect(page).toHaveTitle(/班级/);
@@ -562,6 +568,7 @@ test.describe("/catalog/sections 班级搜索页", () => {
         );
       }
       const sorting = await openCatalogColumnFilter(page, "班级编号");
+      await sorting.locator("#section-filters-sort").selectOption("code");
       await sorting.getByRole("radio", { name: "降序" }).click();
       await applyCatalogFilters(page);
       await expect(sorting).toBeHidden();
@@ -575,10 +582,11 @@ test.describe("/catalog/sections 班级搜索页", () => {
       await expect(page).toHaveURL(/order=desc/);
       await expect(visibleText(page, DEV_SEED.course.nameCn)).toBeVisible();
       await expect(visibleText(page, DEV_SEED.section.code)).toBeVisible();
+      const applied = await openCatalogColumnFilter(page, "教师");
       await expect(
-        page.locator('[data-slot="active-filters"]:visible'),
-      ).toContainText(DEV_SEED.teacher.nameCn);
-      await page.getByRole("link", { name: /^清除$/ }).click();
+        applied.locator('[data-filter-field="teacher"] input'),
+      ).toHaveValue(DEV_SEED.teacher.nameCn);
+      await applied.getByRole("link", { name: /^清除$/ }).click();
       await expect(page).toHaveURL(/\/catalog\/sections$/);
     });
   });

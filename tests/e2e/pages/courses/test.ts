@@ -229,7 +229,13 @@ test.describe("/catalog/courses 课程目录", () => {
       );
       await expect(
         page.locator('[data-slot="active-filters"]:visible'),
-      ).toBeVisible();
+      ).toHaveCount(0);
+      await expect(
+        page
+          .locator('[data-slot="table-filter-toolbar"]')
+          .getByRole("button", { name: /筛选|Filter/i })
+          .last(),
+      ).toContainText("1");
       const courseCode = page
         .locator('[data-slot="catalog-code"]')
         .filter({ hasText: DEV_SEED.course.code })
