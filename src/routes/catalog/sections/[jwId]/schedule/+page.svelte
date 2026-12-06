@@ -19,7 +19,7 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
           fmtDate={fmtDate}
           heading={sectionCopy.tabs.exams}
           roomMapCopy={roomMapCopy}
-          pageDemo={data.demo}
+
           locale={data.locale}
           sectionCopy={sectionCopy}
         />
@@ -28,13 +28,13 @@ let { data, form }: { data: PageData; form: ActionData } = $props();
         <div class="mt-5 mb-2 flex items-center justify-between gap-2">
           <h2 class="section-heading">{data.copy.sectionDetail.classSchedule}</h2>
           {#if sectionCalendarEvents.length}
-            <Button icon={CalendarPlusIcon} variant="outline" size="sm" disabled={Boolean(data.demo)} onclick={openCalendarDialog}>{sectionCopy.addToCalendar}
+            <Button icon={CalendarPlusIcon} variant="outline" size="sm"  onclick={openCalendarDialog}>{sectionCopy.addToCalendar}
             </Button>
           {/if}
         </div>
         <SectionCalendarTab
           roomMapCopy={roomMapCopy}
-          pageDemo={data.demo}
+
           locale={data.locale}
           sectionCalendarEvents={sectionCalendarEvents}
           sectionCopy={sectionCopy}

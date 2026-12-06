@@ -37,9 +37,6 @@ requirements:
     then:
     - The application name, client host, redirect host, readable permission controls, approve/deny actions,
       and loopback warning are visible without overflow or browser errors.
-    test:
-      file: tests/e2e/pages/oauth/authorize/test.ts
-      name: oauth.auth-page-clarity
 - id: oauth.user-consent-framing
   category: presentation
   rule: Consent describes the requesting application and permissions in user-facing terms, including the
@@ -52,9 +49,6 @@ requirements:
     - Consent presents readable permission labels, preserves the selected subset through the UI and persisted
       grant, and returns only the selected token scopes.
     - Approval and rejection controls are disabled while the consent request is pending.
-    test:
-      file: tests/e2e/pages/oauth/authorize/test.ts
-      name: oauth.user-consent-framing
 - id: oauth.signed-consent-integrity
   category: authorization
   rule: Approval accepts only the current canonical signed-parameter format with an exact nonempty signed-name
@@ -71,9 +65,6 @@ requirements:
     - The unmodified current provider signature succeeds, persisting only selected scopes and the signed
       resource and UserInfo claims; the returned code is bound to the same session and grant.
     - Configured resource policy rows exist in this Worker's private database and remain unchanged.
-    test:
-      file: tests/integration/rest/oauth/consent-integrity.test.ts
-      name: oauth.signed-consent-integrity
 - id: oauth.dcr-via-provider
   category: consistency
   rule: Dynamic client registration is supported at the provider registration endpoint and returns 201
@@ -89,9 +80,6 @@ requirements:
     - Valid registration returns 201 with provider-normalized metadata persisted under the returned client
       ID.
     - DPoP-only registration returns invalid_client_metadata and persists no client.
-    test:
-      file: tests/integration/oauth-registration-contracts.test.ts
-      name: oauth.dcr-via-provider
 - id: oauth.dcr-device-only-no-redirect
   category: validation
   rule: Dynamic client registration for a device-only client may omit redirect_uris; any provider-adapter
@@ -102,9 +90,6 @@ requirements:
     then:
     - Registration succeeds with only the device-code grant, no client secret, and an empty redirect list.
     - Neither persisted nor returned metadata contains the temporary adapter callback.
-    test:
-      file: tests/integration/oauth-device-client-registration.test.ts
-      name: oauth.dcr-device-only-no-redirect
 - id: oauth.dcr-rules-from-provider
   category: consistency
   rule: Dynamic registration accepts explicitly allowlisted standard identity scopes and public feature:action
@@ -120,9 +105,6 @@ requirements:
     then:
     - Public requested scopes are accepted within the provider-advertised allowlist.
     - Invalid scopes and unsupported service-account grants fail without persisting a client.
-    test:
-      file: tests/integration/oauth-registration-policy-contract.test.ts
-      name: oauth.dcr-rules-from-provider
 - id: oauth.llm-platform-oauth-compatibility
   category: consistency
   rule: MCP clients may register through CIMD using an HTTPS URL client ID, matching client_id, nonempty
@@ -143,9 +125,6 @@ requirements:
       without PKCE.
     - Every invalid admission fails without client persistence; nonpublic or failed DNS never fetches,
       redirects remain manual, and timed-out body streams are cancelled.
-    test:
-      file: tests/integration/oauth-cimd-registration.test.ts
-      name: oauth.llm-platform-oauth-compatibility
 - id: oauth.trusted-clients-admin-backend
   category: authorization
   rule: Only an explicit persisted administrator-controlled trust marker establishes a trusted OAuth client.
@@ -163,9 +142,6 @@ requirements:
       it, and names, callback hosts, discovery source, or upstream metadata never confer trust.
     - Trusted tokens read only their user-owned resources and cannot access session-only admin routes;
       clearing trust immediately removes the consent exemption.
-    test:
-      file: tests/integration/rest/oauth/admin-client-contracts.test.ts
-      name: oauth.trusted-clients-admin-backend
 - id: oauth.public-clients-pkce
   category: authorization
   rule: Public MCP, CLI, and native clients use PKCE with token_endpoint_auth_method=none. Registration
@@ -176,9 +152,6 @@ requirements:
     then:
     - The fixed token authentication method is none and no client secret is returned or stored.
     - Missing/plain PKCE fails; S256 proceeds to the real sign-in flow.
-    test:
-      file: tests/integration/oauth-public-client-pkce-contract.test.ts
-      name: oauth.public-clients-pkce
 - id: oauth.client-authentication-inventory
   category: presentation
   rule: The administrator OAuth client inventory explicitly labels client trust and the fixed client authentication
@@ -192,9 +165,6 @@ requirements:
       PKCE clients.
     - Public clients receive no secret; confidential secrets are shown once and require acknowledgment
       before dismissing.
-    test:
-      file: tests/e2e/pages/admin/oauth/test.ts
-      name: oauth.client-authentication-inventory
 - id: oauth.rotated-refresh-replay
   category: authorization
   rule: Reusing a rotated refresh token outside the provider-configured bounded retry interval is rejected
@@ -211,9 +181,6 @@ requirements:
     - Replaying the old token returns invalid_grant and no access or refresh token.
     - The old token remains only as a revoked replay marker; active replacement and access-token rows
       disappear, and the consent generation changes while its scopes and resources remain unchanged.
-    test:
-      file: tests/integration/rest/oauth/resource-binding.test.ts
-      name: oauth.rotated-refresh-replay
 - id: oauth.user-delegated-grants-only
   category: authorization
   rule: 'OAuth discovery metadata advertises only user-delegated grants: authorization_code, refresh_token,
@@ -225,9 +192,6 @@ requirements:
     then:
     - Only authorization_code, refresh_token, and the custom device_code grant are advertised; the device
       endpoint points to the local authorization server.
-    test:
-      file: tests/e2e/pages/oauth/discovery.test.ts
-      name: oauth.user-delegated-grants-only
 - id: oauth.client-validation-from-provider
   category: consistency
   rule: Administrator-created clients use the same provider redirect URI and client metadata validation
@@ -242,9 +206,6 @@ requirements:
     - Both registrations accept supported callbacks and reject invalid callbacks without persisting a
       client.
     - Administrator input/provider validation failures return 400 rather than an internal server error.
-    test:
-      file: tests/integration/rest/oauth/admin-client-contracts.test.ts
-      name: oauth.client-validation-from-provider
 - id: oauth.external-account-issuer-identity
   category: authorization
   rule: Linked sign-in account identity is keyed by provider and provider subject, the pair the authentication
@@ -258,9 +219,6 @@ requirements:
     then:
     - Each provider resolves only its own account and owner; an unregistered provider resolves no account.
     - The database rejects a duplicate provider/subject pair even when its issuer differs.
-    test:
-      file: tests/integration/oauth-external-account-identity.test.ts
-      name: oauth.external-account-issuer-identity
 - id: oauth.loopback-redirect-tolerance
   category: validation
   rule: A native client callback must use its registered loopback host, scheme, path, and query. localhost
@@ -276,9 +234,6 @@ requirements:
     - IPv4 and IPv6 callbacks permit native ephemeral ports end to end and preserve the requested host/port/path/query.
     - Host substitution, scheme/path/query changes, and localhost port changes reject before consent;
       token exchanges reject any URI different from the code authorization.
-    test:
-      file: tests/integration/rest/oauth/loopback.test.ts
-      name: oauth.loopback-redirect-tolerance
 - id: oauth.device-grant-custom
   category: behavior
   rule: Device authorization is available only to enabled public clients registered for the device-code
@@ -297,9 +252,6 @@ requirements:
     - Approval persists the exact scopes/resources and issues verifiable resource-bound JWTs and refresh
       records; each other audience rejects the JWT.
     - Pending, denied, expired, disabled, mismatched-resource, and replayed grants never issue credentials.
-    test:
-      file: tests/integration/rest/oauth/device-grant.test.ts
-      name: oauth.device-grant-custom
 - id: oauth.rest-bearer-scopes
   category: authorization
   rule: Protected REST and GraphQL endpoints accept OAuth bearer tokens only with the endpoint audience
@@ -314,9 +266,6 @@ requirements:
     - Only the exact endpoint audience and explicit todo read authority returns the user record; missing,
       identity-only, unrelated scopes, other resource audiences, and DPoP-bound Bearer presentations fail.
     - A valid browser session accesses the same user data without OAuth scope requirements.
-    test:
-      file: tests/integration/oauth-access-contracts.test.ts
-      name: oauth.rest-bearer-scopes
 - id: oauth.mcp-refresh-resource-binding
   category: authorization
   rule: Omitted-resource refresh requests map to canonical MCP only when the stored grant approves exactly
@@ -332,9 +281,6 @@ requirements:
       resource into the prepared request.
     - Scope downselection to profile removes implicit binding; scope escalation from a profile-only stored
       grant cannot create it.
-    test:
-      file: tests/integration/oauth-refresh-resource-contracts.test.ts
-      name: oauth.mcp-refresh-resource-binding
 - id: oauth.token-endpoint-observability
   category: privacy
   rule: OAuth token handling exports whole-request, provider, and fixed-stage durations for grant validation,
@@ -348,9 +294,6 @@ requirements:
     - The emitted points separately contain provider, whole-request, and fixed-stage nonnegative durations.
     - No client identifier, resource value, cookie, token, code, verifier, secret, or raw error content
       appears in exported telemetry.
-    test:
-      file: tests/integration/oauth-token-observability.test.ts
-      name: oauth.token-endpoint-observability
 - id: oauth.provider-resource-policy-cache
   category: consistency
   rule: Better Auth solely owns idempotent resource initialization; the token route does not repeat it.
@@ -365,9 +308,6 @@ requirements:
     - Warm policy reads use the provider cache without repeated resource database reads or creation.
     - Provider writes invalidate the policy immediately; repeated token route handling leaves the initialized
       rows unchanged.
-    test:
-      file: tests/integration/oauth-resource-policy-cache.test.ts
-      name: oauth.provider-resource-policy-cache
 - id: oauth.oauth-proxy-for-dev
   category: behavior
   rule: Local development and preview deployments may reuse the production registered provider callback
@@ -390,9 +330,6 @@ requirements:
     - Production returns no plaintext profile/token and creates no local user session; the preview creates
       the correct issuer-bound account and one session.
     - Wrong encryption keys and state replay cannot create accounts or additional sessions.
-    test:
-      file: tests/integration/oauth-proxy-contract.test.ts
-      name: oauth.oauth-proxy-for-dev
 - id: oauth.canonical-discovery-paths
   category: consistency
   rule: Canonical metadata is available at /.well-known/oauth-authorization-server/api/auth, /api/auth/.well-known/openid-configuration,
@@ -407,9 +344,6 @@ requirements:
     then:
     - The canonical metadata responses identify the configured issuer or exact MCP/GraphQL resource.
     - MCP HEAD is bodyless and extra root/MCP-relative aliases return 404.
-    test:
-      file: tests/e2e/pages/oauth/discovery.test.ts
-      name: oauth.canonical-discovery-paths
   rationale: 'The issuer is /api/auth: RFC 8414 inserts well-known before its path, while OIDC Discovery
     appends openid-configuration to it; both supported issuer-derived forms remain. RFC 9728 inserts well-known
     before each resource path, /api/mcp or /api/graphql. Removed aliases describe neither the configured
@@ -429,9 +363,6 @@ requirements:
     - Every scope is a canonical public feature:action scope; administrator, legacy mcp:tools, and client-activity
       write scopes are absent.
     - DPoP metadata is absent.
-    test:
-      file: tests/e2e/pages/oauth/discovery.test.ts
-      name: oauth.protected-resource-scope-advertisement
 - id: oauth.discovery-cors
   category: behavior
   rule: 'Discovery metadata should support cross-origin reading; at minimum return Access-Control-Allow-Origin:
@@ -444,9 +375,6 @@ requirements:
     then:
     - Metadata GET succeeds and OPTIONS returns 204; both provide wildcard origin and consistent discovery
       methods/headers.
-    test:
-      file: tests/e2e/pages/oauth/discovery.test.ts
-      name: oauth.discovery-cors
 - id: oauth.transport-cors
   category: behavior
   rule: 'The MCP transport endpoint /api/mcp should also support browser-based clients and debugging tools
@@ -460,9 +388,6 @@ requirements:
     - The preflight allows the required Authorization, Content-Type, MCP-Method, MCP-Name and MCP-Protocol-Version headers.
     - 'Both successful and authentication-error responses expose Retry-After and WWW-Authenticate with
       the trusted origin and Vary: Origin.'
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: oauth.transport-cors
 - id: oauth.transport-origin-validation
   category: authorization
   rule: Per the MCP Streamable HTTP transport guidance, /api/mcp should reject requests carrying an Origin
@@ -477,9 +402,6 @@ requirements:
     - Trusted and origin-less requests follow the normal protocol status; a configured preview origin
       is accepted.
     - Untrusted origins return the standard invalid_origin 403 without permissive CORS.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: oauth.transport-origin-validation
 - id: oauth.authorization-management.oauth-usage-aggregation
   category: privacy
   rule: Successful and failed completed OAuth operations are coalesced within each Worker request into bounded per-grant,
@@ -503,9 +425,6 @@ requirements:
     - Batches finish and release their connections after response cleanup, without merging separate requests.
     - Overflow persists as singleton batches without losing counts; rows contain no request payload, target,
       network, token, or credential data.
-    test:
-      file: tests/integration/oauth-usage-contracts.test.ts
-      name: oauth.authorization-management.oauth-usage-aggregation
 - id: oauth.authorization-management.mcp-successful-operation-count
   category: consistency
   rule: A completed, successful MCP tool call increments its grant's read or write count without
@@ -525,9 +444,6 @@ requirements:
     - The approved grant records two reads, zero writes, and zero errors across the applicable Shanghai days.
     - Session-based REST and GraphQL reads, MCP initialization, and the other user's session-based reads
       create no additional OAuth usage or transfer activity to another user or grant.
-    test:
-      file: tests/e2e/pages/workspace/calendar/transport-completeness.test.ts
-      name: interface-hierarchy.representative-cross-surface-contract-6
 - id: oauth.authorization-management.recent-auth-for-consent
   category: authorization
   rule: Approving a new grant or expanding an existing grant requires an authoritative server-side session
@@ -547,9 +463,6 @@ requirements:
     - Identified stale, boundary, and future-created sessions persist one denied audit event with the
       appropriate grant or update action.
     - The sign-in guidance is available in English and Chinese.
-    test:
-      file: tests/integration/oauth-consent-recent-auth.test.ts
-      name: oauth.authorization-management.recent-auth-for-consent
 - id: oauth.authorization-management.ownership-scoped-transaction
   category: authorization
   rule: Grant revocation atomically removes the selected user-client pair's consents, access-token rows,
@@ -566,9 +479,6 @@ requirements:
     - Ownership rejection and audit failure leave every grant artifact unchanged and create no audit event.
     - Successful revocation atomically removes all selected user/client material with one audit event
       and preserves both another user and another client.
-    test:
-      file: tests/integration/oauth-revoke-transaction-contract.test.ts
-      name: oauth.authorization-management.ownership-scoped-transaction
 - id: oauth.authorization-management.active-user-grant-enforcement
   category: authorization
   rule: User JWTs, opaque access tokens, and refresh tokens bind the exact consent generation and scopes
@@ -592,9 +502,6 @@ requirements:
     - A real database authentication failure rejects the grant lookup and protected REST request; access
       resumes only with the valid database connection.
     - Only an explicit skipConsent marker bypasses consent and an absent user still fails.
-    test:
-      file: tests/integration/oauth-active-grant-rest.test.ts
-      name: oauth.authorization-management.active-user-grant-enforcement REST
 - id: oauth.authorization-management.refresh-revocation-race
   category: consistency
   rule: Refresh exchange verifies the hashed token row and exact grant generation before delegation, preserves
@@ -614,9 +521,6 @@ requirements:
     - A refresh overtaken by revocation returns invalid_grant without either token.
     - Old-generation rows are absent by both grantId and referenceId, while replacement consent and token
       rows remain unchanged.
-    test:
-      file: tests/integration/oauth-refresh-race-contract.test.ts
-      name: oauth.authorization-management.refresh-revocation-race
 - id: oauth.authorization-management.singleton-form-parameters
   category: validation
   rule: OAuth token and introspection form parameters are single-valued and repeated values fail with
@@ -629,9 +533,6 @@ requirements:
     then:
     - Every repeated singleton returns invalid_request before provider delegation.
     - Multiple resource values remain intact when the request is delegated.
-    test:
-      file: tests/unit/features/oauth/oauth-singleton-contract.test.ts
-      name: oauth.authorization-management.singleton-form-parameters
 - id: oauth.authorization-management.consent-mutations
   category: behavior
   rule: The direct provider consent-approval endpoint is unavailable. New grants and authority expansion
@@ -645,9 +546,6 @@ requirements:
     then:
     - The endpoint returns not found.
     - No approval is delegated to the provider.
-    test:
-      file: tests/unit/features/oauth/oauth-consent-routes.test.ts
-      name: oauth.authorization-management.consent-mutations
 - id: oauth.authorization-revoke-valid-session
   category: authorization
   rule: A valid authoritative session may revoke its own application grants through settings or the supported
@@ -660,9 +558,6 @@ requirements:
     then:
     - Both revocations succeed.
     - The selected grants are removed.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: oauth.authorization-revoke-valid-session
 - id: oauth.authorization-reduction-ownership
   category: authorization
   rule: Grant revocation and scope reduction derive the actor from the verified session and cannot change
@@ -675,9 +570,6 @@ requirements:
     then:
     - The grant is not disclosed through the mutation result.
     - The original scopes and generation remain unchanged.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: oauth.authorization-reduction-ownership
 - id: oauth.authorization-reduction-origin
   category: authorization
   rule: Cookie-authenticated grant revocation and scope reduction require a trusted request origin before
@@ -691,9 +583,6 @@ requirements:
     then:
     - Every request is rejected.
     - The grant scopes and generation are unchanged.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: oauth.authorization-reduction-origin
 - id: oauth.authorization-reduction-authoritative
   category: authorization
   rule: Grant revocation and scope reduction revalidate the authoritative server session; a cached identity
@@ -706,9 +595,6 @@ requirements:
     then:
     - The request is unauthorized despite its cached identity.
     - The grant scopes and generation are unchanged.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: oauth.authorization-reduction-authoritative
 - id: oauth.authorization-reduce-valid-session
   category: authorization
   rule: An owner with a valid authoritative session may reduce an existing grant without signing in again.
@@ -724,9 +610,6 @@ requirements:
     - The requested subset is persisted.
     - The grant generation rotates.
     - The old token row is removed.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: oauth.authorization-reduce-valid-session
 - id: oauth.authorization-reduce-no-expansion
   category: authorization
   rule: The direct update-consent endpoint accepts only subsets of the current user grant. Additional
@@ -739,9 +622,6 @@ requirements:
     then:
     - Both requests fail.
     - The current scope set and generation remain unchanged.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: oauth.authorization-reduce-no-expansion
 - id: oauth.authorization-reduce-concurrent
   category: consistency
   rule: Concurrent scope reductions serialize against the current grant. A request based on superseded
@@ -755,9 +635,6 @@ requirements:
     - Only one incompatible reduction succeeds.
     - The other request cannot restore a scope removed by the committed reduction.
     - The persisted grant contains one scope and a new generation.
-    test:
-      file: tests/integration/account-authority-reduction.test.ts
-      name: oauth.authorization-reduce-concurrent
 - id: oauth.authorization-code-resource-binding
   category: authorization
   rule: Authorization codes retain the resource approved at consent. Token exchange cannot substitute
@@ -773,9 +650,6 @@ requirements:
     - Issued refresh tokens persist the approved MCP resource and scopes under that same grant.
     - Resource substitution returns 400 invalid_target without access or refresh credentials and leaves
       existing access-token and refresh-token rows unchanged.
-    test:
-      file: tests/integration/rest/oauth/resource-binding.test.ts
-      name: oauth.authorization-code-resource-binding
 - id: oauth.refresh-confirmation-binding
   category: authorization
   rule: Explicit-resource refresh JWT replacement verifies the current upstream JWT and requires cnf.jkt
@@ -794,9 +668,6 @@ requirements:
     - Valid Bearer, matching DPoP, and new DPoP binding produce appropriately bound replacements.
     - Malformed or conflicting confirmations, dropped sender constraint, inconsistent token types, and
       invalid signatures produce no replacement.
-    test:
-      file: tests/integration/oauth-refresh-resource-contracts.test.ts
-      name: oauth.refresh-confirmation-binding
 capabilities:
   authorization:
     title: Authorization

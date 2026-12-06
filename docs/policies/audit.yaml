@@ -14,9 +14,6 @@ requirements:
     - The activity references the same AuditLog event; the authoritative row retains safe attribution
       and metadata.
     - Operational logging does not create or replace audit events.
-    test:
-      file: tests/integration/audit-oauth-actions.test.ts
-      name: audit.writer-1
 - id: audit.writer-2
   category: privacy
   topic: writer
@@ -29,9 +26,6 @@ requirements:
     then:
     - Audit failure rolls back the comment mutation with no audit event.
     - The retry commits both the deletion and exactly one event.
-    test:
-      file: tests/integration/comment-write-contracts.test.ts
-      name: audit.writer-2
 - id: audit.writer-4
   category: privacy
   topic: writer
@@ -51,9 +45,6 @@ requirements:
       and requestId are cleared; at event_days, the entire row is deleted.
     - Each boundary is inclusive; younger rows retain the corresponding fields. Event identity, actor,
       and safe metadata survive until event expiry.
-    test:
-      file: tests/integration/audit-policy-retention.test.ts
-      name: "audit retention clears network data at 30 days, attribution at 90, and events at 400 inclusively"
   applies_to:
   - writer
 - id: audit.auth-hook-failure-isolation
@@ -73,9 +64,6 @@ requirements:
     - Actual Worker diagnostics identify an audit database-write retry and its distinct validated action
       categories without session credentials, passkey names, user profile values, or audit metadata.
     - Removing the constraint lets the real queue persist one successful audit for that same session.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.auth-hook-failure-isolation
 - id: audit.retention-maintenance-cadence
   category: privacy
   topic: writer
@@ -88,9 +76,6 @@ requirements:
     then:
     - The configured cron is 23 */6 * * *.
     - Only complete maintenance records success; incomplete or failed runs reject and report scheduled.task.error.
-    test:
-      file: tests/unit/lib/misc/worker-routing-entrypoint.test.ts
-      name: audit.retention-maintenance-cadence
 - id: audit.retention-maintenance-authority
   category: authorization
   topic: writer
@@ -103,9 +88,6 @@ requirements:
     then:
     - Only the maintenance role can execute the SECURITY DEFINER cleanup function; runtime roles cannot
       call it or directly delete audit rows.
-    test:
-      file: tests/integration/audit-policy-retention.test.ts
-      name: only maintenance can execute audit retention while direct table deletion remains forbidden
 - id: audit.action-comment-create
   category: privacy
   topic: actions
@@ -118,9 +100,6 @@ requirements:
     - User creates a new comment on an object. MCP-originated writes include metadata.source=mcp.
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
-    test:
-      file: tests/integration/mcp/community/audit-policy.test.ts
-      name: audit.action-comment-create
 - id: audit.action-comment-edit
   category: privacy
   topic: actions
@@ -133,9 +112,6 @@ requirements:
     - User edits their own comment. MCP-originated writes include metadata.source=mcp.
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
-    test:
-      file: tests/integration/mcp/community/audit-policy.test.ts
-      name: audit.action-comment-edit
 - id: audit.action-comment-delete
   category: privacy
   topic: actions
@@ -149,9 +125,6 @@ requirements:
     - User deletes their own comment. Transport-originated writes include safe metadata.source where available.
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
-    test:
-      file: tests/integration/mcp/community/audit-policy.test.ts
-      name: audit.action-comment-delete
 - id: audit.action-comment-react
   category: privacy
   topic: actions
@@ -165,9 +138,6 @@ requirements:
     - Exactly one persisted event per actual change contains the actor, target, and source=mcp without
       copying private content.
     - Unchanged repeated add/remove operations add no audit event.
-    test:
-      file: tests/integration/mcp/community/audit-policy.test.ts
-      name: audit.action-comment-react
 - id: audit.action-description-edit
   category: privacy
   topic: actions
@@ -182,9 +152,6 @@ requirements:
     - Audit insertion failure rolls back description and edit-history writes.
     - A successful change persists the description, one edit-history row, and one content-free audit event;
       an identical retry adds neither history nor audit rows.
-    test:
-      file: tests/integration/mcp/community/audit-policy.test.ts
-      name: audit.action-description-edit
 - id: audit.action-upload-delete
   category: privacy
   topic: actions
@@ -200,9 +167,6 @@ requirements:
     - A successful retry deletes metadata and commits exactly one event with actor, upload target, OAuth
       client and grant, size, and source=mcp, without content, filename, storage key, or credentials.
     - Repeating the completed deletion returns not_found and adds no event.
-    test:
-      file: tests/e2e/pages/account-policy/upload-audit.test.ts
-      name: audit.action-upload-delete
 - id: audit.action-admin-user-suspend
   category: privacy
   topic: actions
@@ -217,9 +181,6 @@ requirements:
       audit row.
     - Success lifts the previous suspension, creates one active replacement, and records one event identifying
       the administrator and subject with only reasonProvided metadata, excluding reason, note, and credentials.
-    test:
-      file: tests/e2e/pages/account-policy/admin-audit.test.ts
-      name: audit.action-admin-user-suspend
 - id: audit.action-admin-user-unsuspend
   category: privacy
   topic: actions
@@ -232,9 +193,6 @@ requirements:
     - Audit failure leaves the suspension unchanged and commits no audit row.
     - Success records the lift time and administrator and commits one event identifying the subject and
       suspension, excluding reason, note, user profile values, and credentials.
-    test:
-      file: tests/e2e/pages/account-policy/admin-audit.test.ts
-      name: audit.action-admin-user-unsuspend
 - id: audit.action-admin-comment-moderate
   category: privacy
   topic: actions
@@ -248,9 +206,6 @@ requirements:
     - Success persists hidden status, moderation time, administrator, and note, and commits one event
       identifying the actor, author, and comment with only status and moderationNoteProvided metadata.
     - The event excludes comment content, moderation note, user profile values, and credentials.
-    test:
-      file: tests/e2e/pages/account-policy/admin-audit.test.ts
-      name: audit.action-admin-comment-moderate
 - id: audit.action-admin-description-moderate
   category: privacy
   topic: actions
@@ -266,9 +221,6 @@ requirements:
     - Success persists the new content and editor, creates one history record with the actual previous
       and next content, and commits one event containing only changedFields=content metadata.
     - The audit event excludes previous and next content, user profile values, and credentials.
-    test:
-      file: tests/e2e/pages/account-policy/admin-audit.test.ts
-      name: audit.action-admin-description-moderate
 - id: audit.action-admin-user-role-update
   category: privacy
   topic: actions
@@ -283,9 +235,6 @@ requirements:
     - Success changes administrator access and commits one event identifying actor and subject with exactly
       changedFields=isAdmin metadata, excluding profile values and credentials.
     - Repeating the unchanged grant adds no event and never creates a profile-update audit.
-    test:
-      file: tests/e2e/pages/account-policy/admin-audit.test.ts
-      name: audit.action-admin-user-role-update
 - id: audit.action-admin-user-profile-update
   category: privacy
   topic: actions
@@ -300,9 +249,6 @@ requirements:
     - Success changes both profile fields and commits one actor-and-subject event containing exactly the
       name and username field names, excluding all previous and next values and credentials.
     - An unchanged retry adds no event and never creates a role-update audit.
-    test:
-      file: tests/e2e/pages/account-policy/admin-audit.test.ts
-      name: audit.action-admin-user-profile-update
 - id: audit.action-admin-oauth-client-create
   category: privacy
   topic: actions
@@ -314,9 +260,6 @@ requirements:
     then:
     - The persisted client and one audit event have matching IDs.
     - Audit metadata contains changed field names, never client secret, client name or redirect URI values.
-    test:
-      file: tests/integration/rest/oauth/admin-client-contracts.test.ts
-      name: audit.action-admin-oauth-client-create
 - id: audit.action-admin-oauth-client-delete
   category: privacy
   topic: actions
@@ -327,9 +270,6 @@ requirements:
     then:
     - The client is deleted and exactly one successful event records its ID and administrator.
     - The retry reports not found without producing another event or leaking the secret.
-    test:
-      file: tests/integration/rest/oauth/admin-client-contracts.test.ts
-      name: audit.action-admin-oauth-client-delete
 - id: audit.action-admin-bus-version-activate
   category: privacy
   topic: actions
@@ -340,9 +280,6 @@ requirements:
     then:
     - Failure preserves all version states and creates no event.
     - Success enables only the selected version and commits one event without its private title.
-    test:
-      file: tests/integration/audit-bus-actions.test.ts
-      name: audit.action-admin-bus-version-activate
 - id: audit.action-admin-bus-version-delete
   category: privacy
   topic: actions
@@ -357,9 +294,6 @@ requirements:
     - Success removes the version and trip and commits one web event identifying the administrator and
       version, without raw import data, source URL, title, profile values, or credentials.
     - Repeating deletion returns not found and adds no event; active timetable versions remain unchanged.
-    test:
-      file: tests/e2e/pages/account-policy/admin-audit.test.ts
-      name: audit.action-admin-bus-version-delete
 - id: audit.action-admin-bus-import
   category: privacy
   topic: actions
@@ -371,9 +305,6 @@ requirements:
     then:
     - One event records the imported version ID and aggregate campus, route and trip counts.
     - Private source message, URL, campus names and timetable values are absent from audit metadata.
-    test:
-      file: tests/integration/audit-bus-import.test.ts
-      name: audit.action-admin-bus-import
 - id: audit.action-homework-create
   category: privacy
   topic: actions
@@ -389,9 +320,6 @@ requirements:
       and one audit event.
     - The event contains the verified actor, REST channel, client ID, grant ID, section, and changed fields,
       without title, content, token, cookie, or personal identity values.
-    test:
-      file: tests/e2e/pages/account-policy/homework-audit.test.ts
-      name: audit.action-homework-create
 - id: audit.action-homework-update
   category: privacy
   topic: actions
@@ -406,9 +334,6 @@ requirements:
       and identifies the collaborative editor.
     - One event records the verified client/grant attribution, section and changed-field names while omitting
       the private title and description.
-    test:
-      file: tests/e2e/pages/account-policy/homework-audit.test.ts
-      name: audit.action-homework-update
 - id: audit.action-homework-delete
   category: privacy
   topic: actions
@@ -423,9 +348,6 @@ requirements:
       event.
     - The event identifies the creator, target, verified client/grant and section; metadata contains no
       title snapshot or private content.
-    test:
-      file: tests/e2e/pages/account-policy/homework-audit.test.ts
-      name: audit.action-homework-delete
 - id: audit.action-webhook-login
   category: privacy
   topic: actions
@@ -438,9 +360,6 @@ requirements:
     - Both issued cookies resolve to real persisted sessions.
     - Each event contains only the lookup mode in metadata, excluding the secret, user email and session
       tokens.
-    test:
-      file: tests/integration/audit-auth-provisioning.test.ts
-      name: audit.action-webhook-login
 - id: audit.action-account-create
   category: privacy
   topic: actions
@@ -455,9 +374,6 @@ requirements:
     - An independent database connection observes the committed user and provider account before the real
       audit hook writes exactly one account_create event.
     - Audit excludes provider credentials, private profile data and request content.
-    test:
-      file: tests/integration/audit-auth-provisioning.test.ts
-      name: audit.action-account-create
 - id: audit.action-account-sign-in
   category: privacy
   topic: actions
@@ -469,9 +385,6 @@ requirements:
     then:
     - Exactly one successful sign-in event names the user and the new persisted session.
     - The event contains neither the session token nor the private passkey name.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-sign-in
 - id: audit.action-account-sign-out
   category: privacy
   topic: actions
@@ -484,9 +397,6 @@ requirements:
     - Records successful sign-out after the session transaction commits.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
-    test:
-      file: tests/integration/auth-lifecycle-audit.test.ts
-      name: audit.action-account-sign-out
 - id: audit.action-account-profile-update
   category: privacy
   topic: actions
@@ -501,9 +411,6 @@ requirements:
       request bodies.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
-    test:
-      file: tests/integration/auth-lifecycle-audit.test.ts
-      name: audit.action-account-profile-update
 - id: audit.action-account-credential-update
   category: privacy
   topic: actions
@@ -517,9 +424,6 @@ requirements:
     - The persisted password hash changes; the old password fails with 401 and the new password succeeds.
     - One successful credential-update event records only changedFields=password, omitting passwords,
       hashes, and the session cookie.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-credential-update
 - id: audit.action-account-link
   category: privacy
   topic: actions
@@ -533,9 +437,6 @@ requirements:
     - Failed linking leaves no account or event.
     - The real hook sees the account committed through an independent connection and writes exactly one
       account_link event with provider name only.
-    test:
-      file: tests/integration/audit-auth-provisioning.test.ts
-      name: audit.action-account-link
 - id: audit.action-account-unlink
   category: privacy
   topic: actions
@@ -549,9 +450,6 @@ requirements:
     - Records successful provider unlinking after commit, excluding provider credentials and tokens.
     - Exactly one successful persisted audit row identifies the actor and target without copying private
       field or token values.
-    test:
-      file: tests/integration/auth-lifecycle-audit.test.ts
-      name: audit.action-account-unlink
 - id: audit.action-account-delete
   category: privacy
   topic: actions
@@ -568,9 +466,6 @@ requirements:
     - Successful deletion removes the user and sessions, persists one success row without actor, subject,
       or target identifiers, and clears the deleted user's raw identifier from the earlier audit rows.
     - Audit records contain no email, name, signed session cookie, or private form value.
-    test:
-      file: tests/e2e/pages/account-policy/account-deletion-audit.test.ts
-      name: audit.action-account-delete
 - id: audit.action-account-passkey-create
   category: privacy
   topic: actions
@@ -583,9 +478,6 @@ requirements:
     then:
     - One successful registration event identifies the user and committed passkey.
     - Audit rows omit the public key, credential ID, private name, session cookie, and email.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-passkey-create
 - id: audit.action-account-passkey-update
   category: privacy
   topic: actions
@@ -597,9 +489,6 @@ requirements:
     then:
     - The committed name changes and one successful audit event identifies the passkey and user.
     - Audit rows omit the name, key material, credential ID, session cookie, and email.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-passkey-update
 - id: audit.action-account-passkey-delete
   category: privacy
   topic: actions
@@ -612,9 +501,6 @@ requirements:
     then:
     - The key is absent and one successful deletion event identifies the removed passkey and user.
     - Audit rows omit the name, key material, credential ID, session cookie, and email.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-passkey-delete
 - id: audit.action-account-session-revoke
   category: privacy
   topic: actions
@@ -625,9 +511,6 @@ requirements:
     then:
     - Only the selected session is removed and one successful audit event names its ID and user.
     - Neither session token nor the signed cookie appears in the audit rows.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-session-revoke
 - id: audit.action-account-calendar-token-create
   category: privacy
   topic: actions
@@ -641,9 +524,6 @@ requirements:
       target.
     - Repeated reads do not add creation events; token values, session cookies, and email are absent from
       the audit rows.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-calendar-token-create
 - id: audit.action-account-calendar-token-rotate
   category: privacy
   topic: actions
@@ -656,9 +536,6 @@ requirements:
     - The three attempts return 403, 500, and 303 with denied, failure, and success audit outcomes.
     - Refused and failed attempts retain the old token; success changes it. Neither token, session cookie,
       email, nor private request body appears in audit rows.
-    test:
-      file: tests/e2e/pages/account-policy/audit.test.ts
-      name: audit.action-account-calendar-token-rotate
 - id: audit.action-oauth-authorization-grant
   category: privacy
   topic: actions
@@ -672,9 +549,6 @@ requirements:
       one grant event.
     - The event contains safe IDs, changed field names and counts, excluding codes, tokens, state and
       redirect values.
-    test:
-      file: tests/integration/audit-oauth-actions.test.ts
-      name: audit.action-oauth-authorization-grant
 - id: audit.action-oauth-authorization-update
   category: privacy
   topic: actions
@@ -687,9 +561,6 @@ requirements:
     - Failure preserves consent, every credential and existing audit state.
     - Success changes scopes and generation with one event containing only safe attribution, scope count
       and changed field names.
-    test:
-      file: tests/integration/audit-oauth-actions.test.ts
-      name: audit.action-oauth-authorization-update
 - id: audit.action-oauth-authorization-revoke
   category: privacy
   topic: actions
@@ -702,9 +573,6 @@ requirements:
     - Failure restores consent and all credentials.
     - Success deletes the authorization and credentials with exactly one event containing safe IDs and
       deletion counts; retry creates no extra event.
-    test:
-      file: tests/integration/audit-oauth-actions.test.ts
-      name: audit.action-oauth-authorization-revoke
 audit_actions:
 - action: comment_create
   trigger: POST /api/community/comments or MCP community_comment_create

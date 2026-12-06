@@ -4,8 +4,7 @@
  * The order is the display order of the source directory — from the
  * university body outwards — and it matches the declaration order of the
  * Postgres enum, so an `ORDER BY "organizationLevel"` sorts groups without a
- * CASE expression. `tests/unit/features/publications/publication-source-levels.test.ts`
- * asserts this list stays exactly the Prisma enum's members.
+ * CASE expression.
  *
  * `unknown` is the fallback for a level the crawler introduces before this
  * list learns about it: `config/sources.yaml` lives in the crawler repo and

@@ -11,7 +11,7 @@ and the YAML files in [docs/features/](docs/features/).
 ## Quick start
 
 Needs Bun (version in `.bun-version`), Docker Compose, and PostgreSQL 16 client
-tools (`psql`, `pg_dump`).
+tools (`psql`).
 
 ```bash
 bun install --frozen-lockfile && bun run hooks:install
@@ -20,8 +20,7 @@ docker compose -f docker-compose.dev.yml up -d
 bun run app:prepare && bun run db:migrate:deploy
 ALLOW_DATABASE_SEED=true bunx prisma db seed
 bun run dev            # http://127.0.0.1:3000
-bunx playwright install chromium  # once, for browser component tests
-bun run check          # static, type, unit, and component checks
+bun run check          # formatting, lint and type checks
 ```
 
 For tests, specification changes, and API contracts, read

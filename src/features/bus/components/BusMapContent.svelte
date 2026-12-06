@@ -1,7 +1,6 @@
 <script lang="ts">
 import BackLink from "#lib/components/BackLink.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
-import { Button } from "#lib/components/ui/button/index.js";
 import BusMapPageHeader from "@/features/bus/components/BusMapPageHeader.svelte";
 import BusMapVehicleGlyph from "@/features/bus/components/BusMapVehicleGlyph.svelte";
 import BusTransitSvg from "@/features/bus/components/BusTransitSvg.svelte";
@@ -11,7 +10,6 @@ import type {
   BusMapDayTypeLabels,
 } from "@/features/bus/lib/bus-map-types";
 import { buildBusMapViewState } from "@/features/bus/lib/bus-map-view-state";
-
 export let copy: BusMapCopy;
 export let dayTypeLabels: BusMapDayTypeLabels;
 export let locale: string;
@@ -55,7 +53,7 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels, locale);
     {refreshing}
   />
 
-  <div class="grid min-w-0 gap-2 text-sm" data-testid="bus-map-legend">
+  <div class="grid min-w-0 gap-2 text-sm" >
     <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
       <strong>{copy.legend.title}</strong>
       <span class="inline-flex items-center gap-2"><span class="h-0.5 w-5 bg-blue-600" aria-hidden="true"></span>{copy.legend.route}</span>

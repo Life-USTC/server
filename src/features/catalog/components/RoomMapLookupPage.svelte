@@ -8,8 +8,6 @@ import * as Accordion from "#lib/components/ui/accordion/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type {
   RoomMapBuilding,
@@ -21,13 +19,12 @@ let {
   copy,
   buildings = [],
   initialRoom = "",
-  pageDemo = null,
+
   locale = "",
 }: {
   copy: RoomMapCopy;
   buildings?: RoomMapBuilding[];
   initialRoom?: string;
-  pageDemo?: DemoView | null;
   locale?: string;
 } = $props();
 let input = $state(untrack(() => initialRoom));
@@ -126,12 +123,12 @@ function floorLabel(floor: string) {
     </form>
   {/snippet}
 
-  {#if pageDemo}<DemoNotice demo={pageDemo} locale={locale === "en-us" ? "en-us" : "zh-cn"} />{/if}
+
 
   {#if selectedRoom}
     {#key rawRoom}
       <RoomMapPreview
-        {pageDemo}
+
         {locale}
         code={rawRoom}
         {copy}
@@ -148,7 +145,7 @@ function floorLabel(floor: string) {
       variant="setup"
     >
       {#if copy.sampleRooms.length > 0}
-        <div class="grid gap-2" data-testid="room-map-sample-chips">
+        <div class="grid gap-2" >
           <p class="text-muted-foreground text-sm">{copy.sampleGuidance}</p>
           <div class="flex flex-wrap gap-2">
             {#each copy.sampleRooms as code (code)}
@@ -157,7 +154,7 @@ function floorLabel(floor: string) {
                 variant="outline"
                 size="sm"
                 class="font-mono"
-                data-testid="room-map-sample-chip"
+
               >
                 <MapPinnedIcon aria-hidden="true" />{code}
               </Button>
@@ -169,7 +166,7 @@ function floorLabel(floor: string) {
 
   {/if}
   {#if buildings.length > 0}
-    <section class="grid gap-3" data-testid="room-map-building-index">
+    <section class="grid gap-3" >
       <div class="grid gap-1">
         <h2 class="section-heading">{copy.browseTitle}</h2>
         <p class="text-muted-foreground text-sm">{copy.browseGuidance}</p>
@@ -181,7 +178,7 @@ function floorLabel(floor: string) {
             <Accordion.Content>
               <Accordion.Root multiple bind:value={openedBuilding}>
                 {#each buildings.filter((building) => (building.campus ?? copy.unknownCampus) === campus) as entry (entry.building)}
-                  <Accordion.Item value={entry.building} data-testid="room-map-building">
+                  <Accordion.Item value={entry.building} >
                     <Accordion.Trigger level={4}>{entry.building} · {roomCountLabel(entry.roomCount)}</Accordion.Trigger>
                     <Accordion.Content>
                       <Accordion.Root multiple bind:value={openedFloor}>
@@ -191,7 +188,7 @@ function floorLabel(floor: string) {
                             <Accordion.Content>
                               <div class="flex flex-wrap gap-2">
                                 {#each floor.codes as code (code)}
-                                  <Button href={roomHref(code)} variant={code === selectedRoom ? "secondary" : "outline"} size="sm" aria-current={code === selectedRoom ? "location" : undefined} data-testid="room-map-building-room"><MapPinnedIcon aria-hidden="true" />{code}</Button>
+                                  <Button href={roomHref(code)} variant={code === selectedRoom ? "secondary" : "outline"} size="sm" aria-current={code === selectedRoom ? "location" : undefined} ><MapPinnedIcon aria-hidden="true" />{code}</Button>
                                 {/each}
                               </div>
                             </Accordion.Content>

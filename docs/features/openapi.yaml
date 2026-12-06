@@ -33,9 +33,6 @@ requirements:
     - Invalid bearers cannot fall back to a valid cookie, and foreign writes remain hidden even from admins.
     - Read-only scopes cannot write; governance and credential mutation reject bearer-only requests; client
       activity rejects cookies and ingestion rejects both end-user credentials.
-    test:
-      file: tests/integration/rest/contracts/rest-session-bearer-authority.test.ts
-      name: openapi.session-and-bearer
 - id: openapi.crawler-ingestion-rest-only
   category: behavior
   rule: 'Crawler publication ingestion is an explicit REST-only exception: its machine-secret-authenticated
@@ -53,9 +50,6 @@ requirements:
     then:
     - Repeated normalized targets return 400 and leave the stored record exactly unchanged.
     - Distinct targets reach the domain service and return the ordered per-item failures.
-    test:
-      file: tests/integration/rest/contracts/rest-batch-unique-targets.test.ts
-      name: openapi.rest-batch-unique-targets
 - id: openapi.openapi-document-cache
   category: consistency
   rule: GET /api/openapi serves the committed contract as JSON and permits public HTTP caching for 300 seconds.
@@ -64,9 +58,6 @@ requirements:
     when: The actual OpenAPI route handles a GET request.
     then:
     - It reads openapi.generated.json and returns the artifact as JSON with public max-age=300.
-    test:
-      file: tests/unit/lib/openapi/openapi-route.test.ts
-      name: openapi.openapi-document-cache
 - id: openapi.rest-observability
   category: privacy
   rule: REST logging must never include bodies, credentials, query strings, exception messages, client-supplied
@@ -77,9 +68,6 @@ requirements:
     then:
     - Neither console output nor analytics contains any private marker or exception message.
     - The request body remains unread by observation.
-    test:
-      file: tests/unit/lib/api/api-observability.test.ts
-      name: openapi.rest-observability
 - id: openapi.authenticated-mutation-rate-limits
   category: authorization
   rule: Every authenticated end-user and admin REST mutation checks the shared mutation rate limit after authentication and before its write. REST and MCP use the same canonical feature action for equivalent operations.
@@ -90,9 +78,6 @@ requirements:
     - Anonymous requests return 401 without consuming a budget.
     - Authorized requests return 429 with Retry-After 60 before consuming the write body.
     - Exactly one appropriate standard or batch binding receives the canonical feature action, deployment host and authenticated user ID.
-    test:
-      file: tests/integration/rest/contracts/rest-mutation-rate-limit.test.ts
-      name: openapi.authenticated-mutation-rate-limits
 - id: openapi.rate-limit-production-budgets
   category: validation
   applies_to:
@@ -116,9 +101,6 @@ requirements:
     when: The real limiter adapter submits its budget check.
     then:
     - The key contains the lowercased host, user ID and exact feature action as separate fields.
-    test:
-      file: tests/unit/lib/adapters/user-mutation-rate-limit.test.ts
-      name: openapi.rate-limit-key
 - id: openapi.rate-limit-batch-binding
   category: validation
   rule: A batch-tier mutation consumes the batch limiter and never the standard-write limiter.
@@ -127,9 +109,6 @@ requirements:
     when: The limiter checks a batch-tier action.
     then:
     - Exactly one batch check occurs and the standard binding remains unused.
-    test:
-      file: tests/unit/lib/adapters/user-mutation-rate-limit.test.ts
-      name: openapi.rate-limit-batch-binding
 - id: openapi.rate-limit-host-native-bypass
   category: behavior
   rule: Host-native development without a Cloudflare runtime bypasses the mutation budget.
@@ -138,9 +117,6 @@ requirements:
     when: The production limiter checks a mutation.
     then:
     - The mutation is allowed.
-    test:
-      file: tests/unit/lib/adapters/user-mutation-rate-limit.test.ts
-      name: openapi.rate-limit-host-native-bypass
 - id: openapi.rate-limit-rejection
   category: validation
   rule: After successful authentication, an exhausted REST mutation budget returns status 429, the standard error envelope and Retry-After of 60 seconds.
@@ -149,9 +125,6 @@ requirements:
     when: The REST authorization boundary checks the mutation budget.
     then:
     - It returns 429 with the rate-limit error envelope and Retry-After 60 instead of an authorized principal.
-    test:
-      file: tests/unit/lib/auth/auth-helpers.test.ts
-      name: openapi.rate-limit-rejection
 - id: openapi.rate-limit-unavailable
   category: validation
   rule: Once a Cloudflare runtime exists, a missing or throwing limiter fails closed with status 503, the standard error envelope and Retry-After of 60 seconds.
@@ -160,9 +133,6 @@ requirements:
     when: The REST authorization boundary checks the mutation budget in each failure mode.
     then:
     - It returns 503 with the unavailable error envelope and Retry-After 60 instead of an authorized principal.
-    test:
-      file: tests/unit/lib/auth/auth-helpers.test.ts
-      name: openapi.rate-limit-unavailable
 - id: openapi.read-rate-limit-exclusion
   category: behavior
   rule: An authorized REST read does not consume the authenticated mutation budget.
@@ -171,9 +141,6 @@ requirements:
     when: The REST authorization boundary processes a read.
     then:
     - It returns the authenticated user without invoking the mutation limiter.
-    test:
-      file: tests/unit/lib/auth/auth-helpers.test.ts
-      name: openapi.read-rate-limit-exclusion
 - id: openapi.pin-form-rate-limit-fallback
   category: behavior
   rule: When pinning is denied by exhausted or unavailable mutation budgets, an HTML form receives a redirect with the error marker and no pin write occurs.
@@ -182,9 +149,6 @@ requirements:
     when: The actual pin route handles the response for an HTML client.
     then:
     - It redirects with workspaceLinkPinError=1 without calling the write service.
-    test:
-      file: tests/unit/features/catalog-links/workspace-link-pin-route.test.ts
-      name: openapi.pin-form-rate-limit-fallback
 - id: openapi.pin-json-rate-limit-response
   category: consistency
   rule: JSON pin clients receive the original rate-limit 429 or 503 response including Retry-After, and no pin write occurs.
@@ -193,9 +157,6 @@ requirements:
     when: The actual pin route handles the response.
     then:
     - It preserves the exact response and Retry-After header without calling the write service.
-    test:
-      file: tests/unit/features/catalog-links/workspace-link-pin-route.test.ts
-      name: openapi.pin-json-rate-limit-response
 - id: openapi.link-visit-rate-limit-fallback
   category: behavior
   rule: Catalog link visits still redirect to the public destination when the click-recording mutation budget is exhausted or unavailable; the rejected click is not recorded.
@@ -204,9 +165,6 @@ requirements:
     when: The actual link route checks the click budget.
     then:
     - Every failure mode preserves the destination redirect and skips click recording.
-    test:
-      file: tests/unit/features/catalog-links/catalog-link-visit-route.test.ts
-      name: openapi.link-visit-rate-limit-fallback
 - id: openapi.rate-limit-accuracy-boundary
   category: consistency
   rule: 'Mutation throttles are abuse controls, not exact accounting: Cloudflare counters are per-location,
@@ -221,9 +179,6 @@ requirements:
     - Mutation failures contain only the standard error and retry delay, without quota/remaining/reset promises.
     - Utility and provider requests succeed without consuming the authenticated mutation budget.
     - Better Auth keeps its independently enabled provider limiter.
-    test:
-      file: tests/integration/rest/contracts/rest-rate-limit-accuracy.test.ts
-      name: openapi.rate-limit-accuracy-boundary
 - id: openapi.unknown-api-json-errors
   category: validation
   rule: Unknown paths under /api return the standard JSON { error } envelope with status 404 instead of
@@ -235,9 +190,6 @@ requirements:
     - Status is 404.
     - Content type is application/json; charset=utf-8.
     - 'The exact body is { error: Not found }.'
-    test:
-      file: tests/unit/lib/api/api-unknown-route.test.ts
-      name: openapi.unknown-api-json-errors
 - id: openapi.pagination-query-parameter
   category: validation
   rule: The shared REST page parser uses page and pageSize; an undeclared limit query parameter has no
@@ -248,9 +200,6 @@ requirements:
     then:
     - pageSize alone selects the requested size; the former alias does not affect the default or override
       pageSize.
-    test:
-      file: tests/unit/lib/api/api-route-query-validation.test.ts
-      name: openapi.pagination-query-parameter
 - id: openapi.public-catalog-search-boundaries
   category: validation
   applies_to:
@@ -271,9 +220,6 @@ requirements:
     then:
     - Omission is accepted; provided strings are trimmed and validated against the structured length bounds.
     - Valid values are preserved after trimming; invalid values are rejected.
-    test:
-      file: tests/unit/lib/api/public-catalog-search-specification.test.ts
-      name: courses catalog search > handles minimum after trimming using UTF-16 length
 - id: openapi.public-catalog-locale
   category: consistency
   rule: Omitted public catalog REST locale deterministically selects zh-cn. An explicit en-us or zh-cn selects that variant; cookies and Accept-Language cannot personalize it.
@@ -282,9 +228,6 @@ requirements:
     when: The actual public catalog locale resolver handles each request.
     then:
     - Omission selects zh-cn; explicit input selects the corresponding public variant regardless of cookies or headers.
-    test:
-      file: tests/unit/lib/api/public-catalog-locale.test.ts
-      name: openapi.public-catalog-locale
 - id: openapi.public-catalog-query-canonicalization
   category: consistency
   rule: Public course, section and teacher REST list queries canonicalize equivalent IDs and retain the first repeated parameter; query ordering and undeclared parameters do not change the parsed read request.
@@ -293,9 +236,6 @@ requirements:
     when: Each actual REST handler parses the queries.
     then:
     - Each response succeeds and the shared read model receives identical canonical inputs with bounded default pagination.
-    test:
-      file: tests/unit/features/catalog/catalog-api-list-canonicalization.test.ts
-      name: openapi.public-catalog-query-canonicalization
 - id: openapi.public-catalog-cache-key
   category: consistency
   rule: Catalog list cache identities include entity kind, locale, response shape, parsed filters, page and page size; filter key order and set-valued ID order do not create distinct entries.
@@ -304,9 +244,6 @@ requirements:
     when: The production cache key and namespace functions serialize them.
     then:
     - The canonical key has sorted fields and IDs; every semantic variation has a different identity.
-    test:
-      file: tests/unit/features/catalog/catalog-runtime-cache.test.ts
-      name: openapi.public-catalog-cache-key
 - id: openapi.paginated-list-envelope
   category: consistency
   rule: Paginated REST list endpoints return data and pagination with page, pageSize, total and totalPages. Resource-specific list metadata is nested under meta. Empty collections have total zero and one addressable empty page; out-of-range pages return empty data while retaining the total.
@@ -318,9 +255,6 @@ requirements:
     - Every response uses the core envelope with only optional meta alongside it.
     - Pagination fields, total-page calculation, data length and page-to-page totals are consistent for populated and empty collections.
     - Prepared course, section, comment and todo lists each report two records, and the admin user list reports one user.
-    test:
-      file: tests/integration/rest/openapi/list-contracts.test.ts
-      name: openapi.paginated-list-envelope
 - id: openapi.todo-created-status
   category: consistency
   rule: Creating a Todo through POST /api/workspace/todos returns 201 Created and a relative Location header naming the new resource.
@@ -330,9 +264,6 @@ requirements:
     then:
     - Status is 201 and Location contains the returned new resource ID under /api/workspace/todos.
     - The response and subsequent reads identify the created resource.
-    test:
-      file: tests/integration/rest/todos/test.ts
-      name: openapi.todo-created-status
 - id: openapi.homework-created-status
   category: consistency
   rule: Creating a section homework through POST /api/community/section-homeworks returns 201 Created and a relative Location header naming the new resource.
@@ -342,9 +273,6 @@ requirements:
     then:
     - Status is 201 and Location contains the returned new resource ID under /api/community/section-homeworks.
     - The response and subsequent reads identify the created resource.
-    test:
-      file: tests/integration/rest/homeworks/test.ts
-      name: openapi.homework-created-status
 - id: openapi.comment-created-status
   category: consistency
   rule: Creating a comment through POST /api/community/comments returns 201 Created and a relative Location header naming the new resource.
@@ -354,9 +282,6 @@ requirements:
     then:
     - Status is 201 and Location contains the returned new resource ID under /api/community/comments.
     - The response and subsequent reads identify the created resource.
-    test:
-      file: tests/integration/rest/comments/test.ts
-      name: openapi.comment-created-status
 - id: openapi.suspension-created-status
   category: consistency
   rule: Creating a suspension through POST /api/admin/suspensions returns 201 Created and a relative Location header naming the new resource.
@@ -366,9 +291,6 @@ requirements:
     then:
     - Status is 201 and Location contains the returned new resource ID under /api/admin/suspensions.
     - The response and subsequent reads identify the created resource.
-    test:
-      file: tests/integration/rest/admin/suspensions/test.ts
-      name: openapi.suspension-created-status
 - id: openapi.state-setting-status
   category: consistency
   rule: Successful idempotent upserts and state-setting REST operations return 200 rather than advertising creation of a distinct resource with 201.
@@ -380,9 +302,6 @@ requirements:
     then:
     - Both the initial and repeated successful request return200, matching OpenAPI and never claiming201.
     - Each requested state persists exactly once under its intended owner and target.
-    test:
-      file: tests/integration/rest/contracts/rest-state-setting-contract.test.ts
-      name: openapi.state-setting-status
 - id: openapi.schema-query-parsing
   category: validation
   rule: Bus, schedule, overview, todo, and homework date, bounded-integer, and boolean query values are
@@ -398,9 +317,6 @@ requirements:
     - Each request runs its declared schema exactly once and forwards converted values to the domain read.
     - Invalid input returns the parser's original400 Response without calling the domain read.
     - Dedicated pagination and homework ID-list normalization remain separate from scalar conversion.
-    test:
-      file: tests/unit/lib/api/query-consumption-contract.test.ts
-      name: openapi.schema-query-parsing
 - id: openapi.api-docs-mobile-navigation
   category: presentation
   rule: At 390x844, the selected API reference begins within the first viewport while the complete route navigation remains available in a labeled, closable mobile sheet. Following a sheet link changes the route and closes the sheet.
@@ -411,9 +327,6 @@ requirements:
     - The reference begins inside the first viewport without horizontal overflow.
     - The labeled sheet contains all desktop navigation destinations; Escape closes it and restores focus.
     - Choosing an operation changes the path, closes the sheet and presents the selected reference in the first viewport.
-    test:
-      file: tests/e2e/pages/api/docs/test.ts
-      name: openapi.api-docs-mobile-navigation
 - id: openapi.api-docs-desktop-navigation
   category: presentation
   rule: At desktop widths the complete API reference navigation remains visible in a sticky sidebar beside the selected reference.
@@ -423,9 +336,6 @@ requirements:
     then:
     - The sidebar is visible to the left of the reference, uses sticky positioning and marks the selected group.
     - The mobile sheet trigger is hidden.
-    test:
-      file: tests/e2e/pages/api/docs/test.ts
-      name: openapi.api-docs-desktop-navigation
 - id: openapi.room-maps
   category: validation
   rule: The REST room-map route rejects invalid room-code syntax with 400; equivalent GraphQL and MCP boundaries also reject it instead of looking up a different room.
@@ -435,9 +345,6 @@ requirements:
     when: The actual REST, Yoga and MCP room-map boundaries receive the input.
     then:
     - REST returns 400, GraphQL BAD_USER_INPUT and MCP an unsuccessful tool result.
-    test:
-      file: tests/integration/mcp/catalog/room-maps.test.ts
-      name: openapi.room-maps
 - id: openapi.subscription-kind
   category: behavior
   rule: PATCH /api/workspace/subscriptions/{jwId} updates the current user subscription kind; returns
@@ -448,9 +355,6 @@ requirements:
     then:
     - Each owner update returns200 with sectionJwId and kind, and the read object contains that kind.
     - The second user receives404 without creating a subscription or modifying the owner's row.
-    test:
-      file: tests/integration/rest-subscription-kind-contract.test.ts
-      name: openapi.subscription-kind
 - id: openapi.public-catalog-pagination-bounds
   category: validation
   rule: Public catalog list page and pageSize inputs are integers from 1 through 100.
@@ -459,9 +363,6 @@ requirements:
     when: The production REST schemas validate the query.
     then:
     - 1 and 100 pass; zero, negative, fractional, excessive, non-finite and empty input fail.
-    test:
-      file: tests/unit/lib/api/api-schemas.test.ts
-      name: openapi.public-catalog-pagination-bounds
 - id: openapi.json-body-limit
   category: validation
   rule: Every REST JSON request body has a 256 KiB budget unless the route declares a larger one. An
@@ -476,9 +377,6 @@ requirements:
     then:
     - The exact boundary parses and the oversized body returns413 without being fully read.
     - A route that declares a larger budget still accepts its own bulk payload.
-    test:
-      file: tests/unit/lib/api/route-body-limit.test.ts
-      name: openapi.json-body-limit
 capabilities:
   api-docs-page:
     title: API Docs Page

@@ -2,13 +2,11 @@
 import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type { BusCampusSummary } from "@/features/bus/lib/bus-timetable-types";
-
 export let campuses: BusCampusSummary[];
 export let disabled: boolean;
 export let label: string;
 export let onSelect: (campusId: number) => void;
 export let selectedCampusId: number | null;
-export let testId: string;
 export let idPrefix: string;
 export let wrapLabels = false;
 
@@ -22,7 +20,7 @@ function selectCampus(value: string) {
 }
 </script>
 
-<Field.Field data-disabled={disabled ? "true" : undefined} data-testid={testId}>
+<Field.Field data-disabled={disabled ? "true" : undefined} >
   <Field.Title id={`${idPrefix}-label`}>{label}</Field.Title>
   <ToggleGroup.Root
     aria-labelledby={`${idPrefix}-label`}
