@@ -96,9 +96,12 @@ const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
 function cacheablePublicResponse(response) {
   return (
-    response.status >= 200 &&
-    response.status < 300 &&
-    response.headers.get("content-type")?.includes("text/html") &&
+    ((response.status >= 200 &&
+      response.status < 300 &&
+      response.headers.get("content-type")?.includes("text/html")) ||
+      // SvelteKit omits Content-Type on 304, but revalidation must still use
+      // the current data deadline instead of renewing the old HTML lifetime.
+      response.status === 304) &&
     !response.headers.has("set-cookie") &&
     response.headers.get(PUBLIC_SSR_DEGRADED_HEADER) !== "1"
   );
