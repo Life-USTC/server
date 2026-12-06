@@ -1,5 +1,5 @@
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import {
   buildPaginatedResponse,
@@ -203,6 +203,27 @@ export async function getYoungOrganizer(id: string) {
   return (await withEventCounts([organizer]))[0];
 }
 
+function youngDepartmentNamesQuery(sourceIds?: string[]) {
+  const filter = sourceIds
+    ? Prisma.sql`AND "departmentId" IN (${Prisma.join(sourceIds)})`
+    : Prisma.empty;
+  return Prisma.sql`
+    SELECT DISTINCT ON ("departmentId") "departmentId" AS "sourceId", department AS name
+    FROM "YoungEvent"
+    WHERE "departmentId" IS NOT NULL AND NULLIF(btrim(department), '') IS NOT NULL
+      ${filter}
+    ORDER BY "departmentId", "lastSeenAt" DESC NULLS LAST, id
+  `;
+}
+
+export async function readYoungDepartmentNames(sourceIds: string[]) {
+  if (!sourceIds.length) return new Map<string, string>();
+  const rows = await prisma.$queryRaw<{ sourceId: string; name: string }[]>(
+    youngDepartmentNamesQuery(sourceIds),
+  );
+  return new Map(rows.map(({ sourceId, name }) => [sourceId, name]));
+}
+
 /** Read each activity/organization pair once even when several roles overlap. */
 function readYoungDirectoryRows() {
   const now = new Date();
@@ -214,17 +235,14 @@ function readYoungDirectoryRows() {
       UNION
       SELECT id, "departmentId" FROM "YoungEvent" WHERE "departmentId" IS NOT NULL
     ), department_names AS (
-      SELECT DISTINCT ON ("departmentId") "departmentId", department
-      FROM "YoungEvent"
-      WHERE "departmentId" IS NOT NULL AND NULLIF(btrim(department), '') IS NOT NULL
-      ORDER BY "departmentId", "lastSeenAt" DESC NULLS LAST, id
+      ${youngDepartmentNamesQuery()}
     ), memberships AS (
-      SELECT true AS school, m.id, COALESCE(o.name, d.department, m.id) AS name,
+      SELECT true AS school, m.id, COALESCE(o.name, d.name, m.id) AS name,
              e."isActive", e."startAt", e."endAt"
       FROM school_memberships m
       JOIN "YoungEvent" e ON e.id = m."eventId"
       LEFT JOIN "YoungOrganization" o ON o."sourceId" = m.id
-      LEFT JOIN department_names d ON d."departmentId" = m.id
+      LEFT JOIN department_names d ON d."sourceId" = m.id
       UNION ALL
       SELECT false AS school, o.id, o.name, e."isActive", e."startAt", e."endAt"
       FROM "YoungOrganizer" o

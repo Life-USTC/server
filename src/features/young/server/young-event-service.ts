@@ -19,6 +19,7 @@ import {
 } from "./young-calendar-query";
 import { youngEventImageUrl } from "./young-event-image-service";
 import { buildYoungEventListQuery } from "./young-event-query";
+import { readYoungDepartmentNames } from "./young-organizer-service";
 
 export type YoungEventTimeBasis = "activity" | "registration";
 
@@ -241,10 +242,17 @@ const selectOrganization = {
 function organizationsInRole(
   members: { role: string; organization: YoungOrganizationReference }[],
   role: "organizer" | "sponsor",
+  departmentNames?: Map<string, string>,
 ) {
   return members
     .filter((member) => member.role === role)
-    .map((member) => member.organization);
+    .map(({ organization }) => ({
+      ...organization,
+      name:
+        organization.name ??
+        departmentNames?.get(organization.sourceId) ??
+        null,
+    }));
 }
 
 async function readYoungSeries(
@@ -541,7 +549,7 @@ export async function getYoungEvent(
     "catalog:young-event-detail",
     JSON.stringify({
       shape: includeSeries
-        ? "web-v1"
+        ? "web-v2"
         : includeRawJson
           ? "summary-v3"
           : "page-v2",
@@ -575,18 +583,28 @@ export async function getYoungEvent(
         seriesParentYoungId,
         ...summaryRecord
       } = record;
-      const series = includeSeries
-        ? await readYoungSeries(
-            youngId,
-            record.categoryCode,
-            seriesParentYoungId ?? null,
-          )
-        : {};
+      const members = organizationMembers ?? [];
+      const [series, departmentNames] = includeSeries
+        ? await Promise.all([
+            readYoungSeries(
+              youngId,
+              record.categoryCode,
+              seriesParentYoungId ?? null,
+            ),
+            readYoungDepartmentNames([
+              ...new Set(
+                members.flatMap(({ organization }) =>
+                  organization.name == null ? [organization.sourceId] : [],
+                ),
+              ),
+            ]),
+          ])
+        : [{}, undefined];
       return {
         ...toYoungEventSummary(summaryRecord),
         ...series,
-        sponsors: organizationsInRole(organizationMembers ?? [], "sponsor"),
-        organizers: organizationsInRole(organizationMembers ?? [], "organizer"),
+        sponsors: organizationsInRole(members, "sponsor", departmentNames),
+        organizers: organizationsInRole(members, "organizer", departmentNames),
         // The column holds the upstream HTML verbatim; sanitizing and image
         // rewriting belong here, at the edge every interface shares.
         description:

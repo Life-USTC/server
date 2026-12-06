@@ -76,9 +76,13 @@ test("young-event.web-organization-members-and-series", {
         await db.youngOrganization.create({
           data: {
             sourceId,
-            name,
-            nameObservedAt: new Date("2026-01-01T00:00:00Z"),
-            nameSourceSha256: "a".repeat(64),
+            ...(sourceId === "second"
+              ? {}
+              : {
+                  name,
+                  nameObservedAt: new Date("2026-01-01T00:00:00Z"),
+                  nameSourceSha256: "a".repeat(64),
+                }),
           },
         });
         await db.youngEventOrganizationMember.create({
@@ -105,6 +109,8 @@ test("young-event.web-organization-members-and-series", {
           {
             youngId: `${seriesId}-first`,
             name: "Earlier practice",
+            department: "Second association",
+            departmentId: "second",
             location: "GH304",
             startAt: new Date("2026-03-18T08:00:00Z"),
             isActive: false,

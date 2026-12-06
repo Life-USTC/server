@@ -697,6 +697,46 @@ describe("young public runtime cache", () => {
     });
   });
 
+  it("uses a school's organizing-unit name by the same ID in Web detail", async () => {
+    youngEventMock.findUnique.mockResolvedValue({
+      ...RECORD,
+      categoryCode: "0",
+      organizationMembers: [
+        {
+          role: "organizer",
+          organization: { sourceId: "2100021", name: null },
+        },
+        { role: "sponsor", organization: { sourceId: "2100021", name: null } },
+        {
+          role: "sponsor",
+          organization: { sourceId: "2100022", name: "Tree name" },
+        },
+        {
+          role: "organizer",
+          organization: { sourceId: "2100023", name: null },
+        },
+      ],
+    });
+    youngDirectoryReadMock.mockResolvedValue([
+      { sourceId: "2100021", name: "21级000院01班" },
+    ]);
+    expect(await getYoungEvent("42", "web")).toMatchObject({
+      organizers: [
+        { sourceId: "2100021", name: "21级000院01班" },
+        { sourceId: "2100023", name: null },
+      ],
+      sponsors: [
+        { sourceId: "2100021", name: "21级000院01班" },
+        { sourceId: "2100022", name: "Tree name" },
+      ],
+    });
+    expect(youngDirectoryReadMock.mock.calls[0]?.[0].values).toEqual([
+      "2100021",
+      "2100023",
+    ]);
+    expect((await getYoungEvent("42"))?.organizers?.[0]?.name).toBeNull();
+  });
+
   it("shows the published series and its individual activities in the Web projection", async () => {
     youngEventMock.findUnique.mockImplementation(async ({ where }) => {
       if (where.youngId === "series" && where.categoryCode === "1")
