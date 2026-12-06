@@ -9,7 +9,7 @@ export type YoungHomeActivity = {
   startAt: string;
   endAt: string | null;
   location: string | null;
-  organizer: string | null;
+  organizingUnit: string | null;
   crossDay: boolean;
 };
 type ActivityRow = [
@@ -50,7 +50,16 @@ export async function readYoungHomeActivityFacts(
           ? `"endAt" > $1::timestamp AND ${localDate("endAt")} > ${localDate("startAt")}`
           : `"startAt" >= $1::timestamp AND ("endAt" IS NULL OR ("endAt" >= "startAt" AND ${localDate("endAt")} = ${localDate("startAt")}))`;
         const result = await adapter.queryRaw({
-          sql: `SELECT "youngId", "name", "startAt", "endAt", "location", "organizer" FROM "YoungEvent" WHERE "isActive" = true AND "startAt" IS NOT NULL AND ${eligibility} ORDER BY "startAt" ASC, "youngId" ASC LIMIT $2::integer`,
+          sql: `
+            SELECT "youngId", "name", "startAt", "endAt", "location",
+                   COALESCE(NULLIF(btrim("department"), ''), CASE
+                     WHEN "departmentId" IS NULL AND cardinality("upstreamOrganizerIds") = 0
+                     THEN "organizer"
+                   END) AS "organizingUnit"
+            FROM "YoungEvent"
+            WHERE "isActive" = true AND "startAt" IS NOT NULL AND ${eligibility}
+            ORDER BY "startAt" ASC, "youngId" ASC LIMIT $2::integer
+          `,
           args: [today.toISOString(), limit],
           argTypes: [
             { scalarType: "string", arity: "scalar" },
@@ -58,13 +67,13 @@ export async function readYoungHomeActivityFacts(
           ],
         });
         return (result.rows as ActivityRow[]).map(
-          ([youngId, name, startAt, endAt, location, organizer]) => ({
+          ([youngId, name, startAt, endAt, location, organizingUnit]) => ({
             youngId,
             name,
             startAt: timestamp(startAt),
             endAt: endAt == null ? null : timestamp(endAt),
             location,
-            organizer,
+            organizingUnit,
             crossDay,
           }),
         );
@@ -78,7 +87,7 @@ export function readYoungHomeActivities(today: Date, limit: number) {
   return cachedCatalogRuntimeData(
     "catalog:young-events-list",
     JSON.stringify({
-      shape: "home-date-groups-v1",
+      shape: "home-date-groups-v2",
       today: today.toISOString(),
       limit,
     }),

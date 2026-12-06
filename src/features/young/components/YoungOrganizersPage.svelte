@@ -15,6 +15,10 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import {
+  youngOrganizationEventsHref,
+  youngOrganizationSourceId,
+} from "../lib/young-organization-filter";
 import { youngOrganizerTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
 import YoungSourceNote from "./YoungSourceNote.svelte";
@@ -38,7 +42,10 @@ const youngCopy = $derived(copy.youngEvents);
 const commonLabels = $derived(copy.common);
 
 function organizerHref(id: string) {
-  return `/catalog/young-events/organizers/${id}`;
+  const sourceId = youngOrganizationSourceId(id);
+  return sourceId
+    ? youngOrganizationEventsHref(sourceId)
+    : `/catalog/young-events/organizers/${encodeURIComponent(id)}`;
 }
 
 function eventsHref(id: string) {

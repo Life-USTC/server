@@ -26,6 +26,9 @@ export type YoungOrganizerListInput = PaginationInput & {
   /** Web browse ordering; API clients retain alphabetical order. */
   activeFirst?: boolean;
 };
+type YoungDirectoryRow = Omit<YoungOrganizerSummary, "normalizedName"> & {
+  school: boolean;
+};
 type OrganizerIdentity = Pick<
   YoungOrganizerSummary,
   "id" | "name" | "normalizedName"
@@ -200,45 +203,106 @@ export async function getYoungOrganizer(id: string) {
   return (await withEventCounts([organizer]))[0];
 }
 
-/** Filter controls need identities only, without loading activity histories. */
+/** Read each activity/organization pair once even when several roles overlap. */
+function readYoungDirectoryRows() {
+  const now = new Date();
+  return prisma.$queryRaw<YoungDirectoryRow[]>`
+    WITH school_memberships AS (
+      SELECT "eventId", "organizationSourceId" AS id
+      FROM "YoungEventOrganizationMember"
+      WHERE role IN ('organizer', 'sponsor')
+      UNION
+      SELECT id, "departmentId" FROM "YoungEvent" WHERE "departmentId" IS NOT NULL
+    ), department_names AS (
+      SELECT DISTINCT ON ("departmentId") "departmentId", department
+      FROM "YoungEvent"
+      WHERE "departmentId" IS NOT NULL AND NULLIF(btrim(department), '') IS NOT NULL
+      ORDER BY "departmentId", "lastSeenAt" DESC NULLS LAST, id
+    ), memberships AS (
+      SELECT true AS school, m.id, COALESCE(o.name, d.department, m.id) AS name,
+             e."isActive", e."startAt", e."endAt"
+      FROM school_memberships m
+      JOIN "YoungEvent" e ON e.id = m."eventId"
+      LEFT JOIN "YoungOrganization" o ON o."sourceId" = m.id
+      LEFT JOIN department_names d ON d."departmentId" = m.id
+      UNION ALL
+      SELECT false AS school, o.id, o.name, e."isActive", e."startAt", e."endAt"
+      FROM "YoungOrganizer" o
+      JOIN "YoungEvent" e ON e."organizerId" = o.id
+      WHERE NOT EXISTS (
+        SELECT 1 FROM school_memberships m WHERE m."eventId" = e.id
+      )
+    )
+    SELECT school, id, name,
+           count(*)::int AS "totalCount",
+           count(*) FILTER (WHERE "isActive")::int AS "activeCount",
+           count(*) FILTER (WHERE "startAt" >= ${now}::timestamp)::int AS "upcomingCount",
+           count(*) FILTER (WHERE "endAt" <= ${now}::timestamp)::int AS "historyCount"
+    FROM memberships
+    GROUP BY school, id, name
+  `;
+}
+
 export function listYoungOrganizerOptions() {
   return cachedCatalogRuntimeData(
     "catalog:young-organizer-options",
-    "web-membership",
+    "web-school-roles",
     getCanonicalOrigin(),
     async () => {
-      const [organizations, legacy] = await Promise.all([
-        prisma.youngOrganization.findMany({
-          where: { members: { some: { role: "organizer" } } },
-          select: { sourceId: true, name: true },
-        }),
-        prisma.youngOrganizer.findMany({
-          where: {
-            events: {
-              some: { organizationMembers: { none: { role: "organizer" } } },
-            },
-          },
-          select: { id: true, name: true },
-        }),
-      ]);
+      const rows = await readYoungDirectoryRows();
       const nameCounts = new Map<string, number>();
-      for (const { name } of organizations) {
-        if (name) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+      for (const { school, name } of rows) {
+        if (school) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
       }
-      return [
-        ...organizations.map(({ sourceId, name }) => ({
-          id: youngOrganizationFilter(sourceId),
+      return rows
+        .map(({ school, id, name }) => ({
+          id: school ? youngOrganizationFilter(id) : id,
           name:
-            name == null
-              ? sourceId
-              : nameCounts.get(name) === 1
-                ? name
-                : `${name} (${sourceId})`,
-        })),
-        ...legacy,
-      ].sort(
-        (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-      );
+            school && (nameCounts.get(name) ?? 0) > 1
+              ? `${name} (${id})`
+              : name,
+        }))
+        .sort(
+          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+        );
     },
+  );
+}
+
+export async function listYoungWebOrganizers(input: YoungOrganizerListInput) {
+  const rows = await readYoungDirectoryRows();
+  if (!rows.some((row) => row.school)) return listYoungOrganizers(input);
+
+  const values = input.tableFilters ?? {};
+  const search = input.search?.trim().toLowerCase();
+  const { page, pageSize, skip } = normalizePagination(input);
+  const matching = rows
+    .filter(
+      (row) =>
+        (!search || row.name.toLowerCase().includes(search)) &&
+        youngOrganizerNumberFields.every((name) =>
+          matchTableFilter(
+            row[name],
+            { name, label: name, type: "number" },
+            values,
+          ),
+        ),
+    )
+    .map(({ school, ...row }) => ({
+      ...row,
+      id: school ? youngOrganizationFilter(row.id) : row.id,
+      normalizedName: row.name.toLowerCase(),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.activeCount > 0) - Number(a.activeCount > 0) ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id),
+    );
+  return buildPaginatedResponse(
+    matching.slice(skip, skip + pageSize),
+    page,
+    pageSize,
+    matching.length,
   );
 }
