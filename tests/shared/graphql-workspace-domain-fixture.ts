@@ -1,7 +1,4 @@
-import {
-  type McpHarness,
-  ownMcpHarness,
-} from "../integration/mcp/_harness/client";
+import type { McpHarness } from "../integration/mcp/_harness/client";
 import { isolatedGraphqlTest } from "./isolated-graphql-fixture";
 
 type Result = {
@@ -11,43 +8,13 @@ type Result = {
 };
 
 export const graphqlWorkspaceTest = isolatedGraphqlTest
-  .extend(
-    "mcpOwners",
-    async ({ graphqlRuntime, onTestFinished }, { onCleanup }) => {
-      const userId = "graphql-domain-owner";
-      const otherId = "graphql-domain-other";
-      const resources: ReturnType<typeof ownMcpHarness>[] = [];
-      onCleanup(async () => {
-        // Keep the SDK open until every admitted setup/body workflow finishes.
-        // The enclosing protocol fixture reports its cached drain failure once.
-        await Promise.allSettled([graphqlRuntime.drain()]);
-        const results = await Promise.allSettled(
-          resources.map((resource) => resource.client.close()),
-        );
-        const failures = results.flatMap((result) =>
-          result.status === "rejected" ? [result.reason] : [],
-        );
-        if (failures.length) {
-          const error = new AggregateError(
-            failures,
-            "GraphQL MCP fixture cleanup failed",
-          );
-          onTestFinished(() => {
-            throw error;
-          });
-        }
-      });
-      const owner = ownMcpHarness(userId, undefined, {
-        run: graphqlRuntime.request,
-      });
-      resources.push(owner);
-      const other = ownMcpHarness(otherId, undefined, {
-        run: graphqlRuntime.request,
-      });
-      resources.push(other);
-      return { userId, otherId, owner, other };
-    },
-  )
+  .extend("mcpOwners", async ({ mcpSessions }) => {
+    const userId = "graphql-domain-owner";
+    const otherId = "graphql-domain-other";
+    const owner = mcpSessions.own(userId);
+    const other = mcpSessions.own(otherId);
+    return { userId, otherId, owner, other };
+  })
   .extend(
     "workspace",
     async ({ isolatedDatabase, graphqlRuntime, mcpOwners, task }) => {
