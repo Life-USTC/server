@@ -155,7 +155,7 @@ function apply(event: SubmitEvent) {
   <p class="text-muted-foreground text-xs">
     {workspaceCopy.linkHub.credit}
     <Button
-      class="h-auto p-0"
+      class="h-auto p-0 text-xs md:p-0 md:text-xs"
       href={readOnlyReason ? undefined : "https://github.com/SmartHypercube/ustclife"}
       disabled={Boolean(readOnlyReason)}
       title={readOnlyReason}
