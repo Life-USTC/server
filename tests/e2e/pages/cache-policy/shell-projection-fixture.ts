@@ -28,7 +28,7 @@ type Plan = {
   bus?: boolean;
   feedToken?: boolean;
   existingFeedTokens?: boolean;
-  sessions: { user: number; deleted?: boolean }[];
+  sessions: { user: number; deleted?: boolean; renewed?: boolean }[];
 };
 type Database = IsolatedWorker["database"]["owner"];
 
@@ -510,7 +510,11 @@ export const test = ownedTest.extend<{
                         expect(actual).toBeDefined();
                         if (!actual)
                           throw new Error("Missing declared private session");
-                        // Each case exercises authenticated SSR/data or a private projection.
+                        if (expected.renewed === false) {
+                          expect(actual).toEqual(session);
+                          return [session];
+                        }
+                        // Private identity reads renew sessions independently of public caches.
                         const issuedAt =
                           actual.expires.getTime() - 30 * 86_400_000;
                         expect(issuedAt).toBeGreaterThanOrEqual(startedAt);

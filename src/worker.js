@@ -38,6 +38,7 @@ import {
 } from "./lib/cloudflare/public-ssr-cache-purge";
 import {
   buildPublicNotFoundHtml,
+  isCacheablePublicNavigation,
   isLegacyCalendarSubscriptionFeedRequest,
   PUBLIC_SSR_DEGRADED_HEADER,
   PUBLIC_SSR_HEADER,
@@ -81,6 +82,10 @@ import {
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
+import {
+  isSuccessfulPublicNavigationData,
+  PUBLIC_NAVIGATION_HEADER,
+} from "./lib/shell/public-navigation-contract";
 
 const app = svelteKitWorker;
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
@@ -100,8 +105,36 @@ function cacheablePublicResponse(response) {
   );
 }
 
-function prepareCachedRepresentation(response, pathname, renderStartedAt) {
-  if (!cacheablePublicResponse(response)) return response;
+async function prepareCachedRepresentation(
+  response,
+  pathname,
+  renderStartedAt,
+) {
+  const navigation = pathname.endsWith("/__data.json");
+  let body = response.body;
+  if (navigation) {
+    response = new Response(body, response);
+    response.headers.set("Cache-Control", "private, no-store");
+    response.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
+    if (
+      response.status !== 200 ||
+      response.headers.has("set-cookie") ||
+      response.headers.get(PUBLIC_SSR_DEGRADED_HEADER) === "1" ||
+      response.headers.get(PUBLIC_NAVIGATION_HEADER) !== "1" ||
+      response.headers.get("content-type")?.split(";", 1)[0].trim() !==
+        "application/json"
+    )
+      return response;
+    const text = await response.text();
+    response = new Response(text, response);
+    try {
+      if (!isSuccessfulPublicNavigationData(JSON.parse(text))) return response;
+    } catch {
+      return response;
+    }
+    body = response.body;
+    pathname = pathname.slice(0, -"/__data.json".length);
+  } else if (!cacheablePublicResponse(response)) return response;
 
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(
@@ -109,12 +142,28 @@ function prepareCachedRepresentation(response, pathname, renderStartedAt) {
   )) {
     headers.set(name, value);
   }
-  headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  if (navigation) {
+    // Navigation also covers short-lived facts such as publication/profile data.
+    const cacheControl = headers
+      .get("Cloudflare-CDN-Cache-Control")
+      .replace(
+        /max-age=(\d+)/,
+        (_match, seconds) => `max-age=${Math.min(60, Number(seconds))}`,
+      )
+      .replace(/stale-while-revalidate=\d+/, "stale-while-revalidate=0");
+    headers.set("Cache-Control", cacheControl);
+    headers.set("Cloudflare-CDN-Cache-Control", cacheControl);
+  }
+  if (pathname === "/" || pathname.startsWith("/catalog/")) {
+    headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  } else {
+    headers.delete("Cache-Tag");
+  }
   headers.delete("Vary");
   headers.delete("Content-Length");
   headers.delete("x-request-id");
   headers.delete(INTERNAL_REQUEST_ID_HEADER);
-  return new Response(response.body, {
+  return new Response(body, {
     headers,
     status: response.status,
     statusText: response.statusText,
@@ -210,14 +259,25 @@ function directRequest(request, requestId) {
 
 function publicSsrRequest(request, mode, locale, requestId) {
   const url = new URL(request.url);
-  const catalogListPath = isCatalogListPath(url.pathname);
+  const navigation = url.pathname.endsWith("/__data.json");
+  const pagePath = navigation
+    ? url.pathname.slice(0, -"/__data.json".length)
+    : url.pathname;
+  const catalogListPath = isCatalogListPath(pagePath);
   const canonicalQuery = catalogListPath
-    ? normalizeCatalogListQuery(url.pathname, url.searchParams)
+    ? normalizeCatalogListQuery(pagePath, url.searchParams)
     : new URLSearchParams();
+  if (navigation && catalogListPath) {
+    for (const [key, value] of url.searchParams) {
+      if (key.startsWith("x-sveltekit-")) canonicalQuery.append(key, value);
+    }
+    canonicalQuery.sort();
+  }
   if (mode === "page" && !catalogListPath) {
     for (const key of Array.from(new Set(url.searchParams.keys())).sort()) {
-      const value = url.searchParams.get(key);
-      if (value !== null) canonicalQuery.set(key, value);
+      for (const value of url.searchParams.getAll(key)) {
+        canonicalQuery.append(key, value);
+      }
     }
   }
   url.search = canonicalQuery.toString();
@@ -434,8 +494,11 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       "/catalog/teachers/:id",
     );
   }
-  const mode = resolvePublicSsrMode(request, resolveCatalogListPublicSsrMode);
-  if (!shouldRoutePublicSsrCache(request, mode)) {
+  const navigation = isCacheablePublicNavigation(request);
+  const mode = navigation
+    ? "page"
+    : resolvePublicSsrMode(request, resolveCatalogListPublicSsrMode);
+  if (!navigation && !shouldRoutePublicSsrCache(request, mode)) {
     const route = normalizeWorkerObservedRoute(new URL(request.url).pathname);
     edgeObservation.cacheOutcome = "dynamic";
     edgeObservation.requestClass = "dynamic";
