@@ -45,6 +45,7 @@ export async function cachedCatalogRuntimeData<T>(
   origin: string,
   load: () => Promise<T>,
   options: {
+    cacheInKv?: boolean;
     shouldCacheResult?: (result: T) => boolean;
     ttlMs?: number;
   } = {},
@@ -62,10 +63,9 @@ export async function cachedCatalogRuntimeData<T>(
     load,
     {
       ...cacheOptions,
-      // Young list and event detail reads use the isolate and colo caches.
+      // Keep the Young list and explicitly scoped readers on isolate/colo.
       kvCacheKey:
-        namespace === "catalog:young-events-list" ||
-        namespace === "catalog:young-event-detail"
+        namespace === "catalog:young-events-list" || options.cacheInKv === false
           ? undefined
           : cacheOptions.kvCacheKey,
       kvTtlMs: ttlMs,
