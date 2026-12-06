@@ -71,7 +71,7 @@ if (directory) {
     ["undici:request:trailers", true],
     ["undici:request:error", false],
   ]) {
-    subscribe(channel, ({ request }) => {
+    subscribe(channel, ({ request, response, error }) => {
       const start = pending.get(request);
       if (start === undefined) return;
       pending.delete(request);
@@ -84,6 +84,11 @@ if (directory) {
       emit("node.http", {
         host,
         method: request.method,
+        status_code: response?.statusCode,
+        error_code: error?.code,
+        ...(host === "workers.cloudflare.com"
+          ? { path: new URL(request.path, String(request.origin)).pathname }
+          : {}),
         duration_ms: performance.now() - start,
         ok,
       });

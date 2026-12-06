@@ -1,4 +1,5 @@
 import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import http from "node:http";
 import { join } from "node:path";
@@ -130,6 +131,22 @@ await db.connect();
 await db.query("CREATE EXTENSION IF NOT EXISTS pg_stat_statements");
 await db.query("SET pg_stat_statements.track = 'none'");
 await db.query("SELECT pg_stat_statements_reset()");
+const configuration = {
+  revision: process.env.GITHUB_SHA,
+  node: process.version,
+  bun: execFileSync("bun", ["--version"], { encoding: "utf8" }).trim(),
+  postgres: (await db.query("SELECT version() AS version")).rows[0].version,
+  runner: process.env.RUNNER_NAME,
+  variant: process.env.CI_BENCH_VARIANT,
+  port_base: process.env.E2E_WORKER_PORT_BASE || null,
+  metadata_cache: process.env.MINIFLARE_CACHE_DIR || null,
+  cpu_max: readFileSync("/sys/fs/cgroup/cpu.max", "utf8").trim(),
+  memory_max: readFileSync("/sys/fs/cgroup/memory.max", "utf8").trim(),
+  ephemeral_range: readFileSync(
+    "/proc/sys/net/ipv4/ip_local_port_range",
+    "utf8",
+  ).trim(),
+};
 const start = {
   time_ms: Date.now(),
   cgroup: cgroup(),
@@ -190,6 +207,18 @@ try {
   writeFileSync(
     join(directory, "system-summary.json"),
     JSON.stringify({
+      configuration,
+      metadata_cache_file: (() => {
+        if (!process.env.MINIFLARE_CACHE_DIR) return null;
+        const bytes = readFileSync(
+          join(process.env.MINIFLARE_CACHE_DIR, "cf.json"),
+        );
+        JSON.parse(bytes.toString());
+        return {
+          bytes: bytes.length,
+          sha256: createHash("sha256").update(bytes).digest("hex"),
+        };
+      })(),
       start,
       end,
       processes: [...processes.values()].map((p) => ({
