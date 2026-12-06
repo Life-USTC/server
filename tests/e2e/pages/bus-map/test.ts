@@ -403,6 +403,7 @@ for (const locale of ["en-us", "zh-cn"]) {
 
 test("bus.map-active-routes-refresh", { tag: "@Bus/Web" }, async ({
   page,
+  request,
   preferenceFlow,
   isolatedWorker,
 }) => {
@@ -441,6 +442,17 @@ test("bus.map-active-routes-refresh", { tag: "@Bus/Web" }, async ({
       where: { id: version.id },
       data: { importedAt: new Date() },
     });
+    // Model the importer's post-commit invalidation, rather than a read-side version query.
+    const invalidate = async () => {
+      const response = await request.post(
+        "/__test/storage/catalog-generation",
+        {
+          headers: { "x-test-storage-secret": "local-test-storage-observer" },
+        },
+      );
+      expect(response.status()).toBe(204);
+    };
+    await invalidate();
     const refresh = page.getByRole("button", { name: /Refresh|刷新/ });
     await refresh.click();
     await expect(route).toHaveAttribute("stroke-width", "5.5");
@@ -469,6 +481,7 @@ test("bus.map-active-routes-refresh", { tag: "@Bus/Web" }, async ({
       where: { id: version.id },
       data: { importedAt: new Date() },
     });
+    await invalidate();
     await refresh.click();
     await expect(route).toHaveAttribute("stroke-width", "4.5");
     await expect(route).toHaveAttribute("opacity", "0.78");

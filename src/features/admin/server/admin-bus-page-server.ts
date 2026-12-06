@@ -10,6 +10,7 @@ import {
 } from "@/features/bus/server/bus-import";
 import type { AppLocale } from "@/i18n/config";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
+import { invalidateCatalogDataCaches } from "@/lib/cache/cache-generation";
 import { prisma } from "@/lib/db/prisma";
 import { logServerActionError } from "@/lib/log/app-logger";
 import enUsMessages from "../../../../messages/en-us.json";
@@ -80,6 +81,7 @@ export const adminBusActions = {
         tx,
       );
     });
+    await invalidateCatalogDataCaches();
     return success(copy.activated);
   },
   deleteVersion: async ({ locals, request }: AdminBusEvent) => {
@@ -111,6 +113,7 @@ export const adminBusActions = {
         tx,
       );
     });
+    await invalidateCatalogDataCaches();
     return success(copy.deleted);
   },
   importStatic: async ({ locals, request }: AdminBusEvent) => {
@@ -123,6 +126,7 @@ export const adminBusActions = {
     try {
       const payload = await loadBusStaticPayload();
       result = await importBusStaticPayload(prisma, payload);
+      await invalidateCatalogDataCaches();
       await writeAuditLog({
         action: "admin_bus_import",
         channel: "web",

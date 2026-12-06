@@ -1,4 +1,5 @@
 import { setCloudflareCatalogInvalidator } from "@/lib/adapters/cloudflare-runtime";
+import { cacheGenerationKey } from "@/lib/cache/cache-generation";
 import { createNodeRuntime } from "./node-runtime";
 
 type NodeRuntime = ReturnType<typeof createNodeRuntime>;
@@ -14,7 +15,24 @@ export type NodeProtocolRuntime = {
 export function createNodeProtocolRuntime(
   bindings: Record<string, unknown> & { APP_PUBLIC_ORIGIN: string },
 ): NodeProtocolRuntime {
-  const env = { ...bindings };
+  const generations = new Map<string, string>();
+  const token = crypto.randomUUID();
+  generations.set(cacheGenerationKey(), JSON.stringify({ schema: 1, token }));
+  const env = {
+    CATALOG_DETAIL_CORE: {
+      get: async (key: string) => {
+        const value = generations.get(key);
+        return value ? JSON.parse(value) : null;
+      },
+      put: async (key: string, value: string) => {
+        generations.set(key, value);
+      },
+      delete: async (key: string) => {
+        generations.delete(key);
+      },
+    },
+    ...bindings,
+  };
   let originLocked = false;
   let originConfigured = false;
   const lifetime = createNodeRuntime(env);

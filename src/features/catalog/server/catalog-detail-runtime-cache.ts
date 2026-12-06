@@ -4,6 +4,7 @@ import {
   PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS,
 } from "@/features/catalog/server/catalog-runtime-cache";
 import type { AppLocale } from "@/i18n/config";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
 import {
   cachedPublicRuntimeData,
   type PublicDetailColoCacheKind,
@@ -18,7 +19,7 @@ export type PublicDetailCacheResultValidator = (result: unknown) => boolean;
 export const PUBLIC_DETAIL_RUNTIME_CACHE_TTL_MS =
   PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS;
 
-/** Cross-PoP KV TTL; revision-scoped keys invalidate on static import. */
+/** Cross-PoP KV TTL; generation-scoped keys invalidate on static import. */
 export const PUBLIC_DETAIL_KV_CACHE_TTL_MS = PUBLIC_CATALOG_KV_CACHE_TTL_MS;
 
 export async function buildPublicDetailRuntimeCacheOptions<T>(input: {
@@ -30,12 +31,10 @@ export async function buildPublicDetailRuntimeCacheOptions<T>(input: {
   shouldCacheResult?: (result: T) => boolean;
   validateColoCacheResult?: (result: unknown) => boolean;
 }) {
-  const revision = await getCatalogDetailCacheRevision(
-    input.kind === "section" && input.kvShape === "page-core-v3"
-      ? "section"
-      : "global",
-  );
+  const generation = await getCatalogDetailCacheRevision();
+  const revision = generation ?? "disabled";
   return {
+    cacheEnabled: generation !== null,
     coloCacheKey: publicDetailColoCacheKey(
       input.origin ?? getCanonicalOrigin(),
       revision,
@@ -84,6 +83,10 @@ export async function cachedPublicDetailRuntimeData<T>(input: {
     shouldCacheResult: isValidResult,
     validateColoCacheResult: isValidResult,
   });
+  if (!options.cacheEnabled) {
+    recordPublicDataDeadline(Date.now() + PUBLIC_DETAIL_RUNTIME_CACHE_TTL_MS);
+    return input.load();
+  }
 
   return cachedPublicRuntimeData(
     `catalog:${input.kind}-detail:${input.locale}`,

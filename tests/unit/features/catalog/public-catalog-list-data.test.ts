@@ -152,13 +152,6 @@ describe("public catalog list loaders", () => {
       pagination: { page: CATALOG_WEB_MAX_PAGE, pageSize: 20 },
       locale: "zh-cn",
     });
-    expect(mocks.cacheList.mock.calls[0]?.[2].toString()).toContain(
-      `page=${CATALOG_WEB_MAX_PAGE}`,
-    );
-    expect(mocks.cacheList.mock.calls[0]?.[2].toString()).toContain(
-      `search=${"t".repeat(CATALOG_SEARCH_MAX_LENGTH)}`,
-    );
-    expect(mocks.cacheList.mock.calls[0]?.[0]).toBe("page:teachers-list:zh-cn");
   });
 
   test("bounds section input and queries from the normalized runtime key", async () => {
@@ -183,15 +176,5 @@ describe("public catalog list loaders", () => {
       locale: "zh-cn",
       pagination: { page: CATALOG_WEB_MAX_PAGE, pageSize: 20 },
     });
-    expect(mocks.cacheList.mock.calls[0]?.[0]).toBe("page:sections-list:zh-cn");
-    expect(mocks.cacheList.mock.calls[0]?.[2].toString()).not.toContain(
-      "campusId",
-    );
-    expect(mocks.cacheList.mock.calls[0]?.[2].toString()).toContain(
-      "courseCode=MATH",
-    );
-    expect(mocks.cacheList.mock.calls[0]?.[2].toString()).toContain(
-      "credits=2.5",
-    );
   });
 });

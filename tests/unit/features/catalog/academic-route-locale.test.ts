@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-const PUBLIC_CATALOG_CDN_CACHE =
-  "public, max-age=86400, stale-while-revalidate=300";
+const PUBLIC_CATALOG_CDN_CACHE = "public, max-age=300";
 
 vi.mock("@/features/catalog/server/catalog-detail-cache-revision", () => ({
   getCatalogDetailCacheRevision: vi.fn().mockResolvedValue("test-revision"),
@@ -502,7 +501,7 @@ describe("academic REST 语言适配器", () => {
 
     for (const response of responses) {
       expect(response.headers.get("Cache-Control")).toBe(
-        "public, max-age=0, stale-while-revalidate=300",
+        "public, max-age=0, must-revalidate",
       );
       expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
         PUBLIC_CATALOG_CDN_CACHE,

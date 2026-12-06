@@ -26,6 +26,8 @@ import {
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
 import { isDemoRequest } from "./lib/auth/demo-request-signal";
+import { invalidateCatalogDataCaches } from "./lib/cache/cache-generation";
+import { publicDataDeadline } from "./lib/cache/public-data-freshness";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
 import {
   handlePublicSsrCachePurgeRequest,
@@ -40,6 +42,7 @@ import {
   buildPublicNotFoundHtml,
   isLegacyCalendarSubscriptionFeedRequest,
   PUBLIC_SSR_DEGRADED_HEADER,
+  PUBLIC_SSR_GENERATION_PARAM,
   PUBLIC_SSR_HEADER,
   PUBLIC_SSR_LOCALE_CACHE_PARAM,
   PUBLIC_SSR_LOCALE_HEADER,
@@ -57,6 +60,7 @@ import {
   resolveSectionDetailTabQueryRedirect,
   resolveTeacherDetailTabQueryRedirect,
   shouldRoutePublicSsrCache,
+  usesImportedCatalogData,
 } from "./lib/cloudflare/public-ssr-gateway";
 import { maintenancePrisma } from "./lib/db/maintenance-prisma";
 import { prisma } from "./lib/db/prisma";
@@ -92,9 +96,12 @@ const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
 function cacheablePublicResponse(response) {
   return (
-    response.status >= 200 &&
-    response.status < 300 &&
-    response.headers.get("content-type")?.includes("text/html") &&
+    ((response.status >= 200 &&
+      response.status < 300 &&
+      response.headers.get("content-type")?.includes("text/html")) ||
+      // SvelteKit omits Content-Type on 304, but revalidation must still use
+      // the current data deadline instead of renewing the old HTML lifetime.
+      response.status === 304) &&
     !response.headers.has("set-cookie") &&
     response.headers.get(PUBLIC_SSR_DEGRADED_HEADER) !== "1"
   );
@@ -105,11 +112,18 @@ function prepareCachedRepresentation(response, pathname, renderStartedAt) {
 
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(
-    publicSsrCacheHeaders(pathname, new Date(), renderStartedAt),
+    publicSsrCacheHeaders(
+      pathname,
+      new Date(),
+      renderStartedAt,
+      publicDataDeadline(),
+    ),
   )) {
     headers.set(name, value);
   }
-  headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  if (usesImportedCatalogData(pathname))
+    headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  else headers.delete("Cache-Tag");
   headers.delete("Vary");
   headers.delete("Content-Length");
   headers.delete("x-request-id");
@@ -223,6 +237,7 @@ function publicSsrRequest(request, mode, locale, requestId) {
   url.search = canonicalQuery.toString();
   url.searchParams.set(PUBLIC_SSR_LOCALE_CACHE_PARAM, locale);
   url.searchParams.set(PUBLIC_SSR_MODE_CACHE_PARAM, mode);
+  url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
   const headers = new Headers(request.headers);
   headers.delete("authorization");
   headers.delete("cookie");
@@ -243,6 +258,7 @@ function svelteKitPublicSsrRequest(request) {
   const url = new URL(request.url);
   url.searchParams.delete(PUBLIC_SSR_LOCALE_CACHE_PARAM);
   url.searchParams.delete(PUBLIC_SSR_MODE_CACHE_PARAM);
+  url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
   return new Request(url, request);
 }
 
@@ -319,6 +335,7 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   // public SSR cache.
   if (isPublicSsrCachePurgeRequest(request)) {
     const purgeResponse = await handlePublicSsrCachePurgeRequest({
+      invalidateData: invalidateCatalogDataCaches,
       // `ctx.exports.X()` requires an Options argument: calling it bare throws
       // `TypeError: parameter 1 is not of type 'Options'` before the RPC is
       // ever dispatched, so the purge never reached `cache.purge()` at all.
@@ -460,6 +477,8 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       "public-not-found",
     );
   }
+  // Whole-page hits never invoke the renderer or read KV/database metadata.
+  // On a miss, the renderer caps HTML to its oldest data dependency's deadline.
   const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
   const cacheUrl = new URL(cachedRequest.url);
   edgeObservation.cacheOutcome = "unknown";
@@ -467,7 +486,10 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   const response = await context.exports
     .PublicSsr({ props: { locale, mode } })
     .fetch(cachedRequest, {
-      cf: { cacheKey: cacheUrl.pathname + cacheUrl.search },
+      // Do not reuse HTML written under the former 24-hour freshness policy.
+      cf: {
+        cacheKey: `/_life-ustc-ssr/v2${cacheUrl.pathname}${cacheUrl.search}`,
+      },
     });
   return finish(
     personalizeCachedResponse(response, requestId),

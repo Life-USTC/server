@@ -129,7 +129,7 @@ describe("public cache policy acceptance", () => {
       new Date("2026-04-29T15:30:00+08:00"),
     );
     expect(headers["Cloudflare-CDN-Cache-Control"]).toBe(
-      "public, max-age=30600, stale-while-revalidate=0, stale-if-error=0",
+      "public, max-age=300, stale-while-revalidate=0, stale-if-error=0",
     );
 
     // A query-bearing request reaches the load, which owns the legacy `?tab=`
@@ -169,7 +169,7 @@ describe("public cache policy acceptance", () => {
   test("rendering-and-cache.cache-layers-and-invalidation-2", () => {
     const headers = publicSsrCacheHeaders("/catalog/courses/123");
     expect(headers["Cache-Control"]).toMatch(/(?:^|,\s*)max-age=0(?:,|$)/);
-    expect(headers["Cache-Control"]).toMatch(/(?:^|,\s*)s-maxage=86400(?:,|$)/);
+    expect(headers["Cache-Control"]).toMatch(/(?:^|,\s*)s-maxage=300(?:,|$)/);
   });
 
   test("rendering-and-cache.cache-layers-and-invalidation-3", () => {
@@ -179,9 +179,10 @@ describe("public cache policy acceptance", () => {
       "/privacy",
     ]) {
       const headers = publicSsrCacheHeaders(path);
-      expect(headers["Cache-Control"]).toContain("s-maxage=86400");
-      expect(headers["Cloudflare-CDN-Cache-Control"]).toMatch(
-        /(?:^|,\s*)max-age=86400(?:,|$)/,
+      const ttl = path === "/privacy" ? 86400 : 300;
+      expect(headers["Cache-Control"]).toContain(`s-maxage=${ttl}`);
+      expect(headers["Cloudflare-CDN-Cache-Control"]).toContain(
+        `max-age=${ttl}`,
       );
     }
   });

@@ -1,3 +1,4 @@
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { fetchAmapWeather } from "./amap-adapter";
 import { fetchOpenMeteoWeather } from "./open-meteo-adapter";
 import { readWeatherCache, writeWeatherCache } from "./weather-cache";
@@ -5,7 +6,7 @@ import { writeWeatherHistory } from "./weather-history";
 import { mergeWeatherSnapshots } from "./weather-merge";
 import { getWeatherLocation, type WeatherSnapshot } from "./weather-types";
 
-const SNAPSHOT_FRESHNESS_MS = 15 * 60 * 1000;
+const SNAPSHOT_FRESHNESS_MS = CACHE_POLICIES.weather.freshSeconds * 1000;
 
 export async function getWeatherSnapshot(
   locationKey: string,

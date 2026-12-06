@@ -1,5 +1,8 @@
 import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog-detail-cache-revision";
 import type { AppLocale } from "@/i18n/config";
+import { cacheKey } from "@/lib/cache/cache-key";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
 import {
@@ -7,13 +10,13 @@ import {
   publicRuntimeCacheKey,
 } from "@/lib/public-runtime-cache";
 
-const HOUR_MS = 3_600_000;
-
-/** L1 isolate + colo Cache API TTL for revision-scoped public catalog data. */
-export const PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS = 24 * HOUR_MS;
+/** L1 isolate + colo Cache API TTL for generation-scoped public catalog data. */
+export const PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS =
+  CACHE_POLICIES.catalog.freshSeconds * 1000;
 
 /** Cross-PoP KV TTL for catalog list, metadata, search, and sitemap caches. */
-export const PUBLIC_CATALOG_KV_CACHE_TTL_MS = 24 * HOUR_MS;
+export const PUBLIC_CATALOG_KV_CACHE_TTL_MS =
+  CACHE_POLICIES.catalog.retainSeconds * 1000;
 
 const PUBLIC_CATALOG_COLO_CACHE_PATH =
   "/_life-ustc-internal-cache/catalog-runtime/v2";
@@ -25,16 +28,18 @@ export async function buildPublicCatalogRuntimeCacheOptions(input: {
 }) {
   // Canonical filters can exceed KV's key limit, especially after Unicode
   // query encoding. Hash the complete key once for all three cache layers.
-  const [revision, digest] = await Promise.all([
+  const [generation, digest] = await Promise.all([
     getCatalogDetailCacheRevision(),
     sha256Base64Url(input.cacheKey),
   ]);
+  const revision = generation ?? "disabled";
   return {
+    cacheEnabled: generation !== null,
     coloCacheKey: new URL(
       `${PUBLIC_CATALOG_COLO_CACHE_PATH}/${encodeURIComponent(revision)}/${encodeURIComponent(input.namespace)}/${digest}`,
       input.origin,
     ).toString(),
-    kvCacheKey: `list:v2:${revision}:${input.namespace}:${digest}`,
+    kvCacheKey: cacheKey("catalog", "query", revision, input.namespace, digest),
     kvTtlMs: PUBLIC_CATALOG_KV_CACHE_TTL_MS,
   };
 }
@@ -55,6 +60,10 @@ export async function cachedCatalogRuntimeData<T>(
     namespace,
     origin,
   });
+  if (!cacheOptions.cacheEnabled) {
+    recordPublicDataDeadline(Date.now() + ttlMs);
+    return load();
+  }
   return cachedPublicRuntimeData(
     namespace,
     cacheOptions.kvCacheKey,
@@ -62,12 +71,6 @@ export async function cachedCatalogRuntimeData<T>(
     load,
     {
       ...cacheOptions,
-      // A cold Young list is cheaper to query than to fetch from cross-region KV.
-      // Keep its revision-scoped isolate and colo copies.
-      kvCacheKey:
-        namespace === "catalog:young-events-list"
-          ? undefined
-          : cacheOptions.kvCacheKey,
       kvTtlMs: ttlMs,
       shouldCacheResult: options.shouldCacheResult,
     },

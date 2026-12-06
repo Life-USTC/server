@@ -19,7 +19,9 @@ export function createNodeRuntime(env: unknown) {
     collectors.push(pending);
     const operation = (async () => {
       const [result] = await Promise.allSettled([
-        runWithCloudflareRuntimeEnv(env, work, pending),
+        runWithCloudflareRuntimeEnv(env, work, pending, {
+          inheritRequestState: false,
+        }),
       ]);
       // Only the returned body owns runtime cleanup; its original is locked
       // by the runtime wrapper and must never be cancelled separately.

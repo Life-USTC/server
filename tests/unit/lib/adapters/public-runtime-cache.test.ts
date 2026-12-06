@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { runWithCloudflareRuntimeEnv } from "@/lib/adapters/cloudflare-runtime";
+import { publicDataDeadline } from "@/lib/cache/public-data-freshness";
 import {
   publicDetailColoCacheKey as buildPublicDetailColoCacheKey,
   cachedPublicRuntimeData,
@@ -19,7 +20,7 @@ function coloResponse(value: unknown, expiresAt: number, schema?: string) {
   return new Response(
     JSON.stringify({
       expiresAt,
-      schema: schema ?? "catalog-detail-core-v2",
+      schema: schema ?? "catalog-detail-core-v3",
       value,
     }),
     { headers: { "Content-Type": "application/json" } },
@@ -247,7 +248,7 @@ describe("public runtime cache", () => {
         "core-without-exams-schedules-related",
       ),
     ).toBe(
-      "v2:abc123def4567890:section:zh-cn:12345:core-without-exams-schedules-related",
+      "life-ustc:cache:v1:catalog:section:12345:zh-cn:core-without-exams-schedules-related:abc123def4567890",
     );
     expect(
       publicDetailKvCacheKey(
@@ -257,7 +258,9 @@ describe("public runtime cache", () => {
         683001,
         "core-without-sections",
       ),
-    ).toBe("v2:abc123def4567890:course:en-us:683001:core-without-sections");
+    ).toBe(
+      "life-ustc:cache:v1:catalog:course:683001:en-us:core-without-sections:abc123def4567890",
+    );
   });
 
   it("falls through a colo miss to a KV hit and then serves it from L1", async () => {
@@ -274,7 +277,7 @@ describe("public runtime cache", () => {
     );
     namespace.seed(kvCacheKey, {
       expiresAt: 20_000,
-      schema: "catalog-detail-core-v2",
+      schema: "catalog-detail-core-v3",
       value: cached,
     });
     const { match, open, put } = installNamedCache();
@@ -326,7 +329,7 @@ describe("public runtime cache", () => {
 
     expect(namespace.get).toHaveBeenCalledOnce();
     expect(namespace.get).toHaveBeenCalledWith(kvCacheKey, {
-      cacheTtl: 60,
+      cacheTtl: 30,
       type: "json",
     });
     expect(open).toHaveBeenCalledOnce();
@@ -401,7 +404,7 @@ describe("public runtime cache", () => {
     );
     await expect(JSON.parse(kvValue as string)).toMatchObject({
       expiresAt: expect.any(Number),
-      schema: "catalog-detail-core-v2",
+      schema: "catalog-detail-core-v3",
       value: { source: "database" },
     });
   });
@@ -410,7 +413,7 @@ describe("public runtime cache", () => {
     ["key_missing", null],
     [
       "entry_expired",
-      { schema: "catalog-detail-core-v2", expiresAt: 1, value: {} },
+      { schema: "catalog-detail-core-v3", expiresAt: 1, value: {} },
     ],
     ["envelope_invalid", { schema: "old-version" }],
   ])("attributes a KV miss to %s", async (reason, envelope) => {
@@ -692,7 +695,7 @@ describe("public runtime cache", () => {
     ).toEqual([0, 0]);
   });
 
-  it("returns one in-flight promise for concurrent callers of the same key", async () => {
+  it("shares one in-flight load for concurrent callers of the same key", async () => {
     const pending = createDeferred<{ source: string }>();
     const load = vi.fn(() => pending.promise);
 
@@ -709,7 +712,6 @@ describe("public runtime cache", () => {
       load,
     );
 
-    expect(first).toBe(second);
     await Promise.resolve();
     expect(load).toHaveBeenCalledOnce();
     pending.resolve({ source: "shared" });
@@ -1004,7 +1006,6 @@ describe("public runtime cache", () => {
           options,
         );
 
-        expect(first).toBe(second);
         await vi.waitFor(() => expect(load).toHaveBeenCalledOnce());
         pending.resolve({ source: "database" });
         await expect(Promise.all([first, second])).resolves.toEqual([
@@ -1026,7 +1027,7 @@ describe("public runtime cache", () => {
     );
     await expect(writtenResponse?.clone().json()).resolves.toMatchObject({
       expiresAt: expect.any(Number),
-      schema: "catalog-detail-core-v2",
+      schema: "catalog-detail-core-v3",
       value: { source: "database" },
     });
   });
@@ -1316,5 +1317,138 @@ describe("public runtime cache", () => {
     expect(result).toEqual({ source: "canonical" });
     expect(writeDataPoint).toHaveBeenCalled();
     expect(put).not.toHaveBeenCalled();
+  });
+});
+
+describe("public data freshness across cache layers", () => {
+  beforeEach(() => {
+    clearPublicRuntimeCache();
+    vi.useFakeTimers();
+    vi.setSystemTime(100_000);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    clearPublicRuntimeCache();
+  });
+
+  it("preserves the oldest dependency deadline through composed and memory hits", async () => {
+    const kv = kvNamespace();
+    const { context, scheduled } = runtimeExecutionContext();
+    kv.seed("old-fact", {
+      schema: "catalog-detail-core-v3",
+      expiresAt: 112_500,
+      value: { source: "kv" },
+    });
+    await runWithCloudflareRuntimeEnv(
+      { CATALOG_DETAIL_CORE: kv },
+      async () => {
+        await cachedPublicRuntimeData(
+          "page:course-detail:en-us",
+          "composed",
+          300_000,
+          () =>
+            cachedPublicRuntimeData(
+              "page:course-detail:en-us",
+              "fact",
+              300_000,
+              async () => ({ source: "origin" }),
+              { kvCacheKey: "old-fact" },
+            ),
+          { kvCacheKey: "composed" },
+        );
+        expect(publicDataDeadline()).toBe(112_500);
+      },
+      context,
+    );
+    await Promise.all(scheduled);
+    const written = JSON.parse(
+      kv.put.mock.calls.find(([key]) => key === "composed")?.[1] ?? "null",
+    );
+    expect(written.expiresAt).toBe(112_500);
+    expect(kv.put.mock.calls.find(([key]) => key === "composed")?.[2]).toEqual({
+      expirationTtl: 60,
+    });
+    vi.setSystemTime(110_000);
+    await runWithCloudflareRuntimeEnv({}, async () => {
+      await cachedPublicRuntimeData(
+        "page:course-detail:en-us",
+        "composed",
+        300_000,
+        async () => {
+          throw new Error("must reuse memory");
+        },
+      );
+      expect(publicDataDeadline()).toBe(112_500);
+    });
+  });
+
+  it("does not shorten an independent result to another page module's deadline", async () => {
+    const kv = kvNamespace();
+    kv.seed("old-fact", {
+      schema: "catalog-detail-core-v3",
+      expiresAt: 112_500,
+      value: { source: "kv" },
+    });
+    const { context, scheduled } = runtimeExecutionContext();
+    await runWithCloudflareRuntimeEnv(
+      { CATALOG_DETAIL_CORE: kv },
+      async () => {
+        await cachedPublicRuntimeData(
+          "api:metadata",
+          "metadata",
+          300_000,
+          async () => ({}),
+          { kvCacheKey: "old-fact" },
+        );
+        await cachedPublicRuntimeData(
+          "page:course-detail:en-us",
+          "independent",
+          300_000,
+          async () => ({ source: "fresh" }),
+          { kvCacheKey: "independent" },
+        );
+        // The complete page expires with the metadata, but the fresh course fact
+        // can be reused after that metadata has been refreshed.
+        expect(publicDataDeadline()).toBe(112_500);
+      },
+      context,
+    );
+    await Promise.all(scheduled);
+    expect(
+      JSON.parse(
+        kv.put.mock.calls.find(([key]) => key === "independent")?.[1] ?? "null",
+      ).expiresAt,
+    ).toBe(400_000);
+  });
+
+  it("anchors freshness before origin work and rejects the previous long-lived schema", async () => {
+    const kv = kvNamespace();
+    kv.seed("old-fact", {
+      schema: "catalog-detail-core-v2",
+      expiresAt: 200_000,
+      value: { source: "old" },
+    });
+    const { context, scheduled } = runtimeExecutionContext();
+    await runWithCloudflareRuntimeEnv(
+      { CATALOG_DETAIL_CORE: kv },
+      async () => {
+        const result = await cachedPublicRuntimeData(
+          "page:course-detail:en-us",
+          "fact",
+          300_000,
+          async () => {
+            vi.setSystemTime(109_000);
+            return { source: "origin" };
+          },
+          { kvCacheKey: "old-fact" },
+        );
+        expect(result.source).toBe("origin");
+        expect(publicDataDeadline()).toBe(400_000);
+      },
+      context,
+    );
+    await Promise.all(scheduled);
+    expect(JSON.parse(kv.put.mock.calls[0][1]).expiresAt).toBe(400_000);
   });
 });

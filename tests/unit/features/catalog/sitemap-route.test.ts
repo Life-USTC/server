@@ -163,7 +163,7 @@ describe("sitemap route", () => {
       "public, max-age=0, must-revalidate",
     );
     expect(first.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
-      "public, max-age=3600, stale-while-revalidate=21600",
+      "public, max-age=300",
     );
     expect(first.headers.get("Content-Type")).toBe(
       "application/xml; charset=utf-8",

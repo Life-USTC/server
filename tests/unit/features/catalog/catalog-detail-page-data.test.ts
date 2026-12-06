@@ -107,7 +107,7 @@ function teacherPage(overrides: object = {}) {
 function detailCacheEnvelope(value: unknown) {
   return {
     expiresAt: Date.now() + 60_000,
-    schema: "catalog-detail-core-v2",
+    schema: "catalog-detail-core-v3",
     value,
   };
 }

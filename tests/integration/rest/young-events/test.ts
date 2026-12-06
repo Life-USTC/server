@@ -58,11 +58,15 @@ test("known events expose pagination, summary fields and public cache headers", 
     );
     expect(response.status()).toBe(200);
     expect(response.headers()["cache-control"]).toBe(
-      "public, max-age=0, stale-while-revalidate=300",
+      "public, max-age=0, must-revalidate",
     );
-    expect(response.headers()["cloudflare-cdn-cache-control"]).toBe(
-      "public, max-age=86400, stale-while-revalidate=300",
+    const responseTtl = Number(
+      response
+        .headers()
+        ["cloudflare-cdn-cache-control"].replace("public, max-age=", ""),
     );
+    expect(responseTtl).toBeGreaterThan(0);
+    expect(responseTtl).toBeLessThanOrEqual(300);
     const body = await response.json();
     expect(body.pagination).toMatchObject({ page: 1, total: 2, totalPages: 1 });
     expect(body.pagination.pageSize).toEqual(expect.any(Number));

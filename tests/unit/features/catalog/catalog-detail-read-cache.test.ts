@@ -109,7 +109,7 @@ function detailCacheResponse(value: unknown, expiresAt = Date.now() + 60_000) {
   return new Response(
     JSON.stringify({
       expiresAt,
-      schema: "catalog-detail-core-v2",
+      schema: "catalog-detail-core-v3",
       value,
     }),
   );
@@ -356,8 +356,8 @@ describe("shared public catalog detail cache", () => {
 
     expect(match).toHaveBeenCalledOnce();
     expect(namespace.get).toHaveBeenCalledWith(
-      "v2:revision-a:course:en-us:101:detail-v1",
-      { cacheTtl: 86_400, type: "json" },
+      "life-ustc:cache:v1:catalog:course:101:en-us:detail-v1:revision-a",
+      { cacheTtl: 30, type: "json" },
     );
     expect(namespace.put).toHaveBeenCalledOnce();
     expect(put).toHaveBeenCalledOnce();

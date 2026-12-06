@@ -5,6 +5,7 @@ import type {
   MessageBatch,
   Queue,
 } from "@cloudflare/workers-types";
+import { cacheKey } from "@/lib/cache/cache-key";
 
 type IoObservation = {
   bindings: { binding: string; method: string }[];
@@ -143,7 +144,9 @@ export async function handleCalendarConsumerProbe(
   } while (cursor);
   return Response.json({
     attempts: records,
-    calendar: await env.CALENDAR_EXPORTS.get(`user-calendar:v2:${userId}`),
+    calendar: await env.CALENDAR_EXPORTS.get(
+      cacheKey("calendar", userId, "ics-v2"),
+    ),
   });
 }
 
@@ -283,7 +286,7 @@ export async function observeCalendarConsumer(
     attempt.complete = true;
     attempt.errors = errors.map(errorMessage);
     attempt.calendar = await env.CALENDAR_EXPORTS.get(
-      `user-calendar:v2:${attempt.userId}`,
+      cacheKey("calendar", attempt.userId, "ics-v2"),
     );
     await persist(attempt);
   }

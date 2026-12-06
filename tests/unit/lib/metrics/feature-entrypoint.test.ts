@@ -31,7 +31,13 @@ vi.mock("@/app-env", async (importOriginal) => ({
   loadEnv: vi.fn(),
 }));
 
-const env = {};
+const env = {
+  CATALOG_DETAIL_CORE: {
+    get: async () => ({ schema: 1, token: "test-generation" }),
+    put: async () => undefined,
+    delete: async () => undefined,
+  },
+};
 const featureEvents = () =>
   writeObservabilityBatch.mock.calls.flatMap(([batch]) => batch.features ?? []);
 async function flushObservability() {
@@ -128,7 +134,10 @@ it.each(["HIT", "MISS"])(
       authMode: "anonymous",
     });
     expect(cachedFetch.mock.calls[0][1]).toEqual({
-      cf: { cacheKey: "/catalog/courses?__life_locale=zh-cn&__life_mode=page" },
+      cf: {
+        cacheKey:
+          "/_life-ustc-ssr/v2/catalog/courses?__life_locale=zh-cn&__life_mode=page",
+      },
     });
     expect(appFetch).not.toHaveBeenCalled();
   },

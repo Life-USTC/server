@@ -16,6 +16,7 @@ afterEach(async () => {
 
 const {
   appFetchMock,
+  getCacheGenerationMock,
   maintainAuditLogRetentionMock,
   cleanupExpiredAuthRecordsMock,
   handleAuditLogWriteBatchMock,
@@ -25,6 +26,7 @@ const {
   setCloudflareRequestContextMock,
 } = vi.hoisted(() => ({
   appFetchMock: vi.fn(),
+  getCacheGenerationMock: vi.fn(),
   maintainAuditLogRetentionMock: vi.fn(),
   cleanupExpiredAuthRecordsMock: vi.fn(),
   handleAuditLogWriteBatchMock: vi.fn(),
@@ -70,10 +72,16 @@ vi.mock("@/features/calendar/server/calendar-export-rebuild", () => ({
 }));
 vi.mock("@/lib/adapters/cloudflare-runtime", () => ({
   getCloudflareAnalyticsEngineDataset: () => undefined,
+  getCloudflareRuntimeContext: () => undefined,
   getCloudflareRuntimeEnvInput: () => ({}),
   getCloudflareRuntimeTaskScheduler: () => backgroundTasks.waitUntil,
   runWithCloudflareRuntimeEnv: runWithCloudflareRuntimeEnvMock,
   setCloudflareRequestContext: setCloudflareRequestContextMock,
+}));
+vi.mock("@/lib/cache/cache-generation", () => ({
+  getCacheGeneration: getCacheGenerationMock,
+  setCacheGeneration: vi.fn(),
+  invalidateCatalogDataCaches: vi.fn(async () => undefined),
 }));
 vi.mock("@/lib/log/app-logger", () => ({
   logAppEvent: logAppEventMock,
@@ -147,6 +155,7 @@ function publicSsrExportStub<T>(build: () => T) {
 
 describe("Worker routing entrypoint", () => {
   beforeEach(() => {
+    getCacheGenerationMock.mockReset().mockResolvedValue("test-generation");
     appFetchMock.mockReset();
     handleAuditLogWriteBatchMock.mockReset();
     handleCalendarExportRebuildBatchMock.mockReset();
@@ -408,7 +417,7 @@ describe("Worker routing entrypoint", () => {
         const dispatched = dispatches.at(-1);
         expect(dispatched?.locale).toBe(scenario.locale);
         expect(dispatched?.key).toBe(
-          `${path}?__life_locale=${scenario.locale}&__life_mode=page`,
+          `/_life-ustc-ssr/v2${path}?__life_locale=${scenario.locale}&__life_mode=page`,
         );
         const prior = keys.get(scenario.locale);
         if (prior) expect(dispatched?.key).toBe(prior);
@@ -419,6 +428,69 @@ describe("Worker routing entrypoint", () => {
     }
     expect(appFetchMock).not.toHaveBeenCalled();
     expect(publicSsrFetch).toHaveBeenCalledTimes(12);
+  });
+
+  it("serves whole-page cache hits without consulting KV generations", async () => {
+    getCacheGenerationMock.mockRejectedValue(
+      new Error("KV must not run on a whole-page HIT"),
+    );
+    const publicSsrFetch = vi.fn(
+      async () =>
+        new Response("public", { headers: { "cf-cache-status": "HIT" } }),
+    );
+    await withHtmlRewriter(() =>
+      worker.fetch(
+        new Request("https://life-ustc.test/catalog/courses", {
+          headers: {
+            accept: "text/html",
+            "x-life-public-cache-generation": "forged",
+          },
+        }),
+        {},
+        {
+          exports: {
+            PublicSsr: publicSsrExportStub(() => ({ fetch: publicSsrFetch })),
+          },
+          waitUntil: backgroundTasks.waitUntil,
+        },
+      ),
+    );
+    expect(getCacheGenerationMock).not.toHaveBeenCalled();
+    const [forwarded, options] = publicSsrFetch.mock.calls[0] as unknown as [
+      Request,
+      { cf: { cacheKey: string } },
+    ];
+    expect(forwarded.headers.has("x-life-public-cache-generation")).toBe(false);
+    expect(options.cf.cacheKey).toBe(
+      "/_life-ustc-ssr/v2/catalog/courses?__life_locale=zh-cn&__life_mode=page",
+    );
+  });
+
+  it("serves static campus links without an imported-data generation read", async () => {
+    const publicSsrFetch = vi.fn(async () => new Response("public"));
+    await withHtmlRewriter(() =>
+      worker.fetch(
+        new Request("https://life-ustc.test/catalog/links", {
+          headers: { accept: "text/html" },
+        }),
+        {},
+        {
+          exports: {
+            PublicSsr: publicSsrExportStub(() => ({ fetch: publicSsrFetch })),
+          },
+          waitUntil: backgroundTasks.waitUntil,
+        },
+      ),
+    );
+    expect(getCacheGenerationMock).not.toHaveBeenCalled();
+    const [forwarded, options] = publicSsrFetch.mock.calls[0] as unknown as [
+      Request,
+      { cf: { cacheKey: string } },
+    ];
+    expect(forwarded.headers.has("x-life-public-cache-generation")).toBe(false);
+    expect(options.cf.cacheKey).toBe(
+      "/_life-ustc-ssr/v2/catalog/links?__life_locale=zh-cn&__life_mode=page",
+    );
   });
 
   it("records exactly one completion for a public SSR response", async () => {
@@ -468,7 +540,8 @@ describe("Worker routing entrypoint", () => {
     );
     expect(cacheOptions).toEqual({
       cf: {
-        cacheKey: "/account/sign-in?__life_locale=zh-cn&__life_mode=page",
+        cacheKey:
+          "/_life-ustc-ssr/v2/account/sign-in?__life_locale=zh-cn&__life_mode=page",
       },
     });
     expect(appFetchMock).not.toHaveBeenCalled();

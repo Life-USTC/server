@@ -193,6 +193,45 @@ describe("public SSR cache purge endpoint", () => {
     );
   });
 
+  it("publishes data invalidation before either HTTP cache purge can start", async () => {
+    const order: string[] = [];
+    const response = await handlePublicSsrCachePurgeRequest({
+      invalidateData: async () => {
+        order.push("data");
+      },
+      purge: async () => {
+        order.push("worker");
+        return { ok: true, tags: ["catalog"] };
+      },
+      zonePurge: async () => {
+        order.push("zone");
+        return { ok: true, tags: ["catalog"] };
+      },
+      request: purgeRequest(),
+      secret: SECRET,
+    });
+    expect(response.status).toBe(200);
+    expect(order[0]).toBe("data");
+    expect(order).toHaveLength(3);
+  });
+
+  it("never acknowledges a failed data invalidation or purges HTTP caches ahead of it", async () => {
+    const purge = vi.fn();
+    const zonePurge = vi.fn();
+    const response = await handlePublicSsrCachePurgeRequest({
+      invalidateData: async () => {
+        throw Error("KV write rejected");
+      },
+      purge,
+      zonePurge,
+      request: purgeRequest(),
+      secret: SECRET,
+    });
+    expect(response.status).toBe(502);
+    expect(purge).not.toHaveBeenCalled();
+    expect(zonePurge).not.toHaveBeenCalled();
+  });
+
   it("purges the entrypoint and Cloudflare zone together", async () => {
     const purge = vi.fn().mockResolvedValue({ ok: true, tags: ["catalog"] });
     const zonePurge = vi

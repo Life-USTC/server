@@ -183,6 +183,17 @@ for (const locale of ["en-us", "zh-cn"]) {
 
               // Cold runtime bus read, then restored data, through the native UI.
               // The no-store endpoint and section query keep the other module out.
+              // A warm public cache correctly survives an origin outage. Force
+              // an origin miss before testing the genuine database failure.
+              const invalidated = await page.request.post(
+                "/__test/storage/catalog-generation",
+                {
+                  headers: {
+                    "x-test-storage-secret": "local-test-storage-observer",
+                  },
+                },
+              );
+              expect(invalidated.status()).toBe(204);
               await lock.query(
                 'REVOKE SELECT ON "BusScheduleVersion" FROM life_ustc_runtime',
               );

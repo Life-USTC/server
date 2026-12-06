@@ -25,7 +25,7 @@ describe("catalog runtime cache keys", () => {
     });
     const digest = "ungWv48Bz-pBQUDeXa4iI7ADYaOWF3qctBD_YfIAFa0";
     expect(options.kvCacheKey).toBe(
-      `list:v2:rev123:search:catalog:v5:zh-cn:${digest}`,
+      `life-ustc:cache:v1:catalog:query:rev123:search%3Acatalog%3Av5%3Azh-cn:${digest}`,
     );
     expect(options.coloCacheKey).toBe(
       `https://life.example/_life-ustc-internal-cache/catalog-runtime/v2/rev123/search%3Acatalog%3Av5%3Azh-cn/${digest}`,

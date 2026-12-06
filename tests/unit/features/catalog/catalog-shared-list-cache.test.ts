@@ -1,17 +1,31 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetPublicRuntimeCacheForTest } from "@/lib/public-runtime-cache";
 
-const { getCatalogDetailCacheRevisionMock, paginatedCourseQueryMock } =
-  vi.hoisted(() => ({
-    getCatalogDetailCacheRevisionMock: vi.fn(async () => "revision-1"),
-    paginatedCourseQueryMock: vi.fn(async () => ({
-      data: [],
-      pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
-    })),
-  }));
+const {
+  getCatalogDetailCacheRevisionMock,
+  paginatedCourseQueryMock,
+  paginatedTeacherQueryMock,
+  paginatedSectionSummaryQueryMock,
+} = vi.hoisted(() => ({
+  getCatalogDetailCacheRevisionMock: vi.fn(async () => "revision-1"),
+  paginatedTeacherQueryMock: vi.fn(async () => ({
+    data: [],
+    pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+  })),
+  paginatedSectionSummaryQueryMock: vi.fn(async () => ({
+    data: [],
+    pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+  })),
+  paginatedCourseQueryMock: vi.fn(async () => ({
+    data: [],
+    pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+  })),
+}));
 
 vi.mock("@/features/catalog/server/academic-paginated-queries", () => ({
   paginatedCourseQuery: paginatedCourseQueryMock,
+  paginatedTeacherQuery: paginatedTeacherQueryMock,
+  paginatedSectionSummaryQuery: paginatedSectionSummaryQueryMock,
 }));
 
 vi.mock("@/features/catalog/server/catalog-detail-cache-revision", () => ({
@@ -21,6 +35,8 @@ vi.mock("@/features/catalog/server/catalog-detail-cache-revision", () => ({
 describe("shared catalog list read cache", () => {
   beforeEach(() => {
     paginatedCourseQueryMock.mockClear();
+    paginatedTeacherQueryMock.mockClear();
+    paginatedSectionSummaryQueryMock.mockClear();
     getCatalogDetailCacheRevisionMock.mockReset();
     getCatalogDetailCacheRevisionMock.mockResolvedValue("revision-1");
     resetPublicRuntimeCacheForTest();
@@ -63,6 +79,36 @@ describe("shared catalog list read cache", () => {
     });
 
     expect(paginatedCourseQueryMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("reuses Web teacher and section results for equivalent API filters", async () => {
+    const { listTeacherTableSummaries, listSectionTableSummaries } =
+      await import("@/features/catalog/server/catalog-table-read-model");
+    const { listTeacherSummaries } = await import(
+      "@/features/catalog/server/teacher-summary-read-model"
+    );
+    const { listSectionSummaries } = await import(
+      "@/features/catalog/server/section-summary-read-model"
+    );
+    const pagination = { page: 1, pageSize: 20 };
+    await listTeacherTableSummaries({
+      filters: { departmentId: "7", search: "math" },
+      pagination,
+    });
+    await listTeacherSummaries({
+      filters: { search: "math", departmentId: 7 },
+      pagination,
+    });
+    await listSectionTableSummaries({
+      filters: { teacherId: "7", search: "math" },
+      pagination,
+    });
+    await listSectionSummaries({
+      filters: { search: "math", teacherId: 7 },
+      pagination,
+    });
+    expect(paginatedTeacherQueryMock).toHaveBeenCalledTimes(1);
+    expect(paginatedSectionSummaryQueryMock).toHaveBeenCalledTimes(1);
   });
 
   it("isolates locale, filters, and pagination", async () => {

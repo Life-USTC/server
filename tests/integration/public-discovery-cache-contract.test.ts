@@ -87,10 +87,10 @@ for (const method of ["Service", "REST"] as const) {
           ),
         );
         expect(publicResponse.headers.get("cache-control")).toBe(
-          "public, max-age=0, s-maxage=120, stale-while-revalidate=300",
+          "public, max-age=0, must-revalidate",
         );
         expect(publicResponse.headers.get("cloudflare-cdn-cache-control")).toBe(
-          "public, max-age=120, stale-while-revalidate=300",
+          "public, max-age=120",
         );
         expect(publicResponse.headers.get("cache-tag")).toBe("catalog");
         const publicBody = await publicResponse.json();

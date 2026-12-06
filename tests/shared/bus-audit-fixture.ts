@@ -2,7 +2,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { makeSignature } from "better-auth/crypto";
 import { getBetterAuthInstance } from "@/lib/auth/core";
 import { isolatedDatabaseTest } from "./isolated-database";
-import { createNodeRuntime } from "./node-runtime";
+import { createNodeProtocolRuntime } from "./node-protocol-runtime";
 import type { TestPrismaClient } from "./prisma";
 
 type BusAudit = {
@@ -24,7 +24,7 @@ export const busAuditTest = isolatedDatabaseTest.extend<{ bus: BusAudit }>({
     const userId = `bus-audit-${marker}`;
     const origin = "http://localhost:3000";
     let cookie = "";
-    const { run, close } = createNodeRuntime({
+    const { run, close } = createNodeProtocolRuntime({
       APP_PUBLIC_ORIGIN: origin,
       HYPERDRIVE: { connectionString: connections.app },
       HYPERDRIVE_AUTH: { connectionString: connections.auth },

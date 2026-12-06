@@ -2,6 +2,7 @@ import { expect, vi } from "vitest";
 import { adminBusActions } from "@/features/admin/server/admin-bus-page-server";
 import { getBusDataUrl } from "@/features/bus/lib/bus-static-source";
 import type { BusStaticPayload } from "@/features/bus/lib/bus-types";
+import { getCacheGeneration } from "@/lib/cache/cache-generation";
 import { busAuditTest as it } from "../shared/bus-audit-fixture";
 
 // Own the global fetch stub in a one-case file; Vitest isolates file globals.
@@ -36,11 +37,13 @@ it("audit.action-admin-bus-import", { tags: ["@Admin/Web"] }, async ({
       return originalFetch(input, init);
     });
   try {
+    const generation = await run(getCacheGeneration);
     expect(
       await run(() => adminBusActions.importStatic(event())),
     ).toMatchObject({
       variant: "default",
     });
+    expect(await run(getCacheGeneration)).not.toBe(generation);
     const version = await db.busScheduleVersion.findUniqueOrThrow({
       where: { key: "static-bus-2099-冬" },
     });

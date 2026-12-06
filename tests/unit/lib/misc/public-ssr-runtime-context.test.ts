@@ -44,6 +44,8 @@ import {
   getCloudflareRuntimeTaskScheduler,
   runWithCloudflareRuntimeEnv,
 } from "@/lib/adapters/cloudflare-runtime";
+import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
+import { PUBLIC_SSR_GENERATION_HEADER } from "@/lib/cloudflare/public-ssr-gateway";
 import { PublicSsr } from "@/worker";
 
 /**
@@ -61,7 +63,10 @@ const PublicSsrEntrypoint = PublicSsr as unknown as new (
  * adapter's `fetch(req, env)` ignores any third argument and supplies no
  * `platform`, so the hook can only pass `undefined` as its execution context.
  */
-function renderThroughSvelteKit(record: (scheduler: unknown) => void) {
+function renderThroughSvelteKit(
+  record: (scheduler: unknown) => void,
+  status = 200,
+) {
   return async (_request: Request, env: unknown) => {
     const platform = undefined as
       | { context?: unknown; ctx?: unknown; env?: unknown }
@@ -70,9 +75,16 @@ function renderThroughSvelteKit(record: (scheduler: unknown) => void) {
       platform?.env ?? env,
       () => {
         record(getCloudflareRuntimeTaskScheduler());
-        return new Response('<!doctype html><html lang="zh-cn"></html>', {
-          headers: { "Content-Type": "text/html; charset=utf-8" },
-        });
+        return new Response(
+          status === 304 ? null : '<!doctype html><html lang="zh-cn"></html>',
+          {
+            status,
+            headers:
+              status === 304
+                ? { ETag: '"unchanged"' }
+                : { "Content-Type": "text/html; charset=utf-8" },
+          },
+        );
       },
       platform?.ctx ?? platform?.context,
     );
@@ -100,7 +112,11 @@ describe("public SSR runtime context", () => {
       const response = await new PublicSsrEntrypoint(
         { waitUntil: () => undefined },
         {},
-      ).fetch(new Request("https://life-ustc.test/"));
+      ).fetch(
+        new Request("https://life-ustc.test/", {
+          headers: { [PUBLIC_SSR_GENERATION_HEADER]: "gateway-generation" },
+        }),
+      );
       if (degraded) {
         expect(response.headers.get("Cache-Control")).toBe("private, no-store");
         expect(response.headers.get("Cloudflare-CDN-Cache-Control")).toBe(
@@ -118,6 +134,42 @@ describe("public SSR runtime context", () => {
       }
     },
   );
+
+  it.each([200, 304])(
+    "caps HTML status %s to the oldest dependency deadline across nested hooks",
+    async (status) => {
+      appFetchMock.mockImplementation(
+        renderThroughSvelteKit(() => {
+          recordPublicDataDeadline(Date.now() + 12_500);
+          recordPublicDataDeadline(Date.now() + 100_000);
+        }, status),
+      );
+      const response = await new PublicSsrEntrypoint(
+        { waitUntil: backgroundTasks.waitUntil },
+        {},
+      ).fetch(new Request("https://life-ustc.test/catalog/courses"));
+      expect(response.status).toBe(status);
+      expect(response.headers.get("Cache-Control")).toContain("s-maxage=12,");
+      expect(response.headers.get("Cache-Control")).toContain(
+        "stale-while-revalidate=0",
+      );
+      await response.text();
+    },
+  );
+
+  it("does not store HTML whose data expired during rendering", async () => {
+    appFetchMock.mockImplementation(
+      renderThroughSvelteKit(() => {
+        recordPublicDataDeadline(Date.now() - 1);
+      }),
+    );
+    const response = await new PublicSsrEntrypoint(
+      { waitUntil: backgroundTasks.waitUntil },
+      {},
+    ).fetch(new Request("https://life-ustc.test/catalog/courses"));
+    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
+    await response.text();
+  });
 
   it("rendering-and-cache.cache-layers-and-invalidation-13", async () => {
     let scheduler: unknown;

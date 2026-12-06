@@ -1,5 +1,6 @@
 import type * as z from "zod";
 import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
+import { capPublicCatalogCacheHeaders } from "@/lib/cache/public-data-freshness";
 import { logRouteFailure } from "@/lib/log/app-logger";
 import { serializeDatesDeep } from "@/lib/time/serialize-date-output";
 
@@ -24,6 +25,7 @@ export function jsonResponse(body: unknown, init?: ResponseInit) {
   if (!headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json; charset=utf-8");
   }
+  capPublicCatalogCacheHeaders(headers);
 
   return runCloudflareTraceSpan(
     "response.serialize",
