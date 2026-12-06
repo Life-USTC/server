@@ -29,9 +29,6 @@ requirements:
     then:
     - The count is twenty-five and the two pages contain twenty and five distinct matching files; foreign files never appear.
     - Usage includes unfiltered owned files and the reservation, while malformed numeric input returns zero matches.
-    test:
-      file: tests/integration/upload-table-filter-queries.test.ts
-      name: upload.table-column-filters-preserve-owner-count-pages-and-usage
 - id: upload.storage-delete-retry
   category: consistency
   applies_to:
@@ -79,9 +76,6 @@ requirements:
     - Failed storage calls preserve the exact upload row, stored content and zero deletion audits, without leaking the internal error.
     - Every storage deletion runs while the metadata exists; successful deletion removes both and records one audit.
     - Replays return not_found without another storage delete or audit event; declared deletedSize matches the removed content.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: "upload storage deletion failure and retry through rest"
 - id: upload.comment-attachments-only
   category: behavior
   rule: This upload capability manages comment attachment drafts and their completed attachments. It is
@@ -94,9 +88,6 @@ requirements:
     - Management lists the draft and authenticated download action without a standalone upload or public-sharing control.
     - The draft bytes are available to the owner and rejected for an anonymous request.
     - Comment composition exposes attachment upload; merely opening it does not attach or publish the draft.
-    test:
-      file: tests/e2e/pages/account-policy/upload-management.test.ts
-      name: upload.comment-attachments-only
 - id: upload.permission-and-quota
   category: authorization
   rule: Upload session creation requires an authenticated actor and rejects reservations that exceed that
@@ -113,9 +104,6 @@ requirements:
     - Expired reservations do not count, and the exact-boundary reservation completes with its actual two
       bytes, total usage equal to quota, and downloadable original content.
     - The second user's reservation succeeds with zero prior usage despite the owner's exhausted quota.
-    test:
-      file: tests/e2e/pages/account-policy/upload-security.test.ts
-      name: upload.permission-and-quota
 - id: upload.pure-upload-reads
   category: consistency
   rule: GET upload-list requests never delete pending reservations. Expired reservations are excluded
@@ -131,9 +119,6 @@ requirements:
     - GET preserves every pending row and excludes expired bytes from quota.
     - Each write removes exactly the oldest eligible twenty-five reservations while preserving protected
       phases and all R2 objects.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.pure-upload-reads
 - id: upload.paginated-upload-list
   category: consistency
   rule: Completed uploads use { data, pagination, meta }. REST accepts page/pageSize and MCP accepts page/limit;
@@ -144,9 +129,6 @@ requirements:
     then:
     - REST page/pageSize and MCP page/limit return the same ordered data, pagination and quota metadata.
     - REST rejects the retired limit alias and invalid page sizes; MCP rejects out-of-range inputs.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.paginated-upload-list
 - id: upload.write-auth-unsuspended
   category: authorization
   rule: Every upload write requires an unsuspended authenticated user and the relevant ownership permission.
@@ -165,9 +147,6 @@ requirements:
       blocks every mutation even for existing sessions and correctly scoped grants.
     - Denials preserve exact completed-upload and pending-reservation records and add no deletion audit; after
       suspension is removed, completion and both downloads return the unchanged original object bytes.
-    test:
-      file: tests/e2e/pages/account-policy/upload-security.test.ts
-      name: upload.write-auth-unsuspended
 - id: upload.three-step-upload
   category: behavior
   rule: Web comment attachment uploads follow a three-step flow — create upload session on-site → browser
@@ -178,9 +157,6 @@ requirements:
     then:
     - Create, same-origin R2-backed PUT and completion occur in order with the same key.
     - The attachment is attached to the comment and downloads with the exact original bytes.
-    test:
-      file: tests/e2e/pages/sections/[jwId]/comments.test.ts
-      name: upload.three-step-upload
 - id: upload.exclusive-completion
   category: consistency
   rule: Completion prevents a replacement PUT from changing the inspected object until quota settlement
@@ -193,9 +169,6 @@ requirements:
     - The replacement PUT is rejected.
     - Stored size and charged usage remain 10 bytes.
     - Object inspection runs outside the user database transaction.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.exclusive-completion
 - id: upload.completion-retry
   category: consistency
   rule: A concurrent completion fails while another attempt owns completion. Once the first completion
@@ -208,9 +181,6 @@ requirements:
     - The concurrent completion is rejected.
     - The retry returns the original committed upload and filename.
     - Only one object inspection occurs.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.completion-retry
 - id: upload.r2-backend
   category: behavior
   rule: Upload object create/read/head/delete operations use the Cloudflare R2 binding. The app runtime
@@ -221,9 +191,6 @@ requirements:
     then:
     - Every operation uses the binding and preserves the body and response metadata.
     - Missing bindings reject without invoking a network or signed URL fallback.
-    test:
-      file: tests/unit/features/uploads/upload-storage-contracts.test.ts
-      name: upload.r2-backend
 - id: upload.storage-observability
   category: privacy
   rule: Shared storage helpers must never record bucket names, object keys, signed URLs, filenames, or
@@ -234,9 +201,6 @@ requirements:
     then:
     - Only operation, outcome, duration and size are recorded.
     - No console log or metric includes any private value.
-    test:
-      file: tests/unit/features/uploads/upload-storage-contracts.test.ts
-      name: upload.storage-observability
 - id: upload.safe-filenames
   category: validation
   rule: Upload create, completion, and rename request schemas reject ASCII control characters in filenames.
@@ -245,9 +209,6 @@ requirements:
     when: Actual create, completion and rename request schemas parse those inputs and valid Unicode names.
     then:
     - All control characters are rejected before trimming; Unicode filenames remain accepted.
-    test:
-      file: tests/unit/features/uploads/upload-utils.test.ts
-      name: upload.safe-filenames
 - id: upload.one-upload-one-comment
   category: consistency
   rule: A completed upload can be attached to at most one comment. Reusing an upload id across comments
@@ -259,9 +220,6 @@ requirements:
     then:
     - Valid attachment creation succeeds; both occupied-upload attempts reject without changing comments.
     - Exactly one attachment references the upload.
-    test:
-      file: tests/integration/comment-write-contracts.test.ts
-      name: comment attachments retain rejects invalid references and preserves occupied uploads
 - id: upload.mcp-transfer-boundary
   category: privacy
   rule: MCP registered GraphQL operations may reserve quota, return the on-site authenticated PUT workflow
@@ -278,9 +236,6 @@ requirements:
     - MCP rejects binary input fields and only returns metadata.
     - The on-site PUT URL rejects the MCP token without changing the reservation or object.
     - The REST token transfers the exact object bytes; completion and metadata management preserve ownership.
-    test:
-      file: tests/integration/rest/contracts/mcp-transfer-boundary.test.ts
-      name: upload.mcp-transfer-boundary
 - id: upload.completion-failure-release
   category: consistency
   rule: When object inspection fails because the object is missing, unavailable, or oversized, completion
@@ -291,9 +246,6 @@ requirements:
     then:
     - Failure creates no completed upload and releases the attempt lease.
     - The corrected object completes with its actual size charged.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.completion-failure-release
 - id: upload.completion-stale-attempt
   category: consistency
   rule: After an expired completion lease is reclaimed, the stale attempt cannot release or settle the
@@ -304,9 +256,6 @@ requirements:
     then:
     - The old attempt cannot change the successor lease.
     - The successor commits the current filename and size.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.completion-stale-attempt
 - id: upload.completion-expiry
   category: consistency
   rule: Completion cannot settle if either the reservation or its completion lease expires during object
@@ -317,9 +266,6 @@ requirements:
     then:
     - Completion rejects and creates no completed upload.
     - The object remains available and the lease is released.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.completion-expiry
 - id: upload.completion-cleanup-fence
   category: consistency
   rule: If cleanup has claimed an expired completion reservation, the in-flight completion cannot create
@@ -329,9 +275,6 @@ requirements:
     when: Cleanup claims its reservation before completion settles.
     then:
     - Completion cannot create upload metadata.
-    test:
-      file: tests/integration/upload-cleanup-fence.test.ts
-      name: upload.completion-cleanup-fence
 - id: upload.completion-quota-rejection
   category: consistency
   rule: A quota-rejected completion expires its reservation and releases the completion lease without
@@ -343,9 +286,6 @@ requirements:
     - Completion fails with Quota exceeded.
     - The reservation is expired and its completion lease cleared.
     - No completed metadata is created and the uploaded object remains.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.completion-quota-rejection
 - id: upload.oversized-put-retry
   category: consistency
   rule: A PUT exceeding the reservation limit rolls back its claim so a corrected PUT can proceed without
@@ -356,9 +296,6 @@ requirements:
     then:
     - The failed claim is released.
     - The corrected PUT can complete.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.oversized-put-retry
 - id: upload.completion-phase-gate
   category: consistency
   rule: Only a completed object upload may enter completion. Reserved, uploading, and cleaning reservations
@@ -369,9 +306,6 @@ requirements:
     then:
     - Each request is rejected before object inspection.
     - No completed upload row is created.
-    test:
-      file: tests/integration/upload-finalization.test.ts
-      name: upload.completion-phase-gate
 - id: upload.completion-lease-duration
   category: consistency
   rule: A completion lease expires after 30 seconds. A valid reservation may be reclaimed after that expiry;
@@ -382,9 +316,6 @@ requirements:
     then:
     - The persisted lease lasts exactly 30 seconds and can only be reclaimed at expiry.
     - The stale attempt cannot release the successor; only release by the current attempt permits completion.
-    test:
-      file: tests/integration/upload-completion-clock.test.ts
-      name: upload.completion-lease-duration
 - id: upload.download-filename-header
   category: privacy
   rule: Attachment Content-Disposition contains a safe ASCII filename and an encoded UTF-8 filename parameter,
@@ -396,9 +327,6 @@ requirements:
     - The ASCII filename is safe.
     - The UTF-8 filename is percent encoded.
     - The header contains no control characters and is accepted by Headers.
-    test:
-      file: tests/unit/features/uploads/upload-utils.test.ts
-      name: upload.download-filename-header
 - id: upload.web-filter-toolbar
   category: presentation
   rule: Uploads expose filename search, a common upload-date condition, more byte-size conditions and applied URL-condition chips in one toolbar shared by desktop and mobile. One native GET Apply and adjacent Reset are rendered for the active toolbar or More panel, with no second submission control. Closing More retains its draft; pending Apply responses and incremental appends preserve newer unsubmitted edits. Removing a chip clears only its field and comparison bounds while preserving unrelated drafts. Reset and external history initialize drafts from their target URL. The fixed newest-upload-first order is visible.
@@ -409,9 +337,6 @@ requirements:
     - Unsubmitted filename and date survive size-chip removal; size, its operator and upper bound clear together.
     - Only one Apply exists and Enter submits the complete owner-scoped draft from either location; More dismissal does not apply or discard drafts.
     - The URL, applied chips and rows describe committed filters while newer drafts remain editable.
-    test:
-      file: tests/e2e/pages/account-policy/upload-filter-toolbar.test.ts
-      name: upload chip removal preserves unrelated drafts 390
 - id: upload.web-empty-scope
   category: presentation
   rule: The uploads page distinguishes an owner with no files from owned files that do not match the applied conditions. Live reservations and foreign files do not make an owner collection nonempty, while zero-byte owned files do. Empty states retain all filter controls and do not suggest uploading the first file when owned files already exist.
@@ -421,9 +346,6 @@ requirements:
     then:
     - The no-files message appears only without an owned file; the no-match message appears with the zero-byte owned file, with identical quota usage.
     - Foreign filenames are never rendered.
-    test:
-      file: tests/e2e/pages/account-policy/upload-filter-toolbar.test.ts
-      name: upload no-data versus no-match owner existence true
 - id: upload.web-list
   category: presentation
   rule: The signed-in uploads page is reachable from workspace navigation and presents only the current
@@ -439,9 +361,6 @@ requirements:
       an out-of-range page redirects to the last page.
     - The mobile list exposes filenames and management actions without horizontal overflow; localized
       labels render, and anonymous navigation redirects to sign-in while owner responses are private no-store.
-    test:
-      file: tests/e2e/pages/account-policy/upload-management.test.ts
-      name: upload.web-list
 - id: upload.web-rename
   category: presentation
   rule: Web upload rename edits the selected file's name, prevents empty names, preserves the file and
@@ -455,9 +374,6 @@ requirements:
     - Empty names cannot submit; a rejected rename leaves the original filename and an accessible error.
     - Successful retry updates the page and download filename, preserves exact bytes, announces success,
       and survives reload.
-    test:
-      file: tests/e2e/pages/account-policy/upload-management.test.ts
-      name: upload.web-rename
 - id: upload.web-delete-feedback
   category: presentation
   rule: Web upload deletion preserves the row and bytes and displays localized error feedback when the
@@ -470,10 +386,6 @@ requirements:
       no success announcement.
     - Success removes the upload, updates the empty state and quota, announces success, and makes its old
       download URL return 404.
-    test:
-      file: tests/e2e/pages/account-policy/upload-management.test.ts
-      name: upload.web-delete-feedback
-
 capabilities:
   upload-list:
     title: Upload List

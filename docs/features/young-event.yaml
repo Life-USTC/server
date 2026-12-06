@@ -31,9 +31,6 @@ requirements:
     - An unrestricted or multi-selected Web time basis matches either activity or signup dates; the existing API default remains the activity date.
     - Organizer count filtering determines both the matching total and returned page.
     - Invalid operators, oversized selections, invalid dates and reversed ranges are rejected.
-    test:
-      file: tests/unit/features/young/young-table-filters.test.ts
-      name: Young Web table filters
 - id: young-event.shared-public-cache
   category: consistency
   rule: Public event facts, sanitized detail, categories and organizer identity remain viewer-independent
@@ -45,9 +42,6 @@ requirements:
     then:
     - A warm revision reuses public facts; changing the revision refreshes every fact surface and sanitizes the new detail.
     - Source freshness and upcoming/history counts advance with the current clock while underlying facts remain cached.
-    test:
-      file: tests/unit/features/young/young-event-service.test.ts
-      name: young-event.shared-public-cache
 - id: young-event.subscription-write-gate
   category: authorization
   rule: Public event subscription and organizer-follow controls cannot write until their private state
@@ -61,9 +55,6 @@ requirements:
     - Pending controls are disabled, failed reads expose retry without mutation controls, and both stages send zero writes.
     - Retry enables the real action without changing state; the real server rejects the cookie-less write with 401 and retains the subscribed state.
     - One subsequent authenticated write removes only the intended subscription and updates the control.
-    test:
-      file: tests/e2e/pages/young-events/subscription-write-gate.test.ts
-      name: young-event.subscription-write-gate
 - id: young-event.private-client-overlays
   category: privacy
   rule: Private event subscription and conflict APIs are requested with no-store only for signed-in viewers;
@@ -74,9 +65,6 @@ requirements:
     then:
     - Anonymous browsing makes no private overlay request; signed-in overlays use no-store.
     - The real 401 response restores the subscribe button on the detail page and the sign-in conflict status on the calendar.
-    test:
-      file: tests/e2e/pages/young-events/interaction-contract.test.ts
-      name: young-event.private-client-overlays
 - id: young-event.public-no-signin
   category: authorization
   rule: Young events are public campus activity information; sign-up itself still happens on young.ustc.edu.cn,
@@ -87,9 +75,6 @@ requirements:
     then:
     - Activity facts, the official signup link, and public navigation are available without sign-in.
     - Returning through the second-classroom sidebar reaches the public activity list.
-    test:
-      file: tests/e2e/pages/young-events/[youngId]/test.ts
-      name: young-event.public-no-signin
 - id: young-event.static-snapshot-sourced
   category: behavior
   rule: Catalog activity reads use the imported static snapshot and do not require request-time access
@@ -100,9 +85,6 @@ requirements:
     then:
     - Every operation still returns the persisted event.
     - No upstream network request is attempted.
-    test:
-      file: tests/integration/mcp/catalog/young-public-static-snapshot-contract.test.ts
-      name: young-event.static-snapshot-sourced
 - id: young-event.organization-members
   category: consistency
   rule: Activity list and detail expose the primary organizing unit. Detail also exposes sponsors
@@ -116,9 +98,6 @@ requirements:
     - Each role carries its own source IDs, and the unresolved organization has a null name.
     - The existing organizer ID continues to identify the same legacy target.
     - The organizing unit and all participating organizations find the activity once per organization.
-    test:
-      file: tests/integration/mcp/catalog/young-public-organizations-contract.test.ts
-      name: young-event.public-school-organizations-and-series
 - id: young-event.web-organization-members
   category: behavior
   rule: Each school ID identifies one organization. An activity may link it as its organizing
@@ -134,9 +113,6 @@ requirements:
     then:
     - The organizing unit is listed first.
     - The sponsor and delivery units have separate labels. Every organization page finds the activity.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.web-organization-members-and-series
 - id: young-event.web-historical-organization-name
   category: behavior
   rule: The directory and activity detail display the stored organization name. School tree
@@ -148,9 +124,6 @@ requirements:
     then:
     - Both role labels resolve the name using the exact ID.
     - Organizations without name evidence remain distinct.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.web-organization-members-and-series
 - id: young-event.web-series-sessions
   category: behavior
   rule: Public series details show imported activities linked by the school series ID in start-time order.
@@ -161,9 +134,6 @@ requirements:
     then:
     - The series lists both linked activities with their own times and venue.
     - The child links back to its series.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.web-organization-members-and-series
 - id: young-event.web-organization-directory
   category: behavior
   rule: The Web organizer directory and the school scope of the public organizer directory list organizations by source ID, with activity counts
@@ -176,9 +146,6 @@ requirements:
     then:
     - Each school organization has its own result. The combined legacy label is absent.
     - The official name with punctuation remains a single organization.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.web-organization-members-and-series
 - id: young-event.raw-payload-preserved
   category: consistency
   rule: Curated columns cover the high-value upstream fields, including the rich-text description and
@@ -201,9 +168,6 @@ requirements:
     - Raw source fields and reconstructed itemPlaceDTO are retained exactly (GraphQL uses a JSON string).
     - Curated public activity facts and venue slots retain their values without adding viewer/account/participation
       state.
-    test:
-      file: tests/integration/mcp/catalog/young-public-contract.test.ts
-      name: young-event.raw-payload-preserved
 - id: young-event.rich-text-sanitized
   category: validation
   rule: 'Every public interface sanitizes description and participationNotes before exposing renderable
@@ -217,9 +181,6 @@ requirements:
     then:
     - Both rendered HTML fields remove executable tags and event handlers.
     - Benign text remains and Young image URLs point to the local proxy.
-    test:
-      file: tests/integration/mcp/catalog/young-public-contract.test.ts
-      name: young-event.rich-text-sanitized
 - id: young-event.signup-state
   category: behavior
   rule: The upstream activity status label and code (status, activityStatusCode) are distinct from the
@@ -234,9 +195,6 @@ requirements:
     then:
     - Activity label/code, signup code and requiresSignup remain distinct even on a source-active record.
     - The legacy registrationStatus exists only in rawJson.
-    test:
-      file: tests/integration/mcp/catalog/young-public-contract.test.ts
-      name: young-event.signup-state
 - id: young-event.image-proxy-cached
   category: consistency
   rule: Public Young image responses use the local proxy. Immutable cache entries must identify the poster
@@ -248,9 +206,6 @@ requirements:
     then:
     - The mutable event route returns an uncached redirect; distinct poster paths produce distinct local URLs.
     - Representation URLs serve the matching immutable bytes and ETags from R2 without an origin request.
-    test:
-      file: tests/unit/features/young/young-event-image-route.test.ts
-      name: young-event.image-proxy-cached
 - id: young-event.shanghai-local-times
   category: consistency
   rule: Upstream datetimes are Asia/Shanghai local times and returned with the +08:00 offset. Date-only
@@ -262,9 +217,6 @@ requirements:
     then:
     - Returned instants carry the matching +08:00 local time.
     - The matching Shanghai day includes the event and the previous day excludes it.
-    test:
-      file: tests/integration/mcp/catalog/young-public-contract.test.ts
-      name: young-event.shanghai-local-times
 - id: young-event.date-range-overlap
   category: consistency
   rule: Activity and registration date-range searches use the selected time basis and include intervals
@@ -278,9 +230,6 @@ requirements:
     - Overlapping and known-start-only events are included; intervals ending exactly at the day start
       are excluded.
     - Registration filtering uses registration timing independently of activity timing.
-    test:
-      file: tests/integration/young-catalog.test.ts
-      name: young-event.date-range-overlap
 - id: young-event.read-only
   category: authorization
   rule: Events are imported facts; no transport exposes writes.
@@ -290,9 +239,6 @@ requirements:
     then:
     - REST catalog writes return 405, GraphQL exposes only personal Young mutations, and MCP exposes only public catalog reads.
     - The detail offers no activity-edit control and the persisted source name remains unchanged.
-    test:
-      file: tests/e2e/pages/young-events/interaction-contract.test.ts
-      name: young-event.read-only
 - id: young-event.display-known-values
   category: presentation
   rule: The default detail page shows a constrained poster, title, status badges, a facts strip
@@ -305,9 +251,6 @@ requirements:
     then:
     - The poster region, title, official signup link, and subscribe control are visible.
     - Those participation facts are not repeated on the default page.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.display-known-values
 - id: young-event.web-browse-context
   category: presentation
   rule: The activity list retains search/category/module/level/organizer/source-list filters. The calendar does not show that toolbar and its loader does not read or transfer unused category and organizer options; supported URL filters still constrain its events. The second-classroom sidebar links to the list, calendar, and organizers. Unknown-date results show their active filter on the list.
@@ -318,9 +261,6 @@ requirements:
     - The list keeps the shared filters and shows the unknown-date time basis.
     - The calendar page does not show the filter toolbar.
     - The sidebar activity-list link returns to the activity list.
-    test:
-      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
-      name: young-event.web-browse-context
 - id: young-event.web-organizer-order
   category: presentation
   rule: Web organizer discovery places organizers with source-active events before other organizers, with
@@ -333,9 +273,6 @@ requirements:
     - Source-active organizers precede other organizers, with alphabetical name and stable ID order within each group.
     - Loading more appends the exact remaining sequence without changing the list URL or search; a direct page URL beyond the result set is empty.
     - Organizer links resolve to the exact local organizer identity.
-    test:
-      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
-      name: young-event.web-organizer-order
 - id: young-event.unambiguous-poster-resolver
   category: behavior
   rule: The canonical by-id poster resolver accepts every existing event ID without changing legacy resolver behavior or any immutable inline image URL, bytes or cache policy.
@@ -346,9 +283,6 @@ requirements:
     - Canonical by-id requests for images and an ordinary event return no-store redirects to their current poster.
     - The legacy ordinary resolver remains a no-store redirect and the ambiguous legacy URI remains the original immutable inline image.
     - Immutable images retain their exact bytes and conditional cache responses without external fetches.
-    test:
-      file: tests/integration/rest/young-events/image-route-collision.test.ts
-      name: canonical Young poster resolution preserves legacy inline image resources
 - id: young-event.web-poster-recovery
   category: presentation
   rule: The activity poster reserves a four-to-three frame before image bytes arrive, with a capped
@@ -361,9 +295,6 @@ requirements:
     then:
     - The header does not shift when the poster loads.
     - Retry restores the image inside the same frame, preserving its source and aspect ratio.
-    test:
-      file: tests/e2e/pages/shared-policy/detail-module-recovery.test.ts
-      name: detail.poster retains geometry while image loads en-us 390
 - id: young-event.web-detail-priority
   category: presentation
   rule: The poster is height-constrained beside the title on wide viewports (stacked and max-height capped on
@@ -376,9 +307,6 @@ requirements:
     then:
     - The poster region shows the title, facts strip, official signup link, and secondary subscribe control.
     - There is no back button or expandable statistics toggle.
-    test:
-      file: tests/e2e/pages/young-events/interaction-contract.test.ts
-      name: young-event.web-detail-priority
 - id: young-event.web-list-scan
   category: presentation
   rule: The activity list is a date-grouped agenda. Each row shows the start time, name, place, up to three
@@ -394,9 +322,6 @@ requirements:
     - Category, module and level remain visible in at most three wrapping chips; the organizer remains visible
       alongside them. Long metadata fits narrow rows without horizontal overflow.
     - Status labels stay short open/closed badges when upstream status is absent.
-    test:
-      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
-      name: young-event.fixed-browse-filter-options
 - id: young-event.web-calendar-empty
   category: presentation
   rule: Empty calendar cells stay blank. Only the selected-day agenda shows an empty message, with spacing below its date heading; the calendar omits range-wide empty messages and unknown-date counts.
@@ -406,9 +331,6 @@ requirements:
     then:
     - Empty grid cells do not repeat the empty-range sentence.
     - No range-wide empty message or unknown-date summary appears above the calendar.
-    test:
-      file: tests/e2e/pages/young-events/interaction-contract.test.ts
-      name: young-event.web-calendar-empty
 - id: young-event.calendar-compact-facts
   category: consistency
   rule: Public calendar reads return the complete selected range using only event identity, name, activity
@@ -427,9 +349,6 @@ requirements:
     - Unknown-date counts follow the selected filters and time basis; private conflicts are computed separately.
     - Full list pagination and contact/detail fields remain intact and cannot reuse the compact calendar shape.
     - Search percent, underscore, backslash, Unicode and quoted values agree with the public list; committed revisions refresh calendar and source facts.
-    test:
-      file: tests/integration/young-calendar-projection.test.ts
-      name: preserves more than two list pages, overlap, Shanghai end-of-day and stable ordering
 - id: young-event.known-calendar-conflicts
   category: consistency
   rule: Conflict hints compare only complete, valid occupied intervals, using strict overlap and excluding
@@ -447,9 +366,6 @@ requirements:
     - Campaign and series windows, touching endpoints, missing end times, self-subscriptions and unknown exam times do not create definite conflicts.
     - Each owner receives only their own calendar; registration view never uses registration windows for conflicts.
     - Public SQL and private ORM projections preserve the same explicit venue slots and reject contradictory slots.
-    test:
-      file: tests/e2e/pages/young-events/calendar-conflicts.test.ts
-      name: young-event.known-calendar-conflicts desktop owner 0
 - id: young-event.public-conflict-projection
   category: consistency
   applies_to:
@@ -481,9 +397,6 @@ requirements:
     - The optional conflictIntervals field is emitted as an array following young-event.known-calendar-conflicts, including an empty array when no occupancy is known.
     - Valid explicit slots preserve their Shanghai instants without filling the gaps between them; an absent or empty array does not establish availability.
     - Summary cache shapes cannot reuse records from before this projection.
-    test:
-      file: tests/integration/rest/young-events/conflict-intervals.test.ts
-      name: public list returns known conflict intervals instead of display envelopes
 - id: young-event.web-calendar-density
   category: presentation
   rule: Month and week grids start on Sunday. Day cells show the date number; weekday names stay in the column header. Month and week grids list events that start that day. The day view separates same-day starts from multi-day ranges, including ranges that start that day, without inferring daily sessions. Desktop and mobile reuse the same rows; activity and registration bases show their exact date ranges, including partial endpoints. Long names, ranges and locations wrap rather than hiding the end date.
@@ -493,9 +406,6 @@ requirements:
     then:
     - The week starts on Sunday.
     - Events that start that day precede continuing overlaps.
-    test:
-      file: tests/unit/features/young/young-calendar.test.ts
-      name: young-event.web-calendar-density
 - id: young-event.web-calendar-date-ranges
   category: presentation
   rule: Public day calendars display a continuing cross-month activity as its exact date range, with complete readable title and location; registration mode uses its distinct registration endpoints.
@@ -505,9 +415,6 @@ requirements:
     then:
     - The cross-month item is in the multi-day group with both activity dates, full title and location readable without clipping.
     - Registration mode shows the registration endpoints rather than the activity dates; all original pagination and read-only state assertions remain.
-    test:
-      file: tests/e2e/pages/young-events/test.ts
-      name: calendar has all pages, day drilldown, and independent registration times at 1280px
 - id: young-event.web-crawler-query-space
   category: presentation
   rule: Crawler discovery excludes query-bearing Young event list, calendar, detail and organizer URLs
@@ -518,9 +425,6 @@ requirements:
     then:
     - The Young root query and child-path query forms are disallowed for crawlers.
     - Query-free public Young routes remain allowed.
-    test:
-      file: tests/unit/lib/seo/seo-discovery-routes.test.ts
-      name: excludes Young query variants from crawling while retaining canonical discovery
 - id: young-event.web-mobile-calendar
   category: presentation
   rule: The activity month picker shows the current month and the agenda for the selected date without day/week/month switching controls. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
@@ -531,9 +435,6 @@ requirements:
     - The agenda shows the selected date.
     - Selecting another date updates the agenda and the current date indicator.
     - The month title remains visible without redundant view controls.
-    test:
-      file: tests/e2e/pages/young-events/interaction-contract.test.ts
-      name: young-event.web-mobile-calendar
 - id: young-event.fixed-browse-filter-options
   category: presentation
   rule: Selectable Web module filters use the fixed choices 德, 智, 体, 美 and 劳. Activity-level filters use 班级, 院级,
@@ -551,9 +452,6 @@ requirements:
     - Unknown values remain visible in unfiltered activity results and active filter context; they are not additional selectable taxonomy choices.
     - Unchanged drafts preserve unknown filters; selecting standard choices or clearing a field updates the shared draft and takes effect only when the page Apply action is used.
     - The calendar page does not offer the list column filters.
-    test:
-      file: tests/e2e/pages/young-events/public-browse-contract.test.ts
-      name: young-event.fixed-browse-filter-options
 - id: young-event.overlay-shared-viewer-state
   category: privacy
   rule: Event subscription/conflict controls reuse root viewer state without issuing a separate shell
@@ -564,9 +462,6 @@ requirements:
     then:
     - Each surface makes exactly one root shell-bootstrap request and receives the authenticated viewer identity.
     - Personal controls become ready without a second bootstrap request.
-    test:
-      file: tests/e2e/pages/young-events/interaction-contract.test.ts
-      name: young-event.overlay-shared-viewer-state
 - id: young-event.unknown-date-results
   category: consistency
   rule: Rows lacking the selected start time contribute to unknownDateCount and are available through
@@ -578,9 +473,6 @@ requirements:
     - unknownDateCount reflects the selected start field.
     - Unknown-date pages report complete stable totals and jointly return every matching record exactly
       once.
-    test:
-      file: tests/integration/young-catalog.test.ts
-      name: young-event.unknown-date-results
 - id: young-event.online-option-uncertainty
   category: presentation
   rule: isOnline describes the upstream online-meeting option; false does not imply in-person attendance.
@@ -590,9 +482,6 @@ requirements:
     then:
     - Only true displays the online-meeting option.
     - False and missing do not claim in-person attendance.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.online-option-uncertainty
 - id: young-event.occupancy-uncertainty
   category: presentation
   rule: The detail page and activity list omit occupancy counts, so an unknown registration count is never rendered as zero.
@@ -601,9 +490,6 @@ requirements:
     when: The detail page and the matching list row render.
     then:
     - Neither page shows a registration count or a zero-capacity cell.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.occupancy-uncertainty
 - id: young-event.partial-time-uncertainty
   category: presentation
   rule: A missing activity endpoint is not rendered as a date. The default detail page does not show an activity summary.
@@ -612,9 +498,6 @@ requirements:
     when: Their actual detail pages render on desktop and mobile.
     then:
     - The detail page has no activity summary and does not show an invalid date.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.partial-time-uncertainty
 - id: young-event.scope-uncertainty
   category: presentation
   rule: Unknown signup-scope codes are never translated into eligibility claims. The default detail page does not repeat an eligibility notice.
@@ -624,9 +507,6 @@ requirements:
     then:
     - The page does not show the unrecognized scope code or the opaque department id.
     - It does not invent an eligibility claim or an official-eligibility sentence.
-    test:
-      file: tests/e2e/pages/young-events/detail-contract.test.ts
-      name: young-event.scope-uncertainty
 - id: young-event.organizer-detail-copy
   category: presentation
   rule: Organizer detail introduction and empty results describe this organizers activities rather than promising directory search.
@@ -637,9 +517,6 @@ requirements:
     when: The existing page is viewed on desktop and mobile.
     then:
     - The detail page describes its own activities and history without a name-search instruction.
-    test:
-      file: tests/e2e/pages/shared-policy/empty-state-copy.test.ts
-      name: organizer detail copy describes its own activities zh-cn
 capabilities:
   young-event:
     title: Second-Classroom Events

@@ -43,9 +43,6 @@ requirements:
     - Nonobjects are nested under result.
     - Text JSON and structuredContent equal the independent expected projection.
     - The text block equals the minified JSON encoding of that projection, including for nested payloads.
-    test:
-      file: tests/unit/lib/mcp/mcp-tool-helpers.test.ts
-      name: mcp.text-formatted-json
 - id: mcp.output-mode-input
   category: validation
   applies_to:
@@ -65,9 +62,6 @@ requirements:
     then:
     - An omitted mode uses the specified default.
     - Only the declared modes are accepted; retired summary and malformed inputs fail validation.
-    test:
-      file: tests/unit/lib/mcp/mcp-tool-helpers.test.ts
-      name: mcp.output-mode-input
 - id: mcp.output-modes
   category: presentation
   rule: Default and full outputs preserve top-level collection and key types; full adds only fields permitted
@@ -83,9 +77,6 @@ requirements:
     - Every call succeeds with the mode-specific output schema; full retains each default top-level key
       and its value kind.
     - Top-level collections retain their length across modes.
-    test:
-      file: tests/integration/mcp/mode-privacy.test.ts
-      name: mcp.output-modes
 - id: mcp.catalog-search-length
   category: validation
   rule: Course, section and teacher MCP search strings accept2-200 characters after trimming.
@@ -98,9 +89,6 @@ requirements:
     then:
     - 2/200-character searches execute;1/201-character inputs return a tool validation error without a
       data payload.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.catalog-search-length
 - id: mcp.catalog-pagination
   category: validation
   rule: Academic semester, course, section and teacher MCP lists accept page/limit1-100 with defaults
@@ -114,9 +102,6 @@ requirements:
     then:
     - Default and1/100 values return the requested bounded page.
     - 0/101 page or limit values reject before data results.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.catalog-pagination
 - id: mcp.aggregate-before-fanout
   category: presentation
   rule: Server instructions guide clients to workspace_snapshot_get or workspace_overview_get before narrower
@@ -142,9 +127,6 @@ requirements:
     - The anonymous author stays null and hidden, with no author ID or name in either mode.
     - Neither calendar mode exposes the stored credential, calendar path, personal iCal URL, or token
       field.
-    test:
-      file: tests/integration/mcp/mode-privacy.test.ts
-      name: mcp.privacy-safe-default
 - id: mcp.property-priority-parity
   category: presentation
   rule: 'MCP default output follows the shared UI Model Property Priority contract: keep primary identity/task
@@ -162,9 +144,6 @@ requirements:
     - Full-only course relations, teacher contacts, rendered Markdown and source weather/Young data appear only in full mode;
       personal calendar credentials never appear in either mode.
     - The tested tool inventory exactly equals the declared MCP field-view inventory, so adding a declared tool requires a real SDK case.
-    test:
-      file: tests/integration/mcp/property-priority.test.ts
-      name: "MCP academic catalog preserves explicit compact and full projections"
 - id: mcp.actionable-errors
   category: presentation
   rule: Domain validation and missing-resource tool results contain a stable error classification and
@@ -180,9 +159,6 @@ requirements:
     - Each domain failure returns success false, the expected stable error identifier, and a nonempty
       readable message.
     - Malformed date input is not echoed; recovery hints only reference registered tools.
-    test:
-      file: tests/integration/mcp/actionable-errors.test.ts
-      name: mcp.actionable-errors
 - id: mcp.public-catalog-access
   category: authorization
   rule: MCP discovery and public catalog calls allow anonymous access. Personal tools require authenticated
@@ -198,9 +174,6 @@ requirements:
       input validation or its public handler when that tool does not declare mode.
     - Every protected tool, including public-data community tools and the GraphQL runner, returns 401
       with the bootstrap resource-metadata challenge before private business execution.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.public-catalog-access
 - id: mcp.invalid-credentials-no-downgrade
   category: authorization
   rule: Any supplied invalid or unsupported authorization credential rejects the MCP request, including
@@ -211,9 +184,6 @@ requirements:
     when: The actual HTTP transport verifies the supplied header.
     then:
     - Every request returns401 without a successful tool result.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.invalid-credentials-no-downgrade
 - id: mcp.resource-bound-access-token
   category: authorization
   rule: Authenticated MCP calls use Bearer JWTs bound to the MCP resource. The upstream verifier checks
@@ -228,9 +198,6 @@ requirements:
     - The valid token returns only owner data.
     - Each invalid token returns401 before tool results; the upstream verifier fetches actual JWKS over
       HTTP.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.resource-bound-access-token
 - id: mcp.tool-scope-enforcement
   category: authorization
   rule: Each fixed-scope tool requires all its declared scopes before it executes.
@@ -242,9 +209,6 @@ requirements:
     then:
     - The under-scoped write returns403 with the required write scope and creates no todo.
     - The write token can read its owner’s todos.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.tool-scope-enforcement
 - id: mcp.bootstrap-auth-challenge
   category: authorization
   rule: Missing or invalid credentials on a private MCP call return the upstream JSON-RPC -32000 error
@@ -255,9 +219,6 @@ requirements:
     when: The actual transport rejects authorization.
     then:
     - Both responses are401 with JSON-RPC -32000, resource_metadata and the minimal bootstrap scope.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.bootstrap-auth-challenge
 - id: mcp.safe-auth-challenges
   category: privacy
   rule: Local insufficient_scope challenges drive incremental authorization. WWW-Authenticate values escape
@@ -271,9 +232,6 @@ requirements:
     - Quotes/backslashes are escaped and all control characters reject.
     - The challenge includes the registered read/write scopes and insufficient_scope without reflecting
       the malicious tool name.
-    test:
-      file: tests/unit/lib/mcp/mcp-auth.test.ts
-      name: mcp.safe-auth-challenges
 - id: mcp.graphql-authorization
   category: authorization
   rule: The MCP GraphQL runner returns exact insufficient_scope tool-result challenges for missing selected-field
@@ -290,9 +248,6 @@ requirements:
     then:
     - Both return isError with insufficient_scope and only account.profile:read in the tool-result challenge.
     - No private account email is disclosed.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.graphql-authorization
 - id: mcp.upload-put-resource-isolation
   category: authorization
   rule: An MCP-resource bearer cannot be replayed to the REST upload object PUT endpoint, even with workspace.upload:write
@@ -305,9 +260,6 @@ requirements:
     when: The client sends bytes to the actual REST PUT route over HTTP using that JWT.
     then:
     - The request returns401 and leaves the reservation unchanged with no completed upload row.
-    test:
-      file: tests/integration/rest/contracts/mcp-transfer-boundary.test.ts
-      name: upload.mcp-transfer-boundary
 - id: mcp.request-body-limit
   category: validation
   rule: All MCP JSON request bodies have an inclusive64KiB byte limit before optional authentication or
@@ -320,9 +272,6 @@ requirements:
     then:
     - The exact boundary executes successfully.
     - Every larger body returns413 before authentication or tool execution.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.request-body-limit
 - id: mcp.current-protocol
   category: behavior
   rule: The HTTP endpoint serves MCP2026-07-28 through the official SDK. Server discovery advertises
@@ -333,9 +282,6 @@ requirements:
     then:
     - Discovery returns200 with supportedVersions2026-07-28, complete result type and server metadata.
     - Both unsupported requests return400 and create no todo.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.current-protocol
 - id: mcp.legacy-stateless-clients
   category: behavior
   rule: The same HTTP endpoint accepts SDK-supported 2025 Streamable HTTP requests through the
@@ -349,9 +295,6 @@ requirements:
     - Initialization negotiates the requested supported version without a session identifier.
     - Public tool discovery and calls succeed; missing credentials cannot create a todo.
     - Authorized creation persists one matching todo for each tested version.
-    test:
-      file: tests/integration/mcp-legacy-http-contracts.test.ts
-      name: mcp.legacy-stateless-clients
 - id: mcp.default-sdk-client
   category: behavior
   rule: The official SDK client connects over Streamable HTTP without opting into modern version
@@ -361,9 +304,6 @@ requirements:
     when: The client connects, lists tools and queries public courses.
     then:
     - The native handshake and public call succeed with a complete structured result.
-    test:
-      file: tests/integration/mcp-legacy-http-contracts.test.ts
-      name: mcp.default-sdk-client
 - id: mcp.request-batch-rejection
   category: validation
   rule: JSON-RPC arrays return400/-32600 before authentication, mutation budgets, usage accounting or
@@ -374,9 +314,6 @@ requirements:
     then:
     - Every array returns Invalid Request.
     - No todo is created, including for a single-item array.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.request-batch-rejection
 - id: mcp.parsed-body-reuse
   category: consistency
   rule: Accepted MCP JSON request bodies are parsed once and the same parsed body is shared by scope enforcement,
@@ -390,9 +327,6 @@ requirements:
     - The request JSON is parsed exactly once without clone/json rereads.
     - Observability and SDK receive the same parsed object; authentication sees the requested tool.
     - The write consumes its preflight check before SDK dispatch.
-    test:
-      file: tests/unit/lib/mcp/mcp-request-rate-limit.test.ts
-      name: mcp.parsed-body-reuse
   rationale: This establishes transport orchestration and object identity, not cryptographic authentication.
     Actual authentication and fixed-tool scope rejection are canonical in mcp.resource-bound-access-token
     and mcp.tool-scope-enforcement.
@@ -408,9 +342,6 @@ requirements:
     then:
     - Both log channels retain method/path/counts/status and the safe TypeError classification.
     - Neither channel emits secret values, argument keys or exception messages.
-    test:
-      file: tests/unit/lib/mcp/mcp-transport-privacy.test.ts
-      name: mcp.transport-observability
 - id: mcp.mutation-rate-limits
   category: validation
   rule: Native MCP mutations preflight the requested tool against the shared per-host/user/feature-action
@@ -428,9 +359,6 @@ requirements:
       the batch tier.
     - Exhausted/unavailable limits produce429/503 and Retry-After60.
     - GraphQL dispatch consumes no native-tool budget; selected resolver fields own its checks.
-    test:
-      file: tests/unit/lib/mcp/mcp-request-rate-limit.test.ts
-      name: mcp.mutation-rate-limits
   rationale: The shared Cloudflare60-write/10-batch-write configuration is canonical in openapi.rate-limit-production-budgets;
     this requirement owns the MCP transport mapping and preflight boundary.
 - id: mcp.rate-limit-accuracy-boundary
@@ -443,9 +371,6 @@ requirements:
     then:
     - No mutation budget is consumed.
     - The transport adds no remaining/reset quota counters.
-    test:
-      file: tests/unit/lib/mcp/mcp-request-rate-limit.test.ts
-      name: mcp.rate-limit-accuracy-boundary
   rationale: The shared limiter is a per-Cloudflare-location, permissive and eventually consistent abuse
     control, not an exact global quota; its deployment contract is canonical in openapi.rate-limit-accuracy-boundary.
 - id: mcp.flexible-date-inputs
@@ -464,9 +389,6 @@ requirements:
     - Invalid nonempty date strings produce a readable unsuccessful tool result and no row; empty/non-string
       values fail input validation.
     - The explicit Shanghai-day parser option maps a bare date to Shanghai midnight.
-    test:
-      file: tests/integration/mcp/workspace/flexible-dates.test.ts
-      name: mcp.flexible-date-inputs
 - id: mcp.time-override
   category: consistency
   rule: workspace_snapshot_get, workspace_schedule_next, workspace_calendar_timeline_get, workspace_deadline_list,
@@ -484,9 +406,6 @@ requirements:
     - The timeline begins at Shanghai midnight; the case-owned todo appears only in its deadline window.
     - Expired credentials reject 401 at both product times, including for the public bus tool; insufficient
       workspace scopes reject 403.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.time-override
 - id: mcp.openai-compatible-descriptors
   category: consistency
   rule: Every tool advertises a nonempty title, a closed object outputSchema with required boolean success,
@@ -520,9 +439,6 @@ requirements:
     - Each stop retains numeric order and campus ID plus a nonempty campus name.
     - The first stop matches the known origin campus; stop and weekday-slot arrays are identical across
       modes.
-    test:
-      file: tests/integration/mcp/bus/timetable.test.ts
-      name: mcp.bus-route-stop-projection
 - id: mcp.typed-community-output-fields
   category: consistency
   rule: Community MCP tools advertise explicit schemas for every known field, including viewer context,
@@ -545,9 +461,6 @@ requirements:
     then:
     - Only the existing owner membership changes to auditor.
     - Adding the existing membership preserves its kind and default/full reads include auditor.
-    test:
-      file: tests/integration/mcp/workspace/subscription-kind.test.ts
-      name: mcp.subscription-kind-projection
 - id: mcp.tool-result-envelope
   category: consistency
   rule: All ordinary MCP tool results use the canonical result envelope. JSON-RPC protocol and transport
@@ -561,9 +474,6 @@ requirements:
     - Missing status/structured content, non-JSON text, empty content, and conflicting text/structured
       values fail at the registration boundary.
     - SDK-generated failures retain isError and text without fabricating a successful domain envelope.
-    test:
-      file: tests/unit/lib/mcp/mcp-tool-descriptors.test.ts
-      name: mcp.tool-result-envelope
 - id: mcp.http-methods
   category: behavior
   rule: MCP uses POST for JSON-RPC and OPTIONS for trusted-origin CORS preflight. GET and DELETE return405. Invalid supplied
@@ -574,9 +484,6 @@ requirements:
     then:
     - GET returns405; OPTIONS returns204 with the trusted origin; valid/anonymous DELETE returns405.
     - Invalid credentials on DELETE return401.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.http-methods
 - id: mcp.error-classification-shape
   category: consistency
   rule: A registered MCP result with a shared error classification uses a string code; null, numeric,

@@ -423,11 +423,6 @@ export async function getCachedUserCalendarExport(
   };
 }
 
-export function resetUserCalendarExportCacheForTest() {
-  userCalendarExportCache.clear();
-  userCalendarExportRefreshes.clear();
-}
-
 export async function invalidateUserCalendarExportCache(userId: string) {
   userCalendarExportCache.delete(userId);
   userCalendarExportRefreshes.delete(userId);

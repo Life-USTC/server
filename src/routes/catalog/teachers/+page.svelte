@@ -91,7 +91,7 @@ const activeFilters = $derived(
 
 <CatalogListPage
   title={teacherLabels.title}
-  demo={data.demo} locale={data.locale}
+   locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/teachers" filterTitle={teacherLabels.filterTitle}
   searchLabel={teacherLabels.searchLabel} searchPlaceholder={teacherLabels.searchNameOrCode}

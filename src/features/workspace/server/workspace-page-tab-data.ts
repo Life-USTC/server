@@ -75,7 +75,7 @@ export async function loadSignedWorkspaceTabData(input: {
   context: WorkspaceUserContext;
   locale: AppLocale;
   overviewWeek?: string | null;
-  referenceNow: Date | undefined;
+  referenceNow?: Date;
   revealCalendarFeed?: boolean;
   requestId: string | undefined;
   tab: string;

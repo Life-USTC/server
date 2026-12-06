@@ -200,7 +200,7 @@ export async function inspectMcpResponse(
       // block while the untouched original branch is still being consumed;
       // invoke cancellation and observe its rejection without delaying the
       // response path. Calling it even after EOF keeps the cleanup contract
-      // uniform for custom streams and tests.
+      // uniform for all response streams.
       void reader.cancel().catch(() => undefined);
     } catch {
       // Inspection cleanup must not affect the response path.

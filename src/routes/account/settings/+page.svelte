@@ -3,7 +3,6 @@ import { toast } from "@ui-sdk/svelte/toast";
 import { onMount, untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
 import SettingsAccountsTab from "@/features/settings/components/SettingsAccountsTab.svelte";
 import SettingsAuthorizationsTab from "@/features/settings/components/SettingsAuthorizationsTab.svelte";
 import SettingsDangerTab from "@/features/settings/components/SettingsDangerTab.svelte";
@@ -51,19 +50,11 @@ onMount(() => {
 });
 let currentImage = $derived(data.user.image ?? "");
 let previewImage = $derived(
-  data.demo
-    ? "/images/icon.png"
-    : selectedImage || currentImage || "/images/icon.png",
+  selectedImage || currentImage || "/images/icon.png",
 );
-let statusMessage = $derived(
-  data.demo ? null : (form?.message ?? data.message),
-);
-let redirectStatus = $derived(
-  data.demo ? null : routePage.url.searchParams.get("message"),
-);
-$effect.pre(() => {
-  if (data.demo) selectedImage = undefined;
-});
+let statusMessage = $derived(form?.message ?? data.message);
+let redirectStatus = $derived(routePage.url.searchParams.get("message"));
+$effect.pre(() => {});
 $effect.pre(() => {
   if (!redirectStatus) {
     consumedStatusKey = "";
@@ -103,14 +94,7 @@ $effect.pre(() => {
     unlinkAccountId = null;
   }
 });
-let pageHeading = $derived(
-  data.demo
-    ? {
-        title: copy.settings.nav.profile.title,
-        description: copy.settings.nav.profile.description,
-      }
-    : resolveSettingsPageHeading(copy, data.tab),
-);
+let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
 </script>
 
 <svelte:head><title>{pageHeading.title} - Life@USTC</title></svelte:head>
@@ -125,7 +109,7 @@ let pageHeading = $derived(
       {previewImage}
       bind:selectedImage
       user={data.user}
-      readOnly={Boolean(data.demo)}
+
     />
   {:else if tab === "preferences"}
     <SettingsPreferencesTab copy={copy} locale={data.locale} />
@@ -173,7 +157,7 @@ let pageHeading = $derived(
     class="grid min-w-0 gap-4"
     data-settings-active-panel
   >
-    {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} />{/if}
+
     {#if statusMessage && !successMessages.has(statusMessage)}
       <Alert.Root variant="destructive">
         <Alert.Title role="heading" aria-level={2}>{copy.profile.updateError}</Alert.Title>

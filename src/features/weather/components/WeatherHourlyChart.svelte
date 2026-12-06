@@ -64,7 +64,7 @@ function inspectKeyboard(event: KeyboardEvent) {
 }
 </script>
 
-<div class="grid min-w-0 gap-2" data-testid="weather-hourly-chart">
+<div class="grid min-w-0 gap-2" >
   <span class="sr-only" id={hintId}>{weatherCopy.hourlyChartHint}</span>
   <div class="text-muted-foreground flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs" aria-hidden="true">
     <span class="flex items-center gap-1.5"><span class="h-0.5 w-3 bg-[var(--weather-temp)]"></span>{weatherCopy.temperatureLegend}</span>

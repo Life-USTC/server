@@ -20,7 +20,7 @@ let { data }: { data: PageData } = $props();
         targetId={data.teacher.id}
         heading={data.copy.comments.title}
         copy={data.copy.comments}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     {/key}
   </section>
