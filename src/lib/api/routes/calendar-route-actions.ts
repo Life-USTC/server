@@ -52,7 +52,7 @@ export async function generateUserCalendarAction(
     async () => {
       const user = await getUserCalendarRecord(userId);
       if (!user) return null;
-      return buildUserCalendarExport(user, userId);
+      return buildUserCalendarExport(user);
     },
     { defer },
   );
