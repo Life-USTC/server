@@ -172,10 +172,17 @@ jobs:
         run: tar -xzf "$RUNNER_TEMP/worker-test-build/worker-test-build.tar.gz"
       - name: Worker HTTP contracts
         if: ${{ matrix.suite == 'HTTP' }}
+        env:
+          # The job owns this network namespace; preconfigure its private origin.
+          E2E_WORKER_PORT_BASE: "20000"
+          # Reuse metadata only. Worker persistence remains private to each case.
+          MINIFLARE_CACHE_DIR: ${{ runner.temp }}/miniflare-metadata
         run: bunx playwright test --config=playwright.api.config.ts --workers=12 --shard='${{ matrix.shard }}'
       - name: Browser contracts
         if: ${{ matrix.suite == 'Browser' }}
         env:
+          E2E_WORKER_PORT_BASE: "20000"
+          MINIFLARE_CACHE_DIR: ${{ runner.temp }}/miniflare-metadata
           E2E_TIMINGS_INPUT: ${{ runner.temp }}/worker-test-build/browser-timings.json
           E2E_TIMINGS_OUTPUT: ${{ runner.temp }}/browser-shard-${{ strategy.job-index }}.json
           BROWSER_WORKERS: ${{ inputs.browser_workers || '12' }}
