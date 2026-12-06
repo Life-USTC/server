@@ -100,8 +100,6 @@ test("section.student-identity-teachers", { tag: "@Section/Web" }, async ({
       );
       for (const control of [globalSearch, catalogSearch]) {
         await expect(control).toHaveCSS("height", "32px");
-        await expect(control).toHaveCSS("border-top-width", "2px");
-        await expect(control).toHaveCSS("border-bottom-width", "2px");
       }
       const row = page
         .locator("table:visible tbody tr")

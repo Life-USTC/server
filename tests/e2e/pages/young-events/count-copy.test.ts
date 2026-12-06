@@ -135,7 +135,12 @@ for (const count of [0, 1, 2]) {
             ),
             item.name,
           ).toEqual(item.expected.map(({ href }) => href).sort());
-          if (count === 0) {
+          if (count === 0 && item.name === "calendar") {
+            await expect(page.getByTestId("young-calendar")).toBeVisible();
+            await expect(
+              page.getByText(item.empty, { exact: true }),
+            ).toHaveCount(0);
+          } else if (count === 0) {
             await expect(
               page
                 .getByText(item.empty, { exact: true })

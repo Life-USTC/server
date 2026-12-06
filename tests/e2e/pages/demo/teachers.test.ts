@@ -1,7 +1,10 @@
 import { expect } from "@playwright/test";
 import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
-import { applyCatalogFilters } from "../../utils/catalog-table-filters";
+import {
+  applyCatalogFilters,
+  clearCatalogFilters,
+} from "../../utils/catalog-table-filters";
 import { test } from "../../utils/owned-worker";
 import {
   expectNoPageHorizontalOverflow,
@@ -114,9 +117,7 @@ for (const locale of ["zh-cn", "en-us"] as const)
                   ),
                   fullPage: true,
                 });
-                await page
-                  .getByRole("link", { name: /^(清除|Clear)$/i })
-                  .click();
+                await clearCatalogFilters(page);
                 await waitForUiSettled(page);
                 await expect(links).toHaveCount(2);
                 await search.fill("teacher chen");
