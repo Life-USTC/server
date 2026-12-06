@@ -23,7 +23,10 @@ import {
   youngEventStatusLabel,
   youngLegacyOrganizerLabel,
 } from "../lib/young-event-display";
-import { youngOrganizationFilter, youngOrganizerHref } from "../lib/young-organization-filter";
+import {
+  youngOrganizationFilter,
+  youngOrganizerHref,
+} from "../lib/young-organization-filter";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
