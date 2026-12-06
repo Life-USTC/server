@@ -25,6 +25,7 @@ import { expect, type Page } from "@playwright/test";
 import { test } from "../../utils/catalog-search-fixture";
 import {
   applyCatalogFilters,
+  clearCatalogFilters,
   openCatalogColumnFilter,
   setCatalogFilterValue,
 } from "../../utils/catalog-table-filters";
@@ -77,9 +78,7 @@ test.describe("/catalog/sections 班级搜索页", () => {
         await expect(
           page.locator("#main-content a[href^='/catalog/sections/']"),
         ).toHaveCount(0);
-        await expect(
-          page.getByRole("link", { name: /^(清除|Clear)$/i }),
-        ).toBeVisible();
+        await clearCatalogFilters(page);
         await expectNoPageHorizontalOverflow(page);
         await page.getByRole("searchbox").fill(DEV_SEED.section.code);
         await page
@@ -152,7 +151,7 @@ test.describe("/catalog/sections 班级搜索页", () => {
       await expect(page.locator("html")).toHaveAttribute("lang", "zh-cn");
       await expect(page).toHaveTitle(/班级/);
 
-      const header = page.locator('[data-slot="collection-header"]');
+      const header = page.locator('[data-slot="table-filter-toolbar"]');
       const bounds = await header.boundingBox();
       if (!bounds) throw new Error("Missing collection header bounds");
       expect(bounds.x).toBeGreaterThanOrEqual(0);

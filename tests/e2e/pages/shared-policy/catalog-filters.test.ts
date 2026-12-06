@@ -186,7 +186,9 @@ for (const domain of ["Course", "Section", "Teacher"] as const) {
             dialog.getByRole("button", { name: /应用筛选|Apply filters/i }),
           ).toHaveCount(isSheet ? 1 : 0);
           await expect(
-            page.getByRole("button", { name: /应用筛选|Apply filters/i }),
+            page
+              .locator('[data-slot="table-filter-toolbar"] form')
+              .getByRole("button", { name: /应用筛选|Apply filters/i }),
           ).toHaveCount(1);
           await page.keyboard.press("Escape");
           await expect(dialog).toBeHidden();
@@ -242,7 +244,7 @@ for (const domain of ["Course", "Section", "Teacher"] as const) {
             await setDraft(dialog, name, "");
           }
           if (dismissal === "outside") {
-            const overlay = page.locator('[data-slot="dialog-overlay"]');
+            const overlay = page.locator('[data-slot="dialog-backdrop"]');
             if (await overlay.isVisible())
               await overlay.click({ position: { x: 5, y: 5 } });
             else await page.getByRole("heading", { level: 1 }).click();

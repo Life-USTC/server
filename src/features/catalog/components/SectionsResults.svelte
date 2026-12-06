@@ -80,9 +80,9 @@ function sortDirection(key: string) {
             {@const sectionHref = `/catalog/sections/${section.jwId}`}
             <tr>
               <td class="whitespace-nowrap">
-                {section.semester?.nameCn
+                <TruncatedText text={section.semester?.nameCn
                   ? formatSemesterName(locale, section.semester.nameCn)
-                  : sectionLabels.noSemester}
+                  : sectionLabels.noSemester} />
               </td>
               <td class="p-0 whitespace-normal">
                 <CatalogTableLink class="font-medium" href={sectionHref}>

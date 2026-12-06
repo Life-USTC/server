@@ -26,7 +26,7 @@ afterNavigate(({ shallow, type }) => {
 <Dialog.Root bind:open>
   <Dialog.Trigger>
     {#snippet render({ props })}
-      <Button {...props} variant="outline" class="max-md:px-3" icon={SlidersHorizontal} aria-label={title}>
+      <Button {...props} variant="outline" class="max-md:px-3" icon={SlidersHorizontal}>
         <span class="max-md:sr-only">{title}</span>{#if count}<span class="text-xs tabular-nums">{count}</span>{/if}
       </Button>
     {/snippet}

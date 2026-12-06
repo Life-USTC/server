@@ -27,6 +27,7 @@ import {
 import { test } from "../../utils/catalog-search-fixture";
 import {
   applyCatalogFilters,
+  clearCatalogFilters,
   expectCatalogFilterValue,
   expectCatalogTableFilters,
   openCatalogColumnFilter,
@@ -481,14 +482,10 @@ test.describe("/catalog/courses 课程目录", () => {
       await page.goForward();
       await expect(page).toHaveURL(/search=/);
       await expect(searchbox).toHaveValue(DEV_SEED.course.code);
-      const clearLink = page
-        .getByRole("link", { name: /^(清除|Clear)$/i })
-        .first();
-      await expect(clearLink).toBeVisible();
-      await clearLink.click();
+      await clearCatalogFilters(page);
       await expect(page).toHaveURL(/\/catalog\/courses$/);
       await expect(searchbox).toHaveValue("");
-      await expect(clearLink).toHaveCount(0);
+      await expect(page.locator('[data-slot="active-filters"]')).toHaveCount(0);
     });
   });
 

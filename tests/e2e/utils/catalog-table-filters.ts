@@ -72,12 +72,13 @@ export async function expectCatalogFilterValue(
 }
 
 export async function applyCatalogFilters(page: Page) {
-  const dialog = page.getByRole("dialog").and(page.locator("[data-open]"));
+  const dialog = page.getByRole("dialog");
   if (await dialog.isVisible()) {
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
   }
   await page
+    .locator('[data-slot="table-filter-toolbar"] form')
     .getByRole("button", { name: /^(应用筛选|Apply filters)$/i })
     .click();
 }

@@ -255,7 +255,10 @@ for (const locale of ["zh-cn", "en-us"] as const) {
             .getByRole("spinbutton", { name: text.credits, exact: true })
             .fill("2.5");
           await dialog
-            .getByRole("spinbutton", { name: text.maximum, exact: true })
+            .getByRole("spinbutton", {
+              name: `${text.credits} · ${text.maximum}`,
+              exact: true,
+            })
             .fill("2.5");
           await page.keyboard.press("Escape");
           await apply.click();
