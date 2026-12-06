@@ -9,30 +9,45 @@ import {
 const CATALOG_PAYLOAD_SCHEMA_REVISION = "schema2";
 const BOOTSTRAP_REVISION = "bootstrap";
 
+type CatalogRevisionScope = "global" | "section";
+type CatalogRevisionState = { revision: string; youngSyncedAt: string | null };
+
 const revisionRequestCacheKeys = {
   global: Symbol("catalog-detail-revision"),
   section: Symbol("section-page-revision"),
 };
 
 /** Memoize only within this request; a new render must see committed imports. */
-export function getCatalogDetailCacheRevision(
-  scope: "global" | "section" = "global",
-): Promise<string> {
+function getCatalogRevisionState(
+  scope: CatalogRevisionScope,
+): Promise<CatalogRevisionState> {
   const revisionRequestCacheKey = revisionRequestCacheKeys[scope];
   const cache = getCloudflareRuntimeContext()?.cache;
   const existing = cache?.get(revisionRequestCacheKey) as
-    | Promise<string>
+    | Promise<CatalogRevisionState>
     | undefined;
   if (existing) return existing;
-  const revision = loadCatalogDetailCacheRevision(scope).catch((error) => {
+  const state = loadCatalogRevisionState(scope).catch((error) => {
     cache?.delete(revisionRequestCacheKey);
     throw error;
   });
-  cache?.set(revisionRequestCacheKey, revision);
-  return revision;
+  cache?.set(revisionRequestCacheKey, state);
+  return state;
 }
 
-async function loadCatalogDetailCacheRevision(scope: "global" | "section") {
+export async function getCatalogDetailCacheRevision(
+  scope: CatalogRevisionScope = "global",
+): Promise<string> {
+  return (await getCatalogRevisionState(scope)).revision;
+}
+
+export async function getCatalogYoungSyncedAt(): Promise<string | null> {
+  return (await getCatalogRevisionState("global")).youngSyncedAt;
+}
+
+async function loadCatalogRevisionState(
+  scope: CatalogRevisionScope,
+): Promise<CatalogRevisionState> {
   const state = await runCloudflareTraceSpan(
     "cache.catalog_revision.read",
     {
@@ -61,12 +76,17 @@ async function loadCatalogDetailCacheRevision(scope: "global" | "section") {
                      ON core.id = 'section-page-core'
                     AND core."transformRevision" = source."transformRevision"
                    WHERE g.id = $1`
-                  : 'SELECT "snapshotSha256", "updatedAt" FROM "StaticImportState" WHERE "id" = $1',
+                  : 'SELECT "snapshotSha256", "updatedAt", FALSE, "youngSyncedAt" FROM "StaticImportState" WHERE "id" = $1',
               args: ["global"],
               argTypes: [{ scalarType: "string", arity: "scalar" }],
             });
             const row = result.rows[0] as
-              | [string, string, boolean?]
+              | [
+                  snapshotSha256: string,
+                  updatedAt: string,
+                  coreRevision: boolean,
+                  youngSyncedAt?: string | null,
+                ]
               | undefined;
             if (scope === "section") {
               span?.setAttribute(
@@ -80,7 +100,7 @@ async function loadCatalogDetailCacheRevision(scope: "global" | "section") {
             if (!Number.isFinite(updatedAt.getTime())) {
               throw new Error("Invalid catalog revision timestamp");
             }
-            return { snapshotSha256: row[0], updatedAt };
+            return { snapshotSha256: row[0], updatedAt, youngSyncedAt: row[3] };
           },
         );
         span?.setAttribute("cache.outcome", "success");
@@ -94,6 +114,8 @@ async function loadCatalogDetailCacheRevision(scope: "global" | "section") {
   const dataRevision = state
     ? `${state.snapshotSha256.slice(0, 16)}-${state.updatedAt.getTime().toString(36)}`
     : BOOTSTRAP_REVISION;
-  const value = `${CATALOG_PAYLOAD_SCHEMA_REVISION}:${dataRevision}`;
-  return value;
+  return {
+    revision: `${CATALOG_PAYLOAD_SCHEMA_REVISION}:${dataRevision}`,
+    youngSyncedAt: state?.youngSyncedAt ?? null,
+  };
 }
