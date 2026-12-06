@@ -12,7 +12,6 @@ import {
   listYoungCalendarEvents,
   listYoungEventCategories,
   listYoungEvents,
-  listYoungOrganizers,
   type YoungEventTimeBasis,
 } from "@/features/young/server/young-event-service";
 import {
@@ -25,7 +24,10 @@ import {
   getYoungCalendarPageCopy,
 } from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
-import { listYoungOrganizerOptions } from "./young-organizer-service";
+import {
+  listYoungOrganizerOptions,
+  listYoungWebOrganizers,
+} from "./young-organizer-service";
 import { parseYoungTableFilters } from "./young-table-filter-schema";
 
 function tableFiltersFromUrl(url: URL, kind: "events" | "organizers") {
@@ -176,7 +178,7 @@ export async function loadYoungOrganizersPage({
   const search = optionalValue(url.searchParams.get("search"));
   const tableFilters = tableFiltersFromUrl(url, "organizers");
   const [result, source] = await Promise.all([
-    listYoungOrganizers({
+    listYoungWebOrganizers({
       activeFirst: true,
       tableFilters,
       search,

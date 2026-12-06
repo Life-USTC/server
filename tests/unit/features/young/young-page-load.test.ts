@@ -4,7 +4,7 @@ const service = vi.hoisted(() => ({
   listYoungEvents: vi.fn(),
   listYoungCalendarEvents: vi.fn(),
   listYoungEventCategories: vi.fn(),
-  listYoungOrganizers: vi.fn(),
+  listYoungWebOrganizers: vi.fn(),
   getYoungOrganizer: vi.fn(),
   getYoungEvent: vi.fn(),
   getYoungSourceFreshness: vi.fn(),
@@ -13,6 +13,7 @@ const options = vi.hoisted(() => vi.fn());
 vi.mock("@/features/young/server/young-event-service", () => service);
 vi.mock("@/features/young/server/young-organizer-service", () => ({
   listYoungOrganizerOptions: options,
+  listYoungWebOrganizers: service.listYoungWebOrganizers,
 }));
 
 import {
@@ -55,7 +56,7 @@ beforeEach(() => {
   });
   service.listYoungEventCategories.mockResolvedValue(["Workshop"]);
   service.getYoungSourceFreshness.mockResolvedValue(source);
-  service.listYoungOrganizers.mockResolvedValue(page());
+  service.listYoungWebOrganizers.mockResolvedValue(page());
   service.getYoungOrganizer.mockResolvedValue(null);
   service.getYoungEvent.mockResolvedValue(null);
   options.mockResolvedValue([{ id: "club", name: "Club" }]);
@@ -84,7 +85,7 @@ describe("public Young page loaders", () => {
       "window",
     );
     expect(result.organizers).toEqual([{ id: "club", name: "Club" }]);
-    expect(service.listYoungOrganizers).not.toHaveBeenCalled();
+    expect(service.listYoungWebOrganizers).not.toHaveBeenCalled();
   });
   it("passes Chinese membership fallback labels without changing upstream status filters", async () => {
     await loadYoungEventsPage({
@@ -182,7 +183,7 @@ describe("public Young page loaders", () => {
     await loadYoungOrganizersPage(
       event("/catalog/young-events/organizers?search=Club&page=3"),
     );
-    expect(service.listYoungOrganizers).toHaveBeenCalledWith(
+    expect(service.listYoungWebOrganizers).toHaveBeenCalledWith(
       expect.objectContaining({ search: "Club", page: 3, activeFirst: true }),
     );
     await loadYoungOrganizerDetailPage({

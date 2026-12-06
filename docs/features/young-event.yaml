@@ -143,6 +143,21 @@ requirements:
     test:
       file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.web-organization-members-and-series
+- id: young-event.web-organization-directory
+  category: behavior
+  rule: The Web organizer directory lists school organizations by source ID, with activity counts
+    computed from the organizer role. Names from the school dictionary remain intact. Activities
+    without school membership can still be represented by their existing organizer.
+  acceptance:
+    given: A joint activity has a legacy combined organizer and two school organization members,
+      including an official name with punctuation.
+    when: The visitor searches the Web organizer directory.
+    then:
+    - Each school organization has its own result. The combined legacy label is absent.
+    - The official name with punctuation remains a single organization.
+    test:
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
+      name: young-event.web-organization-members-and-series
 - id: young-event.raw-payload-preserved
   category: consistency
   rule: Curated columns cover the high-value upstream fields, including the rich-text description and

@@ -26,6 +26,9 @@ export type YoungOrganizerListInput = PaginationInput & {
   /** Web browse ordering; API clients retain alphabetical order. */
   activeFirst?: boolean;
 };
+type YoungDirectoryRow = Omit<YoungOrganizerSummary, "normalizedName"> & {
+  school: boolean;
+};
 type OrganizerIdentity = Pick<
   YoungOrganizerSummary,
   "id" | "name" | "normalizedName"
@@ -240,5 +243,68 @@ export function listYoungOrganizerOptions() {
         (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
       );
     },
+  );
+}
+
+export async function listYoungWebOrganizers(input: YoungOrganizerListInput) {
+  const now = new Date();
+  const rows = await prisma.$queryRaw<YoungDirectoryRow[]>`
+    WITH memberships AS (
+      SELECT true AS school, o."sourceId" AS id, COALESCE(o.name, o."sourceId") AS name,
+             e."isActive", e."startAt", e."endAt"
+      FROM "YoungEventOrganizationMember" m
+      JOIN "YoungOrganization" o ON o."sourceId" = m."organizationSourceId"
+      JOIN "YoungEvent" e ON e.id = m."eventId"
+      WHERE m.role = 'organizer'
+      UNION ALL
+      SELECT false AS school, o.id, o.name, e."isActive", e."startAt", e."endAt"
+      FROM "YoungOrganizer" o
+      JOIN "YoungEvent" e ON e."organizerId" = o.id
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "YoungEventOrganizationMember" m
+        WHERE m."eventId" = e.id AND m.role = 'organizer'
+      )
+    )
+    SELECT school, id, name,
+           count(*)::int AS "totalCount",
+           count(*) FILTER (WHERE "isActive")::int AS "activeCount",
+           count(*) FILTER (WHERE "startAt" >= ${now}::timestamp)::int AS "upcomingCount",
+           count(*) FILTER (WHERE "endAt" <= ${now}::timestamp)::int AS "historyCount"
+    FROM memberships
+    GROUP BY school, id, name
+  `;
+  if (!rows.some((row) => row.school)) return listYoungOrganizers(input);
+
+  const values = input.tableFilters ?? {};
+  const search = input.search?.trim().toLowerCase();
+  const { page, pageSize, skip } = normalizePagination(input);
+  const matching = rows
+    .filter(
+      (row) =>
+        (!search || row.name.toLowerCase().includes(search)) &&
+        youngOrganizerNumberFields.every((name) =>
+          matchTableFilter(
+            row[name],
+            { name, label: name, type: "number" },
+            values,
+          ),
+        ),
+    )
+    .map(({ school, ...row }) => ({
+      ...row,
+      id: school ? youngOrganizationFilter(row.id) : row.id,
+      normalizedName: row.name.toLowerCase(),
+    }))
+    .sort(
+      (a, b) =>
+        Number(b.activeCount > 0) - Number(a.activeCount > 0) ||
+        a.name.localeCompare(b.name) ||
+        a.id.localeCompare(b.id),
+    );
+  return buildPaginatedResponse(
+    matching.slice(skip, skip + pageSize),
+    page,
+    pageSize,
+    matching.length,
   );
 }

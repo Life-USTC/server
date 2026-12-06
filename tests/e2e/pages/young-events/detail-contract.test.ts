@@ -48,20 +48,26 @@ test("young-event.web-organization-members-and-series", {
   await run(async () => {
     const db = isolatedWorker.database.owner;
     const seriesId = `series-${crypto.randomUUID()}`;
+    const combined = "First association，Second association";
+    const first = "First association、Lab";
     await preferenceFlow.prepare(async () => {
+      const legacy = await db.youngOrganizer.create({
+        data: { name: combined, normalizedName: combined.toLowerCase() },
+      });
       const series = await db.youngEvent.create({
         data: {
           youngId: seriesId,
           name: "Weekly practice series",
           categoryCode: "1",
           department: "Local chapter fixture",
-          organizer: "Old combined organizer label",
+          organizer: combined,
+          organizerId: legacy.id,
           isActive: false,
           rawJson: { pid: "-1" },
         },
       });
       for (const [sourceId, name, role] of [
-        ["first", "First association", "organizer"],
+        ["first", first, "organizer"],
         ["second", "Second association", "organizer"],
         ["sponsor", "Sponsor only", "sponsor"],
       ]) {
@@ -109,9 +115,7 @@ test("young-event.web-organization-members-and-series", {
     const overview = page.getByTestId("young-event-overview");
     await expect(overview.getByText("Local chapter fixture")).toBeVisible();
     await expect(overview.getByText("Sponsor only")).toHaveCount(0);
-    await expect(
-      overview.getByText("Old combined organizer label"),
-    ).toHaveCount(0);
+    await expect(overview.getByText(combined)).toHaveCount(0);
     const earlier = page.getByRole("link", { name: "Earlier practice" });
     const later = page.getByRole("link", { name: "Later practice" });
     await expect(earlier).toHaveAttribute("href", `${href}-first`);
@@ -121,13 +125,26 @@ test("young-event.web-organization-members-and-series", {
     await expect(
       page.getByRole("link", { name: "Weekly practice series" }),
     ).toHaveAttribute("href", href);
-    for (const organizer of ["First association", "Second association"]) {
+    for (const organizer of [first, "Second association"]) {
       await gotoAndWaitForReady(page, href);
       await overview.getByRole("link", { name: organizer }).click();
       await expect(
         page.locator(`a[href="${href}"]:visible`).first(),
       ).toBeVisible();
     }
+    await gotoAndWaitForReady(
+      page,
+      "/catalog/young-events/organizers?search=association",
+    );
+    await expect(page.getByText(combined, { exact: true })).toHaveCount(0);
+    await expect(
+      page.getByRole("link", { name: first }).filter({ visible: true }),
+    ).toHaveCount(1);
+    await expect(
+      page
+        .getByRole("link", { name: "Second association" })
+        .filter({ visible: true }),
+    ).toHaveCount(1);
   });
 });
 
