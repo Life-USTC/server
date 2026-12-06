@@ -48,7 +48,9 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
       .getByRole("alertdialog")
       .getByRole("button", { name: /rotate/i })
       .click();
-    await expect(page).toHaveURL(/CalendarTokenRotated/);
+    await expect(
+      page.getByRole("status").filter({ hasText: "Calendar link rotated" }),
+    ).toBeVisible();
     expect((await subscriber.get(url)).status()).toBe(410);
     await page.goto("/workspace/subscriptions?calendarLink=1");
     await expect(field).toHaveValue(/\/api\/calendar-feeds\/.*\.ics/);
