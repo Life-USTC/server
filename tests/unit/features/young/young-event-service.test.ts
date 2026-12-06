@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { buildYoungEventListQuery } from "@/features/young/server/young-event-query";
 
+const youngOrganizationMock = vi.hoisted(() => ({ findMany: vi.fn() }));
 const { youngEventMock, youngOrganizerMock, sourceReadMock, calendarReadMock } =
   vi.hoisted(() => ({
     youngEventMock: {
@@ -23,6 +24,7 @@ vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     youngEvent: youngEventMock,
     youngOrganizer: youngOrganizerMock,
+    youngOrganization: youngOrganizationMock,
   },
 }));
 
@@ -106,6 +108,7 @@ beforeEach(() => {
   resetPublicRuntimeCacheForTest();
   revision.value = "snapshot-1";
   youngEventMock.groupBy.mockResolvedValue([]);
+  youngOrganizationMock.findMany.mockResolvedValue([]);
   sourceReadMock.mockResolvedValue(null);
   calendarReadMock.mockResolvedValue({ data: [], unknownDateCount: 0 });
 });
@@ -694,6 +697,44 @@ describe("young public runtime cache", () => {
     });
   });
 
+  it("shows the published series and its individual activities in the Web projection", async () => {
+    youngEventMock.findUnique.mockImplementation(async ({ where }) => {
+      if (where.youngId === "series" && where.categoryCode === "1")
+        return { youngId: "series", name: "Series" };
+      return {
+        ...RECORD,
+        youngId: where.youngId,
+        categoryCode: where.youngId === "series" ? "1" : "0",
+        seriesParentYoungId: where.youngId === "child" ? "series" : null,
+      };
+    });
+    youngEventMock.findMany.mockResolvedValue([
+      {
+        youngId: "child",
+        name: "Weekly practice",
+        location: "GH304",
+        startAt: null,
+        endAt: null,
+      },
+    ]);
+    expect(await getYoungEvent("series", "web")).toMatchObject({
+      seriesSessions: [
+        { youngId: "child", name: "Weekly practice", location: "GH304" },
+      ],
+    });
+    expect(youngEventMock.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { seriesParentYoungId: "series" } }),
+    );
+    expect(await getYoungEvent("child", "web")).toMatchObject({
+      seriesParent: { youngId: "series", name: "Series" },
+      seriesSessions: [],
+    });
+    expect(await getYoungEvent("child")).not.toHaveProperty("seriesParent");
+    expect(await getYoungEvent("child", "page")).not.toHaveProperty(
+      "seriesParent",
+    );
+  });
+
   it("caches sanitized detail and categories but not missing detail", async () => {
     youngEventMock.findUnique.mockResolvedValue({
       ...RECORD,
@@ -760,8 +801,15 @@ describe("young public runtime cache", () => {
     await getYoungOrganizer(identity.id);
     await getYoungOrganizer(identity.id);
     expect(youngOrganizerMock.findUnique).toHaveBeenCalledTimes(1);
+    youngOrganizationMock.findMany.mockResolvedValue([
+      { sourceId: "a,b", name: "School club" },
+    ]);
+    expect(await listYoungOrganizerOptions()).toContainEqual({
+      id: "school:a%2Cb",
+      name: "School club",
+    });
     await listYoungOrganizerOptions();
-    await listYoungOrganizerOptions();
+    expect(youngOrganizationMock.findMany).toHaveBeenCalledTimes(1);
     expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(2);
     await listYoungOrganizers({ activeFirst: true });
     await listYoungOrganizers({ search: "different" });

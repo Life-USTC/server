@@ -116,6 +116,33 @@ requirements:
     test:
       file: tests/unit/features/young/young-event-service.test.ts
       name: returns role-specific organization memberships by source ID
+- id: young-event.web-organization-members
+  category: behavior
+  rule: The Web activity list and detail prioritize the school's organization role. Each source
+    ID is shown individually and links to an activity filter that matches its organization role.
+    Legacy organizer IDs continue to resolve through their own associations.
+  acceptance:
+    given: An activity has multiple organization members and a separate sponsor.
+    when: The visitor opens the activity and follows either organization link.
+    then:
+    - Both organization members are shown individually and either filter finds the same activity.
+    - A sponsor-only association does not appear in the organization field.
+    test:
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
+      name: young-event.web-organization-members-and-series
+- id: young-event.web-series-sessions
+  category: behavior
+  rule: Web series details show imported activities linked by the school series ID in start-time order.
+    Each activity opens its own details and links back to an imported series when available.
+  acceptance:
+    given: Two activities carry the same school's parent ID and an unrelated activity shares their title.
+    when: A visitor opens the series and follows a child activity link.
+    then:
+    - The series lists both linked activities with their own times and venue.
+    - The child links back to its series.
+    test:
+      file: tests/e2e/pages/young-events/detail-contract.test.ts
+      name: young-event.web-organization-members-and-series
 - id: young-event.raw-payload-preserved
   category: consistency
   rule: Curated columns cover the high-value upstream fields, including the rich-text description and

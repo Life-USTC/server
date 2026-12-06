@@ -8,6 +8,7 @@ import {
 } from "@/lib/pagination";
 import { getCanonicalOrigin } from "@/lib/site-url";
 import { matchTableFilter } from "@/lib/table-filters";
+import { youngOrganizationFilter } from "../lib/young-organization-filter";
 import { youngOrganizerNumberFields } from "../lib/young-table-filters";
 
 export type YoungOrganizerSummary = {
@@ -203,12 +204,41 @@ export async function getYoungOrganizer(id: string) {
 export function listYoungOrganizerOptions() {
   return cachedCatalogRuntimeData(
     "catalog:young-organizer-options",
-    "all",
+    "web-membership",
     getCanonicalOrigin(),
-    () =>
-      prisma.youngOrganizer.findMany({
-        select: { id: true, name: true },
-        orderBy: [{ name: "asc" }, { id: "asc" }],
-      }),
+    async () => {
+      const [organizations, legacy] = await Promise.all([
+        prisma.youngOrganization.findMany({
+          where: { members: { some: { role: "organizer" } } },
+          select: { sourceId: true, name: true },
+        }),
+        prisma.youngOrganizer.findMany({
+          where: {
+            events: {
+              some: { organizationMembers: { none: { role: "organizer" } } },
+            },
+          },
+          select: { id: true, name: true },
+        }),
+      ]);
+      const nameCounts = new Map<string, number>();
+      for (const { name } of organizations) {
+        if (name) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+      }
+      return [
+        ...organizations.map(({ sourceId, name }) => ({
+          id: youngOrganizationFilter(sourceId),
+          name:
+            name == null
+              ? sourceId
+              : nameCounts.get(name) === 1
+                ? name
+                : `${name} (${sourceId})`,
+        })),
+        ...legacy,
+      ].sort(
+        (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+      );
+    },
   );
 }
