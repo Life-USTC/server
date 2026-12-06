@@ -23,7 +23,10 @@ import {
   youngEventStatusLabel,
   youngLegacyOrganizerLabel,
 } from "../lib/young-event-display";
-import { youngOrganizationEventsHref } from "../lib/young-organization-filter";
+import {
+  youngOrganizationFilter,
+  youngOrganizerHref,
+} from "../lib/young-organization-filter";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -147,7 +150,7 @@ const signupLabel = $derived(
   <ul class="flex flex-wrap gap-x-3 gap-y-1">
     {#each units as unit (unit.sourceId)}
       <li class="min-w-0">
-        <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizationEventsHref(unit.sourceId)}>{unit.name ?? `${youngCopy.organizationNamePending} (${unit.sourceId})`}</a>
+        <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizerHref(youngOrganizationFilter(unit.sourceId))}>{unit.name ?? `${youngCopy.organizationNamePending} (${unit.sourceId})`}</a>
       </li>
     {/each}
   </ul>

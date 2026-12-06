@@ -152,10 +152,7 @@ test("young-event.web-organization-members-and-series", {
       await gotoAndWaitForReady(page, href);
       await overview.getByRole("link", { name: organizer }).first().click();
       await expect(
-        page
-          .getByTestId("young-list-metadata")
-          .filter({ hasText: "Local chapter fixture", visible: true })
-          .first(),
+        page.getByRole("heading", { name: organizer, exact: true }),
       ).toBeVisible();
       await expect(
         page.locator(`a[href="${href}"]:visible`).first(),

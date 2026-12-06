@@ -8,6 +8,10 @@ import type {
   YoungEventListInput,
   YoungEventTimeBasis,
 } from "./young-event-service";
+import {
+  schoolOrganizationWhere,
+  youngOrganizerWhere,
+} from "./young-organization-query";
 import { buildYoungTableWhere } from "./young-table-filter-query";
 
 export function normalizeYoungEventFilters(input: YoungEventListInput) {
@@ -18,6 +22,7 @@ export function normalizeYoungEventFilters(input: YoungEventListInput) {
     activityLevel: input.activityLevel?.trim() || undefined,
     search: input.search?.trim() || undefined,
     organizerId: input.organizerId?.trim() || undefined,
+    organizationId: input.organizationId?.trim() || undefined,
   };
 }
 
@@ -110,7 +115,10 @@ function buildEventWhere(input: NormalizedYoungEventFilters) {
   const search = input.search;
   if (search) where.name = { contains: search, mode: "insensitive" };
   const organizerId = input.organizerId;
-  if (organizerId) where.organizerId = organizerId;
+  if (organizerId) Object.assign(where, youngOrganizerWhere([organizerId]));
+  if (input.organizationId) {
+    where.AND = [schoolOrganizationWhere([input.organizationId])];
+  }
   return where;
 }
 
