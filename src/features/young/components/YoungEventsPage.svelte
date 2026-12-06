@@ -25,6 +25,7 @@ import {
   youngCapacity,
   youngDateRange,
   youngEventStatusLabel,
+  youngLegacyOrganizerLabel,
   youngListDayLabel,
   youngListTimeLabel,
 } from "../lib/young-event-display";
@@ -124,6 +125,7 @@ function listStatus(event: YoungEventSummary) {
 </script>
 
 {#snippet metaBadges(event: YoungEventSummary)}
+  {@const legacyOrganizer = youngLegacyOrganizerLabel(event)}
   <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5" data-testid="young-list-metadata">
     {#each [event.category, event.module, event.activityLevel] as value}
       {#if value?.trim()}
@@ -136,8 +138,8 @@ function listStatus(event: YoungEventSummary) {
           <li>{organizer.name ?? organizer.sourceId}</li>
         {/each}
       </ul>
-    {:else if event.organizer && !organizerScope}
-      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{event.organizer}</span>
+    {:else if legacyOrganizer && !organizerScope}
+      <span class="text-xs text-muted-foreground [overflow-wrap:anywhere]">{legacyOrganizer}</span>
     {/if}
   </div>
 {/snippet}

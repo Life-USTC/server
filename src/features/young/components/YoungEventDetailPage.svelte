@@ -16,13 +16,14 @@ import type {
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
-import { youngOrganizationEventsHref } from "../lib/young-organization-filter";
 import {
   youngCapacity,
   youngDateRange,
   youngDateTime,
   youngEventStatusLabel,
+  youngLegacyOrganizerLabel,
 } from "../lib/young-event-display";
+import { youngOrganizationEventsHref } from "../lib/young-organization-filter";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -132,11 +133,12 @@ const eventTime = $derived(
   youngDateRange(event.startAt, event.endAt, youngCopy),
 );
 const organizers = $derived(event.organizers ?? []);
+const legacyOrganizer = $derived(youngLegacyOrganizerLabel(event));
 const showAffiliation = $derived(
   event.department &&
     (organizers.length
       ? !organizers.some(({ name }) => name === event.department)
-      : event.department !== event.organizer),
+      : event.department !== legacyOrganizer),
 );
 const signupHref = "https://young.ustc.edu.cn";
 const signupLabel = $derived(
@@ -179,12 +181,12 @@ const signupLabel = $derived(
               {/each}
             </ul>
           </dd>
-        {:else if event.organizer}
+        {:else if legacyOrganizer}
           <dt>{youngCopy.organizingUnits}</dt>
           <dd>
             {#if event.organizerId}
-              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{event.organizer}</a>
-            {:else}{event.organizer}{/if}
+              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{legacyOrganizer}</a>
+            {:else}{legacyOrganizer}{/if}
           </dd>
         {/if}
         {#if showAffiliation}
