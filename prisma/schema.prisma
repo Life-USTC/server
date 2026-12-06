@@ -547,6 +547,11 @@ model Section {
   @@index([teachLanguageId])
 }
 
+/// Singleton used by the importer to hold the transaction's import lock.
+model StaticImportLease {
+  id Int @id
+}
+
 model StaticImportState {
   id String @id
 
