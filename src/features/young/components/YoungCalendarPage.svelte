@@ -15,7 +15,6 @@ import type { YoungCalendarPageFilters } from "@/features/young/server/young-pag
 import type { getYoungCalendarPageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { youngDetailHref } from "../lib/young-navigation";
-import YoungSourceNote from "./YoungSourceNote.svelte";
 
 type Props = {
   readOnly?: boolean;
@@ -43,7 +42,6 @@ let {
   locale,
   range,
   source,
-  unknownDateCount,
   view,
 }: Props = $props();
 
@@ -122,20 +120,6 @@ const calendarHref = $derived.by(() => {
   };
 });
 
-function unknownDatesHref() {
-  const params = new URLSearchParams({
-    dateUnknown: "true",
-    timeBasis: filters.timeBasis,
-  });
-  for (const key of ["search", "module", "activityLevel"] as const) {
-    if (filters[key]) params.set(key, filters[key]);
-  }
-  if (filters.organizerId) params.set("organizerId", filters.organizerId);
-  if (filters.category) params.set("category", filters.category);
-  if (filters.active != null) params.set("active", String(filters.active));
-  return `/catalog/young-events?${params}`;
-}
-
 const calendarLabels = $derived({
   agenda: youngCopy.agenda,
   viewLabel: copy.workspace.calendarViewLabel,
@@ -165,22 +149,11 @@ const calendarLabels = $derived({
 });
 </script>
 
-{#snippet calendarFooter()}
-  <YoungSourceNote labels={youngCopy} {source} />
-{/snippet}
 
 <CollectionPage
-  footer={calendarFooter}
   title={youngCopy.calendarTitle}
 >
     <div class="grid gap-3">
-      {#if unknownDateCount > 0}
-        <p class="text-sm text-muted-foreground" >
-          <a class="underline underline-offset-4" href={unknownDatesHref()}>
-            {unknownDateCount} {youngCopy.unknownDates}
-          </a>
-        </p>
-      {/if}
     <YoungCalendar {referenceNow}
       {conflictIds}
       conflictLabel={youngCopy.workspace.conflict}
@@ -193,12 +166,12 @@ const calendarLabels = $derived({
       timeBasis={filters.timeBasis}
       {view}
     />
-    {#if filters.timeBasis === "activity"}
+    {#if filters.timeBasis === "activity" && conflictStatus !== "ready"}
       <p class="text-right text-xs text-muted-foreground" aria-live="polite" >
         {#if conflictStatus === "loading"}{youngCopy.conflictLoading}
         {:else if conflictStatus === "signin"}<a class="underline" href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}>{youngCopy.conflictSignin}</a>
         {:else if conflictStatus === "failed"}{youngCopy.conflictUnavailable}
-        {:else}{youngCopy.conflictScope}{/if}
+        {/if}
       </p>
     {/if}
     </div>

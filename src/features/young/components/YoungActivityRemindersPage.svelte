@@ -118,8 +118,6 @@ async function markRead(id: string) {
           <ToggleGroup.Item value="all" class={toolbarControlClass}>{copy.allNotifications}</ToggleGroup.Item>
           <ToggleGroup.Item value="unread" class={toolbarControlClass}>{copy.unreadNotifications}</ToggleGroup.Item>
         </ToggleGroup.Root>
-      {:else if data.events}
-        <p class="text-muted-foreground text-sm">{copy.eventSubscriptionsHint}</p>
       {/if}
     {/snippet}
   </FilterToolbar>
