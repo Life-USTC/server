@@ -38,6 +38,8 @@
     }
   },
   "common": {
+    "sortLabel": "Sort",
+    "filterTitle": "Filter and sort",
     "home": "Home",
     "courses": "Courses",
     "sections": "Sections",
@@ -1225,7 +1227,7 @@
     "activitiesTitle": "Activity list",
     "calendarTitle": "Event calendar",
     "organizersTitle": "Organizers",
-    "calendarDescription": "Browse second-classroom activities by day, week, or month.",
+    "calendarDescription": "Browse the activity calendar and daily schedule.",
     "conflictLoading": "Checking your calendar…",
     "conflictSignin": "Sign in to check calendar conflicts",
     "conflictUnavailable": "Your calendar could not be checked. Refresh to retry.",
@@ -1985,7 +1987,7 @@
     "sameTeacherOtherSemesters": "Same Teacher, Other Semesters",
     "viewAllCourseSections": "View All Sections",
     "addToCalendar": "Add to Calendar",
-    "calendarDescription": "Class meetings and exams for this section.",
+    "calendarDescription": "Browse the activity calendar and daily schedule.",
     "calendarMiniDescription": "Class and exam dates at a glance.",
     "classLegend": "Class",
     "examLegend": "Exam",

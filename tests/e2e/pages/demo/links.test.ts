@@ -335,47 +335,33 @@ for (const [locale, width] of [
                 : "没有匹配当前搜索的网站。",
             );
             await search.fill("");
-            await page
-              .getByRole("button", {
-                name: english ? "Pinned" : "已固定",
-                exact: true,
-              })
-              .click();
-            const pinned = page.getByRole("dialog", {
-              name: english ? "Pinned" : "已固定",
-              exact: true,
-            });
-            await pinned.locator('[id$="isPinned-true"]').click();
-            await page.keyboard.press("Escape");
-            await page
-              .locator("#links-filters")
+            const filterTrigger = page
+              .locator('[data-slot="table-filter-toolbar"]')
+              .getByRole("button", { name: /Filter and sort|筛选与排序/ });
+            await filterTrigger.click();
+            const filterDialog = page.getByRole("dialog");
+            await filterDialog.locator('[id$="isPinned-true"]').check();
+            await filterDialog
               .getByRole("button", {
                 name: english ? "Apply filters" : "应用筛选",
                 exact: true,
               })
               .click();
+            await expect(filterDialog).toBeHidden();
             await expect(forms(page)).toHaveCount(2);
             await expect(pin(page, "jw")).toHaveCount(1);
             await expect(pin(page, "library")).toHaveCount(1);
-            await page
-              .getByRole("button", {
-                name: english ? "Visits" : "访问次数",
-                exact: true,
-              })
-              .click();
-            const visits = page.getByRole("dialog", {
-              name: english ? "Visits" : "访问次数",
-              exact: true,
-            });
-            await visits.locator('input[type="number"]').fill("7");
-            await page.keyboard.press("Escape");
-            await page
-              .locator("#links-filters")
+            await filterTrigger.click();
+            await filterDialog
+              .locator('[data-filter-field="clickCount"] input[type="number"]')
+              .fill("7");
+            await filterDialog
               .getByRole("button", {
                 name: english ? "Apply filters" : "应用筛选",
                 exact: true,
               })
               .click();
+            await expect(filterDialog).toBeHidden();
             await expect(forms(page)).toHaveCount(1);
             await expect(pin(page, "library")).toHaveCount(1);
           }),

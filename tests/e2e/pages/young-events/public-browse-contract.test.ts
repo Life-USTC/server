@@ -289,11 +289,10 @@ for (const width of [1280, 390]) {
       );
       await returnFromDetail(page, fixture, 0);
       sharedContext(page, filters);
-      await expect(
-        page
-          .locator('[data-slot="table-column-header"]:visible')
-          .getByRole("button", { name: /^(活动|Event)$/ }),
-      ).toBeVisible();
+      const searchField = await openYoungTableField(page, "search");
+      await expect(searchField.locator("input")).toHaveValue(fixture.search);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog")).toBeHidden();
       await expect(eventLink(page, fixture, 0)).toBeVisible();
       const calendarUrl = new URL(page.url());
       calendarUrl.pathname = `${root}/calendar`;
@@ -332,15 +331,12 @@ for (const width of [1280, 390]) {
           page,
           `${root}?${new URLSearchParams({ search: fixture.search, dateUnknown: "true", timeBasis })}`,
         );
-        const applied = page.getByRole("group", {
-          name: /已选条件|Applied filters/,
-        });
         const unknownDateLabel =
           timeBasis === "activity"
             ? /活动时间未知|Unknown activity date/
             : /报名时间未知|Unknown signup date/;
         const eventIndex = timeBasis === "activity" ? 7 : 10;
-        await expect(applied).toContainText(unknownDateLabel);
+        await expectDateChoice(page, unknownDateLabel);
         await expect(eventLink(page, fixture, eventIndex)).toBeVisible();
         const search = `${fixture.search} ${String(eventIndex).padStart(2, "0")}`;
         await fillYoungTableSearch(page, search);
@@ -351,7 +347,7 @@ for (const width of [1280, 390]) {
             url.searchParams.get("dateUnknown") === "true" &&
             url.searchParams.get("timeBasis") === timeBasis,
         );
-        await expect(applied).toContainText(unknownDateLabel);
+        await expectDateChoice(page, unknownDateLabel);
         await expect(eventLink(page, fixture, eventIndex)).toBeVisible();
         sharedContext(page, { search, dateUnknown: "true", timeBasis });
       }
@@ -362,9 +358,7 @@ for (const width of [1280, 390]) {
       await expect(eventLink(page, fixture, 7)).toBeVisible();
       await expect(eventLink(page, fixture, 10)).toBeVisible();
       await expect(eventLink(page, fixture, 0)).toHaveCount(0);
-      await expect(
-        page.getByRole("group", { name: /已选条件|Applied filters/ }),
-      ).toContainText(/任一时间未知|Either date unknown/);
+      await expectDateChoice(page, /任一时间未知|Either date unknown/);
       await setYoungTableChoices(page, "timeBasis", [
         "activity",
         "registration",
@@ -477,11 +471,6 @@ test("young-event.fixed-browse-filter-options", { tag: "@Young/Web" }, async ({
         page,
         `${path}?${new URLSearchParams(context)}`,
       );
-      const applied = page.getByRole("group", {
-        name: /已选条件|Applied filters/,
-      });
-      await expect(applied).toContainText("未知模块");
-      await expect(applied).toContainText("未知级别");
       const module = await openYoungTableField(page, "module");
       await expect(
         module.getByRole("checkbox", { name: "未知模块", exact: true }),
@@ -540,3 +529,10 @@ test("young-event.fixed-browse-filter-options", { tag: "@Young/Web" }, async ({
     }
   });
 });
+
+async function expectDateChoice(page: Page, label: RegExp) {
+  const field = await openYoungTableField(page, "dateUnknown");
+  await expect(field.getByRole("checkbox", { name: label })).toBeChecked();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("dialog")).toBeHidden();
+}
