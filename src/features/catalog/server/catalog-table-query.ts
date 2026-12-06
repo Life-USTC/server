@@ -107,6 +107,21 @@ function teacherConditions(filters: CatalogTableFilters) {
 
 function sectionQuery(filters: CatalogTableFilters) {
   const conditions: Prisma.Sql[] = [Prisma.sql`"s"."retiredAt" IS NULL`];
+  addIds(conditions, filters, "courseId", column("s", "courseId"));
+  addIds(conditions, filters, "courseJwId", column("c", "jwId"));
+  addIds(conditions, filters, "semesterJwId", column("m", "jwId"));
+  addIds(conditions, filters, "ids", column("s", "id"));
+  addIds(conditions, filters, "jwIds", column("s", "jwId"));
+  if (filters.teacherId || filters.teacherCode) {
+    const teacherConditions: Prisma.Sql[] = [];
+    addIds(teacherConditions, filters, "teacherId", column("t", "id"));
+    if (filters.teacherCode)
+      teacherConditions.push(Prisma.sql`"t"."code" = ${filters.teacherCode}`);
+    conditions.push(
+      Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st" JOIN "Teacher" AS "t" ON "t"."id" = "st"."B" WHERE "st"."A" = "s"."id" AND ${conjunction(teacherConditions)})`,
+    );
+  }
+
   for (const key of ["semesterId", "campusId"])
     addIds(conditions, filters, key, column("s", key));
   addIds(conditions, filters, "departmentId", column("s", "openDepartmentId"));
@@ -188,6 +203,21 @@ export function buildCatalogTableQuery(
     `/catalog/${kind}` as CatalogListPath,
     params,
   );
+  for (const key of [
+    "courseId",
+    "courseJwId",
+    "semesterJwId",
+    "teacherId",
+    "teacherCode",
+    "ids",
+    "jwIds",
+  ]) {
+    if (input[key] !== undefined) filters[key] = input[key];
+  }
+  // Empty singular/plural intersections are represented by an impossible ID.
+  for (const [key, value] of Object.entries(input)) {
+    if (value === "0" && key.endsWith("Id")) filters[key] = "0";
+  }
   if (kind === "courses")
     return {
       id: column("c", "id"),

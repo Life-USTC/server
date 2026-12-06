@@ -38,16 +38,22 @@ export function linkMatchesTokens(
   );
 }
 
+export function filterCatalogLinks<Link extends CatalogLinkSearchable>(
+  links: Link[],
+  query: string,
+) {
+  const tokens = searchQueryToTokens(query);
+  return tokens.length === 0
+    ? links
+    : links.filter((link) => linkMatchesTokens(link, tokens));
+}
+
 export function groupCatalogLinks<Link extends CatalogLinkSearchable>(
   links: Link[],
   query: string,
   labels: Record<CatalogLinkGroup, string>,
 ) {
-  const tokens = searchQueryToTokens(query);
-  const visibleLinks =
-    tokens.length === 0
-      ? links
-      : links.filter((link) => linkMatchesTokens(link, tokens));
+  const visibleLinks = filterCatalogLinks(links, query);
 
   return CATALOG_LINK_GROUP_ORDER.map((group) => ({
     group,

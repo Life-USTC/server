@@ -115,8 +115,6 @@ describe("demo teacher collection", () => {
       "ids=401,999999",
       "jwIds=930001,999999",
       "userId=victim",
-      "name=Chen",
-      "teacherTitleId=1",
     ])
       expect(api(query).status, query).toBe(400);
     expect((await api("departmentId=999999").json()).data).toEqual([]);

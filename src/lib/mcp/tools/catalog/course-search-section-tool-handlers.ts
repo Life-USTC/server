@@ -42,33 +42,10 @@ export async function getSectionByJwIdTool({
 }
 
 export async function searchSectionsTool({
-  courseId,
-  courseJwId,
-  semesterId,
-  semesterJwId,
-  campusId,
-  departmentId,
-  teacherId,
-  teacherCode,
-  ids,
-  jwIds,
-  search,
-  page,
-  limit,
-  locale,
   mode,
-}: {
-  courseId?: number;
-  courseJwId?: number;
-  semesterId?: number;
-  semesterJwId?: number;
-  campusId?: number;
-  departmentId?: number;
-  teacherId?: number;
-  teacherCode?: string;
-  ids?: number[];
-  jwIds?: number[];
-  search?: string;
+  locale,
+  ...input
+}: import("@/features/catalog/server/course-section-filter-types").SectionListFilters & {
   page: number;
   limit: number;
   locale?: AppLocale;
@@ -76,23 +53,9 @@ export async function searchSectionsTool({
 }) {
   return jsonToolResult(
     await searchSectionsForMcpTool({
-      campusId,
-      courseId,
-      courseJwId,
-      departmentId,
-      ids,
-      jwIds,
-      limit,
+      ...input,
       locale: locale ?? DEFAULT_LOCALE,
-      page,
-      search,
-      semesterId,
-      semesterJwId,
-      teacherCode,
-      teacherId,
     }),
-    {
-      mode: resolveMcpMode(mode),
-    },
+    { mode: resolveMcpMode(mode) },
   );
 }

@@ -124,22 +124,6 @@ it("graphql.room-maps", async () => {
   }
 });
 
-it("graphql.scoped-queries.community-read-boundary", async () => {
-  for (const field of ["comments", "descriptions"]) {
-    const result = await graphql({
-      schema: graphqlSchema,
-      source: `{ community { ${field} { id } } }`,
-      contextValue: {
-        principal: { kind: "session", userId: "community-user" },
-      },
-    });
-    expect(result.data).toBeUndefined();
-    expect(result.errors?.[0].message).toContain(
-      `Cannot query field "${field}"`,
-    );
-  }
-});
-
 it("graphql.single-endpoint", async () => {
   const route = await import("@/routes/api/graphql/+server");
   for (const method of ["GET", "POST", "OPTIONS"] as const) {

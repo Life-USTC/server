@@ -124,7 +124,6 @@ describe("demo course collection", () => {
       "ids=201,999999",
       "jwIds=920001,999999",
       "userId=victim",
-      "name=Linear",
     ]) {
       expect(api(query).status, query).toBe(400);
     }

@@ -1,3 +1,4 @@
+import { catalogTableApiFilters } from "@/features/catalog/lib/catalog-advanced-filters";
 import {
   CATALOG_ID_LIST_MAX_ITEMS,
   CATALOG_MAX_ID,
@@ -47,7 +48,7 @@ export function getDemoSectionListRoute(request: Request, locale: AppLocale) {
     paginatedSectionResponseSchema,
     getDemoSectionList(
       params.has("locale") ? parsed.query.locale : locale,
-      parsed.query,
+      catalogTableApiFilters(parsed.query),
       parsed.pagination,
     ),
   );

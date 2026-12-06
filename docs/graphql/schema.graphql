@@ -135,6 +135,49 @@ type CatalogLink {
   url: String!
 }
 
+enum CatalogNumericOperator {
+  between
+  eq
+  gt
+  gte
+  lt
+  lte
+  ne
+}
+
+enum CatalogSectionSort {
+  campus
+  capacity
+  code
+  course
+  credits
+  semester
+  teacher
+}
+
+enum CatalogSortOrder {
+  asc
+  desc
+}
+
+type CommentAttachment {
+  contentType: String
+  filename: String!
+  id: ID!
+  size: Float!
+  uploadId: ID!
+  url: String!
+}
+
+type CommentAuthor {
+  id: ID
+  image: String
+  isAdmin: Boolean!
+  isGuest: Boolean!
+  isUstcVerified: Boolean!
+  name: String
+}
+
 type CommentDeleteBatchPayload {
   results: [CommentDeleteBatchResult!]!
 }
@@ -147,6 +190,20 @@ type CommentDeleteBatchResult {
 
 type CommentMutationPayload {
   id: ID!
+}
+
+type CommentPage {
+  hiddenCount: Int!
+  items: [CommunityComment!]!
+  pageInfo: PageInfo!
+  target: CommentTarget!
+  viewer: CommunityViewer!
+}
+
+type CommentReaction {
+  count: Int!
+  type: CommentReactionType!
+  viewerHasReacted: Boolean!
 }
 
 type CommentReactionMutationPayload {
@@ -167,6 +224,53 @@ enum CommentReactionType {
   UPVOTE
 }
 
+type CommentReplies {
+  nextCursor: String
+  rootId: ID!
+  thread: [CommunityComment!]!
+  viewer: CommunityViewer!
+}
+
+type CommentTarget {
+  courseId: Int
+  courseJwId: Int
+  courseName: String
+  homeworkId: ID
+  homeworkSectionCode: String
+  homeworkSectionJwId: Int
+  homeworkTitle: String
+  sectionCode: String
+  sectionId: Int
+  sectionJwId: Int
+  sectionTeacherCourseJwId: Int
+  sectionTeacherCourseName: String
+  sectionTeacherId: Int
+  sectionTeacherSectionCode: String
+  sectionTeacherSectionId: Int
+  sectionTeacherSectionJwId: Int
+  sectionTeacherTeacherId: Int
+  sectionTeacherTeacherName: String
+  targetId: ID
+  teacherId: Int
+  teacherName: String
+  type: String
+  youngEventId: Int
+  youngEventName: String
+  youngId: String
+}
+
+input CommentTargetInput {
+  courseJwId: Int
+  homeworkId: ID
+  sectionId: ID
+  sectionJwId: Int
+  sectionTeacherId: Int
+  targetId: ID
+  targetType: CommentTargetType!
+  teacherId: ID
+  youngId: String
+}
+
 enum CommentTargetType {
   COURSE
   HOMEWORK
@@ -176,13 +280,60 @@ enum CommentTargetType {
   YOUNG_EVENT
 }
 
+type CommentThread {
+  focusId: ID!
+  hiddenCount: Int!
+  target: CommentTarget!
+  thread: [CommunityComment!]!
+  viewer: CommunityViewer!
+}
+
 enum CommentVisibility {
   LOGGED_IN_ONLY
   PUBLIC
 }
 
 type Community {
+  comment(id: ID!): CommentThread!
+  commentReplies(cursor: String, id: ID!, limit: Int = 20): CommentReplies!
+  comments(page: PageInput, target: CommentTargetInput!): CommentPage!
+  description(includeHistory: Boolean = false, target: DescriptionTargetInput!): DescriptionPayload!
   user(identifier: String!): CommunityUser
+}
+
+type CommunityComment {
+  attachments: [CommentAttachment!]!
+  author: CommentAuthor
+  authorHidden: Boolean!
+  body: String!
+  canDelete: Boolean!
+  canEdit: Boolean!
+  canModerate: Boolean!
+  canReact: Boolean!
+  canReply: Boolean!
+  createdAt: DateTime!
+  id: ID!
+  isAncestryPlaceholder: Boolean
+  isAnonymous: Boolean!
+  isAuthor: Boolean!
+  parentId: ID
+  reactions: [CommentReaction!]!
+  renderedBody: String!
+  replies: [CommunityComment!]!
+  repliesNextCursor: String
+  rootId: ID
+  status: String!
+  updatedAt: DateTime!
+  visibility: CommentVisibility!
+}
+
+type CommunityDescription {
+  content: String!
+  id: ID
+  lastEditedAt: DateTime
+  lastEditedBy: DescriptionEditor
+  renderedHtml: String!
+  updatedAt: DateTime
 }
 
 type CommunityUser {
@@ -191,6 +342,17 @@ type CommunityUser {
   image: String
   name: String!
   username: String
+}
+
+type CommunityViewer {
+  image: String
+  isAdmin: Boolean!
+  isAuthenticated: Boolean!
+  isSuspended: Boolean!
+  name: String
+  suspensionExpiresAt: DateTime
+  suspensionReason: String
+  userId: ID
 }
 
 input CompleteUploadSessionInput {
@@ -215,8 +377,13 @@ type Course {
 
 input CourseFilter {
   categoryId: Int
+  categoryIds: [Int!]
   classTypeId: Int
+  classTypeIds: [Int!]
+  code: String
   educationLevelId: Int
+  educationLevelIds: [Int!]
+  name: String
   search: String
 }
 
@@ -282,9 +449,39 @@ type Department {
   nameEn: String
 }
 
+type DescriptionEdit {
+  createdAt: DateTime!
+  editor: DescriptionEditor
+  id: ID!
+  nextContent: String!
+  previousContent: String
+}
+
+type DescriptionEditor {
+  id: ID!
+  image: String
+  name: String
+  username: String
+}
+
 type DescriptionMutationPayload {
   id: ID!
   updated: Boolean!
+}
+
+type DescriptionPayload {
+  description: CommunityDescription!
+  history: [DescriptionEdit!]!
+  viewer: CommunityViewer!
+}
+
+input DescriptionTargetInput {
+  courseJwId: Int
+  homeworkId: ID
+  sectionJwId: Int
+  targetId: ID
+  targetType: DescriptionTargetType!
+  teacherId: Int
 }
 
 enum DescriptionTargetType {
@@ -575,15 +772,39 @@ type Section {
 
 input SectionFilter {
   campusId: Int
+  campusIds: [Int!]
+  categoryIds: [Int!]
+  classTypeIds: [Int!]
+  courseCode: String
   courseId: Int
   courseJwId: Int
+  courseName: String
+  credits: Float
+  creditsMax: Float
+  creditsOp: CatalogNumericOperator
   departmentId: Int
+  departmentIds: [Int!]
+  educationLevelIds: [Int!]
   ids: [Int!]
   jwIds: [Int!]
+  limitCount: Int
+  limitCountMax: Int
+  limitCountOp: CatalogNumericOperator
+  order: CatalogSortOrder
   search: String
+  sectionCode: String
   semesterId: Int
+  semesterIds: [Int!]
   semesterJwId: Int
+  sort: CatalogSectionSort
+  stdCount: Int
+  stdCountMax: Int
+  stdCountOp: CatalogNumericOperator
+  teacher: String
   teacherCode: String
+  teacherCount: Int
+  teacherCountMax: Int
+  teacherCountOp: CatalogNumericOperator
   teacherId: Int
 }
 
@@ -665,8 +886,17 @@ type Teacher {
 }
 
 input TeacherFilter {
+  code: String
   departmentId: Int
+  departmentIds: [Int!]
+  email: String
+  name: String
   search: String
+  sectionCount: Int
+  sectionCountMax: Int
+  sectionCountOp: CatalogNumericOperator
+  teacherTitleId: Int
+  teacherTitleIds: [Int!]
 }
 
 type TeacherPage {

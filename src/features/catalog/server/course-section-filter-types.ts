@@ -1,13 +1,20 @@
 import type { IntegerFilter } from "@/lib/query-filter-helpers";
+import type {
+  CourseAdvancedFilters,
+  SectionAdvancedFilters,
+} from "../lib/catalog-advanced-filters";
 
-export type CourseListFilters = {
+export type CourseListFilters = CourseAdvancedFilters & {
   search?: string | null;
   educationLevelId?: IntegerFilter;
   categoryId?: IntegerFilter;
   classTypeId?: IntegerFilter;
 };
 
-export type SectionListFilters = {
+export type SectionListFilters = Omit<
+  SectionAdvancedFilters,
+  "credits" | "teacher" | "courseCode" | "sectionCode" | "sort" | "order"
+> & {
   courseId?: IntegerFilter;
   courseJwId?: IntegerFilter;
   semesterId?: IntegerFilter;

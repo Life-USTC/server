@@ -1,5 +1,9 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { createYoga } from "graphql-yoga";
+import {
+  RouteBodyTooLargeError,
+  readBodyWithinLimit,
+} from "@/lib/api/route-body-limit";
 import { logAppEvent } from "@/lib/log/app-logger";
 import {
   finishGraphqlPrincipalUsage,
@@ -17,19 +21,6 @@ import { createGraphqlObservabilityPlugin } from "./observability";
 import { createDeadline } from "./request-deadline";
 import { graphqlSchema } from "./schema";
 import { createGraphqlSecurityPlugins } from "./security";
-
-class GraphqlBodyTooLargeError extends Error {}
-
-async function cancelReader(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  reason?: unknown,
-) {
-  try {
-    await reader.cancel(reason);
-  } catch {
-    // Cancellation is cleanup; the primary request failure remains authoritative.
-  }
-}
 
 function graphqlErrorResponse(
   status: number,
@@ -74,53 +65,6 @@ async function graphqlResponseHasErrors(response: Response) {
   }
 }
 
-async function readBodyWithinLimit(
-  request: Request,
-  signal: AbortSignal,
-): Promise<Uint8Array<ArrayBuffer>> {
-  const declaredLength = Number(request.headers.get("content-length"));
-  if (
-    Number.isFinite(declaredLength) &&
-    declaredLength > GRAPHQL_LIMITS.bodyBytes
-  ) {
-    throw new GraphqlBodyTooLargeError();
-  }
-  if (!request.body) return new Uint8Array();
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  const onAbort = () => {
-    void cancelReader(reader, signal.reason);
-  };
-  signal.addEventListener("abort", onAbort, { once: true });
-
-  try {
-    while (true) {
-      if (signal.aborted) throw signal.reason;
-      const { done, value } = await reader.read();
-      if (done) break;
-
-      total += value.byteLength;
-      if (total > GRAPHQL_LIMITS.bodyBytes) {
-        await cancelReader(reader);
-        throw new GraphqlBodyTooLargeError();
-      }
-      chunks.push(value);
-    }
-  } finally {
-    signal.removeEventListener("abort", onAbort);
-  }
-
-  const body = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    body.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return body;
-}
-
 export function createGraphqlYoga(production: boolean) {
   return createYoga<GraphqlServerContext, GraphqlContext>({
     schema: graphqlSchema,
@@ -154,7 +98,11 @@ export function createGraphqlRequestHandler(production: boolean) {
         signal: deadline.signal,
       };
       if (request.method === "POST") {
-        init.body = await readBodyWithinLimit(request, deadline.signal);
+        init.body = await readBodyWithinLimit(
+          request,
+          GRAPHQL_LIMITS.bodyBytes,
+          deadline.signal,
+        );
       }
 
       const principalRef: { current?: GraphqlPrincipal } = {};
@@ -178,7 +126,7 @@ export function createGraphqlRequestHandler(production: boolean) {
           requiredScopes: error.requiredScopes,
         });
       }
-      if (error instanceof GraphqlBodyTooLargeError) {
+      if (error instanceof RouteBodyTooLargeError) {
         return graphqlErrorResponse(
           413,
           "REQUEST_TOO_LARGE",

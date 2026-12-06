@@ -34,18 +34,6 @@ requirements:
   rationale: Indentation is about a third of the text block that clients pay for in tokens and carries
     no data, while structuredContent stays duplicated because the spec recommends the text form for
     backwards compatibility and offers no client capability to detect that it can be dropped.
-  acceptance:
-    given: Domain results include object success/error, array, scalar and null payloads.
-    when: The canonical serializer produces MCP text and structured output.
-    then:
-    - Every result contains boolean success.
-    - Object payload fields and explicit false are retained.
-    - Nonobjects are nested under result.
-    - Text JSON and structuredContent equal the independent expected projection.
-    - The text block equals the minified JSON encoding of that projection, including for nested payloads.
-    test:
-      file: tests/unit/lib/mcp/mcp-tool-helpers.test.ts
-      name: mcp.text-formatted-json
 - id: mcp.output-mode-input
   category: validation
   applies_to:
@@ -59,64 +47,21 @@ requirements:
     - default
     - full
     default: default
-  acceptance:
-    given: MCP output mode is absent, one of the supported values, or an unsupported input.
-    when: The shared production MCP input schema parses each value.
-    then:
-    - An omitted mode uses the specified default.
-    - Only the declared modes are accepted; retired summary and malformed inputs fail validation.
-    test:
-      file: tests/unit/lib/mcp/mcp-tool-helpers.test.ts
-      name: mcp.output-mode-input
 - id: mcp.output-modes
   category: presentation
   rule: Default and full outputs preserve top-level collection and key types; full adds only fields permitted
     by the corresponding domain projection.
-  acceptance:
-    given: An isolated subscribed user with a private due todo and seeded academic, bus, link, and comment
-      records, accessed through the real MCP SDK using synthetic identity and the production database
-      role.
-    when: Call snapshot, next schedule, overview, timeline, deadline, subscription, calendar feed, todo,
-      homework, schedule, exam, course detail, bus route detail, link list, and comment list in default
-      and full modes.
-    then:
-    - Every call succeeds with the mode-specific output schema; full retains each default top-level key
-      and its value kind.
-    - Top-level collections retain their length across modes.
-    test:
-      file: tests/integration/mcp/mode-privacy.test.ts
-      name: mcp.output-modes
 - id: mcp.catalog-search-length
   category: validation
   rule: Course, section and teacher MCP search strings accept2-200 characters after trimming.
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
-  acceptance:
-    given: Three academic search tools in a case-owned database behind the production Node loopback
-      routes, each receiving 1, 2, 200 and 201 characters.
-    when: Anonymous callers use the real HTTP MCP endpoint.
-    then:
-    - 2/200-character searches execute;1/201-character inputs return a tool validation error without a
-      data payload.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.catalog-search-length
 - id: mcp.catalog-pagination
   category: validation
   rule: Academic semester, course, section and teacher MCP lists accept page/limit1-100 with defaults
     page1 and limit20.
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
-  acceptance:
-    given: Four academic catalog tools in a case-owned database behind the production Node loopback
-      routes, receiving omitted, boundary and out-of-range pagination inputs.
-    when: Anonymous clients invoke the real HTTP transport and read pagination metadata.
-    then:
-    - Default and1/100 values return the requested bounded page.
-    - 0/101 page or limit values reject before data results.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.catalog-pagination
 - id: mcp.aggregate-before-fanout
   category: presentation
   rule: Server instructions guide clients to workspace_snapshot_get or workspace_overview_get before narrower
@@ -130,150 +75,44 @@ requirements:
     add documented nonsensitive fields but cannot disclose credentials, another user's private data, or
     hidden author identity. workspace_calendar_feed_get never returns a personal iCal URL, calendar path,
     credential, or token in any mode.
-  acceptance:
-    given: Two isolated users own distinct private todos; one user owns an anonymous public comment and
-      a stored calendar credential. The SDK injects identity while application queries use the production
-      database role.
-    when: Each user lists todos and attempts to update the other user’s todo in default and full modes;
-      the reader fetches the anonymous thread and the owner fetches calendar metadata.
-    then:
-    - Each todo list contains only its owner’s todo; foreign writes fail without disclosing its title
-      or changing the stored row.
-    - The anonymous author stays null and hidden, with no author ID or name in either mode.
-    - Neither calendar mode exposes the stored credential, calendar path, personal iCal URL, or token
-      field.
-    test:
-      file: tests/integration/mcp/mode-privacy.test.ts
-      name: mcp.privacy-safe-default
 - id: mcp.property-priority-parity
   category: presentation
   rule: 'MCP default output follows the shared UI Model Property Priority contract: keep primary identity/task
     fields and useful disambiguators, compact repeated nested objects, and omit low-priority raw/audit
     fields unless full mode is explicitly requested.'
-  acceptance:
-    given: An isolated catalog, user, schedule, exam, homework, todo, upload, comment, description, Young event
-      and organizer fixture, read-only bus/link catalogs, and controlled weather/storage external boundaries.
-    when: The native MCP SDK invokes every tool named by structured field-view declarations in default and full modes.
-    then:
-    - Every declared primary and secondary path is present in populated successful responses; exact fixture identity,
-      task, status, timing and disambiguation values survive compact projection.
-    - Read projections preserve the declared scalar values and compact nested objects without losing their identities;
-      write projections echo the actual saved values and deletion results.
-    - Full-only course relations, teacher contacts, rendered Markdown and source weather/Young data appear only in full mode;
-      personal calendar credentials never appear in either mode.
-    - The tested tool inventory exactly equals the declared MCP field-view inventory, so adding a declared tool requires a real SDK case.
-    test:
-      file: tests/integration/mcp/property-priority.test.ts
-      name: "MCP academic catalog preserves explicit compact and full projections"
 - id: mcp.actionable-errors
   category: presentation
   rule: Domain validation and missing-resource tool results contain a stable error classification and
     a user-readable message. Any recovery hint names an available tool or valid input correction and excludes
     credentials and hidden resource data. SDK input-schema and JSON-RPC protocol errors retain their native
     protocol classification.
-  acceptance:
-    given: An isolated subscribed user, a real MCP SDK connection, production-role database queries, nonexistent
-      resource identifiers, and malformed date input containing a credential marker.
-    when: Call 22 workspace, catalog, and community validation or lookup failure cases in default and
-      full modes.
-    then:
-    - Each domain failure returns success false, the expected stable error identifier, and a nonempty
-      readable message.
-    - Malformed date input is not echoed; recovery hints only reference registered tools.
-    test:
-      file: tests/integration/mcp/actionable-errors.test.ts
-      name: mcp.actionable-errors
 - id: mcp.public-catalog-access
   category: authorization
   rule: MCP discovery and public catalog calls allow anonymous access. Personal tools require authenticated
     user context; absence of credentials rejects before private business execution.
-  acceptance:
-    given: A private database and Node HTTP MCP server with the complete explicit public/protected
-      tool inventory.
-    when: Anonymous discovery is compared against that inventory, every public tool receives a malformed
-      mode input, every protected tool receives a call, and a valid semester read supplies a positive control.
-    then:
-    - Discovery contains exactly the inventoried tools and the valid public semester read succeeds.
-    - Every public tool passes HTTP authorization without an authentication challenge, then reaches SDK
-      input validation or its public handler when that tool does not declare mode.
-    - Every protected tool, including public-data community tools and the GraphQL runner, returns 401
-      with the bootstrap resource-metadata challenge before private business execution.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.public-catalog-access
 - id: mcp.invalid-credentials-no-downgrade
   category: authorization
   rule: Any supplied invalid or unsupported authorization credential rejects the MCP request, including
     public catalog calls; it cannot fall back to anonymous access.
-  acceptance:
-    given: A private database and Node HTTP MCP server receiving public catalog requests with
-      invalid Bearer, Basic or DPoP credentials.
-    when: The actual HTTP transport verifies the supplied header.
-    then:
-    - Every request returns401 without a successful tool result.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.invalid-credentials-no-downgrade
 - id: mcp.resource-bound-access-token
   category: authorization
   rule: Authenticated MCP calls use Bearer JWTs bound to the MCP resource. The upstream verifier checks
     signature, issuer, expiry and resource audience; local authorization requires the exact active user-grant
     generation before SDK AuthInfo is constructed. Opaque and DPoP credentials are unsupported.
-  acceptance:
-    given: A private database, actual signer and Better Auth JWKS served over Node HTTP. Application
-      and authentication work use their restricted database roles.
-    when: HTTP private calls use a valid JWT and tokens with wrong issuer/audience, expiry, grant generation,
-      signature or opaque format.
-    then:
-    - The valid token returns only owner data.
-    - Each invalid token returns401 before tool results; the upstream verifier fetches actual JWKS over
-      HTTP.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.resource-bound-access-token
 - id: mcp.tool-scope-enforcement
   category: authorization
   rule: Each fixed-scope tool requires all its declared scopes before it executes.
     A feature write grant satisfies read access for the same feature. GraphQL selected-field scopes remain
     canonical in graphql.scoped-query-auth and graphql.scoped-mutations.
-  acceptance:
-    given: A case-owned database, Node HTTP MCP server, signed read-only grant and a todo-write request.
-    when: The real HTTP transport checks the write request, then checks a write-only token on a read tool.
-    then:
-    - The under-scoped write returns403 with the required write scope and creates no todo.
-    - The write token can read its owner’s todos.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.tool-scope-enforcement
 - id: mcp.bootstrap-auth-challenge
   category: authorization
   rule: Missing or invalid credentials on a private MCP call return the upstream JSON-RPC -32000 error
     and RFC9728 resource_metadata challenge with only account.profile:read as bootstrap scope.
-  acceptance:
-    given: A private database and Node HTTP MCP server receiving private requests with missing and
-      invalid Bearer credentials.
-    when: The actual transport rejects authorization.
-    then:
-    - Both responses are401 with JSON-RPC -32000, resource_metadata and the minimal bootstrap scope.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.bootstrap-auth-challenge
 - id: mcp.safe-auth-challenges
   category: privacy
   rule: Local insufficient_scope challenges drive incremental authorization. WWW-Authenticate values escape
     quotes/backslashes and reject control characters; descriptions never reflect request-controlled tool
     names and required scope values come from the registry.
-  acceptance:
-    given: Challenge parameters contain quotes, backslashes and control characters; an under-scoped batch
-      also contains a malicious unknown tool name.
-    when: The real challenge formatter and fixed-tool scope authorizer produce headers.
-    then:
-    - Quotes/backslashes are escaped and all control characters reject.
-    - The challenge includes the registered read/write scopes and insufficient_scope without reflecting
-      the malicious tool name.
-    test:
-      file: tests/unit/lib/mcp/mcp-auth.test.ts
-      name: mcp.safe-auth-challenges
 - id: mcp.graphql-authorization
   category: authorization
   rule: The MCP GraphQL runner returns exact insufficient_scope tool-result challenges for missing selected-field
@@ -283,210 +122,64 @@ requirements:
     source selection is graphql.graphql-operation-runner; prompt SDL/manifest and client retry guidance
     are graphql.graphql-operation-prompt; five-second timeout is graphql.registered-operation-timeout;
     cancellation and mutation commit ambiguity are graphql.mutation-timeout-ambiguity.
-  acceptance:
-    given: A private database and Node HTTP MCP client with only todo-read scope, requesting an
-      account profile through a registered operation and an aliased document with a fragment.
-    when: The actual MCP transport invokes the shared GraphQL runner.
-    then:
-    - Both return isError with insufficient_scope and only account.profile:read in the tool-result challenge.
-    - No private account email is disclosed.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.graphql-authorization
 - id: mcp.upload-put-resource-isolation
   category: authorization
   rule: An MCP-resource bearer cannot be replayed to the REST upload object PUT endpoint, even with workspace.upload:write
     scope and an owned valid reservation.
   rationale: Quota/metadata/lease/completion/rename/delete and the prohibition on raw bytes in GraphQL
     or MCP are canonical in graphql.upload-workflow-boundary and the individual graphql.upload-* invariants.
-  acceptance:
-    given: A private database, Node HTTP upload route, private in-memory R2, real MCP-resource JWT
-      with upload-write scope, and an owned pending upload.
-    when: The client sends bytes to the actual REST PUT route over HTTP using that JWT.
-    then:
-    - The request returns401 and leaves the reservation unchanged with no completed upload row.
-    test:
-      file: tests/integration/rest/contracts/mcp-transfer-boundary.test.ts
-      name: upload.mcp-transfer-boundary
 - id: mcp.request-body-limit
   category: validation
   rule: All MCP JSON request bodies have an inclusive64KiB byte limit before optional authentication or
     business dispatch. Oversized declared or streamed bodies return413.
-  acceptance:
-    given: A private database and Node HTTP MCP server receiving a valid 65536-byte JSON-RPC request
-      and larger bodies, including a direct chunked Request stream.
-    when: Anonymous, invalid-credential and authenticated clients submit bounded bodies over HTTP; the
-      same route also processes a direct streamed Request.
-    then:
-    - The exact boundary executes successfully.
-    - Every larger body returns413 before authentication or tool execution.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.request-body-limit
 - id: mcp.current-protocol
   category: behavior
   rule: The HTTP endpoint serves MCP2026-07-28 through the official SDK. Server discovery advertises
     that version and server metadata; unsupported protocol versions reject before tool execution.
-  acceptance:
-    given: A private database and the real Node HTTP routes with public discovery and a signed todo-write grant.
-    when: Discover with MCP2026-07-28, then submit writes using unsupported older and future versions.
-    then:
-    - Discovery returns200 with supportedVersions2026-07-28, complete result type and server metadata.
-    - Both unsupported requests return400 and create no todo.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.current-protocol
 - id: mcp.legacy-stateless-clients
   category: behavior
   rule: The same HTTP endpoint accepts SDK-supported 2025 Streamable HTTP requests through the
     official stateless legacy handler. Each request retains the existing authentication, scope,
     body-size and mutation boundaries; no persistent protocol session is created.
-  acceptance:
-    given: A private database and the real Node HTTP routes with public catalog data and a signed todo-write grant.
-    when: Clients initialize using 2025-03-26, 2025-06-18 and 2025-11-25, acknowledge initialization,
-      list tools, query public courses and attempt private writes with and without authorization.
-    then:
-    - Initialization negotiates the requested supported version without a session identifier.
-    - Public tool discovery and calls succeed; missing credentials cannot create a todo.
-    - Authorized creation persists one matching todo for each tested version.
-    test:
-      file: tests/integration/mcp-legacy-http-contracts.test.ts
-      name: mcp.legacy-stateless-clients
 - id: mcp.default-sdk-client
   category: behavior
   rule: The official SDK client connects over Streamable HTTP without opting into modern version
     negotiation and can discover and call public tools.
-  acceptance:
-    given: A private database, real Node HTTP routes and the official SDK client with its default configuration.
-    when: The client connects, lists tools and queries public courses.
-    then:
-    - The native handshake and public call succeed with a complete structured result.
-    test:
-      file: tests/integration/mcp-legacy-http-contracts.test.ts
-      name: mcp.default-sdk-client
 - id: mcp.request-batch-rejection
   category: validation
   rule: JSON-RPC arrays return400/-32600 before authentication, mutation budgets, usage accounting or
     tool execution. Clients send one MCP request per HTTP POST.
-  acceptance:
-    given: A private database, Node HTTP routes and a signed todo-write grant.
-    when: Submit JSON-RPC arrays of0,1,2,50 and51 write requests within the body byte limit.
-    then:
-    - Every array returns Invalid Request.
-    - No todo is created, including for a single-item array.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.request-batch-rejection
 - id: mcp.parsed-body-reuse
   category: consistency
   rule: Accepted MCP JSON request bodies are parsed once and the same parsed body is shared by scope enforcement,
     observability, rate limiting and SDK dispatch. Authentication and complete fixed-tool scope enforcement
     finish before restricted business execution.
-  acceptance:
-    given: The real request handler, body reader and fixed-tool mapping with mocked authentication, limiter
-      and SDK boundaries.
-    when: A single native write request is accepted.
-    then:
-    - The request JSON is parsed exactly once without clone/json rereads.
-    - Observability and SDK receive the same parsed object; authentication sees the requested tool.
-    - The write consumes its preflight check before SDK dispatch.
-    test:
-      file: tests/unit/lib/mcp/mcp-request-rate-limit.test.ts
-      name: mcp.parsed-body-reuse
-  rationale: This establishes transport orchestration and object identity, not cryptographic authentication.
-    Actual authentication and fixed-tool scope rejection are canonical in mcp.resource-bound-access-token
-    and mcp.tool-scope-enforcement.
 - id: mcp.transport-observability
   category: privacy
   rule: MCP transport logging must never include bearer tokens, cookies, exception messages, or tool argument
     values. Closed method/protocol-family categories remain available when authentication rejects a parsed request.
-  acceptance:
-    given: The real transport handler, body summarizer, bookkeeping, app logger and verbose OAuth logger
-      with external execution and emission sinks replaced.
-    when: Successful and throwing SDK requests contain bearer/cookie/header/query/argument secrets and
-      an exception with a malicious name.
-    then:
-    - Both log channels retain method/path/counts/status and the safe TypeError classification.
-    - Neither channel emits secret values, argument keys or exception messages.
-    test:
-      file: tests/unit/lib/mcp/mcp-transport-privacy.test.ts
-      name: mcp.transport-observability
 - id: mcp.mutation-rate-limits
   category: validation
   rule: Native MCP mutations preflight the requested tool against the shared per-host/user/feature-action
     guard before SDK dispatch. Subscription import uses the batch tier. Exhaustion or unavailable bindings
     reject dispatch with429/503 and Retry-After60. GraphQL operations delegate budget consumption
     to selected resolver guards.
-  acceptance:
-    given: The real MCP handler and fixed-tool action/tier mapping with controlled authentication, Cloudflare
-      limiter outcomes and SDK dispatch.
-    when: A native write or subscription import exhaust or cannot access their mutation budget;
-      a registered GraphQL operation is dispatched.
-    then:
-    - Each native write is preflighted before SDK execution.
-    - Ordinary writes use workspace.todo:write and import uses workspace.subscription:batch-write with
-      the batch tier.
-    - Exhausted/unavailable limits produce429/503 and Retry-After60.
-    - GraphQL dispatch consumes no native-tool budget; selected resolver fields own its checks.
-    test:
-      file: tests/unit/lib/mcp/mcp-request-rate-limit.test.ts
-      name: mcp.mutation-rate-limits
-  rationale: The shared Cloudflare60-write/10-batch-write configuration is canonical in openapi.rate-limit-production-budgets;
-    this requirement owns the MCP transport mapping and preflight boundary.
 - id: mcp.rate-limit-accuracy-boundary
   category: consistency
   rule: Read-only MCP tools consume no mutation budgets. MCP responses expose no remaining/reset quota
     counters.
-  acceptance:
-    given: A read-only MCP tool request with a controlled SDK response.
-    when: The real handler dispatches it.
-    then:
-    - No mutation budget is consumed.
-    - The transport adds no remaining/reset quota counters.
-    test:
-      file: tests/unit/lib/mcp/mcp-request-rate-limit.test.ts
-      name: mcp.rate-limit-accuracy-boundary
-  rationale: The shared limiter is a per-Cloudflare-location, permissive and eventually consistent abuse
-    control, not an exact global quota; its deployment contract is canonical in openapi.rate-limit-accuracy-boundary.
 - id: mcp.flexible-date-inputs
   category: validation
   rule: The shared MCP date schema accepts ISO8601 with an explicit offset, bare YYYY-MM-DD interpreted
     as UTC midnight, and timezone-less datetimes interpreted as Asia/Shanghai. Product day-window parsers
     explicitly interpret bare dates as Shanghai midnight. Invalid nonempty date strings return a descriptive
     unsuccessful tool result; empty/non-string inputs fail schema validation.
-  acceptance:
-    given: The shared flexible schema/parser and a real MCP SDK client backed by an isolated production-role
-      database.
-    when: Todo create/update receive date-only, timezone-less and positive/negative-offset date strings;
-      malformed strings attempt writes.
-    then:
-    - Every accepted format persists the exact independently specified UTC instant.
-    - Invalid nonempty date strings produce a readable unsuccessful tool result and no row; empty/non-string
-      values fail input validation.
-    - The explicit Shanghai-day parser option maps a bare date to Shanghai midnight.
-    test:
-      file: tests/integration/mcp/workspace/flexible-dates.test.ts
-      name: mcp.flexible-date-inputs
 - id: mcp.time-override
   category: consistency
   rule: workspace_snapshot_get, workspace_schedule_next, workspace_calendar_timeline_get, workspace_deadline_list,
     workspace_overview_get, and catalog_bus_departure_next accept atTime to anchor their product query
     clock. atTime never changes credential expiration, suspension status, ownership, or rate-limit authorization
     clocks.
-  acceptance:
-    given: A private database containing a subscribed user, due todo, academic schedule and bus
-      timetable, with real signed tokens and public JWKS verification through the Node HTTP
-      production routes.
-    when: Call all six time-sensitive tools at the fixed April 29, 2026 date and in 2099, then repeat with expired and
-      insufficient-scope tokens.
-    then:
-    - Snapshot/next-class, deadline, overview, timeline, and bus results use the requested product time.
-    - The timeline begins at Shanghai midnight; the case-owned todo appears only in its deadline window.
-    - Expired credentials reject 401 at both product times, including for the public bus tool; insufficient
-      workspace scopes reject 403.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.time-override
 - id: mcp.openai-compatible-descriptors
   category: consistency
   rule: Every tool advertises a nonempty title, a closed object outputSchema with required boolean success,
@@ -513,16 +206,6 @@ requirements:
   category: presentation
   rule: Bus route timetables preserve stop order, campus ID, campus name and timetable slots in both default
     and full output modes.
-  acceptance:
-    given: A seeded bus route with multiple stops and weekday trips.
-    when: The actual MCP SDK reads its route timetable in both modes.
-    then:
-    - Each stop retains numeric order and campus ID plus a nonempty campus name.
-    - The first stop matches the known origin campus; stop and weekday-slot arrays are identical across
-      modes.
-    test:
-      file: tests/integration/mcp/bus/timetable.test.ts
-      name: mcp.bus-route-stop-projection
 - id: mcp.typed-community-output-fields
   category: consistency
   rule: Community MCP tools advertise explicit schemas for every known field, including viewer context,
@@ -538,202 +221,15 @@ requirements:
     changes only an existing subscription owned by the verified user.
   applies_to:
   - tool-groups
-  acceptance:
-    given: Two isolated authenticated MCP users and one public section.
-    when: The owner adds and changes membership kind; a nonmember tries to change it and both output modes
-      list memberships.
-    then:
-    - Only the existing owner membership changes to auditor.
-    - Adding the existing membership preserves its kind and default/full reads include auditor.
-    test:
-      file: tests/integration/mcp/workspace/subscription-kind.test.ts
-      name: mcp.subscription-kind-projection
 - id: mcp.tool-result-envelope
   category: consistency
   rule: All ordinary MCP tool results use the canonical result envelope. JSON-RPC protocol and transport
     errors retain their protocol-specific error shapes.
-  acceptance:
-    given: The production MCP registration wrapper and a real SDK client/server connection.
-    when: Registered callbacks return canonical object/error/array/scalar/null results or malformed envelopes;
-      a client also calls an unknown tool.
-    then:
-    - Canonical text and structured JSON reach the client unchanged.
-    - Missing status/structured content, non-JSON text, empty content, and conflicting text/structured
-      values fail at the registration boundary.
-    - SDK-generated failures retain isError and text without fabricating a successful domain envelope.
-    test:
-      file: tests/unit/lib/mcp/mcp-tool-descriptors.test.ts
-      name: mcp.tool-result-envelope
 - id: mcp.http-methods
   category: behavior
   rule: MCP uses POST for JSON-RPC and OPTIONS for trusted-origin CORS preflight. GET and DELETE return405. Invalid supplied
     credentials on DELETE reject401 before SDK dispatch.
-  acceptance:
-    given: A private database and Node HTTP production routes using the stateless SDK transport.
-    when: A client sends GET, trusted OPTIONS and DELETE with absent, valid and invalid credentials.
-    then:
-    - GET returns405; OPTIONS returns204 with the trusted origin; valid/anonymous DELETE returns405.
-    - Invalid credentials on DELETE return401.
-    test:
-      file: tests/integration/mcp-http-contracts.test.ts
-      name: mcp.http-methods
 - id: mcp.error-classification-shape
   category: consistency
   rule: A registered MCP result with a shared error classification uses a string code; null, numeric,
     boolean, object and array error values are rejected by its output schema.
-capabilities:
-  protocol-endpoint:
-    title: Protocol Endpoint
-    auth: anon
-    web: unavailable
-    rest:
-      routes:
-      - path: /api/mcp
-        method: POST
-        notes:
-        - Public discovery and catalog calls allow anonymous access. Personal tools require a resource-bound
-          Bearer JWT, active grant and all declared scopes; supplied invalid credentials never downgrade
-          to anonymous.
-        - Trusted browser-origin clients receive MCP CORS headers. Foreign Origin requests reject before
-          tool handling.
-        auth: anon
-      - path: /api/mcp
-        auth: anon
-      - path: /api/mcp
-        method: DELETE
-        auth: anon
-      - path: /api/mcp
-        method: OPTIONS
-        auth: anon
-        notes:
-        - Answers browser CORS preflight requests for trusted origins before bearer-token MCP transport
-          handling.
-    presentation:
-      kind: protocol
-      items:
-      - JSON-RPC over POST; trusted-origin OPTIONS preflight
-      - GET and DELETE return method-not-allowed
-      - Returns JSON-RPC or transport responses
-  tool-groups:
-    title: Tool Groups
-    auth: user
-    mcp:
-      groups:
-      - name: Profile & Todo
-        tools:
-        - account_profile_get
-        - account_client_activity_list
-        - community_user_get
-        - workspace_todo_list
-        - workspace_todo_create
-        - workspace_todo_update
-        - workspace_todo_delete
-      - name: Registered GraphQL
-        tools:
-        - graphql_operation_run
-      - name: Workspace & Overview
-        tools:
-        - workspace_snapshot_get
-        - workspace_overview_get
-        - workspace_schedule_next
-        - workspace_deadline_list
-        - catalog_link_list
-        - workspace_link_pin_list
-        - workspace_link_pin_set
-      - name: Course, Section & Semester
-        tools:
-        - catalog_semester_list
-        - catalog_semester_current
-        - catalog_course_search
-        - catalog_course_get
-        - catalog_section_search
-        - catalog_section_get
-        - catalog_teacher_search
-        - catalog_teacher_get
-        - catalog_section_match_preview
-      - name: Comments
-        tools:
-        - community_comment_list
-        - community_comment_get
-        - community_comment_create
-        - community_comment_update
-        - community_comment_delete
-        - community_comment_replies
-        - community_comment_reaction_add
-        - community_comment_reaction_remove
-      - name: Descriptions
-        tools:
-        - community_description_get
-        - community_description_set
-      - name: Uploads
-        tools:
-        - workspace_upload_list
-        - workspace_upload_rename
-        - workspace_upload_delete
-      - name: Calendar & Subscription
-        tools:
-        - workspace_calendar_event_list
-        - workspace_calendar_timeline_get
-        - workspace_calendar_feed_get
-        - workspace_subscription_list
-        - workspace_subscription_add
-        - workspace_subscription_remove
-        - workspace_subscription_kind_update
-        - catalog_section_calendar_feed_get
-        - workspace_subscription_import
-      - name: Homework, Schedule & Exam
-        tools:
-        - workspace_homework_list
-        - workspace_homework_completion_set
-        - workspace_schedule_list
-        - workspace_exam_list
-        - community_section_homework_list
-        - community_section_homework_create
-        - community_section_homework_update
-        - community_section_homework_delete
-        - catalog_schedule_list
-        - catalog_section_schedule_list
-        - catalog_section_exam_list
-      - name: Bus
-        tools:
-        - catalog_bus_timetable_get
-        - catalog_bus_route_list
-        - catalog_bus_route_get
-        - workspace_bus_preferences_get
-        - workspace_bus_preferences_set
-        - catalog_bus_route_search
-        - catalog_bus_departure_next
-      - name: Weather and room maps
-        tools:
-        - catalog_weather_get
-        - catalog_rooms_map
-      - name: Young Events
-        tools:
-        - catalog_young_event_list
-        - catalog_young_event_get
-        - catalog_young_organizer_list
-        - catalog_young_organizer_get
-        - workspace_young_event_subscription_list
-        - workspace_young_event_subscription_get
-        - workspace_young_event_subscription_set
-        - workspace_young_organizer_subscription_list
-        - workspace_young_organizer_subscription_get
-        - workspace_young_organizer_subscription_set
-        - workspace_young_notification_list
-        - workspace_young_notification_read
-    presentation:
-      kind: protocol
-      items:
-      - Schedule tools
-      - Homework tools
-      - Section tools
-      - Tool name
-      - Tool title
-      - Tool description
-      - Tool annotations
-      - OAuth security schemes
-      - Input schema
-      - Output schema
-      - Preferred tool for common prompts
-rationale:
-- Public room-map projection and anonymous transport parity are owned by room-map.public; input normalization is owned by room-map.normalization.

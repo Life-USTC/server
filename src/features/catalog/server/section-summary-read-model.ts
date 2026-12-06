@@ -1,10 +1,18 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
+import { getPrisma } from "@/lib/db/prisma";
+import { hasAdvancedCatalogFilters } from "../lib/catalog-advanced-filters";
 import {
   paginatedSectionCatalogQuery,
   paginatedSectionSummaryQuery,
 } from "./academic-paginated-queries";
+import {
+  sectionCatalogInclude,
+  sectionSummarySelect,
+} from "./academic-query-includes";
+import { toSectionSummaryDto } from "./academic-summary-dto-mappers";
+import { readAdvancedCatalogPage } from "./catalog-advanced-read";
 import { cachedCatalogListRead } from "./catalog-list-cache";
 import {
   buildSectionListQuery,
@@ -35,6 +43,18 @@ export async function listSectionSummaries({
     pagination,
     shape: "summary",
     load: async () => {
+      if (hasAdvancedCatalogFilters("sections", filters))
+        return readAdvancedCatalogPage(
+          "sections",
+          { filters, locale, pagination },
+          async (ids) =>
+            (
+              await getPrisma(locale).section.findMany({
+                where: { id: { in: ids } },
+                select: sectionSummarySelect,
+              })
+            ).map((row) => toSectionSummaryDto(row, locale)),
+        );
       const { where, orderBy } = buildSectionListQuery(filters);
       return paginatedSectionSummaryQuery(
         pagination.page,
@@ -66,6 +86,16 @@ export async function listSections({
     pagination,
     shape: "catalog",
     load: async () => {
+      if (hasAdvancedCatalogFilters("sections", filters))
+        return readAdvancedCatalogPage(
+          "sections",
+          { filters, locale, pagination },
+          (ids) =>
+            getPrisma(locale).section.findMany({
+              where: { id: { in: ids } },
+              include: sectionCatalogInclude,
+            }),
+        );
       const { where, orderBy } = buildSectionListQuery(filters);
       return paginatedSectionCatalogQuery(
         pagination.page,

@@ -1,8 +1,5 @@
 import type { AuthInfo } from "@modelcontextprotocol/server";
-import {
-  linkMatchesTokens,
-  searchQueryToTokens,
-} from "@/features/catalog-links/lib/catalog-link-search";
+import { filterCatalogLinks } from "@/features/catalog-links/lib/catalog-link-search";
 import {
   type CatalogLinkSummary,
   getPublicCatalogLinksData,
@@ -13,6 +10,7 @@ import {
   resolveCatalogLinkBySlug,
   updateWorkspaceLinkPinState,
 } from "@/features/catalog-links/server/catalog-link-service";
+import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import {
   getUserId,
   jsonToolResult,
@@ -38,20 +36,18 @@ function catalogLinkToolSummary(link: CatalogLinkSummary) {
 }
 
 export async function listCatalogLinksTool({
+  locale = DEFAULT_LOCALE,
   query,
   mode,
 }: {
   query?: string;
+  locale?: AppLocale;
   mode?: McpModeInput;
 }) {
   const resolvedMode = resolveMcpMode(mode);
-  const data = getPublicCatalogLinksData();
+  const data = getPublicCatalogLinksData(locale);
   const normalizedQuery = normalizeCatalogLinkQuery(query);
-  const tokens = normalizedQuery ? searchQueryToTokens(normalizedQuery) : [];
-  const links =
-    tokens.length === 0
-      ? data.catalogLinks
-      : data.catalogLinks.filter((link) => linkMatchesTokens(link, tokens));
+  const links = filterCatalogLinks(data.catalogLinks, normalizedQuery ?? "");
 
   return jsonToolResult(
     {

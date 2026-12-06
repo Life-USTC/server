@@ -40,6 +40,14 @@ describe("workspace link 工具 — 列表/搜索与置顶状态", () => {
         expect(mail).not.toHaveProperty("clickCount");
         expect(mail).not.toHaveProperty("titlePinyin");
         expect(mail).not.toHaveProperty("descriptionPinyin");
+        const english = await isolated.client.call<{
+          success?: boolean;
+          links?: Array<{ slug: string; title: string }>;
+        }>("catalog_link_list", { query: "email ustc", locale: "en-us" });
+        expect(english?.success).toBe(true);
+        expect(english?.links).toEqual([
+          expect.objectContaining({ slug: "mail", title: "USTC Email" }),
+        ]);
       }),
   );
 
