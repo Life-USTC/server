@@ -180,7 +180,7 @@ describe("Young workspace owner subscriptions and reminders", () => {
         const pending = (async () => {
           const record = await getUserCalendarRecord(userId);
           if (!record) throw new Error("Expected calendar owner");
-          return (await buildUserCalendarExport(record, userId)).text.replace(
+          return (await buildUserCalendarExport(record)).text.replace(
             /\r?\n[ \t]/g,
             "",
           );
@@ -312,7 +312,7 @@ describe("Young workspace owner subscriptions and reminders", () => {
       const exportText = async () => {
         const user = await getUserCalendarRecord(userId);
         if (!user) throw new Error("Expected fixture user");
-        return (await buildUserCalendarExport(user, userId)).text.replace(
+        return (await buildUserCalendarExport(user)).text.replace(
           /\r?\n[ \t]/g,
           "",
         );
