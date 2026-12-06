@@ -559,11 +559,7 @@ for (const [locale, width] of [
               await option(dialog(page), "link:library", true).click();
               await expect(page).toHaveURL(/\/catalog\/links#link-library$/);
               await expect(visibleLink(page, "library")).toBeFocused();
-              const directorySearch = page.locator(
-                width === 390
-                  ? "#catalog-link-search-mobile"
-                  : "#catalog-link-search-desktop",
-              );
+              const directorySearch = page.locator("#catalog-link-search");
               await directorySearch.fill("no-such-owned-website");
               await page.locator("#links-filters button[type=submit]").click();
               await expect(visibleLink(page, "library")).toHaveCount(0);

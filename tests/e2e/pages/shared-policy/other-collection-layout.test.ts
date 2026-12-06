@@ -216,10 +216,13 @@ for (const item of cases()) {
           await precedes(filter, record);
           if (item.name !== "notifications") {
             expect(
-              await filter.evaluate((node) =>
-                Boolean(node.closest('thead, [data-slot="collection-header"]')),
+              await filter.evaluate(
+                (node, selector) => Boolean(node.closest(selector)),
+                item.name === "links"
+                  ? '[data-slot="table-filter-toolbar"]'
+                  : 'thead, [data-slot="collection-header"]',
               ),
-              `${item.name}: search belongs to the collection header`,
+              `${item.name}: search belongs to its shared controls`,
             ).toBe(true);
           }
         }

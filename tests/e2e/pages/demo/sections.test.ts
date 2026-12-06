@@ -3,6 +3,7 @@ import { createSignedDemoCookie } from "../../../shared/demo-token";
 import { withBrowserWorkflow } from "../../utils/browser-workflow";
 import {
   applyCatalogFilters,
+  clearCatalogFilters,
   openCatalogColumnFilter,
   setCatalogFilterValue,
 } from "../../utils/catalog-table-filters";
@@ -121,9 +122,7 @@ for (const locale of ["zh-cn", "en-us"] as const) {
                     .getByText(/未找到班级|No sections found/i)
                     .filter({ visible: true }),
                 ).toBeVisible();
-                await page
-                  .getByRole("link", { name: /^(清除|Clear)$/i })
-                  .click();
+                await clearCatalogFilters(page);
                 await waitForUiSettled(page);
                 await expect(rows).toHaveCount(3);
 
@@ -201,9 +200,7 @@ for (const locale of ["zh-cn", "en-us"] as const) {
                   ),
                   fullPage: true,
                 });
-                await page
-                  .getByRole("link", { name: /^(清除|Clear)$/i })
-                  .click();
+                await clearCatalogFilters(page);
                 await waitForUiSettled(page);
                 await expect(rows).toHaveCount(3);
                 const search = "teacher:Lin sort:credits order:desc";
