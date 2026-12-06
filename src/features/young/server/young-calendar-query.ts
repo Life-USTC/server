@@ -210,16 +210,3 @@ export async function readYoungCalendarFacts(query: EventQuery) {
   ]);
   return { data: records.map(toCalendarEvent), unknownDateCount };
 }
-
-/** Keep the source timestamp cached separately from its moving freshness state. */
-export function readYoungSyncedAt(): Promise<number | null> {
-  return withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const result = await adapter.queryRaw({
-      sql: 'SELECT "youngSyncedAt" FROM "StaticImportState" WHERE "id" = $1',
-      args: ["global"],
-      argTypes: [{ scalarType: "string", arity: "scalar" }],
-    });
-    const value = result.rows[0]?.[0] as string | null | undefined;
-    return value == null ? null : timestamp(value).getTime();
-  });
-}
