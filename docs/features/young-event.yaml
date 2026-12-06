@@ -726,7 +726,7 @@ capabilities:
           - event.location
           - event.category
           - event.module
-          - event.organizer
+          - event.department
           tertiary: []
         web-detail:
           primary:
@@ -734,6 +734,7 @@ capabilities:
           - event.status
           secondary:
           - event.activityLevel
+          - event.department
           - event.description
           - event.form
           - event.imageUrl
