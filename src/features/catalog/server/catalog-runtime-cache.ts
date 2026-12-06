@@ -62,10 +62,10 @@ export async function cachedCatalogRuntimeData<T>(
     load,
     {
       ...cacheOptions,
-      // A cold Young list is cheaper to query than to fetch from cross-region KV.
-      // Keep its revision-scoped isolate and colo copies.
+      // Young list and event detail reads use the isolate and colo caches.
       kvCacheKey:
-        namespace === "catalog:young-events-list"
+        namespace === "catalog:young-events-list" ||
+        namespace === "catalog:young-event-detail"
           ? undefined
           : cacheOptions.kvCacheKey,
       kvTtlMs: ttlMs,
