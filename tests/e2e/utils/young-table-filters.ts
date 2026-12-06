@@ -19,7 +19,7 @@ export async function openYoungTableField(page: Page, name: string) {
   const trigger = page
     .locator('[data-slot="table-column-header"]:visible')
     .getByRole("button", { name: labels[name] });
-  if (await trigger.isVisible()) await trigger.click();
+  if (labels[name] && (await trigger.isVisible())) await trigger.click();
   else
     await page
       .locator('[data-slot="table-filter-toolbar"]')

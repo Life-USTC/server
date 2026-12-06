@@ -81,9 +81,7 @@ test.describe("/catalog/sections 班级搜索页", () => {
         await clearCatalogFilters(page);
         await expectNoPageHorizontalOverflow(page);
         await page.getByRole("searchbox").fill(DEV_SEED.section.code);
-        await page
-          .getByRole("button", { name: /^(应用筛选|Apply filters)$/i })
-          .click();
+        await applyCatalogFilters(page);
         await expect(page).toHaveURL(
           (url) => url.searchParams.get("search") === DEV_SEED.section.code,
         );

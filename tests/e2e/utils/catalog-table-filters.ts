@@ -73,10 +73,10 @@ export async function expectCatalogFilterValue(
 
 export async function applyCatalogFilters(page: Page) {
   const dialog = page.getByRole("dialog");
-  if (await dialog.isVisible()) {
+  if (await dialog.and(page.locator("[data-open]")).isVisible()) {
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
   }
+  await expect(dialog).toBeHidden();
   await page
     .locator('[data-slot="table-filter-toolbar"] form')
     .getByRole("button", { name: /^(应用筛选|Apply filters)$/i })
@@ -115,5 +115,11 @@ export async function clearCatalogFilters(page: Page) {
       .last()
       .click();
   }
-  await clear.click();
+  const href = await clear.getAttribute("href");
+  if (!href) throw new Error("Missing clear filters destination");
+  await Promise.all([
+    page.waitForURL(new URL(href, page.url()).href),
+    clear.click(),
+  ]);
+  await expect(page.getByRole("dialog")).toBeHidden();
 }
