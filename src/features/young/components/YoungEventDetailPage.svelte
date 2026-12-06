@@ -21,7 +21,9 @@ import {
   youngDateRange,
   youngDateTime,
   youngEventStatusLabel,
+  youngLegacyOrganizerLabel,
 } from "../lib/young-event-display";
+import { youngOrganizationEventsHref } from "../lib/young-organization-filter";
 import YoungSourceNote from "./YoungSourceNote.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -130,6 +132,14 @@ const deadlineLabel = $derived(
 const eventTime = $derived(
   youngDateRange(event.startAt, event.endAt, youngCopy),
 );
+const organizers = $derived(event.organizers ?? []);
+const legacyOrganizer = $derived(youngLegacyOrganizerLabel(event));
+const showAffiliation = $derived(
+  event.department &&
+    (organizers.length
+      ? !organizers.some(({ name }) => name === event.department)
+      : event.department !== legacyOrganizer),
+);
 const signupHref = "https://young.ustc.edu.cn";
 const signupLabel = $derived(
   event.requiresSignup === false || !event.isActive
@@ -160,13 +170,31 @@ const signupLabel = $derived(
         {/each}
       </div>
       <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" data-testid="young-event-overview">
-        {#if event.organizer}
-          <dt>{youngCopy.organizer}</dt>
+        {#if organizers.length}
+          <dt>{youngCopy.organizingUnits}</dt>
+          <dd>
+            <ul class="flex flex-wrap gap-x-3 gap-y-1">
+              {#each organizers as organizer (organizer.sourceId)}
+                <li class="min-w-0">
+                  <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizationEventsHref(organizer.sourceId)}>{organizer.name ?? `${youngCopy.organizationNamePending} (${organizer.sourceId})`}</a>
+                </li>
+              {/each}
+            </ul>
+          </dd>
+        {:else if legacyOrganizer}
+          <dt>{youngCopy.organizingUnits}</dt>
           <dd>
             {#if event.organizerId}
-              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{event.organizer}</a>
-            {:else}{event.organizer}{/if}
+              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{legacyOrganizer}</a>
+            {:else}{legacyOrganizer}{/if}
           </dd>
+        {/if}
+        {#if showAffiliation}
+          <dt>{youngCopy.affiliation}</dt><dd>{event.department}</dd>
+        {/if}
+        {#if event.seriesParent}
+          <dt>{youngCopy.seriesParent}</dt>
+          <dd><a class="text-primary-text underline underline-offset-4" href={`/catalog/young-events/${encodeURIComponent(event.seriesParent.youngId)}`}>{event.seriesParent.name}</a></dd>
         {/if}
         {#if eventTime}
           <dt>{youngCopy.eventTime}</dt><dd>{eventTime}</dd>
@@ -210,6 +238,27 @@ const signupLabel = $derived(
 
 <div class="page-frame page-frame-content detail-frame-gutter pb-6">
   <div class="grid min-w-0 gap-8">
+    {#if event.seriesSessions?.length}
+      <Panel>
+        {#snippet header()}
+          <h2 class="section-heading">{youngCopy.seriesSessions}</h2>
+        {/snippet}
+        <ul class="divide-y">
+          {#each event.seriesSessions as session (session.youngId)}
+            {@const time = youngDateRange(session.startAt, session.endAt, youngCopy)}
+            <li class="grid gap-1 py-3 first:pt-0 last:pb-0">
+              <a class="font-medium text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current [overflow-wrap:anywhere]" href={`/catalog/young-events/${encodeURIComponent(session.youngId)}`}>{session.name}</a>
+              {#if time || session.location}
+                <div class="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+                  {#if time}<span>{time}</span>{/if}
+                  {#if session.location}<span>{session.location}</span>{/if}
+                </div>
+              {/if}
+            </li>
+          {/each}
+        </ul>
+      </Panel>
+    {/if}
     {#if event.description}
       <Panel>
         {#snippet header()}

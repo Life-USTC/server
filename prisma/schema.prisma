@@ -2077,12 +2077,16 @@ model YoungEvent {
   organizationSources YoungEventOrganizationSource[]
   organizationMembers YoungEventOrganizationMember[]
 
+  /// School series key. The referenced event can be absent from the student catalog.
+  seriesParentYoungId String? @default(dbgenerated())
+
   comments Comment[]
 
   @@index([isActive, startAt])
   @@index([category])
   @@index([organizerId, startAt])
   @@index([sourceMissing, startAt])
+  @@index([seriesParentYoungId, startAt, youngId])
 }
 
 model YoungOrganizer {

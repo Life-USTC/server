@@ -246,7 +246,7 @@ export async function loadYoungEventDetailPage({
   youngId,
 }: AppPageLoadEvent & { youngId: string }) {
   const [event, source] = await Promise.all([
-    getYoungEvent(youngId, "page"),
+    getYoungEvent(youngId, "web"),
     getYoungSourceFreshness(),
   ]);
 
