@@ -60,6 +60,7 @@ test("young-event.web-organization-members-and-series", {
           name: "Weekly practice series",
           categoryCode: "1",
           department: "Local chapter fixture",
+          departmentId: "chapter",
           organizer: combined,
           organizerId: legacy.id,
           isActive: false,
@@ -83,6 +84,13 @@ test("young-event.web-organization-members-and-series", {
           data: { eventId: series.id, role, organizationSourceId: sourceId },
         });
       }
+      await db.youngEventOrganizationMember.create({
+        data: {
+          eventId: series.id,
+          role: "sponsor",
+          organizationSourceId: "second",
+        },
+      });
       await db.youngEvent.createMany({
         data: [
           {
@@ -113,8 +121,12 @@ test("young-event.web-organization-members-and-series", {
     const href = `/catalog/young-events/${seriesId}`;
     await gotoAndWaitForReady(page, href);
     const overview = page.getByTestId("young-event-overview");
-    await expect(overview.getByText("Local chapter fixture")).toBeVisible();
-    await expect(overview.getByText("Sponsor only")).toHaveCount(0);
+    await expect(overview.locator("dd").first()).toHaveText(
+      "Local chapter fixture",
+    );
+    await expect(
+      overview.getByRole("link", { name: "Sponsor only" }),
+    ).toBeVisible();
     await expect(overview.getByText(combined)).toHaveCount(0);
     const earlier = page.getByRole("link", { name: "Earlier practice" });
     const later = page.getByRole("link", { name: "Later practice" });
@@ -125,9 +137,20 @@ test("young-event.web-organization-members-and-series", {
     await expect(
       page.getByRole("link", { name: "Weekly practice series" }),
     ).toHaveAttribute("href", href);
-    for (const organizer of [first, "Second association"]) {
+    for (const organizer of [
+      first,
+      "Second association",
+      "Sponsor only",
+      "Local chapter fixture",
+    ]) {
       await gotoAndWaitForReady(page, href);
-      await overview.getByRole("link", { name: organizer }).click();
+      await overview.getByRole("link", { name: organizer }).first().click();
+      await expect(
+        page
+          .getByTestId("young-list-metadata")
+          .filter({ hasText: "Local chapter fixture" })
+          .first(),
+      ).toBeVisible();
       await expect(
         page.locator(`a[href="${href}"]:visible`).first(),
       ).toBeVisible();
@@ -140,11 +163,14 @@ test("young-event.web-organization-members-and-series", {
     await expect(
       page.getByRole("link", { name: first }).filter({ visible: true }),
     ).toHaveCount(1);
-    await expect(
-      page
-        .getByRole("link", { name: "Second association" })
-        .filter({ visible: true }),
-    ).toHaveCount(1);
+    const second = page
+      .getByRole("row")
+      .filter({
+        has: page.getByRole("link", { name: "Second association" }),
+      })
+      .filter({ visible: true });
+    await expect(second).toHaveCount(1);
+    await expect(second.getByRole("cell").nth(1)).toHaveText("1");
   });
 });
 

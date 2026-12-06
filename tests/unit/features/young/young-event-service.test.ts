@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, test, vi } from "vitest";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { buildYoungEventListQuery } from "@/features/young/server/young-event-query";
 
-const youngOrganizationMock = vi.hoisted(() => ({ findMany: vi.fn() }));
+const youngDirectoryReadMock = vi.hoisted(() => vi.fn());
 const { youngEventMock, youngOrganizerMock, sourceReadMock, calendarReadMock } =
   vi.hoisted(() => ({
     youngEventMock: {
@@ -24,7 +24,7 @@ vi.mock("@/lib/db/prisma", () => ({
   prisma: {
     youngEvent: youngEventMock,
     youngOrganizer: youngOrganizerMock,
-    youngOrganization: youngOrganizationMock,
+    $queryRaw: youngDirectoryReadMock,
   },
 }));
 
@@ -108,7 +108,7 @@ beforeEach(() => {
   resetPublicRuntimeCacheForTest();
   revision.value = "snapshot-1";
   youngEventMock.groupBy.mockResolvedValue([]);
-  youngOrganizationMock.findMany.mockResolvedValue([]);
+  youngDirectoryReadMock.mockResolvedValue([]);
   sourceReadMock.mockResolvedValue(null);
   calendarReadMock.mockResolvedValue({ data: [], unknownDateCount: 0 });
 });
@@ -801,19 +801,19 @@ describe("young public runtime cache", () => {
     await getYoungOrganizer(identity.id);
     await getYoungOrganizer(identity.id);
     expect(youngOrganizerMock.findUnique).toHaveBeenCalledTimes(1);
-    youngOrganizationMock.findMany.mockResolvedValue([
-      { sourceId: "a,b", name: "School club" },
+    youngDirectoryReadMock.mockResolvedValue([
+      { school: true, id: "a,b", name: "School club" },
     ]);
     expect(await listYoungOrganizerOptions()).toContainEqual({
       id: "school:a%2Cb",
       name: "School club",
     });
     await listYoungOrganizerOptions();
-    expect(youngOrganizationMock.findMany).toHaveBeenCalledTimes(1);
-    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(2);
+    expect(youngDirectoryReadMock).toHaveBeenCalledTimes(1);
+    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(1);
     await listYoungOrganizers({ activeFirst: true });
     await listYoungOrganizers({ search: "different" });
-    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(5);
+    expect(youngOrganizerMock.findMany).toHaveBeenCalledTimes(4);
   });
 });
 

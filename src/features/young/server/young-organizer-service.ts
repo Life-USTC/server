@@ -203,66 +203,34 @@ export async function getYoungOrganizer(id: string) {
   return (await withEventCounts([organizer]))[0];
 }
 
-/** Filter controls need identities only, without loading activity histories. */
-export function listYoungOrganizerOptions() {
-  return cachedCatalogRuntimeData(
-    "catalog:young-organizer-options",
-    "web-membership",
-    getCanonicalOrigin(),
-    async () => {
-      const [organizations, legacy] = await Promise.all([
-        prisma.youngOrganization.findMany({
-          where: { members: { some: { role: "organizer" } } },
-          select: { sourceId: true, name: true },
-        }),
-        prisma.youngOrganizer.findMany({
-          where: {
-            events: {
-              some: { organizationMembers: { none: { role: "organizer" } } },
-            },
-          },
-          select: { id: true, name: true },
-        }),
-      ]);
-      const nameCounts = new Map<string, number>();
-      for (const { name } of organizations) {
-        if (name) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
-      }
-      return [
-        ...organizations.map(({ sourceId, name }) => ({
-          id: youngOrganizationFilter(sourceId),
-          name:
-            name == null
-              ? sourceId
-              : nameCounts.get(name) === 1
-                ? name
-                : `${name} (${sourceId})`,
-        })),
-        ...legacy,
-      ].sort(
-        (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
-      );
-    },
-  );
-}
-
-export async function listYoungWebOrganizers(input: YoungOrganizerListInput) {
+/** Read each activity/organization pair once even when several roles overlap. */
+function readYoungDirectoryRows() {
   const now = new Date();
-  const rows = await prisma.$queryRaw<YoungDirectoryRow[]>`
-    WITH memberships AS (
-      SELECT true AS school, o."sourceId" AS id, COALESCE(o.name, o."sourceId") AS name,
+  return prisma.$queryRaw<YoungDirectoryRow[]>`
+    WITH school_memberships AS (
+      SELECT "eventId", "organizationSourceId" AS id
+      FROM "YoungEventOrganizationMember"
+      WHERE role IN ('organizer', 'sponsor')
+      UNION
+      SELECT id, "departmentId" FROM "YoungEvent" WHERE "departmentId" IS NOT NULL
+    ), department_names AS (
+      SELECT DISTINCT ON ("departmentId") "departmentId", department
+      FROM "YoungEvent"
+      WHERE "departmentId" IS NOT NULL AND NULLIF(btrim(department), '') IS NOT NULL
+      ORDER BY "departmentId", "lastSeenAt" DESC NULLS LAST, id
+    ), memberships AS (
+      SELECT true AS school, m.id, COALESCE(o.name, d.department, m.id) AS name,
              e."isActive", e."startAt", e."endAt"
-      FROM "YoungEventOrganizationMember" m
-      JOIN "YoungOrganization" o ON o."sourceId" = m."organizationSourceId"
+      FROM school_memberships m
       JOIN "YoungEvent" e ON e.id = m."eventId"
-      WHERE m.role = 'organizer'
+      LEFT JOIN "YoungOrganization" o ON o."sourceId" = m.id
+      LEFT JOIN department_names d ON d."departmentId" = m.id
       UNION ALL
       SELECT false AS school, o.id, o.name, e."isActive", e."startAt", e."endAt"
       FROM "YoungOrganizer" o
       JOIN "YoungEvent" e ON e."organizerId" = o.id
       WHERE NOT EXISTS (
-        SELECT 1 FROM "YoungEventOrganizationMember" m
-        WHERE m."eventId" = e.id AND m.role = 'organizer'
+        SELECT 1 FROM school_memberships m WHERE m."eventId" = e.id
       )
     )
     SELECT school, id, name,
@@ -273,6 +241,36 @@ export async function listYoungWebOrganizers(input: YoungOrganizerListInput) {
     FROM memberships
     GROUP BY school, id, name
   `;
+}
+
+export function listYoungOrganizerOptions() {
+  return cachedCatalogRuntimeData(
+    "catalog:young-organizer-options",
+    "web-school-roles",
+    getCanonicalOrigin(),
+    async () => {
+      const rows = await readYoungDirectoryRows();
+      const nameCounts = new Map<string, number>();
+      for (const { school, name } of rows) {
+        if (school) nameCounts.set(name, (nameCounts.get(name) ?? 0) + 1);
+      }
+      return rows
+        .map(({ school, id, name }) => ({
+          id: school ? youngOrganizationFilter(id) : id,
+          name:
+            school && (nameCounts.get(name) ?? 0) > 1
+              ? `${name} (${id})`
+              : name,
+        }))
+        .sort(
+          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+        );
+    },
+  );
+}
+
+export async function listYoungWebOrganizers(input: YoungOrganizerListInput) {
+  const rows = await readYoungDirectoryRows();
   if (!rows.some((row) => row.school)) return listYoungOrganizers(input);
 
   const values = input.tableFilters ?? {};

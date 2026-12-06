@@ -118,15 +118,16 @@ requirements:
       name: returns role-specific organization memberships by source ID
 - id: young-event.web-organization-members
   category: behavior
-  rule: The Web activity list and detail prioritize the school's organization role. Each source
-    ID is shown individually and links to an activity filter that matches its organization role.
-    Legacy organizer IDs continue to resolve through their own associations.
+  rule: The Web activity list and detail prioritize the school's organizing unit. The detail
+    also shows sponsorship and delivery as separate roles. Each source ID links to a filter
+    for the organization's activities across its school roles. Legacy organizer IDs keep
+    their existing associations.
   acceptance:
-    given: An activity has multiple organization members and a separate sponsor.
-    when: The visitor opens the activity and follows either organization link.
+    given: An activity has an organizing unit, multiple delivery units, and a separate sponsor.
+    when: The visitor opens the activity or follows any of the unit links.
     then:
-    - Both organization members are shown individually and either filter finds the same activity.
-    - A sponsor-only association does not appear in the organization field.
+    - The organizing unit is listed first.
+    - The sponsor and delivery units have separate labels and every filter finds the activity.
     test:
       file: tests/e2e/pages/young-events/detail-contract.test.ts
       name: young-event.web-organization-members-and-series
@@ -146,7 +147,7 @@ requirements:
 - id: young-event.web-organization-directory
   category: behavior
   rule: The Web organizer directory lists school organizations by source ID, with activity counts
-    computed from the organizer role. Names from the school dictionary remain intact. Activities
+    counted once per organization across the school roles. Names from the school dictionary remain intact. Activities
     without school membership can still be represented by their existing organizer.
   acceptance:
     given: A joint activity has a legacy combined organizer and two school organization members,

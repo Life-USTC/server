@@ -133,13 +133,8 @@ const eventTime = $derived(
   youngDateRange(event.startAt, event.endAt, youngCopy),
 );
 const organizers = $derived(event.organizers ?? []);
+const sponsors = $derived(event.sponsors ?? []);
 const legacyOrganizer = $derived(youngLegacyOrganizerLabel(event));
-const showAffiliation = $derived(
-  event.department &&
-    (organizers.length
-      ? !organizers.some(({ name }) => name === event.department)
-      : event.department !== legacyOrganizer),
-);
 const signupHref = "https://young.ustc.edu.cn";
 const signupLabel = $derived(
   event.requiresSignup === false || !event.isActive
@@ -147,6 +142,16 @@ const signupLabel = $derived(
     : youngCopy.signupCta,
 );
 </script>
+
+{#snippet organizationLinks(units: NonNullable<YoungEventDetail["organizers"]>)}
+  <ul class="flex flex-wrap gap-x-3 gap-y-1">
+    {#each units as unit (unit.sourceId)}
+      <li class="min-w-0">
+        <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizationEventsHref(unit.sourceId)}>{unit.name ?? `${youngCopy.organizationNamePending} (${unit.sourceId})`}</a>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
 
 <header data-testid="young-event-banner">
   {#if event.imageUrl}
@@ -170,27 +175,28 @@ const signupLabel = $derived(
         {/each}
       </div>
       <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" data-testid="young-event-overview">
-        {#if organizers.length}
+        {#if event.department || event.departmentId}
           <dt>{youngCopy.organizingUnits}</dt>
           <dd>
-            <ul class="flex flex-wrap gap-x-3 gap-y-1">
-              {#each organizers as organizer (organizer.sourceId)}
-                <li class="min-w-0">
-                  <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizationEventsHref(organizer.sourceId)}>{organizer.name ?? `${youngCopy.organizationNamePending} (${organizer.sourceId})`}</a>
-                </li>
-              {/each}
-            </ul>
+            {#if event.departmentId}
+              {@render organizationLinks([{ sourceId: event.departmentId, name: event.department }])}
+            {:else}{event.department}{/if}
           </dd>
-        {:else if legacyOrganizer}
-          <dt>{youngCopy.organizingUnits}</dt>
+        {/if}
+        {#if sponsors.length}
+          <dt>{youngCopy.sponsor}</dt>
+          <dd>{@render organizationLinks(sponsors)}</dd>
+        {/if}
+        {#if organizers.length}
+          <dt>{youngCopy.deliveryUnits}</dt>
+          <dd>{@render organizationLinks(organizers)}</dd>
+        {:else if legacyOrganizer && legacyOrganizer !== event.department}
+          <dt>{youngCopy.deliveryUnits}</dt>
           <dd>
             {#if event.organizerId}
               <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{legacyOrganizer}</a>
             {:else}{legacyOrganizer}{/if}
           </dd>
-        {/if}
-        {#if showAffiliation}
-          <dt>{youngCopy.affiliation}</dt><dd>{event.department}</dd>
         {/if}
         {#if event.seriesParent}
           <dt>{youngCopy.seriesParent}</dt>

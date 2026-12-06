@@ -26,14 +26,20 @@ function organizerWhere(options: string[]): Prisma.YoungEventWhereInput {
   }
   const legacy = legacyIds.length === 1 ? legacyIds[0] : { in: legacyIds };
   if (!sourceIds.length) return { organizerId: legacy };
-  const membership = {
-    organizationMembers: {
-      some: { role: "organizer", organizationSourceId: { in: sourceIds } },
-    },
+  return {
+    OR: [
+      ...(legacyIds.length ? [{ organizerId: legacy }] : []),
+      { departmentId: { in: sourceIds } },
+      {
+        organizationMembers: {
+          some: {
+            role: { in: ["organizer", "sponsor"] },
+            organizationSourceId: { in: sourceIds },
+          },
+        },
+      },
+    ],
   };
-  return legacyIds.length
-    ? { OR: [{ organizerId: legacy }, membership] }
-    : membership;
 }
 
 export function youngNumberWhere(values: Record<string, string>, name: string) {
