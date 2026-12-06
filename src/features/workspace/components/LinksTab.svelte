@@ -4,6 +4,7 @@ export let personal = true;
 export let revealRequest = 0;
 
 import EmptyState from "#lib/components/EmptyState.svelte";
+import FilterActions from "#lib/components/FilterActions.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
@@ -65,17 +66,6 @@ function apply(event: SubmitEvent) {
 }
 </script>
 
-{#snippet searchField(id: string)}
-  <SearchField
-    {id}
-    form="links-filters"
-    label={workspaceCopy.linkHub.searchPlaceholder}
-    placeholder={workspaceCopy.linkHub.searchPlaceholder}
-    value={draft.search ?? ""}
-    oninput={(event) => change({ search: event.currentTarget.value })}
-  />
-{/snippet}
-
 {#snippet pin(link: WorkspaceOverviewLinkItem)}
   <LinksTabPinButton
     {link}
@@ -88,14 +78,18 @@ function apply(event: SubmitEvent) {
 {/snippet}
 
 <section class="grid gap-4">
-  <form id="links-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3">
-    {#each filterFields.extras as field}<TableFieldFilter label={field.label} fields={[field]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`links-extra-${field.name}`} formId="links-filters" />{/each}
-    <Button type="submit">{common.applyFilters}</Button>
-  </form>
+  <div class="grid min-w-0 gap-3" data-slot="table-filter-toolbar">
+    <form id="links-filters" onsubmit={apply} class="compact-toolbar flex min-w-0 flex-wrap items-center gap-2">
+      <SearchField id="catalog-link-search" label={workspaceCopy.linkHub.searchPlaceholder} placeholder={workspaceCopy.linkHub.searchPlaceholder} value={draft.search ?? ""} oninput={(event) => change({ search: event.currentTarget.value })} />
+      <FilterActions applyLabel={common.applyFilters} resetLabel={common.clear} onreset={() => { draft = {}; applied = {}; linkSearchQuery = ""; }} />
+    </form>
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+      {#each filterFields.extras as field}<TableFieldFilter label={field.label} fields={[field]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`links-extra-${field.name}`} formId="links-filters" />{/each}
+    </div>
+  </div>
   <ResponsiveCollection workspace={personal}>
     {#snippet mobile()}
       <div class="mb-3 flex flex-wrap items-center gap-2" data-slot="collection-header">
-        {@render searchField("catalog-link-search-mobile")}
         {#each filterFields.columns as field}<TableFieldFilter label={field.label} fields={[field]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`links-mobile-${field.name}`} formId="links-filters" />{/each}
       </div>
       <div class={linkGroupColumnsClass}>
@@ -140,11 +134,7 @@ function apply(event: SubmitEvent) {
         onchange={change}
         filterLabels={common.tableFilters}
         {linkIconLabel}
-      >
-        {#snippet searchControls()}
-          {@render searchField("catalog-link-search-desktop")}
-        {/snippet}
-      </LinksTabList>
+      />
     {/snippet}
   </ResponsiveCollection>
 

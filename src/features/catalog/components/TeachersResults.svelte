@@ -1,6 +1,7 @@
 <script lang="ts">
 import TeacherIcon from "@lucide/svelte/icons/user-round";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
@@ -55,20 +56,7 @@ function teacherSectionsHref(teacher: TeacherListRow) {
         {/if}
       </Item.Actions>
 
-      <Item.Footer
-        class="flex-wrap justify-start gap-x-3 gap-y-1 text-sm"
-      >
-        {#if teacher.code}
-          <span class="font-mono text-muted-foreground">{teacher.code}</span>
-        {/if}
-      <span>{teacher.department ? primaryName(teacher.department) : teacherLabels.noDepartment}</span>
-      {#if showTitleColumn}
-        <span>{teacher.teacherTitle ? primaryName(teacher.teacherTitle) : commonLabels.unknown}</span>
-      {/if}
-        {#if showEmailColumn}
-          <span>{teacher.email ?? "-"}</span>
-        {/if}
-      </Item.Footer>
+      <RecordMetadata code={teacher.code} values={[ teacher.department ? primaryName(teacher.department) : teacherLabels.noDepartment, showTitleColumn && teacher.teacherTitle ? primaryName(teacher.teacherTitle) : null, showEmailColumn ? teacher.email : null]} />
     </MobileListCard>
     {#if sectionCount > 0}
       <a

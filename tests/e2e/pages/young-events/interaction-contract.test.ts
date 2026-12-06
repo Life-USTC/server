@@ -311,20 +311,15 @@ publicTest(
       const calendar = page.getByTestId("young-calendar");
       await expect(calendar).toBeVisible();
       await expect(page.getByText(/No dated events in this range/)).toHaveCount(
-        1,
-      );
-      const grid = page.getByTestId("young-calendar-grid");
-      await expect(grid).toBeVisible();
-      await expect(grid.getByText(/No dated events in this range/)).toHaveCount(
         0,
       );
-      const unknown = page.getByTestId("young-calendar-unknown-dates");
-      await expect(unknown).toBeVisible();
-      await expect(unknown).toContainText(/Events with unknown dates/);
-      await expect(unknown.getByRole("link")).toHaveAttribute(
-        "href",
-        /dateUnknown=true/,
-      );
+      await expect(page.getByTestId("young-calendar-grid")).toBeVisible();
+      await expect(
+        page.getByTestId("young-calendar-unknown-dates"),
+      ).toHaveCount(0);
+      await expect(
+        page.getByText("No scheduled sessions", { exact: true }),
+      ).toBeVisible();
     });
   },
 );
@@ -341,33 +336,22 @@ publicTest(
       );
       const calendar = page.getByTestId("young-calendar");
       await expect(
-        calendar.getByRole("link", { name: "Month", exact: true }),
-      ).toHaveAttribute("aria-current", "page");
+        calendar.getByRole("link", { name: /^(Day|Week|Month)$/ }),
+      ).toHaveCount(0);
+      await expect(calendar.getByRole("heading", { level: 2 })).toHaveText(
+        "September 2035",
+      );
       const grid = calendar.getByTestId("young-calendar-grid");
       await expect(grid.getByRole("link")).toHaveCount(30);
       await expect(grid.locator('[aria-current="date"]')).toHaveText("25");
       await grid
-        .getByRole("link", { name: "September 1", exact: true })
+        .getByRole("link", { name: "Saturday, September 1", exact: true })
         .click();
       await expect(calendar.locator("#young-agenda-2035-09-01")).toBeVisible();
       await grid
-        .getByRole("link", { name: "September 25", exact: true })
+        .getByRole("link", { name: "Tuesday, September 25", exact: true })
         .click();
       await expect(calendar.locator("#young-agenda-2035-09-25")).toBeVisible();
-      for (const [label, value, heading] of [
-        ["Day", "day", "Tuesday, September 25, 2035"],
-        ["Week", "week", /Sep 23\s*–\s*29, 2035/],
-        ["Month", "month", "September 2035"],
-      ] as const) {
-        await calendar.getByRole("link", { name: label, exact: true }).click();
-        await expect(page).toHaveURL(new RegExp(`view=${value}`));
-        await expect(
-          calendar.getByRole("link", { name: label, exact: true }),
-        ).toHaveAttribute("aria-current", "page");
-        await expect(calendar.getByRole("heading", { level: 2 })).toHaveText(
-          heading,
-        );
-      }
     });
   },
 );

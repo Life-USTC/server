@@ -208,7 +208,7 @@ for (const [family, path] of scenes)
                   await expect(dates.getByRole("link")).toHaveCount(30);
                   await expect(
                     dates.locator('[aria-current="date"]'),
-                  ).toHaveText("24");
+                  ).toHaveAttribute("data-date", "2026-09-24");
                   await expect(
                     page.getByTestId("young-calendar-conflict-status"),
                   ).toContainText(c.youngEvents.conflictScope);

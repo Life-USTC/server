@@ -208,11 +208,7 @@ test.describe("仪表盘网站链接", () => {
         const searchInput = page.getByRole("searchbox", {
           name: /搜索网站名称、描述或域名|Search by name, description, or domain/i,
         });
-        const header = page.locator(
-          width >= 1280
-            ? "thead:visible"
-            : '[data-slot="collection-header"]:visible',
-        );
+        const header = page.locator('[data-slot="table-filter-toolbar"]');
         await expect(header.getByRole("searchbox")).toBeVisible();
         await expect(page.getByRole("searchbox")).toHaveCount(1);
         await expect(searchInput).toBeVisible();

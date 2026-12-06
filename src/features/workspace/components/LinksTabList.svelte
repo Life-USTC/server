@@ -4,7 +4,6 @@ export let readOnlyReason: string | undefined = undefined;
 
 import type { Snippet } from "svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
-import TableControlsRow from "#lib/components/TableControlsRow.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
@@ -27,7 +26,6 @@ export let colName: string;
 export let emptyLabel: string;
 export let groups: CatalogLinkGroupEntry[];
 export let linkIconLabel: (icon: string) => string;
-export let searchControls: Snippet;
 export let fields: TableFilterField[];
 export let values: Record<string, string>;
 export let onchange: (patch: Record<string, string>) => void;
@@ -44,7 +42,6 @@ export let actions: Snippet<[WorkspaceOverviewLinkItem]> | undefined =
       {#if actions}<col class={LINK_TABLE_ACTIONS_COL} />{/if}
     </colgroup>
     <thead>
-      <TableControlsRow colspan={actions ? 3 : 2}>{@render searchControls()}</TableControlsRow>
       <tr>
         <th><TableFieldFilter label={colName} fields={[fields[0]]} {values} {onchange} labels={filterLabels} idPrefix="links-desktop-name" formId="links-filters" /></th>
         <th><TableFieldFilter label={colDescription} fields={[fields[1]]} {values} {onchange} labels={filterLabels} idPrefix="links-desktop-description" formId="links-filters" /></th>

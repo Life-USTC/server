@@ -43,7 +43,6 @@ let {
   locale,
   range,
   source,
-  unknownDateCount,
   view,
 }: Props = $props();
 
@@ -122,20 +121,6 @@ const calendarHref = $derived.by(() => {
   };
 });
 
-function unknownDatesHref() {
-  const params = new URLSearchParams({
-    dateUnknown: "true",
-    timeBasis: filters.timeBasis,
-  });
-  for (const key of ["search", "module", "activityLevel"] as const) {
-    if (filters[key]) params.set(key, filters[key]);
-  }
-  if (filters.organizerId) params.set("organizerId", filters.organizerId);
-  if (filters.category) params.set("category", filters.category);
-  if (filters.active != null) params.set("active", String(filters.active));
-  return `/catalog/young-events?${params}`;
-}
-
 const calendarLabels = $derived({
   agenda: youngCopy.agenda,
   viewLabel: copy.workspace.calendarViewLabel,
@@ -174,13 +159,6 @@ const calendarLabels = $derived({
   title={youngCopy.calendarTitle}
 >
     <div class="grid gap-3">
-      {#if unknownDateCount > 0}
-        <p class="text-sm text-muted-foreground" data-testid="young-calendar-unknown-dates">
-          <a class="underline underline-offset-4" href={unknownDatesHref()}>
-            {unknownDateCount} {youngCopy.unknownDates}
-          </a>
-        </p>
-      {/if}
     <YoungCalendar {referenceNow}
       {conflictIds}
       conflictLabel={youngCopy.workspace.conflict}
