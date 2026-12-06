@@ -84,7 +84,7 @@ jobs:
 
   build-test-worker:
     name: Build test Worker
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 15
     env: &worker-env
       GOMAXPROCS: "2"
