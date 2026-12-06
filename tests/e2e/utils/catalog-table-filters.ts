@@ -13,12 +13,17 @@ export async function openCatalogColumnFilter(
     .locator('[data-slot="table-column-header"]')
     .getByRole("button", { name: label, exact: true });
   if (!(await trigger.isVisible())) {
-    const filters = page
-      .locator('[data-slot="table-filter-toolbar"]')
-      .getByRole("button", { name: /筛选|Filter/i });
-    await filters.last().click();
     const sheet = page.locator('[data-slot="dialog-content"][data-open]');
-    await expect(sheet).toBeVisible();
+    if (!(await sheet.isVisible())) {
+      await page
+        .locator('[data-slot="table-filter-toolbar"]')
+        .getByRole("button", { name: /筛选|Filter/i })
+        .last()
+        .click();
+      await expect(sheet).toBeVisible();
+    }
+    const disclosure = sheet.locator("summary").filter({ hasText: label });
+    if (await disclosure.count()) await disclosure.click();
     return sheet;
   }
   await trigger.click();
@@ -98,4 +103,16 @@ export async function expectCatalogTableFilters(page: Page, labels: RegExp[]) {
     .locator("a, button");
   for (const control of await activeFilters.all())
     await expect(control).toBeVisible();
+}
+
+export async function clearCatalogFilters(page: Page) {
+  const clear = page.getByRole("link", { name: /^(清除|Clear)$/i });
+  if (!(await clear.isVisible())) {
+    await page
+      .locator('[data-slot="table-filter-toolbar"]')
+      .getByRole("button", { name: /筛选|Filter/i })
+      .last()
+      .click();
+  }
+  await clear.click();
 }

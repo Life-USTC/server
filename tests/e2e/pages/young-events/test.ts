@@ -125,7 +125,11 @@ test.describe("/catalog/young-events 第二课堂活动", () => {
       ).toHaveCount(0);
 
       await page
-        .locator('[data-slot="table-filter-apply"]')
+        .locator('[data-slot="table-filter-toolbar"]')
+        .getByRole("button", { name: /更多筛选|More filters/i })
+        .click();
+      await page
+        .getByRole("dialog")
         .getByRole("link", { name: /^(?:清除|Clear)$/i })
         .click();
       await expect(page).toHaveURL(
