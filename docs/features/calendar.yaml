@@ -25,9 +25,6 @@ requirements:
     then:
     - Both calendar variants fetch and display only the new owner's activities without a document reload; academic course records also change owners.
     - Previous-owner course and activity records never render together with the new owner's shell identity, including after the held response settles.
-    test:
-      file: tests/e2e/pages/workspace/calendar/activity-owner.test.ts
-      name: calendar.activity-owner-transition
 - id: calendar.personal-feed-http-cache
   category: privacy
   rule: Personal calendar feed responses use `private, max-age=0, must-revalidate` with CDN `no-store`, so
@@ -44,9 +41,6 @@ requirements:
     - The 200 and the 304 survive the hook as `private, max-age=0, must-revalidate` with CDN `no-store`, and
       the 304 has an empty body while the 200 carries the ICS.
     - The revoked-credential 410 uses private, no-store.
-    test:
-      file: tests/integration/calendar-feed-contract.test.ts
-      name: calendar.personal-feed-http-cache
 - id: calendar.views
   category: presentation
   rule: The workspace calendar opens on a month with one selected date. A selected day URL restores the same timeline. Academic and activity-only accounts use the same calendar.
@@ -81,9 +75,6 @@ requirements:
     - Date cells and their actual course events align with the matching weekday column.
     - The public Section lecture table retains the correct date, teaching week, time and location cells;
       it does not present a weekday grid.
-    test:
-      file: tests/e2e/pages/workspace/calendar/presentation-contract.test.ts
-      name: calendar.week-starts-sunday academic week
 - id: calendar.subscription-badges
   category: presentation
   rule: Personal Web calendar course cards show a localized teaching-assistant or auditor badge in desktop
@@ -97,9 +88,6 @@ requirements:
     - Only non-regular roles render the correct localized badge on course cards.
     - Course titles remain identical to regular-role titles and badges stay within card bounds.
     - No viewport gains page-level horizontal overflow.
-    test:
-      file: tests/e2e/pages/workspace/calendar/subscription-badge.test.ts
-      name: 'calendar.subscription-badges: zh-CN'
 - id: calendar.event-card-types
   category: presentation
   rule: Calendar event cards carry course, exam, homework, todo, and individually subscribed Young activity
@@ -113,9 +101,6 @@ requirements:
     - All five event kinds are visible with their correct campus times and titles in both timezones.
     - The agenda places the 09:00 class, 12:00 homework, 13:00 exam and 15:00 todo in chronological order.
     - Course, exam and activity cards retain their respective navigation destinations.
-    test:
-      file: tests/e2e/pages/workspace/calendar/presentation-contract.test.ts
-      name: calendar.event-card-types Asia/Shanghai › 390
 - id: calendar.feed-cache-refresh
   category: consistency
   rule: A stale cached personal export remains available while an asynchronous refresh is requested.
@@ -125,9 +110,6 @@ requirements:
     then:
     - The stale export returns immediately.
     - A deferred refresh is requested without rebuilding on the read path.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-cache-refresh
 - id: calendar.teaching-assistant-homework
   category: consistency
   rule: Personal pending-homework reads and calendar export sources preserve actual completion records.
@@ -143,9 +125,6 @@ requirements:
     - Only future uncompleted dated homework enters unified calendar and ICS.
     - Undated homework remains pending but has no dated calendar event.
     - Existing completion timestamps are unchanged.
-    test:
-      file: tests/integration/calendar-teaching-assistant-contract.test.ts
-      name: calendar.teaching-assistant-homework
 - id: calendar.revoked-feed-access
   category: privacy
   rule: The personal-feed access gate rejects a revoked credential with 410 and private, no-store, without
@@ -156,9 +135,6 @@ requirements:
     then:
     - Access is denied with 410 and private, no-store.
     - No authorized user/cache identity is returned.
-    test:
-      file: tests/unit/features/calendar/calendar-route-user-access.test.ts
-      name: calendar.revoked-feed-access
 - id: calendar.feed-refresh-visible
   category: consistency
   rule: After a separate consumer stores a refreshed export, the serving instance observes it on shared-cache
@@ -170,9 +146,6 @@ requirements:
     then:
     - The served calendar contains the refreshed export.
     - The serving isolate does not rebuild the export on the request path.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-refresh-visible
 - id: calendar.feed-unchanged-rebuild-write
   category: consistency
   rule: A rebuild that reproduces the stored personal export does not rewrite the shared cache entry, and
@@ -188,9 +161,6 @@ requirements:
     - The reproducing rebuild inside the freshness window writes nothing and keeps the stored ETag.
     - A changed rebuild is written with a new ETag.
     - The reproducing rebuild after the freshness window is written again with a renewed expiration.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-unchanged-rebuild-write
 - id: calendar.feed-auth-before-cache
   category: privacy
   rule: The personal feed route authorizes its current credential before reading any export cache. Authorized
@@ -204,9 +174,6 @@ requirements:
     - Authorized matching conditions return empty 304 responses.
     - A revoked credential returns 410 before any export-cache read, despite a matching cached ETag.
     - The replacement credential can still retrieve the authorized conditional response.
-    test:
-      file: tests/integration/calendar-feed-contract.test.ts
-      name: calendar.feed-auth-before-cache
 - id: calendar.feed-refresh-coalescing
   category: consistency
   rule: Repeated stale reads coalesce refresh requests during a bounded interval.
@@ -216,9 +183,6 @@ requirements:
     then:
     - The cached content remains readable.
     - One refresh request is emitted per coalescing interval.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-refresh-coalescing
 - id: calendar.feed-enqueue-retry
   category: consistency
   rule: A failed refresh enqueue remains retryable on subsequent reads.
@@ -229,9 +193,6 @@ requirements:
     - The failed enqueue is observed without blocking the stale response.
     - The subsequent read retries enqueue successfully rather than remaining suppressed by the failed
       attempt.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-enqueue-retry
 - id: calendar.feed-write-rebuild-independent
   category: consistency
   rule: A source write requests a rebuild independently of stale-read refresh coalescing.
@@ -240,9 +201,6 @@ requirements:
     when: A successful source write requests its calendar rebuild during that cooldown.
     then:
     - The write still emits its own rebuild request.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-write-rebuild-independent
 - id: calendar.native-navigation-context
   category: consistency
   applies_to:
@@ -291,9 +249,6 @@ requirements:
     - Explicit section, exam, homework, todo and activity targets retain their domain identifiers and context.
     - Unknown source time remains marked unknown with no definite conflict interval, and teacher contact or source-private values are absent.
     - English requests localize course, teacher and room labels; custom places keep precedence and identifiers and source exam-room text remain unchanged.
-    test:
-      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
-      name: calendar.native-navigation-context
 - id: calendar.stored-teaching-week
   category: consistency
   rule: Academic month, semester and week grids use the existing stored schedule teaching week rather than the grid row ordinal. A row with missing, invalid or conflicting teaching weeks displays the generic week label without inventing a number.
@@ -304,9 +259,6 @@ requirements:
     then:
     - All three views retain teaching week 10 for an unambiguous row and the exact section link.
     - Mixed or unknown rows use the generic week label, while a known first teaching week remains week 1.
-    test:
-      file: tests/unit/features/workspace/calendar-grid-teaching-weeks.test.ts
-      name: keeps the same stored week across month, semester and week grids
 capabilities:
   personal-calendar-view:
     title: Personal Calendar View

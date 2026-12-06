@@ -12,10 +12,6 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
-import { isDemoNavigationDestination } from "@/features/demo/lib/demo-navigation";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import HomeCampusNow from "@/features/workspace/components/HomeCampusNow.svelte";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import { homeMasonry } from "@/features/workspace/lib/home-masonry";
@@ -30,36 +26,20 @@ import {
 } from "@/lib/navigation/internal-routes";
 import HomeSection from "./HomeSection.svelte";
 
-type HomePageData = Awaited<ReturnType<typeof loadHomePage>> & {
-  demo?: DemoView | null;
-};
+type HomePageData = Awaited<ReturnType<typeof loadHomePage>>;
 
 let {
   data,
-  snapshotAt = null,
   overviewWeek = null,
 }: {
   data: HomePageData;
-  snapshotAt?: string | null;
   overviewWeek?: string | null;
 } = $props();
 
 const shellViewer = getShellViewer();
-const pageDemo = $derived(data.demo ?? null);
-const demo = $derived(pageDemo ?? $shellViewer.demo ?? null);
-const hasPersonalOverview = $derived(
-  Boolean(pageDemo || $shellViewer.demo || $shellViewer.viewer),
-);
-const publicReadEpoch = $derived(homePublicReadEpoch($shellViewer, pageDemo));
-// Trusted SSR demo samples may render while bootstrap verifies client ownership.
-const publicDataReady = $derived(
-  Boolean(
-    publicReadEpoch ||
-      (pageDemo &&
-        $shellViewer.demo?.fixtureVersion === pageDemo.fixtureVersion &&
-        $shellViewer.demo?.expiresAt === pageDemo.expiresAt),
-  ),
-);
+const hasPersonalOverview = $derived(Boolean($shellViewer.viewer));
+const publicReadEpoch = $derived("public");
+const publicDataReady = $derived(Boolean(publicReadEpoch));
 const home = $derived(data.homeCopy.homepage);
 const info = $derived(home.information);
 const campusNow = $derived(info.campusNow);
@@ -77,7 +57,7 @@ function publicList<K extends "notices" | "activities">(
   $effect(() => {
     void data.information[section];
     void data.locale;
-    void pageDemo?.expiresAt;
+    void undefined;
     void publicReadEpoch;
     recovered = undefined;
     return () => {
@@ -241,19 +221,18 @@ const destinations = $derived([
   {:else}
     <Item.Group rows>
       {#each items as item, index (item.key)}
-        {@const disabled = Boolean(demo && !isDemoNavigationDestination(item.href))}
         <Item.Root
           class={["min-h-12 min-w-0 px-0", index >= HOME_COMPACT_ITEM_COUNT && "hidden lg:flex"]}
           size="sm"
         >
           {#snippet child({ props })}
-            <svelte:element this={disabled ? "div" : "a"} href={disabled ? undefined : item.href} role={disabled ? "link" : undefined} aria-disabled={disabled ? true : undefined} aria-describedby={disabled ? "demo-unavailable" : undefined} tabindex={disabled ? -1 : undefined} {...props}>
+            <a href={item.href} {...props}>
               <Item.Content class="grid! min-w-0 grid-cols-[minmax(0,1fr)_fit-content(48%)] items-baseline gap-x-3 gap-y-1">
                 <Item.Title class="block w-full min-w-0 line-clamp-none break-words">{item.title}</Item.Title>
                 {#if item.dateLabel}<span class="record-meta min-w-0 break-words text-end tabular-nums">{item.dateLabel}</span>{/if}
                 {#if item.meta}<Item.Description class="col-span-full line-clamp-none">{item.meta}</Item.Description>{/if}
               </Item.Content>
-            </svelte:element>
+            </a>
           {/snippet}
         </Item.Root>
       {/each}
@@ -266,15 +245,13 @@ const destinations = $derived([
 </svelte:head>
 
 <div class="grid min-w-0 gap-6 pb-2 lg:gap-8">
-  {#if demo}
-    <DemoNotice {demo} locale={data.locale}><p>{data.locale === "en-us" ? "September 24, 2026 snapshot. Notices, events and shuttle times come from USTC. The personal schedule and weather are examples." : "2026 年 9 月 24 日快照。通知、活动和班次取自校方公开资料；个人安排和天气为示例。"}</p></DemoNotice>
-  {/if}
+
   <header class="flex min-w-0 flex-wrap items-center justify-between gap-4">
     <div class="grid min-w-0 gap-1">
       <h1 class="page-heading text-pretty">{pub.title}</h1>
     </div>
     <div class="flex flex-wrap items-center gap-2">
-      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" data-testid="home-section-search">
+      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" >
         {pub.cards.sections.title}
       </Button>
       <Button variant="outline" aria-expanded={editing} aria-controls="home-layout-editor" onclick={() => editing = !editing}>
@@ -316,7 +293,7 @@ const destinations = $derived([
         {#if personal}
           {@render personal(panel)}
         {:else if panel === "schedule"}
-          <HomeSection title={info.signInPrompt.title} icon={CalendarClockIcon} testId="home-sign-in">
+          <HomeSection title={info.signInPrompt.title} icon={CalendarClockIcon} >
             <Button class="justify-self-start" href="/account/sign-in">{home.actions.signIn}</Button>
           </HomeSection>
         {:else}
@@ -329,11 +306,11 @@ const destinations = $derived([
           </HomeSection>
         {/if}
       {:else if panel === "weather" || panel === "bus"}
-        <HomeCampusNow section={panel} demo={pageDemo} busTitle={pub.cards.bus.title} locale={data.locale}
+        <HomeCampusNow section={panel}  busTitle={pub.cards.bus.title} locale={data.locale}
           {campusNow} weatherLocationNames={data.homeCopy.weather.locationNames} weatherTitle={data.homeCopy.weather.title} />
         {:else if panel === "news"}
-          <HomeSection demo={Boolean(demo)} testId="home-notices" busy={!publicDataReady || noticeList.loading}
-            title={info.notices.title} icon={NewspaperIcon} href={demo ? undefined : "/news"} linkLabel={info.notices.viewAll}
+          <HomeSection   busy={!publicDataReady || noticeList.loading}
+            title={info.notices.title} icon={NewspaperIcon} href={"/news"} linkLabel={info.notices.viewAll}
           >
             {#if !publicDataReady}
               <Skeleton class="h-24 w-full" aria-hidden="true" />
@@ -345,8 +322,8 @@ const destinations = $derived([
             {/if}
           </HomeSection>
         {:else}
-          <HomeSection demo={Boolean(demo)} testId="home-activities" busy={!publicDataReady || activityList.loading}
-            title={info.activities.title} icon={SparklesIcon} href={demo ? undefined : "/catalog/young-events"} linkLabel={info.activities.viewAll}
+          <HomeSection   busy={!publicDataReady || activityList.loading}
+            title={info.activities.title} icon={SparklesIcon} href={"/catalog/young-events"} linkLabel={info.activities.viewAll}
           >
             {#if !publicDataReady}
               <Skeleton class="h-24 w-full" aria-hidden="true" />
@@ -372,7 +349,7 @@ const destinations = $derived([
   {/snippet}
   {#snippet board(personal?: Snippet<["schedule" | "shortcuts"]>)}
     {#if dailyColumns}
-      <div data-testid="home-daily-columns" class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+      <div  class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
         <div class="grid min-w-0 gap-4">
           {@render boardCard("schedule", personal)}
           {@render boardCard("shortcuts", personal)}
@@ -396,7 +373,7 @@ const destinations = $derived([
     {#await import("./HomePersonalOverview.svelte")}
       <Skeleton class="h-48 w-full" aria-hidden="true" />
     {:then { default: HomePersonalOverview }}
-      <HomePersonalOverview copy={home.personal} locale={data.locale} {snapshotAt} {overviewWeek} demo={pageDemo} children={board} />
+      <HomePersonalOverview copy={home.personal} locale={data.locale} {overviewWeek}  children={board} />
     {/await}
   {:else}
     {@render board()}

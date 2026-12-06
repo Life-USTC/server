@@ -21,9 +21,6 @@ requirements:
     - Missing, empty, nonexistent and actively suspended identities cannot write; another editor or null attribution is rejected.
     - Active collaborators and users with expired or lifted suspensions can write with their own attribution; successful and failed transactions do not retain actor context.
     - Targets and existing history remain immutable to runtime writers, while anonymous reads and account-deletion SetNull behavior remain available.
-    test:
-      file: tests/integration/description-rls.test.ts
-      name: allows collaborative editors but rejects forged attribution and immutable targets
 - id: description.scoped-rest-viewer
   category: authorization
   rule: Description REST reads preserve public content and edit history while projecting current session or explicitly scoped OAuth viewer permissions. A supplied Bearer token requires a valid REST audience, active grant and community.description read or write scope; rejected credentials return 401 without session or anonymous fallback. Reads report current suspension, do not change description history and remain private and non-cacheable.
@@ -34,9 +31,6 @@ requirements:
     - Public text and history stay identical while the viewer reflects the authenticated Bearer actor, including current suspension.
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 without reading as the Cookie actor.
     - The history count is unchanged and responses are private, no-store.
-    test:
-      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
-      name: description.scoped-rest-viewer
 - id: description.moderation-content-bound
   category: validation
   applies_to:
@@ -57,9 +51,6 @@ requirements:
     then:
     - Empty content, surrounding whitespace, and exactly 4000 code units are preserved in the response, stored description and edit history with one moderation audit.
     - Content with 4001 code units is rejected without changing the description, its history or moderation audits.
-    test:
-      file: tests/integration/rest/admin/descriptions/[id]/test.ts
-      name: '管理员 PATCH 拒绝过长的课程简介内容: 4001 Unicode code units'
 - id: description.homework-calendar-invalidation
   category: consistency
   rule: A committed homework description write enqueues a calendar export rebuild for its section after
@@ -72,9 +63,6 @@ requirements:
     then:
     - Each request schedules the correct section.
     - A separate database read observes committed content before the rebuild callback.
-    test:
-      file: tests/integration/calendar-write-state.test.ts
-      name: homework description unchanged retry rebuild observes committed content
 - id: description.public-cache-invalidation
   category: consistency
   rule: A committed course, section, or teacher description write invalidates its cached public HTML and
@@ -95,9 +83,6 @@ requirements:
     - Recovery refreshes the controlled rendered fragment; identical-content retry reports updated=false
       and preserves the exact single edit history and audit entries.
     - Independent moderation clears its cached fragment, preserves prior history and audit rows, and appends one moderation history entry and audit.
-    test:
-      file: tests/integration/description-cache-invalidation.test.ts
-      name: 'description cache retry preserves committed history: teacher'
 - id: description.public-web-personal-overlay
   category: consistency
   rule: Public course, teacher, and section SSR retains description text and structured data with an anonymous
@@ -112,9 +97,6 @@ requirements:
       authentication or admin authority.
     - A failed private permission read preserves public text and offers retry without editing controls.
     - Retry reads current authenticated permissions and enables the editor.
-    test:
-      file: tests/e2e/pages/community/presentation-contracts.test.ts
-      name: description.public-web-personal-overlay
 - id: description.supplement-not-comment
   category: behavior
   rule: Object pages present the shared Markdown supplement separately from the comment thread. The supplement
@@ -127,9 +109,6 @@ requirements:
     then:
     - The introduction and comment thread display their own content in separate sections.
     - The supplement displays its real last editor and edit date.
-    test:
-      file: tests/e2e/pages/community/presentation-contracts.test.ts
-      name: description.supplement-not-comment
 - id: description.attached-object-types
   category: behavior
   rule: Descriptions attach only to courses, sections, teachers, and homework. The target must resolve
@@ -142,9 +121,6 @@ requirements:
     then:
     - Supported references resolve to the matching target.
     - Unsupported types fail validation and nonexistent entities cannot resolve as valid targets.
-    test:
-      file: tests/unit/features/descriptions/description-target-contract.test.ts
-      name: description.attached-object-types
 - id: description.platform-maintained
   category: authorization
   rule: Descriptions are collaboratively maintained supplements. The interface identifies the last editor
@@ -156,9 +132,6 @@ requirements:
     then:
     - The interface shows the current content and editor, without prior versions.
     - It exposes no university-verified or official-approval label for the ordinary edit.
-    test:
-      file: tests/e2e/pages/community/presentation-contracts.test.ts
-      name: description.platform-maintained
 - id: description.server-rendered-markdown
   category: presentation
   rule: Description serialization retains source Markdown in content and provides sanitized server-rendered
@@ -168,9 +141,6 @@ requirements:
     when: The production description serializer renders the payload.
     then:
     - Source Markdown remains intact; rendered HTML includes the campus link and no executable script.
-    test:
-      file: tests/unit/features/markdown/markdown-renderer.test.ts
-      name: description.server-rendered-markdown
 - id: description.failed-write-invalidation
   category: consistency
   applies_to:
@@ -205,9 +175,6 @@ requirements:
     when: Both public-object and homework description writes are attempted.
     then:
     - Neither public invalidation nor calendar enqueue runs.
-    test:
-      file: tests/unit/features/descriptions/description-upsert-service.test.ts
-      name: "does not invalidate section representations when commit fails"
 - id: description.editor-permission-gate
   category: presentation
   rule: The description editor neither opens nor submits until current viewer permissions authorize editing.
@@ -216,9 +183,6 @@ requirements:
     when: The production editor controller handles the action or delayed response.
     then:
     - Neither editor-open state nor a save request is produced.
-    test:
-      file: tests/unit/features/descriptions/description-card-controller.test.ts
-      name: description.editor-permission-gate
 - id: description.editor-stale-save
   category: consistency
   rule: A description save response belonging to an earlier viewer session cannot alter the current editor
@@ -228,9 +192,6 @@ requirements:
     when: The production editor controller handles the action or delayed response.
     then:
     - A stale save cannot refresh, close the current editor, or invoke success.
-    test:
-      file: tests/unit/features/descriptions/description-card-controller.test.ts
-      name: description.editor-stale-save
 - id: description.editor-stale-permissions
   category: consistency
   rule: A description permission refresh belonging to an earlier viewer session cannot update the current
@@ -240,9 +201,6 @@ requirements:
     when: The production editor controller handles the action or delayed response.
     then:
     - Neither viewer nor description is updated from the stale result.
-    test:
-      file: tests/unit/features/descriptions/description-card-controller.test.ts
-      name: description.editor-stale-permissions
 - id: description.web-markdown-hydration
   category: presentation
   rule: Web description surfaces consume server-provided renderedHtml without rerunning Markdown rendering
@@ -253,9 +211,6 @@ requirements:
     when: Hydrate the production description surface using a read that omits history.
     then:
     - The visible supplement uses renderedHtml rather than rerendering its source.
-    test:
-      file: tests/e2e/pages/community/presentation-contracts.test.ts
-      name: description.web-markdown-hydration
 - id: description.mcp-markdown-projection
   category: presentation
   rule: MCP full mode retains the shared description payload including renderedHtml; compact modes omit
@@ -266,9 +221,6 @@ requirements:
     then:
     - Full mode retains renderedHtml.
     - Default mode omits renderedHtml while preserving identical source content.
-    test:
-      file: tests/integration/mcp/community/descriptions.test.ts
-      name: description.mcp-markdown-projection
 - id: description.unchanged-write-history
   category: consistency
   applies_to:
@@ -286,9 +238,6 @@ requirements:
     when: The description use case processes the write.
     then:
     - The result has updated=false; no edit history or audit entry is written.
-    test:
-      file: tests/unit/features/descriptions/description-upsert-service.test.ts
-      name: description.unchanged-write-history
 - id: description.target-identifiers
   category: validation
   rule: Description reads and writes accept targetType with targetId or the documented sectionJwId, courseJwId,
@@ -301,9 +250,6 @@ requirements:
     then:
     - Canonical and public identifiers resolve to the same database target.
     - Public course and section identifiers use their JW lookup.
-    test:
-      file: tests/unit/features/descriptions/description-target-contract.test.ts
-      name: description.target-identifiers
 - id: description.target-not-found
   category: behavior
   rule: Description reads return not_found when the attached target entity does not exist; REST maps this
@@ -313,9 +259,6 @@ requirements:
     when: The real REST description-read handler resolves public identifiers.
     then:
     - Each response has status 404 and the standard Target not found JSON error.
-    test:
-      file: tests/integration/description-write-contract.test.ts
-      name: description.target-not-found
 - id: description.concurrent-first-write
   category: consistency
   rule: Concurrent first description writes to the same target resolve to one durable description with
@@ -328,9 +271,6 @@ requirements:
     then:
     - Exactly one description exists.
     - Both successful writes preserve their edit history and audit records.
-    test:
-      file: tests/integration/description-write-contract.test.ts
-      name: description.concurrent-first-write
 - id: description.moderation-atomicity
   category: consistency
   rule: Administrator description moderation commits content, DescriptionEdit, and admin_description_moderate
@@ -341,9 +281,6 @@ requirements:
     then:
     - Audit failure leaves content and edit history unchanged.
     - Success commits content, editor, history, and moderation audit together.
-    test:
-      file: tests/integration/description-write-contract.test.ts
-      name: description.moderation-atomicity
 - id: description.rest-pagination-parameters
   category: validation
   rule: The REST description moderation list accepts page and pageSize; the retired limit alias is not
@@ -354,9 +291,6 @@ requirements:
     then:
     - Both pages contain distinct descriptions and total=2.
     - Both numeric and malformed limit values return 400.
-    test:
-      file: tests/integration/comment-read-contracts.test.ts
-      name: description.rest-pagination-parameters
 - id: description.editor-authorization
   category: authorization
   rule: Authenticated unsuspended users may collaboratively edit descriptions. Missing or suspended actors
@@ -371,9 +305,6 @@ requirements:
     - Read-only scopes, missing actors and missing targets fail without changing descriptions, history, business audits or request-local cache purge-hook calls.
     - Only an unsuspended administrator can moderate; ordinary and moderation writes record their respective
       audit actions.
-    test:
-      file: tests/integration/rest/protocol-contracts/description-authority.test.ts
-      name: description history retains six collaborative edits across entry points
 capabilities:
   object-description-section:
     title: Object Description Section

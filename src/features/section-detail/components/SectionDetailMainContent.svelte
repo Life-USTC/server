@@ -1,17 +1,15 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
-export let content: Snippet<[typeof pageContent]>;
-
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
 import type { SectionDetailPageData } from "@/features/section-detail/lib/section-detail-controller-helpers";
 import type { SectionDetailSection } from "@/features/section-detail/lib/section-detail-controller-types";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
 import type { SectionDetailMainContentProps } from "./section-detail-dialog-types";
+export let content: Snippet<[typeof pageContent]>;
 
 export let canWriteHomework: boolean;
 export let commentTargets: SectionDetailMainContentProps["commentTargets"];
@@ -76,7 +74,7 @@ $: pageContent = {
 </script>
 
 <div class="grid flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-card lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
-  <div class="page-top-inset detail-frame-gutter border-b bg-card" data-testid="detail-pinned-summary">
+  <div class="page-top-inset detail-frame-gutter border-b bg-card" >
     <div class="page-frame page-frame-content">
       <SectionDetailHeader
         courseName={courseName}
@@ -87,7 +85,7 @@ $: pageContent = {
         section={displaySection}
         sectionCopy={sectionCopy}
         viewer={viewer}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     </div>
   </div>
@@ -97,9 +95,7 @@ $: pageContent = {
     aria-busy={streamLoading}
     data-detail-scroll-container
   >
-    {#if data.demo}
-      <div class="page-frame page-frame-content"><DemoNotice demo={data.demo} locale={data.locale} /></div>
-    {/if}
+
     {#if streamLoading}
       <div
         class="page-frame page-frame-content text-muted-foreground flex items-center justify-center gap-2 px-2 py-6 text-sm"
@@ -133,7 +129,7 @@ $: pageContent = {
 
   <div
     class="sticky bottom-0 z-10 bg-background md:hidden"
-    data-testid="section-mobile-primary-actions"
+
   >
     <Separator />
     <div class="detail-frame-gutter py-3">
@@ -144,7 +140,7 @@ $: pageContent = {
         sectionCopy={sectionCopy}
         stretched
         viewer={viewer}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     </div>
   </div>

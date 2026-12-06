@@ -4,11 +4,6 @@ import {
   serializeStructuredData,
 } from "@/features/catalog/lib/catalog-structured-data";
 import { readOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile-read";
-import { DEMO_REFERENCE_NOW } from "@/features/demo/lib/demo-types";
-import {
-  getDemoCatalogPersonal,
-  getDemoCatalogSectionPage,
-} from "@/features/demo/server/demo-catalog";
 import {
   formatMessage,
   primaryName,
@@ -59,20 +54,13 @@ async function loadSectionDetailPageData({
     !segment || detailSection === "homework"
       ? url.searchParams.get("homeworkId")
       : null;
-  if (
-    locals.demo &&
-    !getDemoCatalogPersonal(jwId, locals.locale, focusedHomeworkId)
-  )
-    error(404, "Homework or section not found");
+
   const userId = null;
   const [pageData, viewer] = await Promise.all([
     runCloudflareTraceSpan(
       "catalog.detail.core",
       { "catalog.detail.kind": "section" },
-      () =>
-        locals.demo
-          ? getDemoCatalogSectionPage(jwId, locals.locale)
-          : getSectionPage(jwId, locals.locale),
+      () => getSectionPage(jwId, locals.locale),
     ),
     runCloudflareTraceSpan(
       "catalog.detail.viewer",
@@ -86,7 +74,7 @@ async function loadSectionDetailPageData({
   if (!pageData) error(404, "Section not found");
   const { description, section } = pageData;
   const officialProfile =
-    !locals.demo && detailSection === "introduction"
+    detailSection === "introduction"
       ? await readOfficialAcademicProfile("section", jwId, locals.locale)
       : null;
   const copy = getSectionDetailPageCopy(locals.locale);
@@ -126,9 +114,7 @@ async function loadSectionDetailPageData({
         ? section
         : { ...section, otherCourseSections: [] },
     locale: locals.locale,
-    todayCalendarKey: requireCampusDateKeyForValue(
-      locals.demo ? new Date(DEMO_REFERENCE_NOW) : new Date(),
-    ),
+    todayCalendarKey: requireCampusDateKeyForValue(new Date()),
     copy: {
       ...copy,
       metadata: { pages: { sectionDetail: copy.metadata.pages.sectionDetail } },
@@ -142,9 +128,7 @@ async function loadSectionDetailPageData({
     homeworkView:
       url.searchParams.get("homeworkView") === "list" ? "list" : "cards",
     showSubscribeDialog:
-      !locals.demo &&
-      section.retiredAt === null &&
-      url.searchParams.get("subscribe") === "1",
+      section.retiredAt === null && url.searchParams.get("subscribe") === "1",
     socialMetadata,
     structuredDataJson: serializeStructuredData(
       buildSectionStructuredData({

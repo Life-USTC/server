@@ -249,8 +249,8 @@ export async function createAdminSuspension(
         data: {
           userId,
           createdById: adminUserId,
-          reason: input.reason?.trim() || null,
-          note: input.note?.trim() || null,
+          reason: input.reason?.trim(),
+          note: input.note?.trim(),
           expiresAt: expiresAt.expiresAt,
         },
       });

@@ -14,11 +14,6 @@ import { PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT } from "@/features/catalog/server/a
 import { getCoursePage } from "@/features/catalog/server/course-page-data";
 import { readOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile-read";
 import { getTeacherPage } from "@/features/catalog/server/teacher-page-data";
-import {
-  buildDemoCatalogDescription,
-  getDemoCatalogCourse,
-  getDemoCatalogTeacher,
-} from "@/features/demo/server/demo-catalog";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -76,10 +71,7 @@ async function loadCourseDetailPageData({
     runCloudflareTraceSpan(
       "catalog.detail.core",
       { "catalog.detail.kind": "course" },
-      () =>
-        locals.demo
-          ? getDemoCatalogCourse(jwId, locals.locale, sectionsPage)
-          : getCoursePage(jwId, locals.locale, sectionsPage),
+      () => getCoursePage(jwId, locals.locale, sectionsPage),
     ),
     runCloudflareTraceSpan(
       "catalog.detail.viewer",
@@ -104,29 +96,20 @@ async function loadCourseDetailPageData({
   }
   const displayName = catalogPrimaryName(course) || course.code;
   const officialProfile =
-    !locals.demo && detailSection === "introduction"
+    detailSection === "introduction"
       ? await readOfficialAcademicProfile("course", jwId, locals.locale)
       : null;
   const { commentsData, descriptionData } = await runCloudflareTraceSpan(
     "catalog.detail.comments",
     { "catalog.detail.kind": "course" },
     () =>
-      locals.demo
-        ? {
-            commentsData: null,
-            descriptionData: buildDemoCatalogDescription(
-              "course",
-              course.id,
-              locals.locale,
-            ),
-          }
-        : loadCatalogDetailCommentsData({
-            includeDescription: detailSection === "introduction",
-            includeDescriptionHistory: false,
-            targetId: course.id,
-            type: "course",
-            viewer,
-          }),
+      loadCatalogDetailCommentsData({
+        includeDescription: detailSection === "introduction",
+        includeDescriptionHistory: false,
+        targetId: course.id,
+        type: "course",
+        viewer,
+      }),
   );
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
@@ -203,10 +186,7 @@ async function loadTeacherDetailPageData({
     runCloudflareTraceSpan(
       "catalog.detail.core",
       { "catalog.detail.kind": "teacher" },
-      () =>
-        locals.demo
-          ? getDemoCatalogTeacher(id, locals.locale, sectionsPage)
-          : getTeacherPage(id, locals.locale, sectionsPage),
+      () => getTeacherPage(id, locals.locale, sectionsPage),
     ),
     runCloudflareTraceSpan(
       "catalog.detail.viewer",
@@ -223,22 +203,13 @@ async function loadTeacherDetailPageData({
     "catalog.detail.comments",
     { "catalog.detail.kind": "teacher" },
     () =>
-      locals.demo
-        ? {
-            commentsData: null,
-            descriptionData: buildDemoCatalogDescription(
-              "teacher",
-              teacher.id,
-              locals.locale,
-            ),
-          }
-        : loadCatalogDetailCommentsData({
-            includeDescription: detailSection === "introduction",
-            includeDescriptionHistory: false,
-            targetId: teacher.id,
-            type: "teacher",
-            viewer,
-          }),
+      loadCatalogDetailCommentsData({
+        includeDescription: detailSection === "introduction",
+        includeDescriptionHistory: false,
+        targetId: teacher.id,
+        type: "teacher",
+        viewer,
+      }),
   );
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,

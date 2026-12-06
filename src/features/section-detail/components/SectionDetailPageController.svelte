@@ -1,8 +1,6 @@
 <script lang="ts">
-import type { ComponentProps } from "svelte";
-export let content: ComponentProps<typeof SectionDetailMainContent>["content"];
-
 import { toast } from "@ui-sdk/svelte/toast";
+import type { ComponentProps } from "svelte";
 import { onMount } from "svelte";
 import { nextHomeworkClassStarts } from "@/features/homeworks/lib/homework-due-shortcuts";
 import SectionDetailMainContent from "@/features/section-detail/components/SectionDetailMainContent.svelte";
@@ -39,6 +37,7 @@ import { createSectionDetailUiActions } from "@/features/section-detail/lib/sect
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import SectionSubscribeDialog from "./SectionSubscribeDialog.svelte";
+export let content: ComponentProps<typeof SectionDetailMainContent>["content"];
 
 type PageData = SectionDetailPageData;
 type ActionData = SectionDetailActionData;
@@ -80,7 +79,6 @@ async function loadPersonalData() {
   }
   if (
     !$shellViewer.viewer &&
-    !data.demo &&
     (data.detailSection === "introduction" ||
       data.detailSection === "schedule") &&
     !data.focusedHomeworkId
@@ -445,7 +443,7 @@ $: if (state.isCalendarDialogOpen) {
   code={data.section.code}
   courseName={_courseName}
   formatMessage={_formatMessage}
-  structuredDataJson={data.demo ? "" : data.structuredDataJson}
+  structuredDataJson={data.structuredDataJson}
   titleTemplate={_copy.metadata.pages.sectionDetail}
 />
 
@@ -487,7 +485,7 @@ $: if (state.isCalendarDialogOpen) {
 {#if homeworkDialogs}
   <svelte:component
     this={homeworkDialogs.CreateHomeworkDialog}
-    classSectionJwId={data.demo ? undefined : data.section.jwId}
+    classSectionJwId={data.section.jwId}
     classStarts={nextHomeworkClassStarts(data.section.schedules ?? [])}
     locale={data.locale}
     semester={state.showCreateHomework ? { start: _semesterDate("start"), end: _semesterDate("end") } : {}}
@@ -505,11 +503,11 @@ $: if (state.isCalendarDialogOpen) {
 
   <svelte:component
     this={homeworkDialogs.HomeworkDetailDialog}
-    showPersonalStatus={!data.demo && !overlayData.viewer.loading && !overlayData.viewer.failed && overlayData.viewer.signedIn === true}
-    classSectionJwId={data.demo ? undefined : data.section.jwId}
+    showPersonalStatus={!overlayData.viewer.loading && !overlayData.viewer.failed && overlayData.viewer.signedIn === true}
+    classSectionJwId={data.section.jwId}
     classStarts={nextHomeworkClassStarts(data.section.schedules ?? [])}
-    readOnlyReason={data.demo?.readOnlyReason}
-    referenceDate={data.demo?.referenceNow}
+
+    referenceDate={undefined}
     CommentsPanel={homeworkDialogs.CommentsPanel}
     {_canManageSelectedHomework}
     _canWriteHomework={!personalLoading && !personalFailed && _canWriteHomework}

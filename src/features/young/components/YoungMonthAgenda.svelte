@@ -104,7 +104,7 @@ function clock(stamp: string) {
 {/snippet}
 
 <div class="agenda calendar-month-layout">
-  <section data-testid="young-calendar-grid">
+  <section >
     <MonthGrid selected={anchorDate} {hrefFor}
       weekdays={en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"]}
       days={[
@@ -112,7 +112,7 @@ function clock(stamp: string) {
         ...days.map(day => ({ key: day, label: label(day, {month: "long", day: "numeric", weekday: "long"}), isToday: day === referenceNow?.slice(0, 10), events: events.filter(event => times(event, day).length).map(event => ({ title: event.name, color: palette[event.module ?? ""] || "var(--muted-foreground)" })) }))
       ]} />
   </section>
-  <section data-testid="young-calendar-agenda">
+  <section >
     <header class="border-b pb-2">
       <h3 class="section-heading" id={"young-agenda-" + anchorDate}>
         {label(anchorDate, { month: "long", day: "numeric", weekday: "long" })}

@@ -26,7 +26,6 @@ import type {
   YoungCalendarEvent,
   YoungEventTimeBasis,
 } from "../server/young-event-service";
-
 import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 
 export let anchorDate: string;
@@ -173,7 +172,7 @@ function crossesDate(event: YoungCalendarEvent) {
   {/each}
 {/snippet}
 
-<section class="grid gap-4" data-testid="young-calendar">
+<section class="grid gap-4" >
   <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
     <h2 class="calendar-heading min-w-0 break-words">{heading}</h2>
     <CalendarNavigation label={labels.viewLabel} previousLabel={labels.previous} nextLabel={labels.next} todayLabel={labels.today}
@@ -185,7 +184,7 @@ function crossesDate(event: YoungCalendarEvent) {
   {#if view === "month" && timeBasis === "activity"}
     <YoungMonthAgenda {referenceNow} {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
   {:else}
-  <div class="md:hidden" data-testid="young-calendar-agenda">
+  <div class="md:hidden" >
     <div aria-label={labels.agenda} class="grid gap-5" role="region">
       {@render agendaRows(agenda.current)}
       {#if agenda.earlier.length}
@@ -197,7 +196,7 @@ function crossesDate(event: YoungCalendarEvent) {
     </div>
   </div>
 
-  <div class="hidden min-w-0 md:block" data-testid="young-calendar-grid">
+  <div class="hidden min-w-0 md:block" >
     {#if view === "day"}
       <div class="grid min-w-0 gap-2">
         {@render agendaRows(days, "young-grid")}
