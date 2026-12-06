@@ -82,22 +82,30 @@ test.describe("GET /api/catalog/courses 接口", () => {
       );
       expect(explicit.status()).toBe(200);
       expect(explicit.headers()["cache-control"]).toBe(
-        "public, max-age=0, stale-while-revalidate=300",
+        "public, max-age=0, must-revalidate",
       );
-      expect(explicit.headers()["cloudflare-cdn-cache-control"]).toBe(
-        "public, max-age=86400, stale-while-revalidate=300",
+      const explicitTtl = Number(
+        explicit
+          .headers()
+          ["cloudflare-cdn-cache-control"].replace("public, max-age=", ""),
       );
+      expect(explicitTtl).toBeGreaterThan(0);
+      expect(explicitTtl).toBeLessThanOrEqual(300);
 
       const fallback = await request.get("/api/catalog/courses?pageSize=1", {
         headers: { "accept-language": "en-US" },
       });
       expect(fallback.status()).toBe(200);
       expect(fallback.headers()["cache-control"]).toBe(
-        "public, max-age=0, stale-while-revalidate=300",
+        "public, max-age=0, must-revalidate",
       );
-      expect(fallback.headers()["cloudflare-cdn-cache-control"]).toBe(
-        "public, max-age=86400, stale-while-revalidate=300",
+      const fallbackTtl = Number(
+        fallback
+          .headers()
+          ["cloudflare-cdn-cache-control"].replace("public, max-age=", ""),
       );
+      expect(fallbackTtl).toBeGreaterThan(0);
+      expect(fallbackTtl).toBeLessThanOrEqual(300);
 
       const invalid = await request.get("/api/catalog/courses?locale=fr-fr");
       expect(invalid.status()).toBe(400);
