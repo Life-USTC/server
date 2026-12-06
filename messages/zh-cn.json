@@ -2954,6 +2954,7 @@
     "location": "地点",
     "organizer": "主办方",
     "organizingUnits": "组织方",
+    "organizationFilter": "相关组织",
     "deliveryUnits": "承办单位",
     "organizationNamePending": "名称待确认",
     "seriesParent": "所属系列",

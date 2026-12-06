@@ -61,6 +61,7 @@ test("young-event.web-organization-members-and-series", {
           categoryCode: "1",
           department: "Local chapter fixture",
           departmentId: "chapter",
+          endAt: new Date("2026-03-26T08:00:00Z"),
           organizer: combined,
           organizerId: legacy.id,
           isActive: false,
@@ -148,7 +149,7 @@ test("young-event.web-organization-members-and-series", {
       await expect(
         page
           .getByTestId("young-list-metadata")
-          .filter({ hasText: "Local chapter fixture" })
+          .filter({ hasText: "Local chapter fixture", visible: true })
           .first(),
       ).toBeVisible();
       await expect(
@@ -170,7 +171,7 @@ test("young-event.web-organization-members-and-series", {
       })
       .filter({ visible: true });
     await expect(second).toHaveCount(1);
-    await expect(second.getByRole("cell").nth(1)).toHaveText("1");
+    await expect(second.getByRole("cell").last()).toHaveText("1");
   });
 });
 
