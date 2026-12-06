@@ -172,17 +172,17 @@ onMount(mount);
 {#snippet pageActions()}
   {#if signedData?.tab === "todos"}
     <WorkspaceTaskAddButton
-      readOnlyReason={signedData.demo?.readOnlyReason}
+
       label={String(todosCopy.addButton)}
-      testId="workspace-todos-add"
+
       onclick={() => { state.createTodoError = ""; state.showCreateTodo = true; }}
     />
   {:else if signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)}
     <WorkspaceTaskAddButton
-      readOnlyReason={signedData.demo?.readOnlyReason}
+
       disabled={signedData.homeworkCapabilities?.canWriteShared !== true}
       label={homeworksCopy.addButton}
-      testId="workspace-homeworks-add"
+
       onclick={openCreateHomeworkDialog}
     />
   {/if}
@@ -197,7 +197,7 @@ onMount(mount);
   {#if signedData}
     {#if signedData.tab === "todos"}
       <TodosTab
-        readOnlyReason={signedData.demo?.readOnlyReason}
+
         hasTodoItems={(signedData.todos?.length ?? 0) > 0}
         {todosCopy}
         {workspaceCopy}
@@ -226,7 +226,7 @@ onMount(mount);
     {:else if signedData.tab === "homeworks" && signedData.homeworks}
       <HomeworksTab
         canWriteShared={signedData.homeworkCapabilities?.canWriteShared === true}
-        readOnlyReason={signedData.demo?.readOnlyReason}
+
         {CommentsPanel}
         {commonCopy}
         {workspaceCopy}
@@ -255,7 +255,7 @@ onMount(mount);
     {:else if signedData.tab === "exams" && signedData.subscriptions}
       {@const examSignedData = signedData as NonNullable<typeof signedData> & { subscriptions: NonNullable<typeof signedData.subscriptions> }}
       <ExamsTab
-        pageDemo={signedData.demo}
+
         {workspaceCopy}
         {subscriptionsCopy}
         {sectionCopy}

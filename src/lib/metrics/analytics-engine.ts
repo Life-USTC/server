@@ -482,7 +482,6 @@ const PAGE_ROUTE_IDS = new Set([
   "/community/comments/[id]",
   "/community/comments/guide",
   "/community/users/[identifier]",
-  "/e2e/oauth/callback",
   "/error",
   "/guides/markdown-support",
   "/oauth/authorize",
@@ -863,7 +862,7 @@ function finiteNumber(value: number | undefined | null) {
 }
 
 let analyticsBindingMissingLogged = false;
-let analyticsWriteFailureLogged = new WeakSet<object>();
+const analyticsWriteFailureLogged = new WeakSet<object>();
 
 function logAnalyticsDiagnostic(
   message: string,
@@ -900,12 +899,6 @@ function logAnalyticsWriteFailure(dataset: object, error: unknown) {
     event: "analytics-engine.write-failed",
     source: "analytics-engine",
   });
-}
-
-/** Reset diagnostics state between isolated unit-test runtimes. */
-export function resetAnalyticsEngineDiagnosticsForTest() {
-  analyticsBindingMissingLogged = false;
-  analyticsWriteFailureLogged = new WeakSet<object>();
 }
 
 // Each event writer constructs fresh arrays for its point. Normalize them

@@ -21,9 +21,6 @@ requirements:
     - The response has exactly the safe identity/expiry fields.
     - The session token is absent from the JSON body.
     - Session-cookie establishment is delegated to the auth cookie helper.
-    test:
-      file: tests/unit/lib/auth/webhook-login-handler.test.ts
-      name: webhook-login.no-session-in-body
 - id: webhook-login.explicit-enablement
   category: authorization
   rule: Internal debug-login endpoints are registered only when explicitly enabled and a nonempty shared
@@ -33,9 +30,6 @@ requirements:
     when: The actual authentication plugin list is constructed.
     then:
     - Only the explicitly enabled configuration with a secret registers the internal debug-login endpoint.
-    test:
-      file: tests/unit/lib/auth/webhook-login-enablement.test.ts
-      name: webhook-login.explicit-enablement
 - id: webhook-login.shared-secret
   category: authorization
   rule: Internal debug login rejects missing or incorrect shared secrets before looking up a user or creating
@@ -45,9 +39,6 @@ requirements:
     when: The internal login handler validates its caller.
     then:
     - The response is 403 and neither identity lookup nor session creation occurs.
-    test:
-      file: tests/unit/lib/auth/webhook-login-handler.test.ts
-      name: webhook-login.shared-secret
 capabilities:
   webhook-login:
     title: Webhook Login

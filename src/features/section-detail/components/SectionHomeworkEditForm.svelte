@@ -10,7 +10,6 @@ import type {
   SectionHomeworkSemesterDate,
   SectionHomeworkSubmitHandler,
 } from "./section-homework-display-types";
-
 export let classSectionJwId: number | string | null | undefined = undefined;
 export let classStarts: string[] = [];
 export let locale: string;
@@ -46,7 +45,7 @@ let advancedOpen = false;
       isMajor={homework.isMajor}
       bind:publishedAt={editHomeworkPublishedAt}
       requiresTeam={homework.requiresTeam}
-      styleGuidePrefix="section-edit-homework"
+
       bind:submissionDueAt={editHomeworkSubmissionDueAt}
       bind:submissionStartAt={editHomeworkSubmissionStartAt}
       title={homework.title}

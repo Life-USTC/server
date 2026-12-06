@@ -10,7 +10,6 @@ import {
   nextBusDepartures,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
-
 export let busApplicableRoutes: BusApplicableRoute[];
 export let busCopy: WorkspaceBusCopy;
 export let busPlannerReady: boolean;
@@ -24,7 +23,7 @@ $: emptyMessage =
     : busCopy.planner.empty;
 </script>
 
-<section class="grid min-w-0 gap-3" data-testid="bus-compact-summary">
+<section class="grid min-w-0 gap-3" >
   <div class="grid gap-1">
     <p class="text-muted-foreground text-sm">{busCopy.nextDeparture}</p>
     {#if nextDeparture}

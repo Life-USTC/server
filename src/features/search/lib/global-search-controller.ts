@@ -44,7 +44,6 @@ export type GlobalSearchRequestContext = {
   locale: AppLocale;
   ownerKey?: string;
   enabled?: boolean;
-  expiresAt?: number;
 };
 
 export type GlobalSearchController = {
@@ -90,20 +89,17 @@ export function createGlobalSearchController(
   let searchGeneration = 0;
   let searchDebounceTimer: ReturnType<typeof setTimeout> | undefined;
   let activeSearchController: AbortController | undefined;
-  let expiryTimer: ReturnType<typeof setTimeout> | undefined;
   let previousContextKey: string | undefined;
 
   const requestContext = (): GlobalSearchRequestContext =>
     options.getRequestContext?.() ?? { locale: DEFAULT_LOCALE };
   const isEnabled = (context: GlobalSearchRequestContext) =>
-    context.enabled !== false &&
-    (context.expiresAt === undefined || context.expiresAt > Date.now());
+    context.enabled !== false;
   const contextKey = (context: GlobalSearchRequestContext) =>
     JSON.stringify([
       context.ownerKey,
       context.locale,
       Boolean(context.includeWorkspace),
-      context.expiresAt,
       isEnabled(context),
     ]);
 
@@ -155,7 +151,6 @@ export function createGlobalSearchController(
   }
 
   function reset() {
-    clearTimeout(expiryTimer);
     previousContextKey = undefined;
     clearSearchDebounce();
     abortActiveSearch();
@@ -175,11 +170,6 @@ export function createGlobalSearchController(
     previousContextKey = key;
     query.set(currentQuery);
     if (!isEnabled(context)) return;
-    if (context.expiresAt !== undefined)
-      expiryTimer = setTimeout(
-        refreshRequestContext,
-        Math.max(0, context.expiresAt - Date.now()),
-      );
     if (currentQuery.trim().length >= GLOBAL_SEARCH_MIN_QUERY_LENGTH)
       void runSearch();
   }

@@ -17,7 +17,7 @@ let {
   filterControls,
   items,
   label,
-  mobileTestId,
+
   emptyDescription,
   card,
   columns,
@@ -29,7 +29,6 @@ let {
   filterControls: AdminModerationFilterControls;
   items: T[];
   label: string;
-  mobileTestId?: string;
   emptyDescription: string;
   card: Snippet<[T]>;
   columns: [AdminModerationFilterKind, number][];
@@ -78,7 +77,7 @@ let {
       {@render emptyState()}
     {:else}
       <CollectionListShell>
-        <Item.Group rows data-testid={mobileTestId}>
+        <Item.Group rows >
           {#each items as item (item.id)}
             <MobileListCard>{@render card(item)}</MobileListCard>
           {/each}

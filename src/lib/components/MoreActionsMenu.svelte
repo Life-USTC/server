@@ -12,7 +12,6 @@ let {
   children: Snippet;
   disabled?: boolean;
   title?: string | null;
-  "data-testid"?: string;
 } = $props();
 </script>
 

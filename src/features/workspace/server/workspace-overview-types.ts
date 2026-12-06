@@ -22,7 +22,7 @@ export type OverviewDataOptions = {
   calendarSemesterId?: number;
   /** Skip catalog-links queries when the caller doesn't need them (e.g. calendar tab). */
   skipLinks?: boolean;
-  /** Override the current time for deterministic snapshot and test views. */
+  /** Reference time for calendar and overview queries. */
   referenceNow?: Date;
   /** Overview renders a bounded preview; calendar renders the full selected term. */
   calendarMode?: "preview" | "semester";

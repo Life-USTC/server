@@ -11,7 +11,6 @@ import type {
 import type { AdminModerationFilterControls } from "./admin-moderation-page-types";
 import ModerationCollection from "./ModerationCollection.svelte";
 import ModerationStatusBadge from "./ModerationStatusBadge.svelte";
-
 export let filterControls: AdminModerationFilterControls;
 export let comments: AdminModerationComment[];
 export let copy: AdminModerationCommentsCopy;
@@ -42,7 +41,7 @@ export let targetLabel: AdminModerationCommentFormatter;
     items={comments}
     label={copy.content}
     emptyDescription={copy.noComments}
-    mobileTestId="admin-moderation-mobile-list"
+
     fields={["search", "content", "author", "target", "createdAt", "status"]}
   >
     {#snippet card(comment: AdminModerationComment)}

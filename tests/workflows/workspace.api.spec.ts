@@ -1,0 +1,289 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ request }) => {
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+});
+
+test("catalog discovery, section subscription, kind change and removal", async ({
+  request,
+}) => {
+  const { data: sections } = await (
+    await request.get("/api/catalog/sections?pageSize=100")
+  ).json();
+  const section = sections[0];
+  const detail = await request.get(`/api/catalog/sections/${section.jwId}`);
+  await expect(detail).toBeOK();
+  const course = await request.get(
+    `/api/catalog/courses/${section.course.jwId}`,
+  );
+  await expect(course).toBeOK();
+  const before = await (
+    await request.get("/api/workspace/subscriptions/current")
+  ).json();
+  const original = before.subscription.sections.find(
+    (s: { id: number }) => s.id === section.id,
+  );
+  await expect(
+    await request.delete("/api/workspace/subscriptions", {
+      data: { sectionIds: [section.id] },
+    }),
+  ).toBeOK();
+  expect(
+    (await (await request.get("/api/workspace/subscriptions/current")).json())
+      .subscription.sections,
+  ).not.toContainEqual(expect.objectContaining({ id: section.id }));
+  await expect(
+    await request.patch("/api/workspace/subscriptions", {
+      data: { sectionIds: [section.id] },
+    }),
+  ).toBeOK();
+  await expect(
+    await request.patch(`/api/workspace/subscriptions/${section.jwId}`, {
+      data: { kind: "auditor" },
+    }),
+  ).toBeOK();
+  expect(
+    (await (await request.get("/api/workspace/subscriptions/current")).json())
+      .subscription.sections,
+  ).toContainEqual(
+    expect.objectContaining({ id: section.id, kind: "auditor" }),
+  );
+  await expect(
+    await request.delete("/api/workspace/subscriptions", {
+      data: { sectionIds: [section.id] },
+    }),
+  ).toBeOK();
+  expect(
+    (await (await request.get("/api/workspace/subscriptions/current")).json())
+      .subscription.sections,
+  ).not.toContainEqual(expect.objectContaining({ id: section.id }));
+  if (original) {
+    await expect(
+      await request.patch("/api/workspace/subscriptions", {
+        data: { sectionIds: [section.id] },
+      }),
+    ).toBeOK();
+    await expect(
+      await request.patch(`/api/workspace/subscriptions/${section.jwId}`, {
+        data: { kind: original.kind },
+      }),
+    ).toBeOK();
+  }
+});
+
+test("publish homework, discuss it, mark it completed, edit and remove it", async ({
+  request,
+}) => {
+  const { data: sections } = await (
+    await request.get("/api/catalog/sections?pageSize=1")
+  ).json();
+  const section = sections[0];
+  const title = `Homework workflow ${crypto.randomUUID()}`;
+  const created = await request.post("/api/community/section-homeworks", {
+    data: {
+      sectionId: section.id,
+      title,
+      description: "Initial assignment",
+    },
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  const path = `/api/community/section-homeworks/${id}`;
+  expect(await (await request.get(path)).json()).toMatchObject({
+    homework: { id, title },
+  });
+  const comment = await request.post("/api/community/comments", {
+    data: {
+      targetType: "homework",
+      homeworkId: id,
+      body: `Question about ${title}`,
+    },
+  });
+  await expect(comment).toBeOK();
+  const { id: commentId } = await comment.json();
+  const thread = `/api/community/comments?targetType=homework&homeworkId=${id}`;
+  expect((await (await request.get(thread)).json()).data).toContainEqual(
+    expect.objectContaining({ id: commentId }),
+  );
+  await expect(
+    await request.patch(`/api/community/comments/${commentId}`, {
+      data: { body: "Question resolved" },
+    }),
+  ).toBeOK();
+  expect((await (await request.get(thread)).json()).data).toContainEqual(
+    expect.objectContaining({ id: commentId, body: "Question resolved" }),
+  );
+  await expect(
+    await request.put(`/api/workspace/homeworks/${id}/completion`, {
+      data: { completed: true },
+    }),
+  ).toBeOK();
+  const completed = await (await request.get(path)).json();
+  expect(completed.homework.completion).toBeTruthy();
+  await expect(
+    await request.patch(path, {
+      data: { title: `${title} edited`, description: "Updated assignment" },
+    }),
+  ).toBeOK();
+  expect(await (await request.get(path)).json()).toMatchObject({
+    homework: {
+      id,
+      title: `${title} edited`,
+      description: { content: "Updated assignment" },
+    },
+  });
+  await expect(
+    await request.delete(`/api/community/comments/${commentId}`),
+  ).toBeOK();
+  expect((await (await request.get(thread)).json()).data).not.toContainEqual(
+    expect.objectContaining({ id: commentId }),
+  );
+  await expect(await request.delete(path)).toBeOK();
+  expect((await request.get(path)).status()).toBe(404);
+});
+
+test("upload bytes to local R2, complete, download, rename and delete", async ({
+  request,
+}) => {
+  const filename = `workflow-${crypto.randomUUID()}.txt`;
+  const contents = `File contents ${crypto.randomUUID()}`;
+  const session = await request.post("/api/workspace/uploads", {
+    data: {
+      filename,
+      contentType: "text/plain",
+      size: Buffer.byteLength(contents),
+    },
+  });
+  await expect(session).toBeOK();
+  const { key, url } = await session.json();
+  await expect(
+    await request.put(url, {
+      data: contents,
+      headers: { "content-type": "text/plain" },
+    }),
+  ).toBeOK();
+  const completion = await request.post("/api/workspace/uploads/complete", {
+    data: { key, filename, contentType: "text/plain" },
+  });
+  await expect(completion).toBeOK();
+  const { upload } = await completion.json();
+  const path = `/api/workspace/uploads/${upload.id}`;
+  const download = await request.get(`${path}/download`);
+  await expect(download).toBeOK();
+  expect(await download.text()).toBe(contents);
+  const renamed = `renamed-${filename}`;
+  await expect(
+    await request.patch(path, { data: { filename: renamed } }),
+  ).toBeOK();
+  expect(
+    (await (await request.get("/api/workspace/uploads")).json()).data,
+  ).toContainEqual(
+    expect.objectContaining({ id: upload.id, filename: renamed }),
+  );
+  await expect(await request.delete(path)).toBeOK();
+  expect(
+    (await (await request.get("/api/workspace/uploads")).json()).data,
+  ).not.toContainEqual(expect.objectContaining({ id: upload.id }));
+  expect((await request.get(`${path}/download`)).status()).toBe(404);
+});
+
+test("follow an organizer and event, change reminder settings and unfollow", async ({
+  request,
+}) => {
+  const { data: events } = await (
+    await request.get("/api/catalog/young-events?pageSize=1")
+  ).json();
+  const event = events[0];
+  const eventPath = `/api/workspace/young-event-subscriptions/${event.youngId}`;
+  const organizerPath = `/api/workspace/young-organizer-subscriptions/${event.organizerId}`;
+  const originalEvent = await (await request.get(eventPath)).json();
+  const originalOrganizer = await (await request.get(organizerPath)).json();
+  await expect(
+    await request.put(organizerPath, { data: { subscribed: true } }),
+  ).toBeOK();
+  expect(await (await request.get(organizerPath)).json()).toMatchObject({
+    subscribed: true,
+  });
+  await expect(
+    await request.put(eventPath, {
+      data: {
+        subscribed: true,
+        remindSignup: false,
+        remindDeadline: true,
+        remindStart: false,
+      },
+    }),
+  ).toBeOK();
+  expect(await (await request.get(eventPath)).json()).toMatchObject({
+    subscribed: true,
+    remindSignup: false,
+    remindDeadline: true,
+    remindStart: false,
+  });
+  expect(
+    (
+      await (
+        await request.get("/api/workspace/young-event-subscriptions")
+      ).json()
+    ).data,
+  ).toContainEqual(expect.objectContaining({ youngId: event.youngId }));
+  await expect(
+    await request.put(eventPath, { data: { subscribed: false } }),
+  ).toBeOK();
+  await expect(
+    await request.put(organizerPath, { data: { subscribed: false } }),
+  ).toBeOK();
+  expect(await (await request.get(eventPath)).json()).toMatchObject({
+    subscribed: false,
+  });
+  expect(await (await request.get(organizerPath)).json()).toMatchObject({
+    subscribed: false,
+  });
+  await expect(
+    await request.put(eventPath, {
+      data: {
+        subscribed: originalEvent.subscribed,
+        remindSignup: originalEvent.remindSignup,
+        remindDeadline: originalEvent.remindDeadline,
+        remindStart: originalEvent.remindStart,
+      },
+    }),
+  ).toBeOK();
+  await expect(
+    await request.put(organizerPath, {
+      data: { subscribed: originalOrganizer.subscribed },
+    }),
+  ).toBeOK();
+});
+
+test("profile edits survive a new session and sign-out revokes private access", async ({
+  request,
+}) => {
+  const profile = await (await request.get("/api/account/profile")).json();
+  const name = `Workflow user ${crypto.randomUUID().slice(0, 8)}`;
+  await expect(
+    await request.post("/api/auth/update-user", { data: { name } }),
+  ).toBeOK();
+  await expect(await request.post("/api/auth/sign-out", { data: {} })).toBeOK();
+  expect((await request.get("/api/account/profile")).status()).toBe(401);
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  expect(
+    await (await request.get("/api/account/profile")).json(),
+  ).toMatchObject({ id: profile.id, name });
+  await expect(
+    await request.post("/api/auth/update-user", {
+      data: { name: profile.name },
+    }),
+  ).toBeOK();
+  expect(
+    await (await request.get("/api/account/profile")).json(),
+  ).toMatchObject({ id: profile.id, name: profile.name });
+});

@@ -20,10 +20,9 @@ import {
 } from "./operation-analysis";
 import { persistedGraphqlOperationDefinitions } from "./operation-definitions";
 import type { PersistedGraphqlOperationDefinition } from "./operation-types";
-import { graphqlOperationValidationSchema } from "./validation-schema";
+import { graphqlSchema } from "./schema";
 
 export type { PersistedGraphqlOperationDefinition } from "./operation-types";
-export { graphqlOperationValidationSchema } from "./validation-schema";
 
 export type PersistedGraphqlOperationVariable = Readonly<{
   name: string;
@@ -206,10 +205,7 @@ export function createPersistedGraphqlOperationRegistry(
       }
 
       const document = parse(definition.document);
-      const validationErrors = validate(
-        graphqlOperationValidationSchema,
-        document,
-      );
+      const validationErrors = validate(graphqlSchema, document);
       requireInvariant(
         validationErrors.length === 0,
         `operation "${definition.id}" does not match the schema: ${

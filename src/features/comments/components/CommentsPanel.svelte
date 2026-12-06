@@ -57,7 +57,6 @@ interface Props {
   youngId?: string | null;
   /** When set, composer primary action sits on the same row as this heading. */
   heading?: string | null;
-  readOnlyReason?: string;
 }
 
 let {
@@ -71,7 +70,6 @@ let {
   teacherId = null,
   youngId = null,
   heading = null,
-  readOnlyReason = undefined,
 }: Props = $props();
 
 const panel = $state(createCommentPanelDefaultState());
@@ -335,7 +333,7 @@ let _editUploading = $derived(
     bind:body={panel.body}
     commentCopy={_commentCopy}
     heading={heading}
-    {readOnlyReason}
+
     handleEditorDrop={_handleEditorDrop}
     handleSubmitShortcut={_handleSubmitShortcut}
     bind:isAnonymous={panel.isAnonymous}
@@ -358,7 +356,7 @@ let _editUploading = $derived(
 
   <CommentsThreadSection
     highlightedId={panel.highlightedId}
-    commentCopy={{ ..._commentCopy, emptyDescription: readOnlyReason ? "" : (panel.viewer.isSuspended ? _commentCopy.suspendedMessage : panel.viewer.isAuthenticated ? _commentCopy.emptyAuthenticatedDescription : _commentCopy.emptyDescription) }}
+    commentCopy={{ ..._commentCopy, emptyDescription: (panel.viewer.isSuspended ? _commentCopy.suspendedMessage : panel.viewer.isAuthenticated ? _commentCopy.emptyAuthenticatedDescription : _commentCopy.emptyDescription) }}
     comments={panel.comments}
     loading={panel.loading}
     loadingReplyRootId={panel.loadingReplyRootId}

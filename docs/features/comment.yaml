@@ -22,9 +22,6 @@ requirements:
     - Missing, empty, nonexistent and suspended actors cannot attach or detach; foreign uploads and foreign or locked parents cannot be modified.
     - Public summaries and eligible downloads preserve visibility while direct Upload rows remain owner-only and transaction identities do not leak.
     - Valid owner service operations preserve upload contents; immutable links, single-comment occupancy and foreign-key cleanup remain enforced.
-    test:
-      file: tests/integration/comment-attachment-rls.test.ts
-      name: creates, retains, replaces and detaches through the real comment services
 - id: comment.scoped-rest-viewer
   category: authorization
   rule: Comment list, focused-thread and reply-continuation REST reads preserve anonymous and session reads. A supplied Bearer token must have a valid REST audience, active grant and community.comment read or write scope; rejected credentials return 401 without falling back to a session or anonymous viewer. Valid scoped reads use ordinary visibility, anonymous-author masking, reactions, attachments and viewer action permissions, with no administrator governance override. Responses remain private and non-cacheable.
@@ -36,9 +33,6 @@ requirements:
     - Reply continuation retains login-only replies for an authenticated reader; ordinary administrators gain no hidden-author or moderation visibility override.
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
     - Public reads remain available and every response is private, no-store.
-    test:
-      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
-      name: comment.scoped-rest-viewer
 - id: comment.public-permission-recovery
   category: authorization
   rule: Public course, section and teacher comment composers wait for their private viewer projection. Failed initial reads expose retry without enabling publication or assuming the viewer is anonymous. A successful retry does not publish; a rejected submission preserves the draft and committed comments.
@@ -49,9 +43,6 @@ requirements:
     - No publication control is enabled before viewer resolution; the failed read exposes a usable retry.
     - Reading and retrying send zero writes. The server rejects the cookie-less write with 401 while the draft and stored comments remain unchanged.
     - A valid submission creates exactly one comment and renders its committed body.
-    test:
-      file: tests/e2e/pages/shared-policy/comment-permission-recovery.test.ts
-      name: comment.public-permission-recovery
 - id: comment.single-delete-replay
   category: consistency
   applies_to:
@@ -79,9 +70,6 @@ requirements:
     then:
     - The first request succeeds with status=deleted and a deletion timestamp stored alongside exactly one audit event.
     - Retries report the locked outcome, preserving the complete tombstone and the single audit event.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: "comment delete replay through mcp preserves the committed state"
 - id: comment.attached-to-object
   category: behavior
   rule: Comments must be attached to a specific object; no decontextualized public feed entry is provided.
@@ -90,9 +78,6 @@ requirements:
     when: Read and create comments without complete target context.
     then:
     - Every request returns 400 and no unattached comment is persisted.
-    test:
-      file: tests/integration/comment-target-contract.test.ts
-      name: comment.attached-to-object
 - id: comment.attached-object-types
   category: behavior
   rule: A comment target is exactly one course, section, teacher, homework, section-teacher relationship,
@@ -104,9 +89,6 @@ requirements:
     then:
     - Each supported create persists exactly its one target foreign key.
     - Unsupported types return 400; nonexistent entities return 404 without persisting comments.
-    test:
-      file: tests/integration/comment-target-contract.test.ts
-      name: comment.attached-object-types
 - id: comment.rich-content
   category: presentation
   rule: Supports Markdown, math formulas, emoji, tables, replies, and reactions.
@@ -118,9 +100,6 @@ requirements:
     then:
     - The server preserves Markdown source and produces bold, emoji, KaTeX and table HTML.
     - The thread contains the real reply and reaction count.
-    test:
-      file: tests/integration/comment-write-contracts.test.ts
-      name: comment.rich-content
 - id: comment.server-rendered-markdown
   category: presentation
   rule: Visible comment nodes retain source Markdown in body and provide sanitized server-rendered HTML
@@ -130,9 +109,6 @@ requirements:
     when: The shared comment serializer builds the viewer projection.
     then:
     - Source Markdown is retained; rendered HTML contains the campus link and no executable script.
-    test:
-      file: tests/unit/features/comments/comment-serialization-permissions.test.ts
-      name: comment.server-rendered-markdown
 - id: comment.markdown-font-csp
   category: presentation
   rule: Production builds emit Markdown and KaTeX font files as same-origin assets instead of data URIs
@@ -144,9 +120,6 @@ requirements:
     then:
     - Every font URL is same-origin rather than a data URI.
     - All declared KaTeX faces load without font CSP errors, including Size3.
-    test:
-      file: tests/e2e/pages/guides/markdown-support/test.ts
-      name: comment.markdown-font-csp
 - id: comment.visibility-modes
   category: authorization
   rule: Public active comments are readable anonymously; logged_in_only comments require an authenticated
@@ -161,9 +134,6 @@ requirements:
     - Anonymous reads exclude login-only and hidden root bodies.
     - Signed-in owners see only their own softbanned comments; the explicit governance administrator context
       sees all moderation states.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.visibility-modes
 - id: comment.shared-read-policy
   category: authorization
   rule: Web, REST, and MCP comment reads use the same target resolution, visibility filtering, author
@@ -179,9 +149,6 @@ requirements:
       matching attachments and reactions.
     - An ordinary administrator receives no governance visibility override; anonymous MCP is rejected
       at its authentication boundary.
-    test:
-      file: tests/integration/comment-read-contracts.test.ts
-      name: comment.shared-read-policy
 - id: comment.thread-pagination
   category: behavior
   rule: Root list pagination returns the exact viewer-visible root total independently of page size, including
@@ -191,9 +158,6 @@ requirements:
     when: The production read model queries the restricted application database.
     then:
     - The exact visible root total is two while the requested page contains one root.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.thread-pagination
 - id: comment.interaction-gate
   category: authorization
   rule: Comment writes require an authenticated, unsuspended actor and, when the operation needs an existing
@@ -216,9 +180,6 @@ requirements:
     - Removing one's own reaction from a missing comment or without an existing own reaction succeeds without deleting another actor's reaction or creating a business audit; anonymous and suspended actors remain rejected, and existing deleted or softbanned comments remain locked.
     - Edit responses retain the declared transport shape; returned comment bodies, public author identity and timestamps match committed rows. Reaction change flags, where exposed, match the performed change.
     - Only an unsuspended administrator can moderate through the governance route.
-    test:
-      file: tests/integration/rest/protocol-contracts/comment-authority.test.ts
-      name: comment update suspended rejected through mcp
 - id: comment.reaction-removal-noop
   category: behavior
   rule: A permitted request to remove the caller's reaction succeeds without effects when the comment or
@@ -234,9 +195,6 @@ requirements:
     - Permitted missing-comment and absent-own-reaction requests return 200 with success=true.
     - Existing comments and reactions remain exactly unchanged, missing comments stay absent, and no business audit is added.
     - Anonymous requests return 401 and suspended requests return 403, including for missing comments; existing deleted or softbanned comments return 403 without changes.
-    test:
-      file: tests/integration/rest/comments/[id]/reactions/test.ts
-      name: /api/community/comments/[id]/reactions DELETE absent own reaction is idempotent and preserves another actor
 - id: comment.web-markdown-hydration
   category: presentation
   rule: Web comment surfaces consume the server-provided renderedBody and do not rerun Markdown rendering
@@ -247,9 +205,6 @@ requirements:
     when: Hydrate the production teacher comment surface in Chromium.
     then:
     - The visible comment uses the supplied renderedBody marker rather than rerendering the source Markdown.
-    test:
-      file: tests/e2e/pages/community/presentation-contracts.test.ts
-      name: comment.web-markdown-hydration
 - id: comment.mcp-markdown-projection
   category: presentation
   rule: MCP full mode retains the shared serialized comment body and renderedBody. Compact modes omit
@@ -260,9 +215,6 @@ requirements:
     then:
     - Full mode retains renderedBody on root and nested replies.
     - Default mode omits renderedBody while preserving the same source Markdown on both levels.
-    test:
-      file: tests/integration/mcp/community/comments.test.ts
-      name: comment.mcp-markdown-projection
 - id: comment.anonymous-author-privacy
   category: privacy
   rule: Author anonymity is independent of audience. Anonymous comments conceal author identifiers, names,
@@ -277,9 +229,6 @@ requirements:
     - All ordinary projections hide author identifiers, names, avatars, and profile links.
     - Owner edit and delete permissions remain true without author identity.
     - Ordinary reads do not create identity-revelation audit events.
-    test:
-      file: tests/integration/comment-anonymous-author-privacy.test.ts
-      name: comment.anonymous-author-privacy
 - id: comment.read-target-nonmutation
   category: consistency
   rule: Comment reads do not create durable targets. An existing section-teacher relationship without
@@ -290,9 +239,6 @@ requirements:
     then:
     - Every read succeeds with an empty thread.
     - No durable target row is created.
-    test:
-      file: tests/integration/mcp/community/comments.test.ts
-      name: comment.read-target-nonmutation
 - id: comment.thread-ancestry-privacy
   category: privacy
   rule: Hidden or omitted ancestors preserve visible branches with one top-level entry per root. Their
@@ -305,9 +251,6 @@ requirements:
     - Each root occurs once and visible branches remain connected.
     - Every hidden ancestor has an inert projection without content, identity, attachments, reactions,
       or actions.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.thread-ancestry-privacy
 - id: comment.thread-root-order
   category: privacy
   rule: Roots are ordered by viewer-safe createdAt and id. A hidden root takes its timestamp from its
@@ -318,9 +261,6 @@ requirements:
     then:
     - The visible root sorts first.
     - The hidden root exposes its first visible descendant date and remains structural during continuation.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.thread-root-order
 - id: comment.thread-preview-bound
   category: behavior
   rule: An initial root list includes at most 10 ranked visible descendants per root and a repliesNextCursor
@@ -331,9 +271,6 @@ requirements:
     then:
     - The initial preview contains exactly the first ten replies and a continuation cursor.
     - The eleventh reply is absent.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.thread-preview-bound
 - id: comment.thread-continuation-bound
   category: behavior
   rule: Reply continuation returns at most 20 ranked visible descendants after its cursor, even when a
@@ -345,9 +282,6 @@ requirements:
     then:
     - The next two pages contain 20 and 15 replies in order.
     - All 45 IDs are unique across pages; the final cursor is null.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.thread-continuation-bound
 - id: comment.thread-deleted-leaves
   category: behavior
   rule: Deleted reply leaves do not consume the reply preview budget. A deleted ancestor of visible replies
@@ -358,9 +292,6 @@ requirements:
     then:
     - Deleted leaves are absent, while the deleted parent preserves its child structurally.
     - Ten visible descendants consume the preview budget and the remainder continues once.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.thread-deleted-leaves
 - id: comment.thread-focused-ancestry
   category: behavior
   rule: A focused thread includes the requested visible reply even outside the initial preview, and hydrates
@@ -372,9 +303,6 @@ requirements:
     then:
     - The focus and root remain present.
     - The ancestor outside the 20-level hydration budget is a placeholder and the branch remains connected.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.thread-focused-ancestry
 - id: comment.reply-cursor-validation
   category: validation
   rule: Reply continuations reject malformed cursors and cursors scoped to a different root; neither may
@@ -384,9 +312,6 @@ requirements:
     when: The read model receives malformed and cross-thread cursors.
     then:
     - Both requests return invalid_cursor without returning thread data.
-    test:
-      file: tests/integration/comment-read-model-pagination.test.ts
-      name: comment.reply-cursor-validation
 - id: comment.attachment-action-projection
   category: privacy
   rule: Ordinary comment serialization omits attachment actions for unauthenticated viewers; eligible
@@ -397,9 +322,6 @@ requirements:
     when: The shared comment serializer builds the viewer projection.
     then:
     - The anonymous projection has no attachment action; the eligible signed-in projection includes it.
-    test:
-      file: tests/unit/features/comments/comment-serialization-permissions.test.ts
-      name: comment.attachment-action-projection
 - id: comment.owner-action-projection
   category: presentation
   rule: An unsuspended authenticated author of an active visible comment receives edit, delete, reply,
@@ -409,9 +331,6 @@ requirements:
     when: The shared comment serializer builds the viewer projection.
     then:
     - Edit, delete, reply and react are enabled; moderation is disabled.
-    test:
-      file: tests/unit/features/comments/comment-serialization-permissions.test.ts
-      name: comment.owner-action-projection
 - id: comment.suspended-action-projection
   category: presentation
   rule: Comment serialization disables all write and moderation actions for a suspended viewer, including
@@ -421,9 +340,6 @@ requirements:
     when: The shared serializer builds the projection.
     then:
     - Every ordinary write and moderation action is disabled.
-    test:
-      file: tests/unit/features/comments/comment-serialization-permissions.test.ts
-      name: comment.suspended-action-projection
 - id: comment.locked-action-projection
   category: presentation
   rule: Deleted and softbanned comments expose no ordinary edit, delete, reply, or reaction actions, including
@@ -433,9 +349,6 @@ requirements:
     when: The shared serializer builds the projection.
     then:
     - Every ordinary write action is disabled in all cases.
-    test:
-      file: tests/unit/features/comments/comment-serialization-permissions.test.ts
-      name: comment.locked-action-projection
 - id: comment.target-identifiers
   category: validation
   rule: Comment reads and creates accept targetType with its canonical target identifier or documented
@@ -447,9 +360,6 @@ requirements:
     then:
     - Canonical and public identifiers return the same comment collection.
     - Young events require youngId; targetId is rejected even alongside a valid youngId.
-    test:
-      file: tests/integration/comment-target-contract.test.ts
-      name: comment.target-identifiers
 - id: comment.target-not-found
   category: behavior
   rule: Comment target reads return not_found when the attached target entity does not exist; REST maps
@@ -459,9 +369,6 @@ requirements:
     when: The real REST list handler resolves the public reference.
     then:
     - Every response returns 404 and no comment collection.
-    test:
-      file: tests/integration/comment-target-contract.test.ts
-      name: comment.target-not-found
 - id: comment.rest-pagination-parameters
   category: validation
   rule: Ordinary and moderation REST comment lists accept page and pageSize; the retired limit alias is
@@ -472,9 +379,6 @@ requirements:
     then:
     - Both lists return distinct items with stable totals and correct page/pageSize.
     - Both numeric and malformed limit values are rejected with 400.
-    test:
-      file: tests/integration/comment-read-contracts.test.ts
-      name: comment.rest-pagination-parameters
 - id: comment.visibility-input
   category: validation
   rule: Comment create and update inputs accept only public or logged_in_only visibility. The independent
@@ -486,9 +390,6 @@ requirements:
     then:
     - Public and login-only visibility persist independently from author anonymity.
     - Invalid values return 400 without changing persisted content or privacy flags.
-    test:
-      file: tests/integration/comment-target-contract.test.ts
-      name: comment.visibility-input
 - id: comment.public-id-validation
   category: validation
   rule: Provided sectionJwId and courseJwId inputs must be positive integers; malformed values return
@@ -499,9 +400,6 @@ requirements:
       real read and create routes.
     then:
     - Every malformed public identifier returns 400 despite the valid fallback targetId.
-    test:
-      file: tests/integration/comment-target-contract.test.ts
-      name: comment.public-id-validation
 - id: comment.attachment-ownership
   category: authorization
   rule: Comment creation rejects uploads that are missing, owned by another user, or already attached
@@ -519,9 +417,6 @@ requirements:
     - Creation attaches an available owned upload; editing may retain it, replace it with another available
       owned upload or detach it, without changing another comment's occupied link.
     - All original upload records, object bytes and content metadata remain exactly unchanged throughout these attachment operations.
-    test:
-      file: tests/integration/rest/protocol-contracts/comment-attachment-authority.test.ts
-      name: comment attachment foreign update by author 0 rejected through rest
 - id: comment.batch-delete-limit
   category: validation
   rule: Batch comment deletion accepts at most 50 unique comment IDs.
@@ -532,9 +427,6 @@ requirements:
     then:
     - Invalid batches return 400 without deletions.
     - Exactly fifty unique IDs succeed and the fifty-first comment stays active.
-    test:
-      file: tests/integration/comment-write-contracts.test.ts
-      name: comment.batch-delete-limit
 - id: comment.batch-delete-results
   category: behavior
   rule: Batch comment deletion returns stable per-item success, not_found, forbidden, or locked results
@@ -545,9 +437,6 @@ requirements:
     then:
     - Results retain input order and return success, not_found, forbidden and locked per item.
     - A later eligible item succeeds after earlier item failures; ineligible rows remain unchanged.
-    test:
-      file: tests/integration/comment-write-contracts.test.ts
-      name: comment.batch-delete-results
 - id: comment.batch-delete-shared-policy
   category: consistency
   rule: Every successful batch comment deletion uses the same ownership, suspension, interaction-lock,
@@ -560,9 +449,6 @@ requirements:
     - Both paths roll back deletion when the audit insert fails.
     - Successful deletes each atomically produce one deletion timestamp and one matching audit record.
     - Ownership, interaction locks and suspension produce the same domain errors in both paths.
-    test:
-      file: tests/integration/comment-write-contracts.test.ts
-      name: comment.batch-delete-shared-policy
 - id: comment.focused-read-errors
   category: authorization
   rule: A missing or row-security-hidden focused comment returns 404. A database-visible comment excluded
@@ -575,9 +461,6 @@ requirements:
     - Missing and row-security-hidden rows return 404.
     - The database-visible deleted leaf excluded from its visible thread returns 403.
     - Failures return no thread.
-    test:
-      file: tests/integration/comment-read-contracts.test.ts
-      name: comment.focused-read-errors
 - id: comment.reply-read-errors
   category: authorization
   rule: REST reply continuation maps invalid or cross-thread cursors to 400, missing or row-security-hidden
@@ -589,9 +472,6 @@ requirements:
     then:
     - Missing or row-security-hidden roots return 404; the owner-visible deleted leaf returns 403.
     - Malformed and cross-root cursors return 400 without a thread.
-    test:
-      file: tests/integration/comment-read-contracts.test.ts
-      name: comment.reply-read-errors
 - id: comment.mcp-pagination-parameters
   category: behavior
   rule: The community_comment_list MCP tool accepts page and limit and returns the shared bounded root
@@ -602,9 +482,6 @@ requirements:
     then:
     - Pages contain distinct roots with stable totals and matching page sizes.
     - The root preview contains ten replies; its cursor returns the remaining three once and then null.
-    test:
-      file: tests/integration/comment-read-contracts.test.ts
-      name: comment.mcp-pagination-parameters
 - id: comment.mcp-write-audit-source
   category: consistency
   rule: Comment mutations through MCP record source=mcp in their audit metadata.
@@ -614,9 +491,6 @@ requirements:
     then:
     - Each successful mutation writes the expected audit operation with source=mcp.
     - Content is not copied into audit metadata.
-    test:
-      file: tests/integration/mcp/community/comments.test.ts
-      name: comment.mcp-write-audit-source update
 - id: comment.moderation-default-status
   category: behavior
   rule: An omitted moderation comment status selects the active queue in both REST and the moderation
@@ -627,9 +501,6 @@ requirements:
     then:
     - The REST response equals explicit status=active.
     - Both the page and REST response contain active comments exclusively.
-    test:
-      file: tests/integration/comment-read-contracts.test.ts
-      name: comment.moderation-default-status
 - id: comment.governance-anonymous-author-access
   category: authorization
   rule: Only an authenticated, currently unsuspended administrator may reveal anonymous comment identities
@@ -641,9 +512,6 @@ requirements:
     then:
     - Unauthenticated requests require sign-in.
     - Non-admin and suspended callers receive no author identity.
-    test:
-      file: tests/integration/comment-anonymous-author-privacy.test.ts
-      name: comment.governance-anonymous-author-access
 - id: comment.governance-anonymous-author-audit
   category: privacy
   rule: Dedicated governance reads commit an admin_comment_identity_reveal audit entry for every anonymous
@@ -655,9 +523,6 @@ requirements:
     then:
     - The administrator receives the author identity.
     - Each surface commits a corresponding audit with actor and comment ID but no author identity or content.
-    test:
-      file: tests/integration/comment-anonymous-author-privacy.test.ts
-      name: comment.governance-anonymous-author-audit
 - id: comment.governance-anonymous-author-audit-failure
   category: privacy
   rule: If mandatory anonymous-comment identity auditing fails, the governance read fails without returning
@@ -667,9 +532,6 @@ requirements:
     when: Each dedicated governance comment read tries to disclose an anonymous identity.
     then:
     - Both reads reject and no identity result is returned.
-    test:
-      file: tests/unit/features/admin/admin-moderation-list-pagination.test.ts
-      name: comment.governance-anonymous-author-audit-failure
 - id: comment.section-teacher-target-lifecycle
   category: consistency
   rule: Comment creation materializes a durable section-teacher target only for a verified teaching assignment
@@ -684,9 +546,6 @@ requirements:
       identity.
     - A removed assignment cannot reactivate a target.
     - The restricted application role cannot rewrite existing target identities or delete target rows.
-    test:
-      file: tests/integration/comment-target-contract.test.ts
-      name: comment.section-teacher-target-lifecycle
 - id: comment.reply-moderation-lock
   category: consistency
   rule: Reply creation locks its visible parent for the duration of the transaction without requiring
@@ -703,9 +562,6 @@ requirements:
     - Empty, nonexistent, suspended and hidden-row actor contexts cannot obtain an unauthorized parent
       lock.
     - The ordinary caller still cannot update the other author's comment.
-    test:
-      file: tests/integration/comment-write-contracts.test.ts
-      name: comment.reply-moderation-lock
 - id: comment.empty-viewer-guidance
   category: presentation
   rule: Comment empty guidance reflects authentication and suspension; an explicit read-only reason takes precedence and stays visible beside the disabled publication action in both empty and populated discussions.
@@ -717,9 +573,6 @@ requirements:
     then:
     - Only anonymous viewers receive sign-in guidance; eligible signed-in viewers are invited to comment, and restricted viewers keep their reason.
     - Read-only guidance is visible without hovering or focusing a disabled button and is not repeated in the empty description.
-    test:
-      file: tests/e2e/pages/shared-policy/empty-state-copy.test.ts
-      name: empty copy respects signed-in comments and exam scope zh-cn
 capabilities:
   object-comment-section:
     title: Object Comment Section
