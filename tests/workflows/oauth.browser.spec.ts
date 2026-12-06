@@ -1,0 +1,151 @@
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { expect, test } from "@playwright/test";
+
+test("authorize a client with PKCE, read personal data through MCP and revoke access", async ({
+  page,
+  baseURL,
+  playwright,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: {
+        email: "dev-user@debug.local",
+        password: "dev-debug-password",
+      },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  const resource = `${baseURL}/api/mcp`;
+  const redirectURI = `${baseURL}/`;
+  const clientName = `Workflow ${crypto.randomUUID()}`;
+  const scope = "openid profile workspace.todo:read";
+  const registration = await page.request.post("/api/auth/oauth2/register", {
+    data: {
+      application_type: "native",
+      client_name: clientName,
+      redirect_uris: [redirectURI],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code"],
+      response_types: ["code"],
+      scope,
+    },
+  });
+  await expect(registration).toBeOK();
+  const { client_id: clientId } = await registration.json();
+  const verifier = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+  const challenge = Buffer.from(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+  ).toString("base64url");
+  const state = crypto.randomUUID();
+  const authorization = await page.request.get("/api/auth/oauth2/authorize", {
+    params: {
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: redirectURI,
+      scope,
+      state,
+      prompt: "consent",
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      resource,
+    },
+    maxRedirects: 0,
+  });
+  expect(authorization.status()).toBe(302);
+  await page.goto(authorization.headers().location);
+  await page.getByRole("button", { name: /allow|允许|授权/i }).click();
+  await page.waitForURL(
+    (url) => url.pathname === "/" && url.searchParams.has("code"),
+  );
+  const callback = new URL(page.url());
+  expect(callback.searchParams.get("state")).toBe(state);
+  const tokenResponse = await page.request.post("/api/auth/oauth2/token", {
+    form: {
+      grant_type: "authorization_code",
+      client_id: clientId,
+      code: callback.searchParams.get("code") ?? "",
+      code_verifier: verifier,
+      redirect_uri: redirectURI,
+      resource,
+    },
+  });
+  await expect(tokenResponse).toBeOK();
+  const { access_token: token } = await tokenResponse.json();
+  const created = await page.request.post("/api/workspace/todos", {
+    data: { title: `OAuth workflow ${crypto.randomUUID()}` },
+  });
+  await expect(created).toBeOK();
+  const todo = await created.json();
+  const client = new Client({ name: "native-workflow", version: "1.0.0" });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(resource), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      }),
+    );
+    const result = await client.callTool({
+      name: "workspace_todo_list",
+      arguments: { mode: "full" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(JSON.stringify(result)).toContain(todo.id);
+  } finally {
+    await client.close();
+  }
+  // GraphQL sees the same committed record through the independent adapter.
+  const graphql = await page.request.post("/api/graphql", {
+    data: {
+      query: "{ workspace { todos { items { id title } } } }",
+    },
+  });
+  await expect(graphql).toBeOK();
+  const graph = await graphql.json();
+  expect(graph.errors).toBeUndefined();
+  expect(JSON.stringify(graph.data)).toContain(todo.id);
+  await page.goto("/account/settings/authorizations");
+  await page
+    .getByRole("listitem")
+    .filter({ hasText: clientName })
+    .getByRole("button", { name: /revoke/i })
+    .click();
+  await page
+    .getByRole("alertdialog")
+    .getByRole("button", { name: /revoke/i })
+    .click();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: clientName }),
+  ).toHaveCount(0);
+  const bearer = await playwright.request.newContext({
+    extraHTTPHeaders: { authorization: `Bearer ${token}` },
+  });
+  try {
+    expect(
+      (
+        await bearer.post(resource, {
+          data: {
+            jsonrpc: "2.0",
+            id: 1,
+            method: "initialize",
+            params: {
+              protocolVersion: "2025-03-26",
+              capabilities: {},
+              clientInfo: { name: "revoked", version: "1" },
+            },
+          },
+        })
+      ).status(),
+    ).toBe(401);
+  } finally {
+    await bearer.dispose();
+  }
+  await expect(
+    await page.request.delete(`/api/workspace/todos/${todo.id}`),
+  ).toBeOK();
+});

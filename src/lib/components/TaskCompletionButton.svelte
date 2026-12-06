@@ -10,7 +10,7 @@ let {
   saving,
   savingLabel,
   label,
-  readOnlyReason,
+
   onclick,
   iconOnly = false,
   class: className,
@@ -19,14 +19,13 @@ let {
   saving?: boolean;
   savingLabel: string;
   label: string;
-  readOnlyReason?: string | null;
   onclick: () => void;
   iconOnly?: boolean;
   class?: string;
 } = $props();
 const Icon = $derived(saving ? Spinner : completed ? RefreshCw : CheckCircle);
 const text = $derived(saving ? savingLabel : label);
-const disabled = $derived(Boolean(readOnlyReason || saving));
+const disabled = $derived(Boolean(saving));
 </script>
 
 {#if iconOnly}
@@ -34,7 +33,7 @@ const disabled = $derived(Boolean(readOnlyReason || saving));
     <Icon data-icon="inline-start" />
   </TableIconButton>
 {:else}
-  <Button class={className} {disabled} title={readOnlyReason ?? undefined} type="button" {onclick}>
+  <Button class={className} {disabled} title={undefined} type="button" {onclick}>
     <Icon data-icon="inline-start" />
     {text}
   </Button>

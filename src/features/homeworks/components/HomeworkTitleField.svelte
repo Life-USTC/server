@@ -3,7 +3,6 @@ import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 import { HOMEWORK_TITLE_MAX_LENGTH } from "@/features/homeworks/lib/homework-limits";
 import type { HomeworkFormCopy } from "./homework-form-types";
-
 export let copy: HomeworkFormCopy;
 export let disabled = false;
 export let idPrefix = "homework";
@@ -12,7 +11,7 @@ export let title = "";
 
 <Field.Field data-disabled={disabled ? "true" : undefined} for={`${idPrefix}-title`} label={copy.titleLabel}>
   <Input
-    data-testid={`${idPrefix}-title`}
+
     {disabled}
     id={`${idPrefix}-title`}
     maxlength={HOMEWORK_TITLE_MAX_LENGTH}

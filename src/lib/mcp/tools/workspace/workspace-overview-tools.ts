@@ -20,7 +20,7 @@ export function registerWorkspaceOverviewTools(server: McpServer) {
         atTime: flexDateInputSchema
           .optional()
           .describe(
-            "Override the current time for this query. Useful for testing or asking about a specific day.",
+            "Override the current time for this query. Use it to ask about a specific day.",
           ),
         homeworkWindowDays: z
           .number()

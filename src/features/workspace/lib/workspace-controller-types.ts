@@ -3,7 +3,6 @@ import type {
   CatalogLinkGroup,
   CatalogLinkIcon,
 } from "@/features/catalog-links/lib/catalog-links";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import type { HomeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
@@ -209,7 +208,6 @@ export type WorkspaceNavStats = WorkspaceRecord & {
 
 export type WorkspacePageData = WorkspaceRecord & {
   homeworkCapabilities?: HomeworkCapabilities;
-  demo?: DemoView | null;
   bus?: WorkspaceBusData | null;
   calendarSubscriptionUrl?: string | null;
   calendarLinkState?: "ready" | "reauthenticate" | "unavailable";

@@ -1,12 +1,10 @@
 # Contributing
 
 Start with the [README quick start](README.md#quick-start).
-[Local development](docs/local-development.md) covers the separate database and
-role setup for integration, Worker HTTP, and browser tests;
-[test runtime and fixtures](docs/test-runtime.md) explains which layer to use.
-Commands are defined in [package.json](package.json); `bun run check` runs the
-static, type, unit, and browser component checks. Run `bunx vitest run --coverage`
-locally when reviewing coverage.
+[Local development](docs/local-development.md) covers the disposable database and
+application setup for native Playwright workflows. [Testing](docs/test-runtime.md)
+explains their scope. `bun run check` runs formatting, lint and type checks;
+`bun run test` runs complete business workflows through HTTP and the browser.
 
 ## Behavior and specifications
 
@@ -15,7 +13,7 @@ and Web expose those operations through their respective adapters.
 The [documentation index](docs/index.md) locates feature behavior and shared
 policies. For a behavior change, update the affected requirements alongside the
 implementation; [specification authoring](docs/specification-authoring.md)
-explains the YAML vocabulary and validation.
+explains the YAML vocabulary.
 
 ## API contracts
 
@@ -26,10 +24,9 @@ For GraphQL behavior changes, update affected requirements, including
 [graphql.yaml](docs/features/graphql.yaml) where applicable. When the executable
 schema changes, regenerate the [SDL snapshot](docs/graphql/schema.graphql):
 
-```bash
-bunx vitest run --update tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
-bunx vitest run tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
-```
+With the local development app running, use the standard GraphQL introspection
+query and GraphQL.js `buildClientSchema` / `printSchema` to regenerate the SDL.
+Review the resulting contract alongside the resolver change.
 
 The [API compatibility workflow](.github/workflows/api-compatibility.yml) compares both contracts with the base branch. GraphQL uses the breaking and dangerous change categories
 from GraphQL.js, allowing optional argument and input-field additions. Their

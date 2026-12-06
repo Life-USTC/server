@@ -1,44 +1,37 @@
-import { setDefaultResultOrder } from "node:dns";
 import { defineConfig, devices } from "@playwright/test";
 
-setDefaultResultOrder("ipv4first");
+const baseURL = "http://127.0.0.1:3100";
 
-const reportRoot = process.env.E2E_REPORT_ROOT ?? "playwright-report";
-
+// Native webServer and browser/request fixtures own the application and clients.
+// https://playwright.dev/docs/test-webserver
 export default defineConfig({
-  testDir: "./tests/e2e",
-  testMatch: ["pages/**/*.spec.ts", "pages/**/*.test.ts", "pages/**/test.ts"],
-  outputDir: `${reportRoot}/e2e-results`,
-  preserveOutput: "failures-only",
-  captureGitInfo: { commit: false, diff: false },
-  fullyParallel: true,
-  forbidOnly: true,
-  failOnFlakyTests: true,
-  // Preserve deterministic failures; each case owns its runtime lifecycle.
-  retries: 0,
-  // Bound per-runner resource use independently of test-state isolation.
+  testDir: "./tests/workflows",
   workers: 1,
-  reporter: [
-    ["dot"],
-    ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
-  ],
+  forbidOnly: Boolean(process.env.CI),
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
-    launchOptions: {
-      args: ["--host-resolver-rules=MAP localhost 127.0.0.1"],
-    },
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL },
     trace: "retain-on-failure",
-    screenshot: { mode: "only-on-failure", fullPage: true },
   },
-  globalSetup: "./tests/shared/runtime-database.ts",
   projects: [
+    { name: "api", testMatch: "**/*.api.spec.ts" },
     {
       name: "chromium",
+      testMatch: "**/*.browser.spec.ts",
       use: { ...devices["Desktop Chrome"] },
     },
     {
-      name: "mobile-chrome",
+      name: "mobile",
+      testMatch: "**/*.browser.spec.ts",
       use: { ...devices["Pixel 7"] },
-      testMatch: ["mobile-pages/**/*.spec.ts"],
     },
   ],
+  webServer: {
+    command:
+      "bun run build && bunx wrangler dev --local --config wrangler.dev.jsonc --ip 127.0.0.1 --port 3100 --var APP_PUBLIC_ORIGIN:http://127.0.0.1:3100 --var AUTH_SECRET:local-development-only --persist-to .agent-work/playwright",
+    url: `${baseURL}/api/health`,
+    reuseExistingServer: !process.env.CI,
+    timeout: 180_000,
+  },
 });

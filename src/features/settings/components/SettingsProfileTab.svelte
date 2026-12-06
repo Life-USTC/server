@@ -5,7 +5,6 @@ import ProfileAvatarPicker from "@/features/profile/components/ProfileAvatarPick
 import ProfileIdentityFields from "@/features/profile/components/ProfileIdentityFields.svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import type { SettingsCopy, SettingsUser } from "./settings-component-types";
-
 export let avatarOptions: string[];
 export let copy: SettingsCopy;
 export let currentImage: string;
@@ -13,15 +12,10 @@ export let isMounted: boolean;
 export let previewImage: string;
 export let selectedImage: string | undefined;
 export let user: SettingsUser;
-export let readOnly = false;
 
 let saving = false;
 
-const updateProfile: SubmitFunction = ({ cancel }) => {
-  if (readOnly) {
-    cancel();
-    return;
-  }
+const updateProfile: SubmitFunction = () => {
   saving = true;
   return async ({ update }) => {
     try {
@@ -43,9 +37,9 @@ const updateProfile: SubmitFunction = ({ cancel }) => {
     avatarOptions={avatarOptions}
     label={copy.profile.profilePicture}
     avatarOptionLabel={copy.accessibility.avatarOption}
-    previewTestId="current-avatar"
+
     currentImage={currentImage}
-    disabled={readOnly || !isMounted}
+    disabled={!isMounted}
     previewImage={previewImage}
     bind:selectedImage
     user={user}
@@ -55,12 +49,12 @@ const updateProfile: SubmitFunction = ({ cancel }) => {
     <ProfileIdentityFields
       copy={copy.profile}
       user={user}
-      disabled={readOnly || !isMounted || saving}
+      disabled={!isMounted || saving}
       showUsernameRequiredIndicator={false}
     />
   </Field.Group>
 
-  <Button loading={saving} class="w-fit" type="submit" disabled={readOnly || !isMounted || saving}>
+  <Button loading={saving} class="w-fit" type="submit" disabled={!isMounted || saving}>
     {saving ? copy.profile.pleaseWait : copy.profile.save}
   </Button>
 </form>
