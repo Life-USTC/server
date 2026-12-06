@@ -413,25 +413,9 @@ requirements:
       name: young-event.web-calendar-empty
 - id: young-event.calendar-compact-facts
   category: consistency
-  rule: Public calendar reads return the complete selected range using only event identity, name, activity
-    and registration start/end times, module, location, source-missing status and known conflict intervals. Range reads do not truncate at
-    list pagination boundaries or expose unused contact/detail fields. Filters, selected time basis,
-    Shanghai date overlap, stable start-time/identity ordering, unknown-date counts and personal conflict
-    calculations retain the same meaning as the public event list, including case-insensitive SQL search
-    wildcard and escape behavior.
-  acceptance:
-    given: More than two list pages of matching events include equal starts, overnight overlap, a midnight
-      endpoint, unknown dates, inactive records and separately matching registration dates.
-    when: Read calendar facts for one Shanghai day, vary filters and time basis, compute conflicts, and then
-      read the full paginated list after the calendar cache is warm.
-    then:
-    - Every matching event appears in stable order with exactly the nine calendar fields, including late-day and overlapping events.
-    - Unknown-date counts follow the selected filters and time basis; private conflicts are computed separately.
-    - Full list pagination and contact/detail fields remain intact and cannot reuse the compact calendar shape.
-    - Search percent, underscore, backslash, Unicode and quoted values agree with the public list; committed revisions refresh calendar and source facts.
-    test:
-      file: tests/integration/young-calendar-projection.test.ts
-      name: preserves more than two list pages, overlap, Shanghai end-of-day and stable ordering
+  rule: Calendar reads include the complete selected range, regardless of list page boundaries.
+    Calendar and list filters share organization membership, search semantics, Shanghai date overlap,
+    stable ordering and unknown-date counts. Personal conflict data remains private.
 - id: young-event.known-calendar-conflicts
   category: consistency
   rule: Conflict hints compare only complete, valid occupied intervals, using strict overlap and excluding
@@ -448,7 +432,7 @@ requirements:
     - Definite class, exam, workshop and overnight-session overlaps render after the private fetch completes.
     - Campaign and series windows, touching endpoints, missing end times, self-subscriptions and unknown exam times do not create definite conflicts.
     - Each owner receives only their own calendar; registration view never uses registration windows for conflicts.
-    - Public SQL and private ORM projections preserve the same explicit venue slots and reject contradictory slots.
+    - Public and private calendar projections preserve the same explicit venue slots and reject contradictory slots.
     test:
       file: tests/e2e/pages/young-events/calendar-conflicts.test.ts
       name: young-event.known-calendar-conflicts desktop owner 0

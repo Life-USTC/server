@@ -1,4 +1,8 @@
 import {
+  listYoungCalendarEvents,
+  listYoungEvents,
+} from "@/features/young/server/young-event-service";
+import {
   getYoungEventDetailRoute,
   getYoungEventsRoute,
   getYoungOrganizerDetailRoute,
@@ -171,6 +175,25 @@ test("young-event.public-school-organizations-and-series", {
       expect(result.data[0]).not.toHaveProperty("seriesSessions");
     }
     const schoolId = `school:${guitarChapter.sourceId}`;
+    for (const filter of [
+      { organizerId: schoolId },
+      { organizationId: guitarChapter.sourceId },
+    ]) {
+      const input = { ...filter, dateFrom: "2026-03-01", dateTo: "2026-05-01" };
+      const list = await protocolRuntime.request(() => listYoungEvents(input));
+      const calendar = await protocolRuntime.request(() =>
+        listYoungCalendarEvents(input),
+      );
+      expect(calendar.data.map((event) => event.youngId)).toEqual(
+        list.data.map((event) => event.youngId),
+      );
+      expect(calendar.data.map((event) => event.youngId)).toEqual(
+        sessions.map((event) => event.youngId),
+      );
+      expect(calendar.unknownDateCount).toBe(list.unknownDateCount);
+      expect(calendar.unknownDateCount).toBe(1);
+    }
+
     expect((await list({ organizerId: schoolId })).pagination.total).toBe(4);
     expect((await list({ organizerId: legacyId })).pagination.total).toBe(1);
     expect(await organizer(guitarChapter.sourceId)).toMatchObject({

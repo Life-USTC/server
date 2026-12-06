@@ -548,6 +548,7 @@ type YoungCalendarInput = Pick<
   | "activityLevel"
   | "search"
   | "organizerId"
+  | "organizationId"
   | "timeBasis"
 > & {
   dateFrom: Date | string;
@@ -568,7 +569,7 @@ export async function listYoungCalendarEvents(
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: "calendar-v2",
+        shape: "calendar-v3",
         where,
         unknownWhere,
         dateOrderBy,
