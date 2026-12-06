@@ -95,7 +95,13 @@ function patchDraft(patch: Record<string, string>) {
 }
 
 async function preloadOrganizers() {
-  if (!deferOrganizers || loadedOrganizers || loadingOrganizers || organizerLoadFailed) return;
+  if (
+    !deferOrganizers ||
+    loadedOrganizers ||
+    loadingOrganizers ||
+    organizerLoadFailed
+  )
+    return;
   loadingOrganizers = true;
   try {
     const response = await fetch("/_internal/catalog/young-organizer-options", {
