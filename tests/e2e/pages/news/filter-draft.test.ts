@@ -1,6 +1,21 @@
 import { expect } from "@playwright/test";
 import { gotoAndWaitForReady, waitForUiSettled } from "../../utils/page-ready";
-import { test } from "../../utils/publication-filter-fixture";
+import {
+  type PreferenceFlow,
+  withPreferenceFlow,
+} from "../../utils/preference-flow";
+import { test as publicationTest } from "../../utils/publication-fixture";
+
+const test = publicationTest.extend<{ filterFlow: PreferenceFlow }>({
+  filterFlow: async ({ page, browser, request, isolatedWorker, run }, use) => {
+    await run(() =>
+      withPreferenceFlow(
+        { page, browser, observer: request, isolatedWorker },
+        use,
+      ),
+    );
+  },
+});
 
 const applyName = "Apply filters";
 const moreName = /^More filters/;
