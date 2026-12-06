@@ -4,9 +4,7 @@ on:
   workflow_dispatch: {}
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["**"]
-    types: [opened, synchronize, reopened]
+  pull_request: {}
 
 # Keep PR checks on their pull-request ref, separate from manual branch runs.
 # New runs replace obsolete work on that ref without stopping main.
@@ -20,7 +18,6 @@ permissions:
 env:
   # Keep transient reports on local scratch.
   E2E_REPORT_ROOT: /tmp/server-playwright-report
-  DOCKER_BUILD_RECORD_UPLOAD: "false"
   # Only jobs declaring PostgreSQL connect; builds use the same datasource URL.
   FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
   DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
@@ -107,8 +104,7 @@ jobs:
           path: ${{ runner.temp }}/worker-test-build.tar.gz
           if-no-files-found: error
           compression-level: 0
-          overwrite: true
-          retention-days: 30
+          retention-days: 1
 
   test-contracts:
     name: Test / ${{ matrix.suite }} (${{ matrix.shard }})
@@ -170,7 +166,7 @@ jobs:
           MINIFLARE_CACHE_DIR: ${{ runner.temp }}/miniflare-metadata
         run: bunx playwright test --workers=16 --shard='${{ matrix.shard }}'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() }}
+        if: ${{ failure() }}
         with:
           name: playwright-report-${{ matrix.suite }}-${{ strategy.job-index }}
           path: ${{ env.E2E_REPORT_ROOT }}

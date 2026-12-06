@@ -2,7 +2,6 @@ name: API compatibility
 
 on:
   pull_request:
-    branches: ["**"]
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
@@ -36,7 +35,7 @@ jobs:
   graphql:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'graphql-breaking-approved') }}
     name: GraphQL compatibility
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 15
     permissions:
       contents: read
