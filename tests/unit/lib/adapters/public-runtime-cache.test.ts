@@ -1366,6 +1366,9 @@ describe("public data freshness across cache layers", () => {
       kv.put.mock.calls.find(([key]) => key === "composed")?.[1] ?? "null",
     );
     expect(written.expiresAt).toBe(112_500);
+    expect(kv.put.mock.calls.find(([key]) => key === "composed")?.[2]).toEqual({
+      expirationTtl: 60,
+    });
     vi.setSystemTime(110_000);
     await runWithCloudflareRuntimeEnv({}, async () => {
       await cachedPublicRuntimeData(

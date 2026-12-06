@@ -295,7 +295,9 @@ function scheduleKvCacheWrite(
   try {
     kvWrite = writeKvSerialized(kv, cacheKey, serialized, {
       ...CACHE_POLICIES.catalog,
-      retainSeconds: Math.ceil(remainingTtlMs / 1_000),
+      // KV requires at least 60 seconds of storage; the envelope still rejects
+      // the value at its original, possibly earlier data deadline.
+      retainSeconds: Math.max(60, Math.ceil(remainingTtlMs / 1_000)),
     });
   } catch {
     writeRuntimeCacheEvent(
