@@ -28,9 +28,6 @@ requirements:
     then:
     - The section contains exactly one meeting and each teacher filter returns that same meeting once.
     - Both distinct teacher identities and their different facts survive the DTO projection.
-    test:
-      file: tests/integration/schedule-teacher-participations.test.ts
-      name: schedule.teacher-participation
 - id: schedule.schedule-as-context
   category: presentation
   rule: The section calendar presents meeting dates/times, teachers and available location context with
@@ -42,9 +39,6 @@ requirements:
     - Meeting date/start/end and available room/building/campus context are visible.
     - Each teacher from the actual meeting appears with a working public identity link.
     - Desktop and mobile timetable screenshots preserve readable meeting context.
-    test:
-      file: tests/e2e/pages/sections/[jwId]/calendar.test.ts
-      name: schedule.schedule-as-context
 - id: schedule.public-rest-locale-cache
   category: consistency
   rule: 'Public schedule REST output is determined by URL parameters: omitted locale uses zh-cn and locale=en-us
@@ -56,9 +50,6 @@ requirements:
     then:
     - Omitted locale produces Chinese and explicit English produces the English course label.
     - Identical URLs retain identical public-cacheable output irrespective of cookies or Accept-Language.
-    test:
-      file: tests/integration/mcp/catalog/schedule-public-contract.test.ts
-      name: schedule.public-rest-locale-cache
 - id: schedule.teacher-participation-facts
   category: behavior
   rule: Each schedule teacher retains independent source periods and exerciseClass facts; unsupported
@@ -72,9 +63,6 @@ requirements:
     - The same meeting identity is retained across imports.
     - Each teacher retains its independent facts and unsupported values remain null in both storage and
       public output.
-    test:
-      file: tests/integration/mcp/catalog/schedule-public-contract.test.ts
-      name: schedule.teacher-participation-facts
 - id: schedule.teacher-participation-output
   category: behavior
   rule: Public schedule-list and Section-schedule REST/MCP reads expose each teacher identity and independent
@@ -86,9 +74,6 @@ requirements:
     then:
     - All four outputs retain all three distinct public identities and exact independent facts.
     - Each flat teachers array equals the identity projection of teacherParticipations.
-    test:
-      file: tests/integration/mcp/catalog/schedule-public-contract.test.ts
-      name: schedule.teacher-participation-output
 - id: schedule.viewer-scoped-section-projection
   category: consistency
   rule: Viewer-scoped schedule and exam reads load only the section context their payload publishes.
@@ -104,9 +89,6 @@ requirements:
     - Schedule DTO and compact calendar reads request course, semester, campus and openDepartment, and omit
       examMode, teachLanguage and the six course lookup relations.
     - Full calendar payloads, the MCP exam list and paginated GraphQL reads retain every catalog lookup relation.
-    test:
-      file: tests/unit/features/subscriptions/subscription-list-query-shape.test.ts
-      name: schedule.viewer-scoped-section-projection
 - id: schedule.section-schedule-default-bound
   category: validation
   rule: A section schedule read without explicit pagination or limit returns at most the documented maximum of 200
@@ -120,9 +102,6 @@ requirements:
     - The schedule query is bounded by the documented maximum instead of returning every meeting.
     - The schedule-groups query selects groups only and returns the first 200 meetings of each group
       in the same chronological order.
-    test:
-      file: tests/integration/rest/sections/[jwId]/schedules/test.ts
-      name: section schedules without limit return the first 200 meetings
 - id: schedule.section-rest-complete-pagination
   category: consistency
   applies_to:
@@ -153,9 +132,6 @@ requirements:
     - Every matching meeting appears exactly once in stable order, with the complete filtered total.
     - Meetings after the first 200 retain their room, teacher participation and schedule-group context, including retired sections.
     - Exhausted pages contain no items and retain the filtered total.
-    test:
-      file: tests/integration/rest/sections/[jwId]/schedules/test.ts
-      name: section schedule pagination retains complete retired meeting context
 - id: schedule.section-rest-page-number
   category: validation
   applies_to:
@@ -173,9 +149,6 @@ requirements:
     when: The page number is fractional or outside its bounds.
     then:
     - Invalid values return 400, while exhausted valid pages remain available.
-    test:
-      file: tests/integration/rest/sections/[jwId]/schedules/test.ts
-      name: section schedule pagination validates modes and missing sections
 - id: schedule.section-rest-page-size
   category: validation
   applies_to:
@@ -193,9 +166,6 @@ requirements:
     when: The page size is within or outside its bounds.
     then:
     - Valid sizes are echoed and invalid sizes return 400.
-    test:
-      file: tests/integration/rest/sections/[jwId]/schedules/test.ts
-      name: section schedule pagination validates modes and missing sections
 - id: schedule.graphql-teacher-participation-output
   category: behavior
   rule: Authorized workspace GraphQL schedules expose teacher identities and independent participation
@@ -210,9 +180,6 @@ requirements:
     - The subscriber sees one physical meeting; the unrelated user sees none.
     - Both nested relations report total three and return all exact public identities and facts across
       pages.
-    test:
-      file: tests/integration/mcp/catalog/schedule-public-contract.test.ts
-      name: schedule.graphql-teacher-participation-output
 capabilities:
   my-schedule:
     title: My Schedule

@@ -19,7 +19,7 @@ const activitiesManageHref = "/workspace/subscriptions/activities";
 let personalCalendarLink: PersonalCalendarLinkButton | undefined;
 </script>
 
-<div class="flex flex-wrap items-center gap-2" data-testid="workspace-calendar-mobile-toolbar">
+<div class="flex flex-wrap items-center gap-2" >
   <h2 class="calendar-heading mr-auto">{monthLabel}</h2>
   <CalendarNavigation label={workspaceCopy.calendarNavigationLabel} previousLabel={sectionCopy.previousMonth} nextLabel={sectionCopy.nextMonth} todayLabel={workspaceCopy.todayAction} {previous} {next} {reset} />
       <div class="xl:hidden">

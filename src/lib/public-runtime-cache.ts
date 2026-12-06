@@ -78,10 +78,6 @@ const globalForPublicRuntimeCache = globalThis as typeof globalThis & {
   __lifeUstcPublicRuntimeCache?: Map<string, CacheEntry<unknown>>;
 };
 
-export function resetPublicRuntimeCacheForTest() {
-  globalForPublicRuntimeCache.__lifeUstcPublicRuntimeCache?.clear();
-}
-
 function cacheStore() {
   globalForPublicRuntimeCache.__lifeUstcPublicRuntimeCache ??= new Map();
   return globalForPublicRuntimeCache.__lifeUstcPublicRuntimeCache;

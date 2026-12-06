@@ -8,8 +8,6 @@ import SearchField from "#lib/components/SearchField.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import type {
   EndlessScrollLabels,
   EndlessScrollState,
@@ -20,7 +18,7 @@ import type { CatalogColumnFilterProps } from "./catalog-column-filters";
 
 let {
   title,
-  demo,
+
   locale,
   endless,
   commonLabels,
@@ -36,7 +34,6 @@ let {
   children,
 }: {
   title: string;
-  demo?: DemoView | null;
   locale: string;
   endless: EndlessScrollState;
   commonLabels: {
@@ -62,7 +59,7 @@ const sortable = $derived(
 );
 </script>
 
-{#if demo}<DemoNotice {demo} {locale} />{/if}
+
 
 {#snippet pagination()}
   <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />

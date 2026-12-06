@@ -19,12 +19,10 @@ const SectionHomeworkTab = $derived(module.component);
     <section id="homework" data-detail-tab="homework" class="scroll-mt-4">
       <div class="mb-3 flex flex-wrap items-center justify-end gap-3">
         <div class="flex flex-wrap items-center gap-2">
-        {#if !data.demo && !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
+        {#if !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
           <Button variant="outline" onclick={openHomeworkAuditDialog}>{homeworkCopy.auditTitle}</Button>
         {/if}
-        {#if data.demo}
-          <Button disabled title={data.demo.readOnlyReason}>{homeworkCopy.showCreate}</Button>
-        {:else if canWriteHomework}
+        {#if canWriteHomework}
           <Button onclick={openCreateHomeworkDialog}>
             {homeworkCopy.showCreate}
           </Button>
@@ -43,7 +41,7 @@ const SectionHomeworkTab = $derived(module.component);
           homeworkCopy={homeworkCopy}
           homeworks={homeworks}
           locale={data.locale}
-          showPersonalStatus={!data.demo && !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
+          showPersonalStatus={!viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
           sectionCopy={sectionCopy}
           selectHomework={setSelectedHomework}
         />

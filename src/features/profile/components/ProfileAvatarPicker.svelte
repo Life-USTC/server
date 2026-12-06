@@ -4,15 +4,12 @@ import type { Snippet } from "svelte";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type { ProfileFormUser } from "./profile-form-types";
-
 export let avatarOptions: string[];
 export let label: string;
 export let avatarOptionLabel: string;
 export let currentImage: string;
 export let disabled = false;
 export let emptyDescription: string | undefined = undefined;
-export let previewTestId: string | undefined = undefined;
-export let selectorTestId: string | undefined = undefined;
 export let children: Snippet | undefined = undefined;
 export let previewImage: string;
 export let selectedImage: string | undefined;
@@ -31,7 +28,7 @@ $: hasAvatarChoices =
     <Avatar class="size-20 shrink-0">
       <AvatarImage
         alt={label}
-        data-testid={previewTestId}
+
         src={previewImage}
       />
       <AvatarFallback>
@@ -42,7 +39,7 @@ $: hasAvatarChoices =
     {#if hasAvatarChoices}
       <ToggleGroup.Root
         aria-label={label}
-        data-testid={selectorTestId}
+
         class="flex flex-wrap"
         disabled={disabled}
         spacing={2}

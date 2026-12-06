@@ -16,7 +16,6 @@ import {
   normalizeCatalogListQuery,
   resolveCatalogListPublicSsrMode,
 } from "./features/catalog/lib/catalog-list-query";
-import { setDemoPrivateHeaders } from "./features/demo/server/demo-request-boundary";
 import { cleanupStaleUploadPendingStorage } from "./features/uploads/server/upload-pending-cleanup";
 import { runWeatherCronSnapshot } from "./features/weather/server/weather-cron";
 import {
@@ -25,7 +24,6 @@ import {
   setCloudflareRequestContext,
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
-import { isDemoRequest } from "./lib/auth/demo-request-signal";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
 import {
   handlePublicSsrCachePurgeRequest,
@@ -345,10 +343,7 @@ export class PublicSsr extends WorkerEntrypoint {
     // Local workerd does not implement Workers Caching, even when enabled in
     // Wrangler. There is no stored representation to invalidate in that case.
     // A missing cache in production remains a configuration error.
-    if (
-      !this.ctx?.cache &&
-      (this.env?.NODE_ENV === "development" || this.env?.NODE_ENV === "test")
-    ) {
+    if (!this.ctx?.cache && this.env?.NODE_ENV === "development") {
       return { ok: true, tags: [] };
     }
     return purgeEntrypointCatalogCache(this.ctx?.cache);
@@ -559,19 +554,7 @@ export default {
             requestId,
             route: edgeObservation.route,
           });
-          if (isDemoRequest(request)) {
-            edgeObservation.completed = true;
-            // Route demo requests before cache purge, redirects, shared cache,
-            // and persistent request observations. The hook owns admission.
-            return app
-              .fetch(directRequest(request, requestId), env, context)
-              .then((response) => {
-                const privateResponse = new Response(response.body, response);
-                setDemoPrivateHeaders(privateResponse.headers);
-                privateResponse.headers.set("x-request-id", requestId);
-                return privateResponse;
-              });
-          }
+
           return runWithObservability(() => {
             identifyObservedRequest(requestId);
             return observeHttpFeature(request, requestId, () =>

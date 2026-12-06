@@ -7,7 +7,6 @@ import { academicEntityPath } from "@/features/catalog/lib/academic-detail-path"
  */
 import { resolveCatalogDetailTabQueryRedirect } from "@/features/catalog/lib/catalog-detail-tab";
 import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
-import { hasDemoCookie } from "@/lib/auth/demo-request-signal";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
 import {
@@ -164,7 +163,6 @@ const DYNAMIC_OR_PRIVATE_ROOTS = [
   "/api",
   "/catalog",
   "/community",
-  "/e2e",
   "/news",
   "/oauth",
   "/search",
@@ -233,12 +231,7 @@ export function shouldRoutePublicSsrCache(
   request: Request,
   mode: PublicSsrMode | null,
 ): mode is PublicSsrMode {
-  if (
-    mode === null ||
-    request.headers.has("authorization") ||
-    hasDemoCookie(request.headers)
-  )
-    return false;
+  if (mode === null || request.headers.has("authorization")) return false;
   return (
     !hasRequestAuthSignal(request.headers) ||
     (mode === "page" &&
@@ -264,7 +257,6 @@ export function resolvePublicSsrMode(
   request: Request,
   resolveFeatureRoute?: PublicSsrRouteResolver,
 ): PublicSsrMode | null {
-  if (hasDemoCookie(request.headers)) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   if (!acceptsHtml(request)) return null;
   if (request.headers.has("authorization")) return null;

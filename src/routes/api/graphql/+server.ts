@@ -7,10 +7,8 @@ import type { RequestHandler } from "./$types";
 
 export const trailingSlash = "ignore";
 
-// `DEV` resolves through the final bundler's export conditions, so the
-// NODE_ENV=development test-Worker rebundle keeps GraphiQL and
-// introspection while production stays hardened. SvelteKit 3's `dev` is
-// baked to `false` at vite build time and no longer flips there.
+// The final bundler's development condition controls the developer UI;
+// production requests keep introspection disabled.
 const handleGraphqlRequest = createGraphqlRequestHandler(!DEV);
 const observedGraphqlRoute = observedApiRoute(
   (_request: Request, event: RequestEvent) =>

@@ -1,9 +1,4 @@
 import { error } from "@sveltejs/kit";
-import { getDemoNewsDetail } from "@/features/demo/server/demo-news";
-import {
-  getDemoCopy,
-  getDemoView,
-} from "@/features/demo/server/demo-workspace";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
 import { publicationSummary } from "@/features/publications/lib/publication-summary";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
@@ -14,9 +9,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async (event) => {
   const [layoutData, publication] = await Promise.all([
     event.parent(),
-    event.locals.demo
-      ? getDemoNewsDetail(event.locals.locale, event.params.id)
-      : getPublicPublicationById(event.params.id, { includeBodyText: false }),
+    getPublicPublicationById(event.params.id, { includeBodyText: false }),
   ]);
   const copy = getPublicationPageCopy(event.locals.locale);
   if (!publication) {
@@ -49,15 +42,8 @@ export const load: PageServerLoad = async (event) => {
         objects: revision.objects.filter((object) => object.kind === "asset"),
       },
     },
-    newsSampleNotice: event.locals.demo
-      ? getDemoCopy(event.locals.locale).newsSamples
-      : null,
-    newsExternalUnavailable: event.locals.demo
-      ? getDemoCopy(event.locals.locale).newsExternalUnavailable
-      : null,
-    demo: event.locals.demo
-      ? getDemoView(event.locals.demo, event.locals.locale)
-      : null,
+    newsExternalUnavailable: null,
+
     copy,
     socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
       description: publication.revision.summary ?? copy.pageDescription,
