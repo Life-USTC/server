@@ -42,9 +42,7 @@ export function buildBetterAuthOptions() {
     secret: getBetterAuthSecret(),
     database: createBetterAuthPrismaAdapter(authPrisma),
     disabledPaths: ["/token"],
-    // Disable Better Auth's built-in rate limiting in debug/E2E mode so that
-    // rapid sequential requests (e.g. /api/auth/get-session during tests)
-    // don't get throttled with 429 responses.
+    // Development sign-in uses local credentials without provider throttling.
     rateLimit: debugAuthAllowed
       ? { enabled: false }
       : {

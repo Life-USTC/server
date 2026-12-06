@@ -6,7 +6,6 @@ import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { CommentTargetLoadState } from "@/features/comments/lib/comment-panel-data";
 import type { CommentNodeWithContext } from "@/features/comments/lib/comment-ui";
 import type { CommentsCopy } from "./comment-component-types";
-
 export let commentCopy: CommentsCopy;
 export let comments: CommentNodeWithContext[];
 export let highlightedId: string | null;
@@ -76,7 +75,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
   {#if targetLoadStates.some(hasTargetContinuation)}
     <div
       class="mb-4 flex min-w-0 flex-wrap gap-2"
-      data-testid="comment-target-load-controls"
+
     >
       {#each targetLoadStates as state}
         {#if !state.loaded && canLoadTarget(state)}

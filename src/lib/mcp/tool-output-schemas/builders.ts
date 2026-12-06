@@ -55,11 +55,6 @@ export const COMMON_OUTPUT_SHAPE = {
   result: z.json().optional(),
 } satisfies OutputShape;
 
-export const STRUCTURED_CONTENT_OUTPUT_SCHEMA = z
-  .object(COMMON_OUTPUT_SHAPE)
-  .strict()
-  .describe("Object returned in structuredContent with an explicit status.");
-
 export function optionalizeShape(shape: OutputShape) {
   return Object.fromEntries(
     Object.entries(shape).map(([key, schema]) => [key, schema.optional()]),

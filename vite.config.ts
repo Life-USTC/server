@@ -73,10 +73,7 @@ export default defineConfig(({ command }) => ({
   json: { stringify: false },
   resolve: {
     alias: {
-      // Always the Cloudflare/wasm client. Vitest aliases to prisma-node in
-      // vitest.base.ts; CLI/scripts import prisma-node directly. A NODE_ENV-based
-      // switch here broke E2E: per-shard `app:prepare` rewrote the Kit alias to
-      // prisma-node and wrangler rebundled that into the worker.
+      // Worker builds use the Cloudflare client; CLI scripts import prisma-node.
       "@/generated/prisma/client": fileURLToPath(
         new URL("./src/generated/prisma/client", import.meta.url),
       ),

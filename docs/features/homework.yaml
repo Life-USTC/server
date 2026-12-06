@@ -24,9 +24,6 @@ requirements:
     - Both entrances preserve the owner's personal capability; successful completion changes only their own record and queues their calendar rebuild.
     - Suspended shared creation is disabled with an explanation; a forged request is rejected with no business writes or queue effects.
     - Existing personal-state privacy and backend ownership controls remain in force.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/suspended-personal-completion.test.ts
-      name: suspended owner completes and reopens homework across entrances 1280
 - id: homework.editor-context-parity
   category: presentation
   rule: Workspace creation, section creation and section editing share field semantics, Shanghai defaults and semester shortcut availability. A semester-end suggestion must remain in the future; manually entered historical dates remain editable. Web homework details omit edit history during server rendering and navigation. Section-wide audit history belongs to the homework collection rather than a new object's create dialog. Actual class suggestions refresh for the selected real section when its editor opens, retain at most three distinct future starts, and continue pagination past past or duplicate schedules. Failed or cancelled refreshes preserve the user's entries and cannot replace a newer section's suggestions.
@@ -38,9 +35,6 @@ requirements:
     - The collection history remains reachable and creation has no unrelated history action.
     - Fresh class reads use existing bounded paginated public schedules, without enlarging the initial workspace payload or inferring recurrences.
     - Failure offers a clear retry and manual due input; late responses cannot reset fields or replace the current section.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/entry-capabilities.test.ts
-      name: homework create shortcuts and history agree across entrances en-us 1280
 - id: homework.section-personal-list-state
   category: presentation
   rule: Resolved authenticated section homework lists show My status separately from shared homework
@@ -55,12 +49,9 @@ requirements:
     then:
     - Both lists show the same completion and relative deadline state, separately from major/team flags.
     - Workspace cards, tables and details share the section list's explicit Pending, Completed and No completion required labels; missing deadlines do not replace Pending with TBD.
-    - Details show personal completion and deadline urgency only after the owning viewer projection resolves; anonymous, loading, failed and demo projections retain published dates and flags without claiming personal state.
+    - Details show personal completion and deadline urgency only after the owning viewer projection resolves; anonymous, loading and failed projections retain published dates and flags without claiming personal state.
     - Actual completion changes refresh the section row and preserve the absolute due date.
     - The detail entry retains existing completion permissions and teaching-assistant exclusions.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/section-list-state.test.ts
-      name: homework section list preserves personal state en-us 1280
 - id: homework.actor-aware-mutations
   category: consistency
   rule: Shared homework edits attribute the service actor, and deletion carries that actor into its database transaction. Concurrent creator and moderation deletions join the first committed tombstone as successful replays, with one deletion audit event.
@@ -70,9 +61,6 @@ requirements:
     then:
     - Both requests succeed, with one new deletion and one replay.
     - The stored tombstone belongs to the winning actor and exactly one deletion audit event remains.
-    test:
-      file: tests/integration/homework-mutation-actor.test.ts
-      name: joins concurrent deletion replays after the first tombstone commits
 - id: homework.web-table-filters
   category: presentation
   rule: Workspace homework search, common and more-condition controls share one toolbar draft and Apply action. Course, semester, section, personal completion and assignment attributes allow multiple alternatives; title, description and Shanghai date comparisons combine across fields. Filtering preserves the viewer-specific advisory and pending semantics.
@@ -82,9 +70,6 @@ requirements:
     then:
     - Multiple alternatives match within one field and independent fields intersect.
     - Advisory items remain pending only according to the existing viewer-specific rule.
-    test:
-      file: tests/unit/features/workspace/workspace-task-table-filters.test.ts
-      name: keeps advisory completion semantics and supports course, semester and status badges
 - id: homework.database-write-boundary
   category: authorization
   rule: PostgreSQL forces Homework row security while retaining public reads. Creation and collaborative edits require an existing unsuspended transaction actor with matching attribution. Runtime updates cannot change the creator, target, identifier or creation time. Soft deletion requires the creator or an active administrator and matching deletion attribution; deleted rows cannot be edited or restored. Ordinary application deletion remains creator-only, and administrators use the explicit moderation entry. Account deletion clears attribution while retaining shared content.
@@ -95,9 +80,6 @@ requirements:
     - Missing, empty, nonexistent and suspended actors cannot write; forged creator, editor and deletion attribution is rejected.
     - Active collaborators can edit with their own attribution; only creators or administrators can store a tombstone, which survives replay unchanged.
     - Runtime hard deletion and changes to immutable fields are denied; public reads, foreign-key cleanup and transaction context isolation remain available.
-    test:
-      file: tests/integration/homework-rls.test.ts
-      name: rejects collaborator deletion and forged tombstones while preserving creator replay and admin moderation
 - id: homework.scoped-rest-viewer
   category: authorization
   rule: Shared section-homework list and detail REST reads remain public while projecting only the authenticated viewer's completion. A supplied Bearer token requires a valid REST audience, active grant and community.section-homework read or write scope; rejected credentials return 401 without session or anonymous fallback. Mixed credentials use the Bearer actor, reads do not alter completion records and responses remain private and non-cacheable.
@@ -108,9 +90,6 @@ requirements:
     - Anonymous responses have no completion; both routes return only the selected authenticated actor's completion and preserve its Shanghai timestamp.
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
     - Completion rows remain unchanged and every response is private, no-store.
-    test:
-      file: tests/integration/rest/contracts/community-scoped-read-contract.test.ts
-      name: homework.scoped-rest-viewer
 - id: homework.bounded-viewer-transaction
   category: behavior
   rule: Subscribed homework pagination commits viewer-dependent state before loading public catalog and editor relations; the viewer transaction uses at most five SQL statements excluding BEGIN and COMMIT.
@@ -120,9 +99,6 @@ requirements:
     then:
     - The bounded transaction retains the authenticated completion state and subscription kind.
     - Public display relations load after COMMIT, with the expected localized course and editor identities in the response.
-    test:
-      file: tests/integration/ta-homework-state.test.ts
-      name: loads public homework relations after committing the bounded viewer transaction
 - id: homework.single-delete-replay
   category: consistency
   applies_to:
@@ -150,9 +126,6 @@ requirements:
     then:
     - The first request stores deletedAt and deletedById and exactly one audit event.
     - A replay succeeds, preserves the exact committed row and audit count, and reports alreadyDeleted where that field is part of the transport.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: "homework delete replay through graphql preserves the committed state"
 - id: homework.no-subscription-required
   category: authorization
   rule: Creating homework does not require the user to be subscribed to the section first.
@@ -162,9 +135,6 @@ requirements:
     then:
     - Both creates persist shared homework with the actual creator identity.
     - No section subscription is required or implicitly created.
-    test:
-      file: tests/integration/homework-state-contract.test.ts
-      name: homework.no-subscription-required
 - id: homework.entity-and-completion-separated
   category: consistency
   rule: Homework entity and homework completion state are strictly separated to prevent 'I completed it'
@@ -178,9 +148,6 @@ requirements:
     - Completion changes do not modify any homework field, description/history row or entity audit record.
     - An entity edit updates the shared fields while preserving the other user’s completion identity and
       timestamp.
-    test:
-      file: tests/integration/homework-state-contract.test.ts
-      name: homework.entity-and-completion-separated
 - id: homework.completed-deadline-display
   category: presentation
   applies_to:
@@ -209,9 +176,6 @@ requirements:
     then:
     - Each specified visible field remains visible on each target.
     - The specified reminder is hidden when complete and restored when incomplete.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/list-state.test.ts
-      name: homework.completed-deadline-display (workspace-card, overdue)
 - id: homework.teaching-assistant-completion
   category: consistency
   applies_to:
@@ -229,9 +193,6 @@ requirements:
     then:
     - The specified completionRequired value is attached.
     - The existing completion record is preserved.
-    test:
-      file: tests/unit/features/homeworks/homework-completion-state.test.ts
-      name: "attaches a requirement per section without changing homework records"
 - id: homework.mobile-status-controls
   category: presentation
   rule: Mobile homework completion filters and the create action are directly reachable within the viewport
@@ -243,9 +204,6 @@ requirements:
     - Each filter displays exactly the expected fixture homework records.
     - Every direct filter and create control has a target at least 44 by 44 pixels, within a page without horizontal overflow.
     - Homework uses its responsive card surface without a view-mode menu.
-    test:
-      file: tests/e2e/pages/shared-policy/task-overlay-layout.test.ts
-      name: homework.mobile-status-controls
 - id: homework.mobile-toolbar-priority
   category: presentation
   applies_to:
@@ -266,9 +224,6 @@ requirements:
     when: The create action is measured in the browser.
     then:
     - Its width and height meet the specified minimum CSS pixels.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/mobile.test.ts
-      name: homework.mobile-toolbar-priority
   rationale: This requirement covers the create action touch target only. Responsive list/card layout
     and completion filters are specified independently.
 - id: homework.compact-card-list-surface
@@ -282,9 +237,6 @@ requirements:
     - Both summaries show the title, course context, due datetime, relative deadline and completion action.
     - Major/team badges appear only for the corresponding non-default flags.
     - Default records have no redundant standard/default badge and compact summaries omit the full description.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/presentation-contract.test.ts
-      name: homework.compact-card-list-surface
 - id: homework.homework-style-guide-advisory
   category: presentation
   rule: Homework naming/description guidance is advisory on every surface and never rejects otherwise
@@ -297,9 +249,6 @@ requirements:
     then:
     - Every surface successfully persists the discouraged title and the unchanged description.
     - Transport create/edit writes retain the same owner and edits retain the original record ID.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/advisory-viewer-contract.test.ts
-      name: homework.homework-style-guide-advisory
 - id: homework.creator-only-delete
   category: authorization
   applies_to:
@@ -361,9 +310,6 @@ requirements:
     then:
     - Each case returns the specified outcome.
     - Rejected cases perform none of the specified side effects.
-    test:
-      file: tests/unit/features/homeworks/homework-delete-authority.test.ts
-      name: "homework deletion authority > ordinary deletion > active user creator"
 - id: homework.completion-set-idempotency
   category: consistency
   rule: Setting completed=true on an existing completion preserves its original completedAt; repeated
@@ -376,14 +322,10 @@ requirements:
     - Repeated true preserves the original timestamp.
     - False removes completion; the next true creates a new timestamp that later retries preserve.
     - The final persisted database timestamp matches the returned state.
-    test:
-      file: tests/integration/calendar-write-state.test.ts
-      name: single homework completion preserves timestamps across idempotent writes
 - id: homework.moderation-delete
   category: authorization
-  rationale: Authority cases remain covered by tests/unit/features/homeworks/homework-delete-authority.test.ts.
-    The representative connection scenario additionally observes the real REST producer, local queue
-    consumer and stored subscriber ICS; successful database deletion alone cannot establish calendar freshness.
+  rationale: Successful database deletion alone cannot establish calendar freshness;
+    subscriber calendar exports must also reflect the deletion.
   applies_to:
   - homework-governance
   expectation:
@@ -432,9 +374,6 @@ requirements:
     - The subscriber's stored ICS loses the deleted homework while retaining the other active homework;
       no calendar feed read after deletion may rebuild the expected result on demand.
     - Replay preserves the committed rows, single audit, single rebuild delivery and stored ICS.
-    test:
-      file: tests/integration/rest/admin/homeworks/calendar-invalidation.test.ts
-      name: administrator homework deletion rebuilds a subscriber calendar once across replay
 - id: homework.teaching-assistant-pending
   category: consistency
   applies_to:
@@ -452,9 +391,6 @@ requirements:
     when: Pending membership is evaluated around the deadline and after actual completion.
     then:
     - Every boundary returns its specified pending value.
-    test:
-      file: tests/unit/features/homeworks/homework-completion-state.test.ts
-      name: "derives TA pending state when homework is exactly at its deadline"
 - id: homework.teaching-assistant-label
   category: presentation
   rule: Authenticated personal homework views display 无需完成 / No completion required for teaching-assistant
@@ -469,9 +405,6 @@ requirements:
       actions.
     - Anonymous views do not display the teaching-assistant status and REST returns neutral completion
       state without subscription-kind disclosure.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/advisory-viewer-contract.test.ts
-      name: homework.teaching-assistant-label
 - id: homework.rest-completion-batch-input
   category: behavior
   applies_to:
@@ -490,9 +423,6 @@ requirements:
     then:
     - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
     - Duplicate target IDs follow the specified uniqueness policy.
-    test:
-      file: tests/integration/rest/homeworks/completions/test.ts
-      name: accepts 100 completion writes and preserves another owner's state
   rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
 - id: homework.graphql-completion-batch-input
   category: behavior
@@ -512,9 +442,6 @@ requirements:
     then:
     - Both inclusive size boundaries are accepted and out-of-range sizes rejected before writes.
     - Duplicate target IDs follow the specified uniqueness policy.
-    test:
-      file: tests/integration/graphql-homework-completion-batches.test.ts
-      name: accepts 100 items and persists every completion
   rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
 - id: homework.public-section-read
   category: authorization
@@ -529,9 +456,6 @@ requirements:
     - Native MCP rejects the unauthenticated tool call with 401.
     - The anonymous result does not reveal another owner’s completion state.
     - The existing private completion remains intact.
-    test:
-      file: tests/integration/mcp/community/homework-public-section-read.test.ts
-      name: homework.public-section-read
 - id: homework.active-collaborator-write
   category: authorization
   rule: Signed-in unsuspended users can create and update section homework.
@@ -544,9 +468,6 @@ requirements:
     - Active collaborators can create and update shared homework while preserving the original creator; returned homework identity, title, flags and timestamps match committed rows. GraphQL completion fields and REST/MCP completion objects retain their declared shapes.
     - Suspended, unauthenticated and read-only credentials are rejected consistently; deleted, missing and wrong-JW targets cannot be edited.
     - Rejected writes preserve homework, completion, description/history and business audit rows and produce neither cache purge-hook calls nor calendar rebuild enqueue calls.
-    test:
-      file: tests/integration/rest/protocol-contracts/homework-authority.test.ts
-      name: homework update by editor 1 through graphql
 - id: homework.completion-owner
   category: authorization
   rule: Each authenticated user can only manage their own homework completion state, including while
@@ -565,9 +486,6 @@ requirements:
       MCP not_found; rejected requests preserve all completion and shared homework rows.
     - Foreign RLS reads return no rows, cross-owner updates/deletes affect zero rows and forged-owner
       insertion fails; only the owner's own reopen action removes their completion.
-    test:
-      file: tests/integration/homework-state-contract.test.ts
-      name: homework.completion-owner
 - id: homework.oauth-write-gates
   category: authorization
   rule: Bearer-authenticated REST, GraphQL and MCP homework mutations require the action-specific OAuth
@@ -585,9 +503,6 @@ requirements:
       completion state and deletion attribution.
     - MCP uses the actual HTTP scope guard and verifies signed JWTs against the real issuer’s JWKS handler;
       the in-memory tool harness is not used to prove scope enforcement.
-    test:
-      file: tests/integration/mcp/community/homework-oauth-write-gates.test.ts
-      name: homework.oauth-write-gates
 - id: homework.responsive-workspace-view
   category: presentation
   rule: Workspace homework displays cards on mobile and lists on desktop. One toolbar exposes title search, common personal-status/course/semester/deadline conditions, more section/assignment-attribute/description/timestamp conditions and applied-condition chips, including when no records match. Personal status and assignment attributes use distinct labels. All controls edit one retained draft, one Apply action commits the filters, and adjacent Reset clears draft and applied values; actual deadline ordering is visible. Table headings are plain labels and cards do not duplicate header controls. There is no view-mode control.
@@ -598,9 +513,6 @@ requirements:
     - Desktop displays the homework list and mobile displays cards.
     - The common personal-status toolbar control opens completion filters and selection works, including recovery from empty results.
     - There is no display-mode selector or menu and no horizontal page overflow.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/presentation-contract.test.ts
-      name: homework.responsive-workspace-view
 - id: homework.detail-secondary-content
   category: presentation
   rule: Homework description, additional timestamps, discussion and secondary actions are available in
@@ -612,9 +524,6 @@ requirements:
     - Compact summaries omit description, extra timestamps and discussion content.
     - The detail displays the actual description and both timestamp values, plus the homework discussion.
     - The detail offers the corresponding public section link for further context and actions.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/presentation-contract.test.ts
-      name: homework.detail-secondary-content
 - id: homework.section-style-guide
   category: presentation
   rule: Section homework create/edit forms expose the same initially collapsed homework-naming guide as workspace creation.
@@ -624,9 +533,6 @@ requirements:
     then:
     - Both forms expose the same title and description guidance with advisory wording.
     - The guide is collapsible and the relevant create/save action remains accessible.
-    test:
-      file: tests/e2e/pages/sections/[jwId]/homeworks.test.ts
-      name: homework.section-style-guide
 - id: homework.workspace-shared-editor
   category: presentation
   rule: Workspace and section homework forms share a single-column editor with title, due date, description,
@@ -638,9 +544,6 @@ requirements:
     - Useful title/details placeholders remain visible.
     - The naming guide starts collapsed and can be opened without hiding the major/team controls.
     - The redundant dialog description is absent.
-    test:
-      file: tests/e2e/pages/workspace/homeworks/creation.test.ts
-      name: homework.workspace-shared-editor
 - id: homework.transport-creator-delete
   category: authorization
   rule: Ordinary homework deletion retains creator-only authority on REST, GraphQL and MCP; administrator
@@ -654,9 +557,6 @@ requirements:
     - Foreign users and administrators are rejected through every ordinary delete surface, leaving homework
       unchanged; the administrator denial produces no deletion audit.
     - The creator succeeds through each surface and the stored deletion attribution names that creator.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: homework ordinary delete rejects a non-creator admin
 - id: homework.section-completed-deadline-display
   category: presentation
   applies_to:
@@ -674,9 +574,6 @@ requirements:
     - The section summary continues to show the due datetime and non-default badges.
     - Reopening the detail preserves the completed state and changing it back to incomplete restores the
       reminder.
-    test:
-      file: tests/e2e/pages/sections/[jwId]/homeworks.test.ts
-      name: homework.section-completed-deadline-display
 capabilities:
   cross-section-homework-summary:
     title: Cross-Section Homework Summary

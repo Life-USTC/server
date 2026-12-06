@@ -3,7 +3,6 @@ import Pencil from "@lucide/svelte/icons/pencil";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import MarkdownPreview from "#lib/components/MarkdownPreview.svelte";
 import TaskCompletionButton from "#lib/components/TaskCompletionButton.svelte";
-import * as Alert from "#lib/components/ui/alert/index.js";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button, buttonVariants } from "#lib/components/ui/button/index.js";
@@ -16,7 +15,6 @@ import type {
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import type { TodoDisplay } from "../lib/todos/tab-display";
-
 export let display: TodoDisplay;
 export let deleteTodo: (todo: WorkspaceTodoItem) => void | Promise<void>;
 export let onClose: () => void;
@@ -25,7 +23,6 @@ export let todo: WorkspaceTodoItem | null;
 export let todoSavingById: Record<string, boolean>;
 export let todosCopy: WorkspaceTodosCopy;
 export let toggleTodoCompletion: (todo: WorkspaceTodoItem) => void;
-export let readOnlyReason: string | undefined = undefined;
 
 let deleteConfirmOpen = false;
 let deletePending = false;
@@ -39,8 +36,7 @@ function deleteDescription(todo: WorkspaceTodoItem) {
 
 async function confirmDelete(event: MouseEvent) {
   event.preventDefault();
-  if (readOnlyReason || !todo || deletePending || todoSavingById[todo.id])
-    return;
+  if (!todo || deletePending || todoSavingById[todo.id]) return;
   deletePending = true;
   try {
     await deleteTodo(todo);
@@ -73,10 +69,8 @@ async function confirmDelete(event: MouseEvent) {
       </Dialog.Header>
       <ScrollArea class="h-0 min-h-0 flex-1">
         <div class="grid min-w-0 gap-4 px-5 py-4">
-          {#if readOnlyReason}
-            <Alert.Message>{readOnlyReason}</Alert.Message>
-          {/if}
-          <div class="min-w-0" data-testid="todo-detail-summary">
+
+          <div class="min-w-0" >
             <p class="text-muted-foreground text-sm">{todosCopy.dueAtLabel}</p>
             <p class="mt-1 text-xl font-semibold tracking-tight">
               {display.fmtDate(todo.dueAt)}
@@ -149,7 +143,7 @@ async function confirmDelete(event: MouseEvent) {
             <AlertDialog.Trigger
               aria-label={todosCopy.deleteAriaLabel}
               class={cn(buttonVariants({ variant: "destructive" }), "w-full sm:w-auto")}
-              disabled={Boolean(readOnlyReason) || todoSavingById[todo.id] || deletePending}
+              disabled={todoSavingById[todo.id] || deletePending}
               type="button"
             >
               <Trash2 data-icon="inline-start" />
@@ -166,7 +160,7 @@ async function confirmDelete(event: MouseEvent) {
           </AlertDialog.Root>
           <TaskCompletionButton
             class="w-full sm:w-auto"
-            {readOnlyReason}
+
             completed={todo.completed}
             saving={todoSavingById[todo.id]}
             savingLabel={todosCopy.saving}
@@ -176,7 +170,7 @@ async function confirmDelete(event: MouseEvent) {
           <Button
             icon={Pencil}
             class="w-full sm:ml-auto sm:w-auto"
-            disabled={Boolean(readOnlyReason) || todoSavingById[todo.id]}
+            disabled={todoSavingById[todo.id]}
             variant="outline"
             onclick={() => {
               openTodoEditor(todo);

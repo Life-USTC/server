@@ -31,9 +31,6 @@ requirements:
     then:
     - All sections retain headings, and unaffected modules remain usable.
     - Only the failed module is retried, with no document navigation or uncaught exception.
-    test:
-      file: tests/e2e/pages/shared-policy/detail-module-recovery.test.ts
-      name: detail.module failure recovers locally en-us 390
 - id: section.web-table-filters
   category: behavior
   rule: The Web Section table filters all displayed fields plus department and course classifications. Metadata accepts multiple IDs; credits, enrolled count, capacity and teacher count support eq, ne, gt, gte, lt, lte and inclusive between before database pagination. Null numbers match no comparison, including ne. Structured controls override the equivalent advanced-search tag.
@@ -45,9 +42,6 @@ requirements:
     - Same-field metadata choices combine with OR and different fields combine with AND.
     - Structured text and credit controls override matching search tags; other tags and stable sorting remain effective.
     - Zero teacher counts and filtered page totals remain correct.
-    test:
-      file: tests/integration/catalog-table-filters.test.ts
-      name: section.web-table-filters
 - id: section.list-row-baselines
   category: presentation
   rule: Teaching-section list rows vertically align the linked course name with neighboring semester, teacher, credit, capacity and campus values.
@@ -58,9 +52,6 @@ requirements:
     when: A desktop browser measures the visible text in the first row at 1280 and 1440 pixels.
     then:
     - The course-name text and neighboring non-monospace values share a vertical center within one pixel.
-    test:
-      file: tests/e2e/pages/sections/test.ts
-      name: 中文目录在桌面宽度下不裁切或横向溢出
 - id: section.retired-read-semantics
   category: consistency
   rule: Public Section list/search/code-match and calendar collection services exclude retired rows. Direct
@@ -74,9 +65,6 @@ requirements:
     - Public discovery, search, matching and current calendar collections return only active Sections.
     - Direct Section detail and single-Section calendar retain retired Sections.
     - Course/Teacher history and the owner subscription list retain both records.
-    test:
-      file: tests/integration/retired-section-contract.test.ts
-      name: section.retired-read-semantics Section
 - id: section.jwid-url-only
   category: behavior
   rule: Opaque Section jwId values remain routing/API identifiers and are not displayed as ordinary student-facing
@@ -88,9 +76,6 @@ requirements:
     - Links use the exact upstream jwId.
     - Rendered list and detail text use course identity and Section code without displaying the opaque
       jwId.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: section.jwid-url-only
 - id: section.student-identity-teachers
   category: presentation
   rule: Student-facing section identity is the course display name plus teachers. Section code is secondary
@@ -103,9 +88,6 @@ requirements:
     - Course display names and available teachers identify the offering.
     - Section codes use monospace in lists, search descriptions and Basic Info, stay out of search titles,
       and remain smaller than the detail heading.
-    test:
-      file: tests/e2e/pages/sections/student-identity.test.ts
-      name: section.student-identity-teachers
 - id: section.public-list-cache
   category: consistency
   rule: Public section list REST output depends on URL locale/filter/pagination values, not Cookie or
@@ -120,9 +102,6 @@ requirements:
     - Omitted locale stays Chinese and explicit en-us selects English.
     - Cookie and Accept-Language do not change the same URL response or its public cache policy.
     - Different pages and supported filters return the correct isolated records and totals.
-    test:
-      file: tests/integration/rest/catalog/public-lists.test.ts
-      name: section.public-list-cache
 - id: section.mobile-detail-actions
   category: presentation
   rule: Mobile section detail presents readable course identity, teachers and concise metadata.
@@ -133,9 +112,6 @@ requirements:
     - The course name remains a readable heading without horizontal overflow.
     - The monospace Section code, localized semester and concise numeric metadata are directly reachable.
     - The Teacher reference displays the localized name and links to the exact Teacher.
-    test:
-      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
-      name: section.mobile-detail-actions
 - id: section.detail-canonical-url
   category: behavior
   rule: The section detail entry point is /catalog/sections/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
@@ -145,9 +121,6 @@ requirements:
     then:
     - The detail renders the course name.
     - The canonical URL identifies the introduction page and omits the query and legacy fragment.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: section.detail-canonical-url
 - id: section.public-teacher-reference
   category: privacy
   applies_to:
@@ -207,9 +180,6 @@ requirements:
     then:
     - Public identity, localized names and the available department/title context remain.
     - Contact, age, postcode, QQ and WeChat are excluded from the payload.
-    test:
-      file: tests/integration/catalog-public-read-contracts.test.ts
-      name: section.public-teacher-reference
 - id: section.public-detail-cache
   category: consistency
   rule: Public section detail reads never mix different entity IDs, locales, include shapes or imported
@@ -226,9 +196,6 @@ requirements:
     - Before the cache generation advances, the already cached immutable representation stays stable.
     - The published cache generation refreshes API and page data and makes the previously missing identity
       readable.
-    test:
-      file: tests/integration/section-public-detail-cache.test.ts
-      name: section.public-detail-cache
 - id: section.relational-course-filter
   category: validation
   rule: When courseId and courseJwId are both supplied, Section discovery applies both filters; mismatched
@@ -239,9 +206,6 @@ requirements:
     then:
     - Matching identifiers return the correct Section and total.
     - Mismatched identifiers return an empty page with total zero.
-    test:
-      file: tests/integration/catalog-public-read-contracts.test.ts
-      name: section.relational-course-filter
 - id: section.bounded-related-sections
   category: validation
   rule: Section detail shows at most 20 newest active offerings of the same Course, excluding the current
@@ -253,9 +217,6 @@ requirements:
     then:
     - The complete count is 26 but only the 20 newest active other offerings are returned.
     - A unique jwId tie-breaker selects the same ordered preview independently of insertion order.
-    test:
-      file: tests/integration/catalog-public-read-contracts.test.ts
-      name: section.bounded-related-sections
 - id: section.private-section-projection
   category: consistency
   rule: Public Section HTML and page data retain anonymous subscription, homework and permission state
@@ -272,9 +233,6 @@ requirements:
     - Responses are private no-store; anonymous reads cannot select a user through query parameters and
       Bearer is rejected.
     - No viewer projection is published in OpenAPI.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: section.private-section-projection
 - id: section.personal-deep-link-gate
   category: consistency
   rule: homeworkId and subscribe=1 Web deep links wait for successful personal-state resolution; unresolved
@@ -286,9 +244,6 @@ requirements:
     then:
     - Pending or failed personal state exposes no subscription dialog or write form and creates no subscription.
     - Only successful personal-state resolution enables the subscription confirmation.
-    test:
-      file: tests/e2e/pages/sections/public-catalog-contracts.test.ts
-      name: section.personal-deep-link-gate
 - id: section.mobile-sticky-actions
   category: presentation
   rule: The mobile subscription dialog contains section and personal calendar choices and remains reachable in a bottom action bar above the signed-in
@@ -300,9 +255,6 @@ requirements:
     - The bottom action bar stays in the viewport above the signed-in shell navigation.
     - Both actions remain enabled and receive pointer hits without an overlay or navigation obscuring them.
     - The calendar dialog opens and the subscription actions persist and remove the exact membership.
-    test:
-      file: tests/e2e/pages/sections/mobile-catalog-contracts.test.ts
-      name: section.mobile-sticky-actions Subscription
 - id: section.teacher-assignment-reference
   category: privacy
   applies_to:
@@ -347,9 +299,6 @@ requirements:
     then:
     - The assignment exposes the exact teacherId and assignment facts without a nested Teacher.
     - The shared teachers list resolves that identity and no private teacher contact appears.
-    test:
-      file: tests/integration/section-teacher-assignment-contract.test.ts
-      name: "section teacher assignment preserves fields and resolves its public teacher (en-us)"
 - id: section.retired-subscription-mutations
   category: consistency
   rule: New subscription add operations reject retired rows. Existing owners can remove retired subscriptions
@@ -361,9 +310,6 @@ requirements:
     then:
     - All add paths reject the retired row without changing existing ownership.
     - All remove paths delete the retired subscription while preserving the active subscription.
-    test:
-      file: tests/integration/retired-section-contract.test.ts
-      name: section.retired-subscription-mutations
 - id: section.retired-detail-presentation
   category: presentation
   rule: A retired Section detail page labels the record historical and does not offer a new subscription.
@@ -373,9 +319,6 @@ requirements:
     then:
     - The page displays a historical label and retains calendar access.
     - No new-subscription control or subscription dialog is offered.
-    test:
-      file: tests/e2e/pages/sections/[jwId]/subscribe.test.ts
-      name: section.retired-detail-presentation
 - id: section.schedule-response-schema
   category: consistency
   rule: Section schedules and schedule groups publish named OpenAPI response schemas shared with runtime
@@ -390,9 +333,6 @@ requirements:
     - Both localized HTTP responses satisfy the exact runtime schemas and preserve schedule, group, teacher
       identity and participation facts.
     - Private teacher contact values never appear.
-    test:
-      file: tests/e2e/pages/sections/[jwId]/schedule-schema.test.ts
-      name: section.schedule-response-schema
 - id: section.catalog-id-list-bound
   category: validation
   rule: The Section list ids and jwIds filters accept at most 100 identifiers on every transport.
@@ -408,9 +348,6 @@ requirements:
     when: The existing page is viewed on desktop and mobile.
     then:
     - The exams section uses exam-specific copy while the class meeting remains present.
-    test:
-      file: tests/e2e/pages/shared-policy/empty-state-copy.test.ts
-      name: empty copy respects signed-in comments and exam scope zh-cn
 capabilities:
   section-list:
     title: Section List & Filter

@@ -3,7 +3,6 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import YoungCalendar from "@/features/young/components/YoungCalendar.svelte";
 import {
   fetchPersonalCalendar,
-  type PersonalCalendarItem,
   PersonalCalendarRequestError,
 } from "@/features/young/lib/personal-calendar-client";
 import { youngCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
@@ -17,9 +16,7 @@ import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { youngDetailHref } from "../lib/young-navigation";
 
 type Props = {
-  readOnly?: boolean;
   referenceNow?: string;
-  demoCalendarItems?: PersonalCalendarItem[];
   anchorDate: string;
   copy: ReturnType<typeof getYoungCalendarPageCopy>;
   data: YoungCalendarEvent[];
@@ -32,9 +29,7 @@ type Props = {
 };
 
 let {
-  readOnly = false,
   referenceNow,
-  demoCalendarItems,
   anchorDate,
   copy,
   data,
@@ -60,14 +55,7 @@ $effect(() => {
   const controller = new AbortController();
   conflictIds = new Set();
   if (basis !== "activity") return;
-  if (readOnly) {
-    conflictIds = youngCalendarConflicts(
-      currentEvents,
-      demoCalendarItems ?? [],
-    );
-    conflictStatus = "ready";
-    return;
-  }
+
   conflictStatus = "loading";
   if (viewerStatus === "loading") return;
   if (viewerStatus === "error") {
@@ -167,7 +155,7 @@ const calendarLabels = $derived({
       {view}
     />
     {#if filters.timeBasis === "activity" && conflictStatus !== "ready"}
-      <p class="text-right text-xs text-muted-foreground" aria-live="polite" data-testid="young-calendar-conflict-status">
+      <p class="text-right text-xs text-muted-foreground" aria-live="polite" >
         {#if conflictStatus === "loading"}{youngCopy.conflictLoading}
         {:else if conflictStatus === "signin"}<a class="underline" href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}>{youngCopy.conflictSignin}</a>
         {:else if conflictStatus === "failed"}{youngCopy.conflictUnavailable}

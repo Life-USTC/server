@@ -1,4 +1,3 @@
-import { getDemoYoungPosterRedirect } from "@/lib/api/routes/demo-young-route";
 import { getYoungEventImageRoute } from "@/lib/api/routes/young-event-routes";
 import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
@@ -8,9 +7,7 @@ import type { RequestHandler } from "./$types";
  * Event ID images requires the canonical resolver: /images/image retains its
  * existing immutable inline-image meaning.
  */
-export const GET: RequestHandler = ({ request, params, locals }) =>
-  locals.demo
-    ? getDemoYoungPosterRedirect(request, locals.locale, params.youngId)
-    : observedApiRoute(() =>
-        getYoungEventImageRoute(request, { youngId: params.youngId }),
-      )(request);
+export const GET: RequestHandler = ({ request, params }) =>
+  observedApiRoute(() =>
+    getYoungEventImageRoute(request, { youngId: params.youngId }),
+  )(request);

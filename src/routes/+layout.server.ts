@@ -1,4 +1,3 @@
-import { getDemoView } from "@/features/demo/server/demo-workspace";
 import { isViewerIndependentPublicPath } from "@/lib/cloudflare/public-ssr-gateway";
 import {
   buildLayoutCopy,
@@ -21,7 +20,7 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 
   return {
     shellTemplate: "standard" as const,
-    demo: locals.demo ? getDemoView(locals.demo, locals.locale) : null,
+
     locale: locals.locale,
     copy,
     socialMetadata: buildSocialMetadata({

@@ -178,7 +178,6 @@ export type CloudflareRequestContext = {
 };
 
 const globalForCloudflareRuntime = globalThis as typeof globalThis & {
-  __lifeUstcCloudflareRuntimeEnv?: CloudflareRuntimeEnv;
   __lifeUstcCloudflareRuntimeStorage?: AsyncLocalStorage<CloudflareRuntimeContext>;
 };
 
@@ -230,9 +229,7 @@ function normalizeCloudflareTaskScheduler(
 }
 
 function getCurrentCloudflareRuntimeEnv() {
-  const context = cloudflareRuntimeStorage.getStore();
-  if (context) return context.env;
-  return globalForCloudflareRuntime.__lifeUstcCloudflareRuntimeEnv;
+  return cloudflareRuntimeStorage.getStore()?.env;
 }
 
 async function cleanupCloudflareRuntimeContext(
@@ -436,15 +433,6 @@ export function setCloudflareRequestContext(request: CloudflareRequestContext) {
   if (context) context.request = request;
 }
 
-export function setCloudflareRuntimeEnv(env: unknown) {
-  const runtimeEnv = normalizeCloudflareRuntimeEnv(env);
-  if (runtimeEnv) {
-    globalForCloudflareRuntime.__lifeUstcCloudflareRuntimeEnv = runtimeEnv;
-    return;
-  }
-  delete globalForCloudflareRuntime.__lifeUstcCloudflareRuntimeEnv;
-}
-
 export function getCloudflareRuntimeEnvInput(): Partial<NodeJS.ProcessEnv> {
   const env = getCurrentCloudflareRuntimeEnv();
   if (!env) return {};
@@ -541,17 +529,9 @@ export function getCloudflareWeatherNamespace() {
   return getCurrentCloudflareRuntimeEnv()?.WEATHER;
 }
 
-/** Explicit injection for domain tests without a Workers execution context. */
-export function setCloudflareCatalogInvalidator(
-  invalidate: () => Promise<void>,
-) {
-  const context = cloudflareRuntimeStorage.getStore();
-  if (context) context.invalidateCatalogRepresentations = invalidate;
-}
-
 export async function invalidateCloudflareCatalogRepresentations() {
   const context = getCloudflareRuntimeContext();
-  // Node tools and direct domain tests have no shared HTML cache.
+  // Node tools have no shared HTML cache.
   if (!context) return;
   if (!context.invalidateCatalogRepresentations) {
     // Vite's platform proxy provides bindings but has no Worker HTML cache.

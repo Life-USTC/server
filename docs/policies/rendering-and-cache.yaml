@@ -18,9 +18,6 @@ requirements:
       homework and section projections retain anonymous permissions and subscription state.
     - Page-data explicitly resolves the viewer through the private client shell, and client navigation
       preserves the current authenticated shell without embedding it in public data.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: rendering-and-cache.web-rendering-and-cache-1
 - id: rendering-and-cache.web-rendering-and-cache-2
   category: consistency
   topic: web-rendering-and-cache
@@ -37,9 +34,6 @@ requirements:
     - Only nonce, request ID and bijectively mapped generated accessibility identifiers differ; changed
       text or broken references remain observable.
     - Private shell projections retain their matching authenticated viewer and no-store headers.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: rendering-and-cache.web-rendering-and-cache-2
 - id: rendering-and-cache.cacheable-public-pages-1
   category: consistency
   topic: cacheable-public-pages
@@ -51,9 +45,6 @@ requirements:
     when: The public SSR admission resolver evaluates those requests.
     then:
     - Canonical lists are admitted and unsupported query forms are not.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-1
 - id: rendering-and-cache.cacheable-public-pages-2
   category: consistency
   topic: cacheable-public-pages
@@ -63,9 +54,6 @@ requirements:
     when: The public SSR admission resolver evaluates each route.
     then:
     - Only the canonical valid detail root is admitted as a page.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-2
 - id: rendering-and-cache.cacheable-public-pages-3
   category: consistency
   topic: cacheable-public-pages
@@ -75,9 +63,6 @@ requirements:
     when: The public SSR admission resolver evaluates both requests.
     then:
     - Both use the shared public page admission class.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-3
 - id: rendering-and-cache.cacheable-public-pages-4
   category: consistency
   topic: cacheable-public-pages
@@ -88,9 +73,6 @@ requirements:
     when: The public SSR admission resolver evaluates those routes.
     then:
     - Query-free routes are admitted and filtered variants are dynamic.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-4
 - id: rendering-and-cache.cacheable-public-pages-5
   category: consistency
   topic: cacheable-public-pages
@@ -100,9 +82,6 @@ requirements:
     when: The public SSR admission resolver evaluates a document request.
     then:
     - The route is admitted as a public page.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-5
 - id: rendering-and-cache.cacheable-public-pages-6
   category: consistency
   topic: cacheable-public-pages
@@ -112,9 +91,6 @@ requirements:
     when: The public SSR admission resolver evaluates the requests.
     then:
     - Only anonymous query-free sign-in is admitted.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-6
 - id: rendering-and-cache.cacheable-public-pages-7
   category: consistency
   topic: cacheable-public-pages
@@ -126,9 +102,6 @@ requirements:
     when: The public SSR admission resolver evaluates document requests.
     then:
     - All those requests bypass shared HTML admission.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-7
 - id: rendering-and-cache.cacheable-public-pages-9
   category: consistency
   topic: cacheable-public-pages
@@ -139,9 +112,6 @@ requirements:
     when: The public SSR admission resolver evaluates navigation requests.
     then:
     - No navigation response is admitted to the shared HTML cache.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-9
 - id: rendering-and-cache.cacheable-public-pages-10
   category: consistency
   topic: cacheable-public-pages
@@ -154,9 +124,6 @@ requirements:
     then:
     - Filtered HTML stays dynamic while repeated page loads reuse event rows and totals.
     - New revisions and different filters cause distinct fact reads rather than reusing the old selection.
-    test:
-      file: tests/unit/features/young/young-event-service.test.ts
-      name: rendering-and-cache.cacheable-public-pages-10
 - id: rendering-and-cache.cacheable-public-pages-11
   category: consistency
   topic: cacheable-public-pages
@@ -167,9 +134,6 @@ requirements:
     when: The public SSR admission resolver evaluates them.
     then:
     - Both routes stay dynamic for either visitor.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-11
 - id: rendering-and-cache.cacheable-public-pages-12
   category: consistency
   topic: cacheable-public-pages
@@ -185,9 +149,6 @@ requirements:
     - All calls share exactly the same cached public facts and load trips only once.
     - Static results omit preferences; anonymous results have null preferences and owner calls receive only their fresh personal preference.
     - Changing preferences neither changes nor reloads the cached public timetable.
-    test:
-      file: tests/unit/features/bus/bus-timetable-data.test.ts
-      name: rendering-and-cache.cacheable-public-pages-12
 - id: rendering-and-cache.cacheable-public-pages-13
   category: consistency
   topic: cacheable-public-pages
@@ -197,9 +158,6 @@ requirements:
     when: The public SSR admission resolver evaluates them.
     then:
     - None is admitted to shared HTML caching.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-13
 - id: rendering-and-cache.cacheable-public-pages-14
   category: consistency
   topic: cacheable-public-pages
@@ -218,9 +176,6 @@ requirements:
     - Page-data preserves SvelteKit's JSON redirect shape with private browser/CDN no-store headers.
     - Browser navigation reaches the intended page, and anonymous landing HTML remains successful without
       any session user's identity.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: rendering-and-cache.cacheable-public-pages-14
 - id: rendering-and-cache.cacheable-public-pages-15
   category: consistency
   topic: cacheable-public-pages
@@ -245,9 +200,6 @@ requirements:
     - Full invalidation drops the matching page; clock-sensitive entries expire at midnight without a grace interval.
     - Sign-out and pagehide clear every stored tab navigation entry; outstanding responses cannot restore cleared entries.
     - Workspace retains its private server-rendered viewer and never uses the public tab cache.
-    test:
-      file: tests/e2e/pages/cache-policy/public-navigation-admission.test.ts
-      name: browser caches only attested successful public navigation responses
 - id: rendering-and-cache.cacheable-public-pages-16
   category: consistency
   topic: cacheable-public-pages
@@ -263,9 +215,6 @@ requirements:
     then:
     - The anonymous root HTML is admitted and its CDN lifetime ends at the next Shanghai midnight.
     - Query-bearing and session-bearing root requests stay dynamic, and the campus-now endpoint is never admitted.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cacheable-public-pages-16
 - id: rendering-and-cache.personal-overlays-4
   category: privacy
   topic: personal-overlays
@@ -288,9 +237,6 @@ requirements:
     - Valid bearer-only and combined bearer/session requests receive 401 instead of shell identity.
     - Every response is private, no-store and varies on Cookie; hydrated pages obtain the identical
       projection through a private client fetch.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: rendering-and-cache.personal-overlays-4
 - id: rendering-and-cache.personal-overlays-5
   category: privacy
   topic: personal-overlays
@@ -302,9 +248,6 @@ requirements:
     then:
     - Server-rendered viewer identity and all workspace navigation badges match the private projection.
     - Hydration preserves those values without requesting shell bootstrap.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: rendering-and-cache.personal-overlays-5
 - id: rendering-and-cache.personal-overlays-7
   category: privacy
   topic: personal-overlays
@@ -319,9 +262,6 @@ requirements:
       navigation, with no preceding user's tasks or identity.
     - Private shell responses do not reuse another user's projection, and localStorage contains none
       of either user's identity fields before or after those transitions.
-    test:
-      file: tests/e2e/pages/cache-policy/shell-projection.test.ts
-      name: rendering-and-cache.personal-overlays-7
 - id: rendering-and-cache.personal-overlays-8
   category: privacy
   topic: personal-overlays
@@ -332,9 +272,6 @@ requirements:
     when: Each helper constructs its response, and the test reads its headers and JSON body.
     then:
     - JSON responses default to `private, no-store`, including validation and auth errors.
-    test:
-      file: tests/unit/lib/api/response-cache-policy.test.ts
-      name: rendering-and-cache.personal-overlays-8
 - id: rendering-and-cache.personal-overlays-9
   category: privacy
   topic: personal-overlays
@@ -349,9 +286,6 @@ requirements:
     - Every response opts into public browser and CDN caching explicitly.
     - All authenticated bodies and cache headers equal the anonymous representation, no response sets a session
       cookie, and none includes either viewer's private identity or todo content.
-    test:
-      file: tests/integration/rest/cache-policy/public-viewers.test.ts
-      name: rendering-and-cache.personal-overlays-9 Course
 - id: rendering-and-cache.personal-overlays-10
   category: privacy
   topic: personal-overlays
@@ -362,9 +296,6 @@ requirements:
     when: The production HTTP hook finalizes each response and the test reads both delivered cache headers.
     then:
     - The HTTP boundary also sets CDN `no-store` for private responses.
-    test:
-      file: tests/unit/lib/hooks/hooks-cache-control.test.ts
-      name: rendering-and-cache.personal-overlays-10
 - id: rendering-and-cache.personal-overlays-11
   category: privacy
   topic: personal-overlays
@@ -374,9 +305,6 @@ requirements:
     when: The public SSR admission resolver evaluates document requests.
     then:
     - Every internal route bypasses shared HTML caching.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.personal-overlays-11
 - id: rendering-and-cache.personal-overlays-12
   category: privacy
   topic: personal-overlays
@@ -393,9 +321,6 @@ requirements:
     - The first load and a failed anonymous result request bootstrap. Later link and history navigations do not.
     - A programmatic navigation without current-page navigation data requests bootstrap again so sign-in or account deletion can replace the previous shell identity.
     - Matching current workspace SSR data suppresses bootstrap, and workspace SSR without a viewer does not request it either.
-    test:
-      file: tests/unit/lib/shell/shell-bootstrap-client.test.ts
-      name: rendering-and-cache.personal-overlays-12
 - id: rendering-and-cache.cache-layers-and-invalidation-1
   category: consistency
   topic: cache-layers-and-invalidation
@@ -409,9 +334,6 @@ requirements:
     then:
     - Final HTML delivered to the browser and zone CDN uses private, no-store; shared storage applies only
       to the internal anonymous entrypoint representation.
-    test:
-      file: tests/unit/lib/misc/worker-routing-entrypoint.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-1
 - id: rendering-and-cache.cache-layers-and-invalidation-2
   category: consistency
   topic: cache-layers-and-invalidation
@@ -422,9 +344,6 @@ requirements:
     when: The cache header builder produces stored-entrypoint headers.
     then:
     - The internal representation uses max-age=0 and a positive shared s-maxage.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-2
 - id: rendering-and-cache.cache-layers-and-invalidation-3
   category: consistency
   topic: cache-layers-and-invalidation
@@ -436,9 +355,6 @@ requirements:
     when: The cache header builder classifies their freshness.
     then:
     - Imported-data representations have at most 300 seconds; static representations retain 86400 seconds.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-3
 - id: rendering-and-cache.cache-layers-and-invalidation-4
   category: consistency
   topic: cache-layers-and-invalidation
@@ -452,9 +368,6 @@ requirements:
     - Midday freshness is 60 seconds.
     - Before midnight freshness is bounded to 10 seconds with no stale-while-revalidate.
     - A render crossing midnight is private and no-store.
-    test:
-      file: tests/unit/features/catalog/public-cache-policy-acceptance.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-4
 - id: rendering-and-cache.cache-layers-and-invalidation-7
   category: consistency
   topic: cache-layers-and-invalidation
@@ -472,9 +385,6 @@ requirements:
     - A request observing the new generation cannot reuse the old data, even after the old load finishes.
     - Warm persistent hits require no database query; failed generation reads bypass reusable caches.
     - Nested SSR hooks share one request generation and record the oldest data deadline.
-    test:
-      file: tests/unit/features/catalog/catalog-detail-cache-revision.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-7
 - id: rendering-and-cache.shared-kv-boundary
   category: consistency
   topic: cache-layers-and-invalidation
@@ -505,9 +415,6 @@ requirements:
     then:
     - Every meaningful variation has a distinct key.
     - Equivalent canonical filter sets share one key, and long multibyte keys remain bounded without dropping suffix differences.
-    test:
-      file: tests/unit/features/catalog/catalog-runtime-cache.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-10
 - id: rendering-and-cache.catalog-filter-options-cache
   category: consistency
   topic: cache-layers-and-invalidation
@@ -519,9 +426,6 @@ requirements:
     then:
     - Result selections stay distinct while invariant option rows are read only once per list kind and locale.
     - Changing locale or revision reads fresh options and preserves each list's eligibility predicates.
-    test:
-      file: tests/unit/features/catalog/public-catalog-filter-options.test.ts
-      name: isolates option locale and invalidates them on a committed import revision
 - id: rendering-and-cache.cache-recency
   category: consistency
   topic: cache-layers-and-invalidation
@@ -533,9 +437,6 @@ requirements:
     then:
     - The recently accessed entry is retained while the least recently accessed entry reloads.
     - The retained entry reloads at its original deadline even after a recent hit.
-    test:
-      file: tests/unit/lib/adapters/public-runtime-cache.test.ts
-      name: retains a recently used entry when the bounded cache is full
 - id: rendering-and-cache.cache-layers-and-invalidation-11
   category: consistency
   topic: cache-layers-and-invalidation
@@ -549,9 +450,6 @@ requirements:
     - Both rejected-result reads invoke the loader and write neither colo nor KV; no rejected result survives
       in isolate memory.
     - The valid successor populates both persistent boundaries and serves the next read from isolate memory.
-    test:
-      file: tests/unit/features/catalog/catalog-detail-cache-eligibility.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-11
 - id: rendering-and-cache.bounded-detail-history-cache
   category: consistency
   topic: cache-layers-and-invalidation
@@ -564,9 +462,6 @@ requirements:
     then:
     - Out-of-range pages reload and produce no colo or KV writes, including promotion from old KV entries.
     - Empty first pages and valid final pages populate the caches and serve repeated reads from isolate memory.
-    test:
-      file: tests/unit/features/catalog/catalog-detail-page-data.test.ts
-      name: does not retain out-of-range history pages or promote old empty KV pages
 - id: rendering-and-cache.cache-layers-and-invalidation-13
   category: behavior
   topic: cache-layers-and-invalidation
@@ -581,9 +476,6 @@ requirements:
     then:
     - The render observes a task scheduler rather than undefined.
     - Work the render schedules reaches the entrypoint's own waitUntil.
-    test:
-      file: tests/unit/lib/misc/public-ssr-runtime-context.test.ts
-      name: rendering-and-cache.cache-layers-and-invalidation-13
 - id: rendering-and-cache.cache-origin-recovery
   category: consistency
   topic: cache-layers-and-invalidation
@@ -596,9 +488,6 @@ requirements:
     then:
     - Every failed attempt calls the original loader and propagates its exact rejection without cache writes.
     - A subsequent valid result succeeds and is cached normally.
-    test:
-      file: tests/unit/features/catalog/catalog-detail-cache-eligibility.test.ts
-      name: rendering-and-cache.cache-origin-recovery
 - id: rendering-and-cache.contributor-notes-1
   category: consistency
   topic: contributor-notes
@@ -627,9 +516,6 @@ requirements:
       changed todo/homework content and removed subscriptions immediately without leaking private IDs into KV.
     - The actual public REST route omits private groups and declares its exact independent browser/CDN lifetime
       and catalog purge tag.
-    test:
-      file: tests/integration/public-discovery-cache-contract.test.ts
-      name: rendering-and-cache.global-search-freshness
 - id: rendering-and-cache.global-search-viewer
   category: privacy
   topic: personal-overlays
@@ -644,9 +530,6 @@ requirements:
     - No private search is requested before viewer resolution; the initial query gains the resolved owner's results.
     - The previous owner's results disappear before the next response and cannot overwrite the new owner's results.
     - Anonymous searches omit workspace scope and private results.
-    test:
-      file: tests/e2e/pages/search/personal-overlay.test.ts
-      name: an open search clears the previous viewer's results before receiving the next viewer's results
 - id: rendering-and-cache.sitemap-freshness
   category: consistency
   topic: cache-layers-and-invalidation
@@ -663,9 +546,6 @@ requirements:
       catalog tag are preserved.
     - Revision changes remove retired/inactive URLs and change ETag; exactly five minutes later newly
       committed course URLs appear without requiring another import revision.
-    test:
-      file: tests/integration/public-sitemap-cache-contract.test.ts
-      name: rendering-and-cache.sitemap-freshness
 - id: rendering-and-cache.static-location-freshness
   category: consistency
   topic: cache-layers-and-invalidation
@@ -679,9 +559,6 @@ requirements:
     then:
     - Highlighted room maps, building overviews and coordinates retain their first values through 299999
       milliseconds with one fetch each, then return the changed values with a second fetch at 300000 milliseconds.
-    test:
-      file: tests/unit/features/rooms/static-location-freshness.test.ts
-      name: rendering-and-cache.static-location-freshness
 - id: rendering-and-cache.contributor-notes-4
   category: consistency
   topic: contributor-notes

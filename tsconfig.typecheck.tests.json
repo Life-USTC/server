@@ -1,22 +1,12 @@
 {
   "extends": "./tsconfig.json",
-  "compilerOptions": {
-    "types": ["node", "vitest/globals"]
-  },
+  "compilerOptions": { "types": ["node"] },
   "include": [
-    "tests/unit/**/*.ts",
-    "tests/components/**/*.ts",
-    "vitest.components.config.ts",
-    "tests/integration/**/*.ts",
-    "src/app.d.ts",
-    "src/cloudflare-workers.d.ts",
+    "tests/**/*.ts",
     "playwright.config.ts",
     "prisma.config.ts",
-    "vitest.base.ts",
-    "vitest.config.ts",
-    "vitest.integration.config.ts",
-    "tests/ci/fixtures/e2e-storage-worker.ts",
-    "tests/e2e/**/*.ts"
+    "src/app.d.ts",
+    "src/cloudflare-workers.d.ts"
   ],
   "exclude": ["node_modules"]
 }
