@@ -32898,6 +32898,46 @@
             "nullable": true,
             "type": "string"
           },
+          "sponsors": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceId",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "organizers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sourceId": {
+                  "type": "string"
+                },
+                "name": {
+                  "nullable": true,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "sourceId",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
           "rawJson": {
             "$ref": "#/components/schemas/__schema9"
           }

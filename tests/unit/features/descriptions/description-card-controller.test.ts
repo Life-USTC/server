@@ -35,7 +35,6 @@ function setup() {
     setDescription: vi.fn(),
     setDraft: vi.fn(),
     setEditing: vi.fn(),
-    setHistory: vi.fn(),
     setMessage: vi.fn(),
     setSaving: vi.fn(),
     setViewer: vi.fn(),

@@ -81,3 +81,5 @@ ON TABLE "AuditLog" TO life_ustc_importer;
 
 GRANT SELECT, INSERT, DELETE ON TABLE "OfficialCatalogRecord" TO life_ustc_importer;
 GRANT SELECT, INSERT, UPDATE ON TABLE "OfficialCatalogState" TO life_ustc_importer;
+GRANT SELECT, INSERT, UPDATE ON TABLE "YoungOrganization" TO life_ustc_importer;
+GRANT SELECT, INSERT, DELETE ON TABLE "YoungEventOrganizationMember" TO life_ustc_importer;

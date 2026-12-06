@@ -119,11 +119,7 @@ test("description.platform-maintained", { tag: "@Description/Web" }, async ({
     await expect(introduction).not.toContainText(
       /大学认证|官方认证|University.verified|University.approved/i,
     );
-    await introduction
-      .locator("summary")
-      .filter({ hasText: /历史|History/i })
-      .click();
-    await expect(introduction).toContainText("Before supplement");
+    await expect(introduction).not.toContainText("Before supplement");
     await expect(introduction).toContainText(content);
     await expect(introduction).toContainText(account.name);
   }, {});
@@ -139,6 +135,9 @@ test("description.web-markdown-hydration", { tag: "@Description/Web" }, async ({
       page,
       "**/api/community/descriptions?**",
       async (route) => {
+        expect(
+          new URL(route.request().url()).searchParams.get("includeHistory"),
+        ).toBe("false");
         const response = await route.fetch();
         const payload = await response.json();
         payload.description.renderedHtml =
@@ -155,12 +154,6 @@ test("description.web-markdown-hydration", { tag: "@Description/Web" }, async ({
     await expect(page.locator("#introduction")).not.toContainText(
       "CLIENT_RENDERER_MUST_NOT_REPLACE_SERVER_HTML",
     );
-    await page
-      .locator("summary")
-      .filter({ hasText: /历史|History/i })
-      .click();
-    await page.locator("#introduction summary").click();
-    await expect(page.getByTestId("server-description-html")).toBeVisible();
   }, {});
 });
 
