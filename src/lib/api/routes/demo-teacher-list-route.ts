@@ -1,3 +1,4 @@
+import { catalogTableApiFilters } from "@/features/catalog/lib/catalog-advanced-filters";
 import { getDemoTeacherList } from "@/features/demo/server/demo-teacher-list";
 import type { AppLocale } from "@/i18n/config";
 import { parseRouteQuery } from "@/lib/api/helpers";
@@ -17,7 +18,7 @@ export function getDemoTeacherListRoute(request: Request, locale: AppLocale) {
     paginatedTeacherResponseSchema,
     getDemoTeacherList(
       params.has("locale") ? parsed.query.locale : locale,
-      parsed.query,
+      catalogTableApiFilters(parsed.query),
       parsed.pagination,
     ),
   );

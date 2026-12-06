@@ -11,29 +11,23 @@ import {
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
 
 export async function searchTeachersTool({
-  departmentId,
-  search,
   page,
   limit,
   locale,
   mode,
-}: {
-  departmentId?: number;
-  search?: string;
+  ...filters
+}: Parameters<typeof listTeacherSummaries>[0]["filters"] & {
   page: number;
   limit: number;
   locale: AppLocale;
   mode?: McpModeInput;
 }) {
   const result = await listTeacherSummaries({
-    filters: { departmentId, search },
+    filters,
     locale,
     pagination: { page, pageSize: limit },
   });
-
-  return jsonToolResult(result, {
-    mode: resolveMcpMode(mode),
-  });
+  return jsonToolResult(result, { mode: resolveMcpMode(mode) });
 }
 
 export async function getTeacherByIdTool({

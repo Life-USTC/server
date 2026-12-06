@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as z from "zod";
 import {
   RouteBodyTooLargeError,
+  readBodyWithinLimit,
   readJsonBodyWithinLimit,
 } from "@/lib/api/route-body-limit";
 import {
@@ -46,6 +47,44 @@ function endlessRequest(
 }
 
 describe("readJsonBodyWithinLimit", () => {
+  it("retains the size error when stream cancellation rejects", async () => {
+    const request = new Request("https://life.example/api/probe", {
+      method: "POST",
+      duplex: "half",
+      body: new ReadableStream({
+        pull(controller) {
+          controller.enqueue(new Uint8Array(20));
+        },
+        cancel() {
+          throw new Error("cleanup failed");
+        },
+      }),
+    } as RequestInit);
+    await expect(readBodyWithinLimit(request, 10)).rejects.toBeInstanceOf(
+      RouteBodyTooLargeError,
+    );
+    expect(request.body?.locked).toBe(false);
+  });
+
+  it("cancels stalled input and releases the reader on abort", async () => {
+    const controller = new AbortController();
+    let cancelled = false;
+    const request = new Request("https://life.example/api/probe", {
+      method: "POST",
+      duplex: "half",
+      body: new ReadableStream({
+        cancel() {
+          cancelled = true;
+        },
+      }),
+    } as RequestInit);
+    const result = readBodyWithinLimit(request, 10, controller.signal);
+    controller.abort(new DOMException("Stopped", "AbortError"));
+    await expect(result).rejects.toMatchObject({ name: "AbortError" });
+    expect(cancelled).toBe(true);
+    expect(request.body?.locked).toBe(false);
+  });
+
   it("parses a body inside the budget", async () => {
     await expect(
       readJsonBodyWithinLimit(jsonRequest('{"ok":true}'), 1_024),

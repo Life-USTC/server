@@ -82,6 +82,7 @@ export function registerWorkspaceTools(server: McpServer) {
     {
       description: "List or search the public USTC campus link catalog.",
       inputSchema: {
+        locale: mcpLocaleInputSchema,
         query: z
           .string()
           .trim()

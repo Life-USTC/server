@@ -175,3 +175,60 @@ it("catalog-link.search-fuzzy", () => {
   }
   expect(linkMatchesTokens(mail, searchQueryToTokens(" \t\n"))).toBe(true);
 });
+
+describe("public link search across transports", () => {
+  it.each([
+    ["zh-cn", "  youxiang  ", "邮箱"],
+    ["en-us", "  EMAIL   ustc  ", "USTC Email"],
+  ] as const)(
+    "preserves %s search and localization",
+    async (locale, query, title) => {
+      const [
+        { getCatalogLinksRoute },
+        { createGraphqlYoga },
+        { listCatalogLinksTool },
+      ] = await Promise.all([
+        import("@/lib/api/routes/catalog-link-routes"),
+        import("@/lib/graphql/server"),
+        import("@/lib/mcp/tools/workspace/workspace-link-tool-actions"),
+      ]);
+      const url = new URL("https://life.example/api/catalog/links");
+      url.searchParams.set("locale", locale);
+      url.searchParams.set("query", query);
+      const rest = await getCatalogLinksRoute(new Request(url)).json();
+      const response = await createGraphqlYoga(false).fetch(
+        "https://life.example/api/graphql",
+        {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            query:
+              "query($query: String) { catalog { links(query: $query) { slug title } } }",
+            variables: { query },
+          }),
+        },
+        { locals: { locale }, principal: { kind: "anonymous" } },
+      );
+      const gql = await response.json();
+      const mcp = await listCatalogLinksTool({ locale, query });
+      expect(response.status).toBe(200);
+      expect(gql.errors).toBeUndefined();
+      const expected = [{ slug: "mail", title }];
+      const identity = (links: { slug: string; title: string }[]) =>
+        links.map(({ slug, title }) => ({ slug, title }));
+      expect(identity(rest.links)).toEqual(expected);
+      expect(gql.data.catalog.links).toEqual(expected);
+      expect(
+        identity(
+          (
+            mcp.structuredContent as {
+              links: { slug: string; title: string }[];
+            }
+          ).links,
+        ),
+      ).toEqual(expected);
+      expect(rest.links[0]).not.toHaveProperty("isPinned");
+      expect(rest.links[0]).not.toHaveProperty("clickCount");
+    },
+  );
+});

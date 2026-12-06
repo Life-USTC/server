@@ -13,18 +13,17 @@ locally when reviewing coverage.
 Business operations live in `src/features/<domain>/server`; REST, GraphQL, MCP,
 and Web expose those operations through their respective adapters.
 The [documentation index](docs/index.md) locates feature behavior and shared
-policies. For a behavior change, update the affected requirements alongside the
-implementation; [specification authoring](docs/specification-authoring.md)
-explains the YAML vocabulary and validation.
+policies. Keep product decisions that cannot be inferred from the implementation in the
+relevant feature or policy. Avoid duplicating field lists, test inventories or
+code walkthroughs.
 
 ## API contracts
 
 Edit the REST contract in [OpenAPI](public/openapi.generated.json) alongside API changes.
 The compatibility workflow checks it against the base branch with oasdiff.
 
-For GraphQL behavior changes, update affected requirements, including
-[graphql.yaml](docs/features/graphql.yaml) where applicable. When the executable
-schema changes, regenerate the [SDL snapshot](docs/graphql/schema.graphql):
+When the executable GraphQL schema changes, regenerate the
+[SDL snapshot](docs/graphql/schema.graphql):
 
 ```bash
 bunx vitest run --update tests/unit/lib/graphql/graphql-schema-snapshot.test.ts

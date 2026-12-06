@@ -11,10 +11,7 @@ import {
 import { listCourseSummaries } from "@/features/catalog/server/course-summary-read-model";
 import { listSections } from "@/features/catalog/server/section-summary-read-model";
 import { listTeacherSummaries } from "@/features/catalog/server/teacher-summary-read-model";
-import {
-  linkMatchesTokens,
-  searchQueryToTokens,
-} from "@/features/catalog-links/lib/catalog-link-search";
+import { filterCatalogLinks } from "@/features/catalog-links/lib/catalog-link-search";
 import { getPublicCatalogLinksData } from "@/features/catalog-links/server/catalog-link-data";
 import { getPublicUserIdentityByIdentifier } from "@/features/profile/server/user-profile-page-data";
 import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-service";
@@ -31,6 +28,10 @@ import {
   capGraphqlBusRoute,
   capGraphqlBusTripSlots,
 } from "./bus-output";
+import {
+  graphqlCommunityResolvers,
+  graphqlCommunityTypeDefs,
+} from "./community";
 import type { GraphqlContext, GraphqlServerContext } from "./context";
 import { graphqlDateScalar, graphqlDateTimeScalar } from "./date-scalar";
 import {
@@ -41,6 +42,7 @@ import {
   requireGraphqlId,
   requireGraphqlYoungEventId,
   requireGraphqlYoungOrganizerId,
+  validateGraphqlAdvancedFilters,
   validateGraphqlIdList,
   validateGraphqlRoomCode,
   validateGraphqlSearch,
@@ -85,7 +87,17 @@ export const graphqlTypeDefs = /* GraphQL */ `
     pageSize: Int = 20
   }
 
+  enum CatalogNumericOperator { eq ne gt gte lt lte between }
+  enum CatalogSectionSort { campus capacity code course credits semester teacher }
+  enum CatalogSortOrder { asc desc }
+
   input CourseFilter {
+    name: String
+    code: String
+    educationLevelIds: [Int!]
+    categoryIds: [Int!]
+    classTypeIds: [Int!]
+
     search: String
     educationLevelId: Int
     categoryId: Int
@@ -93,6 +105,31 @@ export const graphqlTypeDefs = /* GraphQL */ `
   }
 
   input SectionFilter {
+    courseName: String
+    courseCode: String
+    sectionCode: String
+    teacher: String
+    categoryIds: [Int!]
+    classTypeIds: [Int!]
+    educationLevelIds: [Int!]
+    semesterIds: [Int!]
+    campusIds: [Int!]
+    departmentIds: [Int!]
+    credits: Float
+    creditsOp: CatalogNumericOperator
+    creditsMax: Float
+    stdCount: Int
+    stdCountOp: CatalogNumericOperator
+    stdCountMax: Int
+    limitCount: Int
+    limitCountOp: CatalogNumericOperator
+    limitCountMax: Int
+    teacherCount: Int
+    teacherCountOp: CatalogNumericOperator
+    teacherCountMax: Int
+    sort: CatalogSectionSort
+    order: CatalogSortOrder
+
     courseId: Int
     courseJwId: Int
     semesterId: Int
@@ -107,6 +144,16 @@ export const graphqlTypeDefs = /* GraphQL */ `
   }
 
   input TeacherFilter {
+    name: String
+    code: String
+    email: String
+    departmentIds: [Int!]
+    teacherTitleId: Int
+    teacherTitleIds: [Int!]
+    sectionCount: Int
+    sectionCountOp: CatalogNumericOperator
+    sectionCountMax: Int
+
     departmentId: Int
     search: String
   }
@@ -522,6 +569,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     account: Account
   }
 
+  ${graphqlCommunityTypeDefs}
   ${graphqlMutationTypeDefs}
   ${youngWorkspaceTypeDefs}
 `;
@@ -584,6 +632,7 @@ export const graphqlSchema = createSchema<
       account: graphqlAuthenticatedScopeResolver,
     },
     Community: {
+      ...graphqlCommunityResolvers,
       async user(_parent, args: { identifier: string }) {
         return getPublicUserIdentityByIdentifier(args.identifier);
       },
@@ -614,6 +663,7 @@ export const graphqlSchema = createSchema<
           const filter = args.filter;
           const input = {
             filters: {
+              ...validateGraphqlAdvancedFilters("courses", filter),
               search: validateGraphqlSearch(filter?.search),
               educationLevelId: validateOptionalGraphqlId(
                 filter?.educationLevelId,
@@ -663,6 +713,7 @@ export const graphqlSchema = createSchema<
           const filter = args.filter;
           return listSections({
             filters: {
+              ...validateGraphqlAdvancedFilters("sections", filter),
               courseId: validateOptionalGraphqlId(filter?.courseId, "courseId"),
               courseJwId: validateOptionalGraphqlId(
                 filter?.courseJwId,
@@ -712,6 +763,7 @@ export const graphqlSchema = createSchema<
         ) {
           return listTeacherSummaries({
             filters: {
+              ...validateGraphqlAdvancedFilters("teachers", args.filter),
               departmentId: validateOptionalGraphqlId(
                 args.filter?.departmentId,
                 "departmentId",
@@ -773,10 +825,7 @@ export const graphqlSchema = createSchema<
         },
         links(_parent, args: { query?: string | null }, context) {
           const links = getPublicCatalogLinksData(context.locale).catalogLinks;
-          const query = args.query?.trim();
-          if (!query) return links;
-          const tokens = searchQueryToTokens(query);
-          return links.filter((link) => linkMatchesTokens(link, tokens));
+          return filterCatalogLinks(links, args.query ?? "");
         },
         roomMap(_parent, args: { code: string }) {
           return getRoomMapForValidatedCode(validateGraphqlRoomCode(args.code));

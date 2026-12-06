@@ -1,20 +1,12 @@
+import type { SectionListFilters } from "@/features/catalog/server/course-section-filter-types";
 import type { AppLocale } from "@/i18n/config";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { paginatedSectionResponseSchema } from "@/lib/api/schemas/response-schemas";
 
 export async function listSectionsAction(
-  parsedQuery: {
-    campusId?: number | string;
-    courseId?: number | string;
-    courseJwId?: number | string;
-    departmentId?: number | string;
+  parsedQuery: Omit<SectionListFilters, "ids" | "jwIds"> & {
     ids?: readonly number[];
     jwIds?: readonly number[];
-    search?: string;
-    semesterId?: number | string;
-    semesterJwId?: number | string;
-    teacherCode?: string;
-    teacherId?: number | string;
   },
   pagination: {
     page: number;
@@ -30,18 +22,9 @@ export async function listSectionsAction(
 }
 
 async function listSectionsActionData(
-  parsedQuery: {
-    campusId?: number | string;
-    courseId?: number | string;
-    courseJwId?: number | string;
-    departmentId?: number | string;
+  parsedQuery: Omit<SectionListFilters, "ids" | "jwIds"> & {
     ids?: readonly number[];
     jwIds?: readonly number[];
-    search?: string;
-    semesterId?: number | string;
-    semesterJwId?: number | string;
-    teacherCode?: string;
-    teacherId?: number | string;
   },
   pagination: {
     page: number;

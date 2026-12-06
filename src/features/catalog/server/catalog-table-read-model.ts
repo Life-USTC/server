@@ -17,11 +17,90 @@ import {
   type CatalogTableKind,
 } from "./catalog-table-query";
 
-type TableListInput = {
+export type TableListInput = {
   filters: CatalogTableFilters;
   locale?: AppLocale;
   pagination: { page: number; pageSize: number };
 };
+
+export type CatalogExactPage = {
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+};
+export type CatalogWindowPage = {
+  page: number;
+  pageSize: number;
+  hasNextPage: boolean;
+};
+export function readCatalogTableIds(
+  kind: CatalogTableKind,
+  input: TableListInput,
+  window: true,
+): Promise<{ ids: number[]; pagination: CatalogWindowPage }>;
+export function readCatalogTableIds(
+  kind: CatalogTableKind,
+  input: TableListInput,
+  window?: false,
+): Promise<{ ids: number[]; pagination: CatalogExactPage }>;
+export function readCatalogTableIds(
+  kind: CatalogTableKind,
+  input: TableListInput,
+  window: boolean,
+): Promise<{ ids: number[]; pagination: CatalogExactPage | CatalogWindowPage }>;
+export async function readCatalogTableIds(
+  kind: CatalogTableKind,
+  input: TableListInput,
+  window = false,
+) {
+  const { id, from, where, orderBy } = buildCatalogTableQuery(
+    kind,
+    input.filters,
+  );
+  const pagination = normalizePagination(input.pagination);
+  const prisma = getPrisma(input.locale ?? DEFAULT_LOCALE);
+  if (window) {
+    const rows = await prisma.$queryRaw<
+      { id: number }[]
+    >`SELECT ${id} AS id FROM ${from} WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}`;
+    return {
+      ids: rows.slice(0, pagination.pageSize).map((row) => row.id),
+      pagination: {
+        page: pagination.page,
+        pageSize: pagination.pageSize,
+        hasNextPage: rows.length > pagination.pageSize,
+      },
+    };
+  }
+  const [page] = await prisma.$queryRaw<{ ids: number[]; total: bigint }[]>`
+    WITH page AS MATERIALIZED (
+      SELECT ARRAY(SELECT ${id} FROM ${from} WHERE ${where} ORDER BY ${orderBy}
+        LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}) AS ids
+    )
+    SELECT ids, CASE WHEN cardinality(ids) < ${pagination.pageSize}
+      AND (cardinality(ids) > 0 OR ${pagination.skip} = 0)
+      THEN ${pagination.skip} + cardinality(ids)
+      ELSE (SELECT COUNT(*) FROM ${from} WHERE ${where}) END AS total FROM page
+  `;
+  return {
+    ids: page.ids,
+    pagination: buildPaginatedResponse(
+      [],
+      pagination.page,
+      pagination.pageSize,
+      Number(page.total),
+    ).pagination,
+  };
+}
+
+export function orderCatalogRows<T extends { id: number }>(
+  ids: number[],
+  rows: T[],
+) {
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  return ids.flatMap((id) => byId.get(id) ?? []);
+}
 
 async function listTableRows<T extends { id: number }>(
   kind: CatalogTableKind,
@@ -32,10 +111,7 @@ async function listTableRows<T extends { id: number }>(
   }: TableListInput,
   readRows: (ids: number[], locale: AppLocale) => Promise<T[]>,
 ) {
-  const { filters, id, from, where, orderBy } = buildCatalogTableQuery(
-    kind,
-    input,
-  );
+  const { filters } = buildCatalogTableQuery(kind, input);
   const pagination = normalizePagination(requested);
   return cachedCatalogListRead({
     filters,
@@ -44,35 +120,16 @@ async function listTableRows<T extends { id: number }>(
     pagination,
     shape: "web-table-v1",
     load: async () => {
-      const prisma = getPrisma(locale);
-      // An empty out-of-range page still needs the exact total. A nonempty
-      // short page (or an empty first page) proves it from the ordered IDs.
-      const [page] = await prisma.$queryRaw<{ ids: number[]; total: bigint }[]>`
-        WITH page AS MATERIALIZED (
-          SELECT ARRAY(
-            SELECT ${id} FROM ${from} WHERE ${where} ORDER BY ${orderBy}
-            LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}
-          ) AS ids
-        )
-        SELECT ids, CASE
-          WHEN cardinality(ids) < ${pagination.pageSize}
-            AND (cardinality(ids) > 0 OR ${pagination.skip} = 0)
-          THEN ${pagination.skip} + cardinality(ids)
-          ELSE (SELECT COUNT(*) FROM ${from} WHERE ${where})
-        END AS total FROM page
-      `;
-      const rows = page.ids.length ? await readRows(page.ids, locale) : [];
-      const byId = new Map(rows.map((row) => [row.id, row]));
-      const data = page.ids.flatMap((id) => {
-        const row = byId.get(id);
-        return row ? [row] : [];
+      const page = await readCatalogTableIds(kind, {
+        filters,
+        locale,
+        pagination,
       });
-      return buildPaginatedResponse(
-        data,
-        pagination.page,
-        pagination.pageSize,
-        Number(page.total),
-      );
+      const rows = page.ids.length ? await readRows(page.ids, locale) : [];
+      return {
+        data: orderCatalogRows(page.ids, rows),
+        pagination: page.pagination,
+      };
     },
   });
 }
@@ -80,10 +137,7 @@ async function listTableRows<T extends { id: number }>(
 export function listCourseTableSummaries(input: TableListInput) {
   const { locale = DEFAULT_LOCALE } = input;
   const pagination = normalizePagination(input.pagination);
-  const { filters, id, from, where, orderBy } = buildCatalogTableQuery(
-    "courses",
-    input.filters,
-  );
+  const { filters } = buildCatalogTableQuery("courses", input.filters);
   return cachedCatalogListRead({
     filters,
     kind: "courses",
@@ -92,10 +146,12 @@ export function listCourseTableSummaries(input: TableListInput) {
     shape: "web-course-window",
     load: async () => {
       const prisma = getPrisma(locale);
-      const keys = await prisma.$queryRaw<
-        { id: number }[]
-      >`SELECT ${id} AS id FROM ${from} WHERE ${where} ORDER BY ${orderBy} LIMIT ${pagination.pageSize + 1} OFFSET ${pagination.skip}`;
-      const ids = keys.slice(0, pagination.pageSize).map((row) => row.id);
+      const page = await readCatalogTableIds(
+        "courses",
+        { filters, locale, pagination },
+        true,
+      );
+      const ids = page.ids;
 
       const rows = ids.length
         ? await prisma.course.findMany({
@@ -117,7 +173,7 @@ export function listCourseTableSummaries(input: TableListInput) {
         pagination: {
           page: pagination.page,
           pageSize: pagination.pageSize,
-          hasNextPage: keys.length > pagination.pageSize,
+          hasNextPage: page.pagination.hasNextPage ?? false,
         },
       };
     },

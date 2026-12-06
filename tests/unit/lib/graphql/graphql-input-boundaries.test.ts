@@ -54,6 +54,13 @@ describe("GraphQL protocol input boundaries", () => {
 
   it("bounds free text and validates bus selectors", () => {
     expect(validateGraphqlSearch("linear algebra")).toBe("linear algebra");
+    expect(validateGraphqlSearch("  linear algebra  ")).toBe("linear algebra");
+    expect(() => validateGraphqlSearch("   ")).toThrow(
+      "search must contain at least",
+    );
+    expect(() => validateGraphqlSearch(" x ")).toThrow(
+      "search must contain at least",
+    );
     expect(() => validateGraphqlSearch("x")).toThrow(
       "search must contain at least",
     );

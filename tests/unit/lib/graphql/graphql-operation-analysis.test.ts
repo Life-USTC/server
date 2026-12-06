@@ -5,6 +5,32 @@ import { analyzeGraphqlOperation } from "@/lib/graphql/operation-analysis";
 import { maxTopLevelFieldsRule } from "@/lib/graphql/security";
 
 describe("GraphQL operation analysis", () => {
+  it("uses GraphQL variable defaults for the same cost as explicit arguments", () => {
+    const cost = (query: string, variables = {}) =>
+      analyzeGraphqlOperation({
+        document: parse(query),
+        variables,
+      }).estimatedCost;
+    const explicit = cost(
+      "{ catalog { courses(page: { pageSize: 100 }) { items { jwId } } } }",
+    );
+    expect(
+      cost(
+        "query($page: PageInput = {pageSize: 100}) { catalog { courses(page: $page) { items { jwId } } } }",
+      ),
+    ).toBe(explicit);
+    expect(
+      cost(
+        "query($size: Int = 100) { catalog { courses(page: {pageSize: $size}) { items { jwId } } } }",
+      ),
+    ).toBe(explicit);
+    expect(
+      cost(
+        "query($limit: Int) { account { clientActivity(limit: $limit) { items { id } } } }",
+      ),
+    ).toBe(cost("{ account { clientActivity { items { id } } } }"));
+  });
+
   it("expands fragments and weights pageSize variables with the security cost model", () => {
     const document = parse(/* GraphQL */ `
       query Catalog($page: PageInput) {

@@ -1,13 +1,13 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
-
 import { normalizePagination } from "@/lib/pagination";
-
+import { hasAdvancedCatalogFilters } from "../lib/catalog-advanced-filters";
 import {
   paginatedCourseQuery,
   readCourseSummaryRows,
 } from "./academic-paginated-queries";
+import { readAdvancedCatalogPage } from "./catalog-advanced-read";
 import { cachedCatalogListRead } from "./catalog-list-cache";
 import {
   buildCourseListWhere,
@@ -50,6 +50,20 @@ export function listCourseSummaries(
     pagination,
     shape: mode === "window" ? "summary-window" : "summary",
     load: async () => {
+      if (hasAdvancedCatalogFilters("courses", filters))
+        return readAdvancedCatalogPage(
+          "courses",
+          { filters, locale, pagination },
+          (ids) =>
+            readCourseSummaryRows(
+              { id: { in: ids } },
+              COURSE_SUMMARY_DEFAULT_ORDER_BY,
+              locale,
+              0,
+              ids.length,
+            ),
+          mode === "window",
+        );
       const where = buildCourseListWhere(filters);
       const read = (skip: number, take: number) =>
         readCourseSummaryRows(

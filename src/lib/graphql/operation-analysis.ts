@@ -2,18 +2,18 @@ import {
   type DocumentNode,
   type FieldNode,
   type FragmentDefinitionNode,
-  type GraphQLArgument,
   type GraphQLCompositeType,
   type GraphQLField,
+  getArgumentValues,
   getNamedType,
   getOperationAST,
+  getVariableValues,
   isCompositeType,
   isInterfaceType,
   isObjectType,
   Kind,
   type OperationDefinitionNode,
   type SelectionSetNode,
-  type ValueNode,
 } from "graphql";
 import { GRAPHQL_LIMITS } from "./constants";
 import { graphqlOperationValidationSchema } from "./validation-schema";
@@ -40,6 +40,8 @@ const UNKNOWN_ANALYSIS: GraphqlOperationAnalysis = {
 
 export const PAGINATED_FIELD_COORDINATES = new Set([
   "Account.clientActivity",
+  "Community.comments",
+  "Community.commentReplies",
   "Catalog.busRoutes",
   "Catalog.busTimetable",
   "Catalog.courses",
@@ -121,78 +123,42 @@ export function countGraphqlTopLevelFields(
   );
 }
 
-function variableInteger(value: ValueNode, variables: Record<string, unknown>) {
-  if (value.kind === Kind.INT) return Number(value.value);
-  if (value.kind !== Kind.VARIABLE) return undefined;
-  const variable = variables[value.name.value];
-  return typeof variable === "number" && Number.isInteger(variable)
-    ? variable
-    : undefined;
-}
-
-/**
- * Rows a cursor-paginated selection can return. Those fields size their page
- * with a plain `limit` instead of a `PageInput`, so an omitted argument falls
- * back to the limit default the schema itself declares.
- */
-function cursorLimitMultiplier(
-  node: FieldNode,
-  variables: Record<string, unknown>,
-  limitArgument: GraphQLArgument,
-) {
-  const selected = node.arguments?.find(
-    (argument) => argument.name.value === "limit",
-  );
-  const limit = selected
-    ? variableInteger(selected.value, variables)
-    : limitArgument.defaultValue;
-  return typeof limit === "number" && Number.isInteger(limit)
-    ? Math.max(limit, 1)
-    : GRAPHQL_LIMITS.defaultPageSize;
-}
-
 function paginatedFieldMultiplier(
   node: FieldNode,
   variables: Record<string, unknown>,
   parentType: GraphQLCompositeType,
   field: GraphQLField<unknown, unknown> | undefined,
 ) {
-  if (!PAGINATED_FIELD_COORDINATES.has(`${parentType.name}.${node.name.value}`))
+  if (
+    !field ||
+    !PAGINATED_FIELD_COORDINATES.has(`${parentType.name}.${node.name.value}`)
+  )
     return 1;
 
-  const limitArgument = field?.args.find(
-    (argument) => argument.name === "limit",
-  );
-  if (limitArgument) {
-    return cursorLimitMultiplier(node, variables, limitArgument);
-  }
-
-  const pageArgument = node.arguments?.find(
-    (argument) => argument.name.value === "page",
-  );
-  if (!pageArgument) return GRAPHQL_LIMITS.defaultPageSize;
-
-  let pageSize: number | undefined;
-  if (pageArgument.value.kind === Kind.VARIABLE) {
-    const page = variables[pageArgument.value.name.value];
-    const value =
-      typeof page === "object" && page !== null && "pageSize" in page
+  try {
+    const args = getArgumentValues(
+      {
+        ...field,
+        args: field.args.filter(
+          (arg) => arg.name === "page" || arg.name === "limit",
+        ),
+      },
+      node,
+      variables,
+    );
+    const page = args.page;
+    const size = field.args.some((arg) => arg.name === "limit")
+      ? args.limit
+      : page && typeof page === "object" && "pageSize" in page
         ? page.pageSize
         : undefined;
-    pageSize =
-      typeof value === "number" && Number.isInteger(value) ? value : undefined;
-  } else if (pageArgument.value.kind === Kind.OBJECT) {
-    const pageSizeField = pageArgument.value.fields.find(
-      (field) => field.name.value === "pageSize",
-    );
-    if (pageSizeField) {
-      pageSize = variableInteger(pageSizeField.value, variables);
-    }
+    return typeof size === "number" && Number.isInteger(size)
+      ? Math.max(size, 1)
+      : GRAPHQL_LIMITS.defaultPageSize;
+  } catch {
+    // Invalid arguments cannot execute. Keep preflight analysis conservative.
+    return GRAPHQL_LIMITS.pageSize;
   }
-
-  return pageSize == null
-    ? GRAPHQL_LIMITS.defaultPageSize
-    : Math.max(pageSize, 1);
 }
 
 function selectionCost({
@@ -291,10 +257,20 @@ export function estimateGraphqlOperationCost(
         ? graphqlOperationValidationSchema.getQueryType()
         : graphqlOperationValidationSchema.getSubscriptionType();
   if (!parentType) return GRAPHQL_LIMITS.cost + 1;
+  const coerced = getVariableValues(
+    graphqlOperationValidationSchema,
+    (operation.variableDefinitions ?? []).filter(
+      (definition) =>
+        definition.defaultValue ||
+        Object.hasOwn(variables, definition.variable.name.value),
+    ),
+    variables,
+    { maxErrors: 10 },
+  );
   return selectionCost({
     selectionSet: operation.selectionSet,
     fragments: fragmentDefinitions(document),
-    variables,
+    variables: coerced.coerced ?? variables,
     fragmentStack: new Set(),
     parentType,
   });

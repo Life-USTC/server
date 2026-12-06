@@ -174,7 +174,6 @@ describe("demo section collection", () => {
       "locale=fr",
       "semesterId=2602,2609",
       "userId=victim",
-      "teacherCount=2",
     ])
       expect(api(query).status, query).toBe(400);
     expect((await api("locale=zh-cn").json()).data[0].course.namePrimary).toBe(

@@ -1,7 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { ilike } from "@/lib/query-filter-helpers";
+import type { TeacherAdvancedFilters } from "../lib/catalog-advanced-filters";
 
-type TeacherSearchInput = {
+type TeacherSearchInput = TeacherAdvancedFilters & {
   departmentId?: number | string;
   search?: string;
 };
