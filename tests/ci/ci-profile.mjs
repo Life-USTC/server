@@ -65,15 +65,19 @@ export const enabled = Boolean(directory);
 if (directory) {
   const pending = new WeakMap();
   subscribe("undici:request:create", ({ request }) =>
-    pending.set(request, performance.now()),
+    pending.set(request, { start: performance.now() }),
   );
+  subscribe("undici:request:headers", ({ request, response }) => {
+    const item = pending.get(request);
+    if (item) item.status_code = response.statusCode;
+  });
   for (const [channel, ok] of [
     ["undici:request:trailers", true],
     ["undici:request:error", false],
   ]) {
-    subscribe(channel, ({ request, response, error }) => {
-      const start = pending.get(request);
-      if (start === undefined) return;
+    subscribe(channel, ({ request, error }) => {
+      const item = pending.get(request);
+      if (!item) return;
       pending.delete(request);
       let host;
       try {
@@ -84,12 +88,12 @@ if (directory) {
       emit("node.http", {
         host,
         method: request.method,
-        status_code: response?.statusCode,
+        status_code: item.status_code,
         error_code: error?.code,
         ...(host === "workers.cloudflare.com"
           ? { path: new URL(request.path, String(request.origin)).pathname }
           : {}),
-        duration_ms: performance.now() - start,
+        duration_ms: performance.now() - item.start,
         ok,
       });
     });
