@@ -8,7 +8,7 @@ export async function openYoungTableField(page: Page, name: string) {
       : /^(活动|Event)$/i,
     module: /^(二课堂模块|Module)$/i,
     activityLevel: /^(活动级别|Level)$/i,
-    organizerId: /^(主办方|Organizer)$/i,
+    organizerId: /^(组织方|Organizers)$/i,
     category: /^(类别|Category)$/i,
     status: /^(状态|Status)$/i,
     timeBasis: /^(日历依据|Calendar dates)$/i,
