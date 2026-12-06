@@ -19,14 +19,16 @@ describe("Young Web table filters", () => {
         {
           OR: [
             { organizerId: "legacy-club" },
-            { departmentId: { in: ["opaque,school-id"] } },
             {
               organizationMembers: {
                 some: {
-                  role: { in: ["organizer", "sponsor"] },
                   organizationSourceId: { in: ["opaque,school-id"] },
                 },
               },
+            },
+            {
+              departmentId: { in: ["opaque,school-id"] },
+              organizationMembers: { none: { role: "organizing_unit" } },
             },
           ],
         },

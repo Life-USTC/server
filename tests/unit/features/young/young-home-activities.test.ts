@@ -53,7 +53,7 @@ describe("home activity projection boundaries", () => {
     expect(cache).toHaveBeenCalledWith(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: "home-date-groups-v2",
+        shape: "home-date-groups-v3",
         today: today.toISOString(),
         limit: 5,
       }),

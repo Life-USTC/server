@@ -29,14 +29,14 @@ function organizerWhere(options: string[]): Prisma.YoungEventWhereInput {
   return {
     OR: [
       ...(legacyIds.length ? [{ organizerId: legacy }] : []),
-      { departmentId: { in: sourceIds } },
       {
         organizationMembers: {
-          some: {
-            role: { in: ["organizer", "sponsor"] },
-            organizationSourceId: { in: sourceIds },
-          },
+          some: { organizationSourceId: { in: sourceIds } },
         },
+      },
+      {
+        departmentId: { in: sourceIds },
+        organizationMembers: { none: { role: "organizing_unit" } },
       },
     ],
   };

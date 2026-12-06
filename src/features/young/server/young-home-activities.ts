@@ -51,12 +51,17 @@ export async function readYoungHomeActivityFacts(
           : `"startAt" >= $1::timestamp AND ("endAt" IS NULL OR ("endAt" >= "startAt" AND ${localDate("endAt")} = ${localDate("startAt")}))`;
         const result = await adapter.queryRaw({
           sql: `
-            SELECT "youngId", "name", "startAt", "endAt", "location",
-                   COALESCE(NULLIF(btrim("department"), ''), CASE
-                     WHEN "departmentId" IS NULL AND cardinality("upstreamOrganizerIds") = 0
-                     THEN "organizer"
-                   END) AS "organizingUnit"
-            FROM "YoungEvent"
+            SELECT e."youngId", e.name, e."startAt", e."endAt", e.location,
+                   CASE WHEN m."eventId" IS NOT NULL THEN o.name
+                     ELSE COALESCE(NULLIF(btrim(e.department), ''), CASE
+                       WHEN e."departmentId" IS NULL AND cardinality(e."upstreamOrganizerIds") = 0
+                       THEN e.organizer
+                     END)
+                   END AS "organizingUnit"
+            FROM "YoungEvent" e
+            LEFT JOIN "YoungEventOrganizationMember" m
+              ON m."eventId" = e.id AND m.role = 'organizing_unit'
+            LEFT JOIN "YoungOrganization" o ON o."sourceId" = m."organizationSourceId"
             WHERE "isActive" = true AND "startAt" IS NOT NULL AND ${eligibility}
             ORDER BY "startAt" ASC, "youngId" ASC LIMIT $2::integer
           `,
@@ -87,7 +92,7 @@ export function readYoungHomeActivities(today: Date, limit: number) {
   return cachedCatalogRuntimeData(
     "catalog:young-events-list",
     JSON.stringify({
-      shape: "home-date-groups-v2",
+      shape: "home-date-groups-v3",
       today: today.toISOString(),
       limit,
     }),

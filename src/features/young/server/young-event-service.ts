@@ -239,8 +239,26 @@ const selectOrganization = {
   },
 } as const;
 
+type YoungOrganizationMember = {
+  role: string;
+  organization: YoungOrganizationReference;
+};
+
+function toYoungWebEventSummary(
+  record: YoungEventRecord,
+  members: YoungOrganizationMember[],
+) {
+  const summary = toYoungEventSummary(record);
+  const unit = members.find(({ role }) => role === "organizing_unit");
+  if (unit) {
+    summary.departmentId = unit.organization.sourceId;
+    summary.department = unit.organization.name;
+  }
+  return summary;
+}
+
 function organizationsInRole(
-  members: { role: string; organization: YoungOrganizationReference }[],
+  members: YoungOrganizationMember[],
   role: "organizer" | "sponsor",
   departmentNames?: Map<string, string>,
 ) {
@@ -424,7 +442,7 @@ export async function listYoungEvents(
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: mode === "window" ? "summary-window-v2" : "summary-v2",
+        shape: mode === "window" ? "summary-window-v3" : "summary-v2",
         where,
         unknownWhere,
         dateOrderBy,
@@ -440,7 +458,7 @@ export async function listYoungEvents(
               ...YOUNG_EVENT_SELECT,
               organizationMembers: {
                 ...selectOrganization,
-                where: { role: "organizer" },
+                where: { role: { in: ["organizing_unit", "organizer"] } },
               },
             },
             orderBy: dateOrderBy,
@@ -449,7 +467,10 @@ export async function listYoungEvents(
           });
           return {
             data: records.slice(0, pageSize).map((record) => ({
-              ...toYoungEventSummary(record),
+              ...toYoungWebEventSummary(
+                record,
+                record.organizationMembers ?? [],
+              ),
               organizers: organizationsInRole(
                 record.organizationMembers ?? [],
                 "organizer",
@@ -549,7 +570,7 @@ export async function getYoungEvent(
     "catalog:young-event-detail",
     JSON.stringify({
       shape: includeSeries
-        ? "web-v2"
+        ? "web-v3"
         : includeRawJson
           ? "summary-v3"
           : "page-v2",
@@ -591,17 +612,23 @@ export async function getYoungEvent(
               record.categoryCode,
               seriesParentYoungId ?? null,
             ),
-            readYoungDepartmentNames([
-              ...new Set(
-                members.flatMap(({ organization }) =>
-                  organization.name == null ? [organization.sourceId] : [],
-                ),
-              ),
-            ]),
+            // Older databases and activity fixtures can still have the source
+            // department columns without a migrated organizing-unit relation.
+            members.some(({ role }) => role === "organizing_unit")
+              ? undefined
+              : readYoungDepartmentNames([
+                  ...new Set(
+                    members.flatMap(({ organization }) =>
+                      organization.name == null ? [organization.sourceId] : [],
+                    ),
+                  ),
+                ]),
           ])
         : [{}, undefined];
       return {
-        ...toYoungEventSummary(summaryRecord),
+        ...(includeSeries
+          ? toYoungWebEventSummary(summaryRecord, members)
+          : toYoungEventSummary(summaryRecord)),
         ...series,
         sponsors: organizationsInRole(members, "sponsor", departmentNames),
         organizers: organizationsInRole(members, "organizer", departmentNames),

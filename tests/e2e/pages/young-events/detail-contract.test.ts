@@ -59,8 +59,8 @@ test("young-event.web-organization-members-and-series", {
           youngId: seriesId,
           name: "Weekly practice series",
           categoryCode: "1",
-          department: "Local chapter fixture",
-          departmentId: "chapter",
+          department: "Stale chapter label",
+          departmentId: "legacy-chapter",
           endAt: new Date("2026-03-26T08:00:00Z"),
           organizer: combined,
           organizerId: legacy.id,
@@ -69,6 +69,7 @@ test("young-event.web-organization-members-and-series", {
         },
       });
       for (const [sourceId, name, role] of [
+        ["chapter", "Local chapter fixture", "organizing_unit"],
         ["first", first, "organizer"],
         ["second", "Second association", "organizer"],
         ["sponsor", "Sponsor only", "sponsor"],
@@ -76,13 +77,11 @@ test("young-event.web-organization-members-and-series", {
         await db.youngOrganization.create({
           data: {
             sourceId,
+            name,
+            nameObservedAt: new Date("2026-01-01T00:00:00Z"),
             ...(sourceId === "second"
-              ? {}
-              : {
-                  name,
-                  nameObservedAt: new Date("2026-01-01T00:00:00Z"),
-                  nameSourceSha256: "a".repeat(64),
-                }),
+              ? { nameSourceYoungId: `${seriesId}-first` }
+              : { nameSourceSha256: "a".repeat(64) }),
           },
         });
         await db.youngEventOrganizationMember.create({
