@@ -24,7 +24,6 @@ import {
   getYoungCalendarPageCopy,
 } from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
-import { tableFilterValues } from "@/lib/table-filters";
 import {
   listYoungOrganizerOptions,
   listYoungWebOrganizers,
@@ -80,9 +79,6 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
     organizerId: optionalValue(url.searchParams.get("organizerId")),
   };
   const page = parsePositivePage(url.searchParams.get("page"));
-  const selectedOrganizerIds = new Set(
-    tableFilterValues(tableFilters.organizerId),
-  );
 
   const [result, categories, organizers] = await Promise.all([
     listYoungEvents(
@@ -106,11 +102,7 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
       "window",
     ),
     listYoungEventCategories(),
-    selectedOrganizerIds.size
-      ? listYoungOrganizerOptions().then((rows) =>
-          rows.filter(({ id }) => selectedOrganizerIds.has(id)),
-        )
-      : [],
+    listYoungOrganizerOptions(),
   ]);
 
   return {
