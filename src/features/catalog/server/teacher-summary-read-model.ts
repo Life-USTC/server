@@ -26,6 +26,7 @@ export function listTeacherSummaries({
   };
 }) {
   return cachedCatalogListRead({
+    cacheInKv: !filters.search,
     filters,
     kind: "teachers",
     locale,
