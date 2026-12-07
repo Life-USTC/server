@@ -1,3 +1,4 @@
+import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
 import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog-detail-cache-revision";
 import { PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS } from "@/features/catalog/server/catalog-runtime-cache";
 import type { Prisma } from "@/generated/prisma/client";
@@ -5,7 +6,10 @@ import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { cachedPublicRuntimeData } from "@/lib/public-runtime-cache";
-import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
+import {
+  formatModernShanghaiTimestamp,
+  formatShanghaiTimestamp,
+} from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import { youngOrganizationSourceId } from "../lib/young-organization-filter";
 import type { buildYoungEventListQuery } from "./young-event-query";
@@ -58,8 +62,17 @@ function calendarDate(value: Date | null): string | null {
 }
 
 function toCalendarEvent(record: CalendarFacts): YoungCalendarEvent {
-  const startAt = calendarDate(record.startAt);
-  const endAt = calendarDate(record.endAt);
+  const { startAt: start, endAt: end } = record;
+  const modernStart = start && formatModernShanghaiTimestamp(start);
+  const modernEnd = end && formatModernShanghaiTimestamp(end);
+  const startAt = modernStart ?? calendarDate(start);
+  const endAt = modernEnd ?? calendarDate(end);
+  // Reuse the formatted timestamps when the envelope was derived from Dates.
+  // Historical timestamps and source place slots still use the normal parser.
+  let envelope: CalendarConflictInterval | null | undefined;
+  if (start && end && modernStart && modernEnd) {
+    envelope = end > start ? { startAt: modernStart, endAt: modernEnd } : null;
+  }
   return {
     youngId: record.youngId,
     name: record.name,
@@ -70,13 +83,16 @@ function toCalendarEvent(record: CalendarFacts): YoungCalendarEvent {
     location: record.location,
     sourceMissing: record.sourceMissing,
     module: record.module,
-    conflictIntervals: youngEventConflictIntervals({
-      startAt,
-      endAt,
-      categoryCode: record.categoryCode,
-      formCode: record.formCode,
-      places: record.places,
-    }),
+    conflictIntervals: youngEventConflictIntervals(
+      {
+        startAt,
+        endAt,
+        categoryCode: record.categoryCode,
+        formCode: record.formCode,
+        places: record.places,
+      },
+      envelope,
+    ),
   };
 }
 
