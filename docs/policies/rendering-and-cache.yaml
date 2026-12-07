@@ -106,8 +106,8 @@ requirements:
   category: consistency
   topic: cacheable-public-pages
   rule: SvelteKit __data.json responses use separate cache keys from HTML. Complete, server-attested public
-    course-list and Young event list navigation payloads may use a colocated cache for at most 60 seconds
-    from render start, with Worker version, locale and invalidation mask isolation. Session-bearing, bearer, demo, explicit-refresh, redirect and failed
+    Young event list navigation payloads may use a colocated cache for at most 60 seconds from render start,
+    with Worker version, locale and invalidation mask isolation. Session-bearing, bearer, demo, explicit-refresh, redirect and failed
     payloads bypass that cache. Catalog navigation entries carry the catalog tag for post-import zone purge.
     A completed-response cache hit skips loaders, catalog revision reads, data caches and database queries.
     Misses retain the revision-scoped public data caches used by API readers.
@@ -116,7 +116,7 @@ requirements:
     when: The public SSR admission resolver evaluates navigation requests.
     then:
     - No navigation response is admitted to the shared HTML cache.
-    - The colocated navigation cache admits complete public responses from the course and Young event lists.
+    - The colocated navigation cache admits complete public responses from the Young event list.
 - id: rendering-and-cache.cacheable-public-pages-10
   category: consistency
   topic: cacheable-public-pages

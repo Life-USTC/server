@@ -14,17 +14,13 @@ import { PUBLIC_SSR_DEGRADED_HEADER } from "./public-ssr-gateway";
 const CACHE_NAME = "life-ustc-public-navigation-v1";
 const RENDER_TIME_HEADER = "x-life-navigation-render-time";
 const TTL_MS = 60_000;
-const EDGE_CACHED_PAGES = new Set([
-  "/catalog/courses",
-  "/catalog/young-events",
-]);
+const YOUNG_EVENT_LIST_NAVIGATION = "/catalog/young-events/__data.json";
 
-function expiry(pagePath: string, renderStartedAt: number) {
-  const expires = renderStartedAt + TTL_MS;
-  if (pagePath === "/catalog/young-events") {
-    return Math.min(expires, nextShanghaiMidnightMs(new Date(renderStartedAt)));
-  }
-  return expires;
+function expiry(renderStartedAt: number) {
+  return Math.min(
+    renderStartedAt + TTL_MS,
+    nextShanghaiMidnightMs(new Date(renderStartedAt)),
+  );
 }
 
 function isCacheable(response: Response) {
@@ -42,7 +38,6 @@ async function storeNavigation(
   cache: CloudflareCache,
   key: Request,
   response: Response,
-  pagePath: string,
   renderStartedAt: number,
 ) {
   const body = await response.arrayBuffer();
@@ -52,9 +47,7 @@ async function storeNavigation(
     )
   )
     return;
-  const ttl = Math.floor(
-    (expiry(pagePath, renderStartedAt) - Date.now()) / 1000,
-  );
+  const ttl = Math.floor((expiry(renderStartedAt) - Date.now()) / 1000);
   if (ttl <= 0) return;
 
   const headers = new Headers(response.headers);
@@ -75,8 +68,7 @@ export async function renderPublicNavigation(
   render: () => Promise<Response>,
 ) {
   const url = new URL(request.url);
-  const pagePath = url.pathname.slice(0, -"/__data.json".length);
-  if (!version || !EDGE_CACHED_PAGES.has(pagePath)) return render();
+  if (!version || url.pathname !== YOUNG_EVENT_LIST_NAVIGATION) return render();
 
   const schedule = getCloudflareRuntimeTaskScheduler();
   if (!schedule) return render();
@@ -93,7 +85,7 @@ export async function renderPublicNavigation(
       if (
         renderStartedAt > 0 &&
         renderStartedAt <= now &&
-        now < expiry(pagePath, renderStartedAt)
+        now < expiry(renderStartedAt)
       ) {
         const response = new Response(cached.body, cached);
         response.headers.set(
@@ -115,13 +107,9 @@ export async function renderPublicNavigation(
   if (!cache || !isCacheable(rendered)) return rendered;
   // Only the cache write needs to inspect the complete SvelteKit envelope.
   schedule(
-    storeNavigation(
-      cache,
-      key,
-      rendered.clone(),
-      pagePath,
-      renderStartedAt,
-    ).catch(() => {}),
+    storeNavigation(cache, key, rendered.clone(), renderStartedAt).catch(
+      () => {},
+    ),
   );
   const response = new Response(rendered.body, rendered);
   response.headers.set("CF-Cache-Status", "MISS");
