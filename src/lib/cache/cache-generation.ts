@@ -7,12 +7,18 @@ import {
   CATALOG_GENERATION_REPLICAS,
   type CatalogGenerationNamespace,
   type CatalogGenerationReplica,
+  type CatalogGenerationReplicaName,
   isCatalogGeneration,
 } from "./catalog-generation-protocol";
 import { publishCatalogGeneration } from "./catalog-generation-publisher";
 import { recordPublicDataDeadline } from "./public-data-freshness";
 
 export type CatalogCacheScope = "global" | "section";
+
+type CatalogGenerationSelection = {
+  token: string;
+  replica?: CatalogGenerationReplicaName;
+};
 
 const requestKey = Symbol.for("life-ustc.cache-generation");
 const [tokyoReplica, eastReplica] = CATALOG_GENERATION_REPLICAS;
@@ -22,10 +28,12 @@ const preferredReplicas = new WeakMap<
 >();
 
 /** Carry the gateway's generation into the worker invocation for an HTML miss. */
-export function setCacheGeneration(token: string | null) {
+export function setCacheGeneration(
+  selection: CatalogGenerationSelection | null,
+) {
   getCloudflareRuntimeContext()?.requestCache.set(
     requestKey,
-    Promise.resolve(token),
+    Promise.resolve(selection),
   );
 }
 
@@ -71,10 +79,10 @@ async function readGeneration(namespace: CatalogGenerationNamespace) {
 }
 
 /** A request shares one authoritative generation across all catalog reads. */
-export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
+export function getCacheGenerationSelection() {
   const context = getCloudflareRuntimeContext();
   const existing = context?.requestCache.get(requestKey) as
-    | Promise<string | null>
+    | Promise<CatalogGenerationSelection | null>
     | undefined;
   if (existing) return existing;
 
@@ -88,7 +96,7 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
           const { token, replica } = await readGeneration(namespace);
           span?.setAttribute("cache.outcome", "hit");
           span?.setAttribute("cache.replica", replica.name);
-          return token;
+          return { token, replica: replica.name };
         } catch {
           span?.setAttribute("cache.outcome", "error");
         }
@@ -101,6 +109,10 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
   );
   context?.requestCache.set(requestKey, result);
   return result;
+}
+
+export async function getCacheGeneration(_scope: CatalogCacheScope = "global") {
+  return (await getCacheGenerationSelection())?.token ?? null;
 }
 
 /** Publish after the database commit and before acknowledging the purge. */

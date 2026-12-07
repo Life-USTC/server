@@ -25,11 +25,14 @@ import {
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
 import {
-  getCacheGeneration,
+  getCacheGenerationSelection,
   invalidateCatalogDataCaches,
   setCacheGeneration,
 } from "./lib/cache/cache-generation";
-import { isCatalogGenerationToken } from "./lib/cache/catalog-generation-protocol";
+import {
+  isCatalogGenerationReplicaName,
+  isCatalogGenerationToken,
+} from "./lib/cache/catalog-generation-protocol";
 import { publicDataDeadline } from "./lib/cache/public-data-freshness";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
 import {
@@ -46,6 +49,7 @@ import {
   isLegacyCalendarSubscriptionFeedRequest,
   PUBLIC_SSR_DEGRADED_HEADER,
   PUBLIC_SSR_GENERATION_PARAM,
+  PUBLIC_SSR_GENERATION_REPLICA_HEADER,
   PUBLIC_SSR_HEADER,
   PUBLIC_SSR_LOCALE_CACHE_PARAM,
   PUBLIC_SSR_LOCALE_HEADER,
@@ -266,7 +270,9 @@ function svelteKitPublicSsrRequest(request) {
   url.searchParams.delete(PUBLIC_SSR_LOCALE_CACHE_PARAM);
   url.searchParams.delete(PUBLIC_SSR_MODE_CACHE_PARAM);
   url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
-  return new Request(url, request);
+  const appRequest = new Request(url, request);
+  appRequest.headers.delete(PUBLIC_SSR_GENERATION_REPLICA_HEADER);
+  return appRequest;
 }
 
 export class PublicSsr extends WorkerEntrypoint {
@@ -301,7 +307,15 @@ export class PublicSsr extends WorkerEntrypoint {
             setCacheGeneration(null);
             return preventSharedStorage(await render());
           }
-          setCacheGeneration(generation);
+          const replica = request.headers.get(
+            PUBLIC_SSR_GENERATION_REPLICA_HEADER,
+          );
+          setCacheGeneration({
+            token: generation,
+            replica: isCatalogGenerationReplicaName(replica)
+              ? replica
+              : undefined,
+          });
         }
         return render();
       },
@@ -509,8 +523,8 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
   const cacheUrl = new URL(cachedRequest.url);
   if (usesImportedCatalogData(cacheUrl.pathname)) {
-    const generation = await getCacheGeneration();
-    if (generation === null) {
+    const generation = await getCacheGenerationSelection();
+    if (!generation) {
       const response = await app.fetch(
         svelteKitPublicSsrRequest(cachedRequest),
         env,
@@ -523,7 +537,13 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       );
     }
     // A render that finishes after a publish cannot fill the new cache key.
-    cacheUrl.searchParams.set(PUBLIC_SSR_GENERATION_PARAM, generation);
+    cacheUrl.searchParams.set(PUBLIC_SSR_GENERATION_PARAM, generation.token);
+    if (generation.replica) {
+      cachedRequest.headers.set(
+        PUBLIC_SSR_GENERATION_REPLICA_HEADER,
+        generation.replica,
+      );
+    }
   }
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";

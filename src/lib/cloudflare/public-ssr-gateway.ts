@@ -19,6 +19,8 @@ export const PUBLIC_SSR_HEADER = "x-life-public-ssr";
 export const PUBLIC_SSR_LOCALE_HEADER = "x-life-public-ssr-locale";
 export const PUBLIC_SSR_MODE_HEADER = "x-life-public-ssr-mode";
 export const PUBLIC_SSR_GENERATION_HEADER = "x-life-public-cache-generation";
+export const PUBLIC_SSR_GENERATION_REPLICA_HEADER =
+  "x-life-public-cache-replica";
 export const PUBLIC_SSR_GENERATION_PARAM = "__life_cache_generation";
 export const PUBLIC_SSR_NONCE_PLACEHOLDER = "life-ustc-public-ssr-nonce";
 export const PUBLIC_SSR_LOCALE_CACHE_PARAM = "__life_locale";
@@ -351,6 +353,7 @@ export function resolvePublicSsrLocale(request: Request): PublicSsrLocale {
 
 export function removePublicSsrHeaders(headers: Headers) {
   headers.delete(PUBLIC_SSR_GENERATION_HEADER);
+  headers.delete(PUBLIC_SSR_GENERATION_REPLICA_HEADER);
   headers.delete(PUBLIC_SSR_HEADER);
   headers.delete(PUBLIC_SSR_LOCALE_HEADER);
   headers.delete(PUBLIC_SSR_MODE_HEADER);

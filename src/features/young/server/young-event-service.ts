@@ -19,6 +19,7 @@ import {
 } from "./young-calendar-query";
 import { youngEventImageUrl } from "./young-event-image-service";
 import { buildYoungEventListQuery } from "./young-event-query";
+import { cachedYoungMetadata } from "./young-metadata-cache";
 import { readYoungDepartmentNames } from "./young-organizer-service";
 
 export type YoungEventTimeBasis = "activity" | "registration";
@@ -428,10 +429,9 @@ export function toYoungEventSummary(
 }
 
 export async function getYoungSourceFreshness(): Promise<YoungSourceFreshness> {
-  const syncedAt = await cachedCatalogRuntimeData(
+  const syncedAt = await cachedYoungMetadata(
     "catalog:young-source",
     "global",
-    getCanonicalOrigin(),
     readYoungSyncedAt,
   );
   if (syncedAt == null) return { status: "unknown", lastSyncedAt: null };
@@ -677,10 +677,9 @@ export async function getYoungEvent(
 }
 
 export async function listYoungEventCategories(): Promise<string[]> {
-  return cachedCatalogRuntimeData(
+  return cachedYoungMetadata(
     "catalog:young-event-categories",
     "all",
-    getCanonicalOrigin(),
     async () => {
       const rows = await prisma.youngEvent.findMany({
         where: { category: { not: null } },

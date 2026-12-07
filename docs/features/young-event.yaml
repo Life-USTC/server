@@ -37,7 +37,7 @@ requirements:
     and reflect the current imported revision. Moving source-freshness and upcoming/history counts use
     the current reference clock.
   acceptance:
-    given: Controlled database results and a post-import KV generation supply event, sanitized detail, category and organizer facts.
+    given: Controlled database results and a post-import catalog generation supply event, sanitized detail, category and organizer facts.
     when: The actual public services read cold/warm generations and the clock crosses source-freshness and activity-time boundaries.
     then:
     - A warm generation reuses public facts; invalidating the generation refreshes every fact surface and sanitizes the new detail.

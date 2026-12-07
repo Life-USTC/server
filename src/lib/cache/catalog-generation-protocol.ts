@@ -16,6 +16,14 @@ export const CATALOG_GENERATION_REPLICAS = [
 export type CatalogGenerationReplica =
   (typeof CATALOG_GENERATION_REPLICAS)[number];
 
+export type CatalogGenerationReplicaName = CatalogGenerationReplica["name"];
+
+export function isCatalogGenerationReplicaName(
+  value: unknown,
+): value is CatalogGenerationReplicaName {
+  return CATALOG_GENERATION_REPLICAS.some(({ name }) => name === value);
+}
+
 export type CatalogGenerationNamespace = {
   getByName(
     name: string,
