@@ -1,12 +1,13 @@
 import { getAdminUserListItem } from "@/features/admin/server/admin-user-read-model";
 import { DESCRIPTION_CONTENT_MAX_LENGTH } from "@/features/descriptions/lib/description-limits";
+import { invalidateDescriptionRepresentations } from "@/features/descriptions/server/description-invalidation";
+import { writeDescriptionRevision } from "@/features/descriptions/server/description-revision";
 import { isValidProfileUsername } from "@/features/profile/lib/profile-username";
 import type { AuditChannel, CommentStatus } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
 import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
-import { invalidateCloudflareCatalogRepresentations } from "@/lib/ports/runtime";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { adminDescriptionInclude } from "./admin-description-filters";
 import { getAdminDemotionFailure } from "./admin-role-change";
@@ -396,23 +397,11 @@ export async function moderateDescription(
     });
     if (!existing) return { ok: false as const, reason: "not_found" as const };
 
-    const updated = await tx.description.update({
-      where: { id },
-      data: {
-        content: input.content,
-        lastEditedAt: new Date(),
-        lastEditedById: adminUserId,
-      },
+    const updated = await writeDescriptionRevision(tx, {
+      content: input.content,
       include: adminDescriptionInclude,
-    });
-
-    await tx.descriptionEdit.create({
-      data: {
-        descriptionId: id,
-        editorId: adminUserId,
-        previousContent: existing.content,
-        nextContent: input.content,
-      },
+      target: { existing },
+      userId: adminUserId,
     });
 
     await writeAuditLog(
@@ -431,6 +420,8 @@ export async function moderateDescription(
     return { description: updated, ok: true as const };
   });
 
-  if (result.ok) await invalidateCloudflareCatalogRepresentations();
+  if (result.ok) {
+    await invalidateDescriptionRepresentations(result.description.homeworkId);
+  }
   return result;
 }

@@ -1,13 +1,13 @@
-import { scheduleInvalidateCalendarExportsForSection } from "@/features/calendar/server/calendar-export-invalidation";
 import type { Prisma } from "@/generated/prisma/client";
 import {
   type AuditLogParams,
   writeAuditLog,
 } from "@/lib/audit/write-audit-log";
 import { getViewerContext } from "@/lib/auth/viewer-context";
-import { prisma, withUserDbContext } from "@/lib/db/prisma";
+import { withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
-import { invalidateCloudflareCatalogRepresentations } from "@/lib/ports/runtime";
+import { invalidateDescriptionRepresentations } from "./description-invalidation";
+import { writeDescriptionRevision } from "./description-revision";
 import {
   type DescriptionTargetType,
   type DescriptionTargetWhere,
@@ -90,16 +90,7 @@ export async function upsertDescriptionContent({
     result = await writeDescription();
   }
 
-  if (targetType === "homework") {
-    const homework = await prisma.homework.findUnique({
-      where: { id: String(target.targetId) },
-      select: { sectionId: true },
-    });
-    if (homework)
-      scheduleInvalidateCalendarExportsForSection(homework.sectionId);
-  } else {
-    await invalidateCloudflareCatalogRepresentations();
-  }
+  await invalidateDescriptionRepresentations(target.where.homeworkId);
   return { ok: true as const, ...result };
 }
 
@@ -126,31 +117,10 @@ export async function writeDescriptionContentInTransaction(
     return { id: existing.id, updated: false };
   }
 
-  const description = existing
-    ? await client.description.update({
-        where: { id: existing.id },
-        data: {
-          content,
-          lastEditedAt: new Date(),
-          lastEditedById: userId,
-        },
-      })
-    : await client.description.create({
-        data: {
-          content,
-          lastEditedAt: new Date(),
-          lastEditedById: userId,
-          ...where,
-        },
-      });
-
-  await client.descriptionEdit.create({
-    data: {
-      descriptionId: description.id,
-      editorId: userId,
-      previousContent: existing?.content ?? null,
-      nextContent: content,
-    },
+  const description = await writeDescriptionRevision(client, {
+    content,
+    target: existing ? { existing } : { where },
+    userId,
   });
 
   await writeDescriptionEditAuditLog({

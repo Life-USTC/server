@@ -2,6 +2,16 @@ kind: policy
 id: rendering-and-cache
 title: Public rendering, viewer overlays, and cache invalidation
 requirements:
+- id: rendering-and-cache.markdown-line-breaks
+  category: presentation
+  rule: The shared Markdown renderer displays a single newline within a paragraph as a line break.
+    Blank lines separate paragraphs.
+  acceptance:
+    given: Markdown contains two consecutive lines of prose followed by a blank line and another paragraph.
+    when: The shared Markdown renderer produces HTML.
+    then:
+    - The two consecutive lines are separated by a line break within the first paragraph.
+    - The text after the blank line appears in a separate paragraph.
 - id: rendering-and-cache.web-rendering-and-cache-1
   category: consistency
   topic: web-rendering-and-cache
