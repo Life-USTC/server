@@ -400,11 +400,10 @@ requirements:
 - id: rendering-and-cache.shared-kv-boundary
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Catalog, weather and private ICS storage use one key builder and KV read/write boundary with explicit
-    business freshness, retention and edge-read lifetimes. Web, REST, GraphQL and MCP call the shared catalog
-    read layer rather than owning transport-specific KV caches. Equivalent normalized inputs reuse keys;
-    locale, pagination, ordered sorting and projection shapes remain distinct. Private user data is never
-    placed in the public catalog namespace.
+  rule: Catalog, weather and private ICS storage use a shared KV read/write boundary with explicit business
+    freshness, retention and edge-read lifetimes. Web, REST, GraphQL and MCP call the shared catalog read layer.
+    Equivalent normalized inputs reuse keys. Locale, pagination, ordered sorting and projection shapes remain
+    distinct. Private user data uses its own namespace.
   rationale: Shared mechanics do not require identical freshness. Imported facts use an opaque post-commit
     generation, weather replaces provider snapshots, and private calendar writes invalidate the owning user's
     export. Calendar stale rebuilds remain Queue jobs. An unavailable generation bypasses reusable
@@ -417,9 +416,10 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-10
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: All KV keys use the life-ustc:cache:v1 platform prefix. Catalog public data keys include a catalog generation, locale where applicable, entity kind, ID or canonical filters,
-    and payload shape. Canonical list/filter keys use a fixed-length digest so supported multibyte queries
-    stay within the KV key limit without truncating distinguishing input.
+  rule: Public catalog KV keys use the life-ustc:cache:v1 prefix and include a catalog generation, locale where
+    applicable, entity kind, ID or canonical filters, and payload shape. Canonical list and filter keys use a
+    fixed-length digest so supported multibyte queries stay within the KV key limit. Weather and private ICS
+    use their deployed keys so compatible Worker versions reuse weather snapshots and invalidate the same exports.
   acceptance:
     given: The same catalog-list query with separately varied revision, locale, kind, filter values and shape,
       plus equivalent reordered filters.

@@ -1,11 +1,10 @@
-import { cacheKey } from "@/lib/cache/cache-key";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { readKvJson, writeKvJson } from "@/lib/cache/kv-cache";
 import { getCloudflareWeatherNamespace } from "@/lib/ports/runtime";
 import type { WeatherSnapshot } from "./weather-types";
 
 export function buildWeatherCacheKey(locationKey: string): string {
-  return cacheKey("weather", locationKey, "snapshot-v2");
+  return `weather:${locationKey}:v2`;
 }
 
 export async function readWeatherCache(

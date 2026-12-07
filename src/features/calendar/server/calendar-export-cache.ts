@@ -1,5 +1,4 @@
 import { enqueueUserCalendarExportRebuild } from "@/features/calendar/server/calendar-export-queue";
-import { cacheKey as platformCacheKey } from "@/lib/cache/cache-key";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import {
   deleteKvValue,
@@ -61,11 +60,8 @@ const userCalendarExportRefreshes = new Map<
 >();
 
 function cacheKey(userId: string) {
-  return platformCacheKey(
-    "calendar",
-    userId,
-    `ics-v${USER_CALENDAR_EXPORT_CACHE_VERSION}`,
-  );
+  // Old and new Workers must invalidate the same export during a rollout.
+  return `user-calendar:v${USER_CALENDAR_EXPORT_CACHE_VERSION}:${userId}`;
 }
 
 function isStoredUserCalendarExport(
