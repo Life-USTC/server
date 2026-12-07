@@ -231,14 +231,18 @@ requirements:
     authorized reads reuse the archive and provider ETag for conditional requests; origin failures are
     not archived or cached. The authenticated ingestion scheduler can fill the same archive from verified
     raster bytes or the existing bounded origin loader. Writes are conditional so overlapping producers
-    preserve a valid existing object.
+    preserve a valid existing object. When the origin returns HTTP 429, the authenticated archive response
+    reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
   acceptance:
     given: A current public registered image with actual local workerd R2 and a controlled origin that
       first fails and then succeeds.
     when: Retry after origin failure, read the successful bytes, then read again while the origin fails
-      and make a conditional request.
+      and make a conditional request. Send an authenticated archive request for a separate image
+      whose origin responds with HTTP 429.
     then:
     - Failure creates no archive; success stores exact bytes/type.
+    - An authenticated archive request that receives origin 429 returns a numeric Retry-After. A longer
+      origin delay in seconds or as an HTTP date takes precedence over the 60-second minimum.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
 - id: publications.public-cache
