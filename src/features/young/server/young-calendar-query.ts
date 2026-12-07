@@ -1,6 +1,17 @@
+import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
+import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog-detail-cache-revision";
+import { PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS } from "@/features/catalog/server/catalog-runtime-cache";
+import type { Prisma } from "@/generated/prisma/client";
+import { sha256Base64Url } from "@/lib/crypto/web-crypto";
+import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
-import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
+import { cachedPublicRuntimeData } from "@/lib/public-runtime-cache";
+import {
+  formatModernShanghaiTimestamp,
+  formatShanghaiTimestamp,
+} from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
+import { youngOrganizationSourceId } from "../lib/young-organization-filter";
 import type { buildYoungEventListQuery } from "./young-event-query";
 import type { YoungCalendarEvent } from "./young-event-service";
 
@@ -20,6 +31,24 @@ type CalendarRow = [
   string | null,
 ];
 
+const calendarSelect = {
+  youngId: true,
+  name: true,
+  startAt: true,
+  endAt: true,
+  applyStartAt: true,
+  applyEndAt: true,
+  location: true,
+  sourceMissing: true,
+  module: true,
+  categoryCode: true,
+  formCode: true,
+  places: true,
+} satisfies Prisma.YoungEventSelect;
+type CalendarFacts = Prisma.YoungEventGetPayload<{
+  select: typeof calendarSelect;
+}>;
+
 function timestamp(value: string): Date {
   // PrismaPg converts both PostgreSQL timestamp types to UTC strings.
   const date = new Date(value);
@@ -28,12 +57,76 @@ function timestamp(value: string): Date {
   return date;
 }
 
-function calendarDate(value: string | null): string | null {
-  return value == null ? null : formatShanghaiTimestamp(timestamp(value));
+function calendarDate(value: Date | null): string | null {
+  return value == null ? null : formatShanghaiTimestamp(value);
 }
 
-/** Public snapshot facts only; private calendar data retains its RLS use-cases. */
-export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
+function toCalendarEvent(record: CalendarFacts): YoungCalendarEvent {
+  const { startAt: start, endAt: end } = record;
+  const modernStart = start && formatModernShanghaiTimestamp(start);
+  const modernEnd = end && formatModernShanghaiTimestamp(end);
+  const startAt = modernStart ?? calendarDate(start);
+  const endAt = modernEnd ?? calendarDate(end);
+  // Reuse the formatted timestamps when the envelope was derived from Dates.
+  // Historical timestamps and source place slots still use the normal parser.
+  let envelope: CalendarConflictInterval | null | undefined;
+  if (start && end && modernStart && modernEnd) {
+    envelope = end > start ? { startAt: modernStart, endAt: modernEnd } : null;
+  }
+  return {
+    youngId: record.youngId,
+    name: record.name,
+    startAt,
+    endAt,
+    applyStartAt: calendarDate(record.applyStartAt),
+    applyEndAt: calendarDate(record.applyEndAt),
+    location: record.location,
+    sourceMissing: record.sourceMissing,
+    module: record.module,
+    conflictIntervals: youngEventConflictIntervals(
+      {
+        startAt,
+        endAt,
+        categoryCode: record.categoryCode,
+        formCode: record.formCode,
+        places: record.places,
+      },
+      envelope,
+    ),
+  };
+}
+
+function unmarshalCalendarRow([
+  youngId,
+  name,
+  startAt,
+  endAt,
+  applyStartAt,
+  applyEndAt,
+  location,
+  sourceMissing,
+  module,
+  categoryCode,
+  formCode,
+  places,
+]: CalendarRow): CalendarFacts {
+  return {
+    youngId,
+    name,
+    startAt: startAt == null ? null : timestamp(startAt),
+    endAt: endAt == null ? null : timestamp(endAt),
+    applyStartAt: applyStartAt == null ? null : timestamp(applyStartAt),
+    applyEndAt: applyEndAt == null ? null : timestamp(applyEndAt),
+    location,
+    sourceMissing,
+    module,
+    categoryCode,
+    formCode,
+    places: places == null ? null : JSON.parse(places),
+  };
+}
+
+function scalarCalendarReads({ filters, dateRange }: EventQuery) {
   // Column names and operators are fixed here. Every input value is bound.
   const args: (string | boolean)[] = [];
   const argTypes: { scalarType: "string" | "boolean"; arity: "scalar" }[] = [];
@@ -83,49 +176,70 @@ export function readYoungCalendarFacts({ filters, dateRange }: EventQuery) {
     args,
     argTypes,
   };
-  return withRuntimeDatabaseAdapter("app", async (adapter) => {
-    const [records, count] = await Promise.all([
-      adapter.queryRaw(events),
-      adapter.queryRaw(unknown),
-    ]);
-    const unknownDateCount = Number(count.rows[0]?.[0]);
-    if (!Number.isSafeInteger(unknownDateCount) || unknownDateCount < 0)
-      throw new Error("Invalid Young unknown-date count");
-    const data: YoungCalendarEvent[] = (records.rows as CalendarRow[]).map(
-      ([
-        youngId,
-        name,
-        startAt,
-        endAt,
-        applyStartAt,
-        applyEndAt,
-        location,
-        sourceMissing,
-        module,
-        categoryCode,
-        formCode,
-        places,
-      ]) => ({
-        youngId,
-        name,
-        startAt: calendarDate(startAt),
-        endAt: calendarDate(endAt),
-        applyStartAt: calendarDate(applyStartAt),
-        applyEndAt: calendarDate(applyEndAt),
-        location,
-        sourceMissing,
-        module,
-        conflictIntervals: youngEventConflictIntervals({
-          startAt: calendarDate(startAt),
-          endAt: calendarDate(endAt),
-          categoryCode,
-          formCode,
-          places: places == null ? null : JSON.parse(places),
-        }),
-      }),
-    );
-    return { data, unknownDateCount };
-  });
+  return {
+    async loadRecords() {
+      const records = await withRuntimeDatabaseAdapter("app", (adapter) =>
+        adapter.queryRaw(events),
+      );
+      return (records.rows as CalendarRow[]).map(unmarshalCalendarRow);
+    },
+    async countUnknown() {
+      const count = await withRuntimeDatabaseAdapter("app", (adapter) =>
+        adapter.queryRaw(unknown),
+      );
+      const value = Number(count.rows[0]?.[0]);
+      if (!Number.isSafeInteger(value) || value < 0)
+        throw new Error("Invalid Young unknown-date count");
+      return value;
+    },
+  };
+}
+
+async function cachedUnknownDateCount(
+  where: Prisma.YoungEventWhereInput,
+  load: () => Promise<number>,
+) {
+  const [revision, digest] = await Promise.all([
+    getCatalogDetailCacheRevision(),
+    sha256Base64Url(JSON.stringify(where)),
+  ]);
+  if (revision === null) return load();
+  // Range changes reuse the count within an isolate. A cold isolate can query
+  // the count alongside the dated rows without waiting for another cache read.
+  return cachedPublicRuntimeData(
+    "catalog:young-calendar-unknown-count",
+    `${revision}:${digest}`,
+    PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS,
+    load,
+  );
+}
+
+/** Public snapshot facts only; private calendar data retains its RLS use-cases. */
+export async function readYoungCalendarFacts(query: EventQuery) {
+  const { filters, where, unknownWhere, dateOrderBy } = query;
+  // Keep the direct driver for scalar filters. Organization membership uses
+  // the list predicates for role matching and its department fallback.
+  const hasSchoolOrganization =
+    filters.organizationId ||
+    (filters.organizerId &&
+      youngOrganizationSourceId(filters.organizerId) != null);
+  const { loadRecords, countUnknown } = hasSchoolOrganization
+    ? {
+        loadRecords: () =>
+          prisma.youngEvent.findMany({
+            where,
+            orderBy: dateOrderBy,
+            select: calendarSelect,
+          }),
+        countUnknown: () => prisma.youngEvent.count({ where: unknownWhere }),
+      }
+    : scalarCalendarReads(query);
+
+  const [records, unknownDateCount] = await Promise.all([
+    loadRecords(),
+    cachedUnknownDateCount(unknownWhere, countUnknown),
+  ]);
+  return { data: records.map(toCalendarEvent), unknownDateCount };
 }
 
 /** Keep the source timestamp cached separately from its moving freshness state. */

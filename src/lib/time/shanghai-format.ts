@@ -35,7 +35,7 @@ export function nextShanghaiMidnightMs(input: Date) {
   return input.getTime() + dayMs - (localTime % dayMs);
 }
 
-function formatModernShanghaiTimestamp(input: Date) {
+export function formatModernShanghaiTimestamp(input: Date) {
   const iso = modernShanghaiIso(input);
   if (!iso) return null;
   return `${iso.slice(0, input.getUTCMilliseconds() === 0 ? 19 : 23)}+08:00`;
