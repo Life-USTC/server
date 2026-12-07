@@ -371,23 +371,22 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-7
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Public reads resolve one opaque generation from a five-minute isolate metadata cache or KV, never from the database.
-    Each request keeps its resolved generation across nested hooks.
-    The importer publishes a new generation after commit and before purging public HTTP responses.
-    Bus administration also invalidates after successful activate, delete and import commits.
-    Data keys include that generation; a late data loader can only write its original generation. HTML hits read neither KV nor database metadata.
-    Before storing imported-data HTML, a render that used catalog facts verifies its generation against KV. If it observes
-    a different generation, it renders again from the origin with shared storage disabled. A failed check also disables shared storage for that response.
-    Imported facts expire within five minutes of the original read, and derived HTML cannot extend that deadline.
-    KV propagation is eventually consistent, so purge acknowledgement is not a global visibility barrier.
+  rule: Public catalog reads obtain an opaque generation from a regional Durable Object replica. A request keeps
+    that generation across nested hooks, and only the replica choice is reused by the isolate. A write publishes
+    a generation after committing and waits for acknowledgement from every replica before completing HTTP invalidation.
+    This applies to the static importer, bus administration and public description changes.
+    Imported-data HTML keys and catalog data keys include the generation. Requests after acknowledgement read the
+    published generation or a newer one. Delayed responses can populate only their original keys. A failed
+    generation read loads directly from the origin without populating reusable caches. Imported facts expire within
+    five minutes of the original read, and derived HTML cannot extend that deadline.
   acceptance:
-    given: A reused isolate has old data and an old in-flight load, with controlled KV and a database adapter that rejects any preflight query.
-    when: The post-import invalidator publishes a new generation and the old load completes.
+    given: Two regional replicas, an entrypoint-cached HTML response and a render that still holds its old generation.
+    when: The post-commit generation is acknowledged by both replicas and the old render finishes.
     then:
-    - A request observing the new generation cannot reuse the old data, even after the old load finishes.
-    - Warm persistent hits require no database query; failed generation reads bypass reusable caches.
-    - Nested SSR hooks share one request generation and record the oldest data deadline.
-    - A renderer that observes a generation change before returning cannot repopulate the entrypoint cache with old HTML after a purge.
+    - Requests in both regions read the new data and select a different HTML cache key from the old render.
+    - Warm catalog cache hits require no database query, and failed replica reads bypass reusable data and HTML caches.
+    - Nested SSR hooks share the same generation and track the oldest data deadline.
+    - A delayed publication cannot replace a newer generation in either replica.
 - id: rendering-and-cache.shared-kv-boundary
   category: consistency
   topic: cache-layers-and-invalidation
@@ -396,10 +395,10 @@ requirements:
     read layer rather than owning transport-specific KV caches. Equivalent normalized inputs reuse keys;
     locale, pagination, ordered sorting and projection shapes remain distinct. Private user data is never
     placed in the public catalog namespace.
-  rationale: Shared mechanics do not require identical freshness. Imported facts use an opaque post-commit KV
+  rationale: Shared mechanics do not require identical freshness. Imported facts use an opaque post-commit
     generation, weather replaces provider snapshots, and private calendar writes invalidate the owning user's
-    export. Calendar stale rebuilds remain Queue jobs. KV controls have no expiration, and a control read failure
-    bypasses reusable public data rather than consulting database revisions; origin-fresh HTML keeps its bounded freshness.
+    export. Calendar stale rebuilds remain Queue jobs. An unavailable generation bypasses reusable
+    catalog caches and serves origin-fresh HTML without storing it.
 - id: rendering-and-cache.cache-layers-and-invalidation-9
   category: consistency
   topic: cache-layers-and-invalidation
@@ -408,7 +407,7 @@ requirements:
 - id: rendering-and-cache.cache-layers-and-invalidation-10
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: All KV keys use the life-ustc:cache:v1 platform prefix. Catalog public data keys include a KV generation, locale where applicable, entity kind, ID or canonical filters,
+  rule: All KV keys use the life-ustc:cache:v1 platform prefix. Catalog public data keys include a catalog generation, locale where applicable, entity kind, ID or canonical filters,
     and payload shape. Canonical list/filter keys use a fixed-length digest so supported multibyte queries
     stay within the KV key limit without truncating distinguishing input.
   acceptance:
@@ -421,7 +420,7 @@ requirements:
 - id: rendering-and-cache.catalog-filter-options-cache
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Academic list filter options are cached independently of search and pagination, scoped by the post-import KV
+  rule: Academic list filter options are cached independently of search and pagination, scoped by the post-import
     generation, list kind and locale. Course, active-section and teacher option eligibility remain distinct.
   acceptance:
     given: Different searches and pages share one revision and locale, with separately scoped list option loaders.
@@ -503,7 +502,7 @@ requirements:
 - id: rendering-and-cache.global-search-freshness
   category: consistency
   topic: cache-layers-and-invalidation
-  rule: Global search shares only public catalog groups, keyed by post-import KV generation, locale, normalized query
+  rule: Global search shares only public catalog groups, keyed by post-import generation, locale, normalized query
     and limit. Every runtime tier expires those groups at five minutes; private todos and subscribed homework
     are read on every request for the current owner and are never serialized into shared caches. Public REST
     responses separately allow 120 seconds fresh and 300 seconds stale-while-revalidate with the catalog tag.
@@ -583,7 +582,7 @@ cache_contracts:
   - kind: workers_entrypoint
     representations: [academic_list_and_course_teacher_html]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [build, url, locale]
+    key_dimensions: [build, cache_generation, url, locale]
     clock_boundaries: []
   - kind: workers_entrypoint
     representations: [campus_links_html, static_guides_html, sign_in_html]
@@ -593,14 +592,14 @@ cache_contracts:
   - kind: workers_entrypoint
     representations: [young_html, young_calendar_html]
     freshness: {kind: ttl, fresh_seconds: 60, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [build, url, locale]
+    key_dimensions: [build, cache_generation, url, locale]
     clock_boundaries:
     - {kind: shanghai_midnight, timezone: Asia/Shanghai, effect: expire, rounding: floor, minimum_seconds: 1}
     - {kind: render_crosses_midnight, effect: no_store, timezone: Asia/Shanghai}
   - kind: workers_entrypoint
     representations: [section_detail_html]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [build, url, locale]
+    key_dimensions: [build, cache_generation, url, locale]
     clock_boundaries:
     - {kind: shanghai_midnight, timezone: Asia/Shanghai, effect: expire, rounding: floor, minimum_seconds: 1}
     - {kind: render_crosses_midnight, effect: no_store, timezone: Asia/Shanghai}
@@ -773,9 +772,8 @@ cache_contracts:
       young-event.shared-public-cache,
       bus.route-search-public-cache
     ]
-  rationale: The importer publishes the KV generation before HTTP purge. Control markers also use a five-minute resolved-value isolate cache; local invalidation replaces it immediately.
-    Control and catalog KV reads use a 30-second edge TTL;
-    this is separate from payload freshness and retention, and KV propagation can take longer. Old generation values
+  rationale: Writers publish the generation to every replica before acknowledging invalidation. Catalog KV payload reads
+    use a 30-second edge TTL separate from payload freshness and retention. Old generation values
     expire naturally. Key dimensions are the applicable union across list/detail/directory readers within a representation family. Young facts are
     locale-neutral; viewer identity is excluded from all shared values.
 - id: public-catalog-http

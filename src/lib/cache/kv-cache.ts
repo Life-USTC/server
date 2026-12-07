@@ -55,12 +55,3 @@ export function writeKvSerialized(
 export function deleteKvValue(namespace: CloudflareKVNamespace, key: string) {
   return namespace.delete(key);
 }
-
-/** Control markers must not expire back into a previously used generation. */
-export function writeKvControl(
-  namespace: CloudflareKVNamespace,
-  key: string,
-  value: unknown,
-) {
-  return namespace.put(key, JSON.stringify(value));
-}

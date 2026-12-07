@@ -13,6 +13,7 @@ export {
   getCloudflareCalendarExportRebuildQueue,
   getCloudflareCalendarExportsNamespace,
   getCloudflareCatalogDetailCoreNamespace,
+  getCloudflareCatalogGenerationNamespace,
   getCloudflareNamedCache,
   getCloudflareR2PublicationsBucket,
   getCloudflareRuntimeContext,

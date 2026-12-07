@@ -1,2 +1,2 @@
-// Catalog compatibility import: this is an opaque KV generation, never a database query.
+// Catalog readers share the request's opaque generation.
 export { getCacheGeneration as getCatalogDetailCacheRevision } from "@/lib/cache/cache-generation";

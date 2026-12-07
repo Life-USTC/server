@@ -43,6 +43,16 @@ docker rm -f -v life-ustc-workflows
 
 Playwright owns the application process. Locally it can reuse an existing server
 on port 3100; stop that server after source changes when a fresh build is needed.
-CI always builds and starts its own server. Wrangler provides local R2, KV and
-queue bindings; no deployed Worker or cloud credentials are needed. Stop the
-private database explicitly after testing, including interrupted runs.
+CI always builds and starts its own server. Wrangler provides local R2, KV,
+queue and catalog generation bindings without cloud credentials. A fresh local
+catalog serves origin data until its first generation is published. Stop the
+private database after testing, including interrupted runs.
+
+## Catalog generation rollout
+
+Deploy the coordinator using `wrangler.catalog-generation.jsonc` before binding
+the application to it. During a gradual rollout, every version handling imports,
+bus administration or description writes must publish to that coordinator before
+reader traffic moves to generation-keyed caching. Seed both replicas through the
+authenticated post-import invalidation flow. The existing Worker entrypoint and
+zone purges remain part of that flow.

@@ -24,7 +24,12 @@ import {
   setCloudflareRequestContext,
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
-import { invalidateCatalogDataCaches } from "./lib/cache/cache-generation";
+import {
+  getCacheGeneration,
+  invalidateCatalogDataCaches,
+  setCacheGeneration,
+} from "./lib/cache/cache-generation";
+import { isCatalogGenerationToken } from "./lib/cache/catalog-generation-protocol";
 import { publicDataDeadline } from "./lib/cache/public-data-freshness";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
 import {
@@ -60,7 +65,7 @@ import {
   shouldRoutePublicSsrCache,
   usesImportedCatalogData,
 } from "./lib/cloudflare/public-ssr-gateway";
-import { renderCatalogWithVerifiedGeneration } from "./lib/cloudflare/public-ssr-generation";
+import { preventSharedStorage } from "./lib/cloudflare/public-ssr-generation";
 import { maintenancePrisma } from "./lib/db/maintenance-prisma";
 import { prisma } from "./lib/db/prisma";
 import { setPrivateCacheDefaults } from "./lib/http-cache-control";
@@ -86,6 +91,9 @@ import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
 
 const app = svelteKitWorker;
+
+export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-object";
+
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
 const YOUNG_NOTIFICATION_CRON = "*/10 * * * *";
@@ -271,8 +279,9 @@ export class PublicSsr extends WorkerEntrypoint {
     // every deferred public cache write is dropped as `scheduler_unavailable`.
     return await runWithCloudflareRuntimeEnv(
       this.env,
-      () => {
-        const pathname = new URL(request.url).pathname;
+      async () => {
+        const url = new URL(request.url);
+        const pathname = url.pathname;
         const render = async () => {
           const renderStartedAt = new Date();
           const response = await app.fetch(
@@ -286,9 +295,15 @@ export class PublicSsr extends WorkerEntrypoint {
             renderStartedAt,
           );
         };
-        return usesImportedCatalogData(pathname)
-          ? renderCatalogWithVerifiedGeneration(render, this.env, this.ctx)
-          : render();
+        if (usesImportedCatalogData(pathname)) {
+          const generation = url.searchParams.get(PUBLIC_SSR_GENERATION_PARAM);
+          if (!isCatalogGenerationToken(generation)) {
+            setCacheGeneration(null);
+            return preventSharedStorage(await render());
+          }
+          setCacheGeneration(generation);
+        }
+        return render();
       },
       this.ctx,
     );
@@ -302,7 +317,16 @@ export class PublicSsr extends WorkerEntrypoint {
    * purge a cache that never stored this HTML. The default entrypoint reaches
    * it over RPC from the authenticated internal purge route.
    */
-  async purgeCatalogRepresentations() {
+  async purgeCatalogRepresentations({ advanceGeneration = true } = {}) {
+    if (advanceGeneration) {
+      // Description changes call this RPC directly, without the loader's
+      // post-commit hook. They must also fence delayed HTML writes.
+      await runWithCloudflareRuntimeEnv(
+        this.env,
+        invalidateCatalogDataCaches,
+        this.ctx,
+      );
+    }
     // Local workerd does not implement Workers Caching, even when enabled in
     // Wrangler. There is no stored representation to invalidate in that case.
     // A missing cache in production remains a configuration error.
@@ -341,7 +365,10 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       // `ctx.exports.X()` requires an Options argument: calling it bare throws
       // `TypeError: parameter 1 is not of type 'Options'` before the RPC is
       // ever dispatched, so the purge never reached `cache.purge()` at all.
-      purge: () => context.exports.PublicSsr({}).purgeCatalogRepresentations(),
+      purge: () =>
+        context.exports
+          .PublicSsr({})
+          .purgeCatalogRepresentations({ advanceGeneration: false }),
       request,
       secret: resolvePublicSsrCachePurgeSecret(env),
       zonePurge: () =>
@@ -479,18 +506,32 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       "public-not-found",
     );
   }
-  // Whole-page hits never invoke the renderer or read KV/database metadata.
-  // On a miss, the renderer caps HTML to its oldest data dependency's deadline.
   const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
   const cacheUrl = new URL(cachedRequest.url);
+  if (usesImportedCatalogData(cacheUrl.pathname)) {
+    const generation = await getCacheGeneration();
+    if (generation === null) {
+      const response = await app.fetch(
+        svelteKitPublicSsrRequest(cachedRequest),
+        env,
+        context,
+      );
+      return finish(
+        personalizeCachedResponse(preventSharedStorage(response), requestId),
+        "dynamic",
+        edgeObservation.route,
+      );
+    }
+    // A render that finishes after a publish cannot fill the new cache key.
+    cacheUrl.searchParams.set(PUBLIC_SSR_GENERATION_PARAM, generation);
+  }
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";
   const response = await context.exports
     .PublicSsr({ props: { locale, mode } })
-    .fetch(cachedRequest, {
-      // Do not reuse HTML written under the former 24-hour freshness policy.
+    .fetch(new Request(cacheUrl, cachedRequest), {
       cf: {
-        cacheKey: `/_life-ustc-ssr/v2${cacheUrl.pathname}${cacheUrl.search}`,
+        cacheKey: `/_life-ustc-ssr/v3${cacheUrl.pathname}${cacheUrl.search}`,
       },
     });
   return finish(
