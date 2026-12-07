@@ -376,6 +376,8 @@ requirements:
     The importer publishes a new generation after commit and before purging public HTTP responses.
     Bus administration also invalidates after successful activate, delete and import commits.
     Data keys include that generation; a late data loader can only write its original generation. HTML hits read neither KV nor database metadata.
+    Before storing imported-data HTML, a render that used catalog facts verifies its generation against KV. If it observes
+    a different generation, it renders again from the origin with shared storage disabled. A failed check also disables shared storage for that response.
     Imported facts expire within five minutes of the original read, and derived HTML cannot extend that deadline.
     KV propagation is eventually consistent, so purge acknowledgement is not a global visibility barrier.
   acceptance:
@@ -385,6 +387,7 @@ requirements:
     - A request observing the new generation cannot reuse the old data, even after the old load finishes.
     - Warm persistent hits require no database query; failed generation reads bypass reusable caches.
     - Nested SSR hooks share one request generation and record the oldest data deadline.
+    - A renderer that observes a generation change before returning cannot repopulate the entrypoint cache with old HTML after a purge.
 - id: rendering-and-cache.shared-kv-boundary
   category: consistency
   topic: cache-layers-and-invalidation

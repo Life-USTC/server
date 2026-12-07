@@ -60,6 +60,7 @@ import {
   shouldRoutePublicSsrCache,
   usesImportedCatalogData,
 } from "./lib/cloudflare/public-ssr-gateway";
+import { renderCatalogWithVerifiedGeneration } from "./lib/cloudflare/public-ssr-generation";
 import { maintenancePrisma } from "./lib/db/maintenance-prisma";
 import { prisma } from "./lib/db/prisma";
 import { setPrivateCacheDefaults } from "./lib/http-cache-control";
@@ -262,7 +263,6 @@ function svelteKitPublicSsrRequest(request) {
 
 export class PublicSsr extends WorkerEntrypoint {
   async fetch(request) {
-    const renderStartedAt = new Date();
     // This entrypoint is a separate invocation: the default entrypoint's
     // runtime context does not reach it, and the SvelteKit adapter drops the
     // execution context passed to `app.fetch` instead of exposing it as
@@ -271,17 +271,24 @@ export class PublicSsr extends WorkerEntrypoint {
     // every deferred public cache write is dropped as `scheduler_unavailable`.
     return await runWithCloudflareRuntimeEnv(
       this.env,
-      async () => {
-        const response = await app.fetch(
-          svelteKitPublicSsrRequest(request),
-          this.env,
-          this.ctx,
-        );
-        return prepareCachedRepresentation(
-          response,
-          new URL(request.url).pathname,
-          renderStartedAt,
-        );
+      () => {
+        const pathname = new URL(request.url).pathname;
+        const render = async () => {
+          const renderStartedAt = new Date();
+          const response = await app.fetch(
+            svelteKitPublicSsrRequest(request),
+            this.env,
+            this.ctx,
+          );
+          return prepareCachedRepresentation(
+            response,
+            pathname,
+            renderStartedAt,
+          );
+        };
+        return usesImportedCatalogData(pathname)
+          ? renderCatalogWithVerifiedGeneration(render, this.env, this.ctx)
+          : render();
       },
       this.ctx,
     );

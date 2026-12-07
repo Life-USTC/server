@@ -26,7 +26,7 @@ const requestKey = Symbol.for("life-ustc.cache-generation");
 export const cacheGenerationKey = (_scope?: CatalogCacheScope) =>
   cacheKey("control", "catalog", "global");
 
-/** The gateway supplies its generation to the renderer so regions cannot mix. */
+/** Carry a resolved generation into nested hooks or a replacement render. */
 export function setCacheGeneration(token: string | null) {
   getCloudflareRuntimeContext()?.requestCache.set(
     requestKey,
@@ -34,15 +34,15 @@ export function setCacheGeneration(token: string | null) {
   );
 }
 
-/** No database access: a failed control read disables persistent data reuse. */
-export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
-  const context = getCloudflareRuntimeContext();
-  const existing = context?.requestCache.get(requestKey) as
+function requestGeneration() {
+  return getCloudflareRuntimeContext()?.requestCache.get(requestKey) as
     | Promise<string | null>
     | undefined;
-  if (existing) return existing;
-  const result = runCloudflareTraceSpan(
-    "cache.generation.read",
+}
+
+function loadCacheGeneration(allowIsolate: boolean) {
+  return runCloudflareTraceSpan(
+    allowIsolate ? "cache.generation.read" : "cache.generation.validate",
     { "cache.layer": "kv" },
     async (span): Promise<string | null> => {
       const namespace = getCloudflareCatalogDetailCoreNamespace();
@@ -53,6 +53,7 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
       const previous = localGenerations.get(namespace);
       const now = Date.now();
       if (
+        allowIsolate &&
         previous &&
         now >= previous.at &&
         now - previous.at < CACHE_POLICIES.catalog.freshSeconds * 1000
@@ -95,8 +96,23 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
       }
     },
   );
-  context?.requestCache.set(requestKey, result);
+}
+
+/** No database access: a failed control read disables persistent data reuse. */
+export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
+  const existing = requestGeneration();
+  if (existing) return existing;
+  const result = loadCacheGeneration(true);
+  getCloudflareRuntimeContext()?.requestCache.set(requestKey, result);
   return result;
+}
+
+/** Check the marker again after a cacheable catalog HTML render. */
+export async function validateRenderedCatalogGeneration() {
+  const rendered = requestGeneration();
+  if (!rendered) return undefined;
+  const current = await loadCacheGeneration(false);
+  return { current, matches: current !== null && current === (await rendered) };
 }
 
 /** Publish after commit, before purging completed HTTP responses. */
