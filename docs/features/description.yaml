@@ -54,7 +54,8 @@ requirements:
 - id: description.homework-calendar-invalidation
   category: consistency
   rule: A committed homework description write enqueues a calendar export rebuild for its section after
-    the changed content is visible. Unchanged retries enqueue the same rebuild so a previously failed
+    the changed content is visible. This includes initial homework creation and administrator moderation.
+    Unchanged collaborative retries enqueue the same rebuild so a previously failed
     enqueue can recover.
   acceptance:
     given: Independent cases each own a database, subscribed section and homework with absent, existing,
