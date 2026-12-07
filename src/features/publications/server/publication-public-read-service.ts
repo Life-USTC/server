@@ -329,43 +329,41 @@ function escapeLikePattern(value: string) {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
-/**
- * Mirrors the public list's Prisma visibility filter for SQL page reads.
- * Folded searches treat LIKE wildcards literally; unfolded searches retain
- * the existing Prisma contains/ILIKE semantics.
- */
-export function publicPublicationWhereSql(
+export function publicPublicationSqlPredicates(
   filters: PublicationReadFilters = {},
   searchMode: "literal" | "pattern" = "literal",
 ) {
   const types = filters.type ? [filters.type] : [...PUBLIC_PUBLICATION_TYPES];
-  const conditions = [
+  const publication = [
     Prisma.sql`p."deletedAt" IS NULL`,
     Prisma.sql`p."publicationType"::text = ANY(${types})`,
-    Prisma.sql`cr."isTombstone" = false`,
-    Prisma.sql`cr."publicationType"::text = ANY(${types})`,
   ];
-
   if (filters.source && filters.source.length > 0) {
-    conditions.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
+    publication.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
   }
-
-  if (filters.organizationLevel && filters.organizationLevel.length > 0) {
-    conditions.push(
-      Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`,
-    );
-  }
-
   if (filters.query) {
     const pattern = `%${searchMode === "literal" ? escapeLikePattern(filters.query) : filters.query}%`;
-    conditions.push(Prisma.sql`(
+    publication.push(Prisma.sql`(
       p."canonicalUrl" ILIKE ${pattern}
       OR p."title" ILIKE ${pattern}
       OR p."summary" ILIKE ${pattern}
     )`);
   }
 
-  return Prisma.join(conditions, " AND ");
+  return {
+    publication: Prisma.join(publication, " AND "),
+    revision: Prisma.sql`cr."isTombstone" = false AND cr."publicationType"::text = ANY(${types})`,
+    source: filters.organizationLevel?.length
+      ? Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`
+      : Prisma.sql`true`,
+  };
+}
+
+/** Mirrors the public list's Prisma visibility filter for folded SQL reads. */
+function publicPublicationWhereSql(filters: PublicationReadFilters) {
+  const { publication, revision, source } =
+    publicPublicationSqlPredicates(filters);
+  return Prisma.sql`${publication} AND ${revision} AND ${source}`;
 }
 
 /**
