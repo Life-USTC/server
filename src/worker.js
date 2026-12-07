@@ -26,6 +26,7 @@ import {
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
 import { publishCatalogGeneration } from "./lib/cache/catalog-generation-publisher";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
+import { renderPublicNavigation } from "./lib/cloudflare/public-navigation-edge-cache";
 import {
   handlePublicSsrCachePurgeRequest,
   isPublicSsrCachePurgeRequest,
@@ -37,6 +38,7 @@ import {
 } from "./lib/cloudflare/public-ssr-cache-purge";
 import {
   buildPublicNotFoundHtml,
+  isCacheablePublicNavigation,
   isLegacyCalendarSubscriptionFeedRequest,
   PUBLIC_SSR_DEGRADED_HEADER,
   PUBLIC_SSR_HEADER,
@@ -111,7 +113,11 @@ function prepareCachedRepresentation(response, pathname, renderStartedAt) {
   )) {
     headers.set(name, value);
   }
-  headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  if (pathname === "/" || pathname.startsWith("/catalog/")) {
+    headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  } else {
+    headers.delete("Cache-Tag");
+  }
   headers.delete("Vary");
   headers.delete("Content-Length");
   headers.delete("x-request-id");
@@ -159,9 +165,10 @@ class ScriptNonceRewriter {
 }
 
 function personalizeCachedResponse(response, requestId) {
-  const nonce = createNonce();
   const headers = new Headers(response.headers);
   const csp = headers.get("Content-Security-Policy");
+  const html = Boolean(headers.get("content-type")?.includes("text/html"));
+  const nonce = csp || html ? createNonce() : undefined;
   if (csp) {
     headers.set(
       "Content-Security-Policy",
@@ -181,9 +188,7 @@ function personalizeCachedResponse(response, requestId) {
     headers,
     status: response.status,
   });
-  if (!headers.get("content-type")?.includes("text/html") || !response.body) {
-    return rewritten;
-  }
+  if (!html || !response.body) return rewritten;
   return new HTMLRewriter()
     .on("script[nonce]", new ScriptNonceRewriter(nonce))
     .transform(rewritten);
@@ -212,14 +217,25 @@ function directRequest(request, requestId) {
 
 function publicSsrRequest(request, mode, locale, requestId) {
   const url = new URL(request.url);
-  const catalogListPath = isCatalogListPath(url.pathname);
+  const navigation = url.pathname.endsWith("/__data.json");
+  const pagePath = navigation
+    ? url.pathname.slice(0, -"/__data.json".length)
+    : url.pathname;
+  const catalogListPath = isCatalogListPath(pagePath);
   const canonicalQuery = catalogListPath
-    ? normalizeCatalogListQuery(url.pathname, url.searchParams)
+    ? normalizeCatalogListQuery(pagePath, url.searchParams)
     : new URLSearchParams();
+  if (navigation && catalogListPath) {
+    for (const [key, value] of url.searchParams) {
+      if (key.startsWith("x-sveltekit-")) canonicalQuery.append(key, value);
+    }
+    canonicalQuery.sort();
+  }
   if (mode === "page" && !catalogListPath) {
     for (const key of Array.from(new Set(url.searchParams.keys())).sort()) {
-      const value = url.searchParams.get(key);
-      if (value !== null) canonicalQuery.set(key, value);
+      for (const value of url.searchParams.getAll(key)) {
+        canonicalQuery.append(key, value);
+      }
     }
   }
   url.search = canonicalQuery.toString();
@@ -283,7 +299,10 @@ export class PublicSsr extends WorkerEntrypoint {
    * purge a cache that never stored this HTML. The default entrypoint reaches
    * it over RPC from the authenticated internal purge route.
    */
-  async purgeCatalogRepresentations({ advanceGeneration = true } = {}) {
+  async purgeCatalogRepresentations({
+    advanceGeneration = true,
+    navigation = false,
+  } = {}) {
     if (advanceGeneration) {
       // Public description writes call this entrypoint directly.
       await runWithCloudflareRuntimeEnv(
@@ -298,7 +317,15 @@ export class PublicSsr extends WorkerEntrypoint {
     if (!this.ctx?.cache && this.env?.NODE_ENV === "development") {
       return { ok: true, tags: [] };
     }
-    return purgeEntrypointCatalogCache(this.ctx?.cache);
+    const [ssr, navigationPurge] = await Promise.all([
+      purgeEntrypointCatalogCache(this.ctx?.cache),
+      navigation
+        ? purgeCloudflareZoneCacheByTags(this.env, PUBLIC_SSR_CACHE_PURGE_TAGS)
+        : undefined,
+    ]);
+    return ssr.ok && navigationPurge && !navigationPurge.ok
+      ? navigationPurge
+      : ssr;
   }
 }
 
@@ -445,8 +472,11 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       "/catalog/teachers/:id",
     );
   }
-  const mode = resolvePublicSsrMode(request, resolveCatalogListPublicSsrMode);
-  if (!shouldRoutePublicSsrCache(request, mode)) {
+  const navigation = isCacheablePublicNavigation(request);
+  const mode = navigation
+    ? "page"
+    : resolvePublicSsrMode(request, resolveCatalogListPublicSsrMode);
+  if (!navigation && !shouldRoutePublicSsrCache(request, mode)) {
     const route = normalizeWorkerObservedRoute(new URL(request.url).pathname);
     edgeObservation.cacheOutcome = "dynamic";
     edgeObservation.requestClass = "dynamic";
@@ -472,6 +502,21 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     );
   }
   const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
+  if (navigation) {
+    const response = await renderPublicNavigation(
+      cachedRequest,
+      env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN
+        ? env.WORKER_VERSION?.id
+        : undefined,
+      () => app.fetch(svelteKitPublicSsrRequest(cachedRequest), env, context),
+    );
+    return finish(
+      personalizeCachedResponse(response, requestId),
+      "public-ssr-cache",
+      edgeObservation.route,
+      resolveEdgeCacheOutcome(response),
+    );
+  }
   const cacheUrl = new URL(cachedRequest.url);
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";

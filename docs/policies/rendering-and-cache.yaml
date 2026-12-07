@@ -105,13 +105,18 @@ requirements:
 - id: rendering-and-cache.cacheable-public-pages-9
   category: consistency
   topic: cacheable-public-pages
-  rule: SvelteKit __data.json navigations are excluded from shared HTML cache admission. Their underlying public-data
-    reads may reuse the separately scoped public data caches.
+  rule: SvelteKit __data.json responses use separate cache keys from HTML. Complete, server-attested public
+    Young event list navigation payloads may use a colocated cache for at most 60 seconds from render start,
+    with Worker version, locale and invalidation mask isolation. Session-bearing, bearer, demo, explicit-refresh, redirect and failed
+    payloads bypass that cache. Catalog navigation entries carry the catalog tag for post-import zone purge.
+    A completed-response cache hit skips loaders, catalog revision reads, data caches and database queries.
+    Misses retain the revision-scoped public data caches used by API readers.
   acceptance:
     given: Public and private SvelteKit __data.json navigation URLs.
     when: The public SSR admission resolver evaluates navigation requests.
     then:
     - No navigation response is admitted to the shared HTML cache.
+    - The colocated navigation cache admits complete public responses from the Young event list.
 - id: rendering-and-cache.cacheable-public-pages-10
   category: consistency
   topic: cacheable-public-pages
@@ -759,7 +764,10 @@ cache_contracts:
       bus.route-search-public-cache
     ]
   rationale: Key dimensions are the applicable union across list/detail/directory readers within a representation family. Young facts are
-    locale-neutral; viewer identity is excluded from all shared values.
+    locale-neutral; viewer identity is excluded from all shared values. These data tiers serve API readers
+    and response-cache misses; response-cache hits skip them entirely. Catalog import
+    invalidation tags public catalog responses and the imported landing-page seed; static directories, guides,
+    privacy pages and publications use their own response lifetimes.
 - id: public-catalog-http
   representations: [academic_json, academic_metadata_json, semester_list_json, young_json, bus_route_search_json]
   layers:
