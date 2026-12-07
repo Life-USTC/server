@@ -11,6 +11,7 @@ import {
 } from "@/lib/ports/runtime";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
+const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
 const PUBLICATION_IMAGE_FETCH_TIMEOUT_MS = 10_000;
 
@@ -237,7 +238,7 @@ async function findImageSource(hash: string) {
 }
 
 export function publicationImageR2Key(hash: string) {
-  return `publications/images/url-sha256/${hash}`;
+  return `${PUBLICATION_IMAGE_R2_PREFIX}${hash}`;
 }
 
 function normalizeEtag(etag: string) {
@@ -514,6 +515,21 @@ export async function listPublicationImagesForArchive(
   `;
   const bucket = requirePublicationsBucket();
   const page = rows.slice(0, limit);
+  const listing =
+    page.length > 1
+      ? await bucket
+          .list({
+            prefix: PUBLICATION_IMAGE_R2_PREFIX,
+            startAfter: after ? publicationImageR2Key(after) : undefined,
+            limit: page.length,
+            include: ["httpMetadata"],
+          })
+          .catch(() => null)
+      : null;
+  const listedObjects = new Map(
+    listing?.objects.map((object) => [object.key, object]),
+  );
+  const lastListedKey = listing?.objects.at(-1)?.key;
   const images: Array<{ hash: string; host: string; archived: boolean }> = [];
   for (let i = 0; i < page.length; i += 6) {
     const batch = await Promise.all(
@@ -525,11 +541,17 @@ export async function listPublicationImagesForArchive(
           return null;
         }
         if (!host) return null;
+        const key = publicationImageR2Key(id);
+        // A truncated listing only proves absence up to its last object.
+        const covered =
+          listing &&
+          (!listing.truncated ||
+            (lastListedKey !== undefined && key <= lastListedKey));
         return {
           hash: id,
           host,
           archived: isArchivedImage(
-            await bucket.head(publicationImageR2Key(id)),
+            covered ? (listedObjects.get(key) ?? null) : await bucket.head(key),
           ),
         };
       }),

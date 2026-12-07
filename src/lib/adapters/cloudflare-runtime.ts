@@ -22,6 +22,15 @@ export type CloudflareR2Bucket = {
     options: { onlyIf: Headers },
   ): Promise<CloudflareR2Object | null>;
   head(key: string): Promise<CloudflareR2Object | null>;
+  list(options: {
+    prefix: string;
+    startAfter?: string;
+    limit: number;
+    include: ["httpMetadata"];
+  }): Promise<{
+    objects: (CloudflareR2Object & { key: string })[];
+    truncated: boolean;
+  }>;
   put(
     key: string,
     value:
