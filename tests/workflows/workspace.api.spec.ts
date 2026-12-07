@@ -76,6 +76,8 @@ test("catalog discovery, section subscription, kind change and removal", async (
 });
 
 test("publish homework, discuss it, mark it completed, edit and remove it", async ({
+  baseURL,
+  playwright,
   request,
 }) => {
   const { data: sections } = await (
@@ -83,11 +85,12 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
   ).json();
   const section = sections[0];
   const title = `Homework workflow ${crypto.randomUUID()}`;
+  const initialDescription = "Initial assignment\nBring a calculator";
   const created = await request.post("/api/community/section-homeworks", {
     data: {
       sectionId: section.id,
       title,
-      description: "Initial assignment",
+      description: initialDescription,
     },
   });
   await expect(created).toBeOK();
@@ -95,6 +98,16 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
   const path = `/api/community/section-homeworks/${id}`;
   expect(await (await request.get(path)).json()).toMatchObject({
     homework: { id, title },
+  });
+  const descriptionPath = `/api/community/descriptions?targetType=homework&homeworkId=${id}`;
+  const initial = await request.get(descriptionPath);
+  await expect(initial).toBeOK();
+  expect(await initial.json()).toMatchObject({
+    description: {
+      content: initialDescription,
+      renderedHtml: "<p>Initial assignment<br>\nBring a calculator</p>",
+    },
+    history: [{ previousContent: null, nextContent: initialDescription }],
   });
   const comment = await request.post("/api/community/comments", {
     data: {
@@ -135,6 +148,56 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
       title: `${title} edited`,
       description: { content: "Updated assignment" },
     },
+  });
+  const edited = await request.get(descriptionPath);
+  await expect(edited).toBeOK();
+  const { description, history } = await edited.json();
+  expect(history).toMatchObject([
+    { previousContent: initialDescription, nextContent: "Updated assignment" },
+    { previousContent: null, nextContent: initialDescription },
+  ]);
+
+  const admin = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  try {
+    await expect(
+      await admin.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    await expect(
+      await admin.patch(`/api/admin/descriptions/${description.id}`, {
+        data: { content: "Moderated assignment" },
+      }),
+    ).toBeOK();
+  } finally {
+    await admin.dispose();
+  }
+
+  const moderated = await request.get(descriptionPath);
+  await expect(moderated).toBeOK();
+  expect(await moderated.json()).toMatchObject({
+    description: {
+      id: description.id,
+      content: "Moderated assignment",
+      lastEditedBy: { username: "dev-admin" },
+    },
+    history: [
+      {
+        previousContent: "Updated assignment",
+        nextContent: "Moderated assignment",
+      },
+      {
+        previousContent: initialDescription,
+        nextContent: "Updated assignment",
+      },
+      { previousContent: null, nextContent: initialDescription },
+    ],
   });
   await expect(
     await request.delete(`/api/community/comments/${commentId}`),
