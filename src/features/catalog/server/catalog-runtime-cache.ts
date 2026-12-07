@@ -90,7 +90,9 @@ export async function cachedCatalogListRuntimeData<T>(
   load: () => Promise<T>,
 ) {
   const cacheKey = publicRuntimeCacheKey(namespace, searchParams);
-  return cachedCatalogRuntimeData(namespace, cacheKey, origin, load);
+  return cachedCatalogRuntimeData(namespace, cacheKey, origin, load, {
+    cacheInKv: !searchParams.has("search"),
+  });
 }
 
 export function catalogListCacheNamespace(
