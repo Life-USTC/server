@@ -126,20 +126,23 @@ export const adminBusActions = {
     try {
       const payload = await loadBusStaticPayload();
       result = await importBusStaticPayload(prisma, payload);
-      await invalidateCatalogDataCaches();
-      await writeAuditLog({
-        action: "admin_bus_import",
-        channel: "web",
-        userId: admin.id,
-        requestId: locals.requestId,
-        targetId: String(result.versionId),
-        targetType: "bus_schedule_version",
-        metadata: {
-          campuses: result.campuses,
-          routes: result.routes,
-          trips: result.trips,
-        },
-      });
+      try {
+        await writeAuditLog({
+          action: "admin_bus_import",
+          channel: "web",
+          userId: admin.id,
+          requestId: locals.requestId,
+          targetId: String(result.versionId),
+          targetType: "bus_schedule_version",
+          metadata: {
+            campuses: result.campuses,
+            routes: result.routes,
+            trips: result.trips,
+          },
+        });
+      } finally {
+        await invalidateCatalogDataCaches();
+      }
     } catch (error) {
       logServerActionError("admin.bus.import-static.failed", error, {
         action: "import-static",

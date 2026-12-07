@@ -4,12 +4,12 @@ import {
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
 import {
-  CATALOG_GENERATION_AUTHORITY,
   CATALOG_GENERATION_REPLICAS,
   type CatalogGenerationNamespace,
   type CatalogGenerationReplica,
   isCatalogGeneration,
 } from "./catalog-generation-protocol";
+import { publishCatalogGeneration } from "./catalog-generation-publisher";
 import { recordPublicDataDeadline } from "./public-data-freshness";
 
 export type CatalogCacheScope = "global" | "section";
@@ -105,15 +105,7 @@ export function getCacheGeneration(_scope: CatalogCacheScope = "global") {
 
 /** Publish after the database commit and before acknowledging the purge. */
 export async function invalidateCatalogDataCaches() {
-  const namespace = getCloudflareCatalogGenerationNamespace();
-  if (!namespace)
-    throw new Error("Catalog generation namespace is unavailable");
-  const authority = CATALOG_GENERATION_AUTHORITY;
-  const record = await namespace
-    .getByName(authority.name, { locationHint: authority.locationHint })
-    .publish();
-  if (!isCatalogGeneration(record))
-    throw new Error("Invalid catalog generation");
+  await publishCatalogGeneration();
 
   // The publisher might race a later publication. Its own request should go
   // straight to origin instead of caching under a potentially superseded key.
