@@ -38,6 +38,7 @@ export async function listSectionSummaries({
 }) {
   const filters = normalizeSectionFilters(input);
   return cachedCatalogListRead({
+    cacheInKv: !filters.search,
     filters,
     kind: "sections",
     locale,

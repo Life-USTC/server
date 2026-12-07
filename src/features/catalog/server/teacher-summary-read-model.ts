@@ -31,6 +31,7 @@ export function listTeacherSummaries({
 }) {
   const filters = normalizeTeacherFilters(input);
   return cachedCatalogListRead({
+    cacheInKv: !filters.search,
     filters,
     kind: "teachers",
     locale,
