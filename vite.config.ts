@@ -1,42 +1,11 @@
 import adapterCloudflare from "@sveltejs/adapter-cloudflare";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import "dotenv/config";
-import { copyFileSync, mkdirSync } from "node:fs";
-import { basename, dirname } from "node:path";
+import { readFileSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
-import { defineConfig } from "vite";
-
-function prismaWasmModulePlugin() {
-  const wasmFile = "query_compiler_fast_bg.wasm";
-  const wasmModuleSuffix = `${wasmFile}?module`;
-  let resolvedWasmPath: string | null = null;
-
-  return {
-    name: "prisma-wasm-module",
-    apply: "build" as const,
-    enforce: "pre" as const,
-    resolveId(source: string, importer?: string) {
-      if (!source.endsWith(wasmModuleSuffix) || !importer) return null;
-      resolvedWasmPath = fileURLToPath(
-        new URL(source.slice(0, -"?module".length), pathToFileURL(importer)),
-      );
-      // Keep the import beside the compiler chunk, where generateBundle copies it.
-      return { id: `./${wasmModuleSuffix}`, external: true };
-    },
-    generateBundle() {
-      if (!resolvedWasmPath) return;
-      const outputPath = `.svelte-kit/output/server/chunks/${basename(
-        resolvedWasmPath,
-      )}`;
-      mkdirSync(dirname(outputPath), { recursive: true });
-      copyFileSync(resolvedWasmPath, outputPath);
-    },
-  };
-}
-
-const FONT_ASSET_PATTERN = /\.(?:eot|otf|ttf|woff2?)(?:\?.*)?$/i;
+import { defineConfig, type Plugin } from "vite";
 
 // Expose the deployed commit through SvelteKit’s /_app/version.json.
 const buildCommit = process.env.WORKERS_CI_COMMIT_SHA?.trim();
@@ -56,10 +25,6 @@ export default defineConfig(({ command }) => ({
       ),
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
-  },
-  build: {
-    assetsInlineLimit: (path) =>
-      FONT_ASSET_PATTERN.test(path) ? false : undefined,
   },
   environments: {
     client: {
@@ -88,7 +53,26 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
-    prismaWasmModulePlugin(),
+    {
+      name: "prisma-wasm-module",
+      apply: "build",
+      enforce: "pre",
+      resolveId(source, importer) {
+        const wasmFile = "query_compiler_fast_bg.wasm";
+        if (!source.endsWith(`${wasmFile}?module`) || !importer) return null;
+        this.emitFile({
+          type: "asset",
+          fileName: `chunks/${wasmFile}`,
+          source: readFileSync(
+            new URL(
+              source.slice(0, -"?module".length),
+              pathToFileURL(importer),
+            ),
+          ),
+        });
+        return { id: `./${wasmFile}?module`, external: true };
+      },
+    } satisfies Plugin,
     tailwindcss(),
     sveltekit({
       inlineStyleThreshold: 1024,
