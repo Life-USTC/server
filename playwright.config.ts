@@ -29,9 +29,10 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      "bun run build && bunx wrangler dev --local --config wrangler.dev.jsonc --ip 127.0.0.1 --port 3100 --var APP_PUBLIC_ORIGIN:http://127.0.0.1:3100 --var AUTH_SECRET:local-development-only --persist-to .agent-work/playwright",
+      "bun run build && bun run preview --port 3100 --var APP_PUBLIC_ORIGIN:http://127.0.0.1:3100 --var AUTH_SECRET:local-development-only --persist-to .agent-work/playwright",
     url: `${baseURL}/api/health`,
-    reuseExistingServer: !process.env.CI,
+    reuseExistingServer: false,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
     timeout: 180_000,
   },
 });

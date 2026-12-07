@@ -1,28 +1,59 @@
 # Testing business workflows
 
-Tests live in [tests/workflows/](../tests/workflows/) and use
-[Playwright Test](https://playwright.dev/docs/writing-tests) directly.
-The single [configuration](../playwright.config.ts) runs API workflows and the
-same browser journeys on desktop Chromium and mobile Chromium.
+Use [Playwright Test](https://playwright.dev/docs/writing-tests) directly in
+[tests/workflows/](../tests/workflows/), with native `page`, `request`, `expect`
+and hooks. Workflows verify saved state, subsequent reads, permissions and cleanup
+through real HTTP/browser entrypoints. Use accessible roles, names and labels;
+`page.request` shares the browser session. Do not add custom fixtures, wrappers,
+source-text assertions, mocks or production test hooks.
 
-Use the built-in `page`, `request`, `expect` and hooks. The native
-[`webServer`](https://playwright.dev/docs/test-webserver) builds the app and
-starts ordinary local Wrangler with the development configuration. Browser
-[`page.request`](https://playwright.dev/docs/api-testing) shares session cookies
-with the page. Sign in through the real authentication API and use accessible
-roles, names and labels to interact with the UI.
+[Configuration](../playwright.config.ts) runs one worker against a disposable
+seeded database with restricted application roles: API journeys plus desktop and
+mobile Chromium. Native `webServer` builds the current source, starts `preview`
+on port 3100 and terminates it with SIGTERM. An occupied port fails. Local state
+lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work.
 
-Each workflow follows an operation through saved state, subsequent reads and
-cleanup, including permissions where relevant. Prefer a complete user outcome
-over isolated assertions about implementation statements. Do not add custom
-runners, fixtures, request wrappers, database clones, source-text assertions,
-mock services, or production hooks for tests.
+## Local setup
 
-The suite uses one worker and a disposable seeded PostgreSQL database with the
-same restricted roles as the application. Workflows create unique records and
-remove them through business operations. They do not mutate production data.
-Run [local setup](local-development.md) before `bun run test`; native Playwright
-filters such as `--project=api` and `--grep` work without another script.
+Tests need a disposable PostgreSQL 16 database and PostgreSQL client tools.
+Install Chromium once with `bunx playwright install --with-deps chromium`.
 
-`bun run check` runs formatting, lint and type checks. The separate API
-compatibility workflow uses oasdiff and GraphQL.js against the base branch.
+Create a private database service; choose a free loopback port and unique
+container name when sharing a machine:
+
+```bash
+docker run --detach --rm --name life-ustc-workflows \
+  --env POSTGRES_DB=life_ustc_test --env POSTGRES_PASSWORD=postgres \
+  --publish 127.0.0.1:55432:5432 postgres:16
+docker exec life-ustc-workflows pg_isready -U postgres -d life_ustc_test
+```
+
+After PostgreSQL accepts connections, run from the repository root:
+
+```bash
+(
+set -e
+export FUNCTION_OWNER_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/life_ustc_test
+export DATABASE_URL=postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:55432/life_ustc_test
+export AUTH_DATABASE_URL=postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:55432/life_ustc_test
+export MAINTENANCE_DATABASE_URL=postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:55432/life_ustc_test
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
+export DEV_ADMIN_PASSWORD=dev-admin-password DEV_DEBUG_PASSWORD=dev-debug-password
+DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
+psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+  --set=database_name=life_ustc_test \
+  --set=app_password=runtime-test-password \
+  --set=auth_password=auth-runtime-test-password \
+  --set=maintenance_password=maintenance-runtime-test-password \
+  --file=prisma/roles/production-runtime-bootstrap.sql
+ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+bun run test
+)
+
+docker rm -f -v life-ustc-workflows
+```
+
+Wrangler provides local R2, KV, queue and catalog-generation bindings without
+cloud credentials. Stop the private database after testing or interrupted runs.

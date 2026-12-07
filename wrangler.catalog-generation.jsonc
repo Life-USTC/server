@@ -1,5 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // Deploy coordinator and import/bus/description writers before generation-keyed
+  // readers. Seed both replicas via post-import invalidation; retain Worker/zone purges.
   "name": "life-ustc-catalog-generation",
   "main": "src/catalog-generation-worker.js",
   "compatibility_date": "2026-07-23",

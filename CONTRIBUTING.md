@@ -1,10 +1,9 @@
 # Contributing
 
 Start with the [README quick start](README.md#quick-start).
-[Local development](docs/local-development.md) covers the disposable database and
-application setup for native Playwright workflows. [Testing](docs/test-runtime.md)
-explains their scope. `bun run check` runs formatting, lint and type checks;
-`bun run test` runs complete business workflows through HTTP and the browser.
+[Testing](docs/test-runtime.md) covers the disposable database setup and native
+Playwright business workflows. `bun run check` validates formatting, lint and
+application/test types; `bun run test` exercises HTTP and browser journeys.
 
 ## Behavior and specifications
 

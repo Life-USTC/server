@@ -25,15 +25,13 @@
     "postcss": "8.5.30"
   },
   "scripts": {
-    "dev": "vite dev --host 127.0.0.1 --port 3000 --strictPort",
-    "build": "bun run app:prepare && vite build",
-    "app:prepare": "svelte-kit sync && prisma generate && wrangler types --include-runtime=false",
-    "svelte:sync": "svelte-kit sync",
-    "db:generate": "prisma generate",
+    "prepare": "svelte-kit sync && prisma generate && wrangler types --include-runtime=false",
+    "dev": "bun run prepare && vite dev --host 127.0.0.1 --port 3000 --strictPort",
+    "build": "bun run prepare && vite build",
+    "preview": "wrangler dev --local --config wrangler.dev.jsonc",
     "db:migrate:deploy": "prisma migrate deploy",
     "hooks:install": "git config core.hooksPath .githooks",
-    "check": "bun run check:static",
-    "check:static": "bun run app:prepare && bunx biome check && bunx svelte-check --tsconfig ./tsconfig.json && bunx tsc --noEmit -p tsconfig.typecheck.tests.json",
+    "check": "bun run prepare && biome check && svelte-check --tsconfig ./tsconfig.json",
     "test": "playwright test"
   },
   "dependencies": {

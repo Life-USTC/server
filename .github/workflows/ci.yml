@@ -24,11 +24,10 @@ jobs:
     timeout-minutes: 15
     env:
       NODE_OPTIONS: --max-old-space-size=6144
-      DATABASE_URL: postgresql://unused:unused@127.0.0.1:5432/unused
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-      - run: bun run check:static
+      - run: bun run check
 
   workflows:
     name: Business workflows

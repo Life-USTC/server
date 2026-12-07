@@ -8,42 +8,22 @@ import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 
-const PRISMA_WASM_VIRTUAL_ID = "\0life-ustc:prisma-wasm-module";
-
-function prismaDevWasmModuleSource(wasmPath: string) {
-  return [
-    'import { readFileSync } from "node:fs";',
-    `export default new WebAssembly.Module(readFileSync(${JSON.stringify(wasmPath)}));`,
-  ].join("\n");
-}
-
-function resolvePrismaWasmPath(source: string, importer?: string) {
-  const withoutQuery = source.slice(0, -"?module".length);
-  if (!importer) return withoutQuery;
-  return fileURLToPath(new URL(withoutQuery, pathToFileURL(importer)));
-}
-
-function prismaWasmModulePlugin(command: "build" | "serve") {
+function prismaWasmModulePlugin() {
   const wasmFile = "query_compiler_fast_bg.wasm";
   const wasmModuleSuffix = `${wasmFile}?module`;
   let resolvedWasmPath: string | null = null;
 
   return {
     name: "prisma-wasm-module",
+    apply: "build" as const,
     enforce: "pre" as const,
     resolveId(source: string, importer?: string) {
-      if (!source.endsWith(wasmModuleSuffix)) return null;
-      resolvedWasmPath = resolvePrismaWasmPath(source, importer);
-      if (command === "serve") {
-        return PRISMA_WASM_VIRTUAL_ID;
-      }
+      if (!source.endsWith(wasmModuleSuffix) || !importer) return null;
+      resolvedWasmPath = fileURLToPath(
+        new URL(source.slice(0, -"?module".length), pathToFileURL(importer)),
+      );
       // Keep the import beside the compiler chunk, where generateBundle copies it.
       return { id: `./${wasmModuleSuffix}`, external: true };
-    },
-    load(id: string) {
-      return id === PRISMA_WASM_VIRTUAL_ID && resolvedWasmPath
-        ? prismaDevWasmModuleSource(resolvedWasmPath)
-        : null;
     },
     generateBundle() {
       if (!resolvedWasmPath) return;
@@ -59,23 +39,20 @@ function prismaWasmModulePlugin(command: "build" | "serve") {
 const FONT_ASSET_PATTERN = /\.(?:eot|otf|ttf|woff2?)(?:\?.*)?$/i;
 
 // Expose the deployed commit through SvelteKit’s /_app/version.json.
-const BUILD_COMMIT_ENV = "WORKERS_CI_COMMIT_SHA";
-
-export function resolveAppVersionName(
-  environment: Record<string, string | undefined>,
-  fallback: () => string = () => Date.now().toString(),
-) {
-  const commit = environment[BUILD_COMMIT_ENV]?.trim();
-  return commit && /^[0-9a-f]{40}$/.test(commit) ? commit : fallback();
-}
+const buildCommit = process.env.WORKERS_CI_COMMIT_SHA?.trim();
 
 export default defineConfig(({ command }) => ({
   json: { stringify: false },
   resolve: {
     alias: {
-      // Worker builds use the Cloudflare client; CLI scripts import prisma-node.
+      // Match the generated client to the runtime; no WASM emulation in Node.
       "@/generated/prisma/client": fileURLToPath(
-        new URL("./src/generated/prisma/client", import.meta.url),
+        new URL(
+          command === "serve"
+            ? "./src/generated/prisma-node/client"
+            : "./src/generated/prisma/client",
+          import.meta.url,
+        ),
       ),
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
@@ -95,7 +72,7 @@ export default defineConfig(({ command }) => ({
                   // Small shell/read helpers otherwise become separate requests.
                   // Keep Svelte runtime and feature UI outside this plain utility group.
                   name: "shell-primitives",
-                  test: /[\\/]src[\\/](?:lib[\\/](?:browser[\\/]local-storage|auth[\\/]demo-request-signal|navigation[\\/]internal-routes)|features[\\/]workspace[\\/]lib[\\/]workspace-calendar-owner)\.ts$/,
+                  test: /[\\/]src[\\/]lib[\\/](?:browser[\\/]local-storage|navigation[\\/]internal-routes)\.ts$/,
                 },
                 {
                   // Collection pages share these layout and filter wrappers;
@@ -111,7 +88,7 @@ export default defineConfig(({ command }) => ({
     },
   },
   plugins: [
-    prismaWasmModulePlugin(command),
+    prismaWasmModulePlugin(),
     tailwindcss(),
     sveltekit({
       inlineStyleThreshold: 1024,
@@ -128,7 +105,12 @@ export default defineConfig(({ command }) => ({
         trustedOrigins: ["*"],
       },
       files: { assets: "public" },
-      version: { name: resolveAppVersionName(process.env) },
+      version: {
+        name:
+          buildCommit && /^[0-9a-f]{40}$/.test(buildCommit)
+            ? buildCommit
+            : Date.now().toString(),
+      },
     }),
   ],
   ssr: {
