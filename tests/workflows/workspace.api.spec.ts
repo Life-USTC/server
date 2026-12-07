@@ -157,7 +157,10 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
     { previousContent: null, nextContent: initialDescription },
   ]);
 
-  const admin = await playwright.request.newContext({ baseURL });
+  const admin = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
   try {
     await expect(
       await admin.post("/api/auth/sign-in/email", {
