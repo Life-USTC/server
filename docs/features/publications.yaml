@@ -236,16 +236,21 @@ requirements:
     content type after byte count and checksum verification. Writes are conditional so overlapping producers
     preserve a valid existing object. When the origin returns HTTP 429, the authenticated archive response
     reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
+    The same-host archive endpoint checks the crawler's expected hostname before fetching and stops before
+    any allowed redirect to a different hostname. HTTP 409 requests a serial retry through the usual endpoint.
   acceptance:
     given: A current public registered image with actual local workerd R2 and a controlled origin that
       first fails and then succeeds.
     when: Retry after origin failure, read the successful bytes, then read again while the origin fails
       and make a conditional request. Send an authenticated archive request for a separate image
       whose origin responds with HTTP 429.
+      Exercise the same-host endpoint with a hostname mismatch and with same-host and cross-host redirects.
     then:
     - Failure creates no archive; success stores exact bytes/type.
     - An authenticated archive request that receives origin 429 returns a numeric Retry-After. A longer
       origin delay in seconds or as an HTTP date takes precedence over the 60-second minimum.
+    - Same-host redirects archive normally. A hostname mismatch makes no origin request. A cross-host redirect
+      returns 409 before contacting its target. The usual archive endpoint can follow an allowed redirect.
     - Later reads and conditional 304 use the archived bytes and ETag without fetching the origin again
       or advertising immutable caching.
 - id: publications.public-cache
@@ -771,6 +776,11 @@ capabilities:
         method: POST
         notes:
         - Fills a missing archive from the registered, validated origin using the public image loader.
+      - path: /api/ingestion/publications/images/{hash}/same-host
+        method: POST
+        notes:
+        - Requires X-Publication-Archive-Origin-Host and fetches only that validated hostname. HTTP 409 signals
+          that the caller should retry through the unrestricted archive endpoint after parallel requests finish.
     presentation:
       kind: protocol
       items:
