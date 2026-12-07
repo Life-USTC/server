@@ -333,10 +333,12 @@ export function publicPublicationSqlPredicates(
   filters: PublicationReadFilters = {},
   searchMode: "literal" | "pattern" = "literal",
 ) {
-  const types = filters.type ? [filters.type] : [...PUBLIC_PUBLICATION_TYPES];
+  const typeCondition = filters.type
+    ? Prisma.sql` = ${filters.type}::"PublicationType"`
+    : Prisma.sql`::text = ANY(${[...PUBLIC_PUBLICATION_TYPES]})`;
   const publication = [
     Prisma.sql`p."deletedAt" IS NULL`,
-    Prisma.sql`p."publicationType"::text = ANY(${types})`,
+    Prisma.sql`p."publicationType"${typeCondition}`,
   ];
   if (filters.source && filters.source.length > 0) {
     publication.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
@@ -352,7 +354,7 @@ export function publicPublicationSqlPredicates(
 
   return {
     publication: Prisma.join(publication, " AND "),
-    revision: Prisma.sql`cr."isTombstone" = false AND cr."publicationType"::text = ANY(${types})`,
+    revision: Prisma.sql`cr."isTombstone" = false AND cr."publicationType"${typeCondition}`,
     source: filters.organizationLevel?.length
       ? Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`
       : Prisma.sql`true`,
