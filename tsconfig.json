@@ -19,11 +19,5 @@
     }
   },
   "include": ["**/*.ts", "**/*.svelte", "**/*.mts"],
-  "exclude": [
-    "node_modules",
-    "scripts",
-    "tests",
-    "tools",
-    "playwright.config.ts"
-  ]
+  "exclude": ["node_modules", "scripts", "tools"]
 }

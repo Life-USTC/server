@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "life-ustc-dev",
   "main": "src/worker.js",
+  "dev": { "ip": "127.0.0.1", "port": 3000 },
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "version_metadata": { "binding": "WORKER_VERSION" },

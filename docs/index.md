@@ -21,6 +21,5 @@ the reasons for architectural choices.
 | Generated REST contract                                          | [openapi.generated.json](../public/openapi.generated.json)           |
 | Models and enums                                                 | [schema.prisma](../prisma/schema.prisma)                             |
 | Editing specifications                                           | [Specification authoring](specification-authoring.md)                |
-| Database-backed test setup and commands                          | [Local development](local-development.md)                            |
 | Native business workflows and verification scope                 | [Test runtime](test-runtime.md)                                      |
 | Making changes, updating interface snapshots and submitting a PR | [Contributing](../CONTRIBUTING.md)                                   |
