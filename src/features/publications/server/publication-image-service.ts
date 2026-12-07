@@ -9,6 +9,7 @@ import {
   getCloudflareR2PublicationsBucket,
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
+import { detectRasterContentType } from "./publication-raster-content-type";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
@@ -450,28 +451,33 @@ async function fetchPublicationImage(
       }
 
       const declaredContentType = response.headers.get("Content-Type");
-      const contentType = declaredContentType
+      const acceptedContentType = declaredContentType
         ? normalizeRasterContentType(declaredContentType)
         : imageContentTypeFromPath(currentUrl.toString());
-      if (!contentType || !RASTER_CONTENT_TYPES.has(contentType)) {
+      if (!acceptedContentType) {
         await response.body?.cancel().catch(() => undefined);
         throw new PublicationImageOriginError(
           "content_type",
           "Publication image origin returned a non-raster content type",
         );
       }
-      return {
-        bytes: await runCloudflareTraceSpan(
-          "publication.image.read_body",
-          { "publication.image.redirect_count": redirect },
-          async (span) => {
-            const bytes = await readLimitedBody(response, controller.signal);
-            span?.setAttribute("publication.image.bytes", bytes.byteLength);
-            return bytes;
-          },
-        ),
-        contentType,
-      };
+      const bytes = await runCloudflareTraceSpan(
+        "publication.image.read_body",
+        { "publication.image.redirect_count": redirect },
+        async (span) => {
+          const bytes = await readLimitedBody(response, controller.signal);
+          span?.setAttribute("publication.image.bytes", bytes.byteLength);
+          return bytes;
+        },
+      );
+      const contentType = detectRasterContentType(bytes);
+      if (!contentType) {
+        throw new PublicationImageOriginError(
+          "content_type",
+          "Publication image body has no supported raster signature",
+        );
+      }
+      return { bytes, contentType };
     }
   } finally {
     clearTimeout(timeout);
@@ -624,8 +630,7 @@ export async function archivePublicationImage(
 
   let image: { bytes: Uint8Array<ArrayBuffer>; contentType: string };
   if (upload) {
-    const contentType = normalizeRasterContentType(upload.contentType);
-    if (!contentType) return "invalid_image";
+    if (!normalizeRasterContentType(upload.contentType)) return "invalid_image";
     let bytes: Uint8Array<ArrayBuffer>;
     try {
       bytes = await readLimitedBody(upload.request, upload.request.signal);
@@ -640,6 +645,8 @@ export async function archivePublicationImage(
     if (bytes.byteLength !== upload.size || checksum !== upload.sha256) {
       return "invalid_image";
     }
+    const contentType = detectRasterContentType(bytes);
+    if (!contentType) return "invalid_image";
     image = { bytes, contentType };
   } else {
     image = await fetchPublicationImage(origin, source, owner.registeredHost);
