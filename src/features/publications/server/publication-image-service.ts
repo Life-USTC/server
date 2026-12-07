@@ -520,12 +520,13 @@ export async function listPublicationImagesForArchive(
   after: string,
   limit: number,
 ) {
+  // Keep the owner check per image so the ordered scan can stop at the page limit.
   const rows = await prisma.$queryRaw<Array<{ id: string; url: string }>>`
     SELECT image.id, image.url
     FROM "PublicationImageSource" image
     WHERE image.id > ${after}
-      AND EXISTS (
-        SELECT 1
+      AND (
+        SELECT true
         FROM "PublicationRevisionImageSource" ref
         JOIN "PublicationRevision" revision ON revision.id = ref."revisionId"
         JOIN "Publication" publication ON publication.id = revision."publicationId"
@@ -535,6 +536,7 @@ export async function listPublicationImagesForArchive(
           AND publication."deletedAt" IS NULL
           AND revision."publicationType" IN ('news', 'notice')
           AND publication."publicationType" IN ('news', 'notice')
+        LIMIT 1
       )
     ORDER BY image.id
     LIMIT ${limit + 1}
