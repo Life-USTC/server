@@ -41,6 +41,7 @@ async function listTableRows<T extends { id: number }>(
   );
   const pagination = normalizePagination(requested);
   return cachedCatalogListRead({
+    cacheInKv: !filters.search,
     filters,
     kind,
     locale,

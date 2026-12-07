@@ -29,6 +29,7 @@ export async function listSectionSummaries({
   };
 }) {
   return cachedCatalogListRead({
+    cacheInKv: !filters.search,
     filters,
     kind: "sections",
     locale,
