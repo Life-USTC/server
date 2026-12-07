@@ -303,7 +303,9 @@ function normalizeCatalogInvalidator(executionContext: unknown) {
     | {
         exports?: {
           PublicSsr?: (options: Record<string, never>) => {
-            purgeCatalogRepresentations(): Promise<{
+            purgeCatalogRepresentations(options?: {
+              navigation: boolean;
+            }): Promise<{
               ok: boolean;
               reason?: string;
             }>;
@@ -315,7 +317,9 @@ function normalizeCatalogInvalidator(executionContext: unknown) {
   const publicSsr = exports?.PublicSsr;
   if (typeof publicSsr !== "function") return undefined;
   return async () => {
-    const result = await publicSsr({}).purgeCatalogRepresentations();
+    const result = await publicSsr({}).purgeCatalogRepresentations({
+      navigation: true,
+    });
     if (!result.ok) {
       throw new Error(`Public SSR cache purge failed: ${result.reason}`);
     }

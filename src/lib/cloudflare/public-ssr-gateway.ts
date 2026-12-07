@@ -10,6 +10,10 @@ import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
+import {
+  isPublicNavigationPath,
+  PUBLIC_NAVIGATION_REFRESH_HEADER,
+} from "@/lib/shell/public-navigation-contract";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 export { resolveSectionDetailTabQueryRedirect };
@@ -259,6 +263,20 @@ export function shouldRoutePublicSsrCache(
     (mode === "page" &&
       isViewerIndependentPublicPath(new URL(request.url).pathname))
   );
+}
+
+/** Cache only public navigation; explicit refreshes still run the loader. */
+export function isCacheablePublicNavigation(request: Request) {
+  const url = new URL(request.url);
+  if (
+    request.method !== "GET" ||
+    request.headers.has("authorization") ||
+    hasRequestAuthSignal(request.headers) ||
+    !url.pathname.endsWith("/__data.json") ||
+    request.headers.get(PUBLIC_NAVIGATION_REFRESH_HEADER) === "1"
+  )
+    return false;
+  return isPublicNavigationPath(url.pathname.slice(0, -"/__data.json".length));
 }
 
 export function resolvePublicSsrMode(

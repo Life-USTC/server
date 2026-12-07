@@ -4,6 +4,7 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "version_metadata": { "binding": "WORKER_VERSION" },
   "vars": {
     "NODE_ENV": "development",
     "APP_PUBLIC_ORIGIN": "http://127.0.0.1:3000",
