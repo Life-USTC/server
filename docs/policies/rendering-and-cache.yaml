@@ -375,6 +375,8 @@ requirements:
     that generation across nested hooks, and only the replica choice is reused by the isolate. A write publishes
     a generation after committing and waits for acknowledgement from every replica before completing HTTP invalidation.
     This applies to the static importer, bus administration and public description changes.
+    The authority persists the pending generation and schedules a retry before contacting the replicas. If replication
+    fails after that point, the pending generation can be published again even if the initiating request has ended.
     Imported-data HTML keys and catalog data keys include the generation. Requests after acknowledgement read the
     published generation or a newer one. Delayed responses can populate only their original keys. A failed
     generation read loads directly from the origin without populating reusable caches. Imported facts expire within
@@ -387,6 +389,7 @@ requirements:
     - Warm catalog cache hits require no database query, and failed replica reads bypass reusable data and HTML caches.
     - Nested SSR hooks share the same generation and track the oldest data deadline.
     - A delayed publication cannot replace a newer generation in either replica.
+    - A replica failure after the authority saves a pending generation leaves a retry that can publish it without a new write.
 - id: rendering-and-cache.shared-kv-boundary
   category: consistency
   topic: cache-layers-and-invalidation

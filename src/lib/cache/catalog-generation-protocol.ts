@@ -22,7 +22,7 @@ export type CatalogGenerationNamespace = {
     options: { locationHint: "apac" | "enam" },
   ): {
     read(): Promise<CatalogGeneration | null>;
-    reserve(): Promise<CatalogGeneration>;
+    publish(): Promise<CatalogGeneration>;
     apply(record: CatalogGeneration): Promise<CatalogGeneration>;
   };
 };

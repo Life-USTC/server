@@ -111,27 +111,9 @@ export async function invalidateCatalogDataCaches() {
   const authority = CATALOG_GENERATION_AUTHORITY;
   const record = await namespace
     .getByName(authority.name, { locationHint: authority.locationHint })
-    .reserve();
+    .publish();
   if (!isCatalogGeneration(record))
     throw new Error("Invalid catalog generation");
-
-  const replicas = await Promise.all(
-    CATALOG_GENERATION_REPLICAS.map((replica) =>
-      namespace
-        .getByName(replica.name, { locationHint: replica.locationHint })
-        .apply(record),
-    ),
-  );
-  if (
-    !replicas.every(
-      (applied) =>
-        isCatalogGeneration(applied) &&
-        (applied.serial > record.serial ||
-          (applied.serial === record.serial && applied.token === record.token)),
-    )
-  ) {
-    throw new Error("Catalog generation publication was not acknowledged");
-  }
 
   // The publisher might race a later publication. Its own request should go
   // straight to origin instead of caching under a potentially superseded key.
