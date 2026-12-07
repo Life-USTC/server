@@ -9,6 +9,7 @@ import {
   publicPublicationSqlPredicates,
 } from "@/features/publications/server/publication-public-read-service";
 import { listPublicationSourceOptions } from "@/features/publications/server/publication-source-directory-service";
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { prisma } from "@/lib/db/prisma";
@@ -21,6 +22,7 @@ const FILTER_PARAMS = [
   "query",
   "fold",
 ] as const;
+const MAX_NEWS_LOOKAHEAD_PAGE = 5_000;
 
 function parsePage(value: string | null) {
   const parsed = Number(value);
@@ -61,10 +63,8 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
     "pattern",
   );
 
-  // Count the ordered prefix through one lookahead row. If it cannot reach
-  // this page, the prefix was exhausted and its count gives the redirect.
   type Row = {
-    prefixCount: bigint;
+    visibleCount: bigint;
     id: string | null;
     publicationType: "news" | "notice";
     sourceId: string;
@@ -75,41 +75,64 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
     publishedAt: Date | null;
     updatedAtSource: Date | null;
   };
+  // The ordered prefix needs one lookahead row. When it ends before this page,
+  // its count is exact. Deep offsets retain the bulk query for the full set.
+  const pageQuery =
+    page <= MAX_NEWS_LOOKAHEAD_PAGE
+      ? Prisma.sql`
+          WITH visible AS MATERIALIZED (
+            SELECT p.*, row_number() OVER (
+              ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
+            ) AS position
+            FROM (
+              SELECT p.id, p."publicationType", p."sourceId", p."currentRevisionId",
+                     p."publishedAt", p."lastSeenAt"
+              FROM "Publication" p
+              WHERE ${publication}
+              ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
+              -- Preserve the sort boundary so revision checks can stop at the lookahead.
+              OFFSET 0
+            ) p
+            WHERE p."sourceId" = ANY(ARRAY(SELECT s.id FROM "PublicationSource" s WHERE ${source}))
+              AND (SELECT true FROM "PublicationRevision" cr
+                   WHERE cr.id = p."currentRevisionId" AND ${revision}
+                   LIMIT 1)
+            ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
+            LIMIT ${pageEnd + 1}
+          ), page_rows AS (
+            SELECT * FROM visible WHERE position > ${skip} AND position <= ${pageEnd}
+          )
+        `
+      : Prisma.sql`
+          WITH visible AS MATERIALIZED (
+            SELECT p.id, p."publicationType", p."sourceId", p."currentRevisionId",
+                   p."publishedAt", p."lastSeenAt"
+            FROM "Publication" p
+            JOIN "PublicationSource" s ON s.id = p."sourceId"
+            JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+            WHERE ${publication} AND ${revision} AND ${source}
+          ), page_rows AS (
+            SELECT * FROM visible
+            ORDER BY "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC
+            LIMIT ${pageSize} OFFSET ${skip}
+          )
+        `;
   const rows = await prisma.$queryRaw<Row[]>`
-    WITH page_prefix AS MATERIALIZED (
-      SELECT p.*, row_number() OVER (
-        ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
-      ) AS position
-      FROM (
-        SELECT p.id, p."publicationType", p."sourceId", p."currentRevisionId",
-               p."publishedAt", p."lastSeenAt"
-        FROM "Publication" p
-        WHERE ${publication}
-        ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
-        -- Keep ordered candidates separate so revision checks can stop at the lookahead.
-        OFFSET 0
-      ) p
-      WHERE p."sourceId" = ANY(ARRAY(SELECT s.id FROM "PublicationSource" s WHERE ${source}))
-        AND (SELECT true FROM "PublicationRevision" cr
-             WHERE cr.id = p."currentRevisionId" AND ${revision}
-             LIMIT 1)
-      ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
-      LIMIT ${pageEnd + 1}
-    )
-    SELECT bounds."prefixCount", p.id, p."publicationType", p."sourceId", s.name,
+    ${pageQuery}
+    SELECT bounds."visibleCount", p.id, p."publicationType", p."sourceId", s.name,
            s."organizationLevel", cr.title, cr.summary, cr."publishedAt", cr."updatedAtSource"
-    FROM (SELECT count(*) AS "prefixCount" FROM page_prefix) bounds
-    LEFT JOIN page_prefix p ON p.position > ${skip} AND p.position <= ${pageEnd}
+    FROM (SELECT count(*) AS "visibleCount" FROM visible) bounds
+    LEFT JOIN page_rows p ON true
     LEFT JOIN "PublicationSource" s ON s.id = p."sourceId"
     LEFT JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-    ORDER BY p.position
+    ORDER BY p."publishedAt" DESC NULLS LAST, p."lastSeenAt" DESC, p.id ASC
   `;
-  const prefixCount = Number(rows[0].prefixCount);
+  const visibleCount = Number(rows[0].visibleCount);
   return {
-    pagination: { page, pageSize, hasNextPage: prefixCount > pageEnd },
+    pagination: { page, pageSize, hasNextPage: visibleCount > pageEnd },
     lastPage:
-      prefixCount <= skip
-        ? Math.max(1, Math.ceil(prefixCount / pageSize))
+      visibleCount <= skip
+        ? Math.max(1, Math.ceil(visibleCount / pageSize))
         : null,
     data: rows.flatMap(
       ({
