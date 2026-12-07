@@ -245,6 +245,7 @@ export function isCacheablePublicNavigation(request: Request) {
   if (
     request.method !== "GET" ||
     request.headers.has("authorization") ||
+    hasRequestAuthSignal(request.headers) ||
     !url.pathname.endsWith("/__data.json") ||
     request.headers.get(PUBLIC_NAVIGATION_REFRESH_HEADER) === "1"
   )

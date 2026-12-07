@@ -106,8 +106,9 @@ requirements:
   category: consistency
   topic: cacheable-public-pages
   rule: SvelteKit __data.json responses use separate cache keys from HTML. Complete, server-attested public
-    navigation payloads may use the public entrypoint cache for at most 60 seconds with locale and invalidation
-    mask isolation. Private, bearer, demo, explicit-refresh, redirect and failed payloads bypass that cache.
+    navigation payloads may use a colocated cache for at most 60 seconds from render start, with Worker version,
+    locale and invalidation mask isolation. Session-bearing, bearer, demo, explicit-refresh, redirect and failed
+    payloads bypass that cache. Catalog navigation entries carry the catalog tag for post-import zone purge.
     A completed-response cache hit skips loaders, catalog revision reads, data caches and database queries.
     Misses retain the revision-scoped public data caches used by API readers.
   acceptance:

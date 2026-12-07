@@ -25,6 +25,7 @@ import {
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
+import { renderPublicNavigation } from "./lib/cloudflare/public-navigation-edge-cache";
 import {
   handlePublicSsrCachePurgeRequest,
   isPublicSsrCachePurgeRequest,
@@ -80,10 +81,6 @@ import {
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
-import {
-  isSuccessfulPublicNavigationData,
-  PUBLIC_NAVIGATION_HEADER,
-} from "./lib/shell/public-navigation-contract";
 
 const app = svelteKitWorker;
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
@@ -103,54 +100,14 @@ function cacheablePublicResponse(response) {
   );
 }
 
-async function prepareCachedRepresentation(
-  response,
-  pathname,
-  renderStartedAt,
-) {
-  const navigation = pathname.endsWith("/__data.json");
-  let body = response.body;
-  if (navigation) {
-    response = new Response(body, response);
-    response.headers.set("Cache-Control", "private, no-store");
-    response.headers.set("Cloudflare-CDN-Cache-Control", "no-store");
-    if (
-      response.status !== 200 ||
-      response.headers.has("set-cookie") ||
-      response.headers.get(PUBLIC_SSR_DEGRADED_HEADER) === "1" ||
-      response.headers.get(PUBLIC_NAVIGATION_HEADER) !== "1" ||
-      response.headers.get("content-type")?.split(";", 1)[0].trim() !==
-        "application/json"
-    )
-      return response;
-    const text = await response.text();
-    response = new Response(text, response);
-    try {
-      if (!isSuccessfulPublicNavigationData(JSON.parse(text))) return response;
-    } catch {
-      return response;
-    }
-    body = response.body;
-    pathname = pathname.slice(0, -"/__data.json".length);
-  } else if (!cacheablePublicResponse(response)) return response;
+function prepareCachedRepresentation(response, pathname, renderStartedAt) {
+  if (!cacheablePublicResponse(response)) return response;
 
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(
     publicSsrCacheHeaders(pathname, new Date(), renderStartedAt),
   )) {
     headers.set(name, value);
-  }
-  if (navigation) {
-    // Navigation also covers short-lived facts such as publication/profile data.
-    const cacheControl = headers
-      .get("Cloudflare-CDN-Cache-Control")
-      .replace(
-        /max-age=(\d+)/,
-        (_match, seconds) => `max-age=${Math.min(60, Number(seconds))}`,
-      )
-      .replace(/stale-while-revalidate=\d+/, "stale-while-revalidate=0");
-    headers.set("Cache-Control", cacheControl);
-    headers.set("Cloudflare-CDN-Cache-Control", cacheControl);
   }
   if (pathname === "/" || pathname.startsWith("/catalog/")) {
     headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
@@ -161,7 +118,7 @@ async function prepareCachedRepresentation(
   headers.delete("Content-Length");
   headers.delete("x-request-id");
   headers.delete(INTERNAL_REQUEST_ID_HEADER);
-  return new Response(body, {
+  return new Response(response.body, {
     headers,
     status: response.status,
     statusText: response.statusText,
@@ -204,9 +161,10 @@ class ScriptNonceRewriter {
 }
 
 function personalizeCachedResponse(response, requestId) {
-  const nonce = createNonce();
   const headers = new Headers(response.headers);
   const csp = headers.get("Content-Security-Policy");
+  const html = Boolean(headers.get("content-type")?.includes("text/html"));
+  const nonce = csp || html ? createNonce() : undefined;
   if (csp) {
     headers.set(
       "Content-Security-Policy",
@@ -226,9 +184,7 @@ function personalizeCachedResponse(response, requestId) {
     headers,
     status: response.status,
   });
-  if (!headers.get("content-type")?.includes("text/html") || !response.body) {
-    return rewritten;
-  }
+  if (!html || !response.body) return rewritten;
   return new HTMLRewriter()
     .on("script[nonce]", new ScriptNonceRewriter(nonce))
     .transform(rewritten);
@@ -339,14 +295,22 @@ export class PublicSsr extends WorkerEntrypoint {
    * purge a cache that never stored this HTML. The default entrypoint reaches
    * it over RPC from the authenticated internal purge route.
    */
-  async purgeCatalogRepresentations() {
+  async purgeCatalogRepresentations({ navigation = false } = {}) {
     // Local workerd does not implement Workers Caching, even when enabled in
     // Wrangler. There is no stored representation to invalidate in that case.
     // A missing cache in production remains a configuration error.
     if (!this.ctx?.cache && this.env?.NODE_ENV === "development") {
       return { ok: true, tags: [] };
     }
-    return purgeEntrypointCatalogCache(this.ctx?.cache);
+    const [ssr, navigationPurge] = await Promise.all([
+      purgeEntrypointCatalogCache(this.ctx?.cache),
+      navigation
+        ? purgeCloudflareZoneCacheByTags(this.env, PUBLIC_SSR_CACHE_PURGE_TAGS)
+        : undefined,
+    ]);
+    return ssr.ok && navigationPurge && !navigationPurge.ok
+      ? navigationPurge
+      : ssr;
   }
 }
 
@@ -519,6 +483,21 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     );
   }
   const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
+  if (navigation) {
+    const response = await renderPublicNavigation(
+      cachedRequest,
+      env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN
+        ? env.WORKER_VERSION?.id
+        : undefined,
+      () => app.fetch(svelteKitPublicSsrRequest(cachedRequest), env, context),
+    );
+    return finish(
+      personalizeCachedResponse(response, requestId),
+      "public-ssr-cache",
+      edgeObservation.route,
+      resolveEdgeCacheOutcome(response),
+    );
+  }
   const cacheUrl = new URL(cachedRequest.url);
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";
