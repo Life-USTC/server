@@ -215,22 +215,25 @@ requirements:
   category: validation
   rule: Origin responses must be nonempty raster images of at most 10 MiB. Non-raster, empty, unsuccessful,
     or oversized responses are rejected; streaming overflow cancels the body and cannot archive bytes.
+    The detected raster signature determines the content type of the public response and new R2 object.
     Origin failures log a fixed reason and, for unsuccessful HTTP responses, the numeric upstream
     status. The production origin-failure event omits origin URLs, image hashes, headers, response bodies,
     and exception messages.
   acceptance:
     given: Real registered images and controlled upstream response bodies, backed by local workerd R2.
     when: Read SVG, HTML, empty/error, declared-oversize and endless-stream responses, then an exactly
-      10 MiB raster response.
+      10 MiB raster response. Read a JPEG served with an image/png header and HTML with the same header.
     then:
     - Invalid responses return 502 with no-store and leave R2 empty.
     - Streaming overflow cancels after bounded over-read; exactly 10 MiB succeeds and is archived.
+    - The JPEG response and its archived copy use image/jpeg. The HTML response fails raster validation.
 - id: publications.image-archive
   category: consistency
   rule: Successful image origin responses are archived in R2 with finite response cache lifetimes. Later
     authorized reads reuse the archive and provider ETag for conditional requests; origin failures are
     not archived or cached. The authenticated ingestion scheduler can fill the same archive from verified
-    raster bytes or the existing bounded origin loader. Writes are conditional so overlapping producers
+    raster bytes or the existing bounded origin loader. The upload's raster signature supplies the R2
+    content type after byte count and checksum verification. Writes are conditional so overlapping producers
     preserve a valid existing object. When the origin returns HTTP 429, the authenticated archive response
     reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
   acceptance:
