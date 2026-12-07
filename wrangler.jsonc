@@ -117,6 +117,15 @@
       "dataset": "life_ustc_runtime"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CATALOG_GENERATIONS",
+        "class_name": "CatalogGenerationObject",
+        "script_name": "life-ustc-catalog-generation"
+      }
+    ]
+  },
   "kv_namespaces": [
     {
       "binding": "CALENDAR_EXPORTS",

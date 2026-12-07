@@ -24,6 +24,7 @@ import {
   setCloudflareRequestContext,
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
+import { publishCatalogGeneration } from "./lib/cache/catalog-generation-publisher";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
 import { renderPublicNavigation } from "./lib/cloudflare/public-navigation-edge-cache";
 import {
@@ -80,6 +81,9 @@ import {
 } from "./lib/log/worker-entrypoint-observability";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
+
+export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-object";
+
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
 
 const app = svelteKitWorker;
@@ -295,7 +299,18 @@ export class PublicSsr extends WorkerEntrypoint {
    * purge a cache that never stored this HTML. The default entrypoint reaches
    * it over RPC from the authenticated internal purge route.
    */
-  async purgeCatalogRepresentations({ navigation = false } = {}) {
+  async purgeCatalogRepresentations({
+    advanceGeneration = true,
+    navigation = false,
+  } = {}) {
+    if (advanceGeneration) {
+      // Public description writes call this entrypoint directly.
+      await runWithCloudflareRuntimeEnv(
+        this.env,
+        publishCatalogGeneration,
+        this.ctx,
+      );
+    }
     // Local workerd does not implement Workers Caching, even when enabled in
     // Wrangler. There is no stored representation to invalidate in that case.
     // A missing cache in production remains a configuration error.
@@ -338,10 +353,14 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   // public SSR cache.
   if (isPublicSsrCachePurgeRequest(request)) {
     const purgeResponse = await handlePublicSsrCachePurgeRequest({
+      invalidateData: publishCatalogGeneration,
       // `ctx.exports.X()` requires an Options argument: calling it bare throws
       // `TypeError: parameter 1 is not of type 'Options'` before the RPC is
       // ever dispatched, so the purge never reached `cache.purge()` at all.
-      purge: () => context.exports.PublicSsr({}).purgeCatalogRepresentations(),
+      purge: () =>
+        context.exports
+          .PublicSsr({})
+          .purgeCatalogRepresentations({ advanceGeneration: false }),
       request,
       secret: resolvePublicSsrCachePurgeSecret(env),
       zonePurge: () =>

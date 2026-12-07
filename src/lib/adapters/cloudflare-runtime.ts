@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { CatalogGenerationNamespace } from "../cache/catalog-generation-protocol";
 
 export type CloudflareR2Object = {
   body?: ReadableStream<Uint8Array>;
@@ -140,6 +141,7 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   CALENDAR_EXPORT_REBUILD?: CloudflareQueue;
   CALENDAR_EXPORTS?: CloudflareKVNamespace;
   CATALOG_DETAIL_CORE?: CloudflareKVNamespace;
+  CATALOG_GENERATIONS?: CatalogGenerationNamespace;
   HYPERDRIVE?: {
     connectionString?: unknown;
   };
@@ -506,6 +508,10 @@ export function getCloudflareCalendarExportRebuildQueue() {
 
 export function getCloudflareCatalogDetailCoreNamespace() {
   return getCurrentCloudflareRuntimeEnv()?.CATALOG_DETAIL_CORE;
+}
+
+export function getCloudflareCatalogGenerationNamespace() {
+  return getCurrentCloudflareRuntimeEnv()?.CATALOG_GENERATIONS;
 }
 
 export function getCloudflareNamedCache(name: string) {

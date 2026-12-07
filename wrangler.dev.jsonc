@@ -52,6 +52,20 @@
       "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CATALOG_GENERATIONS",
+        "class_name": "CatalogGenerationObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "catalog-generation-v1",
+      "new_sqlite_classes": ["CatalogGenerationObject"]
+    }
+  ],
   "kv_namespaces": [
     {
       "binding": "CALENDAR_EXPORTS",
