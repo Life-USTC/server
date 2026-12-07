@@ -60,18 +60,7 @@
   },
   "observability": {
     "enabled": true,
-    "head_sampling_rate": 1,
-    "logs": {
-      "enabled": true,
-      "head_sampling_rate": 1,
-      "persist": true,
-      "invocation_logs": true
-    },
-    "traces": {
-      "enabled": true,
-      "persist": true,
-      "head_sampling_rate": 1
-    }
+    "traces": { "enabled": true }
   },
   "routes": [
     {
@@ -87,28 +76,20 @@
     "cpu_ms": 30000
   },
   "alias": {
-    "@better-auth/core/async_hooks": "./src/lib/cloudflare/better-auth-async-hooks.ts",
-    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js",
-    "kysely": "./src/lib/cloudflare/kysely-worker-shim.ts",
-    "@better-auth/kysely-adapter/dist/bun-sqlite-dialect-DzNwOpKv.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/d1-sqlite-dialect-C2B7YsIT.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/node-sqlite-dialect.mjs": "./src/lib/cloudflare/empty-optional-module.ts"
+    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js"
   },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "84d80963a096419cb1f1c9846f164bf1",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
+      "id": "84d80963a096419cb1f1c9846f164bf1"
     },
     {
       "binding": "HYPERDRIVE_AUTH",
-      "id": "b7f9049677d44b47881f5ceccb45d890",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
+      "id": "b7f9049677d44b47881f5ceccb45d890"
     },
     {
       "binding": "HYPERDRIVE_MAINTENANCE",
-      "id": "ad3117a4ce234e2387cf44522b65a7d9",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
+      "id": "ad3117a4ce234e2387cf44522b65a7d9"
     }
   ],
   "analytics_engine_datasets": [

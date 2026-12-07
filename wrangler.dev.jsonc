@@ -30,11 +30,7 @@
     "enabled": false
   },
   "alias": {
-    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js",
-    "kysely": "./src/lib/cloudflare/kysely-worker-shim.ts",
-    "@better-auth/kysely-adapter/dist/bun-sqlite-dialect-DzNwOpKv.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/d1-sqlite-dialect-C2B7YsIT.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/node-sqlite-dialect.mjs": "./src/lib/cloudflare/empty-optional-module.ts"
+    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js"
   },
   "hyperdrive": [
     {
@@ -69,16 +65,13 @@
   ],
   "kv_namespaces": [
     {
-      "binding": "CALENDAR_EXPORTS",
-      "id": "c7411aac14fa45a6bb6f8b8f6b8e1a1d"
+      "binding": "CALENDAR_EXPORTS"
     },
     {
-      "binding": "CATALOG_DETAIL_CORE",
-      "id": "cd40f139a6c14613adba65dc294dc168"
+      "binding": "CATALOG_DETAIL_CORE"
     },
     {
-      "binding": "WEATHER",
-      "id": "6966f79ed6b3409580abc67daf1f403b"
+      "binding": "WEATHER"
     }
   ],
   "ratelimits": [
@@ -101,12 +94,10 @@
   ],
   "r2_buckets": [
     {
-      "binding": "R2_UPLOADS",
-      "bucket_name": "life-ustc"
+      "binding": "R2_UPLOADS"
     },
     {
-      "binding": "R2_PUBLICATIONS",
-      "bucket_name": "life-ustc-publications"
+      "binding": "R2_PUBLICATIONS"
     }
   ],
   "queues": {
