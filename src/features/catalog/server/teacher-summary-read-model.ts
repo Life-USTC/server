@@ -7,14 +7,18 @@ import {
   teacherPublicDetailSelect,
   teacherPublicListSelect,
 } from "./academic-query-includes";
-import { toTeacherDetailDto } from "./academic-summary-dto-mappers";
+import {
+  toTeacherDetailDto,
+  toTeacherListDto,
+} from "./academic-summary-dto-mappers";
+import { readAggregateFilteredCatalogRows } from "./catalog-aggregate-read";
 import { cachedCatalogListRead } from "./catalog-list-cache";
-import { buildTeacherWhere } from "./teacher-query";
+import { buildTeacherWhere, normalizeTeacherFilters } from "./teacher-query";
 
 type TeacherListFilters = Parameters<typeof buildTeacherWhere>[0];
 
 export function listTeacherSummaries({
-  filters,
+  filters: input,
   locale = DEFAULT_LOCALE,
   pagination,
 }: {
@@ -25,6 +29,7 @@ export function listTeacherSummaries({
     pageSize: number;
   };
 }) {
+  const filters = normalizeTeacherFilters(input);
   return cachedCatalogListRead({
     cacheInKv: !filters.search,
     filters,
@@ -33,13 +38,33 @@ export function listTeacherSummaries({
     pagination,
     shape: "summary",
     load: () =>
-      paginatedTeacherQuery(
-        pagination.page,
-        pagination.pageSize,
-        buildTeacherWhere(filters),
-        [{ nameCn: "asc" }, { jwId: "asc" }],
-        locale,
-      ),
+      filters.sectionCount !== undefined
+        ? readAggregateFilteredCatalogRows(
+            "teachers",
+            {
+              filters: Object.fromEntries(
+                Object.entries(filters)
+                  .filter(([, value]) => value != null)
+                  .map(([key, value]) => [key, String(value)]),
+              ),
+              locale,
+              pagination,
+            },
+            async (ids, locale) =>
+              (
+                await getPrisma(locale).teacher.findMany({
+                  where: { id: { in: ids } },
+                  select: teacherPublicListSelect,
+                })
+              ).map((row) => toTeacherListDto(row, locale)),
+          )
+        : paginatedTeacherQuery(
+            pagination.page,
+            pagination.pageSize,
+            buildTeacherWhere(filters),
+            [{ nameCn: "asc" }, { jwId: "asc" }],
+            locale,
+          ),
   });
 }
 

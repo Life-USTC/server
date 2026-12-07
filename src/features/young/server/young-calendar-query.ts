@@ -203,6 +203,7 @@ async function cachedUnknownDateCount(
     getCatalogDetailCacheRevision(),
     sha256Base64Url(JSON.stringify(where)),
   ]);
+  if (revision === null) return load();
   // Range changes reuse the count within an isolate. A cold isolate can query
   // the count alongside the dated rows without waiting for another cache read.
   return cachedPublicRuntimeData(
@@ -239,4 +240,17 @@ export async function readYoungCalendarFacts(query: EventQuery) {
     cachedUnknownDateCount(unknownWhere, countUnknown),
   ]);
   return { data: records.map(toCalendarEvent), unknownDateCount };
+}
+
+/** Keep the source timestamp cached separately from its moving freshness state. */
+export function readYoungSyncedAt(): Promise<number | null> {
+  return withRuntimeDatabaseAdapter("app", async (adapter) => {
+    const result = await adapter.queryRaw({
+      sql: 'SELECT "youngSyncedAt" FROM "StaticImportState" WHERE "id" = $1',
+      args: ["global"],
+      argTypes: [{ scalarType: "string", arity: "scalar" }],
+    });
+    const value = result.rows[0]?.[0] as string | null | undefined;
+    return value == null ? null : timestamp(value).getTime();
+  });
 }

@@ -163,6 +163,8 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
 };
 
 type CloudflareRuntimeContext = {
+  // Inherit request metadata across nested hooks without sharing DB lifetimes.
+  requestCache: Map<symbol, unknown>;
   cache: Map<symbol, unknown>;
   cacheStorage?: CloudflareCacheStorage;
   cleanups: Set<() => Promise<void> | void>;
@@ -341,6 +343,7 @@ export function runWithCloudflareRuntimeEnv<T>(
       ? (executionContext.tracing as CloudflareTracing)
       : parentContext?.tracing;
   const context: CloudflareRuntimeContext = {
+    requestCache: parentContext?.requestCache ?? new Map(),
     cache: new Map(),
     cacheStorage: normalizeCloudflareCacheStorage(),
     cleanups: new Set(),

@@ -3,6 +3,8 @@ import {
   getCloudflareNamedCache,
   getCloudflareRuntimeTaskScheduler,
 } from "@/lib/adapters/cloudflare-runtime";
+import { getCacheGeneration } from "@/lib/cache/cache-generation";
+import { publicDataDeadline } from "@/lib/cache/public-data-freshness";
 import { CATALOG_EDGE_CACHE_TAG } from "@/lib/catalog-edge-cache-tag";
 import {
   isSuccessfulPublicNavigationData,
@@ -39,6 +41,7 @@ async function storeNavigation(
   key: Request,
   response: Response,
   renderStartedAt: number,
+  expiresAt: number,
 ) {
   const body = await response.arrayBuffer();
   if (
@@ -47,7 +50,7 @@ async function storeNavigation(
     )
   )
     return;
-  const ttl = Math.floor((expiry(renderStartedAt) - Date.now()) / 1000);
+  const ttl = Math.floor((expiresAt - Date.now()) / 1000);
   if (ttl <= 0) return;
 
   const headers = new Headers(response.headers);
@@ -73,7 +76,11 @@ export async function renderPublicNavigation(
   const schedule = getCloudflareRuntimeTaskScheduler();
   if (!schedule) return render();
 
-  url.pathname = `/_life-ustc-internal-cache/public-navigation/${version}${url.pathname}`;
+  const generation = await getCacheGeneration();
+  if (generation === null) return render();
+
+  // A render holds its generation even if an importer publishes during the load.
+  url.pathname = `/_life-ustc-internal-cache/public-navigation/${version}/${generation}${url.pathname}`;
   const key = new Request(url);
   let cache: CloudflareCache | undefined;
   try {
@@ -104,12 +111,21 @@ export async function renderPublicNavigation(
 
   const renderStartedAt = Date.now();
   const rendered = await render();
-  if (!cache || !isCacheable(rendered)) return rendered;
+  const expiresAt = Math.min(
+    expiry(renderStartedAt),
+    publicDataDeadline() ?? Infinity,
+  );
+  if (!cache || !isCacheable(rendered) || expiresAt <= Date.now())
+    return rendered;
   // Only the cache write needs to inspect the complete SvelteKit envelope.
   schedule(
-    storeNavigation(cache, key, rendered.clone(), renderStartedAt).catch(
-      () => {},
-    ),
+    storeNavigation(
+      cache,
+      key,
+      rendered.clone(),
+      renderStartedAt,
+      expiresAt,
+    ).catch(() => {}),
   );
   const response = new Response(rendered.body, rendered);
   response.headers.set("CF-Cache-Status", "MISS");

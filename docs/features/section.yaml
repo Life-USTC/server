@@ -189,12 +189,12 @@ requirements:
   acceptance:
     given: Two persisted section records are read under multiple locales and API/page shapes with real
       runtime caches.
-    when: The database commits updated source data and a new StaticImportState revision, also adding an
-      identity previously missing.
+    when: The importer commits updated source data, adds an identity previously missing, and publishes
+      a new KV cache generation through the post-import invalidation endpoint.
     then:
     - Entity identities, languages and requested shapes never mix in cached responses.
-    - Before the revision advances, the already cached immutable representation stays stable.
-    - The new committed revision refreshes API and page data and makes the previously missing identity
+    - Before the cache generation advances, the already cached immutable representation stays stable.
+    - The published cache generation refreshes API and page data and makes the previously missing identity
       readable.
 - id: section.relational-course-filter
   category: validation

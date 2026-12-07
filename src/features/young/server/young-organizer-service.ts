@@ -13,6 +13,7 @@ import {
   youngOrganizationSourceId,
 } from "../lib/young-organization-filter";
 import { youngOrganizerNumberFields } from "../lib/young-table-filters";
+import { cachedYoungMetadata } from "./young-metadata-cache";
 
 export type YoungOrganizerSummary = {
   id: string;
@@ -307,10 +308,9 @@ function readYoungDirectoryRows({
 }
 
 export function listYoungOrganizerOptions() {
-  return cachedCatalogRuntimeData(
+  return cachedYoungMetadata(
     "catalog:young-organizer-options",
     "web-school-roles-v2",
-    getCanonicalOrigin(),
     async () => {
       const rows = await readYoungDirectoryRows();
       const nameCounts = new Map<string, number>();

@@ -1,12 +1,11 @@
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { CATALOG_EDGE_CACHE_TAG } from "@/lib/catalog-edge-cache-tag";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 
-const HOUR_SECONDS = 3_600;
-
 export const PUBLIC_CATALOG_CACHE_CONTROL =
-  "public, max-age=0, stale-while-revalidate=300";
+  "public, max-age=0, must-revalidate";
 
-export const PUBLIC_CATALOG_CDN_CACHE_CONTROL = `public, max-age=${24 * HOUR_SECONDS}, stale-while-revalidate=300`;
+export const PUBLIC_CATALOG_CDN_CACHE_CONTROL = `public, max-age=${CACHE_POLICIES.catalog.freshSeconds}`;
 
 export const PUBLIC_CATALOG_HEADERS = {
   "Cache-Control": PUBLIC_CATALOG_CACHE_CONTROL,
@@ -23,30 +22,18 @@ export function currentSemesterCacheHeaders(referenceDate: Date) {
   return {
     "Cache-Control": "public, max-age=0",
     "Cache-Tag": CATALOG_EDGE_CACHE_TAG,
-    "Cloudflare-CDN-Cache-Control": `public, max-age=${secondsUntilNextShanghaiDay}`,
+    "Cloudflare-CDN-Cache-Control": `public, max-age=${Math.min(secondsUntilNextShanghaiDay, CACHE_POLICIES.catalog.freshSeconds)}`,
   } as const;
 }
 
 export const PUBLIC_SEARCH_CACHE_HEADERS = {
-  "Cache-Control":
-    "public, max-age=0, s-maxage=120, stale-while-revalidate=300",
+  "Cache-Control": PUBLIC_CATALOG_CACHE_CONTROL,
   "Cache-Tag": CATALOG_EDGE_CACHE_TAG,
-  "Cloudflare-CDN-Cache-Control":
-    "public, max-age=120, stale-while-revalidate=300",
+  "Cloudflare-CDN-Cache-Control": "public, max-age=120",
 } as const;
 
-// Bus schedule responses are purged with the catalog revision tag. Keep the
-// edge TTL shorter than the catalog TTL so an effective-version date boundary
-// cannot leave the previous schedule cached for a full day. Declaring a shared
-// TTL also means declaring no `Vary`: Cloudflare stores a response only when
-// its `Vary` is absent or `Accept-Encoding`.
-export const PUBLIC_BUS_CACHE_HEADERS = {
-  "Cache-Control":
-    "public, max-age=0, s-maxage=3600, stale-while-revalidate=300",
-  "Cache-Tag": CATALOG_EDGE_CACHE_TAG,
-  "Cloudflare-CDN-Cache-Control":
-    "public, max-age=3600, stale-while-revalidate=300",
-} as const;
+// All catalog HTTP representations share the same budget and purge tag.
+export const PUBLIC_BUS_CACHE_HEADERS = PUBLIC_CATALOG_HEADERS;
 
 export const TIME_SENSITIVE_PRIVATE_HEADERS = {
   "Cache-Control": "private, no-store",

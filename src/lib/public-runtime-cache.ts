@@ -11,6 +11,13 @@ import {
   getCloudflareRuntimeTaskScheduler,
   runCloudflareTraceSpan,
 } from "@/lib/adapters/cloudflare-runtime";
+import { cacheKey as platformCacheKey } from "@/lib/cache/cache-key";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import { readKvJson, writeKvSerialized } from "@/lib/cache/kv-cache";
+import {
+  recordPublicDataDeadline,
+  withPublicDataDependencies,
+} from "@/lib/cache/public-data-freshness";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import {
   type PublicRuntimeCacheAnalyticsNamespace,
@@ -66,7 +73,7 @@ type RuntimeCacheEvent =
 
 const MAX_ENTRIES = 100;
 const PUBLIC_DETAIL_COLO_CACHE_NAME = "life-ustc-public-detail-core-v2";
-const PUBLIC_DETAIL_COLO_CACHE_SCHEMA = "catalog-detail-core-v2";
+const PUBLIC_DETAIL_COLO_CACHE_SCHEMA = "catalog-detail-core-v3";
 const PUBLIC_DETAIL_COLO_CACHE_PATH =
   "/_life-ustc-internal-cache/catalog-detail-core/v2";
 const publicDetailColoCacheKinds = ["course", "section", "teacher"] as const;
@@ -179,12 +186,12 @@ async function readKvCache<T>(
 
   const start = monotonicNowMs();
   let failureOutcome: "error" | "invalid" = "error";
-  const cacheTtlSeconds = Math.ceil(ttlMs / 1_000);
   try {
-    const parsed = await kv.get<Partial<RuntimeCacheEnvelope>>(cacheKey, {
-      cacheTtl: cacheTtlSeconds,
-      type: "json",
-    });
+    const parsed = await readKvJson<Partial<RuntimeCacheEnvelope>>(
+      kv,
+      cacheKey,
+      CACHE_POLICIES.catalog,
+    );
     const now = Date.now();
     if (!parsed || !validRuntimeCacheEnvelope(parsed, now, ttlMs)) {
       const reason =
@@ -282,8 +289,11 @@ function scheduleKvCacheWrite(
 
   let kvWrite: Promise<void>;
   try {
-    kvWrite = kv.put(cacheKey, serialized, {
-      expirationTtl: Math.ceil(remainingTtlMs / 1_000),
+    kvWrite = writeKvSerialized(kv, cacheKey, serialized, {
+      ...CACHE_POLICIES.catalog,
+      // KV requires at least 60 seconds of storage; the envelope still rejects
+      // the value at its original, possibly earlier data deadline.
+      retainSeconds: Math.max(60, Math.ceil(remainingTtlMs / 1_000)),
     });
   } catch {
     writeRuntimeCacheEvent(
@@ -508,7 +518,7 @@ export function publicDetailKvCacheKey(
   id: number,
   shape: string,
 ) {
-  return `v2:${revision}:${kind}:${locale}:${id}:${shape}`;
+  return platformCacheKey("catalog", kind, id, locale, shape, revision);
 }
 
 function resolvePublicDetailKvCacheKey(options: {
@@ -531,7 +541,7 @@ function resolvePublicDetailKvCacheKey(options: {
     const locale = parts[versionIndex + 4];
     const id = decodeURIComponent(parts[versionIndex + 5] ?? "");
     if (!revision || !kind || !shape || !locale || !id) return undefined;
-    return `v2:${revision}:${kind}:${locale}:${id}:${shape}`;
+    return platformCacheKey("catalog", kind, id, locale, shape, revision);
   } catch {
     return undefined;
   }
@@ -575,7 +585,10 @@ export function cachedPublicRuntimeData<T>(
       storeSize: store.size,
       ttlMs,
     });
-    return existing.value;
+    return existing.value.then((result) => {
+      recordPublicDataDeadline(existing.expiresAt);
+      return result;
+    });
   }
 
   pruneExpired(store, now);
@@ -588,6 +601,7 @@ export function cachedPublicRuntimeData<T>(
     ttlMs,
   });
   const expiresAt = now + ttlMs;
+  let resultExpiresAt = expiresAt;
   const initialStoreSize = store.size;
   let value: Promise<T> | undefined;
   value = (async () => {
@@ -616,6 +630,7 @@ export function cachedPublicRuntimeData<T>(
         )
       : undefined;
     if (coloRead?.hit) {
+      resultExpiresAt = Math.min(expiresAt, coloRead.expiresAt);
       if (value) {
         shortenCurrentEntryExpiry(store, storeKey, value, coloRead.expiresAt);
       }
@@ -643,6 +658,7 @@ export function cachedPublicRuntimeData<T>(
         )
       : undefined;
     if (kvRead?.hit) {
+      resultExpiresAt = Math.min(expiresAt, kvRead.expiresAt);
       if (value) {
         shortenCurrentEntryExpiry(store, storeKey, value, kvRead.expiresAt);
       }
@@ -662,6 +678,7 @@ export function cachedPublicRuntimeData<T>(
 
     const loadStart = monotonicNowMs();
     let result: T;
+    let dependencyDeadline = Infinity;
     try {
       result = await runCloudflareTraceSpan(
         "cache.origin_load",
@@ -671,9 +688,10 @@ export function cachedPublicRuntimeData<T>(
         },
         async (span) => {
           try {
-            const loaded = await load();
+            const loaded = await withPublicDataDependencies(load);
+            dependencyDeadline = loaded.deadline ?? Infinity;
             span?.setAttribute("cache.outcome", "success");
-            return loaded;
+            return loaded.value;
           } catch (error) {
             span?.setAttribute("cache.outcome", "error");
             throw error;
@@ -697,6 +715,10 @@ export function cachedPublicRuntimeData<T>(
       });
       throw error;
     }
+    // A composed value cannot outlive any cached facts read by its loader.
+    resultExpiresAt = Math.min(expiresAt, dependencyDeadline);
+    if (value)
+      shortenCurrentEntryExpiry(store, storeKey, value, resultExpiresAt);
     const retain = options.shouldCacheResult?.(result) ?? true;
     if (!retain) {
       if (value) deleteCurrentEntry(store, storeKey, value);
@@ -712,7 +734,7 @@ export function cachedPublicRuntimeData<T>(
           scheduleKvCacheWrite(
             kvCacheKey,
             encode,
-            Date.now() + kvTtlMs,
+            Math.min(dependencyDeadline, now + kvTtlMs),
             kvTtlMs,
             analyticsNamespace,
             initialStoreSize,
@@ -723,7 +745,7 @@ export function cachedPublicRuntimeData<T>(
             coloRead.cache,
             coloRead.request,
             encode,
-            expiresAt,
+            resultExpiresAt,
             ttlMs,
             analyticsNamespace,
             initialStoreSize,
@@ -759,5 +781,8 @@ export function cachedPublicRuntimeData<T>(
   });
   store.set(storeKey, { expiresAt, value });
   pruneOldest(store);
-  return value;
+  return value.then((result) => {
+    recordPublicDataDeadline(resultExpiresAt);
+    return result;
+  });
 }

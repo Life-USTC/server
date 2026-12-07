@@ -1,4 +1,11 @@
 import { enqueueUserCalendarExportRebuild } from "@/features/calendar/server/calendar-export-queue";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
+import {
+  deleteKvValue,
+  readKvJson,
+  readKvStream,
+  writeKvJson,
+} from "@/lib/cache/kv-cache";
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import { writeCalendarFeedCacheAnalytics } from "@/lib/metrics/analytics-engine";
 import {
@@ -9,13 +16,14 @@ import {
 const USER_CALENDAR_EXPORT_CACHE_VERSION = 2;
 // Keep feeds "fresh" longer so calendar clients that poll often do not force a
 // rebuild on every hit after 5 minutes. Writes still invalidate the cache.
-export const USER_CALENDAR_EXPORT_FRESH_TTL_MS = 30 * 60_000;
-export const USER_CALENDAR_EXPORT_STALE_TTL_MS = 24 * 60 * 60_000;
-const USER_CALENDAR_EXPORT_KV_CACHE_TTL_SECONDS = 60;
+export const USER_CALENDAR_EXPORT_FRESH_TTL_MS =
+  CACHE_POLICIES.calendar.freshSeconds * 1000;
+export const USER_CALENDAR_EXPORT_STALE_TTL_MS =
+  CACHE_POLICIES.calendar.retainSeconds * 1000;
+const USER_CALENDAR_EXPORT_KV_CACHE_TTL_SECONDS =
+  CACHE_POLICIES.calendar.edgeSeconds;
 const USER_CALENDAR_EXPORT_REVALIDATE_TTL_MS =
   USER_CALENDAR_EXPORT_KV_CACHE_TTL_SECONDS * 1_000;
-const USER_CALENDAR_EXPORT_KV_EXPIRATION_TTL_SECONDS =
-  USER_CALENDAR_EXPORT_STALE_TTL_MS / 1_000;
 const MAX_USER_CALENDAR_EXPORT_CACHE_ENTRIES = 100;
 
 export type UserCalendarExportCacheStatus = "fresh" | "miss" | "stale";
@@ -52,6 +60,7 @@ const userCalendarExportRefreshes = new Map<
 >();
 
 function cacheKey(userId: string) {
+  // Old and new Workers must invalidate the same export during a rollout.
   return `user-calendar:v${USER_CALENDAR_EXPORT_CACHE_VERSION}:${userId}`;
 }
 
@@ -132,22 +141,25 @@ async function readStoredCalendar(userId: string) {
 
   try {
     const key = cacheKey(userId);
-    const cacheTtl = USER_CALENDAR_EXPORT_KV_CACHE_TTL_SECONDS;
     const entry = await runCloudflareTraceSpan(
       "calendar.export.kv.read",
       { "calendar.retained": Boolean(memoryEntry) },
       async (span) => {
         if (!memoryEntry || !namespace.getWithMetadata) {
-          const value = await namespace.get(key, { cacheTtl, type: "json" });
+          const value = await readKvJson(
+            namespace,
+            key,
+            CACHE_POLICIES.calendar,
+          );
           span?.setAttribute(
             "calendar.body.source",
             value === null ? "missing" : "kv_json",
           );
           return value;
         }
-        const { value, metadata } = await namespace.getWithMetadata<
+        const { value, metadata } = await readKvStream<
           Omit<StoredUserCalendarExport, "text">
-        >(key, { cacheTtl, type: "stream" });
+        >(namespace, key, CACHE_POLICIES.calendar);
         if (!value) {
           span?.setAttribute("calendar.body.source", "missing");
           return null;
@@ -209,13 +221,16 @@ async function persistStoredCalendar(
 
   try {
     const { text: _text, ...metadata } = entry;
-    await namespace.put(cacheKey(userId), JSON.stringify(entry), {
+    await writeKvJson(
+      namespace,
+      cacheKey(userId),
+      entry,
+      CACHE_POLICIES.calendar,
       // KV metadata is limited to 1024 UTF-8 bytes.
-      ...(new TextEncoder().encode(JSON.stringify(metadata)).length <= 1024
-        ? { metadata }
-        : {}),
-      expirationTtl: USER_CALENDAR_EXPORT_KV_EXPIRATION_TTL_SECONDS,
-    });
+      new TextEncoder().encode(JSON.stringify(metadata)).length <= 1024
+        ? metadata
+        : undefined,
+    );
     return true;
   } catch {
     recordCalendarFeedCacheStatus("store_error");
@@ -431,7 +446,7 @@ export async function invalidateUserCalendarExportCache(userId: string) {
   if (!namespace) return;
 
   try {
-    await namespace.delete(cacheKey(userId));
+    await deleteKvValue(namespace, cacheKey(userId));
   } catch {
     recordCalendarFeedCacheStatus("store_error");
   }

@@ -1,5 +1,4 @@
 import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
-import { getCatalogYoungSyncedAt } from "@/features/catalog/server/catalog-detail-cache-revision";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
@@ -14,9 +13,13 @@ import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { getCanonicalOrigin } from "@/lib/site-url";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
-import { readYoungCalendarFacts } from "./young-calendar-query";
+import {
+  readYoungCalendarFacts,
+  readYoungSyncedAt,
+} from "./young-calendar-query";
 import { youngEventImageUrl } from "./young-event-image-service";
 import { buildYoungEventListQuery } from "./young-event-query";
+import { cachedYoungMetadata } from "./young-metadata-cache";
 import { readYoungDepartmentNames } from "./young-organizer-service";
 
 export type YoungEventTimeBasis = "activity" | "registration";
@@ -426,18 +429,17 @@ export function toYoungEventSummary(
 }
 
 export async function getYoungSourceFreshness(): Promise<YoungSourceFreshness> {
-  const syncedAt = await getCatalogYoungSyncedAt();
+  const syncedAt = await cachedYoungMetadata(
+    "catalog:young-source",
+    "global",
+    readYoungSyncedAt,
+  );
   if (syncedAt == null) return { status: "unknown", lastSyncedAt: null };
-  const timestamp = new Date(syncedAt);
-  const syncedAtMs = timestamp.getTime();
-  if (!Number.isFinite(syncedAtMs))
-    throw new Error("Invalid Young event timestamp");
+  const lastSyncedAt = toShanghaiIso(new Date(syncedAt));
   return {
     status:
-      Date.now() - syncedAtMs <= YOUNG_SOURCE_STALE_AFTER_MS
-        ? "fresh"
-        : "stale",
-    lastSyncedAt: toShanghaiIso(timestamp),
+      Date.now() - syncedAt <= YOUNG_SOURCE_STALE_AFTER_MS ? "fresh" : "stale",
+    lastSyncedAt,
   };
 }
 
@@ -675,10 +677,9 @@ export async function getYoungEvent(
 }
 
 export async function listYoungEventCategories(): Promise<string[]> {
-  return cachedCatalogRuntimeData(
+  return cachedYoungMetadata(
     "catalog:young-event-categories",
     "all",
-    getCanonicalOrigin(),
     async () => {
       const rows = await prisma.youngEvent.findMany({
         where: { category: { not: null } },

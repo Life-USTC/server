@@ -10,7 +10,7 @@ import {
 } from "@/features/bus/server/bus-import";
 import type { AppLocale } from "@/i18n/config";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
-import { publishCatalogGeneration } from "@/lib/cache/catalog-generation-publisher";
+import { invalidateCatalogDataCaches } from "@/lib/cache/cache-generation";
 import { prisma } from "@/lib/db/prisma";
 import { logServerActionError } from "@/lib/log/app-logger";
 import enUsMessages from "../../../../messages/en-us.json";
@@ -81,7 +81,7 @@ export const adminBusActions = {
         tx,
       );
     });
-    await publishCatalogGeneration();
+    await invalidateCatalogDataCaches();
     return success(copy.activated);
   },
   deleteVersion: async ({ locals, request }: AdminBusEvent) => {
@@ -113,7 +113,7 @@ export const adminBusActions = {
         tx,
       );
     });
-    await publishCatalogGeneration();
+    await invalidateCatalogDataCaches();
     return success(copy.deleted);
   },
   importStatic: async ({ locals, request }: AdminBusEvent) => {
@@ -141,7 +141,7 @@ export const adminBusActions = {
           },
         });
       } finally {
-        await publishCatalogGeneration();
+        await invalidateCatalogDataCaches();
       }
     } catch (error) {
       logServerActionError("admin.bus.import-static.failed", error, {

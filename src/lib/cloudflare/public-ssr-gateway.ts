@@ -8,6 +8,7 @@ import { academicEntityPath } from "@/features/catalog/lib/academic-detail-path"
 import { resolveCatalogDetailTabQueryRedirect } from "@/features/catalog/lib/catalog-detail-tab";
 import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
 import {
   isPublicNavigationPath,
@@ -21,6 +22,10 @@ export const PUBLIC_SSR_DEGRADED_HEADER = "x-life-public-ssr-degraded";
 export const PUBLIC_SSR_HEADER = "x-life-public-ssr";
 export const PUBLIC_SSR_LOCALE_HEADER = "x-life-public-ssr-locale";
 export const PUBLIC_SSR_MODE_HEADER = "x-life-public-ssr-mode";
+export const PUBLIC_SSR_GENERATION_HEADER = "x-life-public-cache-generation";
+export const PUBLIC_SSR_GENERATION_REPLICA_HEADER =
+  "x-life-public-cache-replica";
+export const PUBLIC_SSR_GENERATION_PARAM = "__life_cache_generation";
 export const PUBLIC_SSR_NONCE_PLACEHOLDER = "life-ustc-public-ssr-nonce";
 export const PUBLIC_SSR_LOCALE_CACHE_PARAM = "__life_locale";
 export const PUBLIC_SSR_MODE_CACHE_PARAM = "__life_mode";
@@ -107,11 +112,19 @@ export function isViewerIndependentPublicPath(pathname: string) {
   );
 }
 
+/** Pages whose imported facts follow the shared five-minute freshness budget. */
+export const usesImportedCatalogData = (pathname: string) =>
+  pathname === "/" ||
+  /^\/catalog\/(?:courses|sections|teachers|young-events)(?:\/|$)/.test(
+    pathname,
+  );
+
 /** Date-sensitive pages cannot reuse yesterday's calendar seed or SWR body. */
 export function publicSsrCacheHeaders(
   pathname: string,
   now = new Date(),
   renderStartedAt = now,
+  dataDeadline?: number,
 ) {
   const youngPage = YOUNG_PUBLIC_PATH.test(pathname);
   /**
@@ -129,27 +142,40 @@ export function publicSsrCacheHeaders(
       "Cloudflare-CDN-Cache-Control": "public, max-age=60",
     };
   }
-  if (!dayScopedPage && !pathname.startsWith("/catalog/sections/")) {
+  const imported = usesImportedCatalogData(pathname);
+  if (
+    !imported &&
+    !dayScopedPage &&
+    !pathname.startsWith("/catalog/sections/")
+  ) {
     return {
       "Cache-Control": PUBLIC_SSR_BROWSER_CACHE_CONTROL,
       "Cloudflare-CDN-Cache-Control": PUBLIC_SSR_PAGE_EDGE_CACHE_CONTROL,
     };
   }
   const midnight = nextShanghaiMidnightMs(now);
-  if (midnight !== nextShanghaiMidnightMs(renderStartedAt)) {
+  const dateSensitive =
+    dayScopedPage || pathname.startsWith("/catalog/sections/");
+  const ttl = Math.min(
+    youngPage
+      ? 60
+      : imported
+        ? CACHE_POLICIES.catalog.freshSeconds
+        : PUBLIC_SSR_SHARED_CACHE_MAX_AGE_SECONDS,
+    dateSensitive ? Math.floor((midnight - now.getTime()) / 1000) : Infinity,
+    dataDeadline === undefined
+      ? Infinity
+      : Math.floor((dataDeadline - now.getTime()) / 1000),
+  );
+  if (
+    (dateSensitive && midnight !== nextShanghaiMidnightMs(renderStartedAt)) ||
+    ttl <= 0
+  ) {
     return {
       "Cache-Control": "private, no-store",
       "Cloudflare-CDN-Cache-Control": "no-store",
     };
   }
-  const untilMidnight = Math.max(
-    1,
-    Math.floor((midnight - now.getTime()) / 1000),
-  );
-  const ttl = Math.min(
-    youngPage ? 60 : PUBLIC_SSR_SHARED_CACHE_MAX_AGE_SECONDS,
-    untilMidnight,
-  );
   return {
     "Cache-Control": `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=0, stale-if-error=0`,
     "Cloudflare-CDN-Cache-Control": `public, max-age=${ttl}, stale-while-revalidate=0, stale-if-error=0`,
@@ -344,6 +370,8 @@ export function resolvePublicSsrLocale(request: Request): PublicSsrLocale {
 }
 
 export function removePublicSsrHeaders(headers: Headers) {
+  headers.delete(PUBLIC_SSR_GENERATION_HEADER);
+  headers.delete(PUBLIC_SSR_GENERATION_REPLICA_HEADER);
   headers.delete(PUBLIC_SSR_HEADER);
   headers.delete(PUBLIC_SSR_LOCALE_HEADER);
   headers.delete(PUBLIC_SSR_MODE_HEADER);

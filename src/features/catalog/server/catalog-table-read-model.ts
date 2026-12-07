@@ -1,85 +1,22 @@
 import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 import { toLocalizedNameDto } from "@/lib/localized-name";
-import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
-import {
-  sectionSummarySelect,
-  teacherPublicListSelect,
-} from "./academic-query-includes";
-import {
-  toSectionSummaryDto,
-  toTeacherListDto,
-} from "./academic-summary-dto-mappers";
+import { normalizePagination } from "@/lib/pagination";
 import { cachedCatalogListRead } from "./catalog-list-cache";
 import {
   buildCatalogTableQuery,
   type CatalogTableFilters,
-  type CatalogTableKind,
 } from "./catalog-table-query";
+import { listSectionSummaries } from "./section-summary-read-model";
+import { listTeacherSummaries } from "./teacher-summary-read-model";
 
 type TableListInput = {
   filters: CatalogTableFilters;
   locale?: AppLocale;
   pagination: { page: number; pageSize: number };
 };
-
-async function listTableRows<T extends { id: number }>(
-  kind: Exclude<CatalogTableKind, "courses">,
-  {
-    filters: input,
-    locale = DEFAULT_LOCALE,
-    pagination: requested,
-  }: TableListInput,
-  readRows: (ids: number[], locale: AppLocale) => Promise<T[]>,
-) {
-  const { filters, id, from, where, orderBy } = buildCatalogTableQuery(
-    kind,
-    input,
-  );
-  const pagination = normalizePagination(requested);
-  return cachedCatalogListRead({
-    cacheInKv: !filters.search,
-    filters,
-    kind,
-    locale,
-    pagination,
-    shape: "web-table-v1",
-    load: async () => {
-      const prisma = getPrisma(locale);
-      // An empty out-of-range page still needs the exact total. A nonempty
-      // short page (or an empty first page) proves it from the ordered IDs.
-      const [page] = await prisma.$queryRaw<{ ids: number[]; total: bigint }[]>`
-        WITH page AS MATERIALIZED (
-          SELECT ARRAY(
-            SELECT ${id} FROM ${from} WHERE ${where} ORDER BY ${orderBy}
-            LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}
-          ) AS ids
-        )
-        SELECT ids, CASE
-          WHEN cardinality(ids) < ${pagination.pageSize}
-            AND (cardinality(ids) > 0 OR ${pagination.skip} = 0)
-          THEN ${pagination.skip} + cardinality(ids)
-          ELSE (SELECT COUNT(*) FROM ${from} WHERE ${where})
-        END AS total FROM page
-      `;
-      const rows = page.ids.length ? await readRows(page.ids, locale) : [];
-      const byId = new Map(rows.map((row) => [row.id, row]));
-      const data = page.ids.flatMap((id) => {
-        const row = byId.get(id);
-        return row ? [row] : [];
-      });
-      return buildPaginatedResponse(
-        data,
-        pagination.page,
-        pagination.pageSize,
-        Number(page.total),
-      );
-    },
-  });
-}
 
 type CourseWindowRow = {
   id: number;
@@ -188,22 +125,8 @@ export function listCourseTableSummaries(input: TableListInput) {
   });
 }
 
-export function listTeacherTableSummaries(input: TableListInput) {
-  return listTableRows("teachers", input, async (ids, locale) => {
-    const rows = await getPrisma(locale).teacher.findMany({
-      where: { id: { in: ids } },
-      select: teacherPublicListSelect,
-    });
-    return rows.map((row) => toTeacherListDto(row, locale));
-  });
-}
-
-export function listSectionTableSummaries(input: TableListInput) {
-  return listTableRows("sections", input, async (ids, locale) => {
-    const rows = await getPrisma(locale).section.findMany({
-      where: { id: { in: ids } },
-      select: sectionSummarySelect,
-    });
-    return rows.map((row) => toSectionSummaryDto(row, locale));
-  });
-}
+// Same projections and exact pagination as REST/GraphQL/MCP; one cached result.
+export const listTeacherTableSummaries = (input: TableListInput) =>
+  listTeacherSummaries(input);
+export const listSectionTableSummaries = (input: TableListInput) =>
+  listSectionSummaries(input);
