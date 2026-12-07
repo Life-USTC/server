@@ -84,13 +84,18 @@ export class PublicationImageOriginError extends Error {
   constructor(
     readonly reason: PublicationImageOriginFailureReason,
     message: string,
-    options?: ErrorOptions & { upstreamStatus?: number },
+    options?: ErrorOptions & {
+      upstreamStatus?: number;
+      retryAfterSeconds?: number;
+    },
   ) {
     super(message, options);
     this.upstreamStatus = options?.upstreamStatus;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
   }
 
   readonly upstreamStatus: number | undefined;
+  readonly retryAfterSeconds: number | undefined;
 }
 
 function normalizeHost(value: string) {
@@ -346,6 +351,21 @@ async function readLimitedBody(
   return bytes;
 }
 
+function parseOriginRetryAfter(value: string | null) {
+  if (!value) return undefined;
+  if (/^[0-9]+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isSafeInteger(seconds) ? seconds : undefined;
+  }
+  // The obsolete asctime form has an implicit UTC timezone.
+  const date = value.includes(",") ? value : `${value} GMT`;
+  if (!/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:[a-z]*,| ).+ GMT$/i.test(date))
+    return undefined;
+  const retryAt = Date.parse(date);
+  if (!Number.isFinite(retryAt)) return undefined;
+  return Math.ceil((retryAt - Date.now()) / 1000);
+}
+
 async function fetchPublicationImage(
   initialUrl: URL,
   source: PublicationImageSourceOwner["publication"]["source"],
@@ -419,7 +439,13 @@ async function fetchPublicationImage(
         throw new PublicationImageOriginError(
           "upstream_status",
           `Publication image origin responded ${response.status}`,
-          { upstreamStatus: response.status },
+          {
+            upstreamStatus: response.status,
+            retryAfterSeconds:
+              response.status === 429
+                ? parseOriginRetryAfter(response.headers.get("Retry-After"))
+                : undefined,
+          },
         );
       }
 

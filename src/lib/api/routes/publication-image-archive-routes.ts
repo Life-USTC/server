@@ -38,7 +38,10 @@ function archiveError(error: unknown) {
         "Publication image origin rate limited",
         429,
       );
-      response.headers.set("Retry-After", "60");
+      response.headers.set(
+        "Retry-After",
+        String(Math.max(60, error.retryAfterSeconds ?? 0)),
+      );
       return response;
     }
     if (
