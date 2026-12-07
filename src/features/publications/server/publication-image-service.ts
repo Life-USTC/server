@@ -73,6 +73,7 @@ type PublicationImageOriginFailureReason =
   | "fetch_failed"
   | "timeout"
   | "redirect_disallowed"
+  | "serial_archive_required"
   | "redirect_limit"
   | "redirect_missing_location"
   | "redirect_invalid"
@@ -371,6 +372,7 @@ async function fetchPublicationImage(
   initialUrl: URL,
   source: PublicationImageSourceOwner["publication"]["source"],
   registeredHost: string,
+  requiredHost?: string,
 ) {
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -394,6 +396,12 @@ async function fetchPublicationImage(
         throw new PublicationImageOriginError(
           "redirect_disallowed",
           "Publication image redirect target is not allowed",
+        );
+      }
+      if (requiredHost && normalizeHost(currentUrl.hostname) !== requiredHost) {
+        throw new PublicationImageOriginError(
+          "serial_archive_required",
+          "Publication image requires a serial origin fetch",
         );
       }
       let response: Response;
@@ -608,6 +616,7 @@ export async function archivePublicationImage(
     size: number;
     contentType: string;
   },
+  expectedHost?: string,
 ) {
   const owner = await findImageSource(hash);
   if (!owner || (await imageUrlHash(owner.originalUrl)) !== hash)
@@ -619,6 +628,14 @@ export async function archivePublicationImage(
     owner.registeredHost,
   );
   if (!origin) return "not_found";
+  const requiredHost =
+    expectedHost === undefined ? undefined : normalizeHost(expectedHost);
+  if (
+    requiredHost === null ||
+    (requiredHost && normalizeHost(origin.hostname) !== requiredHost)
+  ) {
+    return "serial_archive_required";
+  }
 
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
@@ -649,7 +666,12 @@ export async function archivePublicationImage(
     if (!contentType) return "invalid_image";
     image = { bytes, contentType };
   } else {
-    image = await fetchPublicationImage(origin, source, owner.registeredHost);
+    image = await fetchPublicationImage(
+      origin,
+      source,
+      owner.registeredHost,
+      requiredHost,
+    );
   }
 
   const stored = await storePublicationImage(

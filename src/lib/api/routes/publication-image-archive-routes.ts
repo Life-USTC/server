@@ -23,6 +23,10 @@ import {
 } from "@/lib/api/schemas/response-schemas";
 import { requirePublicationIngestionPrincipal } from "@/lib/auth/publication-ingestion-auth";
 
+function serialArchiveRequired() {
+  return errorResponse("Publication image requires a serial origin fetch", 409);
+}
+
 function archiveError(error: unknown) {
   if (error instanceof PublicationImageStorageUnavailableError) {
     const response = errorResponse(
@@ -33,6 +37,8 @@ function archiveError(error: unknown) {
     return response;
   }
   if (error instanceof PublicationImageOriginError) {
+    if (error.reason === "serial_archive_required")
+      return serialArchiveRequired();
     if (error.upstreamStatus === 429) {
       const response = errorResponse(
         "Publication image origin rate limited",
@@ -82,12 +88,19 @@ export async function getPublicationImageArchiveListRoute(request: Request) {
 export async function archivePublicationImageRoute(
   request: Request,
   hash: string | undefined,
+  { sameHostOnly = false }: { sameHostOnly?: boolean } = {},
 ) {
   const auth = await requirePublicationIngestionPrincipal(request);
   if (auth instanceof Response) return auth;
   const parsed = publicationImagePathParamsSchema.safeParse({ hash });
   if (!parsed.success) {
     return badRequest("Invalid publication image hash");
+  }
+  const expectedHost = sameHostOnly
+    ? request.headers.get("X-Publication-Archive-Origin-Host")?.trim()
+    : undefined;
+  if (sameHostOnly && (!expectedHost || expectedHost.length > 254)) {
+    return badRequest("Invalid publication image origin host");
   }
   let upload: Parameters<typeof archivePublicationImage>[1];
   if (request.method === "PUT") {
@@ -110,8 +123,13 @@ export async function archivePublicationImageRoute(
     upload = { request, sha256, size, contentType };
   }
   try {
-    const status = await archivePublicationImage(parsed.data.hash, upload);
+    const status = await archivePublicationImage(
+      parsed.data.hash,
+      upload,
+      expectedHost,
+    );
     if (status === "not_found") return notFound("Publication image not found");
+    if (status === "serial_archive_required") return serialArchiveRequired();
     if (status === "invalid_image")
       return badRequest("Invalid publication image upload");
     return schemaJsonResponse(publicationImageArchiveResponseSchema, {
