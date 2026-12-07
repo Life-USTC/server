@@ -14,13 +14,14 @@ import { PUBLIC_SSR_DEGRADED_HEADER } from "./public-ssr-gateway";
 const CACHE_NAME = "life-ustc-public-navigation-v1";
 const RENDER_TIME_HEADER = "x-life-navigation-render-time";
 const TTL_MS = 60_000;
+const EDGE_CACHED_PAGES = new Set([
+  "/catalog/courses",
+  "/catalog/young-events",
+]);
 
 function expiry(pagePath: string, renderStartedAt: number) {
   const expires = renderStartedAt + TTL_MS;
-  if (
-    pagePath.startsWith("/catalog/young-events") ||
-    pagePath.startsWith("/catalog/sections/")
-  ) {
+  if (pagePath === "/catalog/young-events") {
     return Math.min(expires, nextShanghaiMidnightMs(new Date(renderStartedAt)));
   }
   return expires;
@@ -64,11 +65,7 @@ async function storeNavigation(
   headers.delete("Vary");
   headers.delete("Content-Length");
   headers.delete("x-request-id");
-  if (pagePath.startsWith("/catalog/")) {
-    headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
-  } else {
-    headers.delete("Cache-Tag");
-  }
+  headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
   await cache.put(key, new Response(body, { headers }));
 }
 
@@ -77,11 +74,13 @@ export async function renderPublicNavigation(
   version: string | undefined,
   render: () => Promise<Response>,
 ) {
-  const schedule = getCloudflareRuntimeTaskScheduler();
-  if (!version || !schedule) return render();
-
   const url = new URL(request.url);
   const pagePath = url.pathname.slice(0, -"/__data.json".length);
+  if (!version || !EDGE_CACHED_PAGES.has(pagePath)) return render();
+
+  const schedule = getCloudflareRuntimeTaskScheduler();
+  if (!schedule) return render();
+
   url.pathname = `/_life-ustc-internal-cache/public-navigation/${version}${url.pathname}`;
   const key = new Request(url);
   let cache: CloudflareCache | undefined;
