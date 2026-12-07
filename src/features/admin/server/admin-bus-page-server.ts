@@ -10,6 +10,7 @@ import {
 } from "@/features/bus/server/bus-import";
 import type { AppLocale } from "@/i18n/config";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
+import { publishCatalogGeneration } from "@/lib/cache/catalog-generation-publisher";
 import { prisma } from "@/lib/db/prisma";
 import { logServerActionError } from "@/lib/log/app-logger";
 import enUsMessages from "../../../../messages/en-us.json";
@@ -80,6 +81,7 @@ export const adminBusActions = {
         tx,
       );
     });
+    await publishCatalogGeneration();
     return success(copy.activated);
   },
   deleteVersion: async ({ locals, request }: AdminBusEvent) => {
@@ -111,6 +113,7 @@ export const adminBusActions = {
         tx,
       );
     });
+    await publishCatalogGeneration();
     return success(copy.deleted);
   },
   importStatic: async ({ locals, request }: AdminBusEvent) => {
@@ -123,19 +126,23 @@ export const adminBusActions = {
     try {
       const payload = await loadBusStaticPayload();
       result = await importBusStaticPayload(prisma, payload);
-      await writeAuditLog({
-        action: "admin_bus_import",
-        channel: "web",
-        userId: admin.id,
-        requestId: locals.requestId,
-        targetId: String(result.versionId),
-        targetType: "bus_schedule_version",
-        metadata: {
-          campuses: result.campuses,
-          routes: result.routes,
-          trips: result.trips,
-        },
-      });
+      try {
+        await writeAuditLog({
+          action: "admin_bus_import",
+          channel: "web",
+          userId: admin.id,
+          requestId: locals.requestId,
+          targetId: String(result.versionId),
+          targetType: "bus_schedule_version",
+          metadata: {
+            campuses: result.campuses,
+            routes: result.routes,
+            trips: result.trips,
+          },
+        });
+      } finally {
+        await publishCatalogGeneration();
+      }
     } catch (error) {
       logServerActionError("admin.bus.import-static.failed", error, {
         action: "import-static",
