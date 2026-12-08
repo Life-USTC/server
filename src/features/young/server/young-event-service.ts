@@ -252,8 +252,7 @@ const eventDetailSelect = {
   participationNotes: true,
   seriesParentYoungId: true,
 } as const;
-// Both detail queries use these fixed scalar columns.
-const webDetailColumns = Prisma.join(
+const eventDetailColumns = Prisma.join(
   Object.keys(eventDetailSelect).map((column) =>
     Prisma.raw(`event."${column}"`),
   ),
@@ -264,16 +263,19 @@ type YoungOrganizationMember = {
   organization: YoungOrganizationReference;
 };
 
-async function readYoungWebEvent(youngId: string) {
-  type WebDetail = Prisma.YoungEventGetPayload<{
+async function readYoungEventDetail(youngId: string, includeRawJson: boolean) {
+  type DetailRow = Prisma.YoungEventGetPayload<{
     select: typeof eventDetailSelect;
   }> & {
     organizationMembers: YoungOrganizationMember[];
-    rawJson?: never;
+    rawJson?: Prisma.JsonValue;
   };
 
-  const [record] = await prisma.$queryRaw<WebDetail[]>`
-    SELECT ${webDetailColumns},
+  const columns = includeRawJson
+    ? Prisma.sql`${eventDetailColumns}, event."rawJson"`
+    : eventDetailColumns;
+  const [record] = await prisma.$queryRaw<DetailRow[]>`
+    SELECT ${columns},
       COALESCE((
         SELECT jsonb_agg(
           jsonb_build_object(
@@ -654,17 +656,7 @@ export async function getYoungEvent(
       const record = await runCloudflareTraceSpan(
         "catalog.detail.young_event.query",
         {},
-        () =>
-          projection === "web"
-            ? readYoungWebEvent(youngId)
-            : prisma.youngEvent.findUnique({
-                where: { youngId },
-                select: {
-                  ...eventDetailSelect,
-                  rawJson: includeRawJson,
-                  organizationMembers: selectOrganization,
-                },
-              }),
+        () => readYoungEventDetail(youngId, includeRawJson),
       );
       if (record == null) return null;
       const { renderYoungEventHtml } = await import("./young-event-html");
@@ -710,7 +702,7 @@ export async function getYoungEvent(
           participationNotes == null
             ? null
             : renderYoungEventHtml(participationNotes),
-        ...(includeRawJson ? { rawJson } : {}),
+        ...(includeRawJson ? { rawJson: rawJson ?? null } : {}),
       };
     },
     {
