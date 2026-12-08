@@ -115,13 +115,13 @@ requirements:
     - The visitor can open each detail route from the header and identify the selected destination.
 - id: section.introduction-information-order
   category: presentation
-  rule: The introduction starts with unframed campus, credits, assessment, grading scheme and enrollment. Its main column shows upcoming classes for today and the next six campus dates, plus unfinished assignments and exams grouped by date. Both sections use the shared daily timeline. The course introduction, materials, staff, other sections and community contributions are secondary.
+  rule: The introduction starts with unframed campus, credits, assessment, grading scheme and enrollment. Its main column shows unfinished exams when present, followed by classes for today and the next six campus dates and unfinished assignments. Each section uses the shared daily timeline grouped by date. The course introduction, materials, staff, other sections and community contributions are secondary.
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
     then:
     - The subscription action aligns to the right. Available facts use the same unframed label and value treatment as second-classroom events.
-    - The upcoming assignments and exams list omits past deadlines, ended exams and assignments marked complete by the viewer. Items awaiting a date have a separate group.
+    - The exam schedule appears above the weekly class schedule when an exam has yet to end or awaits a date. Upcoming assignments omit past deadlines and assignments marked complete by the viewer. Items awaiting a date have a separate group.
     - The secondary content flows below the agenda when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
 - id: section.detail-canonical-url
   category: behavior

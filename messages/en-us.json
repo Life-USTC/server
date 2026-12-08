@@ -1941,9 +1941,10 @@
   "sectionDetail": {
     "officialIntroduction": "Course introduction",
     "weeklySchedule": "Classes in the next seven days",
-    "upcomingDeadlines": "Upcoming assignments and exams",
+    "upcomingExams": "Exam schedule",
+    "pendingHomework": "Pending assignments",
     "noClassesThisWeek": "No classes in the next seven days.",
-    "noUpcomingDeadlines": "No pending assignments or exams.",
+    "noPendingHomework": "No pending assignments.",
     "agendaLoading": "Loading section agenda…",
     "agendaUndated": "Date to be confirmed",
     "communityIntroduction": "Community notes",

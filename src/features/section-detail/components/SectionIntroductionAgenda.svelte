@@ -109,7 +109,7 @@ const weeklyDays = $derived(
   ),
 );
 
-const pendingDays = $derived.by(() => {
+const examDays = $derived.by(() => {
   const now = new Date();
   const todayKey = toCampusDateKey(now) ?? today;
   const exams = events
@@ -124,6 +124,11 @@ const pendingDays = $derived.by(() => {
       );
     })
     .map(calendarItem);
+  return groupByDate(exams);
+});
+
+const homeworkDays = $derived.by(() => {
+  const now = new Date();
   const assignments = homeworks.flatMap((homework): AgendaItem[] => {
     const deadline = resolveCampusDate(homework.submissionDueAt);
     if (homework.completion?.completedAt || (deadline && deadline <= now))
@@ -145,17 +150,21 @@ const pendingDays = $derived.by(() => {
       },
     ];
   });
-  return groupByDate([...exams, ...assignments]);
+  return groupByDate(assignments);
 });
 </script>
 
-{#snippet agendaDays(days: typeof weeklyDays, empty: string, loading: boolean, failed: boolean)}
+{#snippet timelineDays(days: typeof weeklyDays)}
   {#each days as day (day.key)}
     <section class="border-t pt-3">
       <h3 class="text-sm font-medium text-muted-foreground">{day.label}</h3>
       <DayTimeline items={day.items} {locale} emptyLabel="" />
     </section>
   {/each}
+{/snippet}
+
+{#snippet agendaDays(days: typeof weeklyDays, empty: string, loading: boolean, failed: boolean)}
+  {@render timelineDays(days)}
   {#if loading}
     <p class="record-meta" role="status">{sectionCopy.agendaLoading}</p>
   {:else if !days.length && !failed}
@@ -164,13 +173,19 @@ const pendingDays = $derived.by(() => {
 {/snippet}
 
 <div class="grid min-w-0 gap-6">
+  {#if examDays.length}
+    <section class="grid gap-2" aria-labelledby="section-exam-schedule-heading">
+      <h2 id="section-exam-schedule-heading" class="section-heading">{sectionCopy.upcomingExams}</h2>
+      {@render timelineDays(examDays)}
+    </section>
+  {/if}
   <section class="grid gap-2" aria-busy={scheduleLoading}>
     <h2 class="section-heading">{sectionCopy.weeklySchedule}</h2>
     {@render agendaDays(weeklyDays, sectionCopy.noClassesThisWeek, scheduleLoading, scheduleFailed)}
   </section>
-  <section class="grid gap-2" aria-busy={scheduleLoading || homeworkLoading}>
-    <h2 class="section-heading">{sectionCopy.upcomingDeadlines}</h2>
-    {@render agendaDays(pendingDays, sectionCopy.noUpcomingDeadlines, scheduleLoading || homeworkLoading, scheduleFailed || homeworkFailed)}
+  <section class="grid gap-2" aria-busy={homeworkLoading}>
+    <h2 class="section-heading">{sectionCopy.pendingHomework}</h2>
+    {@render agendaDays(homeworkDays, sectionCopy.noPendingHomework, homeworkLoading, homeworkFailed)}
     {#if homeworkFailed}
       <p class="record-meta" role="alert">{sectionCopy.operationFailed}
         <button type="button" class="min-h-8 text-primary-text underline" onclick={retry}>{sectionCopy.pleaseRetry}</button>
