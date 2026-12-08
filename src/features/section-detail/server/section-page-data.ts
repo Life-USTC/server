@@ -4,13 +4,12 @@ import {
   buildSectionPageLoadData,
   SECTION_RELATED_PREVIEW_LIMIT,
   sectionPageRelatedSectionSelect,
-  sectionPageSelect,
-  sectionPageTeachersWithDepartmentSelect,
 } from "@/features/section-detail/server/section-page-shape";
 import type { AppLocale } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
+import { loadSectionPageCoreRecord } from "./section-page-core-query";
 import { loadSectionPageExams } from "./section-page-exams";
 import { loadSectionPageLabels } from "./section-page-labels";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
@@ -33,27 +32,7 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
         async () => {
           const db = getPrisma(locale);
           const [core, sections, labels, exams, schedules] = await Promise.all([
-            db.section.findUnique({
-              where: { jwId },
-              select: {
-                ...sectionPageSelect,
-                officialProfile: true,
-                course: {
-                  select: {
-                    ...sectionPageSelect.course.select,
-                    _count: { select: { sections: { where: relatedWhere } } },
-                  },
-                },
-                campus: false,
-                roomType: false,
-                teachLanguage: false,
-                examMode: false,
-                openDepartment: false,
-                description: false,
-                teachers: sectionPageTeachersWithDepartmentSelect,
-                exams: false,
-              },
-            }),
+            loadSectionPageCoreRecord(db, jwId, locale),
             db.section.findMany({
               where: {
                 ...relatedWhere,
