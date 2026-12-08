@@ -6279,6 +6279,8 @@
       "get": {
         "operationId": "get-api-catalog-young-events-youngId",
         "summary": "Get a second-classroom (Young) signup event",
+        "description": "Use GET /api/catalog/young-events/by-id/{youngId} for structured activity detail.",
+        "deprecated": true,
         "tags": [
           "catalog.young-events"
         ],
@@ -6298,6 +6300,20 @@
         "responses": {
           "200": {
             "description": "Successful response",
+            "headers": {
+              "Deprecation": {
+                "description": "Deprecation date as an HTTP structured field date.",
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "Link": {
+                "description": "Link to the structured activity detail with relation successor-version.",
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {

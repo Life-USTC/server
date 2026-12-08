@@ -170,16 +170,21 @@ requirements:
       state.
 - id: young-event.structured-activity-detail
   category: consistency
-  rule: The structured REST activity detail and registered GraphQL activity detail v2 use the public
-    activity fields, including the location, participation and registration requirements, venues,
-    organizations, series and sanitized prose. These reads omit the source payload.
+  rule: The structured REST activity detail, registered GraphQL activity detail v2, and default MCP
+    activity detail use the public activity fields, including the location, participation and
+    registration requirements, venues, organizations, series and sanitized prose. These reads omit
+    the source payload.
   acceptance:
     given: An activity with a source record, structured participation details and sanitized prose.
-    when: An anonymous client reads the structured REST detail and registered GraphQL v2 operation.
+    when: An anonymous client reads the structured REST detail, registered GraphQL v2 operation,
+      and default MCP detail.
     then:
     - Structured location and sanitized description retain their published values.
     - The response and database projection omit the raw source payload. Existing clients can read
-      the raw payload through the compatibility REST detail and registered GraphQL v1 operation.
+      the raw payload through the compatibility REST detail, registered GraphQL v1 operation,
+      and MCP full mode.
+    - Successful compatibility REST details carry Deprecation and Link headers pointing clients to
+      the structured detail. GraphQL marks rawJson deprecated.
     - A missing activity returns 404 in REST and null in GraphQL.
 - id: young-event.upstream-observation-retention
   category: privacy
@@ -573,6 +578,7 @@ capabilities:
       - path: /api/catalog/young-events/[youngId]
         notes:
         - Compatibility detail with the rawJson field.
+        - Successful responses carry Deprecation and a successor-version Link to the structured detail.
         - 404 when the youngId is unknown.
       - path: /api/catalog/young-events/by-id/[youngId]
         notes:
@@ -613,8 +619,8 @@ capabilities:
         mcp_equivalent: catalog_young_event_get
         notes:
         - Returns null when the youngId is unknown.
-        - This query populates description and participationNotes. A selection of rawJson includes the
-          source record as a JSON string. Registered v1 selects rawJson and registered v2 selects
+        - This query populates description and participationNotes. The deprecated rawJson field returns
+          the source record as a JSON string. Registered v1 selects rawJson and registered v2 selects
           structured activity and registration details.
       - name: youngOrganizers
         parent: Catalog
@@ -637,6 +643,7 @@ capabilities:
         rest_equivalent: GET /api/catalog/young-events/[youngId]
         notes:
         - Accepts youngId and mode inputs.
+        - Default mode returns structured activity detail. Full mode also includes the deprecated rawJson field.
       - name: catalog_young_organizer_list
         rest_equivalent: GET /api/catalog/young-organizers
       - name: catalog_young_organizer_get

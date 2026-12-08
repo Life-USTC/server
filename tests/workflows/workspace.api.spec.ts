@@ -423,6 +423,11 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         `/api/catalog/young-events/${event.youngId}`,
       );
       await expect(detail).toBeOK();
+      const structuredPath = `/api/catalog/young-events/by-id/${event.youngId}`;
+      expect(detail.headers().deprecation).toBe("@1796745600");
+      expect(detail.headers().link).toBe(
+        `<${structuredPath}>; rel="successor-version"`,
+      );
       const activity = await detail.json();
       const facts = {
         youngId: event.youngId,
@@ -446,10 +451,10 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         itemStatus: "26",
         itemName: "第二课堂示例活动",
       });
-      const structuredDetail = await anonymous.get(
-        `/api/catalog/young-events/by-id/${event.youngId}`,
-      );
+      const structuredDetail = await anonymous.get(structuredPath);
       await expect(structuredDetail).toBeOK();
+      expect(structuredDetail.headers().deprecation).toBeUndefined();
+      expect(structuredDetail.headers().link).toBeUndefined();
       const { rawJson, ...publicDetail } = activity;
       expect(await structuredDetail.json()).toEqual(publicDetail);
 
@@ -511,7 +516,7 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       });
       expect(compact.structuredContent).toMatchObject({
         found: true,
-        event: { youngId: event.youngId, organizerId: event.organizerId },
+        event: publicDetail,
       });
       expect(compact.structuredContent).not.toHaveProperty("event.rawJson");
       const unavailable = await mcp.callTool({

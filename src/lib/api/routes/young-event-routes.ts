@@ -6,6 +6,7 @@ import {
 } from "@/features/young/server/young-event-image-service";
 import {
   getYoungEvent,
+  getYoungEventWithSource,
   getYoungOrganizer,
   listYoungEvents,
   listYoungOrganizers,
@@ -129,17 +130,23 @@ export async function getYoungEventDetailRoute(
     const event =
       projection === "structured"
         ? await getYoungEvent(params.youngId, "page")
-        : await getYoungEvent(params.youngId);
+        : await getYoungEventWithSource(params.youngId, "rest");
     if (event == null) {
       return notFound("Young event not found");
     }
-    return schemaJsonResponse(
-      projection === "structured"
-        ? youngEventStructuredDetailSchema
-        : youngEventDetailSchema,
-      event,
-      { headers: PUBLIC_CATALOG_HEADERS },
-    );
+    if (projection === "structured") {
+      return schemaJsonResponse(youngEventStructuredDetailSchema, event, {
+        headers: PUBLIC_CATALOG_HEADERS,
+      });
+    }
+    return schemaJsonResponse(youngEventDetailSchema, event, {
+      headers: {
+        ...PUBLIC_CATALOG_HEADERS,
+        // RFC 9745 structured-field date for 2026-12-09 in Asia/Shanghai.
+        Deprecation: "@1796745600",
+        Link: `</api/catalog/young-events/by-id/${encodeURIComponent(params.youngId)}>; rel="successor-version"`,
+      },
+    });
   } catch (error) {
     return handleRouteError("Failed to fetch young event", error);
   }
