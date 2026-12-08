@@ -94,10 +94,10 @@ jobs:
         ports: [5432:5432]
         options: >-
           --tmpfs /var/lib/postgresql/data:rw,size=1g
-          --health-cmd "pg_isready -U postgres"
-          --health-interval 5s
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d life_ustc_test -t 1"
+          --health-interval 1s
           --health-timeout 5s
-          --health-retries 10
+          --health-retries 50
     env:
       FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
       DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
