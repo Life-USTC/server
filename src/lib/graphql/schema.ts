@@ -1,4 +1,10 @@
-import { GraphQLError } from "graphql";
+import {
+  GraphQLError,
+  type GraphQLObjectType,
+  type GraphQLResolveInfo,
+  getNamedType,
+} from "graphql";
+import { collectSubfields } from "graphql/execution/collectFields";
 import { createSchema } from "graphql-yoga";
 import {
   getBusRouteTimetable,
@@ -877,8 +883,25 @@ export const graphqlSchema = createSchema<
             throw error;
           }
         },
-        async youngEvent(_parent, args: { youngId: string }) {
-          return getYoungEvent(requireGraphqlYoungEventId(args.youngId));
+        youngEvent(
+          _parent,
+          args: { youngId: string },
+          _context,
+          info: GraphQLResolveInfo,
+        ) {
+          const youngId = requireGraphqlYoungEventId(args.youngId);
+          const fields = collectSubfields(
+            info.schema,
+            info.fragments,
+            info.variableValues,
+            getNamedType(info.returnType) as GraphQLObjectType,
+            info.fieldNodes,
+          );
+          return [...fields.values()].some(
+            ([field]) => field.name.value === "rawJson",
+          )
+            ? getYoungEvent(youngId)
+            : getYoungEvent(youngId, "page");
         },
         youngOrganizers(
           _parent,

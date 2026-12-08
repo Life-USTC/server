@@ -151,8 +151,8 @@ requirements:
   rule: Curated columns cover the high-value upstream fields, including the rich-text description and
     participation notes, the 第二课堂 module, activity level and participation form, attendance and hour counters,
     the sponsor and contact person, and the per-slot venue list. The upstream record, including itemPlaceDTO
-    and its place details split into snapshot subtables, stays available under rawJson for REST, GraphQL,
-    and MCP consumers.
+    and its place details split into snapshot subtables, stays available under rawJson through the
+    compatibility REST detail, the GraphQL source field and MCP full mode.
   rationale: 'Confirmed publication decision: retain the existing source activity record and structured
     participation fields so clients can explain source audience, registration eligibility, venue slots
     and provenance. Source identity/scope codes are opaque source facts, not account identifiers or proof
@@ -168,6 +168,19 @@ requirements:
     - Raw source fields and reconstructed itemPlaceDTO are retained exactly (GraphQL uses a JSON string).
     - Curated public activity facts and venue slots retain their values without adding viewer/account/participation
       state.
+- id: young-event.structured-activity-detail
+  category: consistency
+  rule: The structured REST activity detail and registered GraphQL activity detail v2 use the public
+    activity fields, including the location, participation and registration requirements, venues,
+    organizations, series and sanitized prose. These reads omit the source payload.
+  acceptance:
+    given: An activity with a source record, structured participation details and sanitized prose.
+    when: An anonymous client reads the structured REST detail and registered GraphQL v2 operation.
+    then:
+    - Structured location and sanitized description retain their published values.
+    - The response and database projection omit the raw source payload. Existing clients can read
+      the raw payload through the compatibility REST detail and registered GraphQL v1 operation.
+    - A missing activity returns 404 in REST and null in GraphQL.
 - id: young-event.upstream-observation-retention
   category: privacy
   rule: The restricted upstream observation archive keeps the latest collected event object for each
@@ -559,6 +572,11 @@ capabilities:
           cached proxy path.'
       - path: /api/catalog/young-events/[youngId]
         notes:
+        - Compatibility detail with the rawJson field.
+        - 404 when the youngId is unknown.
+      - path: /api/catalog/young-events/by-id/[youngId]
+        notes:
+        - Structured detail with the same public fields and sanitized prose, omitting rawJson.
         - 404 when the youngId is unknown.
       - path: /api/catalog/young-organizers
         notes:
@@ -595,8 +613,9 @@ capabilities:
         mcp_equivalent: catalog_young_event_get
         notes:
         - Returns null when the youngId is unknown.
-        - Only this query populates description, participationNotes, and rawJson; rawJson is a JSON string
-          because the schema has no JSON scalar.
+        - This query populates description and participationNotes. A selection of rawJson includes the
+          source record as a JSON string. Registered v1 selects rawJson and registered v2 selects
+          structured activity and registration details.
       - name: youngOrganizers
         parent: Catalog
         rest_equivalent: GET /api/catalog/young-organizers
