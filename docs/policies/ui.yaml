@@ -34,7 +34,7 @@ requirements:
     then:
     - Mobile visitors see the selected page immediately below the header without horizontal document overflow.
     - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in its introduction summary.
-    - Desktop uses the same single content column.
+    - Desktop keeps the selected page in one content frame. Section introductions may place section context beside the reading column when there is enough space within that frame.
 - id: ui.detail-content-width
   category: presentation
   topic: layout-principles
@@ -43,7 +43,7 @@ requirements:
     given: Public course, teacher and section details render with the shell sidebar expanded.
     when: Visitors open a detail page at mobile and desktop widths.
     then:
-    - The selected page fills the content frame. The schedule table can scroll within its container on narrow screens.
+    - The selected page fills the content frame. The introduction's context follows the official content when the frame is too narrow to fit both columns. The schedule table can scroll within its container on narrow screens.
 - id: ui.layout-principles-4
   category: presentation
   topic: layout-principles

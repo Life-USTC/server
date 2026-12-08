@@ -136,7 +136,7 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
 </script>
 
 {#if usePageHeading}
-  <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+  <div class={['mb-3 flex flex-wrap items-center justify-between gap-3', targetType === 'section' && 'md:justify-start']}>
     <h2 class="section-heading">{heading}</h2>
     {#if viewerLoading}
       <Skeleton class="h-9 w-24" />

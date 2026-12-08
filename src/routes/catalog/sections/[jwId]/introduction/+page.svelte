@@ -78,28 +78,28 @@ function observeComments(sectionId: number) {
       [sectionCopy.summaryCapacityMeta, facts.enrollment],
     ].filter(([, value]) => value != null && value !== "")}
     {@const hasFiveFacts = summary.length === 5}
-    <section id="introduction" data-detail-tab="introduction" class="grid gap-5 scroll-mt-4">
-      {#if summary.length}
-        <dl
-          class={[
-            'grid gap-px overflow-hidden rounded-xl border bg-border @2xl/detail:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]',
-            hasFiveFacts ? 'grid-cols-6' : 'grid-cols-2',
-          ]}
-          aria-label={sectionCopy.basicInfo}
-        >
-          {#each summary as [label, value], index (label)}
-            <div class={[
-              'min-w-0 bg-card px-3 py-2.5 sm:px-4 @2xl/detail:col-span-1',
-              hasFiveFacts && (index < 2 ? 'col-span-3' : 'col-span-2'),
-              !hasFiveFacts && summary.length % 2 === 1 && index === summary.length - 1 && 'col-span-2',
-            ]}>
-              <dt class="text-xs text-muted-foreground">{label}</dt>
-              <dd class="mt-0.5 font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</dd>
-            </div>
-          {/each}
-        </dl>
-      {/if}
-      <div class="page-frame-reading grid min-w-0 gap-5">
+    <section id="introduction" data-detail-tab="introduction" class="introduction-layout grid scroll-mt-4 items-start gap-y-5">
+      <div class="introduction-course grid min-w-0 gap-5">
+        {#if summary.length}
+          <dl
+            class={[
+              'grid gap-px overflow-hidden rounded-xl border bg-border @min-[40rem]/detail:w-fit @min-[40rem]/detail:max-w-full @min-[40rem]/detail:grid-flow-col @min-[40rem]/detail:auto-cols-[minmax(5.5rem,auto)] @min-[40rem]/detail:grid-cols-none',
+              hasFiveFacts ? 'grid-cols-6' : 'grid-cols-2',
+            ]}
+            aria-label={sectionCopy.basicInfo}
+          >
+            {#each summary as [label, value], index (label)}
+              <div class={[
+                'min-w-0 bg-card px-3 py-2.5 [overflow-wrap:anywhere] sm:px-4 @min-[40rem]/detail:col-span-1',
+                hasFiveFacts && (index < 2 ? 'col-span-3' : 'col-span-2'),
+                !hasFiveFacts && summary.length % 2 === 1 && index === summary.length - 1 && 'col-span-2',
+              ]}>
+                <dt class="text-xs text-muted-foreground">{label}</dt>
+                <dd class="mt-0.5 font-semibold tabular-nums">{value}</dd>
+              </div>
+            {/each}
+          </dl>
+        {/if}
         <div class="grid min-w-0 gap-2">
           <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             {#if data.officialProfile}
@@ -115,66 +115,114 @@ function observeComments(sectionId: number) {
             <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="section" hiddenFacts={facts.repeatedOfficialFacts} />
           {/if}
         </div>
-        <div class="grid min-w-0 gap-4 border-t pt-4">
+      </div>
+      <aside
+        class="introduction-context min-w-0 border-t @min-[40rem]/detail:rounded-xl @min-[40rem]/detail:border @min-[40rem]/detail:bg-muted/30 @min-[40rem]/detail:px-4"
+        aria-label={sectionCopy.basicInfo}
+      >
+        <div class="@container/section-context min-w-0 divide-y">
           {#if displaySection.teachers.length > 3 || displaySection.teachers.some((teacher) => teacher.teacherTitle || teacher.department)}
             <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
           {/if}
           <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
-          <details id="overview" class="border-y">
-            <summary class="min-h-11 cursor-pointer py-2.5 text-sm font-medium">{sectionCopy.moreSectionFacts}</summary>
+          <details id="overview" class="scroll-mt-4">
+            <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium hover:text-primary-text">{sectionCopy.moreSectionFacts}</summary>
             <div class="pb-2">
               <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
             </div>
           </details>
-          <SectionBasicInfoRelatedSections section={displaySection} {sectionCopy} />
         </div>
-        <div class="grid min-w-0 gap-5 border-t pt-4">
-          <section class="min-w-0">
-            {#key `description:section:${data.section.id}`}
-              {#if DescriptionCard}
-                <DescriptionCard
-                  resolveViewer
-                  targetType="section"
-                  targetId={data.section.id}
-                  initialData={descriptionData}
-                  locale={data.locale}
-                  copy={{ ...data.copy.descriptions, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
-                  heading={sectionCopy.communityIntroduction}
-                />
-              {:else}
-                <h2 class="section-heading">{sectionCopy.communityIntroduction}</h2>
-                {#if descriptionData.description.renderedHtml}
-                  <div class="markdown-preview" data-slot="markdown-preview">
-                    {@html descriptionData.description.renderedHtml}
-                  </div>
-                {/if}
-                {#if module.failed || !descriptionData.description.renderedHtml}
-                  <LazyModuleStatus failed={module.failed} heading={sectionCopy.communityIntroduction} loadFailed={data.copy.descriptions.loadFailed} retry={data.copy.descriptions.retry} onRetry={module.retry} />
-                {/if}
+        {#if displaySection.otherCourseSections.length}
+          <div class="introduction-related @container/related min-w-0 border-t">
+            <SectionBasicInfoRelatedSections {primaryName} section={displaySection} {sectionCopy} />
+          </div>
+        {/if}
+      </aside>
+      <div class="introduction-community grid min-w-0 gap-5 border-t pt-4">
+        <section class="min-w-0">
+          {#key `description:section:${data.section.id}`}
+            {#if DescriptionCard}
+              <DescriptionCard
+                resolveViewer
+                targetType="section"
+                targetId={data.section.id}
+                initialData={descriptionData}
+                locale={data.locale}
+                copy={{ ...data.copy.descriptions, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
+                heading={sectionCopy.communityIntroduction}
+              />
+            {:else}
+              <h2 class="section-heading">{sectionCopy.communityIntroduction}</h2>
+              {#if descriptionData.description.renderedHtml}
+                <div class="markdown-preview" data-slot="markdown-preview">
+                  {@html descriptionData.description.renderedHtml}
+                </div>
               {/if}
-            {/key}
-          </section>
-          <section id="comments" class="scroll-mt-4 min-w-0" {@attach observeComments(data.section.id)}>
-            {#key `comments:section:${data.section.id}`}
-              {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
-                <CommentsPanel
-                  initialData={data.commentsData}
-                  targetType="section"
-                  targetId={data.section.id}
-                  targets={commentTargets}
-                  showAllTargets
-                  heading={sectionCopy.tabs.comments}
-                />
-              {:else}
-                <h2 class="mb-3 section-heading">{sectionCopy.tabs.comments}</h2>
-                {#if visibleCommentsSection === data.section.id}
-                  <LazyModuleStatus failed={commentsModule.failed} heading={sectionCopy.tabs.comments} loadFailed={data.copy.comments.loadFailed} retry={data.copy.comments.retry} onRetry={commentsModule.retry} />
-                {/if}
+              {#if module.failed || !descriptionData.description.renderedHtml}
+                <LazyModuleStatus failed={module.failed} heading={sectionCopy.communityIntroduction} loadFailed={data.copy.descriptions.loadFailed} retry={data.copy.descriptions.retry} onRetry={module.retry} />
               {/if}
-            {/key}
-          </section>
-        </div>
+            {/if}
+          {/key}
+        </section>
+        <section id="comments" class="scroll-mt-4 min-w-0" {@attach observeComments(data.section.id)}>
+          {#key `comments:section:${data.section.id}`}
+            {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
+              <CommentsPanel
+                initialData={data.commentsData}
+                targetType="section"
+                targetId={data.section.id}
+                targets={commentTargets}
+                showAllTargets
+                heading={sectionCopy.tabs.comments}
+              />
+            {:else}
+              <h2 class="mb-3 section-heading">{sectionCopy.tabs.comments}</h2>
+              {#if visibleCommentsSection === data.section.id}
+                <LazyModuleStatus failed={commentsModule.failed} heading={sectionCopy.tabs.comments} loadFailed={data.copy.comments.loadFailed} retry={data.copy.comments.retry} onRetry={commentsModule.retry} />
+              {/if}
+            {/if}
+          {/key}
+        </section>
       </div>
     </section>
   {/snippet}
 </SectionDetailRoute>
+
+<style>
+  @container detail (40rem <= width < 60rem) {
+    .introduction-context {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+      column-gap: 1rem;
+    }
+
+    .introduction-related {
+      border-block-start: 0;
+      border-inline-start: 1px solid var(--border);
+      padding-inline-start: 1rem;
+    }
+  }
+
+  @container detail (min-width: 60rem) {
+    .introduction-layout {
+      grid-template-columns: minmax(0, 1fr) minmax(15rem, 25%);
+      grid-template-areas:
+        "course context"
+        "community context";
+      grid-template-rows: auto 1fr;
+      column-gap: 2rem;
+    }
+
+    .introduction-course {
+      grid-area: course;
+    }
+
+    .introduction-context {
+      grid-area: context;
+    }
+
+    .introduction-community {
+      grid-area: community;
+    }
+  }
+</style>

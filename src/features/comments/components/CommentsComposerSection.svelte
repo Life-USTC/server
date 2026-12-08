@@ -16,6 +16,7 @@ type CommentsComposerSectionProps = {
   commentCopy: CommentsCopy;
   /** When set, renders page-style h2 + primary action; collapsed trigger moves into that row. */
   heading?: string | null;
+  headingActionsAdjacent?: boolean;
   handleEditorDrop: (event: DragEvent) => void;
   handleSubmitShortcut: (event: KeyboardEvent) => void;
   isAnonymous: boolean;
@@ -41,7 +42,7 @@ let {
   body = $bindable(),
   commentCopy,
   heading = null,
-
+  headingActionsAdjacent = false,
   handleEditorDrop,
   handleSubmitShortcut,
   isAnonymous = $bindable(),
@@ -75,19 +76,19 @@ function openComposer() {
 
 {#if loading && !viewerResolved}
   {#if heading}
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <div class="mb-3">
       <h2 class="section-heading">{heading}</h2>
     </div>
   {/if}
   <CommentsPanelLoadingComposer />
 {:else if !viewerResolved}
-  <div class="flex flex-wrap items-center justify-between gap-3">
+  <div class={['flex flex-wrap items-center justify-between gap-3', headingActionsAdjacent && 'md:justify-start']}>
     {#if heading}<h2 class="section-heading">{heading}</h2>{/if}
     <Button variant="outline" disabled>{commentCopy.postAction}</Button>
   </div>
 {:else}
   {#if heading}
-    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <div class={['mb-3 flex flex-wrap items-center justify-between gap-3', headingActionsAdjacent && 'md:justify-start']}>
       <h2 class="section-heading">{heading}</h2>
       {#if composerOpen}
         <Button variant="outline" onclick={closeComposer}>

@@ -333,7 +333,7 @@ let _editUploading = $derived(
     bind:body={panel.body}
     commentCopy={_commentCopy}
     heading={heading}
-
+    headingActionsAdjacent={targetType === "section"}
     handleEditorDrop={_handleEditorDrop}
     handleSubmitShortcut={_handleSubmitShortcut}
     bind:isAnonymous={panel.isAnonymous}

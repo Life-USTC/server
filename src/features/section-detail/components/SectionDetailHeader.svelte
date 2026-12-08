@@ -55,6 +55,7 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
   title={courseName}
   titleClass={hasCourseName ? "[overflow-wrap:anywhere]" : "font-mono [overflow-wrap:anywhere]"}
   description={courseSecondaryName}
+  actionsAdjacent
   actionsClass={inlineMobileAction ? "w-auto self-start sm:self-center" : "hidden self-center md:flex"}
   class="gap-1 [&>div:empty]:hidden [&_h1+p]:text-sm"
   density="detail"

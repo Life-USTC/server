@@ -47,11 +47,11 @@ $: fields = [
 ] satisfies Fact[];
 </script>
 
-<dl class="grid gap-x-8 border-t text-sm @2xl/detail:grid-cols-2">
+<dl class="grid gap-x-8 border-t text-sm @min-[40rem]/section-context:grid-cols-2">
   {#each fields as [label, value]}
     {#if value != null && value !== ""}
-      <div class="academic-fact-row" class:col-span-full={label === sectionCopy.remark || label === sectionCopy.scheduleRemark}>
-        <dt class="text-muted-foreground">{label}</dt>
+      <div class="academic-fact-row grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3 last:border-b-0" class:col-span-full={label === sectionCopy.remark || label === sectionCopy.scheduleRemark}>
+        <dt class="text-muted-foreground [overflow-wrap:anywhere]">{label}</dt>
         <dd class:font-mono={label === sectionCopy.sectionCode} class="whitespace-pre-wrap tabular-nums [overflow-wrap:anywhere]">{value}</dd>
       </div>
     {/if}

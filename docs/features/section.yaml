@@ -115,14 +115,16 @@ requirements:
     - The visitor can open each detail route from the header and identify the selected destination.
 - id: section.introduction-information-order
   category: presentation
-  rule: The introduction starts with available campus, credits, assessment, grading scheme and enrollment. The official introduction and related materials come next, followed by teaching staff and section information. Feedback and comments follow together.
+  rule: The introduction starts with available campus, credits, assessment, grading scheme and enrollment. The official introduction and related materials lead the reading column, followed by community contributions and comments. Teaching staff, more section details and other sections fit alongside the reading column when the content frame is wide enough. They follow the official information in a narrow frame.
   acceptance:
     given: A Section has an official profile, community contribution, and different total and actual contact hours.
-    when: A desktop or mobile visitor opens the introduction and expands more section information.
+    when: A visitor opens the introduction and expands more section information at mobile and desktop widths, including with the desktop navigation sidebar collapsed.
     then:
     - The summary facts are readable near the title, with assessment and grading adjacent. The official introduction has a source label and references are shown with the textbooks.
     - Equal official and section facts are displayed once. The total and actual contact hours remain distinguishable.
     - The community contribution is labeled independently of the official introduction.
+    - The summary uses compact cells when there is room. Related section links identify the term, staff and section code when available.
+    - The desktop action sits beside the section identity. Expanding the sidebar or the section details keeps the reading column readable and the page within its frame.
 - id: section.detail-canonical-url
   category: behavior
   rule: The section detail entry point is /catalog/sections/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
