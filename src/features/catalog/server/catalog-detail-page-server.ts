@@ -95,22 +95,24 @@ async function loadCourseDetailPageData({
     redirect(308, `${redirectUrl.pathname}${redirectUrl.search}`);
   }
   const displayName = catalogPrimaryName(course) || course.code;
-  const officialProfile =
-    detailSection === "introduction"
-      ? await readOfficialAcademicProfile("course", jwId, locals.locale)
-      : null;
-  const { commentsData, descriptionData } = await runCloudflareTraceSpan(
-    "catalog.detail.comments",
-    { "catalog.detail.kind": "course" },
-    () =>
-      loadCatalogDetailCommentsData({
-        includeDescription: detailSection === "introduction",
-        includeDescriptionHistory: false,
-        targetId: course.id,
-        type: "course",
-        viewer,
-      }),
-  );
+  const [officialProfile, { commentsData, descriptionData }] =
+    await Promise.all([
+      detailSection === "introduction"
+        ? readOfficialAcademicProfile("course", jwId, locals.locale)
+        : null,
+      runCloudflareTraceSpan(
+        "catalog.detail.comments",
+        { "catalog.detail.kind": "course" },
+        () =>
+          loadCatalogDetailCommentsData({
+            includeDescription: detailSection === "introduction",
+            includeDescriptionHistory: false,
+            targetId: course.id,
+            type: "course",
+            viewer,
+          }),
+      ),
+    ]);
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
     description: formatSocialMetadataMessage(
