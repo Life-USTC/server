@@ -101,7 +101,7 @@ function observeComments(sectionId: number) {
             retry={retryStreamPanels}
           />
         </div>
-        <aside class="grid min-w-0 border-t pt-5 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*]:border-t" aria-label={sectionCopy.basicInfo}>
+        <aside class="grid min-w-0 border-t pt-5 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*:not(#overview)]:border-t" aria-label={sectionCopy.basicInfo}>
           {#if data.officialProfile}
             <section class="grid min-w-0 gap-3 pb-3">
               <h2 class="section-heading">{sectionCopy.officialIntroduction}</h2>
