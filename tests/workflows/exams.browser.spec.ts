@@ -72,6 +72,9 @@ test("signed exams keep section and semester context when filtering and followin
   await page.keyboard.press("Escape");
   await apply.click();
   await expect(rows).toHaveCount(5);
+  await expect(
+    main.locator('a[href="/catalog/sections/9902006/schedule#exams"]'),
+  ).toHaveCount(0);
 
   await test.step("apply course and batch filters together", async () => {
     for (const { label, field, value } of [
@@ -150,4 +153,12 @@ test("signed exams keep section and semester context when filtering and followin
   const examsAfterBrowsing = await page.request.get("/api/workspace/exams");
   await expect(examsAfterBrowsing).toBeOK();
   expect(await examsAfterBrowsing.json()).toEqual(examFacts);
+
+  const subscriptions = await page.request.get(
+    "/api/workspace/subscriptions/current",
+  );
+  await expect(subscriptions).toBeOK();
+  expect((await subscriptions.json()).subscription.sections).toContainEqual(
+    expect.objectContaining({ jwId: 9902006 }),
+  );
 });
