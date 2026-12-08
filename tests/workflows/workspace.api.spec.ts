@@ -15,10 +15,25 @@ test.beforeEach(async ({ request }) => {
 test("catalog discovery, section subscription, kind change and removal", async ({
   request,
 }) => {
+  async function readSchedules() {
+    const response = await request.get("/api/workspace/schedules");
+    await expect(response).toBeOK();
+    const data: { schedules: { sectionId: number }[] } = await response.json();
+    return data.schedules;
+  }
+
+  const schedules = await readSchedules();
+  expect(schedules.length).toBeGreaterThan(0);
   const { data: sections } = await (
     await request.get("/api/catalog/sections?pageSize=100")
   ).json();
-  const section = sections[0];
+  const section = sections.find(
+    ({ id }: { id: number }) => id === schedules[0].sectionId,
+  );
+  expect(section).toBeDefined();
+  const otherSchedules = schedules.filter(
+    ({ sectionId }) => sectionId !== section.id,
+  );
   const detail = await request.get(`/api/catalog/sections/${section.jwId}`);
   await expect(detail).toBeOK();
   const course = await request.get(
@@ -40,6 +55,7 @@ test("catalog discovery, section subscription, kind change and removal", async (
     (await (await request.get("/api/workspace/subscriptions/current")).json())
       .subscription.sections,
   ).not.toContainEqual(expect.objectContaining({ id: section.id }));
+  expect(await readSchedules()).toEqual(otherSchedules);
   await expect(
     await request.patch("/api/workspace/subscriptions", {
       data: { sectionIds: [section.id] },
@@ -56,6 +72,7 @@ test("catalog discovery, section subscription, kind change and removal", async (
   ).toContainEqual(
     expect.objectContaining({ id: section.id, kind: "auditor" }),
   );
+  expect(await readSchedules()).toEqual(schedules);
   await expect(
     await request.delete("/api/workspace/subscriptions", {
       data: { sectionIds: [section.id] },
