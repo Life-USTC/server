@@ -1,6 +1,8 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
+const previewCommand =
+  "bun run preview --port 3100 --var APP_PUBLIC_ORIGIN:http://127.0.0.1:3100 --var AUTH_SECRET:local-development-only --persist-to .agent-work/playwright";
 
 // Native webServer and browser/request fixtures own the application and clients.
 // https://playwright.dev/docs/test-webserver
@@ -30,7 +32,9 @@ export default defineConfig({
   ],
   webServer: {
     command:
-      "bun run build && bun run preview --port 3100 --var APP_PUBLIC_ORIGIN:http://127.0.0.1:3100 --var AUTH_SECRET:local-development-only --persist-to .agent-work/playwright",
+      process.env.PLAYWRIGHT_PREBUILT === "1"
+        ? previewCommand
+        : `bun run build && ${previewCommand}`,
     url: `${baseURL}/api/health`,
     reuseExistingServer: false,
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
