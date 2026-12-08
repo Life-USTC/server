@@ -211,6 +211,8 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
 
 test("upload bytes to local R2, complete, download, rename and delete", async ({
   request,
+  playwright,
+  baseURL,
 }) => {
   const filename = `workflow-${crypto.randomUUID()}.txt`;
   const contents = `File contents ${crypto.randomUUID()}`;
@@ -235,8 +237,49 @@ test("upload bytes to local R2, complete, download, rename and delete", async ({
   await expect(completion).toBeOK();
   const { upload } = await completion.json();
   const path = `/api/workspace/uploads/${upload.id}`;
-  const download = await request.get(`${path}/download`);
+  const downloadPath = `${path}/download`;
+  const other = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  try {
+    await test.step("reject anonymous access to a private upload", async () => {
+      expect((await other.get(downloadPath)).status()).toBe(401);
+      expect(
+        (
+          await other.patch(path, { data: { filename: "denied.txt" } })
+        ).status(),
+      ).toBe(401);
+      expect((await other.delete(path)).status()).toBe(401);
+    });
+    await test.step("reject access from a different signed-in account", async () => {
+      await expect(
+        await other.post("/api/auth/sign-in/email", {
+          data: {
+            email: "dev-admin@debug.local",
+            password: "dev-admin-password",
+          },
+        }),
+      ).toBeOK();
+      const list = await other.get("/api/workspace/uploads");
+      await expect(list).toBeOK();
+      expect((await list.json()).data).not.toContainEqual(
+        expect.objectContaining({ id: upload.id }),
+      );
+      expect((await other.get(downloadPath)).status()).toBe(404);
+      expect(
+        (
+          await other.patch(path, { data: { filename: "denied.txt" } })
+        ).status(),
+      ).toBe(404);
+      expect((await other.delete(path)).status()).toBe(404);
+    });
+  } finally {
+    await other.dispose();
+  }
+  const download = await request.get(downloadPath);
   await expect(download).toBeOK();
+  expect(download.headers()["content-disposition"]).toContain(filename);
   expect(await download.text()).toBe(contents);
   const renamed = `renamed-${filename}`;
   await expect(
@@ -247,11 +290,15 @@ test("upload bytes to local R2, complete, download, rename and delete", async ({
   ).toContainEqual(
     expect.objectContaining({ id: upload.id, filename: renamed }),
   );
+  const renamedDownload = await request.get(downloadPath);
+  await expect(renamedDownload).toBeOK();
+  expect(renamedDownload.headers()["content-disposition"]).toContain(renamed);
+  expect(await renamedDownload.text()).toBe(contents);
   await expect(await request.delete(path)).toBeOK();
   expect(
     (await (await request.get("/api/workspace/uploads")).json()).data,
   ).not.toContainEqual(expect.objectContaining({ id: upload.id }));
-  expect((await request.get(`${path}/download`)).status()).toBe(404);
+  expect((await request.get(downloadPath)).status()).toBe(404);
 });
 
 test("follow an organizer and event, change reminder settings and unfollow", async ({
