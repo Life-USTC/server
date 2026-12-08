@@ -3,7 +3,6 @@ import {
   buildSectionStructuredData,
   serializeStructuredData,
 } from "@/features/catalog/lib/catalog-structured-data";
-import { readOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile-read";
 import {
   formatMessage,
   primaryName,
@@ -73,10 +72,6 @@ async function loadSectionDetailPageData({
   ]);
   if (!pageData) error(404, "Section not found");
   const { description, section } = pageData;
-  const officialProfile =
-    detailSection === "introduction"
-      ? await readOfficialAcademicProfile("section", jwId, locals.locale)
-      : null;
   const copy = getSectionDetailPageCopy(locals.locale);
   const courseName = primaryName(section.course) || section.code;
   const homeworkData = {
@@ -119,7 +114,8 @@ async function loadSectionDetailPageData({
       ...copy,
       metadata: { pages: { sectionDetail: copy.metadata.pages.sectionDetail } },
     },
-    officialProfile,
+    officialProfile:
+      detailSection === "introduction" ? pageData.officialProfile : null,
     descriptionData,
     commentsData: null,
     detailSection,

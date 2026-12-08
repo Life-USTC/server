@@ -1,4 +1,5 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
+import { toOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile";
 import {
   buildSectionPageLoadData,
   SECTION_RELATED_PREVIEW_LIMIT,
@@ -23,7 +24,7 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
     id: jwId,
     kind: "section",
     locale,
-    shape: "page-core-v3",
+    shape: "page-core-v4",
     load: () =>
       runCloudflareTraceSpan(
         "catalog.detail.section.query",
@@ -35,6 +36,7 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
               where: { jwId },
               select: {
                 ...sectionPageSelect,
+                officialProfile: true,
                 course: {
                   select: {
                     ...sectionPageSelect.course.select,
@@ -68,15 +70,15 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
             loadSectionPageLabels(db, jwId, locale),
             loadSectionPageExams(db, jwId, locale),
           ]);
-          return (
-            core &&
-            labels && {
-              ...core,
-              ...labels,
-              exams,
-              course: { ...core.course, sections },
-            }
-          );
+          if (!core || !labels) return null;
+          const { officialProfile, ...section } = core;
+          return {
+            ...section,
+            ...labels,
+            exams,
+            officialProfile: toOfficialAcademicProfile(officialProfile),
+            course: { ...section.course, sections },
+          };
         },
       ),
   });
@@ -89,7 +91,13 @@ function prepareSectionPage(section: SectionCore) {
     "catalog.detail.section.transform",
     { "catalog.detail.kind": "section" },
     () => {
-      const { course: courseRecord, exams, schedules, ...data } = section;
+      const {
+        course: courseRecord,
+        exams,
+        officialProfile,
+        schedules,
+        ...data
+      } = section;
       const {
         _count: relatedCount,
         sections: relatedSections,
@@ -108,6 +116,7 @@ function prepareSectionPage(section: SectionCore) {
       };
 
       return {
+        officialProfile,
         section: buildSectionPageLoadData(normalizedSection, {
           otherCourseSectionCount: relatedCount.sections,
           otherCourseSections: relatedSections,
