@@ -546,6 +546,28 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
           await anonymous.get(`/api/catalog/young-events/by-id/${missingId}`)
         ).status(),
       ).toBe(404);
+
+      const organizerPath = "/catalog/young-events/organizers/";
+      const activityLink = `href="/catalog/young-events/${event.youngId}"`;
+      const schoolId = "school%3Afixture-young-organizer-a";
+      for (const organizerId of [
+        schoolId,
+        "school%3A%2566ixture-young-organizer-a",
+        event.organizerId,
+      ]) {
+        const page = await anonymous.get(organizerPath + organizerId);
+        await expect(page).toBeOK();
+        expect(await page.text()).toContain(activityLink);
+      }
+      const unknownDates = await anonymous.get(
+        `${organizerPath}${schoolId}?dateUnknown=true`,
+      );
+      await expect(unknownDates).toBeOK();
+      expect(await unknownDates.text()).not.toContain(activityLink);
+      const missingOrganizer = await anonymous.get(
+        `${organizerPath}school%3Amissing-organizer`,
+      );
+      expect(missingOrganizer.status()).toBe(404);
     } finally {
       await mcp.close();
       await anonymous.dispose();
