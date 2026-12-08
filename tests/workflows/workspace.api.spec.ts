@@ -40,6 +40,17 @@ test("catalog discovery, section subscription, kind change and removal", async (
     `/api/catalog/courses/${section.course.jwId}`,
   );
   await expect(course).toBeOK();
+  const historyPath = `/catalog/courses/${section.course.jwId}/sections`;
+  const history = await request.get(historyPath);
+  await expect(history).toBeOK();
+  const sectionLink = `href="/catalog/sections/${section.jwId}"`;
+  expect(await history.text()).toContain(sectionLink);
+  // With 20 rows per page, this is the largest safe Section history offset.
+  const lastAddressablePage = await request.get(
+    `${historyPath}?sectionsPage=450359962737050`,
+  );
+  await expect(lastAddressablePage).toBeOK();
+  expect(await lastAddressablePage.text()).not.toContain(sectionLink);
   const before = await (
     await request.get("/api/workspace/subscriptions/current")
   ).json();
