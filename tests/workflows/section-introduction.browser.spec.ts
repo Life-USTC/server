@@ -17,10 +17,7 @@ test("section introduction keeps its context readable beside or below the course
       context.boundingBox(),
     ]);
     return Boolean(
-      course &&
-        details &&
-        details.x > course.x &&
-        Math.abs(details.y - course.y) < 20,
+      course && details && details.x > course.x && details.y <= course.y,
     );
   };
 

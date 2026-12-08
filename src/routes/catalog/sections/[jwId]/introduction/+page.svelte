@@ -78,27 +78,29 @@ function observeComments(sectionId: number) {
       [sectionCopy.summaryCapacityMeta, facts.enrollment],
     ].filter(([, value]) => value != null && value !== "")}
     <section id="introduction" data-detail-tab="introduction" class="grid scroll-mt-4 gap-6">
-      {#if summary.length}
-        <dl class="grid max-w-fit grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" aria-label={sectionCopy.basicInfo}>
-          {#each summary as [label, value] (label)}
-            <dt>{label}</dt><dd>{value}</dd>
-          {/each}
-        </dl>
-      {/if}
       <div class="grid min-w-0 items-start gap-6 @min-[60rem]/detail:grid-cols-[minmax(0,1fr)_minmax(18rem,32%)]">
-        <SectionIntroductionAgenda
-          events={sectionCalendarEvents}
-          {homeworks}
-          {sectionCopy}
-          locale={data.locale}
-          jwId={displaySection.jwId}
-          today={data.todayCalendarKey}
-          scheduleLoading={streamLoading}
-          scheduleFailed={streamError != null}
-          homeworkLoading={Boolean(viewer.loading)}
-          homeworkFailed={Boolean(viewer.failed)}
-          retry={retryStreamPanels}
-        />
+        <div class="grid min-w-0 gap-6">
+          {#if summary.length}
+            <dl class="grid grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" aria-label={sectionCopy.basicInfo}>
+              {#each summary as [label, value] (label)}
+                <dt>{label}</dt><dd>{value}</dd>
+              {/each}
+            </dl>
+          {/if}
+          <SectionIntroductionAgenda
+            events={sectionCalendarEvents}
+            {homeworks}
+            {sectionCopy}
+            locale={data.locale}
+            jwId={displaySection.jwId}
+            today={data.todayCalendarKey}
+            scheduleLoading={streamLoading}
+            scheduleFailed={streamError != null}
+            homeworkLoading={Boolean(viewer.loading)}
+            homeworkFailed={Boolean(viewer.failed)}
+            retry={retryStreamPanels}
+          />
+        </div>
         <aside class="grid min-w-0 gap-5 border-t pt-4 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-5 @min-[60rem]/detail:pt-0" aria-label={sectionCopy.basicInfo}>
           {#if data.officialProfile}
             <section class="grid min-w-0 gap-3">
