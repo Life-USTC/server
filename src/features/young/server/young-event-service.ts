@@ -1,6 +1,6 @@
 import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isRecord } from "@/lib/is-record";
 import {
@@ -226,7 +226,7 @@ export const YOUNG_EVENT_SELECT = {
   auditedAt: true,
   updatedAtUpstream: true,
   places: true,
-} satisfies Prisma.YoungEventSelect;
+} satisfies Partial<Record<Prisma.YoungEventScalarFieldEnum, true>>;
 
 type YoungEventRecord = Prisma.YoungEventGetPayload<{
   select: typeof YOUNG_EVENT_SELECT;
@@ -246,10 +246,55 @@ const selectOrganizingUnit = {
   where: { role: "organizing_unit" },
 } as const;
 
+const eventDetailSelect = {
+  ...YOUNG_EVENT_SELECT,
+  description: true,
+  participationNotes: true,
+  seriesParentYoungId: true,
+} as const;
+// Both detail queries use these fixed scalar columns.
+const webDetailColumns = Prisma.join(
+  Object.keys(eventDetailSelect).map((column) =>
+    Prisma.raw(`event."${column}"`),
+  ),
+);
+
 type YoungOrganizationMember = {
   role: string;
   organization: YoungOrganizationReference;
 };
+
+async function readYoungWebEvent(youngId: string) {
+  type WebDetail = Prisma.YoungEventGetPayload<{
+    select: typeof eventDetailSelect;
+  }> & {
+    organizationMembers: YoungOrganizationMember[];
+    rawJson?: never;
+  };
+
+  const [record] = await prisma.$queryRaw<WebDetail[]>`
+    SELECT ${webDetailColumns},
+      COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'role', member.role,
+            'organization', jsonb_build_object(
+              'sourceId', organization."sourceId",
+              'name', organization.name
+            )
+          )
+          ORDER BY member."organizationSourceId"
+        )
+        FROM "YoungEventOrganizationMember" member
+        JOIN "YoungOrganization" organization
+          ON organization."sourceId" = member."organizationSourceId"
+        WHERE member."eventId" = event.id
+      ), '[]'::jsonb) AS "organizationMembers"
+    FROM "YoungEvent" event
+    WHERE event."youngId" = ${youngId}
+  `;
+  return record ?? null;
+}
 
 function withYoungOrganizingUnit(
   record: YoungEventRecord,
@@ -609,18 +654,17 @@ export async function getYoungEvent(
       const record = await runCloudflareTraceSpan(
         "catalog.detail.young_event.query",
         {},
-        async () =>
-          await prisma.youngEvent.findUnique({
-            where: { youngId },
-            select: {
-              ...YOUNG_EVENT_SELECT,
-              rawJson: includeRawJson,
-              description: true,
-              participationNotes: true,
-              seriesParentYoungId: true,
-              organizationMembers: selectOrganization,
-            },
-          }),
+        () =>
+          projection === "web"
+            ? readYoungWebEvent(youngId)
+            : prisma.youngEvent.findUnique({
+                where: { youngId },
+                select: {
+                  ...eventDetailSelect,
+                  rawJson: includeRawJson,
+                  organizationMembers: selectOrganization,
+                },
+              }),
       );
       if (record == null) return null;
       const { renderYoungEventHtml } = await import("./young-event-html");

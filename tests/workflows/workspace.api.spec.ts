@@ -357,12 +357,76 @@ test("upload bytes to local R2, complete, download, rename and delete", async ({
 });
 
 test("follow an organizer and event, change reminder settings and unfollow", async ({
+  baseURL,
+  playwright,
   request,
 }) => {
   const { data: events } = await (
     await request.get("/api/catalog/young-events?pageSize=1")
   ).json();
   const event = events[0];
+  await test.step("read public organization roles anonymously", async () => {
+    const anonymous = await playwright.request.newContext({
+      baseURL,
+      extraHTTPHeaders: { "accept-language": "en-US" },
+    });
+    try {
+      const page = await anonymous.get(
+        `/catalog/young-events/${event.youngId}`,
+      );
+      await expect(page).toBeOK();
+      const markup = (await page.text()).match(
+        /<main\b[^>]*>([\s\S]*?)<\/main>/,
+      )?.[1];
+      expect(markup).toContain("Organizing unit");
+      expect(markup).toContain("Sponsor");
+      expect(markup).toContain("Host organizations");
+      expect(markup).toContain("Name unconfirmed (fixture-young-organizer-z)");
+      const organizationLinks = Array.from(
+        (markup ?? "").matchAll(
+          /href="\/catalog\/young-events\/organizers\/school%3A(fixture-young-[^"]+)"/g,
+        ),
+        ([, sourceId]) => sourceId,
+      );
+      expect(organizationLinks).toEqual([
+        "fixture-young-unit",
+        "fixture-young-organizer-a",
+        "fixture-young-sponsor",
+        "fixture-young-organizer-a",
+        "fixture-young-organizer-z",
+      ]);
+
+      const detail = await anonymous.get(
+        `/api/catalog/young-events/${event.youngId}`,
+      );
+      await expect(detail).toBeOK();
+      expect(await detail.json()).toMatchObject({
+        organizingUnit: {
+          sourceId: "fixture-young-unit",
+          name: "Primary Unit",
+        },
+        sponsors: [
+          { sourceId: "fixture-young-organizer-a", name: "Organizer A" },
+          { sourceId: "fixture-young-sponsor", name: "Program Sponsor" },
+        ],
+        organizers: [
+          { sourceId: "fixture-young-organizer-a", name: "Organizer A" },
+          { sourceId: "fixture-young-organizer-z", name: null },
+        ],
+      });
+      const ended = await anonymous.get(
+        "/catalog/young-events/dev-scenario-young-event-ended",
+      );
+      await expect(ended).toBeOK();
+      expect(await ended.text()).not.toContain("fixture-young-");
+      const missing = await anonymous.get(
+        "/catalog/young-events/dev-scenario-young-event-absent",
+      );
+      expect(missing.status()).toBe(404);
+    } finally {
+      await anonymous.dispose();
+    }
+  });
   const eventPath = `/api/workspace/young-event-subscriptions/${event.youngId}`;
   const organizerPath = `/api/workspace/young-organizer-subscriptions/${event.organizerId}`;
   const originalEvent = await (await request.get(eventPath)).json();

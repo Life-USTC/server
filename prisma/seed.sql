@@ -685,6 +685,26 @@ INSERT INTO public."YoungOrganizer" (id, name, "normalizedName", "createdAt") VA
 INSERT INTO public."YoungEvent" ("youngId", name, category, department, organizer, "organizerId", status, "activityStatusCode", "signupStatusCode", "requiresSignup", location, "imageUrl", hours, capacity, "appliedCount", "startAt", "endAt", "applyStartAt", "applyEndAt", "isActive", "rawJson", description, "participationNotes", "activityLevel", module, form, grades, sponsor, "contactName", "contactTel", duration, "serviceHour", "sumHours", "sumPersons", "partakeNum", "favCount", "limitNum", "createdAtUpstream", "auditedAt", "updatedAtUpstream", places) VALUES ('dev-scenario-young-event', '第二课堂示例活动', '单次项目', '校团委', '学生会', 'dev-scenario-young-organizer', '进行中', '26', '26', true, '东区图书馆', 'group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg', 2, 30, 5, '2026-05-10 06:00:00+00', '2026-05-10 08:00:00+00', '2026-04-28 16:00:00+00', '2026-05-09 15:59:59+00', true, '{"id": "dev-scenario-young-event", "itemName": "第二课堂示例活动", "itemStatus": "26", "applyStatus": "26", "needApply": "1", "pic": "group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg"}'::jsonb, '<p>示例活动介绍。</p><img src="https://young.ustc.edu.cn/login/group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg" alt="" width="640" height="360" />', '<p>请携带学生证现场签到。</p>', '校级', '智', '现场参与', '1,2,3,4', '校团委', '张三', '13800000000', 2.5, 1.5, 76, 27, 30, 4, 50, '2026-04-20 01:00:00+00', '2026-04-22 02:30:00+00', '2026-04-25 03:00:00+00', '[{"placeInfo": "东区图书馆一楼报告厅", "placeSt": "2026-05-10 14:00:00", "placeEt": "2026-05-10 16:00:00"}]'::jsonb) ON CONFLICT DO NOTHING;
 INSERT INTO public."YoungEvent" ("youngId", name, category, "isActive", "rawJson") VALUES ('dev-scenario-young-event-ended', '第二课堂已结束活动', '单次项目', false, '{"id": "dev-scenario-young-event-ended"}'::jsonb) ON CONFLICT DO NOTHING;
 
+INSERT INTO public."YoungOrganization" ("sourceId", name, "nameObservedAt", "nameSourceSha256")
+VALUES ('fixture-young-unit', 'Primary Unit', '2026-05-01', repeat('a', 64)),
+       ('fixture-young-organizer-a', 'Organizer A', '2026-05-01', repeat('a', 64)),
+       ('fixture-young-organizer-z', NULL, NULL, NULL),
+       ('fixture-young-sponsor', 'Program Sponsor', '2026-05-01', repeat('a', 64))
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public."YoungEventOrganizationMember" ("eventId", role, "organizationSourceId")
+SELECT event.id, organization.role, organization.source_id
+FROM public."YoungEvent" event
+CROSS JOIN (VALUES
+  ('organizing_unit', 'fixture-young-unit'),
+  ('organizer', 'fixture-young-organizer-a'),
+  ('organizer', 'fixture-young-organizer-z'),
+  ('sponsor', 'fixture-young-sponsor'),
+  ('sponsor', 'fixture-young-organizer-a')
+) AS organization (role, source_id)
+WHERE event."youngId" = 'dev-scenario-young-event'
+ON CONFLICT DO NOTHING;
+
 -- Account-deletion tests intentionally exercise ON DELETE SET NULL. Restore
 -- ownership on the named scenario rows so reseeding is a complete reset.
 UPDATE public."Homework"
