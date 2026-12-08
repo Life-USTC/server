@@ -119,9 +119,29 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
   await expect(comment).toBeOK();
   const { id: commentId } = await comment.json();
   const thread = `/api/community/comments?targetType=homework&homeworkId=${id}`;
-  expect((await (await request.get(thread)).json()).data).toContainEqual(
-    expect.objectContaining({ id: commentId }),
-  );
+  const threadResponse = await request.get(thread);
+  await expect(threadResponse).toBeOK();
+  const { data: comments } = await threadResponse.json();
+  expect(comments).toContainEqual(expect.objectContaining({ id: commentId }));
+  await test.step("reject duplicate comment deletion targets before writing", async () => {
+    const endpoint = "/api/community/comments/batch";
+    for (const duplicate of [commentId, ` ${commentId} `]) {
+      const rejected = await request.delete(endpoint, {
+        data: { ids: [commentId, duplicate] },
+      });
+      expect(rejected.status()).toBe(400);
+      expect(await rejected.json()).toEqual({ error: "Invalid batch payload" });
+      const current = await request.get(thread);
+      await expect(current).toBeOK();
+      expect((await current.json()).data).toEqual(comments);
+    }
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    const distinct = await request.delete(endpoint, { data: { ids } });
+    await expect(distinct).toBeOK();
+    expect(await distinct.json()).toMatchObject({
+      results: ids.map((id) => ({ id, success: false })),
+    });
+  });
   await expect(
     await request.patch(`/api/community/comments/${commentId}`, {
       data: { body: "Question resolved" },
@@ -130,6 +150,41 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
   expect((await (await request.get(thread)).json()).data).toContainEqual(
     expect.objectContaining({ id: commentId, body: "Question resolved" }),
   );
+  await test.step("reject duplicate homework completion targets before writing", async () => {
+    const endpoint = "/api/workspace/homeworks/completions";
+    const before = await request.get(path);
+    await expect(before).toBeOK();
+    const { homework } = await before.json();
+    for (const duplicate of [id, ` ${id} `]) {
+      const rejected = await request.put(endpoint, {
+        data: {
+          items: [
+            { homeworkId: id, completed: true },
+            { homeworkId: duplicate, completed: false },
+          ],
+        },
+      });
+      expect(rejected.status()).toBe(400);
+      expect(await rejected.json()).toEqual({
+        error: "Invalid completion batch payload",
+      });
+      const current = await request.get(path);
+      await expect(current).toBeOK();
+      expect((await current.json()).homework.completion).toEqual(
+        homework.completion,
+      );
+    }
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    const distinct = await request.put(endpoint, {
+      data: {
+        items: ids.map((homeworkId) => ({ homeworkId, completed: true })),
+      },
+    });
+    await expect(distinct).toBeOK();
+    expect(await distinct.json()).toMatchObject({
+      results: ids.map((homeworkId) => ({ homeworkId, success: false })),
+    });
+  });
   await expect(
     await request.put(`/api/workspace/homeworks/${id}/completion`, {
       data: { completed: true },
