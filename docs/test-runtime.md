@@ -16,7 +16,7 @@ lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work
 [CI](../.github/workflows/ci.yml) discovers the project executions while the
 static job builds the shared preview. Each native Playwright shard starts a fresh
 Worker and database. Shards use the shared preview when available and build
-locally when the download fails. The matrix runs at most eight shard jobs
+locally when the download fails. The matrix runs at most ten shard jobs
 concurrently. The CI gate checks the static job, discovery, and the shard
 matrix on a GitHub-hosted runner.
 
