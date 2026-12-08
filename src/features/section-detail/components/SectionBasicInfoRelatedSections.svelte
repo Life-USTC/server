@@ -19,7 +19,7 @@ let locale = $derived(routePage.data.locale ?? "zh-cn");
 </script>
 
 
-<section class="grid gap-1 py-3">
+<section class="grid gap-1">
   <h2 class="text-sm font-semibold">
     {sectionCopy.otherSections}
     {#if section.otherCourseSectionCount > section.otherCourseSections.length}
@@ -28,7 +28,7 @@ let locale = $derived(routePage.data.locale ?? "zh-cn");
       </span>
     {/if}
   </h2>
-  <ul class="-mx-2 grid text-sm [overflow-wrap:anywhere]">
+  <ul class="-ms-2 grid text-sm [overflow-wrap:anywhere]">
     {#each section.otherCourseSections as related (related.jwId)}
       {@const semester = related.semester?.nameCn}
       {@const code = related.code || related.jwId}

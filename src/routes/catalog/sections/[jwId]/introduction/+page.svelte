@@ -101,27 +101,27 @@ function observeComments(sectionId: number) {
             retry={retryStreamPanels}
           />
         </div>
-        <aside class="grid min-w-0 gap-5 border-t pt-4 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-5 @min-[60rem]/detail:pt-0" aria-label={sectionCopy.basicInfo}>
+        <aside class="grid min-w-0 gap-4 border-t pt-5 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*]:border-t [&>*+*]:pt-4" aria-label={sectionCopy.basicInfo}>
           {#if data.officialProfile}
             <section class="grid min-w-0 gap-3">
               <h2 class="section-heading">{sectionCopy.officialIntroduction}</h2>
               <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="section" hiddenFacts={facts.repeatedOfficialFacts} />
             </section>
           {/if}
-          <div class="@container/section-context min-w-0 divide-y">
+          <div class="@container/section-context grid min-w-0 gap-3">
             {#if displaySection.teachers.length}
               <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
             {/if}
             <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
-            <details id="overview" class="scroll-mt-4">
-              <summary class="min-h-11 cursor-pointer py-3 text-sm font-medium hover:text-primary-text">{sectionCopy.moreSectionFacts}</summary>
+            <details id="overview" class="scroll-mt-4 [&:not(:first-child)]:border-t">
+              <summary class="min-h-11 cursor-pointer py-2.5 text-sm font-medium hover:text-primary-text">{sectionCopy.moreSectionFacts}</summary>
               <div class="pb-2">
                 <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
               </div>
             </details>
           </div>
           {#if displaySection.otherCourseSections.length}
-            <div class="@container/related min-w-0 border-t">
+            <div class="@container/related min-w-0">
               <SectionBasicInfoRelatedSections {primaryName} section={displaySection} {sectionCopy} />
             </div>
           {/if}

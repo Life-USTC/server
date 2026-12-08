@@ -12,7 +12,7 @@ export let teacherName: SectionTeacherName;
 export let teachers: SectionTeacherSummary[];
 </script>
 
-<section id="teachers" class="grid scroll-mt-4 gap-1 py-3">
+<section id="teachers" class="grid scroll-mt-4 gap-1">
   <h2 class="text-sm font-semibold">{sectionCopy.teachers}</h2>
   {#if teachers.length > 0}
     <ul class="grid gap-1.5 text-sm [overflow-wrap:anywhere]">
