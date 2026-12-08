@@ -712,6 +712,21 @@ export async function getYoungEvent(
   );
 }
 
+export function getYoungEventWithSource(
+  youngId: string,
+  surface: "rest" | "graphql" | "mcp",
+): Promise<YoungEventDetail | null> {
+  return runCloudflareTraceSpan(
+    "catalog.detail.young_event.compatibility",
+    { "catalog.detail.interface": surface },
+    async (span) => {
+      const event = await getYoungEvent(youngId);
+      span?.setAttribute("catalog.detail.found", event != null);
+      return event;
+    },
+  );
+}
+
 export async function listYoungEventCategories(): Promise<string[]> {
   return cachedYoungMetadata(
     "catalog:young-event-categories",

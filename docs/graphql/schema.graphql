@@ -266,8 +266,10 @@ input CreateUploadSessionInput {
   size: Float!
 }
 
+"""A calendar date serialized as YYYY-MM-DD."""
 scalar Date
 
+"""An ISO 8601 datetime with an explicit timezone."""
 scalar DateTime
 
 type DeleteMutationPayload {
@@ -972,7 +974,7 @@ type YoungEvent {
   The complete upstream record as a JSON string. Only populated by the
   single-event query.
   """
-  rawJson: String
+  rawJson: String @deprecated(reason: "Use the structured activity fields or catalog.young_event.get.v2.")
   requiresSignup: Boolean
   requiresSignupInfo: Boolean
   seriesParent: YoungSeriesEntry

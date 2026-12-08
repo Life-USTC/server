@@ -25,6 +25,7 @@ import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-ser
 import { getWeatherSnapshot } from "@/features/weather/server/weather-service";
 import {
   getYoungEvent,
+  getYoungEventWithSource,
   getYoungOrganizer,
   listYoungEvents,
   listYoungOrganizers,
@@ -344,7 +345,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     The complete upstream record as a JSON string. Only populated by the
     single-event query.
     """
-    rawJson: String
+    rawJson: String @deprecated(reason: "Use the structured activity fields or catalog.young_event.get.v2.")
   }
 
   type YoungSourceFreshness {
@@ -900,7 +901,7 @@ export const graphqlSchema = createSchema<
           return [...fields.values()].some(
             ([field]) => field.name.value === "rawJson",
           )
-            ? getYoungEvent(youngId)
+            ? getYoungEventWithSource(youngId, "graphql")
             : getYoungEvent(youngId, "page");
         },
         youngOrganizers(
