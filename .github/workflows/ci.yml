@@ -29,19 +29,40 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
       - run: bun run check
 
+  discover-workflows:
+    name: Discover Playwright workflows
+    runs-on: linux-cpu-light
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun-env
+      - name: Allocate one native shard per execution
+        id: matrix
+        run: |
+          bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
+          # Queue the browser projects first so their calendar revalidation waits overlap.
+          shards=$(jq -ce '
+            [.suites[] | recurse(.suites[]?) | .specs[]?.tests[].projectName]
+            | group_by(.)
+            | sort_by(.[0] == "api")
+            | [.[] | .[0] as $project | length as $count
+              | range(1; $count + 1) | {project: $project, shard: ., count: $count}]
+            | if length > 0 then . else error("No Playwright workflows discovered") end
+          ' "$RUNNER_TEMP/workflows.json")
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
   workflows:
-    name: Business workflows / ${{ matrix.group }}
+    name: Business workflows / ${{ matrix.project }} ${{ matrix.shard }} of ${{ matrix.count }}
+    needs: discover-workflows
     runs-on: linux-cpu
     timeout-minutes: 20
     strategy:
       fail-fast: false
+      max-parallel: 6
       matrix:
-        # Separate the browser projects so their calendar revalidation waits overlap.
-        include:
-          - group: api-and-desktop
-            projects: --project=api --project=chromium
-          - group: mobile
-            projects: --project=mobile
+        include: ${{ fromJSON(needs.discover-workflows.outputs.shards) }}
     services:
       postgres:
         image: postgres:16
@@ -80,16 +101,22 @@ jobs:
             --file=prisma/roles/production-runtime-bootstrap.sql
           ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
       - run: bunx playwright install --only-shell chromium
-      - name: Run Playwright projects
+      - name: Run Playwright shard
         env:
-          PLAYWRIGHT_PROJECTS: ${{ matrix.projects }}
+          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
+          PLAYWRIGHT_SHARD: ${{ matrix.shard }}/${{ matrix.count }}
         run: |
-          read -r -a project_args <<< "$PLAYWRIGHT_PROJECTS"
-          bun run test "${project_args[@]}"
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/playwright-result.json"
+          bun run test --fully-parallel --project="$PLAYWRIGHT_PROJECT" --shard="$PLAYWRIGHT_SHARD" --add-reporter=json
+          jq -ce '
+            if .stats.expected == 1 and .stats.skipped == 0 and .stats.flaky == 0 then
+              .suites[] | recurse(.suites[]?) | .specs[]? | {file, title}
+            else error("Expected one passing Playwright case per shard") end
+          ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: playwright-report-${{ matrix.group }}
+          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
           path: |
             playwright-report
             test-results
@@ -100,7 +127,7 @@ jobs:
     name: CI
     runs-on: linux-cpu-light
     timeout-minutes: 5
-    needs: [check-static, workflows]
+    needs: [check-static, discover-workflows, workflows]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:

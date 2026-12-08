@@ -13,6 +13,10 @@ mobile Chromium. Native `webServer` builds the current source, starts `preview`
 on port 3100 and terminates it with SIGTERM. An occupied port fails. Local state
 lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work.
 
+[CI](../.github/workflows/ci.yml) discovers the project executions and runs one
+native Playwright shard per execution. Each shard job gets a fresh database and
+Worker state. The matrix runs at most six shard jobs concurrently.
+
 ## Local setup
 
 Tests need a disposable PostgreSQL 16 database and PostgreSQL client tools.
