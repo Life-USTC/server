@@ -94,7 +94,9 @@ jobs:
         ports: [5432:5432]
         options: >-
           --tmpfs /var/lib/postgresql/data:rw,size=1g
-          --health-cmd "pg_isready -U postgres"
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d life_ustc_test -t 1"
+          --health-start-period 5s
+          --health-start-interval 1s
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
