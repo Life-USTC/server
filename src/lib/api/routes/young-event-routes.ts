@@ -26,6 +26,7 @@ import {
   paginatedYoungEventResponseSchema,
   paginatedYoungOrganizerResponseSchema,
   youngEventDetailSchema,
+  youngEventStructuredDetailSchema,
   youngEventsQuerySchema,
   youngOrganizerSummarySchema,
   youngOrganizersQuerySchema,
@@ -122,15 +123,23 @@ export async function getYoungOrganizerDetailRoute(
 export async function getYoungEventDetailRoute(
   _request: Request,
   params: { youngId: string },
+  projection?: "structured",
 ) {
   try {
-    const event = await getYoungEvent(params.youngId);
+    const event =
+      projection === "structured"
+        ? await getYoungEvent(params.youngId, "page")
+        : await getYoungEvent(params.youngId);
     if (event == null) {
       return notFound("Young event not found");
     }
-    return schemaJsonResponse(youngEventDetailSchema, event, {
-      headers: PUBLIC_CATALOG_HEADERS,
-    });
+    return schemaJsonResponse(
+      projection === "structured"
+        ? youngEventStructuredDetailSchema
+        : youngEventDetailSchema,
+      event,
+      { headers: PUBLIC_CATALOG_HEADERS },
+    );
   } catch (error) {
     return handleRouteError("Failed to fetch young event", error);
   }

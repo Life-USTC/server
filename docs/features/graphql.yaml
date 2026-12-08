@@ -445,6 +445,18 @@ requirements:
     then:
     - The result preserves exact scalar/source-ID values, empty arrays, and null unknowns.
     - Private account and participation-state properties are not queryable.
+- id: graphql.young-activity-detail-projection
+  category: behavior
+  rule: YoungEvent reads the raw source value only when the requested fields include rawJson.
+    The registered activity detail v1 selects that field. Version 2 requests structured activity
+    facts, registration requirements and sanitized prose.
+  acceptance:
+    given: An event with structured public metadata and a compatibility source payload.
+    when: A reader runs the registered activity detail operations or selects the source through
+      an alias or fragment.
+    then:
+    - Version 1 and explicit source selections return the JSON string.
+    - Version 2 and selections of structured fields omit the source payload from the database read.
 - id: graphql.scoped-queries.community-read-boundary
   category: authorization
   rule: Community exposes user profiles only; comment and shared-description reads are unavailable in
