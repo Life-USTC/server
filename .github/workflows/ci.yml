@@ -30,9 +30,18 @@ jobs:
       - run: bun run check
 
   workflows:
-    name: Business workflows
+    name: Business workflows / ${{ matrix.group }}
     runs-on: linux-cpu
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Separate the browser projects so their calendar revalidation waits overlap.
+        include:
+          - group: api-and-desktop
+            projects: --project=api --project=chromium
+          - group: mobile
+            projects: --project=mobile
     services:
       postgres:
         image: postgres:16
@@ -71,11 +80,16 @@ jobs:
             --file=prisma/roles/production-runtime-bootstrap.sql
           ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
       - run: bunx playwright install --only-shell chromium
-      - run: bun run test
+      - name: Run Playwright projects
+        env:
+          PLAYWRIGHT_PROJECTS: ${{ matrix.projects }}
+        run: |
+          read -r -a project_args <<< "$PLAYWRIGHT_PROJECTS"
+          bun run test "${project_args[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.group }}
           path: |
             playwright-report
             test-results
