@@ -3,9 +3,11 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
+import { decodeJwt } from "jose";
 
 test("authorize a client with PKCE, read personal data through MCP and revoke access", async ({
   page,
+  request,
   baseURL,
   playwright,
 }) => {
@@ -25,7 +27,7 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   const resource = `${baseURL}/api/mcp`;
   const redirectURI = `${baseURL}/`;
   const clientName = `Workflow ${crypto.randomUUID()}`;
-  const scope = "openid profile workspace.todo:read";
+  const scope = "openid profile workspace.todo:read workspace.upload:write";
   const registration = await page.request.post("/api/auth/oauth2/register", {
     data: {
       application_type: "native",
@@ -99,6 +101,60 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   } finally {
     await client.close();
   }
+  await test.step("keep MCP upload-write tokens scoped to MCP", async () => {
+    const claims = decodeJwt(token);
+    expect([claims.aud].flat()).toContain(resource);
+    const grantedScopes = Array.isArray(claims.scope)
+      ? claims.scope
+      : String(claims.scope).split(/\s+/);
+    expect(grantedScopes).toContain("workspace.upload:write");
+
+    const filename = `mcp-audience-${crypto.randomUUID()}.txt`;
+    const contents = "Owned upload";
+    const contentType = "text/plain";
+    const session = await page.request.post("/api/workspace/uploads", {
+      data: { filename, contentType, size: Buffer.byteLength(contents) },
+    });
+    await expect(session).toBeOK();
+    const { key, url } = await session.json();
+    const denied = await request.put(url, {
+      data: contents,
+      headers: {
+        authorization: `Bearer ${token}`,
+        "content-type": contentType,
+      },
+    });
+    expect(denied.status()).toBe(401);
+
+    const uploadData = { key, filename, contentType };
+    const premature = await page.request.post(
+      "/api/workspace/uploads/complete",
+      {
+        data: uploadData,
+      },
+    );
+    expect(premature.status()).toBe(400);
+    expect(await premature.json()).toMatchObject({
+      error: "Upload session expired",
+    });
+    await expect(
+      await page.request.put(url, {
+        data: contents,
+        headers: { "content-type": contentType },
+      }),
+    ).toBeOK();
+    const completion = await page.request.post(
+      "/api/workspace/uploads/complete",
+      {
+        data: uploadData,
+      },
+    );
+    await expect(completion).toBeOK();
+    const { upload } = await completion.json();
+    await expect(
+      await page.request.delete(`/api/workspace/uploads/${upload.id}`),
+    ).toBeOK();
+  });
   // GraphQL sees the same committed record through the independent adapter.
   const graphql = await page.request.post("/api/graphql", {
     data: {
