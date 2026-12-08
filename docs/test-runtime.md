@@ -13,9 +13,10 @@ mobile Chromium. Native `webServer` builds the current source, starts `preview`
 on port 3100 and terminates it with SIGTERM. An occupied port fails. Local state
 lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work.
 
-[CI](../.github/workflows/ci.yml) discovers the project executions and runs one
-native Playwright shard per execution. Each shard job gets a fresh database and
-Worker state. The matrix runs at most six shard jobs concurrently.
+[CI](../.github/workflows/ci.yml) discovers the project executions and builds the
+preview once per workflow run. Each native Playwright shard downloads the shared
+build and starts a fresh Worker and database. The matrix runs at most six shard
+jobs concurrently.
 
 ## Local setup
 

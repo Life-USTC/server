@@ -29,8 +29,8 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
       - run: bun run check
 
-  discover-workflows:
-    name: Discover Playwright workflows
+  prepare-workflows:
+    name: Prepare Playwright workflows
     runs-on: linux-cpu-light
     timeout-minutes: 5
     outputs:
@@ -52,17 +52,32 @@ jobs:
             | if length > 0 then . else error("No Playwright workflows discovered") end
           ' "$RUNNER_TEMP/workflows.json")
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
+      - name: Build Playwright preview
+        run: bun run build
+      - name: Pack Playwright preview
+        run: |
+          tar -czf "$RUNNER_TEMP/playwright-preview.tar.gz" \
+            .svelte-kit/cloudflare .svelte-kit/cloudflare-tmp .svelte-kit/output/server \
+            src/generated/prisma src/generated/prisma-node
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-preview
+          path: ${{ runner.temp }}/playwright-preview.tar.gz
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
 
   workflows:
     name: Business workflows / ${{ matrix.project }} ${{ matrix.shard }} of ${{ matrix.count }}
-    needs: discover-workflows
+    needs: prepare-workflows
     runs-on: linux-cpu
     timeout-minutes: 20
     strategy:
       fail-fast: false
       max-parallel: 6
       matrix:
-        include: ${{ fromJSON(needs.discover-workflows.outputs.shards) }}
+        include: ${{ fromJSON(needs.prepare-workflows.outputs.shards) }}
     services:
       postgres:
         image: postgres:16
@@ -90,6 +105,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: playwright-preview
+          path: ${{ runner.temp }}
+      - name: Unpack Playwright preview
+        run: tar -xzf "$RUNNER_TEMP/playwright-preview.tar.gz"
       - name: Prepare private development database
         run: |
           DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
@@ -103,6 +124,7 @@ jobs:
       - run: bunx playwright install --only-shell chromium
       - name: Run Playwright shard
         env:
+          PLAYWRIGHT_PREBUILT: "1"
           PLAYWRIGHT_PROJECT: ${{ matrix.project }}
           PLAYWRIGHT_SHARD: ${{ matrix.shard }}/${{ matrix.count }}
         run: |
@@ -127,7 +149,7 @@ jobs:
     name: CI
     runs-on: linux-cpu-light
     timeout-minutes: 5
-    needs: [check-static, discover-workflows, workflows]
+    needs: [check-static, prepare-workflows, workflows]
     if: ${{ !cancelled() }}
     permissions: {}
     steps:
