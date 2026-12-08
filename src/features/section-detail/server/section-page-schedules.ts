@@ -1,7 +1,7 @@
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import type { getPrisma } from "@/lib/db/prisma";
 import { toLocalizedNameDto } from "@/lib/localized-name";
-import { entityNameSelect } from "./section-page-name-selects";
 
 type Label = { nameCn: string; nameEn: string | null };
 
@@ -52,15 +52,34 @@ export async function loadSectionPageSchedules(
 
   if (schedules.length === 0) return [];
 
-  const participations = await db.scheduleTeacher.findMany({
-    where: { scheduleId: { in: schedules.map(({ id }) => id) } },
-    select: {
-      scheduleId: true,
-      periods: true,
-      exerciseClass: true,
-      teacher: { select: entityNameSelect },
-    },
-  });
+  const matched = await db.$queryRaw<
+    (Label & {
+      scheduleId: number;
+      teacherId: number;
+      periods: number | null;
+      exerciseClass: boolean | null;
+    })[]
+  >`
+    WITH schedule_participations AS MATERIALIZED (
+      SELECT "A", "B", periods, "exerciseClass", row_number() OVER () AS position
+      FROM "_ScheduleTeachers"
+      WHERE "A" IN (${Prisma.join(schedules.map(({ id }) => id))})
+    )
+    SELECT p."A" AS "scheduleId", p."B" AS "teacherId",
+           t."nameCn", t."nameEn", p.periods, p."exerciseClass"
+    FROM schedule_participations p
+    JOIN "Teacher" t ON t.id = p."B"
+    ORDER BY p.position
+  `;
+  const participations = matched.map(
+    ({ teacherId, nameCn, nameEn, ...record }) => ({
+      ...record,
+      teacher: {
+        id: teacherId,
+        ...toLocalizedNameDto({ nameCn, nameEn }, locale),
+      },
+    }),
+  );
   type Participation = Omit<(typeof participations)[number], "scheduleId">;
   const teachersBySchedule = new Map<number, Participation[]>();
   for (const { scheduleId, ...participation } of participations) {
