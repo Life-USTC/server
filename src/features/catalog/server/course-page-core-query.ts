@@ -1,6 +1,7 @@
 import type { AppLocale } from "@/i18n/config";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
+import { toOfficialAcademicProfile } from "./official-academic-profile";
 
 type Name = { nameCn: string; nameEn: string | null };
 
@@ -8,6 +9,7 @@ type CourseCoreRow = Name & {
   id: number;
   jwId: number;
   code: string;
+  officialProfile: unknown;
   educationLevel: Name | null;
   category: Name | null;
   classType: Name | null;
@@ -36,6 +38,7 @@ export function queryCoursePageCore(
       sql: `
         SELECT row_to_json(core) FROM (
           SELECT course.id, course."jwId", course.code, course."nameCn", course."nameEn",
+            course."officialProfile",
             CASE WHEN education.id IS NOT NULL THEN
               json_build_object('nameCn', education."nameCn", 'nameEn', education."nameEn")
             END AS "educationLevel",
@@ -110,6 +113,7 @@ export function toCoursePageCore(
     category,
     classType,
     type,
+    officialProfile,
     sectionCount,
     sections,
     ...course
@@ -118,7 +122,7 @@ export function toCoursePageCore(
 ) {
   const localized = (name: Name | null) =>
     name && toLocalizedNameDto(name, locale);
-  return {
+  const courseDto = {
     id: course.id,
     jwId: course.jwId,
     code: course.code,
@@ -133,5 +137,9 @@ export function toCoursePageCore(
       campus: localized(campus),
       teachers: teachers.map((teacher) => toLocalizedNameDto(teacher, locale)),
     })),
+  };
+  return {
+    course: courseDto,
+    officialProfile: toOfficialAcademicProfile(officialProfile),
   };
 }

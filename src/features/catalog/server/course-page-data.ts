@@ -8,7 +8,7 @@ import {
   toCoursePageCore,
 } from "./course-page-core-query";
 
-const COURSE_PAGE_CORE_CACHE_SHAPE = "page-core-v3";
+const COURSE_PAGE_CORE_CACHE_SHAPE = "page-core-v4";
 
 /**
  * Loads the immutable public course core. Viewer, description, and comments
@@ -27,8 +27,8 @@ export async function getCoursePage(
     locale,
     shape: `${COURSE_PAGE_CORE_CACHE_SHAPE}:sections-page=${sectionsPage}`,
     // Keep arbitrary out-of-range page numbers from creating persistent keys.
-    shouldCacheResult: (result) =>
-      sectionsPage === 1 || sectionOffset < result._count.sections,
+    shouldCacheResult: ({ course }) =>
+      sectionsPage === 1 || sectionOffset < course._count.sections,
     validateResult: isCoursePageCore,
     load: async () => {
       const course = await runCloudflareTraceSpan(
