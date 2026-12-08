@@ -1,6 +1,11 @@
 name: Setup Bun environment
 description: Install Bun dependencies for this repository checkout.
 
+inputs:
+  skip-project-prepare:
+    description: Skip project code generation during dependency installation.
+    default: "false"
+
 runs:
   using: composite
   steps:
@@ -22,6 +27,7 @@ runs:
         key: bun-modules-v1-${{ runner.os }}-${{ runner.arch }}-${{ steps.node.outputs.node-version }}-${{ hashFiles('bun.lock', '.bun-version', 'patches/**') }}
     - name: Install dependencies
       env:
+        LIFE_USTC_SKIP_INSTALL_PREPARE: ${{ inputs.skip-project-prepare }}
         BUN_INSTALL_CACHE_DIR: ${{ runner.temp }}/bun-install-cache
       shell: bash
       run: bun install --frozen-lockfile --network-concurrency=16
