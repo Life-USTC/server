@@ -19,9 +19,10 @@ type ResolvedDescriptionTarget = NonNullable<
 >;
 
 type CourseDescriptionRow = [
-  id: string,
-  content: string,
-  updatedAt: string,
+  courseId: number,
+  id: string | null,
+  content: string | null,
+  updatedAt: string | null,
   lastEditedAt: string | null,
   editorId: string | null,
   editorName: string,
@@ -29,20 +30,26 @@ type CourseDescriptionRow = [
   editorUsername: string | null,
 ];
 
-function readPublicCourseDescription(courseId: number) {
+function readPublicCourseDescription(
+  target: { id: number } | { jwId: number },
+) {
+  const [column, value] =
+    "jwId" in target ? ['c."jwId"', target.jwId] : ["c.id", target.id];
   return withRuntimeDatabaseAdapter("app", async (adapter) => {
     const result = await adapter.queryRaw({
-      sql: `SELECT d.id, d.content, d."updatedAt", d."lastEditedAt",
+      sql: `SELECT c.id, d.id, d.content, d."updatedAt", d."lastEditedAt",
                    editor.id, COALESCE(editor.name, ''), editor.image, editor.username
-            FROM "Description" d
+            FROM "Course" c
+            LEFT JOIN "Description" d ON d."courseId" = c.id
             LEFT JOIN "User" editor ON editor.id = d."lastEditedById"
-            WHERE d."courseId" = $1`,
-      args: [courseId],
+            WHERE ${column} = $1`,
+      args: [value],
       argTypes: [{ scalarType: "int", arity: "scalar" }],
     });
     const row = result.rows[0] as CourseDescriptionRow | undefined;
-    if (!row) return serializeDescriptionRecord(null);
+    if (!row) return null;
     const [
+      courseId,
       id,
       content,
       updatedAt,
@@ -52,15 +59,29 @@ function readPublicCourseDescription(courseId: number) {
       image,
       username,
     ] = row;
-    return serializeDescriptionRecord({
-      id,
-      content,
-      updatedAt,
-      lastEditedAt,
-      lastEditedBy:
-        editorId == null ? null : { id: editorId, name, image, username },
-    });
+    return {
+      courseId,
+      description: serializeDescriptionRecord(
+        id == null
+          ? null
+          : {
+              id,
+              content,
+              updatedAt,
+              lastEditedAt,
+              lastEditedBy:
+                editorId == null
+                  ? null
+                  : { id: editorId, name, image, username },
+            },
+      ),
+    };
   });
+}
+
+export async function readPublicCourseDescriptionByJwId(jwId: number) {
+  if (getUserRlsTransactionClient()) return null;
+  return readPublicCourseDescription({ jwId });
 }
 
 export async function getDescriptionPayload(
@@ -95,11 +116,10 @@ export async function getResolvedDescriptionPayload(
     !includeHistory &&
     !getUserRlsTransactionClient()
   ) {
-    return {
-      description: await readPublicCourseDescription(courseId),
-      history: [],
-      viewer,
-    };
+    const course = await readPublicCourseDescription({ id: courseId });
+    return course
+      ? { description: course.description, history: [], viewer }
+      : emptyDescriptionPayload(viewer);
   }
 
   const description = await prisma.description.findFirst({
