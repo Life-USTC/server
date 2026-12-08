@@ -31,6 +31,14 @@ export type SectionCopy = {
   cardsView: string;
   due: string;
   flags: string;
+  homeworkDates: {
+    label: string;
+    all: string;
+    previousWeek: string;
+    nextWeek: string;
+    day: string;
+    empty: string;
+  };
   homeworkView: string;
   listView: string;
   noHomework: string;

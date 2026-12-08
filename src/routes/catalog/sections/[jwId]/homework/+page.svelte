@@ -16,8 +16,9 @@ const SectionHomeworkTab = $derived(module.component);
 
 <SectionDetailRoute {data} {form}>
   {#snippet content({ data, sectionCopy, fmtDateTime, viewer, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, homeworkCopy, homeworks, setSelectedHomework })}
-    <section id="homework" data-detail-tab="homework" class="scroll-mt-4">
-      <div class="mb-3 flex flex-wrap items-center justify-end gap-3">
+    <section id="homework" data-detail-tab="homework" aria-labelledby="section-homework-heading" class="scroll-mt-4">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="section-homework-heading" class="section-heading">{sectionCopy.homeworkHeading}</h2>
         <div class="flex flex-wrap items-center gap-2">
         {#if !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
           <Button variant="outline" onclick={openHomeworkAuditDialog}>{homeworkCopy.auditTitle}</Button>
@@ -44,9 +45,10 @@ const SectionHomeworkTab = $derived(module.component);
           showPersonalStatus={!viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
           sectionCopy={sectionCopy}
           selectHomework={setSelectedHomework}
+          today={data.todayCalendarKey}
         />
       {:else}
-        <LazyModuleStatus failed={module.failed} heading={sectionCopy.tabs.homeworks} loadFailed={data.copy.common.error} retry={sectionCopy.pleaseRetry} onRetry={module.retry} />
+        <LazyModuleStatus failed={module.failed} heading={sectionCopy.homeworkHeading} loadFailed={data.copy.common.error} retry={sectionCopy.pleaseRetry} onRetry={module.retry} />
       {/if}
     </section>
   {/snippet}

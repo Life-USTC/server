@@ -6,10 +6,12 @@ let {
   profile,
   locale,
   kind,
+  hiddenFacts = [],
 }: {
   profile: OfficialAcademicProfile;
   locale: AppLocale;
   kind: "course" | "section";
+  hiddenFacts?: readonly (keyof OfficialAcademicProfile)[];
 } = $props();
 
 const labels = {
@@ -42,16 +44,17 @@ const labels = {
 };
 const lang = $derived(locale === "en-us" ? "en" : "zh");
 const copy = $derived(labels[lang]);
-const facts = $derived(
-  [
-    [copy.credits, profile.credits],
-    [copy.hours, profile.hours],
-    [copy.department, profile.department],
-    [copy.language, profile.language],
-    [copy.prerequisites, profile.prerequisites],
-    [copy.assessment, profile.assessment],
-    [copy.grading, profile.grading],
-  ].filter(([, value]) => value !== null),
+const factKeys = [
+  "credits",
+  "hours",
+  "department",
+  "language",
+  "prerequisites",
+  "assessment",
+  "grading",
+] as const;
+const visibleFacts = $derived(
+  factKeys.filter((key) => profile[key] !== null && !hiddenFacts.includes(key)),
 );
 const description = $derived(
   profile.description[lang] ?? profile.description[lang === "zh" ? "en" : "zh"],
@@ -61,34 +64,76 @@ const paragraphs = $derived(
     ? profile.syllabus[lang]
     : profile.syllabus[lang === "zh" ? "en" : "zh"],
 );
+
+function comparableText(value: string | null) {
+  return (
+    value
+      ?.normalize("NFKC")
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}]/gu, "") ?? ""
+  );
+}
+
+const repeatedBook = $derived.by(() => {
+  const [book] = profile.textbooks;
+  if (
+    kind !== "section" ||
+    profile.textbooks.length !== 1 ||
+    !book ||
+    !profile.textbook
+  )
+    return null;
+  const text = comparableText(profile.textbook);
+  const isbn = comparableText(book.isbn);
+  const name = comparableText(book.nameZh ?? book.nameEn);
+  const author = comparableText(book.author);
+  const matchesIsbn = isbn && text.includes(isbn);
+  const matchesCitation =
+    name && author && text.includes(name) && text.includes(author);
+  return matchesIsbn || matchesCitation ? book : null;
+});
 </script>
 
-{#if description || facts.length || profile.textbook || profile.textbooks.length || profile.references || paragraphs.length || profile.syllabus.topics.length}
+{#snippet textbookContents()}
+  {#if profile.textbook}<p class="whitespace-pre-wrap">{profile.textbook}</p>{/if}
+  {#if repeatedBook}
+    {#if repeatedBook.isbn && !comparableText(profile.textbook).includes(comparableText(repeatedBook.isbn))}
+      <p class="mt-1 text-muted-foreground">ISBN {repeatedBook.isbn}</p>
+    {/if}
+  {:else if profile.textbooks.length}
+    <ul class="grid gap-1">
+      {#each profile.textbooks as book, index (index)}
+        <li>{[lang === "zh" ? book.nameZh ?? book.nameEn : book.nameEn ?? book.nameZh, book.author, book.isbn].filter(Boolean).join(" · ")}</li>
+      {/each}
+    </ul>
+  {/if}
+{/snippet}
+
+{#if description || visibleFacts.length || profile.textbook || profile.textbooks.length || profile.references || paragraphs.length || profile.syllabus.topics.length}
   <section class="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" >
     {#if kind === "course"}<h2 class="section-heading">{copy.course}</h2>{/if}
     {#if description}
-      <p class="max-w-[80ch] whitespace-pre-wrap leading-relaxed">{description}</p>
+      <p class={kind === "section" ? "max-w-[44rem] whitespace-pre-wrap text-[0.9375rem] leading-relaxed" : "max-w-[80ch] whitespace-pre-wrap leading-relaxed"}>{description}</p>
     {/if}
-    {#if facts.length || profile.textbook || profile.textbooks.length || profile.references}
+    {#if kind === "section" && (profile.textbook || profile.textbooks.length)}
+      <section class="grid gap-1 border-t pt-3">
+        <h3 class="text-base font-semibold">{copy.textbook}</h3>
+        {@render textbookContents()}
+      </section>
+    {/if}
+    {#if visibleFacts.length || (kind === "course" && (profile.textbook || profile.textbooks.length)) || profile.references}
       <dl class="grid gap-x-8 border-t @2xl/detail:grid-cols-2">
-        {#each facts as [label, value] (label)}
+        {#each visibleFacts as key (key)}
           <div class="academic-fact-row">
-            <dt class="text-muted-foreground">{label}</dt>
-            <dd class="whitespace-pre-wrap tabular-nums">{value}</dd>
+            <dt class="text-muted-foreground">{copy[key]}</dt>
+            <dd class="whitespace-pre-wrap tabular-nums">{profile[key]}</dd>
           </div>
         {/each}
-        {#if profile.textbook || profile.textbooks.length}
+        {#if kind === "course" && (profile.textbook || profile.textbooks.length)}
           <div class="col-span-full academic-fact-row">
             <dt class="text-muted-foreground">{copy.textbook}</dt>
             <dd class="grid min-w-0 gap-1">
-              {#if profile.textbook}<p class="whitespace-pre-wrap">{profile.textbook}</p>{/if}
-              {#if profile.textbooks.length}
-                <ul class="grid gap-1">
-                  {#each profile.textbooks as book, index (index)}
-                    <li>{[lang === "zh" ? book.nameZh ?? book.nameEn : book.nameEn ?? book.nameZh, book.author, book.isbn].filter(Boolean).join(" · ")}</li>
-                  {/each}
-                </ul>
-              {/if}
+              {@render textbookContents()}
             </dd>
           </div>
         {/if}

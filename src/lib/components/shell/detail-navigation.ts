@@ -26,6 +26,22 @@ export type DetailTab =
   | (typeof sectionDetailTabs)[number]
   | (typeof catalogDetailTabs)[number];
 
+export function detailTabHref(
+  kind: "course" | "section" | "teacher",
+  root: string,
+  tab: DetailTab,
+  search = "",
+) {
+  if (kind === "section" && tab !== "homework" && search) {
+    const params = new URLSearchParams(search);
+    if (params.has("homeworkId")) {
+      params.delete("homeworkId");
+      search = params.size ? `?${params}` : "";
+    }
+  }
+  return `${root}/${tab}${search}`;
+}
+
 export function activeDetailTab(
   kind: unknown,
   url: { pathname: string },
@@ -91,14 +107,6 @@ export function detailNavigation(
   if (!current) return null;
   const labels = copy.shell.detailNavigation;
   const tabs = detailTabIds(kind);
-  let sharedSearch = search;
-  if (kind === "section") {
-    const params = new URLSearchParams(search);
-    if (params.has("homeworkId")) {
-      params.delete("homeworkId");
-      sharedSearch = params.size ? `?${params}` : "";
-    }
-  }
   return {
     collection: {
       href: collection,
@@ -113,7 +121,7 @@ export function detailNavigation(
       ...current,
       items: tabs.map(
         (tab): ShellLink => ({
-          href: `${current.href}/${tab}${tab === "homework" ? search : sharedSearch}`,
+          href: detailTabHref(kind, current.href, tab, search),
           icon: {
             introduction: FileTextIcon,
             schedule: CalendarClockIcon,

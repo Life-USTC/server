@@ -33,6 +33,11 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
     roomMap: copy.roomMap,
     sectionDetail: {
       ...copy.sectionDetail,
+      routeTabs: {
+        introduction: copy.shell.detailNavigation.introduction,
+        schedule: copy.shell.detailNavigation.schedule,
+        homework: copy.shell.detailNavigation.homework,
+      },
       subscriptions: {
         mySubscription: copy.subscriptions.mySubscription,
         manageSubscription: copy.subscriptions.manageSubscription,

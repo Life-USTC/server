@@ -23,6 +23,7 @@ export let homeworks: SectionHomework[];
 export let locale: string;
 export let showPersonalStatus = false;
 export let sectionCopy: SectionCopy;
+export let emptyDescription: string;
 export let selectHomework: (homework: SectionHomework) => void | Promise<void>;
 let referenceDate = new Date();
 onMount(() => {
@@ -46,7 +47,7 @@ onMount(() => {
 
 <div >
   {#if homeworks.length === 0}
-    <CollectionEmpty variant="quiet" description={sectionCopy.noHomework} />
+    <CollectionEmpty variant="quiet" description={emptyDescription} />
   {:else}
     <ResponsiveCollection>
       {#snippet mobile()}

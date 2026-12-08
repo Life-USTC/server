@@ -19,7 +19,6 @@ type SectionHeaderCopy = {
   historicalSectionLabel: string;
   subscribeLabel: string;
   subscribeSuccess: string;
-  teachingSection: string;
   unsubscribeLabel: string;
   unsubscribing: string;
 };
@@ -40,6 +39,7 @@ type SectionHeaderViewer = {
 export let courseName: string;
 export let courseSecondaryName: string;
 export let formError: string | null | undefined;
+export let inlineMobileAction: boolean;
 export let onOpenCalendar: () => void;
 export let onOpenSubscribe: () => void;
 export let section: SectionHeaderSection;
@@ -52,11 +52,10 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
 </script>
 
 <PageHeader
-  eyebrow={sectionCopy.teachingSection}
   title={courseName}
-  titleClass={hasCourseName ? "" : "font-mono [overflow-wrap:anywhere]"}
+  titleClass={hasCourseName ? "[overflow-wrap:anywhere]" : "font-mono [overflow-wrap:anywhere]"}
   description={courseSecondaryName}
-  actionsClass="hidden self-center md:flex"
+  actionsClass={inlineMobileAction ? "w-auto self-start sm:self-center" : "hidden self-center md:flex"}
   class="gap-1 [&>div:empty]:hidden [&_h1+p]:text-sm"
   density="detail"
 >
@@ -70,7 +69,7 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
         </a>
       {:else}
         {#each section.teachers ?? [] as teacher (teacher.id)}
-          <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span>{catalogLocalizedDisplayName(teacher, locale)}</span></a>
+          <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1 text-primary-text underline underline-offset-4" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span class="[overflow-wrap:anywhere]">{catalogLocalizedDisplayName(teacher, locale)}</span></a>
         {/each}
       {/if}
       {#if hasCourseName}<span class="font-mono" data-slot="catalog-code">{section.code}</span>{/if}

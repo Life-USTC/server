@@ -104,7 +104,7 @@ requirements:
     - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
   category: presentation
-  rule: Mobile section detail presents readable course identity, teachers and concise metadata.
+  rule: Mobile section detail presents readable identity and the introduction, schedule and homework destinations below it. Anonymous subscription actions sit by the title.
   acceptance:
     given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
     when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
@@ -112,6 +112,17 @@ requirements:
     - The course name remains a readable heading without horizontal overflow.
     - The monospace Section code, localized semester and concise numeric metadata are directly reachable.
     - The Teacher reference displays the localized name and links to the exact Teacher.
+    - The visitor can open each detail route from the header and identify the selected destination.
+- id: section.introduction-information-order
+  category: presentation
+  rule: The introduction starts with available campus, credits, assessment and enrollment. The course profile link, official introduction and textbooks precede additional academic facts and the community contribution.
+  acceptance:
+    given: A Section has an official profile, community contribution, and different total and actual contact hours.
+    when: A desktop or mobile visitor opens the introduction and expands more section information.
+    then:
+    - The four summary facts are readable near the title and the official introduction has a source label.
+    - Equal official and section facts are displayed once. The total and actual contact hours remain distinguishable.
+    - The community contribution is labeled independently of the official introduction.
 - id: section.detail-canonical-url
   category: behavior
   rule: The section detail entry point is /catalog/sections/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.

@@ -8,22 +8,11 @@ import type {
 } from "./section-basic-info-types";
 
 export let commonCopy: SectionCommonInfoCopy;
-export let notAvailable: string;
 export let primaryName: SectionPrimaryName;
-export let section: SectionBasicInfo & {
-  exams: Array<{ examMode?: string | null }>;
-};
+export let section: SectionBasicInfo;
 export let sectionCopy: SectionBasicInfoCopy;
 export let yesNo: (value: boolean | null | undefined) => string;
 export let periodDetailRows: Array<[string, number]>;
-$: assessmentModes = [
-  ...new Set(
-    [
-      primaryName(section.examMode),
-      ...section.exams.map((exam) => exam.examMode?.trim()),
-    ].filter(Boolean),
-  ),
-].join(" · ");
 $: teachingRoles = [
   ...new Set(
     (section.teacherAssignments ?? [])
@@ -38,14 +27,6 @@ $: teachingRoles = [
 ].join(" · ");
 type Fact = [string, string | number | null | undefined];
 $: fields = [
-  [sectionCopy.campus, primaryName(section.campus)],
-  [sectionCopy.credits, section.credits ?? notAvailable],
-  [
-    sectionCopy.summaryCapacityMeta,
-    section.stdCount != null || section.limitCount != null
-      ? `${section.stdCount ?? notAvailable} / ${section.limitCount ?? notAvailable}`
-      : null,
-  ],
   [sectionCopy.department, primaryName(section.openDepartment)],
   [sectionCopy.teachLanguage, primaryName(section.teachLanguage)],
   [
@@ -61,7 +42,6 @@ $: fields = [
   ...periodDetailRows.map(([label, value]): Fact => [label, value]),
   [sectionCopy.roomType, primaryName(section.roomType)],
   [sectionCopy.teachingRole, teachingRoles],
-  [sectionCopy.assessmentMode, assessmentModes],
   [sectionCopy.remark, section.remark?.trim()],
   [sectionCopy.scheduleRemark, section.scheduleRemark?.trim()],
 ] satisfies Fact[];

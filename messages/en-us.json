@@ -1939,6 +1939,13 @@
     "teacherCount": "Teacher count"
   },
   "sectionDetail": {
+    "officialIntroduction": "Course introduction",
+    "officialSource": "Official",
+    "courseProfileLink": "Course profile",
+    "communityIntroduction": "Community notes",
+    "communityIntroductionEmpty": "No community notes yet",
+    "loginToContribute": "Sign in to contribute",
+    "moreSectionFacts": "More section information",
     "teachingRole": "Teaching role",
     "totalPeriods": "Total hours",
     "actualPeriods": "Actual hours",
@@ -2029,6 +2036,15 @@
     "summaryCampusMeta": "Primary campus",
     "summaryCapacityMeta": "Students / limit",
     "homeworkDescription": "Assignments collected from this section.",
+    "homeworkHeading": "Section homework",
+    "homeworkDates": {
+      "label": "Homework deadlines",
+      "all": "All homework",
+      "previousWeek": "Previous week",
+      "nextWeek": "Next week",
+      "day": "{date}, {count} due",
+      "empty": "No homework is due on this day."
+    },
     "homeworkView": "Homework view",
     "cardsView": "Cards",
     "listView": "List",
