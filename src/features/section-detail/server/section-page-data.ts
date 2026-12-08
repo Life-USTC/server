@@ -1,25 +1,20 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
 import { toOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile";
-import {
-  buildSectionPageLoadData,
-  SECTION_RELATED_PREVIEW_LIMIT,
-  sectionPageRelatedSectionSelect,
-} from "@/features/section-detail/server/section-page-shape";
+import { buildSectionPageLoadData } from "@/features/section-detail/server/section-page-shape";
 import type { AppLocale } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
+import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
-import { loadSectionPageCoreRecord } from "./section-page-core-query";
+import {
+  loadRelatedSectionPreview,
+  loadSectionPageCoreRecord,
+} from "./section-page-core-query";
 import { loadSectionPageExams } from "./section-page-exams";
 import { loadSectionPageLabels } from "./section-page-labels";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
 import { loadSectionPageSchedules } from "./section-page-schedules";
 
 async function readSectionPageCore(jwId: number, locale: AppLocale) {
-  const relatedWhere = {
-    jwId: { not: jwId },
-    retiredAt: null,
-  } as const;
   return cachedPublicDetailRuntimeData({
     id: jwId,
     kind: "section",
@@ -29,38 +24,27 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
       runCloudflareTraceSpan(
         "catalog.detail.section.query",
         { "catalog.detail.kind": "section" },
-        async () => {
-          const db = getPrisma(locale);
-          const [core, sections, labels, exams, schedules] = await Promise.all([
-            loadSectionPageCoreRecord(db, jwId, locale),
-            db.section.findMany({
-              where: {
-                ...relatedWhere,
-                course: { sections: { some: { jwId } } },
-              },
-              orderBy: [
-                { semester: { jwId: "desc" } },
-                { code: "asc" },
-                { jwId: "asc" },
-              ],
-              take: SECTION_RELATED_PREVIEW_LIMIT,
-              select: sectionPageRelatedSectionSelect,
-            }),
-            loadSectionPageLabels(db, jwId, locale),
-            loadSectionPageExams(db, jwId, locale),
-            loadSectionPageSchedules(db, jwId, locale),
-          ]);
-          if (!core || !labels) return null;
-          const { officialProfile, ...section } = core;
-          return {
-            ...section,
-            ...labels,
-            exams,
-            schedules,
-            officialProfile: toOfficialAcademicProfile(officialProfile),
-            course: { ...section.course, sections },
-          };
-        },
+        () =>
+          withRuntimeDatabaseAdapter("app", async (db) => {
+            const [core, sections, labels, exams, schedules] =
+              await Promise.all([
+                loadSectionPageCoreRecord(db, jwId, locale),
+                loadRelatedSectionPreview(db, jwId, locale),
+                loadSectionPageLabels(db, jwId, locale),
+                loadSectionPageExams(db, jwId, locale),
+                loadSectionPageSchedules(db, jwId, locale),
+              ]);
+            if (!core || !labels) return null;
+            const { officialProfile, ...section } = core;
+            return {
+              ...section,
+              ...labels,
+              exams,
+              schedules,
+              officialProfile: toOfficialAcademicProfile(officialProfile),
+              course: { ...section.course, sections },
+            };
+          }),
       ),
   });
 }

@@ -1,13 +1,13 @@
-import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import type { getPrisma } from "@/lib/db/prisma";
+import type { RuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
+import { querySectionPageRows } from "./section-page-query";
 
 type Label = { nameCn: string; nameEn: string | null };
 
 type ScheduleRow = {
   id: number;
-  date: Date | null;
+  date: string | null;
   weekday: number;
   startTime: number;
   endTime: number;
@@ -25,11 +25,13 @@ type ScheduleRow = {
 };
 
 export async function loadSectionPageSchedules(
-  db: ReturnType<typeof getPrisma>,
+  db: RuntimeDatabaseAdapter,
   jwId: number,
   locale: AppLocale,
 ) {
-  const schedules = await db.$queryRaw<ScheduleRow[]>`
+  const schedules = await querySectionPageRows<ScheduleRow>(
+    db,
+    `
     SELECT m.id, m.date, m.weekday, m."startTime", m."endTime", m."weekIndex",
       m."startUnit", m."endUnit", m."lessonType", m."customPlace",
       CASE WHEN r.id IS NOT NULL THEN json_build_object(
@@ -46,31 +48,37 @@ export async function loadSectionPageSchedules(
     LEFT JOIN "Room" r ON r.id = m."roomId"
     LEFT JOIN "Building" b ON b.id = r."buildingId"
     LEFT JOIN "Campus" c ON c.id = b."campusId"
-    WHERE s."jwId" = ${jwId}
+    WHERE s."jwId" = $1
     ORDER BY m.date, m.weekday, m."startTime"
-  `;
+  `,
+    [jwId],
+  );
 
   if (schedules.length === 0) return [];
 
-  const matched = await db.$queryRaw<
-    (Label & {
+  const matched = await querySectionPageRows<
+    Label & {
       scheduleId: number;
       teacherId: number;
       periods: number | null;
       exerciseClass: boolean | null;
-    })[]
-  >`
+    }
+  >(
+    db,
+    `
     WITH schedule_participations AS MATERIALIZED (
       SELECT "A", "B", periods, "exerciseClass", row_number() OVER () AS position
       FROM "_ScheduleTeachers"
-      WHERE "A" IN (${Prisma.join(schedules.map(({ id }) => id))})
+      WHERE "A" = ANY($1::int[])
     )
     SELECT p."A" AS "scheduleId", p."B" AS "teacherId",
            t."nameCn", t."nameEn", p.periods, p."exerciseClass"
     FROM schedule_participations p
     JOIN "Teacher" t ON t.id = p."B"
     ORDER BY p.position
-  `;
+  `,
+    [schedules.map(({ id }) => id)],
+  );
   const participations = matched.map(
     ({ teacherId, nameCn, nameEn, ...record }) => ({
       ...record,
@@ -90,6 +98,7 @@ export async function loadSectionPageSchedules(
 
   return schedules.map(({ room, ...schedule }) => ({
     ...schedule,
+    date: schedule.date ? new Date(schedule.date) : null,
     room: room && {
       code: room.code,
       ...toLocalizedNameDto(room, locale),

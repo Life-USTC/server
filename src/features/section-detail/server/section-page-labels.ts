@@ -1,6 +1,7 @@
 import type { AppLocale } from "@/i18n/config";
-import type { getPrisma } from "@/lib/db/prisma";
+import type { RuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
+import { querySectionPageRows } from "./section-page-query";
 
 type Label = { nameCn: string; nameEn: string | null };
 type Labels = Record<
@@ -9,11 +10,13 @@ type Labels = Record<
 >;
 
 export async function loadSectionPageLabels(
-  db: ReturnType<typeof getPrisma>,
+  db: RuntimeDatabaseAdapter,
   jwId: number,
   locale: AppLocale,
 ) {
-  const [labels] = await db.$queryRaw<Labels[]>`
+  const [labels] = await querySectionPageRows<Labels>(
+    db,
+    `
     SELECT
       CASE WHEN campus.id IS NOT NULL THEN json_build_object('nameCn', campus."nameCn", 'nameEn', campus."nameEn") END AS "campus",
       CASE WHEN roomType.id IS NOT NULL THEN json_build_object('nameCn', roomType."nameCn", 'nameEn', roomType."nameEn") END AS "roomType",
@@ -26,8 +29,10 @@ export async function loadSectionPageLabels(
     LEFT JOIN "TeachLanguage" teachLanguage ON teachLanguage.id = s."teachLanguageId"
     LEFT JOIN "ExamMode" examMode ON examMode.id = s."examModeId"
     LEFT JOIN "Department" openDepartment ON openDepartment.id = s."openDepartmentId"
-    WHERE s."jwId" = ${jwId}
-  `;
+    WHERE s."jwId" = $1
+  `,
+    [jwId],
+  );
   if (!labels) return null;
   const localized = (label: Label | null) =>
     label && toLocalizedNameDto(label, locale);

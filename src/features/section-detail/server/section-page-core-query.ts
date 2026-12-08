@@ -1,8 +1,12 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import type { getPrisma } from "@/lib/db/prisma";
+import type { RuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
-import type { sectionPageSelect } from "./section-page-select";
+import { querySectionPageRows } from "./section-page-query";
+import {
+  SECTION_RELATED_PREVIEW_LIMIT,
+  type sectionPageSelect,
+} from "./section-page-select";
 
 type Name = { nameCn: string; nameEn: string | null };
 type CoreRow = Omit<
@@ -23,8 +27,8 @@ type CoreRow = Omit<
   course: Name & { id: number; jwId: number };
   relatedCount: number;
   semesterName: string | null;
-  semesterStart: Date | null;
-  semesterEnd: Date | null;
+  semesterStart: string | null;
+  semesterEnd: string | null;
   teachers: (Name & {
     id: number;
     teacherTitle: Name | null;
@@ -38,12 +42,14 @@ type CoreRow = Omit<
 };
 
 export async function loadSectionPageCoreRecord(
-  db: ReturnType<typeof getPrisma>,
+  db: RuntimeDatabaseAdapter,
   jwId: number,
   locale: AppLocale,
 ) {
   // Aggregate collections independently so an instructor never multiplies classes or assignments.
-  const [row] = await db.$queryRaw<CoreRow[]>`
+  const [row] = await querySectionPageRows<CoreRow>(
+    db,
+    `
     SELECT s.id, s."jwId", s.code, s.credits, s.period,
       s."actualPeriods", s."theoryPeriods", s."practicePeriods",
       s."experimentPeriods", s."machinePeriods", s."designPeriods", s."testPeriods",
@@ -92,8 +98,10 @@ export async function loadSectionPageCoreRecord(
     FROM "Section" s
     JOIN "Course" c ON c.id = s."courseId"
     LEFT JOIN "Semester" term ON term.id = s."semesterId"
-    WHERE s."jwId" = ${jwId}
-  `;
+    WHERE s."jwId" = $1
+  `,
+    [jwId],
+  );
   if (!row) return null;
 
   const {
@@ -121,8 +129,8 @@ export async function loadSectionPageCoreRecord(
         ? null
         : {
             nameCn: semesterName,
-            startDate: semesterStart,
-            endDate: semesterEnd,
+            startDate: semesterStart ? new Date(semesterStart) : null,
+            endDate: semesterEnd ? new Date(semesterEnd) : null,
           },
     teachers: teachers.map(({ id, teacherTitle, department, ...name }) => ({
       id,
@@ -136,4 +144,56 @@ export async function loadSectionPageCoreRecord(
       ...toLocalizedNameDto(name, locale),
     })),
   };
+}
+
+export async function loadRelatedSectionPreview(
+  db: RuntimeDatabaseAdapter,
+  jwId: number,
+  locale: AppLocale,
+) {
+  const sections = await querySectionPageRows<{
+    id: number;
+    jwId: number;
+    code: string;
+    semester: { nameCn: string } | null;
+  }>(
+    db,
+    `
+    SELECT related.id, related."jwId", related.code,
+      CASE WHEN term.id IS NOT NULL THEN json_build_object('nameCn', term."nameCn") END AS semester
+    FROM "Section" target
+    JOIN "Section" related ON related."courseId" = target."courseId"
+    LEFT JOIN "Semester" term ON term.id = related."semesterId"
+    WHERE target."jwId" = $1 AND related."jwId" <> $1 AND related."retiredAt" IS NULL
+    ORDER BY term."jwId" DESC, related.code, related."jwId"
+    LIMIT $2
+  `,
+    [jwId, SECTION_RELATED_PREVIEW_LIMIT],
+  );
+  if (!sections.length) return [];
+
+  const teachers = await querySectionPageRows<
+    Name & { id: number; sectionId: number }
+  >(
+    db,
+    `
+    SELECT t.id, t."nameCn", t."nameEn", membership."A" AS "sectionId"
+    FROM "Teacher" t JOIN "_SectionTeachers" membership ON membership."B" = t.id
+    WHERE membership."A" = ANY($1::int[])
+  `,
+    [sections.map(({ id }) => id)],
+  );
+  type Instructor = ReturnType<typeof toLocalizedNameDto> & { id: number };
+  const instructorsBySection = new Map<number, Instructor[]>();
+  for (const { id, sectionId, ...name } of teachers) {
+    const instructor = { id, ...toLocalizedNameDto(name, locale) };
+    const instructors = instructorsBySection.get(sectionId);
+    if (instructors) instructors.push(instructor);
+    else instructorsBySection.set(sectionId, [instructor]);
+  }
+
+  return sections.map(({ id, ...section }) => ({
+    ...section,
+    teachers: instructorsBySection.get(id) ?? [],
+  }));
 }
