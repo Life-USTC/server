@@ -14,6 +14,7 @@ import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { loadSectionPageExams } from "./section-page-exams";
 import { loadSectionPageLabels } from "./section-page-labels";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
+import { loadSectionPageScheduleRooms } from "./section-page-schedule-rooms";
 
 async function readSectionPageCore(jwId: number, locale: AppLocale) {
   const relatedWhere = {
@@ -31,51 +32,65 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
         { "catalog.detail.kind": "section" },
         async () => {
           const db = getPrisma(locale);
-          const [core, sections, labels, exams] = await Promise.all([
-            db.section.findUnique({
-              where: { jwId },
-              select: {
-                ...sectionPageSelect,
-                officialProfile: true,
-                course: {
-                  select: {
-                    ...sectionPageSelect.course.select,
-                    _count: { select: { sections: { where: relatedWhere } } },
+          const [core, sections, labels, exams, scheduleRooms] =
+            await Promise.all([
+              db.section.findUnique({
+                where: { jwId },
+                select: {
+                  ...sectionPageSelect,
+                  officialProfile: true,
+                  course: {
+                    select: {
+                      ...sectionPageSelect.course.select,
+                      _count: { select: { sections: { where: relatedWhere } } },
+                    },
+                  },
+                  campus: false,
+                  roomType: false,
+                  teachLanguage: false,
+                  examMode: false,
+                  openDepartment: false,
+                  description: false,
+                  teachers: sectionPageTeachersWithDepartmentSelect,
+                  exams: false,
+                  schedules: {
+                    ...sectionPageSelect.schedules,
+                    select: {
+                      ...sectionPageSelect.schedules.select,
+                      room: false,
+                      roomId: true,
+                    },
                   },
                 },
-                campus: false,
-                roomType: false,
-                teachLanguage: false,
-                examMode: false,
-                openDepartment: false,
-                description: false,
-                teachers: sectionPageTeachersWithDepartmentSelect,
-                exams: false,
-                schedules: sectionPageSelect.schedules,
-              },
-            }),
-            db.section.findMany({
-              where: {
-                ...relatedWhere,
-                course: { sections: { some: { jwId } } },
-              },
-              orderBy: [
-                { semester: { jwId: "desc" } },
-                { code: "asc" },
-                { jwId: "asc" },
-              ],
-              take: SECTION_RELATED_PREVIEW_LIMIT,
-              select: sectionPageRelatedSectionSelect,
-            }),
-            loadSectionPageLabels(db, jwId, locale),
-            loadSectionPageExams(db, jwId, locale),
-          ]);
+              }),
+              db.section.findMany({
+                where: {
+                  ...relatedWhere,
+                  course: { sections: { some: { jwId } } },
+                },
+                orderBy: [
+                  { semester: { jwId: "desc" } },
+                  { code: "asc" },
+                  { jwId: "asc" },
+                ],
+                take: SECTION_RELATED_PREVIEW_LIMIT,
+                select: sectionPageRelatedSectionSelect,
+              }),
+              loadSectionPageLabels(db, jwId, locale),
+              loadSectionPageExams(db, jwId, locale),
+              loadSectionPageScheduleRooms(db, jwId, locale),
+            ]);
           if (!core || !labels) return null;
-          const { officialProfile, ...section } = core;
+          const { officialProfile, schedules, ...section } = core;
           return {
             ...section,
             ...labels,
             exams,
+            schedules: schedules.map(({ roomId, ...schedule }) => ({
+              ...schedule,
+              room:
+                roomId === null ? null : (scheduleRooms.get(roomId) ?? null),
+            })),
             officialProfile: toOfficialAcademicProfile(officialProfile),
             course: { ...section.course, sections },
           };
