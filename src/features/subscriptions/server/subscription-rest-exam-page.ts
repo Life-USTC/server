@@ -6,6 +6,7 @@ import {
   getSubscribedSectionIds,
   getSubscribedSectionIdsForSemester,
 } from "./subscription-read-model-shared";
+import { restSectionCourseProjection } from "./subscription-rest-academic-projection";
 
 type Exam = Prisma.ExamGetPayload<{
   include: {
@@ -95,14 +96,15 @@ export async function listRestSubscribedExamPage(
             SELECT jsonb_agg(to_jsonb(r) ORDER BY r.id)
             FROM "ExamRoom" r WHERE r."examId" = e.id
           ), '[]'::jsonb),
-          'section', (to_jsonb(s) - 'officialProfile') || jsonb_build_object(
-            'course', to_jsonb(c) - 'officialProfile' - 'officialCatalogOnly',
+          'section', to_jsonb(projected_section) || jsonb_build_object(
+            'course', to_jsonb(projected_course),
             'semester', to_jsonb(semester))
         ) ORDER BY p."examDate", p."startTime", p."jwId")
         FROM exam_page p
         JOIN "Exam" e ON e.id = p.id
         JOIN "Section" s ON s.id = e."sectionId"
         JOIN "Course" c ON c.id = s."courseId"
+        ${restSectionCourseProjection}
         LEFT JOIN "Semester" semester ON semester.id = s."semesterId"
         LEFT JOIN "ExamBatch" batch ON batch.id = e."examBatchId"
       ), '[]'::jsonb) AS data
