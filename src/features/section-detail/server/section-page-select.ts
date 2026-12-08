@@ -3,7 +3,6 @@ import {
   entityNameSelect,
   localizedNameSelect,
 } from "@/features/section-detail/server/section-page-name-selects";
-import { sectionPageScheduleSelect } from "@/features/section-detail/server/section-page-schedule-select";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const sectionPageTeachersSelect = {
@@ -92,6 +91,5 @@ export const sectionPageSelect = {
       code: true,
     },
   },
-  schedules: sectionPageScheduleSelect,
   exams: sectionPageExamSelect,
 } satisfies Prisma.SectionSelect;

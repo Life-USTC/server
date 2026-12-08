@@ -14,6 +14,7 @@ import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { loadSectionPageExams } from "./section-page-exams";
 import { loadSectionPageLabels } from "./section-page-labels";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
+import { loadSectionPageSchedules } from "./section-page-schedules";
 
 async function readSectionPageCore(jwId: number, locale: AppLocale) {
   const relatedWhere = {
@@ -31,7 +32,7 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
         { "catalog.detail.kind": "section" },
         async () => {
           const db = getPrisma(locale);
-          const [core, sections, labels, exams] = await Promise.all([
+          const [core, sections, labels, exams, schedules] = await Promise.all([
             db.section.findUnique({
               where: { jwId },
               select: {
@@ -51,7 +52,6 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
                 description: false,
                 teachers: sectionPageTeachersWithDepartmentSelect,
                 exams: false,
-                schedules: sectionPageSelect.schedules,
               },
             }),
             db.section.findMany({
@@ -69,6 +69,7 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
             }),
             loadSectionPageLabels(db, jwId, locale),
             loadSectionPageExams(db, jwId, locale),
+            loadSectionPageSchedules(db, jwId, locale),
           ]);
           if (!core || !labels) return null;
           const { officialProfile, ...section } = core;
@@ -76,6 +77,7 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
             ...section,
             ...labels,
             exams,
+            schedules,
             officialProfile: toOfficialAcademicProfile(officialProfile),
             course: { ...section.course, sections },
           };
