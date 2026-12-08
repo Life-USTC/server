@@ -40,6 +40,30 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
         { timeout: 75_000 },
       )
       .toContain(title);
+
+    const feed = await subscriber.get(url);
+    expect(feed.status()).toBe(200);
+    expect(feed.headers()["content-type"]).toBe("text/calendar; charset=utf-8");
+    expect(feed.headers()["cache-control"]).toBe(
+      "private, max-age=0, must-revalidate",
+    );
+    expect(feed.headers()["cloudflare-cdn-cache-control"]).toBe("no-store");
+    const etag = feed.headers().etag;
+    expect(etag).toMatch(/^"[^"]+"$/);
+    for (const validator of [etag, `W/${etag}`, `"other", ${etag}`]) {
+      const unchanged = await subscriber.get(url, {
+        headers: { "If-None-Match": validator },
+      });
+      expect(unchanged.status()).toBe(304);
+      expect(unchanged.headers()["cache-control"]).toBe(
+        "private, max-age=0, must-revalidate",
+      );
+      expect(unchanged.headers()["cloudflare-cdn-cache-control"]).toBe(
+        "no-store",
+      );
+      expect(await unchanged.body()).toHaveLength(0);
+    }
+
     await page.goto("/account/settings/security");
     await page
       .getByRole("button", { name: /rotate.*(calendar|link)/i })
@@ -52,19 +76,42 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
       page.getByRole("status").filter({ hasText: "Calendar link rotated" }),
     ).toBeVisible();
     expect((await subscriber.get(url)).status()).toBe(410);
+    const conditional = { headers: { "If-None-Match": etag } };
+    const revoked = await subscriber.get(url, conditional);
+    expect(revoked.status()).toBe(410);
+    expect(revoked.headers()["cache-control"]).toBe("private, no-store");
     await page.goto("/workspace/subscriptions?calendarLink=1");
     await expect(field).toHaveValue(/\/api\/calendar-feeds\/.*\.ics/);
     const rotatedURL = await field.inputValue();
     expect(rotatedURL).not.toBe(url);
     await expect(await subscriber.get(rotatedURL)).toBeOK();
+    const replacement = await subscriber.get(rotatedURL, conditional);
+    expect(replacement.status()).toBe(304);
+    expect(await replacement.body()).toHaveLength(0);
     await expect(
       await page.request.delete(`/api/workspace/todos/${id}`),
     ).toBeOK();
     await expect
-      .poll(async () => await (await subscriber.get(rotatedURL)).text(), {
-        timeout: 75_000,
-      })
-      .not.toContain(title);
+      .poll(
+        async () => {
+          const response = await subscriber.get(rotatedURL, conditional);
+          const body = await response.text();
+          const validator = response.headers().etag;
+          return {
+            status: response.status(),
+            validCalendar: body.startsWith("BEGIN:VCALENDAR"),
+            includesDeletedTask: body.includes(title),
+            validatorChanged: Boolean(validator) && validator !== etag,
+          };
+        },
+        { timeout: 75_000 },
+      )
+      .toEqual({
+        status: 200,
+        validCalendar: true,
+        includesDeletedTask: false,
+        validatorChanged: true,
+      });
   } finally {
     await subscriber.dispose();
   }
