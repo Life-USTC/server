@@ -1,3 +1,7 @@
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ request }) => {
@@ -365,11 +369,13 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
     await request.get("/api/catalog/young-events?pageSize=1")
   ).json();
   const event = events[0];
-  await test.step("read public organization roles anonymously", async () => {
+  await test.step("read public activity facts across Web, REST, GraphQL and MCP", async () => {
+    const missingId = "dev-scenario-young-event-absent";
     const anonymous = await playwright.request.newContext({
       baseURL,
-      extraHTTPHeaders: { "accept-language": "en-US" },
+      extraHTTPHeaders: { "accept-language": "en-US", origin: baseURL ?? "" },
     });
+    const mcp = new Client({ name: "native-workflow", version: "1.0.0" });
     try {
       const page = await anonymous.get(
         `/catalog/young-events/${event.youngId}`,
@@ -400,7 +406,10 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         `/api/catalog/young-events/${event.youngId}`,
       );
       await expect(detail).toBeOK();
-      expect(await detail.json()).toMatchObject({
+      const activity = await detail.json();
+      const facts = {
+        youngId: event.youngId,
+        organizerId: event.organizerId,
         organizingUnit: {
           sourceId: "fixture-young-unit",
           name: "Primary Unit",
@@ -413,17 +422,87 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
           { sourceId: "fixture-young-organizer-a", name: "Organizer A" },
           { sourceId: "fixture-young-organizer-z", name: null },
         ],
+      };
+      expect(activity).toMatchObject(facts);
+      expect(activity.rawJson).toMatchObject({
+        id: event.youngId,
+        itemStatus: "26",
+        itemName: "第二课堂示例活动",
       });
+
+      const graphql = await anonymous.post("/api/graphql", {
+        data: {
+          query: `
+            query ActivityDetails($id: String!, $missing: String!) {
+              catalog {
+                youngEvent(youngId: $id) {
+                  youngId organizerId rawJson
+                  organizingUnit { sourceId name }
+                  sponsors { sourceId name }
+                  organizers { sourceId name }
+                }
+                missing: youngEvent(youngId: $missing) { youngId }
+              }
+            }
+          `,
+          variables: { id: event.youngId, missing: missingId },
+        },
+      });
+      await expect(graphql).toBeOK();
+      const graph = await graphql.json();
+      expect(graph.errors).toBeUndefined();
+      const { youngEvent, missing: missingEvent } = graph.data.catalog;
+      expect(missingEvent).toBeNull();
+      expect(youngEvent).toMatchObject(facts);
+      expect(JSON.parse(youngEvent.rawJson)).toEqual(activity.rawJson);
+
+      const mcpURL = new URL("/api/mcp", baseURL);
+      await mcp.connect(
+        new StreamableHTTPClientTransport(mcpURL, {
+          requestInit: { headers: { origin: mcpURL.origin } },
+        }),
+      );
+      const full = await mcp.callTool({
+        name: "catalog_young_event_get",
+        arguments: { youngId: event.youngId, mode: "full" },
+      });
+      expect(full.structuredContent).toMatchObject({
+        found: true,
+        event: { ...facts, rawJson: activity.rawJson },
+      });
+      const compact = await mcp.callTool({
+        name: "catalog_young_event_get",
+        arguments: { youngId: event.youngId },
+      });
+      expect(compact.structuredContent).toMatchObject({
+        found: true,
+        event: { youngId: event.youngId, organizerId: event.organizerId },
+      });
+      expect(compact.structuredContent).not.toHaveProperty("event.rawJson");
+      const unavailable = await mcp.callTool({
+        name: "catalog_young_event_get",
+        arguments: { youngId: missingId },
+      });
+      expect(unavailable.structuredContent).toMatchObject({
+        found: false,
+        event: null,
+      });
+
       const ended = await anonymous.get(
         "/catalog/young-events/dev-scenario-young-event-ended",
       );
       await expect(ended).toBeOK();
       expect(await ended.text()).not.toContain("fixture-young-");
-      const missing = await anonymous.get(
-        "/catalog/young-events/dev-scenario-young-event-absent",
-      );
-      expect(missing.status()).toBe(404);
+      expect(
+        (await anonymous.get(`/catalog/young-events/${missingId}`)).status(),
+      ).toBe(404);
+      expect(
+        (
+          await anonymous.get(`/api/catalog/young-events/${missingId}`)
+        ).status(),
+      ).toBe(404);
     } finally {
+      await mcp.close();
       await anonymous.dispose();
     }
   });
