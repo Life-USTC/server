@@ -293,6 +293,7 @@ INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "p
 INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "periodsPerWeek", "timesPerWeek", "stdCount", "limitCount", "graduateAndPostgraduate", "dateTimePlaceText", "dateTimePlacePersonText", "actualPeriods", "theoryPeriods", "practicePeriods", "experimentPeriods", "machinePeriods", "designPeriods", "testPeriods", "scheduleState", "suggestScheduleWeeks", "suggestScheduleWeekInfo", "scheduleJsonParams", "selectedStdCount", remark, "scheduleRemark", "courseId", "semesterId", "campusId", "examModeId", "openDepartmentId", "teachLanguageId", "roomTypeId") VALUES (2, 9902001, 'IS3003.01', NULL, 2.5, 40, 2, 2, 58, 80, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '结合密码协议与工程实现，强调课堂演示和实验复盘。', '包含早课、午后与晚课时段。', 4, 1, 1, 1, 1, 1, 1) ON CONFLICT DO NOTHING;
 INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "periodsPerWeek", "timesPerWeek", "stdCount", "limitCount", "graduateAndPostgraduate", "dateTimePlaceText", "dateTimePlacePersonText", "actualPeriods", "theoryPeriods", "practicePeriods", "experimentPeriods", "machinePeriods", "designPeriods", "testPeriods", "scheduleState", "suggestScheduleWeeks", "suggestScheduleWeekInfo", "scheduleJsonParams", "selectedStdCount", remark, "scheduleRemark", "courseId", "semesterId", "campusId", "examModeId", "openDepartmentId", "teachLanguageId", "roomTypeId") VALUES (3, 9902004, 'MATH2001.01', NULL, 4, 64, 2, 2, 45, 70, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '用于验证跨学期关注班级、历史考试与订阅分组展示。', '包含早课、午后与晚课时段。', 2, 2, 1, 1, 1, 1, 1) ON CONFLICT DO NOTHING;
 INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "periodsPerWeek", "timesPerWeek", "stdCount", "limitCount", "graduateAndPostgraduate", "dateTimePlaceText", "dateTimePlacePersonText", "actualPeriods", "theoryPeriods", "practicePeriods", "experimentPeriods", "machinePeriods", "designPeriods", "testPeriods", "scheduleState", "suggestScheduleWeeks", "suggestScheduleWeekInfo", "scheduleJsonParams", "selectedStdCount", remark, "scheduleRemark", "courseId", "semesterId", "campusId", "examModeId", "openDepartmentId", "teachLanguageId", "roomTypeId") VALUES (4, 9902003, 'ENVS3002.01', NULL, 3, 48, 2, 2, 57, 90, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '课程覆盖环境样品分析、微生物过程与阶段性实验报告。', '包含早课、午后与晚课时段。', 3, 1, 1, 1, 1, 1, 1) ON CONFLICT DO NOTHING;
+INSERT INTO public."Section" (id, "jwId", code, "courseId", "semesterId", "campusId") VALUES (5, 9902005, 'IS3003.02', 4, 2, 1) ON CONFLICT DO NOTHING;
 
 
 --
@@ -450,6 +451,7 @@ INSERT INTO public."DescriptionEdit" (id, "descriptionId", "editorId", "previous
 --
 
 INSERT INTO public."ExamBatch" (id, "jwId", "nameCn", "nameEn") VALUES (1, 9910081, '2026年春季学期 期末考试', 'Final Exam 2026 Spring') ON CONFLICT DO NOTHING;
+INSERT INTO public."ExamBatch" (id, "jwId", "nameCn", "nameEn") VALUES (2, 9910082, '2025年秋季学期 期末考试', 'Final Exam, 2025 Fall') ON CONFLICT DO NOTHING;
 
 
 --
@@ -460,6 +462,7 @@ INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "exam
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (4, 9904004, 1, 900, 1100, '2026-03-20', 1, '闭卷', 1, 3) ON CONFLICT DO NOTHING;
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (2, 9904001, 1, 900, 1100, '2026-05-09', 1, '闭卷', 1, 2) ON CONFLICT DO NOTHING;
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (3, 9904003, 1, 900, 1100, '2026-05-11', 1, '闭卷', 1, 4) ON CONFLICT DO NOTHING;
+INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (5, 9904005, 1, 1300, 1400, '2026-02-14', 1, '闭卷', 2, 5) ON CONFLICT DO NOTHING;
 
 
 --
@@ -668,6 +671,7 @@ INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cm
 INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 2) ON CONFLICT DO NOTHING;
 INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 3) ON CONFLICT DO NOTHING;
 INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 4) ON CONFLICT DO NOTHING;
+INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 5) ON CONFLICT DO NOTHING;
 
 
 --
@@ -818,7 +822,7 @@ SELECT pg_catalog.setval('public."EducationLevel_id_seq"', 1, true);
 -- Name: ExamBatch_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ExamBatch_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."ExamBatch_id_seq"', 2, true);
 
 
 --
@@ -839,7 +843,7 @@ SELECT pg_catalog.setval('public."ExamRoom_id_seq"', 4, true);
 -- Name: Exam_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Exam_id_seq"', 4, true);
+SELECT pg_catalog.setval('public."Exam_id_seq"', 5, true);
 
 
 --
@@ -881,7 +885,7 @@ SELECT pg_catalog.setval('public."SectionTeacher_id_seq"', 5, true);
 -- Name: Section_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Section_id_seq"', 4, true);
+SELECT pg_catalog.setval('public."Section_id_seq"', 5, true);
 
 
 --
