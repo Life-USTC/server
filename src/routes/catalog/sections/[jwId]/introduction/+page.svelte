@@ -101,31 +101,33 @@ function observeComments(sectionId: number) {
             retry={retryStreamPanels}
           />
         </div>
-        <aside class="grid min-w-0 gap-4 border-t pt-5 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*]:border-t [&>*+*]:pt-4" aria-label={sectionCopy.basicInfo}>
+        <aside class="grid min-w-0 border-t pt-5 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*]:border-t" aria-label={sectionCopy.basicInfo}>
           {#if data.officialProfile}
-            <section class="grid min-w-0 gap-3">
+            <section class="grid min-w-0 gap-3 pb-3">
               <h2 class="section-heading">{sectionCopy.officialIntroduction}</h2>
               <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="section" hiddenFacts={facts.repeatedOfficialFacts} />
             </section>
           {/if}
-          <div class="@container/section-context grid min-w-0 gap-3">
-            {#if displaySection.teachers.length}
-              <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
-            {/if}
-            <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
-            <details id="overview" class="scroll-mt-4 [&:not(:first-child)]:border-t">
-              <summary class="min-h-11 cursor-pointer py-2.5 text-sm font-medium hover:text-primary-text">{sectionCopy.moreSectionFacts}</summary>
-              <div class="pb-2">
-                <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
-              </div>
-            </details>
-          </div>
+          {#if displaySection.teachers.length || displaySection.adminClasses.length}
+            <div class="@container/section-context grid min-w-0 gap-3 py-3 first:pt-0">
+              {#if displaySection.teachers.length}
+                <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
+              {/if}
+              <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
+            </div>
+          {/if}
+          <details id="overview" class="@container/section-context scroll-mt-4">
+            <summary class="min-h-11 cursor-pointer py-3 text-sm leading-5 font-medium hover:text-primary-text md:min-h-0 md:py-2">{sectionCopy.moreSectionFacts}</summary>
+            <div class="pb-3">
+              <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
+            </div>
+          </details>
           {#if displaySection.otherCourseSections.length}
-            <div class="@container/related min-w-0">
+            <div class="@container/related min-w-0 py-3">
               <SectionBasicInfoRelatedSections {primaryName} section={displaySection} {sectionCopy} />
             </div>
           {/if}
-          <section class="min-w-0">
+          <section class="min-w-0 py-3">
             {#key `description:section:${data.section.id}`}
               {#if DescriptionCard}
                 <DescriptionCard
@@ -150,7 +152,7 @@ function observeComments(sectionId: number) {
               {/if}
             {/key}
           </section>
-          <section id="comments" class="scroll-mt-4 min-w-0" {@attach observeComments(data.section.id)}>
+          <section id="comments" class="scroll-mt-4 min-w-0 pt-3" {@attach observeComments(data.section.id)}>
             {#key `comments:section:${data.section.id}`}
               {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
                 <CommentsPanel

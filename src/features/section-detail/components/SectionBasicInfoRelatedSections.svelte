@@ -35,7 +35,7 @@ let locale = $derived(routePage.data.locale ?? "zh-cn");
       {@const teachers = (related.teachers ?? []).map(primaryName).filter(Boolean).join(locale === 'en-us' ? ', ' : '、')}
       <li class="min-w-0">
         <a
-          class="group flex min-h-10 flex-wrap items-baseline gap-x-2 gap-y-0.5 rounded-md px-2 py-1.5 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring @max-[18rem]/related:grid"
+          class="group flex min-h-10 flex-wrap content-center items-baseline gap-x-2 gap-y-0.5 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring md:min-h-7 @max-[18rem]/related:grid"
           href={`/catalog/sections/${related.jwId}`}
         >
           <span class="font-medium text-primary-text underline-offset-4 group-hover:underline">{semester ? formatSemesterName(locale, semester) : code}</span>
