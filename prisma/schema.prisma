@@ -2081,6 +2081,7 @@ model YoungEvent {
 
   organizationSources YoungEventOrganizationSource[]
   organizationMembers YoungEventOrganizationMember[]
+  sourceObservations YoungEventObservation[]
 
   /// School series key. The referenced event can be absent from the student catalog.
   seriesParentYoungId String? @default(dbgenerated())
@@ -2092,6 +2093,19 @@ model YoungEvent {
   @@index([organizerId, startAt])
   @@index([sourceMissing, startAt])
   @@index([seriesParentYoungId, startAt, youngId])
+}
+
+/// Latest restricted snapshot observation for each activity and upstream source.
+model YoungEventObservation {
+  eventId        Int
+  source         String
+  sourceEndpoint String
+  observedAt     DateTime @db.Timestamptz(3)
+  payload        Json
+  event          YoungEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, source])
+  @@index([observedAt, eventId, source])
 }
 
 model YoungOrganizer {

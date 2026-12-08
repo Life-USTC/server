@@ -168,6 +168,20 @@ requirements:
     - Raw source fields and reconstructed itemPlaceDTO are retained exactly (GraphQL uses a JSON string).
     - Curated public activity facts and venue slots retain their values without adding viewer/account/participation
       state.
+- id: young-event.upstream-observation-retention
+  category: privacy
+  rule: The restricted upstream observation archive keeps the latest collected event object for each
+    activity and source. Each observation records the upstream endpoint without query parameters and
+    the source fetch time. The maintenance job deletes observations older than 30 days.
+  acceptance:
+    given: The same event is observed by two source requests and one observation ages past 30 days.
+    when: The snapshot is applied, an application role attempts a direct read, and scheduled maintenance runs.
+    then:
+    - Each source retains its most recent original event object and recorded source provenance.
+    - Application and authentication roles cannot read the archive. The maintenance role can purge
+      expired rows without reading payloads.
+    - Replays preserve the latest observation, and expiration of an archive row preserves the event
+      and subscriptions.
 - id: young-event.rich-text-sanitized
   category: validation
   rule: 'Every public interface sanitizes description and participationNotes before exposing renderable

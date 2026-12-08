@@ -277,6 +277,8 @@ GRANT SELECT, UPDATE, DELETE ON TABLE
   "FeatureOperationEvent",
   "RuntimeIssueEvent"
 TO life_ustc_function_owner;
+GRANT SELECT ("eventId", "source", "observedAt"), UPDATE ("eventId"), DELETE
+ON TABLE "YoungEventObservation" TO life_ustc_function_owner;
 GRANT SELECT, INSERT, UPDATE ON TABLE "PrometheusMetricsCache"
 TO life_ustc_function_owner;
 GRANT DELETE ON TABLE "User" TO life_ustc_function_owner;
@@ -314,6 +316,8 @@ ALTER FUNCTION public.maintain_observability_event_retention(
   timestamp without time zone,
   integer
 ) OWNER TO life_ustc_function_owner;
+ALTER FUNCTION public.purge_expired_young_event_observations()
+  OWNER TO life_ustc_function_owner;
 ALTER FUNCTION public.delete_own_account(
   text,
   text,
@@ -517,6 +521,9 @@ CREATE POLICY "FeatureOperationEvent_function_owner" ON "FeatureOperationEvent"
 DROP POLICY IF EXISTS "RuntimeIssueEvent_function_owner" ON "RuntimeIssueEvent";
 CREATE POLICY "RuntimeIssueEvent_function_owner" ON "RuntimeIssueEvent"
   FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "YoungEventObservation_function_owner" ON "YoungEventObservation";
+CREATE POLICY "YoungEventObservation_function_owner" ON "YoungEventObservation"
+  FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
 ALTER TABLE "PrometheusMetricsCache" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "PrometheusMetricsCache" FORCE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "PrometheusMetricsCache_function_owner"
@@ -529,6 +536,8 @@ GRANT EXECUTE ON FUNCTION public.maintain_observability_event_retention(
   timestamp without time zone,
   integer
 ) TO life_ustc_maintenance_runtime;
+GRANT EXECUTE ON FUNCTION public.purge_expired_young_event_observations()
+  TO life_ustc_maintenance_runtime;
 GRANT EXECUTE ON FUNCTION public.refresh_prometheus_activity_snapshot()
   TO life_ustc_maintenance_runtime;
 GRANT EXECUTE ON FUNCTION public.read_prometheus_metrics_snapshot()
