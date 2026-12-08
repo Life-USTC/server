@@ -74,91 +74,107 @@ function observeComments(sectionId: number) {
       [sectionCopy.campus, facts.campus],
       [sectionCopy.credits, facts.credits],
       [sectionCopy.assessmentMode, facts.assessment],
+      [sectionCopy.gradingScheme, facts.grading],
       [sectionCopy.summaryCapacityMeta, facts.enrollment],
     ].filter(([, value]) => value != null && value !== "")}
+    {@const hasFiveFacts = summary.length === 5}
     <section id="introduction" data-detail-tab="introduction" class="grid gap-5 scroll-mt-4">
       {#if summary.length}
-        <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border @lg/detail:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]" aria-label={sectionCopy.basicInfo}>
+        <dl
+          class={[
+            'grid gap-px overflow-hidden rounded-xl border bg-border @2xl/detail:grid-cols-[repeat(auto-fit,minmax(8rem,1fr))]',
+            hasFiveFacts ? 'grid-cols-6' : 'grid-cols-2',
+          ]}
+          aria-label={sectionCopy.basicInfo}
+        >
           {#each summary as [label, value], index (label)}
-            <div class={['min-w-0 bg-card px-3 py-2.5 sm:px-4', summary.length % 2 === 1 && index === summary.length - 1 && 'col-span-2 @lg/detail:col-span-1']}>
+            <div class={[
+              'min-w-0 bg-card px-3 py-2.5 sm:px-4 @2xl/detail:col-span-1',
+              hasFiveFacts && (index < 2 ? 'col-span-3' : 'col-span-2'),
+              !hasFiveFacts && summary.length % 2 === 1 && index === summary.length - 1 && 'col-span-2',
+            ]}>
               <dt class="text-xs text-muted-foreground">{label}</dt>
               <dd class="mt-0.5 font-semibold tabular-nums [overflow-wrap:anywhere]">{value}</dd>
             </div>
           {/each}
         </dl>
       {/if}
-      <div class="grid min-w-0 gap-3">
-        <header class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+      <div class="page-frame-reading grid min-w-0 gap-5">
+        <div class="grid min-w-0 gap-2">
+          <header class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+            {#if data.officialProfile}
+              <h2 class="section-heading">
+                {sectionCopy.officialIntroduction}<span class="ms-2 text-xs font-normal text-muted-foreground">{sectionCopy.officialSource}</span>
+              </h2>
+            {/if}
+            <a href={`/catalog/courses/${displaySection.course.jwId}`} class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary-text underline underline-offset-4 sm:min-h-8">
+              {sectionCopy.courseProfileLink}<ArrowUpRight aria-hidden="true" class="size-3.5 shrink-0" />
+            </a>
+          </header>
           {#if data.officialProfile}
-            <h2 class="section-heading">{sectionCopy.officialIntroduction}<span class="ms-2 text-xs font-normal text-muted-foreground">{sectionCopy.officialSource}</span></h2>
+            <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="section" hiddenFacts={facts.repeatedOfficialFacts} />
           {/if}
-          <a href={`/catalog/courses/${displaySection.course.jwId}`} class="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary-text underline underline-offset-4">
-            {sectionCopy.courseProfileLink}<ArrowUpRight aria-hidden="true" class="size-3.5 shrink-0" />
-          </a>
-        </header>
-        {#if data.officialProfile}
-          <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="section" hiddenFacts={facts.repeatedOfficialFacts} />
-        {/if}
-      </div>
-      <details id="overview" class="border-y">
-        <summary class="min-h-11 cursor-pointer py-2.5 text-sm font-medium">{sectionCopy.moreSectionFacts}</summary>
-        <div class="pb-2">
-          <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
         </div>
-      </details>
-      <section class="min-w-0">
-      {#key `description:section:${data.section.id}`}
-        {#if DescriptionCard}
-          <DescriptionCard
-            resolveViewer
-            targetType="section"
-            targetId={data.section.id}
-            initialData={descriptionData}
-            locale={data.locale}
-            copy={{ ...data.copy.descriptions, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
-            heading={sectionCopy.communityIntroduction}
-
-          />
-        {:else}
-          <h2 class="section-heading">{sectionCopy.communityIntroduction}</h2>
-          {#if descriptionData.description.renderedHtml}
-            <div class="markdown-preview" data-slot="markdown-preview">
-              {@html descriptionData.description.renderedHtml}
+        <div class="grid min-w-0 gap-4 border-t pt-4">
+          {#if displaySection.teachers.length > 3 || displaySection.teachers.some((teacher) => teacher.teacherTitle || teacher.department)}
+            <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
+          {/if}
+          <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
+          <details id="overview" class="border-y">
+            <summary class="min-h-11 cursor-pointer py-2.5 text-sm font-medium">{sectionCopy.moreSectionFacts}</summary>
+            <div class="pb-2">
+              <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
             </div>
-          {/if}
-          {#if module.failed || !descriptionData.description.renderedHtml}
-            <LazyModuleStatus failed={module.failed} heading={sectionCopy.communityIntroduction} loadFailed={data.copy.descriptions.loadFailed} retry={data.copy.descriptions.retry} onRetry={module.retry} />
-          {/if}
-        {/if}
-      {/key}
-      </section>
-      <div class="grid gap-4">
-        {#if displaySection.teachers.length > 3 || displaySection.teachers.some((teacher) => teacher.teacherTitle || teacher.department)}
-          <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
-        {/if}
-        <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
-        <SectionBasicInfoRelatedSections section={displaySection} {sectionCopy} />
+          </details>
+          <SectionBasicInfoRelatedSections section={displaySection} {sectionCopy} />
+        </div>
+        <div class="grid min-w-0 gap-5 border-t pt-4">
+          <section class="min-w-0">
+            {#key `description:section:${data.section.id}`}
+              {#if DescriptionCard}
+                <DescriptionCard
+                  resolveViewer
+                  targetType="section"
+                  targetId={data.section.id}
+                  initialData={descriptionData}
+                  locale={data.locale}
+                  copy={{ ...data.copy.descriptions, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
+                  heading={sectionCopy.communityIntroduction}
+                />
+              {:else}
+                <h2 class="section-heading">{sectionCopy.communityIntroduction}</h2>
+                {#if descriptionData.description.renderedHtml}
+                  <div class="markdown-preview" data-slot="markdown-preview">
+                    {@html descriptionData.description.renderedHtml}
+                  </div>
+                {/if}
+                {#if module.failed || !descriptionData.description.renderedHtml}
+                  <LazyModuleStatus failed={module.failed} heading={sectionCopy.communityIntroduction} loadFailed={data.copy.descriptions.loadFailed} retry={data.copy.descriptions.retry} onRetry={module.retry} />
+                {/if}
+              {/if}
+            {/key}
+          </section>
+          <section id="comments" class="scroll-mt-4 min-w-0" {@attach observeComments(data.section.id)}>
+            {#key `comments:section:${data.section.id}`}
+              {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
+                <CommentsPanel
+                  initialData={data.commentsData}
+                  targetType="section"
+                  targetId={data.section.id}
+                  targets={commentTargets}
+                  showAllTargets
+                  heading={sectionCopy.tabs.comments}
+                />
+              {:else}
+                <h2 class="mb-3 section-heading">{sectionCopy.tabs.comments}</h2>
+                {#if visibleCommentsSection === data.section.id}
+                  <LazyModuleStatus failed={commentsModule.failed} heading={sectionCopy.tabs.comments} loadFailed={data.copy.comments.loadFailed} retry={data.copy.comments.retry} onRetry={commentsModule.retry} />
+                {/if}
+              {/if}
+            {/key}
+          </section>
+        </div>
       </div>
-    <section id="comments" class="scroll-mt-4 min-w-0" {@attach observeComments(data.section.id)}>
-      {#key `comments:section:${data.section.id}`}
-        {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
-          <CommentsPanel
-            initialData={data.commentsData}
-            targetType="section"
-            targetId={data.section.id}
-            targets={commentTargets}
-            showAllTargets
-            heading={sectionCopy.tabs.comments}
-
-          />
-        {:else}
-          <h2 class="mb-3 section-heading">{sectionCopy.tabs.comments}</h2>
-          {#if visibleCommentsSection === data.section.id}
-            <LazyModuleStatus failed={commentsModule.failed} heading={sectionCopy.tabs.comments} loadFailed={data.copy.comments.loadFailed} retry={data.copy.comments.retry} onRetry={commentsModule.retry} />
-          {/if}
-        {/if}
-      {/key}
-    </section>
     </section>
   {/snippet}
 </SectionDetailRoute>

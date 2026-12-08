@@ -1950,6 +1950,7 @@
     "totalPeriods": "Total hours",
     "actualPeriods": "Actual hours",
     "assessmentMode": "Assessment format",
+    "gradingScheme": "Grading scheme",
     "scheduleDateTime": "Date and time",
     "classSchedule": "Class schedule",
     "basicInfo": "Section Information",

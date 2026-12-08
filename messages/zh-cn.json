@@ -1574,6 +1574,7 @@
     "totalPeriods": "总学时",
     "actualPeriods": "实际学时",
     "assessmentMode": "考试形式",
+    "gradingScheme": "评分制",
     "scheduleDateTime": "日期时间",
     "classSchedule": "上课安排",
     "basicInfo": "班级信息",

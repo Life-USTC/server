@@ -64,6 +64,9 @@ const paragraphs = $derived(
     ? profile.syllabus[lang]
     : profile.syllabus[lang === "zh" ? "en" : "zh"],
 );
+const hasTextbooks = $derived(
+  Boolean(profile.textbook || profile.textbooks.length),
+);
 
 function comparableText(value: string | null) {
   return (
@@ -109,19 +112,29 @@ const repeatedBook = $derived.by(() => {
   {/if}
 {/snippet}
 
-{#if description || visibleFacts.length || profile.textbook || profile.textbooks.length || profile.references || paragraphs.length || profile.syllabus.topics.length}
+{#if description || visibleFacts.length || hasTextbooks || profile.references || paragraphs.length || profile.syllabus.topics.length}
   <section class="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" >
     {#if kind === "course"}<h2 class="section-heading">{copy.course}</h2>{/if}
     {#if description}
       <p class={kind === "section" ? "max-w-[44rem] whitespace-pre-wrap text-[0.9375rem] leading-relaxed" : "max-w-[80ch] whitespace-pre-wrap leading-relaxed"}>{description}</p>
     {/if}
-    {#if kind === "section" && (profile.textbook || profile.textbooks.length)}
-      <section class="grid gap-1 border-t pt-3">
-        <h3 class="text-base font-semibold">{copy.textbook}</h3>
-        {@render textbookContents()}
+    {#if kind === "section" && (hasTextbooks || profile.references)}
+      <section class="grid gap-2 border-t pt-3">
+        {#if hasTextbooks}
+          <div class="grid gap-1">
+            <h3 class="text-base font-semibold">{copy.textbook}</h3>
+            {@render textbookContents()}
+          </div>
+        {/if}
+        {#if profile.references}
+          <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 text-muted-foreground">
+            <dt>{copy.references}</dt>
+            <dd class="whitespace-pre-wrap">{profile.references}</dd>
+          </dl>
+        {/if}
       </section>
     {/if}
-    {#if visibleFacts.length || (kind === "course" && (profile.textbook || profile.textbooks.length)) || profile.references}
+    {#if visibleFacts.length || (kind === "course" && (hasTextbooks || profile.references))}
       <dl class="grid gap-x-8 border-t @2xl/detail:grid-cols-2">
         {#each visibleFacts as key (key)}
           <div class="academic-fact-row">
@@ -129,7 +142,7 @@ const repeatedBook = $derived.by(() => {
             <dd class="whitespace-pre-wrap tabular-nums">{profile[key]}</dd>
           </div>
         {/each}
-        {#if kind === "course" && (profile.textbook || profile.textbooks.length)}
+        {#if kind === "course" && hasTextbooks}
           <div class="col-span-full academic-fact-row">
             <dt class="text-muted-foreground">{copy.textbook}</dt>
             <dd class="grid min-w-0 gap-1">
@@ -137,7 +150,7 @@ const repeatedBook = $derived.by(() => {
             </dd>
           </div>
         {/if}
-        {#if profile.references}
+        {#if kind === "course" && profile.references}
           <div class="col-span-full academic-fact-row">
             <dt class="text-muted-foreground">{copy.references}</dt>
             <dd class="whitespace-pre-wrap">{profile.references}</dd>

@@ -19,6 +19,7 @@ export function sectionIntroductionFacts(
     ),
   ].join(" · ");
   const assessment = assessmentModes || official?.assessment?.trim();
+  const grading = official?.grading?.trim();
   const enrollment =
     section.stdCount != null || section.limitCount != null
       ? `${section.stdCount ?? notAvailable} / ${section.limitCount ?? notAvailable}`
@@ -26,6 +27,7 @@ export function sectionIntroductionFacts(
   const displayedFacts = {
     credits,
     assessment,
+    grading,
     hours: section.period,
     department: primaryName(section.openDepartment),
     language: primaryName(section.teachLanguage),
@@ -41,5 +43,12 @@ export function sectionIntroductionFacts(
       : source === value;
   });
 
-  return { campus, credits, assessment, enrollment, repeatedOfficialFacts };
+  return {
+    campus,
+    credits,
+    assessment,
+    grading,
+    enrollment,
+    repeatedOfficialFacts,
+  };
 }
