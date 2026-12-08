@@ -51,6 +51,18 @@ test("catalog discovery, section subscription, kind change and removal", async (
   );
   await expect(lastAddressablePage).toBeOK();
   expect(await lastAddressablePage.text()).not.toContain(sectionLink);
+  const teacherId = section.teachers[0]?.id;
+  expect(teacherId).toBeGreaterThan(0);
+  const teachingHistory = await request.get(
+    `/catalog/teachers/${teacherId}/sections`,
+  );
+  await expect(teachingHistory).toBeOK();
+  expect(await teachingHistory.text()).toContain(sectionLink);
+  const teachingSection = await request.get(
+    `/catalog/sections/${section.jwId}`,
+  );
+  await expect(teachingSection).toBeOK();
+  expect(await teachingSection.text()).toContain(section.code);
   const before = await (
     await request.get("/api/workspace/subscriptions/current")
   ).json();
