@@ -198,6 +198,10 @@ export const youngEventDetailSchema = youngEventSummarySchema.extend({
   rawJson: z.json(),
 });
 
+export const youngEventStructuredDetailSchema = youngEventDetailSchema.omit({
+  rawJson: true,
+});
+
 export const youngEventListMetadataSchema = z.strictObject({
   unknownDateCount: z.number().int().nonnegative(),
   source: z.strictObject({

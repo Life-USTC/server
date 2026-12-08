@@ -98,6 +98,46 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
     });
     expect(result.isError).not.toBe(true);
     expect(JSON.stringify(result)).toContain(todo.id);
+    await test.step("read both registered Young activity detail versions", async () => {
+      const youngId = "dev-scenario-young-event";
+      const detail = await request.get(`/api/catalog/young-events/${youngId}`);
+      await expect(detail).toBeOK();
+      const activity = await detail.json();
+      const legacy = await client.callTool({
+        name: "graphql_operation_run",
+        arguments: {
+          operationId: "catalog.young_event.get.v1",
+          variables: { youngId },
+        },
+      });
+      expect(legacy.isError).not.toBe(true);
+      expect(legacy.structuredContent).toHaveProperty(
+        "data.catalog.youngEvent.rawJson",
+        JSON.stringify(activity.rawJson),
+      );
+      const structured = await client.callTool({
+        name: "graphql_operation_run",
+        arguments: {
+          operationId: "catalog.young_event.get.v2",
+          variables: { youngId },
+        },
+      });
+      expect(structured.isError).not.toBe(true);
+      expect(structured.structuredContent).toHaveProperty(
+        "data.catalog.youngEvent",
+        expect.objectContaining({
+          youngId,
+          location: activity.location,
+          description: activity.description,
+          participationNotes: activity.participationNotes,
+          signupStatusCode: activity.signupStatusCode,
+          requiresSignup: activity.requiresSignup,
+        }),
+      );
+      expect(structured.structuredContent).not.toHaveProperty(
+        "data.catalog.youngEvent.rawJson",
+      );
+    });
   } finally {
     await client.close();
   }

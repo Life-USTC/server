@@ -6,6 +6,7 @@ import {
   sectionFields,
   semesterFields,
   teacherFields,
+  youngEventDetailFields,
 } from "./fragments";
 import { query } from "./helpers";
 
@@ -380,56 +381,42 @@ export const catalogGraphqlOperationDefinitions = [
       query CatalogYoungEvent($youngId: String!) {
         catalog {
           youngEvent(youngId: $youngId) {
-            youngId
-            name
-            category
-            department
-            organizer
-            organizerId
-            organizingUnit { sourceId name }
-            status
-            location
-            imageUrl
-            hours
-            capacity
-            appliedCount
-            startAt
-            endAt
-            applyStartAt
-            applyEndAt
-            isActive
-            sourceMissing
-            lastSeenAt
-            createdAt
-            activityLevel
-            module
-            form
-            grades
-            sponsor
-            contactName
-            contactTel
-            duration
-            serviceHour
-            sumHours
-            sumPersons
-            partakeNum
-            favCount
-            limitNum
-            createdAtUpstream
-            auditedAt
-            updatedAtUpstream
-            places {
-              placeInfo
-              placeSt
-              placeEt
-            }
-            description
-            participationNotes
-            sponsors { sourceId name }
-            organizers { sourceId name }
-            seriesParent { youngId name }
-            seriesSessions { youngId name startAt endAt location }
+            ${youngEventDetailFields}
             rawJson
+          }
+        }
+      }
+    `,
+    scopes: [],
+  }),
+  query({
+    id: "catalog.young_event.get.v2",
+    title: "Get structured Young event detail",
+    description:
+      "Returns structured activity and registration details, venues, organizations, and sanitized rich text.",
+    document: /* GraphQL */ `
+      query CatalogYoungEventV2($youngId: String!) {
+        catalog {
+          youngEvent(youngId: $youngId) {
+            ${youngEventDetailFields}
+            activityStatusCode
+            signupStatusCode
+            requiresSignup
+            categoryCode
+            moduleCode
+            formCode
+            activityLevelCode
+            departmentId
+            upstreamOrganizerIds
+            upstreamSponsorIds
+            tagIds
+            signupScopeCode
+            signupDepartmentIds
+            requiresSignupInfo
+            allowedAttachmentTypes
+            isOnline
+            onlineMeetingInfo
+            externalSponsor
           }
         }
       }

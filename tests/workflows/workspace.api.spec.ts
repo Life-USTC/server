@@ -446,6 +446,12 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         itemStatus: "26",
         itemName: "第二课堂示例活动",
       });
+      const structuredDetail = await anonymous.get(
+        `/api/catalog/young-events/by-id/${event.youngId}`,
+      );
+      await expect(structuredDetail).toBeOK();
+      const { rawJson, ...publicDetail } = activity;
+      expect(await structuredDetail.json()).toEqual(publicDetail);
 
       const graphql = await anonymous.post("/api/graphql", {
         data: {
@@ -453,14 +459,17 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
             query ActivityDetails($id: String!, $missing: String!) {
               catalog {
                 youngEvent(youngId: $id) {
-                  youngId organizerId rawJson
+                  youngId organizerId
+                  ...YoungSource
                   organizingUnit { sourceId name }
                   sponsors { sourceId name }
                   organizers { sourceId name }
                 }
+                structured: youngEvent(youngId: $id) { youngId location requiresSignup }
                 missing: youngEvent(youngId: $missing) { youngId }
               }
             }
+            fragment YoungSource on YoungEvent { source: rawJson }
           `,
           variables: { id: event.youngId, missing: missingId },
         },
@@ -468,10 +477,19 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       await expect(graphql).toBeOK();
       const graph = await graphql.json();
       expect(graph.errors).toBeUndefined();
-      const { youngEvent, missing: missingEvent } = graph.data.catalog;
+      const {
+        youngEvent,
+        structured,
+        missing: missingEvent,
+      } = graph.data.catalog;
       expect(missingEvent).toBeNull();
       expect(youngEvent).toMatchObject(facts);
-      expect(JSON.parse(youngEvent.rawJson)).toEqual(activity.rawJson);
+      expect(JSON.parse(youngEvent.source)).toEqual(rawJson);
+      expect(structured).toEqual({
+        youngId: event.youngId,
+        location: activity.location,
+        requiresSignup: activity.requiresSignup,
+      });
 
       const mcpURL = new URL("/api/mcp", baseURL);
       await mcp.connect(
@@ -516,6 +534,11 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       expect(
         (
           await anonymous.get(`/api/catalog/young-events/${missingId}`)
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await anonymous.get(`/api/catalog/young-events/by-id/${missingId}`)
         ).status(),
       ).toBe(404);
     } finally {
