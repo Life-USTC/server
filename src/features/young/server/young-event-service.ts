@@ -609,18 +609,48 @@ export async function getYoungEvent(
       const record = await runCloudflareTraceSpan(
         "catalog.detail.young_event.query",
         {},
-        async () =>
-          await prisma.youngEvent.findUnique({
-            where: { youngId },
-            select: {
-              ...YOUNG_EVENT_SELECT,
-              rawJson: includeRawJson,
-              description: true,
-              participationNotes: true,
-              seriesParentYoungId: true,
-              organizationMembers: selectOrganization,
-            },
-          }),
+        async () => {
+          const where = { youngId };
+          const select = {
+            ...YOUNG_EVENT_SELECT,
+            rawJson: includeRawJson,
+            description: true,
+            participationNotes: true,
+            seriesParentYoungId: true,
+          } as const;
+          if (projection !== "web") {
+            return prisma.youngEvent.findUnique({
+              where,
+              select: { ...select, organizationMembers: selectOrganization },
+            });
+          }
+
+          const event = await prisma.youngEvent.findUnique({
+            where,
+            select: { ...select, id: true },
+          });
+          if (event == null) return null;
+
+          const { id, ...detail } = event;
+          // Reading members and their names together removes one DB round trip.
+          const members = await prisma.$queryRaw<
+            { role: string; sourceId: string; name: string | null }[]
+          >`
+            SELECT member.role, organization."sourceId", organization.name
+            FROM "YoungEventOrganizationMember" member
+            JOIN "YoungOrganization" organization
+              ON organization."sourceId" = member."organizationSourceId"
+            WHERE member."eventId" = ${id}
+            ORDER BY member."organizationSourceId" ASC
+          `;
+          return {
+            ...detail,
+            organizationMembers: members.map(({ role, ...organization }) => ({
+              role,
+              organization,
+            })),
+          };
+        },
       );
       if (record == null) return null;
       const { renderYoungEventHtml } = await import("./young-event-html");
