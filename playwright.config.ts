@@ -1,8 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
 const baseURL = "http://127.0.0.1:3100";
-const previewCommand =
-  "bun run preview --port 3100 --var APP_PUBLIC_ORIGIN:http://127.0.0.1:3100 --var AUTH_SECRET:local-development-only --persist-to .agent-work/playwright";
+const previewCommand = [
+  "bun run preview --port 3100",
+  `--var APP_PUBLIC_ORIGIN:${baseURL}`,
+  "--var AUTH_SECRET:local-development-only",
+  "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",
+  "--persist-to .agent-work/playwright",
+].join(" ");
 
 // Native webServer and browser/request fixtures own the application and clients.
 // https://playwright.dev/docs/test-webserver
