@@ -1,9 +1,7 @@
 import type { AppLocale } from "@/i18n/config";
-import type { RuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
-import { querySectionPageRows } from "./section-page-query";
 
-type ExamRow = {
+export type SectionPageExamRow = {
   id: number;
   examDate: string | null;
   startTime: number | null;
@@ -14,14 +12,9 @@ type ExamRow = {
   examRooms: Array<{ room: string; count: number }>;
 };
 
-export async function loadSectionPageExams(
-  db: RuntimeDatabaseAdapter,
-  jwId: number,
-  locale: AppLocale,
-) {
-  const exams = await querySectionPageRows<ExamRow>(
-    db,
-    `
+export const SECTION_PAGE_EXAMS_SQL = `
+  SELECT COALESCE(json_agg(row_to_json(exam)), '[]'::json)
+  FROM (
     SELECT e.id, e."examDate", e."startTime", e."endTime", e."examMode", e."examTakeCount",
       CASE WHEN b.id IS NOT NULL THEN json_build_object(
         'nameCn', b."nameCn", 'nameEn', b."nameEn"
@@ -30,14 +23,17 @@ export async function loadSectionPageExams(
         SELECT json_agg(json_build_object('room', r.room, 'count', r.count) ORDER BY r.id)
         FROM "ExamRoom" r WHERE r."examId" = e.id
       ), '[]'::json) AS "examRooms"
-    FROM "Section" s
-    JOIN "Exam" e ON e."sectionId" = s.id
+    FROM "Exam" e
     LEFT JOIN "ExamBatch" b ON b.id = e."examBatchId"
-    WHERE s."jwId" = $1
+    WHERE e."sectionId" = s.id
     ORDER BY e."examDate", e."startTime"
-  `,
-    [jwId],
-  );
+  ) exam
+`;
+
+export function toSectionPageExams(
+  exams: SectionPageExamRow[],
+  locale: AppLocale,
+) {
   return exams.map((exam) => ({
     ...exam,
     examDate: exam.examDate ? new Date(exam.examDate) : null,

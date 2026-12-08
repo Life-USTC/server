@@ -4,14 +4,14 @@ import type { RuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 export async function querySectionPageRows<Row>(
   adapter: RuntimeDatabaseAdapter,
   sql: string,
-  args: (number | number[])[],
+  args: number[],
 ): Promise<Row[]> {
   const result = await adapter.queryRaw({
     sql: `SELECT row_to_json(projected) FROM (${sql}) projected`,
     args,
-    argTypes: args.map((arg) => ({
+    argTypes: args.map(() => ({
       scalarType: "int",
-      arity: Array.isArray(arg) ? "list" : "scalar",
+      arity: "scalar",
     })),
   });
   return result.rows.map(([row]) => JSON.parse(row as string) as Row);

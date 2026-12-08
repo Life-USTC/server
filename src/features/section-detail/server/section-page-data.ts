@@ -5,14 +5,8 @@ import type { AppLocale } from "@/i18n/config";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
-import {
-  loadRelatedSectionPreview,
-  loadSectionPageCoreRecord,
-} from "./section-page-core-query";
-import { loadSectionPageExams } from "./section-page-exams";
-import { loadSectionPageLabels } from "./section-page-labels";
+import { loadSectionPageCoreRecord } from "./section-page-core-query";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
-import { loadSectionPageSchedules } from "./section-page-schedules";
 
 async function readSectionPageCore(jwId: number, locale: AppLocale) {
   return cachedPublicDetailRuntimeData({
@@ -26,23 +20,12 @@ async function readSectionPageCore(jwId: number, locale: AppLocale) {
         { "catalog.detail.kind": "section" },
         () =>
           withRuntimeDatabaseAdapter("app", async (db) => {
-            const [core, sections, labels, exams, schedules] =
-              await Promise.all([
-                loadSectionPageCoreRecord(db, jwId, locale),
-                loadRelatedSectionPreview(db, jwId, locale),
-                loadSectionPageLabels(db, jwId, locale),
-                loadSectionPageExams(db, jwId, locale),
-                loadSectionPageSchedules(db, jwId, locale),
-              ]);
-            if (!core || !labels) return null;
+            const core = await loadSectionPageCoreRecord(db, jwId, locale);
+            if (!core) return null;
             const { officialProfile, ...section } = core;
             return {
               ...section,
-              ...labels,
-              exams,
-              schedules,
               officialProfile: toOfficialAcademicProfile(officialProfile),
-              course: { ...section.course, sections },
             };
           }),
       ),
