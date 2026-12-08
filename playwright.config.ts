@@ -15,12 +15,13 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "api", testMatch: "**/*.api.spec.ts" },
+    // Run calendar before the API workflows schedule exports for the same user.
     {
       name: "chromium",
       testMatch: "**/*.browser.spec.ts",
       use: { ...devices["Desktop Chrome"] },
     },
+    { name: "api", testMatch: "**/*.api.spec.ts" },
     {
       name: "mobile",
       testMatch: "**/*.browser.spec.ts",
