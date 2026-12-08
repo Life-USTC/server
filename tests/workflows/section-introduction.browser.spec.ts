@@ -9,19 +9,23 @@ test("section introduction keeps its context readable beside or below the course
   await page.setViewportSize({ width: mobile ? 320 : 1180, height: 900 });
   await page.goto("/catalog/sections/9902001");
 
-  const courseArchive = page.getByRole("link", { name: "课程档案" });
+  const agenda = page.getByRole("heading", { name: "未来七天的上课安排" });
   const context = page.getByRole("complementary", { name: "班级信息" });
   const contextIsAlongside = async () => {
     const [course, details] = await Promise.all([
-      courseArchive.boundingBox(),
+      agenda.boundingBox(),
       context.boundingBox(),
     ]);
     return Boolean(
-      course && details && details.x > course.x && details.y < course.y,
+      course &&
+        details &&
+        details.x > course.x &&
+        Math.abs(details.y - course.y) < 20,
     );
   };
 
-  await expect(courseArchive).toBeVisible();
+  await expect(agenda).toBeVisible();
+  await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
   await expect(
     context.getByRole("link", { name: /^2025年秋季学期/ }),
   ).toHaveAttribute("href", "/catalog/sections/9902005");
@@ -33,8 +37,12 @@ test("section introduction keeps its context readable beside or below the course
       .getByRole("button", { name: "切换侧边栏" })
       .click();
     await expect.poll(contextIsAlongside).toBe(true);
-    const comments = await page.locator("#comments").boundingBox();
-    expect(comments?.width ?? 0).toBeGreaterThanOrEqual(640);
+    const subscribe = await page
+      .getByRole("button", { name: "订阅", exact: true })
+      .boundingBox();
+    expect(subscribe?.x ?? 0).toBeGreaterThan(900);
+    const secondary = await context.boundingBox();
+    expect(secondary?.width ?? 0).toBeGreaterThanOrEqual(280);
   }
 
   await context.getByText("更多班级信息", { exact: true }).click();

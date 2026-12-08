@@ -52,8 +52,21 @@ test("browse a teaching section's homework by campus deadline", async ({
       created.push((await response.json()).id);
     }
 
+    await page.goto(`/catalog/sections/${jwId}`);
+    const agenda = page.getByRole("link", {
+      name: `23:30 作业 · ${first}`,
+      exact: true,
+    });
+    await expect(agenda).toHaveAttribute(
+      "href",
+      `/catalog/sections/${jwId}/homework?homeworkId=${created[0]}`,
+    );
+    await expect(agenda.locator("xpath=ancestor::ol")).toHaveAttribute(
+      "data-agenda-view",
+      "timeline",
+    );
+
     if (testInfo.project.name === "mobile") {
-      await page.goto(`/catalog/sections/${jwId}`);
       const navigation = page.getByRole("navigation", { name: "教学班" });
       const introduction = navigation.getByRole("link", { name: "简介" });
       const schedule = navigation.getByRole("link", { name: "日程" });

@@ -79,8 +79,7 @@ async function loadPersonalData() {
   }
   if (
     !$shellViewer.viewer &&
-    (data.detailSection === "introduction" ||
-      data.detailSection === "schedule") &&
+    data.detailSection === "schedule" &&
     !data.focusedHomeworkId
   ) {
     personalLoading = false;
@@ -204,10 +203,22 @@ async function ensureStreamPanelsLoaded() {
   streamLoading = true;
   streamError = null;
   try {
-    const tab =
-      data.detailSection === "introduction" ? "teachers" : data.detailSection;
-    if (tab !== "homework" && !tabPanelStore.isLoaded(tab)) {
-      tabPanelState = await tabPanelStore.ensureLoaded(tab, panelInput);
+    if (data.detailSection === "introduction") {
+      const results = await Promise.allSettled([
+        tabPanelStore.ensureLoaded("schedule", panelInput),
+        tabPanelStore.ensureLoaded("teachers", panelInput),
+      ]);
+      tabPanelState = tabPanelStore.getState();
+      const failure = results.find((result) => result.status === "rejected");
+      if (failure) throw failure.reason;
+    } else if (
+      data.detailSection !== "homework" &&
+      !tabPanelStore.isLoaded(data.detailSection)
+    ) {
+      tabPanelState = await tabPanelStore.ensureLoaded(
+        data.detailSection,
+        panelInput,
+      );
     }
     syncFocusedHomework(state.homeworks);
   } catch {
@@ -278,7 +289,7 @@ $: _canManageSelectedHomework = canManageSectionHomework(
   state.selectedHomework,
 );
 $: sectionCalendarEvents =
-  data.detailSection === "schedule"
+  data.detailSection === "schedule" || data.detailSection === "introduction"
     ? buildSectionDetailCalendarEvents({
         notAvailable: _notAvailable,
         section: displaySection,

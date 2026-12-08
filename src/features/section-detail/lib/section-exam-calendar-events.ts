@@ -62,5 +62,6 @@ export function buildSectionExamCalendarEvents({
       ),
     ],
     sortValue: timeSort(exam.startTime),
+    endTime: exam.endTime,
   }));
 }

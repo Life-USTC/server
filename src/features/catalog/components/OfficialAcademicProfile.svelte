@@ -113,7 +113,7 @@ const repeatedBook = $derived.by(() => {
 {/snippet}
 
 {#if description || visibleFacts.length || hasTextbooks || profile.references || paragraphs.length || profile.syllabus.topics.length}
-  <section class="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" >
+  <section class="@container/profile min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" >
     {#if kind === "course"}<h2 class="section-heading">{copy.course}</h2>{/if}
     {#if description}
       <p class={kind === "section" ? "max-w-[44rem] whitespace-pre-wrap text-[0.9375rem] leading-relaxed" : "max-w-[80ch] whitespace-pre-wrap leading-relaxed"}>{description}</p>
@@ -135,9 +135,9 @@ const repeatedBook = $derived.by(() => {
       </section>
     {/if}
     {#if visibleFacts.length || (kind === "course" && (hasTextbooks || profile.references))}
-      <dl class="grid gap-x-8 border-t @2xl/detail:grid-cols-2">
+      <dl class={['grid gap-x-8 border-t', kind === 'section' ? '@min-[40rem]/profile:grid-cols-2' : '@2xl/detail:grid-cols-2']}>
         {#each visibleFacts as key (key)}
-          <div class="academic-fact-row">
+          <div class={['academic-fact-row', kind === 'section' && 'grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-3']}>
             <dt class="text-muted-foreground">{copy[key]}</dt>
             <dd class="whitespace-pre-wrap tabular-nums">{profile[key]}</dd>
           </div>

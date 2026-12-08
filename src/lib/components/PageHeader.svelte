@@ -5,7 +5,6 @@ import { cn } from "#lib/utils.js";
 
 type Props = {
   actions?: Snippet;
-  actionsAdjacent?: boolean;
   actionsClass?: string;
   after?: Snippet;
   belowTitle?: Snippet;
@@ -22,7 +21,6 @@ type Props = {
 
 let {
   actions,
-  actionsAdjacent = false,
   actionsClass = "",
   after,
   belowTitle,
@@ -39,8 +37,8 @@ let {
 </script>
 
 <header class={cn("grid min-w-0 gap-4", density === "detail" ? "pb-4" : "", className)}>
-  <div class={cn("flex min-w-0 flex-wrap items-start justify-between gap-4", actionsAdjacent && "md:justify-start md:gap-x-6")}>
-    <div class={cn("min-w-0 flex-1", actionsAdjacent && "md:flex-initial")}>
+  <div class="flex min-w-0 flex-wrap items-start justify-between gap-4">
+    <div class="min-w-0 flex-1">
       {#if eyebrowContent}
         <div class="mb-2">
           {@render eyebrowContent()}

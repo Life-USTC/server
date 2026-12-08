@@ -16,6 +16,7 @@ export type SectionCalendarEvent = {
   badges: string[];
   details: Array<{ label: string; value: string }>;
   sortValue: number;
+  endTime?: number | null;
 };
 
 type CalendarGridEvent = {
