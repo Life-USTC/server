@@ -712,11 +712,19 @@ export async function getPublicationImageResponse(input: {
   const validCondition =
     condition &&
     /^(?:\*|(?:W\/)?"[^"\s,]*"(?:\s*,\s*(?:W\/)?"[^"\s,]*")*)$/.test(condition);
-  const object = validCondition
-    ? await bucket.get(key, {
-        onlyIf: new Headers({ "If-None-Match": condition }),
-      })
-    : await bucket.get(key);
+  const options = validCondition
+    ? { onlyIf: new Headers({ "If-None-Match": condition }) }
+    : undefined;
+  const readObject = () =>
+    options ? bucket.get(key, options) : bucket.get(key);
+  const object = await readObject().catch(async (error: unknown) => {
+    // R2 appends its ServiceUnavailable code to the binding error message.
+    if (!(error instanceof Error) || !error.message.endsWith("(10043)")) {
+      throw error;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    return readObject();
+  });
   if (object) {
     const contentType = normalizeRasterContentType(
       object.httpMetadata?.contentType,
