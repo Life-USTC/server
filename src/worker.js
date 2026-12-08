@@ -18,6 +18,7 @@ import {
 } from "./features/catalog/lib/catalog-list-query";
 import { cleanupStaleUploadPendingStorage } from "./features/uploads/server/upload-pending-cleanup";
 import { runWeatherCronSnapshot } from "./features/weather/server/weather-cron";
+import { maintainYoungObservationRetention } from "./features/young/server/young-observation-retention";
 import {
   getCloudflareRuntimeTaskScheduler,
   runWithCloudflareRuntimeEnv,
@@ -738,6 +739,8 @@ export default {
                     "Audit retention did not finish within its batch limit",
                   );
                 }
+                const youngObservations =
+                  await maintainYoungObservationRetention(maintenancePrisma);
                 logScheduledTaskFinish(
                   task,
                   {
@@ -745,6 +748,7 @@ export default {
                     ...auditLog,
                     ...oauthUsage,
                     ...observability,
+                    ...youngObservations,
                   },
                   elapsedMs(startMs),
                 );
