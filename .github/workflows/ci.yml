@@ -56,13 +56,13 @@ jobs:
         run: bun run build
       - name: Pack Playwright preview
         run: |
-          tar -czf "$RUNNER_TEMP/playwright-preview.tar.gz" \
+          tar -I 'zstd -12 --long=26' -cf "$RUNNER_TEMP/playwright-preview.tar.zst" \
             .svelte-kit/cloudflare .svelte-kit/cloudflare-tmp .svelte-kit/output/server \
             src/generated/prisma src/generated/prisma-node
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-preview
-          path: ${{ runner.temp }}/playwright-preview.tar.gz
+          path: ${{ runner.temp }}/playwright-preview.tar.zst
           compression-level: 0
           if-no-files-found: error
           overwrite: true
@@ -110,7 +110,7 @@ jobs:
           name: playwright-preview
           path: ${{ runner.temp }}
       - name: Unpack Playwright preview
-        run: tar -xzf "$RUNNER_TEMP/playwright-preview.tar.gz"
+        run: tar --zstd -xf "$RUNNER_TEMP/playwright-preview.tar.zst"
       - name: Prepare private development database
         run: |
           DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
