@@ -1,32 +1,22 @@
 export const SECTION_DETAIL_TAB_QUERY = "tab";
 
-export const sectionDetailTabs = [
-  "introduction",
-  "schedule",
-  "homework",
-] as const;
+export const sectionDetailTabs = ["exams", "homework", "schedule"] as const;
 export type SectionDetailTab =
   | (typeof sectionDetailTabs)[number]
   | "calendar"
-  | "exams"
+  | "introduction"
   | "comments"
   | "overview"
   | "teachers";
 const sectionDetailTabSet = new Set<string>([
   ...sectionDetailTabs,
   "calendar",
-  "exams",
+  "introduction",
   "comments",
   "overview",
   "teachers",
 ]);
 
-export function sectionTabPage(tab: SectionDetailTab) {
-  if (tab === "calendar" || tab === "exams") return "schedule";
-  if (tab === "overview" || tab === "comments" || tab === "teachers")
-    return "introduction";
-  return tab;
-}
 export function isSectionDetailTab(
   value: string | null | undefined,
 ): value is SectionDetailTab {
@@ -44,9 +34,7 @@ export function sectionDetailPagePath(
   tab?: SectionDetailTab,
 ) {
   const root = `/catalog/sections/${jwId}`;
-  if (!tab) return root;
-  const fragment = tab === "teachers" || tab === "comments" ? `#${tab}` : "";
-  return `${root}/${sectionTabPage(tab)}${fragment}`;
+  return tab ? `${root}#${tab === "calendar" ? "schedule" : tab}` : root;
 }
 
 export function sectionDetailHomeworkPath(
@@ -58,7 +46,9 @@ export function sectionDetailHomeworkPath(
     params.set("homeworkId", String(options.homeworkId));
   }
   const search = params.toString();
-  return `/catalog/sections/${jwId}/homework${search ? `?${search}` : ""}`;
+  return search
+    ? `/catalog/sections/${jwId}?${search}`
+    : sectionDetailPagePath(jwId, "homework");
 }
 
 function appendSearchParamsPreserving(from: URL, to: URL) {

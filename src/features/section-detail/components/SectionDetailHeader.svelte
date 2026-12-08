@@ -63,7 +63,7 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
     <div data-detail-identity class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
       {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
       {#if (section.teachers?.length ?? 0) > 3}
-        <a class="inline-flex min-h-6 items-baseline gap-1 underline-offset-4 hover:underline" href={`/catalog/sections/${section.jwId}/introduction#teachers`}>
+        <a class="inline-flex min-h-6 items-baseline gap-1 underline-offset-4 hover:underline" href={`/catalog/sections/${section.jwId}#teachers`}>
           <TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" />
           <span class="whitespace-nowrap">{`${sectionCopy.teachers} (${section.teachers?.length})`}</span>
         </a>

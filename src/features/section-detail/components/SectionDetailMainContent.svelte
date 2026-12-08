@@ -7,7 +7,10 @@ import { Spinner } from "#lib/components/ui/spinner/index.js";
 import type { SectionDetailPageData } from "@/features/section-detail/lib/section-detail-controller-helpers";
 import type { SectionDetailSection } from "@/features/section-detail/lib/section-detail-controller-types";
 import { sectionDetailTabs } from "@/features/section-detail/lib/section-detail-tab";
-import { detailTabHref } from "@/lib/components/shell/detail-navigation";
+import {
+  activeDetailTab,
+  detailTabHref,
+} from "@/lib/components/shell/detail-navigation";
 import { page } from "$app/state";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
@@ -46,9 +49,13 @@ export let viewer: SectionDetailMainContentProps["viewer"];
 export let yesNo: SectionDetailMainContentProps["yesNo"];
 
 $: inlineMobileAction = !(viewer.isAuthenticated ?? viewer.signedIn === true);
-$: sectionExamEvents = sectionCalendarEvents.filter(
-  (event) => event.kind === "exam",
-);
+$: sectionExamEvents = sectionCalendarEvents
+  .filter((event) => event.kind === "exam")
+  .sort(
+    (a, b) =>
+      Number(Boolean(a.dateKey && a.dateKey < data.todayCalendarKey)) -
+      Number(Boolean(b.dateKey && b.dateKey < data.todayCalendarKey)),
+  );
 $: pageContent = {
   data,
   descriptionData,
@@ -99,8 +106,8 @@ $: pageContent = {
     <nav aria-label={sectionCopy.teachingSection} class="page-frame page-frame-content grid auto-cols-fr grid-flow-col border-t lg:hidden">
       {#each sectionDetailTabs as tab (tab)}
         <a
-          aria-current={data.detailSection === tab ? "page" : undefined}
-          class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground hover:bg-muted/50 aria-[current=page]:border-primary-text aria-[current=page]:font-semibold aria-[current=page]:text-primary-text"
+          aria-current={activeDetailTab("section", page.url) === tab ? "location" : undefined}
+          class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground hover:bg-muted/50 aria-[current=location]:border-primary-text aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
           href={detailTabHref("section", `/catalog/sections/${displaySection.jwId}`, tab, page.url.search)}
         >{sectionCopy.routeTabs[tab]}</a>
       {/each}

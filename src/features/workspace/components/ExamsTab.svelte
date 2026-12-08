@@ -1,5 +1,6 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { sectionSummary } from "@/features/catalog/lib/catalog-list-display";
@@ -20,7 +21,6 @@ import {
 } from "../lib/workspace-task-table-filters";
 import ExamsCardsView from "./ExamsCardsView.svelte";
 import ExamsListView from "./ExamsListView.svelte";
-import ExamsTabToolbar from "./ExamsTabToolbar.svelte";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 import WorkspaceTaskColumnFilter from "./WorkspaceTaskColumnFilter.svelte";
 import type {
@@ -93,7 +93,7 @@ $: exams = filteredExamRows.map(
   (exam): ExamDisplayRow => ({
     id: exam.id,
     href: exam.section.jwId
-      ? `/catalog/sections/${exam.section.jwId}/schedule#exams`
+      ? `/catalog/sections/${exam.section.jwId}#exams`
       : workspaceTabHref("subscriptions"),
     course: sectionSummary(exam.section, locale),
     section: exam.section.code ?? subscriptionsCopy.section,
@@ -165,21 +165,13 @@ $: exams = filteredExamRows.map(
       {/each}
       <Button type="submit">{signedData.copy.common.applyFilters}</Button>
     </form>
-    <ResponsiveCollection workspace>
+    <div class="flex flex-wrap items-center justify-between gap-2" data-slot="collection-header">
+      {#if mobileView === "cards"}{@render mobileColumns()}{/if}
+      <CollectionViewToggle view={mobileView} copy={signedData.copy.common.collectionView} onChange={(value) => { mobileView = value; }} />
+    </div>
+    <ResponsiveCollection workspace view={mobileView}>
       {#snippet mobile()}
-        <div class="mb-3 flex items-center justify-between gap-2" data-slot="collection-header">
-          {#if mobileView === "cards"}{@render mobileColumns()}{/if}
-          <ExamsTabToolbar
-            {workspaceCopy}
-            {mobileView}
-            onMobileViewChange={(value) => { mobileView = value; }}
-          />
-        </div>
-        {#if mobileView === "cards"}
-          <ExamsCardsView {exams} {roomLinks} {empty} {sectionCopy} />
-        {:else}
-          {@render examsList()}
-        {/if}
+        <ExamsCardsView {exams} {roomLinks} {empty} {sectionCopy} />
       {/snippet}
       {#snippet desktop()}
         {@render examsList()}

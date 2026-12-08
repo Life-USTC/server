@@ -145,15 +145,6 @@ export type SectionDetailPageData = {
   commentsData: CommentsInitialData | null;
   copy: SectionDetailCopy;
   descriptionData: DescriptionPayload;
-  detailSection:
-    | "overview"
-    | "introduction"
-    | "schedule"
-    | "calendar"
-    | "exams"
-    | "homework"
-    | "teachers"
-    | "comments";
   focusedHomeworkId?: string | null;
   homeworkData: {
     auditLogs: HomeworkAuditLog[];

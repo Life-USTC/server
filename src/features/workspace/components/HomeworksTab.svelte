@@ -172,6 +172,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
 
     <WorkspaceTaskFilterToolbar id="homework-table-filters" {fields} commonNames={["completion", "course", "semester", "submissionDueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearHomeworkFilter} />
     <HomeworksCollection
+      viewCopy={commonCopy.collectionView}
       showPersonalStatus={true}
 
       {locale}

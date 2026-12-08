@@ -104,7 +104,7 @@ requirements:
     - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
   category: presentation
-  rule: Mobile section detail presents readable identity and the introduction, schedule and homework destinations below it. Anonymous subscription actions sit by the title.
+  rule: Mobile section detail presents readable identity and the exam, homework and schedule anchors below it. Anonymous subscription actions sit by the title.
   acceptance:
     given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
     when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
@@ -115,23 +115,23 @@ requirements:
     - The visitor can open each detail route from the header and identify the selected destination.
 - id: section.introduction-information-order
   category: presentation
-  rule: The introduction starts with unframed campus, credits, assessment, grading scheme and enrollment. Its main column shows unfinished exams when present, followed by classes for today and the next six campus dates and unfinished assignments. Each section uses the shared daily timeline grouped by date. The course introduction, materials, staff, other sections and community contributions are secondary.
+  rule: The introduction starts with unframed campus, credits, assessment, grading scheme and enrollment. Its main column presents exams, homework and the class schedule in that order. Exams and homework default to cards and can switch to tables at every width. The course introduction, materials, staff, other sections and community contributions are secondary.
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
     then:
     - The subscription action aligns to the right. Available facts use the same unframed label and value treatment as second-classroom events.
-    - The exam schedule appears above the weekly class schedule when an exam has yet to end or awaits a date. Upcoming assignments omit past deadlines and assignments marked complete by the viewer. Items awaiting a date have a separate group.
-    - The secondary content flows below the agenda when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
+    - The exams and homework anchors jump to their collections, and the schedule anchor jumps to the class schedule. Upcoming exams are shown before past exams.
+    - The secondary content flows below the schedule when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
 - id: section.detail-canonical-url
   category: behavior
-  rule: The section detail entry point is /catalog/sections/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
+  rule: The section detail entry point is /catalog/sections/[jwId]. The sidebar lists Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
   acceptance:
     given: An isolated Section has a persisted upstream jwId.
     when: A browser opens its entity URL with an extra query and hash.
     then:
     - The detail renders the course name.
-    - The canonical URL identifies the introduction page and omits the query and legacy fragment.
+    - The canonical URL identifies the teaching section and omits the query and fragment.
 - id: section.public-teacher-reference
   category: privacy
   applies_to:

@@ -2,13 +2,12 @@ import { expect, test } from "@playwright/test";
 import {
   addCampusDays,
   campusWeekStartKey,
-  formatCampusDate,
   requireCampusDateKeyForValue,
 } from "@/lib/time/campus-date";
 
 test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
 
-test("browse a teaching section's homework by campus deadline", async ({
+test("switch section homework views and follow same-page navigation", async ({
   page,
   request,
 }, testInfo) => {
@@ -35,9 +34,6 @@ test("browse a teaching section's homework by campus deadline", async ({
   const later = `Following week ${key}`;
   const undated = `No deadline ${key}`;
   const created: string[] = [];
-  const labels = (date: string, count: number) =>
-    `${formatCampusDate(date, "", "zh-cn", { dateStyle: "full" })}，${count} 项作业截止`;
-
   try {
     for (const [title, dueAt] of [
       [first, `${firstDay}T23:30:00+08:00`],
@@ -53,68 +49,51 @@ test("browse a teaching section's homework by campus deadline", async ({
     }
 
     await page.goto(`/catalog/sections/${jwId}`);
-    const agenda = page.getByRole("link", {
-      name: `23:30 作业 · ${first}`,
-      exact: true,
-    });
-    await expect(agenda).toHaveAttribute(
-      "href",
-      `/catalog/sections/${jwId}/homework?homeworkId=${created[0]}`,
-    );
-    await expect(agenda.locator("xpath=ancestor::ol")).toHaveAttribute(
-      "data-agenda-view",
-      "timeline",
-    );
-
-    if (testInfo.project.name === "mobile") {
-      const navigation = page.getByRole("navigation", { name: "教学班" });
-      const introduction = navigation.getByRole("link", { name: "简介" });
-      const schedule = navigation.getByRole("link", { name: "日程" });
-      const homeworkLink = navigation.getByRole("link", { name: "作业" });
-      await expect(introduction).toHaveAttribute("aria-current", "page");
-      await schedule.click();
-      await expect(schedule).toHaveAttribute("aria-current", "page");
-      await homeworkLink.click();
-      await expect(homeworkLink).toHaveAttribute("aria-current", "page");
-    } else {
-      await page.goto(`/catalog/sections/${jwId}/homework`);
-    }
-    await expect(page.getByRole("heading", { name: "班级作业" })).toBeVisible();
-    const strip = page.getByRole("region", { name: "作业截止日期" });
-    const all = strip.getByRole("button", { name: "全部作业" });
-    const date = (key: string, count: number) =>
-      strip.getByRole("button", { name: labels(key, count), exact: true });
-    const homework = (name: string) =>
-      page.getByRole("button", { name, exact: true });
-    await expect(all).toHaveAttribute("aria-pressed", "true");
-    await expect(homework(undated)).toBeVisible();
+    const region = page.getByRole("region", { name: "班级作业" });
+    const mode = region.getByRole("group", { name: "显示方式" });
+    const cardMode = mode.getByRole("button", { name: "卡片" });
+    const tableMode = mode.getByRole("button", { name: "表格" });
+    const assignment = (name: string) =>
+      region.getByRole("button", { name, exact: true });
+    const links =
+      testInfo.project.name === "mobile"
+        ? page.getByRole("navigation", { name: "教学班" })
+        : page.locator('[data-shell-navigation="desktop"]');
     await expect(
-      strip.getByRole("button", { name: /项作业截止$/ }),
-    ).toHaveCount(7);
+      links.getByRole("link", { name: "考试", exact: true }),
+    ).toHaveAttribute("href", `/catalog/sections/${jwId}#exams`);
+    await expect(
+      links.getByRole("link", { name: "简介", exact: true }),
+    ).toHaveCount(0);
+    await expect(cardMode).toHaveAttribute("aria-pressed", "true");
+    await links.getByRole("link", { name: "日程", exact: true }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/catalog/sections/${jwId}#schedule$`),
+    );
+    await links.getByRole("link", { name: "作业", exact: true }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/catalog/sections/${jwId}#homework$`),
+    );
+    await expect(assignment(undated)).toBeVisible();
+    await expect(
+      page.getByRole("region", { name: "作业截止日期" }),
+    ).toHaveCount(0);
 
-    await date(firstDay, 1).press("Enter");
-    await expect(date(firstDay, 1)).toHaveAttribute("aria-pressed", "true");
-    await expect(homework(first)).toBeVisible();
-    await expect(homework(second)).toHaveCount(0);
-    await expect(homework(undated)).toHaveCount(0);
-
-    await date(secondDay, 1).click();
-    await expect(homework(second)).toBeVisible();
-    await homework(second).click();
+    await tableMode.click();
+    await expect(tableMode).toHaveAttribute("aria-pressed", "true");
+    await expect(region.getByRole("table")).toBeVisible();
+    await expect(assignment(first)).toBeVisible();
+    await expect(assignment(undated)).toBeVisible();
+    await assignment(second).click();
     await expect(page.getByRole("dialog", { name: second })).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("dialog", { name: second })).toHaveCount(0);
+    await cardMode.click();
+    await expect(region.getByRole("table")).toHaveCount(0);
 
-    await date(nextWeek, 0).click();
-    await expect(
-      page.getByText("当天没有作业截止。", { exact: true }),
-    ).toBeVisible();
-    await strip.getByRole("button", { name: "下一周" }).click();
-    await date(laterWeek, 1).click();
-    await expect(homework(later)).toBeVisible();
-    await all.click();
-    await expect(homework(undated)).toBeVisible();
-    await expect(homework(first)).toBeVisible();
+    await page.goto(
+      `/catalog/sections/${jwId}/homework?homeworkId=${created[0]}`,
+    );
+    await expect(page.getByRole("dialog", { name: first })).toBeVisible();
   } finally {
     for (const id of created) {
       await expect(
@@ -122,4 +101,34 @@ test("browse a teaching section's homework by campus deadline", async ({
       ).toBeOK();
     }
   }
+});
+
+test("workspace homework switches views at every width", async ({ page }) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "zh-cn" },
+    }),
+  ).toBeOK();
+  await page.goto("/workspace/homeworks");
+  const view = page.getByRole("group", { name: "显示方式" });
+  const cards = view.getByRole("button", { name: "卡片" });
+  await expect(cards).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page
+      .locator('[data-slot="workspace-collection-mobile"] [data-slot="item"]')
+      .first(),
+  ).toBeVisible();
+  await view.getByRole("button", { name: "表格" }).click();
+  await expect(
+    page.locator('[data-slot="workspace-collection-desktop"] table'),
+  ).toBeVisible();
+  await cards.click();
+  await expect(
+    page.locator('[data-slot="workspace-collection-desktop"] table'),
+  ).toHaveCount(0);
 });

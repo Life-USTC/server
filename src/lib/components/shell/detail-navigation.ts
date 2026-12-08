@@ -9,7 +9,6 @@ import { catalogDetailTabs } from "@/features/catalog/lib/catalog-detail-tab";
 import {
   isSectionDetailTab,
   sectionDetailTabs,
-  sectionTabPage,
 } from "@/features/section-detail/lib/section-detail-tab";
 import { currentCatalogDetailItem } from "./shell-nav-helpers";
 import type { ShellLink } from "./types";
@@ -32,20 +31,33 @@ export function detailTabHref(
   tab: DetailTab,
   search = "",
 ) {
-  if (kind === "section" && tab !== "homework" && search) {
+  if (kind === "section" && search) {
     const params = new URLSearchParams(search);
     if (params.has("homeworkId")) {
       params.delete("homeworkId");
       search = params.size ? `?${params}` : "";
     }
   }
-  return `${root}/${tab}${search}`;
+  return kind === "section"
+    ? `${root}${search}#${tab}`
+    : `${root}/${tab}${search}`;
 }
 
 export function activeDetailTab(
   kind: unknown,
-  url: { pathname: string },
+  url: {
+    pathname: string;
+    hash?: string;
+    searchParams?: Pick<URLSearchParams, "get">;
+  },
 ): DetailTab {
+  if (kind === "section") {
+    const fragment = url.hash?.slice(1);
+    if (fragment === "schedule" || fragment === "calendar") return "schedule";
+    if (fragment === "homework" || url.searchParams?.get("homeworkId"))
+      return "homework";
+    return "exams";
+  }
   const segment = url.pathname.split("/")[4];
   return detailTabIds(kind).find((tab) => tab === segment) ?? "introduction";
 }
@@ -63,27 +75,17 @@ export function legacyDetailDestination(
 ) {
   const root = url.pathname.split("/").slice(0, 4).join("/");
   const fragment = url.hash.slice(1);
-  const homework = kind === "section" && url.searchParams.get("homeworkId");
-  let tab: DetailTab | undefined;
-  if (fragment.startsWith("comment-")) {
-    tab = homework
-      ? "homework"
-      : kind === "section"
-        ? "introduction"
-        : "comments";
-  } else if (kind === "section" && isSectionDetailTab(fragment)) {
-    tab = sectionTabPage(fragment);
-  } else {
-    tab = detailTabIds(kind).find((id) => id === fragment);
-    if (!fragment && homework && url.pathname === root) tab = "homework";
+  if (kind === "section") {
+    const segment = url.pathname.split("/")[4];
+    if (!isSectionDetailTab(segment)) return null;
+    const anchor = segment === "calendar" ? "schedule" : segment;
+    return `${root}${url.search}${url.hash || `#${anchor}`}`;
   }
+  const tab = fragment.startsWith("comment-")
+    ? "comments"
+    : detailTabIds(kind).find((id) => id === fragment);
   if (!tab || url.pathname === `${root}/${tab}`) return null;
-  const anchor =
-    fragment.startsWith("comment-") ||
-    fragment === "teachers" ||
-    (fragment === "comments" && kind === "section")
-      ? url.hash
-      : "";
+  const anchor = fragment.startsWith("comment-") ? url.hash : "";
   return `${root}/${tab}${url.search}${anchor}`;
 }
 
@@ -124,6 +126,7 @@ export function detailNavigation(
           href: detailTabHref(kind, current.href, tab, search),
           icon: {
             introduction: FileTextIcon,
+            exams: ClipboardCheckIcon,
             schedule: CalendarClockIcon,
             homework: ClipboardCheckIcon,
             sections: PresentationIcon,

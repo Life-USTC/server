@@ -7,18 +7,59 @@ import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
 import { formatMessage } from "@/features/section-detail/lib/display";
 import {
   calendarEventLocation,
+  calendarEventTime,
   sectionLessonRows,
 } from "@/features/section-detail/lib/section-calendar-display";
 import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
+import DayTimeline from "@/lib/components/calendar/DayTimeline.svelte";
+import { addCampusDays, formatCampusDate } from "@/lib/time/campus-date";
 import type { SectionCalendarEvent } from "./section-calendar-tab-types";
 export let locale = "";
 
 export let sectionCalendarEvents: SectionCalendarEvent[];
 export let roomMapCopy: RoomMapCopy;
 export let sectionCopy: SectionDetailCopy["sectionDetail"];
+export let today: string;
+$: upcoming = upcomingClassDays(sectionCalendarEvents, today);
+
+function upcomingClassDays(events: SectionCalendarEvent[], date: string) {
+  const end = addCampusDays(date, 7);
+  const days = new Map<string, SectionCalendarEvent[]>();
+  for (const event of events) {
+    if (
+      event.kind !== "class" ||
+      !event.dateKey ||
+      event.dateKey < date ||
+      event.dateKey >= end
+    )
+      continue;
+    const day = days.get(event.dateKey);
+    if (day) day.push(event);
+    else days.set(event.dateKey, [event]);
+  }
+  return [...days];
+}
 $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
 </script>
 
+{#if upcoming.length}
+  <section class="grid gap-2">
+    <h3 class="text-sm font-semibold">{sectionCopy.weeklySchedule}</h3>
+    {#each upcoming as [date, events] (date)}
+      <section class="border-t pt-2">
+        <h4 class="record-meta">{formatCampusDate(date, "", locale, { month: "short", day: "numeric", weekday: "short" })}</h4>
+        <DayTimeline {locale} emptyLabel="" items={events.map(event => ({
+          key: event.id,
+          title: event.title,
+          href: `#${event.id}`,
+          meta: calendarEventTime(event, "—"),
+          place: calendarEventLocation(event, "—"),
+          tone: "primary",
+        }))} />
+      </section>
+    {/each}
+  </section>
+{/if}
 {#if rows.length}
   <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:whitespace-normal" containerLabel={sectionCopy.lecture} >
     <caption class="sr-only">{sectionCopy.lecture}</caption>
@@ -32,7 +73,7 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
     </thead>
     <tbody>
       {#each rows as row, index (row.event.id)}
-        <tr>
+        <tr id={row.event.id} class="scroll-mt-4">
           {#if row.weekSpan}
             <td rowspan={row.weekSpan} class="tabular-nums">{row.week || "—"}</td>
           {/if}

@@ -15,9 +15,9 @@ export let sectionCopy: WorkspaceSectionCopy;
 </script>
 
 <div class="min-w-0" >
-  <Item.Group rows>
+  <Item.Group>
   {#each exams as exam (exam.id)}
-    <MobileListCard>
+    <MobileListCard variant="outline">
       <Item.Content class="min-w-0 gap-1">
         <Item.Title class="line-clamp-none block w-full min-w-0">
           <a

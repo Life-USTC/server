@@ -64,7 +64,7 @@ requirements:
 - id: ui.collection-primitive-ownership
   category: presentation
   topic: list-table
-  rule: Collection list/table swaps use ResponsiveCollection or WorkspaceCollection at xl. Administrative lists share CollectionListShell and CollectionTableShell; catalog, Young, workspace and embedded mobile rows compose MobileListCard with the default catalog density. Stacked records use the shared row list with one separator between adjacent records, a medium-weight record title and subordinate metadata. Shortcut grids and side-by-side weather readings use spacing. Features supply data and actions instead of defining per-page visibility pairs or a column schema.
+  rule: Responsive collection layouts use ResponsiveCollection or WorkspaceCollection at xl. Explicitly selectable exam and homework layouts use their selected view at every width. Administrative lists share CollectionListShell and CollectionTableShell; catalog, Young, workspace and embedded mobile rows compose MobileListCard with the default catalog density. Stacked records use the shared row list with one separator between adjacent records, a medium-weight record title and subordinate metadata. Shortcut grids and side-by-side weather readings use spacing. Features supply data and actions instead of defining per-page visibility pairs or a column schema.
 - id: ui.feature-interaction-ownership
   category: presentation
   topic: layout-principles
@@ -386,7 +386,7 @@ requirements:
 - id: ui.detail-two-column-stream-1
   category: presentation
   topic: detail-two-column-stream
-  rule: Each academic detail tab has its own server-rendered page under the entity URL. The entity root opens Description.
+  rule: Course and teacher detail tabs each have a server-rendered page under the entity URL. Their roots open Description. Teaching-section navigation uses the Exams, Homework and Schedule anchors on one page.
   rationale: Each page can be opened directly, bookmarked and revisited through browser history.
   acceptance:
     given: Isolated course, teacher and section details have descriptions and their applicable reading sections.

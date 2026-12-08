@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -23,7 +24,9 @@ export let homeworks: SectionHomework[];
 export let locale: string;
 export let showPersonalStatus = false;
 export let sectionCopy: SectionCopy;
-export let emptyDescription: string;
+export let initialView: "cards" | "list" = "cards";
+export let viewCopy: { label: string; cards: string; table: string };
+let view: "cards" | "list" = initialView;
 export let selectHomework: (homework: SectionHomework) => void | Promise<void>;
 let referenceDate = new Date();
 onMount(() => {
@@ -47,14 +50,15 @@ onMount(() => {
 
 <div >
   {#if homeworks.length === 0}
-    <CollectionEmpty variant="quiet" description={emptyDescription} />
+    <CollectionEmpty variant="quiet" description={sectionCopy.noHomework} />
   {:else}
-    <ResponsiveCollection>
+    <div class="mb-3"><CollectionViewToggle {view} copy={viewCopy} onChange={(next) => { view = next; }} /></div>
+    <ResponsiveCollection {view}>
       {#snippet mobile()}
         <div >
-          <Item.Group rows>
+          <Item.Group>
             {#each homeworks as homework (homework.id)}
-              <MobileListCard>
+              <MobileListCard variant="outline">
                 <Item.Content class="min-w-0 gap-1">
                   <Item.Title class="line-clamp-none w-full min-w-0">
                     <button

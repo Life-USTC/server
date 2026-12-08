@@ -7,10 +7,7 @@ import {
   formatMessage,
   primaryName,
 } from "@/features/section-detail/lib/display";
-import {
-  isSectionDetailTab,
-  resolveSectionDetailTabQueryRedirect,
-} from "@/features/section-detail/lib/section-detail-tab";
+import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { getSectionPage } from "@/features/section-detail/server/section-page-data";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -47,12 +44,7 @@ async function loadSectionDetailPageData({
 
   const jwId = parseSectionJwId(params.jwId);
   if (jwId === null) error(404, "Section not found");
-  const segment = url.pathname.split("/")[4];
-  const detailSection = isSectionDetailTab(segment) ? segment : "introduction";
-  const focusedHomeworkId =
-    !segment || detailSection === "homework"
-      ? url.searchParams.get("homeworkId")
-      : null;
+  const focusedHomeworkId = url.searchParams.get("homeworkId");
 
   const userId = null;
   const [pageData, viewer] = await Promise.all([
@@ -86,7 +78,7 @@ async function loadSectionDetailPageData({
   };
   const descriptionData = { description, history: [], viewer };
   const socialMetadata = buildSocialMetadata({
-    canonicalPath: url.pathname,
+    canonicalPath: `/catalog/sections/${section.jwId}`,
     description: formatSocialMetadataMessage(
       copy.metadata.social.sectionDescription,
       { code: section.code, name: courseName },
@@ -104,21 +96,16 @@ async function loadSectionDetailPageData({
     name: courseName,
   });
   return {
-    section:
-      detailSection === "introduction"
-        ? section
-        : { ...section, otherCourseSections: [] },
+    section,
     locale: locals.locale,
     todayCalendarKey: requireCampusDateKeyForValue(new Date()),
     copy: {
       ...copy,
       metadata: { pages: { sectionDetail: copy.metadata.pages.sectionDetail } },
     },
-    officialProfile:
-      detailSection === "introduction" ? pageData.officialProfile : null,
+    officialProfile: pageData.officialProfile,
     descriptionData,
     commentsData: null,
-    detailSection,
     homeworkData,
     focusedHomeworkId,
     homeworkView:

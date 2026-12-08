@@ -48,11 +48,10 @@ test("signed exams keep section and semester context when filtering and followin
   }
 
   const main = page.getByRole("main");
-  const offeringLinkSelector =
-    'a[href^="/catalog/sections/"][href$="/schedule#exams"]';
-  const rows = (
-    mobile ? main.locator('[data-slot="item"]:visible') : main.getByRole("row")
-  ).filter({ has: page.locator(offeringLinkSelector) });
+  const offeringLinkSelector = 'a[href^="/catalog/sections/"][href$="#exams"]';
+  const rows = main
+    .locator('[data-slot="item"]:visible')
+    .filter({ has: page.locator(offeringLinkSelector) });
   const headers = main.locator('[data-slot="table-column-header"]:visible');
   const apply = main.getByRole("button", {
     name: "Apply filters",
@@ -62,6 +61,14 @@ test("signed exams keep section and semester context when filtering and followin
 
   const response = await page.goto("/workspace/exams");
   expect(response?.status()).toBe(200);
+  const view = main.getByRole("group", { name: "Display mode" });
+  await expect(view.getByRole("button", { name: "Cards" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await view.getByRole("button", { name: "Table" }).click();
+  await expect(main.getByRole("table")).toBeVisible();
+  await view.getByRole("button", { name: "Cards" }).click();
   const dateFilter = headers.getByRole("button", { name: "Date", exact: true });
   const clearDate = page
     .locator('[data-filter-field="completion"]:visible')
@@ -73,7 +80,7 @@ test("signed exams keep section and semester context when filtering and followin
   await apply.click();
   await expect(rows).toHaveCount(5);
   await expect(
-    main.locator('a[href="/catalog/sections/9902006/schedule#exams"]'),
+    main.locator('a[href="/catalog/sections/9902006#exams"]'),
   ).toHaveCount(0);
 
   await test.step("apply course and batch filters together", async () => {
@@ -123,7 +130,7 @@ test("signed exams keep section and semester context when filtering and followin
         await apply.click();
         await expect(rows).toHaveCount(5);
       }
-      const href = `/catalog/sections/${jwId}/schedule#exams`;
+      const href = `/catalog/sections/${jwId}#exams`;
       const link = page.locator(`a[href="${href}"]`).filter({ visible: true });
       const row = rows.filter({ has: link });
       await expect(row).toContainText(course);
@@ -138,9 +145,14 @@ test("signed exams keep section and semester context when filtering and followin
       ).toHaveAttribute("href", href);
       await courseLink.click();
       await expect(page).toHaveURL(
-        new RegExp(`/catalog/sections/${jwId}/schedule#exams$`),
+        new RegExp(`/catalog/sections/${jwId}#exams$`),
       );
-      const examTable = page.getByRole("table", { name: "Exams", exact: true });
+      const sectionExams = page.getByRole("region", { name: "Exam schedule" });
+      await sectionExams.getByRole("button", { name: "Table" }).click();
+      const examTable = sectionExams.getByRole("table", {
+        name: "Exam schedule",
+        exact: true,
+      });
       await expect(
         examTable.getByRole("cell", { name: date, exact: true }),
       ).toBeVisible();
