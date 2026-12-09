@@ -815,6 +815,14 @@ model AccountActivity {
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
 
+/// Keyed account digests awaiting delivery to the Cloudflare activity projection.
+model AccountActivityDeletionOutbox {
+  accountKey String   @id
+  occurredAt DateTime @default(now())
+
+  @@index([occurredAt, accountKey])
+}
+
 /// Bounded, safe runtime warnings and errors for self-hosted monitoring. Payloads, messages, stack traces, and user identifiers are excluded.
 model RuntimeIssueEvent {
   id         String   @id @default(uuid())

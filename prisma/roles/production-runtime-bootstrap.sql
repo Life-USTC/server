@@ -252,6 +252,10 @@ TO life_ustc_auth_runtime;
 GRANT USAGE, SELECT ON SEQUENCE "VerifiedEmail_id_seq"
 TO life_ustc_auth_runtime;
 GRANT INSERT ON TABLE "AuditLog" TO life_ustc_auth_runtime;
+GRANT INSERT ON TABLE "AccountActivityDeletionOutbox" TO life_ustc_auth_runtime;
+DROP POLICY IF EXISTS "AccountActivityDeletionOutbox_auth_insert" ON "AccountActivityDeletionOutbox";
+CREATE POLICY "AccountActivityDeletionOutbox_auth_insert" ON "AccountActivityDeletionOutbox"
+  FOR INSERT TO life_ustc_auth_runtime WITH CHECK (true);
 
 GRANT USAGE ON SCHEMA public TO life_ustc_function_owner;
 GRANT SELECT ON TABLE
@@ -496,6 +500,13 @@ TO life_ustc_runtime;
 
 GRANT CONNECT ON DATABASE :"database_name" TO life_ustc_maintenance_runtime;
 GRANT USAGE ON SCHEMA public TO life_ustc_maintenance_runtime;
+GRANT SELECT, DELETE ON TABLE "AccountActivityDeletionOutbox" TO life_ustc_maintenance_runtime;
+DROP POLICY IF EXISTS "AccountActivityDeletionOutbox_maintenance_select" ON "AccountActivityDeletionOutbox";
+CREATE POLICY "AccountActivityDeletionOutbox_maintenance_select" ON "AccountActivityDeletionOutbox"
+  FOR SELECT TO life_ustc_maintenance_runtime USING (true);
+DROP POLICY IF EXISTS "AccountActivityDeletionOutbox_maintenance_delete" ON "AccountActivityDeletionOutbox";
+CREATE POLICY "AccountActivityDeletionOutbox_maintenance_delete" ON "AccountActivityDeletionOutbox"
+  FOR DELETE TO life_ustc_maintenance_runtime USING (true);
 GRANT EXECUTE ON FUNCTION public.cleanup_expired_auth_records(
   timestamp without time zone,
   integer
