@@ -26,6 +26,7 @@ export let copy: RoomMapCopy;
 export let loadOnMount = false;
 export let inline = false;
 export let showHeading = true;
+export let showTriggerIcon = true;
 export let className = "";
 export let tableCell = false;
 export let refreshRevision = 0;
@@ -298,7 +299,9 @@ function handleWheel(event: WheelEvent) {
           onpointerleave={dismissPreview}
           onblur={dismissPreview}
         >
-          <MapPinnedIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
+          {#if showTriggerIcon}
+            <MapPinnedIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
+          {/if}
           <span class={tableCell ? "whitespace-normal" : "truncate"}>{label ?? normalizedCode}</span>
         </a>
     <Popover.Content

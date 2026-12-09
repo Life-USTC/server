@@ -68,7 +68,7 @@ onMount(() => {
 
 <p class="record-meta">{agenda.historical ? sectionCopy.archivedTimelineNote : sectionCopy.activeTimelineNote}</p>
 {#if agenda.items.length}
-  <SectionDatedTimeline items={agenda.items} {locale} undatedLabel={sectionCopy.dateTBD}>
+  <SectionDatedTimeline items={agenda.items} {locale} undatedLabel={sectionCopy.dateTBD} weekStart={agenda.weekStart} nextWeek={agenda.nextWeek}>
     {#snippet itemContent(item)}
       {#if item.kind === "homework"}
         {@const homework = item.homework}
@@ -113,7 +113,7 @@ onMount(() => {
           {/if}
           {#if item.event.roomCodes?.length}
             {#each item.event.roomCodes as room (room)}
-              <RoomMapPreview {locale} code={room} copy={roomMapCopy} label={item.kind === "class" && item.event.roomCodes.length === 1 ? calendarEventLocation(item.event, room) : undefined} />
+              <RoomMapPreview {locale} code={room} copy={roomMapCopy} showTriggerIcon={item.kind !== "class"} label={item.kind === "class" && item.event.roomCodes.length === 1 ? location || room : undefined} />
             {/each}
           {:else}
             {#if location}<span>{location}</span>{/if}
