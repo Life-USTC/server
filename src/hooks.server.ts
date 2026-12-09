@@ -9,7 +9,6 @@ import { getOptionalTrimmedEnv, loadEnv } from "@/app-env";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n/config";
 import {
   getCloudflareRequestContext,
-  getCloudflareRuntimeTaskScheduler,
   hasCloudflareRuntimeEnv,
   runCloudflareTraceSpan,
   runWithCloudflareRuntimeEnv,
@@ -25,7 +24,6 @@ import {
   PUBLIC_SSR_NONCE_PLACEHOLDER,
 } from "@/lib/cloudflare/public-ssr-gateway";
 import {
-  identifyObservedRequest,
   identifyObservedUser,
   runWithObservability,
 } from "@/lib/db/observability-context";
@@ -211,16 +209,13 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     getCloudflareRequestContext()?.requestId ??
     getTrustedRequestId(event.request) ??
     crypto.randomUUID();
-  identifyObservedRequest(requestId);
   event.locals.requestId = requestId;
   setCloudflareRequestContext({
     method: event.request.method,
     requestId,
     route: observedRoute(event.url.pathname, event.route.id),
   });
-  const isMetricsRequest = event.url.pathname === "/metrics";
-  const hasAuthSignal =
-    !isMetricsRequest && hasRequestAuthSignal(event.request.headers);
+  const hasAuthSignal = hasRequestAuthSignal(event.request.headers);
   event.locals.publicSsr = publicSsr && !hasAuthSignal;
   const apiObservability = prepareApiObservability(
     event.request,
@@ -248,7 +243,7 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     ssrClass: classifyPageSsrClass(event.locals.publicSsr),
   });
   const recordPageFinish = (status: number, responseBytes?: number) => {
-    if (isMetricsRequest || apiObservability || pageObservationRecorded) return;
+    if (apiObservability || pageObservationRecorded) return;
     pageObservationRecorded = true;
     recordPageRequestFinish({
       attribution: pageAttribution(),
@@ -263,7 +258,7 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     });
   };
   const recordPageError = (error: unknown) => {
-    if (isMetricsRequest || apiObservability || pageObservationRecorded) return;
+    if (apiObservability || pageObservationRecorded) return;
     pageObservationRecorded = true;
     recordPageRequestError({
       attribution: pageAttribution(),
@@ -488,21 +483,19 @@ export const handle: Handle = async (input) => {
   return await runWithCloudflareRuntimeEnv(
     workers?.env,
     () =>
-      runWithObservability(
-        () =>
-          observeUnmappedHttpActivity(
-            input.event.request,
-            input.event.route.id,
-            input.event.isDataRequest,
-            () =>
-              getCloudflareRequestContext() ||
-              getTrustedRequestId(input.event.request)
-                ? handleWithRuntimeEnv(input)
-                : observeHttpFeature(input.event.request, undefined, () =>
-                    handleWithRuntimeEnv(input),
-                  ),
-          ),
-        getCloudflareRuntimeTaskScheduler(),
+      runWithObservability(() =>
+        observeUnmappedHttpActivity(
+          input.event.request,
+          input.event.route.id,
+          input.event.isDataRequest,
+          () =>
+            getCloudflareRequestContext() ||
+            getTrustedRequestId(input.event.request)
+              ? handleWithRuntimeEnv(input)
+              : observeHttpFeature(input.event.request, undefined, () =>
+                  handleWithRuntimeEnv(input),
+                ),
+        ),
       ),
     undefined,
   );
