@@ -547,6 +547,85 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         requiresSignup: activity.requiresSignup,
       });
 
+      const seriesId = "dev-scenario-young-series";
+      const seriesPage = await anonymous.get(
+        `/catalog/young-events/${seriesId}`,
+      );
+      await expect(seriesPage).toBeOK();
+      const seriesLinks = Array.from(
+        (await seriesPage.text()).matchAll(
+          /href="\/catalog\/young-events\/dev-scenario-young-series-(a|b|undated)"/g,
+        ),
+        ([, suffix]) => suffix,
+      );
+      expect(seriesLinks).toEqual(["a", "b", "undated"]);
+
+      const series = await anonymous.get(
+        `/api/catalog/young-events/by-id/${seriesId}`,
+      );
+      await expect(series).toBeOK();
+      expect(await series.json()).toMatchObject({
+        seriesParent: null,
+        seriesSessions: [
+          {
+            youngId: `${seriesId}-a`,
+            startAt: "2020-01-02T08:00:00+08:00",
+            endAt: "2020-01-02T09:00:00+08:00",
+            location: "Fixture hall",
+          },
+          {
+            youngId: `${seriesId}-b`,
+            startAt: "2020-01-02T08:00:00+08:00",
+            endAt: null,
+            location: null,
+          },
+          {
+            youngId: `${seriesId}-undated`,
+            startAt: null,
+            endAt: null,
+            location: null,
+          },
+        ],
+      });
+
+      const seriesChildren = await anonymous.post("/api/graphql", {
+        data: {
+          query: `
+            query SeriesChildren($child: String!, $orphan: String!, $other: String!) {
+              catalog {
+                child: youngEvent(youngId: $child) {
+                  seriesParent { youngId name }
+                  seriesSessions { youngId }
+                }
+                orphan: youngEvent(youngId: $orphan) { seriesParent { youngId } }
+                other: youngEvent(youngId: $other) { seriesParent { youngId } }
+              }
+            }
+          `,
+          variables: {
+            child: `${seriesId}-a`,
+            orphan: `${seriesId}-orphan`,
+            other: `${seriesId}-nonparent`,
+          },
+        },
+      });
+      await expect(seriesChildren).toBeOK();
+      expect(await seriesChildren.json()).toEqual({
+        data: {
+          catalog: {
+            child: {
+              seriesParent: {
+                youngId: seriesId,
+                name: "Fixture activity series",
+              },
+              seriesSessions: [],
+            },
+            orphan: { seriesParent: null },
+            other: { seriesParent: null },
+          },
+        },
+      });
+
       const mcpURL = new URL("/api/mcp", baseURL);
       await mcp.connect(
         new StreamableHTTPClientTransport(mcpURL, {
