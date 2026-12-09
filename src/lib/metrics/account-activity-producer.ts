@@ -1,7 +1,6 @@
 import { Buffer } from "node:buffer";
 import {
   type CloudflareQueue,
-  getCloudflareAnalyticsEngineDataset,
   getCloudflareRuntimeContext,
 } from "@/lib/adapters/cloudflare-runtime";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
@@ -85,12 +84,13 @@ export async function getAccountActivityDeletionKey(userId: string) {
   if (secret) return signAccountKey(await importSigningKey(secret), userId);
 }
 
-function getPublisherConfig() {
+export function getAccountActivityPublisher() {
   const context = getCloudflareRuntimeContext();
+  const schedule = context?.scheduleTask;
   const queue = context?.env?.ACCOUNT_ACTIVITY_QUEUE;
   const secret = accountActivityKey(context?.env?.ACCOUNT_ACTIVITY_KEY);
   if (
-    !context?.scheduleTask ||
+    !schedule ||
     !queue ||
     typeof queue !== "object" ||
     !("send" in queue) ||
@@ -99,56 +99,31 @@ function getPublisherConfig() {
   ) {
     return undefined;
   }
-  const database = context.env?.OBSERVABILITY_DB;
-  return {
-    queue: queue as CloudflareQueue,
-    secret,
-    schedule: context.scheduleTask,
-    replacesLegacy:
-      context.env?.OBSERVABILITY_STORAGE === "cloudflare" &&
-      typeof database === "object" &&
-      database !== null &&
-      "batch" in database &&
-      typeof database.batch === "function" &&
-      Boolean(getCloudflareAnalyticsEngineDataset()),
-  };
-}
-
-export function usesCloudflareObservability() {
-  return getPublisherConfig()?.replacesLegacy === true;
-}
-
-export function getAccountActivityPublisher() {
-  const config = getPublisherConfig();
-  if (!config) return undefined;
-  return {
-    replacesLegacy: config.replacesLegacy,
-    publish(
-      type: AccountActivityType,
-      observations: ReadonlyMap<string, number>,
-    ) {
-      if (observations.size === 0) return;
-      const task = writeAccountActivity(
-        config.queue,
-        config.secret,
-        type,
-        observations,
-      ).catch((error: unknown) => {
-        console.warn(
-          JSON.stringify({
-            event: "account-activity.enqueue-failed",
-            type,
-            count: observations.size,
-            errorName: getSafeErrorName(error),
-          }),
-        );
-      });
-      try {
-        config.schedule(task);
-      } catch {
-        // Queue publication is best-effort and must preserve the business result.
-      }
-    },
+  return (
+    type: AccountActivityType,
+    observations: ReadonlyMap<string, number>,
+  ) => {
+    if (observations.size === 0) return;
+    const task = writeAccountActivity(
+      queue as CloudflareQueue,
+      secret,
+      type,
+      observations,
+    ).catch((error: unknown) => {
+      console.warn(
+        JSON.stringify({
+          event: "account-activity.enqueue-failed",
+          type,
+          count: observations.size,
+          errorName: getSafeErrorName(error),
+        }),
+      );
+    });
+    try {
+      schedule(task);
+    } catch {
+      // Queue publication is best-effort and must preserve the business result.
+    }
   };
 }
 
@@ -156,5 +131,5 @@ export function recordAccountActivityLifecycle(
   type: Exclude<AccountActivityType, "activity">,
   userId: string,
 ) {
-  getAccountActivityPublisher()?.publish(type, new Map([[userId, Date.now()]]));
+  getAccountActivityPublisher()?.(type, new Map([[userId, Date.now()]]));
 }

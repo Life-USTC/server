@@ -210,11 +210,6 @@ export function observedEdgeResponse(input: {
     logEdgeObservationFailure(input, "request-id", error);
   }
 
-  // Scrapes must not record themselves as page traffic or recursively persist
-  // exporter failures as application issues. Prometheus tracks scrape health.
-  const pathname = new URL(input.request.url).pathname;
-  if (pathname === "/metrics") return response;
-
   let ioObservedDurationMs = 0;
   try {
     ioObservedDurationMs = elapsedMs(input.startMs);
@@ -234,7 +229,7 @@ export function observedEdgeResponse(input: {
       sectionDetailPage:
         input.request.method === "GET" &&
         /^\/catalog\/sections\/\d+(?:\/(?:overview|introduction|schedule|calendar|comments|exams|homework|teachers))?\/?$/.test(
-          pathname,
+          new URL(input.request.url).pathname,
         ),
       cacheOutcome: input.cacheOutcome,
       durationMs: ioObservedDurationMs,

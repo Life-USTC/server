@@ -1,75 +1,11 @@
 import { expect, test } from "@playwright/test";
 
-test("record verified Web and REST activity in the packaged Worker", async ({
+test("serve verified Web and OAuth requests without the legacy metrics route", async ({
   baseURL,
   page,
   request,
 }) => {
-  const readOperations = async () => {
-    const response = await request.get("/metrics", {
-      headers: { authorization: "Bearer local-metrics-workflow" },
-    });
-    await expect(response).toBeOK();
-    const operations = (await response.text())
-      .split("\n")
-      .filter((line) => line.startsWith("life_ustc_feature_operations_total{"));
-    const count = (labels: Record<string, string>) =>
-      operations.reduce((total, line) => {
-        const matches = Object.entries(labels).every(([key, value]) =>
-          line.includes(`${key}="${value}"`),
-        );
-        return matches ? total + Number(line.split(" ").at(-1)) : total;
-      }, 0);
-    return {
-      unmappedRest: count({
-        feature: "account.activity",
-        protocol: "rest",
-        auth_mode: "session",
-        outcome: "success",
-      }),
-      unmappedWeb: count({
-        feature: "account.activity",
-        protocol: "web",
-        auth_mode: "session",
-        outcome: "success",
-      }),
-      web: count({
-        feature: "workspace.overview",
-        protocol: "web",
-        auth_mode: "session",
-      }),
-      restSession: count({
-        feature: "workspace.homework",
-        operation: "list",
-        protocol: "rest",
-        auth_mode: "session",
-        outcome: "success",
-      }),
-      restOAuth: count({
-        feature: "workspace.homework",
-        operation: "list",
-        protocol: "rest",
-        auth_mode: "oauth",
-        outcome: "success",
-      }),
-      rejectedBearer: count({
-        feature: "workspace.homework",
-        operation: "list",
-        protocol: "rest",
-        auth_mode: "unknown",
-        outcome: "rejected",
-      }),
-      rejectedSession: count({
-        feature: "workspace.homework",
-        operation: "list",
-        protocol: "rest",
-        auth_mode: "session",
-        outcome: "rejected",
-      }),
-    };
-  };
-
-  const before = await readOperations();
+  expect((await request.get("/metrics")).status()).toBe(404);
   await expect(
     await page.request.post("/api/auth/sign-in/email", {
       data: { email: "dev-user@debug.local", password: "dev-debug-password" },
@@ -144,27 +80,4 @@ test("record verified Web and REST activity in the packaged Worker", async ({
       headers: { authorization: `Bearer ${token}` },
     }),
   ).toBeOK();
-
-  await expect
-    .poll(async () => {
-      const after = await readOperations();
-      return {
-        unmappedRest: after.unmappedRest > before.unmappedRest,
-        unmappedWeb: after.unmappedWeb > before.unmappedWeb,
-        web: after.web > before.web,
-        restSession: after.restSession > before.restSession,
-        restOAuth: after.restOAuth > before.restOAuth,
-        rejectedBearer: after.rejectedBearer > before.rejectedBearer,
-        rejectedSession: after.rejectedSession > before.rejectedSession,
-      };
-    })
-    .toEqual({
-      unmappedRest: true,
-      unmappedWeb: true,
-      web: true,
-      restSession: true,
-      restOAuth: true,
-      rejectedBearer: true,
-      rejectedSession: false,
-    });
 });
