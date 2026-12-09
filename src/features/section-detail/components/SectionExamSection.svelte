@@ -54,7 +54,7 @@ export let view: "cards" | "list";
             <Item.Content class="min-w-0 gap-1">
               <Item.Title class="line-clamp-none">{event.title || heading}</Item.Title>
               <Item.Description class="line-clamp-none flex flex-wrap gap-x-3 gap-y-1">
-                <span>{event.date ? fmtDate(event.date) : sectionCopy.dateTBD} · {calendarEventTime(event, "—")}</span>
+                <span class="tabular-nums">{event.date ? fmtDate(event.date) : sectionCopy.dateTBD} · {calendarEventTime(event, "—")}</span>
                 <span>{@render rooms(event, false)}</span>
               </Item.Description>
               <Item.Description class="line-clamp-none">{calendarEventDetail(event, sectionCopy.examBatch, "—")} · {sectionCopy.examCount} {calendarEventDetail(event, sectionCopy.examCount, "—")}</Item.Description>

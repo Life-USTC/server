@@ -136,7 +136,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                     {homework.section?.courseName ?? homeworkCopy.section}
                   </a>
                   <span class="max-w-full break-words">{formatSemesterName(locale, homework.section?.semesterName ?? unknownSemesterLabel)}</span>
-                  <span class="max-w-full break-words"
+                  <span class="max-w-full break-words tabular-nums"
                     >{homeworkCopy.due}: {fmtDate(homework.submissionDueAt)}</span
                   >
                   {#if homework.isMajor || homework.requiresTeam}<span class="flex min-w-0 flex-wrap gap-2">

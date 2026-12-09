@@ -12,6 +12,7 @@ import {
   formatHomeworkDueRelativeTime,
   homeworkDeadlineState,
 } from "@/features/homeworks/lib/homework-presentation";
+import { formatSmartDateTime } from "@/shared/lib/time-utils";
 import type {
   SectionCopy,
   SectionHomework,
@@ -72,8 +73,8 @@ onMount(() => {
                   <Item.Description
                     class="line-clamp-none flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
                   >
-                    <span class="max-w-full break-words">
-                      {sectionCopy.due}: {fmtDateTime(homework.submissionDueAt)}
+                    <span class="max-w-full break-words tabular-nums" title={homework.submissionDueAt ? fmtDateTime(homework.submissionDueAt) : undefined}>
+                      {sectionCopy.due}: {homework.submissionDueAt ? formatSmartDateTime(homework.submissionDueAt, referenceDate, locale) : fmtDateTime(homework.submissionDueAt)}
                     </span>
                     {#if !showPersonalStatus && homework.completionRequired === false}
                       <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>

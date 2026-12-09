@@ -4,6 +4,7 @@ import {
   campusWeekStartKey,
   requireCampusDateKeyForValue,
 } from "@/lib/time/campus-date";
+import { formatSmartDateTime } from "@/shared/lib/time-utils";
 
 test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
 
@@ -75,6 +76,11 @@ test("switch section homework views and follow same-page navigation", async ({
       new RegExp(`/catalog/sections/${jwId}#homework$`),
     );
     await expect(assignment(undated)).toBeVisible();
+    await expect(
+      region.locator('[data-slot="item"]').filter({ has: assignment(first) }),
+    ).toContainText(
+      formatSmartDateTime(`${firstDay}T23:30:00+08:00`, new Date(), "zh-cn"),
+    );
     await expect(
       page.getByRole("region", { name: "作业截止日期" }),
     ).toHaveCount(0);
