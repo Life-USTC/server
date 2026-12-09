@@ -1,15 +1,11 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import svelteKitWorker from "life-ustc-sveltekit-worker";
-import {
-  identifyObservedRequest,
-  runWithObservability,
-} from "@/lib/db/observability-context";
+import { runWithObservability } from "@/lib/db/observability-context";
 import {
   maintainAuditLogRetention,
   maintainOAuthGrantUsageRetention,
   maintainObservabilityRetention,
 } from "./features/admin/server/audit-retention";
-import { refreshPrometheusActivity } from "./features/admin/server/prometheus-metrics-data";
 import { cleanupExpiredAuthRecords } from "./features/auth/server/auth-record-cleanup";
 import {
   isCatalogListPath,
@@ -20,7 +16,6 @@ import { cleanupStaleUploadPendingStorage } from "./features/uploads/server/uplo
 import { runWeatherCronSnapshot } from "./features/weather/server/weather-cron";
 import { maintainYoungObservationRetention } from "./features/young/server/young-observation-retention";
 import {
-  getCloudflareRuntimeTaskScheduler,
   runWithCloudflareRuntimeEnv,
   setCloudflareRequestContext,
 } from "./lib/adapters/cloudflare-runtime";
@@ -97,7 +92,6 @@ import {
   consumeAccountActivity,
   maintainAccountActivity,
 } from "./lib/metrics/account-activity-consumer";
-import { usesCloudflareObservability } from "./lib/metrics/account-activity-producer";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
@@ -109,7 +103,6 @@ export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-obj
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
 const YOUNG_NOTIFICATION_CRON = "*/10 * * * *";
-const PROMETHEUS_ACTIVITY_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
@@ -640,12 +633,11 @@ export default {
             route: edgeObservation.route,
           });
 
-          return runWithObservability(() => {
-            identifyObservedRequest(requestId);
-            return observeHttpFeature(request, requestId, () =>
+          return runWithObservability(() =>
+            observeHttpFeature(request, requestId, () =>
               handleFetch(request, env, context, requestId, edgeObservation),
-            );
-          }, getCloudflareRuntimeTaskScheduler());
+            ),
+          );
         },
         context,
       );
@@ -680,38 +672,34 @@ export default {
       const queueResult = await runWithCloudflareRuntimeEnv(
         env,
         () =>
-          runWithObservability(
-            () => {
-              if (queue === "account-activity") {
-                return consumeAccountActivity(batch, env.OBSERVABILITY_DB);
+          runWithObservability(() => {
+            if (queue === "account-activity") {
+              return consumeAccountActivity(batch, env.OBSERVABILITY_DB);
+            }
+            if (queue === "audit") {
+              return handleAuditLogWriteBatch(batch);
+            }
+            if (queue === "calendar") {
+              return import(
+                "./features/calendar/server/calendar-export-rebuild"
+              ).then(({ handleCalendarExportRebuildBatch }) =>
+                handleCalendarExportRebuildBatch(batch),
+              );
+            }
+            if (
+              queue === "audit-dead-letter" ||
+              queue === "calendar-dead-letter"
+            ) {
+              // Dead letters are terminal: log each message once and ack so the
+              // DLQ consumer can never retry-loop.
+              for (const message of batch.messages) {
+                logWorkerDeadLetterMessage({ message, queue });
+                message.ack();
               }
-              if (queue === "audit") {
-                return handleAuditLogWriteBatch(batch);
-              }
-              if (queue === "calendar") {
-                return import(
-                  "./features/calendar/server/calendar-export-rebuild"
-                ).then(({ handleCalendarExportRebuildBatch }) =>
-                  handleCalendarExportRebuildBatch(batch),
-                );
-              }
-              if (
-                queue === "audit-dead-letter" ||
-                queue === "calendar-dead-letter"
-              ) {
-                // Dead letters are terminal: log each message once and ack so the
-                // DLQ consumer can never retry-loop.
-                for (const message of batch.messages) {
-                  logWorkerDeadLetterMessage({ message, queue });
-                  message.ack();
-                }
-                return { outcome: "success" };
-              }
-              throw new Error("Unsupported queue");
-            },
-            getCloudflareRuntimeTaskScheduler(),
-            "queue.unhandled",
-          ),
+              return { outcome: "success" };
+            }
+            throw new Error("Unsupported queue");
+          }, "queue.unhandled"),
         context,
       );
       logWorkerQueueFinish({
@@ -737,96 +725,81 @@ export default {
       await runWithCloudflareRuntimeEnv(
         env,
         () =>
-          runWithObservability(
-            async () => {
-              if (controller.cron === UPLOAD_PENDING_CLEANUP_CRON) {
-                task = "upload-pending-cleanup";
-                const report = await cleanupStaleUploadPendingStorage(prisma);
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
-              }
+          runWithObservability(async () => {
+            if (controller.cron === UPLOAD_PENDING_CLEANUP_CRON) {
+              task = "upload-pending-cleanup";
+              const report = await cleanupStaleUploadPendingStorage(prisma);
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
 
-              if (controller.cron === AUTH_RECORD_CLEANUP_CRON) {
-                task = "auth-and-audit-retention";
-                const [
-                  authRecords,
-                  auditLog,
-                  oauthUsage,
-                  observability,
-                  activity,
-                ] = await Promise.all([
-                  cleanupExpiredAuthRecords(maintenancePrisma),
-                  maintainAuditLogRetention(maintenancePrisma),
-                  maintainOAuthGrantUsageRetention(maintenancePrisma),
-                  usesCloudflareObservability()
-                    ? undefined
-                    : maintainObservabilityRetention(maintenancePrisma),
-                  maintainAccountActivity(env.OBSERVABILITY_DB),
-                ]);
-                if (!auditLog.auditRetentionComplete) {
-                  throw new Error(
-                    "Audit retention did not finish within its batch limit",
-                  );
-                }
-                const youngObservations =
-                  await maintainYoungObservationRetention(maintenancePrisma);
-                logScheduledTaskFinish(
-                  task,
-                  {
-                    ...authRecords,
-                    ...auditLog,
-                    ...oauthUsage,
-                    ...observability,
-                    ...activity,
-                    ...youngObservations,
-                  },
-                  elapsedMs(startMs),
+            if (controller.cron === AUTH_RECORD_CLEANUP_CRON) {
+              task = "auth-and-audit-retention";
+              const [
+                authRecords,
+                auditLog,
+                oauthUsage,
+                observability,
+                activity,
+              ] = await Promise.all([
+                cleanupExpiredAuthRecords(maintenancePrisma),
+                maintainAuditLogRetention(maintenancePrisma),
+                maintainOAuthGrantUsageRetention(maintenancePrisma),
+                // Frozen history keeps its original retention after cutover.
+                Date.now() <
+                Date.parse(env.LEGACY_OBSERVABILITY_RETENTION_UNTIL ?? "")
+                  ? maintainObservabilityRetention(maintenancePrisma)
+                  : undefined,
+                maintainAccountActivity(env.OBSERVABILITY_DB),
+              ]);
+              if (!auditLog.auditRetentionComplete) {
+                throw new Error(
+                  "Audit retention did not finish within its batch limit",
                 );
-                return;
               }
+              const youngObservations =
+                await maintainYoungObservationRetention(maintenancePrisma);
+              logScheduledTaskFinish(
+                task,
+                {
+                  ...authRecords,
+                  ...auditLog,
+                  ...oauthUsage,
+                  ...observability,
+                  ...activity,
+                  ...youngObservations,
+                },
+                elapsedMs(startMs),
+              );
+              return;
+            }
 
-              if (controller.cron === YOUNG_NOTIFICATION_CRON) {
-                task = "young-notifications";
-                const { runYoungNotificationCron } = await import(
-                  "./features/young/server/young-notification-cron"
-                );
-                const report =
-                  await runYoungNotificationCron(maintenancePrisma);
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
-              }
+            if (controller.cron === YOUNG_NOTIFICATION_CRON) {
+              task = "young-notifications";
+              const { runYoungNotificationCron } = await import(
+                "./features/young/server/young-notification-cron"
+              );
+              const report = await runYoungNotificationCron(maintenancePrisma);
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
 
-              if (controller.cron === PROMETHEUS_ACTIVITY_CRON) {
-                if (usesCloudflareObservability()) return;
-                task = "prometheus-activity-refresh";
-                const { refreshed } = await refreshPrometheusActivity();
-                logScheduledTaskFinish(
-                  task,
-                  { refreshed: Number(refreshed) },
-                  elapsedMs(startMs),
-                );
-                return;
-              }
+            if (controller.cron === WEATHER_MAIN_CRON) {
+              task = "weather-refresh-ustc-main";
+              const report = await runWeatherCronSnapshot("ustc-main");
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
 
-              if (controller.cron === WEATHER_MAIN_CRON) {
-                task = "weather-refresh-ustc-main";
-                const report = await runWeatherCronSnapshot("ustc-main");
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
-              }
+            if (controller.cron === WEATHER_GAOXIN_CRON) {
+              task = "weather-refresh-ustc-gaoxin";
+              const report = await runWeatherCronSnapshot("ustc-gaoxin");
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
 
-              if (controller.cron === WEATHER_GAOXIN_CRON) {
-                task = "weather-refresh-ustc-gaoxin";
-                const report = await runWeatherCronSnapshot("ustc-gaoxin");
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
-              }
-
-              logUnknownScheduledTask(elapsedMs(startMs));
-            },
-            getCloudflareRuntimeTaskScheduler(),
-            "scheduled.unhandled",
-          ),
+            logUnknownScheduledTask(elapsedMs(startMs));
+          }, "scheduled.unhandled"),
         context,
       );
     } catch (error) {
