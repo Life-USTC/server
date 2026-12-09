@@ -382,6 +382,7 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     edgeObservation.requestClass = requestClass;
     edgeObservation.route = route;
     edgeObservation.completed = true;
+    setCloudflareRequestContext({ method: request.method, requestId, route });
     return observedEdgeResponse({
       cacheOutcome,
       request,
@@ -604,6 +605,16 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   );
 }
 
+async function recordWorkerEntrypointError(env, record) {
+  try {
+    // The invocation context has already unwound. Restore the bindings without
+    // reopening the database observation batch or changing the original error.
+    await runWithCloudflareRuntimeEnv(env, record);
+  } catch {
+    // Failure reporting must not replace the invocation error.
+  }
+}
+
 export default {
   async fetch(request, env, context) {
     const requestId = crypto.randomUUID();
@@ -635,22 +646,24 @@ export default {
       );
       return response;
     } catch (error) {
-      if (!edgeObservation.completed) {
-        edgeObservation.completed = true;
-        observedEdgeResponse({
-          cacheOutcome: edgeObservation.cacheOutcome,
-          request,
-          requestClass: edgeObservation.requestClass,
+      await recordWorkerEntrypointError(env, () => {
+        if (!edgeObservation.completed) {
+          edgeObservation.completed = true;
+          observedEdgeResponse({
+            cacheOutcome: edgeObservation.cacheOutcome,
+            request,
+            requestClass: edgeObservation.requestClass,
+            requestId,
+            response: new Response(null, { status: 500 }),
+            route: edgeObservation.route,
+            startMs,
+          });
+        }
+        logWorkerFetchError({
+          error,
+          ioObservedDurationMs: elapsedMs(startMs),
           requestId,
-          response: new Response(null, { status: 500 }),
-          route: edgeObservation.route,
-          startMs,
         });
-      }
-      logWorkerFetchError({
-        error,
-        ioObservedDurationMs: elapsedMs(startMs),
-        requestId,
       });
       throw error;
     }
@@ -799,7 +812,9 @@ export default {
         context,
       );
     } catch (error) {
-      logScheduledTaskError(task, elapsedMs(startMs), error);
+      await recordWorkerEntrypointError(env, () =>
+        logScheduledTaskError(task, elapsedMs(startMs), error),
+      );
       throw error;
     }
   },

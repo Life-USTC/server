@@ -1,5 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { setRuntimeIssueRecorder } from "@/lib/log/app-log-emitter";
+import { getSafeDatabaseErrorCode } from "@/lib/log/app-logger-core";
+import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import {
   type FeatureEventInput,
   type RuntimeIssueInput,
@@ -21,7 +23,16 @@ type Batch = {
   userId?: string;
   authMode?: "session" | "oauth";
 };
-const storage = new AsyncLocalStorage<Batch>();
+const globalForObservability = globalThis as typeof globalThis & {
+  __lifeUstcObservabilityStorage?: AsyncLocalStorage<Batch>;
+};
+// Wrangler bundles the Worker entry and the generated SvelteKit server
+// separately. Both must see the same batch so verified identity set by
+// SvelteKit reaches the feature event collected by the Worker entry.
+const storage =
+  globalForObservability.__lifeUstcObservabilityStorage ??
+  new AsyncLocalStorage<Batch>();
+globalForObservability.__lifeUstcObservabilityStorage = storage;
 
 export function safeObservabilityRequestId(value: unknown): string | null {
   return typeof value === "string" && UUID.test(value) ? value : null;
@@ -71,11 +82,16 @@ function flushBatch(batch: Batch) {
           await storage.exit(() =>
             writeObservabilityBatch({ features, issues }),
           );
-        } catch {
+        } catch (error) {
           console.warn(
             JSON.stringify({
               event: "observability.write-failed",
               count: features.length + issues.length,
+              featureCount: features.length,
+              issueCount: issues.length,
+              errorName: getSafeErrorName(error),
+              databaseCode: getSafeDatabaseErrorCode(error),
+              requestId: batch.requestId ?? undefined,
             }),
           );
         }
@@ -92,15 +108,23 @@ function flushBatch(batch: Batch) {
   }
 }
 
-export function collectFeatureEvent(event: FeatureEventInput) {
+export function collectFeatureEvent(
+  event: FeatureEventInput,
+  options?: { requireIdentifiedUser?: boolean },
+) {
   const batch = storage.getStore();
   if (!batch) return;
+  const userId =
+    event.userId ??
+    (event.authMode === "unknown" ? batch.userId : null) ??
+    null;
+  if (options?.requireIdentifiedUser && userId === null) return;
   if (!reserveEvent(batch)) return;
   batch.features.push({
     ...event,
-    userId: event.userId ?? batch.userId ?? null,
+    userId,
     authMode:
-      event.authMode === "unknown" && batch.authMode
+      event.authMode === "unknown" && userId === batch.userId && batch.authMode
         ? batch.authMode
         : event.authMode,
   });
