@@ -97,6 +97,7 @@ import {
   consumeAccountActivity,
   maintainAccountActivity,
 } from "./lib/metrics/account-activity-consumer";
+import { replayAccountActivityDeletions } from "./lib/metrics/account-activity-deletion-outbox";
 import { usesCloudflareObservability } from "./lib/metrics/account-activity-producer";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
@@ -109,7 +110,7 @@ export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-obj
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
 const YOUNG_NOTIFICATION_CRON = "*/10 * * * *";
-const PROMETHEUS_ACTIVITY_CRON = "* * * * *";
+const OBSERVABILITY_REFRESH_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
@@ -796,7 +797,29 @@ export default {
                 return;
               }
 
-              if (controller.cron === PROMETHEUS_ACTIVITY_CRON) {
+              if (controller.cron === OBSERVABILITY_REFRESH_CRON) {
+                if (env.OBSERVABILITY_DB) {
+                  const replayTask = "account-activity-deletion-replay";
+                  const replayStart = monotonicNowMs();
+                  try {
+                    const replayed = await replayAccountActivityDeletions(
+                      env.OBSERVABILITY_DB,
+                    );
+                    if (replayed > 0) {
+                      logScheduledTaskFinish(
+                        replayTask,
+                        { replayed },
+                        elapsedMs(replayStart),
+                      );
+                    }
+                  } catch (error) {
+                    logScheduledTaskError(
+                      replayTask,
+                      elapsedMs(replayStart),
+                      error,
+                    );
+                  }
+                }
                 if (usesCloudflareObservability()) return;
                 task = "prometheus-activity-refresh";
                 const { refreshed } = await refreshPrometheusActivity();

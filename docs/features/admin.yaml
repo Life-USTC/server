@@ -204,14 +204,18 @@ requirements:
     from each request to ACCOUNT_ACTIVITY_QUEUE when the queue and ACCOUNT_ACTIVITY_KEY are configured.
     D1 stores stable keyed account digests, timestamps and deletion state. Queue retries and
     out-of-order observations converge to the latest timestamp, and retained deletion markers
-    prevent old deliveries from recreating deleted activity. Observed account create and delete
-    events are counted once per account and action.
+    prevent old deliveries from recreating deleted activity. Own-account deletion commits its keyed
+    digest to a private PostgreSQL outbox in the same transaction as the deletion. The scheduled
+    replay removes the outbox entry after D1 commits its tombstone. Observed account create and
+    delete events are counted once per account and action.
   acceptance:
     given: A real mounted request with a verified identity, D1, and the configured Cloudflare queue.
     when: Deliver observations and lifecycle events repeatedly or out of order, then delete an account.
     then:
     - D1 counts each observed account once in the rolling window and omits deleted accounts.
     - Queue acknowledgement follows the D1 commit, and failed commits can be retried.
+    - After a failed enqueue or interrupted replay, the scheduled replay restores the D1 tombstone
+      from the committed outbox entry. Failed account deletions leave no outbox entry.
     - Neither Analytics Engine feature points nor the monitoring exporter include account identifiers.
 - id: admin.cloudflare-observability-cutover
   category: behavior

@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import {
   type CloudflareQueue,
+  getCloudflareAnalyticsEngineDataset,
   getCloudflareRuntimeContext,
 } from "@/lib/adapters/cloudflare-runtime";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
@@ -29,19 +30,23 @@ async function importSigningKey(secret: string) {
   return key;
 }
 
-async function toMessage(
-  key: CryptoKey,
-  type: AccountActivityType,
-  [userId, occurredAt]: [string, number],
-): Promise<AccountActivityMessage> {
+async function signAccountKey(key: CryptoKey, userId: string) {
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,
     encoder.encode(`life-ustc.account-activity.v1:${userId}`),
   );
+  return Buffer.from(signature).toString("hex");
+}
+
+async function toMessage(
+  key: CryptoKey,
+  type: AccountActivityType,
+  [userId, occurredAt]: [string, number],
+): Promise<AccountActivityMessage> {
   return {
     type,
-    accountKey: Buffer.from(signature).toString("hex"),
+    accountKey: await signAccountKey(key, userId),
     occurredAt,
   };
 }
@@ -68,26 +73,44 @@ async function writeAccountActivity(
   }
 }
 
+function accountActivityKey(value: unknown) {
+  const secret = typeof value === "string" ? value.trim() : "";
+  return secret.length >= 64 ? secret : undefined;
+}
+
+export async function getAccountActivityDeletionKey(userId: string) {
+  const secret = accountActivityKey(
+    getCloudflareRuntimeContext()?.env?.ACCOUNT_ACTIVITY_KEY,
+  );
+  if (secret) return signAccountKey(await importSigningKey(secret), userId);
+}
+
 function getPublisherConfig() {
   const context = getCloudflareRuntimeContext();
   const queue = context?.env?.ACCOUNT_ACTIVITY_QUEUE;
-  const value = context?.env?.ACCOUNT_ACTIVITY_KEY;
-  const secret = typeof value === "string" ? value.trim() : "";
+  const secret = accountActivityKey(context?.env?.ACCOUNT_ACTIVITY_KEY);
   if (
     !context?.scheduleTask ||
     !queue ||
     typeof queue !== "object" ||
     !("send" in queue) ||
     typeof queue.send !== "function" ||
-    secret.length < 64
+    !secret
   ) {
     return undefined;
   }
+  const database = context.env?.OBSERVABILITY_DB;
   return {
     queue: queue as CloudflareQueue,
     secret,
     schedule: context.scheduleTask,
-    replacesLegacy: context.env?.OBSERVABILITY_STORAGE === "cloudflare",
+    replacesLegacy:
+      context.env?.OBSERVABILITY_STORAGE === "cloudflare" &&
+      typeof database === "object" &&
+      database !== null &&
+      "batch" in database &&
+      typeof database.batch === "function" &&
+      Boolean(getCloudflareAnalyticsEngineDataset()),
   };
 }
 
