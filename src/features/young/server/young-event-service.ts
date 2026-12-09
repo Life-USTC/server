@@ -250,7 +250,6 @@ const eventDetailSelect = {
   ...YOUNG_EVENT_SELECT,
   description: true,
   participationNotes: true,
-  seriesParentYoungId: true,
 } as const;
 const eventDetailColumns = Prisma.join(
   Object.keys(eventDetailSelect).map((column) =>
@@ -268,12 +267,18 @@ async function readYoungEventDetail(youngId: string, includeRawJson: boolean) {
     select: typeof eventDetailSelect;
   }> & {
     organizationMembers: YoungOrganizationMember[];
+    seriesParent: Pick<YoungSeriesEntry, "youngId" | "name"> | null;
+    seriesSessions: (Omit<YoungSeriesEntry, "startAt" | "endAt"> & {
+      startAt: number | null;
+      endAt: number | null;
+    })[];
     rawJson?: Prisma.JsonValue;
   };
 
   const columns = includeRawJson
     ? Prisma.sql`${eventDetailColumns}, event."rawJson"`
     : eventDetailColumns;
+  // Epoch milliseconds preserve Prisma's UTC interpretation of child timestamps.
   const [record] = await prisma.$queryRaw<DetailRow[]>`
     SELECT ${columns},
       COALESCE((
@@ -291,8 +296,28 @@ async function readYoungEventDetail(youngId: string, includeRawJson: boolean) {
         JOIN "YoungOrganization" organization
           ON organization."sourceId" = member."organizationSourceId"
         WHERE member."eventId" = event.id
-      ), '[]'::jsonb) AS "organizationMembers"
+      ), '[]'::jsonb) AS "organizationMembers",
+      CASE WHEN parent."youngId" IS NOT NULL THEN jsonb_build_object(
+        'youngId', parent."youngId", 'name', parent.name
+      ) END AS "seriesParent",
+      CASE WHEN event."categoryCode" = '1' THEN COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'youngId', child."youngId",
+            'name', child.name,
+            'startAt', (EXTRACT(EPOCH FROM child."startAt") * 1000)::bigint,
+            'endAt', (EXTRACT(EPOCH FROM child."endAt") * 1000)::bigint,
+            'location', child.location
+          )
+          ORDER BY child."startAt" ASC NULLS LAST, child."youngId" ASC
+        )
+        FROM "YoungEvent" child
+        WHERE child."seriesParentYoungId" = event."youngId"
+      ), '[]'::jsonb) ELSE '[]'::jsonb END AS "seriesSessions"
     FROM "YoungEvent" event
+    LEFT JOIN "YoungEvent" parent
+      ON parent."youngId" = NULLIF(event."seriesParentYoungId", '')
+      AND parent."categoryCode" = '1'
     WHERE event."youngId" = ${youngId}
   `;
   return record ?? null;
@@ -339,45 +364,6 @@ function organizationsInRole(
         departmentNames?.get(organization.sourceId) ??
         null,
     }));
-}
-
-async function readYoungSeries(
-  youngId: string,
-  categoryCode: string | null,
-  parentId: string | null,
-) {
-  const [seriesParent, sessions] = await Promise.all([
-    parentId
-      ? prisma.youngEvent.findUnique({
-          where: { youngId: parentId, categoryCode: "1" },
-          select: { youngId: true, name: true },
-        })
-      : null,
-    categoryCode === "1"
-      ? prisma.youngEvent.findMany({
-          where: { seriesParentYoungId: youngId },
-          select: {
-            youngId: true,
-            name: true,
-            startAt: true,
-            endAt: true,
-            location: true,
-          },
-          orderBy: [
-            { startAt: { sort: "asc", nulls: "last" } },
-            { youngId: "asc" },
-          ],
-        })
-      : [],
-  ]);
-  return {
-    seriesParent,
-    seriesSessions: sessions.map((session) => ({
-      ...session,
-      startAt: toShanghaiIso(session.startAt),
-      endAt: toShanghaiIso(session.endAt),
-    })),
-  };
 }
 
 function toShanghaiIso(date: Date | null | undefined): string | null {
@@ -665,33 +651,40 @@ export async function getYoungEvent(
         description,
         participationNotes,
         organizationMembers,
-        seriesParentYoungId,
+        seriesParent,
+        seriesSessions,
         ...summaryRecord
       } = record;
       const members = organizationMembers ?? [];
-      const [series, departmentNames] = await Promise.all([
-        readYoungSeries(
-          youngId,
-          record.categoryCode,
-          seriesParentYoungId ?? null,
-        ),
-        // Older databases and activity fixtures can still have the source
-        // department columns without a migrated organizing-unit relation.
-        members.some(({ role }) => role === "organizing_unit")
-          ? undefined
-          : readYoungDepartmentNames([
-              ...new Set(
-                members.flatMap(({ organization }) =>
-                  organization.name == null ? [organization.sourceId] : [],
-                ),
+      // Older databases and activity fixtures can still have the source
+      // department columns without a migrated organizing-unit relation.
+      const departmentNames = members.some(
+        ({ role }) => role === "organizing_unit",
+      )
+        ? undefined
+        : await readYoungDepartmentNames([
+            ...new Set(
+              members.flatMap(({ organization }) =>
+                organization.name == null ? [organization.sourceId] : [],
               ),
-            ]),
-      ]);
+            ),
+          ]);
       return {
         ...(projection === "web"
           ? toYoungWebEventSummary(summaryRecord, members)
           : withYoungOrganizingUnit(summaryRecord, members)),
-        ...series,
+        seriesParent: seriesParent
+          ? { youngId: seriesParent.youngId, name: seriesParent.name }
+          : null,
+        seriesSessions: seriesSessions.map(
+          ({ youngId, name, startAt, endAt, location }) => ({
+            youngId,
+            name,
+            startAt: toShanghaiIso(startAt == null ? null : new Date(startAt)),
+            endAt: toShanghaiIso(endAt == null ? null : new Date(endAt)),
+            location,
+          }),
+        ),
         sponsors: organizationsInRole(members, "sponsor", departmentNames),
         organizers: organizationsInRole(members, "organizer", departmentNames),
         // The column holds the upstream HTML verbatim; sanitizing and image
@@ -708,6 +701,21 @@ export async function getYoungEvent(
     {
       cacheInKv: projection !== "web",
       shouldCacheResult: (result) => result != null,
+    },
+  );
+}
+
+export function getYoungEventWithSource(
+  youngId: string,
+  surface: "rest" | "graphql" | "mcp",
+): Promise<YoungEventDetail | null> {
+  return runCloudflareTraceSpan(
+    "catalog.detail.young_event.compatibility",
+    { "catalog.detail.interface": surface },
+    async (span) => {
+      const event = await getYoungEvent(youngId);
+      span?.setAttribute("catalog.detail.found", event != null);
+      return event;
     },
   );
 }

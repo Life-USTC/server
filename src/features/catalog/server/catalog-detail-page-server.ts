@@ -12,8 +12,8 @@ import {
 } from "@/features/catalog/lib/catalog-structured-data";
 import { PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT } from "@/features/catalog/server/academic-query-includes";
 import { getCoursePage } from "@/features/catalog/server/course-page-data";
-import { readOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile-read";
 import { getTeacherPage } from "@/features/catalog/server/teacher-page-data";
+import { readPublicCourseDescriptionByJwId } from "@/features/descriptions/server/descriptions-server";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -67,7 +67,7 @@ async function loadCourseDetailPageData({
   const sectionsPage = parseSectionHistoryPage(
     url.searchParams.get("sectionsPage"),
   );
-  const [course, viewer] = await Promise.all([
+  const [core, viewer, descriptionRead] = await Promise.all([
     runCloudflareTraceSpan(
       "catalog.detail.core",
       { "catalog.detail.kind": "course" },
@@ -81,8 +81,19 @@ async function loadCourseDetailPageData({
       },
       () => getViewerContext({ userId: null }),
     ),
+    detailSection === "introduction"
+      ? runCloudflareTraceSpan(
+          "catalog.detail.course.description.query",
+          { "catalog.detail.kind": "course" },
+          () => readPublicCourseDescriptionByJwId(jwId),
+        ).then(
+          (value) => ({ value }),
+          (error: unknown) => ({ error }),
+        )
+      : null,
   ]);
-  if (!course) error(404, copy.notFound.description);
+  if (!core) error(404, copy.notFound.description);
+  const { course, officialProfile } = core;
   if (course.jwId !== jwId) {
     const redirectUrl = new URL(
       `/catalog/courses/${course.jwId}${segment ? `/${detailSection}` : ""}`,
@@ -94,25 +105,33 @@ async function loadCourseDetailPageData({
     }
     redirect(308, `${redirectUrl.pathname}${redirectUrl.search}`);
   }
+  if (descriptionRead && "error" in descriptionRead)
+    throw descriptionRead.error;
+  const live = descriptionRead?.value;
   const displayName = catalogPrimaryName(course) || course.code;
-  const [officialProfile, { commentsData, descriptionData }] =
-    await Promise.all([
-      detailSection === "introduction"
-        ? readOfficialAcademicProfile("course", jwId, locals.locale)
-        : null,
-      runCloudflareTraceSpan(
-        "catalog.detail.comments",
-        { "catalog.detail.kind": "course" },
-        () =>
-          loadCatalogDetailCommentsData({
-            includeDescription: detailSection === "introduction",
-            includeDescriptionHistory: false,
-            targetId: course.id,
-            type: "course",
+  // A live lookup can see an imported Course ID before the cached core does.
+  const { commentsData, descriptionData } =
+    course.id > 0 && live?.courseId === course.id
+      ? {
+          commentsData: null,
+          descriptionData: {
+            description: live.description,
+            history: [],
             viewer,
-          }),
-      ),
-    ]);
+          },
+        }
+      : await runCloudflareTraceSpan(
+          "catalog.detail.comments",
+          { "catalog.detail.kind": "course" },
+          () =>
+            loadCatalogDetailCommentsData({
+              includeDescription: detailSection === "introduction",
+              includeDescriptionHistory: false,
+              targetId: course.id,
+              type: "course",
+              viewer,
+            }),
+        );
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
     description: formatSocialMetadataMessage(
@@ -128,7 +147,7 @@ async function loadCourseDetailPageData({
     course,
     locale: locals.locale,
     copy,
-    officialProfile,
+    officialProfile: detailSection === "introduction" ? officialProfile : null,
     descriptionData,
     commentsData,
     detailSection,

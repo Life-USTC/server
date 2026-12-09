@@ -6,6 +6,10 @@ import {
   youngCalendarRange,
 } from "@/features/young/lib/young-calendar";
 import {
+  youngOrganizationFilter,
+  youngOrganizationSourceId,
+} from "@/features/young/lib/young-organization-filter";
+import {
   getYoungEvent,
   getYoungOrganizer,
   getYoungSourceFreshness,
@@ -209,26 +213,34 @@ export async function loadYoungOrganizerDetailPage({
   scopedUrl.searchParams.delete("organizerId");
   const tableFilters = tableFiltersFromUrl(scopedUrl, "events");
   const copy = getWorkspacePageCopy(locals.locale);
-  const organizer = await getYoungOrganizer(organizerId);
-  const organizerScope = organizer?.id ?? organizerId;
-  const [categories, events] = await Promise.all([
+  const organizerResult = getYoungOrganizer(organizerId);
+  const sourceId = youngOrganizationSourceId(organizerId);
+  // Only a canonical school ID already matches the scope returned by lookup.
+  const organizerScope =
+    sourceId && youngOrganizationFilter(sourceId) === organizerId
+      ? Promise.resolve(organizerId)
+      : organizerResult.then((organizer) => organizer?.id ?? organizerId);
+  const [organizer, categories, events] = await Promise.all([
+    organizerResult,
     listYoungEventCategories(),
-    listYoungEvents(
-      {
-        organizerId: organizerScope,
-        tableFilters: { ...tableFilters, organizerId: organizerScope },
-        dateUnknown: parseActiveParam(
-          scopedUrl.searchParams.get("dateUnknown"),
-        ),
-        timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
-        tableStatusLabels: {
-          statusOpen: copy.youngEvents.statusActive,
-          statusClosed: copy.youngEvents.statusEnded,
+    organizerScope.then((scope) =>
+      listYoungEvents(
+        {
+          organizerId: scope,
+          tableFilters: { ...tableFilters, organizerId: scope },
+          dateUnknown: parseActiveParam(
+            scopedUrl.searchParams.get("dateUnknown"),
+          ),
+          timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
+          tableStatusLabels: {
+            statusOpen: copy.youngEvents.statusActive,
+            statusClosed: copy.youngEvents.statusEnded,
+          },
+          page: parsePositivePage(url.searchParams.get("page")),
+          pageSize: CATALOG_PAGE_SIZE,
         },
-        page: parsePositivePage(url.searchParams.get("page")),
-        pageSize: CATALOG_PAGE_SIZE,
-      },
-      "window",
+        "window",
+      ),
     ),
   ]);
   return {

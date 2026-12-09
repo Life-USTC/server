@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
   getYoungEvent,
+  getYoungEventWithSource,
   getYoungOrganizer,
   listYoungEvents,
   listYoungOrganizers,
@@ -88,7 +89,7 @@ async function getYoungEventTool({
   const resolvedMode = resolveMcpMode(mode);
   const event =
     resolvedMode === "full"
-      ? await getYoungEvent(youngId)
+      ? await getYoungEventWithSource(youngId, "mcp")
       : await getYoungEvent(youngId, "page");
 
   if (event == null) {
@@ -245,7 +246,7 @@ export function registerYoungEventTools(server: McpServer) {
     "catalog_young_event_get",
     {
       description:
-        "Fetch a second-classroom (第二课堂) activity by its school event ID. Includes the organizing unit, sponsors, organizers, and linked series or sessions. Full mode also includes the raw upstream payload.",
+        "Fetch a second-classroom (第二课堂) activity by its school event ID. Default mode returns the structured detail, including the organizing unit, sponsors, organizers, and linked series or sessions. Full mode also includes the deprecated raw upstream payload.",
       inputSchema: {
         youngId: z.string().trim().min(1),
         mode: mcpModeInputSchema,

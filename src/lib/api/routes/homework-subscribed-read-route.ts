@@ -45,18 +45,17 @@ export async function getSubscribedHomeworksRoute(request: Request) {
 
   return runWithWorkspaceRouteAttribution("homeworks", request, async () => {
     try {
-      const { listSubscribedHomeworkPage } = await import(
-        "@/features/subscriptions/server/subscription-read-model"
+      const { listRestSubscribedHomeworkPage } = await import(
+        "@/features/subscriptions/server/subscription-rest-homework-page"
       );
       const page = await runWorkspaceRouteStage(
         "homeworks",
         "read",
         { request },
         () =>
-          listSubscribedHomeworkPage(userId, {
+          listRestSubscribedHomeworkPage(userId, {
             dueAtFrom: parsed.query.dueAtFrom,
             dueAtTo: parsed.query.dueAtTo,
-            includeEditors: true,
             locale,
             pagination: parsed.pagination,
           }),

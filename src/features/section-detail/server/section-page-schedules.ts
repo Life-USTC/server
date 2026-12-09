@@ -1,13 +1,11 @@
-import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import type { getPrisma } from "@/lib/db/prisma";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 
 type Label = { nameCn: string; nameEn: string | null };
 
 type ScheduleRow = {
   id: number;
-  date: Date | null;
+  date: string | null;
   weekday: number;
   startTime: number;
   endTime: number;
@@ -24,12 +22,18 @@ type ScheduleRow = {
     | null;
 };
 
-export async function loadSectionPageSchedules(
-  db: ReturnType<typeof getPrisma>,
-  jwId: number,
-  locale: AppLocale,
-) {
-  const schedules = await db.$queryRaw<ScheduleRow[]>`
+export type SectionPageScheduleRows = {
+  schedules: ScheduleRow[];
+  instructors: (Label & {
+    scheduleId: number;
+    teacherId: number;
+    periods: number | null;
+    exerciseClass: boolean | null;
+  })[];
+};
+
+export const SECTION_PAGE_SCHEDULES_SQL = `
+  WITH schedules AS MATERIALIZED (
     SELECT m.id, m.date, m.weekday, m."startTime", m."endTime", m."weekIndex",
       m."startUnit", m."endUnit", m."lessonType", m."customPlace",
       CASE WHEN r.id IS NOT NULL THEN json_build_object(
@@ -41,48 +45,57 @@ export async function loadSectionPageSchedules(
           ) END
         ) END
       ) END AS room
-    FROM "Section" s
-    JOIN "Schedule" m ON m."sectionId" = s.id
+    FROM "Schedule" m
     LEFT JOIN "Room" r ON r.id = m."roomId"
     LEFT JOIN "Building" b ON b.id = r."buildingId"
     LEFT JOIN "Campus" c ON c.id = b."campusId"
-    WHERE s."jwId" = ${jwId}
+    WHERE m."sectionId" = s.id
     ORDER BY m.date, m.weekday, m."startTime"
-  `;
+  ),
+  schedule_participations AS MATERIALIZED (
+    SELECT "A", "B", periods, "exerciseClass", row_number() OVER () AS position
+    FROM "_ScheduleTeachers"
+    WHERE "A" = ANY(ARRAY(SELECT id FROM schedules))
+  )
+  SELECT json_build_object(
+    'schedules', COALESCE((SELECT json_agg(row_to_json(m)) FROM schedules m), '[]'::json),
+    'instructors', COALESCE((
+      SELECT json_agg(json_build_object(
+        'scheduleId', p."A", 'teacherId', p."B", 'nameCn', t."nameCn", 'nameEn', t."nameEn",
+        'periods', p.periods, 'exerciseClass', p."exerciseClass"
+      ) ORDER BY p.position)
+      FROM schedule_participations p
+      JOIN "Teacher" t ON t.id = p."B"
+    ), '[]'::json)
+  )
+`;
 
-  if (schedules.length === 0) return [];
-
-  const matched = await db.$queryRaw<
-    (Label & {
-      scheduleId: number;
-      teacherId: number;
-      periods: number | null;
-      exerciseClass: boolean | null;
-    })[]
-  >`
-    WITH schedule_participations AS MATERIALIZED (
-      SELECT "A", "B", periods, "exerciseClass", row_number() OVER () AS position
-      FROM "_ScheduleTeachers"
-      WHERE "A" IN (${Prisma.join(schedules.map(({ id }) => id))})
-    )
-    SELECT p."A" AS "scheduleId", p."B" AS "teacherId",
-           t."nameCn", t."nameEn", p.periods, p."exerciseClass"
-    FROM schedule_participations p
-    JOIN "Teacher" t ON t.id = p."B"
-    ORDER BY p.position
-  `;
-  const participations = matched.map(
-    ({ teacherId, nameCn, nameEn, ...record }) => ({
-      ...record,
+export function toSectionPageSchedules(
+  { schedules, instructors }: SectionPageScheduleRows,
+  locale: AppLocale,
+) {
+  type Participation = {
+    periods: number | null;
+    exerciseClass: boolean | null;
+    teacher: { id: number } & ReturnType<typeof toLocalizedNameDto>;
+  };
+  const teachersBySchedule = new Map<number, Participation[]>();
+  for (const {
+    scheduleId,
+    teacherId,
+    nameCn,
+    nameEn,
+    periods,
+    exerciseClass,
+  } of instructors) {
+    const participation = {
+      periods,
+      exerciseClass,
       teacher: {
         id: teacherId,
         ...toLocalizedNameDto({ nameCn, nameEn }, locale),
       },
-    }),
-  );
-  type Participation = Omit<(typeof participations)[number], "scheduleId">;
-  const teachersBySchedule = new Map<number, Participation[]>();
-  for (const { scheduleId, ...participation } of participations) {
+    };
     const group = teachersBySchedule.get(scheduleId);
     if (group) group.push(participation);
     else teachersBySchedule.set(scheduleId, [participation]);
@@ -90,6 +103,7 @@ export async function loadSectionPageSchedules(
 
   return schedules.map(({ room, ...schedule }) => ({
     ...schedule,
+    date: schedule.date ? new Date(schedule.date) : null,
     room: room && {
       code: room.code,
       ...toLocalizedNameDto(room, locale),
