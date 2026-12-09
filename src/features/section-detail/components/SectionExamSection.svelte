@@ -61,7 +61,6 @@ $: timelineItems = events.map((event) => ({
         {#snippet itemContent({ title, event })}
           <p class="record-title">{title}</p>
           <div class="record-meta">{@render rooms(event, false)}</div>
-          <p class="record-meta">{calendarEventDetail(event, sectionCopy.examBatch, "—")} · {sectionCopy.examCount} {calendarEventDetail(event, sectionCopy.examCount, "—")}</p>
         {/snippet}
       </SectionDatedTimeline>
     {/snippet}

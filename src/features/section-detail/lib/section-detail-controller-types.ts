@@ -177,6 +177,7 @@ export type SectionHomework = {
   commentCount?: number;
   createdById?: string | null;
   description?: { content?: string | null; renderedHtml?: string } | null;
+  descriptionPreview?: string;
   id: string;
   isMajor: boolean;
   publishedAt?: string | Date | null;

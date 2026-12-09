@@ -62,6 +62,7 @@ test("section exams precede homework and schedule and support both views", async
   await expect(
     exams.locator('[data-agenda-view="timeline"] #exam-3'),
   ).toBeVisible();
+  await expect(exams.getByText(/人数/)).toHaveCount(0);
   const cards = exams.getByRole("button", { name: "卡片" });
   await expect(cards).toHaveAttribute("aria-pressed", "true");
   await exams.getByRole("button", { name: "表格" }).click();

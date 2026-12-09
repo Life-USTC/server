@@ -34,6 +34,8 @@ test("switch section homework views and follow same-page navigation", async ({
   const second = `After midnight ${key}`;
   const later = `Following week ${key}`;
   const undated = `No deadline ${key}`;
+  const detailOnly = `Full requirements end ${key}`;
+  const description = `## Submission requirements\n\n- Compare the **filtered images**.\n- ${"Explain your observations. ".repeat(12)}\n\n${detailOnly}`;
   const created: string[] = [];
   try {
     for (const [title, dueAt] of [
@@ -44,7 +46,12 @@ test("switch section homework views and follow same-page navigation", async ({
       [undated, null],
     ]) {
       const response = await request.post("/api/community/section-homeworks", {
-        data: { sectionId, title, submissionDueAt: dueAt },
+        data: {
+          sectionId,
+          title,
+          submissionDueAt: dueAt,
+          ...(title === first ? { description } : {}),
+        },
       });
       await expect(response).toBeOK();
       created.push((await response.json()).id);
@@ -82,6 +89,12 @@ test("switch section homework views and follow same-page navigation", async ({
       has: page.getByRole("button", { name: first, exact: true }),
     });
     await expect(firstDayTimeline).toContainText("23:30");
+    const preview = firstDayTimeline.getByText(
+      /^Submission requirements Compare the filtered images\./,
+    );
+    await expect(preview).toBeVisible();
+    await expect(preview).toHaveText(/…$/);
+    await expect(region.getByText(detailOnly)).toHaveCount(0);
     await expect(
       firstDayTimeline.getByRole("button", { name: sameDay, exact: true }),
     ).toBeVisible();
@@ -95,7 +108,9 @@ test("switch section homework views and follow same-page navigation", async ({
       secondDayTimeline.locator("..").locator("time"),
     ).toHaveAttribute("datetime", secondDay);
     await assignment(first).click();
-    await expect(page.getByRole("dialog", { name: first })).toBeVisible();
+    await expect(
+      page.getByRole("dialog", { name: first }).getByText(detailOnly),
+    ).toBeVisible();
     await page.keyboard.press("Escape");
 
     await tableMode.click();
