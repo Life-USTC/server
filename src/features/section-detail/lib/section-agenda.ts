@@ -7,6 +7,7 @@ import {
   toCampusDateKey,
 } from "@/lib/time/campus-date";
 import { formatShanghaiTime } from "@/lib/time/shanghai-format";
+import { formatTime } from "@/shared/lib/clock-time-format";
 import type { SectionCalendarEvent } from "./calendar";
 import { calendarEventTime } from "./section-calendar-display";
 import type { SectionHomework } from "./section-detail-controller-types";
@@ -57,7 +58,20 @@ export function buildSectionAgenda(input: {
       date: event.dateKey,
       sort: event.sortValue,
       title: event.title,
-      meta: calendarEventTime(event),
+      meta:
+        event.kind === "class"
+          ? calendarEventTime(event)
+          : [
+              formatTime(
+                event.sortValue === Number.MAX_SAFE_INTEGER
+                  ? null
+                  : event.sortValue,
+                "",
+              ),
+              formatTime(event.endTime, ""),
+            ]
+              .filter(Boolean)
+              .join("–"),
       tone: event.kind === "exam" ? "error" : "primary",
       kind: event.kind,
       event,

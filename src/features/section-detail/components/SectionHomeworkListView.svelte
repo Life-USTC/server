@@ -37,8 +37,20 @@ onMount(() => {
       relativeLabel={homework.submissionDueAt ? formatHomeworkDueRelativeTime(homework.submissionDueAt, referenceDate, locale, homeworkCopy.dateTBD) : ""}
       overdue={homeworkDeadlineState(homework.submissionDueAt, referenceDate) === "overdue"}
     />
-    <Button size="sm" variant="link" onclick={() => selectHomework(homework)}>{homeworkCopy.viewDetails}</Button>
+    <Button size="sm" variant="link" class="hidden md:inline-flex" onclick={() => selectHomework(homework)}>{homeworkCopy.viewDetails}</Button>
   </div>
+{/snippet}
+
+{#snippet homeworkFlags(homework: SectionHomework)}
+  {#if (!showPersonalStatus && homework.completionRequired === false) || homework.isMajor || homework.requiresTeam}
+    <div class="flex min-w-0 flex-wrap gap-1.5">
+      {#if !showPersonalStatus && homework.completionRequired === false}
+        <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>
+      {/if}
+      {#if homework.isMajor}<Badge variant="outline">{homeworkCopy.tagMajor}</Badge>{/if}
+      {#if homework.requiresTeam}<Badge variant="outline">{homeworkCopy.tagTeam}</Badge>{/if}
+    </div>
+  {/if}
 {/snippet}
 
 <div >
@@ -46,12 +58,12 @@ onMount(() => {
     <CollectionEmpty variant="quiet" description={sectionCopy.noHomework} />
   {:else}
     <div class="min-w-0">
-      <Table>
+      <Table class="max-md:[&_td]:px-2 max-md:[&_th]:px-2">
         <thead>
           <tr>
             <th>{sectionCopy.title}</th>
             <th>{sectionCopy.due}</th>
-            <th>{sectionCopy.flags}</th>
+            <th class="hidden md:table-cell">{sectionCopy.flags}</th>
             {#if showPersonalStatus}<th>{homeworkCopy.myStatus}</th>{/if}
           </tr>
         </thead>
@@ -61,7 +73,7 @@ onMount(() => {
             <tr>
               <td>
                 <button
-                  class="min-h-11 max-w-full text-left break-words hover:underline"
+                  class="min-h-11 max-w-full whitespace-normal text-left [overflow-wrap:anywhere] hover:underline"
                   type="button"
                   onclick={() => {
                     selectHomework(homework);
@@ -69,26 +81,15 @@ onMount(() => {
                 >
                   {homework.title}
                 </button>
+                <div class="md:hidden">{@render homeworkFlags(homework)}</div>
               </td>
               <td>
-                <span class="whitespace-nowrap tabular-nums">{fmtDateTime(homework.submissionDueAt)}</span>
+                <span class="whitespace-normal tabular-nums">{fmtDateTime(homework.submissionDueAt)}</span>
                 {#if deadline !== "unset"}
                   <div class="record-meta">{deadline === "overdue" ? sectionCopy.homeworkClosed : sectionCopy.homeworkOpen}</div>
                 {/if}
               </td>
-              <td>
-                <div class="flex min-w-0 flex-wrap gap-2">
-                  {#if !showPersonalStatus && homework.completionRequired === false}
-                    <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>
-                  {/if}
-                  {#if homework.isMajor}<Badge variant="outline"
-                      >{homeworkCopy.tagMajor}</Badge
-                    >{/if}
-                  {#if homework.requiresTeam}<Badge variant="outline"
-                      >{homeworkCopy.tagTeam}</Badge
-                    >{/if}
-                </div>
-              </td>
+              <td class="hidden md:table-cell">{@render homeworkFlags(homework)}</td>
               {#if showPersonalStatus}
                 <td><div role="group" aria-label={homeworkCopy.myStatus}>{@render personalStatus(homework)}</div></td>
               {/if}
