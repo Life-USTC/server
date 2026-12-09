@@ -1,7 +1,7 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import type { Snippet } from "svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -25,7 +25,7 @@ export let sectionCopy: WorkspaceSectionCopy;
             href={exam.href}
           >
             <span class="min-w-0 max-w-full break-words [overflow-wrap:anywhere]">
-            <ClassIcon class="me-1 inline size-4" aria-hidden="true" />{exam.course}
+            <AgendaEventTitle prefix={sectionCopy.examEvent} title={exam.course} decorativePrefix />
             </span>
           </a>
         </Item.Title>

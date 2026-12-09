@@ -173,6 +173,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
 
     <WorkspaceTaskFilterToolbar id="homework-table-filters" {fields} commonNames={["completion", "course", "semester", "submissionDueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearHomeworkFilter} />
     <HomeworksCollection
+      eventLabel={signedData.copy.CalendarEventCard.homework}
       {view}
       showPersonalStatus={true}
 
@@ -224,6 +225,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
     {/if}
 
     <HomeworkDetailDialog
+      eventLabel={signedData.copy.CalendarEventCard.homework}
       showPersonalStatus={true}
       {CommentsPanel}
       completionSaving={selectedHomework ? homeworkSavingById[selectedHomework.id] : false}

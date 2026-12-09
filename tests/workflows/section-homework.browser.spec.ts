@@ -105,6 +105,9 @@ test("switch section homework views and follow same-page navigation", async ({
     await expect(
       firstDayTimeline.locator("..").locator("time"),
     ).toHaveAttribute("datetime", firstDay);
+    await expect(firstDayTimeline.locator("..").locator("time")).toHaveText(
+      /^下周二/,
+    );
     const secondDayTimeline = timelines.filter({
       has: page.getByRole("button", { name: second, exact: true }),
     });
@@ -132,6 +135,36 @@ test("switch section homework views and follow same-page navigation", async ({
       `/catalog/sections/${jwId}/homework?homeworkId=${created[0]}`,
     );
     await expect(page.getByRole("dialog", { name: first })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: first })).toContainText(
+      "作业｜",
+    );
+
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-user@debug.local",
+          password: "dev-debug-password",
+        },
+      }),
+    ).toBeOK();
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: "zh-cn" },
+      }),
+    ).toBeOK();
+    const nextSaturday = addCampusDays(nextWeek, 6);
+    await page.goto(
+      `/workspace/calendar?calendarView=day&calendarDay=${nextSaturday}`,
+    );
+    await expect(page.locator(`#agenda-${nextSaturday} time`)).toHaveText(
+      /^下周六/,
+    );
+    await page.goto(
+      `/workspace/calendar?calendarView=day&calendarDay=${laterWeek}`,
+    );
+    await expect(page.locator(`#agenda-${laterWeek} time`)).toHaveText(
+      /^\d{4}年/,
+    );
   } finally {
     for (const id of created) {
       await expect(

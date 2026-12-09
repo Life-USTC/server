@@ -1,6 +1,7 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
@@ -26,6 +27,7 @@ type HomeworkOverduePredicate = (
 ) => boolean;
 type HomeworkAction = (homework: WorkspaceHomeworkItem) => string;
 
+export let eventLabel: string;
 export let view: "cards" | "list";
 
 export let showPersonalStatus = false;
@@ -122,7 +124,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                     }}
                   >
                     <span class="line-clamp-2 min-w-0 max-w-full break-words">
-                      {homework.title}
+                      <AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix />
                     </span>
                   </button>
                 </Item.Title>
@@ -194,7 +196,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                   selectedHomework = homework;
                 }}
               >
-                <TruncatedText text={homework.title} lines={2} />
+                <TruncatedText text={homework.title} lines={2}><AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix /></TruncatedText>
               </button>
             </td>
             <td>

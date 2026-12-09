@@ -144,7 +144,7 @@ $: days = rangeKeys.map((key) => ({
       next={() => setCalendarDay(addMonths(month, 1) + "-01")}
       reset={() => setCalendarDay(today)} />
     {#if youngFailed}<p role="alert">{activityCopy.youngEvents.workspace.failed}</p><Button variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>{/if}
-    <MonthCalendar {days} {month} picked={selected} pick={setCalendarDay} locale={signedData.locale}
+    <MonthCalendar {days} {month} {today} picked={selected} pick={setCalendarDay} locale={signedData.locale}
       emptyLabel={youngLoading ? "" : workspaceCopy.calendarAgendaEmpty} todayLabel={workspaceCopy.todayAction} />
   {/if}
 </section>

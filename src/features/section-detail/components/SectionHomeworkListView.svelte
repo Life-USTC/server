@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
@@ -14,6 +15,7 @@ import type {
   SectionHomework,
   SectionHomeworkCopy,
 } from "./section-homework-tab-types";
+export let eventLabel: string;
 export let fmtDateTime: (value: string | Date | null | undefined) => string;
 export let homeworkCopy: SectionHomeworkCopy;
 export let homeworks: SectionHomework[];
@@ -79,7 +81,7 @@ onMount(() => {
                     selectHomework(homework);
                   }}
                 >
-                  {homework.title}
+                  <AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix />
                 </button>
                 <div class="md:hidden">{@render homeworkFlags(homework)}</div>
               </td>

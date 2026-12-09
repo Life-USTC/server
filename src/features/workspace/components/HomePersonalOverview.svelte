@@ -47,6 +47,7 @@ const overviewLinkItems = $derived(overview?.overview?.overviewLinks ?? []);
 
 const { calendarTimelineItemsForDay } = createWorkspaceCalendarDisplayActions({
   getCommonCourseLabel: () => workspacePageCopy.common.courses,
+  getExamTypeLabels: () => workspacePageCopy.sectionDetail,
   getEventLabels: () => ({
     ...workspacePageCopy.CalendarEventCard,
     noCompletionRequired: workspacePageCopy.homeworks.noCompletionRequired,

@@ -154,7 +154,7 @@ function observeComments(sectionId: number) {
               </section>
               <section id="homework" aria-labelledby="section-homework-heading" class="grid min-w-0 scroll-mt-4 gap-3">
                 <h3 id="section-homework-heading" class="section-heading">{sectionCopy.homeworkHeading}</h3>
-                <SectionHomeworkListView {fmtDateTime} {homeworkCopy} {homeworks} locale={data.locale} {showPersonalStatus} {sectionCopy} selectHomework={setSelectedHomework} />
+                <SectionHomeworkListView eventLabel={sectionCopy.routeTabs.homework} {fmtDateTime} {homeworkCopy} {homeworks} locale={data.locale} {showPersonalStatus} {sectionCopy} selectHomework={setSelectedHomework} />
               </section>
               <section id="schedule" aria-labelledby="section-schedule-heading" class="grid min-w-0 scroll-mt-4 gap-3">
                 <div id="calendar" class="flex flex-wrap items-center justify-between gap-2">

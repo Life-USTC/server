@@ -1,5 +1,6 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
@@ -57,7 +58,7 @@ export let sectionCopy: SectionExamCopy;
       {#each events as event (event.id)}
         <tr id={event.id}>
           <td class="max-sm:whitespace-normal">
-            {event.examTypeLabel || sectionCopy.examEvent}
+            <AgendaEventTitle prefix={sectionCopy.examEvent} title={event.examTypeLabel || sectionCopy.examEvent} />
           </td>
           <td class="whitespace-normal font-medium min-[360px]:whitespace-nowrap">
             {#if event.date}{fmtDate(event.date)}{:else}{sectionCopy.dateTBD}{/if}

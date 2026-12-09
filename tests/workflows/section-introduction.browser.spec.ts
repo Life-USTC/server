@@ -22,6 +22,9 @@ test("section introduction keeps its context readable beside or below the course
   };
 
   await expect(agenda).toBeVisible();
+  await expect(
+    context.getByRole("heading", { name: "简介", exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
   await expect(
     context.getByRole("link", { name: /^2025年秋季学期/ }),

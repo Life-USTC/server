@@ -110,5 +110,5 @@ export function buildSectionAgenda(input: {
     }
     return a.sort - b.sort;
   });
-  return { historical, items, today, nextWeek };
+  return { historical, items, today };
 }

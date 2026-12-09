@@ -5,6 +5,7 @@ export type DayTimelineItem = {
   key: string;
   meta: string;
   title: string;
+  typeLabel?: string;
   href?: string;
   id?: string;
   place?: string;
@@ -17,6 +18,7 @@ export type DayTimelineItem = {
 <script lang="ts" generics="Item extends DayTimelineItem">
 import MapPin from "@lucide/svelte/icons/map-pin";
 import type { Snippet } from "svelte";
+import AgendaEventTitle from "./AgendaEventTitle.svelte";
 import { calendarColor } from "./calendar-tone";
 
 let {
@@ -50,7 +52,7 @@ let {
             {#if itemContent}
               {@render itemContent(item)}
             {:else}
-              <span class="record-title" class:line-through={item.done}>{item.title}</span>
+              <span class="record-title"><AgendaEventTitle prefix={item.typeLabel} title={item.title} done={item.done} /></span>
               {#if item.place && item.place !== "—"}
                 <span class="place record-meta"><MapPin aria-hidden="true" />{item.place}</span>
               {/if}

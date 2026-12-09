@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
 import {
@@ -62,18 +63,14 @@ onMount(() => {
 });
 </script>
 
-{#snippet eventPrefix(label: string, decorative = false)}
-  <span class="font-normal text-muted-foreground" aria-hidden={decorative ? "true" : undefined}>{label}｜</span>
-{/snippet}
-
 <p class="record-meta">{agenda.historical ? sectionCopy.archivedTimelineNote : sectionCopy.activeTimelineNote}</p>
 {#if agenda.items.length}
-  <SectionDatedTimeline items={agenda.items} {locale} undatedLabel={sectionCopy.dateTBD} today={agenda.today} nextWeek={agenda.nextWeek} weekLabels={sectionCopy.timelineWeekLabels}>
+  <SectionDatedTimeline items={agenda.items} {locale} undatedLabel={sectionCopy.dateTBD} today={agenda.today}>
     {#snippet itemContent(item)}
       {#if item.kind === "homework"}
         {@const homework = item.homework}
         <button class="record-title min-h-6 w-full text-left [overflow-wrap:anywhere] hover:underline pointer-coarse:-my-2 pointer-coarse:min-h-10" type="button" onclick={() => selectHomework(homework)}>
-          {@render eventPrefix(sectionCopy.routeTabs.homework, true)}<span class:line-through={item.done}>{homework.title}</span>
+          <AgendaEventTitle prefix={sectionCopy.routeTabs.homework} title={homework.title} done={item.done} decorativePrefix />
         </button>
         {#if homework.descriptionPreview}
           <p class="record-meta line-clamp-3 max-w-prose [overflow-wrap:anywhere]">{homework.descriptionPreview}</p>
@@ -106,7 +103,7 @@ onMount(() => {
         {#if item.kind === "class"}
           <p class="record-title">{formatMessage(sectionCopy.lectureNumber, { num: String(lectureNumbers.get(item.event.id) ?? "") })}</p>
         {:else}
-          <p class="record-title">{#if examName !== sectionCopy.examEvent}{@render eventPrefix(sectionCopy.examEvent)}{/if}{examName}</p>
+          <p class="record-title"><AgendaEventTitle prefix={sectionCopy.examEvent} title={examName} /></p>
         {/if}
         {#if showExamMode || item.event.roomCodes?.length || location}
         <div class="record-meta flex min-w-0 flex-wrap items-baseline gap-x-2">

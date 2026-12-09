@@ -1,4 +1,6 @@
 <script lang="ts">
+import AgendaDate from "#lib/components/calendar/AgendaDate.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -10,6 +12,8 @@ import OverviewSection from "./OverviewSection.svelte";
 let {
   title,
   items,
+  today,
+  locale,
   destinations,
   viewAllLabel,
   class: className = "",
@@ -17,6 +21,8 @@ let {
 }: {
   title: string;
   items: OverviewStackItem[];
+  today: string;
+  locale: string;
   destinations: Array<{ href: string; label: string }>;
   viewAllLabel: string;
   class?: string;
@@ -44,11 +50,11 @@ let {
         {#snippet child({ props })}
           <a href={item.href} data-overview-item={item.key} {...props}>
             <Item.Content class="min-w-0 gap-0.5">
-              <Item.Title class="break-words">{item.title}</Item.Title>
+              <Item.Title class="break-words"><AgendaEventTitle prefix={item.typeLabel} title={item.title} /></Item.Title>
               <Item.Description class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <span>{item.label}</span>
+                {#if !item.typeLabel}<span>{item.label}</span>{/if}
                 {#if item.meta}<span class="tabular-nums">{item.meta}</span>{/if}
-                <span class="text-xs">{item.weekdayLabel} · {item.dateLabel}</span>
+                <AgendaDate date={item.dateKey} {today} {locale} />
                 {#if item.badge}<Badge variant="destructive">{item.badge}</Badge>{/if}
               </Item.Description>
               {#if item.detail}<Item.Description>{item.detail}</Item.Description>{/if}
