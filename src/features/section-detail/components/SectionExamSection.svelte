@@ -59,7 +59,7 @@ export let sectionCopy: SectionExamCopy;
           <td class="max-sm:whitespace-normal">
             {event.examTypeLabel || sectionCopy.examEvent}
           </td>
-          <td class="whitespace-normal font-medium sm:whitespace-nowrap">
+          <td class="whitespace-normal font-medium min-[360px]:whitespace-nowrap">
             {#if event.date}{fmtDate(event.date)}{:else}{sectionCopy.dateTBD}{/if}
           </td>
           <td class="whitespace-normal sm:whitespace-nowrap">
