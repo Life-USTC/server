@@ -1,7 +1,9 @@
 <script lang="ts">
+import { untrack } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import AppShell from "#lib/components/shell/AppShell.svelte";
 import Toaster from "#lib/components/ui/toast/Toaster.svelte";
+import { trackGoogleAnalyticsNavigation } from "@/lib/metrics/google-analytics";
 import { page as routePage } from "$app/state";
 import "./svelte.css";
 import type { LayoutData } from "./$types";
@@ -15,6 +17,10 @@ let { data, children }: Props = $props();
 
 let socialMetadata = $derived(routePage.data.socialMetadata);
 let documentTitle = $derived(socialMetadata?.title ?? "Life@USTC");
+
+trackGoogleAnalyticsNavigation(
+  untrack(() => data.googleAnalyticsMeasurementId),
+);
 </script>
 
 

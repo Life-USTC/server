@@ -1,7 +1,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { registerCloudflareRuntimeCleanup } from "@/lib/adapters/cloudflare-runtime";
 import { setRuntimeIssueRecorder } from "@/lib/log/app-log-emitter";
 import { getSafeDatabaseErrorCode } from "@/lib/log/app-logger-core";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
+import { getAccountActivityPublisher } from "@/lib/metrics/account-activity-producer";
+import {
+  writeFeatureOperationAnalytics,
+  writeRuntimeIssueAnalytics,
+} from "@/lib/metrics/analytics-engine";
 import {
   type FeatureEventInput,
   type RuntimeIssueInput,
@@ -9,14 +15,21 @@ import {
 } from "./feature-event-store";
 
 const MAX_EVENTS = 256;
+// Leave headroom in the shared invocation budget for existing runtime points.
+const MAX_FEATURE_ANALYTICS_POINTS = 32;
+const MAX_RUNTIME_ISSUE_ANALYTICS_POINTS = 16;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Batch = {
   features: FeatureEventInput[];
   issues: RuntimeIssueInput[];
+  accountActivity?: Map<string, number>;
+  persistLegacy: boolean;
   requestId?: string | null;
   hasError: boolean;
   count: number;
   dropped: number;
+  featureAnalyticsPoints: number;
+  runtimeIssueAnalyticsPoints: number;
   closed: boolean;
   flushing: boolean;
   schedule?: (task: Promise<unknown>) => void;
@@ -109,7 +122,7 @@ function flushBatch(batch: Batch) {
 }
 
 export function collectFeatureEvent(
-  event: FeatureEventInput,
+  event: Omit<FeatureEventInput, "id">,
   options?: { requireIdentifiedUser?: boolean },
 ) {
   const batch = storage.getStore();
@@ -120,18 +133,65 @@ export function collectFeatureEvent(
     null;
   if (options?.requireIdentifiedUser && userId === null) return;
   if (!reserveEvent(batch)) return;
-  batch.features.push({
+  const normalizedEvent = {
     ...event,
     userId,
     authMode:
       event.authMode === "unknown" && userId === batch.userId && batch.authMode
         ? batch.authMode
         : event.authMode,
-  });
-  if (batch.closed) flushBatch(batch);
+  };
+  if (userId && batch.accountActivity) {
+    const occurredAt = event.occurredAt?.getTime() ?? Date.now();
+    const previous = batch.accountActivity.get(userId) ?? 0;
+    if (Number.isFinite(occurredAt) && occurredAt > previous)
+      batch.accountActivity.set(userId, occurredAt);
+  }
+  if (batch.persistLegacy) {
+    batch.features.push({ ...normalizedEvent, id: crypto.randomUUID() });
+    if (batch.closed) flushBatch(batch);
+  }
+
+  if (
+    normalizedEvent.feature !== "account.activity" &&
+    batch.featureAnalyticsPoints < MAX_FEATURE_ANALYTICS_POINTS
+  ) {
+    batch.featureAnalyticsPoints += 1;
+    try {
+      writeFeatureOperationAnalytics(normalizedEvent);
+    } catch {
+      /* Analytics availability must not affect database capture. */
+    }
+  }
 }
 
-/** Only structured event names and safe correlation data enter the database. */
+function collectRuntimeIssue(
+  batch: Batch,
+  issue: Pick<RuntimeIssueInput, "level" | "event" | "requestId" | "status">,
+) {
+  if (!reserveEvent(batch)) return;
+  if (issue.level === "error") batch.hasError = true;
+  if (batch.persistLegacy) {
+    batch.issues.push({
+      ...issue,
+      id: crypto.randomUUID(),
+      occurredAt: new Date(),
+      // Route fields can contain user-supplied paths. Do not persist them here.
+      route: null,
+    });
+    if (batch.closed) flushBatch(batch);
+  }
+  if (batch.runtimeIssueAnalyticsPoints < MAX_RUNTIME_ISSUE_ANALYTICS_POINTS) {
+    batch.runtimeIssueAnalyticsPoints += 1;
+    try {
+      writeRuntimeIssueAnalytics(issue);
+    } catch {
+      /* Analytics availability must not affect issue capture. */
+    }
+  }
+}
+
+/** Only structured event names and safe correlation data enter observability. */
 setRuntimeIssueRecorder((level, payload) => {
   const batch = storage.getStore();
   if (!batch || (level !== "warn" && level !== "error")) return;
@@ -146,17 +206,11 @@ setRuntimeIssueRecorder((level, payload) => {
     event === "feature.operation.finish"
   )
     return;
-  if (!reserveEvent(batch)) return;
-  if (level === "error") batch.hasError = true;
-  batch.issues.push({
-    id: crypto.randomUUID(),
-    occurredAt: new Date(),
+  collectRuntimeIssue(batch, {
     level,
     event,
     requestId:
       safeObservabilityRequestId(payload.requestId) ?? batch.requestId ?? null,
-    // Route fields can contain user-supplied paths. Do not persist them here.
-    route: null,
     status:
       typeof payload.status === "number" &&
       Number.isInteger(payload.status) &&
@@ -165,7 +219,6 @@ setRuntimeIssueRecorder((level, payload) => {
         ? payload.status
         : null,
   });
-  if (batch.closed) flushBatch(batch);
 });
 
 /** Bounded request recording, outside the business transaction and response. */
@@ -178,12 +231,25 @@ export function runWithObservability<T>(
     | "scheduled.unhandled" = "request.unhandled",
 ): Promise<T> {
   if (storage.getStore()) return Promise.resolve().then(run);
+  const publisher = getAccountActivityPublisher();
+  const accountActivity = publisher ? new Map<string, number>() : undefined;
+  if (publisher && accountActivity) {
+    // Streaming operations can finish after headers. Use the invocation's
+    // cleanup boundary, then waitUntil the send without delaying the response.
+    registerCloudflareRuntimeCleanup(() =>
+      publisher.publish("activity", accountActivity),
+    );
+  }
   const batch: Batch = {
     features: [],
     issues: [],
+    accountActivity,
+    persistLegacy: !publisher?.replacesLegacy,
     hasError: false,
     count: 0,
     dropped: 0,
+    featureAnalyticsPoints: 0,
+    runtimeIssueAnalyticsPoints: 0,
     closed: false,
     flushing: false,
     schedule,
@@ -196,19 +262,12 @@ export function runWithObservability<T>(
         typeof error === "object" && error !== null && "status" in error
           ? error.status
           : undefined;
-      if (
-        !batch.hasError &&
-        !(typeof status === "number" && status < 500) &&
-        reserveEvent(batch)
-      ) {
-        batch.issues.push({
-          id: crypto.randomUUID(),
-          occurredAt: new Date(),
+      if (!batch.hasError && !(typeof status === "number" && status < 500)) {
+        collectRuntimeIssue(batch, {
           level: "error",
           event: unhandledEvent,
           requestId:
             batch.requestId ?? batch.features.at(-1)?.requestId ?? null,
-          route: null,
           status:
             typeof status === "number" &&
             Number.isInteger(status) &&

@@ -12,6 +12,9 @@ const featureLabels = z.object({
   operation: label,
   protocol: label,
 });
+const accountActivitySchema = z.array(
+  z.object({ window: windowSchema, active_users: countSchema.nullable() }),
+);
 const payloadSchema = z.object({
   schema_version: z.literal(2),
   activity_generated_at: timestamp,
@@ -24,9 +27,8 @@ const payloadSchema = z.object({
     oauth_clients: countSchema,
     active_suspensions: countSchema,
   }),
-  users: z.array(
-    z.object({ window: windowSchema, active_users: countSchema.nullable() }),
-  ),
+  users: accountActivitySchema,
+  account_activity_shadow: accountActivitySchema.optional(),
   feature_activity: z.array(
     z.object({
       window: windowSchema,
@@ -222,6 +224,10 @@ function decodePrometheusMetricsSnapshot(generatedAt: Date, payload: unknown) {
     registrations: scalar("registrations"),
     deletions: scalar("deletions"),
     users: data.users.map((row) => ({
+      window: row.window,
+      activeUsers: row.active_users,
+    })),
+    accountActivityShadow: (data.account_activity_shadow ?? []).map((row) => ({
       window: row.window,
       activeUsers: row.active_users,
     })),

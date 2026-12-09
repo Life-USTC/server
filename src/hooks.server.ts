@@ -54,7 +54,6 @@ import {
   classifyPageSsrClass,
   resolvePageCatalogDetailTab,
 } from "@/lib/metrics/page-request-attribution";
-import googleAnalyticsHead from "@/lib/metrics/server/google-analytics.html?raw";
 import {
   OAUTH_DEVICE_AUTHORIZATION_ENDPOINT_PATH,
   OAUTH_TOKEN_ENDPOINT_PATH,
@@ -390,9 +389,7 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
 </script></head>`;
                   })
                 : html
-              )
-                .replace("%life.analytics%", googleAnalyticsHead)
-                .replace('<html lang="zh-CN">', `<html lang="${locale}">`),
+              ).replace('<html lang="zh-CN">', `<html lang="${locale}">`),
               nonce,
             ),
         }),

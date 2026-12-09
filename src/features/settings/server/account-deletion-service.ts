@@ -1,6 +1,7 @@
 import { type AuditLogParams, fireAuditLog } from "@/lib/audit/write-audit-log";
 import { authPrisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { recordAccountActivityLifecycle } from "@/lib/metrics/account-activity-producer";
 
 type DeleteOwnAccountResult =
   | { ok: true }
@@ -61,6 +62,7 @@ export async function deleteOwnAccount(
     if (row.status === "unauthorized") {
       return { ok: false, reason: "unauthorized" };
     }
+    recordAccountActivityLifecycle("account.deleted", userId);
     return { ok: true };
   } catch (error) {
     await fireAuditLog({

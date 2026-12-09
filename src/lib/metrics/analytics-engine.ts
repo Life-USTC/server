@@ -16,6 +16,22 @@ import type {
   PageSsrClass,
 } from "@/lib/metrics/page-request-attribution";
 import type { RouteId } from "$app/types";
+import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
+
+type FeatureOperationAnalyticsInput = Record<
+  keyof typeof FEATURE_OPERATION_LABELS,
+  string
+> & { durationMs: number };
+
+const FEATURE_ANALYTICS_ALLOWED = {
+  feature: new Set<string>(FEATURE_OPERATION_LABELS.feature),
+  operation: new Set<string>(FEATURE_OPERATION_LABELS.operation),
+  protocol: new Set<string>(FEATURE_OPERATION_LABELS.protocol),
+  surface: new Set<string>(FEATURE_OPERATION_LABELS.surface),
+  authMode: new Set<string>(FEATURE_OPERATION_LABELS.authMode),
+  outcome: new Set<string>(FEATURE_OPERATION_LABELS.outcome),
+  errorClass: new Set<string>(FEATURE_OPERATION_LABELS.errorClass),
+};
 
 type ApiRequestAnalyticsInput = {
   authMode: string;
@@ -217,7 +233,7 @@ export type QueueBatchAnalyticsInput = {
   maxAttempts: number;
   outcome: "error" | "partial" | "retry" | "success";
   processed: number;
-  queue: "audit" | "calendar" | "unknown";
+  queue: "account-activity" | "audit" | "calendar" | "unknown";
   retried: number;
   messageType: string;
 };
@@ -421,10 +437,38 @@ const API_AUTH_MODES = new Set([
 ]);
 const API_EVENTS = new Set(["error", "finish"]);
 const AUDIT_EVENTS = new Set(["error", "success"]);
-const QUEUE_NAMES = new Set(["audit", "calendar", "unknown"]);
-const QUEUE_MESSAGE_TYPES = new Set(["audit-log.write.v1", "unknown"]);
+const QUEUE_NAMES = new Set([
+  "account-activity",
+  "audit",
+  "calendar",
+  "unknown",
+]);
+const QUEUE_MESSAGE_TYPES = new Set([
+  "account-activity.v1",
+  "audit-log.write.v1",
+  "unknown",
+]);
 const QUEUE_OUTCOMES = new Set(["error", "partial", "retry", "success"]);
 const SCHEDULED_EVENTS = new Set(["error", "finish", "unknown"]);
+const RUNTIME_ISSUE_FAMILIES = [
+  ["admin.", "admin"],
+  ["audit-", "audit"],
+  ["calendar-", "calendar"],
+  ["edge.", "edge"],
+  ["graphql.", "graphql"],
+  ["oauth.", "oauth"],
+  ["page.", "page"],
+  ["postgres.", "database"],
+  ["prisma.", "database"],
+  ["request.", "request"],
+  ["scheduled.", "scheduled"],
+  ["search.", "search"],
+  ["sveltekit.", "sveltekit"],
+  ["upload-", "upload"],
+  ["user-", "security"],
+  ["worker.", "worker"],
+  ["workspace.", "workspace"],
+] as const;
 /**
  * The cron-to-task mapping lives in the Worker entrypoint; several tasks share
  * a schedule, so the cron expression alone cannot identify a failing task.
@@ -891,6 +935,50 @@ function writeAnalyticsDataPoint(input: {
   } catch (error) {
     logAnalyticsWriteFailure(dataset, error);
   }
+}
+
+export function writeFeatureOperationAnalytics(
+  input: FeatureOperationAnalyticsInput,
+) {
+  const allowed = FEATURE_ANALYTICS_ALLOWED;
+  const feature = finiteEnum(input.feature, allowed.feature);
+  if (feature === "unknown" || feature === "account.activity") return;
+
+  writeAnalyticsDataPoint({
+    indexes: [`feature:${feature}`],
+    blobs: [
+      "feature_operation_v1",
+      feature,
+      finiteEnum(input.operation, allowed.operation),
+      finiteEnum(input.protocol, allowed.protocol),
+      finiteEnum(input.surface, allowed.surface),
+      finiteEnum(input.authMode, allowed.authMode),
+      finiteEnum(input.outcome, allowed.outcome),
+      finiteEnum(input.errorClass, allowed.errorClass),
+    ],
+    doubles: [input.durationMs],
+  });
+}
+
+export function writeRuntimeIssueAnalytics(input: {
+  level: "warn" | "error";
+  event: string;
+  status?: number | null;
+}) {
+  const category =
+    RUNTIME_ISSUE_FAMILIES.find(([prefix]) =>
+      input.event.startsWith(prefix),
+    )?.[1] ?? "other";
+  writeAnalyticsDataPoint({
+    indexes: [`runtime-issue:${category}`],
+    blobs: [
+      "runtime_issue_v1",
+      input.level,
+      category,
+      input.status == null ? "none" : statusClass(input.status),
+    ],
+    doubles: [],
+  });
 }
 
 export function writeWorkerRequestAnalytics(
