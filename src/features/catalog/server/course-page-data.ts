@@ -22,6 +22,7 @@ export async function getCoursePage(
   const sectionOffset =
     (sectionsPage - 1) * PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT;
   return cachedPublicDetailRuntimeData({
+    cacheInKv: false,
     id: jwId,
     kind: "course",
     locale,

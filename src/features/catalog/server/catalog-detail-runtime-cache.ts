@@ -61,6 +61,7 @@ function isPublicDetailResult(result: unknown) {
 }
 
 export async function cachedPublicDetailRuntimeData<T>(input: {
+  cacheInKv?: boolean;
   id: number;
   kind: PublicDetailColoCacheKind;
   load: () => Promise<T | null>;
@@ -93,6 +94,6 @@ export async function cachedPublicDetailRuntimeData<T>(input: {
     options.kvCacheKey,
     PUBLIC_DETAIL_RUNTIME_CACHE_TTL_MS,
     input.load,
-    options,
+    { ...options, cacheInKv: input.cacheInKv },
   );
 }
