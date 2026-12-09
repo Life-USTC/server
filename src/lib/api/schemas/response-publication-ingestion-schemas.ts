@@ -67,3 +67,9 @@ export const publicationImageArchiveListResponseSchema = z.strictObject({
 export const publicationImageArchiveResponseSchema = z.strictObject({
   status: z.enum(["archived", "already_archived"]),
 });
+
+export const publicationImageArchiveErrorSchema = z.object({
+  error: z.string(),
+  code: z.string().optional(),
+  upstreamStatus: z.number().int().min(100).max(599).optional(),
+});

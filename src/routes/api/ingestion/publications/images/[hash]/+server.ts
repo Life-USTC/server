@@ -8,7 +8,7 @@ import { observedApiRoute } from "@/lib/log/api-observability";
  * @pathParams publicationImagePathParamsSchema
  * @ingestionSecret X-Publication-Ingestion-Secret
  * @response publicationImageArchiveResponseSchema
- * @response 400:openApiErrorSchema
+ * @response 400:publicationImageArchiveErrorSchema
  * @response 401:openApiErrorSchema
  * @response 404:openApiErrorSchema
  * @response 503:openApiErrorSchema
@@ -26,9 +26,9 @@ export const PUT: RequestHandler = ({ request, params }) =>
  * @response 400:openApiErrorSchema
  * @response 401:openApiErrorSchema
  * @response 404:openApiErrorSchema
- * @response 422:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 502:openApiErrorSchema
+ * @response 422:publicationImageArchiveErrorSchema
+ * @response 429:publicationImageArchiveErrorSchema
+ * @response 502:publicationImageArchiveErrorSchema
  * @response 503:openApiErrorSchema
  */
 export const POST: RequestHandler = ({ request, params }) =>

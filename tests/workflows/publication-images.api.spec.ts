@@ -207,6 +207,31 @@ test("archive a publication image, revalidate it and remove it in a new revision
     },
     data: onePixelPng,
   };
+  const nonRaster = Buffer.from("invalid image contents");
+  const invalid = await request.put(archivePath, {
+    headers: {
+      ...upload.headers,
+      "Content-Length": String(nonRaster.length),
+      "X-Content-SHA256": sha256(nonRaster),
+    },
+    data: nonRaster,
+  });
+  expect(invalid.status()).toBe(400);
+  expect(await invalid.json()).toMatchObject({ code: "invalid_image" });
+
+  const large = Buffer.alloc(10 * 1024 * 1024 + 1);
+  onePixelPng.copy(large);
+  const oversized = await request.put(archivePath, {
+    headers: {
+      ...upload.headers,
+      "Content-Length": String(large.length),
+      "X-Content-SHA256": sha256(large),
+    },
+    data: large,
+  });
+  expect(oversized.status()).toBe(400);
+  expect(await oversized.json()).toMatchObject({ code: "response_too_large" });
+
   const archived = await request.put(archivePath, upload);
   await expect(archived).toBeOK();
   expect(await archived.json()).toEqual({ status: "archived" });

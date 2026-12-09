@@ -12,9 +12,9 @@ import { observedApiRoute } from "@/lib/log/api-observability";
  * @response 401:openApiErrorSchema
  * @response 404:openApiErrorSchema
  * @response 409:openApiErrorSchema
- * @response 422:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 502:openApiErrorSchema
+ * @response 422:publicationImageArchiveErrorSchema
+ * @response 429:publicationImageArchiveErrorSchema
+ * @response 502:publicationImageArchiveErrorSchema
  * @response 503:openApiErrorSchema
  */
 export const POST: RequestHandler = ({ request, params }) =>
