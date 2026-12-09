@@ -152,6 +152,13 @@ test("signed exams keep section and semester context when filtering and followin
         name: "Exam schedule",
         exact: true,
       });
+      await expect(examTable.getByRole("columnheader")).toHaveText([
+        "Exam Type",
+        "Date",
+        "Time",
+        "Location",
+        "Mode",
+      ]);
       await expect(
         examTable.getByRole("cell", { name: date, exact: true }),
       ).toBeVisible();

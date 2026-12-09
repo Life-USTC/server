@@ -55,6 +55,7 @@ export type SectionDetailExam = {
     room?: string | null;
   }>;
   examTakeCount?: number | null;
+  examType?: number | null;
   id: string | number;
   startTime?: number | null;
 };

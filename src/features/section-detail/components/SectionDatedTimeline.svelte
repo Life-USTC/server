@@ -47,7 +47,7 @@ const groups = $derived.by(() => {
           {@const label = formatMessage(date < nextWeek ? weekLabels.current : weekLabels.next, {
             weekday: locale === "zh-cn" ? formatCampusDate(date, weekday, locale, { weekday: "short" }) : weekday,
           })}
-          <time datetime={date}>{label}<span class="record-meta"> · {formatCampusDate(date, date, locale, { month: "short", day: "numeric" })}</span></time>
+          <time datetime={date}>{label}<span class="record-meta ms-1">· {formatCampusDate(date, date, locale, { month: "short", day: "numeric" })}</span></time>
         {:else}
           <time datetime={date}>{formatCampusDate(date, date, locale, { year: "numeric", month: "short", day: "numeric" })}</time>
           <span class="record-meta"> · {weekday}</span>

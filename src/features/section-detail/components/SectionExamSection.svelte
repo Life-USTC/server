@@ -14,8 +14,8 @@ export let locale = "";
 type SectionExamCopy = {
   examEmpty: string;
   dateTBD: string;
-  examBatch: string;
-  examCount: string;
+  examEvent: string;
+  examType: string;
   examDate: string;
   examMode: string;
   examTime: string;
@@ -43,26 +43,24 @@ export let sectionCopy: SectionExamCopy;
 
 {#if events.length > 0}
   <Table
-    class="min-w-[52rem] md:min-w-0"
     containerLabel={heading}
 
   >
     <caption class="sr-only">{heading}</caption>
     <thead>
       <tr>
-        <th scope="col">{sectionCopy.examBatch}</th>
+        <th scope="col">{sectionCopy.examType}</th>
         <th scope="col">{sectionCopy.examDate}</th>
         <th scope="col">{sectionCopy.examTime}</th>
         <th scope="col">{sectionCopy.location}</th>
         <th scope="col">{sectionCopy.examMode}</th>
-        <th scope="col">{sectionCopy.examCount}</th>
       </tr>
     </thead>
     <tbody>
       {#each events as event (event.id)}
         <tr id={event.id}>
           <td class="whitespace-nowrap">
-            {calendarEventDetail(event, sectionCopy.examBatch, "—")}
+            {event.examTypeLabel || sectionCopy.examEvent}
           </td>
           <td class="whitespace-nowrap font-medium">
             {#if event.date}{fmtDate(event.date)}{:else}{sectionCopy.dateTBD}{/if}
@@ -73,10 +71,7 @@ export let sectionCopy: SectionExamCopy;
           <td class="whitespace-nowrap">
             {@render rooms(event)}
           </td>
-          <td class="whitespace-nowrap">{event.title || "—"}</td>
-          <td class="whitespace-nowrap text-left tabular-nums">
-            {calendarEventDetail(event, sectionCopy.examCount, "—")}
-          </td>
+          <td class="min-w-20 [overflow-wrap:anywhere]">{event.title || "—"}</td>
         </tr>
       {/each}
     </tbody>

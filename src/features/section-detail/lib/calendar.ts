@@ -10,6 +10,7 @@ export type SectionCalendarEvent = {
   date: string | Date | null;
   dateKey: string | null;
   title: string;
+  examTypeLabel?: string;
   meta: string;
   roomCodes?: string[];
   teachers?: Array<{ id: number | string; name: string }>;

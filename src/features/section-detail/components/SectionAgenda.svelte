@@ -98,7 +98,9 @@ onMount(() => {
         </div>
         {/if}
       {:else}
-        {@const examName = item.kind === "exam" ? calendarEventDetail(item.event, sectionCopy.examBatch, item.title) : ""}
+        {@const examName = item.event.examTypeLabel && item.event.examTypeLabel !== sectionCopy.examEvent
+          ? item.event.examTypeLabel
+          : calendarEventDetail(item.event, sectionCopy.examBatch, item.title)}
         {@const showExamMode = item.kind === "exam" && item.title !== examName && item.title !== sectionCopy.examEvent}
         {@const location = calendarEventDetail(item.event, sectionCopy.location, calendarEventLocation(item.event))}
         {#if item.kind === "class"}

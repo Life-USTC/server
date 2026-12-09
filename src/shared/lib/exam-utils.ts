@@ -1,6 +1,6 @@
 export function formatExamTypeLabel(
   examType: number | null | undefined,
-  tSection: (key: string) => string,
+  tSection: (key: "examTypeMidterm" | "examTypeFinal" | "examEvent") => string,
 ) {
   return examType === 1
     ? tSection("examTypeMidterm")

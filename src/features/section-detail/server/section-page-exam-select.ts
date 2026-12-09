@@ -6,6 +6,7 @@ export const sectionPageExamSelect = {
   select: {
     id: true,
     examDate: true,
+    examType: true,
     startTime: true,
     endTime: true,
     examMode: true,

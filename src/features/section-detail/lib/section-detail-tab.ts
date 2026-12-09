@@ -2,9 +2,9 @@ export const SECTION_DETAIL_TAB_QUERY = "tab";
 
 export const sectionDetailNavigationTabs = [
   "timeline",
-  "schedule",
-  "homework",
   "exams",
+  "homework",
+  "schedule",
 ] as const;
 
 export function sectionTableAnchor(hash?: string) {

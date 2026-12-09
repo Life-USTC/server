@@ -148,6 +148,14 @@ function observeComments(sectionId: number) {
               </div>
             </div>
             {#if showTables}
+              <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-4 gap-3">
+                <h3 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h3>
+                <SectionExamSection events={sectionExamEvents} {fmtDate} heading={sectionCopy.upcomingExams} {roomMapCopy} locale={data.locale} {sectionCopy} />
+              </section>
+              <section id="homework" aria-labelledby="section-homework-heading" class="grid min-w-0 scroll-mt-4 gap-3">
+                <h3 id="section-homework-heading" class="section-heading">{sectionCopy.homeworkHeading}</h3>
+                <SectionHomeworkListView {fmtDateTime} {homeworkCopy} {homeworks} locale={data.locale} {showPersonalStatus} {sectionCopy} selectHomework={setSelectedHomework} />
+              </section>
               <section id="schedule" aria-labelledby="section-schedule-heading" class="grid min-w-0 scroll-mt-4 gap-3">
                 <div id="calendar" class="flex flex-wrap items-center justify-between gap-2">
                   <h3 id="section-schedule-heading" class="section-heading">{sectionCopy.classSchedule}</h3>
@@ -156,14 +164,6 @@ function observeComments(sectionId: number) {
                   {/if}
                 </div>
                 <SectionCalendarTab {roomMapCopy} locale={data.locale} {sectionCalendarEvents} {sectionCopy} />
-              </section>
-              <section id="homework" aria-labelledby="section-homework-heading" class="grid min-w-0 scroll-mt-4 gap-3">
-                <h3 id="section-homework-heading" class="section-heading">{sectionCopy.homeworkHeading}</h3>
-                <SectionHomeworkListView {fmtDateTime} {homeworkCopy} {homeworks} locale={data.locale} {showPersonalStatus} {sectionCopy} selectHomework={setSelectedHomework} />
-              </section>
-              <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-4 gap-3">
-                <h3 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h3>
-                <SectionExamSection events={sectionExamEvents} {fmtDate} heading={sectionCopy.upcomingExams} {roomMapCopy} locale={data.locale} {sectionCopy} />
               </section>
             {:else}
               <SectionAgenda events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
