@@ -101,7 +101,7 @@ export function classifyFeatureError(error: unknown): FeatureOperationResult {
   return { outcome: "error", errorClass: "internal" };
 }
 
-/** Content-free, unsampled events; persistence is detached from the business result. */
+/** Content-free events; persistence is detached from the business result. */
 export function recordFeatureOperation(
   context: FeatureOperationContext,
   result: FeatureOperationResult,
@@ -117,7 +117,6 @@ export function recordFeatureOperation(
       {
         ...eventContext,
         ...result,
-        id: crypto.randomUUID(),
         occurredAt: new Date(),
         requestId,
         userId: context.userId ?? null,

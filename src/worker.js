@@ -93,6 +93,11 @@ import {
   resolveWorkerQueue,
   setTrustedRequestIdHeader,
 } from "./lib/log/worker-entrypoint-observability";
+import {
+  consumeAccountActivity,
+  maintainAccountActivity,
+} from "./lib/metrics/account-activity-consumer";
+import { usesCloudflareObservability } from "./lib/metrics/account-activity-producer";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
@@ -677,6 +682,9 @@ export default {
         () =>
           runWithObservability(
             () => {
+              if (queue === "account-activity") {
+                return consumeAccountActivity(batch, env.OBSERVABILITY_DB);
+              }
               if (queue === "audit") {
                 return handleAuditLogWriteBatch(batch);
               }
@@ -740,13 +748,21 @@ export default {
 
               if (controller.cron === AUTH_RECORD_CLEANUP_CRON) {
                 task = "auth-and-audit-retention";
-                const [authRecords, auditLog, oauthUsage, observability] =
-                  await Promise.all([
-                    cleanupExpiredAuthRecords(maintenancePrisma),
-                    maintainAuditLogRetention(maintenancePrisma),
-                    maintainOAuthGrantUsageRetention(maintenancePrisma),
-                    maintainObservabilityRetention(maintenancePrisma),
-                  ]);
+                const [
+                  authRecords,
+                  auditLog,
+                  oauthUsage,
+                  observability,
+                  activity,
+                ] = await Promise.all([
+                  cleanupExpiredAuthRecords(maintenancePrisma),
+                  maintainAuditLogRetention(maintenancePrisma),
+                  maintainOAuthGrantUsageRetention(maintenancePrisma),
+                  usesCloudflareObservability()
+                    ? undefined
+                    : maintainObservabilityRetention(maintenancePrisma),
+                  maintainAccountActivity(env.OBSERVABILITY_DB),
+                ]);
                 if (!auditLog.auditRetentionComplete) {
                   throw new Error(
                     "Audit retention did not finish within its batch limit",
@@ -761,6 +777,7 @@ export default {
                     ...auditLog,
                     ...oauthUsage,
                     ...observability,
+                    ...activity,
                     ...youngObservations,
                   },
                   elapsedMs(startMs),
@@ -780,6 +797,7 @@ export default {
               }
 
               if (controller.cron === PROMETHEUS_ACTIVITY_CRON) {
+                if (usesCloudflareObservability()) return;
                 task = "prometheus-activity-refresh";
                 const { refreshed } = await refreshPrometheusActivity();
                 logScheduledTaskFinish(

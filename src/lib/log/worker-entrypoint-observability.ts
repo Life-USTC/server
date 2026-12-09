@@ -53,6 +53,7 @@ const SAFE_CACHE_OUTCOMES = new Set<EdgeCacheOutcome>([
 ]);
 
 export type WorkerQueue =
+  | "account-activity"
   | "audit"
   | "audit-dead-letter"
   | "calendar"
@@ -65,6 +66,7 @@ export type WorkerQueueCompletionOutcome =
   | "success";
 
 export function resolveWorkerQueue(queue: string): WorkerQueue {
+  if (queue === "life-ustc-account-activity") return "account-activity";
   if (queue === "life-ustc-audit-log-write") return "audit";
   if (queue === "life-ustc-calendar-export-rebuild") return "calendar";
   if (queue === "life-ustc-audit-log-write-dlq") return "audit-dead-letter";
