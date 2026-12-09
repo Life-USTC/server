@@ -32,9 +32,9 @@ const groups = $derived.by(() => {
 });
 </script>
 
-<div class="grid gap-2">
+<div class="grid gap-4">
   {#each groups.dated as [date, day] (date)}
-    <div class="border-t pt-2">
+    <div>
       <h3 class="text-sm font-medium">
         <time datetime={date}>{formatCampusDate(date, date, locale, { year: "numeric", month: "short", day: "numeric" })}</time>
         <span class="record-meta"> · {formatCampusDate(date, "", locale, { weekday: "long" })}</span>
@@ -43,7 +43,7 @@ const groups = $derived.by(() => {
     </div>
   {/each}
   {#if groups.undated.length}
-    <div class="border-t pt-2">
+    <div>
       <h3 class="text-sm font-medium">{undatedLabel}</h3>
       <DayTimeline items={groups.undated} {locale} {itemContent} emptyLabel="" showMissingTime={false} />
     </div>
