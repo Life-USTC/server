@@ -1,8 +1,5 @@
 import { getCloudflareRequestContext } from "@/lib/adapters/cloudflare-runtime";
-import {
-  collectFeatureEvent,
-  safeObservabilityRequestId,
-} from "@/lib/db/observability-context";
+import { collectFeatureEvent } from "@/lib/db/observability-context";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import {
@@ -43,6 +40,8 @@ const UNKNOWN: FeatureOperationResult = {
   outcome: "unknown",
   errorClass: "unknown",
 };
+const REQUEST_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function classifyFeatureStatus(status: number): FeatureOperationResult {
   // An aggregate status or redirect leaves the operation outcome unverified.
@@ -108,18 +107,12 @@ export function recordFeatureOperation(
   durationMs: number,
 ) {
   try {
-    const requestId = safeObservabilityRequestId(
-      context.requestId ?? getCloudflareRequestContext()?.requestId,
-    );
     const duration = Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
-    const { requireIdentifiedUser, ...eventContext } = context;
+    const { requestId, requireIdentifiedUser, ...eventContext } = context;
     collectFeatureEvent(
       {
         ...eventContext,
         ...result,
-        occurredAt: new Date(),
-        requestId,
-        userId: context.userId ?? null,
         durationMs: duration,
       },
       { requireIdentifiedUser },
@@ -128,6 +121,7 @@ export function recordFeatureOperation(
       result.outcome === "error" ||
       (result.outcome === "unknown" && result.errorClass !== "none")
     ) {
+      const candidateId = requestId ?? getCloudflareRequestContext()?.requestId;
       logAppEvent(
         result.outcome === "error" ? "error" : "warn",
         "feature.operation.finish",
@@ -138,7 +132,8 @@ export function recordFeatureOperation(
           protocol: context.protocol,
           outcome: result.outcome,
           errorClass: result.errorClass,
-          requestId,
+          requestId:
+            candidateId && REQUEST_ID.test(candidateId) ? candidateId : null,
           durationMs: duration,
         },
       );

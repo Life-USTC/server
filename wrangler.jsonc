@@ -30,7 +30,8 @@
   },
   "vars": {
     "NODE_ENV": "production",
-    "APP_PUBLIC_ORIGIN": "https://life-ustc.tiankaima.dev"
+    "APP_PUBLIC_ORIGIN": "https://life-ustc.tiankaima.dev",
+    "LEGACY_OBSERVABILITY_RETENTION_UNTIL": "2027-03-11T00:00:00Z"
   },
   "assets": {
     "directory": ".svelte-kit/cloudflare",
@@ -54,8 +55,7 @@
       "23 */6 * * *",
       "*/20 * * * *",
       "*/30 * * * *",
-      "*/10 * * * *",
-      "* * * * *"
+      "*/10 * * * *"
     ]
   },
   "observability": {

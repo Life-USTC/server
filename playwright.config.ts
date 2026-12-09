@@ -5,7 +5,6 @@ const previewCommand = [
   "bun run preview --port 3100",
   `--var APP_PUBLIC_ORIGIN:${baseURL}`,
   "--var AUTH_SECRET:local-development-only",
-  "--var METRICS_SECRET:local-metrics-workflow",
   "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",
   "--persist-to .agent-work/playwright",
 ].join(" ");
