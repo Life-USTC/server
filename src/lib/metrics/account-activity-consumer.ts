@@ -15,13 +15,14 @@ type ActivityStatement = {
   bind(...values: (string | number)[]): ActivityStatement;
 };
 
-type ActivityDatabase = {
+export type ActivityDatabase = {
   prepare(sql: string): ActivityStatement;
   batch(statements: ActivityStatement[]): Promise<{ success: boolean }[]>;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const MAX_EVENT_AGE_MS = 30 * DAY_MS;
+const MAX_CLOCK_SKEW_MS = 5_000;
 // Tombstones must outlive any delivery still eligible to create activity.
 const RETENTION_MS = 35 * DAY_MS;
 const RETENTION_BATCH_SIZE = 500;
@@ -77,11 +78,37 @@ function parseMessage(body: unknown, now: number): ActivityMessage | null {
     !Number.isSafeInteger(occurredAt) ||
     occurredAt <= 0 ||
     occurredAt < now - MAX_EVENT_AGE_MS ||
-    occurredAt > now
+    occurredAt > now + MAX_CLOCK_SKEW_MS
   ) {
     return null;
   }
-  return { type, accountKey, occurredAt };
+  return { type, accountKey, occurredAt: Math.min(occurredAt, now) };
+}
+
+export async function storeAccountActivity(
+  database: ActivityDatabase,
+  events: readonly ActivityMessage[],
+) {
+  if (events.length === 0) return;
+  // Keep deletion first so stale activity in the same batch stays blocked.
+  const json = JSON.stringify(events);
+  const statements: ActivityStatement[] = [];
+  if (events.some(({ type }) => type === "account.deleted")) {
+    statements.push(database.prepare(UPSERT_DELETIONS).bind(json));
+  }
+  if (events.some(({ type }) => type === "activity")) {
+    statements.push(database.prepare(UPSERT_ACTIVITY).bind(json));
+  }
+  if (events.some(({ type }) => type !== "activity")) {
+    statements.push(database.prepare(UPSERT_LIFECYCLE).bind(json));
+  }
+  const results = await database.batch(statements);
+  if (
+    results.length !== statements.length ||
+    results.some((result) => !result.success)
+  ) {
+    throw new Error("Account activity batch did not commit");
+  }
 }
 
 export async function consumeAccountActivity(
@@ -95,19 +122,7 @@ export async function consumeAccountActivity(
     if (event) events.push(event);
   }
 
-  if (events.length > 0) {
-    // Apply tombstones before observations and commit lifecycle results with
-    // activity state. SQL groups the whole batch, using one bind per statement.
-    const json = JSON.stringify(events);
-    const results = await database.batch([
-      database.prepare(UPSERT_DELETIONS).bind(json),
-      database.prepare(UPSERT_ACTIVITY).bind(json),
-      database.prepare(UPSERT_LIFECYCLE).bind(json),
-    ]);
-    if (results.some((result) => !result.success)) {
-      throw new Error("Account activity batch did not commit");
-    }
-  }
+  await storeAccountActivity(database, events);
 
   const invalid = batch.messages.length - events.length;
   if (invalid > 0) {

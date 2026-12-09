@@ -395,6 +395,7 @@ export function logWorkerDeadLetterMessage(input: {
  * is what makes a failing scheduled invocation attributable.
  */
 export type ScheduledTask =
+  | "account-activity-deletion-replay"
   | "auth-and-audit-retention"
   | "auth-record-cleanup"
   | "prometheus-activity-refresh"
