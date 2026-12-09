@@ -1,15 +1,32 @@
 export const SECTION_DETAIL_TAB_QUERY = "tab";
 
-export const sectionDetailTabs = ["exams", "homework", "schedule"] as const;
+export const sectionDetailNavigationTabs = [
+  "timeline",
+  "schedule",
+  "homework",
+  "exams",
+] as const;
+
+export function sectionTableAnchor(hash?: string) {
+  if (hash === "#homework") return "homework";
+  if (hash === "#exams" || hash?.startsWith("#exam-")) return "exams";
+  if (
+    hash === "#schedule" ||
+    hash === "#calendar" ||
+    hash?.startsWith("#schedule-")
+  )
+    return "schedule";
+  return null;
+}
 export type SectionDetailTab =
-  | (typeof sectionDetailTabs)[number]
+  | Exclude<(typeof sectionDetailNavigationTabs)[number], "timeline">
   | "calendar"
   | "introduction"
   | "comments"
   | "overview"
   | "teachers";
 const sectionDetailTabSet = new Set<string>([
-  ...sectionDetailTabs,
+  ...sectionDetailNavigationTabs.filter((tab) => tab !== "timeline"),
   "calendar",
   "introduction",
   "comments",

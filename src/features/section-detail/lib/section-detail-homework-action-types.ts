@@ -22,6 +22,7 @@ export type SectionDetailHomeworkActionInput = {
   getHomeworks: () => SectionHomework[];
   getSelectedHomework: () => SectionHomework | null;
   getSectionId: () => number;
+  getSectionJwId: () => number | string;
   onSuccess?: (
     action: "create" | "update" | "delete" | "complete" | "uncomplete",
   ) => void;

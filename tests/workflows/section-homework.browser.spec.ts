@@ -58,10 +58,11 @@ test("switch section homework views and follow same-page navigation", async ({
     }
 
     await page.goto(`/catalog/sections/${jwId}`);
-    const region = page.getByRole("region", { name: "班级作业" });
+    const region = page.getByRole("region", { name: "课程安排" });
+    const homeworkTable = page.getByRole("region", { name: "班级作业" });
     const mode = region.getByRole("group", { name: "显示方式" });
-    const cardMode = mode.getByRole("button", { name: "卡片" });
-    const tableMode = mode.getByRole("button", { name: "表格" });
+    const cardMode = mode.getByRole("link", { name: "时间线" });
+    const tableMode = mode.getByRole("link", { name: "全部表格" });
     const assignment = (name: string) =>
       region.getByRole("button", { name, exact: true });
     const links =
@@ -74,7 +75,7 @@ test("switch section homework views and follow same-page navigation", async ({
     await expect(
       links.getByRole("link", { name: "简介", exact: true }),
     ).toHaveCount(0);
-    await expect(cardMode).toHaveAttribute("aria-pressed", "true");
+    await expect(cardMode).toHaveAttribute("aria-current", "location");
     await links.getByRole("link", { name: "日程", exact: true }).click();
     await expect(page).toHaveURL(
       new RegExp(`/catalog/sections/${jwId}#schedule$`),
@@ -83,6 +84,8 @@ test("switch section homework views and follow same-page navigation", async ({
     await expect(page).toHaveURL(
       new RegExp(`/catalog/sections/${jwId}#homework$`),
     );
+    await expect(homeworkTable.getByRole("table")).toBeVisible();
+    await links.getByRole("link", { name: "时间线", exact: true }).click();
     await expect(assignment(undated)).toBeVisible();
     const timelines = region.locator('[data-agenda-view="timeline"]');
     const firstDayTimeline = timelines.filter({
@@ -114,8 +117,8 @@ test("switch section homework views and follow same-page navigation", async ({
     await page.keyboard.press("Escape");
 
     await tableMode.click();
-    await expect(tableMode).toHaveAttribute("aria-pressed", "true");
-    await expect(region.getByRole("table")).toBeVisible();
+    await expect(tableMode).toHaveAttribute("aria-current", "location");
+    await expect(homeworkTable.getByRole("table")).toBeVisible();
     await expect(assignment(first)).toBeVisible();
     await expect(assignment(undated)).toBeVisible();
     await assignment(second).click();

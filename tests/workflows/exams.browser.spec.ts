@@ -147,8 +147,7 @@ test("signed exams keep section and semester context when filtering and followin
       await expect(page).toHaveURL(
         new RegExp(`/catalog/sections/${jwId}#exams$`),
       );
-      const sectionExams = page.getByRole("region", { name: "Exam schedule" });
-      await sectionExams.getByRole("button", { name: "Table" }).click();
+      const sectionExams = page.locator("#exams");
       const examTable = sectionExams.getByRole("table", {
         name: "Exam schedule",
         exact: true,

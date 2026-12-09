@@ -8,21 +8,22 @@ import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { catalogDetailTabs } from "@/features/catalog/lib/catalog-detail-tab";
 import {
   isSectionDetailTab,
-  sectionDetailTabs,
+  sectionDetailNavigationTabs,
+  sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
 import { currentCatalogDetailItem } from "./shell-nav-helpers";
 import type { ShellLink } from "./types";
 
 export function detailTabIds(kind: unknown) {
   return kind === "section"
-    ? sectionDetailTabs
+    ? sectionDetailNavigationTabs
     : kind === "course" || kind === "teacher"
       ? catalogDetailTabs
       : ([] as const);
 }
 
 export type DetailTab =
-  | (typeof sectionDetailTabs)[number]
+  | (typeof sectionDetailNavigationTabs)[number]
   | (typeof catalogDetailTabs)[number];
 
 export function detailTabHref(
@@ -35,8 +36,10 @@ export function detailTabHref(
     const params = new URLSearchParams(search);
     if (params.has("homeworkId")) {
       params.delete("homeworkId");
-      search = params.size ? `?${params}` : "";
     }
+    params.delete("view");
+    params.delete("homeworkView");
+    search = params.size ? `?${params}` : "";
   }
   return kind === "section"
     ? `${root}${search}#${tab}`
@@ -52,11 +55,14 @@ export function activeDetailTab(
   },
 ): DetailTab {
   if (kind === "section") {
-    const fragment = url.hash?.slice(1);
-    if (fragment === "schedule" || fragment === "calendar") return "schedule";
-    if (fragment === "homework" || url.searchParams?.get("homeworkId"))
-      return "homework";
-    return "exams";
+    return (
+      sectionTableAnchor(url.hash) ??
+      (url.searchParams?.get("homeworkId")
+        ? "homework"
+        : url.searchParams?.get("view") === "table"
+          ? "schedule"
+          : "timeline")
+    );
   }
   const segment = url.pathname.split("/")[4];
   return detailTabIds(kind).find((tab) => tab === segment) ?? "introduction";
@@ -128,6 +134,7 @@ export function detailNavigation(
             introduction: FileTextIcon,
             exams: ClipboardCheckIcon,
             schedule: CalendarClockIcon,
+            timeline: CalendarClockIcon,
             homework: ClipboardCheckIcon,
             sections: PresentationIcon,
             comments: MessagesSquareIcon,

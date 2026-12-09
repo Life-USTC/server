@@ -1575,6 +1575,14 @@
     "teacherCount": "教师人数"
   },
   "sectionDetail": {
+    "agendaTitle": "课程安排",
+    "agendaTable": "全部表格",
+    "activeTimelineNote": "本周上课安排、待考考试与作业。已完成的作业保留至截止时间。",
+    "archivedTimelineNote": "往期学期 · 全部作业和考试",
+    "emptyTimeline": "暂无时间线条目",
+    "noHomeworkDeadline": "未设截止时间",
+    "homeworkClosed": "已截止",
+    "homeworkOpen": "未截止",
     "teachingRole": "教师类型",
     "totalPeriods": "总学时",
     "actualPeriods": "实际学时",
@@ -3268,6 +3276,7 @@
       "back": "返回"
     },
     "detailNavigation": {
+      "timeline": "时间线",
       "schedule": "日程",
       "label": "本页目录",
       "relatedCourse": "查看所属课程",

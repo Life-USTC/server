@@ -1,10 +1,10 @@
-import { loadSectionHomeworkDetail, loadSectionHomeworks } from "./homeworks";
+import { loadSectionHomeworkDetail } from "./homeworks";
 import type {
   HomeworkAuditLog,
-  HomeworkViewer,
   SectionHomework,
 } from "./section-detail-controller-helpers";
 import type { SectionDetailHomeworkActionInput } from "./section-detail-homework-action-types";
+import { fetchSectionPersonalData } from "./section-personal-client";
 
 export function createSectionHomeworkLoadAction(
   input: SectionDetailHomeworkActionInput,
@@ -12,10 +12,10 @@ export function createSectionHomeworkLoadAction(
   async function loadHomeworks() {
     const homeworkCopy = input.getHomeworkCopy();
     try {
-      const payload = await loadSectionHomeworks<
-        HomeworkViewer,
-        SectionHomework
-      >(input.getSectionId(), homeworkCopy.loadFailed);
+      const { homeworkData: payload } = await fetchSectionPersonalData({
+        jwId: input.getSectionJwId(),
+        focusedHomeworkId: null,
+      });
       input.setHomeworkViewer(payload.viewer ?? input.getHomeworkViewer());
       const homeworks = payload.homeworks ?? input.getHomeworks();
       input.setHomeworks(homeworks);

@@ -15,7 +15,6 @@ import {
   buildSocialMetadata,
   formatSocialMetadataMessage,
 } from "@/lib/social-metadata";
-import { requireCampusDateKeyForValue } from "@/lib/time/campus-date";
 import { getSectionDetailPageCopy } from "./section-detail-page-copy";
 import { parseSectionJwId } from "./section-detail-params";
 
@@ -98,7 +97,6 @@ async function loadSectionDetailPageData({
   return {
     section,
     locale: locals.locale,
-    todayCalendarKey: requireCampusDateKeyForValue(new Date()),
     copy: {
       ...copy,
       metadata: { pages: { sectionDetail: copy.metadata.pages.sectionDetail } },

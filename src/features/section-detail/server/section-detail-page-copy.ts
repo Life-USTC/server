@@ -35,6 +35,7 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
     sectionDetail: {
       ...copy.sectionDetail,
       routeTabs: {
+        timeline: copy.shell.detailNavigation.timeline,
         exams: copy.shell.detailNavigation.exams,
         schedule: copy.shell.detailNavigation.schedule,
         homework: copy.shell.detailNavigation.homework,

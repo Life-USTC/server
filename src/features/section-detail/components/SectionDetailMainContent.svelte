@@ -6,7 +6,7 @@ import { Separator } from "#lib/components/ui/separator/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import type { SectionDetailPageData } from "@/features/section-detail/lib/section-detail-controller-helpers";
 import type { SectionDetailSection } from "@/features/section-detail/lib/section-detail-controller-types";
-import { sectionDetailTabs } from "@/features/section-detail/lib/section-detail-tab";
+import { sectionDetailNavigationTabs } from "@/features/section-detail/lib/section-detail-tab";
 import {
   activeDetailTab,
   detailTabHref,
@@ -49,13 +49,9 @@ export let viewer: SectionDetailMainContentProps["viewer"];
 export let yesNo: SectionDetailMainContentProps["yesNo"];
 
 $: inlineMobileAction = !(viewer.isAuthenticated ?? viewer.signedIn === true);
-$: sectionExamEvents = sectionCalendarEvents
-  .filter((event) => event.kind === "exam")
-  .sort(
-    (a, b) =>
-      Number(Boolean(a.dateKey && a.dateKey < data.todayCalendarKey)) -
-      Number(Boolean(b.dateKey && b.dateKey < data.todayCalendarKey)),
-  );
+$: sectionExamEvents = sectionCalendarEvents.filter(
+  (event) => event.kind === "exam",
+);
 $: pageContent = {
   data,
   descriptionData,
@@ -104,7 +100,7 @@ $: pageContent = {
       />
     </div>
     <nav aria-label={sectionCopy.teachingSection} class="page-frame page-frame-content grid auto-cols-fr grid-flow-col border-t lg:hidden">
-      {#each sectionDetailTabs as tab (tab)}
+      {#each sectionDetailNavigationTabs as tab (tab)}
         <a
           aria-current={activeDetailTab("section", page.url) === tab ? "location" : undefined}
           class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground hover:bg-muted/50 aria-[current=location]:border-primary-text aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"

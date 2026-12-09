@@ -348,6 +348,7 @@ const {
   getHomeworkViewer: () => state.homeworkViewer,
   getHomeworks: () => state.homeworks,
   getSectionId: () => data.section.id,
+  getSectionJwId: () => data.section.jwId,
   onSuccess: (action) => {
     const message =
       action === "create"

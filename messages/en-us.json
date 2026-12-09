@@ -1944,6 +1944,14 @@
     "teacherCount": "Teacher count"
   },
   "sectionDetail": {
+    "agendaTitle": "Class activities",
+    "agendaTable": "All tables",
+    "activeTimelineNote": "This week’s classes, pending exams and homework. Completed assignments stay visible until their deadline.",
+    "archivedTimelineNote": "Past semester · All homework and exams",
+    "emptyTimeline": "No timeline entries",
+    "noHomeworkDeadline": "No deadline",
+    "homeworkClosed": "Past deadline",
+    "homeworkOpen": "Before deadline",
     "officialIntroduction": "Course introduction",
     "weeklySchedule": "Next seven days",
     "upcomingExams": "Exam schedule",
@@ -3268,6 +3276,7 @@
       "back": "Back"
     },
     "detailNavigation": {
+      "timeline": "Timeline",
       "schedule": "Schedule",
       "label": "On this page",
       "relatedCourse": "View course",

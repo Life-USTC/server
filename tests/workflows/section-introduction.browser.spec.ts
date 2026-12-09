@@ -9,7 +9,7 @@ test("section introduction keeps its context readable beside or below the course
   await page.setViewportSize({ width: mobile ? 320 : 1180, height: 900 });
   await page.goto("/catalog/sections/9902001");
 
-  const agenda = page.getByRole("heading", { name: "上课安排" });
+  const agenda = page.getByRole("heading", { name: "课程安排" });
   const context = page.getByRole("complementary", { name: "班级信息" });
   const contextIsAlongside = async () => {
     const [course, details] = await Promise.all([
@@ -51,30 +51,27 @@ test("section introduction keeps its context readable beside or below the course
   ).toBe(true);
 });
 
-test("section exams precede homework and schedule and support both views", async ({
+test("section switches from the timeline to all tables and preserves exam links", async ({
   page,
 }) => {
   await page.goto("/catalog/sections/9902003");
-  const exams = page.getByRole("region", { name: "考试安排" });
+  const exams = page.locator("#exams");
   const homeworks = page.getByRole("heading", { name: "班级作业" });
   const schedule = page.getByRole("heading", { name: "上课安排" });
-  await expect(exams.getByText(/日期待定/)).toBeVisible();
-  await expect(
-    exams.locator('[data-agenda-view="timeline"] #exam-3'),
-  ).toBeVisible();
-  await expect(exams.getByText(/人数/)).toHaveCount(0);
-  const cards = exams.getByRole("button", { name: "卡片" });
-  await expect(cards).toHaveAttribute("aria-pressed", "true");
-  await exams.getByRole("button", { name: "表格" }).click();
+  const agenda = page.getByRole("region", { name: "课程安排" });
+  await expect(agenda.getByText(/日期待定/)).toBeVisible();
+  await expect(agenda.locator('[data-agenda-view="timeline"]')).toBeVisible();
+  await expect(agenda.getByText(/人数/)).toHaveCount(0);
+  await agenda.getByRole("link", { name: "全部表格" }).click();
   await expect(exams.getByRole("table")).toBeVisible();
   await expect(exams.locator("#exam-3")).toBeVisible();
-  await cards.click();
-  await expect(exams.getByRole("table")).toHaveCount(0);
   const exam = await exams.boundingBox();
   const homework = await homeworks.boundingBox();
   const classes = await schedule.boundingBox();
-  expect(exam?.y ?? Infinity).toBeLessThan(homework?.y ?? 0);
-  expect(homework?.y ?? Infinity).toBeLessThan(classes?.y ?? 0);
+  expect(classes?.y ?? Infinity).toBeLessThan(homework?.y ?? 0);
+  expect(homework?.y ?? Infinity).toBeLessThan(exam?.y ?? 0);
+  await agenda.getByRole("link", { name: "时间线" }).click();
+  await expect(exams.getByRole("table")).toHaveCount(0);
 
   await page.goto("/catalog/sections/9902003/schedule#exam-3");
   await expect(page).toHaveURL(/\/catalog\/sections\/9902003#exam-3$/);

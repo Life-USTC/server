@@ -156,7 +156,6 @@ export type SectionDetailPageData = {
   section: SectionDetailSection;
   showSubscribeDialog: boolean;
   structuredDataJson: string;
-  todayCalendarKey: string;
   viewer: {
     loading?: boolean;
     failed?: boolean;
