@@ -10675,7 +10675,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/openApiErrorSchema"
+                  "$ref": "#/components/schemas/publicationImageArchiveErrorSchema"
                 }
               }
             }
@@ -10694,7 +10694,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/openApiErrorSchema"
+                  "$ref": "#/components/schemas/publicationImageArchiveErrorSchema"
                 }
               }
             }
@@ -10704,7 +10704,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/openApiErrorSchema"
+                  "$ref": "#/components/schemas/publicationImageArchiveErrorSchema"
                 }
               }
             }
@@ -10768,7 +10768,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/openApiErrorSchema"
+                  "$ref": "#/components/schemas/publicationImageArchiveErrorSchema"
                 }
               }
             }
@@ -11431,7 +11431,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/openApiErrorSchema"
+                  "$ref": "#/components/schemas/publicationImageArchiveErrorSchema"
                 }
               }
             }
@@ -11450,7 +11450,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/openApiErrorSchema"
+                  "$ref": "#/components/schemas/publicationImageArchiveErrorSchema"
                 }
               }
             }
@@ -11460,7 +11460,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/openApiErrorSchema"
+                  "$ref": "#/components/schemas/publicationImageArchiveErrorSchema"
                 }
               }
             }
@@ -46391,6 +46391,25 @@
           "status"
         ],
         "additionalProperties": false
+      },
+      "publicationImageArchiveErrorSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          },
+          "upstreamStatus": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 599
+          }
+        },
+        "required": [
+          "error"
+        ]
       }
     },
     "securitySchemes": {

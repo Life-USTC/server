@@ -237,6 +237,9 @@ requirements:
     content type after byte count and checksum verification. Writes are conditional so overlapping producers
     preserve a valid existing object. When the origin returns HTTP 429, the authenticated archive response
     reports at least 60 seconds in Retry-After and uses the origin's delay when it is longer.
+    Archive errors include a fixed code when the upload fails raster validation or exceeds the byte limit,
+    or when the origin fetch fails. Unsuccessful origin HTTP responses also include the numeric upstream
+    status.
     The same-host archive endpoint checks the crawler's expected hostname before fetching and stops before
     any allowed redirect to a different hostname. HTTP 409 requests a serial retry through the usual endpoint.
   acceptance:
@@ -248,6 +251,8 @@ requirements:
       Exercise the same-host endpoint with a hostname mismatch and with same-host and cross-host redirects.
     then:
     - Failure creates no archive; success stores exact bytes/type.
+    - Oversized bodies report response_too_large, non-raster origin data reports content_type, and
+      unsuccessful origin HTTP responses report upstream_status with the upstream status.
     - An authenticated archive request that receives origin 429 returns a numeric Retry-After. A longer
       origin delay in seconds or as an HTTP date takes precedence over the 60-second minimum.
     - Same-host redirects archive normally. A hostname mismatch makes no origin request. A cross-host redirect
