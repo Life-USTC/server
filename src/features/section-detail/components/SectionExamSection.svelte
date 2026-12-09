@@ -1,6 +1,5 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -31,8 +30,7 @@ export let fmtDate: (value: string | Date | null | undefined) => string;
 export let heading: string;
 export let roomMapCopy: RoomMapCopy;
 export let sectionCopy: SectionExamCopy;
-export let viewCopy: { label: string; cards: string; table: string };
-let view: "cards" | "list" = "cards";
+export let view: "cards" | "list";
 </script>
 
 {#snippet rooms(event: SectionCalendarEvent, tableCell: boolean)}
@@ -48,7 +46,6 @@ let view: "cards" | "list" = "cards";
 {/snippet}
 
 {#if events.length > 0}
-  <CollectionViewToggle {view} copy={viewCopy} onChange={(next) => { view = next; }} />
   <ResponsiveCollection {view}>
     {#snippet mobile()}
       <Item.Group>

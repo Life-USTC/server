@@ -1,6 +1,5 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { sectionSummary } from "@/features/catalog/lib/catalog-list-display";
@@ -61,7 +60,7 @@ function applyFilters(event: SubmitEvent) {
 }
 export let locale: string;
 
-let mobileView: WorkspaceCardView = "cards";
+export let view: WorkspaceCardView;
 
 $: ({ fmtExamDate } = createExamTabDisplayActions({
   locale,
@@ -165,11 +164,8 @@ $: exams = filteredExamRows.map(
       {/each}
       <Button type="submit">{signedData.copy.common.applyFilters}</Button>
     </form>
-    <div class="flex flex-wrap items-center justify-between gap-2" data-slot="collection-header">
-      {#if mobileView === "cards"}{@render mobileColumns()}{/if}
-      <CollectionViewToggle view={mobileView} copy={signedData.copy.common.collectionView} onChange={(value) => { mobileView = value; }} />
-    </div>
-    <ResponsiveCollection workspace view={mobileView}>
+    {#if view === "cards"}{@render mobileColumns()}{/if}
+    <ResponsiveCollection workspace {view}>
       {#snippet mobile()}
         <ExamsCardsView {exams} {roomLinks} {empty} {sectionCopy} />
       {/snippet}

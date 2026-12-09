@@ -1,5 +1,9 @@
 <script lang="ts">
 import CalendarPlusIcon from "@lucide/svelte/icons/calendar-plus";
+import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
+import LogInIcon from "@lucide/svelte/icons/log-in";
+import PlusIcon from "@lucide/svelte/icons/plus";
+import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
 import SignInButton from "#lib/components/SignInButton.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -20,6 +24,13 @@ import type { ActionData, PageData } from "./$types";
 import SectionDetailRoute from "./SectionDetailRoute.svelte";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
+let examView = $state<"cards" | "list">("cards");
+let homeworkViewOverride = $state<"cards" | "list" | null>(null);
+const homeworkView = $derived(
+  homeworkViewOverride ?? (data.homeworkView === "list" ? "list" : "cards"),
+);
+const compactActionClass = "max-[449px]:size-11 max-[449px]:p-0";
+
 const module = detailPageModule(
   () => import("@/features/descriptions/components/DescriptionCard.svelte"),
 );
@@ -95,7 +106,12 @@ function observeComments(sectionId: number) {
             </dl>
           {/if}
           <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-4 gap-3">
-            <h2 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h2>
+            <div class="flex items-center justify-between gap-2">
+              <h2 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h2>
+              {#if sectionExamEvents.length}
+                <CollectionViewToggle view={examView} copy={data.copy.common.collectionView} onChange={(view) => { examView = view; }} />
+              {/if}
+            </div>
             <SectionExamSection
               events={sectionExamEvents}
               {fmtDate}
@@ -103,27 +119,33 @@ function observeComments(sectionId: number) {
               {roomMapCopy}
               locale={data.locale}
               {sectionCopy}
-              viewCopy={data.copy.common.collectionView}
+              view={examView}
             />
           </section>
           <section id="homework" data-detail-tab="homework" aria-labelledby="section-homework-heading" class="scroll-mt-4">
-            <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 id="section-homework-heading" class="section-heading">{sectionCopy.homeworkHeading}</h2>
-              <div class="flex flex-wrap items-center gap-2">
-              {#if !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
-                <Button variant="outline" onclick={openHomeworkAuditDialog}>{homeworkCopy.auditTitle}</Button>
-              {/if}
-              {#if canWriteHomework}
-                <Button onclick={openCreateHomeworkDialog}>
-                  {homeworkCopy.showCreate}
-                </Button>
-              {:else if !viewer.loading && !viewer.failed && !(viewer.isAuthenticated ?? viewer.signedIn === true)}
-                <SignInButton
-                  variant="outline"
-                >
-                  {homeworkCopy.loginToCreate}
-                </SignInButton>
-              {/if}
+              <div class="ms-auto flex flex-wrap items-center justify-end gap-2">
+                {#if homeworks.length}
+                  <CollectionViewToggle view={homeworkView} copy={data.copy.common.collectionView} onChange={(view) => { homeworkViewOverride = view; }} />
+                {/if}
+                {#if !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
+                  <Button variant="outline" class={compactActionClass} title={homeworkCopy.auditTitle} onclick={openHomeworkAuditDialog}>
+                    <ClipboardListIcon aria-hidden="true" class="min-[450px]:hidden" />
+                    <span class="max-[449px]:sr-only">{homeworkCopy.auditTitle}</span>
+                  </Button>
+                {/if}
+                {#if canWriteHomework}
+                  <Button class={compactActionClass} title={homeworkCopy.showCreate} onclick={openCreateHomeworkDialog}>
+                    <PlusIcon aria-hidden="true" class="min-[450px]:hidden" />
+                    <span class="max-[449px]:sr-only">{homeworkCopy.showCreate}</span>
+                  </Button>
+                {:else if !viewer.loading && !viewer.failed && !(viewer.isAuthenticated ?? viewer.signedIn === true)}
+                  <SignInButton variant="outline" class={compactActionClass} title={homeworkCopy.loginToCreate}>
+                    <LogInIcon aria-hidden="true" class="min-[450px]:hidden" />
+                    <span class="max-[449px]:sr-only">{homeworkCopy.loginToCreate}</span>
+                  </SignInButton>
+                {/if}
               </div>
             </div>
             <SectionHomeworkListView
@@ -134,8 +156,7 @@ function observeComments(sectionId: number) {
               showPersonalStatus={!viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
               {sectionCopy}
               selectHomework={setSelectedHomework}
-              initialView={data.homeworkView === "list" ? "list" : "cards"}
-              viewCopy={data.copy.common.collectionView}
+              view={homeworkView}
             />
           </section>
           <section id="schedule" aria-labelledby="section-schedule-heading" class="grid min-w-0 scroll-mt-4 gap-3">

@@ -1,7 +1,6 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
@@ -27,8 +26,7 @@ type HomeworkOverduePredicate = (
 ) => boolean;
 type HomeworkAction = (homework: WorkspaceHomeworkItem) => string;
 
-export let viewCopy: { label: string; cards: string; table: string };
-let view: "cards" | "list" = "cards";
+export let view: "cards" | "list";
 
 export let showPersonalStatus = false;
 export let locale: string;
@@ -104,7 +102,6 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
   <HomeworkPersonalStatus completed={Boolean(homework.completion)} completionRequired={homework.completionRequired !== false} copy={homeworksCopy} relativeLabel={homework.submissionDueAt ? homeworkEtaLabel(homework.submissionDueAt) : ""} overdue={homeworkIsOverdue(homework.submissionDueAt)} />
 {/snippet}
 
-<CollectionViewToggle {view} copy={viewCopy} onChange={(next) => { view = next; }} />
 <ResponsiveCollection workspace {view}>
   {#snippet mobile()}
     <div class="min-w-0" >

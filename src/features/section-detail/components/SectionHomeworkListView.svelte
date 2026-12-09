@@ -1,7 +1,6 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -24,9 +23,7 @@ export let homeworks: SectionHomework[];
 export let locale: string;
 export let showPersonalStatus = false;
 export let sectionCopy: SectionCopy;
-export let initialView: "cards" | "list" = "cards";
-export let viewCopy: { label: string; cards: string; table: string };
-let view: "cards" | "list" = initialView;
+export let view: "cards" | "list";
 export let selectHomework: (homework: SectionHomework) => void | Promise<void>;
 let referenceDate = new Date();
 onMount(() => {
@@ -52,7 +49,6 @@ onMount(() => {
   {#if homeworks.length === 0}
     <CollectionEmpty variant="quiet" description={sectionCopy.noHomework} />
   {:else}
-    <div class="mb-3"><CollectionViewToggle {view} copy={viewCopy} onChange={(next) => { view = next; }} /></div>
     <ResponsiveCollection {view}>
       {#snippet mobile()}
         <div >
