@@ -14,6 +14,7 @@ import {
   fireAuditLog,
   getAuditRequestMetadata,
 } from "@/lib/audit/write-audit-log";
+import { recordAccountActivityLifecycle } from "@/lib/metrics/account-activity-producer";
 import { RECENT_AUTH_MAX_AGE_SECONDS } from "./recent-auth-policy";
 import { accountIssuerForProvider } from "./sign-in-methods";
 
@@ -95,6 +96,7 @@ export const betterAuthSecurityDatabaseHooks = {
   user: {
     create: {
       after: async (user, context) => {
+        recordAccountActivityLifecycle("account.created", user.id);
         await safeAudit({
           action: "account_create",
           channel: "auth",
@@ -130,7 +132,8 @@ export const betterAuthSecurityDatabaseHooks = {
       },
     },
     delete: {
-      after: async (_user, context) => {
+      after: async (user, context) => {
+        recordAccountActivityLifecycle("account.deleted", user.id);
         await safeAudit({
           action: "account_delete",
           channel: "auth",

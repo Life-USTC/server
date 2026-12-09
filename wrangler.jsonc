@@ -98,6 +98,14 @@
       "dataset": "life_ustc_runtime"
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "OBSERVABILITY_DB",
+      "database_name": "life-ustc-observability",
+      "database_id": "101850bb-881d-492a-b212-e0a88e06caae",
+      "migrations_dir": "d1/observability"
+    }
+  ],
   "durable_objects": {
     "bindings": [
       {
@@ -158,6 +166,10 @@
       {
         "binding": "AUDIT_LOG_WRITES",
         "queue": "life-ustc-audit-log-write"
+      },
+      {
+        "binding": "ACCOUNT_ACTIVITY_QUEUE",
+        "queue": "life-ustc-account-activity"
       }
     ],
     "consumers": [
@@ -172,6 +184,12 @@
         "max_batch_size": 20,
         "max_retries": 5,
         "dead_letter_queue": "life-ustc-audit-log-write-dlq"
+      },
+      {
+        "queue": "life-ustc-account-activity",
+        "max_batch_size": 80,
+        "max_batch_timeout": 10,
+        "max_retries": 5
       },
       {
         "queue": "life-ustc-calendar-export-rebuild-dlq",

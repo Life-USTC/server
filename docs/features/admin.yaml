@@ -198,6 +198,48 @@ requirements:
     then:
     - The shadow and existing total activity gauges agree across 24 hours, seven days and 30 days.
     - Deleting an account removes its contribution to subsequent snapshots from both sources.
+- id: admin.cloudflare-account-activity
+  category: behavior
+  rule: The shared observation context sends the latest eligible timestamp per verified account
+    from each request to ACCOUNT_ACTIVITY_QUEUE when the queue and ACCOUNT_ACTIVITY_KEY are configured.
+    D1 stores stable keyed account digests, timestamps and deletion state. Queue retries and
+    out-of-order observations converge to the latest timestamp, and retained deletion markers
+    prevent old deliveries from recreating deleted activity. Observed account create and delete
+    events are counted once per account and action.
+  acceptance:
+    given: A real mounted request with a verified identity, D1, and the configured Cloudflare queue.
+    when: Deliver observations and lifecycle events repeatedly or out of order, then delete an account.
+    then:
+    - D1 counts each observed account once in the rolling window and omits deleted accounts.
+    - Queue acknowledgement follows the D1 commit, and failed commits can be retried.
+    - Neither Analytics Engine feature points nor the monitoring exporter include account identifiers.
+- id: admin.cloudflare-observability-cutover
+  category: behavior
+  rule: PostgreSQL observations and the metrics route remain available in the verification stage.
+    A configured Cloudflare destination with OBSERVABILITY_STORAGE set to cloudflare stops
+    legacy observation persistence and refreshes, and disables the metrics route.
+    Cloudflare native traces supply HTTP diagnostics. Analytics Engine contains feature trends
+    and bounded runtime issue events. The audit store and authorization usage remain business records.
+  acceptance:
+    given: Cloudflare activity ingestion is configured and the monitoring stack uses its replacement scrapes.
+    when: Start the Worker in cloudflare mode and exercise application requests and scheduled refresh.
+    then:
+    - Observed activity continues through the queue and feature trends continue through Analytics Engine.
+    - The Worker returns 404 for the legacy metrics route and performs no legacy observation or snapshot writes.
+- id: admin.mobile-analytics-contract
+  category: privacy
+  rule: Server-observed operations are the canonical product events across Web and API clients.
+    Mobile UI telemetry outside that boundary uses a versioned OpenAPI contract when exposed.
+    Its batch envelope uses a stable event ID, an allowlisted event type, an occurrence time and
+    bounded event-specific attributes. The server records receipt time and derives any account
+    attribution from verified authorization. Telemetry delivery itself is outside the active-account
+    classifier. Diagnostic traces follow W3C Trace Context independently of product events.
+  acceptance:
+    given: An authenticated client makes a qualifying business request.
+    when: The request observation reaches the account activity pipeline.
+    then:
+    - The server records the business result and verified identity once without a second client upload.
+    - Application-provided trace and analytics attributes omit credentials, raw URLs and account data.
 - id: admin.feature-experience-outcomes
   category: consistency
   rule: Uninspected successful SvelteKit page data envelopes and REST batch or import results have
