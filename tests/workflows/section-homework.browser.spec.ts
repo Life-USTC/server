@@ -92,6 +92,7 @@ test("switch section homework views and follow same-page navigation", async ({
       has: page.getByRole("button", { name: first, exact: true }),
     });
     await expect(firstDayTimeline).toContainText("23:30");
+    await expect(assignment(first)).toContainText("作业｜");
     const preview = firstDayTimeline.getByText(
       /^Submission requirements Compare the filtered images\./,
     );

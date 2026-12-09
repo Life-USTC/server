@@ -24,12 +24,8 @@ export function calendarEventLocation(
   return event.meta.split(" · ").slice(1).join(" · ").trim() || fallback;
 }
 
-/** Row spans cover adjacent lessons only. Missing week or date values stand alone. */
-export function sectionLessonRows(
-  events: SectionCalendarEvent[],
-  weekLabel: string,
-) {
-  const lessons = events
+export function sectionLectures(events: SectionCalendarEvent[]) {
+  return events
     .filter((event) => event.kind === "class")
     .sort(
       (a, b) =>
@@ -37,7 +33,14 @@ export function sectionLessonRows(
         a.sortValue - b.sortValue ||
         a.meta.localeCompare(b.meta),
     );
-  const rows = lessons.map((event) => ({
+}
+
+/** Row spans cover adjacent lessons only. Missing week or date values stand alone. */
+export function sectionLessonRows(
+  events: SectionCalendarEvent[],
+  weekLabel: string,
+) {
+  const rows = sectionLectures(events).map((event) => ({
     event,
     week: calendarEventDetail(event, weekLabel),
     time: calendarEventTime(event),

@@ -2078,7 +2078,7 @@
     "classEvent": "Class",
     "examEvent": "Exam",
     "lecture": "Lecture",
-    "lectureNumber": "Lecture #{num}",
+    "lectureNumber": "Lecture {num}",
     "classSession": "Class Session",
     "examSession": "Exam Session",
     "examBatch": "Batch",
