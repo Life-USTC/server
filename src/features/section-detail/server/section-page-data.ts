@@ -10,6 +10,7 @@ import { loadSectionPageMutableData } from "./section-page-mutable-data";
 
 async function readSectionPageCore(jwId: number, locale: AppLocale) {
   return cachedPublicDetailRuntimeData({
+    cacheInKv: false,
     id: jwId,
     kind: "section",
     locale,
