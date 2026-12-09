@@ -475,6 +475,7 @@ const RUNTIME_ISSUE_FAMILIES = [
  * Keep this list aligned with `ScheduledTask` in worker-entrypoint-observability.
  */
 const SCHEDULED_TASKS = new Set([
+  "account-activity-deletion-replay",
   "auth-and-audit-retention",
   "auth-record-cleanup",
   "prometheus-activity-refresh",

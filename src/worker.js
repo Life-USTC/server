@@ -92,6 +92,7 @@ import {
   consumeAccountActivity,
   maintainAccountActivity,
 } from "./lib/metrics/account-activity-consumer";
+import { replayAccountActivityDeletions } from "./lib/metrics/account-activity-deletion-outbox";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
@@ -103,6 +104,7 @@ export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-obj
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
 const YOUNG_NOTIFICATION_CRON = "*/10 * * * *";
+const ACCOUNT_ACTIVITY_DELETION_REPLAY_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
@@ -781,6 +783,17 @@ export default {
               );
               const report = await runYoungNotificationCron(maintenancePrisma);
               logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
+
+            if (controller.cron === ACCOUNT_ACTIVITY_DELETION_REPLAY_CRON) {
+              task = "account-activity-deletion-replay";
+              const replayed = await replayAccountActivityDeletions(
+                env.OBSERVABILITY_DB,
+              );
+              if (replayed > 0) {
+                logScheduledTaskFinish(task, { replayed }, elapsedMs(startMs));
+              }
               return;
             }
 

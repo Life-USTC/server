@@ -29,19 +29,23 @@ async function importSigningKey(secret: string) {
   return key;
 }
 
-async function toMessage(
-  key: CryptoKey,
-  type: AccountActivityType,
-  [userId, occurredAt]: [string, number],
-): Promise<AccountActivityMessage> {
+async function signAccountKey(key: CryptoKey, userId: string) {
   const signature = await crypto.subtle.sign(
     "HMAC",
     key,
     encoder.encode(`life-ustc.account-activity.v1:${userId}`),
   );
+  return Buffer.from(signature).toString("hex");
+}
+
+async function toMessage(
+  key: CryptoKey,
+  type: AccountActivityType,
+  [userId, occurredAt]: [string, number],
+): Promise<AccountActivityMessage> {
   return {
     type,
-    accountKey: Buffer.from(signature).toString("hex"),
+    accountKey: await signAccountKey(key, userId),
     occurredAt,
   };
 }
@@ -68,19 +72,30 @@ async function writeAccountActivity(
   }
 }
 
+function accountActivityKey(value: unknown) {
+  const secret = typeof value === "string" ? value.trim() : "";
+  return secret.length >= 64 ? secret : undefined;
+}
+
+export async function getAccountActivityDeletionKey(userId: string) {
+  const secret = accountActivityKey(
+    getCloudflareRuntimeContext()?.env?.ACCOUNT_ACTIVITY_KEY,
+  );
+  if (secret) return signAccountKey(await importSigningKey(secret), userId);
+}
+
 export function getAccountActivityPublisher() {
   const context = getCloudflareRuntimeContext();
   const schedule = context?.scheduleTask;
   const queue = context?.env?.ACCOUNT_ACTIVITY_QUEUE;
-  const value = context?.env?.ACCOUNT_ACTIVITY_KEY;
-  const secret = typeof value === "string" ? value.trim() : "";
+  const secret = accountActivityKey(context?.env?.ACCOUNT_ACTIVITY_KEY);
   if (
     !schedule ||
     !queue ||
     typeof queue !== "object" ||
     !("send" in queue) ||
     typeof queue.send !== "function" ||
-    secret.length < 64
+    !secret
   ) {
     return undefined;
   }
