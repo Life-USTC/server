@@ -16,6 +16,7 @@ import {
   setCloudflareRequestContext,
 } from "@/lib/adapters/cloudflare-runtime";
 import { shouldRedirectIncompleteProfileToWelcome } from "@/lib/auth/auth-routing";
+import { hasBearerAuthorizationHeader } from "@/lib/auth/authorization-header";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import {
   PUBLIC_SSR_HEADER,
@@ -39,7 +40,10 @@ import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import { getTrustedRequestId } from "@/lib/log/worker-entrypoint-observability";
-import { observeHttpFeature } from "@/lib/metrics/feature-http-operation";
+import {
+  observeHttpFeature,
+  observeUnmappedHttpActivity,
+} from "@/lib/metrics/feature-http-operation";
 import {
   type PageAuthMode,
   recordPageRequestError,
@@ -308,7 +312,16 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     const session = sessionResult?.session ?? null;
     authIoObservedDurationMs = elapsedMs(authStartMs);
     event.locals.authUser = session?.user ?? null;
-    if (session?.user?.id) identifyObservedUser(session.user.id, "session");
+    if (
+      session?.user?.id &&
+      !(
+        isApiRequest(event.url.pathname) &&
+        hasBearerAuthorizationHeader(event.request.headers)
+      )
+    ) {
+      // A Bearer request is identified by its route after scope validation.
+      identifyObservedUser(session.user.id, "session");
+    }
     pageAuthMode = session?.user.id ? "authenticated" : "anonymous";
     if (
       shouldRedirectIncompleteProfileToWelcome({
@@ -480,12 +493,18 @@ export const handle: Handle = async (input) => {
     () =>
       runWithObservability(
         () =>
-          getCloudflareRequestContext() ||
-          getTrustedRequestId(input.event.request)
-            ? handleWithRuntimeEnv(input)
-            : observeHttpFeature(input.event.request, undefined, () =>
-                handleWithRuntimeEnv(input),
-              ),
+          observeUnmappedHttpActivity(
+            input.event.request,
+            input.event.route.id,
+            input.event.isDataRequest,
+            () =>
+              getCloudflareRequestContext() ||
+              getTrustedRequestId(input.event.request)
+                ? handleWithRuntimeEnv(input)
+                : observeHttpFeature(input.event.request, undefined, () =>
+                    handleWithRuntimeEnv(input),
+                  ),
+          ),
         getCloudflareRuntimeTaskScheduler(),
       ),
     undefined,

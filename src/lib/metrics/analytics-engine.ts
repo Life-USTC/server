@@ -15,6 +15,7 @@ import type {
   PageCatalogDetailTab,
   PageSsrClass,
 } from "@/lib/metrics/page-request-attribution";
+import type { RouteId } from "$app/types";
 
 type ApiRequestAnalyticsInput = {
   authMode: string;
@@ -36,7 +37,7 @@ type PageRequestAnalyticsInput = {
   locale: string;
   method: string;
   responseBytes?: number;
-  route: string;
+  routeId: RouteId | null;
   ssrClass: PageSsrClass;
   status: number;
 };
@@ -451,54 +452,9 @@ const PAGE_CATALOG_DETAIL_TABS = new Set([
   "introduction",
   "not_applicable",
   "overview",
+  "schedule",
   "sections",
   "teachers",
-]);
-const PAGE_ROUTE_IDS = new Set([
-  "/",
-  "/account/settings",
-  "/account/settings/[tab]",
-  "/account/sign-in",
-  "/account/welcome",
-  "/admin",
-  "/admin/bus",
-  "/admin/moderation",
-  "/admin/oauth",
-  "/admin/users",
-  "/api/docs",
-  "/api/docs/[...path]",
-  "/catalog/bus",
-  "/catalog/bus/map",
-  "/catalog/courses",
-  "/catalog/courses/[jwId]",
-  "/catalog/courses/[jwId]/[section]",
-  "/catalog/links",
-  "/catalog/sections",
-  "/catalog/sections/[jwId]",
-  "/catalog/sections/[jwId]/[section]",
-  "/catalog/teachers",
-  "/catalog/teachers/[id]",
-  "/catalog/teachers/[id]/[section]",
-  "/catalog/young-events/calendar",
-  "/community/comments/[id]",
-  "/community/comments/guide",
-  "/community/users/[identifier]",
-  "/error",
-  "/guides/markdown-support",
-  "/oauth/authorize",
-  "/oauth/device",
-  "/privacy",
-  "/search",
-  "/terms",
-  "/usage/bot",
-  "/usage/cli",
-  "/usage/mcp",
-  "/usage/mobile",
-  "/workspace",
-  "/workspace/[tab]",
-  "/workspace/subscriptions",
-  "/workspace/subscriptions/sections",
-  "unmatched",
 ]);
 const CACHE_EVENTS = new Set([
   "colo_hit",
@@ -785,10 +741,6 @@ function apiRouteFamily(route: string) {
   return resolveApiRouteFamily(route);
 }
 
-function pageRouteId(route: string) {
-  return finiteEnum(route, PAGE_ROUTE_IDS);
-}
-
 function cacheNamespace(namespace: string) {
   return finiteEnum(namespace, CACHE_NAMESPACES);
 }
@@ -980,7 +932,8 @@ export function writeApiRequestAnalytics(input: ApiRequestAnalyticsInput) {
 }
 
 export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
-  const route = pageRouteId(input.route);
+  // The SvelteKit hook supplies the matched manifest ID with placeholder parameters.
+  const route = input.routeId ?? "unmatched";
   const hasResponseBytes = input.responseBytes !== undefined;
   writeAnalyticsDataPoint({
     indexes: [`page:${route}`],
