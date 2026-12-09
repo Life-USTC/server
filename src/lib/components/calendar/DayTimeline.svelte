@@ -1,20 +1,37 @@
-<script lang="ts">
-import MapPin from "@lucide/svelte/icons/map-pin";
-import { calendarColor } from "./calendar-tone";
+<script lang="ts" module>
 import type { CalendarTone } from "./types";
 
-export let items: {
+export type DayTimelineItem = {
   key: string;
   meta: string;
   title: string;
-  href: string;
+  href?: string;
+  id?: string;
   place?: string;
   done?: boolean;
   tone?: CalendarTone;
   badge?: string;
-}[];
-export let locale: string;
-export let emptyLabel: string;
+};
+</script>
+
+<script lang="ts" generics="Item extends DayTimelineItem">
+import MapPin from "@lucide/svelte/icons/map-pin";
+import type { Snippet } from "svelte";
+import { calendarColor } from "./calendar-tone";
+
+let {
+  items,
+  locale,
+  emptyLabel,
+  itemContent,
+  showMissingTime = true,
+}: {
+  items: Item[];
+  locale: string;
+  emptyLabel: string;
+  itemContent?: Snippet<[Item]>;
+  showMissingTime?: boolean;
+} = $props();
 </script>
 
 {#if items.length}
@@ -22,18 +39,24 @@ export let emptyLabel: string;
     {#each items as item (item.key)}
       {@const [start, end] = item.meta.split(/\s*[–-]\s*/)}
       <li>
-        <a class="row" href={item.href} title={item.badge || undefined} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
+        <svelte:element this={item.href ? "a" : "div"} id={item.id} class="row" href={item.href} title={item.badge || undefined} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
           <span class="when tabular-nums" aria-label={item.meta || undefined}>
-            <span>{start || (locale === "en-us" ? "Unscheduled" : "时间待定")}</span>
+            {#if start || showMissingTime}
+              <span>{start || (locale === "en-us" ? "Unscheduled" : "时间待定")}</span>
+            {/if}
             {#if end}<span class="record-meta">{end}</span>{/if}
           </span>
-          <span class="subject">
-            <span class="record-title" class:line-through={item.done}>{item.title}</span>
-            {#if item.place && item.place !== "—"}
-              <span class="place record-meta"><MapPin aria-hidden="true" />{item.place}</span>
+          <div class="subject">
+            {#if itemContent}
+              {@render itemContent(item)}
+            {:else}
+              <span class="record-title" class:line-through={item.done}>{item.title}</span>
+              {#if item.place && item.place !== "—"}
+                <span class="place record-meta"><MapPin aria-hidden="true" />{item.place}</span>
+              {/if}
             {/if}
-          </span>
-        </a>
+          </div>
+        </svelte:element>
       </li>
     {/each}
   </ol>
@@ -46,7 +69,7 @@ export let emptyLabel: string;
   .when, .subject { display: flex; flex-direction: column; align-items: flex-start; }
   .when { font-size: .8125rem; line-height: 1.25rem; font-weight: 500; }
   .subject { gap: .25rem; overflow-wrap: anywhere; }
-  .row:hover .record-title { text-decoration: underline; }
+  a.row:hover .record-title { text-decoration: underline; }
   .place { display: flex; gap: .25rem; }
   .place :global(svg) { flex: none; width: .875rem; height: .875rem; margin-top: .1875rem; }
   .row::before, .row::after { content: ""; position: absolute; left: 4.4rem; }

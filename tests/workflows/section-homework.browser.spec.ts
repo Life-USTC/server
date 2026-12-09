@@ -4,7 +4,6 @@ import {
   campusWeekStartKey,
   requireCampusDateKeyForValue,
 } from "@/lib/time/campus-date";
-import { formatSmartDateTime } from "@/shared/lib/time-utils";
 
 test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
 
@@ -31,6 +30,7 @@ test("switch section homework views and follow same-page navigation", async ({
   const laterWeek = addCampusDays(nextWeek, 7);
   const key = crypto.randomUUID();
   const first = `Late evening ${key}`;
+  const sameDay = `Same day ${key}`;
   const second = `After midnight ${key}`;
   const later = `Following week ${key}`;
   const undated = `No deadline ${key}`;
@@ -38,6 +38,7 @@ test("switch section homework views and follow same-page navigation", async ({
   try {
     for (const [title, dueAt] of [
       [first, `${firstDay}T23:30:00+08:00`],
+      [sameDay, `${firstDay}T18:00:00+08:00`],
       [second, `${secondDay}T00:30:00+08:00`],
       [later, `${laterWeek}T18:00:00+08:00`],
       [undated, null],
@@ -76,18 +77,26 @@ test("switch section homework views and follow same-page navigation", async ({
       new RegExp(`/catalog/sections/${jwId}#homework$`),
     );
     await expect(assignment(undated)).toBeVisible();
+    const timelines = region.locator('[data-agenda-view="timeline"]');
+    const firstDayTimeline = timelines.filter({
+      has: page.getByRole("button", { name: first, exact: true }),
+    });
+    await expect(firstDayTimeline).toContainText("23:30");
     await expect(
-      region
-        .locator('[data-slot="item"]')
-        .filter({
-          has: page.getByRole("button", { name: first, exact: true }),
-        }),
-    ).toContainText(
-      formatSmartDateTime(`${firstDay}T23:30:00+08:00`, new Date(), "zh-cn"),
-    );
+      firstDayTimeline.getByRole("button", { name: sameDay, exact: true }),
+    ).toBeVisible();
     await expect(
-      page.getByRole("region", { name: "作业截止日期" }),
-    ).toHaveCount(0);
+      firstDayTimeline.locator("..").locator("time"),
+    ).toHaveAttribute("datetime", firstDay);
+    const secondDayTimeline = timelines.filter({
+      has: page.getByRole("button", { name: second, exact: true }),
+    });
+    await expect(
+      secondDayTimeline.locator("..").locator("time"),
+    ).toHaveAttribute("datetime", secondDay);
+    await assignment(first).click();
+    await expect(page.getByRole("dialog", { name: first })).toBeVisible();
+    await page.keyboard.press("Escape");
 
     await tableMode.click();
     await expect(tableMode).toHaveAttribute("aria-pressed", "true");

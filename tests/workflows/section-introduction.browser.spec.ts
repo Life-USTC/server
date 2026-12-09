@@ -59,6 +59,9 @@ test("section exams precede homework and schedule and support both views", async
   const homeworks = page.getByRole("heading", { name: "班级作业" });
   const schedule = page.getByRole("heading", { name: "上课安排" });
   await expect(exams.getByText(/日期待定/)).toBeVisible();
+  await expect(
+    exams.locator('[data-agenda-view="timeline"] #exam-3'),
+  ).toBeVisible();
   const cards = exams.getByRole("button", { name: "卡片" });
   await expect(cards).toHaveAttribute("aria-pressed", "true");
   await exams.getByRole("button", { name: "表格" }).click();

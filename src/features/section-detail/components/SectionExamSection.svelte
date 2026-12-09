@@ -1,8 +1,6 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
-import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
@@ -11,6 +9,7 @@ import {
   calendarEventLocation,
   calendarEventTime,
 } from "@/features/section-detail/lib/section-calendar-display";
+import SectionDatedTimeline from "./SectionDatedTimeline.svelte";
 import type { SectionCalendarEvent } from "./section-calendar-tab-types";
 export let locale = "";
 
@@ -31,6 +30,16 @@ export let heading: string;
 export let roomMapCopy: RoomMapCopy;
 export let sectionCopy: SectionExamCopy;
 export let view: "cards" | "list";
+
+$: timelineItems = events.map((event) => ({
+  key: event.id,
+  id: event.id,
+  title: event.title || heading,
+  date: event.dateKey,
+  meta: calendarEventTime(event),
+  tone: "error" as const,
+  event,
+}));
 </script>
 
 {#snippet rooms(event: SectionCalendarEvent, tableCell: boolean)}
@@ -48,20 +57,13 @@ export let view: "cards" | "list";
 {#if events.length > 0}
   <ResponsiveCollection {view}>
     {#snippet mobile()}
-      <Item.Group>
-        {#each events as event (event.id)}
-          <MobileListCard variant="outline" id={event.id}>
-            <Item.Content class="min-w-0 gap-1">
-              <Item.Title class="line-clamp-none">{event.title || heading}</Item.Title>
-              <Item.Description class="line-clamp-none flex flex-wrap gap-x-3 gap-y-1">
-                <span class="tabular-nums">{event.date ? fmtDate(event.date) : sectionCopy.dateTBD} · {calendarEventTime(event, "—")}</span>
-                <span>{@render rooms(event, false)}</span>
-              </Item.Description>
-              <Item.Description class="line-clamp-none">{calendarEventDetail(event, sectionCopy.examBatch, "—")} · {sectionCopy.examCount} {calendarEventDetail(event, sectionCopy.examCount, "—")}</Item.Description>
-            </Item.Content>
-          </MobileListCard>
-        {/each}
-      </Item.Group>
+      <SectionDatedTimeline items={timelineItems} {locale} undatedLabel={sectionCopy.dateTBD}>
+        {#snippet itemContent({ title, event })}
+          <p class="record-title">{title}</p>
+          <div class="record-meta">{@render rooms(event, false)}</div>
+          <p class="record-meta">{calendarEventDetail(event, sectionCopy.examBatch, "—")} · {sectionCopy.examCount} {calendarEventDetail(event, sectionCopy.examCount, "—")}</p>
+        {/snippet}
+      </SectionDatedTimeline>
     {/snippet}
     {#snippet desktop()}
     <Table

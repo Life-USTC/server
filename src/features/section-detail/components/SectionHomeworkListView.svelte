@@ -1,18 +1,18 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
 import {
   formatHomeworkDueRelativeTime,
   homeworkDeadlineState,
 } from "@/features/homeworks/lib/homework-presentation";
-import { formatSmartDateTime } from "@/shared/lib/time-utils";
+import { toCampusDateKey } from "@/lib/time/campus-date";
+import { formatShanghaiTime } from "@/lib/time/shanghai-format";
+import SectionDatedTimeline from "./SectionDatedTimeline.svelte";
 import type {
   SectionCopy,
   SectionHomework,
@@ -27,13 +27,24 @@ export let sectionCopy: SectionCopy;
 export let view: "cards" | "list";
 export let selectHomework: (homework: SectionHomework) => void | Promise<void>;
 let referenceDate = new Date();
+$: timelineItems = homeworks.map((homework) => ({
+  key: homework.id,
+  title: homework.title,
+  date: toCampusDateKey(homework.submissionDueAt),
+  meta: homework.submissionDueAt
+    ? formatShanghaiTime(homework.submissionDueAt)
+    : "",
+  done: Boolean(homework.completion),
+  tone: "warning" as const,
+  homework,
+}));
 onMount(() => {
   const timer = window.setInterval(() => (referenceDate = new Date()), 60_000);
   return () => window.clearInterval(timer);
 });
 </script>
 
-{#snippet personalStatus(homework: SectionHomework)}
+{#snippet personalStatus(homework: SectionHomework, showDetails = true)}
   <div class="flex min-w-0 flex-wrap items-center gap-2">
     <HomeworkPersonalStatus
       completed={Boolean(homework.completion)}
@@ -42,7 +53,9 @@ onMount(() => {
       relativeLabel={homework.submissionDueAt ? formatHomeworkDueRelativeTime(homework.submissionDueAt, referenceDate, locale, homeworkCopy.dateTBD) : ""}
       overdue={homeworkDeadlineState(homework.submissionDueAt, referenceDate) === "overdue"}
     />
-    <Button size="sm" variant="link" onclick={() => selectHomework(homework)}>{homeworkCopy.viewDetails}</Button>
+    {#if showDetails}
+      <Button size="sm" variant="link" onclick={() => selectHomework(homework)}>{homeworkCopy.viewDetails}</Button>
+    {/if}
   </div>
 {/snippet}
 
@@ -52,51 +65,27 @@ onMount(() => {
   {:else}
     <ResponsiveCollection {view}>
       {#snippet mobile()}
-        <div >
-          <Item.Group>
-            {#each homeworks as homework (homework.id)}
-              <MobileListCard variant="outline">
-                <Item.Content class="min-w-0 gap-1">
-                  <Item.Title class="line-clamp-none w-full min-w-0">
-                    <button
-                      class="flex min-h-11 w-full min-w-0 max-w-full items-center text-left hover:underline"
-                      type="button"
-                      onclick={() => {
-                        selectHomework(homework);
-                      }}
-                    >
-                      <span class="line-clamp-2 min-w-0 max-w-full break-words">
-                        {homework.title}
-                      </span>
-                    </button>
-                  </Item.Title>
-                  <Item.Description
-                    class="line-clamp-none flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
-                  >
-                    <span class="max-w-full break-words tabular-nums" title={homework.submissionDueAt ? fmtDateTime(homework.submissionDueAt) : undefined}>
-                      {sectionCopy.due}: {homework.submissionDueAt ? formatSmartDateTime(homework.submissionDueAt, referenceDate, locale) : fmtDateTime(homework.submissionDueAt)}
-                    </span>
-                    {#if !showPersonalStatus && homework.completionRequired === false}
-                      <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>
-                    {/if}
-                    {#if homework.isMajor}
-                      <Badge variant="outline">{homeworkCopy.tagMajor}</Badge>
-                    {/if}
-                    {#if homework.requiresTeam}
-                      <Badge variant="outline">{homeworkCopy.tagTeam}</Badge>
-                    {/if}
-                  </Item.Description>
-                  {#if showPersonalStatus}
-                    <div class="grid min-w-0 gap-1" role="group" aria-label={homeworkCopy.myStatus}>
-                      <span class="text-sm text-muted-foreground">{homeworkCopy.myStatus}</span>
-                      {@render personalStatus(homework)}
-                    </div>
-                  {/if}
-                </Item.Content>
-              </MobileListCard>
-            {/each}
-          </Item.Group>
-        </div>
+        <SectionDatedTimeline items={timelineItems} {locale} undatedLabel={`${sectionCopy.due}: ${fmtDateTime(null)}`}>
+          {#snippet itemContent({ homework })}
+            <button class="record-title min-h-6 w-full text-left [overflow-wrap:anywhere] hover:underline pointer-coarse:-my-2 pointer-coarse:min-h-10" type="button" onclick={() => selectHomework(homework)}>
+              {homework.title}
+            </button>
+            {#if (!showPersonalStatus && homework.completionRequired === false) || homework.isMajor || homework.requiresTeam}
+              <div class="flex flex-wrap gap-1">
+                {#if !showPersonalStatus && homework.completionRequired === false}
+                  <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>
+                {/if}
+                {#if homework.isMajor}<Badge variant="outline">{homeworkCopy.tagMajor}</Badge>{/if}
+                {#if homework.requiresTeam}<Badge variant="outline">{homeworkCopy.tagTeam}</Badge>{/if}
+              </div>
+            {/if}
+            {#if showPersonalStatus}
+              <div role="group" aria-label={homeworkCopy.myStatus}>
+                {@render personalStatus(homework, false)}
+              </div>
+            {/if}
+          {/snippet}
+        </SectionDatedTimeline>
       {/snippet}
       {#snippet desktop()}
         <div class="min-w-0">
