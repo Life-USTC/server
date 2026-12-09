@@ -77,7 +77,11 @@ test("switch section homework views and follow same-page navigation", async ({
     );
     await expect(assignment(undated)).toBeVisible();
     await expect(
-      region.locator('[data-slot="item"]').filter({ has: assignment(first) }),
+      region
+        .locator('[data-slot="item"]')
+        .filter({
+          has: page.getByRole("button", { name: first, exact: true }),
+        }),
     ).toContainText(
       formatSmartDateTime(`${firstDay}T23:30:00+08:00`, new Date(), "zh-cn"),
     );
