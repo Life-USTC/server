@@ -150,7 +150,13 @@ requirements:
   category: behavior
   rule: PostgreSQL stores unsampled feature observations for machine metrics. Collection records bounded
     feature, operation, protocol, surface, authentication, outcome, error class, identity, and nonnegative
-    finite wall-duration dimensions.
+    finite wall-duration dimensions. The Worker and SvelteKit share one observation batch per request,
+    so an already verified identity from either session or scoped OAuth reaches the HTTP observation.
+    A rejected REST bearer credential cannot inherit activity from an accompanying session cookie.
+    The SvelteKit request hook uses matched routes and response metadata to record successful verified
+    activity outside the explicit feature inventory. No per-feature instrumentation is required for
+    those requests. Authentication endpoints, prefetches, machine feeds and asset responses are
+    outside the account activity collector.
   rationale: Prometheus counter, histogram, and rolling distinct-user semantics are bound separately in
     the collection and windows requirements.
   acceptance:
@@ -162,8 +168,9 @@ requirements:
     - Database constraints reject unbounded dimensions and invalid durations without storing them.
 - id: admin.feature-experience-outcomes
   category: consistency
-  rule: Uninspected successful SvelteKit page data envelopes have unknown application outcomes and no
-    identified error. They contribute to usage but not issue samples or warning logs.
+  rule: Uninspected successful SvelteKit page data envelopes and REST batch or import results have
+    unknown application outcomes and no identified error. HTTP redirects also leave the operation
+    outcome unverified. These observations contribute to usage without producing issue samples or warnings.
   acceptance:
     given: A successful SvelteKit page-data envelope containing an uninspected application error.
     when: Pass the original response through HTTP feature observation and persist its event.
@@ -211,7 +218,8 @@ requirements:
   category: privacy
   rule: Runtime issue rows contain safe event names, status and request IDs only. They omit arbitrary
     paths, messages, stacks, request bodies, search text, IP addresses and credentials. Telemetry writer
-    failures cannot recursively generate telemetry writes.
+    failures cannot recursively generate telemetry writes. Writer diagnostics include safe error codes,
+    the per-type batch sizes and a validated request ID when available.
   acceptance:
     given: Structured runtime logs with safe correlation data and deliberately private payload/error fields.
     when: Capture logs through the real recorder and writer, including invalid event names, writer diagnostics,
@@ -269,7 +277,9 @@ requirements:
   rule: Only exact distinct-user/client gauges use rolling 24-hour, 7-day and 30-day windows. Feature
     activity is grouped by feature and protocol, excluding anonymous users. Event counters have no window
     label; duration histograms use feature, operation and protocol. Raw observation capture remains bounded
-    and best effort.
+    and best effort. Active users represent identified accounts in retained feature observations and
+    verified account activity, including OAuth client requests. The total includes all outcomes for
+    explicit feature observations. Account creations remain a separate cumulative counter.
   acceptance:
     given: Identified users and OAuth clients with repeated activity at half-day, two-day, eight-day,
       and thirty-one-day ages plus anonymous and future observations.

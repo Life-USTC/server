@@ -15,6 +15,7 @@ export const EXPERIENCE_FEATURES = [
   "workspace.subscription",
   "workspace.homework",
   "community.section-homework",
+  "account.activity",
 ] as const;
 export type ExperienceFeature = (typeof EXPERIENCE_FEATURES)[number];
 export type ExperienceProtocol = "web" | "rest" | "graphql" | "mcp";
@@ -54,6 +55,7 @@ export type FeatureOperationContext = FeatureOperation & {
   authMode: ExperienceAuth;
   requestId?: string;
   userId?: string | null;
+  requireIdentifiedUser?: boolean;
 };
 export type FeatureOperationResult = {
   outcome: ExperienceOutcome;
@@ -70,7 +72,10 @@ const UNKNOWN: FeatureOperationResult = {
 };
 
 export function classifyFeatureStatus(status: number): FeatureOperationResult {
-  if (status === 207) return UNKNOWN;
+  // An aggregate status or redirect leaves the operation outcome unverified.
+  if (status === 207 || (status >= 300 && status < 400)) {
+    return { outcome: "unknown", errorClass: "none" };
+  }
   if (status >= 200 && status < 300) return SUCCESS;
   if (status >= 500 && status < 600)
     return {
@@ -92,7 +97,6 @@ export function classifyFeatureStatus(status: number): FeatureOperationResult {
     };
     return { outcome: "rejected", errorClass: errors[status] ?? "unknown" };
   }
-  // A redirect is not evidence that the requested operation ran successfully.
   return UNKNOWN;
 }
 
@@ -135,15 +139,19 @@ export function recordFeatureOperation(
       context.requestId ?? getCloudflareRequestContext()?.requestId,
     );
     const duration = Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
-    collectFeatureEvent({
-      ...context,
-      ...result,
-      id: crypto.randomUUID(),
-      occurredAt: new Date(),
-      requestId,
-      userId: context.userId ?? null,
-      durationMs: duration,
-    });
+    const { requireIdentifiedUser, ...eventContext } = context;
+    collectFeatureEvent(
+      {
+        ...eventContext,
+        ...result,
+        id: crypto.randomUUID(),
+        occurredAt: new Date(),
+        requestId,
+        userId: context.userId ?? null,
+        durationMs: duration,
+      },
+      { requireIdentifiedUser },
+    );
     if (
       result.outcome === "error" ||
       (result.outcome === "unknown" && result.errorClass !== "none")
