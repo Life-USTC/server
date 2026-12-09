@@ -7,7 +7,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { subscribedScheduleEntrySchema } from "@/lib/api/schemas/schedule-response-schema-core";
-import { getPrisma, prisma } from "@/lib/db/prisma";
+import { getPrisma, prisma, withUserDbContext } from "@/lib/db/prisma";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { paginatedQuery } from "@/lib/query-pagination";
@@ -232,8 +232,8 @@ type ScheduleListOptions = {
   semesterId?: number;
 };
 
-async function readRestSubscribedSchedules(
-  ids: number[],
+export async function listRestSubscribedSchedules(
+  userId: string,
   {
     dateFrom,
     dateTo,
@@ -241,7 +241,10 @@ async function readRestSubscribedSchedules(
     startMinuteFrom,
     startMinuteTo,
     limit,
-  }: ScheduleListOptions,
+  }: Pick<
+    ScheduleListOptions,
+    "dateFrom" | "dateTo" | "weekday" | "startMinuteFrom" | "startMinuteTo"
+  > & { limit: number },
 ): Promise<RestScheduleRecord[]> {
   type Section = RestScheduleRecord["section"];
   type Semester = NonNullable<Section["semester"]>;
@@ -256,34 +259,44 @@ async function readRestSubscribedSchedules(
     };
   };
 
-  const predicates = [Prisma.sql`m."sectionId" = ANY(${ids})`];
+  const predicates = [Prisma.sql`meeting."sectionId" = sub."sectionId"`];
   if (dateFrom)
     predicates.push(
-      Prisma.sql`m.date >= ${dateFrom.toISOString().slice(0, 10)}::date`,
+      Prisma.sql`meeting.date >= ${dateFrom.toISOString().slice(0, 10)}::date`,
     );
   if (dateTo)
     predicates.push(
-      Prisma.sql`m.date <= ${dateTo.toISOString().slice(0, 10)}::date`,
+      Prisma.sql`meeting.date <= ${dateTo.toISOString().slice(0, 10)}::date`,
     );
-  if (weekday) predicates.push(Prisma.sql`m.weekday = ${weekday}`);
+  if (weekday) predicates.push(Prisma.sql`meeting.weekday = ${weekday}`);
   if (startMinuteFrom !== undefined)
     predicates.push(
-      Prisma.sql`m."startTime" >= ${minuteToScheduleTime(startMinuteFrom)}`,
+      Prisma.sql`meeting."startTime" >= ${minuteToScheduleTime(startMinuteFrom)}`,
     );
   if (startMinuteTo !== undefined)
     predicates.push(
-      Prisma.sql`m."startTime" <= ${minuteToScheduleTime(startMinuteTo)}`,
+      Prisma.sql`meeting."startTime" <= ${minuteToScheduleTime(startMinuteTo)}`,
     );
 
-  // Bound meetings before loading relation data and counting teacher sections.
-  const rows = await prisma.$queryRaw<RawRow[]>`
+  // A meeting outside its section's first limit rows cannot reach the global
+  // limit. The per-section bound lets PostgreSQL use the section schedule index.
+  const rows = await withUserDbContext(
+    userId,
+    (tx) => tx.$queryRaw<RawRow[]>`
     WITH meetings AS MATERIALIZED (
       SELECT m.*
-      FROM "Schedule" m
-      JOIN "Section" active ON active.id = m."sectionId" AND active."retiredAt" IS NULL
-      WHERE ${Prisma.join(predicates, " AND ")}
+      FROM "UserSectionSubscription" sub
+      JOIN "Section" active ON active.id = sub."sectionId" AND active."retiredAt" IS NULL
+      CROSS JOIN LATERAL (
+        SELECT meeting.*
+        FROM "Schedule" meeting
+        WHERE ${Prisma.join(predicates, " AND ")}
+        ORDER BY meeting.date, meeting."startTime", meeting.id
+        LIMIT ${limit}
+      ) m
+      WHERE sub."userId" = ${userId}
       ORDER BY m.date, m."startTime", m.id
-      ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
+      LIMIT ${limit}
     ),
     teacher_ids AS (
       SELECT DISTINCT part."B" AS id
@@ -334,7 +347,8 @@ async function readRestSubscribedSchedules(
     LEFT JOIN "Building" building ON building.id = room."buildingId"
     LEFT JOIN "Campus" campus ON campus.id = building."campusId"
     ORDER BY m.date, m."startTime", m.id
-  `;
+  `,
+  );
   return rows.map(({ section, ...row }) => {
     const semester = section.semester;
     return {
@@ -355,14 +369,6 @@ async function readRestSubscribedSchedules(
   });
 }
 
-export function listSubscribedSchedules(
-  userId: string,
-  options: ScheduleListOptions & { sectionContext: "rest" },
-): Promise<RestScheduleRecord[]>;
-export function listSubscribedSchedules(
-  userId: string,
-  options?: ScheduleListOptions & { sectionContext?: SubscribedSectionContext },
-): Promise<SubscribedScheduleRecord[]>;
 export async function listSubscribedSchedules(
   userId: string,
   {
@@ -377,9 +383,9 @@ export async function listSubscribedSchedules(
     semesterId,
     sectionContext = "compact",
   }: ScheduleListOptions & {
-    sectionContext?: SubscribedSectionContext | "rest";
+    sectionContext?: SubscribedSectionContext;
   } = {},
-): Promise<RestScheduleRecord[] | SubscribedScheduleRecord[]> {
+): Promise<SubscribedScheduleRecord[]> {
   const resolvedSectionIds =
     semesterId !== undefined
       ? await getSubscribedSectionIdsForSemester(userId, semesterId)
@@ -388,17 +394,6 @@ export async function listSubscribedSchedules(
   return withSubscribedSections(
     userId,
     async (ids) => {
-      if (sectionContext === "rest") {
-        return readRestSubscribedSchedules(ids, {
-          dateFrom,
-          dateTo,
-          weekday,
-          startMinuteFrom,
-          startMinuteTo,
-          limit,
-        });
-      }
-
       const localizedPrisma = getPrisma(locale);
       const dateFilter = dateRangeFilter(dateFrom, dateTo);
       const hasStartWindow =

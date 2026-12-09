@@ -27,22 +27,22 @@ export async function getMySubscribedSchedulesRoute(request: Request) {
   if (parsedQuery instanceof Response) return parsedQuery;
 
   try {
-    const { buildSubscribedScheduleEntryDto, listSubscribedSchedules } =
-      await import("@/features/subscriptions/server/subscription-read-model");
+    const { buildSubscribedScheduleEntryDto, listRestSubscribedSchedules } =
+      await import(
+        "@/features/subscriptions/server/subscription-schedule-exam-read-model"
+      );
     const locale = parsedQuery.locale ?? getRequestLocale(request);
     const schedules = await runCloudflareTraceSpan(
       "workspace.schedules.read",
       {},
       async (span) => {
-        const rows = await listSubscribedSchedules(userId, {
+        const rows = await listRestSubscribedSchedules(userId, {
           dateFrom: parsedQuery.dateFrom,
           dateTo: parsedQuery.dateTo,
           limit: parsedQuery.limit ?? 150,
-          locale,
           weekday: parsedQuery.weekday,
           startMinuteFrom: parsedQuery.startMinuteFrom,
           startMinuteTo: parsedQuery.startMinuteTo,
-          sectionContext: "rest",
         });
         if (span?.isTraced)
           span.setAttribute("workspace.schedules.count", rows.length);
