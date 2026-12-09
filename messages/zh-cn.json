@@ -1577,6 +1577,10 @@
   "sectionDetail": {
     "agendaTitle": "课程安排",
     "agendaTable": "全部表格",
+    "timelineWeekLabels": {
+      "current": "本{weekday}",
+      "next": "下{weekday}"
+    },
     "activeTimelineNote": "本周上课安排、待考考试与作业。已完成的作业保留至截止时间。",
     "archivedTimelineNote": "往期学期 · 全部作业和考试",
     "emptyTimeline": "暂无时间线条目",

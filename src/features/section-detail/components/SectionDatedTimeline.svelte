@@ -7,16 +7,20 @@ type DatedTimelineItem = DayTimelineItem & { date: string | null };
 <script lang="ts" generics="Item extends DatedTimelineItem">
 import type { Snippet } from "svelte";
 import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
-import { formatCampusDate } from "@/lib/time/campus-date";
+import { formatMessage } from "@/features/section-detail/lib/display";
+import { addCampusDays, formatCampusDate } from "@/lib/time/campus-date";
 
-let { items, locale, undatedLabel, weekStart, nextWeek, itemContent }: {
+let { items, locale, undatedLabel, today, nextWeek, weekLabels, itemContent }: {
   items: Item[];
   locale: string;
   undatedLabel: string;
-  weekStart: string;
+  today: string;
   nextWeek: string;
+  weekLabels: { current: string; next: string };
   itemContent: Snippet<[Item]>;
 } = $props();
+
+const followingWeek = $derived(addCampusDays(nextWeek, 7));
 
 const groups = $derived.by(() => {
   const dated = new Map<string, Item[]>();
@@ -39,8 +43,11 @@ const groups = $derived.by(() => {
     {@const weekday = formatCampusDate(date, "", locale, { weekday: "long" })}
     <div>
       <h3 class="text-sm font-medium">
-        {#if date >= weekStart && date < nextWeek}
-          <time datetime={date}>{weekday}<span class="record-meta"> · {formatCampusDate(date, date, locale, { month: "short", day: "numeric" })}</span></time>
+        {#if date >= today && date < followingWeek}
+          {@const label = formatMessage(date < nextWeek ? weekLabels.current : weekLabels.next, {
+            weekday: locale === "zh-cn" ? formatCampusDate(date, weekday, locale, { weekday: "short" }) : weekday,
+          })}
+          <time datetime={date}>{label}<span class="record-meta"> · {formatCampusDate(date, date, locale, { month: "short", day: "numeric" })}</span></time>
         {:else}
           <time datetime={date}>{formatCampusDate(date, date, locale, { year: "numeric", month: "short", day: "numeric" })}</time>
           <span class="record-meta"> · {weekday}</span>

@@ -1946,6 +1946,10 @@
   "sectionDetail": {
     "agendaTitle": "Class activities",
     "agendaTable": "All tables",
+    "timelineWeekLabels": {
+      "current": "This {weekday}",
+      "next": "Next {weekday}"
+    },
     "activeTimelineNote": "This week’s classes, pending exams and homework. Completed assignments stay visible until their deadline.",
     "archivedTimelineNote": "Past semester · All homework and exams",
     "emptyTimeline": "No timeline entries",

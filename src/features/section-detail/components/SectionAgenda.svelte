@@ -68,7 +68,7 @@ onMount(() => {
 
 <p class="record-meta">{agenda.historical ? sectionCopy.archivedTimelineNote : sectionCopy.activeTimelineNote}</p>
 {#if agenda.items.length}
-  <SectionDatedTimeline items={agenda.items} {locale} undatedLabel={sectionCopy.dateTBD} weekStart={agenda.weekStart} nextWeek={agenda.nextWeek}>
+  <SectionDatedTimeline items={agenda.items} {locale} undatedLabel={sectionCopy.dateTBD} today={agenda.today} nextWeek={agenda.nextWeek} weekLabels={sectionCopy.timelineWeekLabels}>
     {#snippet itemContent(item)}
       {#if item.kind === "homework"}
         {@const homework = item.homework}
