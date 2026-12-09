@@ -42,10 +42,7 @@ export let sectionCopy: SectionExamCopy;
 {/snippet}
 
 {#if events.length > 0}
-  <Table
-    containerLabel={heading}
-
-  >
+  <Table class="max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5" containerLabel={heading}>
     <caption class="sr-only">{heading}</caption>
     <thead>
       <tr>
@@ -59,19 +56,19 @@ export let sectionCopy: SectionExamCopy;
     <tbody>
       {#each events as event (event.id)}
         <tr id={event.id}>
-          <td class="whitespace-nowrap">
+          <td class="max-sm:whitespace-normal">
             {event.examTypeLabel || sectionCopy.examEvent}
           </td>
-          <td class="whitespace-nowrap font-medium">
+          <td class="whitespace-normal font-medium sm:whitespace-nowrap">
             {#if event.date}{fmtDate(event.date)}{:else}{sectionCopy.dateTBD}{/if}
           </td>
-          <td class="whitespace-nowrap">
+          <td class="whitespace-normal sm:whitespace-nowrap">
             {calendarEventTime(event, "—")}
           </td>
           <td class="whitespace-nowrap">
             {@render rooms(event)}
           </td>
-          <td class="min-w-20 [overflow-wrap:anywhere]">{event.title || "—"}</td>
+          <td class="whitespace-normal [overflow-wrap:anywhere] sm:min-w-20">{event.title || "—"}</td>
         </tr>
       {/each}
     </tbody>

@@ -162,6 +162,17 @@ test("signed exams keep section and semester context when filtering and followin
       await expect(
         examTable.getByRole("cell", { name: date, exact: true }),
       ).toBeVisible();
+      if (mobile) {
+        await expect
+          .poll(() =>
+            examTable.evaluate(
+              (table) =>
+                table.getBoundingClientRect().width <=
+                (table.parentElement?.getBoundingClientRect().width ?? 0) + 1,
+            ),
+          )
+          .toBe(true);
+      }
       await expect(
         examTable.getByRole("button", { name: writeAction }),
       ).toHaveCount(0);
