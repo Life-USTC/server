@@ -5,46 +5,19 @@ import {
 } from "@/lib/db/observability-context";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
+import {
+  FEATURE_OPERATION_LABELS,
+  type FeatureOperationDimensions,
+} from "./feature-operation-labels";
 
-export const EXPERIENCE_FEATURES = [
-  "catalog.search",
-  "catalog.course",
-  "catalog.section",
-  "catalog.teacher",
-  "workspace.overview",
-  "workspace.subscription",
-  "workspace.homework",
-  "community.section-homework",
-  "account.activity",
-] as const;
-export type ExperienceFeature = (typeof EXPERIENCE_FEATURES)[number];
-export type ExperienceProtocol = "web" | "rest" | "graphql" | "mcp";
-export type ExperienceSurface = "web" | "mcp" | "unknown";
-export type ExperienceAuth = "anonymous" | "session" | "oauth" | "unknown";
-export type ExperienceOperation =
-  | "view"
-  | "list"
-  | "get"
-  | "search"
-  | "match"
-  | "create"
-  | "update"
-  | "delete"
-  | "set_completion"
-  | "import"
-  | "batch";
-export type ExperienceOutcome = "success" | "rejected" | "error" | "unknown";
-export type ExperienceError =
-  | "none"
-  | "invalid_input"
-  | "unauthorized"
-  | "forbidden"
-  | "not_found"
-  | "conflict"
-  | "rate_limited"
-  | "dependency"
-  | "internal"
-  | "unknown";
+export const EXPERIENCE_FEATURES = FEATURE_OPERATION_LABELS.feature;
+export type ExperienceFeature = FeatureOperationDimensions["feature"];
+export type ExperienceProtocol = FeatureOperationDimensions["protocol"];
+export type ExperienceSurface = FeatureOperationDimensions["surface"];
+export type ExperienceAuth = FeatureOperationDimensions["authMode"];
+export type ExperienceOperation = FeatureOperationDimensions["operation"];
+export type ExperienceOutcome = FeatureOperationDimensions["outcome"];
+export type ExperienceError = FeatureOperationDimensions["errorClass"];
 export type FeatureOperation = {
   feature: ExperienceFeature;
   operation: ExperienceOperation;

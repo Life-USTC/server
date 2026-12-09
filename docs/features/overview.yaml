@@ -20,6 +20,21 @@ access:
   agent: Can read overview results with the same semantics as the authenticated workspace; REST and MCP
     should return consistent overview information.
 requirements:
+- id: overview.public-web-analytics
+  category: privacy
+  rule: Google Analytics page tracking is available for the public home, search, course and section
+    page groups when PUBLIC_GA_MEASUREMENT_ID is configured. Enable it only for a GA4 web stream
+    with Enhanced Measurement turned off. A shared browser hook reports completed navigation using
+    fixed page titles and canonical page groups. Analytics excludes search text, URL queries, dynamic
+    route identifiers and authorization callbacks.
+  acceptance:
+    given: A browser on a supported public page and a configured GA4 web stream with Enhanced
+      Measurement turned off.
+    when: Enter the site, navigate between supported pages, then follow an authorization flow.
+    then:
+    - A completed supported visit reports only fixed page and source fields.
+    - Search input, entity identifiers, callbacks and sensitive route values do not enter page events.
+    - A missing GA measurement ID starts no third-party tag.
 - id: overview.decision-page
   category: presentation
   rule: The home page offers day, campus updates and campus services presets in reading and keyboard order,

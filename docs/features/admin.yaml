@@ -166,6 +166,38 @@ requirements:
     then:
     - All twenty operations persist with exact verified identity, dimensions, and durations.
     - Database constraints reject unbounded dimensions and invalid durations without storing them.
+- id: admin.feature-analytics-pilot
+  category: behavior
+  rule: The unified collector also publishes bounded product feature observations to the existing
+    Analytics Engine dataset as feature_operation_v1. The feature, operation, protocol, surface,
+    authentication mode, outcome, and error class are fixed labels. The duration is in milliseconds.
+    Account IDs, request IDs and payloads are excluded. The generic account.activity observation is
+    used for account activity, and is excluded from this dataset event. At most 32 additional feature
+    data points are attempted per invocation. A missing or failed binding does not affect the
+    existing observation batch or the application result.
+  acceptance:
+    given: A feature observation batch on a real request, including verified and anonymous traffic,
+      generic account activity, and more than 32 eligible feature observations.
+    when: The unified request boundary resolves attribution and records the observations.
+    then:
+    - The existing observation batch follows its own limits and is unaffected by Analytics Engine sampling.
+    - At most 32 feature_operation_v1 data points carry only the permitted dimensions and duration.
+- id: admin.account-activity-projection
+  category: consistency
+  rule: A private projection stores the latest observed operation time per identified account.
+    Initialization uses the latest eligible observations in the preceding 30 days. Later observations
+    advance the timestamp, including batches retried or delivered out of order. Anonymous operations
+    create no projection rows. Account deletion removes its projection, and retention removes timestamps
+    older than 90 days. The Prometheus snapshot
+    exposes account_activity_shadow_users for the same rolling windows and observation clock as
+    active_users. The existing activity and counter metrics remain the comparison source for the trial.
+  acceptance:
+    given: A database with activity before the migration and subsequent identified, anonymous and
+      out-of-order observations.
+    when: Apply the migration, write observations through the application role and refresh the snapshot.
+    then:
+    - The shadow and existing total activity gauges agree across 24 hours, seven days and 30 days.
+    - Deleting an account removes its contribution to subsequent snapshots from both sources.
 - id: admin.feature-experience-outcomes
   category: consistency
   rule: Uninspected successful SvelteKit page data envelopes and REST batch or import results have

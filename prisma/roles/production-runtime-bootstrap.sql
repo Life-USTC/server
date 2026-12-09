@@ -277,6 +277,8 @@ GRANT SELECT, UPDATE, DELETE ON TABLE
   "FeatureOperationEvent",
   "RuntimeIssueEvent"
 TO life_ustc_function_owner;
+GRANT SELECT, INSERT, UPDATE ("lastSeenAt"), DELETE ON TABLE "AccountActivity"
+TO life_ustc_function_owner;
 GRANT SELECT ("eventId", "source", "observedAt"), UPDATE ("eventId"), DELETE
 ON TABLE "YoungEventObservation" TO life_ustc_function_owner;
 GRANT SELECT, INSERT, UPDATE ON TABLE "PrometheusMetricsCache"
@@ -518,6 +520,10 @@ GRANT EXECUTE ON FUNCTION public.maintain_audit_log_retention(
 DROP POLICY IF EXISTS "FeatureOperationEvent_function_owner" ON "FeatureOperationEvent";
 CREATE POLICY "FeatureOperationEvent_function_owner" ON "FeatureOperationEvent"
   FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "AccountActivity_function_owner" ON "AccountActivity";
+CREATE POLICY "AccountActivity_function_owner" ON "AccountActivity"
+  FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
+ALTER FUNCTION public.project_account_activity() OWNER TO life_ustc_function_owner;
 DROP POLICY IF EXISTS "RuntimeIssueEvent_function_owner" ON "RuntimeIssueEvent";
 CREATE POLICY "RuntimeIssueEvent_function_owner" ON "RuntimeIssueEvent"
   FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);

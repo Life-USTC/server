@@ -808,6 +808,13 @@ model FeatureOperationEvent {
   @@index([userId, occurredAt], map: "FeatureOperationEvent_userId_occurredAt_idx")
 }
 
+/// The most recent recorded activity of each identified account.
+model AccountActivity {
+  userId     String   @id
+  lastSeenAt DateTime
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
 /// Bounded, safe runtime warnings and errors for self-hosted monitoring. Payloads, messages, stack traces, and user identifiers are excluded.
 model RuntimeIssueEvent {
   id         String   @id @default(uuid())
@@ -984,6 +991,7 @@ model User {
   auditLogs              AuditLog[]                @relation("AuditActor")
   subjectAuditLogs       AuditLog[]                @relation("AuditSubject")
   featureOperationEvents FeatureOperationEvent[]
+  accountActivity        AccountActivity?
   homeworkCompletions    HomeworkCompletion[]
   catalogLinkClicks      CatalogLinkClick[]
   workspaceLinkPins      WorkspaceLinkPin[]

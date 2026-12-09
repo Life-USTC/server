@@ -96,6 +96,16 @@ export function renderPrometheusMetrics(snapshot: PrometheusMetricsSnapshot) {
     ),
   );
   add(
+    "account_activity_shadow_users",
+    "Distinct identified users from the compact activity projection in the rolling window (24h, 7d, 30d), for comparison with active_users.",
+    "gauge",
+    snapshot.accountActivityShadow.flatMap((row) =>
+      row.activeUsers === null
+        ? []
+        : [{ labels: { window: row.window }, value: row.activeUsers }],
+    ),
+  );
+  add(
     "feature_active_users",
     "Distinct identified users by feature and protocol in the rolling window; do not sum to obtain distinct totals.",
     "gauge",

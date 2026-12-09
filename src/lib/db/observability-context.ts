@@ -2,6 +2,7 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { setRuntimeIssueRecorder } from "@/lib/log/app-log-emitter";
 import { getSafeDatabaseErrorCode } from "@/lib/log/app-logger-core";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
+import { writeFeatureOperationAnalytics } from "@/lib/metrics/analytics-engine";
 import {
   type FeatureEventInput,
   type RuntimeIssueInput,
@@ -9,6 +10,8 @@ import {
 } from "./feature-event-store";
 
 const MAX_EVENTS = 256;
+// Leave headroom in the shared invocation budget for existing runtime points.
+const MAX_FEATURE_ANALYTICS_POINTS = 32;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 type Batch = {
   features: FeatureEventInput[];
@@ -17,6 +20,7 @@ type Batch = {
   hasError: boolean;
   count: number;
   dropped: number;
+  featureAnalyticsPoints: number;
   closed: boolean;
   flushing: boolean;
   schedule?: (task: Promise<unknown>) => void;
@@ -120,15 +124,28 @@ export function collectFeatureEvent(
     null;
   if (options?.requireIdentifiedUser && userId === null) return;
   if (!reserveEvent(batch)) return;
-  batch.features.push({
+  const normalizedEvent = {
     ...event,
     userId,
     authMode:
       event.authMode === "unknown" && userId === batch.userId && batch.authMode
         ? batch.authMode
         : event.authMode,
-  });
+  };
+  batch.features.push(normalizedEvent);
   if (batch.closed) flushBatch(batch);
+
+  if (
+    normalizedEvent.feature !== "account.activity" &&
+    batch.featureAnalyticsPoints < MAX_FEATURE_ANALYTICS_POINTS
+  ) {
+    batch.featureAnalyticsPoints += 1;
+    try {
+      writeFeatureOperationAnalytics(normalizedEvent);
+    } catch {
+      /* Analytics availability must not affect database capture. */
+    }
+  }
 }
 
 /** Only structured event names and safe correlation data enter the database. */
@@ -184,6 +201,7 @@ export function runWithObservability<T>(
     hasError: false,
     count: 0,
     dropped: 0,
+    featureAnalyticsPoints: 0,
     closed: false,
     flushing: false,
     schedule,
