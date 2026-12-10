@@ -9,12 +9,18 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { resolveStatusToken } from "#lib/ui/action-status-tokens.js";
+import { UNION_TICKETING_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
+import {
+  catalogLinkVisitHref,
+  localizeCatalogLink,
+} from "@/features/catalog-links/lib/catalog-links";
 import type { CommentsInitialData } from "@/features/comments/lib/comment-panel-data";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import type {
   YoungEventDetail,
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
+import type { AppLocale } from "@/i18n/config";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import {
   youngCapacity,
@@ -22,6 +28,7 @@ import {
   youngDateTime,
   youngEventStatusLabel,
   youngLegacyOrganizerLabel,
+  youngMentionsUnionTicketing,
 } from "../lib/young-event-display";
 import {
   youngOrganizationFilter,
@@ -42,6 +49,7 @@ type Props = {
     youngEvents: AppPageCopy["youngEvents"];
   };
   event: Omit<YoungEventDetail, "rawJson">;
+  locale: AppLocale;
   source: YoungSourceFreshness;
 };
 
@@ -50,6 +58,7 @@ let {
   commentsData = null,
   copy,
   event,
+  locale,
   source,
 }: Props = $props();
 
@@ -136,6 +145,10 @@ const signupLabel = $derived(
   event.requiresSignup === false || !event.isActive
     ? youngCopy.viewOfficial
     : youngCopy.signupCta,
+);
+const showTicketing = $derived(
+  youngMentionsUnionTicketing(event.description) ||
+    youngMentionsUnionTicketing(event.participationNotes),
 );
 </script>
 
@@ -224,6 +237,16 @@ const signupLabel = $derived(
         >
           {signupLabel}
         </Button>
+        {#if showTicketing}
+          <Button
+            href={catalogLinkVisitHref(UNION_TICKETING_LINK.slug)}
+            rel="noopener noreferrer"
+            target="_blank"
+            variant="outline"
+          >
+            {localizeCatalogLink(UNION_TICKETING_LINK, locale).title}
+          </Button>
+        {/if}
         <YoungSubscriptionControl    initialState={subscriptionState}
           compact
           id={event.youngId}

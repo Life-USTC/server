@@ -75,6 +75,17 @@ requirements:
     then:
     - Activity facts, the official signup link, and public navigation are available without sign-in.
     - Returning through the second-classroom sidebar reaches the public activity list.
+- id: young-event.web-union-ticketing
+  category: behavior
+  rule: An activity detail with an official USTC union ticket URL in its description or
+    participation notes provides a Union Ticketing link beside the existing second-classroom action.
+    The ticket link resolves through the public campus directory.
+  acceptance:
+    given: Two imported activities, one with an official union ticket URL and one without.
+    when: A guest opens each detail page.
+    then:
+    - Only the ticketed activity displays a link to the official union ticketing service.
+    - Both activity pages provide their existing official second-classroom link.
 - id: young-event.static-snapshot-sourced
   category: behavior
   rule: Catalog activity reads use the imported static snapshot and do not require request-time access

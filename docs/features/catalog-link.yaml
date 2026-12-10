@@ -59,6 +59,21 @@ requirements:
     - REST and GraphQL return the configured localized fields in slug order.
     - GraphQL and MCP return the same matching slugs; empty queries return all and unmatched queries return none.
     - MCP total describes the whole directory and returned describes the filtered result count.
+- id: catalog-link.official-campus-services
+  category: behavior
+  rule: The public directory includes official links for classroom availability, payment, teaching
+    evaluations, union tickets, learning resources, meeting services, electronic signatures, library
+    catalog search, Gaoxin study room booking, campus maps, and entry for friends and family.
+    The visitor entry opens USTC's HTTPS sign-in with the school's visitor application as its destination.
+    The room directory and shuttle timetable use the same campus map link, and the room directory
+    also links to classroom availability.
+  acceptance:
+    given: A visitor browses campus links or opens the room directory or shuttle timetable.
+    when: The visitor searches for a service, reads its entry through the public REST directory,
+      or uses a contextual shortcut on the Web.
+    then:
+    - Chinese and English display the configured service names and the same official destinations.
+    - Following a service or shortcut uses the canonical campus link resolver.
 - id: catalog-link.public-web-personal-overlay
   category: authorization
   rule: Public links HTML contains no personal pin or click state. A session-only private, no-store projection
