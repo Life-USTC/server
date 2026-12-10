@@ -79,16 +79,18 @@ requirements:
     - Top-level collections retain their length across modes.
 - id: mcp.catalog-search-length
   category: validation
-  rule: Course, section and teacher MCP search strings accept2-200 characters after trimming.
+  rule: Course, section and teacher MCP search tools accept the search argument with 2-200 characters
+    after trimming. Unknown arguments, including query, produce an input validation error.
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
   acceptance:
     given: Three academic search tools in a case-owned database behind the production Node loopback
-      routes, each receiving 1, 2, 200 and 201 characters.
+      routes, each receiving 1, 2, 200 and 201 characters through search and a misspelled argument.
     when: Anonymous callers use the real HTTP MCP endpoint.
     then:
-    - 2/200-character searches execute;1/201-character inputs return a tool validation error without a
-      data payload.
+    - Searches with 2 or 200 characters execute.
+    - Searches with 1 or 201 characters and unknown arguments return a tool validation error without
+      a data payload.
 - id: mcp.catalog-pagination
   category: validation
   rule: Academic semester, course, section and teacher MCP lists accept page/limit1-100 with defaults
@@ -413,6 +415,8 @@ requirements:
     Public catalog tools advertise noauth; ordinary personal tools advertise their fixed feature scopes.
     graphql_operation_run advertises conservative write/destructive/open-world hints and delegates exact
     scopes to selected operations.
+    Repeated shapes within each tool's output schema use local JSON Schema references. Both Streamable
+    HTTP protocol families advertise all registered tools with self-contained input and output schemas.
   rationale: Public catalog descriptor noauth and anonymous HTTP calls are canonical in mcp.public-catalog-access.
     Mode shape parity is canonical in mcp.output-modes.
 - id: mcp.typed-output-fields

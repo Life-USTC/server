@@ -214,13 +214,18 @@ export const compactExamSchema = examSchema
   })
   .strict();
 
+const localizedNameAliases = {
+  namePrimary: true,
+  nameSecondary: true,
+} as const;
+
 export const compactSectionSummarySchema = z.strictObject({
   id: z.number().int(),
   jwId: z.number().int(),
   code: z.string(),
   campusId: z.number().int().nullable(),
   openDepartmentId: z.number().int().nullable(),
-  course: compactCourseSchema,
+  course: compactCourseSchema.omit(localizedNameAliases),
   semester: z
     .strictObject({
       id: z.number().int(),
@@ -230,9 +235,9 @@ export const compactSectionSummarySchema = z.strictObject({
     })
     .nullable(),
   campus: compactCampusSchema
-    .omit({ latitude: true, longitude: true })
+    .omit({ latitude: true, longitude: true, ...localizedNameAliases })
     .nullable(),
-  teachers: z.array(compactTeacherIdentitySchema),
+  teachers: z.array(compactTeacherIdentitySchema.omit(localizedNameAliases)),
 });
 
 export const compactSectionDetailSchema = z.strictObject({

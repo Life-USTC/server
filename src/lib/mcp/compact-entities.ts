@@ -39,9 +39,8 @@ export function compactYoungEvent(value: unknown) {
   return pick(value, [
     "youngId",
     "organizerId",
+    "organizingUnit",
     "sourceMissing",
-    "lastSeenAt",
-    "createdAt",
     "name",
     "category",
     "module",

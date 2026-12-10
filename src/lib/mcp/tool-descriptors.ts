@@ -1,4 +1,9 @@
-import type { McpServer, ToolAnnotations } from "@modelcontextprotocol/server";
+import type {
+  McpServer,
+  StandardSchemaWithJSON,
+  ToolAnnotations,
+} from "@modelcontextprotocol/server";
+import { z } from "zod";
 import { PUBLIC_REST_SCOPES } from "@/lib/oauth/scope-registry";
 import { observeMcpFeature } from "./feature-observability";
 import {
@@ -53,6 +58,32 @@ const DESTRUCTIVE_WRITE_SUFFIXES = [
 ];
 
 const registeredToolNames = new WeakMap<McpServer, Set<string>>();
+const advertisedOutputSchemas = new WeakMap<
+  McpToolOutputSchema,
+  StandardSchemaWithJSON
+>();
+
+function withCompactOutputSchema(
+  schema: McpToolOutputSchema,
+): StandardSchemaWithJSON {
+  const cached = advertisedOutputSchemas.get(schema);
+  if (cached) return cached;
+
+  const standard = schema["~standard"];
+  let output: ReturnType<typeof standard.jsonSchema.output> | undefined;
+  const advertised: StandardSchemaWithJSON = {
+    "~standard": {
+      ...standard,
+      jsonSchema: {
+        input: standard.jsonSchema.input,
+        // Reuse repeated domain schemas within each tool's JSON Schema document.
+        output: () => (output ??= z.toJSONSchema(schema, { reused: "ref" })),
+      },
+    },
+  };
+  advertisedOutputSchemas.set(schema, advertised);
+  return advertised;
+}
 
 function humanizeToolName(name: string) {
   return name
@@ -117,7 +148,7 @@ export function installMcpToolDescriptorDefaults(server: McpServer) {
     const mergedConfig = {
       ...config,
       title: config.title ?? defaults.title,
-      outputSchema,
+      outputSchema: withCompactOutputSchema(outputSchema),
       annotations: {
         ...defaults.annotations,
         ...config.annotations,

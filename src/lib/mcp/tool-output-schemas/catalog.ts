@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
 import { roomMapResponseSchema } from "@/lib/api/schemas/room-map-schemas";
 import { weatherSnapshotResponseSchema } from "@/lib/api/schemas/weather-response-schemas";
 import {
@@ -81,9 +82,10 @@ export const weatherFullSchema = z.union([
   weatherNoDataSchema,
 ]);
 
-// The compact shape stays list-sized: identity, timing and the three
-// classification badges. Everything else arrives with mode: "full".
+// The list keeps identity, timing, signup facts and classification.
 export const compactYoungEventSchema = youngEventSummarySchema.omit({
+  createdAt: true,
+  lastSeenAt: true,
   categoryCode: true,
   moduleCode: true,
   formCode: true,
@@ -388,6 +390,7 @@ export const catalogToolOutputSchemas: Record<string, McpToolOutputSchema> = {
     query: z.string().nullable(),
     total: z.number().int().nonnegative(),
     returned: z.number().int().nonnegative(),
+    pagination: paginationSchema,
     links: z.array(
       z.strictObject({
         slug: z.string(),

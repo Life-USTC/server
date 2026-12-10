@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
+import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import {
   flexDateInputSchema,
   mcpLocaleInputSchema,
@@ -80,7 +81,8 @@ export function registerWorkspaceTools(server: McpServer) {
   server.registerTool(
     "catalog_link_list",
     {
-      description: "List or search the public USTC campus link catalog.",
+      description:
+        "Find official USTC and campus service links. Pass query to search; use page and limit to browse more matches.",
       inputSchema: {
         query: z
           .string()
@@ -90,6 +92,8 @@ export function registerWorkspaceTools(server: McpServer) {
           .describe(
             "Optional search query matched against title, description, and pinyin fields.",
           ),
+        page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
+        limit: z.number().int().min(1).max(100).default(20),
         mode: mcpModeInputSchema,
       },
     },
