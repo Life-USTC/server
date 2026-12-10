@@ -167,4 +167,109 @@ export const USTC_OFFICIAL_SERVICE_LINKS: CatalogLinkItem[] = [
     category: "services",
     icon: "users",
   },
+  {
+    slug: "campus-network-self-service",
+    title: "校园网络自助",
+    url: "https://zczx.ustc.edu.cn/",
+    description: "申请网络账号、重置网络通密码和查询网络账单。",
+    localizations: {
+      "en-us": {
+        title: "Campus Network Self-Service",
+        description:
+          "Apply for a network account, reset your network password, and check network bills.",
+      },
+    },
+    category: "services",
+    icon: "network",
+  },
+  {
+    slug: "student-travel-registration",
+    title: "学生离返校登记",
+    url: "https://lfxdj.ustc.edu.cn/",
+    description: "登录学校账户，办理学生离校和返校报备。",
+    localizations: {
+      "en-us": {
+        title: "Student Departure and Return Registration",
+        description:
+          "Sign in with a USTC account to register your departure from campus and return.",
+      },
+    },
+    category: "services",
+    icon: "clipboard-list",
+  },
+  {
+    slug: "west-study-room-booking",
+    title: "西区研讨室预约",
+    url: "https://ic.lib.ustc.edu.cn/",
+    description: "预约西区图书馆未来学习中心的研讨室。",
+    localizations: {
+      "en-us": {
+        title: "West Campus Study Room Booking",
+        description: "Reserve a discussion room at the West Campus Library.",
+      },
+    },
+    category: "academic",
+    icon: "building",
+  },
+  {
+    slug: "vista-global-learning",
+    title: "全球化学习平台 VISTA",
+    url: "https://vista.ustc.edu.cn/",
+    description: "查看校际交流项目，办理交流申请和公派出境报备。",
+    localizations: {
+      "en-us": {
+        title: "VISTA Global Learning Platform",
+        description:
+          "Find exchange programs, apply to participate, and register university-sponsored travel abroad.",
+      },
+    },
+    category: "academic",
+    icon: "graduation-cap",
+  },
+  {
+    slug: "language-activity-booking",
+    title: "外语活动预约",
+    url: "https://roombooking.cmet.ustc.edu.cn/protal/",
+    description: "预约英语角、Office Hour 和口语实践课等外语学习活动。",
+    localizations: {
+      "en-us": {
+        title: "Language Activity Booking",
+        description:
+          "Book English Corner, office hours, and speaking practice.",
+      },
+    },
+    category: "academic",
+    icon: "school",
+  },
+  {
+    slug: "student-housing",
+    title: "学生之家",
+    url: "https://zhusu.ustc.edu.cn/homedl/sso-client/index",
+    description: "查看住宿信息和入住码，进入调宿、退宿等办理入口。",
+    localizations: {
+      "en-us": {
+        title: "Student Housing",
+        description:
+          "View housing details and your check-in code, and access room transfer and checkout services.",
+      },
+    },
+    category: "services",
+    icon: "building",
+  },
+  {
+    slug: "sports-venue-booking",
+    title: "体育场馆预约指南",
+    url: "https://bwc.ustc.edu.cn/2025/1120/c39434a709626/page.htm",
+    description:
+      "查看学校的场地预约说明，在「中国科大保卫与校园管理处」微信公众号选择「体育场馆预约」。",
+    localizations: {
+      "en-us": {
+        title: "Sports Venue Booking Guide",
+        description:
+          "Read the university guide and book through the campus security office’s official WeChat account.",
+      },
+    },
+    category: "services",
+    icon: "building",
+  },
 ];

@@ -63,7 +63,10 @@ requirements:
   category: behavior
   rule: The public directory includes official links for classroom availability, payment, teaching
     evaluations, union tickets, learning resources, meeting services, electronic signatures, library
-    catalog search, Gaoxin study room booking, campus maps, and entry for friends and family.
+    catalog search, West and Gaoxin study room booking, campus maps, and entry for friends and family.
+    It also links to network self-service, student departure and return registration, VISTA, language
+    activity booking, and student housing. The sports venue guide explains how to book through the
+    university's official WeChat account. The academic guidance link uses the current university HTTPS address.
     The visitor entry opens USTC's HTTPS sign-in with the school's visitor application as its destination.
     The room directory and shuttle timetable use the same campus map link, and the room directory
     also links to classroom availability.

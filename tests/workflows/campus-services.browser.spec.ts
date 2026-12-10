@@ -17,14 +17,70 @@ test("school services are searchable and resolve to their official destinations"
     "library-catalog",
     "gaoxin-study-room-booking",
     "campus-map",
-    "visitor-entry",
   ];
-  const visitorEntryUrl =
-    "https://id.ustc.edu.cn/cas/login?service=https%3A%2F%2Fbwcqyrx.ustc.edu.cn%2Fweixin%2Fvalidate";
-  for (const [locale, title] of [
-    ["zh-cn", "亲友入校"],
-    ["en-us", "Visitor Entry"],
-  ]) {
+  const destinations = [
+    {
+      slug: "visitor-entry",
+      titles: { "zh-cn": "亲友入校", "en-us": "Visitor Entry" },
+      url: "https://id.ustc.edu.cn/cas/login?service=https%3A%2F%2Fbwcqyrx.ustc.edu.cn%2Fweixin%2Fvalidate",
+    },
+    {
+      slug: "campus-network-self-service",
+      titles: {
+        "zh-cn": "校园网络自助",
+        "en-us": "Campus Network Self-Service",
+      },
+      url: "https://zczx.ustc.edu.cn/",
+    },
+    {
+      slug: "student-travel-registration",
+      titles: {
+        "zh-cn": "学生离返校登记",
+        "en-us": "Student Departure and Return Registration",
+      },
+      url: "https://lfxdj.ustc.edu.cn/",
+    },
+    {
+      slug: "west-study-room-booking",
+      titles: {
+        "zh-cn": "西区研讨室预约",
+        "en-us": "West Campus Study Room Booking",
+      },
+      url: "https://ic.lib.ustc.edu.cn/",
+    },
+    {
+      slug: "vista-global-learning",
+      titles: {
+        "zh-cn": "全球化学习平台 VISTA",
+        "en-us": "VISTA Global Learning Platform",
+      },
+      url: "https://vista.ustc.edu.cn/",
+    },
+    {
+      slug: "language-activity-booking",
+      titles: { "zh-cn": "外语活动预约", "en-us": "Language Activity Booking" },
+      url: "https://roombooking.cmet.ustc.edu.cn/protal/",
+    },
+    {
+      slug: "student-housing",
+      titles: { "zh-cn": "学生之家", "en-us": "Student Housing" },
+      url: "https://zhusu.ustc.edu.cn/homedl/sso-client/index",
+    },
+    {
+      slug: "sports-venue-booking",
+      titles: {
+        "zh-cn": "体育场馆预约指南",
+        "en-us": "Sports Venue Booking Guide",
+      },
+      url: "https://bwc.ustc.edu.cn/2025/1120/c39434a709626/page.htm",
+    },
+    {
+      slug: "study-guidance",
+      titles: { "zh-cn": "学业指导中心", "en-us": "Academic Guidance Center" },
+      url: "https://xyzd.ustc.edu.cn/",
+    },
+  ];
+  for (const locale of ["zh-cn", "en-us"] as const) {
     const response = await request.get(`/api/catalog/links?locale=${locale}`);
     await expect(response).toBeOK();
     const { links } = await response.json();
@@ -33,29 +89,34 @@ test("school services are searchable and resolve to their official destinations"
         serviceSlugs.map((slug) => expect.objectContaining({ slug })),
       ),
     );
-    expect(links).toContainEqual(
-      expect.objectContaining({
-        slug: "visitor-entry",
-        title,
-        url: visitorEntryUrl,
-      }),
-    );
+    for (const { slug, titles, url } of destinations) {
+      expect(links).toContainEqual(
+        expect.objectContaining({ slug, title: titles[locale], url }),
+      );
+    }
   }
-
-  const resolve = "/api/catalog/links/resolve?slug=visitor-entry";
-  const redirect = await request.get(resolve, { maxRedirects: 0 });
-  expect(redirect.status()).toBe(307);
-  expect(redirect.headers().location).toBe(visitorEntryUrl);
 
   await page.goto("/catalog/links");
   const main = page.getByRole("main");
-  await main.getByRole("searchbox").fill("Visitor Entry");
-  await main
-    .getByRole("button", { name: "Apply filters", exact: true })
-    .click();
-  await expect(
-    main.getByRole("link", { name: /^Visitor Entry/ }),
-  ).toHaveAttribute("href", resolve);
+  const search = main.getByRole("searchbox");
+  const apply = main.getByRole("button", {
+    name: "Apply filters",
+    exact: true,
+  });
+  for (const { slug, titles, url } of destinations) {
+    const resolve = `/api/catalog/links/resolve?slug=${slug}`;
+    const redirect = await request.get(resolve, { maxRedirects: 0 });
+    expect(redirect.status()).toBe(307);
+    expect(redirect.headers().location).toBe(url);
+
+    const title = titles["en-us"];
+    await search.fill(title);
+    await apply.click();
+    await expect(main.getByRole("link", { name: title })).toHaveAttribute(
+      "href",
+      resolve,
+    );
+  }
   await expect(
     main.getByRole("link", { name: /^Academic Affairs System/ }),
   ).toHaveCount(0);
