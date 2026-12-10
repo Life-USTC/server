@@ -127,12 +127,14 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
     <SettingsAuthorizationsTab
       authorizations={data.authorizations}
       {copy}
+      {isMounted}
       locale={data.locale}
     />
   {:else if tab === "security"}
     <SettingsSecurityTab
       activity={data.securityActivity}
       {copy}
+      {isMounted}
       locale={data.locale}
     />
   {:else}

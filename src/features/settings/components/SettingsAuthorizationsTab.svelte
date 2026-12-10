@@ -20,6 +20,7 @@ import type {
 
 export let authorizations: SettingsOAuthAuthorization[];
 export let copy: SettingsCopy;
+export let isMounted: boolean;
 export let locale: AppLocale;
 
 let pendingAuthorization: SettingsOAuthAuthorization | null = null;
@@ -79,6 +80,7 @@ function revokeAction(consentId: string): SubmitFunction {
           <Item.Actions class="max-sm:w-full">
             <Button
               class="max-sm:w-full"
+              disabled={!isMounted}
               variant="outline"
               onclick={() => {
                 pendingAuthorization = authorization;

@@ -627,6 +627,15 @@ requirements:
     when: "The browser inspects the passkey form."
     then:
     - "The input and Add control are visible, the target meets the minimum size and the page has no horizontal overflow."
+- id: user.account-confirmation-readiness
+  category: behavior
+  rule: OAuth authorization revocation and calendar link rotation become actionable when account settings is interactive.
+  acceptance:
+    given: A signed-in user has an OAuth authorization and opens account settings.
+    when: The browser loads the authorization and security tabs before and after hydration.
+    then:
+    - The server-rendered confirmation triggers are disabled.
+    - The first click on each enabled trigger opens its confirmation dialog.
 - id: user.shell-navigation-failure
   category: behavior
   rule: "A shell navigation-summary failure preserves the authenticated viewer and returns null navigation without serializing the internal error."
