@@ -7,6 +7,8 @@ import { resolveApiRouteFamily } from "@/lib/log/api-observability-path";
 import { emitLog } from "@/lib/log/app-log-emitter";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import type {
+  McpDeliveryStatus,
+  McpReplyOutcome,
   McpRequestSummary,
   McpResponsePhase,
 } from "@/lib/mcp/observability-types";
@@ -59,14 +61,16 @@ type PageRequestAnalyticsInput = {
 };
 
 type McpTransportAnalyticsInput = {
+  deliveryStatus?: McpDeliveryStatus;
   errorName?: string;
-  hasError?: boolean;
+  hasError: boolean;
   ioObservedDurationMs: number;
   method: string;
   path: string;
   phase: McpResponsePhase;
+  replyOutcome?: McpReplyOutcome;
   rpcSummary: McpRequestSummary | null;
-  inspectionTruncated?: boolean;
+  responseIncomplete: boolean;
   requestBytes?: number;
   responseBytes?: number;
   status: number;
@@ -1051,8 +1055,6 @@ export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
 
 export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
   const rpcSummary = input.rpcSummary;
-  const responseHasError =
-    input.hasError === true || input.status >= 400 || input.phase === "error";
   const bodyKind = rpcSummary
     ? finiteEnum(rpcSummary.bodyKind, MCP_BODY_KINDS)
     : "none";
@@ -1067,11 +1069,13 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
       bodyKind,
       mcpToolFamily(rpcSummary),
       mcpErrorClass(input.errorName),
-      responseHasError
+      input.hasError
         ? "error"
-        : input.inspectionTruncated
+        : input.responseIncomplete
           ? "unknown"
           : "success",
+      input.replyOutcome ?? "none",
+      input.deliveryStatus ?? "none",
     ],
     doubles: [
       input.ioObservedDurationMs,
@@ -1079,7 +1083,8 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
       input.toolCount ?? 0,
       input.requestBytes ?? 0,
       input.responseBytes ?? 0,
-      input.inspectionTruncated ? 1 : 0,
+      // The existing slot flags incomplete observations, including older capped reads.
+      input.responseIncomplete ? 1 : 0,
     ],
   });
 }

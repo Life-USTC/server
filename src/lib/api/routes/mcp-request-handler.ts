@@ -8,11 +8,13 @@ import {
 } from "@modelcontextprotocol/server";
 import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
 import { rateLimitResponse } from "@/lib/api/helpers";
+import { isRecord } from "@/lib/is-record";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { logOAuthDebug, oauthDebugCorrelationId } from "@/lib/log/oauth-debug";
 import { monotonicNowMs } from "@/lib/log/observability-clock";
 import { shouldLogSampledSuccess } from "@/lib/log/request-log-sampling";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
+import type { McpReplyOutcome } from "@/lib/mcp/observability-types";
 import { getRegisteredMcpToolCount } from "@/lib/mcp/tool-descriptors";
 import {
   extractMcpToolCallNames,
@@ -33,7 +35,7 @@ import {
   type McpRequestSummary,
 } from "./mcp-request-logging";
 import { recordAndLogMcpResponse } from "./mcp-response-bookkeeping";
-import { inspectMcpResponse } from "./mcp-response-inspection";
+import { observeMcpResponse } from "./mcp-response-observation";
 
 type McpOAuthUsage = {
   userId: string;
@@ -90,7 +92,6 @@ export async function handleMcpRequest(request: Request) {
     if (originError) {
       recordAndLogMcpResponse({
         context: logContext,
-        request,
         phase: "origin-rejected",
         rpcSummary,
         status: originError.status,
@@ -108,7 +109,6 @@ export async function handleMcpRequest(request: Request) {
     if ("response" in bodyResult) {
       recordAndLogMcpResponse({
         context: logContext,
-        request,
         phase: "body-rejected",
         rpcSummary,
         status: bodyResult.response.status,
@@ -142,7 +142,6 @@ export async function handleMcpRequest(request: Request) {
         recordAndLogMcpResponse({
           authFailureDiagnostics: authResult.authFailureDiagnostics,
           context: logContext,
-          request,
           phase: "auth-rejected",
           rpcSummary,
           status: res.status,
@@ -200,7 +199,6 @@ export async function handleMcpRequest(request: Request) {
           );
           recordAndLogMcpResponse({
             context: logContext,
-            request,
             phase: "rate-limit-rejected",
             rpcSummary,
             status: response.status,
@@ -214,6 +212,7 @@ export async function handleMcpRequest(request: Request) {
 
     const { createMcpServer } = await import("@/lib/mcp/server");
     let protocolErrorName: string | undefined;
+    let replyOutcome: McpReplyOutcome | undefined;
     const handler = createMcpHandler(
       () => {
         const server = createMcpServer();
@@ -223,23 +222,32 @@ export async function handleMcpRequest(request: Request) {
           const send = transport.send.bind(transport);
           transport.send = (message, options) => {
             if (
-              (isJSONRPCResultResponse(message) ||
-                isJSONRPCErrorResponse(message)) &&
-              message.id !== undefined
+              isJSONRPCResultResponse(message) ||
+              isJSONRPCErrorResponse(message)
             ) {
-              const usage = oauthUsage.get(message.id);
+              if (isJSONRPCErrorResponse(message)) {
+                replyOutcome = "rpc_error";
+              } else {
+                const payload = message.result.structuredContent;
+                if (isRecord(payload) && payload.success === false) {
+                  replyOutcome = "tool_error";
+                } else {
+                  replyOutcome =
+                    message.result.isError === true ? "sdk_error" : "success";
+                }
+              }
+              const id = message.id;
+              if (id == null) return send(message, options);
+              const usage = oauthUsage.get(id);
               if (usage) {
-                oauthUsage.delete(message.id);
-                const outcome =
-                  isJSONRPCErrorResponse(message) ||
-                  (isJSONRPCResultResponse(message) &&
-                    message.result.isError === true)
-                    ? "error"
-                    : "success";
+                oauthUsage.delete(id);
                 // The SDK has completed input/callback/output validation. Register
                 // waitUntil before send can close the response and release its scope.
                 // Delivery failure must not recount this completed operation.
-                void finishMcpOAuthUsage([usage], outcome);
+                void finishMcpOAuthUsage(
+                  [usage],
+                  replyOutcome === "success" ? "success" : "error",
+                );
               }
             }
             return send(message, options);
@@ -260,13 +268,17 @@ export async function handleMcpRequest(request: Request) {
       "mcp.handle_rpc",
       {
         "mcp.rpc_count": rpcSummary?.rpcCount,
-        "mcp.tool_count": toolCount,
       },
-      () =>
-        handler.fetch(request, {
+      async (span) => {
+        const response = await handler.fetch(request, {
           authInfo,
           parsedBody: bodyResult.body,
-        }),
+        });
+        if (toolCount !== undefined)
+          span?.setAttribute("mcp.tool_count", toolCount);
+        span?.setAttribute("http.response.status_code", response.status);
+        return response;
+      },
     );
     if (shouldLogSampledSuccess(correlationId, 10)) {
       logAppEvent("info", "mcp.transport.rpc", {
@@ -287,27 +299,29 @@ export async function handleMcpRequest(request: Request) {
     }
 
     if (res.status >= 400) await failPendingOAuthUsage();
-    const responseInspection = await inspectMcpResponse(res);
-    recordAndLogMcpResponse({
-      context: logContext,
-      hasError: responseInspection.hasError,
-      inspectionTruncated: responseInspection.truncated,
-      errorName: protocolErrorName,
-      request,
-      phase: "handled",
-      rpcSummary,
-      responseBytes: responseInspection.responseBytes,
-      status: res.status,
-      start,
-      toolCount,
-    });
-    return withMcpCors(request, res);
+    return observeMcpResponse(
+      withMcpCors(request, res),
+      (deliveryStatus, responseBytes) => {
+        recordAndLogMcpResponse({
+          context: logContext,
+          deliveryStatus,
+          errorName: protocolErrorName,
+          phase: "handled",
+          replyOutcome:
+            replyOutcome ?? (res.status === 202 ? "notification" : undefined),
+          rpcSummary,
+          responseBytes,
+          status: res.status,
+          start,
+          toolCount,
+        });
+      },
+    );
   } catch (error) {
     await failPendingOAuthUsage();
     recordAndLogMcpResponse({
       context: logContext,
       errorName: getSafeErrorName(error),
-      request,
       phase: "error",
       rpcSummary,
       status: 500,

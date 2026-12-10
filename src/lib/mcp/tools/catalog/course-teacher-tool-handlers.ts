@@ -50,7 +50,13 @@ export async function getTeacherByIdTool({
   return jsonToolResult(
     {
       success: Boolean(teacher),
-      ...(teacher ? {} : { error: "not_found", message: "Teacher not found" }),
+      ...(teacher
+        ? {}
+        : {
+            error: "not_found",
+            message: "Teacher not found",
+            hint: "Use catalog_teacher_search to find a valid teacher id.",
+          }),
       found: Boolean(teacher),
       teacher,
     },

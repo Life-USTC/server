@@ -3,7 +3,9 @@ import { compactMcpPayload } from "@/lib/mcp/compact-dispatch";
 import { serializeDatesDeep } from "@/lib/time/serialize-date-output";
 import { resolveMcpMode } from "./helper-schemas";
 
-function toStructuredContent(value: unknown): Record<string, unknown> {
+function toStructuredContent(
+  value: unknown,
+): Record<string, unknown> & { success: boolean } {
   if (isRecord(value)) {
     return {
       ...value,
@@ -25,6 +27,7 @@ export function jsonToolResult(
   const text = JSON.stringify(serializedPayload);
   const structuredContent = JSON.parse(text) as Record<string, unknown>;
   return {
+    ...(serializedPayload.success ? {} : { isError: true as const }),
     structuredContent,
     content: [
       {

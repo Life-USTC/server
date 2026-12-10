@@ -62,8 +62,8 @@ export function registerWorkspaceTools(server: McpServer) {
     "workspace_deadline_list",
     {
       description:
-        "Merged list of upcoming homework deadlines, exams, and due todos within dayLimit days (default 7). " +
-        "Pass atTime to anchor the window instead of using the server clock.",
+        "List upcoming homework deadlines, exams, and due todos in time order. " +
+        "Reuse range.from as atTime when requesting subsequent pages.",
       inputSchema: {
         dayLimit: z.number().int().min(1).max(30).default(7),
         atTime: flexDateInputSchema
@@ -71,6 +71,8 @@ export function registerWorkspaceTools(server: McpServer) {
           .describe(
             "Override the reference time for the deadline window. Defaults to now. Accepts YYYY-MM-DD or ISO 8601 with offset.",
           ),
+        page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
+        limit: z.number().int().min(1).max(100).default(20),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
       },

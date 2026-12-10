@@ -4,6 +4,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { decodeJwt } from "jose";
+import { z } from "zod";
 
 test("authorize a client with PKCE, read personal data through MCP and revoke access", async ({
   page,
@@ -28,7 +29,8 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   const resource = `${baseURL}/api/mcp`;
   const redirectURI = `${baseURL}/`;
   const clientName = `Workflow ${crypto.randomUUID()}`;
-  const scope = "openid profile workspace.todo:read workspace.upload:write";
+  const scope =
+    "openid profile workspace.todo:read workspace.overview:read workspace.upload:write";
   const registration = await page.request.post("/api/auth/oauth2/register", {
     data: {
       application_type: "native",
@@ -99,6 +101,67 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
     });
     expect(result.isError).not.toBe(true);
     expect(JSON.stringify(result)).toContain(todo.id);
+    await test.step("page through personal deadlines with a stable window", async () => {
+      const todoIds: string[] = [];
+      try {
+        for (const dueAt of [
+          "2031-06-11T09:00:00+08:00",
+          "2031-06-12T10:00:00+08:00",
+        ]) {
+          const created = await page.request.post("/api/workspace/todos", {
+            data: { title: `Deadline ${crypto.randomUUID()}`, dueAt },
+          });
+          await expect(created).toBeOK();
+          const { id } = await created.json();
+          todoIds.push(id);
+        }
+        const first = await client.callTool({
+          name: "workspace_deadline_list",
+          arguments: { atTime: "2031-06-11", limit: 1 },
+        });
+        expect(first.isError).not.toBe(true);
+        expect(first.structuredContent).toMatchObject({
+          total: 2,
+          pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
+          deadlines: [{ type: "todo_due", payload: { id: todoIds[0] } }],
+        });
+        expect(first.structuredContent).not.toHaveProperty(
+          "deadlines.0.payload.content",
+        );
+        const { range } = z
+          .object({ range: z.object({ from: z.string(), to: z.string() }) })
+          .parse(first.structuredContent);
+        const second = await client.callTool({
+          name: "workspace_deadline_list",
+          arguments: { atTime: range.from, page: 2, limit: 1, mode: "full" },
+        });
+        expect(second.isError).not.toBe(true);
+        expect(second.structuredContent).toMatchObject({
+          range,
+          total: 2,
+          pagination: { page: 2, pageSize: 1, total: 2, totalPages: 2 },
+          deadlines: [{ type: "todo_due", payload: { id: todoIds[1] } }],
+        });
+        expect(second.structuredContent).toHaveProperty(
+          "deadlines.0.payload.content",
+          null,
+        );
+        const invalid = await client.callTool({
+          name: "workspace_deadline_list",
+          arguments: { atTime: "invalid-date" },
+        });
+        expect(invalid).toMatchObject({
+          isError: true,
+          structuredContent: { success: false, error: "invalid_date" },
+        });
+      } finally {
+        for (const id of todoIds) {
+          await expect(
+            await page.request.delete(`/api/workspace/todos/${id}`),
+          ).toBeOK();
+        }
+      }
+    });
     await test.step("read both registered Young activity detail versions", async () => {
       const youngId = "dev-scenario-young-event";
       const detail = await request.get(`/api/catalog/young-events/${youngId}`);
