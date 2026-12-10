@@ -9,30 +9,26 @@ export function getLifeUstcStaticUrl(pathname: string) {
   return `${LIFE_USTC_STATIC_ORIGIN}/${normalizedPath}`;
 }
 
-async function fetchStatic(pathname: string) {
+export async function fetchRequiredLifeUstcStaticJson<T>(
+  pathname: string,
+): Promise<T> {
   const url = getLifeUstcStaticUrl(pathname);
   const controller = new AbortController();
   const timeoutId = setTimeout(() => {
     controller.abort(new Error(`Static asset request timeout: ${url}`));
   }, STATIC_ASSET_FETCH_TIMEOUT_MS);
 
-  let response: Response | undefined;
   try {
-    response = await fetch(url, {
+    const response = await fetch(url, {
       signal: controller.signal,
     });
+    if (!response.ok) {
+      throw new Error(`Static asset request failed: ${response.status} ${url}`);
+    }
+    return (await response.json()) as T;
   } finally {
     clearTimeout(timeoutId);
   }
-
-  if (!response) {
-    throw new Error(`Static asset request failed without response: ${url}`);
-  }
-
-  if (!response.ok) {
-    throw new Error(`Static asset request failed: ${response.status} ${url}`);
-  }
-  return response;
 }
 
 export async function fetchLifeUstcStaticJson<T>(
@@ -40,8 +36,7 @@ export async function fetchLifeUstcStaticJson<T>(
   fallback: T,
 ): Promise<T> {
   try {
-    const response = await fetchStatic(pathname);
-    return (await response.json()) as T;
+    return await fetchRequiredLifeUstcStaticJson<T>(pathname);
   } catch (error) {
     logAppEvent(
       "warn",
@@ -51,11 +46,4 @@ export async function fetchLifeUstcStaticJson<T>(
     );
     return fallback;
   }
-}
-
-export async function fetchRequiredLifeUstcStaticJson<T>(
-  pathname: string,
-): Promise<T> {
-  const response = await fetchStatic(pathname);
-  return (await response.json()) as T;
 }
