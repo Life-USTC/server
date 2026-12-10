@@ -44,12 +44,11 @@ const operationIdSchema = z
 const graphqlRunnerSecuritySchemes = [{ type: "oauth2", scopes: [] }] as const;
 
 function errorToolResult(
-  value: unknown,
+  value: Record<string, unknown> & { success: false },
   challenge?: { error: string; description: string; scopes?: string[] },
 ) {
   return {
     ...jsonToolResult(value, { mode: "full" }),
-    isError: true,
     ...(challenge
       ? {
           _meta: {
@@ -199,7 +198,6 @@ export function registerGraphqlOperationTool(server: McpServer) {
         });
         return {
           ...toolResult,
-          isError: true as const,
           ...(requiredScopes?.length
             ? {
                 _meta: {

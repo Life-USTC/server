@@ -1,3 +1,4 @@
+import { isRecord } from "@/lib/is-record";
 import {
   classifyFeatureError,
   type FeatureOperation,
@@ -18,6 +19,7 @@ const TOOL_OPERATIONS: Readonly<Record<string, FeatureOperation>> = {
   catalog_teacher_get: { feature: "catalog.teacher", operation: "get" },
   workspace_overview_get: { feature: "workspace.overview", operation: "get" },
   workspace_snapshot_get: { feature: "workspace.overview", operation: "get" },
+  workspace_deadline_list: { feature: "workspace.overview", operation: "list" },
   workspace_subscription_list: {
     feature: "workspace.subscription",
     operation: "list",
@@ -61,20 +63,33 @@ const TOOL_OPERATIONS: Readonly<Record<string, FeatureOperation>> = {
   },
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
-
 export function classifyMcpFeatureResult(
   value: unknown,
 ): FeatureOperationResult {
-  if (!isRecord(value) || value.isError === true)
-    return { outcome: "unknown", errorClass: "unknown" };
+  if (!isRecord(value)) return { outcome: "unknown", errorClass: "unknown" };
   const payload = value.structuredContent;
   if (!isRecord(payload)) return { outcome: "unknown", errorClass: "unknown" };
-  if (payload.found === false)
-    return { outcome: "rejected", errorClass: "not_found" };
-  if (payload.success === false)
+  if (payload.success === false) {
+    if (
+      payload.found === false ||
+      payload.error === "not_found" ||
+      payload.error === "target_not_found" ||
+      payload.error === "parent_not_found"
+    ) {
+      return { outcome: "rejected", errorClass: "not_found" };
+    }
+    if (payload.error === "forbidden" || payload.error === "suspended") {
+      return { outcome: "rejected", errorClass: "forbidden" };
+    }
+    if (
+      typeof payload.error === "string" &&
+      payload.error.startsWith("invalid_")
+    ) {
+      return { outcome: "rejected", errorClass: "invalid_input" };
+    }
+    return { outcome: "rejected", errorClass: "unknown" };
+  }
+  if (value.isError === true || payload.success !== true)
     return { outcome: "unknown", errorClass: "unknown" };
   // An import with unmatched codes is not a completely successful batch.
   if (

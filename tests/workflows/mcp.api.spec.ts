@@ -107,6 +107,40 @@ for (const mode of ["legacy", "auto"] as const) {
           ]);
         }
       });
+      await test.step("distinguish a missing record from an empty search", async () => {
+        for (const [domain, idKey] of [
+          ["course", "jwId"],
+          ["section", "jwId"],
+          ["teacher", "id"],
+        ]) {
+          const absent = await client.callTool({
+            name: `catalog_${domain}_get`,
+            arguments: { [idKey]: 2_147_483_647 },
+          });
+          expect(absent).toMatchObject({
+            isError: true,
+            structuredContent: {
+              success: false,
+              error: "not_found",
+              found: false,
+              hint: expect.stringContaining(`catalog_${domain}_search`),
+            },
+          });
+          expect(absent.content).toEqual([
+            { type: "text", text: JSON.stringify(absent.structuredContent) },
+          ]);
+        }
+        const empty = await client.callTool({
+          name: "catalog_section_search",
+          arguments: { search: "not-a-seeded-section-1951" },
+        });
+        expect(empty.isError).not.toBe(true);
+        expect(empty.structuredContent).toMatchObject({
+          success: true,
+          data: [],
+          pagination: { total: 0 },
+        });
+      });
     } finally {
       await client.close();
     }

@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/schemas/academic-teacher-response-schemas";
 import { busPreferenceResponseSchema } from "@/lib/api/schemas/bus-response-schemas";
 import { compactOverviewResponseSchema } from "@/lib/api/schemas/overview-response-schemas";
+import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
 import { youngEventSummarySchema } from "@/lib/api/schemas/young-event-schemas";
 import {
   compactSemesterSchema,
@@ -101,15 +102,7 @@ const calendarExamSchema = subscribedExamMcpSchema.partial().extend({
   examRooms: z.array(examRoomSchema.partial()).optional(),
 });
 
-// Calendar event payloads are closed domain projections, selected by event type.
-// Cards omit known low-priority fields; full payloads use the shared API schemas.
-export const workspaceEventSchema = z.discriminatedUnion("type", [
-  z.strictObject({
-    type: z.literal("schedule"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
-    payload: calendarScheduleSchema,
-  }),
+const deadlineEvents = [
   z.strictObject({
     type: z.literal("homework_due"),
     at: dateTimeSchema.nullable(),
@@ -128,6 +121,19 @@ export const workspaceEventSchema = z.discriminatedUnion("type", [
     endsAt: dateTimeSchema.nullable().optional(),
     payload: compactTodoSchema,
   }),
+] as const;
+const deadlineEventSchema = z.discriminatedUnion("type", deadlineEvents);
+
+// Calendar event payloads are closed domain projections, selected by event type.
+// Cards omit known low-priority fields; full payloads use the shared API schemas.
+export const workspaceEventSchema = z.discriminatedUnion("type", [
+  z.strictObject({
+    type: z.literal("schedule"),
+    at: dateTimeSchema.nullable(),
+    endsAt: dateTimeSchema.nullable().optional(),
+    payload: calendarScheduleSchema,
+  }),
+  ...deadlineEvents,
   z.strictObject({
     type: z.literal("young_event"),
     at: dateTimeSchema.nullable(),
@@ -168,7 +174,9 @@ export const workspaceAggregateOutputSchemas = {
       currentSemesterSections: z.array(calendarSectionSchema),
     }),
     nextClass: workspaceEventSchema.nullable(),
-    upcomingDeadlines: eventCollectionSchema,
+    upcomingDeadlines: eventCollectionSchema.extend({
+      items: z.array(deadlineEventSchema),
+    }),
     upcomingEvents: eventCollectionSchema,
     todos: z.strictObject({
       incompleteCount: count,
@@ -188,8 +196,10 @@ export const workspaceAggregateOutputSchemas = {
     slug: z.string(),
   }),
   workspace_deadline_list: objectOutputSchema({
+    range: z.strictObject({ from: dateTimeSchema, to: dateTimeSchema }),
     total: count,
-    deadlines: z.array(workspaceEventSchema),
+    deadlines: z.array(deadlineEventSchema),
+    pagination: paginationSchema,
   }),
   workspace_overview_get: objectOutputSchema({
     user: compactUserSchema

@@ -13,6 +13,8 @@ import {
   summarizeWorkspaceCalendarEvent,
   summarizeWorkspaceCurrentSemester,
 } from "@/lib/mcp/tools/workspace/workspace-summary-common";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
   loadWorkspaceSnapshotForTool,
   parseOptionalWorkspaceAtTime,
@@ -89,11 +91,15 @@ export async function getUpcomingDeadlinesTool(
   {
     dayLimit,
     atTime,
+    page,
+    limit,
     locale,
     mode,
   }: {
     dayLimit: number;
     atTime?: string;
+    page: number;
+    limit: number;
     locale: AppLocale;
     mode?: McpModeInput;
   },
@@ -112,17 +118,42 @@ export async function getUpcomingDeadlinesTool(
     eventWindowMode: "start",
     sectionContext: resolvedMode === "full" ? "full" : "compact",
   });
-  const deadlines = (events as Array<{ type: string }>).filter(
+  const deadlines = events.filter(
     (event) =>
       event.type === "homework_due" ||
       event.type === "exam" ||
       event.type === "todo_due",
   );
+  const {
+    page: currentPage,
+    pageSize,
+    skip,
+  } = normalizePagination({
+    page,
+    pageSize: limit,
+  });
+  const { data, pagination } = buildPaginatedResponse(
+    deadlines.slice(skip, skip + pageSize),
+    currentPage,
+    pageSize,
+    deadlines.length,
+  );
 
   return jsonToolResult(
     {
       total: deadlines.length,
-      deadlines,
+      range: {
+        from: toShanghaiIsoString(now),
+        to: toShanghaiIsoString(dateTo),
+      },
+      deadlines:
+        resolvedMode === "full"
+          ? data
+          : data.map((event) => ({
+              ...summarizeWorkspaceCalendarEvent(event),
+              endsAt: event.endsAt,
+            })),
+      pagination,
     },
     { mode: resolvedMode },
   );

@@ -63,7 +63,13 @@ export async function getCourseByJwIdTool({
   return jsonToolResult(
     {
       success: Boolean(course),
-      ...(course ? {} : { error: "not_found", message: "Course not found" }),
+      ...(course
+        ? {}
+        : {
+            error: "not_found",
+            message: "Course not found",
+            hint: "Use catalog_course_search to find a valid course jwId.",
+          }),
       found: Boolean(course),
       course,
     },

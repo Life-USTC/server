@@ -4,6 +4,8 @@ import type {
   ToolAnnotations,
 } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
+import { isRecord } from "@/lib/is-record";
 import { PUBLIC_REST_SCOPES } from "@/lib/oauth/scope-registry";
 import { observeMcpFeature } from "./feature-observability";
 import {
@@ -100,8 +102,28 @@ function isDestructiveWriteTool(name: string) {
   return DESTRUCTIVE_WRITE_SUFFIXES.some((suffix) => name.endsWith(suffix));
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
+function validateToolResult(result: unknown, schema: McpToolOutputSchema) {
+  if (
+    !isRecord(result) ||
+    !isRecord(result.structuredContent) ||
+    typeof result.structuredContent.success !== "boolean" ||
+    !Array.isArray(result.content) ||
+    result.content.length !== 1 ||
+    !isRecord(result.content[0]) ||
+    result.content[0].type !== "text" ||
+    typeof result.content[0].text !== "string"
+  ) {
+    throw new Error("MCP tool result must use the canonical JSON envelope");
+  }
+  const failed = !result.structuredContent.success;
+  if (failed !== (result.isError === true)) {
+    throw new Error("MCP tool result status and isError must agree");
+  }
+  if (result.content[0].text !== JSON.stringify(result.structuredContent)) {
+    throw new Error("MCP tool result text must match its structured content");
+  }
+  schema.parse(result.structuredContent);
+  return failed;
 }
 
 export function getMcpToolDescriptorDefaults(
@@ -163,56 +185,46 @@ export function installMcpToolDescriptorDefaults(server: McpServer) {
 
     const validatedCallback = (async (args: unknown, extra: unknown) => {
       let validatingOutput = false;
-      return observeMcpFeature(
-        name,
-        args,
-        extra,
-        async () => {
-          const result = await (
-            callback as unknown as (
-              args: unknown,
-              extra: unknown,
-            ) => unknown | Promise<unknown>
-          )(args, extra);
-          validatingOutput = true;
-          if (
-            !isRecord(result) ||
-            !isRecord(result.structuredContent) ||
-            typeof result.structuredContent.success !== "boolean" ||
-            !Array.isArray(result.content) ||
-            result.content.length !== 1 ||
-            !isRecord(result.content[0]) ||
-            result.content[0].type !== "text" ||
-            typeof result.content[0].text !== "string"
-          ) {
-            throw new Error(
-              "MCP tool result must use the canonical JSON envelope",
-            );
-          }
-          let textContent: unknown;
+      return runCloudflareTraceSpan(
+        "mcp.tool",
+        { "gen_ai.tool.name": name },
+        async (span) => {
           try {
-            textContent = JSON.parse(result.content[0].text);
-          } catch {
-            throw new Error("MCP tool result text must be valid JSON");
-          }
-          if (
-            JSON.stringify(textContent) !==
-            JSON.stringify(result.structuredContent)
-          ) {
-            throw new Error(
-              "MCP tool result text and structured content must agree",
+            return await observeMcpFeature(
+              name,
+              args,
+              extra,
+              async () => {
+                const result = await (
+                  callback as unknown as (
+                    args: unknown,
+                    extra: unknown,
+                  ) => unknown | Promise<unknown>
+                )(args, extra);
+                validatingOutput = true;
+                const mode =
+                  isRecord(args) && args.mode === "full" ? "full" : "default";
+                const validationSchema = hasExplicitOutputSchema
+                  ? outputSchema
+                  : getMcpToolOutputSchemaForMode(name, mode);
+                const failed = validateToolResult(result, validationSchema);
+                validatingOutput = false;
+                span?.setAttribute(
+                  "mcp.tool.outcome",
+                  failed ? "tool_error" : "success",
+                );
+                return result;
+              },
+              () => validatingOutput,
             );
+          } catch (error) {
+            span?.setAttribute(
+              "mcp.tool.outcome",
+              validatingOutput ? "invalid_output" : "handler_error",
+            );
+            throw error;
           }
-          const mode =
-            isRecord(args) && args.mode === "full" ? "full" : "default";
-          const validationSchema = hasExplicitOutputSchema
-            ? outputSchema
-            : getMcpToolOutputSchemaForMode(name, mode);
-          validationSchema.parse(result.structuredContent);
-          validatingOutput = false;
-          return result;
         },
-        () => validatingOutput,
       );
     }) as unknown as typeof callback;
 
