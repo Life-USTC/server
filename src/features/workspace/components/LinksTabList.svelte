@@ -15,13 +15,13 @@ import type {
   WorkspaceOverviewLinkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
 import type { TableFilterField, TableFilterLabels } from "@/lib/table-filters";
+import CatalogLinkIcon from "./CatalogLinkIcon.svelte";
 import CatalogLinkTableCell from "./CatalogLinkTableCell.svelte";
 export let colActions: string = "";
 export let colDescription: string;
 export let colName: string;
 export let emptyLabel: string;
 export let groups: CatalogLinkGroupEntry[];
-export let linkIconLabel: (icon: string) => string;
 export let fields: TableFilterField[];
 export let values: Record<string, string>;
 export let onchange: (patch: Record<string, string>) => void;
@@ -30,7 +30,7 @@ export let actions: Snippet<[WorkspaceOverviewLinkItem]> | undefined =
   undefined;
 </script>
 
-<div class="relative w-full overflow-x-auto">
+<div class="relative w-full overflow-x-auto" data-slot="catalog-link-table">
   <Table class={LINK_TABLE_CLASS}>
     <colgroup>
       <col class={LINK_TABLE_NAME_COL} />
@@ -44,21 +44,27 @@ export let actions: Snippet<[WorkspaceOverviewLinkItem]> | undefined =
         {#if actions}<th>{colActions}</th>{/if}
       </tr>
     </thead>
-    {#each groups as entry}
+    {#each groups as entry (entry.group)}
     <tbody>
       <tr><th scope="rowgroup" colspan={actions ? 3 : 2}>{entry.label}</th></tr>
-      {#each entry.links as link}
+      {#each entry.links as link (link.slug)}
         <tr class="group" data-catalog-link-slug={link.slug} tabindex={-1}>
           <td class="p-0">
             <CatalogLinkTableCell  {link}>
               <span class="flex min-w-0 items-center gap-2">
                 <span
                   aria-hidden="true"
-                  class="flex size-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs"
+                  class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary-text"
+                  data-slot="catalog-link-icon"
                 >
-                  {linkIconLabel(link.icon)}
+                  <CatalogLinkIcon slug={link.slug} class="size-4" />
                 </span>
-                <TruncatedText class="font-medium" text={link.title} />
+                <span class="grid min-w-0 gap-0.5">
+                  <TruncatedText class="font-semibold" text={link.title} />
+                  <span class="truncate text-xs text-muted-foreground">
+                    {new URL(link.url).hostname}
+                  </span>
+                </span>
               </span>
             </CatalogLinkTableCell>
           </td>

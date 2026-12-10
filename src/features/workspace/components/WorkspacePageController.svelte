@@ -27,7 +27,6 @@ import {
   type WorkspaceActionData,
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
-import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
@@ -303,7 +302,6 @@ onMount(mount);
       <LinksTab
         {workspaceCopy}
         {submitWorkspaceLinkPin}
-        {linkIconLabel}
         linkReturnTo={state.linkReturnTo}
         linkActionError={state.linkActionError}
         updatingCatalogLinkSlug={state.updatingCatalogLinkSlug}

@@ -6,7 +6,6 @@ import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { groupCatalogLinks } from "@/features/catalog-links/lib/catalog-link-search";
 import LinksTab from "@/features/workspace/components/LinksTab.svelte";
-import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import {
   applyCatalogLinkPinnedSlugs,
   currentCatalogLinkReturnTo,
@@ -139,7 +138,6 @@ $: personal = Boolean(signedIn && !viewerLoading && !viewerFailed);
 
       {workspaceCopy}
       {linkActionError}
-      {linkIconLabel}
       {linkReturnTo}
       groups={linkGroups}
       submitWorkspaceLinkPin={submitWorkspaceLinkPin}

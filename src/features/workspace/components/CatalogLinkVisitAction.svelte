@@ -1,44 +1,57 @@
 <script lang="ts">
-import * as Item from "#lib/components/ui/item/index.js";
 import { cn } from "#lib/utils.js";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
 import type { WorkspaceOverviewLinkItem } from "@/features/workspace/lib/workspace-controller-types";
-export let link: WorkspaceOverviewLinkItem;
-export let linkIconLabel: (icon: string) => string;
-export let reserveActionSpace = false;
+import CatalogLinkIcon from "./CatalogLinkIcon.svelte";
 
-function visitLinkClass(props: Record<string, unknown>) {
-  return cn(props.class as string, "bg-background hover:bg-muted text-left");
-}
+let {
+  link,
+  compact = false,
+  reserveActionSpace = false,
+}: {
+  link: WorkspaceOverviewLinkItem;
+  compact?: boolean;
+  reserveActionSpace?: boolean;
+} = $props();
+
+const hostname = $derived(new URL(link.url).hostname);
+const detailsId = $derived(
+  `catalog-link-${link.slug}-${compact ? "row" : "card"}-details`,
+);
 </script>
 
-<div class="h-full min-w-0">
-  <Item.Root
+<a
+  class={cn(
+    "grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start bg-card text-left text-card-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    compact
+      ? "gap-2.5 px-3 py-2.5"
+      : "min-h-32 gap-3 rounded-xl border border-border p-4 hover:border-primary/40",
+    reserveActionSpace && "pe-14",
+  )}
+  data-slot={compact ? "catalog-link-row" : "catalog-link-card"}
+  aria-label={link.title}
+  aria-describedby={detailsId}
+  href={catalogLinkVisitHref(link.slug)}
+  rel="noopener noreferrer"
+  target="_blank"
+>
+  <span
     class={cn(
-      "h-full min-h-24 min-w-0 items-start overflow-hidden text-left",
-      reserveActionSpace && "pe-12",
+      "grid shrink-0 place-items-center bg-primary/10 text-primary-text",
+      compact ? "size-9 rounded-lg" : "size-11 rounded-xl",
     )}
-    variant="outline"
+    data-slot="catalog-link-icon"
+    aria-hidden="true"
   >
-    {#snippet child({ props })}
-      <a
-        {...props}
-        class={visitLinkClass(props)}
-        href={catalogLinkVisitHref(link.slug)}
-        rel="noopener noreferrer"
-        target="_blank"
-      >
-        <Item.Media aria-hidden="true" class="size-8" variant="icon">
-          {linkIconLabel(link.icon)}
-        </Item.Media>
-        <Item.Content class="min-w-0">
-          <Item.Title class="line-clamp-2">{link.title}</Item.Title>
-          <Item.Description class="line-clamp-2">
-            {link.description}
-          </Item.Description>
-
-        </Item.Content>
-      </a>
-    {/snippet}
-  </Item.Root>
-</div>
+    <CatalogLinkIcon slug={link.slug} class={compact ? "size-4" : "size-5"} />
+  </span>
+  <span class="grid min-w-0 gap-1">
+    <span class={cn("font-semibold leading-snug [overflow-wrap:anywhere]", compact ? "text-sm" : "text-base")}>
+      {link.title}
+    </span>
+    <span class="grid min-w-0 gap-1 text-muted-foreground" id={detailsId}>
+      <span class="text-sm leading-snug [overflow-wrap:anywhere]">{link.description}</span>
+      <span class="text-xs leading-snug [overflow-wrap:anywhere]">{hostname}</span>
+    </span>
+  </span>
+</a>

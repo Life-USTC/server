@@ -944,7 +944,7 @@
       },
       "links": {
         "title": "Websites",
-        "description": "Browse all sites and manage your pins"
+        "description": "Find university services, study resources, and campus communities by category."
       },
       "todos": {
         "title": "Todos",
@@ -1055,7 +1055,7 @@
       "allSitesTab": "All websites",
       "overviewHint": "Overview shows 4 sites only: your pins first, then recommended ones.",
       "viewMode": "Website view",
-      "gridView": "Card",
+      "gridView": "Cards",
       "listView": "List",
       "colName": "Name",
       "colDescription": "Description",
@@ -1067,19 +1067,20 @@
       "pinFailedTitle": "Pin update failed",
       "pinFailedDescription": "We couldn't save your link pins. Please try again.",
       "groups": {
-        "mostClicked": "Most clicked",
-        "study": "Study",
-        "life": "Life",
-        "tech": "Tech",
-        "classroom": "Classroom lookup",
-        "external": "External websites",
-        "graduate": "Graduate",
-        "leastClicked": "Least clicked"
+        "teaching": "Teaching & Courses",
+        "studySpaces": "Library & Study Spaces",
+        "campusServices": "Campus Services",
+        "campusLife": "Campus Life",
+        "graduate": "Graduate Studies",
+        "admissions": "Admissions, Exchange & Careers",
+        "digital": "Network & Technology",
+        "community": "Campus News & Community",
+        "external": "External Sites"
       },
       "empty": "No websites match this search.",
       "credit": "Some links are consolidated from ",
       "creditSuffix": ", with thanks.",
-      "filterGroup": "Group",
+      "filterGroup": "Category",
       "filterUrl": "URL",
       "filterPinned": "Pinned",
       "filterVisits": "Visits"

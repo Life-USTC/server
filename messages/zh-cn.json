@@ -944,7 +944,7 @@
       },
       "links": {
         "title": "网站",
-        "description": "浏览全部常用网站并管理置顶"
+        "description": "按用途查找校内服务、学习资源和校园社区。"
       },
       "todos": {
         "title": "待办",
@@ -1067,19 +1067,20 @@
       "pinFailedTitle": "置顶更新失败",
       "pinFailedDescription": "未能保存你的常用链接置顶状态，请重试。",
       "groups": {
-        "mostClicked": "常用",
-        "study": "学习",
-        "life": "生活",
-        "tech": "技术",
-        "classroom": "教室查询",
-        "external": "外部网站",
-        "graduate": "研究生",
-        "leastClicked": "其他"
+        "teaching": "教务与课程",
+        "studySpaces": "图书与学习空间",
+        "campusServices": "校园办事",
+        "campusLife": "校园生活",
+        "graduate": "研究生事务",
+        "admissions": "招生、交流与就业",
+        "digital": "网络与技术",
+        "community": "校园资讯与社区",
+        "external": "外部网站"
       },
       "empty": "没有匹配当前搜索的网站。",
       "credit": "部分链接整合自 ",
       "creditSuffix": "，在此表示感谢。",
-      "filterGroup": "分组",
+      "filterGroup": "分类",
       "filterUrl": "网址",
       "filterPinned": "已固定",
       "filterVisits": "访问次数"
