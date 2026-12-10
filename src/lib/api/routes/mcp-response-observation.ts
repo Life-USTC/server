@@ -1,16 +1,19 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { McpDeliveryStatus } from "@/lib/mcp/observability-types";
 
 export function observeMcpResponse(
   response: Response,
   record: (deliveryStatus: McpDeliveryStatus, responseBytes: number) => void,
 ): Response {
+  // Workers can consume the response after leaving the application context.
+  const recordInRequestContext = AsyncLocalStorage.bind(record);
   let responseBytes = 0;
   let finished = false;
   const finish = (status: McpDeliveryStatus) => {
     if (finished) return;
     finished = true;
     try {
-      record(status, responseBytes);
+      recordInRequestContext(status, responseBytes);
     } catch {
       // Telemetry must preserve the original response and stream errors.
     }
