@@ -24,8 +24,8 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_course_search",
     {
       description:
-        "Search public courses by Chinese/English name, course code, education level, category, or class type. Use this before catalog_section_search when starting from a course name.",
-      inputSchema: {
+        "Find public courses. Pass search for a Chinese/English name or course code; use the returned id or jwId to filter catalog_section_search.",
+      inputSchema: z.strictObject({
         search: z
           .string()
           .trim()
@@ -39,7 +39,7 @@ export function registerCourseSearchTools(server: McpServer) {
         limit: z.number().int().min(1).max(100).default(20),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
-      },
+      }),
     },
     searchCoursesTool,
   );
@@ -76,9 +76,9 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_section_search",
     {
       description:
-        "Search public sections by course, semester, campus, department, teacher, IDs, or text. " +
-        "Use this to find a section jwId before subscription or section-scoped schedule/homework/exam calls.",
-      inputSchema: {
+        "Find public teaching sections. Pass search for a course name or section code, or use course, semester, campus, department, teacher or ID filters. " +
+        "Use the returned section jwId for details, schedules, exams or subscriptions.",
+      inputSchema: z.strictObject({
         courseId: z.number().int().positive().optional(),
         courseJwId: z.number().int().positive().optional(),
         semesterId: z.number().int().positive().optional(),
@@ -105,7 +105,7 @@ export function registerCourseSearchTools(server: McpServer) {
         limit: z.number().int().min(1).max(100).default(20),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
-      },
+      }),
     },
     searchSectionsTool,
   );

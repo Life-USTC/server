@@ -48,7 +48,8 @@ requirements:
   category: consistency
   rule: Public link lists preserve configured slug order and localized title, description and URL.
     REST and GraphQL support locale selection; GraphQL and MCP support token search, with MCP using
-    the default Chinese locale. This bounded static directory is returned without pagination.
+    the default Chinese locale. MCP returns pages using page and limit (1-100, defaulting to page 1
+    and 20 matches). REST and GraphQL return the full matching directory.
   rationale: The transports retain their explicit input contracts. REST has no search input and MCP
     has no locale input; their absence does not imply that those inputs are silently supported.
   acceptance:
@@ -57,8 +58,10 @@ requirements:
       MCP SDK in-memory client search empty, whitespace, Chinese, pinyin, mixed and unmatched queries.
     then:
     - REST and GraphQL return the configured localized fields in slug order.
-    - GraphQL and MCP return the same matching slugs; empty queries return all and unmatched queries return none.
-    - MCP total describes the whole directory and returned describes the filtered result count.
+    - Successive MCP pages yield the same matching slugs as GraphQL in configured order.
+    - Empty queries match all links and unmatched queries return an empty collection.
+    - MCP total describes the whole directory, pagination.total describes the filtered match count,
+      and returned describes the number of links on the requested page.
 - id: catalog-link.official-campus-services
   category: behavior
   rule: The public directory includes official links for classroom availability, payment, teaching
@@ -212,6 +215,7 @@ capabilities:
         notes:
         - Optional query reuses the web workspace link search behavior across title, description, titlePinyin,
           and descriptionPinyin.
+        - Use pagination.totalPages to tell whether to request another page.
         - The public output exposes target URLs but omits personal pin and click state.
     presentation:
       kind: fields

@@ -383,6 +383,8 @@ capabilities:
         rest_equivalent: GET /api/catalog/sections
         notes:
         - MCP limit accepts 1-100 and rejects out-of-range values instead of clamping.
+        - Default results return the available Chinese and English names of courses, campuses, and
+          teachers once. Full mode also includes locale-resolved namePrimary and nameSecondary.
         - Retired Sections are excluded.
     presentation:
       kind: fields

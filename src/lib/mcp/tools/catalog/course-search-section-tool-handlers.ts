@@ -9,6 +9,12 @@ import { searchSectionsForMcpTool } from "./course-search-section-tool";
 
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
 
+function omitLocalizedAliases<
+  T extends { namePrimary: string; nameSecondary: string | null },
+>({ namePrimary: _primary, nameSecondary: _secondary, ...label }: T) {
+  return label;
+}
+
 export async function getSectionByJwIdTool({
   jwId,
   locale,
@@ -74,25 +80,31 @@ export async function searchSectionsTool({
   locale?: AppLocale;
   mode?: McpModeInput;
 }) {
-  return jsonToolResult(
-    await searchSectionsForMcpTool({
-      campusId,
-      courseId,
-      courseJwId,
-      departmentId,
-      ids,
-      jwIds,
-      limit,
-      locale: locale ?? DEFAULT_LOCALE,
-      page,
-      search,
-      semesterId,
-      semesterJwId,
-      teacherCode,
-      teacherId,
-    }),
-    {
-      mode: resolveMcpMode(mode),
-    },
-  );
+  const result = await searchSectionsForMcpTool({
+    campusId,
+    courseId,
+    courseJwId,
+    departmentId,
+    ids,
+    jwIds,
+    limit,
+    locale: locale ?? DEFAULT_LOCALE,
+    page,
+    search,
+    semesterId,
+    semesterJwId,
+    teacherCode,
+    teacherId,
+  });
+  if (mode === "full") return jsonToolResult(result, { mode });
+
+  return jsonToolResult({
+    ...result,
+    data: result.data.map((section) => ({
+      ...section,
+      course: omitLocalizedAliases(section.course),
+      campus: section.campus && omitLocalizedAliases(section.campus),
+      teachers: section.teachers.map(omitLocalizedAliases),
+    })),
+  });
 }

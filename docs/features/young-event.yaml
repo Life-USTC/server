@@ -648,8 +648,8 @@ capabilities:
         notes:
         - Accepts active, category, module, activityLevel, search, organizerId, dateFrom, dateTo, timeBasis,
           page, limit, and mode inputs.
-        - Default mode returns compact summaries with category, module, activityLevel, and form; full
-          mode adds the organizer, department, poster, counters, timestamps, and places.
+        - Default mode keeps the organizing unit when known, activity and signup facts, and the source
+          availability flag. Full mode adds department, poster, audit timestamps, and places.
       - name: catalog_young_event_get
         rest_equivalent: GET /api/catalog/young-events/[youngId]
         notes:
