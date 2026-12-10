@@ -122,6 +122,126 @@ test("school services are searchable and resolve to their official destinations"
   ).toHaveCount(0);
 });
 
+test("website cards and list share categories, icons, and filters", async ({
+  page,
+  request,
+}) => {
+  const response = await request.get("/api/catalog/links?locale=en-us");
+  await expect(response).toBeOK();
+  const { links } = (await response.json()) as { links: { slug: string }[] };
+  const expected = links
+    .map(({ slug }) => `/api/catalog/links/resolve?slug=${slug}`)
+    .sort();
+
+  await page.goto("/catalog/links");
+  const main = page.getByRole("main");
+  const cards = main.getByRole("radio", { name: "Cards", exact: true });
+  const list = main.getByRole("radio", { name: "List", exact: true });
+  const search = main.getByRole("searchbox");
+  const apply = main.getByRole("button", {
+    name: "Apply filters",
+    exact: true,
+  });
+  const destinations = main.locator(
+    'a[href^="/api/catalog/links/resolve?slug="]:visible',
+  );
+  const icons = main.locator('[data-slot="catalog-link-icon"] svg:visible');
+
+  await expect(cards).toBeChecked();
+  await expect(destinations).toHaveCount(expected.length);
+  const cardUrls = await destinations.evaluateAll((anchors) =>
+    anchors.map((anchor) => anchor.getAttribute("href")).sort(),
+  );
+  expect(cardUrls).toEqual(expected);
+  await expect(icons).toHaveCount(expected.length);
+
+  const library = main.getByRole("link", {
+    name: /^West Campus Study Room Booking/,
+  });
+  const language = main.getByRole("link", {
+    name: /^Language Activity Booking/,
+  });
+  await search.fill("booking");
+  await apply.click();
+  await expect(library).toBeVisible();
+  await expect(language).toBeVisible();
+
+  await main.getByRole("button", { name: "Filter and sort" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("checkbox", { name: "Library & Study Spaces", exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  await expect(language).toHaveCount(0);
+
+  await list.click();
+  await expect(list).toBeChecked();
+  await expect(search).toHaveValue("booking");
+  await expect(library).toHaveAttribute(
+    "href",
+    "/api/catalog/links/resolve?slug=west-study-room-booking",
+  );
+  await expect(language).toHaveCount(0);
+
+  await page.reload();
+  await expect(list).toBeChecked();
+  await expect(icons).toHaveCount(expected.length);
+  const listUrls = await destinations.evaluateAll((anchors) =>
+    [...new Set(anchors.map((anchor) => anchor.getAttribute("href")))].sort(),
+  );
+  expect(listUrls).toEqual(expected);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+
+  await search.fill("vista.ustc.edu.cn");
+  await apply.click();
+  await expect(
+    main.getByRole("link", { name: /^VISTA Global Learning Platform/ }),
+  ).toBeVisible();
+  await list.press("ArrowLeft");
+  await expect(cards).toBeFocused();
+  await expect(cards).toBeChecked();
+  await expect(destinations).toHaveCount(1);
+});
+
+test("a website pinned in cards can be unpinned in the list", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto("/catalog/links");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("button", { name: "Pin", exact: true }).first(),
+  ).toBeAttached();
+  await main.getByRole("searchbox").fill("West Campus Study Room Booking");
+  await main
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  const pin = main.getByRole("button", { name: "Pin", exact: true });
+  const unpin = main.getByRole("button", { name: "Unpin", exact: true });
+
+  await pin.press("Enter");
+  await expect(unpin).toBeVisible();
+  await main.getByRole("radio", { name: "List", exact: true }).click();
+  await expect(unpin).toBeVisible();
+  await unpin.click();
+  await expect(pin).toBeVisible();
+});
+
 test("room and shuttle directories link to school services", async ({
   page,
 }) => {

@@ -1,8 +1,6 @@
+import type { CatalogLinkDirectoryGroup } from "@/features/catalog-links/lib/catalog-link-directory";
 import type { CatalogLinkSearchable } from "@/features/catalog-links/lib/catalog-link-search";
-import type {
-  CatalogLinkGroup,
-  CatalogLinkIcon,
-} from "@/features/catalog-links/lib/catalog-links";
+import type { CatalogLinkIcon } from "@/features/catalog-links/lib/catalog-links";
 import type { HomeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
@@ -263,7 +261,7 @@ export type SubscribedSection =
 export type ExamRow = WorkspaceExamRow<SubscribedSection>;
 export type MatchedSection = MatchedSubscriptionSection;
 export type CatalogLinkGroupEntry = {
-  group: CatalogLinkGroup;
+  group: CatalogLinkDirectoryGroup;
   label: string;
   links: CatalogLinkItem[];
 };

@@ -112,6 +112,18 @@ requirements:
     then:
     - The visible search is in the shared toolbar and searches title, description and domain across all groups.
     - Empty results preserve search and clearing restores the directory.
+- id: catalog-link.web-directory-views
+  category: presentation
+  rule: Each website appears in one purpose-based group with a recognizable icon. The Web directory
+    defaults to large linked cards, with a list view available at desktop and mobile widths. Both views
+    use the same categories, search, and filters. The browser remembers the selected view.
+  acceptance:
+    given: A browser opens the complete public website directory in each supported viewport.
+    when: The visitor selects a category, applies a search, switches between cards and list, and reloads.
+    then:
+    - The visible directory groups all configured links, and either view offers the same destinations.
+    - Switching views keeps the current filters, and reloading restores the chosen view.
+    - A signed-in viewer can pin or unpin a link in either view.
 - id: catalog-link.pin-limit
   category: validation
   rule: Currently a maximum of 4 links can be pinned; exceeding this displaces the earliest pinned link.
