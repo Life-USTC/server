@@ -9,7 +9,7 @@ export type SectionPersonalData = Pick<
 export async function fetchSectionPersonalData(input: {
   jwId: number | string;
   focusedHomeworkId: string | null;
-  signal: AbortSignal;
+  signal?: AbortSignal;
 }): Promise<SectionPersonalData> {
   const params = new URLSearchParams();
   if (input.focusedHomeworkId)

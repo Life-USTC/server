@@ -1,6 +1,7 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
@@ -25,6 +26,9 @@ type HomeworkOverduePredicate = (
   value: Date | string | null | undefined,
 ) => boolean;
 type HomeworkAction = (homework: WorkspaceHomeworkItem) => string;
+
+export let eventLabel: string;
+export let view: "cards" | "list";
 
 export let showPersonalStatus = false;
 export let locale: string;
@@ -100,13 +104,13 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
   <HomeworkPersonalStatus completed={Boolean(homework.completion)} completionRequired={homework.completionRequired !== false} copy={homeworksCopy} relativeLabel={homework.submissionDueAt ? homeworkEtaLabel(homework.submissionDueAt) : ""} overdue={homeworkIsOverdue(homework.submissionDueAt)} />
 {/snippet}
 
-<ResponsiveCollection workspace>
+<ResponsiveCollection workspace {view}>
   {#snippet mobile()}
     <div class="min-w-0" >
       {#if filteredHomeworkItems.length > 0}
-        <Item.Group rows>
+        <Item.Group>
           {#each filteredHomeworkItems as homework (homework.id)}
-            <MobileListCard
+            <MobileListCard variant="outline"
 
               id={`homework-${homework.id}`}
             >
@@ -120,7 +124,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                     }}
                   >
                     <span class="line-clamp-2 min-w-0 max-w-full break-words">
-                      {homework.title}
+                      <AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix />
                     </span>
                   </button>
                 </Item.Title>
@@ -134,7 +138,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                     {homework.section?.courseName ?? homeworkCopy.section}
                   </a>
                   <span class="max-w-full break-words">{formatSemesterName(locale, homework.section?.semesterName ?? unknownSemesterLabel)}</span>
-                  <span class="max-w-full break-words"
+                  <span class="max-w-full break-words tabular-nums"
                     >{homeworkCopy.due}: {fmtDate(homework.submissionDueAt)}</span
                   >
                   {#if homework.isMajor || homework.requiresTeam}<span class="flex min-w-0 flex-wrap gap-2">
@@ -192,7 +196,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                   selectedHomework = homework;
                 }}
               >
-                <TruncatedText text={homework.title} lines={2} />
+                <TruncatedText text={homework.title} lines={2}><AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix /></TruncatedText>
               </button>
             </td>
             <td>

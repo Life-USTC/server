@@ -1,9 +1,8 @@
-export type HomeworkView = "cards" | "list";
-
 export type SectionHomework = {
   completion: { completedAt: string | null } | null;
   completionRequired?: boolean;
   description?: { content?: string | null } | null;
+  descriptionPreview?: string;
   id: string;
   isMajor: boolean;
   publishedAt?: Date | string | null;
@@ -31,8 +30,8 @@ export type SectionCopy = {
   cardsView: string;
   due: string;
   flags: string;
-  homeworkView: string;
-  listView: string;
+  homeworkClosed: string;
+  homeworkOpen: string;
   noHomework: string;
   title: string;
 };

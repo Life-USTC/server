@@ -1,3 +1,4 @@
+import { formatExamTypeLabel } from "@/shared/lib/exam-utils";
 import type { SectionCalendarEvent } from "./calendar";
 import { dateKey as buildDateKey, formatTime, timeSort } from "./date-display";
 import { primaryName } from "./display";
@@ -34,6 +35,10 @@ export function buildSectionExamCalendarEvents({
       .filter(Boolean),
     title:
       exam.examMode ?? (primaryName(section.examMode) || sectionCopy.examEvent),
+    examTypeLabel: formatExamTypeLabel(
+      exam.examType,
+      (key) => sectionCopy[key],
+    ),
     meta: `${formatTime(exam.startTime, notAvailable)}-${formatTime(exam.endTime, notAvailable)} · ${examRoomsLabel(exam, sectionCopy)}`,
     badges: [
       primaryName(exam.examBatch),
@@ -62,5 +67,6 @@ export function buildSectionExamCalendarEvents({
       ),
     ],
     sortValue: timeSort(exam.startTime),
+    endTime: exam.endTime,
   }));
 }

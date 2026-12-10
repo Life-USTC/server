@@ -20,7 +20,6 @@ import {
 } from "../lib/workspace-task-table-filters";
 import ExamsCardsView from "./ExamsCardsView.svelte";
 import ExamsListView from "./ExamsListView.svelte";
-import ExamsTabToolbar from "./ExamsTabToolbar.svelte";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 import WorkspaceTaskColumnFilter from "./WorkspaceTaskColumnFilter.svelte";
 import type {
@@ -61,7 +60,7 @@ function applyFilters(event: SubmitEvent) {
 }
 export let locale: string;
 
-let mobileView: WorkspaceCardView = "cards";
+export let view: WorkspaceCardView;
 
 $: ({ fmtExamDate } = createExamTabDisplayActions({
   locale,
@@ -93,7 +92,7 @@ $: exams = filteredExamRows.map(
   (exam): ExamDisplayRow => ({
     id: exam.id,
     href: exam.section.jwId
-      ? `/catalog/sections/${exam.section.jwId}/schedule#exams`
+      ? `/catalog/sections/${exam.section.jwId}#exams`
       : workspaceTabHref("subscriptions"),
     course: sectionSummary(exam.section, locale),
     section: exam.section.code ?? subscriptionsCopy.section,
@@ -165,21 +164,10 @@ $: exams = filteredExamRows.map(
       {/each}
       <Button type="submit">{signedData.copy.common.applyFilters}</Button>
     </form>
-    <ResponsiveCollection workspace>
+    {#if view === "cards"}{@render mobileColumns()}{/if}
+    <ResponsiveCollection workspace {view}>
       {#snippet mobile()}
-        <div class="mb-3 flex items-center justify-between gap-2" data-slot="collection-header">
-          {#if mobileView === "cards"}{@render mobileColumns()}{/if}
-          <ExamsTabToolbar
-            {workspaceCopy}
-            {mobileView}
-            onMobileViewChange={(value) => { mobileView = value; }}
-          />
-        </div>
-        {#if mobileView === "cards"}
-          <ExamsCardsView {exams} {roomLinks} {empty} {sectionCopy} />
-        {:else}
-          {@render examsList()}
-        {/if}
+        <ExamsCardsView {exams} {roomLinks} {empty} {sectionCopy} />
       {/snippet}
       {#snippet desktop()}
         {@render examsList()}

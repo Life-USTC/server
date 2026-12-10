@@ -101,17 +101,23 @@ export async function resolveHomeworkSectionIds({
 
 export async function listSectionHomeworkItems({
   includeDeleted = false,
+  includeDescription = false,
   locale = DEFAULT_LOCALE,
   sectionIds,
   viewerUserId,
-}: SectionHomeworkItemInput) {
+}: SectionHomeworkItemInput & { includeDescription?: boolean }) {
   const loadHomeworks = () =>
     getPrisma(locale).homework.findMany({
       where: {
         ...homeworkSectionWhere(sectionIds),
         ...(includeDeleted ? {} : { deletedAt: null }),
       },
-      select: homeworkItemSummarySelect(),
+      select: {
+        ...homeworkItemSummarySelect(),
+        ...(includeDescription && {
+          description: { select: { content: true } },
+        }),
+      },
       orderBy: [
         { submissionDueAt: "asc" },
         { createdAt: "desc" },
@@ -312,6 +318,7 @@ export async function listSectionHomeworks({
     }),
     listSectionHomeworkItems({
       includeDeleted,
+      includeDescription: true,
       locale,
       sectionIds,
       viewerUserId: userId,

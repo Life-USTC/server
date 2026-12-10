@@ -1,11 +1,9 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import MobileListCard from "#lib/components/MobileListCard.svelte";
-import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
 import {
@@ -17,6 +15,7 @@ import type {
   SectionHomework,
   SectionHomeworkCopy,
 } from "./section-homework-tab-types";
+export let eventLabel: string;
 export let fmtDateTime: (value: string | Date | null | undefined) => string;
 export let homeworkCopy: SectionHomeworkCopy;
 export let homeworks: SectionHomework[];
@@ -40,112 +39,66 @@ onMount(() => {
       relativeLabel={homework.submissionDueAt ? formatHomeworkDueRelativeTime(homework.submissionDueAt, referenceDate, locale, homeworkCopy.dateTBD) : ""}
       overdue={homeworkDeadlineState(homework.submissionDueAt, referenceDate) === "overdue"}
     />
-    <Button size="sm" variant="link" onclick={() => selectHomework(homework)}>{homeworkCopy.viewDetails}</Button>
+    <Button size="sm" variant="link" class="hidden md:inline-flex" onclick={() => selectHomework(homework)}>{homeworkCopy.viewDetails}</Button>
   </div>
+{/snippet}
+
+{#snippet homeworkFlags(homework: SectionHomework)}
+  {#if (!showPersonalStatus && homework.completionRequired === false) || homework.isMajor || homework.requiresTeam}
+    <div class="flex min-w-0 flex-wrap gap-1.5">
+      {#if !showPersonalStatus && homework.completionRequired === false}
+        <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>
+      {/if}
+      {#if homework.isMajor}<Badge variant="outline">{homeworkCopy.tagMajor}</Badge>{/if}
+      {#if homework.requiresTeam}<Badge variant="outline">{homeworkCopy.tagTeam}</Badge>{/if}
+    </div>
+  {/if}
 {/snippet}
 
 <div >
   {#if homeworks.length === 0}
     <CollectionEmpty variant="quiet" description={sectionCopy.noHomework} />
   {:else}
-    <ResponsiveCollection>
-      {#snippet mobile()}
-        <div >
-          <Item.Group rows>
-            {#each homeworks as homework (homework.id)}
-              <MobileListCard>
-                <Item.Content class="min-w-0 gap-1">
-                  <Item.Title class="line-clamp-none w-full min-w-0">
-                    <button
-                      class="flex min-h-11 w-full min-w-0 max-w-full items-center text-left hover:underline"
-                      type="button"
-                      onclick={() => {
-                        selectHomework(homework);
-                      }}
-                    >
-                      <span class="line-clamp-2 min-w-0 max-w-full break-words">
-                        {homework.title}
-                      </span>
-                    </button>
-                  </Item.Title>
-                  <Item.Description
-                    class="line-clamp-none flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
-                  >
-                    <span class="max-w-full break-words">
-                      {sectionCopy.due}: {fmtDateTime(homework.submissionDueAt)}
-                    </span>
-                    {#if !showPersonalStatus && homework.completionRequired === false}
-                      <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>
-                    {/if}
-                    {#if homework.isMajor}
-                      <Badge variant="outline">{homeworkCopy.tagMajor}</Badge>
-                    {/if}
-                    {#if homework.requiresTeam}
-                      <Badge variant="outline">{homeworkCopy.tagTeam}</Badge>
-                    {/if}
-                  </Item.Description>
-                  {#if showPersonalStatus}
-                    <div class="grid min-w-0 gap-1" role="group" aria-label={homeworkCopy.myStatus}>
-                      <span class="text-sm text-muted-foreground">{homeworkCopy.myStatus}</span>
-                      {@render personalStatus(homework)}
-                    </div>
-                  {/if}
-                </Item.Content>
-              </MobileListCard>
-            {/each}
-          </Item.Group>
-        </div>
-      {/snippet}
-      {#snippet desktop()}
-        <div class="min-w-0">
-          <Table>
-            <thead>
-              <tr>
-                <th>{sectionCopy.title}</th>
-                <th>{sectionCopy.due}</th>
-                <th>{sectionCopy.flags}</th>
-                {#if showPersonalStatus}<th>{homeworkCopy.myStatus}</th>{/if}
-              </tr>
-            </thead>
-            <tbody>
-              {#each homeworks as homework}
-                <tr>
-                  <td>
-                    <button
-                      class="min-h-11 max-w-full text-left break-words hover:underline"
-                      type="button"
-                      onclick={() => {
-                        selectHomework(homework);
-                      }}
-                    >
-                      {homework.title}
-                    </button>
-                  </td>
-                  <td
-                    >{fmtDateTime(homework.submissionDueAt)}</td
-                  >
-                  <td>
-                    <div class="flex min-w-0 flex-wrap gap-2">
-                      {#if !showPersonalStatus && homework.completionRequired === false}
-                        <Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>
-                      {/if}
-                      {#if homework.isMajor}<Badge variant="outline"
-                          >{homeworkCopy.tagMajor}</Badge
-                        >{/if}
-                      {#if homework.requiresTeam}<Badge variant="outline"
-                          >{homeworkCopy.tagTeam}</Badge
-                        >{/if}
-                    </div>
-                  </td>
-                  {#if showPersonalStatus}
-                    <td><div role="group" aria-label={homeworkCopy.myStatus}>{@render personalStatus(homework)}</div></td>
-                  {/if}
-                </tr>
-              {/each}
-            </tbody>
-          </Table>
-        </div>
-      {/snippet}
-    </ResponsiveCollection>
+    <div class="min-w-0">
+      <Table class="max-md:[&_td]:px-2 max-md:[&_th]:px-2">
+        <thead>
+          <tr>
+            <th>{sectionCopy.title}</th>
+            <th>{sectionCopy.due}</th>
+            <th class="hidden md:table-cell">{sectionCopy.flags}</th>
+            {#if showPersonalStatus}<th>{homeworkCopy.myStatus}</th>{/if}
+          </tr>
+        </thead>
+        <tbody>
+          {#each homeworks as homework}
+            {@const deadline = homeworkDeadlineState(homework.submissionDueAt, referenceDate)}
+            <tr>
+              <td>
+                <button
+                  class="min-h-11 max-w-full whitespace-normal text-left [overflow-wrap:anywhere] hover:underline"
+                  type="button"
+                  onclick={() => {
+                    selectHomework(homework);
+                  }}
+                >
+                  <AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix />
+                </button>
+                <div class="md:hidden">{@render homeworkFlags(homework)}</div>
+              </td>
+              <td>
+                <span class="whitespace-normal tabular-nums">{fmtDateTime(homework.submissionDueAt)}</span>
+                {#if deadline !== "unset"}
+                  <div class="record-meta">{deadline === "overdue" ? sectionCopy.homeworkClosed : sectionCopy.homeworkOpen}</div>
+                {/if}
+              </td>
+              <td class="hidden md:table-cell">{@render homeworkFlags(homework)}</td>
+              {#if showPersonalStatus}
+                <td><div role="group" aria-label={homeworkCopy.myStatus}>{@render personalStatus(homework)}</div></td>
+              {/if}
+            </tr>
+          {/each}
+        </tbody>
+      </Table>
+    </div>
   {/if}
 </div>

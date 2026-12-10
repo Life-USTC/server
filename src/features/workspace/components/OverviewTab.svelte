@@ -1,6 +1,7 @@
 <script lang="ts">
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import { onDestroy } from "svelte";
+import AgendaDate from "#lib/components/calendar/AgendaDate.svelte";
 import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
@@ -268,7 +269,8 @@ function overviewStack(
       {@const items = today.events.filter((item) => !item.done)}
       {@const copy = activityCopy.homepage.publicWorkspace.layout}
       <div class="grid min-w-0 gap-4" data-overview-sections aria-busy={youngLoading}>
-        <HomeSection title={copy.today} icon={CalendarClockIcon} href={workspaceTabHref("calendar", { calendarView: "day", calendarDay: today.key })} linkLabel={copy.calendar} meta={today.dateLabel + " · " + today.weekdayLabel}>
+        <HomeSection title={copy.today} icon={CalendarClockIcon} href={workspaceTabHref("calendar", { calendarView: "day", calendarDay: today.key })} linkLabel={copy.calendar}>
+          {#snippet meta()}<AgendaDate date={today.key} today={overviewStart} {locale} />{/snippet}
           <DayTimeline {items} {locale} emptyLabel={youngLoading ? "" : copy.empty} />
           {#if youngFailed}
             <p role="alert" class="text-sm">{activityCopy.youngEvents.workspace.failed}</p>
@@ -286,6 +288,8 @@ function overviewStack(
       <OverviewFocusCard
         class={OVERVIEW_FULL_WIDTH_CLASS}
         copy={workspaceCopy.focus}
+        today={overviewStart}
+        {locale}
         loadingLabel={youngLoading ? activityCopy.youngEvents.workspace.loading : null}
         focus={focus ? deadlineBadge(focus) : null}
       />
@@ -301,6 +305,8 @@ function overviewStack(
         <OverviewTimelineSection
           class={listPlacement.class}
           wide={listPlacement.wide}
+          today={overviewStart}
+          {locale}
 
           title={workspaceCopy.stack.urgency}
           items={stack.urgency.map(deadlineBadge)}
@@ -316,6 +322,8 @@ function overviewStack(
         <OverviewTimelineSection
           class={listPlacement.class}
           wide={listPlacement.wide}
+          today={overviewStart}
+          {locale}
 
           title={workspaceCopy.stack.upcoming}
           items={stack.upcoming}

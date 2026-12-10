@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount, untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import CommentsPanel from "@/features/comments/components/CommentsPanel.svelte";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
@@ -42,6 +43,7 @@ import TodosTab from "./TodosTab.svelte";
 import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
 
+type CollectionView = "cards" | "list";
 type PageData = WorkspacePageData;
 type ActionData = WorkspaceActionData;
 
@@ -52,7 +54,11 @@ interface Props {
 
 let { data, form = undefined }: Props = $props();
 
-const state = $state(createWorkspaceControllerDefaultState());
+const state = $state({
+  ...createWorkspaceControllerDefaultState(),
+  homeworkView: "cards" as CollectionView,
+  examView: "cards" as CollectionView,
+});
 let catalogLinkSourceItems: CatalogLinkItem[] = $derived(
   isSignedWorkspaceData(data) ? (data.links?.catalogLinks ?? []) : [],
 );
@@ -143,6 +149,15 @@ let signedData = $derived(
     todoSourceItems,
   ),
 );
+const showHomeworkActions = $derived(
+  signedData?.tab === "homeworks" &&
+    Boolean(signedData.homeworks) &&
+    hasWorkspaceSubscriptions(signedData),
+);
+const showExamActions = $derived(
+  signedData?.tab === "exams" && hasWorkspaceSubscriptions(signedData),
+);
+const showCollectionActions = $derived(showHomeworkActions || showExamActions);
 let homeworkReferenceDate = $derived(referenceDate(signedData?.referenceNow));
 let examRows = $derived(derivedState.examRows);
 let catalogLinkItems = $derived(derivedState.catalogLinkItems);
@@ -176,18 +191,27 @@ onMount(mount);
 
       onclick={() => { state.createTodoError = ""; state.showCreateTodo = true; }}
     />
-  {:else if signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)}
+  {:else if showHomeworkActions}
+    <CollectionViewToggle view={state.homeworkView} copy={commonCopy.collectionView} onChange={(view) => { state.homeworkView = view; }} />
     <WorkspaceTaskAddButton
 
-      disabled={signedData.homeworkCapabilities?.canWriteShared !== true}
+      disabled={signedData?.homeworkCapabilities?.canWriteShared !== true}
       label={homeworksCopy.addButton}
 
       onclick={openCreateHomeworkDialog}
     />
+  {:else if showExamActions}
+    <CollectionViewToggle view={state.examView} copy={commonCopy.collectionView} onChange={(view) => { state.examView = view; }} />
   {/if}
 {/snippet}
 
-<CollectionPage density="compact" actions={signedData?.tab === "todos" || (signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)) ? pageActions : undefined} panel={false} title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}>
+<CollectionPage
+  density="compact"
+  actionsClass={showCollectionActions ? "w-auto justify-end gap-1.5 self-center" : undefined}
+  actions={showCollectionActions || signedData?.tab === "todos" ? pageActions : undefined}
+  panel={false}
+  title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}
+>
 
   {#if actionError}
     <Alert.Message variant="destructive">{actionError}</Alert.Message>
@@ -224,6 +248,7 @@ onMount(mount);
       />
     {:else if signedData.tab === "homeworks" && signedData.homeworks}
       <HomeworksTab
+        view={state.homeworkView}
         canWriteShared={signedData.homeworkCapabilities?.canWriteShared === true}
 
         {CommentsPanel}
@@ -254,6 +279,7 @@ onMount(mount);
     {:else if signedData.tab === "exams" && signedData.subscriptions}
       {@const examSignedData = signedData as NonNullable<typeof signedData> & { subscriptions: NonNullable<typeof signedData.subscriptions> }}
       <ExamsTab
+        view={state.examView}
 
         {workspaceCopy}
         {subscriptionsCopy}

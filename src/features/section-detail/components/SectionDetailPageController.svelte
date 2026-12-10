@@ -1,7 +1,7 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
 import type { ComponentProps } from "svelte";
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
 import { nextHomeworkClassStarts } from "@/features/homeworks/lib/homework-due-shortcuts";
 import SectionDetailMainContent from "@/features/section-detail/components/SectionDetailMainContent.svelte";
 import SectionDetailPageHead from "@/features/section-detail/components/SectionDetailPageHead.svelte";
@@ -20,7 +20,6 @@ import {
   type SectionDetailPageData,
   type SectionHomework,
 } from "@/features/section-detail/lib/section-detail-controller-helpers";
-import { initialSectionHomeworkViewFromBrowser } from "@/features/section-detail/lib/section-detail-controller-navigation";
 import {
   buildSectionDetailCommentTargets,
   buildSectionPeriodDetailRows,
@@ -36,6 +35,7 @@ import {
 import { createSectionDetailUiActions } from "@/features/section-detail/lib/section-detail-ui-actions";
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { page } from "$app/state";
 import SectionSubscribeDialog from "./SectionSubscribeDialog.svelte";
 export let content: ComponentProps<typeof SectionDetailMainContent>["content"];
 
@@ -75,16 +75,6 @@ async function loadPersonalData() {
     personalFailed = $shellViewer.status === "error";
     personalLoading = !personalFailed;
     if (personalFailed) await shellViewer.retry();
-    return;
-  }
-  if (
-    !$shellViewer.viewer &&
-    (data.detailSection === "introduction" ||
-      data.detailSection === "schedule") &&
-    !data.focusedHomeworkId
-  ) {
-    personalLoading = false;
-    personalFailed = false;
     return;
   }
   personalAbortController?.abort();
@@ -204,11 +194,13 @@ async function ensureStreamPanelsLoaded() {
   streamLoading = true;
   streamError = null;
   try {
-    const tab =
-      data.detailSection === "introduction" ? "teachers" : data.detailSection;
-    if (tab !== "homework" && !tabPanelStore.isLoaded(tab)) {
-      tabPanelState = await tabPanelStore.ensureLoaded(tab, panelInput);
-    }
+    const results = await Promise.allSettled([
+      tabPanelStore.ensureLoaded("schedule", panelInput),
+      tabPanelStore.ensureLoaded("teachers", panelInput),
+    ]);
+    tabPanelState = tabPanelStore.getState();
+    const failure = results.find((result) => result.status === "rejected");
+    if (failure) throw failure.reason;
     syncFocusedHomework(state.homeworks);
   } catch {
     streamError = _sectionCopy.operationFailed;
@@ -277,14 +269,11 @@ $: _canManageSelectedHomework = canManageSectionHomework(
   state.homeworkViewer,
   state.selectedHomework,
 );
-$: sectionCalendarEvents =
-  data.detailSection === "schedule"
-    ? buildSectionDetailCalendarEvents({
-        notAvailable: _notAvailable,
-        section: displaySection,
-        sectionCopy: _sectionCopy,
-      })
-    : [];
+$: sectionCalendarEvents = buildSectionDetailCalendarEvents({
+  notAvailable: _notAvailable,
+  section: displaySection,
+  sectionCopy: _sectionCopy,
+});
 
 const {
   cancelEditHomework: _cancelEditHomework,
@@ -359,6 +348,7 @@ const {
   getHomeworkViewer: () => state.homeworkViewer,
   getHomeworks: () => state.homeworks,
   getSectionId: () => data.section.id,
+  getSectionJwId: () => data.section.jwId,
   onSuccess: (action) => {
     const message =
       action === "create"
@@ -390,17 +380,26 @@ function setAuditOpen(open: boolean) {
 
 onMount(() => {
   state.origin = window.location.origin;
-  state.homeworkView = initialSectionHomeworkViewFromBrowser(
-    state.homeworkView,
-  );
-  if ($shellViewer.status === "ready") void loadPersonalData();
-  else {
+  const personal =
+    $shellViewer.status === "ready" ? loadPersonalData() : Promise.resolve();
+  if ($shellViewer.status !== "ready") {
     personalFailed = $shellViewer.status === "error";
     personalLoading = !personalFailed;
   }
+  const initialHash = page.url.hash;
   void (async () => {
-    await ensureStreamPanelsLoaded();
+    await Promise.all([ensureStreamPanelsLoaded(), personal]);
+    await tick();
+    if (initialHash !== page.url.hash) return;
     scrollToFocusedHomework();
+    if (
+      !data.focusedHomeworkId &&
+      /^#(exams|exam-\d+|schedule(?:-[\w-]+)?|calendar|homework)$/.test(
+        initialHash,
+      )
+    ) {
+      document.getElementById(initialHash.slice(1))?.scrollIntoView();
+    }
   })();
   return () => {
     personalAbortController?.abort();

@@ -32,7 +32,7 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
     </thead>
     <tbody>
       {#each rows as row, index (row.event.id)}
-        <tr>
+        <tr id={row.event.id} class="scroll-mt-4">
           {#if row.weekSpan}
             <td rowspan={row.weekSpan} class="tabular-nums">{row.week || "—"}</td>
           {/if}

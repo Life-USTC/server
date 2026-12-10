@@ -38,6 +38,11 @@
     }
   },
   "common": {
+    "collectionView": {
+      "label": "Display mode",
+      "cards": "Cards",
+      "table": "Table"
+    },
     "sortLabel": "Sort",
     "filterTitle": "Filter and sort",
     "home": "Home",
@@ -1940,10 +1945,30 @@
     "teacherCount": "Teacher count"
   },
   "sectionDetail": {
+    "agendaTitle": "Class activities",
+    "agendaTable": "All tables",
+    "timelineWeekLabels": {
+      "current": "This {weekday}",
+      "next": "Next {weekday}"
+    },
+    "activeTimelineNote": "This week’s classes, pending exams and homework. Completed assignments stay visible until their deadline.",
+    "archivedTimelineNote": "Past semester · All homework and exams",
+    "emptyTimeline": "No timeline entries",
+    "noHomeworkDeadline": "No deadline",
+    "homeworkClosed": "Past deadline",
+    "homeworkOpen": "Before deadline",
+    "officialIntroduction": "Course introduction",
+    "weeklySchedule": "Next seven days",
+    "upcomingExams": "Exam schedule",
+    "communityIntroduction": "Community notes",
+    "communityIntroductionEmpty": "No community notes yet",
+    "loginToContribute": "Sign in to contribute",
+    "moreSectionFacts": "More section information",
     "teachingRole": "Teaching role",
     "totalPeriods": "Total hours",
     "actualPeriods": "Actual hours",
     "assessmentMode": "Assessment format",
+    "gradingScheme": "Grading scheme",
     "scheduleDateTime": "Date and time",
     "classSchedule": "Class schedule",
     "basicInfo": "Section Information",
@@ -2030,6 +2055,7 @@
     "summaryCampusMeta": "Primary campus",
     "summaryCapacityMeta": "Students / limit",
     "homeworkDescription": "Assignments collected from this section.",
+    "homeworkHeading": "Section homework",
     "homeworkView": "Homework view",
     "cardsView": "Cards",
     "listView": "List",
@@ -2057,7 +2083,7 @@
     "classEvent": "Class",
     "examEvent": "Exam",
     "lecture": "Lecture",
-    "lectureNumber": "Lecture #{num}",
+    "lectureNumber": "Lecture {num}",
     "classSession": "Class Session",
     "examSession": "Exam Session",
     "examBatch": "Batch",
@@ -3255,6 +3281,7 @@
       "back": "Back"
     },
     "detailNavigation": {
+      "timeline": "Timeline",
       "schedule": "Schedule",
       "label": "On this page",
       "relatedCourse": "View course",

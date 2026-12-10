@@ -38,6 +38,11 @@
     }
   },
   "common": {
+    "collectionView": {
+      "label": "显示方式",
+      "cards": "卡片",
+      "table": "表格"
+    },
     "sortLabel": "排序",
     "filterTitle": "筛选与排序",
     "home": "首页",
@@ -1571,14 +1576,34 @@
     "teacherCount": "教师人数"
   },
   "sectionDetail": {
+    "agendaTitle": "课程安排",
+    "agendaTable": "全部表格",
+    "timelineWeekLabels": {
+      "current": "本{weekday}",
+      "next": "下{weekday}"
+    },
+    "activeTimelineNote": "本周上课安排、待考考试与作业。已完成的作业保留至截止时间。",
+    "archivedTimelineNote": "往期学期 · 全部作业和考试",
+    "emptyTimeline": "暂无时间线条目",
+    "noHomeworkDeadline": "未设截止时间",
+    "homeworkClosed": "已截止",
+    "homeworkOpen": "未截止",
     "teachingRole": "教师类型",
     "totalPeriods": "总学时",
     "actualPeriods": "实际学时",
     "assessmentMode": "考试形式",
+    "gradingScheme": "评分制",
     "scheduleDateTime": "日期时间",
     "classSchedule": "上课安排",
     "basicInfo": "班级信息",
     "basicInfoDescription": "已导入的班级元数据。",
+    "officialIntroduction": "课程介绍",
+    "weeklySchedule": "未来七天",
+    "upcomingExams": "考试安排",
+    "communityIntroduction": "简介",
+    "communityIntroductionEmpty": "暂无班级简介",
+    "loginToContribute": "登录后补充",
+    "moreSectionFacts": "更多班级信息",
     "courseCode": "课程编号",
     "sectionCode": "班级编号",
     "teachingSection": "教学班",
@@ -1661,6 +1686,7 @@
     "summaryCampusMeta": "主要校区",
     "summaryCapacityMeta": "学生数 / 容量",
     "homeworkDescription": "此班级收集的作业。",
+    "homeworkHeading": "班级作业",
     "homeworkView": "作业视图",
     "cardsView": "卡片",
     "listView": "列表",
@@ -3255,6 +3281,7 @@
       "back": "返回"
     },
     "detailNavigation": {
+      "timeline": "时间线",
       "schedule": "日程",
       "label": "本页目录",
       "relatedCourse": "查看所属课程",
