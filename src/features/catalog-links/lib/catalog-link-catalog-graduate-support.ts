@@ -60,7 +60,7 @@ export const USTC_GRADUATE_AND_SUPPORT_LINKS: CatalogLinkItem[] = [
   {
     slug: "study-guidance",
     title: "学业指导中心",
-    url: "http://202.38.65.52/xyzd/",
+    url: "https://xyzd.ustc.edu.cn/",
     description: "学业咨询与支持服务。",
     localizations: {
       "en-us": {
