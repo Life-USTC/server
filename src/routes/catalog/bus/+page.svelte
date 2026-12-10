@@ -5,6 +5,11 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
+import { CAMPUS_MAP_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
+import {
+  catalogLinkVisitHref,
+  localizeCatalogLink,
+} from "@/features/catalog-links/lib/catalog-links";
 import BusTab from "@/features/workspace/components/BusTab.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import type { PageData } from "./$types";
@@ -95,7 +100,16 @@ onMount(() => {
 </svelte:head>
 
 <CollectionPage description={data.copy.workspace.nav.bus.description} panel={false} title={data.copy.workspace.nav.bus.title}>
-
+  {#snippet actions()}
+    <Button
+      href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)}
+      rel="noopener noreferrer"
+      target="_blank"
+      variant="outline"
+    >
+      {localizeCatalogLink(CAMPUS_MAP_LINK, data.locale).title}
+    </Button>
+  {/snippet}
 
   {#if preferencesFailed}
     <Alert.Root variant="destructive">
