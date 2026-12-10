@@ -7,6 +7,7 @@ import { decodeJwt } from "jose";
 
 test("authorize a client with PKCE, read personal data through MCP and revoke access", async ({
   page,
+  browser,
   request,
   baseURL,
   playwright,
@@ -205,6 +206,32 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   const graph = await graphql.json();
   expect(graph.errors).toBeUndefined();
   expect(JSON.stringify(graph.data)).toContain(todo.id);
+  await test.step("render confirmation buttons disabled before hydration", async () => {
+    const context = await browser.newContext({
+      baseURL,
+      javaScriptEnabled: false,
+      storageState: await page.context().storageState(),
+    });
+    try {
+      const serverRendered = await context.newPage();
+      await serverRendered.goto("/account/settings/authorizations");
+      await expect(
+        serverRendered
+          .getByRole("listitem")
+          .filter({ hasText: clientName })
+          .getByRole("button", { name: /revoke/i }),
+      ).toBeDisabled();
+
+      await serverRendered.goto("/account/settings/security");
+      await expect(
+        serverRendered.getByRole("button", {
+          name: /rotate.*(calendar|link)/i,
+        }),
+      ).toBeDisabled();
+    } finally {
+      await context.close();
+    }
+  });
   await page.goto("/account/settings/authorizations");
   await page
     .getByRole("listitem")
