@@ -286,3 +286,35 @@ test("activities with an official ticket URL show the ticketing action", async (
   await page.goto("/catalog/young-events/dev-scenario-young-event-ended");
   await expect(ticketing).toHaveCount(0);
 });
+
+test("find the next shuttle after the last Friday departure", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-11T23:00:00+08:00"));
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "life-ustc:recent-bus-route:v1",
+      JSON.stringify({ startCampusId: 1, endCampusId: 2 }),
+    );
+  });
+  await page.goto("/catalog/bus");
+  const summary = page.getByRole("region", { name: "Next departure" });
+  await expect(summary).toContainText("2026-12-13");
+  await expect(summary).toContainText("Beijing time");
+  const departure = summary.locator("time");
+  await expect(departure).toHaveText("07:00");
+  await expect(departure).toHaveAttribute(
+    "datetime",
+    "2026-12-12T23:00:00.000Z",
+  );
+
+  await page.getByRole("button", { name: "Change route", exact: true }).click();
+  await page.getByText("Saturday", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  await expect(departure).toHaveAttribute(
+    "datetime",
+    "2026-12-12T23:00:00.000Z",
+  );
+});

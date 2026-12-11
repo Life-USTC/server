@@ -1,6 +1,8 @@
+import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { buildApplicableBusRoutes } from "./bus-applicable-routes";
 import { resolveBusDayType } from "./bus-day-type";
+import { dateBusDeparture } from "./bus-departure-date";
 import {
   buildNoBusDepartureMessage,
   findNextAvailableBusDeparture,
@@ -41,16 +43,20 @@ export function buildNextBusDeparturesFromData(
     now: now.toDate(),
   });
 
+  const serviceDate = now.format("YYYY-MM-DD");
   const departures = buildVisibleBusDepartures({
     applicableRoutes,
     destinationCampus,
     limit: input.limit ?? 5,
     originCampus,
-  });
+  }).map((trip) => dateBusDeparture(trip, serviceDate));
+  const upcomingCount = departures.filter(
+    (trip) => trip.status === "upcoming",
+  ).length;
 
   const nextService =
     input.includeNextAvailableGuidance !== false &&
-    departures.length === 0 &&
+    upcomingCount === 0 &&
     applicableRoutes.length > 0
       ? findNextAvailableBusDeparture({
           data,
@@ -61,26 +67,33 @@ export function buildNextBusDeparturesFromData(
           originCampusId: input.originCampusId,
         })
       : null;
-  const nextAvailableDeparture = nextService?.departure ?? null;
-  const nextAvailableServiceDate = nextService?.serviceDate ?? null;
+  const nextAvailableDeparture = nextService
+    ? dateBusDeparture(nextService.departure, nextService.serviceDate)
+    : null;
 
   const message = buildNoBusDepartureMessage({
     applicableRouteCount: applicableRoutes.length,
     dayType,
-    departureCount: departures.length,
+    departureCount: upcomingCount,
     nextAvailableDeparture,
-    nextAvailableServiceDate,
   });
 
   return {
     originCampus,
     destinationCampus,
     atTime: now.toISOString(),
+    timeZone: APP_TIME_ZONE,
     dayType,
     totalRoutes: applicableRoutes.length,
     departures,
     nextAvailableDeparture,
-    nextAvailableServiceDate,
     message,
   };
+}
+
+export function selectNextBusDeparture(result: BusNextDeparturesResult) {
+  return (
+    result.departures.find((trip) => trip.status === "upcoming") ??
+    result.nextAvailableDeparture
+  );
 }

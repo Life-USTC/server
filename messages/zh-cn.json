@@ -1188,7 +1188,8 @@
     "passThrough": "经停",
     "departed": "已发车",
     "allRoutesLabel": "全部路线",
-    "noMoreBusToday": "今日无后续班次",
+    "noUpcomingService": "未来 7 天无可查班次",
+    "serviceTimeZone": "北京时间",
     "tableStatusHeader": "状态",
     "switchVersionHint": "可以切换版本或打开“显示已发车班次”查看完整时刻表。",
     "transitMap": "线路图"

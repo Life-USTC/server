@@ -36,6 +36,7 @@ const REGISTRY_ORDER = [
   "catalog.teacher.get.v1",
   "catalog.bus.route.list.v1",
   "catalog.bus.timetable.get.v1",
+  "catalog.bus.departure.next.v1",
   "catalog.weather.get.v1",
   "catalog.young_event.list.v1",
   "catalog.young_event.get.v1",

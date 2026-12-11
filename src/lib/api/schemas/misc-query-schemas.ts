@@ -110,7 +110,7 @@ export const busRouteSearchQuerySchema = z.object({
 export const busNextDeparturesQuerySchema = z.object({
   originCampusId: positiveCampusIdQuerySchema,
   destinationCampusId: positiveCampusIdQuerySchema,
-  atTime: dateQuerySchema().optional(),
+  atTime: dateQuerySchema({ dateOnlyAsShanghaiStart: true }).optional(),
   dayType: z.enum(["auto", "weekday", "saturday", "sunday"]).optional(),
   includeDeparted: booleanQuerySchema.optional(),
   limit: busNextDeparturesLimitSchema.optional(),

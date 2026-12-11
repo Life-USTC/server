@@ -302,6 +302,18 @@ requirements:
     - Departure waits and availability reflect each request instant while the static data remains cached.
     - After the last trip, the next available departure uses the actual service date and its wait is
       measured from the original request, including any intervening days without service.
+- id: bus.dated-next-departure
+  category: consistency
+  rule: The planner, REST, GraphQL and MCP find the next scheduled service for the selected direction.
+    Automatic lookup uses the timetable effective on each service date through seven days ahead.
+  acceptance:
+    given: Friday's service has ended, Saturday has no trips for the route and Sunday's first trip leaves at 07:00.
+    when: The user looks up the route in the planner or calls the focused REST, GraphQL or MCP endpoint.
+    then:
+    - All surfaces return Sunday's departure and the date and time refer to the same scheduled trip.
+    - The planner shows the date and Beijing time on mobile and desktop.
+    - The REST nextDeparture stays upcoming when includeDeparted adds past rows to the requested-day list.
+    - REST, GraphQL and MCP expose Unix milliseconds and the Asia/Shanghai service timezone.
 - id: bus.mobile-next-departures
   category: presentation
   rule: On mobile, the bus planner leads with the next boardable departure and at most two following departures.
@@ -552,7 +564,9 @@ capabilities:
   bus-next-departures:
     title: Bus Next Departures
     auth: anon
-    web: unavailable
+    web:
+      pages:
+      - /catalog/bus
     rest:
       routes:
       - path: /api/catalog/bus/next
@@ -560,9 +574,22 @@ capabilities:
         notes:
         - Requires originCampusId and destinationCampusId.
         - Supports atTime, dayType, includeDeparted, limit, versionKey, and locale query parameters.
+        - An atTime calendar date starts at midnight in Asia/Shanghai. The dayType override previews that
+          timetable day type for the requested date.
         - 'REST and MCP share the same limit bounds: 1-50.'
         - Departures include status and minutesUntilDeparture so clients can mark departed rows and the
           next upcoming trip.
+        - Read nextDeparture for the first upcoming trip across service dates. Reuse serviceDate,
+          departureAtMs, arrivalAtMs and timeZone for time conversion and display.
+    graphql:
+      queries:
+      - name: busNextDeparture
+        parent: Catalog
+        rest_equivalent: GET /api/catalog/bus/next
+        mcp_equivalent: catalog_bus_departure_next
+        notes:
+        - Registered as catalog.bus.departure.next.v1. The optional atTime is a DateTime with an explicit timezone.
+        - Returns null when no upcoming service is available in the lookup window.
     mcp:
       tools:
       - name: catalog_bus_departure_next

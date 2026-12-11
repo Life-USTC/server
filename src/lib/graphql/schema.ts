@@ -6,10 +6,12 @@ import {
 } from "graphql";
 import { collectSubfields } from "graphql/execution/collectFields";
 import { createSchema } from "graphql-yoga";
+import { selectNextBusDeparture } from "@/features/bus/lib/bus-next-departures";
 import {
   getBusRouteTimetable,
   listBusRoutes,
 } from "@/features/bus/server/bus-catalog";
+import { getNextBusDepartures } from "@/features/bus/server/bus-query-service";
 import { getCachedCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { listCourseSummaries } from "@/features/catalog/server/course-summary-read-model";
 import { listProtocolSemesters } from "@/features/catalog/server/public-semester-reader";
@@ -431,6 +433,23 @@ export const graphqlTypeDefs = /* GraphQL */ `
     alternateRoutes: [BusRoute!]!
   }
 
+  type BusNextDeparture {
+    tripId: Int!
+    routeId: Int!
+    routeDescription: String!
+    originCampus: BusCampus
+    destinationCampus: BusCampus
+    timeZone: String!
+    serviceDate: Date!
+    """Departure as Unix milliseconds."""
+    departureAtMs: Float
+    """Arrival as Unix milliseconds."""
+    arrivalAtMs: Float
+    departureEstimated: Boolean!
+    arrivalEstimated: Boolean!
+    minutesUntilDeparture: Int
+  }
+
   ${graphqlScopeTypeDefs}
 
   type WeatherCondition {
@@ -505,6 +524,13 @@ export const graphqlTypeDefs = /* GraphQL */ `
       now: DateTime
       versionKey: String
     ): BusRouteTimetable
+    """The next scheduled shuttle for this direction, looking up to seven days ahead."""
+    busNextDeparture(
+      originCampusId: Int!
+      destinationCampusId: Int!
+      atTime: DateTime
+      versionKey: String
+    ): BusNextDeparture
     links(query: String): [CatalogLink!]!
     roomMap(code: String!): RoomMap!
     weather(locationKey: String!): WeatherSnapshot
@@ -799,6 +825,41 @@ export const graphqlSchema = createSchema<
             sundayPageInfo: sundayPage.pagination,
             alternateRoutes: capGraphqlAlternateRoutes(result.alternateRoutes),
           };
+        },
+        async busNextDeparture(
+          _parent,
+          args: {
+            originCampusId: number;
+            destinationCampusId: number;
+            atTime?: string | null;
+            versionKey?: string | null;
+          },
+          context,
+        ) {
+          const result = await getNextBusDepartures({
+            originCampusId: requireGraphqlId(
+              args.originCampusId,
+              "originCampusId",
+            ),
+            destinationCampusId: requireGraphqlId(
+              args.destinationCampusId,
+              "destinationCampusId",
+            ),
+            locale: context.locale,
+            atTime: args.atTime ?? undefined,
+            versionKey: validateGraphqlVersionKey(args.versionKey),
+            limit: 1,
+          });
+          if (!result) return null;
+
+          const next = selectNextBusDeparture(result);
+          return next
+            ? {
+                ...next,
+                timeZone: result.timeZone,
+                routeDescription: next.route.descriptionPrimary,
+              }
+            : null;
         },
         links(_parent, args: { query?: string | null }, context) {
           const links = getPublicCatalogLinksData(context.locale).catalogLinks;

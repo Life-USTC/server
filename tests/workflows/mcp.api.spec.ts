@@ -3,6 +3,7 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
+import { Client as PostgresClient } from "pg";
 import { z } from "zod";
 
 for (const mode of ["legacy", "auto"] as const) {
@@ -175,6 +176,7 @@ for (const mode of ["legacy", "auto"] as const) {
 
 test("plan a shuttle after the last Friday bus with a dated Sunday departure", async ({
   baseURL,
+  request,
 }) => {
   const endpoint = new URL("/api/mcp", baseURL);
   const client = new Client({ name: "native-workflow", version: "1.0.0" });
@@ -184,8 +186,13 @@ test("plan a shuttle after the last Friday bus with a dated Sunday departure", a
       originCampusId: 1,
       destinationCampusId: 2,
       atTime: "2026-12-11T23:00:00+08:00",
-      versionKey: "static-bus-structured",
       limit: 1,
+    };
+    const nextService = {
+      serviceDate: "2026-12-13",
+      departureAtMs: Date.parse("2026-12-13T07:00:00+08:00"),
+      arrivalAtMs: Date.parse("2026-12-13T07:10:00+08:00"),
+      minutesUntilDeparture: 32 * 60,
     };
     for (const mode of ["default", "full"] as const) {
       const result = await client.callTool({
@@ -198,11 +205,8 @@ test("plan a shuttle after the last Friday bus with a dated Sunday departure", a
         timeZone: "Asia/Shanghai",
         hint: expect.stringContaining("atTime"),
         nextAvailableDeparture: {
+          ...nextService,
           dayType: "sunday",
-          serviceDate: "2026-12-13",
-          departureAtMs: Date.parse("2026-12-13T07:00:00+08:00"),
-          arrivalAtMs: Date.parse("2026-12-13T07:10:00+08:00"),
-          minutesUntilDeparture: 32 * 60,
         },
       });
     }
@@ -220,8 +224,114 @@ test("plan a shuttle after the last Friday bus with a dated Sunday departure", a
         },
       ],
     });
+    const rest = await request.get("/api/catalog/bus/next", {
+      params: { ...args, includeDeparted: "true" },
+    });
+    await expect(rest).toBeOK();
+    expect(rest.headers()["cache-control"]).toContain("no-store");
+    expect(await rest.json()).toMatchObject({
+      timeZone: "Asia/Shanghai",
+      departures: [{ serviceDate: "2026-12-11", status: "departed" }],
+      nextAvailableDeparture: { ...nextService, status: "upcoming" },
+      nextDeparture: { ...nextService, status: "upcoming" },
+    });
+    const sunday = await request.get("/api/catalog/bus/next", {
+      params: { ...args, atTime: "2026-12-13" },
+    });
+    await expect(sunday).toBeOK();
+    expect(await sunday.json()).toMatchObject({
+      atTime: "2026-12-12T16:00:00.000Z",
+      nextAvailableDeparture: null,
+      nextDeparture: { ...nextService, minutesUntilDeparture: 7 * 60 },
+    });
+    const graphql = await request.post("/api/graphql", {
+      data: {
+        query: `
+          query NextBus($originCampusId: Int!, $destinationCampusId: Int!, $atTime: DateTime!) {
+            catalog {
+              busNextDeparture(originCampusId: $originCampusId, destinationCampusId: $destinationCampusId, atTime: $atTime) {
+                serviceDate
+                departureAtMs
+                arrivalAtMs
+                minutesUntilDeparture
+                timeZone
+              }
+            }
+          }
+        `,
+        variables: args,
+      },
+    });
+    await expect(graphql).toBeOK();
+    const graphqlBody = await graphql.json();
+    expect(graphqlBody.errors).toBeUndefined();
+    expect(graphqlBody.data.catalog.busNextDeparture).toEqual({
+      ...nextService,
+      timeZone: "Asia/Shanghai",
+    });
   } finally {
     await client.close();
+  }
+});
+
+test("use the published timetable effective on the next service day", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString)
+    throw new Error("The bus workflow needs its isolated database URL");
+  const database = new PostgresClient({ connectionString });
+  const versionKey = `next-service-${crypto.randomUUID()}`;
+  await database.connect();
+  try {
+    const version = await database.query<{ id: number }>(
+      `INSERT INTO "BusScheduleVersion"
+        (key, title, checksum, "rawJson", "effectiveFrom", "effectiveUntil", "updatedAt")
+      SELECT $1, 'Sunday timetable', $1, "rawJson", '2036-10-12', '2036-10-12', CURRENT_TIMESTAMP
+      FROM "BusScheduleVersion" WHERE key = 'static-bus-structured'
+      RETURNING id`,
+      [versionKey],
+    );
+    expect(version.rows).toHaveLength(1);
+    await database.query(
+      `INSERT INTO "BusTrip" ("versionId", "routeId", "dayType", position, "stopTimes")
+      VALUES ($1, 8, 'sunday', 0, '["9:05", "09:15", null, "09:55"]')`,
+      [version.rows[0].id],
+    );
+
+    const params = {
+      originCampusId: "1",
+      destinationCampusId: "2",
+      atTime: "2036-10-10T23:00:00+08:00",
+    };
+    const automatic = await request.get("/api/catalog/bus/next", { params });
+    await expect(automatic).toBeOK();
+    expect(await automatic.json()).toMatchObject({
+      nextDeparture: {
+        serviceDate: "2036-10-12",
+        departureAtMs: Date.parse("2036-10-12T09:05:00+08:00"),
+        minutesUntilDeparture: 34 * 60 + 5,
+      },
+    });
+
+    const pinned = await request.get("/api/catalog/bus/next", {
+      params: { ...params, versionKey: "static-bus-structured" },
+    });
+    await expect(pinned).toBeOK();
+    expect(await pinned.json()).toMatchObject({
+      nextDeparture: {
+        serviceDate: "2036-10-12",
+        departureAtMs: Date.parse("2036-10-12T07:00:00+08:00"),
+      },
+    });
+  } finally {
+    try {
+      await database.query('DELETE FROM "BusScheduleVersion" WHERE key = $1', [
+        versionKey,
+      ]);
+    } finally {
+      await database.end();
+    }
   }
 });
 

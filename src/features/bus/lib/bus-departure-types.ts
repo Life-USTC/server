@@ -4,7 +4,7 @@ import type {
 } from "@/features/bus/lib/bus-timetable-types";
 import type { BusScheduleDayType } from "@/generated/prisma/client";
 
-export type BusNextDeparture = {
+export type UndatedBusDeparture = {
   tripId: number;
   routeId: number;
   route: {
@@ -25,14 +25,20 @@ export type BusNextDeparture = {
   status: BusTripStatus;
 };
 
+export type BusNextDeparture = UndatedBusDeparture & {
+  serviceDate: string;
+  departureAtMs: number | null;
+  arrivalAtMs: number | null;
+};
+
 export type BusNextDeparturesResult = {
   originCampus: BusCampusSummary | null;
   destinationCampus: BusCampusSummary | null;
   atTime: string;
+  timeZone: string;
   dayType: "weekday" | "saturday" | "sunday";
   totalRoutes: number;
   departures: BusNextDeparture[];
   nextAvailableDeparture: BusNextDeparture | null;
-  nextAvailableServiceDate: string | null;
   message: string | null;
 };
