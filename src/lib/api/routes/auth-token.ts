@@ -203,7 +203,7 @@ async function runObservedTokenHandler(
       path: url.pathname,
       resourceCount: params.getAll("resource").length,
       status: 500,
-      statusReason: err instanceof Error ? err.name : "unknown",
+      statusReason: getSafeErrorName(err),
     });
     throw err;
   }
@@ -218,8 +218,10 @@ async function postRoute(request: Request) {
     params = new URLSearchParams(body);
   } catch {
     // If body parsing fails, delegate to Better Auth
-    return normalizeOAuthTokenErrorResponse(
-      await withBetterAuthOAuthDebug("POST", request, authHandler),
+    return runObservedTokenHandler(request, new URLSearchParams(), async () =>
+      normalizeOAuthTokenErrorResponse(
+        await withBetterAuthOAuthDebug("POST", request, authHandler),
+      ),
     );
   }
 
@@ -228,18 +230,20 @@ async function postRoute(request: Request) {
     TOKEN_SINGLETON_FORM_PARAMETERS,
   );
   if (duplicateParameter) {
-    return jsonResponse(
-      {
-        error: "invalid_request",
-        error_description: `OAuth parameter "${duplicateParameter}" must not be repeated`,
-      },
-      {
-        status: 400,
-        headers: {
-          "Cache-Control": "no-store",
-          Pragma: "no-cache",
+    return runObservedTokenHandler(request, params, async () =>
+      jsonResponse(
+        {
+          error: "invalid_request",
+          error_description: `OAuth parameter "${duplicateParameter}" must not be repeated`,
         },
-      },
+        {
+          status: 400,
+          headers: {
+            "Cache-Control": "no-store",
+            Pragma: "no-cache",
+          },
+        },
+      ),
     );
   }
 

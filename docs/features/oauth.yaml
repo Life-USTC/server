@@ -307,6 +307,19 @@ requirements:
     - The emitted points separately contain provider, whole-request, and fixed-stage nonnegative durations.
     - No client identifier, resource value, cookie, token, code, verifier, secret, or raw error content
       appears in exported telemetry.
+- id: oauth.operational-failure-observability
+  category: privacy
+  rule: Provider-generated local browser error redirects, unexpected consent failures, token outcomes,
+    and confirmed client metadata deadlines record bounded reasons for OAuth operations monitoring.
+    A direct visit to the browser error page does not record a provider failure.
+  acceptance:
+    given: A real provider error redirect, a rejected token request, and a controlled metadata deadline.
+    when: Observe each path with Analytics Engine enabled.
+    then:
+    - Redirected browser failures and rejected token requests expose their fixed reason and operation
+      even when an error returns a redirect.
+    - A metadata deadline remains identifiable when the provider responds with invalid_client.
+    - Destinations, OAuth query values beyond bounded reason codes, and credentials are excluded.
 - id: oauth.provider-resource-policy-cache
   category: consistency
   rule: Better Auth solely owns idempotent resource initialization; the token route does not repeat it.

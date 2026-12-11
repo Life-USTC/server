@@ -645,7 +645,10 @@ const DB_STAGE_OUTCOMES = new Set(["error", "success"]);
 const OAUTH_EVENTS = new Set([
   "better-auth.error",
   "better-auth.response",
+  "oauth.browser.error_redirect",
   "oauth.callback.error",
+  "oauth.client_metadata.timeout",
+  "oauth.consent.failed",
   "oauth.device-authorization.failed",
   "oauth.device-token.grant-resolution-failed",
   "oauth.token.grant-binding-rejected",
@@ -691,13 +694,32 @@ const OAUTH_PHASES = new Set([
   "validate-refresh-resources",
 ]);
 const OAUTH_STATUS_REASONS = new Set([
+  "access_denied",
+  "authorization_pending",
+  "consent_failed",
+  "consent_required",
+  "expired_token",
   "invalid_client",
+  "invalid_client_metadata",
+  "invalid_consent",
   "invalid_grant",
+  "invalid_redirect_uri",
   "invalid_request",
   "invalid_scope",
+  "invalid_target",
   "invalid_token",
+  "login_required",
+  "recent_auth_required",
+  "redirect_uri_mismatch",
   "server_error",
+  "slow_down",
+  "state_invalid",
+  "state_mismatch",
+  "state_not_found",
+  "temporarily_unavailable",
+  "unauthorized_client",
   "unsupported_grant_type",
+  "unsupported_response_type",
   ...MCP_ERROR_NAMES,
 ]);
 const AUDIT_ACTIONS = new Set([
@@ -808,9 +830,16 @@ function oauthPathFamily(path: string) {
   if (pathname.includes("/.well-known/")) return "well-known";
   const segment = pathname.split("/").filter(Boolean).at(-1);
   if (segment === "token") return "token";
+  if (segment === "client-metadata") return "client-metadata";
   if (segment === "device-authorization") return "device-authorization";
   if (segment === "authorize") return "authorize";
-  if (segment === "callback") return "callback";
+  if (
+    segment === "callback" ||
+    pathname.startsWith("/api/auth/callback/") ||
+    pathname.startsWith("/api/auth/oauth2/callback/")
+  ) {
+    return "callback";
+  }
   if (segment === "introspect") return "introspect";
   if (segment === "register") return "register";
   if (segment === "revoke") return "revoke";
