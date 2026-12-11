@@ -1188,7 +1188,8 @@
     "passThrough": "Pass through",
     "departed": "Departed",
     "allRoutesLabel": "All routes",
-    "noMoreBusToday": "No more trips today",
+    "noUpcomingService": "No shuttle departures in the next 7 days",
+    "serviceTimeZone": "Beijing time",
     "tableStatusHeader": "Status",
     "switchVersionHint": "Try another timetable version or show departed trips.",
     "transitMap": "Transit map"

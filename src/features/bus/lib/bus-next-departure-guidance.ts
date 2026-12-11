@@ -5,9 +5,9 @@ import {
 } from "./bus-applicable-route-helpers";
 import { buildApplicableBusTrip } from "./bus-applicable-trip";
 import { resolveBusDayType } from "./bus-day-type";
+import type { UndatedBusDeparture } from "./bus-departure-types";
 import type {
   BusCampusSummary,
-  BusNextDeparture,
   BusNextDeparturesResult,
   BusResolvedDayType,
   BusRouteStopSummary,
@@ -17,27 +17,26 @@ import type {
 } from "./bus-types";
 
 type ScheduleDayType = ReturnType<typeof resolveBusDayType>;
+export const BUS_LOOKAHEAD_DAYS = 7;
 
 export function buildNoBusDepartureMessage({
   applicableRouteCount,
   dayType,
   departureCount,
   nextAvailableDeparture,
-  nextAvailableServiceDate,
 }: {
   applicableRouteCount: number;
   dayType: BusResolvedDayType;
   departureCount: number;
   nextAvailableDeparture: BusNextDeparturesResult["nextAvailableDeparture"];
-  nextAvailableServiceDate: string | null;
 }) {
   return departureCount > 0
     ? null
-    : applicableRouteCount === 0
-      ? "No shuttle route is available for the requested origin and destination campuses."
-      : nextAvailableDeparture
-        ? `No more ${dayType} departures are available right now. The next available service is on ${nextAvailableServiceDate} at ${nextAvailableDeparture.departureTime ?? "an unknown time"}.`
-        : `No more ${dayType} departures are available in the next 7 days for the requested route.`;
+    : nextAvailableDeparture
+      ? `No more ${dayType} departures are available right now. The next available service is on ${nextAvailableDeparture.serviceDate} at ${nextAvailableDeparture.departureTime ?? "an unknown time"}.`
+      : applicableRouteCount === 0
+        ? "No shuttle route is available for the requested origin and destination campuses."
+        : `No more ${dayType} departures are available in the next ${BUS_LOOKAHEAD_DAYS} days for the requested route.`;
 }
 
 export function findNextAvailableBusDeparture({
@@ -74,7 +73,7 @@ export function findNextAvailableBusDeparture({
 
   const tripsByDayType = indexTripsByDayType(data.trips);
   const nowMinutes = getShanghaiMinutesSinceMidnight(now.toDate());
-  for (let dayOffset = 1; dayOffset <= 7; dayOffset += 1) {
+  for (let dayOffset = 1; dayOffset <= BUS_LOOKAHEAD_DAYS; dayOffset += 1) {
     const probeTime = now.add(dayOffset, "day").startOf("day");
     const probeDayType = resolveBusDayType(undefined, probeTime);
     const nextDeparture = findFirstDepartureForDay({
@@ -139,7 +138,7 @@ function findFirstDepartureForDay({
   }>;
   tripsByRoute: Map<number, BusTripSummary[]>;
 }) {
-  let firstDeparture: BusNextDeparture | null = null;
+  let firstDeparture: UndatedBusDeparture | null = null;
 
   for (const routeCandidate of routeCandidates) {
     for (const trip of tripsByRoute.get(routeCandidate.route.id) ?? []) {
@@ -173,7 +172,7 @@ function findFirstDepartureForDay({
         minutesUntilDeparture: applicableTrip.minutesUntilDeparture,
         dayType: trip.dayType,
         status: applicableTrip.status,
-      } satisfies BusNextDeparture;
+      } satisfies UndatedBusDeparture;
 
       if (
         !firstDeparture ||
@@ -187,7 +186,10 @@ function findFirstDepartureForDay({
   return firstDeparture;
 }
 
-function compareNextDeparture(left: BusNextDeparture, right: BusNextDeparture) {
+function compareNextDeparture(
+  left: UndatedBusDeparture,
+  right: UndatedBusDeparture,
+) {
   const leftMinutes = left.minutesUntilDeparture ?? Number.MAX_SAFE_INTEGER;
   const rightMinutes = right.minutesUntilDeparture ?? Number.MAX_SAFE_INTEGER;
   return leftMinutes !== rightMinutes

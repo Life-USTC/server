@@ -1,3 +1,4 @@
+import { selectNextBusDeparture } from "@/features/bus/lib/bus-next-departures";
 import {
   getBusPreference,
   getNextBusDepartures,
@@ -110,12 +111,9 @@ export async function resolveAssistantBusSnapshot(input: {
           atTime: input.now.toISOString(),
           includeDeparted: preference.showDepartedTrips,
           limit: 3,
-          userId: input.userId,
         })
       : null;
-  const nextDeparture =
-    nextBus?.departures.find((departure) => departure.status === "upcoming") ??
-    null;
+  const nextDeparture = nextBus ? selectNextBusDeparture(nextBus) : null;
 
   return {
     preference,

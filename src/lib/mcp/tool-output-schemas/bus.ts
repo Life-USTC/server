@@ -52,10 +52,10 @@ export const compactBusTripSchema = z
   })
   .partial();
 
-const datedBusDepartureSchema = compactBusTripSchema.extend({
-  serviceDate: z.iso.date(),
-  departureAtMs: z.number().int().nullable(),
-  arrivalAtMs: z.number().int().nullable(),
+const datedBusDepartureSchema = compactBusTripSchema.required({
+  serviceDate: true,
+  departureAtMs: true,
+  arrivalAtMs: true,
 });
 
 export const busVersionSummarySchema = z.strictObject({

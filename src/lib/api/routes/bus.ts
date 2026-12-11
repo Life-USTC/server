@@ -1,3 +1,4 @@
+import { selectNextBusDeparture } from "@/features/bus/lib/bus-next-departures";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import {
   badRequest,
@@ -117,7 +118,6 @@ export async function getBusNextDeparturesRoute(request: Request) {
       limit: parsedQuery.limit ?? 5,
       locale: parsedQuery.locale ?? getRequestLocale(request),
       originCampusId: parsedQuery.originCampusId,
-      userId: await resolveSessionUserId(request),
       versionKey: parsedQuery.versionKey ?? null,
     });
 
@@ -125,10 +125,13 @@ export async function getBusNextDeparturesRoute(request: Request) {
       return notFound("Bus schedule is not available");
     }
 
-    const { nextAvailableServiceDate: _serviceDate, ...response } = result;
-    return jsonResponse(busNextDeparturesResponseSchema.parse(response), {
-      headers: TIME_SENSITIVE_PRIVATE_HEADERS,
-    });
+    return jsonResponse(
+      busNextDeparturesResponseSchema.parse({
+        ...result,
+        nextDeparture: selectNextBusDeparture(result),
+      }),
+      { headers: TIME_SENSITIVE_PRIVATE_HEADERS },
+    );
   } catch (error) {
     return handleRouteError("Failed to fetch next shuttle buses", error);
   }

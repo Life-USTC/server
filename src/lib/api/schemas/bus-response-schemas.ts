@@ -146,15 +146,32 @@ const busNextDepartureSchema = z.strictObject({
   minutesUntilDeparture: z.number().int().nullable(),
   dayType: z.enum(["weekday", "saturday", "sunday"]),
   status: z.enum(["upcoming", "departed"]),
+  serviceDate: z.iso.date().describe("Service date in Asia/Shanghai."),
+  departureAtMs: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Departure as Unix milliseconds."),
+  arrivalAtMs: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Arrival as Unix milliseconds."),
 });
 
 export const busNextDeparturesResponseSchema = z.strictObject({
   originCampus: busCampusSummarySchema.nullable(),
   destinationCampus: busCampusSummarySchema.nullable(),
   atTime: dateTimeSchema,
+  timeZone: z.literal("Asia/Shanghai"),
   dayType: z.enum(["weekday", "saturday", "sunday"]),
   totalRoutes: z.number().int().nonnegative(),
   departures: z.array(busNextDepartureSchema),
   nextAvailableDeparture: busNextDepartureSchema.nullable(),
+  nextDeparture: busNextDepartureSchema
+    .nullable()
+    .describe(
+      "The first upcoming departure, including the next service date when today's departures have ended.",
+    ),
   message: z.string().nullable(),
 });

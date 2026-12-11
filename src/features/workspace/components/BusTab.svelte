@@ -31,7 +31,7 @@ import {
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
-import BusTabCompactSummary from "./BusTabCompactSummary.svelte";
+import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
 import BusTabSettings from "./BusTabSettings.svelte";
 import BusTabTimetable from "./BusTabTimetable.svelte";
 
@@ -48,6 +48,9 @@ let loadedBus: WorkspaceBusData | null = bus;
 let busStateVersion = 0;
 let busDayType: "weekday" | "saturday" | "sunday" = "weekday";
 let busPlannerReady = false;
+let busNow = new Date(0);
+let originCampusId: number | null = null;
+let destinationCampusId: number | null = null;
 let timetableOpen = true;
 let plannerControlsOpen = false;
 let tableDraft: Record<string, string> = {};
@@ -241,6 +244,9 @@ $: {
     : [];
   busDayType = state.values.busDayType;
   busPlannerReady = state.values.busPlannerReady;
+  busNow = state.values.busNow;
+  originCampusId = state.values.busStartCampusId;
+  destinationCampusId = state.values.busEndCampusId;
   if (!draftInitialized && loadedBus) synchronizeDraft();
 }
 $: busNextTripHighlightKey = nextBusTripHighlightKey(busApplicableRoutes);
@@ -285,10 +291,8 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
 
   {#if loadedBus}
     <div  class="grid min-w-0 gap-3">
-      {#if compact}
-        <div class="lg:hidden">
-          <BusTabCompactSummary {busApplicableRoutes} {busCopy} {busPlannerReady} {reverseBusStops} />
-        </div>
+      {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
+        <BusTabNextDepartures {busCopy} {compact} {originCampusId} {destinationCampusId} now={busNow} {reverseBusStops} />
       {/if}
       <form class="compact-toolbar" id={formId} onsubmit={applyFilters} data-slot="collection-header">
         <Field.Group class="flex-row flex-wrap items-center gap-3">
