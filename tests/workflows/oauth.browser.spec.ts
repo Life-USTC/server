@@ -726,7 +726,26 @@ test("review and narrow the default OAuth scopes", async ({
   });
   await expect(
     permissions.getByRole("checkbox", { checked: true }),
-  ).toHaveCount(requested.length);
+  ).toHaveCount(requested.length + 1);
+  const identity = permissions.getByRole("checkbox", {
+    name: "All identity permissions",
+  });
+  const identityLabels = {
+    openid: "Verify your identity",
+    profile: "View your profile information",
+    email: /View your email address.*Sensitive/,
+    offline_access:
+      /Stay signed in and refresh access automatically.*Sensitive/,
+  };
+  await expect(identity).toBeChecked();
+  await expect(
+    permissions.getByRole("checkbox", { name: identityLabels.email }),
+  ).toBeInViewport();
+  await expect(
+    permissions.getByRole("checkbox", {
+      name: /Read your private calendar feed URL.*Sensitive/,
+    }),
+  ).toBeInViewport();
   await expect(
     permissions.getByRole("checkbox", {
       name: "Read your Second Classroom notifications",
@@ -751,6 +770,22 @@ test("review and narrow the default OAuth scopes", async ({
     )
     .toBeLessThanOrEqual(0);
 
+  await identity.press("Space");
+  await expect(identity).toHaveAttribute("aria-checked", "false");
+  for (const name of Object.values(identityLabels)) {
+    await expect(permissions.getByRole("checkbox", { name })).not.toBeChecked();
+  }
+  await permissions
+    .getByRole("checkbox", { name: identityLabels.profile })
+    .press("Space");
+  await expect(identity).toHaveAttribute("aria-checked", "mixed");
+  await identity.press("Space");
+  await expect(
+    permissions.getByRole("checkbox", { checked: true }),
+  ).toHaveCount(requested.length + 1);
+  await identity.press("Space");
+  await expect(identity).toHaveAttribute("aria-checked", "false");
+
   const manageTodos = permissions.getByRole("checkbox", {
     name: "Manage your todos",
   });
@@ -761,9 +796,13 @@ test("review and narrow the default OAuth scopes", async ({
   await expect(
     permissions.getByRole("checkbox", { name: "Read your todos" }),
   ).toBeChecked();
+  const excluded = new Set([
+    ...Object.keys(identityLabels),
+    "workspace.todo:write",
+  ]);
   await expect(
     permissions.getByText(
-      `${requested.length - 1} of ${requested.length} selected`,
+      `${requested.length - excluded.size} of ${requested.length} selected`,
     ),
   ).toBeVisible();
   await expect(allow).toBeInViewport();
@@ -784,6 +823,6 @@ test("review and narrow the default OAuth scopes", async ({
   await expect(token).toBeOK();
   const grant = z.object({ scope: z.string() }).parse(await token.json());
   expect(new Set(grant.scope.split(" "))).toEqual(
-    new Set(requested.filter((item) => item !== "workspace.todo:write")),
+    new Set(requested.filter((item) => !excluded.has(item))),
   );
 });

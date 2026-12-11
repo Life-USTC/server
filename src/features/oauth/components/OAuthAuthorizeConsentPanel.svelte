@@ -7,19 +7,23 @@ import {
   type getOAuthCopy,
 } from "@/features/oauth/lib/oauth-copy";
 import {
-  groupOAuthScopeItems,
+  groupOAuthConsentScopes,
   type OAuthScopeGroupId,
   type OAuthScopeListItem,
 } from "@/features/oauth/lib/oauth-scope-groups";
+import { isSensitiveOAuthScope } from "@/lib/oauth/scope-registry";
 import { enhance, type SubmitFunction } from "$app/forms";
 
 interface Props {
   copy: Pick<
     ReturnType<typeof getOAuthCopy>,
     | "allow"
+    | "consentAllIdentityScopes"
     | "consentNoScopes"
     | "consentSelectionCount"
+    | "consentSensitiveScope"
     | "deny"
+    | "scopeGroup_sensitive"
     | "scopesLabel"
     | `scopeGroup_${OAuthScopeGroupId}`
   >;
@@ -47,24 +51,33 @@ function consentAction(decision: "allow" | "deny"): SubmitFunction {
 
 const selectedScopeValue = $derived(selectedScopes.join(" "));
 const canAllow = $derived(scopes.length === 0 || selectedScopes.length > 0);
-const groupedScopes = $derived(
-  scopes.length > 6 ? groupOAuthScopeItems(scopes) : [],
-);
+const longList = $derived(scopes.length > 6);
+const scopeSections = $derived(groupOAuthConsentScopes(scopes, longList));
+
+function selectScopes(items: readonly OAuthScopeListItem[], checked: boolean) {
+  const values = items.map((item) => item.value);
+  const remaining = selectedScopes.filter((value) => !values.includes(value));
+  selectedScopes = checked ? [...remaining, ...values] : remaining;
+}
 </script>
 
 {#snippet scopeOption(item: OAuthScopeListItem)}
+  {@const sensitive = isSensitiveOAuthScope(item.value)}
   <label for={`oauth-consent-${item.value}`} class="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 py-1.5 text-sm">
     <Checkbox
       id={`oauth-consent-${item.value}`}
       checked={selectedScopes.includes(item.value)}
       disabled={pendingDecision !== null}
-      onCheckedChange={(checked) => {
-        selectedScopes = checked
-          ? [...selectedScopes, item.value]
-          : selectedScopes.filter((value) => value !== item.value);
-      }}
+      onCheckedChange={(checked) => selectScopes([item], checked)}
     />
-    <span class="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+    <span class={["min-w-0 [overflow-wrap:anywhere]", sensitive && "text-destructive-text"]}>
+      {item.label}
+    </span>
+    {#if sensitive}
+      <span class="ms-auto shrink-0 rounded border border-destructive/30 px-1 text-xs text-destructive-text">
+        {copy.consentSensitiveScope}
+      </span>
+    {/if}
   </label>
 {/snippet}
 
@@ -72,7 +85,7 @@ const groupedScopes = $derived(
   <section aria-labelledby="oauth-consent-permissions" class="grid min-w-0 gap-2">
     <div class="flex flex-wrap items-baseline justify-between gap-x-3">
       <h2 id="oauth-consent-permissions" class="font-medium text-sm">{copy.scopesLabel}</h2>
-      {#if groupedScopes.length}
+      {#if longList}
         <p aria-live="polite" class="text-muted-foreground text-xs tabular-nums">
           {formatOAuthMessage(copy.consentSelectionCount, {
             selected: String(selectedScopes.length),
@@ -81,27 +94,47 @@ const groupedScopes = $derived(
         </p>
       {/if}
     </div>
-    {#if groupedScopes.length}
-      <!-- Keep the checkbox's hidden inputs within the scroll container. -->
-      <div class="relative grid max-h-[min(46dvh,24rem)] min-w-0 divide-y overflow-y-auto overscroll-contain rounded-md border [scrollbar-gutter:stable]">
-        {#each groupedScopes as group (group.id)}
-          <div class="min-w-0 px-3 py-2">
+    <!-- Keep the checkbox's hidden inputs within the scroll container. -->
+    <div class={[
+      "relative grid min-w-0",
+      longList
+        ? "max-h-[min(46dvh,24rem)] divide-y overflow-y-auto overscroll-contain rounded-md border [scrollbar-gutter:stable]"
+        : "gap-2",
+    ]}>
+      {#each scopeSections as group (group.id)}
+        {@const identityToggle = group.id === "identity" && group.items.length > 1}
+        <div class={["min-w-0", longList && "px-3 py-2"]}>
+          {#if identityToggle}
+            {@const selectedCount = group.items.filter((item) => selectedScopes.includes(item.value)).length}
+            <label for="oauth-consent-identity-all" class="flex min-h-9 cursor-pointer items-center gap-2.5 font-medium text-sm">
+              <Checkbox
+                id="oauth-consent-identity-all"
+                aria-controls="oauth-consent-identity-options"
+                checked={selectedCount === group.items.length}
+                indeterminate={selectedCount > 0 && selectedCount < group.items.length}
+                disabled={pendingDecision !== null}
+                onCheckedChange={(checked) => selectScopes(group.items, checked)}
+              />
+              {copy.consentAllIdentityScopes}
+            </label>
+          {:else if group.id !== "ungrouped"}
             <h3 class="text-muted-foreground text-xs font-medium">{copy[`scopeGroup_${group.id}`]}</h3>
-            <div class="grid min-w-0 sm:grid-cols-2 sm:gap-x-3">
-              {#each group.items as item (item.value)}
-                {@render scopeOption(item)}
-              {/each}
-            </div>
+          {/if}
+          <div
+            id={group.id === "identity" ? "oauth-consent-identity-options" : undefined}
+            class={[
+              "grid min-w-0",
+              identityToggle && "ps-4",
+              longList && group.items.length > 1 && "sm:grid-cols-2 sm:gap-x-3",
+            ]}
+          >
+            {#each group.items as item (item.value)}
+              {@render scopeOption(item)}
+            {/each}
           </div>
-        {/each}
-      </div>
-    {:else}
-      <div class="grid min-w-0 gap-0.5">
-        {#each scopes as item (item.value)}
-          {@render scopeOption(item)}
-        {/each}
-      </div>
-    {/if}
+        </div>
+      {/each}
+    </div>
   </section>
 {:else}
   <p class="text-muted-foreground text-sm">{copy.consentNoScopes}</p>
