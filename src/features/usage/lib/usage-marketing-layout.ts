@@ -15,7 +15,7 @@ export const usageMarketingHeroGridClass =
 export const usageMarketingHeroCopyClass = "hero-copy grid max-w-xl gap-6";
 
 export const usageMarketingIconClass =
-  "flex size-14 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary shadow-sm";
+  "flex size-14 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary-text shadow-sm";
 
 export const usageMarketingIconGlyphClass = "size-7";
 

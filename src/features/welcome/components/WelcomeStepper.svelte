@@ -17,9 +17,9 @@ export let steps: WelcomeStepIndicator[];
       >
         <span
           class="flex size-6 shrink-0 items-center justify-center rounded-full border text-xs {step.state === 'current'
-            ? 'border-primary bg-primary text-primary-foreground'
+            ? 'border-primary-text bg-primary text-primary-foreground'
             : step.state === 'complete'
-              ? 'border-primary/40 bg-primary/10 text-primary'
+              ? 'border-primary-text/40 bg-primary/10 text-primary-text'
               : 'border-border text-muted-foreground'}"
         >
           {#if step.state === "complete"}

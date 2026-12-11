@@ -80,7 +80,7 @@ function accessibleName(day: MonthDay) {
     .cell, .outside { border-radius:0; min-height:6.4rem; border-top:1px solid var(--border); border-right:1px solid var(--border); }
     .cell:nth-child(7n), .outside:nth-child(7n) { border-right:0; }
     .cell { display:flex; flex-direction:column; justify-content:flex-start; gap:.3rem; align-items:flex-start; text-align:start; padding:.4rem; }
-    .cell.chosen { background:var(--accent); color:var(--foreground); box-shadow:inset 0 0 0 2px var(--primary); }
+    .cell.chosen { background:var(--accent); color:var(--foreground); box-shadow:inset 0 0 0 2px var(--primary-text); }
     .dots { display:none; }
     .summaries { display:grid; gap:.1rem; width:100%; font-size:.75rem; }
     .summary { border-inline-start:2px solid var(--event-color); background:color-mix(in srgb,var(--event-color) 10%,transparent); padding-inline:.25rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }

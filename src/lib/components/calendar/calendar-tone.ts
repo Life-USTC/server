@@ -1,7 +1,7 @@
 import type { CalendarTone } from "./types";
 
 const colors: Record<CalendarTone, string> = {
-  primary: "var(--primary)",
+  primary: "var(--primary-text)",
   info: "var(--info)",
   success: "var(--success)",
   warning: "var(--warning)",

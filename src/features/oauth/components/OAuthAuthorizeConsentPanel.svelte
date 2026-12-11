@@ -63,9 +63,10 @@ function selectScopes(items: readonly OAuthScopeListItem[], checked: boolean) {
 
 {#snippet scopeOption(item: OAuthScopeListItem)}
   {@const sensitive = isSensitiveOAuthScope(item.value)}
-  <label for={`oauth-consent-${item.value}`} class="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 py-1.5 text-sm">
+  <label for={`oauth-consent-${item.value}`} class="flex min-h-9 min-w-0 cursor-pointer items-start gap-2.5 py-1.5 text-sm leading-5">
     <Checkbox
       id={`oauth-consent-${item.value}`}
+      class="mt-0.5"
       checked={selectedScopes.includes(item.value)}
       disabled={pendingDecision !== null}
       onCheckedChange={(checked) => selectScopes([item], checked)}
@@ -106,9 +107,10 @@ function selectScopes(items: readonly OAuthScopeListItem[], checked: boolean) {
         <div class={["min-w-0", longList && "px-3 py-2"]}>
           {#if identityToggle}
             {@const selectedCount = group.items.filter((item) => selectedScopes.includes(item.value)).length}
-            <label for="oauth-consent-identity-all" class="flex min-h-9 cursor-pointer items-center gap-2.5 font-medium text-sm">
+            <label for="oauth-consent-identity-all" class="flex min-h-9 cursor-pointer items-start gap-2.5 py-1.5 font-medium text-sm leading-5">
               <Checkbox
                 id="oauth-consent-identity-all"
+                class="mt-0.5"
                 aria-controls="oauth-consent-identity-options"
                 checked={selectedCount === group.items.length}
                 indeterminate={selectedCount > 0 && selectedCount < group.items.length}

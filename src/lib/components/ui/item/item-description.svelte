@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="item-description"
 	class={cn(
-		"record-meta text-left [&>a:hover]:text-primary line-clamp-2 [@media(hover:none)]:line-clamp-none font-normal [&>a]:underline [&>a]:underline-offset-4",
+		"record-meta text-left [&>a:hover]:text-primary-text line-clamp-2 [@media(hover:none)]:line-clamp-none font-normal [&>a]:underline [&>a]:underline-offset-4",
 		className
 	)}
 	{...restProps}

@@ -60,7 +60,7 @@ function toggle(name: string, value: string, checked: boolean) {
               {#if field.nativeCheckbox}
                 <span class="relative flex size-4 shrink-0 items-center justify-center">
                   <input type="checkbox" id={optionId} {checked} data-slot="checkbox"
-                    class="size-4 appearance-none rounded-sm border border-input outline-none transition-colors checked:border-primary checked:bg-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30 dark:checked:bg-primary forced-colors:appearance-auto"
+                    class="size-4 appearance-none rounded-sm border border-muted-foreground outline-none transition-colors checked:border-primary-text checked:bg-primary focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring dark:border-input dark:bg-input/30 dark:checked:bg-primary dark:focus-visible:ring-ring/50 forced-colors:appearance-auto"
                     onchange={(event) => toggle(field.name, option.value, event.currentTarget.checked)}
                   />
                   {#if checked}
