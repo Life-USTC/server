@@ -1388,8 +1388,9 @@ requirements:
   topic: chrome-tokens
   rule: Shared theme tokens separate primary CTA fill (at most one solid primary action per view) and secondary
     outline actions from status-* colors for 进行中, 报名中, 逾期 and 已结束. In light mode, primary fills
-    and their foregrounds use the default filled button's accent color pair. Text and state outlines
-    use readable foreground colors. Collection empty surfaces reuse
+    and their foregrounds use the default filled button's accent color pair. Checked and mixed checkboxes
+    match their edge to that fill. Text, unchecked outlines and focus indicators use readable foreground
+    colors. Collection empty surfaces reuse
     filter-clear, browse, compact, setup and quiet variants instead of per-feature chrome.
   acceptance:
     given: Young and homework state labels include 进行中, 报名中, 逾期 and 已结束.
