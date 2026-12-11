@@ -8,7 +8,8 @@ import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-t
 export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
 export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
-export let signedData: WorkspaceCalendarTabProps["signedData"];
+export let calendarLinkState: WorkspaceCalendarTabProps["calendarLinkState"];
+export let calendarSubscriptionUrl: WorkspaceCalendarTabProps["calendarSubscriptionUrl"];
 export let activitiesManageLabel: string;
 export let monthLabel: string;
 export let previous: () => void;
@@ -30,7 +31,7 @@ let personalCalendarLink: PersonalCalendarLinkButton | undefined;
               <a {...props} href={activitiesManageHref}>{activitiesManageLabel}</a>
             {/snippet}
           </DropdownMenu.Item>
-          {#if signedData.calendarLinkState || signedData.calendarSubscriptionUrl}
+          {#if calendarLinkState || calendarSubscriptionUrl}
             <DropdownMenu.Item onSelect={() => personalCalendarLink?.open()}>
               {subscriptionsCopy.iCalLink}
             </DropdownMenu.Item>
@@ -42,15 +43,15 @@ let personalCalendarLink: PersonalCalendarLinkButton | undefined;
     <Button href={activitiesManageHref} variant="outline">
       {activitiesManageLabel}
     </Button>
-    {#if signedData.calendarLinkState || signedData.calendarSubscriptionUrl}
+    {#if calendarLinkState || calendarSubscriptionUrl}
       <PersonalCalendarLinkButton
         bind:this={personalCalendarLink}
         buttonLabel={subscriptionsCopy.iCalLink}
         failureMessage={subscriptionsCopy.optOutRetry}
         {sectionCopy}
         showSubscriptionsLink={true}
-        subscriptionCalendarUrl={signedData.calendarSubscriptionUrl ?? ""}
-        calendarLinkState={signedData.calendarLinkState}
+        subscriptionCalendarUrl={calendarSubscriptionUrl ?? ""}
+        {calendarLinkState}
       />
     {/if}
   </div>

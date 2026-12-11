@@ -6,7 +6,7 @@ import type { PageData } from "./$types";
 let { data }: { data: PageData } = $props();
 </script>
 
-<CatalogDetailPage {data}>
+<CatalogDetailPage header={data.header}>
   <section id="overview" data-detail-tab="overview" class="grid gap-2">
     <TeacherDetailBasicInfo
       copy={data.copy}

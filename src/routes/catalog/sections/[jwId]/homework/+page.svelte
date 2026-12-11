@@ -12,21 +12,23 @@ const module = detailPageModule(
     import("@/features/section-detail/components/SectionHomeworkTab.svelte"),
 );
 const SectionHomeworkTab = $derived(module.component);
+const sectionCopy = $derived(data.copy.sectionDetail);
+const homeworkCopy = $derived(data.copy.homeworks);
 </script>
 
 <SectionDetailRoute {data} {form}>
-  {#snippet content({ data, sectionCopy, fmtDateTime, viewer, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, homeworkCopy, homeworks, setSelectedHomework })}
+  {#snippet content({ fmtDateTime, showPersonalStatus, showHomeworkSignIn, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, homeworks, setSelectedHomework })}
     <section id="homework" data-detail-tab="homework" class="scroll-mt-4">
       <div class="mb-3 flex flex-wrap items-center justify-end gap-3">
         <div class="flex flex-wrap items-center gap-2">
-        {#if !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
+        {#if showPersonalStatus}
           <Button variant="outline" onclick={openHomeworkAuditDialog}>{homeworkCopy.auditTitle}</Button>
         {/if}
         {#if canWriteHomework}
           <Button onclick={openCreateHomeworkDialog}>
             {homeworkCopy.showCreate}
           </Button>
-        {:else if !viewer.loading && !viewer.failed && !(viewer.isAuthenticated ?? viewer.signedIn === true)}
+        {:else if showHomeworkSignIn}
           <SignInButton
             variant="outline"
           >
@@ -41,7 +43,7 @@ const SectionHomeworkTab = $derived(module.component);
           homeworkCopy={homeworkCopy}
           homeworks={homeworks}
           locale={data.locale}
-          showPersonalStatus={!viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
+          {showPersonalStatus}
           sectionCopy={sectionCopy}
           selectHomework={setSelectedHomework}
         />
