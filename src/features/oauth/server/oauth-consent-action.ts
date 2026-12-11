@@ -8,6 +8,10 @@ import {
   writeAuditLog,
 } from "@/lib/audit/write-audit-log";
 import { isTrustedAuthOrigin } from "@/lib/auth/auth-origins";
+import {
+  buildCurrentPathCallbackUrl,
+  buildReauthenticationPageUrl,
+} from "@/lib/auth/auth-routing";
 import { resolveAuthoritativeRecentSession } from "@/lib/auth/recent-session";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
@@ -39,7 +43,23 @@ const SUPPORTED_USERINFO_CLAIMS = new Set<string>(
   OAUTH_PROVIDER_CLAIMS_SUPPORTED,
 );
 
-class OAuthRecentAuthRequiredError extends Error {}
+class OAuthRecentAuthRequiredError extends Error {
+  readonly recoveryPath: string;
+
+  constructor(oauthQuery: string, postLoginClearedForSession: string | null) {
+    super("OAuth consent requires a recent sign-in");
+    // A post-login state requires the browser session for which it was signed.
+    this.recoveryPath =
+      postLoginClearedForSession === null
+        ? buildReauthenticationPageUrl(
+            buildCurrentPathCallbackUrl(
+              "/oauth/authorize",
+              new URLSearchParams(oauthQuery),
+            ),
+          )
+        : "/error?error=recent_auth_required";
+  }
+}
 
 type OAuthSession = {
   session: {
@@ -500,6 +520,7 @@ export async function submitOAuthConsentAction({
 
   let redirectTarget: string | undefined;
   let failureCode = "consent_failed";
+  let recoveryPath: string | undefined;
   let failedMutationAudit: AuditLogParams | undefined;
   try {
     const authCore = await import("@/lib/auth/core");
@@ -511,8 +532,13 @@ export async function submitOAuthConsentAction({
       failureCode = "invalid_consent";
       throw new Error("Invalid OAuth consent state");
     }
-    if (!session) throw new OAuthRecentAuthRequiredError();
     const { issuedAt, postLoginClearedForSession } = signedState;
+    if (!session) {
+      throw new OAuthRecentAuthRequiredError(
+        oauthQuery,
+        postLoginClearedForSession,
+      );
+    }
     const authorizeQuery = signedState.query;
     const prompts = new Set(
       (authorizeQuery.get("prompt") ?? "").split(/\s+/).filter(Boolean),
@@ -579,7 +605,10 @@ export async function submitOAuthConsentAction({
           metadata: { reason: recent.reason },
           ...getAuditRequestMetadata(request, requestId),
         });
-        throw new OAuthRecentAuthRequiredError();
+        throw new OAuthRecentAuthRequiredError(
+          oauthQuery,
+          postLoginClearedForSession,
+        );
       }
       if (
         (postLoginClearedForSession !== null &&
@@ -622,7 +651,7 @@ export async function submitOAuthConsentAction({
     }
   } catch (error) {
     if (error instanceof OAuthRecentAuthRequiredError) {
-      failureCode = "recent_auth_required";
+      recoveryPath = error.recoveryPath;
     } else if (failureCode === "consent_failed") {
       logServerActionError("oauth.consent.failed", error, {
         event: "oauth.consent.failed",
@@ -640,5 +669,5 @@ export async function submitOAuthConsentAction({
     // redirects that leave the app origin.
     throw redirect(303, redirectTarget, { external: true });
   }
-  throw redirect(303, `/error?error=${failureCode}`);
+  throw redirect(303, recoveryPath ?? `/error?error=${failureCode}`);
 }

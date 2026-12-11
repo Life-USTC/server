@@ -460,8 +460,8 @@ requirements:
 - id: oauth.authorization-management.recent-auth-for-consent
   category: authorization
   rule: Approving a new grant or expanding an existing grant requires an authoritative server-side session
-    created at least zero and strictly less than 15 minutes ago. A stale attempt records a denied audit event and returns sign-in
-    guidance without issuing a code.
+    created at least zero and strictly less than 15 minutes ago. A stale attempt records a denied audit
+    event. A valid pending consent can continue after a fresh sign-in and explicit approval.
   applies_to:
   - authorization-management
   acceptance:
@@ -471,8 +471,12 @@ requirements:
       sessions, after priming the request session cache.
     then:
     - Only the fresh session creates an authorization code and persists the approved scopes.
-    - All other sessions return the recent_auth_required sign-in guidance target, leave the grant unchanged,
-      and issue no code.
+    - Other sessions leave the grant unchanged and issue no code. Valid signed requests that do not require
+      the previous session open the reauthentication page with the original consent as the local destination.
+    - Sign-in preserves all verified OAuth query parameters, including repeated names and provider extensions
+      that share names with sign-in controls. The user sees the original consent again and can complete
+      the client's callback with the original state, PKCE, and resource.
+    - Signed requests bound to a previous session receive the recent_auth_required restart guidance.
     - Identified stale, boundary, and future-created sessions persist one denied audit event with the
       appropriate grant or update action.
     - The sign-in guidance is available in English and Chinese.
