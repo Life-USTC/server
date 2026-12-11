@@ -1,6 +1,6 @@
 <script lang="ts">
+import ErrorRecoveryCard from "#lib/components/ErrorRecoveryCard.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Card from "#lib/components/ui/card/index.js";
 import { page as routePage } from "$app/state";
 
 type ErrorCopy = {
@@ -8,6 +8,7 @@ type ErrorCopy = {
   error: string;
   notFoundDescription: string;
   notFoundTitle: string;
+  retryDescription: string;
   somethingWentWrong: string;
   tryAgain: string;
 };
@@ -17,7 +18,9 @@ const fallbackErrorCopy: ErrorCopy = {
   error: "Error",
   notFoundDescription: "The page you are looking for does not exist.",
   notFoundTitle: "Page Not Found",
-  somethingWentWrong: "Something went wrong!",
+  retryDescription:
+    "Refresh this page in a moment or return to the previous section.",
+  somethingWentWrong: "Unable to load this page",
   tryAgain: "Try again",
 };
 
@@ -28,6 +31,7 @@ interface Props {
 let { backHref = "/" }: Props = $props();
 
 let isNotFound = $derived(routePage.status === 404);
+let canRetry = $derived(routePage.status >= 500 || routePage.status === 408);
 let errorCopy = $derived(
   (routePage.data?.copy?.errorPage ?? fallbackErrorCopy) as ErrorCopy,
 );
@@ -37,7 +41,9 @@ let title = $derived(
 let description = $derived(
   isNotFound
     ? errorCopy.notFoundDescription
-    : (routePage.error?.message ?? errorCopy.error),
+    : canRetry
+      ? errorCopy.retryDescription
+      : (routePage.error?.message ?? errorCopy.error),
 );
 
 let backLabel = $derived(
@@ -53,22 +59,9 @@ let backLabel = $derived(
 );
 </script>
 
-<svelte:head><title>{isNotFound ? errorCopy.notFoundTitle : errorCopy.error} - Life@USTC</title></svelte:head>
-
-<section class="grid min-h-[calc(100dvh-8rem)] place-items-center">
-  <Card.Root class="w-full max-w-md">
-    <Card.Header class="text-center">
-      <h1 class="font-semibold text-5xl">{routePage.status}</h1>
-      <Card.Title>
-        <h2>{title}</h2>
-      </Card.Title>
-      <Card.Description>{description}</Card.Description>
-    </Card.Header>
-    <Card.Content class="flex flex-wrap justify-center gap-2">
-      {#if !isNotFound}
-        <Button onclick={() => location.reload()}>{errorCopy.tryAgain}</Button>
-      {/if}
-      <Button href={backHref} variant={isNotFound ? "default" : "outline"}>{backLabel}</Button>
-    </Card.Content>
-  </Card.Root>
-</section>
+<ErrorRecoveryCard {title} {description} status={routePage.status}>
+  {#if canRetry}
+    <Button href={routePage.url.href} data-sveltekit-reload>{errorCopy.tryAgain}</Button>
+  {/if}
+  <Button href={backHref} variant={canRetry ? "outline" : "default"}>{backLabel}</Button>
+</ErrorRecoveryCard>

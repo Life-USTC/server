@@ -11,6 +11,7 @@ import { isTrustedAuthOrigin } from "@/lib/auth/auth-origins";
 import { resolveAuthoritativeRecentSession } from "@/lib/auth/recent-session";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { logServerActionError } from "@/lib/log/app-logger";
 import { getCanonicalOAuthIssuer } from "@/lib/mcp/urls";
 import { OAUTH_PROVIDER_CLAIMS_SUPPORTED } from "@/lib/oauth/constants";
 import { isRegisteredOAuthRedirectUri } from "@/lib/oauth/redirect-uri";
@@ -507,6 +508,7 @@ export async function submitOAuthConsentAction({
       getOAuthSession(authCore.authApi, request.headers),
     ]);
     if (!signedState) {
+      failureCode = "invalid_consent";
       throw new Error("Invalid OAuth consent state");
     }
     if (!session) throw new OAuthRecentAuthRequiredError();
@@ -527,9 +529,13 @@ export async function submitOAuthConsentAction({
           authorizeQuery,
           session,
         })) ?? undefined;
+      if (!redirectTarget) failureCode = "invalid_consent";
     } else {
       const validated = await validateConsentRequest(prisma, authorizeQuery);
-      if (!validated) throw new Error("Invalid OAuth consent request");
+      if (!validated) {
+        failureCode = "invalid_consent";
+        throw new Error("Invalid OAuth consent request");
+      }
       const existingConsent = await prisma.oAuthConsent.findUnique({
         where: {
           clientId_userId: {
@@ -617,8 +623,13 @@ export async function submitOAuthConsentAction({
   } catch (error) {
     if (error instanceof OAuthRecentAuthRequiredError) {
       failureCode = "recent_auth_required";
-    } else if (failedMutationAudit) {
-      await fireAuditLog(failedMutationAudit);
+    } else if (failureCode === "consent_failed") {
+      logServerActionError("oauth.consent.failed", error, {
+        event: "oauth.consent.failed",
+        requestId,
+        route: "/oauth/authorize",
+      });
+      if (failedMutationAudit) await fireAuditLog(failedMutationAudit);
     }
     redirectTarget = undefined;
   }

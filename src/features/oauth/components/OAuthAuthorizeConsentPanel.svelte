@@ -12,7 +12,7 @@ export let oauthQuery: string;
 export let scope: string;
 export let scopes: Array<{ label: string; value: string }>;
 
-let scopeKey = "";
+let previousQuery: string | undefined;
 let selectedScopes: string[] = [];
 let pendingDecision: "allow" | "deny" | null = null;
 
@@ -30,14 +30,14 @@ function consentAction(decision: "allow" | "deny"): SubmitFunction {
 }
 
 $: {
-  const nextScopeKey = scopes.map((scopeItem) => scopeItem.value).join(" ");
-  if (nextScopeKey !== scopeKey) {
-    scopeKey = nextScopeKey;
+  if (oauthQuery !== previousQuery) {
+    previousQuery = oauthQuery;
     selectedScopes = scopes.map((scopeItem) => scopeItem.value);
   }
 }
 
 $: scopesPickerCopy = buildOAuthScopesPickerCopy(copy, {
+  hint: copy.consentScopeHint,
   selectedCountLabel: oauthScopeCountLabel(selectedScopes.length, locale),
   title: copy.scopesLabel,
 });
@@ -57,11 +57,11 @@ $: canAllow = scopes.length === 0 || selectedScopes.length > 0;
     }}
   />
 {:else}
-  <p class="text-muted-foreground text-sm">{copy.scopesLabel}</p>
+  <p class="text-muted-foreground text-sm">{copy.consentNoScopes}</p>
 {/if}
 
-<div class="grid gap-3 sm:grid-cols-2">
-  <form method="POST" action="?/consent" use:enhance={consentAction("deny")}>
+<div class="grid grid-cols-2 gap-2 sm:flex sm:justify-end">
+  <form class="min-w-0 sm:min-w-28" method="POST" action="?/consent" use:enhance={consentAction("deny")}>
     <input type="hidden" name="accept" value="false" />
     <input type="hidden" name="scope" value={scope} />
     <input type="hidden" name="oauthQuery" value={oauthQuery} />
@@ -69,11 +69,11 @@ $: canAllow = scopes.length === 0 || selectedScopes.length > 0;
       {copy.deny}
     </Button>
   </form>
-  <form method="POST" action="?/consent" use:enhance={consentAction("allow")}>
+  <form class="min-w-0 sm:min-w-28" method="POST" action="?/consent" use:enhance={consentAction("allow")}>
     <input type="hidden" name="accept" value="true" />
     <input type="hidden" name="scope" value={selectedScopeValue || scope} />
     <input type="hidden" name="scopeSelectionEnabled" value="true" />
-    {#each selectedScopes as selectedScope}
+    {#each selectedScopes as selectedScope (selectedScope)}
       <input type="hidden" name="scopes" value={selectedScope} />
     {/each}
     <input type="hidden" name="oauthQuery" value={oauthQuery} />

@@ -32,6 +32,7 @@ export const load: PageServerLoad = async ({ locals, request, url }) => {
     return loadDeviceApprovalState({
       code,
       copy,
+      locale: locals.locale,
       request,
       url,
     });
