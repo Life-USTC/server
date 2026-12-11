@@ -17,6 +17,17 @@ export const flexDateInputSchema = z
     "Accepts ISO 8601 with offset (2026-05-01T08:00:00+08:00), date-only (2026-05-01), or datetime without timezone (2026-05-01T08:00:00, interpreted as Asia/Shanghai).",
   );
 
+export const anchorTimeInputSchema = z
+  .union([
+    flexDateInputSchema,
+    z.number().int().min(-8_640_000_000_000_000).max(8_640_000_000_000_000),
+  ])
+  .describe(
+    "Accepts Unix milliseconds, a campus date, or an ISO 8601 datetime.",
+  );
+
+export type AnchorTimeInput = z.infer<typeof anchorTimeInputSchema>;
+
 export { sectionCodeSchema, todoPrioritySchema };
 
 export const mcpModeSchema = z.enum(["default", "full"]);
@@ -24,8 +35,8 @@ export type McpModeInput = z.infer<typeof mcpModeSchema>;
 export const mcpModeInputSchema = mcpModeSchema
   .default("default")
   .describe(
-    "Output verbosity. default=compact structured data with stable field names (recommended). " +
-      "full adds explicitly permitted record fields without changing the top-level shape.",
+    "Output verbosity. default=compact structured data with Unix milliseconds (recommended). " +
+      "full retains those fields and adds permitted details and readable timestamps.",
   );
 
 export const mcpLocaleInputSchema = localeSchema

@@ -40,6 +40,18 @@ for (const mode of ["legacy", "auto"] as const) {
           outputSchema: { type: "object" },
           _meta: { securitySchemes: [{ type: "noauth" }] },
         });
+        expect(
+          listing.tools.find(
+            (tool) => tool.name === "catalog_bus_departure_next",
+          )?.outputSchema,
+        ).toMatchObject({
+          type: "object",
+          additionalProperties: false,
+          properties: {
+            atTimeMs: { type: "integer", description: "Unix milliseconds." },
+            timeHint: { type: "string" },
+          },
+        });
         expect(Buffer.byteLength(JSON.stringify(listing))).toBeLessThan(
           750_000,
         );
@@ -91,6 +103,24 @@ for (const mode of ["legacy", "auto"] as const) {
         const content = compact.content[0];
         if (content.type !== "text") throw new Error("Expected MCP JSON text");
         expect(JSON.parse(content.text)).toEqual(compact.structuredContent);
+      });
+      await test.step("return semester boundaries as Hefei calendar dates", async () => {
+        for (const mode of ["default", "full"] as const) {
+          const result = await client.callTool({
+            name: "catalog_semester_list",
+            arguments: { mode, limit: 1 },
+          });
+          expect(result.isError).not.toBe(true);
+          expect(result.structuredContent).toMatchObject({
+            timeHint: expect.stringMatching(/合肥.*Asia\/Shanghai.*UTC\+8/),
+            data: [
+              {
+                startDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+                endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+              },
+            ],
+          });
+        }
       });
       await test.step("surface a misspelled search parameter as a tool error", async () => {
         for (const name of [
@@ -201,14 +231,28 @@ test("plan a shuttle after the last Friday bus with a dated Sunday departure", a
       });
       expect(result.isError).not.toBe(true);
       expect(result.structuredContent).toMatchObject({
+        atTimeMs: Date.parse(args.atTime),
         departures: [],
         timeZone: "Asia/Shanghai",
+        timeHint: expect.stringContaining("UTC+8"),
         hint: expect.stringContaining("atTime"),
         nextAvailableDeparture: {
           ...nextService,
           dayType: "sunday",
         },
       });
+      if (mode === "full") {
+        expect(result.structuredContent).toHaveProperty("atTime");
+        expect(result.structuredContent).toHaveProperty(
+          "nextAvailableDeparture.departureTime",
+          "07:00",
+        );
+      } else {
+        expect(result.structuredContent).not.toHaveProperty("atTime");
+        expect(result.structuredContent).not.toHaveProperty(
+          "nextAvailableDeparture.departureTime",
+        );
+      }
     }
     const dateOnly = await client.callTool({
       name: "catalog_bus_departure_next",
@@ -216,12 +260,25 @@ test("plan a shuttle after the last Friday bus with a dated Sunday departure", a
     });
     expect(dateOnly.isError).not.toBe(true);
     expect(dateOnly.structuredContent).toMatchObject({
-      atTime: "2026-12-12T16:00:00.000Z",
+      atTimeMs: Date.parse("2026-12-12T16:00:00.000Z"),
       departures: [
         {
           serviceDate: "2026-12-13",
           departureAtMs: Date.parse("2026-12-13T07:00:00+08:00"),
         },
+      ],
+    });
+    const campusMidnight = Date.parse("2026-12-12T16:00:00.123Z");
+    const numericAnchor = await client.callTool({
+      name: "catalog_bus_departure_next",
+      arguments: { ...args, atTime: campusMidnight, locale: "en-us" },
+    });
+    expect(numericAnchor.isError).not.toBe(true);
+    expect(numericAnchor.structuredContent).toMatchObject({
+      atTimeMs: campusMidnight,
+      timeHint: expect.stringMatching(/Hefei.*Asia\/Shanghai.*UTC\+8/),
+      departures: [
+        { serviceDate: "2026-12-13", departureAtMs: nextService.departureAtMs },
       ],
     });
     const rest = await request.get("/api/catalog/bus/next", {
@@ -414,18 +471,40 @@ test("show activity search facts without audit timestamps in the compact result"
           youngId: "dev-scenario-young-event",
           name: "第二课堂示例活动",
           location: "东区图书馆",
-          startAt: expect.any(String),
-          endAt: expect.any(String),
+          startAtMs: expect.any(Number),
+          endAtMs: expect.any(Number),
           requiresSignup: true,
           appliedCount: 5,
           organizingUnit: { name: "Primary Unit" },
         },
       ],
     });
-    expect(compact.structuredContent).not.toHaveProperty("data.0.createdAt");
-    expect(compact.structuredContent).not.toHaveProperty("data.0.lastSeenAt");
-    expect(full.structuredContent).toHaveProperty("data.0.createdAt");
-    expect(full.structuredContent).toHaveProperty("data.0.lastSeenAt");
+    expect(compact.structuredContent).not.toHaveProperty("data.0.startAt");
+    expect(compact.structuredContent).not.toHaveProperty("data.0.createdAtMs");
+    expect(compact.structuredContent).not.toHaveProperty("data.0.lastSeenAtMs");
+    const {
+      data: [event],
+    } = z
+      .object({
+        data: z.array(
+          z.object({
+            startAt: z.string(),
+            startAtMs: z.number().int(),
+            createdAt: z.string().nullable(),
+            lastSeenAt: z.string().nullable(),
+            lastSeenAtMs: z.number().int().nullable(),
+          }),
+        ),
+      })
+      .parse(full.structuredContent);
+    expect(event.startAtMs).toBe(Date.parse(event.startAt));
+    expect(event.lastSeenAtMs).toBe(
+      event.lastSeenAt === null ? null : Date.parse(event.lastSeenAt),
+    );
+    expect(compact.structuredContent).toHaveProperty(
+      "data.0.startAtMs",
+      event.startAtMs,
+    );
   } finally {
     await client.close();
   }

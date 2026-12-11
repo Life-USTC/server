@@ -125,15 +125,28 @@ requirements:
     - Totals and page counts describe the filtered history.
 - id: mcp.focused-time-results
   category: presentation
-  rule: Next-class and deadline results include the query window and timezone. Keep readable ISO
-    timestamps and expose known instants as Unix milliseconds for display in another timezone.
-    Focused queries read only the relevant calendar sources.
+  rule: Next-class and deadline results include the query window and timezone. Focused queries read
+    only the relevant calendar sources. atTime accepts a campus date, a datetime or Unix milliseconds.
   acceptance:
     given: A Shanghai date anchor, deadlines at known instants and a stable page size.
     when: Read the first deadline page and follow its hint to the second page.
     then:
-    - The range, date encoding and item order are stable across both modes.
-    - The returned epoch times resolve to the same instants as the readable timestamps.
+    - Reusing range.fromMs as atTime preserves the query window and item order.
+    - The returned epoch times resolve to the same instants as the readable timestamps in full mode.
+- id: mcp.campus-time-output
+  category: presentation
+  rule: Typed time values in MCP tool results use Unix milliseconds for instants and YYYY-MM-DD for
+    campus calendar dates. Full mode also includes readable timestamps. Successful time-bearing results
+    include a single localized hint about Hefei campus time in Asia/Shanghai (UTC+8).
+  acceptance:
+    given: Semester dates, exact deadlines, and a shuttle scheduled on a known service day.
+    when: A native MCP client calls the tools in both modes and reuses a Unix millisecond anchor.
+    then:
+    - Default results expose each instant once with an Ms suffix. Full results retain ISO timestamps for
+      those instants, and both modes use date-only campus dates.
+    - Dated shuttle results preserve serviceDate and the timezone. The default result uses the departure
+      and arrival epochs as the authoritative times.
+    - The hint appears once at the result root and the JSON text matches structuredContent.
 - id: mcp.course-disambiguation
   category: presentation
   rule: Compact course search includes available category and education-level labels alongside the

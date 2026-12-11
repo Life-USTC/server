@@ -1,7 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
-  flexDateInputSchema,
+  anchorTimeInputSchema,
   mcpLocaleInputSchema,
   mcpModeInputSchema,
 } from "@/lib/mcp/tools/_shared/helpers";
@@ -17,10 +17,10 @@ export function registerWorkspaceOverviewTools(server: McpServer) {
         "Lighter than workspace_snapshot_get. Pass atTime to anchor to a specific day.",
       inputSchema: {
         locale: mcpLocaleInputSchema,
-        atTime: flexDateInputSchema
+        atTime: anchorTimeInputSchema
           .optional()
           .describe(
-            "Override the current time for this query. Use it to ask about a specific day.",
+            "Override the current time with Unix milliseconds, a campus date, or an ISO 8601 datetime.",
           ),
         homeworkWindowDays: z
           .number()
@@ -50,10 +50,10 @@ export function registerWorkspaceOverviewTools(server: McpServer) {
         "Pass atTime to anchor the window start; default is today (Asia/Shanghai).",
       inputSchema: {
         locale: mcpLocaleInputSchema,
-        atTime: flexDateInputSchema
+        atTime: anchorTimeInputSchema
           .optional()
           .describe(
-            "Override the start of the 7-day window. Defaults to today in Asia/Shanghai. Accepts YYYY-MM-DD or ISO 8601 with offset.",
+            "Override the start of the 7-day window. Defaults to today in Asia/Shanghai. Accepts Unix milliseconds, YYYY-MM-DD, or ISO 8601 with offset.",
           ),
         mode: mcpModeInputSchema,
       },

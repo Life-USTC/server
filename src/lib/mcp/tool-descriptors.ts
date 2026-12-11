@@ -7,6 +7,10 @@ import { z } from "zod";
 import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
 import { isRecord } from "@/lib/is-record";
 import { PUBLIC_REST_SCOPES } from "@/lib/oauth/scope-registry";
+import {
+  advertisedCampusTimeSchema,
+  projectCampusTimeResult,
+} from "./campus-time-output";
 import { observeMcpFeature } from "./feature-observability";
 import {
   getMcpToolOutputSchema,
@@ -71,7 +75,8 @@ function withCompactOutputSchema(
   const cached = advertisedOutputSchemas.get(schema);
   if (cached) return cached;
 
-  const standard = schema["~standard"];
+  const projected = advertisedCampusTimeSchema(schema);
+  const standard = projected["~standard"];
   let output: ReturnType<typeof standard.jsonSchema.output> | undefined;
   const advertised: StandardSchemaWithJSON = {
     "~standard": {
@@ -79,7 +84,7 @@ function withCompactOutputSchema(
       jsonSchema: {
         input: standard.jsonSchema.input,
         // Reuse repeated domain schemas within each tool's JSON Schema document.
-        output: () => (output ??= z.toJSONSchema(schema, { reused: "ref" })),
+        output: () => (output ??= z.toJSONSchema(projected, { reused: "ref" })),
       },
     },
   };
@@ -123,7 +128,7 @@ function validateToolResult(result: unknown, schema: McpToolOutputSchema) {
     throw new Error("MCP tool result text must match its structured content");
   }
   schema.parse(result.structuredContent);
-  return failed;
+  return { result, failed, structuredContent: result.structuredContent };
 }
 
 export function getMcpToolDescriptorDefaults(
@@ -207,13 +212,25 @@ export function installMcpToolDescriptorDefaults(server: McpServer) {
                 const validationSchema = hasExplicitOutputSchema
                   ? outputSchema
                   : getMcpToolOutputSchemaForMode(name, mode);
-                const failed = validateToolResult(result, validationSchema);
+                const validated = validateToolResult(result, validationSchema);
+                const structuredContent = projectCampusTimeResult(
+                  validated.structuredContent,
+                  validationSchema,
+                  mode,
+                  isRecord(args) ? args.locale : undefined,
+                );
                 validatingOutput = false;
                 span?.setAttribute(
                   "mcp.tool.outcome",
-                  failed ? "tool_error" : "success",
+                  validated.failed ? "tool_error" : "success",
                 );
-                return result;
+                return {
+                  ...validated.result,
+                  structuredContent,
+                  content: [
+                    { type: "text", text: JSON.stringify(structuredContent) },
+                  ],
+                };
               },
               () => validatingOutput,
             );

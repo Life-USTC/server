@@ -644,11 +644,66 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         name: "catalog_young_event_get",
         arguments: { youngId: event.youngId },
       });
+      const {
+        startAt,
+        endAt,
+        applyStartAt,
+        applyEndAt,
+        createdAt,
+        lastSeenAt,
+        createdAtUpstream,
+        updatedAtUpstream,
+        auditedAt,
+        conflictIntervals,
+        seriesSessions,
+        ...publicFacts
+      } = publicDetail;
+      const asMillis = (iso: string | null) =>
+        iso === null ? null : Date.parse(iso);
       expect(compact.structuredContent).toMatchObject({
         found: true,
-        event: publicDetail,
+        event: {
+          ...publicFacts,
+          startAtMs: asMillis(startAt),
+          endAtMs: asMillis(endAt),
+          applyStartAtMs: asMillis(applyStartAt),
+          applyEndAtMs: asMillis(applyEndAt),
+          createdAtMs: asMillis(createdAt),
+          lastSeenAtMs: asMillis(lastSeenAt),
+          createdAtUpstreamMs: asMillis(createdAtUpstream),
+          updatedAtUpstreamMs: asMillis(updatedAtUpstream),
+          auditedAtMs: asMillis(auditedAt),
+          ...(conflictIntervals && {
+            conflictIntervals: conflictIntervals.map(
+              ({ startAt, endAt }: { startAt: string; endAt: string }) => ({
+                startAtMs: Date.parse(startAt),
+                endAtMs: Date.parse(endAt),
+              }),
+            ),
+          }),
+          ...(seriesSessions && {
+            seriesSessions: seriesSessions.map(
+              ({
+                startAt,
+                endAt,
+                ...detail
+              }: {
+                startAt: string | null;
+                endAt: string | null;
+                youngId: string;
+                name: string;
+                location: string | null;
+              }) => ({
+                ...detail,
+                startAtMs: asMillis(startAt),
+                endAtMs: asMillis(endAt),
+              }),
+            ),
+          }),
+        },
       });
       expect(compact.structuredContent).not.toHaveProperty("event.rawJson");
+      expect(compact.structuredContent).not.toHaveProperty("event.startAt");
       const unavailable = await mcp.callTool({
         name: "catalog_young_event_get",
         arguments: { youngId: missingId },
