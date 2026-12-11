@@ -1,6 +1,7 @@
 import { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
 import { getAssistantWorkspaceNextClass } from "@/features/workspace/server/workspace-snapshot";
 import type { AppLocale } from "@/i18n/config";
+import type { AnchorTimeInput } from "@/lib/mcp/tools/_shared/helper-schemas";
 import {
   getUserId,
   jsonToolResult,
@@ -48,7 +49,7 @@ export async function getWorkspaceTool(
     locale,
     mode,
     atTime,
-  }: { locale: AppLocale; mode?: McpModeInput; atTime?: string },
+  }: { locale: AppLocale; mode?: McpModeInput; atTime?: AnchorTimeInput },
   extra: ToolExtra,
 ) {
   const resolvedMode = resolveMcpMode(mode);
@@ -74,7 +75,7 @@ export async function getNextClassTool(
     locale,
     mode,
     atTime,
-  }: { locale: AppLocale; mode?: McpModeInput; atTime?: string },
+  }: { locale: AppLocale; mode?: McpModeInput; atTime?: AnchorTimeInput },
   extra: ToolExtra,
 ) {
   const resolvedMode = resolveMcpMode(mode);
@@ -127,7 +128,7 @@ export async function getUpcomingDeadlinesTool(
     mode,
   }: {
     dayLimit: number;
-    atTime?: string;
+    atTime?: AnchorTimeInput;
     page: number;
     limit: number;
     locale: AppLocale;
@@ -185,8 +186,8 @@ export async function getUpcomingDeadlinesTool(
         ? {
             hint:
               locale === "zh-cn"
-                ? `下一页传 page=${currentPage + 1}，用 range.from 作为 atTime 保持同一查询范围。`
-                : `Pass page=${currentPage + 1} and reuse range.from as atTime to keep the same window.`,
+                ? `下一页传 page=${currentPage + 1}，用 range.fromMs 作为 atTime 保持同一查询范围。`
+                : `Pass page=${currentPage + 1} and reuse range.fromMs as atTime to keep the same window.`,
           }
         : {}),
     },

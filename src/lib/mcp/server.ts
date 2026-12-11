@@ -18,6 +18,7 @@ import { registerCalendarTools } from "@/lib/mcp/tools/workspace/calendar-tools"
 import { registerProfileTools } from "@/lib/mcp/tools/workspace/profile-tools";
 import { registerWorkspaceDataTools } from "@/lib/mcp/tools/workspace/workspace-data-tools";
 import { registerWorkspaceTools } from "@/lib/mcp/tools/workspace/workspace-tools";
+import { CAMPUS_TIME_INSTRUCTIONS } from "./campus-time-output";
 import {
   assertRegisteredMcpToolMetadata,
   installMcpToolDescriptorDefaults,
@@ -27,7 +28,8 @@ import { registerYoungWorkspaceTools } from "./tools/workspace/young-workspace-t
 const SERVER_INSTRUCTIONS = [
   "Use workspace_overview_get for counts and workspace_snapshot_get for a broad view. For the next class or bus, use workspace_schedule_next or catalog_bus_departure_next.",
   "Start with default mode and a small limit. Follow pagination and result hints, use stable IDs for details, and pass semesterId to find past-term subscriptions.",
-  "Locale defaults to zh-cn and campus dates use Asia/Shanghai. Personal calendar links stay in Life@USTC.",
+  CAMPUS_TIME_INSTRUCTIONS,
+  "Locale defaults to zh-cn. Personal calendar links stay in Life@USTC.",
   "Confirm mutations with the user. Before workspace_subscription_import, preview codes with catalog_section_match_preview and reuse its semesterId.",
   `For GraphQL, use the ${GRAPHQL_OPERATION_PROMPT_NAME} prompt before graphql_operation_run.`,
 ].join(" ");

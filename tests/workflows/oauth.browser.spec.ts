@@ -210,7 +210,8 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         expect(first.structuredContent).toMatchObject({
           total: 2,
           pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
-          hint: expect.stringContaining("range.from"),
+          hint: expect.stringContaining("range.fromMs"),
+          timeHint: expect.stringContaining("UTC+8"),
           range: {
             timeZone: "Asia/Shanghai",
             fromMs: Date.parse("2031-06-11T00:00:00+08:00"),
@@ -226,19 +227,33 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         expect(first.structuredContent).not.toHaveProperty(
           "deadlines.0.payload.content",
         );
+        expect(first.structuredContent).not.toHaveProperty("range.from");
+        expect(first.structuredContent).not.toHaveProperty("deadlines.0.at");
         const { range } = z
-          .object({ range: z.object({ from: z.string(), to: z.string() }) })
+          .object({
+            range: z.object({
+              fromMs: z.number().int(),
+              toMs: z.number().int(),
+            }),
+          })
           .parse(first.structuredContent);
         const second = await client.callTool({
           name: "workspace_deadline_list",
-          arguments: { atTime: range.from, page: 2, limit: 1, mode: "full" },
+          arguments: { atTime: range.fromMs, page: 2, limit: 1, mode: "full" },
         });
         expect(second.isError).not.toBe(true);
         expect(second.structuredContent).toMatchObject({
           range,
           total: 2,
           pagination: { page: 2, pageSize: 1, total: 2, totalPages: 2 },
-          deadlines: [{ type: "todo_due", payload: { id: todoIds[1] } }],
+          deadlines: [
+            {
+              type: "todo_due",
+              at: "2031-06-12T10:00:00+08:00",
+              atMs: Date.parse("2031-06-12T10:00:00+08:00"),
+              payload: { id: todoIds[1] },
+            },
+          ],
         });
         expect(second.structuredContent).toHaveProperty(
           "deadlines.0.payload.content",
@@ -349,7 +364,7 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
                 z.object({
                   id: z.string(),
                   title: z.string(),
-                  submissionDueAt: z.string().nullable(),
+                  submissionDueAtMs: z.number().int().nullable(),
                 }),
               ),
             })
@@ -358,7 +373,7 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
           expect(assignment).toEqual({
             id: homeworkId,
             title,
-            submissionDueAt: originalDue,
+            submissionDueAtMs: Date.parse(originalDue),
           });
           if (!assignment) throw new Error("Assignment was not listed");
           try {
@@ -371,7 +386,11 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
             });
             expect(changed.isError).not.toBe(true);
             expect(changed.structuredContent).toMatchObject({
-              homework: { id: homeworkId, title, submissionDueAt: extendedDue },
+              homework: {
+                id: homeworkId,
+                title,
+                submissionDueAtMs: Date.parse(extendedDue),
+              },
             });
             const readback = await client.callTool({
               name: "community_section_homework_list",
@@ -381,7 +400,7 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
               homeworks: expect.arrayContaining([
                 expect.objectContaining({
                   id: homeworkId,
-                  submissionDueAt: extendedDue,
+                  submissionDueAtMs: Date.parse(extendedDue),
                 }),
               ]),
             });
@@ -398,7 +417,10 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
               arguments: { homeworkId, submissionDueAt: originalDue },
             });
             expect(restored.structuredContent).toMatchObject({
-              homework: { id: homeworkId, submissionDueAt: originalDue },
+              homework: {
+                id: homeworkId,
+                submissionDueAtMs: Date.parse(originalDue),
+              },
             });
             const readback = await client.callTool({
               name: "community_section_homework_list",
@@ -409,7 +431,7 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
                 expect.objectContaining({
                   id: homeworkId,
                   title,
-                  submissionDueAt: originalDue,
+                  submissionDueAtMs: Date.parse(originalDue),
                 }),
               ]),
             });

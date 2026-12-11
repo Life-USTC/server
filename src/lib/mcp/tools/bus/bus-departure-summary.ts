@@ -33,7 +33,7 @@ export function formatNextBusDepartures(
         : result.nextAvailableDeparture,
     hint:
       locale === "zh-cn"
-        ? "班次随日期变动。请用 departureAtMs 换算时区，查询另一天时重新传 atTime。"
-        : "Service varies by date. Convert departureAtMs for the display timezone and query again with atTime for a different day.",
+        ? "班次随日期变动，查询另一天时请重新传 atTime。"
+        : "Service varies by date. Query again with atTime for a different day.",
   };
 }

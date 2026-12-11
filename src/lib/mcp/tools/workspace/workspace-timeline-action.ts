@@ -1,4 +1,5 @@
 import { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
+import type { AnchorTimeInput } from "@/lib/mcp/tools/_shared/helper-schemas";
 import {
   getTodayBounds,
   getUserId,
@@ -17,12 +18,14 @@ export async function getMySevenDaysTimelineAction(
     locale,
     atTime,
     mode,
-  }: { locale: string; atTime?: string; mode?: McpModeInput },
+  }: { locale: string; atTime?: AnchorTimeInput; mode?: McpModeInput },
   extra: ToolExtra,
 ) {
   const resolvedMode = resolveMcpMode(mode);
   const userId = getUserId(extra.http?.authInfo);
-  const atTimeDate = parseOptionalMcpDate("atTime", atTime);
+  const atTimeDate = parseOptionalMcpDate("atTime", atTime, {
+    dateOnlyAsShanghaiStart: true,
+  });
   if (!atTimeDate.ok) {
     return atTimeDate.result;
   }

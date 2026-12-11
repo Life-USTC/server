@@ -2,7 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { busVersionKeySchema } from "@/features/bus/lib/bus-version-key";
 import {
-  flexDateInputSchema,
+  anchorTimeInputSchema,
   mcpLocaleInputSchema,
   mcpModeInputSchema,
 } from "@/lib/mcp/tools/_shared/helpers";
@@ -121,10 +121,10 @@ export function registerBusTools(server: McpServer) {
       inputSchema: {
         originCampusId: z.number().int().positive(),
         destinationCampusId: z.number().int().positive(),
-        atTime: flexDateInputSchema
+        atTime: anchorTimeInputSchema
           .optional()
           .describe(
-            "Anchor the departure query to this moment instead of the server clock. Accepts YYYY-MM-DD or ISO 8601 with offset.",
+            "Anchor the departure query to this moment instead of the server clock. Accepts Unix milliseconds, YYYY-MM-DD, or ISO 8601 with offset.",
           ),
         dayType: busDayTypeSchema,
         includeDeparted: z.boolean().default(false),
