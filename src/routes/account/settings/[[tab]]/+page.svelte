@@ -1,6 +1,5 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
-import { onMount, untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import SettingsAccountsTab from "@/features/settings/components/SettingsAccountsTab.svelte";
@@ -16,20 +15,18 @@ import {
 } from "@/features/settings/lib/settings-page-actions";
 import { resolveSettingsPageHeading } from "@/features/settings/lib/settings-page-heading";
 import type { SettingsTab } from "@/features/settings/lib/settings-tabs";
-import { goto } from "$app/navigation";
-import { page as routePage } from "$app/state";
-import type { ActionData, PageData } from "./$types";
+import { afterNavigate, goto } from "$app/navigation";
+import type { PageProps } from "./$types";
 
-let { data, form }: { data: PageData; form: ActionData } = $props();
+let { data, form }: PageProps = $props();
 
 let deleteConfirmValue = $state("");
 let isDeleteAccountOpen = $state(false);
 let isDeletingAccount = $state(false);
 let isMounted = $state(false);
 let pendingAccountAction = $state<SettingsPendingAccountAction>(null);
-let selectedImage = $state(untrack(() => data.user.image ?? undefined));
+let selectedImage = $derived(data.user.image ?? undefined);
 let unlinkAccountId = $state<string | null>(null);
-let consumedStatusKey = $state("");
 const accountAction = createSettingsAccountAction({
   setPendingAccountAction: (value) => {
     pendingAccountAction = value;
@@ -42,24 +39,11 @@ const deleteAccountAction = createDeleteAccountAction({
   },
 });
 
-onMount(() => {
-  const mountTimer = setTimeout(() => {
-    isMounted = true;
-  }, 0);
-  return () => clearTimeout(mountTimer);
-});
 let currentImage = $derived(data.user.image ?? "");
 let previewImage = $derived(
   selectedImage || currentImage || "/images/icon.png",
 );
 let statusMessage = $derived(form?.message ?? data.message);
-let redirectStatus = $derived(routePage.url.searchParams.get("message"));
-$effect.pre(() => {});
-$effect.pre(() => {
-  if (!redirectStatus) {
-    consumedStatusKey = "";
-  }
-});
 let copy = $derived(data.copy);
 const successMessages = $derived(
   new Map([
@@ -69,20 +53,15 @@ const successMessages = $derived(
     ["Success", copy.profile.updateSuccess],
   ]),
 );
-$effect.pre(() => {
-  const message = redirectStatus
-    ? successMessages.get(redirectStatus)
-    : undefined;
-  if (isMounted && message !== undefined) {
-    const statusKey = `${routePage.url.pathname}:${redirectStatus}`;
-    if (statusKey !== consumedStatusKey) {
-      consumedStatusKey = statusKey;
-      toast.success(message);
-      const nextUrl = new URL(routePage.url.href);
-      nextUrl.searchParams.delete("message");
-      goto(nextUrl, { shallow: true, replace: true });
-    }
-  }
+afterNavigate(({ shallow, to }) => {
+  isMounted = true;
+  if (shallow || !to) return;
+  const message = successMessages.get(to.url.searchParams.get("message") ?? "");
+  if (message === undefined) return;
+  toast.success(message);
+  const nextUrl = new URL(to.url);
+  nextUrl.searchParams.delete("message");
+  void goto(nextUrl, { shallow: true, replace: true });
 });
 $effect.pre(() => {
   if (
