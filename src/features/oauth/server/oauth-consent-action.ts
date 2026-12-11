@@ -16,7 +16,10 @@ import { resolveAuthoritativeRecentSession } from "@/lib/auth/recent-session";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 import { logServerActionError } from "@/lib/log/app-logger";
+import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
+import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import { getCanonicalOAuthIssuer } from "@/lib/mcp/urls";
+import { writeOAuthEventAnalytics } from "@/lib/metrics/analytics-engine";
 import { OAUTH_PROVIDER_CLAIMS_SUPPORTED } from "@/lib/oauth/constants";
 import { isRegisteredOAuthRedirectUri } from "@/lib/oauth/redirect-uri";
 import { hashOAuthClientSecretForDbStorage } from "@/lib/oauth/utils";
@@ -512,6 +515,7 @@ export async function submitOAuthConsentAction({
   locals?: { requestId?: string };
   request: Request;
 }) {
+  const startedAt = monotonicNowMs();
   const requestId = locals?.requestId;
   assertTrustedCookieRequestOrigin(request);
 
@@ -624,6 +628,7 @@ export async function submitOAuthConsentAction({
           metadata: { reason: "prompt_not_satisfied" },
         });
         failedMutationAudit = undefined;
+        failureCode = "recent_auth_required";
         throw new Error("OAuth consent session no longer satisfies the prompt");
       }
       if (prompts.has("login")) removePrompt(authorizeQuery, "login");
@@ -653,6 +658,15 @@ export async function submitOAuthConsentAction({
     if (error instanceof OAuthRecentAuthRequiredError) {
       recoveryPath = error.recoveryPath;
     } else if (failureCode === "consent_failed") {
+      writeOAuthEventAnalytics({
+        event: "oauth.consent.failed",
+        ioObservedDurationMs: elapsedMs(startedAt),
+        method: "POST",
+        path: "/oauth/authorize",
+        status: 303,
+        statusReason: failureCode,
+        errorName: getSafeErrorName(error),
+      });
       logServerActionError("oauth.consent.failed", error, {
         event: "oauth.consent.failed",
         requestId,
