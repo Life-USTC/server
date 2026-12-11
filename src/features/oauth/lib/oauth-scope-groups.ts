@@ -4,6 +4,7 @@ import {
   OAUTH_OPENID_SCOPE,
   OAUTH_PROFILE_SCOPE,
 } from "@/lib/oauth/constants";
+import { isSensitiveOAuthScope } from "@/lib/oauth/scope-registry";
 
 export type OAuthScopeListItem = {
   label: string;
@@ -116,6 +117,38 @@ export function groupOAuthScopeItems(items: ReadonlyArray<OAuthScopeListItem>) {
     const items = byGroup.get(id);
     return items ? [{ id, items }] : [];
   });
+}
+
+type OAuthConsentScopeSection = {
+  id: OAuthScopeGroupId | "sensitive" | "ungrouped";
+  items: OAuthScopeListItem[];
+};
+
+export function groupOAuthConsentScopes(
+  items: ReadonlyArray<OAuthScopeListItem>,
+  groupByArea: boolean,
+) {
+  const identity: OAuthScopeListItem[] = [];
+  const sensitive: OAuthScopeListItem[] = [];
+  const regular: OAuthScopeListItem[] = [];
+  for (const item of items) {
+    if (BASE_SCOPE_SET.has(item.value)) identity.push(item);
+    else if (isSensitiveOAuthScope(item.value)) sensitive.push(item);
+    else regular.push(item);
+  }
+  identity.sort(
+    (a, b) =>
+      Number(isSensitiveOAuthScope(b.value)) -
+      Number(isSensitiveOAuthScope(a.value)),
+  );
+  const sections: OAuthConsentScopeSection[] = [
+    { id: "identity", items: identity },
+    { id: "sensitive", items: sensitive },
+    ...(groupByArea
+      ? groupOAuthScopeItems(regular)
+      : [{ id: "ungrouped" as const, items: regular }]),
+  ];
+  return sections.filter((section) => section.items.length > 0);
 }
 
 export function buildOAuthScopePickerGroups(
