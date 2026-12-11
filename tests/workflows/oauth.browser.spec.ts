@@ -64,6 +64,8 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
       code_challenge: challenge,
       code_challenge_method: "S256",
       resource,
+      callbackUrl: "/terms",
+      error: "oauth_extension_value",
     },
     maxRedirects: 0,
   });
@@ -80,6 +82,8 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   const signedNames = signInUrl.searchParams.getAll("ba_param");
   expect(signedNames.length).toBeGreaterThan(1);
   expect(consentUrl.searchParams.getAll("ba_param")).toEqual(signedNames);
+  expect(consentUrl.searchParams.get("callbackUrl")).toBe("/terms");
+  expect(consentUrl.searchParams.get("error")).toBe("oauth_extension_value");
 
   const allow = page.getByRole("button", { name: /allow|允许|授权/i });
   const testDatabaseUrl = process.env.FUNCTION_OWNER_DATABASE_URL;

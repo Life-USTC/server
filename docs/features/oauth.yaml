@@ -460,8 +460,9 @@ requirements:
     - Only the fresh session creates an authorization code and persists the approved scopes.
     - Other sessions leave the grant unchanged and issue no code. Valid signed requests that do not require
       the previous session open the reauthentication page with the original consent as the local destination.
-    - Sign-in preserves all signed query parameters, including repeated names. The user sees the original
-      consent again and can complete the client's callback with the original state, PKCE, and resource.
+    - Sign-in preserves all verified OAuth query parameters, including repeated names and provider extensions
+      that share names with sign-in controls. The user sees the original consent again and can complete
+      the client's callback with the original state, PKCE, and resource.
     - Signed requests bound to a previous session receive the recent_auth_required restart guidance.
     - Identified stale, boundary, and future-created sessions persist one denied audit event with the
       appropriate grant or update action.

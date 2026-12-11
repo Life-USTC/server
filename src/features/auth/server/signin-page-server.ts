@@ -1,6 +1,8 @@
 import { type Cookies, fail, redirect } from "@sveltejs/kit";
+import { verifyOAuthProviderSignedQuery } from "@/features/oauth/server/signed-oauth-query.server";
 import { allowDebugAuth } from "@/lib/auth/auth-config";
 import {
+  buildCurrentPathCallbackUrl,
   resolveSignInCallbackUrl,
   sanitizeAuthCallbackUrl,
 } from "@/lib/auth/auth-routing";
@@ -28,8 +30,17 @@ export async function loadSignInPage({
   request: Request;
   url: URL;
 }) {
-  const callbackUrl = resolveSignInCallbackUrl(url.searchParams);
-  const reauthentication = url.searchParams.get("reauth") === "1";
+  const params = url.searchParams;
+  // Provider extensions can share names with the sign-in page's controls.
+  const oauthContinuation =
+    params.has("sig") &&
+    params.has("client_id") &&
+    params.has("redirect_uri") &&
+    Boolean(await verifyOAuthProviderSignedQuery(params.toString()));
+  const callbackUrl = oauthContinuation
+    ? buildCurrentPathCallbackUrl("/oauth/authorize", params)
+    : resolveSignInCallbackUrl(Object.fromEntries(params));
+  const reauthentication = !oauthContinuation && params.get("reauth") === "1";
   const session = hasRequestAuthSignal(request.headers)
     ? await import("@/lib/auth/core").then(({ getSessionFromHeaders }) =>
         getSessionFromHeaders(request.headers),
@@ -45,7 +56,7 @@ export async function loadSignInPage({
   return {
     callbackUrl,
     reauthentication,
-    error: url.searchParams.get("error"),
+    error: oauthContinuation ? null : params.get("error"),
     providers: getSignInProviderIds(debugAuthAllowed).map((id) => ({
       id,
       name: names[id],
