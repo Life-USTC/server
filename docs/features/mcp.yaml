@@ -112,6 +112,39 @@ requirements:
     tools and past-term subscription recovery.
   rationale: Payload compaction and full-mode shape rules are canonical in mcp.property-priority-parity
     and mcp.output-modes.
+- id: mcp.bounded-subscription-history
+  category: presentation
+  rule: workspace_subscription_list accepts semesterId and returns up to limit subscriptions and
+    pagination metadata. Both modes use the same page and membership kinds. The default limit is 20
+    and the maximum is 100. A result with another page gives the next page in its hint.
+  acceptance:
+    given: A user has subscribed sections across multiple terms.
+    when: Call the MCP list with a term filter and a small limit, then follow the hint in full mode.
+    then:
+    - The two pages include different memberships from only the selected term.
+    - Totals and page counts describe the filtered history.
+- id: mcp.focused-time-results
+  category: presentation
+  rule: Next-class and deadline results include the query window and timezone. Keep readable ISO
+    timestamps and expose known instants as Unix milliseconds for display in another timezone.
+    Focused queries read only the relevant calendar sources.
+  acceptance:
+    given: A Shanghai date anchor, deadlines at known instants and a stable page size.
+    when: Read the first deadline page and follow its hint to the second page.
+    then:
+    - The range, date encoding and item order are stable across both modes.
+    - The returned epoch times resolve to the same instants as the readable timestamps.
+- id: mcp.course-disambiguation
+  category: presentation
+  rule: Compact course search includes available category and education-level labels alongside the
+    course name and identifiers. Course detail includes a teaching-section count and directs callers
+    to catalog_section_search for term filtering and section pagination.
+  acceptance:
+    given: A course with known category and level and at least one teaching section.
+    when: A caller uses course search and course detail in default mode.
+    then:
+    - The caller can identify the education level without fetching full course records.
+    - The course detail reports the section count and a usable follow-up tool.
 - id: mcp.privacy-safe-default
   category: privacy
   rule: Authorization and privacy restrictions apply identically in default and full mode. Full mode may

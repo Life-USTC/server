@@ -25,12 +25,11 @@ import {
 import { registerYoungWorkspaceTools } from "./tools/workspace/young-workspace-tools";
 
 const SERVER_INSTRUCTIONS = [
-  "Start broad personal queries with workspace_snapshot_get or workspace_overview_get. For a next class or bus, use workspace_schedule_next or catalog_bus_departure_next.",
-  "If subscriptions.totalCount exceeds currentSemesterCount, find past terms with workspace_subscription_list and use semesterId on workspace homework, schedule or exam lists.",
-  "For courses, sections and teachers, pass search to the relevant catalog tool. For campus links, pass query. Start with a small limit and follow pagination for more matches. Use stable IDs for detail calls.",
-  "Use default mode for compact results and full for extra fields. Locale defaults to zh-cn and omitted atTime uses the server clock (Asia/Shanghai for campus dates). Keep private calendar credentials and feed URLs in Life@USTC.",
-  "Before workspace_subscription_import, preview with catalog_section_match_preview and reuse its codes and semesterId (current semester by default). Import changes Life@USTC subscriptions only. Confirm any mutation with the user.",
-  `For GraphQL, use ${GRAPHQL_OPERATION_PROMPT_NAME} to discover the schema and registered operations before calling graphql_operation_run. Field scopes and mutation confirmation apply.`,
+  "Use workspace_overview_get for counts and workspace_snapshot_get for a broad view. For the next class or bus, use workspace_schedule_next or catalog_bus_departure_next.",
+  "Start with default mode and a small limit. Follow pagination and result hints, use stable IDs for details, and pass semesterId to find past-term subscriptions.",
+  "Locale defaults to zh-cn and campus dates use Asia/Shanghai. Personal calendar links stay in Life@USTC.",
+  "Confirm mutations with the user. Before workspace_subscription_import, preview codes with catalog_section_match_preview and reuse its semesterId.",
+  `For GraphQL, use the ${GRAPHQL_OPERATION_PROMPT_NAME} prompt before graphql_operation_run.`,
 ].join(" ");
 
 export function createMcpServer() {

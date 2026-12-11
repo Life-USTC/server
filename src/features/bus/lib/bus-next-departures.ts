@@ -48,27 +48,28 @@ export function buildNextBusDeparturesFromData(
     originCampus,
   });
 
-  let nextAvailableDeparture: (typeof departures)[number] | null = null;
-  if (
+  const nextService =
     input.includeNextAvailableGuidance !== false &&
     departures.length === 0 &&
     applicableRoutes.length > 0
-  ) {
-    nextAvailableDeparture = findNextAvailableBusDeparture({
-      data,
-      destinationCampus,
-      destinationCampusId: input.destinationCampusId,
-      now,
-      originCampus,
-      originCampusId: input.originCampusId,
-    });
-  }
+      ? findNextAvailableBusDeparture({
+          data,
+          destinationCampus,
+          destinationCampusId: input.destinationCampusId,
+          now,
+          originCampus,
+          originCampusId: input.originCampusId,
+        })
+      : null;
+  const nextAvailableDeparture = nextService?.departure ?? null;
+  const nextAvailableServiceDate = nextService?.serviceDate ?? null;
 
   const message = buildNoBusDepartureMessage({
     applicableRouteCount: applicableRoutes.length,
     dayType,
     departureCount: departures.length,
     nextAvailableDeparture,
+    nextAvailableServiceDate,
   });
 
   return {
@@ -79,6 +80,7 @@ export function buildNextBusDeparturesFromData(
     totalRoutes: applicableRoutes.length,
     departures,
     nextAvailableDeparture,
+    nextAvailableServiceDate,
     message,
   };
 }

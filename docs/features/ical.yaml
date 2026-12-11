@@ -186,8 +186,9 @@ capabilities:
         - Requires workspace.subscription:read. Returns the current user's subscription information and
           subscribed sections; it never returns the private personal iCal feed URL, calendarPath, credential,
           or token-bearing URL.
-        - Full mode adds the complete subscribed section list but does not add a personal iCal feed URL
-          or other feed credential.
+        - Both modes include counts and at most five current-term sections. Full mode adds details
+          to that sample. The response points callers to workspace_subscription_list for paged
+          history and to the Life@USTC calendar for personal feed links.
     presentation:
       kind: fields
       views:

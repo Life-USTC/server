@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
 import { successResponseSchema } from "@/lib/api/schemas/misc-response-schema-core";
+import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
 import {
   calendarFeedOutputSchema,
   calendarMutationOutputSchema,
@@ -95,21 +96,23 @@ export const workspaceNonAcademicModeOutputSchemas = {
     full: calendarFeedOutputSchema(fullCalendarSubscriptionReadSchema),
   },
   workspace_subscription_list: {
-    default: z.strictObject({
-      success: z.boolean(),
+    default: exactSuccessOutput({
       sections: z.array(
         compactLocalizedSubscriptionSectionSchema.extend({
           kind: subscriptionKindSchema,
         }),
       ),
       note: z.string(),
+      pagination: paginationSchema,
+      hint: z.string().optional(),
     }),
-    full: z.strictObject({
-      success: z.boolean(),
+    full: exactSuccessOutput({
       sections: z.array(
         subscriptionFullSectionSchema.extend({ kind: subscriptionKindSchema }),
       ),
       note: z.string(),
+      pagination: paginationSchema,
+      hint: z.string().optional(),
     }),
   },
   workspace_subscription_add: {
@@ -169,6 +172,7 @@ export const workspaceToolOutputSchemas: Record<string, McpToolOutputSchema> = {
       ]),
     ),
     note: z.string(),
+    pagination: paginationSchema,
   }),
   workspace_subscription_add: objectOutputSchema({
     action: z.string(),

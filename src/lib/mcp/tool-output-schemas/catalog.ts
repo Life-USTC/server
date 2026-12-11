@@ -169,6 +169,8 @@ export const catalogAcademicModeOutputSchemas = {
       exactSuccessOutput({
         found: z.literal(true),
         course: compactCourseSchema,
+        sectionCount: z.number().int().nonnegative(),
+        hint: z.string(),
       }),
       exactFailureOutputSchema.extend({
         found: z.literal(false),
@@ -179,6 +181,8 @@ export const catalogAcademicModeOutputSchemas = {
       exactSuccessOutput({
         found: z.literal(true),
         course: courseDetailSchema,
+        sectionCount: z.number().int().nonnegative(),
+        hint: z.string(),
       }),
       exactFailureOutputSchema.extend({
         found: z.literal(false),
@@ -295,6 +299,7 @@ export const catalogAdvertisedOutputSchemas: Record<
   }),
   catalog_course_get: objectOutputSchema({
     course: z.union([compactCourseSchema, courseDetailMcpSchema]).nullable(),
+    sectionCount: z.number().int().nonnegative(),
   }),
   catalog_section_search: objectOutputSchema({
     data: z.array(z.union([compactSectionSummarySchema, sectionSummarySchema])),

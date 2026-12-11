@@ -125,7 +125,8 @@ export async function getBusNextDeparturesRoute(request: Request) {
       return notFound("Bus schedule is not available");
     }
 
-    return jsonResponse(busNextDeparturesResponseSchema.parse(result), {
+    const { nextAvailableServiceDate: _serviceDate, ...response } = result;
+    return jsonResponse(busNextDeparturesResponseSchema.parse(response), {
       headers: TIME_SENSITIVE_PRIVATE_HEADERS,
     });
   } catch (error) {

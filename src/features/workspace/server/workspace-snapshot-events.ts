@@ -9,8 +9,8 @@ type AssistantDeadlineEvent = AssistantWorkspaceEvent & {
   type: "homework_due" | "exam" | "todo_due";
 };
 
-export function assistantNextClass(
-  events: readonly AssistantWorkspaceEvent[],
+export function assistantNextClass<Event extends AssistantWorkspaceEvent>(
+  events: readonly Event[],
   now: Date,
 ) {
   return (
