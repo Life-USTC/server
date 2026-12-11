@@ -7,7 +7,7 @@ import { decodeJwt } from "jose";
 import { Client as PostgresClient } from "pg";
 import { z } from "zod";
 
-test("authorize a client with PKCE, read personal data through MCP and revoke access", async ({
+test("authorize a client with PKCE, use personal and community MCP tools and revoke access", async ({
   page,
   browser,
   request,
@@ -31,7 +31,7 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   const redirectURI = `${baseURL}/`;
   const clientName = `Workflow ${crypto.randomUUID()}`;
   const scope =
-    "openid profile workspace.todo:write workspace.overview:read workspace.subscription:read workspace.upload:write";
+    "openid profile workspace.todo:write workspace.overview:read workspace.subscription:read workspace.upload:write community.section-homework:write community.comment:write";
   const registration = await page.request.post("/api/auth/oauth2/register", {
     data: {
       application_type: "native",
@@ -312,6 +312,182 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
         });
         expect(summary.structuredContent).not.toHaveProperty(
           "subscription.sections",
+        );
+      }
+    });
+    await test.step("reschedule an assignment and discuss it through MCP", async () => {
+      const sectionJwId = 9902001;
+      const title = `第三次习题课作业 ${crypto.randomUUID()}`;
+      const description = "题目：完成第 3 章习题。提交方式：上传 PDF。";
+      const originalDue = "2031-11-18T21:00:00+08:00";
+      const extendedDue = "2031-11-20T21:00:00+08:00";
+      const published = await client.callTool({
+        name: "community_section_homework_create",
+        arguments: {
+          sectionJwId,
+          title,
+          description,
+          submissionDueAt: originalDue,
+        },
+      });
+      expect(published.isError).not.toBe(true);
+      const {
+        homework: { id: homeworkId },
+      } = z
+        .object({ homework: z.object({ id: z.string() }) })
+        .parse(published.structuredContent);
+
+      try {
+        await test.step("extend the deadline by two days and restore it", async () => {
+          const assignments = await client.callTool({
+            name: "community_section_homework_list",
+            arguments: { sectionJwId },
+          });
+          const { homeworks } = z
+            .object({
+              homeworks: z.array(
+                z.object({
+                  id: z.string(),
+                  title: z.string(),
+                  submissionDueAt: z.string().nullable(),
+                }),
+              ),
+            })
+            .parse(assignments.structuredContent);
+          const assignment = homeworks.find((item) => item.title === title);
+          expect(assignment).toEqual({
+            id: homeworkId,
+            title,
+            submissionDueAt: originalDue,
+          });
+          if (!assignment) throw new Error("Assignment was not listed");
+          try {
+            const changed = await client.callTool({
+              name: "community_section_homework_update",
+              arguments: {
+                homeworkId: assignment.id,
+                submissionDueAt: extendedDue,
+              },
+            });
+            expect(changed.isError).not.toBe(true);
+            expect(changed.structuredContent).toMatchObject({
+              homework: { id: homeworkId, title, submissionDueAt: extendedDue },
+            });
+            const readback = await client.callTool({
+              name: "community_section_homework_list",
+              arguments: { sectionJwId },
+            });
+            expect(readback.structuredContent).toMatchObject({
+              homeworks: expect.arrayContaining([
+                expect.objectContaining({
+                  id: homeworkId,
+                  submissionDueAt: extendedDue,
+                }),
+              ]),
+            });
+            const detail = await request.get(
+              `/api/community/section-homeworks/${homeworkId}`,
+            );
+            await expect(detail).toBeOK();
+            expect(await detail.json()).toMatchObject({
+              homework: { title, description: { content: description } },
+            });
+          } finally {
+            const restored = await client.callTool({
+              name: "community_section_homework_update",
+              arguments: { homeworkId, submissionDueAt: originalDue },
+            });
+            expect(restored.structuredContent).toMatchObject({
+              homework: { id: homeworkId, submissionDueAt: originalDue },
+            });
+            const readback = await client.callTool({
+              name: "community_section_homework_list",
+              arguments: { sectionJwId },
+            });
+            expect(readback.structuredContent).toMatchObject({
+              homeworks: expect.arrayContaining([
+                expect.objectContaining({
+                  id: homeworkId,
+                  title,
+                  submissionDueAt: originalDue,
+                }),
+              ]),
+            });
+          }
+        });
+
+        await test.step("post, correct, and withdraw a comment on the assignment", async () => {
+          const target = { targetType: "homework", homeworkId };
+          const body = "请问可以把手写解答扫描成 PDF 提交吗？";
+          const correctedBody = "请问可以把手写解答合并成一个 PDF 提交吗？";
+          const posted = await client.callTool({
+            name: "community_comment_create",
+            arguments: { ...target, body },
+          });
+          expect(posted.isError).not.toBe(true);
+          const { id: commentId } = z
+            .object({ id: z.string() })
+            .parse(posted.structuredContent);
+          try {
+            const thread = await client.callTool({
+              name: "community_comment_list",
+              arguments: { ...target, limit: 1 },
+            });
+            expect(thread.structuredContent).toMatchObject({
+              data: [{ id: commentId, body }],
+            });
+            const edited = await client.callTool({
+              name: "community_comment_update",
+              arguments: { commentId, body: correctedBody },
+            });
+            expect(edited.structuredContent).toMatchObject({
+              comment: { id: commentId, body: correctedBody },
+            });
+            const readback = await client.callTool({
+              name: "community_comment_list",
+              arguments: { ...target, limit: 1 },
+            });
+            expect(readback.structuredContent).toMatchObject({
+              data: [{ id: commentId, body: correctedBody }],
+            });
+          } finally {
+            const removed = await client.callTool({
+              name: "community_comment_delete",
+              arguments: { commentId },
+            });
+            expect(removed.structuredContent).toMatchObject({ success: true });
+            const thread = await client.callTool({
+              name: "community_comment_list",
+              arguments: { ...target, limit: 1 },
+            });
+            expect(thread.structuredContent).toMatchObject({
+              success: true,
+              data: [],
+              pagination: { total: 0 },
+            });
+          }
+        });
+      } finally {
+        const removed = await client.callTool({
+          name: "community_section_homework_delete",
+          arguments: { homeworkId },
+        });
+        expect(removed.structuredContent).toMatchObject({
+          success: true,
+          deletedId: homeworkId,
+        });
+        const readback = await client.callTool({
+          name: "community_section_homework_list",
+          arguments: { sectionJwId },
+        });
+        const { homeworks } = z
+          .object({
+            success: z.literal(true),
+            homeworks: z.array(z.object({ id: z.string() })),
+          })
+          .parse(readback.structuredContent);
+        expect(homeworks).not.toContainEqual(
+          expect.objectContaining({ id: homeworkId }),
         );
       }
     });
