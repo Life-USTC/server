@@ -807,7 +807,8 @@ requirements:
     given: Public discovery, policy, and usage pages with no authenticated viewer.
     when: The browser loads representative pages at desktop and mobile widths.
     then:
-    - A visible public footer retains navigable Terms, Privacy, and usage links.
+    - The shared footer lists Usage Guide, GitHub, Terms of Service, and Privacy Policy in that order.
+    - Usage guides share the footer surface and the shell spacing above it. The /usage entry opens the default guide.
 - id: ui.workspace-footer-policy-2
   category: presentation
   topic: workspace-footer-policy
@@ -818,7 +819,7 @@ requirements:
       their own profile made incomplete.
     then:
     - Workspace, settings, and administration routes omit the public footer navigation.
-    - Their sidebar legal navigation retains reachable Terms, Privacy, GitHub, and mobile usage links; this strip is not an appended public footer.
+    - Their sidebar legal navigation exposes Usage Guide, GitHub, Terms of Service, and Privacy Policy.
     - The incomplete profile reaches the canonical welcome route, which also omits the public footer.
 - id: ui.sign-in-focused-shell
   category: presentation

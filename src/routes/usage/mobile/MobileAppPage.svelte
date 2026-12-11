@@ -161,7 +161,7 @@ let frontIndex = 0;
 
 <svelte:head><title>{data.copy.metadata.mobileApp} - Life@USTC</title></svelte:head>
 
-<section class="grid gap-10 pb-8">
+<section class="grid gap-10">
   <div
     class="relative -mx-4 -mt-4 overflow-x-clip bg-[radial-gradient(120%_80%_at_10%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_55%),linear-gradient(180deg,color-mix(in_oklab,var(--muted)_55%,transparent),var(--background))] sm:-mx-5 lg:-mx-6"
   >

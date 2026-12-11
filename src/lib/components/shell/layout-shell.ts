@@ -9,7 +9,7 @@ type ShellUser = {
 } | null;
 
 type FooterCopy = {
-  mobileApp: string;
+  usageGuide: string;
   privacy: string;
   terms: string;
 };
@@ -53,15 +53,15 @@ export function resolveAvatarFallback(user: ShellUser) {
 
 export function buildFooterLinks(copy: FooterCopy): ShellLink[] {
   return [
-    { href: "/terms", label: copy.terms },
-    { href: "/privacy", label: copy.privacy },
+    { href: "/usage", label: copy.usageGuide },
     {
       href: "https://github.com/Life-USTC/server",
       label: "GitHub",
       rel: "noreferrer",
       target: "_blank",
     },
-    { href: "/usage/mobile", label: copy.mobileApp },
+    { href: "/terms", label: copy.terms },
+    { href: "/privacy", label: copy.privacy },
   ];
 }
 

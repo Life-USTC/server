@@ -124,7 +124,7 @@ function createLayoutCopy(locale: LayoutLocale) {
       locale: messages.shell.locale,
       terms: messages.common.terms,
       privacy: messages.common.privacy,
-      mobileApp: messages.homepage.actions.mobileApp,
+      usageGuide: messages.common.usageGuide,
     },
     shell: {
       primaryDestinations: messages.shell.primaryDestinations,

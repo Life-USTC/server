@@ -4,7 +4,7 @@
  * Recipe: icon container → title → one-line blurb → primary CTA →
  * content-sized examples → sequential configuration steps.
  */
-export const usageMarketingPageClass = "grid gap-14 pb-10 sm:gap-16";
+export const usageMarketingPageClass = "grid gap-14 sm:gap-16";
 
 export const usageMarketingHeroShellClass =
   "relative -mx-4 -mt-4 bg-[radial-gradient(120%_80%_at_10%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_55%),linear-gradient(180deg,color-mix(in_oklab,var(--muted)_55%,transparent),var(--background))] sm:-mx-5 lg:-mx-6";
