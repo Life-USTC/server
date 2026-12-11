@@ -6,7 +6,6 @@ import DeviceApprovalPanel from "./DeviceApprovalPanel.svelte";
 import DeviceCodeForm from "./DeviceCodeForm.svelte";
 import DeviceErrorPanel from "./DeviceErrorPanel.svelte";
 import DeviceResultPanel from "./DeviceResultPanel.svelte";
-import DeviceSidePanel from "./DeviceSidePanel.svelte";
 import type {
   DeviceApprovalRequest,
   DeviceCopy,
@@ -19,7 +18,6 @@ type OAuthDevicePageData = {
   request?: DeviceApprovalRequest;
   result?: string;
   state: string;
-  status?: string;
   title?: string;
 };
 
@@ -43,36 +41,47 @@ function deviceDecisionAction(decision: "approve" | "deny"): SubmitFunction {
 
 $: approvalRequest = data.state === "approval" ? data.request : null;
 $: deviceResult = data.result === "approved" ? "approved" : "denied";
+$: title = approvalRequest
+  ? data.copy.deviceApproveTitle
+  : data.state === "result"
+    ? deviceResult === "approved"
+      ? data.copy.deviceApprovedTitle
+      : data.copy.deviceDeniedTitle
+    : data.copy.deviceTitle;
 </script>
 
-<svelte:head><title>{data.copy.deviceTitle} - Life@USTC</title></svelte:head>
+<svelte:head>
+  {#if data.state !== "error"}
+    <title>{title} - Life@USTC</title>
+  {/if}
+</svelte:head>
 
-<section class="mx-auto grid min-h-[calc(100dvh-14rem)] w-full max-w-2xl content-center gap-6 py-10">
-  <PageHeader title={data.copy.deviceTitle} description={data.copy.deviceCodeHint} eyebrow="OAuth" />
-
-  <Card.Root class="grid gap-0 p-0 lg:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-    <DeviceSidePanel />
-
-    <Card.Content class="grid min-w-0 gap-5 p-4 sm:p-6">
-      {#if data.state === "result"}
-        <DeviceResultPanel copy={data.copy} result={deviceResult} />
-      {:else if data.state === "error"}
-        <DeviceErrorPanel
-          copy={data.copy}
-          reason={data.reason}
-          status={data.status}
-          title={data.title ?? data.copy.deviceTitle}
-        />
-      {:else if data.state === "approval" && approvalRequest}
-        <DeviceApprovalPanel
-          approvalRequest={approvalRequest}
-          copy={data.copy}
-          deviceDecisionAction={deviceDecisionAction}
-          pendingDecision={pendingDecision}
-        />
-      {:else}
-        <DeviceCodeForm code={data.code ?? ""} copy={data.copy} />
-      {/if}
-    </Card.Content>
-  </Card.Root>
-</section>
+{#if data.state === "error"}
+  <DeviceErrorPanel
+    copy={data.copy}
+    reason={data.reason}
+    title={data.title ?? data.copy.deviceTitle}
+  />
+{:else}
+  <section class="mx-auto grid min-h-[calc(100dvh-14rem)] w-full max-w-lg content-center py-6 sm:py-10">
+    <Card.Root class="gap-0 py-0">
+      <Card.Header class="p-4 sm:p-6">
+        <PageHeader title={title} titleClass="text-2xl" description={data.state === "form" ? data.copy.deviceCodeHint : undefined} />
+      </Card.Header>
+      <Card.Content class="grid min-w-0 gap-4 border-t p-4 sm:p-6">
+        {#if data.state === "result"}
+          <DeviceResultPanel copy={data.copy} result={deviceResult} />
+        {:else if approvalRequest}
+          <DeviceApprovalPanel
+            approvalRequest={approvalRequest}
+            copy={data.copy}
+            deviceDecisionAction={deviceDecisionAction}
+            pendingDecision={pendingDecision}
+          />
+        {:else}
+          <DeviceCodeForm code={data.code ?? ""} copy={data.copy} />
+        {/if}
+      </Card.Content>
+    </Card.Root>
+  </section>
+{/if}

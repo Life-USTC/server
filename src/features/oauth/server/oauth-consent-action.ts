@@ -15,6 +15,7 @@ import {
 import { resolveAuthoritativeRecentSession } from "@/lib/auth/recent-session";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { logServerActionError } from "@/lib/log/app-logger";
 import { getCanonicalOAuthIssuer } from "@/lib/mcp/urls";
 import { OAUTH_PROVIDER_CLAIMS_SUPPORTED } from "@/lib/oauth/constants";
 import { isRegisteredOAuthRedirectUri } from "@/lib/oauth/redirect-uri";
@@ -518,7 +519,8 @@ export async function submitOAuthConsentAction({
   const { accept, oauthQuery, scope } = parseOAuthConsentForm(form);
 
   let redirectTarget: string | undefined;
-  let failureTarget = "/error?error=consent_failed";
+  let failureCode = "consent_failed";
+  let recoveryPath: string | undefined;
   let failedMutationAudit: AuditLogParams | undefined;
   try {
     const authCore = await import("@/lib/auth/core");
@@ -527,6 +529,7 @@ export async function submitOAuthConsentAction({
       getOAuthSession(authCore.authApi, request.headers),
     ]);
     if (!signedState) {
+      failureCode = "invalid_consent";
       throw new Error("Invalid OAuth consent state");
     }
     const { issuedAt, postLoginClearedForSession } = signedState;
@@ -552,9 +555,13 @@ export async function submitOAuthConsentAction({
           authorizeQuery,
           session,
         })) ?? undefined;
+      if (!redirectTarget) failureCode = "invalid_consent";
     } else {
       const validated = await validateConsentRequest(prisma, authorizeQuery);
-      if (!validated) throw new Error("Invalid OAuth consent request");
+      if (!validated) {
+        failureCode = "invalid_consent";
+        throw new Error("Invalid OAuth consent request");
+      }
       const existingConsent = await prisma.oAuthConsent.findUnique({
         where: {
           clientId_userId: {
@@ -644,9 +651,14 @@ export async function submitOAuthConsentAction({
     }
   } catch (error) {
     if (error instanceof OAuthRecentAuthRequiredError) {
-      failureTarget = error.recoveryPath;
-    } else if (failedMutationAudit) {
-      await fireAuditLog(failedMutationAudit);
+      recoveryPath = error.recoveryPath;
+    } else if (failureCode === "consent_failed") {
+      logServerActionError("oauth.consent.failed", error, {
+        event: "oauth.consent.failed",
+        requestId,
+        route: "/oauth/authorize",
+      });
+      if (failedMutationAudit) await fireAuditLog(failedMutationAudit);
     }
     redirectTarget = undefined;
   }
@@ -657,5 +669,5 @@ export async function submitOAuthConsentAction({
     // redirects that leave the app origin.
     throw redirect(303, redirectTarget, { external: true });
   }
-  throw redirect(303, failureTarget);
+  throw redirect(303, recoveryPath ?? `/error?error=${failureCode}`);
 }
