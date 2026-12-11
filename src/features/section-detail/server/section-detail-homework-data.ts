@@ -3,10 +3,6 @@ import {
   listSectionHomeworks,
 } from "@/features/homeworks/server/homework-list-read-model";
 import type { SectionDetailPageData } from "@/features/section-detail/lib/section-detail-controller-types";
-import {
-  serializeDatesDeep,
-  toShanghaiIsoString,
-} from "@/lib/time/serialize-date-output";
 
 type SectionHomeworkDetail = NonNullable<
   Awaited<ReturnType<typeof getSectionHomeworkDetail>>
@@ -24,7 +20,7 @@ async function renderDescription(content: string) {
 }
 
 async function renderSectionHomeworkDetail(homework: SectionHomeworkDetail) {
-  const { section: _section, ...scopedHomework } = serializeDatesDeep(homework);
+  const { section: _section, ...scopedHomework } = homework;
   return {
     ...scopedHomework,
     description: scopedHomework.description
@@ -33,27 +29,6 @@ async function renderSectionHomeworkDetail(homework: SectionHomeworkDetail) {
           renderedHtml: await renderDescription(
             scopedHomework.description.content ?? "",
           ),
-        }
-      : null,
-    completion: homework.completion
-      ? {
-          completedAt: toShanghaiIsoString(homework.completion.completedAt),
-        }
-      : null,
-  };
-}
-
-function serializeSectionHomeworkSummary(
-  homework: Awaited<
-    ReturnType<typeof listSectionHomeworks>
-  >["homeworks"][number],
-) {
-  const serialized = serializeDatesDeep(homework);
-  return {
-    ...serialized,
-    completion: homework.completion
-      ? {
-          completedAt: toShanghaiIsoString(homework.completion.completedAt),
         }
       : null,
   };
@@ -86,9 +61,7 @@ export async function getSectionHomeworkData(
       ? await renderSectionHomeworkDetail(focusedDetail.homework)
       : null;
   const homeworks = result.homeworks.map((homework) =>
-    renderedDetail?.id === homework.id
-      ? renderedDetail
-      : serializeSectionHomeworkSummary(homework),
+    renderedDetail?.id === homework.id ? renderedDetail : homework,
   );
 
   return {

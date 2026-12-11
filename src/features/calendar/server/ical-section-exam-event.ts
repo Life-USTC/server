@@ -1,4 +1,8 @@
-import { type ICalCalendar, ICalEventBusyStatus } from "ical-generator";
+import {
+  type ICalCalendar,
+  ICalEventBusyStatus,
+  ICalEventTransparency,
+} from "ical-generator";
 import { ICAL_SITE_URL } from "@/features/calendar/server/ical-event-constants";
 import {
   buildLocationField,
@@ -15,6 +19,7 @@ import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import type { CalendarSection } from "./ical-event-types";
 
 export function createExamEvent(
@@ -28,11 +33,11 @@ export function createExamEvent(
   if (!exam.examDate) return;
 
   const L = getIcalLabels(locale);
-  const { start, end } = eventTimeRange(
-    exam.examDate,
-    exam.startTime ?? 0,
-    exam.endTime ?? 0,
-  );
+  const { startTime, endTime } = exam;
+  const allDay = startTime === null;
+  const timing = allDay
+    ? { start: shanghaiDayjs(exam.examDate).startOf("day"), end: null }
+    : eventTimeRange(exam.examDate, startTime, endTime ?? startTime);
 
   const rooms = exam.examRooms
     .map((r) => r.room)
@@ -54,6 +59,7 @@ export function createExamEvent(
   const description = [
     `${section.course.nameCn} (${section.code})`,
     `${L.examTypePrefix}${typeLabel}`,
+    allDay && L.examTimeTbd,
     exam.examMode && `${L.examModePrefix}${exam.examMode}`,
     exam.examTakeCount && `${L.examTakeCountPrefix}${exam.examTakeCount}`,
     rooms && `${L.examRoomPrefix}${rooms}`,
@@ -63,15 +69,17 @@ export function createExamEvent(
     .join("\n");
 
   calendar.createEvent({
-    start,
-    end,
+    ...timing,
+    allDay,
+    end: endTime === null ? null : timing.end,
     timezone: APP_TIME_ZONE,
     summary: `${section.course.nameCn} - ${typeLabel}`,
     description,
     location: buildLocationField(location, geoData),
     id: `${ICAL_SITE_URL}/exam/${exam.id}`,
     sequence: 0,
-    busystatus: ICalEventBusyStatus.BUSY,
+    busystatus: allDay ? ICalEventBusyStatus.FREE : ICalEventBusyStatus.BUSY,
+    transparency: allDay ? ICalEventTransparency.TRANSPARENT : null,
     categories: toCategories([
       L.examCategory,
       typeLabel,

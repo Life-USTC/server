@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { APP_LOCALES } from "@/i18n/config";
-import { parseRequiredDateInput } from "@/lib/time/date-time-from-hhmm";
-import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import { toCampusDatabaseDate } from "@/lib/time/campus-date";
 import { subscribedExamSchema } from "./academic-exam-response-schemas";
 import {
   booleanQuerySchema,
@@ -11,7 +10,7 @@ import {
 import { createPaginatedSchema } from "./response-schema-primitives";
 
 const examCalendarDateQuerySchema = dateQuerySchema()
-  .transform((date) => parseRequiredDateInput(formatShanghaiDate(date)))
+  .transform(toCampusDatabaseDate)
   .meta({
     override: {
       type: "string",

@@ -11,7 +11,3 @@ export type {
   SectionDetailPageData,
   SectionHomework,
 } from "./section-detail-controller-types";
-export {
-  sectionSemesterDate,
-  sectionSemesterWeekLabel,
-} from "./section-detail-semester-week";

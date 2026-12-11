@@ -1,6 +1,5 @@
 import { requireAdminPage } from "@/features/admin/server/admin-page-auth";
 import { authPrisma } from "@/lib/db/auth-prisma";
-import { toLoadData } from "@/lib/load-data-utils";
 import {
   OAUTH_CLIENT_SECRET_BASIC_AUTH_METHOD,
   OAUTH_CLIENT_SECRET_POST_AUTH_METHOD,
@@ -23,7 +22,7 @@ export async function getAdminOAuthPage(request: Request) {
     orderBy: { createdAt: "desc" },
   });
 
-  return toLoadData({
+  return {
     clients: clients.map((client) => ({
       ...client,
       tokenEndpointAuthMethod:
@@ -35,5 +34,5 @@ export async function getAdminOAuthPage(request: Request) {
       OAUTH_CLIENT_SECRET_POST_AUTH_METHOD,
       OAUTH_PUBLIC_CLIENT_AUTH_METHOD,
     ],
-  });
+  };
 }

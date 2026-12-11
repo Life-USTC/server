@@ -2,7 +2,6 @@ import {
   getPrismaClient,
   requireAdminPage,
 } from "@/features/admin/server/admin-page-auth";
-import { toLoadData } from "@/lib/load-data-utils";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 
 export async function getAdminBusPage(request: Request) {
@@ -23,7 +22,7 @@ export async function getAdminBusPage(request: Request) {
     orderBy: { importedAt: "desc" },
   });
 
-  return toLoadData({
+  return {
     versions: versions.map((version) => ({
       id: version.id,
       key: version.key,
@@ -39,5 +38,5 @@ export async function getAdminBusPage(request: Request) {
         ? toShanghaiIsoString(version.effectiveUntil)
         : null,
     })),
-  });
+  };
 }

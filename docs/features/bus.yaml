@@ -306,6 +306,7 @@ requirements:
   category: consistency
   rule: The planner, REST, GraphQL and MCP find the next scheduled service for the selected direction.
     Automatic lookup uses the timetable effective on each service date through seven days ahead.
+    A departure stays upcoming through its exact scheduled instant.
   acceptance:
     given: Friday's service has ended, Saturday has no trips for the route and Sunday's first trip leaves at 07:00.
     when: The user looks up the route in the planner or calls the focused REST, GraphQL or MCP endpoint.

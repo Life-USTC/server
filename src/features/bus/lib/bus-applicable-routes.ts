@@ -1,5 +1,5 @@
 import {
-  getShanghaiMinutesSinceMidnight,
+  getShanghaiElapsedMinutes,
   resolveApplicableRouteStops,
   sortApplicableRoutes,
   sortApplicableTrips,
@@ -23,6 +23,9 @@ export type BusApplicableRoute = {
   endStop: BusRouteStopSummary;
   visibleTrips: BusApplicableTrip[];
   upcomingTrips: BusApplicableTrip[];
+  allTrips: BusApplicableTrip[];
+  nextTrip: BusApplicableTrip | null;
+  totalTrips: number;
 };
 
 function indexTripsByRoute(
@@ -43,10 +46,10 @@ function indexTripsByRoute(
 }
 
 export function buildApplicableBusRoutes(input: {
-  data: BusTimetableData;
+  data: Pick<BusTimetableData, "routes" | "trips">;
   dayType: "weekday" | "saturday" | "sunday";
-  originCampusId: number;
-  destinationCampusId: number;
+  originCampusId: number | null;
+  destinationCampusId: number | null;
   showDepartedTrips: boolean;
   now: Date;
 }): BusApplicableRoute[] {
@@ -58,7 +61,7 @@ export function buildApplicableBusRoutes(input: {
     showDepartedTrips,
     now,
   } = input;
-  const nowMinutes = getShanghaiMinutesSinceMidnight(now);
+  const elapsedMinutes = getShanghaiElapsedMinutes(now);
   const tripsByRoute = indexTripsByRoute(data.trips, dayType);
 
   return sortApplicableRoutes(
@@ -76,7 +79,7 @@ export function buildApplicableBusRoutes(input: {
           return buildApplicableBusTrip({
             endIndex,
             endStop,
-            nowMinutes,
+            elapsedMinutes,
             route,
             startIndex,
             startStop,
@@ -98,6 +101,9 @@ export function buildApplicableBusRoutes(input: {
             ? allTrips
             : allTrips.filter((trip) => trip.status !== "departed"),
           upcomingTrips,
+          allTrips,
+          nextTrip: upcomingTrips[0] ?? null,
+          totalTrips: allTrips.length,
         },
       ];
     }),

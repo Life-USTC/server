@@ -4,7 +4,6 @@ import {
 } from "@/features/profile/server/user-profile-contributions";
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/db/prisma";
-import { toLoadData } from "@/lib/load-data-utils";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 
 const publicUserIdentitySelect = {
@@ -48,7 +47,7 @@ async function getUserProfileData(where: Prisma.UserWhereUniqueInput) {
     loadPublicProfileUploadCount(prisma, user.id, profileSince),
   ]);
 
-  return toLoadData({
+  return {
     user: {
       ...user,
       _count: {
@@ -59,7 +58,7 @@ async function getUserProfileData(where: Prisma.UserWhereUniqueInput) {
     },
     weeks,
     totalContributions,
-  });
+  };
 }
 
 export async function getUserProfileByUsername(username: string) {
@@ -85,5 +84,5 @@ export async function getPublicUserIdentityByIdentifier(identifier: string) {
       select: publicUserIdentitySelect,
     }));
 
-  return user ? toLoadData(user) : null;
+  return user;
 }

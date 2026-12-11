@@ -1,5 +1,6 @@
 import type { getNextBusDepartures } from "@/features/bus/server/bus-service";
 import type { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
+import { toCampusDateKey } from "@/lib/time/campus-date";
 import {
   summarizeBusDeparture,
   summarizeExamCard,
@@ -71,7 +72,6 @@ export function summarizeCalendarEventCollection(
   const itemLimit = options?.itemLimit ?? 5;
   const dayLimit = options?.dayLimit ?? 7;
   const byType = createEventTypeCounts();
-  const typedEvents = events as readonly SummarizableCalendarEvent[];
 
   const dayMap = new Map<
     string,
@@ -82,12 +82,12 @@ export function summarizeCalendarEventCollection(
     }
   >();
 
-  for (const event of typedEvents) {
+  for (const event of events) {
     byType[event.type] += 1;
     const dayKey =
-      typeof event.at === "string" && event.at.length >= 10
-        ? event.at.slice(0, 10)
-        : "unknown";
+      toCampusDateKey(
+        event.at ?? (event.type === "exam" ? event.payload.examDate : null),
+      ) ?? "unknown";
     const existing = dayMap.get(dayKey);
     if (existing) {
       existing.total += 1;
@@ -105,9 +105,9 @@ export function summarizeCalendarEventCollection(
   }
 
   return {
-    total: typedEvents.length,
+    total: events.length,
     byType,
-    items: typedEvents.slice(0, itemLimit).map(summarizeCalendarEvent),
+    items: events.slice(0, itemLimit).map(summarizeCalendarEvent),
     days: Array.from(dayMap.values()).slice(0, dayLimit),
   };
 }

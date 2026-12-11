@@ -116,3 +116,17 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
     await subscriber.dispose();
   }
 });
+
+test("Young month grid highlights the campus date", async ({ page }) => {
+  const today = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Asia/Shanghai",
+    dateStyle: "short",
+  }).format(new Date());
+  await page.goto(
+    `/catalog/young-events/calendar?date=${today.slice(0, 7)}-01`,
+  );
+  const dateLink = page
+    .getByRole("link")
+    .and(page.locator('[aria-current="date"]'));
+  await expect(dateLink).toHaveAttribute("data-date", today);
+});

@@ -12,13 +12,12 @@ import type {
 import { buildBusMapViewState } from "@/features/bus/lib/bus-map-view-state";
 export let copy: BusMapCopy;
 export let dayTypeLabels: BusMapDayTypeLabels;
-export let locale: string;
 export let mapData: BusMapData | null;
 export let refreshing: boolean;
 export let refreshMap: () => void | Promise<void>;
 
 let hoveredRoute: number | null = null;
-$: busMapView = buildBusMapViewState(mapData, dayTypeLabels, locale);
+$: busMapView = buildBusMapViewState(mapData, dayTypeLabels);
 </script>
 
 <style>

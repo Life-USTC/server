@@ -285,7 +285,9 @@ capabilities:
         notes:
         - Returns course, exam, homework, todo, and subscribed Young activity events unified by overlapping
           date range.
-        - Each item has type, at, endsAt, and payload; young_event carries a public activity summary.
+        - Each item has type, atMs, endsAtMs, and payload. Full mode also includes at and endsAt.
+          Exams with a known date and unknown clock times carry examDate and null instants. ICS exports
+          them as date-only entries with the time marked TBD.
         - Date-only bounds include full Shanghai days, paired bounds or seven-day default, maximum 366
           days.
       - name: workspace_calendar_timeline_get

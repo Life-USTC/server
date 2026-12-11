@@ -4,10 +4,9 @@ import {
   primaryName as sectionPrimaryName,
   secondaryName as sectionSecondaryName,
 } from "./display";
-import {
-  type HomeworkAuditLog,
-  type SectionDetailPageData,
-  sectionSemesterWeekLabel,
+import type {
+  HomeworkAuditLog,
+  SectionDetailPageData,
 } from "./section-detail-controller-helpers";
 import {
   sectionHomeworkAuditActionLabel,
@@ -23,7 +22,6 @@ export function createSectionDetailDisplayActions(input: {
   getCommonCopy: () => CommonCopy;
   getHomeworkCopy: () => HomeworkCopy;
   getNotAvailable: () => string;
-  getSection: () => SectionDetailPageData["section"];
   getSectionCopy: () => SectionCopy;
 }) {
   function formatMessage(
@@ -36,17 +34,6 @@ export function createSectionDetailDisplayActions(input: {
         Object.entries(values).map(([key, value]) => [key, String(value)]),
       ),
     );
-  }
-
-  function semesterWeekLabel(weekStart: Date) {
-    const section = input.getSection();
-    return sectionSemesterWeekLabel({
-      formatMessage,
-      semesterEnd: section.semester?.endDate,
-      semesterStart: section.semester?.startDate,
-      weekStart,
-      weekTemplate: input.getSectionCopy().weekNumber,
-    });
   }
 
   function teacherName(teacher: {
@@ -68,7 +55,6 @@ export function createSectionDetailDisplayActions(input: {
     formatMessage,
     primaryName: sectionPrimaryName,
     secondaryName: sectionSecondaryName,
-    semesterWeekLabel,
     teacherName,
     yesNo(value: boolean | null | undefined) {
       const sectionCopy = input.getSectionCopy();

@@ -1,250 +1,172 @@
 import { z } from "zod";
+import {
+  campusCalendarDateSchema,
+  campusClockSchema,
+  datedArrivalClockSchema,
+  datedDepartureClockSchema,
+  dateTimeSchema,
+} from "@/lib/api/schemas/response-schema-primitives";
 import { isRecord } from "@/lib/is-record";
-import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 
 export const CAMPUS_TIME_INSTRUCTIONS =
   "Life@USTC campus dates and clock times in Hefei use Asia/Shanghai (UTC+8). Convert Unix milliseconds to the requested display timezone.";
 
-function campusTimeHint(locale: unknown) {
+export function campusTimeHint(locale: unknown) {
   return locale === "en-us"
     ? "Hefei campus time uses Asia/Shanghai (UTC+8). Timestamps use Unix milliseconds."
     : "合肥校区使用北京时间（Asia/Shanghai，UTC+8）。时间戳单位为毫秒。";
 }
 
-const unixMilliseconds = z.number().int().describe("Unix milliseconds.");
+type Schema = z.core.$ZodType;
+type Mode = "default" | "full" | "advertised";
+type Output = { schema: Schema; campusTime: boolean };
+
 const calendarDate = z.iso
   .date()
   .describe("Campus calendar date (YYYY-MM-DD).");
-
-// The API serializes these calendar fields as datetimes. Preserve their
-// calendar meaning at the MCP boundary, including in nested section records.
-const calendarDateFields = new Set([
-  "date",
-  "examDate",
-  "startDate",
-  "endDate",
-  "effectiveFrom",
-  "effectiveUntil",
-]);
-
-const busClockTimeFields: Record<string, string> = {
-  departureTime: "departureAtMs",
-  arrivalTime: "arrivalAtMs",
+const epochMilliseconds = z.number().int().describe("Unix milliseconds.");
+const cache = {
+  default: new WeakMap<Schema, Output>(),
+  full: new WeakMap<Schema, Output>(),
+  advertised: new WeakMap<Schema, Output>(),
 };
 
-const localClockFields = new Set([
-  "startTime",
-  "endTime",
-  "departureTime",
-  "arrivalTime",
-  "time",
-]);
-
-type OutputSchema = z.core.$ZodType;
-type TimeProjectionContext = {
-  mode: "default" | "full";
-  hasCampusTime: boolean;
-};
-type Projection = {
-  schema: OutputSchema;
-  apply: (value: unknown, context: TimeProjectionContext) => unknown;
-};
-
-const projections = new WeakMap<OutputSchema, Projection>();
-
-function fieldFormat(schema: OutputSchema): string | null {
-  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
-    return fieldFormat(schema.unwrap());
-  }
-  return schema instanceof z.ZodString || schema instanceof z.ZodISODate
-    ? (schema.format ?? null)
-    : schema instanceof z.ZodISODateTime
-      ? "datetime"
-      : null;
+function timeField(schema: Schema): Schema {
+  return schema instanceof z.ZodOptional || schema instanceof z.ZodNullable
+    ? timeField(schema.unwrap())
+    : schema;
 }
 
-function preserveNullability(
-  source: OutputSchema,
-  target: z.ZodType,
-): z.ZodType {
+function withNullability(source: Schema, target: z.ZodType): z.ZodType {
   if (source instanceof z.ZodOptional) {
-    return preserveNullability(source.unwrap(), target).optional();
+    return withNullability(source.unwrap(), target).optional();
   }
   if (source instanceof z.ZodNullable) {
-    return preserveNullability(source.unwrap(), target).nullable();
+    return withNullability(source.unwrap(), target).nullable();
   }
   return target;
 }
 
-function projectObject(schema: z.ZodObject): Projection {
-  const shape: Record<string, OutputSchema> = {};
-  const fields = Object.entries(schema.shape).map(([key, source]) => {
-    const format = fieldFormat(source);
-    const dateOnly = format === "datetime" && calendarDateFields.has(key);
-    const epochKey = format === "datetime" && !dateOnly ? `${key}Ms` : null;
-    const busEpochKey = Object.hasOwn(busClockTimeFields, key)
-      ? busClockTimeFields[key]
-      : null;
-    const isDatedBusTime =
-      busEpochKey !== null && Object.hasOwn(schema.shape, busEpochKey);
-    const nested = getProjection(source);
-    if (dateOnly) {
-      shape[key] = preserveNullability(source, calendarDate);
-    } else if (epochKey) {
-      shape[epochKey] = preserveNullability(source, unixMilliseconds);
-      shape[key] = source.optional();
-    } else {
-      shape[key] ??= isDatedBusTime ? z.optional(nested.schema) : nested.schema;
-    }
+function timestamp(value: unknown) {
+  return typeof value === "string"
+    ? Date.parse(value)
+    : value instanceof Date
+      ? value.getTime()
+      : value;
+}
 
-    return {
-      key,
-      dateOnly,
-      epochKey,
-      busEpochKey: isDatedBusTime ? busEpochKey : null,
-      format,
-      nested,
-    };
-  });
+function objectOutput(source: z.ZodObject, mode: Mode): Output {
+  const shape: Record<string, Schema> = {};
+  const fields: Array<(result: Record<string, unknown>) => void> = [];
+  let campusTime = false;
 
-  return {
-    schema: schema.clone({ ...schema.def, shape }),
-    apply(value, context) {
-      if (!isRecord(value)) return value;
-      const output = { ...value };
-      for (const {
-        key,
-        dateOnly,
-        epochKey,
-        busEpochKey,
-        format,
-        nested,
-      } of fields) {
-        if (!Object.hasOwn(value, key)) continue;
-        const item = value[key];
-        if (dateOnly) {
-          context.hasCampusTime = true;
-          output[key] =
-            typeof item === "string"
-              ? formatShanghaiDate(new Date(item))
-              : item;
-        } else if (epochKey) {
-          context.hasCampusTime = true;
-          if (!Object.hasOwn(value, epochKey)) {
-            output[epochKey] =
-              typeof item === "string" ? Date.parse(item) : item;
-          }
-          if (context.mode === "default") delete output[key];
-        } else if (
-          busEpochKey &&
-          context.mode === "default" &&
-          (typeof value[busEpochKey] === "number" || item === null)
-        ) {
-          context.hasCampusTime = true;
-          delete output[key];
-        } else {
-          if (
-            format === "date" ||
-            (item !== null && localClockFields.has(key)) ||
-            (key === "timeZone" && item === APP_TIME_ZONE)
-          ) {
-            context.hasCampusTime = true;
-          }
-          output[key] = nested.apply(item, context);
+  for (const [key, field] of Object.entries(source.shape)) {
+    const kind = timeField(field);
+    if (kind === campusCalendarDateSchema) {
+      shape[key] = withNullability(field, calendarDate);
+      campusTime = true;
+      fields.push((result) => {
+        const value = result[key];
+        if (value instanceof Date || typeof value === "string") {
+          result[key] = formatShanghaiDate(new Date(value));
         }
+      });
+    } else if (kind === dateTimeSchema) {
+      const epoch = `${key}Ms`;
+      shape[epoch] = withNullability(field, epochMilliseconds);
+      if (mode === "full") shape[key] = field;
+      if (mode === "advertised") shape[key] = z.optional(field);
+      campusTime = true;
+      fields.push((result) => {
+        const value = result[key];
+        if (value === undefined) return;
+        if (!(epoch in result)) result[epoch] = timestamp(value);
+        if (mode === "default") delete result[key];
+        else if (value instanceof Date)
+          result[key] = toShanghaiIsoString(value);
+      });
+    } else if (
+      kind === datedDepartureClockSchema ||
+      kind === datedArrivalClockSchema
+    ) {
+      shape[key] = mode === "full" ? field : z.optional(field);
+      campusTime = true;
+      if (mode === "default") {
+        fields.push((result) => {
+          delete result[key];
+        });
       }
-      return output;
-    },
+    } else {
+      const nested = mcpTimeOutput(field, mode);
+      shape[key] ??= nested.schema;
+      campusTime ||= nested.campusTime || kind === campusClockSchema;
+    }
+  }
+
+  const output = source.clone({ ...source.def, shape });
+  return {
+    campusTime,
+    schema:
+      fields.length === 0
+        ? output
+        : z.preprocess((value) => {
+            if (!isRecord(value)) return value;
+            const result = { ...value };
+            for (const encode of fields) encode(result);
+            return result;
+          }, output),
   };
 }
 
-function buildProjection(schema: OutputSchema): Projection {
-  if (schema instanceof z.ZodObject) return projectObject(schema);
-
-  if (schema instanceof z.ZodOptional || schema instanceof z.ZodNullable) {
-    const inner = getProjection(schema.unwrap());
-    return {
+/** Compile the wire schema from the time types declared by the result DTOs. */
+export function mcpTimeOutput(source: Schema, mode: Mode): Output {
+  const cached = cache[mode].get(source);
+  if (cached) return cached;
+  let output: Output = {
+    schema: source,
+    campusTime: source instanceof z.ZodISODate,
+  };
+  if (source instanceof z.ZodObject) {
+    output = objectOutput(source, mode);
+  } else if (
+    source instanceof z.ZodOptional ||
+    source instanceof z.ZodNullable
+  ) {
+    const inner = mcpTimeOutput(source.unwrap(), mode);
+    output = {
+      campusTime: inner.campusTime,
       schema:
-        schema instanceof z.ZodOptional
+        source instanceof z.ZodOptional
           ? z.optional(inner.schema)
           : z.nullable(inner.schema),
-      apply: (value, context) =>
-        value == null ? value : inner.apply(value, context),
+    };
+  } else if (source instanceof z.ZodArray) {
+    const item = mcpTimeOutput(source.element, mode);
+    output = {
+      campusTime: item.campusTime,
+      schema: source.clone({ ...source.def, element: item.schema }),
+    };
+  } else if (source instanceof z.ZodUnion) {
+    const variants = source.options.map((option) =>
+      mcpTimeOutput(option, mode),
+    );
+    output = {
+      campusTime: variants.some((variant: Output) => variant.campusTime),
+      // The configured DTO variants still validate their discriminators after preprocessing.
+      schema: z.union(variants.map((variant: Output) => variant.schema)),
+    };
+  } else if (
+    source instanceof z.ZodLazy &&
+    source.unwrap() instanceof z.ZodObject
+  ) {
+    output = {
+      // The recursive object DTOs are comment nodes with typed timestamps.
+      campusTime: true,
+      schema: z.lazy(() => mcpTimeOutput(source.unwrap(), mode).schema),
     };
   }
-
-  if (schema instanceof z.ZodArray) {
-    const item = getProjection(schema.element);
-    return {
-      schema: schema.clone({ ...schema.def, element: item.schema }),
-      apply: (value, context) =>
-        Array.isArray(value)
-          ? value.map((entry) => item.apply(entry, context))
-          : value,
-    };
-  }
-
-  if (schema instanceof z.ZodUnion) {
-    const options = schema.options;
-    const variants = options.map((option) => getProjection(option));
-    return {
-      schema: schema.clone({
-        ...schema.def,
-        options: variants.map((variant) => variant.schema),
-      }),
-      apply(value, context) {
-        const index = options.findIndex(
-          (option) => z.safeParse(option, value).success,
-        );
-        return variants[index]?.apply(value, context) ?? value;
-      },
-    };
-  }
-
-  if (schema instanceof z.ZodLazy) {
-    const target = schema.unwrap();
-    if (!(target instanceof z.ZodObject)) {
-      // Leave opaque JSON (including GraphQL data and provider payloads) alone.
-      return { schema, apply: (value) => value };
-    }
-    // Comment replies recursively refer to their parent node schema.
-    let inner: Projection | undefined;
-    const resolve = () => (inner ??= getProjection(target));
-    return {
-      schema: z.lazy(() => resolve().schema),
-      apply: (value, context) => resolve().apply(value, context),
-    };
-  }
-
-  return { schema, apply: (value) => value };
-}
-
-function getProjection(schema: OutputSchema): Projection {
-  const projection = projections.get(schema) ?? buildProjection(schema);
-  projections.set(schema, projection);
-  return projection;
-}
-
-export function advertisedCampusTimeSchema(schema: z.ZodType) {
-  const projected = getProjection(schema).schema;
-  if (!(projected instanceof z.ZodObject)) {
-    throw new TypeError("Expected an MCP tool output schema object");
-  }
-  return projected.extend({ timeHint: z.string().optional() });
-}
-
-export function projectCampusTimeResult(
-  data: Record<string, unknown>,
-  schema: z.ZodType,
-  mode: "default" | "full",
-  locale: unknown,
-) {
-  const context = { mode, hasCampusTime: false };
-  const projected = getProjection(schema).apply(data, context);
-  if (!isRecord(projected))
-    throw new TypeError("Expected an MCP tool result object");
-  return context.hasCampusTime && projected.success === true
-    ? { ...projected, timeHint: campusTimeHint(locale) }
-    : projected;
+  cache[mode].set(source, output);
+  return output;
 }

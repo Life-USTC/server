@@ -1,10 +1,14 @@
 <script lang="ts">
+import { parseDate } from "@internationalized/date";
 import MonthGrid from "#lib/components/calendar/MonthGrid.svelte";
+import type { YoungCalendarDay } from "@/features/young/lib/young-calendar";
+import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import type { YoungCalendarEvent } from "../server/young-event-service";
 
 let {
   events,
-  referenceNow,
+  days,
   anchorDate,
   locale,
   hrefFor,
@@ -13,7 +17,7 @@ let {
   conflictLabel,
 }: {
   events: YoungCalendarEvent[];
-  referenceNow?: string;
+  days: YoungCalendarDay[];
   anchorDate: string;
   locale: string;
   hrefFor: (day: string) => string;
@@ -29,30 +33,28 @@ const palette: Record<string, string> = {
   劳: "#a46518",
 };
 const en = $derived(locale === "en-us");
-const date = (key: string) => new Date(key + "T00:00:00Z");
-const key = (d: Date) => d.toISOString().slice(0, 10);
-const first = $derived(date(anchorDate.slice(0, 7) + "-01"));
-function month(offset: number) {
-  return key(
-    new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1)),
-  );
-}
-const days = $derived(
-  Array.from(
-    { length: new Date(date(month(1)).getTime() - 86400000).getUTCDate() },
-    (_, i) => anchorDate.slice(0, 8) + String(i + 1).padStart(2, "0"),
-  ),
+const anchor = $derived(parseDate(anchorDate).toDate(APP_TIME_ZONE));
+const monthDays = $derived(
+  days.filter((day) => day.key.slice(0, 7) <= anchorDate.slice(0, 7)),
 );
-function label(day: string, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat(locale, {
-    ...options,
-    timeZone: "UTC",
-  }).format(date(day));
-}
+const dayLabel = $derived(
+  createShanghaiDateTimeFormatter(locale, {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  }),
+);
+const clock = $derived(
+  createShanghaiDateTimeFormatter(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }),
+);
 const other = $derived(en ? "Other" : "未分类");
-function times(e: YoungCalendarEvent, day: string) {
-  const start = Date.parse(day + "T00:00:00+08:00"),
-    end = start + 86400000;
+function times(e: YoungCalendarEvent, day: Date) {
+  const start = day.getTime();
+  const end = start + 86_400_000;
   const slots = e.conflictIntervals?.length
     ? e.conflictIntervals
     : e.startAt && (!e.endAt || e.startAt.slice(0, 10) === e.endAt.slice(0, 10))
@@ -68,9 +70,7 @@ function times(e: YoungCalendarEvent, day: string) {
 }
 const sessions = $derived(
   events
-    .flatMap((event) =>
-      times(event, anchorDate).map((slot) => ({ event, slot })),
-    )
+    .flatMap((event) => times(event, anchor).map((slot) => ({ event, slot })))
     .sort((a, b) => Date.parse(a.slot.startAt) - Date.parse(b.slot.startAt)),
 );
 const ongoing = $derived(
@@ -81,17 +81,9 @@ const ongoing = $derived(
       e.endAt &&
       e.startAt.slice(0, 10) !== e.endAt.slice(0, 10) &&
       e.startAt.slice(0, 10) <= anchorDate &&
-      Date.parse(e.endAt) > Date.parse(anchorDate + "T00:00:00+08:00"),
+      Date.parse(e.endAt) > anchor.getTime(),
   ),
 );
-function clock(stamp: string) {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: "Asia/Shanghai",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(stamp));
-}
 </script>
 
 {#snippet eventInfo(event: YoungCalendarEvent, showDetails = false)}
@@ -107,20 +99,26 @@ function clock(stamp: string) {
   <section >
     <MonthGrid selected={anchorDate} {hrefFor}
       weekdays={en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"]}
-      days={[
-        ...Array.from({length: first.getUTCDay()}, (_, index) => ({ key: `outside-${index}`, label: "", outside: true, events: [] })),
-        ...days.map(day => ({ key: day, label: label(day, {month: "long", day: "numeric", weekday: "long"}), isToday: day === referenceNow?.slice(0, 10), events: events.filter(event => times(event, day).length).map(event => ({ title: event.name, color: palette[event.module ?? ""] || "var(--muted-foreground)" })) }))
-      ]} />
+      days={monthDays.map(day => ({
+        key: day.key,
+        label: dayLabel.format(day.date),
+        outside: day.isMuted,
+        isToday: day.isToday,
+        events: day.isMuted ? [] : events.filter(event => times(event, day.date).length).map(event => ({
+          title: event.name,
+          color: palette[event.module ?? ""] || "var(--muted-foreground)",
+        })),
+      }))} />
   </section>
   <section >
     <header class="border-b pb-2">
       <h3 class="section-heading" id={"young-agenda-" + anchorDate}>
-        {label(anchorDate, { month: "long", day: "numeric", weekday: "long" })}
+        {dayLabel.format(anchor)}
       </h3>
     </header>
     {#each sessions as { event, slot }}
       <a class="row" href={eventHref(event)}>
-        <span class="time"><time datetime={slot.startAt}>{clock(slot.startAt)}</time>{slot.endAt ? "–" + clock(slot.endAt) : ""}</span>
+        <span class="time"><time datetime={slot.startAt}>{clock.format(new Date(slot.startAt))}</time>{slot.endAt ? "–" + clock.format(new Date(slot.endAt)) : ""}</span>
         <span class="event-info">
           {@render eventInfo(event, true)}
         </span>

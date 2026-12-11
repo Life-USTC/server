@@ -5,6 +5,7 @@ import {
   buildRelatedFilter,
   type IntegerFilter,
 } from "@/lib/query-filter-helpers";
+import { toCampusDatabaseDate } from "@/lib/time/campus-date";
 
 export type ScheduleListFilters = {
   sectionId?: IntegerFilter;
@@ -25,8 +26,8 @@ export function buildScheduleDateWhere(
   return input.dateFrom || input.dateTo
     ? {
         date: {
-          ...(input.dateFrom && { gte: input.dateFrom }),
-          ...(input.dateTo && { lte: input.dateTo }),
+          ...(input.dateFrom && { gte: toCampusDatabaseDate(input.dateFrom) }),
+          ...(input.dateTo && { lte: toCampusDatabaseDate(input.dateTo) }),
         },
       }
     : {};

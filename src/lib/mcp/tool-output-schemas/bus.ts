@@ -4,6 +4,7 @@ import {
   busPreferenceResponseSchema,
   busQueryResponseSchema,
 } from "@/lib/api/schemas/bus-response-schemas";
+import { campusCalendarDateSchema } from "@/lib/api/schemas/response-schema-primitives";
 import {
   collectionOutputSchema,
   compactBusCampusSchema,
@@ -61,8 +62,8 @@ const datedBusDepartureSchema = compactBusTripSchema.required({
 export const busVersionSummarySchema = z.strictObject({
   key: z.string(),
   title: z.string(),
-  effectiveFrom: dateTimeSchema.nullable(),
-  effectiveUntil: dateTimeSchema.nullable(),
+  effectiveFrom: campusCalendarDateSchema.nullable(),
+  effectiveUntil: campusCalendarDateSchema.nullable(),
 });
 
 export const busCountsSchema = z.strictObject({

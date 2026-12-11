@@ -31,7 +31,7 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
   const redirectURI = `${baseURL}/`;
   const clientName = `Workflow ${crypto.randomUUID()}`;
   const scope =
-    "openid profile workspace.todo:write workspace.overview:read workspace.subscription:read workspace.upload:write community.section-homework:write community.comment:write";
+    "openid profile workspace.todo:write workspace.overview:read workspace.calendar:read workspace.subscription:read workspace.upload:write community.section-homework:write community.comment:write";
   const registration = await page.request.post("/api/auth/oauth2/register", {
     data: {
       application_type: "native",
@@ -284,6 +284,62 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         total: 0,
         deadlines: [],
       });
+    });
+    await test.step("represent a dated exam with unknown clock times in MCP and ICS", async () => {
+      const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+      if (!connectionString)
+        throw new Error("The calendar workflow requires a private database");
+      const database = new PostgresClient({ connectionString });
+      await database.connect();
+      try {
+        const {
+          rows: [exam],
+        } = await database.query<{ id: number }>(
+          `INSERT INTO "Exam" ("jwId", "sectionId", "examDate") VALUES (9904999, 1, '2026-05-10') RETURNING id`,
+        );
+        try {
+          const bounds = { dateFrom: "2026-05-10", dateTo: "2026-05-10" };
+          for (const mode of ["default", "full"] as const) {
+            const calendar = await client.callTool({
+              name: "workspace_calendar_event_list",
+              arguments: { ...bounds, mode },
+            });
+            expect(calendar.isError).not.toBe(true);
+            expect(calendar.structuredContent).toMatchObject({
+              events: expect.arrayContaining([
+                expect.objectContaining({
+                  type: "exam",
+                  atMs: null,
+                  endsAtMs: null,
+                  payload: expect.objectContaining({
+                    id: exam.id,
+                    examDate: "2026-05-10",
+                  }),
+                }),
+              ]),
+            });
+          }
+          const feed = await request.get(
+            "/api/catalog/sections/9902002/calendar.ics",
+          );
+          await expect(feed).toBeOK();
+          const unknown = (await feed.text())
+            .replace(/\r\n[ \t]/g, "")
+            .split("BEGIN:VEVENT")
+            .find((event) =>
+              event.includes(
+                `UID:https://life-ustc.tiankaima.dev/exam/${exam.id}\r\n`,
+              ),
+            );
+          expect(unknown).toContain("DTSTART;VALUE=DATE:20260510");
+          expect(unknown).toContain("TRANSP:TRANSPARENT");
+          expect(unknown).toMatch(/考试时间待定|Exam time TBD/);
+        } finally {
+          await database.query('DELETE FROM "Exam" WHERE id = $1', [exam.id]);
+        }
+      } finally {
+        await database.end();
+      }
     });
     await test.step("read only the requested subscription term and follow its pagination", async () => {
       const args = { semesterId: 2, limit: 1 };

@@ -5,7 +5,6 @@ export {
   isDateKey,
   isMonthKey,
   monthWeeks,
-  parseDateKey,
   toDateKey,
   weekDaysFor,
   weekStartFor,

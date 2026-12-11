@@ -8,7 +8,7 @@ import {
   sectionBaseSchema,
   semesterSchema,
 } from "./academic-section-base-response-schemas";
-import { dateTimeSchema } from "./response-schema-primitives";
+import { campusCalendarDateSchema } from "./response-schema-primitives";
 
 export const examRoomSchema = z.strictObject({
   id: z.number().int(),
@@ -31,7 +31,7 @@ export const examSchema = z.strictObject({
   examType: z.number().int().nullable(),
   startTime: z.number().int().nullable(),
   endTime: z.number().int().nullable(),
-  examDate: dateTimeSchema.nullable(),
+  examDate: campusCalendarDateSchema.nullable(),
   examTakeCount: z.number().int().nullable(),
   examMode: z.string().nullable(),
   grades: z.string().nullable(),

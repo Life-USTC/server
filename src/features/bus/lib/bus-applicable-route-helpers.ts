@@ -5,14 +5,14 @@ import type {
 } from "./bus-applicable-routes";
 import type { BusRouteStopSummary, BusRouteSummary } from "./bus-types";
 
-export function getShanghaiMinutesSinceMidnight(now: Date | string) {
+export function getShanghaiElapsedMinutes(now: Date | string) {
   const shanghaiNow = shanghaiDayjs(now);
-  return shanghaiNow.hour() * 60 + shanghaiNow.minute();
+  return shanghaiNow.diff(shanghaiNow.startOf("day"), "minute", true);
 }
 
 export function resolveApplicableRouteStops(input: {
-  destinationCampusId: number;
-  originCampusId: number;
+  destinationCampusId: number | null;
+  originCampusId: number | null;
   route: BusRouteSummary;
 }): {
   endIndex: number;

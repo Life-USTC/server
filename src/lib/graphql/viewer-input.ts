@@ -1,6 +1,5 @@
 import { GraphQLError } from "graphql";
-import { parseDateInput } from "@/lib/time/parse-date-input";
-import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import { toCampusDatabaseDate } from "@/lib/time/campus-date";
 
 function badDateInput(message: string): never {
   throw new GraphQLError(message, {
@@ -25,8 +24,8 @@ export function normalizeGraphqlShanghaiCalendarDate(
   field: string,
 ) {
   const instant = parseGraphqlDateTimeInstant(value, field);
-  const normalized = parseDateInput(formatShanghaiDate(instant));
-  if (!(normalized instanceof Date)) {
+  const normalized = toCampusDatabaseDate(instant);
+  if (!Number.isFinite(normalized.getTime())) {
     badDateInput(`${field} could not be normalized.`);
   }
   return normalized;
