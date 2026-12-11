@@ -46,12 +46,16 @@ requirements:
   category: presentation
   rule: Short requests use a compact list. Long requests, including the provider defaults, group individual
     permission checkboxes by area in a scrollable list with a live selection count. Allow and deny remain
-    reachable while reviewing the list.
+    reachable while reviewing the list. The identity group checkbox selects or clears its requested scopes
+    and indicates a partial selection. Registry-marked sensitive scopes carry a visible label and red text.
+    Sensitive identity scopes appear first in their group, and other sensitive scopes appear before the
+    remaining groups.
   acceptance:
     given: A client registered with the provider defaults and a signed authorization request for those scopes.
-    when: Open consent at desktop and mobile widths, scroll to a later permission using the keyboard, disable
-      that permission, and allow the remaining scopes.
+    when: Open consent at desktop and mobile widths, toggle the identity group and an individual identity
+      checkbox using the keyboard, then clear the group and a later permission before allowing the remaining scopes.
     then:
+    - The sensitive labels appear near the top. The group shows all, none, and mixed states as its members change.
     - The actions stay in view, the selection count updates, and only the selected scopes appear in the token.
 - id: oauth.user-consent-framing
   category: presentation
