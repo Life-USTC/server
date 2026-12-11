@@ -55,12 +55,9 @@ const longList = $derived(scopes.length > 6);
 const scopeSections = $derived(groupOAuthConsentScopes(scopes, longList));
 
 function selectScopes(items: readonly OAuthScopeListItem[], checked: boolean) {
-  const next = new Set(selectedScopes);
-  for (const { value } of items) {
-    if (checked) next.add(value);
-    else next.delete(value);
-  }
-  selectedScopes = [...next];
+  const values = items.map((item) => item.value);
+  const remaining = selectedScopes.filter((value) => !values.includes(value));
+  selectedScopes = checked ? [...remaining, ...values] : remaining;
 }
 </script>
 
@@ -75,12 +72,12 @@ function selectScopes(items: readonly OAuthScopeListItem[], checked: boolean) {
     />
     <span class={["min-w-0 [overflow-wrap:anywhere]", sensitive && "text-destructive-text"]}>
       {item.label}
-      {#if sensitive}
-        <span class="ms-1 inline-block whitespace-nowrap rounded border border-destructive/30 px-1 text-xs">
-          {copy.consentSensitiveScope}
-        </span>
-      {/if}
     </span>
+    {#if sensitive}
+      <span class="ms-auto shrink-0 rounded border border-destructive/30 px-1 text-xs text-destructive-text">
+        {copy.consentSensitiveScope}
+      </span>
+    {/if}
   </label>
 {/snippet}
 
@@ -128,7 +125,7 @@ function selectScopes(items: readonly OAuthScopeListItem[], checked: boolean) {
             class={[
               "grid min-w-0",
               identityToggle && "ps-4",
-              longList && "sm:grid-cols-2 sm:gap-x-3",
+              longList && group.items.length > 1 && "sm:grid-cols-2 sm:gap-x-3",
             ]}
           >
             {#each group.items as item (item.value)}
