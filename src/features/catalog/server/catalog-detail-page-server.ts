@@ -10,6 +10,7 @@ import {
   buildTeacherStructuredData,
   serializeStructuredData,
 } from "@/features/catalog/lib/catalog-structured-data";
+import { buildCatalogDetailHeader } from "@/features/catalog/lib/course-detail-display";
 import { PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT } from "@/features/catalog/server/academic-query-includes";
 import { getCoursePage } from "@/features/catalog/server/course-page-data";
 import { getTeacherPage } from "@/features/catalog/server/teacher-page-data";
@@ -158,18 +159,26 @@ async function loadCourseDetailPageData({
       course._count.sections,
     ).pagination,
     socialMetadata,
-    structuredDataJson: serializeStructuredData(
-      buildCourseStructuredData({
-        canonicalUrl: socialMetadata.canonicalUrl,
-        code: course.code,
-        description: descriptionData.description.content,
-        labels: {
-          collection: copy.common.courses,
-          home: copy.common.home,
-        },
-        name: displayName,
-      }),
-    ),
+    header: {
+      ...buildCatalogDetailHeader(
+        course,
+        locals.locale,
+        copy.metadata.pages.courseDetail,
+        course.code,
+      ),
+      structuredDataJson: serializeStructuredData(
+        buildCourseStructuredData({
+          canonicalUrl: socialMetadata.canonicalUrl,
+          code: course.code,
+          description: descriptionData.description.content,
+          labels: {
+            collection: copy.common.courses,
+            home: copy.common.home,
+          },
+          name: displayName,
+        }),
+      ),
+    },
   };
 }
 
@@ -259,16 +268,23 @@ async function loadTeacherDetailPageData({
       teacher._count.sections,
     ).pagination,
     socialMetadata,
-    structuredDataJson: serializeStructuredData(
-      buildTeacherStructuredData({
-        canonicalUrl: socialMetadata.canonicalUrl,
-        labels: {
-          collection: copy.common.teachers,
-          home: copy.common.home,
-        },
-        name: displayName,
-      }),
-    ),
+    header: {
+      ...buildCatalogDetailHeader(
+        teacher,
+        locals.locale,
+        copy.metadata.pages.teacherDetail,
+      ),
+      structuredDataJson: serializeStructuredData(
+        buildTeacherStructuredData({
+          canonicalUrl: socialMetadata.canonicalUrl,
+          labels: {
+            collection: copy.common.teachers,
+            home: copy.common.home,
+          },
+          name: displayName,
+        }),
+      ),
+    },
   };
 }
 

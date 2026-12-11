@@ -40,7 +40,6 @@ import SubscriptionsTab from "./SubscriptionsTab.svelte";
 import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
 import TodosTab from "./TodosTab.svelte";
 import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
-import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
 
 type PageData = WorkspacePageData;
 type ActionData = WorkspaceActionData;
@@ -316,7 +315,9 @@ onMount(mount);
       />
     {:else if signedData.tab === "calendar"}
       <CalendarTab explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
-        signedData={signedData as WorkspaceCalendarTabProps["signedData"]}
+        locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}
+        academic={hasWorkspaceSubscriptions(signedData)}
+        calendarLinkState={signedData.calendarLinkState} calendarSubscriptionUrl={signedData.calendarSubscriptionUrl}
         {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
         calendarView={state.calendarView} calendarDay={state.calendarDay}
         calendarMonth={state.calendarMonth} calendarWeekStart={state.calendarWeekStart}

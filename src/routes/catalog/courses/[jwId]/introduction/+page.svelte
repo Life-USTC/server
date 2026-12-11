@@ -7,7 +7,7 @@ import type { PageData } from "./$types";
 let { data }: { data: PageData } = $props();
 </script>
 
-<CatalogDetailPage {data}>
+<CatalogDetailPage header={data.header}>
   <section id="introduction" data-detail-tab="introduction" class="scroll-mt-4">
     {#if data.officialProfile}
       <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="course" />
