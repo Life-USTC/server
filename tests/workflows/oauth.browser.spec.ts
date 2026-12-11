@@ -853,6 +853,7 @@ test("review and narrow the default OAuth scopes", async ({
     return { backgroundColor: style.backgroundColor, color: style.color };
   });
   await expect(offlineAccess).toHaveCSS("background-color", backgroundColor);
+  await expect(offlineAccess).toHaveCSS("border-top-color", backgroundColor);
   await expect(offlineAccess).toHaveCSS("color", color);
   await expect(
     page.getByRole("button", { name: "Deny", exact: true }),
@@ -881,6 +882,7 @@ test("review and narrow the default OAuth scopes", async ({
     .press("Space");
   await expect(identity).toHaveAttribute("aria-checked", "mixed");
   await expect(identity).toHaveCSS("background-color", backgroundColor);
+  await expect(identity).toHaveCSS("border-top-color", backgroundColor);
   await expect(identity).toHaveCSS("color", color);
   await identity.press("Space");
   await expect(
