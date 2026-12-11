@@ -6,7 +6,10 @@ import {
   todoCountsSchema,
   viewerContextSchema,
 } from "./misc-response-schema-core";
-import { dateTimeSchema } from "./response-schema-primitives";
+import {
+  campusCalendarDateSchema,
+  dateTimeSchema,
+} from "./response-schema-primitives";
 import { scheduleEntrySchema } from "./schedule-response-schema-core";
 import { personalCalendarItemSchema } from "./young-workspace-schemas";
 
@@ -96,8 +99,8 @@ export const actionableOverviewResponseSchema = z.object({
       .object({
         id: z.number().int(),
         nameCn: z.string(),
-        startDate: dateTimeSchema,
-        endDate: dateTimeSchema,
+        startDate: campusCalendarDateSchema,
+        endDate: campusCalendarDateSchema,
       })
       .nullable(),
   }),

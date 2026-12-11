@@ -1,6 +1,5 @@
 import { CATALOG_HOME_LIST_LIMIT } from "@/features/catalog/server/catalog-page-constants";
 import { getPrisma } from "@/lib/db/prisma";
-import { toLoadData } from "@/lib/load-data-utils";
 
 export async function getPublicCatalog(locale = "zh-cn") {
   const prisma = getPrisma(locale);
@@ -45,5 +44,5 @@ export async function getPublicCatalog(locale = "zh-cn") {
     }),
   ]);
 
-  return toLoadData({ courses, sections, teachers });
+  return { courses, sections, teachers };
 }

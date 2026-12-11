@@ -292,7 +292,7 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
   {#if loadedBus}
     <div  class="grid min-w-0 gap-3">
       {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
-        <BusTabNextDepartures {busCopy} {compact} {originCampusId} {destinationCampusId} now={busNow} {reverseBusStops} />
+        <BusTabNextDepartures {busCopy} {compact} {originCampusId} {destinationCampusId} {reverseBusStops} />
       {/if}
       <form class="compact-toolbar" id={formId} onsubmit={applyFilters} data-slot="collection-header">
         <Field.Group class="flex-row flex-wrap items-center gap-3">

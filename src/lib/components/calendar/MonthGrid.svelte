@@ -46,7 +46,7 @@ function accessibleName(day: MonthDay) {
         <span class="outside" aria-hidden="true"></span>
       {:else if hrefFor}
         <a class="cell" class:chosen={selected === day.key} class:today={day.isToday}
-          aria-label={accessibleName(day)} aria-current={selected === day.key ? "date" : undefined}
+          aria-label={accessibleName(day)} aria-current={day.isToday ? "date" : undefined}
           data-selected={selected === day.key} data-date={day.key} href={hrefFor(day.key)}>
           {@render content(day)}
         </a>

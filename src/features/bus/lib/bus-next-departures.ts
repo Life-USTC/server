@@ -54,7 +54,7 @@ export function buildNextBusDeparturesFromData(
     (trip) => trip.status === "upcoming",
   ).length;
 
-  const nextService =
+  const nextAvailableDeparture =
     input.includeNextAvailableGuidance !== false &&
     upcomingCount === 0 &&
     applicableRoutes.length > 0
@@ -67,10 +67,6 @@ export function buildNextBusDeparturesFromData(
           originCampusId: input.originCampusId,
         })
       : null;
-  const nextAvailableDeparture = nextService
-    ? dateBusDeparture(nextService.departure, nextService.serviceDate)
-    : null;
-
   const message = buildNoBusDepartureMessage({
     applicableRouteCount: applicableRoutes.length,
     dayType,

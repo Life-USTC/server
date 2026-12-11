@@ -16,7 +16,7 @@ import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { youngDetailHref } from "../lib/young-navigation";
 
 type Props = {
-  referenceNow?: string;
+  today: string;
   anchorDate: string;
   copy: ReturnType<typeof getYoungCalendarPageCopy>;
   data: YoungCalendarEvent[];
@@ -29,7 +29,7 @@ type Props = {
 };
 
 let {
-  referenceNow,
+  today,
   anchorDate,
   copy,
   data,
@@ -142,7 +142,7 @@ const calendarLabels = $derived({
   title={youngCopy.calendarTitle}
 >
     <div class="grid gap-3">
-    <YoungCalendar {referenceNow}
+    <YoungCalendar {today}
       {conflictIds}
       conflictLabel={youngCopy.workspace.conflict}
       {anchorDate}

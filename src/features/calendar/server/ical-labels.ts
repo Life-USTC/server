@@ -23,6 +23,7 @@ export type ICalLabels = {
   examTypeFallback: string;
   locationTbd: string;
   examLocationTbd: string;
+  examTimeTbd: string;
 };
 
 const LABELS: Record<AppLocale, ICalLabels> = {
@@ -49,6 +50,7 @@ const LABELS: Record<AppLocale, ICalLabels> = {
     examTypeFallback: "考试",
     locationTbd: "地点待定",
     examLocationTbd: "考场待定",
+    examTimeTbd: "考试时间待定",
   },
   "en-us": {
     roomMapPrefix: "Room map: ",
@@ -73,6 +75,7 @@ const LABELS: Record<AppLocale, ICalLabels> = {
     examTypeFallback: "Exam",
     locationTbd: "Location TBD",
     examLocationTbd: "Exam Location TBD",
+    examTimeTbd: "Exam time TBD",
   },
 };
 

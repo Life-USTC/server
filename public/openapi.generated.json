@@ -1629,7 +1629,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "YYYY-MM-DD or ISO date/time accepted by parseDateInput"
+              "description": "Inclusive Asia/Shanghai calendar date. Accepts YYYY-MM-DD or ISO date/time."
             }
           },
           {
@@ -1638,7 +1638,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "YYYY-MM-DD or ISO date/time accepted by parseDateInput"
+              "description": "Inclusive Asia/Shanghai calendar date. Accepts YYYY-MM-DD or ISO date/time."
             }
           },
           {
@@ -3788,7 +3788,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "YYYY-MM-DD or ISO date/time accepted by parseDateInput"
+              "description": "Inclusive Asia/Shanghai calendar date. Accepts YYYY-MM-DD or ISO date/time."
             }
           },
           {
@@ -3797,7 +3797,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "YYYY-MM-DD or ISO date/time accepted by parseDateInput"
+              "description": "Inclusive Asia/Shanghai calendar date. Accepts YYYY-MM-DD or ISO date/time."
             }
           },
           {

@@ -4,6 +4,7 @@ import type { TodoPriority } from "@/generated/prisma/client";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { localizedNamePrimary } from "@/lib/localized-name";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
+import { startOfShanghaiDay } from "@/lib/time/shanghai-format";
 import {
   type CalendarConflictInterval,
   calendarConflictInterval,
@@ -176,6 +177,11 @@ export function personalCalendarItem(
     case "exam":
       return {
         ...base,
+        at:
+          event.at ??
+          (event.payload.examDate
+            ? toShanghaiIsoString(startOfShanghaiDay(event.payload.examDate))
+            : null),
         id: `exam-${event.payload.id}`,
         title: localizedNamePrimary(
           locale,

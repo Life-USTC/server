@@ -10,7 +10,6 @@ import {
   loadSectionHomeworkDetail,
 } from "@/features/section-detail/lib/homeworks";
 import { createSectionCalendarClipboardActions } from "@/features/section-detail/lib/section-detail-calendar-clipboard-actions";
-import { createSectionDetailCalendarDisplayActions } from "@/features/section-detail/lib/section-detail-calendar-display-actions";
 import { buildSectionDetailCalendarEvents } from "@/features/section-detail/lib/section-detail-calendar-events";
 import { sectionDetailCalendarUrls } from "@/features/section-detail/lib/section-detail-calendar-urls";
 import { createSectionDetailControllerDefaultState } from "@/features/section-detail/lib/section-detail-controller-default-state";
@@ -36,6 +35,7 @@ import {
 import { createSectionDetailUiActions } from "@/features/section-detail/lib/section-detail-ui-actions";
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
 import SectionSubscribeDialog from "./SectionSubscribeDialog.svelte";
 export let content: ComponentProps<typeof SectionDetailMainContent>["content"];
 
@@ -239,16 +239,16 @@ const {
   getCommonCopy: () => _commonCopy,
   getHomeworkCopy: () => _homeworkCopy,
   getNotAvailable: () => _notAvailable,
-  getSection: () => displaySection,
   getSectionCopy: () => _sectionCopy,
 });
 
-const { fmtDate: _fmtDate, fmtDateTime: _fmtDateTime } =
-  createSectionDetailCalendarDisplayActions({
-    getNotAvailable: () => _notAvailable,
-    getSectionCalendarEvents: () => sectionCalendarEvents,
-    locale: data.locale,
-  });
+function _fmtDate(value: string | Date | null | undefined) {
+  return formatCampusDate(value, _notAvailable, data.locale);
+}
+
+function _fmtDateTime(value: string | Date | null | undefined) {
+  return formatCampusDateTime(value, _notAvailable, data.locale);
+}
 
 $: _copy = data.copy;
 $: _sectionCopy = _copy.sectionDetail;

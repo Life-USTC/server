@@ -53,9 +53,7 @@ function parseYoungDateBoundary(
     const parsed = parseDateInput(`${value.trim()}T00:00:00`);
     if (!(parsed instanceof Date)) throw new RangeError("Invalid date");
     if (boundary === "from") return startOfShanghaiDay(parsed);
-    const end = endOfShanghaiDay(parsed);
-    end.setSeconds(59, 999);
-    return end;
+    return endOfShanghaiDay(parsed);
   }
 
   const parsed = parseDateInput(value);

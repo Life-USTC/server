@@ -15,8 +15,8 @@ test.beforeEach(async ({ request }) => {
 test("catalog discovery, section subscription, kind change and removal", async ({
   request,
 }) => {
-  async function readSchedules() {
-    const response = await request.get("/api/workspace/schedules");
+  async function readSchedules(params?: Record<string, string>) {
+    const response = await request.get("/api/workspace/schedules", { params });
     await expect(response).toBeOK();
     const data: { schedules: { sectionId: number }[] } = await response.json();
     return data.schedules;
@@ -24,6 +24,13 @@ test("catalog discovery, section subscription, kind change and removal", async (
 
   const schedules = await readSchedules();
   expect(schedules.length).toBeGreaterThan(0);
+  const day = "2026-05-01";
+  const atMidnight = "2026-05-01T00:00:00+08:00";
+  const dayRows = await readSchedules({ dateFrom: day, dateTo: day });
+  expect(dayRows.length).toBeGreaterThan(0);
+  expect(
+    await readSchedules({ dateFrom: atMidnight, dateTo: atMidnight }),
+  ).toEqual(dayRows);
   const { data: sections } = await (
     await request.get("/api/catalog/sections?pageSize=100")
   ).json();

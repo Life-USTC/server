@@ -64,22 +64,24 @@ export function mapHomeworkCalendarEvent<
 export function mapExamCalendarEvent<Exam extends ExamCalendarSource>(
   exam: Exam,
 ) {
-  const at = toDateTimeFromHHmm(exam.examDate, timeNumber(exam.startTime));
+  const at =
+    exam.startTime === null
+      ? null
+      : toDateTimeFromHHmm(exam.examDate, timeNumber(exam.startTime));
+  const dayStart = exam.examDate ? startOfShanghaiDay(exam.examDate) : null;
   const endsAt =
     exam.endTime === null
       ? null
       : toDateTimeFromHHmm(exam.examDate, timeNumber(exam.endTime));
   const filterEnd =
-    endsAt ??
-    (exam.examDate && exam.startTime === null
-      ? addShanghaiTime(startOfShanghaiDay(exam.examDate), 1, "day")
-      : null);
+    endsAt ?? (!at && dayStart ? addShanghaiTime(dayStart, 1, "day") : null);
+  const filterStart = at ?? dayStart;
   return {
     type: "exam" as const,
     at: at ? toShanghaiIsoString(at) : null,
-    filterStart: at,
+    filterStart,
     filterEnd,
-    sortKey: at?.getTime() ?? Number.MAX_SAFE_INTEGER,
+    sortKey: filterStart?.getTime() ?? Number.MAX_SAFE_INTEGER,
     payload: exam,
   };
 }

@@ -5,7 +5,6 @@ import type { AppLocale } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
-import { toLoadData } from "@/lib/load-data-utils";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 
 type CourseOptionGroup = "educationLevels" | "categories" | "classTypes";
@@ -125,14 +124,14 @@ export function getSectionListFilterOptions(locale: AppLocale, origin: string) {
           orderBy: { nameCn: "asc" },
         }),
       ]);
-      return toLoadData({
+      return {
         campuses,
         categories,
         classTypes,
         departments,
         educationLevels,
         semesters,
-      });
+      };
     },
   );
 }
@@ -156,7 +155,7 @@ export function getTeacherListFilterOptions(locale: AppLocale, origin: string) {
           orderBy: { nameCn: "asc" },
         }),
       ]);
-      return toLoadData({ departments, teacherTitles });
+      return { departments, teacherTitles };
     },
   );
 }

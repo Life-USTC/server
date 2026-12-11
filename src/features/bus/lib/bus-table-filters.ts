@@ -1,6 +1,9 @@
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
 import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
-import type { BusApplicableRoute, BusApplicableTrip } from "./bus-client-types";
+import type {
+  BusApplicableRoute,
+  BusApplicableTrip,
+} from "./bus-applicable-routes";
 
 export function busStopFilterFields(
   campusId: number,

@@ -9,6 +9,7 @@ import { z } from "zod";
 for (const mode of ["legacy", "auto"] as const) {
   test(`discover and use public MCP tools over ${mode} Streamable HTTP`, async ({
     baseURL,
+    request,
   }) => {
     const endpoint = new URL("/api/mcp", baseURL);
     const client = new Client(
@@ -119,6 +120,32 @@ for (const mode of ["legacy", "auto"] as const) {
                 endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
               },
             ],
+          });
+        }
+      });
+      await test.step("use the campus day for public schedule ranges across REST and MCP", async () => {
+        for (const day of [
+          "2026-05-01",
+          "2026-05-01T00:00:00+08:00",
+          "2026-04-30T19:00:00Z",
+        ]) {
+          const filters = { sectionJwId: 9902002, dateFrom: day, dateTo: day };
+          const rest = await request.get("/api/catalog/schedules", {
+            params: filters,
+          });
+          await expect(rest).toBeOK();
+          expect(await rest.json()).toMatchObject({
+            data: [{ id: 3 }],
+            pagination: { total: 1 },
+          });
+          const mcp = await client.callTool({
+            name: "catalog_schedule_list",
+            arguments: filters,
+          });
+          expect(mcp.isError).not.toBe(true);
+          expect(mcp.structuredContent).toMatchObject({
+            data: [{ id: 3, date: "2026-05-01", startTime: "14:00" }],
+            pagination: { total: 1 },
           });
         }
       });
@@ -300,6 +327,25 @@ test("plan a shuttle after the last Friday bus with a dated Sunday departure", a
       atTime: "2026-12-12T16:00:00.000Z",
       nextAvailableDeparture: null,
       nextDeparture: { ...nextService, minutesUntilDeparture: 7 * 60 },
+    });
+    const afterDeparture = { ...args, atTime: "2026-12-13T07:00:00.1+08:00" };
+    const next = {
+      departureAtMs: Date.parse("2026-12-13T07:30:00+08:00"),
+      status: "upcoming",
+    };
+    const afterRest = await request.get("/api/catalog/bus/next", {
+      params: afterDeparture,
+    });
+    await expect(afterRest).toBeOK();
+    expect(await afterRest.json()).toMatchObject({ nextDeparture: next });
+    const afterMcp = await client.callTool({
+      name: "catalog_bus_departure_next",
+      arguments: afterDeparture,
+    });
+    expect(afterMcp.isError).not.toBe(true);
+    expect(afterMcp.structuredContent).toMatchObject({
+      atTimeMs: Date.parse(afterDeparture.atTime),
+      departures: [next],
     });
     const graphql = await request.post("/api/graphql", {
       data: {

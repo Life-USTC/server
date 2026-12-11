@@ -470,7 +470,7 @@ requirements:
     - Query-free public Young routes remain allowed.
 - id: young-event.web-mobile-calendar
   category: presentation
-  rule: The activity month picker shows the current month and the agenda for the selected date without day/week/month switching controls. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
+  rule: The activity month picker shows the current month and the agenda for the selected date without day/week/month switching controls. The public calendar uses the same Shanghai current date in the server render and browser. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
   acceptance:
     given: An anonymous mobile visitor opens a month agenda with a selected date late in the month.
     when: The visitor selects an earlier date.

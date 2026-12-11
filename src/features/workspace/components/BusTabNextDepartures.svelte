@@ -10,13 +10,12 @@ import type {
   BusNextDeparturesResult,
 } from "@/features/bus/lib/bus-types";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
-import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 export let busCopy: WorkspaceBusCopy;
 export let compact: boolean;
 export let originCampusId: number;
 export let destinationCampusId: number;
-export let now: Date;
 export let reverseBusStops: () => void;
 
 type NextDeparturesResponse = BusNextDeparturesResult & {
@@ -29,17 +28,13 @@ let failed = false;
 let controller: AbortController | undefined;
 let result: NextDeparturesResponse | null = null;
 let lastQuery: string | undefined;
-let refreshAt = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
 
-async function loadNextDepartures(
-  origin: number,
-  destination: number,
-  atTime: Date,
-) {
-  const query = `${origin}:${destination}:${shanghaiDayjs(atTime).format("YYYY-MM-DD")}`;
+async function loadNextDepartures(origin: number, destination: number) {
+  const query = `${origin}:${destination}`;
+  const atTime = new Date();
   const nowMs = atTime.getTime();
-  if (query === lastQuery && nowMs < refreshAt) return;
-
+  clearTimeout(timer);
   controller?.abort();
   const request = new AbortController();
   controller = request;
@@ -47,12 +42,11 @@ async function loadNextDepartures(
   pending = true;
   if (
     query !== lastQuery ||
-    (result?.nextDeparture?.departureAtMs ?? Infinity) + 60_000 <= nowMs
+    (result?.nextDeparture?.departureAtMs ?? Infinity) < nowMs
   ) {
     result = null;
   }
   lastQuery = query;
-  refreshAt = nowMs + 5 * 60_000;
 
   const params = new URLSearchParams({
     originCampusId: String(origin),
@@ -70,25 +64,25 @@ async function loadNextDepartures(
     if (request.signal.aborted) return;
 
     result = next;
-    if (next.nextDeparture?.departureAtMs != null) {
-      refreshAt = Math.min(
-        refreshAt,
-        next.nextDeparture.departureAtMs + 60_000,
-      );
-    }
   } catch {
     if (!request.signal.aborted) {
       failed = true;
       result = null;
     }
   } finally {
-    if (!request.signal.aborted) pending = false;
+    if (!request.signal.aborted) {
+      pending = false;
+      const expiresAt = Math.min(
+        Date.now() + 5 * 60_000,
+        nextShanghaiMidnightMs(atTime),
+        (result?.nextDeparture?.departureAtMs ?? Infinity) + 1,
+      );
+      timer = setTimeout(
+        () => void loadNextDepartures(origin, destination),
+        expiresAt - Date.now(),
+      );
+    }
   }
-}
-
-function retry() {
-  refreshAt = 0;
-  void loadNextDepartures(originCampusId, destinationCampusId, new Date());
 }
 
 function timeLabel(time: string | null, estimated: boolean) {
@@ -97,11 +91,13 @@ function timeLabel(time: string | null, estimated: boolean) {
 
 onMount(() => {
   mounted = true;
-  return () => controller?.abort();
+  return () => {
+    clearTimeout(timer);
+    controller?.abort();
+  };
 });
 
-$: if (mounted)
-  void loadNextDepartures(originCampusId, destinationCampusId, now);
+$: if (mounted) void loadNextDepartures(originCampusId, destinationCampusId);
 $: nextDeparture = result?.nextDeparture;
 $: following =
   result?.departures.filter((trip) => trip.tripId !== nextDeparture?.tripId) ??
@@ -159,7 +155,7 @@ $: following =
   {:else if failed}
     <div class="flex flex-wrap items-center gap-2" role="status">
       <p class="text-muted-foreground text-sm">{busCopy.loadFailed}</p>
-      <Button variant="outline" onclick={retry}>{busCopy.retry}</Button>
+      <Button variant="outline" onclick={() => void loadNextDepartures(originCampusId, destinationCampusId)}>{busCopy.retry}</Button>
     </div>
   {:else}
     <p class="font-medium text-lg">{busCopy.noUpcomingService}</p>

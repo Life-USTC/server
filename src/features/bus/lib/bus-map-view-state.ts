@@ -14,7 +14,6 @@ import type {
 export function buildBusMapViewState(
   mapData: BusMapData | null | undefined,
   dayTypeLabels: BusMapDayTypeLabels,
-  locale: string,
 ) {
   const positions = mapData ? layoutCampuses(mapData.campuses) : new Map();
   const viewBox = computeMapViewBox(positions, mapData?.campuses ?? []);
@@ -41,7 +40,6 @@ export function buildBusMapViewState(
   const departingSoonTrips =
     mapData?.activeTrips.filter((trip) => trip.status === "departing-soon") ??
     [];
-  const nowDate = mapData ? new Date(mapData.now) : null;
 
   return {
     activeRouteIds,
@@ -55,17 +53,10 @@ export function buildBusMapViewState(
     ),
     enRouteCount: enRouteTrips.length,
     enRouteTrips,
-    nowMinutes: nowDate ? nowDate.getHours() * 60 + nowDate.getMinutes() : 0,
     offsets,
     positions,
     routePaths,
     totalTripsForToday: totalTripsForToday(mapData),
-    updatedTime: nowDate
-      ? nowDate.toLocaleTimeString(locale, {
-          hour: "2-digit",
-          minute: "2-digit",
-        })
-      : "",
     viewBox,
   };
 }

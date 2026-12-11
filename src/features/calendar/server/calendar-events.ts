@@ -111,7 +111,11 @@ export async function listUserCalendarEvents(
         ...event
       }) => ({
         ...event,
-        endsAt: _filterEnd ? toShanghaiIsoString(_filterEnd) : null,
+        endsAt:
+          _filterEnd &&
+          (event.type !== "exam" || event.payload.endTime !== null)
+            ? toShanghaiIsoString(_filterEnd)
+            : null,
       }),
     );
 }

@@ -7,10 +7,7 @@ import { z } from "zod";
 import { runCloudflareTraceSpan } from "@/lib/adapters/cloudflare-runtime";
 import { isRecord } from "@/lib/is-record";
 import { PUBLIC_REST_SCOPES } from "@/lib/oauth/scope-registry";
-import {
-  advertisedCampusTimeSchema,
-  projectCampusTimeResult,
-} from "./campus-time-output";
+import { campusTimeHint, mcpTimeOutput } from "./campus-time-output";
 import { observeMcpFeature } from "./feature-observability";
 import {
   getMcpToolOutputSchema,
@@ -75,8 +72,14 @@ function withCompactOutputSchema(
   const cached = advertisedOutputSchemas.get(schema);
   if (cached) return cached;
 
-  const projected = advertisedCampusTimeSchema(schema);
-  const standard = projected["~standard"];
+  if (!(schema instanceof z.ZodObject)) {
+    throw new TypeError("Expected an MCP tool output schema object");
+  }
+  const { schema: projected } = mcpTimeOutput(
+    schema.extend({ timeHint: z.string().optional() }),
+    "advertised",
+  );
+  const standard = (projected as z.ZodType)["~standard"];
   let output: ReturnType<typeof standard.jsonSchema.output> | undefined;
   const advertised: StandardSchemaWithJSON = {
     "~standard": {
@@ -105,30 +108,6 @@ function isWriteScope(scope: string) {
 
 function isDestructiveWriteTool(name: string) {
   return DESTRUCTIVE_WRITE_SUFFIXES.some((suffix) => name.endsWith(suffix));
-}
-
-function validateToolResult(result: unknown, schema: McpToolOutputSchema) {
-  if (
-    !isRecord(result) ||
-    !isRecord(result.structuredContent) ||
-    typeof result.structuredContent.success !== "boolean" ||
-    !Array.isArray(result.content) ||
-    result.content.length !== 1 ||
-    !isRecord(result.content[0]) ||
-    result.content[0].type !== "text" ||
-    typeof result.content[0].text !== "string"
-  ) {
-    throw new Error("MCP tool result must use the canonical JSON envelope");
-  }
-  const failed = !result.structuredContent.success;
-  if (failed !== (result.isError === true)) {
-    throw new Error("MCP tool result status and isError must agree");
-  }
-  if (result.content[0].text !== JSON.stringify(result.structuredContent)) {
-    throw new Error("MCP tool result text must match its structured content");
-  }
-  schema.parse(result.structuredContent);
-  return { result, failed, structuredContent: result.structuredContent };
 }
 
 export function getMcpToolDescriptorDefaults(
@@ -212,20 +191,38 @@ export function installMcpToolDescriptorDefaults(server: McpServer) {
                 const validationSchema = hasExplicitOutputSchema
                   ? outputSchema
                   : getMcpToolOutputSchemaForMode(name, mode);
-                const validated = validateToolResult(result, validationSchema);
-                const structuredContent = projectCampusTimeResult(
-                  validated.structuredContent,
-                  validationSchema,
-                  mode,
-                  isRecord(args) ? args.locale : undefined,
+                if (!isRecord(result) || !isRecord(result.structuredContent)) {
+                  throw new TypeError(
+                    "MCP tools must return structured content",
+                  );
+                }
+                const output = mcpTimeOutput(validationSchema, mode);
+                const payload = z.parse(
+                  output.schema,
+                  result.structuredContent,
                 );
+                if (
+                  !isRecord(payload) ||
+                  typeof payload.success !== "boolean"
+                ) {
+                  throw new TypeError("MCP tool result must include success");
+                }
+                const structuredContent =
+                  payload.success && output.campusTime
+                    ? {
+                        ...payload,
+                        timeHint: campusTimeHint(
+                          isRecord(args) ? args.locale : undefined,
+                        ),
+                      }
+                    : payload;
                 validatingOutput = false;
                 span?.setAttribute(
                   "mcp.tool.outcome",
-                  validated.failed ? "tool_error" : "success",
+                  payload.success ? "success" : "tool_error",
                 );
                 return {
-                  ...validated.result,
+                  ...(payload.success ? {} : { isError: true }),
                   structuredContent,
                   content: [
                     { type: "text", text: JSON.stringify(structuredContent) },

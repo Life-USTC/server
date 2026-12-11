@@ -23,6 +23,7 @@ import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analyti
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { ilike } from "@/lib/query-filter-helpers";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 
 const DEFAULT_LIMIT = 5;
 /** Catalog search is shared across users; a five-minute lifetime bounds every cache layer. */
@@ -269,7 +270,7 @@ async function searchWorkspaceGroups(
           id: `todo:${todo.id}`,
           title: todo.title,
           description: todo.dueAt
-            ? todo.dueAt.toISOString().slice(0, 10)
+            ? formatShanghaiDate(todo.dueAt)
             : todo.completed
               ? "completed"
               : null,

@@ -2,12 +2,10 @@ import {
   type CalendarDate,
   endOfMonth,
   endOfWeek,
-  fromDate,
   parseDate,
   startOfMonth,
   startOfWeek,
   Time,
-  toCalendarDate,
   toCalendarDateTime,
 } from "@internationalized/date";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
@@ -46,31 +44,30 @@ export function youngEventTimes(
     : { startAt: event.startAt, endAt: event.endAt };
 }
 
-function calendarDate(value: string | null | undefined): CalendarDate {
-  if (value && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) {
-    try {
-      return parseDate(value);
-    } catch {
-      // Invalid deep links use the same Shanghai today as a missing date.
-    }
-  }
-  return toCalendarDate(fromDate(new Date(), APP_TIME_ZONE));
-}
-
 /** Public date keys cover four-digit CE years only. */
 function calendarDateKey(date: CalendarDate): string {
   return date.era === "BC" ? "0001-01-01" : date.toString();
 }
 
-export function normalizeYoungCalendarDate(value: string | null | undefined) {
-  return calendarDate(value).toString();
+export function normalizeYoungCalendarDate(
+  value: string | null,
+  today: string,
+) {
+  if (value && /^(?!0000)\d{4}-\d{2}-\d{2}$/.test(value)) {
+    try {
+      return parseDate(value).toString();
+    } catch {
+      return today;
+    }
+  }
+  return today;
 }
 
 export function youngCalendarRange(
   view: YoungCalendarView,
   anchorDate: string,
 ): YoungCalendarRange {
-  const anchor = calendarDate(anchorDate);
+  const anchor = parseDate(anchorDate);
   if (view === "day") {
     return { start: anchor.toString(), end: anchor.toString() };
   }
@@ -90,14 +87,13 @@ export function youngCalendarDays(
   view: YoungCalendarView,
   range: YoungCalendarRange,
   events: YoungCalendarEvent[],
-  today = new Date(),
+  todayKey: string,
   timeBasis: YoungEventTimeBasis = "activity",
   monthAnchor = range.start,
 ): YoungCalendarDay[] {
-  const selected = calendarDate(range.start);
-  const end = calendarDate(range.end);
-  const todayKey = toCalendarDate(fromDate(today, APP_TIME_ZONE)).toString();
-  const calendarMonth = calendarDate(monthAnchor).month;
+  const selected = parseDate(range.start);
+  const end = parseDate(range.end);
+  const calendarMonth = parseDate(monthAnchor).month;
   // Parse and order each activity once. Day membership uses numeric boundaries,
   // while the original timestamp text retains the public list's tie ordering.
   const timedEvents = events
@@ -167,7 +163,7 @@ export function youngCalendarPreviousDate(
   view: YoungCalendarView,
   anchorDate: string,
 ) {
-  const anchor = calendarDate(anchorDate);
+  const anchor = parseDate(anchorDate);
   return calendarDateKey(
     anchor.subtract(
       view === "month" ? { months: 1 } : { days: view === "week" ? 7 : 1 },
@@ -179,7 +175,7 @@ export function youngCalendarNextDate(
   view: YoungCalendarView,
   anchorDate: string,
 ) {
-  const anchor = calendarDate(anchorDate);
+  const anchor = parseDate(anchorDate);
   return anchor
     .add(view === "month" ? { months: 1 } : { days: view === "week" ? 7 : 1 })
     .toString();
@@ -191,11 +187,10 @@ export function youngCalendarHeading(
   anchorDate: string,
   locale: string,
 ) {
-  const date = (key: string) => new Date(`${key}T00:00:00+08:00`);
+  const date = (key: string) => parseDate(key).toDate(APP_TIME_ZONE);
   if (view === "week") {
     const range = youngCalendarRange(view, anchorDate);
     return createShanghaiDateTimeFormatter(locale, {
-      timeZone: "Asia/Shanghai",
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -204,8 +199,8 @@ export function youngCalendarHeading(
   return createShanghaiDateTimeFormatter(
     locale,
     view === "month"
-      ? { timeZone: "Asia/Shanghai", year: "numeric", month: "long" }
-      : { timeZone: "Asia/Shanghai", dateStyle: "full" },
+      ? { year: "numeric", month: "long" }
+      : { dateStyle: "full" },
   ).format(date(anchorDate));
 }
 

@@ -1,4 +1,4 @@
-import { getApplicableBusRoutes } from "@/features/bus/lib/bus-client";
+import { buildApplicableBusRoutes } from "@/features/bus/lib/bus-client";
 import type { BusPreferenceSaveState } from "@/features/workspace/lib/bus";
 import {
   type BusDayType,
@@ -93,11 +93,11 @@ export function createBusTabState({
     applicableRoutes: () => {
       const bus = getBus();
       if (!bus) return [];
-      return getApplicableBusRoutes({
+      return buildApplicableBusRoutes({
         data: bus,
         dayType: values.busDayType,
-        startCampusId: values.busStartCampusId,
-        endCampusId: values.busEndCampusId,
+        originCampusId: values.busStartCampusId,
+        destinationCampusId: values.busEndCampusId,
         showDepartedTrips: values.busShowDepartedTrips,
         now: values.busNow,
       });

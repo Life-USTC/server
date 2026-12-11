@@ -4,7 +4,7 @@ import {
   requireAdminPage,
 } from "@/features/admin/server/admin-page-auth";
 import { listAdminUsers } from "@/features/admin/server/admin-user-read-model";
-import { parsePositivePage, toLoadData } from "@/lib/load-data-utils";
+import { parsePositivePage } from "@/lib/load-data-utils";
 import { tableFilterParams } from "@/lib/table-filter-query";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 
@@ -35,7 +35,7 @@ export async function getAdminUsersPage(request: Request, url: URL) {
 
   const totalPages = Math.max(1, Math.ceil(total / ADMIN_USERS_PAGE_SIZE));
 
-  return toLoadData({
+  return {
     users: users.map((user) => ({
       id: user.id,
       name: user.name,
@@ -54,5 +54,5 @@ export async function getAdminUsersPage(request: Request, url: URL) {
     })),
     pagination: { page, pageSize: ADMIN_USERS_PAGE_SIZE, total, totalPages },
     filters,
-  });
+  };
 }
