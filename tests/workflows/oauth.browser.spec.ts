@@ -748,6 +748,7 @@ test("review and narrow the default OAuth scopes", async ({
   page,
   baseURL,
 }) => {
+  await page.emulateMedia({ colorScheme: "light" });
   await expect(
     await page.request.post("/api/auth/sign-in/email", {
       data: { email: "dev-user@debug.local", password: "dev-debug-password" },
@@ -831,6 +832,28 @@ test("review and narrow the default OAuth scopes", async ({
   ).toBeChecked();
   const allow = page.getByRole("button", { name: "Allow", exact: true });
   await expect(allow).toBeInViewport();
+  const offlineAccess = permissions.getByRole("checkbox", {
+    name: identityLabels.offline_access,
+  });
+  await expect
+    .poll(() =>
+      offlineAccess.evaluate((checkbox) => {
+        const text = checkbox.closest("label")?.querySelector(":scope > span");
+        if (!text) throw new Error("The offline-access checkbox needs a label");
+        const lineHeight = parseFloat(getComputedStyle(text).lineHeight);
+        const firstLineCenter =
+          text.getBoundingClientRect().top + lineHeight / 2;
+        const bounds = checkbox.getBoundingClientRect();
+        return Math.abs(bounds.top + bounds.height / 2 - firstLineCenter);
+      }),
+    )
+    .toBeLessThanOrEqual(1);
+  const { backgroundColor, color } = await allow.evaluate((button) => {
+    const style = getComputedStyle(button);
+    return { backgroundColor: style.backgroundColor, color: style.color };
+  });
+  await expect(offlineAccess).toHaveCSS("background-color", backgroundColor);
+  await expect(offlineAccess).toHaveCSS("color", color);
   await expect(
     page.getByRole("button", { name: "Deny", exact: true }),
   ).toBeInViewport();
@@ -857,6 +880,8 @@ test("review and narrow the default OAuth scopes", async ({
     .getByRole("checkbox", { name: identityLabels.profile })
     .press("Space");
   await expect(identity).toHaveAttribute("aria-checked", "mixed");
+  await expect(identity).toHaveCSS("background-color", backgroundColor);
+  await expect(identity).toHaveCSS("color", color);
   await identity.press("Space");
   await expect(
     permissions.getByRole("checkbox", { checked: true }),

@@ -25,7 +25,7 @@ const detailsId = $derived(
     "grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start bg-card text-left text-card-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
     compact
       ? "gap-2.5 px-3 py-2.5"
-      : "min-h-32 gap-3 rounded-xl border border-border p-4 hover:border-primary/40",
+      : "min-h-32 gap-3 rounded-xl border border-border p-4 hover:border-primary-text/40",
     reserveActionSpace && "pe-14",
   )}
   data-slot={compact ? "catalog-link-row" : "catalog-link-card"}

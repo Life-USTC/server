@@ -49,7 +49,7 @@ requirements:
     reachable while reviewing the list. The identity group checkbox selects or clears its requested scopes
     and indicates a partial selection. Registry-marked sensitive scopes carry a visible label and red text.
     Sensitive identity scopes appear first in their group, and other sensitive scopes appear before the
-    remaining groups.
+    remaining groups. A permission checkbox aligns with the first line of its label.
   acceptance:
     given: A client registered with the provider defaults and a signed authorization request for those scopes.
     when: Open consent at desktop and mobile widths, toggle the identity group and an individual identity
