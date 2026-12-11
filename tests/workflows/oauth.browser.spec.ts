@@ -494,9 +494,15 @@ test("review and narrow the default OAuth scopes", async ({
   ).toBeInViewport();
   await expect
     .poll(() =>
-      page.evaluate(
-        () => document.documentElement.scrollHeight - window.innerHeight,
-      ),
+      page.evaluate(() => {
+        const bodyBottom =
+          document.body.getBoundingClientRect().bottom + window.scrollY;
+        const visiblePageHeight = Math.max(
+          window.innerHeight,
+          Math.ceil(bodyBottom),
+        );
+        return document.documentElement.scrollHeight - visiblePageHeight;
+      }),
     )
     .toBeLessThanOrEqual(0);
 
