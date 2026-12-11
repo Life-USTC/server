@@ -98,7 +98,7 @@
     "@types/node": "^26.5.1",
     "@types/pg": "8.23.1",
     "pg": "8.23.1",
-    "svelte": "^5.57.3",
+    "svelte": "^5.60.2",
     "svelte-check": "^4.7.8",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
