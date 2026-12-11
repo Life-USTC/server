@@ -82,7 +82,12 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   });
   await page.goto(signInUrl.href);
   await expect(
-    page.getByRole("heading", { name: "Sign in to authorize" }),
+    page.getByRole("heading", { name: "Sign In", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "After signing in, you can review and choose the app’s permissions.",
+    ),
   ).toBeVisible();
   await debugSignIn.click();
   await expect(page).toHaveURL((url) => url.pathname === "/oauth/authorize");
@@ -129,6 +134,9 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
     expect(signIn.searchParams.get("callbackUrl")).toBe(
       consentUrl.pathname + consentUrl.search,
     );
+    await expect(
+      page.getByRole("heading", { name: "Sign In", exact: true }),
+    ).toBeVisible();
     await expect(
       page.getByText(
         "After signing in, you’ll return to this authorization request.",
@@ -411,4 +419,126 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   await expect(
     await page.request.delete(`/api/workspace/todos/${todo.id}`),
   ).toBeOK();
+});
+
+test("review and narrow the default OAuth scopes", async ({
+  page,
+  baseURL,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+
+  const clientName = `Default scopes ${crypto.randomUUID()}`;
+  const redirectUri = `${baseURL}/`;
+  const resource = `${baseURL}/api/mcp`;
+  const registration = await page.request.post("/api/auth/oauth2/register", {
+    data: {
+      application_type: "native",
+      client_name: clientName,
+      redirect_uris: [redirectUri],
+      token_endpoint_auth_method: "none",
+      grant_types: ["authorization_code", "refresh_token"],
+      response_types: ["code"],
+    },
+  });
+  await expect(registration).toBeOK();
+  const { client_id: clientId, scope } = z
+    .object({ client_id: z.string(), scope: z.string() })
+    .parse(await registration.json());
+  const requested = scope.split(" ");
+  const verifier = crypto.randomUUID() + crypto.randomUUID();
+  const challenge = Buffer.from(
+    await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
+  ).toString("base64url");
+  const authorization = await page.request.get("/api/auth/oauth2/authorize", {
+    params: {
+      response_type: "code",
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code_challenge: challenge,
+      code_challenge_method: "S256",
+      scope,
+      resource,
+      prompt: "consent",
+    },
+    maxRedirects: 0,
+  });
+  expect(authorization.status()).toBe(302);
+  await page.goto(authorization.headers().location);
+  await expect(
+    page.getByRole("heading", { name: `Authorize ${clientName}` }),
+  ).toBeVisible();
+  const permissions = page.getByRole("region", {
+    name: "Requested permissions",
+  });
+  await expect(
+    permissions.getByRole("checkbox", { checked: true }),
+  ).toHaveCount(requested.length);
+  await expect(
+    permissions.getByRole("checkbox", {
+      name: "Read your Second Classroom notifications",
+    }),
+  ).toBeChecked();
+  const allow = page.getByRole("button", { name: "Allow", exact: true });
+  await expect(allow).toBeInViewport();
+  await expect(
+    page.getByRole("button", { name: "Deny", exact: true }),
+  ).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const bodyBottom =
+          document.body.getBoundingClientRect().bottom + window.scrollY;
+        const visiblePageHeight = Math.max(
+          window.innerHeight,
+          Math.ceil(bodyBottom),
+        );
+        return document.documentElement.scrollHeight - visiblePageHeight;
+      }),
+    )
+    .toBeLessThanOrEqual(0);
+
+  const manageTodos = permissions.getByRole("checkbox", {
+    name: "Manage your todos",
+  });
+  await manageTodos.focus();
+  await expect(manageTodos).toBeInViewport();
+  await manageTodos.press("Space");
+  await expect(manageTodos).not.toBeChecked();
+  await expect(
+    permissions.getByRole("checkbox", { name: "Read your todos" }),
+  ).toBeChecked();
+  await expect(
+    permissions.getByText(
+      `${requested.length - 1} of ${requested.length} selected`,
+    ),
+  ).toBeVisible();
+  await expect(allow).toBeInViewport();
+  await allow.click();
+  await page.waitForURL(
+    (url) => url.pathname === "/" && url.searchParams.has("code"),
+  );
+  const token = await page.request.post("/api/auth/oauth2/token", {
+    form: {
+      grant_type: "authorization_code",
+      client_id: clientId,
+      redirect_uri: redirectUri,
+      code_verifier: verifier,
+      code: new URL(page.url()).searchParams.get("code") ?? "",
+      resource,
+    },
+  });
+  await expect(token).toBeOK();
+  const grant = z.object({ scope: z.string() }).parse(await token.json());
+  expect(new Set(grant.scope.split(" "))).toEqual(
+    new Set(requested.filter((item) => item !== "workspace.todo:write")),
+  );
 });

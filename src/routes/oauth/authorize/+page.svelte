@@ -17,10 +17,10 @@ let { data }: { data: PageData } = $props();
 {#if data.state === "error"}
   <OAuthErrorPage locale={data.locale} code={data.code} />
 {:else}
-  <section class="mx-auto grid min-w-0 w-full max-w-md flex-1 place-items-center py-4 sm:py-10">
+  <section class="mx-auto grid min-w-0 w-full max-w-lg flex-1 place-items-center py-4 sm:py-6">
     <Card.Root class="w-full min-w-0 gap-0 py-0">
       <Card.Header class="gap-2 p-4 sm:p-6">
-        <h1 class="font-semibold text-2xl leading-tight tracking-tight [overflow-wrap:anywhere]">
+        <h1 class="text-balance font-semibold text-xl leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
           {formatOAuthMessage(data.copy.consentTitle, { app: data.clientName })}
         </h1>
         {#if data.clientHost || data.redirectHost}
