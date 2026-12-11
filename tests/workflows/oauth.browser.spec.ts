@@ -44,6 +44,11 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   });
   await expect(registration).toBeOK();
   const { client_id: clientId } = await registration.json();
+  await page.goto(`/oauth/authorize?client_id=${encodeURIComponent(clientId)}`);
+  await expect(
+    page.getByRole("heading", { name: "Authorization request unavailable" }),
+  ).toBeVisible();
+
   const verifier = `${crypto.randomUUID()}${crypto.randomUUID()}`;
   const challenge = Buffer.from(
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
@@ -65,6 +70,9 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   });
   expect(authorization.status()).toBe(302);
   await page.goto(authorization.headers().location);
+  await page
+    .getByRole("checkbox", { name: "View your profile information" })
+    .uncheck();
   await page.getByRole("button", { name: /allow|允许|授权/i }).click();
   await page.waitForURL(
     (url) => url.pathname === "/" && url.searchParams.has("code"),
@@ -212,6 +220,7 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
       ? claims.scope
       : String(claims.scope).split(/\s+/);
     expect(grantedScopes).toContain("workspace.upload:write");
+    expect(grantedScopes).not.toContain("profile");
 
     const filename = `mcp-audience-${crypto.randomUUID()}.txt`;
     const contents = "Owned upload";

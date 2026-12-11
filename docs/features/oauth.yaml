@@ -19,7 +19,7 @@ rationale:
   jointly define the new client. They are peer primary controls, not secondary descriptive metadata; security
   boundaries must remain as readable as the name field.
 access:
-  anon: When accessing the authorization page, will first be guided to sign in.
+  anon: A request for consent first guides the user to sign in. An incomplete request can show recovery guidance.
   user: Can only approve or reject third-party client authorization requests.
   admin: Can manage OAuth clients in the admin backend.
   agent: Accesses restricted capabilities after obtaining a token through the standard authorization flow.
@@ -49,6 +49,19 @@ requirements:
     - Consent presents readable permission labels, preserves the selected subset through the UI and persisted
       grant, and returns only the selected token scopes.
     - Approval and rejection controls are disabled while the consent request is pending.
+- id: oauth.browser-error-recovery
+  category: behavior
+  rule: Browser OAuth failures use localized recovery pages for the relevant request state.
+    The provider's browser error entry point forwards only recognized error codes.
+    Consent requires a current signed request for display as well as submission.
+  acceptance:
+    given: A browser following a failed provider callback, an incomplete consent URL, or an unrecognized device code.
+    when: Read each failure on desktop and mobile and follow its recovery action.
+    then:
+    - State errors explain how to restart the request and provide a fresh sign-in action.
+    - Consent errors explain how to restart from the requesting app. Internal provider details are not displayed.
+    - A device error provides a way to enter another code. Device approval lists localized permissions.
+    - An unexpected consent client lookup failure follows the shared server-error path.
 - id: oauth.signed-consent-integrity
   category: authorization
   rule: Approval accepts only the current canonical signed-parameter format with an exact nonempty signed-name
