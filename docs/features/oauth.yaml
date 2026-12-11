@@ -36,7 +36,23 @@ requirements:
       warning.
     then:
     - The application name, redirect host, any distinct client host, readable permission choices, allow and deny
-      actions, and loopback notice are visible without overflow or browser errors.
+      actions, and loopback notice are visible without horizontal overflow or browser errors.
+- id: oauth.signin-options-layout
+  category: presentation
+  rule: Standard sign-in, OAuth continuation, and reauthentication share the localized sign-in heading.
+    The available provider and passkey actions have matching dimensions. The terms and privacy links
+    have readable spacing, and guidance describes where sign-in will return.
+- id: oauth.default-scope-consent-layout
+  category: presentation
+  rule: Short requests use a compact list. Long requests, including the provider defaults, group individual
+    permission checkboxes by area in a scrollable list with a live selection count. Allow and deny remain
+    reachable while reviewing the list.
+  acceptance:
+    given: A client registered with the provider defaults and a signed authorization request for those scopes.
+    when: Open consent at desktop and mobile widths, scroll to a later permission using the keyboard, disable
+      that permission, and allow the remaining scopes.
+    then:
+    - The actions stay in view, the selection count updates, and only the selected scopes appear in the token.
 - id: oauth.user-consent-framing
   category: presentation
   rule: Consent describes the requesting application and permissions in user-facing terms, including the

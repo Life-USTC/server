@@ -65,11 +65,7 @@ export async function loadSignInPage({
       debug: id === DEV_DEBUG_PROVIDER_ID || id === DEV_ADMIN_PROVIDER_ID,
     })),
     copy: {
-      title: reauthentication
-        ? copy.reauthenticationTitle
-        : returningToConsent
-          ? copy.oauthTitle
-          : copy.title,
+      title: copy.title,
       guidance: reauthentication
         ? returningToConsent
           ? copy.oauthReauthenticationRequired

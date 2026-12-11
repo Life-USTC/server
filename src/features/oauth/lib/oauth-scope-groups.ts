@@ -102,59 +102,57 @@ export function defaultOAuthFeatureLabel(feature: string) {
   return humanizeFeature(feature);
 }
 
+export function groupOAuthScopeItems(items: ReadonlyArray<OAuthScopeListItem>) {
+  const byGroup = new Map<OAuthScopeGroupId, OAuthScopeListItem[]>();
+
+  for (const item of items) {
+    const groupId = groupIdForScope(item.value);
+    const group = byGroup.get(groupId);
+    if (group) group.push(item);
+    else byGroup.set(groupId, [item]);
+  }
+
+  return GROUP_ORDER.flatMap((id) => {
+    const items = byGroup.get(id);
+    return items ? [{ id, items }] : [];
+  });
+}
+
 export function buildOAuthScopePickerGroups(
   items: ReadonlyArray<OAuthScopeListItem>,
   labels: OAuthScopeGroupLabels,
 ): OAuthScopePickerGroup[] {
-  const byGroup = new Map<
-    OAuthScopeGroupId,
-    Map<string, OAuthScopePickerRow>
-  >();
+  return groupOAuthScopeItems(items).map(({ id, items }) => {
+    const rows = new Map<string, OAuthScopePickerRow>();
 
-  for (const item of items) {
-    const groupId = groupIdForScope(item.value);
-    let rows = byGroup.get(groupId);
-    if (!rows) {
-      rows = new Map();
-      byGroup.set(groupId, rows);
+    for (const item of items) {
+      const parsed = parseFeatureScope(item.value);
+      if (BASE_SCOPE_SET.has(item.value) || !parsed) {
+        rows.set(`base:${item.value}`, {
+          kind: "base",
+          label: item.label,
+          value: item.value,
+        });
+        continue;
+      }
+
+      const key = `feature:${parsed.feature}`;
+      const existing = rows.get(key);
+      const featureRow: OAuthScopeFeatureRow =
+        existing && existing.kind === "feature"
+          ? existing
+          : {
+              kind: "feature",
+              feature: parsed.feature,
+              featureLabel: labels.featureLabel(parsed.feature),
+            };
+
+      if (parsed.action === "read") featureRow.read = item;
+      else featureRow.write = item;
+      rows.set(key, featureRow);
     }
 
-    const parsed = parseFeatureScope(item.value);
-    if (BASE_SCOPE_SET.has(item.value) || !parsed) {
-      rows.set(`base:${item.value}`, {
-        kind: "base",
-        label: item.label,
-        value: item.value,
-      });
-      continue;
-    }
-
-    const key = `feature:${parsed.feature}`;
-    const existing = rows.get(key);
-    const featureRow: OAuthScopeFeatureRow =
-      existing && existing.kind === "feature"
-        ? existing
-        : {
-            kind: "feature",
-            feature: parsed.feature,
-            featureLabel: labels.featureLabel(parsed.feature),
-          };
-
-    if (parsed.action === "read") featureRow.read = item;
-    else featureRow.write = item;
-    rows.set(key, featureRow);
-  }
-
-  return GROUP_ORDER.flatMap((groupId) => {
-    const rows = byGroup.get(groupId);
-    if (!rows || rows.size === 0) return [];
-    return [
-      {
-        id: groupId,
-        title: labels.groupTitle(groupId),
-        rows: Array.from(rows.values()),
-      },
-    ];
+    return { id, title: labels.groupTitle(id), rows: [...rows.values()] };
   });
 }
 
