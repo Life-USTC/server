@@ -65,12 +65,6 @@ export function buildFooterLinks(copy: FooterCopy): ShellLink[] {
   ];
 }
 
-export function nextShellThemeMode(mode: ThemeMode): ThemeMode {
-  if (mode === "light") return "dark";
-  if (mode === "dark") return "system";
-  return "light";
-}
-
 export function resolveShellTheme(mode: ThemeMode, prefersDark: boolean) {
   return mode === "dark" || (mode === "system" && prefersDark)
     ? "dark"
