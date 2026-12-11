@@ -82,7 +82,8 @@ const groupedScopes = $derived(
       {/if}
     </div>
     {#if groupedScopes.length}
-      <div class="grid max-h-[min(46dvh,24rem)] min-w-0 divide-y overflow-y-auto overscroll-contain rounded-md border [scrollbar-gutter:stable]">
+      <!-- Keep the checkbox's hidden inputs within the scroll container. -->
+      <div class="relative grid max-h-[min(46dvh,24rem)] min-w-0 divide-y overflow-y-auto overscroll-contain rounded-md border [scrollbar-gutter:stable]">
         {#each groupedScopes as group (group.id)}
           <div class="min-w-0 px-3 py-2">
             <h3 class="text-muted-foreground text-xs font-medium">{copy[`scopeGroup_${group.id}`]}</h3>

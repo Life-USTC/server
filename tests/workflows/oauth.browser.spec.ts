@@ -492,6 +492,13 @@ test("review and narrow the default OAuth scopes", async ({
   await expect(
     page.getByRole("button", { name: "Deny", exact: true }),
   ).toBeInViewport();
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () => document.documentElement.scrollHeight - window.innerHeight,
+      ),
+    )
+    .toBeLessThanOrEqual(0);
 
   const manageTodos = permissions.getByRole("checkbox", {
     name: "Manage your todos",
