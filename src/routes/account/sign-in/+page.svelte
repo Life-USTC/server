@@ -31,6 +31,9 @@ const debugProviders = $derived(
   data.providers.filter((provider) => provider.debug),
 );
 
+const optionClass =
+  "grid h-full min-h-11 grid-cols-[1.25rem_minmax(0,1fr)_1rem] gap-2 rounded-lg px-3 py-2";
+
 onMount(() => {
   passkeySupported = isPasskeySupported();
 });
@@ -77,29 +80,32 @@ function signInAction(providerId: string): SubmitFunction {
 
 {#snippet providerButton(provider: PageData["providers"][number])}
   <form
-    class="min-w-0 max-w-full"
+    class="flex min-w-0"
     method="POST"
     use:enhance={signInAction(provider.id)}
   >
     <input type="hidden" name="providerId" value={provider.id} />
     <input type="hidden" name="callbackUrl" value={data.callbackUrl} />
     <Button
-      class="h-auto min-h-11 min-w-0 w-full justify-start rounded-lg px-3 py-2.5 text-left"
+      class={optionClass}
       disabled={Boolean(pendingProviderId) || passkeyPending}
+      size="block"
       type="submit"
-      variant={provider.id === "oidc" ? "default" : "outline"}
+      variant="outline"
     >
       <span class="grid size-5 shrink-0 place-items-center">
         {#if pendingProviderId === provider.id}
           <Spinner data-icon="inline-start" />
         {:else if provider.debug}
-          <CircleUserRound data-icon="inline-start" />
+          <CircleUserRound class="size-5" aria-hidden="true" />
         {:else}
           <SignInProviderMark label={provider.name} providerId={provider.id} />
         {/if}
       </span>
       <span class="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">{provider.label}</span>
-      <ArrowUpRight class="shrink-0" aria-hidden="true" data-icon="inline-end" />
+      {#if !provider.debug}
+        <ArrowUpRight aria-hidden="true" data-icon="inline-end" />
+      {/if}
     </Button>
   </form>
 {/snippet}
@@ -120,22 +126,23 @@ function signInAction(providerId: string): SubmitFunction {
           {passkeyError ?? form?.message ?? (data.error === "OAuthAccountNotLinked" ? data.copy.errorAccountNotLinked : data.copy.errorGeneric)}
         </Alert.Message>
       {/if}
-      <div class="grid min-w-0 gap-2">
+      <div class="grid min-w-0 auto-rows-fr gap-2">
         {#each primaryProviders as provider (provider.id)}
           {@render providerButton(provider)}
         {/each}
         {#if passkeySupported}
           <Button
-            class="h-auto min-h-11 w-full min-w-0 justify-start rounded-lg px-3 py-2.5 text-left"
+            class={optionClass}
             disabled={passkeyPending || Boolean(pendingProviderId)}
             onclick={signInWithPasskey}
+            size="block"
             variant="outline"
           >
             <span class="grid size-5 shrink-0 place-items-center">
               {#if passkeyPending}
                 <Spinner data-icon="inline-start" />
               {:else}
-                <Fingerprint data-icon="inline-start" />
+                <Fingerprint class="size-5" aria-hidden="true" />
               {/if}
             </span>
             <span class="min-w-0 flex-1 whitespace-normal [overflow-wrap:anywhere]">
@@ -147,13 +154,15 @@ function signInAction(providerId: string): SubmitFunction {
       {#if data.showDebugProviders && debugProviders.length > 0}
         <div class="grid min-w-0 gap-2 border-t pt-3">
           <p class="text-muted-foreground text-xs">{data.copy.devDebugHint}</p>
-          {#each debugProviders as provider (provider.id)}
-            {@render providerButton(provider)}
-          {/each}
+          <div class="grid min-w-0 auto-rows-fr gap-2">
+            {#each debugProviders as provider (provider.id)}
+              {@render providerButton(provider)}
+            {/each}
+          </div>
         </div>
       {/if}
       <p class="min-w-0 break-words text-muted-foreground text-xs leading-5">
-        {data.copy.termsNotice.beforeTerms}<a class="text-primary-text underline" href="/terms">{data.copy.termsNotice.terms}</a>{data.copy.termsNotice.between}<a class="text-primary-text underline" href="/privacy">{data.copy.termsNotice.privacy}</a>{data.copy.termsNotice.afterPrivacy}
+        {data.copy.termsNotice.beforeTerms}<a class="whitespace-nowrap text-primary-text underline" href="/terms">{data.copy.termsNotice.terms}</a>{data.copy.termsNotice.between}<a class="whitespace-nowrap text-primary-text underline" href="/privacy">{data.copy.termsNotice.privacy}</a>{data.copy.termsNotice.afterPrivacy}
       </p>
     </Card.Content>
   </Card.Root>
