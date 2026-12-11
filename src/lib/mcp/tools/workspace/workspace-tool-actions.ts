@@ -1,4 +1,5 @@
 import { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
+import { getAssistantWorkspaceNextClass } from "@/features/workspace/server/workspace-snapshot";
 import type { AppLocale } from "@/i18n/config";
 import {
   getUserId,
@@ -14,6 +15,7 @@ import {
   summarizeWorkspaceCurrentSemester,
 } from "@/lib/mcp/tools/workspace/workspace-summary-common";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
+import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
   loadWorkspaceSnapshotForTool,
@@ -22,6 +24,24 @@ import {
 
 type ToolExtra = { http?: { authInfo?: Parameters<typeof getUserId>[0] } };
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
+
+function queryRange(from: Date, to: Date) {
+  return {
+    from: toShanghaiIsoString(from),
+    to: toShanghaiIsoString(to),
+    fromMs: from.getTime(),
+    toMs: to.getTime(),
+    timeZone: APP_TIME_ZONE,
+  };
+}
+
+function eventTime(event: { at: string | Date | null; endsAt: string | null }) {
+  return {
+    endsAt: event.endsAt,
+    atMs: event.at ? new Date(event.at).getTime() : null,
+    endsAtMs: event.endsAt ? Date.parse(event.endsAt) : null,
+  };
+}
 
 export async function getWorkspaceTool(
   {
@@ -58,32 +78,42 @@ export async function getNextClassTool(
   extra: ToolExtra,
 ) {
   const resolvedMode = resolveMcpMode(mode);
-  const loaded = await loadWorkspaceSnapshotForTool({
-    atTime,
-    extra,
+  const parsedAtTime = parseOptionalWorkspaceAtTime(atTime);
+  if (!parsedAtTime.ok) return parsedAtTime.result;
+  const from = parsedAtTime.value ?? new Date();
+  const to = new Date(from.getTime() + 7 * 24 * 60 * 60 * 1000);
+  const snapshot = await getAssistantWorkspaceNextClass({
+    userId: getUserId(extra.http?.authInfo),
     locale,
+    dateFrom: from,
+    dateTo: to,
   });
-  if (!loaded.ok) return loaded.result;
-  const { snapshot } = loaded;
-  if (resolvedMode === "full") {
-    return jsonToolResult(
-      {
-        found: Boolean(snapshot.nextClass),
-        nextClass: snapshot.nextClass,
-        currentSemester: snapshot.currentSemester,
-      },
-      { mode: "full" },
-    );
-  }
   return jsonToolResult(
     {
       found: Boolean(snapshot.nextClass),
       nextClass: snapshot.nextClass
-        ? summarizeWorkspaceCalendarEvent(snapshot.nextClass)
+        ? {
+            ...(resolvedMode === "full"
+              ? snapshot.nextClass
+              : summarizeWorkspaceCalendarEvent(snapshot.nextClass)),
+            ...eventTime(snapshot.nextClass),
+          }
         : null,
-      currentSemester: summarizeWorkspaceCurrentSemester(snapshot),
+      currentSemester:
+        resolvedMode === "full"
+          ? snapshot.currentSemester
+          : summarizeWorkspaceCurrentSemester(snapshot),
+      range: queryRange(from, to),
+      ...(!snapshot.nextClass
+        ? {
+            hint:
+              locale === "zh-cn"
+                ? "这七天未查到已订阅的课程。用 workspace_schedule_list 指定日期或 semesterId 查其他时段。"
+                : "No subscribed class starts in this seven-day window. Use workspace_schedule_list with dates or semesterId for other periods.",
+          }
+        : {}),
     },
-    { mode: "default" },
+    { mode: resolvedMode },
   );
 }
 
@@ -117,6 +147,7 @@ export async function getUpcomingDeadlinesTool(
     dateTo,
     eventWindowMode: "start",
     sectionContext: resolvedMode === "full" ? "full" : "compact",
+    types: ["homework_due", "exam", "todo_due"],
   });
   const deadlines = events.filter(
     (event) =>
@@ -142,18 +173,22 @@ export async function getUpcomingDeadlinesTool(
   return jsonToolResult(
     {
       total: deadlines.length,
-      range: {
-        from: toShanghaiIsoString(now),
-        to: toShanghaiIsoString(dateTo),
-      },
-      deadlines:
-        resolvedMode === "full"
-          ? data
-          : data.map((event) => ({
-              ...summarizeWorkspaceCalendarEvent(event),
-              endsAt: event.endsAt,
-            })),
+      range: queryRange(now, dateTo),
+      deadlines: data.map((event) => ({
+        ...(resolvedMode === "full"
+          ? event
+          : summarizeWorkspaceCalendarEvent(event)),
+        ...eventTime(event),
+      })),
       pagination,
+      ...(currentPage < pagination.totalPages
+        ? {
+            hint:
+              locale === "zh-cn"
+                ? `下一页传 page=${currentPage + 1}，用 range.from 作为 atTime 保持同一查询范围。`
+                : `Pass page=${currentPage + 1} and reuse range.from as atTime to keep the same window.`,
+          }
+        : {}),
     },
     { mode: resolvedMode },
   );

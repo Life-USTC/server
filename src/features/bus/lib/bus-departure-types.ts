@@ -33,5 +33,6 @@ export type BusNextDeparturesResult = {
   totalRoutes: number;
   departures: BusNextDeparture[];
   nextAvailableDeparture: BusNextDeparture | null;
+  nextAvailableServiceDate: string | null;
   message: string | null;
 };

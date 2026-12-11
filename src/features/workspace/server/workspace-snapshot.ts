@@ -1,3 +1,5 @@
+import { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
+import { getCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import type { AppLocale } from "@/i18n/config";
 import {
   assistantNextClass,
@@ -5,6 +7,28 @@ import {
 } from "./workspace-snapshot-events";
 import { serializeAssistantSemester } from "./workspace-snapshot-helpers";
 import { loadAssistantWorkspaceSnapshotData } from "./workspace-snapshot-queries";
+
+export async function getAssistantWorkspaceNextClass(input: {
+  userId: string;
+  locale: AppLocale;
+  dateFrom: Date;
+  dateTo: Date;
+}) {
+  const [semester, events] = await Promise.all([
+    getCurrentSemester(input.dateFrom),
+    listUserCalendarEvents(input.userId, {
+      locale: input.locale,
+      dateFrom: input.dateFrom,
+      dateTo: input.dateTo,
+      eventWindowMode: "start",
+      types: ["schedule"],
+    }),
+  ]);
+  return {
+    nextClass: assistantNextClass(events, input.dateFrom),
+    currentSemester: serializeAssistantSemester(semester),
+  };
+}
 
 export async function getAssistantWorkspaceSnapshot(input: {
   userId: string;

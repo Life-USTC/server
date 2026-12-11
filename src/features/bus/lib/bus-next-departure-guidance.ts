@@ -23,18 +23,20 @@ export function buildNoBusDepartureMessage({
   dayType,
   departureCount,
   nextAvailableDeparture,
+  nextAvailableServiceDate,
 }: {
   applicableRouteCount: number;
   dayType: BusResolvedDayType;
   departureCount: number;
   nextAvailableDeparture: BusNextDeparturesResult["nextAvailableDeparture"];
+  nextAvailableServiceDate: string | null;
 }) {
   return departureCount > 0
     ? null
     : applicableRouteCount === 0
       ? "No shuttle route is available for the requested origin and destination campuses."
       : nextAvailableDeparture
-        ? `No more ${dayType} departures are available right now. The next available service is at ${nextAvailableDeparture.departureTime ?? "an estimated time"}.`
+        ? `No more ${dayType} departures are available right now. The next available service is on ${nextAvailableServiceDate} at ${nextAvailableDeparture.departureTime ?? "an unknown time"}.`
         : `No more ${dayType} departures are available in the next 7 days for the requested route.`;
 }
 
@@ -71,23 +73,29 @@ export function findNextAvailableBusDeparture({
   if (routeCandidates.length === 0) return null;
 
   const tripsByDayType = indexTripsByDayType(data.trips);
-  for (let dayOffset = 1; dayOffset < 7; dayOffset += 1) {
-    const probeTime = now
-      .add(dayOffset, "day")
-      .hour(0)
-      .minute(0)
-      .second(0)
-      .millisecond(0);
+  const nowMinutes = getShanghaiMinutesSinceMidnight(now.toDate());
+  for (let dayOffset = 1; dayOffset <= 7; dayOffset += 1) {
+    const probeTime = now.add(dayOffset, "day").startOf("day");
     const probeDayType = resolveBusDayType(undefined, probeTime);
     const nextDeparture = findFirstDepartureForDay({
       destinationCampus,
-      nowMinutes: getShanghaiMinutesSinceMidnight(probeTime.toDate()),
       originCampus,
       routeCandidates,
       tripsByRoute: tripsByDayType[probeDayType],
     });
     if (nextDeparture) {
-      return nextDeparture;
+      return {
+        departure: {
+          ...nextDeparture,
+          minutesUntilDeparture:
+            nextDeparture.minutesUntilDeparture === null
+              ? null
+              : dayOffset * 24 * 60 +
+                nextDeparture.minutesUntilDeparture -
+                nowMinutes,
+        },
+        serviceDate: probeTime.format("YYYY-MM-DD"),
+      };
     }
   }
 
@@ -116,13 +124,11 @@ function indexTripsByDayType(trips: BusTripSummary[]) {
 
 function findFirstDepartureForDay({
   destinationCampus,
-  nowMinutes,
   originCampus,
   routeCandidates,
   tripsByRoute,
 }: {
   destinationCampus: BusCampusSummary | null;
-  nowMinutes: number;
   originCampus: BusCampusSummary | null;
   routeCandidates: Array<{
     endIndex: number;
@@ -140,7 +146,7 @@ function findFirstDepartureForDay({
       const applicableTrip = buildApplicableBusTrip({
         endIndex: routeCandidate.endIndex,
         endStop: routeCandidate.endStop,
-        nowMinutes,
+        nowMinutes: 0,
         route: routeCandidate.route,
         startIndex: routeCandidate.startIndex,
         startStop: routeCandidate.startStop,

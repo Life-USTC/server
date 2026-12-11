@@ -48,7 +48,7 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_course_get",
     {
       description:
-        "Fetch one detailed course by USTC JW course ID, with its 20 most recent sections and complete section count.",
+        "Get a course by JW ID with a teaching-section count. Full mode adds up to 20 recent sections. Use catalog_section_search for a term or a specific page.",
       inputSchema: {
         jwId: z.number().int().positive(),
         locale: mcpLocaleInputSchema,

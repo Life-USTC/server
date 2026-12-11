@@ -52,6 +52,12 @@ export const compactBusTripSchema = z
   })
   .partial();
 
+const datedBusDepartureSchema = compactBusTripSchema.extend({
+  serviceDate: z.iso.date(),
+  departureAtMs: z.number().int().nullable(),
+  arrivalAtMs: z.number().int().nullable(),
+});
+
 export const busVersionSummarySchema = z.strictObject({
   key: z.string(),
   title: z.string(),
@@ -182,10 +188,11 @@ export const busToolOutputSchemas: Record<string, McpToolOutputSchema> = {
   }),
   catalog_bus_departure_next: objectOutputSchema({
     atTime: dateTimeSchema,
+    timeZone: z.literal("Asia/Shanghai"),
     dayType: z.enum(["weekday", "saturday", "sunday"]),
     totalRoutes: z.number().int().nonnegative(),
-    departures: collectionOutputSchema(compactBusTripSchema),
-    nextAvailableDeparture: compactBusTripSchema.nullable(),
+    departures: collectionOutputSchema(datedBusDepartureSchema),
+    nextAvailableDeparture: datedBusDepartureSchema.nullable(),
     originCampus: compactCampusSchema.nullable(),
     destinationCampus: compactCampusSchema.nullable(),
     hasData: z.boolean(),

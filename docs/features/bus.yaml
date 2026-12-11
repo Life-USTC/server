@@ -300,6 +300,8 @@ requirements:
     then:
     - The map reports en-route only during the trip.
     - Departure waits and availability reflect each request instant while the static data remains cached.
+    - After the last trip, the next available departure uses the actual service date and its wait is
+      measured from the original request, including any intervening days without service.
 - id: bus.mobile-next-departures
   category: presentation
   rule: On mobile, the bus planner leads with the next boardable departure and at most two following departures.
@@ -573,6 +575,10 @@ capabilities:
           guidance describing the situation and, when possible, the next available service time.
         - Default mode avoid repeating the same originCampus/destinationCampus object inside every departure
           item when they already appear at the top level.
+        - A date-only atTime means midnight in Asia/Shanghai. Each departure exposes its serviceDate
+          and departureAtMs and arrivalAtMs in Unix milliseconds when known.
+        - The hint tells callers to query again for another date because service days and timetable
+          versions can differ.
     presentation:
       kind: fields
       views:

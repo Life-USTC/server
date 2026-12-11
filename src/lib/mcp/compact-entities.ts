@@ -65,15 +65,25 @@ export function compactYoungEvent(value: unknown) {
 
 export function compactCourse(value: unknown) {
   if (!isRecord(value)) return value;
-  return pick(value, [
-    "id",
-    "jwId",
-    "code",
-    "nameCn",
-    "nameEn",
-    "namePrimary",
-    "nameSecondary",
-  ]);
+  const categoryLabel = isRecord(value.category)
+    ? value.category.namePrimary
+    : value.categoryLabel;
+  const educationLevelLabel = isRecord(value.educationLevel)
+    ? value.educationLevel.namePrimary
+    : value.educationLevelLabel;
+  return {
+    ...pick(value, [
+      "id",
+      "jwId",
+      "code",
+      "nameCn",
+      "nameEn",
+      "namePrimary",
+      "nameSecondary",
+    ]),
+    ...(typeof categoryLabel === "string" ? { categoryLabel } : {}),
+    ...(typeof educationLevelLabel === "string" ? { educationLevelLabel } : {}),
+  };
 }
 
 export function compactSemester(value: unknown) {

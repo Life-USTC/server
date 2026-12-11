@@ -41,6 +41,8 @@ const localizedLabel = persistedLocalizedLabelSchema
   })
   .partial();
 const calendarCourseSchema = subscriptionFullCourseSchema.partial().extend({
+  categoryLabel: z.string().optional(),
+  educationLevelLabel: z.string().optional(),
   category: localizedLabel.nullable().optional(),
   classType: localizedLabel.nullable().optional(),
   classify: localizedLabel.nullable().optional(),
@@ -102,23 +104,34 @@ const calendarExamSchema = subscribedExamMcpSchema.partial().extend({
   examRooms: z.array(examRoomSchema.partial()).optional(),
 });
 
+const eventTimestamps = {
+  at: dateTimeSchema.nullable(),
+  endsAt: dateTimeSchema.nullable().optional(),
+  atMs: z.number().int().nullable().optional(),
+  endsAtMs: z.number().int().nullable().optional(),
+};
+const queryRangeSchema = z.strictObject({
+  from: dateTimeSchema,
+  to: dateTimeSchema,
+  fromMs: z.number().int(),
+  toMs: z.number().int(),
+  timeZone: z.literal("Asia/Shanghai"),
+});
+
 const deadlineEvents = [
   z.strictObject({
     type: z.literal("homework_due"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
+    ...eventTimestamps,
     payload: calendarHomeworkSchema,
   }),
   z.strictObject({
     type: z.literal("exam"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
+    ...eventTimestamps,
     payload: calendarExamSchema,
   }),
   z.strictObject({
     type: z.literal("todo_due"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
+    ...eventTimestamps,
     payload: compactTodoSchema,
   }),
 ] as const;
@@ -129,8 +142,7 @@ const deadlineEventSchema = z.discriminatedUnion("type", deadlineEvents);
 export const workspaceEventSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("schedule"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
+    ...eventTimestamps,
     payload: calendarScheduleSchema,
   }),
   ...deadlineEvents,
@@ -196,7 +208,7 @@ export const workspaceAggregateOutputSchemas = {
     slug: z.string(),
   }),
   workspace_deadline_list: objectOutputSchema({
-    range: z.strictObject({ from: dateTimeSchema, to: dateTimeSchema }),
+    range: queryRangeSchema,
     total: count,
     deadlines: z.array(deadlineEventSchema),
     pagination: paginationSchema,
@@ -226,5 +238,6 @@ export const workspaceAggregateOutputSchemas = {
   workspace_schedule_next: objectOutputSchema({
     nextClass: workspaceEventSchema.nullable(),
     currentSemester: currentSemesterSchema,
+    range: queryRangeSchema,
   }),
 };

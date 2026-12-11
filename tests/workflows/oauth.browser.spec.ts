@@ -31,7 +31,7 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
   const redirectURI = `${baseURL}/`;
   const clientName = `Workflow ${crypto.randomUUID()}`;
   const scope =
-    "openid profile workspace.todo:read workspace.overview:read workspace.upload:write";
+    "openid profile workspace.todo:write workspace.overview:read workspace.subscription:read workspace.upload:write";
   const registration = await page.request.post("/api/auth/oauth2/register", {
     data: {
       application_type: "native",
@@ -192,11 +192,14 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
           "2031-06-11T09:00:00+08:00",
           "2031-06-12T10:00:00+08:00",
         ]) {
-          const created = await page.request.post("/api/workspace/todos", {
-            data: { title: `Deadline ${crypto.randomUUID()}`, dueAt },
+          const created = await client.callTool({
+            name: "workspace_todo_create",
+            arguments: { title: `Deadline ${crypto.randomUUID()}`, dueAt },
           });
-          await expect(created).toBeOK();
-          const { id } = await created.json();
+          expect(created.isError).not.toBe(true);
+          const { id } = z
+            .object({ id: z.string() })
+            .parse(created.structuredContent);
           todoIds.push(id);
         }
         const first = await client.callTool({
@@ -207,7 +210,18 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
         expect(first.structuredContent).toMatchObject({
           total: 2,
           pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
-          deadlines: [{ type: "todo_due", payload: { id: todoIds[0] } }],
+          hint: expect.stringContaining("range.from"),
+          range: {
+            timeZone: "Asia/Shanghai",
+            fromMs: Date.parse("2031-06-11T00:00:00+08:00"),
+          },
+          deadlines: [
+            {
+              type: "todo_due",
+              atMs: Date.parse("2031-06-11T09:00:00+08:00"),
+              payload: { id: todoIds[0] },
+            },
+          ],
         });
         expect(first.structuredContent).not.toHaveProperty(
           "deadlines.0.payload.content",
@@ -240,10 +254,65 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
         });
       } finally {
         for (const id of todoIds) {
-          await expect(
-            await page.request.delete(`/api/workspace/todos/${id}`),
-          ).toBeOK();
+          const deleted = await client.callTool({
+            name: "workspace_todo_delete",
+            arguments: { id },
+          });
+          expect(deleted.structuredContent).toMatchObject({ success: true });
         }
+      }
+      const after = await client.callTool({
+        name: "workspace_deadline_list",
+        arguments: { atTime: "2031-06-11" },
+      });
+      expect(after.structuredContent).toMatchObject({
+        total: 0,
+        deadlines: [],
+      });
+    });
+    await test.step("read only the requested subscription term and follow its pagination", async () => {
+      const args = { semesterId: 2, limit: 1 };
+      const first = await client.callTool({
+        name: "workspace_subscription_list",
+        arguments: args,
+      });
+      const second = await client.callTool({
+        name: "workspace_subscription_list",
+        arguments: { ...args, page: 2, mode: "full" },
+      });
+      expect(first.isError).not.toBe(true);
+      expect(second.isError).not.toBe(true);
+      expect(first.structuredContent).toMatchObject({
+        pagination: { page: 1, pageSize: 1, total: 2, totalPages: 2 },
+        sections: [{ semester: { id: 2 }, kind: expect.any(String) }],
+        hint: expect.stringContaining("page=2"),
+      });
+      expect(second.structuredContent).toMatchObject({
+        pagination: { page: 2, pageSize: 1, total: 2, totalPages: 2 },
+        sections: [{ semester: { id: 2 }, kind: expect.any(String) }],
+      });
+      const pageSections = z.object({
+        sections: z.array(z.object({ jwId: z.number() })).length(1),
+      });
+      expect(pageSections.parse(first.structuredContent).sections).not.toEqual(
+        pageSections.parse(second.structuredContent).sections,
+      );
+      for (const mode of ["default", "full"] as const) {
+        const summary = await client.callTool({
+          name: "workspace_calendar_feed_get",
+          arguments: { mode },
+        });
+        expect(summary.isError).not.toBe(true);
+        expect(summary.structuredContent).toMatchObject({
+          subscription: {
+            sectionCount: 6,
+            currentSemesterSections: expect.any(Array),
+          },
+          hint: expect.stringContaining("workspace_subscription_list"),
+        });
+        expect(summary.structuredContent).not.toHaveProperty(
+          "subscription.sections",
+        );
       }
     });
     await test.step("read both registered Young activity detail versions", async () => {

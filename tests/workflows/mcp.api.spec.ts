@@ -107,6 +107,32 @@ for (const mode of ["legacy", "auto"] as const) {
           ]);
         }
       });
+      await test.step("identify a course level and tell the caller how to find its sections", async () => {
+        const search = await client.callTool({
+          name: "catalog_course_search",
+          arguments: { search: "ASTRON1501", locale: "en-us", limit: 1 },
+        });
+        expect(search.isError).not.toBe(true);
+        expect(search.structuredContent).toMatchObject({
+          data: [
+            {
+              jwId: 9901002,
+              educationLevelLabel: "Undergraduate",
+              categoryLabel: "Disciplinary Foundation",
+            },
+          ],
+        });
+        const detail = await client.callTool({
+          name: "catalog_course_get",
+          arguments: { jwId: 9901002 },
+        });
+        expect(detail.isError).not.toBe(true);
+        expect(detail.structuredContent).toMatchObject({
+          found: true,
+          sectionCount: 1,
+          hint: expect.stringContaining("catalog_section_search"),
+        });
+      });
       await test.step("distinguish a missing record from an empty search", async () => {
         for (const [domain, idKey] of [
           ["course", "jwId"],
@@ -146,6 +172,58 @@ for (const mode of ["legacy", "auto"] as const) {
     }
   });
 }
+
+test("plan a shuttle after the last Friday bus with a dated Sunday departure", async ({
+  baseURL,
+}) => {
+  const endpoint = new URL("/api/mcp", baseURL);
+  const client = new Client({ name: "native-workflow", version: "1.0.0" });
+  try {
+    await client.connect(new StreamableHTTPClientTransport(endpoint));
+    const args = {
+      originCampusId: 1,
+      destinationCampusId: 2,
+      atTime: "2026-12-11T23:00:00+08:00",
+      versionKey: "static-bus-structured",
+      limit: 1,
+    };
+    for (const mode of ["default", "full"] as const) {
+      const result = await client.callTool({
+        name: "catalog_bus_departure_next",
+        arguments: { ...args, mode },
+      });
+      expect(result.isError).not.toBe(true);
+      expect(result.structuredContent).toMatchObject({
+        departures: [],
+        timeZone: "Asia/Shanghai",
+        hint: expect.stringContaining("atTime"),
+        nextAvailableDeparture: {
+          dayType: "sunday",
+          serviceDate: "2026-12-13",
+          departureAtMs: Date.parse("2026-12-13T07:00:00+08:00"),
+          arrivalAtMs: Date.parse("2026-12-13T07:10:00+08:00"),
+          minutesUntilDeparture: 32 * 60,
+        },
+      });
+    }
+    const dateOnly = await client.callTool({
+      name: "catalog_bus_departure_next",
+      arguments: { ...args, atTime: "2026-12-13" },
+    });
+    expect(dateOnly.isError).not.toBe(true);
+    expect(dateOnly.structuredContent).toMatchObject({
+      atTime: "2026-12-12T16:00:00.000Z",
+      departures: [
+        {
+          serviceDate: "2026-12-13",
+          departureAtMs: Date.parse("2026-12-13T07:00:00+08:00"),
+        },
+      ],
+    });
+  } finally {
+    await client.close();
+  }
+});
 
 test("page through campus links while preserving search order and match counts", async ({
   baseURL,
