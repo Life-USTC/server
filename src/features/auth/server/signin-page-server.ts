@@ -19,10 +19,6 @@ import {
   signInWith,
 } from "./signin-page-copy";
 
-function searchParamsObject(url: URL) {
-  return Object.fromEntries(url.searchParams.entries());
-}
-
 export async function loadSignInPage({
   locals,
   request,
@@ -32,7 +28,7 @@ export async function loadSignInPage({
   request: Request;
   url: URL;
 }) {
-  const callbackUrl = resolveSignInCallbackUrl(searchParamsObject(url));
+  const callbackUrl = resolveSignInCallbackUrl(url.searchParams);
   const reauthentication = url.searchParams.get("reauth") === "1";
   const session = hasRequestAuthSignal(request.headers)
     ? await import("@/lib/auth/core").then(({ getSessionFromHeaders }) =>

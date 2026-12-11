@@ -4,6 +4,7 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 import { decodeJwt } from "jose";
+import { Client as PostgresClient } from "pg";
 import { z } from "zod";
 
 test("authorize a client with PKCE, read personal data through MCP and revoke access", async ({
@@ -49,6 +50,9 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
     await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)),
   ).toString("base64url");
   const state = crypto.randomUUID();
+  await expect(
+    await page.request.post("/api/auth/sign-out", { data: {} }),
+  ).toBeOK();
   const authorization = await page.request.get("/api/auth/oauth2/authorize", {
     params: {
       response_type: "code",
@@ -64,8 +68,57 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
     maxRedirects: 0,
   });
   expect(authorization.status()).toBe(302);
-  await page.goto(authorization.headers().location);
-  await page.getByRole("button", { name: /allow|允许|授权/i }).click();
+  const signInUrl = new URL(authorization.headers().location);
+  expect(signInUrl.pathname).toBe("/account/sign-in");
+  const debugSignIn = page.getByRole("button", {
+    name: /Debug User \(Dev\)|调试用户/,
+  });
+  await page.goto(signInUrl.href);
+  await debugSignIn.click();
+  await expect(page).toHaveURL((url) => url.pathname === "/oauth/authorize");
+  const consentUrl = new URL(page.url());
+  const signedNames = signInUrl.searchParams.getAll("ba_param");
+  expect(signedNames.length).toBeGreaterThan(1);
+  expect(consentUrl.searchParams.getAll("ba_param")).toEqual(signedNames);
+
+  const allow = page.getByRole("button", { name: /allow|允许|授权/i });
+  const testDatabaseUrl = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!testDatabaseUrl) {
+    throw new Error("The OAuth workflow needs its isolated database URL");
+  }
+
+  await test.step("resume consent after the session ages while the form is open", async () => {
+    const sessionResponse = await page.request.get("/api/auth/get-session");
+    await expect(sessionResponse).toBeOK();
+    const { session } = z
+      .object({ session: z.object({ id: z.string() }) })
+      .parse(await sessionResponse.json());
+    const database = new PostgresClient({ connectionString: testDatabaseUrl });
+    await database.connect();
+    try {
+      const result = await database.query(
+        'UPDATE "Session" SET "createdAt" = NOW() - INTERVAL \'16 minutes\' WHERE id = $1',
+        [session.id],
+      );
+      expect(result.rowCount).toBe(1);
+    } finally {
+      await database.end();
+    }
+    await allow.click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/account/sign-in" &&
+        url.searchParams.get("reauth") === "1",
+    );
+    const signIn = new URL(page.url());
+    expect(signIn.searchParams.get("callbackUrl")).toBe(
+      consentUrl.pathname + consentUrl.search,
+    );
+    await debugSignIn.click();
+    await expect(page).toHaveURL(consentUrl.href);
+    await expect(allow).toBeVisible();
+  });
+  await allow.click();
   await page.waitForURL(
     (url) => url.pathname === "/" && url.searchParams.has("code"),
   );

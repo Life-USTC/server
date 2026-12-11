@@ -1,11 +1,4 @@
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
-import { buildSearchParams } from "@/lib/navigation/search-params";
-
-type SignInSearchParams = {
-  callbackUrl?: string;
-  error?: string;
-  [key: string]: string | undefined;
-};
 
 type AuthRedirectOptions = {
   redirectTo?: string;
@@ -88,24 +81,21 @@ export function buildSignInRedirectUrl(
   return buildSignInPageUrl(resolveAuthRedirectTarget(options, fallbackUrl));
 }
 
-export function resolveSignInCallbackUrl(params: SignInSearchParams): string {
-  const explicitCallbackUrl = parseAppRelativeCallbackUrl(params.callbackUrl);
+export function resolveSignInCallbackUrl(params: URLSearchParams): string {
+  const explicitCallbackUrl = parseAppRelativeCallbackUrl(
+    params.get("callbackUrl"),
+  );
   if (explicitCallbackUrl) return explicitCallbackUrl;
 
-  const {
-    callbackUrl: _callbackUrl,
-    error: _error,
-    ...continuationParams
-  } = params;
-  const authorizeQuery = new URLSearchParams(
-    buildSearchParams({ values: continuationParams }),
-  );
+  const authorizeQuery = new URLSearchParams(params);
+  authorizeQuery.delete("callbackUrl");
+  authorizeQuery.delete("error");
 
   if (!authorizeQuery.has("client_id") || !authorizeQuery.has("redirect_uri")) {
     return "/";
   }
 
-  return `/oauth/authorize?${authorizeQuery.toString()}`;
+  return buildCurrentPathCallbackUrl("/oauth/authorize", authorizeQuery);
 }
 
 function isOAuthCallbackContinuation(url: URL): boolean {
