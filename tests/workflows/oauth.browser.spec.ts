@@ -81,8 +81,14 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
     name: /Debug User \(Dev\)|调试用户/,
   });
   await page.goto(signInUrl.href);
+  await expect(
+    page.getByRole("heading", { name: "Sign in to authorize" }),
+  ).toBeVisible();
   await debugSignIn.click();
   await expect(page).toHaveURL((url) => url.pathname === "/oauth/authorize");
+  await expect(
+    page.getByRole("heading", { name: `Authorize ${clientName}` }),
+  ).toBeVisible();
   const consentUrl = new URL(page.url());
   const signedNames = signInUrl.searchParams.getAll("ba_param");
   expect(signedNames.length).toBeGreaterThan(1);
@@ -123,6 +129,11 @@ test("authorize a client with PKCE, read personal data through MCP and revoke ac
     expect(signIn.searchParams.get("callbackUrl")).toBe(
       consentUrl.pathname + consentUrl.search,
     );
+    await expect(
+      page.getByText(
+        "After signing in, you’ll return to this authorization request.",
+      ),
+    ).toBeVisible();
     await debugSignIn.click();
     await expect(page).toHaveURL(consentUrl.href);
     await expect(allow).toBeVisible();

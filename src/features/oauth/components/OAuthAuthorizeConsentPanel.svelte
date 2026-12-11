@@ -1,20 +1,23 @@
 <script lang="ts">
-import CheckCircle from "@lucide/svelte/icons/check-circle";
+import { untrack } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import { oauthScopeCountLabel } from "@/features/admin/lib/oauth-controller";
-import OAuthScopesPicker from "@/features/oauth/components/OAuthScopesPicker.svelte";
-import { buildOAuthScopesPickerCopy } from "@/features/oauth/lib/oauth-scopes-picker-copy";
+import { Checkbox } from "#lib/components/ui/checkbox/index.js";
+import type { getOAuthCopy } from "@/features/oauth/lib/oauth-copy";
 import { enhance, type SubmitFunction } from "$app/forms";
 
-export let copy: Record<string, string>;
-export let locale: string = "zh-cn";
-export let oauthQuery: string;
-export let scope: string;
-export let scopes: Array<{ label: string; value: string }>;
+interface Props {
+  copy: Pick<
+    ReturnType<typeof getOAuthCopy>,
+    "allow" | "consentNoScopes" | "deny" | "scopesLabel"
+  >;
+  oauthQuery: string;
+  scope: string;
+  scopes: Array<{ label: string; value: string }>;
+}
 
-let previousQuery: string | undefined;
-let selectedScopes: string[] = [];
-let pendingDecision: "allow" | "deny" | null = null;
+let { copy, oauthQuery, scope, scopes }: Props = $props();
+let selectedScopes = $state(untrack(() => scopes.map((item) => item.value)));
+let pendingDecision = $state<"allow" | "deny" | null>(null);
 
 function consentAction(decision: "allow" | "deny"): SubmitFunction {
   return () => {
@@ -29,33 +32,29 @@ function consentAction(decision: "allow" | "deny"): SubmitFunction {
   };
 }
 
-$: {
-  if (oauthQuery !== previousQuery) {
-    previousQuery = oauthQuery;
-    selectedScopes = scopes.map((scopeItem) => scopeItem.value);
-  }
-}
-
-$: scopesPickerCopy = buildOAuthScopesPickerCopy(copy, {
-  hint: copy.consentScopeHint,
-  selectedCountLabel: oauthScopeCountLabel(selectedScopes.length, locale),
-  title: copy.scopesLabel,
-});
-
-$: selectedScopeValue = selectedScopes.join(" ");
-$: canAllow = scopes.length === 0 || selectedScopes.length > 0;
+const selectedScopeValue = $derived(selectedScopes.join(" "));
+const canAllow = $derived(scopes.length === 0 || selectedScopes.length > 0);
 </script>
 
 {#if scopes.length > 0}
-  <OAuthScopesPicker
-    copy={scopesPickerCopy}
-    idPrefix="oauth-consent-scope"
-    items={scopes}
-    selectedScopes={selectedScopes}
-    onSelectedChange={(next) => {
-      selectedScopes = next;
-    }}
-  />
+  <fieldset class="grid min-w-0 gap-0.5">
+    <legend class="mb-1 font-medium text-sm">{copy.scopesLabel}</legend>
+    {#each scopes as item (item.value)}
+      <label for={`oauth-consent-${item.value}`} class="flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 py-1.5 text-sm">
+        <Checkbox
+          id={`oauth-consent-${item.value}`}
+          checked={selectedScopes.includes(item.value)}
+          disabled={pendingDecision !== null}
+          onCheckedChange={(checked) => {
+            selectedScopes = checked
+              ? [...selectedScopes, item.value]
+              : selectedScopes.filter((value) => value !== item.value);
+          }}
+        />
+        <span class="min-w-0 [overflow-wrap:anywhere]">{item.label}</span>
+      </label>
+    {/each}
+  </fieldset>
 {:else}
   <p class="text-muted-foreground text-sm">{copy.consentNoScopes}</p>
 {/if}
@@ -65,7 +64,7 @@ $: canAllow = scopes.length === 0 || selectedScopes.length > 0;
     <input type="hidden" name="accept" value="false" />
     <input type="hidden" name="scope" value={scope} />
     <input type="hidden" name="oauthQuery" value={oauthQuery} />
-    <Button loading={pendingDecision === "deny"} class="w-full" disabled={Boolean(pendingDecision)} type="submit" variant="outline">
+    <Button loading={pendingDecision === "deny"} class="min-h-11 w-full" disabled={Boolean(pendingDecision)} type="submit" variant="outline">
       {copy.deny}
     </Button>
   </form>
@@ -77,7 +76,7 @@ $: canAllow = scopes.length === 0 || selectedScopes.length > 0;
       <input type="hidden" name="scopes" value={selectedScope} />
     {/each}
     <input type="hidden" name="oauthQuery" value={oauthQuery} />
-    <Button loading={pendingDecision === "allow"} icon={CheckCircle} class="w-full" disabled={!canAllow || Boolean(pendingDecision)} type="submit">
+    <Button loading={pendingDecision === "allow"} class="min-h-11 w-full" disabled={!canAllow || Boolean(pendingDecision)} type="submit">
       {copy.allow}
     </Button>
   </form>

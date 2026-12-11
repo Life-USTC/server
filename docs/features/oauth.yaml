@@ -26,17 +26,17 @@ access:
 requirements:
 - id: oauth.auth-page-clarity
   category: presentation
-  rule: The authorization page must clearly display the application name, requested permissions, client-id
-    host when URL-based, redirect host, per-scope controls, approve action, and reject action. Loopback
-    redirects warn that the callback returns to a local application.
+  rule: The focused authorization page displays the requesting application in its heading and lists the
+    requested permissions with individual checkboxes. It shows the redirect host and any distinct
+    URL-based client host. Loopback redirects identify the local application before the allow and deny actions.
   acceptance:
     given: A real URL-identified client and local native callback rendered in both locales at desktop
       and mobile widths.
     when: Open the authorization page and inspect its identity, permissions, actions, and local callback
       warning.
     then:
-    - The application name, client host, redirect host, readable permission controls, approve/deny actions,
-      and loopback warning are visible without overflow or browser errors.
+    - The application name, redirect host, any distinct client host, readable permission choices, allow and deny
+      actions, and loopback notice are visible without overflow or browser errors.
 - id: oauth.user-consent-framing
   category: presentation
   rule: Consent describes the requesting application and permissions in user-facing terms, including the
@@ -476,6 +476,8 @@ requirements:
     - Sign-in preserves all verified OAuth query parameters, including repeated names and provider extensions
       that share names with sign-in controls. The user sees the original consent again and can complete
       the client's callback with the original state, PKCE, and resource.
+    - OAuth sign-in explains that the user will review permissions. Fresh sign-in for a pending request
+      tells the user that it returns to the authorization page. Only supported passkey sign-in is shown.
     - Signed requests bound to a previous session receive the recent_auth_required restart guidance.
     - Identified stale, boundary, and future-created sessions persist one denied audit event with the
       appropriate grant or update action.
