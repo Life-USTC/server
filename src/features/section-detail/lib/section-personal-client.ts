@@ -14,7 +14,8 @@ export async function fetchSectionPersonalData(input: {
   const params = new URLSearchParams();
   if (input.focusedHomeworkId)
     params.set("homeworkId", input.focusedHomeworkId);
-  const response = await fetch(`${sectionViewerPath(input.jwId)}?${params}`, {
+  const path = sectionViewerPath(input.jwId);
+  const response = await fetch(params.size ? `${path}?${params}` : path, {
     cache: "no-store",
     credentials: "same-origin",
     signal: input.signal,

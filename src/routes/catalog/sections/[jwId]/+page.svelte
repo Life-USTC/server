@@ -16,6 +16,7 @@ import SectionBasicInfoAdminClasses from "@/features/section-detail/components/S
 import SectionBasicInfoDetails from "@/features/section-detail/components/SectionBasicInfoDetails.svelte";
 import SectionBasicInfoRelatedSections from "@/features/section-detail/components/SectionBasicInfoRelatedSections.svelte";
 import SectionCalendarTab from "@/features/section-detail/components/SectionCalendarTab.svelte";
+import SectionDetailPageController from "@/features/section-detail/components/SectionDetailPageController.svelte";
 import SectionExamSection from "@/features/section-detail/components/SectionExamSection.svelte";
 import SectionHomeworkListView from "@/features/section-detail/components/SectionHomeworkListView.svelte";
 import SectionTeachersCard from "@/features/section-detail/components/SectionTeachersCard.svelte";
@@ -26,7 +27,6 @@ import { legacyDetailDestination } from "@/lib/components/shell/detail-navigatio
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { page } from "$app/state";
 import type { ActionData, PageData } from "./$types";
-import SectionDetailRoute from "./SectionDetailRoute.svelte";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
 const sectionCopy = $derived(data.copy.sectionDetail);
@@ -71,12 +71,7 @@ function observeComments(sectionId: number) {
       location.hash === "#comments" ||
       (location.hash.startsWith("#comment-") &&
         !page.url.searchParams.has("homeworkId"));
-    // Let legacy links finish their redirect before loading discussion.
-    if (
-      hasCommentTarget() &&
-      legacyDetailDestination("section", new URL(location.href))
-    )
-      return;
+    if (legacyDetailDestination("section", page.url)) return;
     if (hasCommentTarget() || typeof IntersectionObserver === "undefined") {
       visibleCommentsSection = sectionId;
       return;
@@ -105,7 +100,8 @@ function observeComments(sectionId: number) {
 }
 </script>
 
-<SectionDetailRoute {data} {form}>
+{#key `${data.section.id}:${data.focusedHomeworkId ?? ""}:${data.showSubscribeDialog}:${$shellViewer.status}:${$shellViewer.viewer?.id ?? ""}`}
+<SectionDetailPageController {data} {form}>
   {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
     {@const summary = [
@@ -247,4 +243,5 @@ function observeComments(sectionId: number) {
       </div>
     </section>
   {/snippet}
-</SectionDetailRoute>
+</SectionDetailPageController>
+{/key}

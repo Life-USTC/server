@@ -2061,6 +2061,7 @@
     "homeworkDescription": "Assignments collected from this section.",
     "homeworkHeading": "Section homework",
     "loadingHomework": "Loading assignments…",
+    "personalLoadFailed": "Couldn’t load homework or subscription status",
     "homeworkDates": {
       "count": "{count} due",
       "label": "Homework deadlines",

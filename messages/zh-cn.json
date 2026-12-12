@@ -1692,6 +1692,7 @@
     "homeworkDescription": "此班级收集的作业。",
     "homeworkHeading": "班级作业",
     "loadingHomework": "正在加载作业…",
+    "personalLoadFailed": "作业和订阅状态加载失败",
     "homeworkDates": {
       "count": "{count} 项",
       "label": "作业截止日期",

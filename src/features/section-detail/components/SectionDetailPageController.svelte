@@ -46,6 +46,7 @@ import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-
 import {
   activeDetailTab,
   detailTabHref,
+  legacyDetailDestination,
 } from "@/lib/components/shell/detail-navigation";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
@@ -351,6 +352,7 @@ function setAuditOpen(open: boolean) {
 }
 
 onMount(() => {
+  if (legacyDetailDestination("section", page.url)) return;
   model.origin = window.location.origin;
   const personal =
     $shellViewer.status === "ready" ? loadPersonalData() : Promise.resolve();
@@ -470,15 +472,14 @@ const pageContent = $derived({
     >
       {#if personalFailed}
         <Alert.Root class="page-frame page-frame-content mb-6" role="alert" variant="destructive">
-          <Alert.Title>{_sectionCopy.operationFailed}</Alert.Title>
-          <Alert.Description class="flex flex-wrap items-center gap-3">
-            <span>{_sectionCopy.pleaseRetry}</span>
+          <Alert.Title>{_sectionCopy.personalLoadFailed}</Alert.Title>
+          <Alert.Description>
             <Button
               size="sm"
               variant="outline"
               onclick={loadPersonalData}
             >
-              {_sectionCopy.pleaseRetry}
+              {_copy.comments.retry}
             </Button>
           </Alert.Description>
         </Alert.Root>

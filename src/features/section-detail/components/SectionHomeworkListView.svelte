@@ -134,8 +134,8 @@ onMount(() => {
 {/snippet}
 
 {#if dueDays.length}
-  <section aria-label={copy.label} class="grid min-w-0 gap-1.5">
-    <div class="flex flex-wrap items-center justify-between gap-1">
+  <section aria-label={copy.label} class="grid min-w-0 gap-1.5 max-[360px]:-mx-3">
+    <div class="flex flex-wrap items-center justify-between gap-1 max-[360px]:mx-3">
       <Button size="sm" variant={activeDay ? "ghost" : "secondary"} class="pointer-coarse:min-h-11" aria-pressed={!activeDay} onclick={() => { selectedDay = null; }}>
         {copy.all} <span class="tabular-nums text-muted-foreground">{homeworks.length}</span>
       </Button>
@@ -149,7 +149,7 @@ onMount(() => {
         {/if}
       </div>
     </div>
-    <div class="grid grid-cols-7 gap-0.5 rounded-xl bg-muted/60 p-1">
+    <div class="grid grid-cols-7 gap-0.5 rounded-xl bg-muted/60 p-1 max-[360px]:gap-0 max-[360px]:px-0.5">
       {#each days as day (day)}
         {@const count = dueByDay.get(day)?.length ?? 0}
         <Button
