@@ -130,3 +130,39 @@ test("Young month grid highlights the campus date", async ({ page }) => {
     .and(page.locator('[aria-current="date"]'));
   await expect(dateLink).toHaveAttribute("data-date", today);
 });
+
+test("Young lists and calendars keep the school organization scope", async ({
+  page,
+}) => {
+  const root = "/catalog/young-events";
+  const event = page.getByRole("link", { name: /第二课堂示例活动/ }).first();
+  for (const params of [
+    "organizationId=fixture-young-sponsor",
+    "organizerId=school%3Afixture-young-sponsor",
+    "organizerId=school%3Afixture-young-sponsor&organizerId=unrelated",
+  ]) {
+    await page.goto(`${root}?${params}`);
+    await expect(event).toBeVisible();
+    await expect(
+      page.getByText("Fixture activity series", { exact: true }),
+    ).toHaveCount(0);
+    await page.goto(`${root}/calendar?date=2026-05-10&${params}`);
+    await expect(event).toBeVisible();
+    const day = page.locator('a[data-date="2026-05-11"]').first();
+    await expect(day).toHaveAttribute(
+      "href",
+      /organizerId=school%3Afixture-young-sponsor/,
+    );
+    await day.click();
+    await expect(page).toHaveURL(/organizerId=school%3Afixture-young-sponsor/);
+  }
+
+  for (const path of [root, `${root}/calendar`]) {
+    await page.goto(`${path}?date=2026-05-10&organizationId=other-school-unit`);
+    await expect(event).toHaveCount(0);
+    await page.goto(
+      `${path}?date=2026-05-10&organizationId=other-school-unit&organizerId=dev-scenario-young-organizer`,
+    );
+    await expect(event).toHaveCount(0);
+  }
+});

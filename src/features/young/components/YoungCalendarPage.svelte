@@ -93,15 +93,18 @@ const calendarHref = $derived.by(() => {
     date: string,
   ) {
     const params = new URLSearchParams({ view: targetView, date });
-    for (const key of ["search", "module", "activityLevel"] as const) {
+    for (const key of [
+      "search",
+      "module",
+      "activityLevel",
+      "category",
+      "organizerId",
+      "organizationId",
+    ] as const) {
       if (currentFilters[key]) params.set(key, currentFilters[key]);
     }
     if (currentFilters.active != null)
       params.set("active", String(currentFilters.active));
-    if (currentFilters.category)
-      params.set("category", currentFilters.category);
-    if (currentFilters.organizerId)
-      params.set("organizerId", currentFilters.organizerId);
     if (currentFilters.timeBasis !== "activity")
       params.set("timeBasis", currentFilters.timeBasis);
     return `/catalog/young-events/calendar?${params.toString()}`;

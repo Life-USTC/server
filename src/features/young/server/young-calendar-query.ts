@@ -11,7 +11,6 @@ import {
   formatShanghaiTimestamp,
 } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
-import { youngOrganizationSourceId } from "../lib/young-organization-filter";
 import type { buildYoungEventListQuery } from "./young-event-query";
 import type { YoungCalendarEvent } from "./young-event-service";
 
@@ -140,12 +139,7 @@ function scalarCalendarReads({ filters, dateRange }: EventQuery) {
   }
   const base: string[] = [];
   if (filters.active != null) base.push(`"isActive" = ${bind(filters.active)}`);
-  for (const field of [
-    "category",
-    "module",
-    "activityLevel",
-    "organizerId",
-  ] as const) {
+  for (const field of ["category", "module", "activityLevel"] as const) {
     const value = filters[field];
     if (value) base.push(`"${field}" = ${bind(value)}`);
   }
@@ -217,23 +211,20 @@ async function cachedUnknownDateCount(
 /** Public snapshot facts only; private calendar data retains its RLS use-cases. */
 export async function readYoungCalendarFacts(query: EventQuery) {
   const { filters, where, unknownWhere, dateOrderBy } = query;
-  // Keep the direct driver for scalar filters. Organization membership uses
-  // the list predicates for role matching and its department fallback.
-  const hasSchoolOrganization =
-    filters.organizationId ||
-    (filters.organizerId &&
-      youngOrganizationSourceId(filters.organizerId) != null);
-  const { loadRecords, countUnknown } = hasSchoolOrganization
-    ? {
-        loadRecords: () =>
-          prisma.youngEvent.findMany({
-            where,
-            orderBy: dateOrderBy,
-            select: calendarSelect,
-          }),
-        countUnknown: () => prisma.youngEvent.count({ where: unknownWhere }),
-      }
-    : scalarCalendarReads(query);
+  // All organizer choices share the list's membership and department fallback.
+  // Scalar ranges retain their compact driver projection.
+  const { loadRecords, countUnknown } =
+    filters.organizerIds.length || filters.organizationId
+      ? {
+          loadRecords: () =>
+            prisma.youngEvent.findMany({
+              where,
+              orderBy: dateOrderBy,
+              select: calendarSelect,
+            }),
+          countUnknown: () => prisma.youngEvent.count({ where: unknownWhere }),
+        }
+      : scalarCalendarReads(query);
 
   const [records, unknownDateCount] = await Promise.all([
     loadRecords(),
