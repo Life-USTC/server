@@ -28,6 +28,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE
   "ExamRoom",
   "SectionTeacher",
   "YoungEvent",
+  "YoungEventOrganizationSource",
   "YoungOrganizer",
   "StaticImportState",
   "_SectionTeachers",
@@ -35,8 +36,18 @@ GRANT SELECT, INSERT, UPDATE ON TABLE
   "_ScheduleTeachers"
 TO life_ustc_importer;
 
+GRANT SELECT, INSERT, UPDATE ("sourceEndpoint", "observedAt", "payload")
+ON TABLE "YoungEventObservation" TO life_ustc_importer;
+DROP POLICY IF EXISTS "YoungEventObservation_importer" ON "YoungEventObservation";
+CREATE POLICY "YoungEventObservation_importer" ON "YoungEventObservation"
+  FOR ALL TO life_ustc_importer USING (true) WITH CHECK (true);
+
+GRANT SELECT ("jwId") ON TABLE "CourseAlias" TO life_ustc_importer;
+GRANT INSERT ("id") ON TABLE "StaticImportLease" TO life_ustc_importer;
+
 GRANT DELETE ON TABLE
   "ScheduleGroup", "Schedule", "Exam", "TeacherAssignment", "ExamRoom",
+  "YoungEventOrganizationSource",
   "_SectionTeachers", "_SectionAdminClasses", "_ScheduleTeachers"
 TO life_ustc_importer;
 
@@ -73,3 +84,8 @@ TO life_ustc_importer;
 
 GRANT INSERT ("id", "action", "outcome", "channel", "targetId", "targetType", "metadata", "createdAt")
 ON TABLE "AuditLog" TO life_ustc_importer;
+
+GRANT SELECT, INSERT, DELETE ON TABLE "OfficialCatalogRecord" TO life_ustc_importer;
+GRANT SELECT, INSERT, UPDATE ON TABLE "OfficialCatalogState" TO life_ustc_importer;
+GRANT SELECT, INSERT, UPDATE ON TABLE "YoungOrganization" TO life_ustc_importer;
+GRANT SELECT, INSERT, DELETE ON TABLE "YoungEventOrganizationMember" TO life_ustc_importer;

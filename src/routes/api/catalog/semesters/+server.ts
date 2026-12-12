@@ -4,8 +4,5 @@ import { observedApiRoute } from "@/lib/log/api-observability";
 
 /**
  * List semesters.
- * @params semestersQuerySchema
- * @response paginatedSemesterResponseSchema
- * @response 400:openApiErrorSchema
  */
 export const GET = svelteRequestHandler(observedApiRoute(getSemestersRoute));

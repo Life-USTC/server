@@ -2,7 +2,6 @@ import { json } from "@sveltejs/kit";
 
 /**
  * Public Apple association for the native app's supported content routes.
- * @response appleAppSiteAssociationResponseSchema
  */
 export function GET() {
   return json(

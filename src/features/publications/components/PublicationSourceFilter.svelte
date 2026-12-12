@@ -43,6 +43,5 @@ const visibleOptions = $derived(
       {/each}
       {#if visibleOptions.length === 0}<p class="text-sm text-muted-foreground">{copy.sourceSearchEmpty}</p>{/if}
     </Field.Group>
-    <Field.Description>{copy.sourceFilterHint}</Field.Description>
   {/if}
 </Field.Set>

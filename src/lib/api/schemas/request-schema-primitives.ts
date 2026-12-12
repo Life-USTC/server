@@ -1,6 +1,7 @@
 import * as z from "zod";
 import { sectionCodeSchema } from "@/features/catalog/lib/section-code-schema";
 import { commentTargetTypeSchema } from "@/features/comments/lib/comment-target-input-schemas";
+import { DESCRIPTION_TARGET_TYPES } from "@/features/descriptions/lib/description-target-types";
 import { todoPrioritySchema } from "@/features/todos/lib/todo-schema";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { startOfShanghaiDay } from "@/lib/time/shanghai-format";
@@ -158,11 +159,6 @@ export const commentReactionTypeSchema = z.enum([
 
 export { commentTargetTypeSchema, commentVisibilitySchema, sectionCodeSchema };
 
-export const descriptionTargetTypeSchema = z.enum([
-  "section",
-  "course",
-  "teacher",
-  "homework",
-]);
+export const descriptionTargetTypeSchema = z.enum(DESCRIPTION_TARGET_TYPES);
 
 export { parseOptionalInt, parseOptionalIntLike, todoPrioritySchema };

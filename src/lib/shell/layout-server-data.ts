@@ -51,7 +51,7 @@ export type LayoutUserInput = {
   username?: unknown;
 } | null;
 
-export function buildLayoutCopy(locale: LayoutLocale) {
+function createLayoutCopy(locale: LayoutLocale) {
   const messages = layoutMessages[locale];
   return {
     description: messages.metadata.description,
@@ -76,6 +76,7 @@ export function buildLayoutCopy(locale: LayoutLocale) {
       links: messages.workspace.nav.links.title,
       news: messages.publications.title,
       newsSources: messages.publications.sourcesTitle,
+      backToNews: messages.publications.backToList,
       todos: messages.workspace.nav.todos.title,
       transitMap: messages.metadata.pages.busMap,
       weather: messages.weather.title,
@@ -123,11 +124,11 @@ export function buildLayoutCopy(locale: LayoutLocale) {
       locale: messages.shell.locale,
       terms: messages.common.terms,
       privacy: messages.common.privacy,
-      mobileApp: messages.homepage.actions.mobileApp,
+      usageGuide: messages.common.usageGuide,
     },
     shell: {
+      primaryDestinations: messages.shell.primaryDestinations,
       discovery: messages.shell.discovery,
-      currentLocation: messages.shell.currentLocation,
       detailNavigation: messages.shell.detailNavigation,
       closeNavigation: messages.shell.closeNavigation,
       backToApp: messages.shell.backToApp,
@@ -142,19 +143,30 @@ export function buildLayoutCopy(locale: LayoutLocale) {
       theme: messages.shell.theme,
       toggleSidebar: messages.shell.toggleSidebar,
       expandSidebar: messages.shell.expandSidebar,
+      viewRootNavigation: messages.shell.viewRootNavigation,
+      returnToSection: messages.shell.returnToSection,
     },
     errorPage: {
       backHome: messages.common.backToHome,
       error: messages.common.error,
       notFoundDescription: messages.notFound.description,
       notFoundTitle: messages.notFound.title,
-      somethingWentWrong: messages.common.somethingWentWrong,
+      retryDescription: messages.common.errorPageRetryDescription,
+      somethingWentWrong: messages.common.errorPageTitle,
       tryAgain: messages.common.tryAgain,
     },
     language: messages.language,
     theme: messages.theme,
     globalSearch: messages.globalSearch,
   };
+}
+
+const copyByLocale = {
+  "en-us": createLayoutCopy("en-us"),
+  "zh-cn": createLayoutCopy("zh-cn"),
+};
+export function buildLayoutCopy(locale: LayoutLocale) {
+  return copyByLocale[locale];
 }
 
 export type LayoutCopy = ReturnType<typeof buildLayoutCopy>;

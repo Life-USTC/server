@@ -1,6 +1,5 @@
 <script lang="ts">
-import { toolbarControlClass } from "#lib/components/toolbar-control.js";
-import { Button } from "#lib/components/ui/button/index.js";
+import FilterActions from "#lib/components/FilterActions.svelte";
 import { Checkbox } from "#lib/components/ui/checkbox/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import {
@@ -9,13 +8,13 @@ import {
 } from "@/features/publications/lib/publication-filter-view";
 import PublicationSourceFilter from "./PublicationSourceFilter.svelte";
 import type {
-  PublicationListPageData,
   PublicationPageCopy,
+  PublicationSourceOption,
 } from "./publication-component-types";
 
 let {
   copy,
-  data,
+  sourceOptions,
   values,
   onchange,
   onreset,
@@ -23,7 +22,7 @@ let {
   formId,
 }: {
   copy: PublicationPageCopy;
-  data: PublicationListPageData;
+  sourceOptions: PublicationSourceOption[];
   values: Record<string, string>;
   onchange: (patch: Record<string, string>) => void;
   onreset: () => void;
@@ -31,11 +30,11 @@ let {
   formId: string;
 } = $props();
 const availableLevels = $derived([
-  ...new Set(data.sourceOptions.map((option) => option.organizationLevel)),
+  ...new Set(sourceOptions.map((option) => option.organizationLevel)),
 ]);
 </script>
 <Field.Group class="min-w-0 gap-5">
-  <PublicationSourceFilter options={data.sourceOptions} bind:selected={() => publicationFilterIds(values.source), selected => onchange({source:selected.join(",")})} {copy} {disabled} />
+  <PublicationSourceFilter options={sourceOptions} bind:selected={() => publicationFilterIds(values.source), selected => onchange({source:selected.join(",")})} {copy} {disabled} />
   {#if availableLevels.length > 0}
     <Field.Set class="min-w-0 gap-3">
       <Field.Legend>{copy.organizationLevelFilter}</Field.Legend>
@@ -53,8 +52,5 @@ const availableLevels = $derived([
     <Checkbox id="publication-fold" {disabled} checked={values.fold === "1"} onCheckedChange={checked=>onchange({fold:checked?"1":""})} />
     <Field.Label for="publication-fold">{copy.foldToggle}</Field.Label>
   </Field.Field>
-  <div class="flex flex-wrap items-center gap-2">
-    <Button type="submit" form={formId} {disabled} class={toolbarControlClass}>{copy.applyFilters}</Button>
-    <Button type="button" {disabled} variant="outline" class={toolbarControlClass} onclick={onreset}>{copy.clearFilters}</Button>
-  </div>
+  <FilterActions form={formId} applyLabel={copy.applyFilters} resetLabel={copy.clearFilters} {onreset} {disabled} />
 </Field.Group>

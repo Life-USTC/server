@@ -1,14 +1,16 @@
 import type { PublicationSourceOrganizationLevel } from "@/features/publications/lib/publication-source-levels";
 import type {
-  PublicPublicationDetail,
-  PublicPublicationList,
+  PublicPublicationListItem,
   PublicPublicationObject,
 } from "@/features/publications/server/publication-public-read-service";
 import type {
   PublicPublicationSourceDirectory,
   PublicPublicationSourceSummary,
 } from "@/features/publications/server/publication-source-directory-service";
-import type { EndlessScrollLabels } from "@/lib/navigation/endless-list.svelte";
+import type {
+  EndlessScrollLabels,
+  ListPageBoundary,
+} from "@/lib/navigation/endless-list.svelte";
 import type { TableFilterLabels } from "@/lib/table-filters";
 
 export type PublicationListFilters = {
@@ -30,7 +32,18 @@ export type PublicationSourceOption = {
 
 export type PublicationListPageData = {
   hasPublications: boolean;
-  publications: PublicPublicationList;
+  publications: {
+    pagination: ListPageBoundary & { pageSize: number };
+    data: (Pick<
+      PublicPublicationListItem,
+      "id" | "publicationType" | "source" | "foldGroup"
+    > & {
+      revision: Pick<
+        PublicPublicationListItem["revision"],
+        "title" | "summary" | "publishedAt" | "updatedAtSource"
+      >;
+    })[];
+  };
   filters: PublicationListFilters;
   sourceOptions: PublicationSourceOption[];
 };
@@ -42,10 +55,6 @@ export type PublicationSourceDirectoryPageData = {
 };
 
 export type PublicationSourceSummary = PublicPublicationSourceSummary;
-
-export type PublicationDetailPageData = {
-  publication: PublicPublicationDetail;
-};
 
 export type PublicationObject = PublicPublicationObject;
 
@@ -122,7 +131,10 @@ export type PublicationPageCopy = {
   searchSources: string;
   sourceSearchEmpty: string;
   articleInformation: string;
-  showSummary: string;
+  summaryPrefix: string;
+  openImage: string;
+  imageFailed: string;
+  retry: string;
   sourceFilterEmpty: string;
   organizationLevelLabels: Record<PublicationSourceOrganizationLevel, string>;
 };

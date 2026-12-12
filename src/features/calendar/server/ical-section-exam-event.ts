@@ -1,9 +1,13 @@
-import { type ICalCalendar, ICalEventBusyStatus } from "ical-generator";
+import {
+  type ICalCalendar,
+  ICalEventBusyStatus,
+  ICalEventTransparency,
+} from "ical-generator";
+import { examTiming } from "@/features/calendar/lib/exam-time";
 import { ICAL_SITE_URL } from "@/features/calendar/server/ical-event-constants";
 import {
   buildLocationField,
   type GeoData,
-  parseTimeHHMM,
   type RoomMaps,
   toCategories,
 } from "@/features/calendar/server/ical-event-utils";
@@ -13,23 +17,24 @@ import {
 } from "@/features/calendar/server/ical-labels";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
-import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import type { CalendarSection } from "./ical-event-types";
 
 export function createExamEvent(
-  exam: Prisma.ExamGetPayload<{ include: { examRooms: true } }>,
-  section: Prisma.SectionGetPayload<{ include: { course: true } }>,
+  exam: CalendarSection["exams"][number],
+  section: CalendarSection,
   calendar: ICalCalendar,
   geoData: GeoData,
   roomMaps: RoomMaps,
   locale: AppLocale,
 ) {
-  if (!exam.examDate) return;
+  const timing = examTiming(exam.examDate, exam);
+  if (!exam.examDate || !timing) return;
 
   const L = getIcalLabels(locale);
-  const start = parseTimeHHMM(exam.examDate, exam.startTime ?? 0);
-  const end = parseTimeHHMM(exam.examDate, exam.endTime ?? 0);
+  const allDay = !timing.start;
 
   const rooms = exam.examRooms
     .map((r) => r.room)
@@ -51,6 +56,7 @@ export function createExamEvent(
   const description = [
     `${section.course.nameCn} (${section.code})`,
     `${L.examTypePrefix}${typeLabel}`,
+    allDay && L.examTimeTbd,
     exam.examMode && `${L.examModePrefix}${exam.examMode}`,
     exam.examTakeCount && `${L.examTakeCountPrefix}${exam.examTakeCount}`,
     rooms && `${L.examRoomPrefix}${rooms}`,
@@ -60,15 +66,19 @@ export function createExamEvent(
     .join("\n");
 
   calendar.createEvent({
-    start,
-    end,
+    start: timing.start
+      ? shanghaiDayjs(timing.start)
+      : shanghaiDayjs(exam.examDate).startOf("day"),
+    end: !allDay && timing.end ? shanghaiDayjs(timing.end) : null,
+    allDay,
     timezone: APP_TIME_ZONE,
     summary: `${section.course.nameCn} - ${typeLabel}`,
     description,
     location: buildLocationField(location, geoData),
     id: `${ICAL_SITE_URL}/exam/${exam.id}`,
     sequence: 0,
-    busystatus: ICalEventBusyStatus.BUSY,
+    busystatus: allDay ? ICalEventBusyStatus.FREE : ICalEventBusyStatus.BUSY,
+    transparency: allDay ? ICalEventTransparency.TRANSPARENT : null,
     categories: toCategories([
       L.examCategory,
       typeLabel,

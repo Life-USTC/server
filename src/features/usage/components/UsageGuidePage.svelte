@@ -1,8 +1,6 @@
 <script lang="ts">
 import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
 import BotIcon from "@lucide/svelte/icons/bot";
-import CheckIcon from "@lucide/svelte/icons/check";
-import CopyIcon from "@lucide/svelte/icons/copy";
 import QrCodeIcon from "@lucide/svelte/icons/qr-code";
 import TerminalIcon from "@lucide/svelte/icons/terminal";
 import { writeClipboardText } from "#lib/browser/clipboard.js";
@@ -26,6 +24,7 @@ import {
   usageMarketingStepIndexClass,
   usageMarketingTitleClass,
 } from "../lib/usage-marketing-layout.js";
+import CopyFeedback from "./CopyFeedback.svelte";
 import UsageExampleImage from "./UsageExampleImage.svelte";
 
 type GuideKind = "bot" | "cli";
@@ -65,7 +64,6 @@ type PageData = {
 export let data: PageData;
 export let kind: GuideKind;
 export let primaryHref: string;
-export let readOnlyReason = "";
 export let primaryQrSrc: string | undefined = undefined;
 
 let installCopied = false;
@@ -113,7 +111,7 @@ async function copyInstallCommand() {
   .imessage-outgoing {
     --imessage-outgoing-background: #0071e3;
 
-    border-radius: 1.15rem 1.15rem 0.35rem 1.15rem;
+    border-radius: var(--radius-xl) var(--radius-xl) var(--radius-md) var(--radius-xl);
     background: var(--imessage-outgoing-background);
     color: white;
   }
@@ -130,7 +128,7 @@ async function copyInstallCommand() {
   }
 
   .imessage-incoming {
-    border-radius: 1.15rem 1.15rem 1.15rem 0.35rem;
+    border-radius: var(--radius-xl) var(--radius-xl) var(--radius-xl) var(--radius-md);
     background: #e9e9eb;
     padding: 0.2rem;
   }
@@ -198,10 +196,8 @@ async function copyInstallCommand() {
         <div class={usageMarketingCtaRowClass}>
           <Button
             class={usageMarketingPrimaryCtaClass}
-            href={readOnlyReason ? undefined : primaryHref}
-            disabled={Boolean(readOnlyReason)}
-            aria-describedby={readOnlyReason ? "demo-information-reason" : undefined}
-            title={readOnlyReason || undefined}
+            href={primaryHref}
+            title={undefined}
             rel="noreferrer"
             target="_blank"
           >
@@ -211,11 +207,11 @@ async function copyInstallCommand() {
           {#if primaryQrSrc}
             <Popover.Root>
               <Popover.Trigger>
-                {#snippet child({ props })}
+                {#snippet render({ props })}
                   <Button
                     {...props}
                     aria-label={data.copy.primaryQrAlt}
-                    size="icon-sm"
+                    class="icon-action" size="icon"
                     type="button"
                     variant="outline"
                   >
@@ -250,7 +246,7 @@ async function copyInstallCommand() {
             aria-hidden="true"
           ></div>
           <div
-            class="relative overflow-hidden rounded-2xl border border-border bg-card shadow-2xl shadow-foreground/10"
+            class="relative overflow-hidden rounded-xl border border-border bg-card shadow-2xl shadow-foreground/10"
             aria-label={data.copy.previewAriaLabel}
           >
             <div class="flex h-11 items-center gap-2 border-border border-b px-4">
@@ -267,7 +263,7 @@ async function copyInstallCommand() {
                 {#if line.kind === "image"}
                   <div class="imessage-incoming w-full max-w-[85%] shadow-md">
                     {#if line.src && data.copy.imageFailure}
-                      <UsageExampleImage src={line.src} alt={line.text} copy={data.copy.imageFailure} loading="eager" class="h-auto w-full rounded-[1rem] bg-white" />
+                      <UsageExampleImage src={line.src} alt={line.text} copy={data.copy.imageFailure} loading="eager" class="h-auto w-full rounded-xl bg-white" />
                     {/if}
                   </div>
                 {:else}
@@ -290,28 +286,19 @@ async function copyInstallCommand() {
   <div class="content-section grid gap-12" data-usage-marketing="examples">
     {#if kind === "cli" && data.copy.installCommand}
       <div
-        class="grid gap-3 rounded-2xl border border-border bg-card p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-5 sm:p-6"
+        class="grid gap-3 rounded-xl border border-border bg-card p-5 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center sm:gap-5 sm:p-6"
         data-usage-marketing="install"
       >
-        <h2 class="font-semibold text-lg">{data.copy.installTitle}</h2>
+        <h2 class="section-heading">{data.copy.installTitle}</h2>
         <Button
-          class="group h-auto min-w-0 w-full justify-between rounded-xl bg-muted px-4 py-3 text-left whitespace-normal hover:bg-muted/80"
-          type="button"
-          variant="ghost"
+          size="block"
+          variant="outline"
           onclick={copyInstallCommand}
         >
-          <span class="sr-only">{data.copy.copyInstallAction}</span>
           <code class="min-w-0 flex-1 overflow-x-auto font-mono text-sm"
             >{data.copy.installCommand}</code
           >
-          {#if installCopied}
-            <CheckIcon class="ms-3 shrink-0" data-icon="inline-end" />
-          {:else}
-            <CopyIcon
-              class="ms-3 shrink-0 text-muted-foreground group-hover:text-foreground"
-              data-icon="inline-end"
-            />
-          {/if}
+          <CopyFeedback copied={installCopied} label={data.copy.copyInstallAction} copiedLabel={data.copy.copiedInstallAction} />
         </Button>
       </div>
     {/if}
@@ -336,7 +323,7 @@ async function copyInstallCommand() {
               {#if step.imageSrc}
                 {#if data.copy.imageFailure}
                   <div class="imessage-incoming w-[calc(100%-0.5rem)] shadow-sm">
-                    <UsageExampleImage src={step.imageSrc} alt={step.description ?? step.title} title={step.title} copy={data.copy.imageFailure} preview class="h-auto w-full rounded-[1rem] bg-white" />
+                    <UsageExampleImage src={step.imageSrc} alt={step.description ?? step.title} title={step.title} copy={data.copy.imageFailure} preview class="h-auto w-full rounded-xl bg-white" />
                   </div>
                 {/if}
               {/if}

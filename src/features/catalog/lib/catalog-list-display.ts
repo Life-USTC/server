@@ -1,3 +1,5 @@
+import { formatSemesterName } from "@/lib/text/format-semester-name";
+
 export type CatalogNamed = {
   nameCn?: string | null;
   nameEn?: string | null;
@@ -50,17 +52,38 @@ export function catalogLocalizedNames(
     .join(", ");
 }
 
-export function catalogHref(
-  path: string,
-  params: Record<string, string | null | undefined>,
-  page?: number,
-) {
-  const searchParams = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value) searchParams.set(key, value);
-  }
-  if (page && page > 1) searchParams.set("page", String(page));
+export type SectionIdentity = {
+  code?: string | null;
+  course?: CatalogNamed | null;
+  semester?: CatalogNamed | null;
+  teachers?: readonly CatalogNamed[] | null;
+};
 
-  const query = searchParams.toString();
-  return query ? `${path}?${query}` : path;
+export function sectionSummaryParts(
+  section: SectionIdentity,
+  locale = "zh-cn",
+) {
+  const name = (item?: CatalogNamed | null) =>
+    item?.namePrimary?.trim() ||
+    (locale === "en-us"
+      ? item?.nameEn || item?.nameCn
+      : item?.nameCn || item?.nameEn
+    )?.trim() ||
+    "";
+  const course = name(section.course) || section.code || "";
+  const semester = section.semester?.nameCn || section.semester?.namePrimary;
+  const teachers = section.teachers?.map(name).filter(Boolean);
+  const english = locale === "en-us";
+  const context = [
+    semester && formatSemesterName(locale, semester),
+    teachers?.join(english ? ", " : "、"),
+  ]
+    .filter(Boolean)
+    .join(english ? ", " : "，");
+  if (!context || !course) return [course || context];
+  return [course, english ? ` (${context})` : `（${context}）`];
+}
+
+export function sectionSummary(section: SectionIdentity, locale = "zh-cn") {
+  return sectionSummaryParts(section, locale).join("");
 }

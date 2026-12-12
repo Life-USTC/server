@@ -8,7 +8,10 @@ import {
   mapScheduleCalendarEvent,
   mapTodoCalendarEvent,
 } from "./calendar-event-mappers";
-import { loadCalendarEventSources } from "./calendar-event-sources";
+import {
+  type CalendarEventType,
+  loadCalendarEventSources,
+} from "./calendar-event-sources";
 import {
   isWithinExactWindow,
   resolveCalendarEventWindow,
@@ -27,6 +30,7 @@ export async function listUserCalendarEvents(
     sectionIds,
     sectionContext = "full",
     atTime,
+    types,
   }: {
     locale?: string;
     dateFrom?: Date | null;
@@ -38,6 +42,7 @@ export async function listUserCalendarEvents(
     sectionIds?: readonly number[];
     sectionContext?: SubscribedSectionContext;
     atTime?: Date;
+    types?: readonly CalendarEventType[];
   } = {},
 ) {
   const {
@@ -61,27 +66,31 @@ export async function listUserCalendarEvents(
         calendarDateEnd,
         calendarDateStart,
         includeWindowEnd,
+        includeOvernightExams: eventWindowMode === "overlap",
         locale,
         now: atTime,
         sectionIds,
         sectionContext,
+        types,
         userId,
         windowEnd,
         windowStart,
       }),
-      listSubscribedYoungCalendarEvents(
-        userId,
-        windowStart,
-        windowEnd,
-        includeWindowEnd,
-      ),
+      !types || types.includes("young_event")
+        ? listSubscribedYoungCalendarEvents(
+            userId,
+            windowStart,
+            windowEnd,
+            includeWindowEnd,
+          )
+        : [],
     ]);
   const events = [
     ...youngEvents,
-    ...schedules.map(mapScheduleCalendarEvent),
-    ...homeworkItems.map(mapHomeworkCalendarEvent),
-    ...exams.map(mapExamCalendarEvent),
-    ...todos.map(mapTodoCalendarEvent),
+    ...schedules.map((schedule) => mapScheduleCalendarEvent(schedule)),
+    ...homeworkItems.map((homework) => mapHomeworkCalendarEvent(homework)),
+    ...exams.map((exam) => mapExamCalendarEvent(exam)),
+    ...todos.map((todo) => mapTodoCalendarEvent(todo)),
   ];
 
   return events
@@ -103,7 +112,11 @@ export async function listUserCalendarEvents(
         ...event
       }) => ({
         ...event,
-        endsAt: _filterEnd ? toShanghaiIsoString(_filterEnd) : null,
+        endsAt:
+          _filterEnd &&
+          (event.type !== "exam" || event.payload.endTime !== null)
+            ? toShanghaiIsoString(_filterEnd)
+            : null,
       }),
     );
 }

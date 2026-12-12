@@ -1,16 +1,12 @@
-import type { SubmitFunction } from "$app/forms";
 import {
   dateTimeInputValue,
-  initialHomeworkDraft,
-  type SectionDetailPageData,
-  type SectionHomework,
-  sectionSemesterDate,
-} from "./section-detail-controller-helpers";
-
-import {
-  persistSectionHomeworkView,
-  type SectionHomeworkView,
-} from "./section-detail-controller-navigation";
+  initialHomeworkTimestampDraft,
+} from "@/features/homeworks/lib/homework-timestamp-defaults";
+import type { SubmitFunction } from "$app/forms";
+import type {
+  SectionDetailPageData,
+  SectionHomework,
+} from "./section-detail-controller-types";
 
 export function createSectionDetailUiActions(input: {
   getSection: () => SectionDetailPageData["section"];
@@ -24,7 +20,6 @@ export function createSectionDetailUiActions(input: {
   setEditHomeworkSubmissionStartAt: (value: string) => void;
   setEditingHomework: (value: boolean) => void;
   setHomeworkMessage: (value: string) => void;
-  setHomeworkView: (value: SectionHomeworkView) => void;
   setShowCreateHomework: (value: boolean) => void;
   setShowSubscribeDialog: (value: boolean) => void;
   onSuccess?: (action: "subscribe" | "unsubscribe") => void;
@@ -32,13 +27,8 @@ export function createSectionDetailUiActions(input: {
     value: "subscribe" | "unsubscribe" | null,
   ) => void;
 }) {
-  function setHomeworkView(nextView: SectionHomeworkView) {
-    input.setHomeworkView(nextView);
-    persistSectionHomeworkView(nextView);
-  }
-
   function openCreateHomeworkDialog() {
-    const draft = initialHomeworkDraft();
+    const draft = initialHomeworkTimestampDraft();
     input.setCreateHomeworkPublishedAt(draft.publishedAt);
     input.setCreateHomeworkSubmissionStartAt(draft.submissionStartAt);
     input.setCreateHomeworkSubmissionDueAt(draft.submissionDueAt);
@@ -73,7 +63,8 @@ export function createSectionDetailUiActions(input: {
   }
 
   function semesterDate(kind: "start" | "end") {
-    return sectionSemesterDate(input.getSection().semester, kind);
+    const { semester } = input.getSection();
+    return kind === "start" ? semester?.startDate : semester?.endDate;
   }
 
   function subscriptionAction(
@@ -103,7 +94,6 @@ export function createSectionDetailUiActions(input: {
     openCreateHomeworkDialog,
     openSubscribeDialog: () => input.setShowSubscribeDialog(true),
     semesterDate,
-    setHomeworkView,
     startEditHomework,
     subscriptionAction,
   };

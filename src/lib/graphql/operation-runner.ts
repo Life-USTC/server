@@ -23,7 +23,6 @@ import {
   type GraphqlOperationAnalysis,
 } from "./operation-analysis";
 import {
-  graphqlOperationValidationSchema,
   graphqlPersistedOperationById,
   type RegisteredPersistedGraphqlOperation,
 } from "./operations";
@@ -120,7 +119,7 @@ function validateVariables(
     throw new Error(`Registered GraphQL operation ${operation.id} is invalid`);
   }
   const coerced = getVariableValues(
-    graphqlOperationValidationSchema,
+    graphqlSchema,
     operationAst.variableDefinitions ?? [],
     variables,
     { maxErrors: 10 },

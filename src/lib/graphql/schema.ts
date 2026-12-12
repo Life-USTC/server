@@ -1,14 +1,20 @@
-import { GraphQLError } from "graphql";
+import {
+  GraphQLError,
+  type GraphQLObjectType,
+  type GraphQLResolveInfo,
+  getNamedType,
+} from "graphql";
+import { collectSubfields } from "graphql/execution/collectFields";
 import { createSchema } from "graphql-yoga";
+import { selectNextBusDeparture } from "@/features/bus/lib/bus-next-departures";
 import {
   getBusRouteTimetable,
   listBusRoutes,
 } from "@/features/bus/server/bus-catalog";
-import {
-  getCachedCurrentSemester,
-  listSemesters,
-} from "@/features/catalog/server/academic-metadata-read-model";
+import { getNextBusDepartures } from "@/features/bus/server/bus-query-service";
+import { getCachedCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { listCourseSummaries } from "@/features/catalog/server/course-summary-read-model";
+import { listProtocolSemesters } from "@/features/catalog/server/public-semester-reader";
 import { listSections } from "@/features/catalog/server/section-summary-read-model";
 import { listTeacherSummaries } from "@/features/catalog/server/teacher-summary-read-model";
 import {
@@ -21,6 +27,7 @@ import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-ser
 import { getWeatherSnapshot } from "@/features/weather/server/weather-service";
 import {
   getYoungEvent,
+  getYoungEventWithSource,
   getYoungOrganizer,
   listYoungEvents,
   listYoungOrganizers,
@@ -55,6 +62,7 @@ import { graphqlMutationResolvers, graphqlMutationTypeDefs } from "./mutations";
 import {
   type GraphqlPageInput,
   graphqlPageResolvers,
+  needsExactPage,
   normalizeGraphqlPage,
   paginateGraphqlArray,
 } from "./pagination";
@@ -115,6 +123,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     pageSize: Int!
     total: Int!
     totalPages: Int!
+    hasNextPage: Boolean!
   }
 
   type NamedCatalogValue {
@@ -231,6 +240,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     activityLevel: String
     search: String
     organizerId: String
+    organizationId: String
     dateFrom: String
     dateTo: String
     timeBasis: YoungEventTimeBasis
@@ -253,6 +263,19 @@ export const graphqlTypeDefs = /* GraphQL */ `
     placeEt: String
   }
 
+  type YoungOrganizationReference {
+    sourceId: String!
+    name: String
+  }
+
+  type YoungSeriesEntry {
+    youngId: String!
+    name: String!
+    startAt: DateTime
+    endAt: DateTime
+    location: String
+  }
+
   type YoungEvent {
     youngId: String!
     name: String!
@@ -260,6 +283,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     department: String
     organizer: String
     organizerId: String
+    organizingUnit: YoungOrganizationReference
     status: String
     activityStatusCode: String
     signupStatusCode: String
@@ -315,11 +339,15 @@ export const graphqlTypeDefs = /* GraphQL */ `
     """
     description: String
     participationNotes: String
+    sponsors: [YoungOrganizationReference!]
+    organizers: [YoungOrganizationReference!]
+    seriesParent: YoungSeriesEntry
+    seriesSessions: [YoungSeriesEntry!]
     """
     The complete upstream record as a JSON string. Only populated by the
     single-event query.
     """
-    rawJson: String
+    rawJson: String @deprecated(reason: "Use the structured activity fields or catalog.young_event.get.v2.")
   }
 
   type YoungSourceFreshness {
@@ -336,6 +364,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
 
   type YoungOrganizer {
     id: String!
+    sourceId: String
     name: String!
     normalizedName: String!
     totalCount: Int!
@@ -347,6 +376,10 @@ export const graphqlTypeDefs = /* GraphQL */ `
   type YoungOrganizerPage {
     items: [YoungOrganizer!]!
     pageInfo: PageInfo!
+  }
+
+  enum YoungOrganizerScope {
+    school
   }
 
   type BusCampus {
@@ -398,6 +431,23 @@ export const graphqlTypeDefs = /* GraphQL */ `
     saturdayPageInfo: PageInfo!
     sundayPageInfo: PageInfo!
     alternateRoutes: [BusRoute!]!
+  }
+
+  type BusNextDeparture {
+    tripId: Int!
+    routeId: Int!
+    routeDescription: String!
+    originCampus: BusCampus
+    destinationCampus: BusCampus
+    timeZone: String!
+    serviceDate: Date!
+    """Departure as Unix milliseconds."""
+    departureAtMs: Float
+    """Arrival as Unix milliseconds."""
+    arrivalAtMs: Float
+    departureEstimated: Boolean!
+    arrivalEstimated: Boolean!
+    minutesUntilDeparture: Int
   }
 
   ${graphqlScopeTypeDefs}
@@ -474,12 +524,19 @@ export const graphqlTypeDefs = /* GraphQL */ `
       now: DateTime
       versionKey: String
     ): BusRouteTimetable
+    """The next scheduled shuttle for this direction, looking up to seven days ahead."""
+    busNextDeparture(
+      originCampusId: Int!
+      destinationCampusId: Int!
+      atTime: DateTime
+      versionKey: String
+    ): BusNextDeparture
     links(query: String): [CatalogLink!]!
     roomMap(code: String!): RoomMap!
     weather(locationKey: String!): WeatherSnapshot
     youngEvents(page: PageInput, filter: YoungEventFilter): YoungEventPage!
     youngEvent(youngId: String!): YoungEvent
-    youngOrganizers(page: PageInput, search: String): YoungOrganizerPage!
+    youngOrganizers(page: PageInput, search: String, scope: YoungOrganizerScope): YoungOrganizerPage!
     youngOrganizer(organizerId: String!): YoungOrganizer
   }
 
@@ -529,6 +586,13 @@ export const graphqlSchema = createSchema<
 >({
   typeDefs: graphqlTypeDefs,
   resolvers: {
+    PageInfo: {
+      hasNextPage: (value: {
+        hasNextPage?: boolean;
+        page: number;
+        totalPages: number;
+      }) => value.hasNextPage ?? value.page < value.totalPages,
+    },
     Date: graphqlDateScalar,
     DateTime: graphqlDateTimeScalar,
     SemesterPage: graphqlPageResolvers,
@@ -583,7 +647,7 @@ export const graphqlSchema = createSchema<
       {
         semesters(_parent, args: { page?: GraphqlPageInput | null }) {
           const pagination = normalizeGraphqlPage(args.page);
-          return listSemesters(pagination);
+          return listProtocolSemesters(pagination);
         },
         currentSemester() {
           return getCachedCurrentSemester(new Date());
@@ -600,9 +664,10 @@ export const graphqlSchema = createSchema<
             page?: GraphqlPageInput | null;
           },
           context,
+          info,
         ) {
           const filter = args.filter;
-          return listCourseSummaries({
+          const input = {
             filters: {
               search: validateGraphqlSearch(filter?.search),
               educationLevelId: validateOptionalGraphqlId(
@@ -620,7 +685,10 @@ export const graphqlSchema = createSchema<
             },
             locale: context.locale,
             pagination: normalizeGraphqlPage(args.page),
-          });
+          };
+          return needsExactPage(info, "CoursePage")
+            ? listCourseSummaries(input)
+            : listCourseSummaries(input, "window");
         },
         course(_parent, args: { jwId: number }, context) {
           return context.loaders.courseByJwId.load(
@@ -758,6 +826,41 @@ export const graphqlSchema = createSchema<
             alternateRoutes: capGraphqlAlternateRoutes(result.alternateRoutes),
           };
         },
+        async busNextDeparture(
+          _parent,
+          args: {
+            originCampusId: number;
+            destinationCampusId: number;
+            atTime?: string | null;
+            versionKey?: string | null;
+          },
+          context,
+        ) {
+          const result = await getNextBusDepartures({
+            originCampusId: requireGraphqlId(
+              args.originCampusId,
+              "originCampusId",
+            ),
+            destinationCampusId: requireGraphqlId(
+              args.destinationCampusId,
+              "destinationCampusId",
+            ),
+            locale: context.locale,
+            atTime: args.atTime ?? undefined,
+            versionKey: validateGraphqlVersionKey(args.versionKey),
+            limit: 1,
+          });
+          if (!result) return null;
+
+          const next = selectNextBusDeparture(result);
+          return next
+            ? {
+                ...next,
+                timeZone: result.timeZone,
+                routeDescription: next.route.descriptionPrimary,
+              }
+            : null;
+        },
         links(_parent, args: { query?: string | null }, context) {
           const links = getPublicCatalogLinksData(context.locale).catalogLinks;
           const query = args.query?.trim();
@@ -783,6 +886,7 @@ export const graphqlSchema = createSchema<
               activityLevel?: string | null;
               search?: string | null;
               organizerId?: string | null;
+              organizationId?: string | null;
               dateFrom?: string | null;
               dateTo?: string | null;
               dateUnknown?: boolean | null;
@@ -790,6 +894,8 @@ export const graphqlSchema = createSchema<
             } | null;
             page?: GraphqlPageInput | null;
           },
+          _context,
+          info,
         ) {
           const pagination = normalizeGraphqlPage(args.page);
           const dateFrom = validateGraphqlYoungDate(
@@ -801,7 +907,7 @@ export const graphqlSchema = createSchema<
             "dateTo",
           );
           try {
-            return await listYoungEvents({
+            const input = {
               active: args.filter?.active ?? undefined,
               dateUnknown: args.filter?.dateUnknown ?? undefined,
               category: validateGraphqlYoungText(
@@ -817,12 +923,19 @@ export const graphqlSchema = createSchema<
               organizerId: args.filter?.organizerId
                 ? requireGraphqlYoungOrganizerId(args.filter.organizerId)
                 : undefined,
+              organizationId: validateGraphqlYoungText(
+                args.filter?.organizationId,
+                "organizationId",
+              ),
               dateFrom,
               dateTo,
               timeBasis: args.filter?.timeBasis ?? undefined,
               page: pagination.page,
               pageSize: pagination.pageSize,
-            });
+            };
+            return await (needsExactPage(info, "YoungEventPage")
+              ? listYoungEvents(input)
+              : listYoungEvents(input, "window"));
           } catch (error) {
             if (error instanceof RangeError) {
               throw new GraphQLError(error.message, {
@@ -832,16 +945,38 @@ export const graphqlSchema = createSchema<
             throw error;
           }
         },
-        async youngEvent(_parent, args: { youngId: string }) {
-          return getYoungEvent(requireGraphqlYoungEventId(args.youngId));
+        youngEvent(
+          _parent,
+          args: { youngId: string },
+          _context,
+          info: GraphQLResolveInfo,
+        ) {
+          const youngId = requireGraphqlYoungEventId(args.youngId);
+          const fields = collectSubfields(
+            info.schema,
+            info.fragments,
+            info.variableValues,
+            getNamedType(info.returnType) as GraphQLObjectType,
+            info.fieldNodes,
+          );
+          return [...fields.values()].some(
+            ([field]) => field.name.value === "rawJson",
+          )
+            ? getYoungEventWithSource(youngId, "graphql")
+            : getYoungEvent(youngId, "page");
         },
         youngOrganizers(
           _parent,
-          args: { page?: GraphqlPageInput | null; search?: string | null },
+          args: {
+            page?: GraphqlPageInput | null;
+            search?: string | null;
+            scope?: "school" | null;
+          },
         ) {
           const pagination = normalizeGraphqlPage(args.page);
           return listYoungOrganizers({
             search: validateGraphqlYoungText(args.search, "search"),
+            scope: args.scope,
             page: pagination.page,
             pageSize: pagination.pageSize,
           });

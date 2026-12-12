@@ -3,14 +3,10 @@ import {
   normalizeCatalogListQuery,
 } from "@/features/catalog/lib/catalog-list-query";
 import { CATALOG_PAGE_SIZE } from "@/features/catalog/server/catalog-page-constants";
-import {
-  cachedCatalogListRuntimeData,
-  catalogListCacheNamespace,
-} from "@/features/catalog/server/catalog-runtime-cache";
 import { getCourseListFilterOptions } from "@/features/catalog/server/public-catalog-filter-options";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
-import { parsePositivePage, toLoadData } from "@/lib/load-data-utils";
+import { parsePositivePage } from "@/lib/load-data-utils";
 import { listCourseTableSummaries } from "./catalog-table-read-model";
 
 export async function getCourseListPage(
@@ -21,11 +17,8 @@ export async function getCourseListPage(
     "/catalog/courses",
     url.searchParams,
   );
-  const namespace = catalogListCacheNamespace("courses", locale, "page");
   const [result, filterOptions, messages] = await Promise.all([
-    cachedCatalogListRuntimeData(namespace, url.origin, searchParams, () =>
-      getUncachedCourseListPage(searchParams, locale),
-    ),
+    getCourseTablePage(searchParams, locale),
     getCourseListFilterOptions(locale, url.origin),
     getMessages(locale),
   ]);
@@ -39,7 +32,7 @@ export async function getCourseListPage(
   };
 }
 
-async function getUncachedCourseListPage(
+async function getCourseTablePage(
   searchParams: URLSearchParams,
   locale: AppLocale = DEFAULT_LOCALE,
 ) {
@@ -50,5 +43,5 @@ async function getUncachedCourseListPage(
     locale,
     pagination: { page, pageSize: CATALOG_PAGE_SIZE },
   });
-  return toLoadData({ ...result, filters });
+  return { ...result, filters };
 }

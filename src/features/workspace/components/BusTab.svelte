@@ -1,12 +1,16 @@
 <script lang="ts">
 import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@ui-sdk/svelte/collapsible";
 import { onMount } from "svelte";
+import EmptyState from "#lib/components/EmptyState.svelte";
 import TableColumnHeader from "#lib/components/TableColumnHeader.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Collapsible from "#lib/components/ui/collapsible/index.js";
-import * as Empty from "#lib/components/ui/empty/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import {
@@ -27,7 +31,7 @@ import {
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
-import BusTabCompactSummary from "./BusTabCompactSummary.svelte";
+import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
 import BusTabSettings from "./BusTabSettings.svelte";
 import BusTabTimetable from "./BusTabTimetable.svelte";
 
@@ -37,8 +41,6 @@ export let busCopy: WorkspaceBusCopy;
 export let bus: WorkspaceBusData | null;
 export let compact = false;
 export let savePreferences = false;
-/** Trusted page mode: never use ordinary browser/account preferences. */
-export let readOnly = false;
 export let showPageHeader = false;
 export let onPlannerChange: (() => void) | undefined = undefined;
 
@@ -46,6 +48,9 @@ let loadedBus: WorkspaceBusData | null = bus;
 let busStateVersion = 0;
 let busDayType: "weekday" | "saturday" | "sunday" = "weekday";
 let busPlannerReady = false;
+let busNow = new Date(0);
+let originCampusId: number | null = null;
+let destinationCampusId: number | null = null;
 let timetableOpen = true;
 let plannerControlsOpen = false;
 let tableDraft: Record<string, string> = {};
@@ -64,8 +69,8 @@ let busController: AbortController | null = null;
 const state = createBusTabState({
   getBus: () => loadedBus,
   getBusCopy: () => busCopy,
-  getSavePreferences: () => savePreferences && !readOnly,
-  getFixedClock: () => readOnly,
+  getSavePreferences: () => savePreferences,
+  getFixedClock: () => false,
   invalidate: () => {
     busStateVersion += 1;
   },
@@ -73,7 +78,7 @@ const state = createBusTabState({
 let busApplicableRoutes: ReturnType<typeof state.applicableRoutes> = [];
 
 async function loadPublicBusData() {
-  if (loadedBus || readOnly) return;
+  if (loadedBus) return;
   busController?.abort();
   const controller = new AbortController();
   busController = controller;
@@ -89,20 +94,20 @@ async function loadPublicBusData() {
       return;
     }
     const result = (await response.json()) as WorkspaceBusData;
-    if (controller.signal.aborted || readOnly) return;
+    if (controller.signal.aborted) return;
     loadedBus = result;
     state.initializeWhenNeeded();
     restoreRecentRoute();
     synchronizeDraft();
   } catch {
-    if (!controller.signal.aborted && !readOnly) busLoadFailed = true;
+    if (!controller.signal.aborted) busLoadFailed = true;
   } finally {
-    if (!controller.signal.aborted && !readOnly) busLoading = false;
+    if (!controller.signal.aborted) busLoading = false;
   }
 }
 
 function restoreRecentRoute() {
-  if (readOnly || savePreferences || !loadedBus) return;
+  if (savePreferences || !loadedBus) return;
 
   try {
     const stored = JSON.parse(
@@ -138,7 +143,6 @@ function restoreRecentRoute() {
 
 function saveRecentRoute() {
   if (
-    readOnly ||
     savePreferences ||
     state.values.busStartCampusId == null ||
     state.values.busEndCampusId == null
@@ -240,6 +244,9 @@ $: {
     : [];
   busDayType = state.values.busDayType;
   busPlannerReady = state.values.busPlannerReady;
+  busNow = state.values.busNow;
+  originCampusId = state.values.busStartCampusId;
+  destinationCampusId = state.values.busEndCampusId;
   if (!draftInitialized && loadedBus) synchronizeDraft();
 }
 $: busNextTripHighlightKey = nextBusTripHighlightKey(busApplicableRoutes);
@@ -256,7 +263,7 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
       <BusTabSettings
         bus={loadedBus}
         idPrefix="bus-settings"
-        wrapLabels={readOnly}
+        wrapLabels={false}
         {busCopy}
         busDayType={plannerDraft.dayType}
         busEndCampusId={plannerDraft.endCampusId}
@@ -277,41 +284,39 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
   {#if showPageHeader}
     <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
       <div class="grid gap-1">
-        <h2 class="font-semibold text-xl tracking-normal">{busCopy.workspaceTitle}</h2>
+        <h2 class="section-heading">{busCopy.workspaceTitle}</h2>
       </div>
     </div>
   {/if}
 
   {#if loadedBus}
-    <div data-testid="bus-responsive-planner" class="grid min-w-0 gap-3">
-      {#if compact}
-        <div class="lg:hidden">
-          <BusTabCompactSummary {busApplicableRoutes} {busCopy} {busPlannerReady} {reverseBusStops} />
-        </div>
+    <div  class="grid min-w-0 gap-3">
+      {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
+        <BusTabNextDepartures {busCopy} {compact} {originCampusId} {destinationCampusId} {reverseBusStops} />
       {/if}
-      <form id={formId} onsubmit={applyFilters} data-slot="collection-header">
+      <form class="compact-toolbar" id={formId} onsubmit={applyFilters} data-slot="collection-header">
         <Field.Group class="flex-row flex-wrap items-center gap-3">
           {@render plannerControls()}
           <TableFieldFilter label={busCopy.planner.routes} fields={[{ name: "routeId", label: busCopy.planner.routes, options: loadedBus.routes.map((route) => ({ value: String(route.id), label: route.descriptionPrimary })) }]} values={tableDraft} onchange={updateFilters} labels={busCopy.tableFilters} idPrefix="bus-routes" {formId} />
           <TableColumnHeader label={busCopy.route.stops} active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}>
             <TableFilterFields fields={loadedBus.campuses.flatMap((campus) => busStopFilterFields(campus.id, campus.namePrimary, busCopy))} values={tableDraft} onchange={updateFilters} labels={busCopy.tableFilters} idPrefix="bus-stops" {formId} />
           </TableColumnHeader>
-          <Button type="submit" class="h-11 md:h-8" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
-          <Button type="button" variant="ghost" class="h-11 md:h-8" onclick={clearFilters}>{busCopy.clear}</Button>
+          <Button type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
+          <Button variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
         </Field.Group>
       </form>
-      <Collapsible.Root bind:open={timetableOpen} class="group/full-timetable">
+      <Collapsible bind:open={timetableOpen} class="group/full-timetable">
         {#if compact}
-          <Collapsible.Trigger>
-            {#snippet child({ props })}
+          <CollapsibleTrigger>
+            {#snippet render({ props })}
               <Button {...props} class="h-11 w-full justify-between lg:hidden" variant="outline">
                 {timetableOpen ? busCopy.hideFullTimetable : busCopy.fullTimetable}
-                <ChevronDownIcon data-icon="inline-end" class="transition-transform group-data-[state=open]/full-timetable:rotate-180" />
+                <ChevronDownIcon data-icon="inline-end" class="transition-transform group-data-open/full-timetable:rotate-180" />
               </Button>
             {/snippet}
-          </Collapsible.Trigger>
+          </CollapsibleTrigger>
         {/if}
-        <Collapsible.Content class="data-[state=closed]:hidden lg:!block" forceMount>
+        <CollapsiblePanel class="data-closed:hidden lg:!block" keepMounted>
           <div class="min-w-0 pt-3 lg:pt-0">
             <BusTabTimetable
               bus={loadedBus}
@@ -327,30 +332,21 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
               {formId}
             />
           </div>
-        </Collapsible.Content>
-      </Collapsible.Root>
+        </CollapsiblePanel>
+      </Collapsible>
     </div>
   {:else if busLoadFailed}
-    <Empty.Root>
-      <Empty.Header>
-        <Empty.Title>{busCopy.loadFailed}</Empty.Title>
-      </Empty.Header>
-      <Empty.Content>
-        <Button type="button" variant="outline" onclick={() => void loadPublicBusData()}>
-          {busCopy.retry}
-        </Button>
-      </Empty.Content>
-    </Empty.Root>
+    <EmptyState title={busCopy.loadFailed}>
+      <Button variant="outline" onclick={() => void loadPublicBusData()}>
+        {busCopy.retry}
+      </Button>
+    </EmptyState>
   {:else if busLoading}
     <div class="grid gap-3" aria-label={busCopy.workspaceTitle} aria-busy="true">
       <Skeleton class="h-12 w-full" />
       <Skeleton class="h-48 w-full" />
     </div>
   {:else}
-    <Empty.Root>
-      <Empty.Header>
-        <Empty.Title>{busCopy.empty}</Empty.Title>
-      </Empty.Header>
-    </Empty.Root>
+    <EmptyState title={busCopy.empty} />
   {/if}
 </div>

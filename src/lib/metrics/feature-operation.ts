@@ -1,49 +1,20 @@
 import { getCloudflareRequestContext } from "@/lib/adapters/cloudflare-runtime";
-import {
-  collectFeatureEvent,
-  safeObservabilityRequestId,
-} from "@/lib/db/observability-context";
+import { collectFeatureEvent } from "@/lib/db/observability-context";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
+import {
+  FEATURE_OPERATION_LABELS,
+  type FeatureOperationDimensions,
+} from "./feature-operation-labels";
 
-export const EXPERIENCE_FEATURES = [
-  "catalog.search",
-  "catalog.course",
-  "catalog.section",
-  "catalog.teacher",
-  "workspace.overview",
-  "workspace.subscription",
-  "workspace.homework",
-  "community.section-homework",
-] as const;
-export type ExperienceFeature = (typeof EXPERIENCE_FEATURES)[number];
-export type ExperienceProtocol = "web" | "rest" | "graphql" | "mcp";
-export type ExperienceSurface = "web" | "mcp" | "unknown";
-export type ExperienceAuth = "anonymous" | "session" | "oauth" | "unknown";
-export type ExperienceOperation =
-  | "view"
-  | "list"
-  | "get"
-  | "search"
-  | "match"
-  | "create"
-  | "update"
-  | "delete"
-  | "set_completion"
-  | "import"
-  | "batch";
-export type ExperienceOutcome = "success" | "rejected" | "error" | "unknown";
-export type ExperienceError =
-  | "none"
-  | "invalid_input"
-  | "unauthorized"
-  | "forbidden"
-  | "not_found"
-  | "conflict"
-  | "rate_limited"
-  | "dependency"
-  | "internal"
-  | "unknown";
+export const EXPERIENCE_FEATURES = FEATURE_OPERATION_LABELS.feature;
+export type ExperienceFeature = FeatureOperationDimensions["feature"];
+export type ExperienceProtocol = FeatureOperationDimensions["protocol"];
+export type ExperienceSurface = FeatureOperationDimensions["surface"];
+export type ExperienceAuth = FeatureOperationDimensions["authMode"];
+export type ExperienceOperation = FeatureOperationDimensions["operation"];
+export type ExperienceOutcome = FeatureOperationDimensions["outcome"];
+export type ExperienceError = FeatureOperationDimensions["errorClass"];
 export type FeatureOperation = {
   feature: ExperienceFeature;
   operation: ExperienceOperation;
@@ -54,6 +25,7 @@ export type FeatureOperationContext = FeatureOperation & {
   authMode: ExperienceAuth;
   requestId?: string;
   userId?: string | null;
+  requireIdentifiedUser?: boolean;
 };
 export type FeatureOperationResult = {
   outcome: ExperienceOutcome;
@@ -68,9 +40,14 @@ const UNKNOWN: FeatureOperationResult = {
   outcome: "unknown",
   errorClass: "unknown",
 };
+const REQUEST_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function classifyFeatureStatus(status: number): FeatureOperationResult {
-  if (status === 207) return UNKNOWN;
+  // An aggregate status or redirect leaves the operation outcome unverified.
+  if (status === 207 || (status >= 300 && status < 400)) {
+    return { outcome: "unknown", errorClass: "none" };
+  }
   if (status >= 200 && status < 300) return SUCCESS;
   if (status >= 500 && status < 600)
     return {
@@ -92,7 +69,6 @@ export function classifyFeatureStatus(status: number): FeatureOperationResult {
     };
     return { outcome: "rejected", errorClass: errors[status] ?? "unknown" };
   }
-  // A redirect is not evidence that the requested operation ran successfully.
   return UNKNOWN;
 }
 
@@ -124,30 +100,28 @@ export function classifyFeatureError(error: unknown): FeatureOperationResult {
   return { outcome: "error", errorClass: "internal" };
 }
 
-/** Content-free, unsampled events; persistence is detached from the business result. */
+/** Content-free events; persistence is detached from the business result. */
 export function recordFeatureOperation(
   context: FeatureOperationContext,
   result: FeatureOperationResult,
   durationMs: number,
 ) {
   try {
-    const requestId = safeObservabilityRequestId(
-      context.requestId ?? getCloudflareRequestContext()?.requestId,
-    );
     const duration = Number.isFinite(durationMs) ? Math.max(0, durationMs) : 0;
-    collectFeatureEvent({
-      ...context,
-      ...result,
-      id: crypto.randomUUID(),
-      occurredAt: new Date(),
-      requestId,
-      userId: context.userId ?? null,
-      durationMs: duration,
-    });
+    const { requestId, requireIdentifiedUser, ...eventContext } = context;
+    collectFeatureEvent(
+      {
+        ...eventContext,
+        ...result,
+        durationMs: duration,
+      },
+      { requireIdentifiedUser },
+    );
     if (
       result.outcome === "error" ||
       (result.outcome === "unknown" && result.errorClass !== "none")
     ) {
+      const candidateId = requestId ?? getCloudflareRequestContext()?.requestId;
       logAppEvent(
         result.outcome === "error" ? "error" : "warn",
         "feature.operation.finish",
@@ -158,7 +132,8 @@ export function recordFeatureOperation(
           protocol: context.protocol,
           outcome: result.outcome,
           errorClass: result.errorClass,
-          requestId,
+          requestId:
+            candidateId && REQUEST_ID.test(candidateId) ? candidateId : null,
           durationMs: duration,
         },
       );

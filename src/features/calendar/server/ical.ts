@@ -58,6 +58,21 @@ function createCalendar(name: string, description: string, url: string) {
   });
 }
 
+async function addSectionEvents(
+  calendar: ICalCalendar,
+  sections: CalendarSection[],
+  locale: AppLocale,
+) {
+  if (
+    !sections.some(
+      (section) => section.schedules.length || section.exams.length,
+    )
+  )
+    return;
+  const [geoData, roomMaps] = await loadLocationAssets();
+  appendSectionEvents(calendar, sections, geoData, roomMaps, locale);
+}
+
 export async function createSectionCalendar(
   section: CalendarSection,
   locale: AppLocale = "zh-cn",
@@ -68,8 +83,7 @@ export async function createSectionCalendar(
     `${ICAL_SITE_URL}/catalog/sections/${section.jwId}`,
   );
 
-  const [geoData, roomMaps] = await loadLocationAssets();
-  appendSectionEvents(calendar, [section], geoData, roomMaps, locale);
+  await addSectionEvents(calendar, [section], locale);
   return calendar;
 }
 
@@ -83,8 +97,7 @@ export async function createMultiSectionCalendar(
     ICAL_SITE_URL,
   );
 
-  const [geoData, roomMaps] = await loadLocationAssets();
-  appendSectionEvents(calendar, sections, geoData, roomMaps, locale);
+  await addSectionEvents(calendar, sections, locale);
   return calendar;
 }
 
@@ -115,8 +128,7 @@ export async function createUserCalendar({
     ICAL_SITE_URL,
   );
 
-  const [geoData, roomMaps] = await loadLocationAssets();
-  appendSectionEvents(calendar, sections, geoData, roomMaps, locale);
+  await addSectionEvents(calendar, sections, locale);
   for (const homework of homeworks)
     createHomeworkEvent(homework, calendar, locale);
   for (const todo of todos) createTodoEvent(todo, calendar, locale);

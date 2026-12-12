@@ -1,3 +1,7 @@
+import {
+  type SectionIdentity,
+  sectionSummaryParts,
+} from "@/features/catalog/lib/catalog-list-display";
 import type { ShellLink } from "./types";
 
 type Named = {
@@ -10,9 +14,11 @@ type DetailPageData = {
   course?: Named | null;
   publication?: {
     id?: string | null;
+    source?: { id: string; name: string };
     revision?: { title?: string | null } | null;
   } | null;
-  section?: { course?: Named | null } | null;
+  locale?: string;
+  section?: SectionIdentity | null;
   teacher?: Named | null;
 };
 
@@ -24,15 +30,6 @@ export type ShellCatalogCollection =
 function displayName(entity: Named | null | undefined) {
   const label = entity?.namePrimary ?? entity?.nameCn ?? entity?.name;
   return label?.trim() ? label.trim() : null;
-}
-
-function detailEntity(
-  collection: ShellCatalogCollection,
-  pageData: DetailPageData,
-) {
-  if (collection === "/catalog/courses") return pageData.course;
-  if (collection === "/catalog/sections") return pageData.section?.course;
-  return pageData.teacher;
 }
 
 /**
@@ -48,9 +45,33 @@ export function currentCatalogDetailItem(
     /^\/catalog\/(courses|sections|teachers)\/([^/]+)/,
   );
   if (!match || `/catalog/${match[1]}` !== collection) return null;
-  const label = displayName(detailEntity(collection, pageData));
-  if (!label) return null;
-  return { href: `${collection}/${match[2]}`, label };
+  const href = `${collection}/${match[2]}`;
+  if (collection === "/catalog/sections") {
+    if (!pageData.section) return null;
+    const section = pageData.section;
+    const lines = sectionSummaryParts(
+      (section.teachers?.length ?? 0) > 3
+        ? { ...section, teachers: [] }
+        : section,
+      pageData.locale,
+    );
+    const label = lines.join("");
+    if (!label) return null;
+    const [course, context] = lines;
+    if (!context) return { href, label };
+    return {
+      href,
+      label,
+      labelLines: [
+        course,
+        context.replace(/^(（\d{4})年(?=[春秋]季学期)/, "$1"),
+      ],
+    };
+  }
+  const label = displayName(
+    collection === "/catalog/courses" ? pageData.course : pageData.teacher,
+  );
+  return label ? { href, label } : null;
 }
 
 export function currentNewsItem(
@@ -59,8 +80,9 @@ export function currentNewsItem(
 ): ShellLink | null {
   const match = pathname.match(/^\/news\/([^/]+)/);
   if (!match || match[1] === "sources") return null;
-  const id = pageData.publication?.id;
+  const id = pageData.publication?.id ?? match[1];
   const title = pageData.publication?.revision?.title?.trim();
   if (!id || !title) return null;
-  return { href: `/news/${encodeURIComponent(id)}`, label: title };
+  const href = `/news/${encodeURIComponent(id)}`;
+  return pathname === href ? { href, label: title } : null;
 }

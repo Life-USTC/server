@@ -1,3 +1,4 @@
+import { sectionDetailPagePath } from "@/features/section-detail/lib/section-detail-tab";
 import type { calendarEventsForDay } from "./calendar";
 import {
   buildCalendarTimelineItemsForDay,
@@ -10,7 +11,7 @@ import {
 import type {
   CalendarData,
   WorkspaceCalendarData,
-} from "./workspace-controller-helpers";
+} from "./workspace-controller-types";
 import type { workspaceTabHref } from "./workspace-nav";
 
 type WorkspaceTabHref = typeof workspaceTabHref;
@@ -20,7 +21,7 @@ export function sessionHrefForWorkspaceCalendar(
   tabHref: WorkspaceTabHref,
 ) {
   return session.sectionJwId
-    ? `/catalog/sections/${session.sectionJwId}`
+    ? sectionDetailPagePath(session.sectionJwId, "calendar")
     : tabHref("subscriptions");
 }
 
@@ -28,6 +29,7 @@ export function buildWorkspaceCalendarTimelineItems({
   commonCourseLabel,
   events,
   examLabel,
+  examTypeLabels,
   homeworkHref,
   homeworkLabel,
   noCompletionRequired,
@@ -39,6 +41,7 @@ export function buildWorkspaceCalendarTimelineItems({
   commonCourseLabel: string;
   events: ReturnType<typeof calendarEventsForDay>;
   examLabel: string;
+  examTypeLabels: { examTypeMidterm: string; examTypeFinal: string };
   homeworkHref: (homework: CalendarData["semesterHomeworks"][number]) => string;
   homeworkLabel: string;
   noCompletionRequired: string;
@@ -60,6 +63,7 @@ export function buildWorkspaceCalendarTimelineItems({
       courseLabel: commonCourseLabel,
       examFields: calendarExamChipFields,
       examLabel,
+      examTypeLabels,
       examsHref: tabHref("exams"),
       homeworkFields: (homework) =>
         calendarHomeworkChipFields(homework, noCompletionRequired),

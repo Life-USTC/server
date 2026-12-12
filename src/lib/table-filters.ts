@@ -12,6 +12,7 @@ export type TableFilterField = {
   label: string;
   type?: "text" | "number" | "date" | "time";
   options?: { label: string; value: string }[];
+  nativeCheckbox?: boolean;
   min?: number;
   step?: number | "any";
   description?: string;
@@ -88,4 +89,50 @@ export function matchTableFilter(
     default:
       return false;
   }
+}
+
+export function filterEntries(
+  values: Record<string, string | null | undefined>,
+) {
+  return Object.entries(values).filter(
+    (entry): entry is [string, string] =>
+      entry[0] !== "page" && Boolean(entry[1]),
+  );
+}
+
+export function activeTableFilters(
+  path: string,
+  filters: Record<string, string | null | undefined>,
+  fields: TableFilterField[],
+  labels: TableFilterLabels,
+  entries = filterEntries(filters),
+) {
+  return fields.flatMap((field) => {
+    const value = filters[field.name];
+    if (!value) return [];
+    let display = field.options
+      ? tableFilterValues(value)
+          .map(
+            (selected) =>
+              field.options?.find((option) => option.value === selected)
+                ?.label ?? selected,
+          )
+          .join(", ")
+      : value;
+    if (field.type && field.type !== "text") {
+      const operator = filters[`${field.name}Op`] || "eq";
+      display = `${labels.operators[operator as keyof typeof labels.operators] ?? operator} ${value}${operator === "between" ? ` – ${filters[`${field.name}Max`] ?? ""}` : ""}`;
+    }
+    const params = new URLSearchParams(entries);
+    params.delete(field.name);
+    params.delete(`${field.name}Op`);
+    params.delete(`${field.name}Max`);
+    return [
+      {
+        name: field.name,
+        href: params.size ? `${path}?${params}` : path,
+        label: `${field.label}: ${display}`,
+      },
+    ];
+  });
 }

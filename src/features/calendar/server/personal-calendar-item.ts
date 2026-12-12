@@ -1,8 +1,10 @@
+import { sectionDetailPagePath } from "@/features/section-detail/lib/section-detail-tab";
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriority } from "@/generated/prisma/client";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { localizedNamePrimary } from "@/lib/localized-name";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
+import { startOfShanghaiDay } from "@/lib/time/shanghai-format";
 import {
   type CalendarConflictInterval,
   calendarConflictInterval,
@@ -155,7 +157,7 @@ export function personalCalendarItem(
                 event.payload.room.nameEn,
               ) || null
             : null),
-        url: `/catalog/sections/${event.payload.section.jwId}`,
+        url: sectionDetailPagePath(event.payload.section.jwId, "calendar"),
         target: { kind: "section", id: String(event.payload.section.jwId) },
         sectionJwId: event.payload.section.jwId,
         sectionCode: event.payload.section.code,
@@ -175,6 +177,11 @@ export function personalCalendarItem(
     case "exam":
       return {
         ...base,
+        at:
+          event.at ??
+          (event.payload.examDate
+            ? toShanghaiIsoString(startOfShanghaiDay(event.payload.examDate))
+            : null),
         id: `exam-${event.payload.id}`,
         title: localizedNamePrimary(
           locale,

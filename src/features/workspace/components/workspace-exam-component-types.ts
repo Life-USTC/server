@@ -1,29 +1,17 @@
-import type {
-  ExamRow,
-  WorkspaceCopy,
-  WorkspaceSectionCopy,
-  WorkspaceSubscriptionsCopy,
-} from "@/features/workspace/lib/workspace-controller-types";
-import type { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
-import type { WorkspaceNamed } from "./workspace-component-types";
+import type { ExamRow } from "@/features/workspace/lib/workspace-controller-types";
 
-export type WorkspaceExamFilter = "incomplete" | "completed" | "all";
+export type WorkspaceCardView = "cards" | "list";
 
-export type WorkspaceExamRow = ExamRow;
-
-export type WorkspaceTabHref = typeof workspaceTabHref;
-
-export type ExamTimeLabel = (
-  startTime: number | null | undefined,
-  endTime: number | null | undefined,
-) => string;
-
-export type ExamMetadataLabels = (exam: WorkspaceExamRow) => string[];
-
-export type NamePrimary = (value?: WorkspaceNamed | null) => string;
-
-export type ExamsCopyProps = {
-  workspaceCopy: WorkspaceCopy;
-  sectionCopy: WorkspaceSectionCopy;
-  subscriptionsCopy: WorkspaceSubscriptionsCopy;
+export type ExamDisplayRow = {
+  id: ExamRow["id"];
+  href: string;
+  course: string;
+  section: string;
+  semester: string;
+  date: string;
+  time: string;
+  status: string;
+  mode: ExamRow["examMode"];
+  metadata: string[];
+  rooms: ExamRow["rooms"];
 };

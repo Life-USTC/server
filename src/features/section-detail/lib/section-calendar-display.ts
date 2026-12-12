@@ -1,25 +1,33 @@
-import type { SectionCalendarEvent } from "./calendar";
+import type { SectionCalendarEvent } from "./section-detail-calendar-events";
 
-type CalendarDisplayEvent = Pick<SectionCalendarEvent, "details" | "meta">;
-
-export function calendarEventDetail(
-  event: CalendarDisplayEvent,
-  label: string,
-  fallback = "",
-) {
-  return (
-    event.details.find((detail) => detail.label === label)?.value ?? fallback
-  );
+export function sectionLectures(events: SectionCalendarEvent[]) {
+  return events.filter((event) => event.kind === "class");
 }
 
-export function calendarEventTime(event: CalendarDisplayEvent, fallback = "") {
-  const [time] = event.meta.split(" · ");
-  return time?.trim() || fallback;
-}
-
-export function calendarEventLocation(
-  event: CalendarDisplayEvent,
-  fallback = "",
-) {
-  return event.meta.split(" · ").slice(1).join(" · ").trim() || fallback;
+/** Row spans cover adjacent lessons only. Missing week or date values stand alone. */
+export function sectionLessonRows(events: SectionCalendarEvent[]) {
+  const rows = sectionLectures(events).map((event) => ({
+    event,
+    week: event.week,
+    time: event.time,
+    weekSpan: 1,
+    timeSpan: 1,
+  }));
+  for (let i = rows.length - 2; i >= 0; i--) {
+    const row = rows[i];
+    const next = rows[i + 1];
+    if (!row.week || row.week !== next.week) continue;
+    row.weekSpan += next.weekSpan;
+    next.weekSpan = 0;
+    if (
+      row.event.dateKey &&
+      row.event.dateKey === next.event.dateKey &&
+      row.time &&
+      row.time === next.time
+    ) {
+      row.timeSpan += next.timeSpan;
+      next.timeSpan = 0;
+    }
+  }
+  return rows;
 }

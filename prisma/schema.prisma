@@ -217,12 +217,14 @@ model Course {
   nameCn String
   nameEn String?
 
-  categoryId       Int?
-  classTypeId      Int?
-  classifyId       Int?
-  educationLevelId Int?
-  gradationId      Int?
-  typeId           Int?
+  categoryId          Int?
+  classTypeId         Int?
+  classifyId          Int?
+  educationLevelId    Int?
+  gradationId         Int?
+  typeId              Int?
+  officialProfile     Json?
+  officialCatalogOnly Boolean @default(false)
 
   category       CourseCategory?  @relation(fields: [categoryId], references: [id])
   classType      ClassType?       @relation(fields: [classTypeId], references: [id])
@@ -259,6 +261,21 @@ model CourseAlias {
   createdAt DateTime @default(now())
 
   @@index([courseId])
+}
+
+model OfficialCatalogRecord {
+  source      String
+  key         String
+  courseCodes String[]
+  payload     Json
+
+  @@id([source, key])
+  @@index([courseCodes], type: Gin)
+}
+
+model OfficialCatalogState {
+  source String @id
+  digest String
 }
 
 model CourseCategory {
@@ -469,6 +486,7 @@ model Section {
   graduateAndPostgraduate Boolean?
   dateTimePlaceText       String?
   dateTimePlacePersonText Json?
+  officialProfile         Json?
 
   actualPeriods     Float?
   theoryPeriods     Float?
@@ -527,6 +545,11 @@ model Section {
   @@index([openDepartmentId])
   @@index([roomTypeId])
   @@index([teachLanguageId])
+}
+
+/// Singleton used by the importer to hold the transaction's import lock.
+model StaticImportLease {
+  id Int @id
 }
 
 model StaticImportState {
@@ -785,6 +808,21 @@ model FeatureOperationEvent {
   @@index([userId, occurredAt], map: "FeatureOperationEvent_userId_occurredAt_idx")
 }
 
+/// The most recent recorded activity of each identified account.
+model AccountActivity {
+  userId     String   @id
+  lastSeenAt DateTime
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+/// Keyed account digests awaiting delivery to the Cloudflare activity projection.
+model AccountActivityDeletionOutbox {
+  accountKey String   @id
+  occurredAt DateTime @default(now())
+
+  @@index([occurredAt, accountKey])
+}
+
 /// Bounded, safe runtime warnings and errors for self-hosted monitoring. Payloads, messages, stack traces, and user identifiers are excluded.
 model RuntimeIssueEvent {
   id         String   @id @default(uuid())
@@ -961,6 +999,7 @@ model User {
   auditLogs              AuditLog[]                @relation("AuditActor")
   subjectAuditLogs       AuditLog[]                @relation("AuditSubject")
   featureOperationEvents FeatureOperationEvent[]
+  accountActivity        AccountActivity?
   homeworkCompletions    HomeworkCompletion[]
   catalogLinkClicks      CatalogLinkClick[]
   workspaceLinkPins      WorkspaceLinkPin[]
@@ -2056,12 +2095,33 @@ model YoungEvent {
 
   organizerEntity YoungOrganizer? @relation(fields: [organizerId], references: [id], onDelete: SetNull)
 
+  organizationSources YoungEventOrganizationSource[]
+  organizationMembers YoungEventOrganizationMember[]
+  sourceObservations YoungEventObservation[]
+
+  /// School series key. The referenced event can be absent from the student catalog.
+  seriesParentYoungId String? @default(dbgenerated())
+
   comments Comment[]
 
   @@index([isActive, startAt])
   @@index([category])
   @@index([organizerId, startAt])
   @@index([sourceMissing, startAt])
+  @@index([seriesParentYoungId, startAt, youngId])
+}
+
+/// Latest restricted snapshot observation for each activity and upstream source.
+model YoungEventObservation {
+  eventId        Int
+  source         String
+  sourceEndpoint String
+  observedAt     DateTime @db.Timestamptz(3)
+  payload        Json
+  event          YoungEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, source])
+  @@index([observedAt, eventId, source])
 }
 
 model YoungOrganizer {
@@ -2072,6 +2132,39 @@ model YoungOrganizer {
   events YoungEvent[]
   subscriptions UserYoungOrganizerSubscription[]
   createdAt DateTime @default(now())
+}
+
+// Unresolved, event-local source observations; never a canonical organization identity.
+model YoungEventOrganizationSource {
+  eventId          Int
+  role             String
+  sourceId         String
+  sourceObservedAt DateTime @db.Timestamp(3)
+  event            YoungEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@id([eventId, role, sourceId])
+  @@index([role, sourceId, eventId])
+}
+
+/// An organization identified by Young's opaque ID. A name needs separate source evidence.
+model YoungOrganization {
+  sourceId         String    @id
+  name             String?
+  nameObservedAt   DateTime? @db.Timestamp(3)
+  nameSourceSha256 String?
+  nameSourceYoungId String?
+  members          YoungEventOrganizationMember[]
+}
+
+model YoungEventOrganizationMember {
+  eventId              Int
+  role                 String
+  organizationSourceId String
+  event                YoungEvent        @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  organization         YoungOrganization @relation(fields: [organizationSourceId], references: [sourceId], onDelete: Restrict)
+
+  @@id([eventId, role, organizationSourceId], map: "YoungEventOrganizationMember_pkey")
+  @@index([organizationSourceId, role, eventId], map: "YoungEventOrganizationMember_org_role_event_idx")
 }
 
 // Internal durable monitoring aggregates; never contain identity labels.

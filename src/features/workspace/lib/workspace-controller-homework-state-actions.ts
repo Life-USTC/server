@@ -1,5 +1,5 @@
-import type { HomeworkItem } from "./workspace-controller-helpers";
 import { toggleWorkspaceHomeworkCompletion } from "./workspace-controller-homework-actions";
+import type { HomeworkItem } from "./workspace-controller-types";
 
 type HomeworkActionsCopy = {
   completionFailed: string;

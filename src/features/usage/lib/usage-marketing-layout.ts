@@ -4,7 +4,7 @@
  * Recipe: icon container → title → one-line blurb → primary CTA →
  * content-sized examples → sequential configuration steps.
  */
-export const usageMarketingPageClass = "grid gap-14 pb-10 sm:gap-16";
+export const usageMarketingPageClass = "grid gap-14 sm:gap-16";
 
 export const usageMarketingHeroShellClass =
   "relative -mx-4 -mt-4 bg-[radial-gradient(120%_80%_at_10%_0%,color-mix(in_oklab,var(--primary)_14%,transparent),transparent_55%),linear-gradient(180deg,color-mix(in_oklab,var(--muted)_55%,transparent),var(--background))] sm:-mx-5 lg:-mx-6";
@@ -15,7 +15,7 @@ export const usageMarketingHeroGridClass =
 export const usageMarketingHeroCopyClass = "hero-copy grid max-w-xl gap-6";
 
 export const usageMarketingIconClass =
-  "flex size-14 items-center justify-center rounded-2xl border border-border bg-primary/10 text-primary shadow-sm";
+  "flex size-14 items-center justify-center rounded-xl border border-border bg-primary/10 text-primary-text shadow-sm";
 
 export const usageMarketingIconGlyphClass = "size-7";
 
@@ -27,7 +27,7 @@ export const usageMarketingBlurbClass =
 
 export const usageMarketingCtaRowClass = "flex flex-wrap items-center gap-3";
 
-export const usageMarketingPrimaryCtaClass = "h-10 w-fit no-underline";
+export const usageMarketingPrimaryCtaClass = "w-fit no-underline";
 
 export const usageMarketingSectionTitleClass =
   "font-semibold text-2xl tracking-tight sm:text-3xl";
@@ -35,7 +35,7 @@ export const usageMarketingSectionTitleClass =
 export const usageMarketingExampleGridClass = "grid min-w-0 gap-6";
 
 export const usageMarketingExampleCardClass =
-  "grid min-w-0 content-start rounded-2xl border border-border bg-card text-foreground shadow-sm";
+  "grid min-w-0 content-start rounded-xl border border-border bg-card text-foreground shadow-sm";
 
 export const usageMarketingExampleCardBodyClass =
   "grid min-w-0 gap-5 p-5 sm:p-6";

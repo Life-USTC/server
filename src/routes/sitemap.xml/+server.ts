@@ -1,4 +1,5 @@
 import { getCachedSitemap } from "@/features/catalog/server/sitemap-cache";
+import { capPublicCatalogCacheHeaders } from "@/lib/cache/public-data-freshness";
 import { prisma } from "@/lib/db/prisma";
 import { createCrawlerDiscoveryResponse } from "@/lib/seo/crawler-discovery-response";
 import { getCanonicalOrigin } from "@/lib/site-url";
@@ -63,10 +64,12 @@ async function loadSitemapUrls() {
 export const GET: RequestHandler = async ({ request }) => {
   const sitemap = await getCachedSitemap(loadSitemapUrls);
 
-  return createCrawlerDiscoveryResponse({
+  const response = await createCrawlerDiscoveryResponse({
     body: sitemap.body,
     contentType: "application/xml; charset=utf-8",
     etag: sitemap.etag,
     request,
   });
+  capPublicCatalogCacheHeaders(response.headers);
+  return response;
 };

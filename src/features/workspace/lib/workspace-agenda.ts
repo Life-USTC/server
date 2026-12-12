@@ -7,6 +7,7 @@ import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { addDays } from "./calendar-date-keys";
 
 export type WorkspaceTimelineItem = CalendarGridEvent & {
+  place?: string;
   meta: string;
   detail: string;
   href: string;

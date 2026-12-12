@@ -9,13 +9,14 @@ import {
   buildWorkspaceCalendarTimelineItems,
   sessionHrefForWorkspaceCalendar,
 } from "./workspace-controller-calendar";
-import type { CalendarData } from "./workspace-controller-helpers";
+import type { CalendarData } from "./workspace-controller-types";
 import type { workspaceTabHref } from "./workspace-nav";
 
 type WorkspaceTabHref = typeof workspaceTabHref;
 
 export function createWorkspaceCalendarDisplayActions(input: {
   getCommonCourseLabel: () => string;
+  getExamTypeLabels: () => { examTypeMidterm: string; examTypeFinal: string };
   getEventLabels: () => {
     exam: string;
     homework: string;
@@ -59,6 +60,7 @@ export function createWorkspaceCalendarDisplayActions(input: {
       commonCourseLabel: input.getCommonCourseLabel(),
       events,
       examLabel: labels.exam,
+      examTypeLabels: input.getExamTypeLabels(),
       homeworkHref: calendarHomeworkHref,
       homeworkLabel: labels.homework,
       noCompletionRequired: labels.noCompletionRequired,

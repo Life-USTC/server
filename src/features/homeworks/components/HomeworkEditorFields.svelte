@@ -11,21 +11,14 @@ import HomeworkTagFields from "./HomeworkTagFields.svelte";
 import HomeworkTimestampFields from "./HomeworkTimestampFields.svelte";
 import HomeworkTitleField from "./HomeworkTitleField.svelte";
 import type {
+  HomeworkEditorCopy,
   HomeworkFormCommentsCopy,
-  HomeworkFormCopy,
-  HomeworkTagCopy,
-  HomeworkTimestampActions,
-  HomeworkTimestampCapabilities,
-  HomeworkTimestampCopy,
+  HomeworkSemesterDates,
 } from "./homework-form-types";
-
-type EditorCopy = HomeworkFormCopy & HomeworkTagCopy & HomeworkTimestampCopy;
-
-export let actions: HomeworkTimestampActions = {};
+export let semester: HomeworkSemesterDates;
 export let advancedOpen = false;
-export let capabilities: HomeworkTimestampCapabilities = {};
 export let commentsCopy: HomeworkFormCommentsCopy;
-export let copy: EditorCopy;
+export let copy: HomeworkEditorCopy;
 export let description = "";
 export let disabled = false;
 export let classStarts: string[] = [];
@@ -72,7 +65,6 @@ export let isMajor: boolean | undefined = undefined;
 export let markdownModeLabel = "";
 export let publishedAt = "";
 export let requiresTeam: boolean | undefined = undefined;
-export let styleGuidePrefix = idPrefix;
 export let submissionDueAt = "";
 export let submissionStartAt = "";
 export let title = "";
@@ -87,21 +79,20 @@ $: dueShortcuts = buildHomeworkDueShortcuts({
 });
 </script>
 
-<Field.FieldGroup>
+<Field.Group class="gap-4">
   {#if sectionJwId && classStartsState === "loading"}
     <p role="status" class="text-sm text-muted-foreground">{copy.classDeadlinesLoading}</p>
   {:else if sectionJwId && classStartsState === "failed"}
     <Alert.Root variant="destructive"><Alert.Description>
       {copy.classDeadlinesFailed}
-      <Button type="button" variant="outline" class="min-h-11 sm:min-h-9 md:min-h-9" onclick={() => refreshClassStarts(sectionJwId, locale)}>{copy.classDeadlinesRetry}</Button>
+      <Button variant="outline" size="sm" onclick={() => refreshClassStarts(sectionJwId, locale)}>{copy.classDeadlinesRetry}</Button>
     </Alert.Description></Alert.Root>
   {/if}
   <HomeworkTitleField {copy} {disabled} {idPrefix} {title} />
   <HomeworkTimestampFields
-    {actions}
+    {semester}
     {dueShortcuts}
     bind:advancedOpen
-    {capabilities}
     {copy}
     {disabled}
     {idPrefix}
@@ -127,5 +118,5 @@ $: dueShortcuts = buildHomeworkDueShortcuts({
       />
     {/snippet}
   </HomeworkTimestampFields>
-  <HomeworkStyleGuide {copy} testIdPrefix={styleGuidePrefix} />
-</Field.FieldGroup>
+  <HomeworkStyleGuide {copy}  />
+</Field.Group>

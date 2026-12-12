@@ -3,8 +3,7 @@ import type {
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
-} from "@/features/section-detail/lib/section-detail-controller-helpers";
-import type { SectionHomeworkView } from "@/features/section-detail/lib/section-detail-controller-navigation";
+} from "@/features/section-detail/lib/section-detail-controller-types";
 
 export function createSectionDetailControllerDefaultState(
   data: SectionDetailPageData,
@@ -16,32 +15,29 @@ export function createSectionDetailControllerDefaultState(
           (homework) => homework.id === data.focusedHomeworkId,
         ) ?? null);
   return {
-    _clipboardError: "",
-    _clipboardMessage: "",
-    _copiedCalendarTarget: null as "single" | "subscription" | null,
-    _completionSaving: false,
-    _createHomeworkPublishedAt: "",
-    _createHomeworkSubmissionDueAt: "",
-    _createHomeworkSubmissionStartAt: "",
-    _deleteHomeworkTarget: null as SectionHomework | null,
-    _editHomeworkMessage: "",
-    _editHomeworkPublishedAt: "",
-    _editHomeworkSubmissionDueAt: "",
-    _editHomeworkSubmissionStartAt: "",
-    _editingHomework: false,
-    _homeworkAuditLogs: data.homeworkData.auditLogs as HomeworkAuditLog[],
-    _homeworkMessage: "",
-    _homeworkView: (data.homeworkView === "list"
-      ? "list"
-      : "cards") as SectionHomeworkView,
-    _homeworkViewer: data.homeworkData.viewer as HomeworkViewer,
-    _homeworks: data.homeworkData.homeworks as SectionHomework[],
-    _isCalendarDialogOpen: false,
-    _isHomeworkAuditDialogOpen: false,
-    _origin: "",
-    _selectedHomework: focusedHomework as SectionHomework | null,
-    _showCreateHomework: false,
-    _showSubscribeDialog: data.showSubscribeDialog,
-    _subscriptionPendingAction: null as "subscribe" | "unsubscribe" | null,
+    clipboardError: "",
+    clipboardMessage: "",
+    copiedCalendarTarget: null as "single" | "subscription" | null,
+    completionSaving: false,
+    createHomeworkPublishedAt: "",
+    createHomeworkSubmissionDueAt: "",
+    createHomeworkSubmissionStartAt: "",
+    deleteHomeworkTarget: null as SectionHomework | null,
+    editHomeworkMessage: "",
+    editHomeworkPublishedAt: "",
+    editHomeworkSubmissionDueAt: "",
+    editHomeworkSubmissionStartAt: "",
+    editingHomework: false,
+    homeworkAuditLogs: data.homeworkData.auditLogs as HomeworkAuditLog[],
+    homeworkMessage: "",
+    homeworkViewer: data.homeworkData.viewer as HomeworkViewer,
+    homeworks: data.homeworkData.homeworks as SectionHomework[],
+    isCalendarDialogOpen: false,
+    isHomeworkAuditDialogOpen: false,
+    origin: "",
+    selectedHomework: focusedHomework as SectionHomework | null,
+    showCreateHomework: false,
+    showSubscribeDialog: data.showSubscribeDialog,
+    subscriptionPendingAction: null as "subscribe" | "unsubscribe" | null,
   };
 }

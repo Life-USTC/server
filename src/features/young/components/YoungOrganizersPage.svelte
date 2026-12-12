@@ -1,17 +1,23 @@
 <script lang="ts">
+import BrowseFilters from "#lib/components/BrowseFilters.svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
+import RecordLinkCard from "#lib/components/RecordLinkCard.svelte";
+import RecordMetadata from "#lib/components/RecordMetadata.svelte";
+import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import type {
   YoungOrganizerSummary,
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
+import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import { activeTableFilters } from "@/lib/table-filters";
+import { youngOrganizerHref } from "../lib/young-organization-filter";
 import { youngOrganizerTableFields } from "../lib/young-table-filters";
-import YoungFilterToolbar from "./YoungFilterToolbar.svelte";
-import YoungSourceNote from "./YoungSourceNote.svelte";
+import YoungEventFilters from "./YoungEventFilters.svelte";
 
 type Props = {
   copy: AppPageCopy;
@@ -23,12 +29,14 @@ type Props = {
 
 let { copy, data, endless, tableFilters, source }: Props = $props();
 
+const draft = createFilterDraft(() => tableFilters);
+const fields = $derived(youngOrganizerTableFields(copy));
+const clearHref = "/catalog/young-events/organizers";
+const activeFilters = $derived(
+  activeTableFilters(clearHref, tableFilters, fields, copy.common.tableFilters),
+);
 const youngCopy = $derived(copy.youngEvents);
 const commonLabels = $derived(copy.common);
-
-function organizerHref(id: string) {
-  return `/catalog/young-events/organizers/${id}`;
-}
 
 function eventsHref(id: string) {
   return `/catalog/young-events?active=true&organizerId=${encodeURIComponent(id)}`;
@@ -39,42 +47,81 @@ function eventsHref(id: string) {
   <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />
 {/snippet}
 
-{#snippet activeCount(row: YoungOrganizerSummary)}
-  <a href={eventsHref(row.id)}>{row.activeCount}</a>
+{#snippet columnFilter(field: (typeof fields)[number], prefix: string)}
+  <YoungEventFilters {copy} fields={[field]} values={draft.values} applied={tableFilters} onchange={draft.update} label={field.label} prefix={`${prefix}-${field.name}`} formId="young-organizer-filters" />
 {/snippet}
 
 <CollectionPage
-  description={youngCopy.organizersDescription}
   footer={endless.hasMore ? paginationFooter : undefined}
   title={youngCopy.organizersTitle}
 >
-  <section
-    class="flex min-h-[calc(100dvh-16rem)] min-w-0 flex-col gap-3"
-  >
-    <YoungFilterToolbar
-      {copy}
-      id="young-organizer-filters"
-      action="/catalog/young-events/organizers"
-      placeholder={youngCopy.organizerSearchPlaceholder}
-      applied={tableFilters}
-      fieldsFor={() => youngOrganizerTableFields(copy)}
-    />
-    {#if data.length}
-      <RecordCollection secondaryLinks
-        rows={data}
-        href={row => organizerHref(row.id)}
-        titleLabel={youngCopy.organizer}
-        titleText={row => row.name}
-        fields={[
-          { label: youngCopy.activeEvents, content: activeCount },
-          { label: youngCopy.upcomingEvents, text: row => row.upcomingCount },
-          { label: youngCopy.historyEvents, text: row => row.historyCount }
-        ]}
+  {#snippet toolbar()}
+    <BrowseFilters
+      formId="young-organizer-filters"
+      {clearHref}
+      {draft}
+      {activeFilters}
+      {commonLabels}
+      filterTitle={commonLabels.filterTitle}
+      searchLabel={commonLabels.search}
+      searchPlaceholder={youngCopy.organizerSearchPlaceholder}
+    >
+      <TableFilterFields
+        {fields}
+        values={draft.values}
+        onchange={draft.update}
+        labels={commonLabels.tableFilters}
+        idPrefix="organizers-dialog"
+        formId="young-organizer-filters"
       />
-    {:else}
-      <CollectionEmpty variant={Object.values(tableFilters).some(Boolean) ? "filter-clear" : "browse"} clearFilterLabel={commonLabels.clear} clearHref="/catalog/young-events/organizers" description={youngCopy.organizersDescription} title={youngCopy.noOrganizersFound} />
-    {/if}
-
-    <div class="mt-auto grid justify-items-end gap-1 pt-8"><YoungSourceNote labels={youngCopy} source={source} /></div>
-  </section>
+    </BrowseFilters>
+  {/snippet}
+  <RecordCollection
+    rows={data}
+    rowKey={(organizer) => organizer.id}
+    label={youngCopy.organizersTitle}
+    columns={fields.length}
+  >
+    {#snippet empty()}
+      <CollectionEmpty title={youngCopy.noOrganizersFound} description={youngCopy.organizersDescription} />
+    {/snippet}
+    {#snippet card(organizer)}
+      <RecordLinkCard
+        href={youngOrganizerHref(organizer.id)}
+        name={organizer.name}
+        count={organizer.activeCount}
+        countLabel={youngCopy.activeEvents}
+        countHref={eventsHref(organizer.id)}
+      >
+        <RecordMetadata values={[
+          `${youngCopy.upcomingEvents} ${organizer.upcomingCount}`,
+          `${youngCopy.historyEvents} ${organizer.historyCount}`,
+        ]} />
+      </RecordLinkCard>
+    {/snippet}
+    {#snippet header()}
+      <thead>
+        <tr>
+          {#each fields as field (field.name)}
+            <th scope="col">{@render columnFilter(field, "desktop")}</th>
+          {/each}
+        </tr>
+      </thead>
+    {/snippet}
+    {#snippet cells(organizer)}
+      <td class="p-0">
+        <a class="block px-4 py-3 font-medium underline-offset-4 hover:underline" href={youngOrganizerHref(organizer.id)}>
+          {organizer.name}
+        </a>
+      </td>
+      <td class="tabular-nums">
+        <a class="underline underline-offset-4" href={eventsHref(organizer.id)}>
+          <span class="sr-only">{organizer.name} {youngCopy.activeEvents}</span>
+          {organizer.activeCount}
+        </a>
+      </td>
+      <td class="tabular-nums">{organizer.upcomingCount}</td>
+      <td class="tabular-nums">{organizer.historyCount}</td>
+    {/snippet}
+  </RecordCollection>
 </CollectionPage>

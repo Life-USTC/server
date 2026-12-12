@@ -1,12 +1,11 @@
 <script lang="ts">
+import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Checkbox } from "#lib/components/ui/checkbox/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
-import * as Empty from "#lib/components/ui/empty/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
-import { Spinner } from "#lib/components/ui/spinner/index.js";
 import SectionCardIdentity from "@/features/catalog/components/SectionCardIdentity.svelte";
 import { page } from "$app/state";
 import type {
@@ -22,7 +21,6 @@ export let importError = "";
 export let isImporting: boolean;
 export let isOpen: boolean;
 export let matchedSections: BulkImportSectionView[];
-export let onCancel: () => void;
 export let onConfirm: () => void | Promise<void>;
 export let onOpenChange: (open: boolean) => void;
 export let selectedSectionIdSet: Set<number>;
@@ -48,9 +46,7 @@ const titleId = "bulk-import-confirm-title";
     <ScrollArea class="h-[min(60vh,24rem)]">
       <div class="grid gap-4 px-5 py-4">
         {#if importError}
-          <Alert.Root variant="destructive">
-            <Alert.Description>{importError}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message variant="destructive">{importError}</Alert.Message>
         {/if}
         {#if matchedSections.length > 0}
           <Field.Set>
@@ -68,11 +64,10 @@ const titleId = "bulk-import-confirm-title";
                   />
                   <Field.Content>
                     <SectionCardIdentity course={{ namePrimary: section.courseName, nameSecondary: section.courseSecondaryName }} teachers={section.teacherNames ? [{ namePrimary: section.teacherNames }] : []} code={section.code} semester={{ nameCn: section.semesterName }} locale={page.data.locale ?? "zh-cn"}>
-                      {#snippet title()}
+                      {#snippet title(summary)}
                         <Field.Label class="block w-full cursor-pointer break-words [overflow-wrap:anywhere]" for={checkboxId}>
                           <span class="sr-only">{formatMessage(copy.selectSection, { code: section.code })} · </span>
-                          {section.courseName}
-                          {#if section.courseSecondaryName}<span class="text-muted-foreground">({section.courseSecondaryName})</span>{/if}
+                          {summary}
                         </Field.Label>
                       {/snippet}
                     </SectionCardIdentity>
@@ -83,33 +78,22 @@ const titleId = "bulk-import-confirm-title";
             </Field.Group>
           </Field.Set>
         {:else}
-          <Empty.Root class="min-h-20 p-4">
-            <Empty.Header>
-              <Empty.Description>{copy.noMatches}</Empty.Description>
-            </Empty.Header>
-          </Empty.Root>
+          <CollectionEmpty variant="compact" description={copy.noMatches} />
         {/if}
 
         {#if unmatchedCodes.length > 0}
-          <Alert.Root>
-            <Alert.Title>
-              {formatMessage(copy.unmatchedCodes, { count: unmatchedCodes.length })}
-            </Alert.Title>
-            <Alert.Description>{unmatchedCodes.join(", ")}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message heading={formatMessage(copy.unmatchedCodes, { count: unmatchedCodes.length })}>
+            {unmatchedCodes.join(", ")}
+          </Alert.Message>
         {/if}
       </div>
     </ScrollArea>
-    <Dialog.Footer>
-      <Button type="button" variant="outline" onclick={onCancel}>{copy.cancel}</Button>
-      <Button disabled={selectedSectionIdSet.size === 0 || isImporting} type="button" onclick={onConfirm}>
-        {#if isImporting}
-          <Spinner data-icon="inline-start" />
-        {/if}
+    <Dialog.Actions cancelLabel={copy.cancel} onCancel={() => onOpenChange(false)}>
+      <Button loading={isImporting} disabled={selectedSectionIdSet.size === 0 || isImporting} onclick={onConfirm}>
         {isImporting
           ? copy.importing
           : formatMessage(selectedSectionIdSet.size === 1 ? copy.subscribeSelectedOne : copy.subscribeSelected, { count: selectedSectionIdSet.size })}
       </Button>
-    </Dialog.Footer>
+    </Dialog.Actions>
   </Dialog.Content>
 </Dialog.Root>

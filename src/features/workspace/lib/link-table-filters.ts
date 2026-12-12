@@ -4,7 +4,7 @@ import {
   type TableFilterLabels,
 } from "@/lib/table-filters";
 import type {
-  AnonymousLinkGroup,
+  CatalogLinkGroupEntry,
   WorkspaceCopy,
 } from "./workspace-controller-types";
 
@@ -51,26 +51,26 @@ export function linkTableFields(
 }
 
 export function filterLinkGroups(
-  groups: AnonymousLinkGroup[],
+  groups: CatalogLinkGroupEntry[],
   fields: TableFilterField[],
   values: Record<string, string>,
 ) {
   return groups
     .map((entry) => ({
       ...entry,
-      links: entry.links.filter((link) =>
-        fields.every((field) =>
-          matchTableFilter(
-            field.name === "isPinned"
-              ? String(link.isPinned)
-              : field.name === "clickCount"
-                ? link.clickCount
-                : (link[field.name] as string),
-            field,
-            values,
-          ),
-        ),
-      ),
+      links: entry.links.filter((link) => {
+        const row: Record<string, string | number> = {
+          title: link.title,
+          description: link.description,
+          group: entry.group,
+          url: link.url,
+          isPinned: String(link.isPinned),
+          clickCount: link.clickCount,
+        };
+        return fields.every((field) =>
+          matchTableFilter(row[field.name], field, values),
+        );
+      }),
     }))
     .filter((entry) => entry.links.length > 0);
 }

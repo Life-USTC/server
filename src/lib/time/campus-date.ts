@@ -14,14 +14,7 @@ const MONTH_KEY_PATTERN = /^\d{4}-\d{2}$/;
 
 type CampusDateValue = ConfigType | null | undefined;
 
-function dateKeyParts(key: string) {
-  if (!DATE_KEY_PATTERN.test(key)) return null;
-  const [year, month, day] = key.split("-").map(Number);
-  if (!year || !month || !day) return null;
-  return { day, month, year };
-}
-
-function resolveCampusDate(value: CampusDateValue) {
+export function resolveCampusDate(value: CampusDateValue) {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) {
     return Number.isNaN(value.getTime()) ? null : value;
@@ -45,24 +38,33 @@ export function toCampusDateKey(value: CampusDateValue) {
   return date ? formatShanghaiDate(date) : null;
 }
 
+/** Encode a Shanghai calendar date for a PostgreSQL date column. */
+export function toCampusDatabaseDate(value: Date) {
+  return new Date(formatShanghaiDate(value));
+}
+
 export function requireCampusDateKeyForValue(value: CampusDateValue) {
   const key = toCampusDateKey(value);
   if (!key) throw new Error("Invalid campus date value");
   return key;
 }
 
-export function parseCampusDateKey(key: string) {
+function validatedCampusDate(key: string) {
   if (!DATE_KEY_PATTERN.test(key)) return null;
   const parsed = parseDateInput(key);
   if (!(parsed instanceof Date)) return null;
-  if (formatShanghaiDate(parsed) !== key) return null;
-  return shanghaiDayjs(parsed).startOf("day");
+  return formatShanghaiDate(parsed) === key ? parsed : null;
+}
+
+export function parseCampusDateKey(key: string) {
+  const date = validatedCampusDate(key);
+  return date ? shanghaiDayjs(date).startOf("day") : null;
 }
 
 export function isCampusDateKey(
   value: string | null | undefined,
 ): value is string {
-  return Boolean(value && parseCampusDateKey(value));
+  return Boolean(value && validatedCampusDate(value));
 }
 
 export function isCampusMonthKey(
@@ -108,20 +110,12 @@ export function campusWeekKeys(startKey: string) {
 
 export function campusMonthGridKeys(monthKey: string) {
   const first = `${monthKey}-01`;
-  const start = campusWeekStartKey(first);
+  const start = requireCampusDateKey(campusWeekStartKey(first));
   return Array.from({ length: 6 }, (_, weekIndex) =>
     Array.from({ length: 7 }, (_, dayIndex) =>
-      addCampusDays(start, weekIndex * 7 + dayIndex),
+      start.add(weekIndex * 7 + dayIndex, "day").format(APP_DATE_ONLY_FORMAT),
     ),
   );
-}
-
-export function campusDateKeyToLocalDate(key: string) {
-  const parts = dateKeyParts(key);
-  if (!parts || !isCampusDateKey(key)) return null;
-  // Deliberate display-only adapter: legacy Svelte calendar components read
-  // local Date fields such as getDate(), while date keys remain campus-owned.
-  return new Date(parts.year, parts.month - 1, parts.day);
 }
 
 export function formatCampusDate(

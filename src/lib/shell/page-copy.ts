@@ -10,7 +10,7 @@ const messages = {
 export type WorkspacePageCopy = ReturnType<typeof getWorkspacePageCopy>;
 export type AppPageCopy = WorkspacePageCopy;
 
-export function getWorkspacePageCopy(locale: AppLocale) {
+function createWorkspacePageCopy(locale: AppLocale) {
   const copy = messages[locale];
 
   return {
@@ -37,6 +37,37 @@ export function getWorkspacePageCopy(locale: AppLocale) {
     todos: copy.todos,
     weather: copy.weather,
     youngEvents: copy.youngEvents,
+  };
+}
+
+const workspaceCopyByLocale = {
+  "zh-cn": createWorkspacePageCopy("zh-cn"),
+  "en-us": createWorkspacePageCopy("en-us"),
+};
+
+export function getWorkspacePageCopy(locale: AppLocale) {
+  return workspaceCopyByLocale[locale];
+}
+
+export function getYoungCalendarPageCopy(locale: AppLocale) {
+  const { youngEvents, workspace, sectionDetail } = messages[locale];
+  return {
+    youngEvents,
+    workspace: {
+      calendarViewLabel: workspace.calendarViewLabel,
+      calendarDay: {
+        next: workspace.calendarDay.next,
+        prev: workspace.calendarDay.prev,
+      },
+      calendarWeek: {
+        next: workspace.calendarWeek.next,
+        prev: workspace.calendarWeek.prev,
+      },
+    },
+    sectionDetail: {
+      nextMonth: sectionDetail.nextMonth,
+      previousMonth: sectionDetail.previousMonth,
+    },
   };
 }
 

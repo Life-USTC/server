@@ -1,12 +1,15 @@
 <script lang="ts">
-import CompactEmpty from "#lib/components/CompactEmpty.svelte";
+import {
+  Collapsible,
+  CollapsiblePanel,
+  CollapsibleTrigger,
+} from "@ui-sdk/svelte/collapsible";
 import CalendarGrid from "#lib/components/calendar/CalendarGrid.svelte";
+import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
-import { Button, buttonVariants } from "#lib/components/ui/button/index.js";
-import * as Collapsible from "#lib/components/ui/collapsible/index.js";
+import { buttonVariants } from "#lib/components/ui/button/index.js";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import {
-  normalizeYoungCalendarDate,
   type YoungCalendarView,
   youngCalendarAgenda,
   youngCalendarDays,
@@ -15,17 +18,19 @@ import {
   youngCalendarPreviousDate,
   youngCalendarRange,
   youngCalendarWeeks,
+  youngEventTimes,
 } from "../lib/young-calendar";
 import { youngDateRange, youngDateTime } from "../lib/young-event-display";
 import type {
   YoungCalendarEvent,
   YoungEventTimeBasis,
 } from "../server/young-event-service";
+import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 
 export let anchorDate: string;
 export let events: YoungCalendarEvent[] = [];
 export let locale = "zh-cn";
-export let referenceNow: string | undefined = undefined;
+export let today: string;
 export let timeBasis: YoungEventTimeBasis = "activity";
 export let view: YoungCalendarView = "month";
 export let conflictIds = new Set<string>();
@@ -41,7 +46,6 @@ export let labels: {
   week: string;
   day: string;
   moreEvents: string;
-  sourceMissing: string;
   calendarEmpty: string;
   dayTimes: string;
   crossDayRanges: string;
@@ -56,22 +60,13 @@ export let eventHref = (event: YoungCalendarEvent) =>
   `/catalog/young-events/${event.youngId}`;
 
 $: range = youngCalendarRange(view, anchorDate);
-$: days = youngCalendarDays(
-  view,
-  range,
-  events,
-  referenceNow ? new Date(referenceNow) : undefined,
-  timeBasis,
-  anchorDate,
-);
+$: days = youngCalendarDays(view, range, events, today, timeBasis, anchorDate);
+$: dayFormatter = createShanghaiDateTimeFormatter(locale, { day: "numeric" });
 $: weeks = youngCalendarWeeks(days).map((week) => ({
   days: week.days.map((day) => ({
     key: day.key,
     moreHref: hrefFor("day", day.key),
-    label: createShanghaiDateTimeFormatter(locale, {
-      timeZone: "Asia/Shanghai",
-      day: "numeric",
-    }).format(day.date),
+    label: dayFormatter.format(day.date),
     isToday: day.isToday,
     isMuted: day.isMuted,
     events: (view === "day" ? day.events : day.startingEvents).map((event) => ({
@@ -95,8 +90,7 @@ $: heading = youngCalendarHeading(view, anchorDate, locale);
 $: agenda = youngCalendarAgenda(days, anchorDate);
 
 function formatClock(event: YoungCalendarEvent) {
-  const start =
-    timeBasis === "registration" ? event.applyStartAt : event.startAt;
+  const { startAt: start } = youngEventTimes(event, timeBasis);
   if (!start) return "";
   return createShanghaiDateTimeFormatter(locale, {
     timeZone: "Asia/Shanghai",
@@ -107,16 +101,12 @@ function formatClock(event: YoungCalendarEvent) {
 }
 
 function formatTime(event: YoungCalendarEvent) {
-  const start =
-    timeBasis === "registration" ? event.applyStartAt : event.startAt;
-  const end = timeBasis === "registration" ? event.applyEndAt : event.endAt;
+  const { startAt: start, endAt: end } = youngEventTimes(event, timeBasis);
   return youngDateRange(start, end, labels) ?? "";
 }
 
 function crossesDate(event: YoungCalendarEvent) {
-  const start =
-    timeBasis === "registration" ? event.applyStartAt : event.startAt;
-  const end = timeBasis === "registration" ? event.applyEndAt : event.endAt;
+  const { startAt: start, endAt: end } = youngEventTimes(event, timeBasis);
   return Boolean(
     start &&
       end &&
@@ -126,15 +116,14 @@ function crossesDate(event: YoungCalendarEvent) {
 </script>
 
 {#snippet eventRows(items: typeof events)}
-  <ul class="divide-y">
+  <ul class="record-list">
     {#each items as event (event.youngId)}
       <li>
-        <a class="grid min-w-0 gap-1 py-2 text-sm [overflow-wrap:anywhere] hover:bg-muted/60" href={eventHref(event)}>
-          <span class="font-medium" data-slot="item-title">{event.name}</span>
-          <span class="text-muted-foreground text-xs tabular-nums" data-slot="item-description">{formatTime(event)}</span>
-          {#if event.location}<span class="text-muted-foreground text-xs" data-slot="item-description">{event.location}</span>{/if}
+        <a class="record-row [overflow-wrap:anywhere] hover:bg-muted/60" href={eventHref(event)}>
+          <span class="record-title" data-slot="item-title">{event.name}</span>
+          <span class="record-meta tabular-nums" data-slot="item-description">{formatTime(event)}</span>
+          {#if event.location}<span class="record-meta" data-slot="item-description">{event.location}</span>{/if}
           {#if conflictIds.has(event.youngId)}<Badge variant="secondary" class="justify-self-start">{conflictLabel}</Badge>{/if}
-          {#if event.sourceMissing}<span class="text-muted-foreground text-xs" data-slot="item-description">{labels.sourceMissing}</span>{/if}
         </a>
       </li>
     {/each}
@@ -168,50 +157,40 @@ function crossesDate(event: YoungCalendarEvent) {
       {:else}
         {@render eventRows(visible.slice(0, limit))}
         {#if visible.length > limit}
-          <a class="text-muted-foreground text-xs underline" href={hrefFor("day", day.key)}>{labels.moreEvents.replace("{count}", String(visible.length - limit))}</a>
+          <a class="record-meta underline" href={hrefFor("day", day.key)}>{labels.moreEvents.replace("{count}", String(visible.length - limit))}</a>
         {/if}
       {/if}
     </section>
   {/each}
 {/snippet}
 
-<section class="grid gap-4" data-testid="young-calendar">
-  <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-2 sm:flex sm:justify-between sm:gap-3">
-    <div class="flex shrink-0 items-center gap-1 sm:gap-2">
-      <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" aria-label={labels.previous} variant="outline" href={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}>‹</Button>
-      <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" variant="outline" href={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))}>{labels.today}</Button>
-      <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" aria-label={labels.next} variant="outline" href={hrefFor(view, youngCalendarNextDate(view, anchorDate))}>›</Button>
-    </div>
-    <h2 class="col-span-2 row-start-2 min-w-0 break-words font-medium text-sm sm:flex-1 sm:text-center sm:text-base">{heading}</h2>
-    <nav aria-label={labels.viewLabel} class="col-start-2 row-start-1 flex shrink-0 items-center gap-1">
-      {#each ["day", "week", "month"] as targetView}
-        <Button class="max-md:min-h-8 max-md:min-w-0 max-md:px-2" variant={view === targetView ? "secondary" : "ghost"} aria-current={view === targetView ? "page" : undefined} href={hrefFor(targetView as YoungCalendarView, anchorDate)}>{labels[targetView as YoungCalendarView]}</Button>
-      {/each}
-    </nav>
+<section class="grid gap-4" >
+  <div class="flex min-w-0 flex-wrap items-center justify-between gap-3">
+    <h2 class="calendar-heading min-w-0 break-words">{heading}</h2>
+    <CalendarNavigation label={labels.viewLabel} previousLabel={labels.previous} nextLabel={labels.next} todayLabel={labels.today}
+      previousHref={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}
+      nextHref={hrefFor(view, youngCalendarNextDate(view, anchorDate))}
+      todayHref={hrefFor(view, today)} />
   </div>
 
-  {#if events.length === 0}
-    <CompactEmpty
-      class="justify-self-stretch"
-      description={labels.calendarEmpty}
-    />
-  {/if}
-
-  <div class="md:hidden" data-testid="young-calendar-agenda">
+  {#if view === "month" && timeBasis === "activity"}
+    <YoungMonthAgenda {days} {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
+  {:else}
+  <div class="md:hidden" >
     <div aria-label={labels.agenda} class="grid gap-5" role="region">
       {@render agendaRows(agenda.current)}
       {#if agenda.earlier.length}
-        <Collapsible.Root class="grid gap-3">
-          <Collapsible.Trigger class={buttonVariants({ variant: "outline", class: "justify-self-start" })}>{labels.earlierDates}</Collapsible.Trigger>
-          <Collapsible.Content class="grid gap-5">{@render agendaRows(agenda.earlier)}</Collapsible.Content>
-        </Collapsible.Root>
+        <Collapsible class="grid gap-3">
+          <CollapsibleTrigger class={buttonVariants({ variant: "outline", class: "justify-self-start" })}>{labels.earlierDates}</CollapsibleTrigger>
+          <CollapsiblePanel class="grid gap-5">{@render agendaRows(agenda.earlier)}</CollapsiblePanel>
+        </Collapsible>
       {/if}
     </div>
   </div>
 
-  <div class="hidden min-w-0 md:block" data-testid="young-calendar-grid">
+  <div class="hidden min-w-0 md:block" >
     {#if view === "day"}
-      <div class="grid min-w-0 gap-2 rounded-xl border p-4">
+      <div class="grid min-w-0 gap-2">
         {@render agendaRows(days, "young-grid")}
       </div>
     {:else}
@@ -232,4 +211,5 @@ function crossesDate(event: YoungCalendarEvent) {
       />
     {/if}
   </div>
+  {/if}
 </section>

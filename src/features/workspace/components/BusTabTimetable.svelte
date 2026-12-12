@@ -1,6 +1,6 @@
 <script lang="ts">
+import EmptyState from "#lib/components/EmptyState.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Empty from "#lib/components/ui/empty/index.js";
 import type { BusApplicableRoute } from "@/features/bus/lib/bus-client";
 import type {
   WorkspaceBusCopy,
@@ -27,11 +27,11 @@ export let showHeader = false;
     {#if showHeader}
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 class="font-semibold text-lg tracking-normal">
+          <h2 class="section-heading">
             {busCopy.workspaceTitle}
           </h2>
         </div>
-        <Button class="h-11 md:h-8" href="/catalog/bus/map" variant="outline">
+        <Button href="/catalog/bus/map" variant="outline">
           {busCopy.transitMap}
         </Button>
       </div>
@@ -47,14 +47,11 @@ export let showHeader = false;
       {busCopy}
     >
       {#snippet empty()}
-        <Empty.Root>
-          <Empty.Header><Empty.Description>{busCopy.planner.empty}</Empty.Description></Empty.Header>
-          <Empty.Content>
-            <Button class="h-11 md:h-8" disabled={!busPlannerReady} type="button" variant="outline" onclick={reverseBusStops}>
-              {busCopy.planner.emptyReverseAction}
-            </Button>
-          </Empty.Content>
-        </Empty.Root>
+        <EmptyState description={busCopy.planner.empty}>
+          <Button disabled={!busPlannerReady} variant="outline" onclick={reverseBusStops}>
+            {busCopy.planner.emptyReverseAction}
+          </Button>
+        </EmptyState>
       {/snippet}
     </BusTabRoutesTable>
 

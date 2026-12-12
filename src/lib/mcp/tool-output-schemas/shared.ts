@@ -26,7 +26,6 @@ export {
   paginatedSectionResponseSchema,
   paginatedSemesterResponseSchema,
   paginatedTeacherResponseSchema,
-  STRUCTURED_CONTENT_OUTPUT_SCHEMA,
   scheduleEntrySchema,
   sectionCompactSchema,
   sectionDetailSchema,

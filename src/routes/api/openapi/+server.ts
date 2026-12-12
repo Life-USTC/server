@@ -4,9 +4,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Get OpenAPI document.
- * @response openApiDocumentResponseSchema
  */
-export const GET: RequestHandler = ({ request, locals }) =>
-  observedApiRoute((request) => getOpenApiRoute(request, Boolean(locals.demo)))(
-    request,
-  );
+export const GET: RequestHandler = ({ request }) =>
+  observedApiRoute(getOpenApiRoute)(request);

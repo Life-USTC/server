@@ -47,7 +47,9 @@ export function createBusTabPlannerController(
   function initializeBusPlanner() {
     const bus = input.getBus();
     if (!bus) return;
-    const referenceNow = busReferenceNow(bus);
+    const referenceNow = input.getFixedClock?.()
+      ? busReferenceNow(bus)
+      : new Date();
     const selection = getDefaultBusSelection(bus, bus.preferences);
     input.setBusDayType(resolveClientBusDayType(referenceNow));
     input.setBusStartCampusId(selection.startCampusId);

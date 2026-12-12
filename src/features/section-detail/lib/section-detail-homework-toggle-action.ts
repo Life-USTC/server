@@ -1,5 +1,5 @@
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
-import type { SectionHomework } from "./section-detail-controller-helpers";
+import type { SectionHomework } from "./section-detail-controller-types";
 import type { SectionDetailHomeworkActionInput } from "./section-detail-homework-action-types";
 import { applySectionHomeworkCompletion } from "./section-detail-homework-state";
 

@@ -9,7 +9,7 @@ import {
   workspaceCalendarStateFromUrl,
   workspaceCalendarViewPatch,
 } from "./calendar-navigation";
-import type { CalendarData } from "./workspace-controller-helpers";
+import type { CalendarData } from "./workspace-controller-types";
 import type { workspaceTabHref } from "./workspace-nav";
 
 type WorkspaceTabHref = typeof workspaceTabHref;

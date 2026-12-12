@@ -1,5 +1,6 @@
 import { getCompactOverview } from "@/features/workspace/server/compact-overview-read-model";
 import { DEFAULT_LOCALE, isAppLocale } from "@/i18n/config";
+import type { AnchorTimeInput } from "@/lib/mcp/tools/_shared/helper-schemas";
 import {
   getUserId,
   jsonToolResult,
@@ -23,7 +24,7 @@ export async function getMyOverviewAction(
     mode,
   }: {
     locale: string;
-    atTime?: string;
+    atTime?: AnchorTimeInput;
     homeworkWindowDays?: number;
     limit?: number;
     mode?: McpModeInput;

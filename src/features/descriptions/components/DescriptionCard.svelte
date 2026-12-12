@@ -1,14 +1,15 @@
 <script lang="ts">
+import { toast } from "@ui-sdk/svelte/toast";
 import { onMount } from "svelte";
-import { toast } from "svelte-sonner";
-import CompactEmpty from "#lib/components/CompactEmpty.svelte";
+import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import SignInButton from "#lib/components/SignInButton.svelte";
+import SuspensionAlert from "#lib/components/SuspensionAlert.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import {
   createDescriptionCardActions,
   type DescriptionData,
-  type DescriptionHistoryItem,
   type DescriptionPayload,
   type DescriptionTargetType,
   type DescriptionViewer,
@@ -16,58 +17,22 @@ import {
 import { fetchDescriptionPayload } from "@/features/descriptions/lib/description-card-client";
 import type { AppLocale } from "@/i18n/config";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
-import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
+import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
 import DescriptionCardHeader from "./DescriptionCardHeader.svelte";
 import DescriptionEditPanel from "./DescriptionEditPanel.svelte";
 import DescriptionReadPanel from "./DescriptionReadPanel.svelte";
-import DescriptionSuspensionAlert from "./DescriptionSuspensionAlert.svelte";
-
-type PanelTab = "description" | "history";
-
+import type { DescriptionCopy } from "./description-component-types";
 export let targetType: DescriptionTargetType;
 export let targetId: number | string;
 export let initialData: DescriptionPayload;
 export let resolveViewer = false;
-export let readOnlyReason: string | undefined = undefined;
 /** When set, renders a page-style h2 + primary action row above the body. */
 export let heading: string | null = null;
 export let showTitle = true;
 export let locale: AppLocale = "zh-cn";
-export let copy: {
-  cancel: string;
-  edit: string;
-  editedBy: string;
-  editorPlaceholder: string;
-  editorUnknown: string;
-  empty: string;
-  emptyTitle: string;
-  emptyValue: string;
-  historyEmpty: string;
-  historyTitle: string;
-  lastEdited: string;
-  loadFailed: string;
-  retry: string;
-  loginToEdit: string;
-  markdownGuide: string;
-  previewEmpty: string;
-  previousLabel: string;
-  save: string;
-  saving: string;
-  suspendedExpires: string;
-  suspendedMessage: string;
-  suspendedPermanent: string;
-  suspendedReason: string;
-  suspendedTitle: string;
-  tabPreview: string;
-  tabWrite: string;
-  title: string;
-  updateError: string;
-  updatedLabel: string;
-  updateSuccess?: string;
-};
+export let copy: DescriptionCopy;
 
 let description = initialData.description;
-let history = initialData.history;
 let viewer = initialData.viewer;
 let viewerLoading = resolveViewer;
 let viewerFailed = false;
@@ -99,7 +64,6 @@ async function loadViewer() {
     if (!result.ok || !result.payload) throw new Error(copy.loadFailed);
     if (destroyed || generation !== viewerGeneration) return;
     viewer = result.payload.viewer;
-    history = result.payload.history;
     description = result.payload.description;
   } catch {
     if (!destroyed && generation === viewerGeneration) viewerFailed = true;
@@ -125,31 +89,21 @@ let isEditing = false;
 let draft = "";
 let isSaving = false;
 let message = "";
-let activePanelTab: PanelTab = "description";
 
-$: dateTimeFormatter = createShanghaiDateTimeFormatter(locale, {
-  dateStyle: "medium",
-  timeStyle: "short",
-});
+$: formatDate = createCampusTimestampFormatter(locale);
 
-$: softEmpty = !description.content && history.length === 0 && !message;
+$: softEmpty = !description.content && !message;
 
 $: usePageHeading = Boolean(heading);
 $: showInlineTitle = showTitle && !usePageHeading;
 /** Page heading owns the primary edit/login action when present. */
 $: showInlineAction = !usePageHeading;
 
-function formatDate(value: string | null | undefined) {
-  if (!value) return "";
-  return dateTimeFormatter.format(new Date(value));
-}
-
 const { cancelEdit, editorName, saveDescription, startEdit } =
   createDescriptionCardActions({
     getGeneration: () => viewerGeneration,
     canEdit: () =>
       !destroyed &&
-      !readOnlyReason &&
       !viewerLoading &&
       !viewerFailed &&
       viewer.isAuthenticated &&
@@ -168,9 +122,6 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
     setEditing: (value: boolean) => {
       isEditing = value;
     },
-    setHistory: (value: DescriptionHistoryItem[]) => {
-      history = value;
-    },
     setMessage: (value: string) => {
       message = value;
     },
@@ -185,29 +136,25 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
 </script>
 
 {#if usePageHeading}
-  <div class="mb-3 flex flex-wrap items-center gap-3">
-    <h2 class="text-lg font-semibold tracking-tight">{heading}</h2>
-    {#if readOnlyReason}
-      <Button type="button" variant="outline" disabled title={readOnlyReason}>{copy.edit}</Button>
-    {:else if viewerLoading}
+  <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+    <h2 class="section-heading">{heading}</h2>
+    {#if viewerLoading}
       <Skeleton class="h-9 w-24" />
     {:else if !viewerFailed && viewer.isAuthenticated && !viewer.isSuspended && !isEditing}
       <Button
-        data-testid="description-edit"
-        type="button"
+
         variant="outline"
         onclick={startEdit}
       >
         {copy.edit}
       </Button>
     {:else if !viewerFailed && !viewer.isAuthenticated}
-      <Button
-        data-testid="description-edit-login"
-        href="/account/sign-in"
+      <SignInButton
+
         variant="secondary"
       >
         {copy.loginToEdit}
-      </Button>
+      </SignInButton>
     {/if}
   </div>
 {/if}
@@ -216,30 +163,25 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
   {#if viewerFailed}
     <Alert.Root variant="destructive">
       <Alert.Description>{copy.loadFailed}</Alert.Description>
-      <Button variant="outline" onclick={() => void retryViewer()}>{copy.retry}</Button>
+      <Button size="sm" variant="outline" onclick={() => void retryViewer()}>{copy.retry}</Button>
     </Alert.Root>
   {/if}
   <DescriptionCardHeader
     {copy}
-    {description}
     showTitle={showInlineTitle}
-    showAction={showInlineAction && !readOnlyReason && !viewerLoading && !viewerFailed}
+    showAction={showInlineAction && !viewerLoading && !viewerFailed}
     editing={isEditing}
-    editorName={editorName}
-    formatDate={formatDate}
     onStartEdit={startEdit}
     viewer={viewer}
   />
 
   <div class="grid gap-5">
     {#if viewer.isSuspended}
-      <DescriptionSuspensionAlert {copy} formatDate={formatDate} {viewer} />
+      <SuspensionAlert {copy} {formatDate} {viewer} />
     {/if}
 
     {#if message}
-      <Alert.Root variant="destructive">
-        <Alert.Description>{message}</Alert.Description>
-      </Alert.Root>
+      <Alert.Message variant="destructive">{message}</Alert.Message>
     {/if}
 
     {#if isEditing}
@@ -252,14 +194,13 @@ const { cancelEdit, editorName, saveDescription, startEdit } =
         {saveDescription}
       />
     {:else if softEmpty}
-      <CompactEmpty title={copy.emptyTitle} description={copy.empty} />
+      <CollectionEmpty variant="quiet" description={`${copy.emptyTitle} · ${copy.empty}`} />
     {:else}
       <DescriptionReadPanel
-        bind:activePanelTab
+        {editorName}
         {copy}
         {description}
         formatDate={formatDate}
-        {history}
       />
     {/if}
   </div>

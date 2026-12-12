@@ -8,18 +8,18 @@ export function toShanghaiIsoString(
   return formatShanghaiTimestamp(date);
 }
 
-export function serializeDatesDeep<T>(value: T): T {
+export function serializeDatesDeep(value: unknown): unknown {
   if (value instanceof Date) {
-    return toShanghaiIsoString(value) as T;
+    return toShanghaiIsoString(value);
   }
   if (Array.isArray(value)) {
-    return value.map((item) => serializeDatesDeep(item)) as T;
+    return value.map((item) => serializeDatesDeep(item));
   }
   if (!isRecord(value)) return value;
 
   const out: Record<string, unknown> = {};
-  for (const [key, item] of Object.entries(value)) {
-    out[key] = serializeDatesDeep(item);
+  for (const key of Object.keys(value)) {
+    out[key] = serializeDatesDeep(value[key]);
   }
-  return out as T;
+  return out;
 }

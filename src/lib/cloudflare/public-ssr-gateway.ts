@@ -1,31 +1,31 @@
+import { academicEntityPath } from "@/features/catalog/lib/academic-detail-path";
 /**
  * Decides which paths may use anonymous HTML SSR caching and which must stay
  * dynamic (account, admin, OAuth, or request-time bus data). Public content
  * uses the same anonymous representation for signed-in visitors.
  * See docs/policies/rendering-and-cache.yaml for the product rules.
  */
-import {
-  resolveCatalogDetailTabQueryRedirect,
-  resolveCatalogDetailTabRedirect,
-} from "@/features/catalog/lib/catalog-detail-tab";
-import {
-  resolveSectionDetailTabQueryRedirect,
-  resolveSectionDetailTabRedirect,
-} from "@/features/section-detail/lib/section-detail-tab";
-import { hasDemoCookie } from "@/lib/auth/demo-request-signal";
+import { resolveCatalogDetailTabQueryRedirect } from "@/features/catalog/lib/catalog-detail-tab";
+import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
+import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { INTERNAL_ROUTE_PREFIX } from "@/lib/navigation/internal-routes";
-import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import {
+  isPublicNavigationPath,
+  PUBLIC_NAVIGATION_REFRESH_HEADER,
+} from "@/lib/shell/public-navigation-contract";
+import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
-export {
-  resolveSectionDetailTabQueryRedirect,
-  resolveSectionDetailTabRedirect,
-};
+export { resolveSectionDetailTabQueryRedirect };
 
 export const PUBLIC_SSR_DEGRADED_HEADER = "x-life-public-ssr-degraded";
 export const PUBLIC_SSR_HEADER = "x-life-public-ssr";
 export const PUBLIC_SSR_LOCALE_HEADER = "x-life-public-ssr-locale";
 export const PUBLIC_SSR_MODE_HEADER = "x-life-public-ssr-mode";
+export const PUBLIC_SSR_GENERATION_HEADER = "x-life-public-cache-generation";
+export const PUBLIC_SSR_GENERATION_REPLICA_HEADER =
+  "x-life-public-cache-replica";
+export const PUBLIC_SSR_GENERATION_PARAM = "__life_cache_generation";
 export const PUBLIC_SSR_NONCE_PLACEHOLDER = "life-ustc-public-ssr-nonce";
 export const PUBLIC_SSR_LOCALE_CACHE_PARAM = "__life_locale";
 export const PUBLIC_SSR_MODE_CACHE_PARAM = "__life_mode";
@@ -57,6 +57,8 @@ export type PublicSsrRouteResolver = (
 
 const STATIC_PUBLIC_PATHS = new Set([
   "/",
+  "/campus",
+  "/news",
   "/account/sign-in",
   "/guides/markdown-support",
   "/api-docs",
@@ -70,15 +72,14 @@ const STATIC_PUBLIC_PATHS = new Set([
 const STATIC_PUBLIC_ROOTS = ["/api/docs"];
 const DIRECT_REQUEST_PATHS = new Set([
   "/error",
+  "/usage",
+  "/usage/",
   "/llms.txt",
-  "/metrics",
+  "/favicon.ico",
   "/open-graph.png",
   "/robots.txt",
   "/sitemap.xml",
 ]);
-
-const CATALOG_DETAIL_PATH =
-  /^\/catalog\/(courses|sections|teachers)\/([1-9]\d*)(?:\/([^/]+))?$/;
 
 const PUBLIC_CATALOG_PATHS = new Set([
   "/catalog/courses",
@@ -104,7 +105,7 @@ const VIEWER_DEPENDENT_STATIC_PATHS = new Set(["/", "/account/sign-in"]);
 export function isViewerIndependentPublicPath(pathname: string) {
   return (
     PUBLIC_CATALOG_PATHS.has(pathname) ||
-    isCanonicalCatalogDetailPath(pathname) ||
+    Boolean(academicEntityPath(pathname)) ||
     YOUNG_PUBLIC_PATH.test(pathname) ||
     (!VIEWER_DEPENDENT_STATIC_PATHS.has(pathname) &&
       STATIC_PUBLIC_PATHS.has(pathname)) ||
@@ -112,11 +113,19 @@ export function isViewerIndependentPublicPath(pathname: string) {
   );
 }
 
+/** Pages whose imported facts follow the shared five-minute freshness budget. */
+export const usesImportedCatalogData = (pathname: string) =>
+  pathname === "/" ||
+  /^\/catalog\/(?:courses|sections|teachers|young-events)(?:\/|$)/.test(
+    pathname,
+  );
+
 /** Date-sensitive pages cannot reuse yesterday's calendar seed or SWR body. */
 export function publicSsrCacheHeaders(
   pathname: string,
   now = new Date(),
   renderStartedAt = now,
+  dataDeadline?: number,
 ) {
   const youngPage = YOUNG_PUBLIC_PATH.test(pathname);
   /**
@@ -128,30 +137,46 @@ export function publicSsrCacheHeaders(
    * cannot outlive the day its activities were selected for.
    */
   const dayScopedPage = pathname === "/" || youngPage;
-  if (!dayScopedPage && !pathname.startsWith("/catalog/sections/")) {
+  if (pathname === "/news") {
+    return {
+      "Cache-Control": "public, max-age=0, s-maxage=60",
+      "Cloudflare-CDN-Cache-Control": "public, max-age=60",
+    };
+  }
+  const imported = usesImportedCatalogData(pathname);
+  if (
+    !imported &&
+    !dayScopedPage &&
+    !pathname.startsWith("/catalog/sections/")
+  ) {
     return {
       "Cache-Control": PUBLIC_SSR_BROWSER_CACHE_CONTROL,
       "Cloudflare-CDN-Cache-Control": PUBLIC_SSR_PAGE_EDGE_CACHE_CONTROL,
     };
   }
-  const campusNow = shanghaiDayjs(now);
+  const midnight = nextShanghaiMidnightMs(now);
+  const dateSensitive =
+    dayScopedPage || pathname.startsWith("/catalog/sections/");
+  const ttl = Math.min(
+    youngPage
+      ? 60
+      : imported
+        ? CACHE_POLICIES.catalog.freshSeconds
+        : PUBLIC_SSR_SHARED_CACHE_MAX_AGE_SECONDS,
+    dateSensitive ? Math.floor((midnight - now.getTime()) / 1000) : Infinity,
+    dataDeadline === undefined
+      ? Infinity
+      : Math.floor((dataDeadline - now.getTime()) / 1000),
+  );
   if (
-    campusNow.format("YYYY-MM-DD") !==
-    shanghaiDayjs(renderStartedAt).format("YYYY-MM-DD")
+    (dateSensitive && midnight !== nextShanghaiMidnightMs(renderStartedAt)) ||
+    ttl <= 0
   ) {
     return {
       "Cache-Control": "private, no-store",
       "Cloudflare-CDN-Cache-Control": "no-store",
     };
   }
-  const untilMidnight = Math.max(
-    1,
-    campusNow.add(1, "day").startOf("day").diff(campusNow, "second"),
-  );
-  const ttl = Math.min(
-    youngPage ? 60 : PUBLIC_SSR_SHARED_CACHE_MAX_AGE_SECONDS,
-    untilMidnight,
-  );
   return {
     "Cache-Control": `public, max-age=0, s-maxage=${ttl}, stale-while-revalidate=0, stale-if-error=0`,
     "Cloudflare-CDN-Cache-Control": `public, max-age=${ttl}, stale-while-revalidate=0, stale-if-error=0`,
@@ -165,7 +190,6 @@ const DYNAMIC_OR_PRIVATE_ROOTS = [
   "/api",
   "/catalog",
   "/community",
-  "/e2e",
   "/news",
   "/oauth",
   "/search",
@@ -208,14 +232,6 @@ export function isLegacyCalendarSubscriptionFeedRequest(request: Request) {
   );
 }
 
-export function resolveCourseDetailTabRedirect(request: Request) {
-  return resolveCatalogDetailTabRedirect(request, "courses");
-}
-
-export function resolveTeacherDetailTabRedirect(request: Request) {
-  return resolveCatalogDetailTabRedirect(request, "teachers");
-}
-
 export function resolveCourseDetailTabQueryRedirect(request: Request) {
   return resolveCatalogDetailTabQueryRedirect(request, "courses");
 }
@@ -238,25 +254,11 @@ function acceptsHtml(request: Request) {
   );
 }
 
-function isCanonicalCatalogDetailPath(pathname: string) {
-  const match = CATALOG_DETAIL_PATH.exec(pathname);
-  if (!match) return false;
-  const [, , identifier, section] = match;
-  const id = Number(identifier);
-  if (!Number.isSafeInteger(id)) return false;
-  return !section;
-}
-
 export function shouldRoutePublicSsrCache(
   request: Request,
   mode: PublicSsrMode | null,
 ): mode is PublicSsrMode {
-  if (
-    mode === null ||
-    request.headers.has("authorization") ||
-    hasDemoCookie(request.headers)
-  )
-    return false;
+  if (mode === null || request.headers.has("authorization")) return false;
   return (
     !hasRequestAuthSignal(request.headers) ||
     (mode === "page" &&
@@ -264,11 +266,24 @@ export function shouldRoutePublicSsrCache(
   );
 }
 
+/** Cache only public navigation; explicit refreshes still run the loader. */
+export function isCacheablePublicNavigation(request: Request) {
+  const url = new URL(request.url);
+  if (
+    request.method !== "GET" ||
+    request.headers.has("authorization") ||
+    hasRequestAuthSignal(request.headers) ||
+    !url.pathname.endsWith("/__data.json") ||
+    request.headers.get(PUBLIC_NAVIGATION_REFRESH_HEADER) === "1"
+  )
+    return false;
+  return isPublicNavigationPath(url.pathname.slice(0, -"/__data.json".length));
+}
+
 export function resolvePublicSsrMode(
   request: Request,
   resolveFeatureRoute?: PublicSsrRouteResolver,
 ): PublicSsrMode | null {
-  if (hasDemoCookie(request.headers)) return null;
   if (request.method !== "GET" && request.method !== "HEAD") return null;
   if (!acceptsHtml(request)) return null;
   if (request.headers.has("authorization")) return null;
@@ -284,7 +299,7 @@ export function resolvePublicSsrMode(
   const featureMode = resolveFeatureRoute?.(url);
   if (featureMode !== undefined) return featureMode;
 
-  if (isCanonicalCatalogDetailPath(url.pathname)) {
+  if (academicEntityPath(url.pathname)) {
     return !url.search ? "page" : null;
   }
 
@@ -356,6 +371,8 @@ export function resolvePublicSsrLocale(request: Request): PublicSsrLocale {
 }
 
 export function removePublicSsrHeaders(headers: Headers) {
+  headers.delete(PUBLIC_SSR_GENERATION_HEADER);
+  headers.delete(PUBLIC_SSR_GENERATION_REPLICA_HEADER);
   headers.delete(PUBLIC_SSR_HEADER);
   headers.delete(PUBLIC_SSR_LOCALE_HEADER);
   headers.delete(PUBLIC_SSR_MODE_HEADER);

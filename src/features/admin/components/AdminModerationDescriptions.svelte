@@ -1,13 +1,8 @@
 <script lang="ts">
-import SquarePen from "@lucide/svelte/icons/square-pen";
-import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import CollectionTableShell from "#lib/components/CollectionTableShell.svelte";
-import TableControlsRow from "#lib/components/TableControlsRow.svelte";
-import TableIconButton from "#lib/components/TableIconButton.svelte";
-import TableRowActions from "#lib/components/TableRowActions.svelte";
+import ResultsSummary from "#lib/components/ResultsSummary.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
-import * as Table from "#lib/components/ui/table/index.js";
-import AdminModerationDescriptionSummary from "./AdminModerationDescriptionSummary.svelte";
+import * as Item from "#lib/components/ui/item/index.js";
+import AdminEditAction from "./AdminEditAction.svelte";
 import {
   adminModerationDescriptionEditedAt,
   adminModerationDescriptionLastEditor,
@@ -17,6 +12,7 @@ import type {
   AdminModerationDescriptionCopy,
 } from "./admin-moderation-description-types";
 import type { AdminModerationFilterControls } from "./admin-moderation-page-types";
+import ModerationCollection from "./ModerationCollection.svelte";
 
 export let filterControls: AdminModerationFilterControls;
 export let copy: AdminModerationDescriptionCopy;
@@ -34,70 +30,74 @@ export let targetLabel: (description: AdminModerationDescription) => string;
 </script>
 
 <section class="grid grid-cols-[minmax(0,1fr)] gap-3">
-  <AdminModerationDescriptionSummary
-    {copy}
-    count={descriptions.length}
-    {formatMessage}
+  <ResultsSummary
+    summary={formatMessage(descriptions.length === 1 ? copy.showingResultsOne : copy.showingResults, {
+        count: String(descriptions.length),
+      })}
   />
 
-  <CollectionTableShell cards label={copy.descriptionPreview}>
-    <Table.Root class="w-full min-w-[54rem]">
-      <Table.Header>
-        <TableControlsRow colspan={5}>{@render filterControls("search")}</TableControlsRow>
-        <Table.Row>
-          <Table.Head class="w-[36%]">{@render filterControls("descriptionContent")}</Table.Head>
-          <Table.Head class="w-[18%]">{@render filterControls("author")}</Table.Head>
-          <Table.Head class="w-[22%]">{@render filterControls("descriptionTarget")}</Table.Head>
-          <Table.Head class="w-[14%]">{@render filterControls("editedAt")}</Table.Head>
-          <Table.Head class="w-14 min-w-14">
-            <span class="sr-only">{copy.actions}</span>
-          </Table.Head>
-        </Table.Row>
-      </Table.Header>
-      <Table.Body>
-        {#each descriptions as description}
-          <Table.Row class="group">
-            <Table.Cell data-label={copy.descriptionPreview} class="max-w-0">
-              <TruncatedText
-                class="text-sm font-medium"
-                lines={2}
-                preserveWhitespace
-                text={description.content?.trim()
-                  ? description.content
-                  : copy.emptyDescription}
-              />
-            </Table.Cell>
-            <Table.Cell data-label={copy.author} class="max-w-0">
-              {@const author = adminModerationDescriptionLastEditor(description, copy)}
-              <span class="block max-w-full truncate" title={author}>{author}</span>
-            </Table.Cell>
-            <Table.Cell data-label={copy.descriptionTarget} class="max-w-0">
-              <a
-                class="block min-w-0 max-w-full overflow-hidden hover:underline"
-                href={descriptionTargetHref(description)}
-                title={targetLabel(description)}
-              >
-                <TruncatedText text={targetLabel(description)} />
-              </a>
-            </Table.Cell>
-            <Table.Cell data-label={copy.editedAtLabel} class="whitespace-nowrap tabular-nums text-muted-foreground">
-              {formatDate(adminModerationDescriptionEditedAt(description))}
-            </Table.Cell>
-            <Table.Cell>
-              <TableRowActions>
-                <TableIconButton
-                  label={copy.manageDescription}
-                  onclick={() => onManage(description)}
-                >
-                  <SquarePen />
-                </TableIconButton>
-              </TableRowActions>
-            </Table.Cell>
-          </Table.Row>
-        {:else}
-          <Table.Row><Table.Cell colspan={5}><CollectionEmpty variant="compact" description={copy.noDescriptions} /></Table.Cell></Table.Row>
-        {/each}
-      </Table.Body>
-    </Table.Root>
-  </CollectionTableShell>
+  <ModerationCollection
+    tableClass="w-full min-w-[54rem]"
+    actionsLabel={copy.actions}
+    columns={[
+      ["descriptionContent", 36],
+      ["author", 18],
+      ["descriptionTarget", 22],
+      ["editedAt", 14],
+    ]}
+    {filterControls}
+    items={descriptions}
+    label={copy.descriptionPreview}
+    emptyDescription={copy.noDescriptions}
+    fields={["search", "author", "editedAt", "descriptionContent", "descriptionTarget"]}
+  >
+    {#snippet card(description: AdminModerationDescription)}
+    <Item.Content class="min-w-0 gap-2">
+      <Item.Title class="line-clamp-4 whitespace-pre-wrap">{description.content || copy.emptyDescription}</Item.Title>
+      <Item.Description>{targetLabel(description)}</Item.Description>
+      <Item.Description>
+        {formatDate(adminModerationDescriptionEditedAt(description))}
+      </Item.Description>
+      <Item.Description>
+        {formatMessage(copy.lastEditor, {
+          name: adminModerationDescriptionLastEditor(description, copy),
+        })}
+      </Item.Description>
+    </Item.Content>
+    <Item.Actions class="shrink-0 self-start">
+      <AdminEditAction layout="card" label={copy.manageDescription} onclick={() => onManage(description)} />
+    </Item.Actions>
+    {/snippet}
+    {#snippet cells(description: AdminModerationDescription)}
+      {@const author = adminModerationDescriptionLastEditor(description, copy)}
+      <td class="max-w-0">
+        <TruncatedText
+          class="text-sm font-medium"
+          lines={2}
+          preserveWhitespace
+          text={description.content?.trim()
+            ? description.content
+            : copy.emptyDescription}
+        />
+      </td>
+      <td class="max-w-0">
+        <span class="block max-w-full truncate" title={author}>{author}</span>
+      </td>
+      <td class="max-w-0">
+        <a
+          class="block min-w-0 max-w-full overflow-hidden hover:underline"
+          href={descriptionTargetHref(description)}
+          title={targetLabel(description)}
+        >
+          <TruncatedText text={targetLabel(description)} />
+        </a>
+      </td>
+      <td class="whitespace-nowrap text-left tabular-nums text-muted-foreground">
+        {formatDate(adminModerationDescriptionEditedAt(description))}
+      </td>
+      <td class="w-14 min-w-14 text-left">
+        <AdminEditAction layout="table" label={copy.manageDescription} onclick={() => onManage(description)} />
+      </td>
+    {/snippet}
+  </ModerationCollection>
 </section>

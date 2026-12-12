@@ -9,7 +9,7 @@ type ShellUser = {
 } | null;
 
 type FooterCopy = {
-  mobileApp: string;
+  usageGuide: string;
   privacy: string;
   terms: string;
 };
@@ -28,8 +28,8 @@ export function isSignInPath(pathname: string) {
   );
 }
 
-/** Matches `min-h-14` on mobile primary / admin tab bars. */
-export const MOBILE_SHELL_TAB_BAR_HEIGHT = "3.5rem";
+/** Border-box height of the shared four-primary navigation, before safe area. */
+export const MOBILE_SHELL_TAB_BAR_HEIGHT = "4rem";
 
 const MOBILE_TOAST_EDGE_GAP = "1rem";
 
@@ -53,22 +53,16 @@ export function resolveAvatarFallback(user: ShellUser) {
 
 export function buildFooterLinks(copy: FooterCopy): ShellLink[] {
   return [
-    { href: "/terms", label: copy.terms },
-    { href: "/privacy", label: copy.privacy },
+    { href: "/usage", label: copy.usageGuide },
     {
       href: "https://github.com/Life-USTC/server",
       label: "GitHub",
       rel: "noreferrer",
       target: "_blank",
     },
-    { href: "/usage/mobile", label: copy.mobileApp },
+    { href: "/terms", label: copy.terms },
+    { href: "/privacy", label: copy.privacy },
   ];
-}
-
-export function nextShellThemeMode(mode: ThemeMode): ThemeMode {
-  if (mode === "light") return "dark";
-  if (mode === "dark") return "system";
-  return "light";
 }
 
 export function resolveShellTheme(mode: ThemeMode, prefersDark: boolean) {

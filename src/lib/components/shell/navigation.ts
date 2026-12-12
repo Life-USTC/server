@@ -6,33 +6,43 @@ import BotIcon from "@lucide/svelte/icons/bot";
 import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CableIcon from "@lucide/svelte/icons/cable";
 import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
+import CalendarHeartIcon from "@lucide/svelte/icons/calendar-heart";
+import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
 import CircleUserIcon from "@lucide/svelte/icons/circle-user";
 import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
+import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
+import FilePenLineIcon from "@lucide/svelte/icons/file-pen-line";
+import FileTextIcon from "@lucide/svelte/icons/file-text";
 import FilesIcon from "@lucide/svelte/icons/files";
 import GavelIcon from "@lucide/svelte/icons/gavel";
-import GraduationCapIcon from "@lucide/svelte/icons/graduation-cap";
 import LandmarkIcon from "@lucide/svelte/icons/landmark";
 import LibraryBigIcon from "@lucide/svelte/icons/library-big";
 import LinkIcon from "@lucide/svelte/icons/link";
 import ListTodoIcon from "@lucide/svelte/icons/list-todo";
 import MapIcon from "@lucide/svelte/icons/map";
 import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
+import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
+import NewspaperIcon from "@lucide/svelte/icons/newspaper";
 import PartyPopperIcon from "@lucide/svelte/icons/party-popper";
-import RouteIcon from "@lucide/svelte/icons/route";
-import ScrollTextIcon from "@lucide/svelte/icons/scroll-text";
+import PresentationIcon from "@lucide/svelte/icons/presentation";
+import RssIcon from "@lucide/svelte/icons/rss";
 import SettingsIcon from "@lucide/svelte/icons/settings";
 import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
 import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
 import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import SunriseIcon from "@lucide/svelte/icons/sunrise";
 import TerminalIcon from "@lucide/svelte/icons/terminal";
+import TicketIcon from "@lucide/svelte/icons/ticket";
 import UserCogIcon from "@lucide/svelte/icons/user-cog";
+import UserRoundIcon from "@lucide/svelte/icons/user-round";
+import UserRoundXIcon from "@lucide/svelte/icons/user-round-x";
 import UsersIcon from "@lucide/svelte/icons/users";
 import WrenchIcon from "@lucide/svelte/icons/wrench";
 import type { Component } from "svelte";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import type { WorkspaceNavigationSummary } from "#lib/shell/shell-bootstrap.js";
+import { activeDetailTab } from "./detail-navigation";
 import {
   currentCatalogDetailItem,
   currentNewsItem,
@@ -121,16 +131,10 @@ const GROUPS: ReadonlyArray<{
       },
       {
         href: "/workspace/exams",
-        icon: GraduationCapIcon,
+        icon: FilePenLineIcon,
         id: "exams",
         label: (nav) => nav.exams,
       },
-    ],
-  },
-  {
-    audience: "public",
-    id: "courses",
-    features: [
       {
         audience: "user",
         href: "/workspace/subscriptions",
@@ -139,8 +143,21 @@ const GROUPS: ReadonlyArray<{
         label: (nav) => nav.subscriptions,
       },
       {
+        audience: "user",
+        href: `${ACTIVITY_ROOT}?view=notifications`,
+        icon: BellIcon,
+        id: "activityNotifications",
+        label: (nav) => nav.activityNotifications,
+      },
+    ],
+  },
+  {
+    audience: "public",
+    id: "courses",
+    features: [
+      {
         href: "/catalog/sections",
-        icon: RouteIcon,
+        icon: PresentationIcon,
         id: "sections",
         label: (nav) => nav.sections,
       },
@@ -152,7 +169,7 @@ const GROUPS: ReadonlyArray<{
       },
       {
         href: "/catalog/teachers",
-        icon: UsersIcon,
+        icon: ContactRoundIcon,
         id: "teachers",
         label: (nav) => nav.teachers,
       },
@@ -176,7 +193,7 @@ const GROUPS: ReadonlyArray<{
       },
       {
         href: "/news",
-        icon: ScrollTextIcon,
+        icon: NewspaperIcon,
         id: "news",
         label: (nav) => nav.news,
       },
@@ -203,13 +220,6 @@ const GROUPS: ReadonlyArray<{
         icon: SparklesIcon,
         id: "youngEvents",
         label: (nav) => nav.youngEvents,
-      },
-      {
-        audience: "user",
-        href: `${ACTIVITY_ROOT}?view=notifications`,
-        icon: BellIcon,
-        id: "activityNotifications",
-        label: (nav) => nav.activityNotifications,
       },
     ],
   },
@@ -303,8 +313,8 @@ function canSee(
 }
 
 /**
- * The one list of product destinations. The desktop sidebar, the mobile
- * drawer, the admin sidebar and the feature hub all render from it.
+ * Complete product inventory for the feature directory and search. The shell
+ * projects it into the four primary destinations and flat route-owned scopes.
  */
 export function buildShellFeatureGroups(
   copy: LayoutCopy,
@@ -342,6 +352,7 @@ export function buildShellFeatureGroups(
 }
 
 type SidebarContext = {
+  search?: string;
   navigation: WorkspaceNavigationSummary | null;
   pageData: Record<string, unknown>;
   pathname: string;
@@ -365,6 +376,18 @@ function sidebarItems(
         ),
       );
       break;
+    case "rooms": {
+      const room = pageData.map;
+      if (
+        pathname.startsWith("/catalog/rooms/") &&
+        room &&
+        typeof room === "object" &&
+        "code" in room &&
+        typeof room.code === "string"
+      )
+        items.push({ href: pathname, label: room.code, icon: MapPinnedIcon });
+      break;
+    }
     case "bus":
       items.push({
         href: "/catalog/bus/map",
@@ -378,24 +401,31 @@ function sidebarItems(
     case "youngEvents":
       items.push(...buildYoungNavGroups(copy, pathname, pageData)[0].links);
       break;
-    case "news":
-      items.push(
-        { href: "/news/sources", label: copy.nav.newsSources },
-        currentNewsItem(pathname, pageData),
-      );
+    case "news": {
+      const article = currentNewsItem(pathname, pageData);
+      if (article) items.push({ ...article, icon: FileTextIcon });
+      items.push({
+        icon: RssIcon,
+        href: "/news/sources",
+        label: copy.nav.newsSources,
+      });
       break;
+    }
     case "activityNotifications":
       items.push(
         {
           href: `${ACTIVITY_ROOT}?view=events`,
+          icon: CalendarHeartIcon,
           label: copy.nav.activityViews.events,
         },
         {
           href: `${ACTIVITY_ROOT}?view=organizers`,
+          icon: UsersIcon,
           label: copy.nav.activityViews.organizers,
         },
         {
           href: `${ACTIVITY_ROOT}?view=notifications`,
+          icon: BellIcon,
           label: copy.nav.activityViews.notifications,
         },
       );
@@ -409,6 +439,12 @@ function sidebarItems(
       ] as const)
         items.push({
           href: `/admin/moderation?tab=${queue}`,
+          icon: {
+            comments: MessagesSquareIcon,
+            descriptions: FileTextIcon,
+            homeworks: ClipboardCheckIcon,
+            suspensions: UserRoundXIcon,
+          }[queue],
           label: copy.nav.admin.queues[queue],
         });
       break;
@@ -485,17 +521,23 @@ export function buildAdminNavGroups(
 function youngEventSidebarItem(
   pathname: string,
   pageData: Record<string, unknown>,
-): ShellLink | null {
+) {
   const match = pathname.match(/^\/catalog\/young-events\/([^/]+)$/);
   if (!match || match[1] === "calendar" || match[1] === "organizers")
     return null;
   const event = pageData.event;
   if (!event || typeof event !== "object") return null;
-  const record = event as { name?: unknown; youngId?: unknown };
+  const record = event as {
+    name?: unknown;
+    youngId?: unknown;
+  };
   if (typeof record.name !== "string" || record.name.trim() === "") return null;
-  if (typeof record.youngId === "string" && record.youngId !== match[1])
+  if (
+    typeof record.youngId === "string" &&
+    encodeURIComponent(record.youngId) !== match[1]
+  )
     return null;
-  return { href: pathname, label: record.name.trim() };
+  return { href: pathname, label: record.name.trim(), icon: TicketIcon };
 }
 
 function youngOrganizerSidebarItem(
@@ -514,7 +556,7 @@ function youngOrganizerSidebarItem(
     encodeURIComponent(record.id) !== match[1]
   )
     return null;
-  return { href: pathname, label: record.name.trim() };
+  return { href: pathname, label: record.name.trim(), icon: UserRoundIcon };
 }
 
 export function buildYoungNavGroups(
@@ -540,7 +582,7 @@ export function buildYoungNavGroups(
         {
           href: "/catalog/young-events/calendar",
           id: "youngCalendar",
-          icon: CalendarDaysIcon,
+          icon: CalendarRangeIcon,
           label: copy.nav.youngCalendar,
         },
         {
@@ -597,7 +639,7 @@ export function buildSettingsNavGroups(copy: LayoutCopy): ShellNavGroup[] {
   ];
 }
 
-type NavigationUrl = Pick<URL, "origin" | "pathname"> & {
+type NavigationUrl = Pick<URL, "origin" | "pathname" | "hash"> & {
   searchParams: Pick<URLSearchParams, "get">;
 };
 
@@ -633,6 +675,13 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
   const target = new URL(link.href, current.origin);
   const pathname = current.pathname;
 
+  if (link.detail)
+    return (
+      (pathname === target.pathname ||
+        (link.detail.tab === "introduction" &&
+          `${pathname}/introduction` === target.pathname)) &&
+      activeDetailTab(link.detail.kind, current) === link.detail.tab
+    );
   if (target.searchParams.size > 0) return queryLinkMatches(target, current);
 
   if (target.pathname === "/news") {

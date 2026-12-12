@@ -8,10 +8,18 @@ import {
   writeAuditLog,
 } from "@/lib/audit/write-audit-log";
 import { isTrustedAuthOrigin } from "@/lib/auth/auth-origins";
+import {
+  buildCurrentPathCallbackUrl,
+  buildReauthenticationPageUrl,
+} from "@/lib/auth/auth-routing";
 import { resolveAuthoritativeRecentSession } from "@/lib/auth/recent-session";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import { logServerActionError } from "@/lib/log/app-logger";
+import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
+import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import { getCanonicalOAuthIssuer } from "@/lib/mcp/urls";
+import { writeOAuthEventAnalytics } from "@/lib/metrics/analytics-engine";
 import { OAUTH_PROVIDER_CLAIMS_SUPPORTED } from "@/lib/oauth/constants";
 import { isRegisteredOAuthRedirectUri } from "@/lib/oauth/redirect-uri";
 import { hashOAuthClientSecretForDbStorage } from "@/lib/oauth/utils";
@@ -38,7 +46,23 @@ const SUPPORTED_USERINFO_CLAIMS = new Set<string>(
   OAUTH_PROVIDER_CLAIMS_SUPPORTED,
 );
 
-class OAuthRecentAuthRequiredError extends Error {}
+class OAuthRecentAuthRequiredError extends Error {
+  readonly recoveryPath: string;
+
+  constructor(oauthQuery: string, postLoginClearedForSession: string | null) {
+    super("OAuth consent requires a recent sign-in");
+    // A post-login state requires the browser session for which it was signed.
+    this.recoveryPath =
+      postLoginClearedForSession === null
+        ? buildReauthenticationPageUrl(
+            buildCurrentPathCallbackUrl(
+              "/oauth/authorize",
+              new URLSearchParams(oauthQuery),
+            ),
+          )
+        : "/error?error=recent_auth_required";
+  }
+}
 
 type OAuthSession = {
   session: {
@@ -491,6 +515,7 @@ export async function submitOAuthConsentAction({
   locals?: { requestId?: string };
   request: Request;
 }) {
+  const startedAt = monotonicNowMs();
   const requestId = locals?.requestId;
   assertTrustedCookieRequestOrigin(request);
 
@@ -499,6 +524,7 @@ export async function submitOAuthConsentAction({
 
   let redirectTarget: string | undefined;
   let failureCode = "consent_failed";
+  let recoveryPath: string | undefined;
   let failedMutationAudit: AuditLogParams | undefined;
   try {
     const authCore = await import("@/lib/auth/core");
@@ -507,10 +533,16 @@ export async function submitOAuthConsentAction({
       getOAuthSession(authCore.authApi, request.headers),
     ]);
     if (!signedState) {
+      failureCode = "invalid_consent";
       throw new Error("Invalid OAuth consent state");
     }
-    if (!session) throw new OAuthRecentAuthRequiredError();
     const { issuedAt, postLoginClearedForSession } = signedState;
+    if (!session) {
+      throw new OAuthRecentAuthRequiredError(
+        oauthQuery,
+        postLoginClearedForSession,
+      );
+    }
     const authorizeQuery = signedState.query;
     const prompts = new Set(
       (authorizeQuery.get("prompt") ?? "").split(/\s+/).filter(Boolean),
@@ -527,9 +559,13 @@ export async function submitOAuthConsentAction({
           authorizeQuery,
           session,
         })) ?? undefined;
+      if (!redirectTarget) failureCode = "invalid_consent";
     } else {
       const validated = await validateConsentRequest(prisma, authorizeQuery);
-      if (!validated) throw new Error("Invalid OAuth consent request");
+      if (!validated) {
+        failureCode = "invalid_consent";
+        throw new Error("Invalid OAuth consent request");
+      }
       const existingConsent = await prisma.oAuthConsent.findUnique({
         where: {
           clientId_userId: {
@@ -573,7 +609,10 @@ export async function submitOAuthConsentAction({
           metadata: { reason: recent.reason },
           ...getAuditRequestMetadata(request, requestId),
         });
-        throw new OAuthRecentAuthRequiredError();
+        throw new OAuthRecentAuthRequiredError(
+          oauthQuery,
+          postLoginClearedForSession,
+        );
       }
       if (
         (postLoginClearedForSession !== null &&
@@ -589,6 +628,7 @@ export async function submitOAuthConsentAction({
           metadata: { reason: "prompt_not_satisfied" },
         });
         failedMutationAudit = undefined;
+        failureCode = "recent_auth_required";
         throw new Error("OAuth consent session no longer satisfies the prompt");
       }
       if (prompts.has("login")) removePrompt(authorizeQuery, "login");
@@ -616,9 +656,23 @@ export async function submitOAuthConsentAction({
     }
   } catch (error) {
     if (error instanceof OAuthRecentAuthRequiredError) {
-      failureCode = "recent_auth_required";
-    } else if (failedMutationAudit) {
-      await fireAuditLog(failedMutationAudit);
+      recoveryPath = error.recoveryPath;
+    } else if (failureCode === "consent_failed") {
+      writeOAuthEventAnalytics({
+        event: "oauth.consent.failed",
+        ioObservedDurationMs: elapsedMs(startedAt),
+        method: "POST",
+        path: "/oauth/authorize",
+        status: 303,
+        statusReason: failureCode,
+        errorName: getSafeErrorName(error),
+      });
+      logServerActionError("oauth.consent.failed", error, {
+        event: "oauth.consent.failed",
+        requestId,
+        route: "/oauth/authorize",
+      });
+      if (failedMutationAudit) await fireAuditLog(failedMutationAudit);
     }
     redirectTarget = undefined;
   }
@@ -629,5 +683,5 @@ export async function submitOAuthConsentAction({
     // redirects that leave the app origin.
     throw redirect(303, redirectTarget, { external: true });
   }
-  throw redirect(303, `/error?error=${failureCode}`);
+  throw redirect(303, recoveryPath ?? `/error?error=${failureCode}`);
 }

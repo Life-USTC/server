@@ -2,26 +2,21 @@ import { type ICalCalendar, ICalEventBusyStatus } from "ical-generator";
 import { ICAL_SITE_URL } from "@/features/calendar/server/ical-event-constants";
 import {
   buildLocationField,
+  eventTimeRange,
   type GeoData,
-  parseTimeHHMM,
   type RoomMaps,
   toCategories,
 } from "@/features/calendar/server/ical-event-utils";
 import { getIcalLabels } from "@/features/calendar/server/ical-labels";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
-import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import type { CalendarSection } from "./ical-event-types";
 
 export function createScheduleEvent(
-  schedule: Prisma.ScheduleGetPayload<{
-    include: {
-      room: { include: { building: { include: { campus: true } } } };
-      teacherParticipations: { include: { teacher: true } };
-    };
-  }>,
-  section: Prisma.SectionGetPayload<{ include: { course: true } }>,
+  schedule: CalendarSection["schedules"][number],
+  section: CalendarSection,
   calendar: ICalCalendar,
   geoData: GeoData,
   roomMaps: RoomMaps,
@@ -30,12 +25,17 @@ export function createScheduleEvent(
   if (!schedule.date) return;
 
   const L = getIcalLabels(locale);
-  const start = parseTimeHHMM(schedule.date, schedule.startTime);
-  const end = parseTimeHHMM(schedule.date, schedule.endTime);
+  const { start, end } = eventTimeRange(
+    schedule.date,
+    schedule.startTime,
+    schedule.endTime,
+  );
 
-  const location = schedule.room?.building?.campus
-    ? `${schedule.room.nameCn} (${schedule.room.building.campus.nameCn}-${schedule.room.building.nameCn})`
-    : schedule.customPlace || L.locationTbd;
+  const location =
+    schedule.customPlace ||
+    schedule.room?.nameCn ||
+    schedule.room?.code ||
+    L.locationTbd;
 
   const teacherNames =
     schedule.teacherParticipations?.length > 0

@@ -61,7 +61,8 @@ export function youngEventTableFields(
     },
     {
       name: "organizerId",
-      label: c.organizer,
+      label: c.organizationFilter,
+      nativeCheckbox: true,
       options: organizers.map((o) => ({ value: o.id, label: o.name })),
     },
     {

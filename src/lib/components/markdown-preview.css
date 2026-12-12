@@ -10,7 +10,7 @@
 }
 
 .markdown-preview p {
-  text-indent: 2em;
+  text-indent: var(--paragraph-indent, 2em);
 }
 
 .markdown-preview :where(li, th, td, figcaption) p,
@@ -85,7 +85,7 @@
     0.75rem 100%,
     0.75rem 100%;
   border: 1px solid var(--color-border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   font-size: 0.75rem;
   overflow-x: auto;
   padding: 0.75rem;
@@ -99,18 +99,16 @@
 
 .markdown-preview pre::-webkit-scrollbar-thumb {
   background: var(--color-border);
-  border-radius: 0.1875rem;
+  border-radius: var(--radius-sm);
 }
 
 .markdown-preview code {
-  font-family:
-    ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", Menlo,
-    monospace;
+  font-family: var(--font-mono);
 }
 
 .markdown-preview :not(pre) > code {
   background: var(--color-muted);
-  border-radius: 0.25rem;
+  border-radius: var(--radius-sm);
   font-size: 0.9em;
   padding: 0.125rem 0.25rem;
 }
@@ -145,7 +143,7 @@
 
 .markdown-preview img {
   border: 1px solid var(--color-border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   display: block;
   height: auto;
   max-width: 100%;
@@ -163,7 +161,7 @@
 .markdown-preview .markdown-directive {
   background: var(--color-background);
   border: 1px solid var(--color-border);
-  border-radius: 0.375rem;
+  border-radius: var(--radius-md);
   padding: 0.75rem;
 }
 
@@ -187,7 +185,7 @@
 }
 
 .markdown-preview :where(ins, mark) {
-  border-radius: 0.125rem;
+  border-radius: var(--radius-xs);
   padding-left: 0.25rem;
   padding-right: 0.25rem;
 }

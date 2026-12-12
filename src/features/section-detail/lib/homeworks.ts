@@ -12,23 +12,6 @@ export type SectionHomeworkRequest = {
 
 export type SectionHomeworkUpdateResult = "ok" | "homework-error";
 
-export async function loadSectionHomeworks<Viewer, Homework>(
-  sectionId: number | string,
-  errorMessage: string,
-) {
-  const result = await apiClient.GET<{
-    data: Homework[];
-    meta: { viewer: Viewer };
-  }>("/api/community/section-homeworks", {
-    params: { query: { pageSize: 50, sectionId } },
-  });
-  if (!result.response.ok || !result.data) throw new Error(errorMessage);
-  return {
-    homeworks: result.data.data,
-    viewer: result.data.meta.viewer,
-  };
-}
-
 export async function loadSectionHomeworkDetail<Homework, AuditLog>(
   homeworkId: number | string,
   errorMessage: string,
@@ -36,7 +19,9 @@ export async function loadSectionHomeworkDetail<Homework, AuditLog>(
   const result = await apiClient.GET<{
     auditLogs: AuditLog[];
     homework: Homework;
-  }>(`/api/community/section-homeworks/${homeworkId}`);
+  }>(`/api/community/section-homeworks/${homeworkId}`, {
+    params: { query: { includeHistory: "false" } },
+  });
   if (!result.response.ok || !result.data) throw new Error(errorMessage);
   return {
     auditLogs: result.data.auditLogs,

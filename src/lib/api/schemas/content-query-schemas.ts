@@ -7,6 +7,7 @@ import {
 } from "@/features/homeworks/lib/homework-list-bounds";
 import {
   booleanQuerySchema,
+  dateQuerySchema,
   descriptionTargetTypeSchema,
   integerStringRangeSchema,
   integerStringSchema,
@@ -81,6 +82,7 @@ export const uploadsQuerySchema = z
   .strict();
 
 export const descriptionsQuerySchema = z.object({
+  includeHistory: booleanQuerySchema.optional(),
   targetType: descriptionTargetTypeSchema,
   targetId: z.string().trim().min(1).optional(),
   sectionJwId: integerStringSchema.optional(),
@@ -98,6 +100,10 @@ export const homeworksQuerySchema = z.object({
   pageSize: paginationPageSizeParam(homeworkPageSizeSchema),
 });
 
+export const homeworkDetailQuerySchema = z.object({
+  includeHistory: booleanQuerySchema.optional(),
+});
+
 export const homeworkAuditQuerySchema = z.object({
   sectionId: integerStringSchema.optional(),
   sectionIds: homeworkSectionIdsSchema.optional(),
@@ -105,6 +111,8 @@ export const homeworkAuditQuerySchema = z.object({
 });
 
 export const subscribedHomeworksQuerySchema = z.object({
+  dueAtFrom: dateQuerySchema().optional(),
+  dueAtTo: dateQuerySchema().optional(),
   page: homeworkPageSchema.optional(),
   pageSize: paginationPageSizeParam(homeworkPageSizeSchema),
 });

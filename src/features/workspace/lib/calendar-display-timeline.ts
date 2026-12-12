@@ -6,7 +6,11 @@ import type {
   CalendarSessionEvent,
   CalendarTodoEvent,
 } from "@/features/workspace/lib/calendar-display-types";
-import type { CalendarEventChipFields } from "./calendar-display-details";
+import { formatExamTypeLabel } from "@/shared/lib/exam-utils";
+import {
+  type CalendarEventChipFields,
+  calendarExamRoomsLabel,
+} from "./calendar-display-details";
 
 type TimelineOptions<
   Session extends CalendarSessionEvent,
@@ -16,6 +20,7 @@ type TimelineOptions<
 > = {
   courseLabel: string;
   examLabel: string;
+  examTypeLabels: { examTypeMidterm: string; examTypeFinal: string };
   homeworkLabel: string;
   todoLabel: string;
   examsHref: string;
@@ -43,6 +48,7 @@ export function buildCalendarTimelineItemsForDay<
       href: options.sessionHref(session),
       label: options.courseLabel,
       ...options.sessionFields(session),
+      place: session.location || "",
       sort: session.startTime ?? 2400,
       title: session.courseName,
       badge: session.badge,
@@ -53,8 +59,22 @@ export function buildCalendarTimelineItemsForDay<
       href: options.examsHref,
       label: options.examLabel,
       ...options.examFields(exam),
+      place: calendarExamRoomsLabel(exam, false),
       sort: exam.startTime ?? 2400,
-      title: exam.courseName,
+      title:
+        exam.examType === 1 || exam.examType === 2
+          ? [
+              exam.courseName,
+              formatExamTypeLabel(exam.examType, (key) =>
+                key === "examEvent"
+                  ? options.examLabel
+                  : options.examTypeLabels[key],
+              ),
+            ]
+              .filter(Boolean)
+              .join(" · ")
+          : exam.courseName,
+      typeLabel: options.examLabel,
       tone: "error" as const,
     })),
     ...events.homeworks.map((homework) => ({
@@ -67,6 +87,7 @@ export function buildCalendarTimelineItemsForDay<
       ...options.homeworkFields(homework),
       sort: timeSortValue(homework.submissionDueAt),
       title: homework.title,
+      typeLabel: options.homeworkLabel,
       tone: "warning" as const,
     })),
     ...events.todos.map((todo) => ({

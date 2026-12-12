@@ -16,8 +16,6 @@ export type SectionHomeworkCopy = HomeworkFormCopy &
     cancel: string;
     completedLabel: string;
     commentsTitle: string;
-    contentHistoryAction: string;
-    contentHistoryActor: string;
     deleteAction: string;
     deleteDescription: string;
     deleteTitle: string;
@@ -39,12 +37,8 @@ export type SectionHomeworkSectionCopy = {
   close?: string;
 };
 
-export type SectionHomeworkCommonCopy = {
-  unknown: string;
-};
-
 export type SectionHomeworkDisplay = {
-  completion: { completedAt: string | null } | null;
+  completion: { completedAt: Date | string | null } | null;
   completionRequired?: boolean;
   description?: {
     content?: string | null;
@@ -59,27 +53,9 @@ export type SectionHomeworkDisplay = {
   title: string;
 };
 
-export type SectionHomeworkFormatter = (
-  value: SectionHomeworkDateValue,
-) => string;
-
 export type SectionHomeworkAction = (
   homework: SectionHomeworkDisplay,
 ) => void | Promise<void>;
-
-export type SectionHomeworkAuditLog = {
-  action: string;
-  actor?: {
-    name?: string | null;
-    username?: string | null;
-  } | null;
-  createdAt?: SectionHomeworkDateValue;
-  homeworkId: string | null;
-  id: string | number;
-  titleSnapshot?: string | null;
-};
-
-export type SectionHomeworkTimestampAction = () => void;
 
 export type SectionHomeworkSemesterDate = (
   boundary: "start" | "end",
@@ -95,7 +71,3 @@ export type SectionHomeworkMarkdownCopy = {
 export type SectionHomeworkSubmitHandler = (
   event: SubmitEvent,
 ) => void | Promise<void>;
-
-export type SectionHomeworkAuditLookup = (
-  homeworkId: string,
-) => SectionHomeworkAuditLog[];

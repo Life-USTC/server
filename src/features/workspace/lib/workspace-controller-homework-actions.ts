@@ -2,7 +2,7 @@ import {
   applyHomeworkCompletionResult,
   updateHomeworkCompletion,
 } from "@/features/homeworks/lib/homework-completion-client";
-import type { HomeworkItem } from "./workspace-controller-helpers";
+import type { HomeworkItem } from "./workspace-controller-types";
 
 export async function toggleWorkspaceHomeworkCompletion(input: {
   errorMessage: string;

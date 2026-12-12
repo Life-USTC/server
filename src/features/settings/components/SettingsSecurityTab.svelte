@@ -1,14 +1,15 @@
 <script lang="ts">
 import ActivityIcon from "@lucide/svelte/icons/activity";
 import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
+import EmptyState from "#lib/components/EmptyState.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Empty from "#lib/components/ui/empty/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { groupSecurityActivity } from "@/features/settings/lib/security-activity-groups";
+import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
 import SettingsSessionsPanel from "./SettingsSessionsPanel.svelte";
 import type {
   SettingsCopy,
@@ -17,15 +18,12 @@ import type {
 
 export let activity: SettingsSecurityActivity;
 export let copy: SettingsCopy;
+export let isMounted: boolean;
 export let locale: "en-us" | "zh-cn";
 
 let rotateDialogOpen = false;
 
-const dateFormatter = new Intl.DateTimeFormat(locale, {
-  dateStyle: "medium",
-  timeStyle: "short",
-  timeZone: "Asia/Shanghai",
-});
+$: formatDate = createCampusTimestampFormatter(locale);
 
 $: groupedActivity = groupSecurityActivity(activity.items);
 
@@ -42,9 +40,9 @@ function repeatedLabel(count: number) {
 }
 
 function activityTimeLabel(group: (typeof groupedActivity)[number]) {
-  const newest = dateFormatter.format(new Date(group.event.createdAt));
+  const newest = formatDate(group.event.createdAt);
   if (group.count === 1) return newest;
-  const oldest = dateFormatter.format(new Date(group.oldestCreatedAt));
+  const oldest = formatDate(group.oldestCreatedAt);
   return `${oldest} – ${newest}`;
 }
 </script>
@@ -53,7 +51,7 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
 
 <section aria-labelledby="calendar-token-title" class="grid gap-3 border-y py-4">
   <div class="grid gap-1">
-    <h2 id="calendar-token-title" class="text-base font-semibold">
+    <h2 id="calendar-token-title" class="section-heading">
       {copy.settings.security.calendarTokenTitle}
     </h2>
     <p class="text-sm text-muted-foreground">
@@ -61,7 +59,7 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
     </p>
   </div>
   <div>
-    <Button class="max-sm:w-full" type="button" variant="outline" onclick={() => (rotateDialogOpen = true)}>
+    <Button class="max-sm:w-full" disabled={!isMounted} variant="outline" onclick={() => (rotateDialogOpen = true)}>
       {copy.settings.security.calendarTokenRotate}
     </Button>
   </div>
@@ -85,23 +83,17 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
 
 <section aria-labelledby="security-activity-title" class="grid gap-4">
   <header class="grid gap-1">
-    <h2 id="security-activity-title" class="text-lg font-semibold">{copy.settings.security.title}</h2>
+    <h2 id="security-activity-title" class="section-heading">{copy.settings.security.title}</h2>
     <p class="text-sm text-muted-foreground">{copy.settings.security.description}</p>
   </header>
 
   {#if activity.items.length === 0}
-    <Empty.Root>
-      <Empty.Header>
-        <Empty.Media variant="icon"><ActivityIcon /></Empty.Media>
-        <Empty.Title>{copy.settings.security.emptyTitle}</Empty.Title>
-        <Empty.Description>{copy.settings.security.emptyDescription}</Empty.Description>
-      </Empty.Header>
-    </Empty.Root>
+    <EmptyState icon={ActivityIcon} title={copy.settings.security.emptyTitle} description={copy.settings.security.emptyDescription} />
   {:else}
-    <Item.Group role="list">
+    <Item.Group rows role="list">
       {#each groupedActivity as group (group.event.id)}
         {@const event = group.event}
-        <Item.Root role="listitem" variant="outline">
+        <Item.Root role="listitem">
           <Item.Content class="min-w-0">
             <Item.Title>
               {label(copy.settings.security.actions, event.action, copy.settings.security.unknownAction)}
@@ -139,15 +131,15 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
 
 <AlertDialog.Root bind:open={rotateDialogOpen}>
   <AlertDialog.Content class="max-w-md sm:max-w-md">
-    <AlertDialog.Header>
-      <AlertDialog.Title>{copy.settings.security.calendarTokenConfirmTitle}</AlertDialog.Title>
-      <AlertDialog.Description>{copy.settings.security.calendarTokenConfirmDescription}</AlertDialog.Description>
-    </AlertDialog.Header>
+    <AlertDialog.Heading
+      title={copy.settings.security.calendarTokenConfirmTitle}
+      description={copy.settings.security.calendarTokenConfirmDescription}
+    />
     <form method="POST" action="?/rotateCalendarToken">
-      <AlertDialog.Footer>
-        <AlertDialog.Cancel type="button" variant="outline">{copy.profile.cancel}</AlertDialog.Cancel>
-        <AlertDialog.Action type="submit" variant="destructive">{copy.settings.security.calendarTokenConfirm}</AlertDialog.Action>
-      </AlertDialog.Footer>
+      <AlertDialog.Actions
+        cancelLabel={copy.profile.cancel}
+        confirmLabel={copy.settings.security.calendarTokenConfirm}
+      />
     </form>
   </AlertDialog.Content>
 </AlertDialog.Root>

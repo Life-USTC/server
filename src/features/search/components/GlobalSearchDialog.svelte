@@ -22,7 +22,6 @@ import type { GlobalSearchResultItem } from "@/features/search/server/global-sea
 import type { AppLocale } from "@/i18n/config";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { goto } from "$app/navigation";
-
 export let copy: LayoutCopy["globalSearch"];
 export let locale: AppLocale;
 export let open = false;
@@ -33,11 +32,7 @@ const dispatch = createEventDispatcher<{
 const shellViewer = getShellViewer();
 let mounted = false;
 const scopeId = "global-search-dialog";
-$: requestContext = globalSearchRequestContext(
-  $shellViewer,
-  locale,
-  $shellViewer.demo,
-);
+$: requestContext = globalSearchRequestContext($shellViewer, locale);
 $: searchContext = {
   ...requestContext,
   enabled: requestContext.enabled !== false && open,
@@ -51,7 +46,7 @@ const search = createGlobalSearchController({
   scopeId,
   getRequestContext: () => {
     const shell = get(shellViewer);
-    const context = globalSearchRequestContext(shell, locale, shell.demo);
+    const context = globalSearchRequestContext(shell, locale);
     return { ...context, enabled: context.enabled !== false && open };
   },
   limit: GLOBAL_SEARCH_DIALOG_LIMIT,
@@ -131,8 +126,8 @@ $: if (open) {
           <Field.Label class="sr-only" for="global-search-dialog-input">
             {copy.title}
           </Field.Label>
-          <InputGroup.Root class="h-9 min-w-0 rounded-none border-0 md:h-9">
-            <InputGroup.Addon class="px-0">
+          <InputGroup.Root class="min-w-0">
+            <InputGroup.Addon>
               <SearchIcon aria-hidden="true" class="shrink-0 text-muted-foreground" />
             </InputGroup.Addon>
             <InputGroup.Input
@@ -144,7 +139,6 @@ $: if (open) {
               aria-busy={$isSearching}
               aria-controls={`${scopeId}-listbox`}
               aria-expanded={$canNavigateResults}
-              class="h-9 min-w-0 rounded-none border-0 bg-transparent px-0 text-base outline-none md:text-sm"
               id="global-search-dialog-input"
               oncompositionend={handleCompositionEnd}
               oninput={handleQueryInput}
@@ -157,21 +151,17 @@ $: if (open) {
           </InputGroup.Root>
         </Field.Field>
         <Button
+          icon={XIcon}
           aria-label={copy.close}
-          class="shrink-0"
+          class="icon-action"
           onclick={() => handleOpenChange(false)}
           size="icon-sm"
-          type="button"
           variant="ghost"
-        >
-          <XIcon data-icon="inline-start" />
-        </Button>
+        />
       </div>
     </Dialog.Header>
 
-    {#if $shellViewer.demo}
-      <p class="px-4 py-2 text-sm text-muted-foreground" data-testid="demo-search-notice">{$shellViewer.demo.displayName}</p>
-    {/if}
+
     <ScrollArea class="max-h-[min(60vh,28rem)]">
       <div class="min-h-32 p-2">
         <GlobalSearchResults
@@ -182,7 +172,6 @@ $: if (open) {
           isSearching={$isSearching}
           showHint={$showHint}
           showInitialHint={$showInitialHint}
-          signedIn={requestContext.includeWorkspace}
           onResultKeydown={(event, itemIndex) =>
             handleResultKeydown(event, itemIndex, inputElement)}
           onSelect={navigateTo}
@@ -194,7 +183,6 @@ $: if (open) {
       <Button
         class="w-full justify-center"
         onclick={openSearchPage}
-        type="button"
         variant="ghost"
       >
         {copy.viewAllResults}

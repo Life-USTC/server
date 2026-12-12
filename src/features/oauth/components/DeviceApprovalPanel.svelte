@@ -1,10 +1,6 @@
 <script lang="ts">
 import CheckCircle from "@lucide/svelte/icons/check-circle";
-import ShieldAlert from "@lucide/svelte/icons/shield-alert";
-import * as Alert from "#lib/components/ui/alert/index.js";
-import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import { Spinner } from "#lib/components/ui/spinner/index.js";
 import { enhance } from "$app/forms";
 import type {
   DeviceApprovalRequest,
@@ -20,56 +16,42 @@ export let pendingDecision: "approve" | "deny" | null;
 $: clientRequestParts = copy.deviceClientRequest.split("{app}");
 </script>
 
-<header class="text-center">
-  <Badge class="mb-3" variant="ghost">{copy.deviceTitle}</Badge>
-  <h2 class="font-semibold text-2xl tracking-normal">{copy.deviceApproveTitle}</h2>
-  <p class="mt-2 break-words text-muted-foreground">
-    {clientRequestParts[0] ?? ""}<strong>{approvalRequest.clientName}</strong>{clientRequestParts[1] ?? ""}
-  </p>
-</header>
+<p class="rounded-lg bg-subtle p-3 text-sm [overflow-wrap:anywhere]">
+  {clientRequestParts[0] ?? ""}<strong>{approvalRequest.clientName}</strong>{clientRequestParts[1] ?? ""}
+</p>
 
 {#if approvalRequest.scopes.length > 0}
-  <Alert.Root>
-    <ShieldAlert />
-    <Alert.Title>{copy.deviceRequestedPermissions}</Alert.Title>
-    <Alert.Description class="mt-2 flex flex-wrap gap-2 text-balance">
-      {#each approvalRequest.scopes as scope}
-        <Badge class="max-w-full whitespace-normal break-all text-left" variant="outline">{scope}</Badge>
+  <section class="grid gap-2">
+    <h2 class="font-medium text-sm">{copy.deviceRequestedPermissions}</h2>
+    <ul class="list-disc space-y-1 ps-5 text-sm [overflow-wrap:anywhere]">
+      {#each approvalRequest.scopes as scope (scope.value)}
+        <li>{scope.label}</li>
       {/each}
-    </Alert.Description>
-  </Alert.Root>
+    </ul>
+  </section>
 {/if}
 
 {#if approvalRequest.resources.length > 0}
-  <Alert.Root>
-    <ShieldAlert />
-    <Alert.Title>{copy.deviceRequestedResources}</Alert.Title>
-    <Alert.Description class="mt-2 flex flex-wrap gap-2 text-balance">
-      {#each approvalRequest.resources as resource}
-        <Badge class="max-w-full whitespace-normal break-all text-left" variant="outline">
-          {resource}
-        </Badge>
+  <section class="grid gap-2">
+    <h2 class="font-medium text-sm">{copy.deviceRequestedResources}</h2>
+    <ul class="list-disc space-y-1 ps-5 font-mono text-muted-foreground text-xs [overflow-wrap:anywhere]">
+      {#each approvalRequest.resources as resource (resource)}
+        <li>{resource}</li>
       {/each}
-    </Alert.Description>
-  </Alert.Root>
+    </ul>
+  </section>
 {/if}
 
-<div class="grid grid-cols-2 gap-3">
+<div class="grid grid-cols-2 gap-2">
   <form method="POST" action="?/deny" use:enhance={deviceDecisionAction("deny")}>
     <input type="hidden" name="userCode" value={approvalRequest.userCode} />
-    <Button class="w-full" disabled={Boolean(pendingDecision)} type="submit" variant="outline">
-      {#if pendingDecision === "deny"}<Spinner data-icon="inline-start" />{/if}
+    <Button loading={pendingDecision === "deny"} class="w-full" disabled={Boolean(pendingDecision)} type="submit" variant="outline">
       {copy.deviceDeny}
     </Button>
   </form>
   <form method="POST" action="?/approve" use:enhance={deviceDecisionAction("approve")}>
     <input type="hidden" name="userCode" value={approvalRequest.userCode} />
-    <Button class="w-full" disabled={Boolean(pendingDecision)} type="submit">
-      {#if pendingDecision === "approve"}
-        <Spinner data-icon="inline-start" />
-      {:else}
-        <CheckCircle data-icon="inline-start" />
-      {/if}
+    <Button loading={pendingDecision === "approve"} icon={CheckCircle} class="w-full" disabled={Boolean(pendingDecision)} type="submit">
       {copy.deviceApprove}
     </Button>
   </form>

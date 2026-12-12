@@ -1,5 +1,5 @@
-import type { MatchedSection } from "./workspace-controller-helpers";
 import type { SubscriptionsCopy } from "./workspace-controller-subscriptions";
+import type { MatchedSection } from "./workspace-controller-types";
 
 export type SubscriptionActionSetters = {
   setBulkImportError: (value: string) => void;

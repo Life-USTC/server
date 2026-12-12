@@ -3,7 +3,6 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import YoungCalendar from "@/features/young/components/YoungCalendar.svelte";
 import {
   fetchPersonalCalendar,
-  type PersonalCalendarItem,
   PersonalCalendarRequestError,
 } from "@/features/young/lib/personal-calendar-client";
 import { youngCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
@@ -12,17 +11,14 @@ import type {
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
 import type { YoungCalendarPageFilters } from "@/features/young/server/young-page-load";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { getYoungCalendarPageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { youngDetailHref } from "../lib/young-navigation";
-import YoungSourceNote from "./YoungSourceNote.svelte";
 
 type Props = {
-  readOnly?: boolean;
-  referenceNow?: string;
-  demoCalendarItems?: PersonalCalendarItem[];
+  today: string;
   anchorDate: string;
-  copy: AppPageCopy;
+  copy: ReturnType<typeof getYoungCalendarPageCopy>;
   data: YoungCalendarEvent[];
   filters: YoungCalendarPageFilters;
   locale: string;
@@ -33,9 +29,7 @@ type Props = {
 };
 
 let {
-  readOnly = false,
-  referenceNow,
-  demoCalendarItems,
+  today,
   anchorDate,
   copy,
   data,
@@ -43,7 +37,6 @@ let {
   locale,
   range,
   source,
-  unknownDateCount,
   view,
 }: Props = $props();
 
@@ -62,14 +55,7 @@ $effect(() => {
   const controller = new AbortController();
   conflictIds = new Set();
   if (basis !== "activity") return;
-  if (readOnly) {
-    conflictIds = youngCalendarConflicts(
-      currentEvents,
-      demoCalendarItems ?? [],
-    );
-    conflictStatus = "ready";
-    return;
-  }
+
   conflictStatus = "loading";
   if (viewerStatus === "loading") return;
   if (viewerStatus === "error") {
@@ -107,34 +93,23 @@ const calendarHref = $derived.by(() => {
     date: string,
   ) {
     const params = new URLSearchParams({ view: targetView, date });
-    for (const key of ["search", "module", "activityLevel"] as const) {
+    for (const key of [
+      "search",
+      "module",
+      "activityLevel",
+      "category",
+      "organizerId",
+      "organizationId",
+    ] as const) {
       if (currentFilters[key]) params.set(key, currentFilters[key]);
     }
     if (currentFilters.active != null)
       params.set("active", String(currentFilters.active));
-    if (currentFilters.category)
-      params.set("category", currentFilters.category);
-    if (currentFilters.organizerId)
-      params.set("organizerId", currentFilters.organizerId);
     if (currentFilters.timeBasis !== "activity")
       params.set("timeBasis", currentFilters.timeBasis);
     return `/catalog/young-events/calendar?${params.toString()}`;
   };
 });
-
-function unknownDatesHref() {
-  const params = new URLSearchParams({
-    dateUnknown: "true",
-    timeBasis: filters.timeBasis,
-  });
-  for (const key of ["search", "module", "activityLevel"] as const) {
-    if (filters[key]) params.set(key, filters[key]);
-  }
-  if (filters.organizerId) params.set("organizerId", filters.organizerId);
-  if (filters.category) params.set("category", filters.category);
-  if (filters.active != null) params.set("active", String(filters.active));
-  return `/catalog/young-events?${params}`;
-}
 
 const calendarLabels = $derived({
   agenda: youngCopy.agenda,
@@ -155,7 +130,6 @@ const calendarLabels = $derived({
       : view === "week"
         ? copy.workspace.calendarWeek.prev
         : copy.sectionDetail.previousMonth,
-  sourceMissing: youngCopy.sourceMissing,
   today: youngCopy.today,
   week: youngCopy.week,
   calendarEmpty: youngCopy.calendarEmpty,
@@ -166,24 +140,12 @@ const calendarLabels = $derived({
 });
 </script>
 
-{#snippet calendarFooter()}
-  <YoungSourceNote labels={youngCopy} {source} />
-{/snippet}
 
 <CollectionPage
-  description={youngCopy.calendarDescription}
-  footer={calendarFooter}
   title={youngCopy.calendarTitle}
 >
     <div class="grid gap-3">
-      {#if unknownDateCount > 0}
-        <p class="text-sm text-muted-foreground" data-testid="young-calendar-unknown-dates">
-          <a class="underline underline-offset-4" href={unknownDatesHref()}>
-            {unknownDateCount} {youngCopy.unknownDates}
-          </a>
-        </p>
-      {/if}
-    <YoungCalendar {referenceNow}
+    <YoungCalendar {today}
       {conflictIds}
       conflictLabel={youngCopy.workspace.conflict}
       {anchorDate}
@@ -195,12 +157,12 @@ const calendarLabels = $derived({
       timeBasis={filters.timeBasis}
       {view}
     />
-    {#if filters.timeBasis === "activity"}
-      <p class="text-right text-xs text-muted-foreground" aria-live="polite" data-testid="young-calendar-conflict-status">
+    {#if filters.timeBasis === "activity" && conflictStatus !== "ready"}
+      <p class="text-right text-xs text-muted-foreground" aria-live="polite" >
         {#if conflictStatus === "loading"}{youngCopy.conflictLoading}
         {:else if conflictStatus === "signin"}<a class="underline" href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}>{youngCopy.conflictSignin}</a>
         {:else if conflictStatus === "failed"}{youngCopy.conflictUnavailable}
-        {:else}{youngCopy.conflictScope}{/if}
+        {/if}
       </p>
     {/if}
     </div>

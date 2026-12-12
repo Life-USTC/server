@@ -8,6 +8,10 @@ import type {
   YoungEventListInput,
   YoungEventTimeBasis,
 } from "./young-event-service";
+import {
+  schoolOrganizationWhere,
+  youngOrganizerWhere,
+} from "./young-organization-query";
 import { buildYoungTableWhere } from "./young-table-filter-query";
 
 export function normalizeYoungEventFilters(input: YoungEventListInput) {
@@ -17,7 +21,12 @@ export function normalizeYoungEventFilters(input: YoungEventListInput) {
     module: input.module?.trim() || undefined,
     activityLevel: input.activityLevel?.trim() || undefined,
     search: input.search?.trim() || undefined,
-    organizerId: input.organizerId?.trim() || undefined,
+    organizerIds: Array.isArray(input.organizerId)
+      ? input.organizerId
+      : input.organizerId?.trim()
+        ? [input.organizerId.trim()]
+        : [],
+    organizationId: input.organizationId?.trim() || undefined,
   };
 }
 
@@ -48,9 +57,7 @@ function parseYoungDateBoundary(
     const parsed = parseDateInput(`${value.trim()}T00:00:00`);
     if (!(parsed instanceof Date)) throw new RangeError("Invalid date");
     if (boundary === "from") return startOfShanghaiDay(parsed);
-    const end = endOfShanghaiDay(parsed);
-    end.setSeconds(59, 999);
-    return end;
+    return endOfShanghaiDay(parsed);
   }
 
   const parsed = parseDateInput(value);
@@ -109,16 +116,19 @@ function buildEventWhere(input: NormalizedYoungEventFilters) {
   if (activityLevel) where.activityLevel = activityLevel;
   const search = input.search;
   if (search) where.name = { contains: search, mode: "insensitive" };
-  const organizerId = input.organizerId;
-  if (organizerId) where.organizerId = organizerId;
+  if (input.organizerIds.length)
+    Object.assign(where, youngOrganizerWhere(input.organizerIds));
   return where;
 }
 
 export function buildYoungEventListQuery(input: YoungEventListInput) {
   const filters = normalizeYoungEventFilters(input);
-  const baseWhere = input.tableFilters
+  const eventWhere = input.tableFilters
     ? buildYoungTableWhere(input.tableFilters, input.tableStatusLabels)
     : buildEventWhere(filters);
+  const baseWhere = filters.organizationId
+    ? { AND: [eventWhere, schoolOrganizationWhere([filters.organizationId])] }
+    : eventWhere;
   const dateRange = buildDateRangeWhere(input);
   const bothTimeBases =
     input.tableFilters != null &&

@@ -13,6 +13,7 @@ export async function fetchDescriptionPayload(input: {
     {
       params: {
         query: {
+          includeHistory: "false",
           targetId: String(input.targetId),
           targetType: input.targetType,
         },

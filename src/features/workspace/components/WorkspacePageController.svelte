@@ -1,51 +1,49 @@
 <script lang="ts">
 import { onMount, untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
+import CommentsPanel from "@/features/comments/components/CommentsPanel.svelte";
+import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
 import {
-  addDays,
-  addMonths,
-  calendarEventParts,
-  calendarEventsForDay,
-  monthWeeks,
-} from "@/features/workspace/lib/calendar";
-import {
-  calendarHomeworkChipFields as buildCalendarHomeworkChipFields,
-  calendarExamChipFields,
-  calendarSemesterIndex,
-  calendarSessionChipFields,
-} from "@/features/workspace/lib/calendar-display";
-import { examTimeLabel } from "@/features/workspace/lib/exams";
-import { namePrimary } from "@/features/workspace/lib/localized-names";
+  namePrimary,
+  nameSecondary,
+} from "@/features/workspace/lib/localized-names";
 import {
   formatMessage,
   referenceDate,
 } from "@/features/workspace/lib/overview";
-import { todoPriorityOptions as buildTodoPriorityOptions } from "@/features/workspace/lib/todos";
+import {
+  todoPriorityOptions as buildTodoPriorityOptions,
+  todoPriorityOrder,
+} from "@/features/workspace/lib/todos/display";
 import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
 import {
   applyLocalHomeworkItemsToSignedData,
   applyLocalTodoItemsToSignedData,
   buildWorkspaceControllerDerivedState,
 } from "@/features/workspace/lib/workspace-controller-derived-state";
+import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
-  buildCalendarWeekdayLabels,
   type CatalogLinkItem,
-  isSignedWorkspaceData,
   type TodoItem,
-  todoPriorityOrder,
   type WorkspaceActionData,
   type WorkspacePageData,
-} from "@/features/workspace/lib/workspace-controller-helpers";
-import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
+import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { page as routePage } from "$app/state";
-import SignedWorkspacePublicTabs from "./SignedWorkspacePublicTabs.svelte";
-import SignedWorkspaceSubscriptionsBranch from "./SignedWorkspaceSubscriptionsBranch.svelte";
-import SignedWorkspaceTaskTabs from "./SignedWorkspaceTaskTabs.svelte";
+import BusTab from "./BusTab.svelte";
+import CalendarTab from "./CalendarTab.svelte";
+import ExamsTab from "./ExamsTab.svelte";
+import HomeworksTab from "./HomeworksTab.svelte";
+import LinksTab from "./LinksTab.svelte";
+import SubscriptionsTab from "./SubscriptionsTab.svelte";
 import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
-import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
+import TodosTab from "./TodosTab.svelte";
+import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 
+type CollectionView = "cards" | "list";
 type PageData = WorkspacePageData;
 type ActionData = WorkspaceActionData;
 
@@ -56,57 +54,11 @@ interface Props {
 
 let { data, form = undefined }: Props = $props();
 
-let {
-  bulkImportError,
-  bulkImportMessage,
-  bulkImportSemesterId,
-  bulkImportText,
-  calendarDay,
-  calendarMonth,
-  calendarSemesterId,
-  calendarView,
-  calendarWeekStart,
-  createHomeworkAdvancedOpen,
-  createHomeworkError,
-  createHomeworkPublishedAt,
-  createHomeworkSectionId,
-  createHomeworkSubmissionDueAt,
-  createHomeworkSubmissionStartAt,
-  createTodoError,
-  editTodoError,
-  editingTodo,
-  examFilter,
-  examView,
-  homeworkActionError,
-  homeworkFilter,
-  homeworkSavingById,
-  homeworkView,
-  isBulkImportOpen,
-  isConfirmImportOpen,
-  isCreatingHomework,
-  isCreatingTodo,
-  isImportingSections,
-  isMatchingSections,
-  isUpdatingTodo,
-  linkActionError,
-  linkReturnTo,
-  linkSearchQuery,
-  linkView,
-  matchedSections,
-  removingSectionId,
-  selectedHomework,
-  selectedImportSectionIds,
-  selectedTodo,
-  showCreateHomework,
-  showCreateTodo,
-  subscriptionActionError,
-  todoActionError,
-  todoFilter,
-  todoSavingById,
-  todoView,
-  unmatchedSectionCodes,
-  updatingCatalogLinkSlug,
-} = $state(createWorkspaceControllerDefaultState());
+const state = $state({
+  ...createWorkspaceControllerDefaultState(),
+  homeworkView: "cards" as CollectionView,
+  examView: "cards" as CollectionView,
+});
 let catalogLinkSourceItems: CatalogLinkItem[] = $derived(
   isSignedWorkspaceData(data) ? (data.links?.catalogLinks ?? []) : [],
 );
@@ -133,44 +85,23 @@ let todoPriorityOptions = $derived(
   buildTodoPriorityOptions(todoPriorityOrder, todosCopy),
 );
 
-function calendarHomeworkChipFields(
-  homework: Parameters<typeof buildCalendarHomeworkChipFields>[0],
-) {
-  return buildCalendarHomeworkChipFields(
-    homework,
-    homeworksCopy.noCompletionRequired,
-  );
-}
-let calendarWeekdayLabels = $derived(buildCalendarWeekdayLabels(sectionCopy));
 let catalogLinkGroupLabels = $derived(workspaceCopy.linkHub.groups);
 
 const {
-  applyHomeworkDueAtSemesterEnd,
-  applyHomeworkStartNow,
-  calendarHomeworkHref,
   calendarTimelineItemsForDay,
-  calendarTodoChipFields,
-  calendarWeekLabel,
   confirmImportSections,
   createHomeworkAction,
   createTodoAction,
   deleteTodo,
-  examMetadataLabels,
   matchImportSections,
   mount,
-  nameSecondary,
   openBulkImportDialog,
   openCreateHomeworkDialog,
   openTodoEditor,
   removeSubscribedSection,
   resetBulkImport,
   searchQuickAddSections,
-  sessionHref,
   setCalendarDay,
-  setCalendarMonth,
-  setCalendarSemester,
-  setCalendarView,
-  setCalendarWeek,
   submitWorkspaceLinkPin,
   subscribeQuickAddSections,
   syncCalendarStateFromUrl,
@@ -179,172 +110,22 @@ const {
   toggleTodoCompletion,
   updateTodoAction,
 } = createWorkspacePageControllerActions({
-  getBulkImportSemesterId: () => bulkImportSemesterId,
-  getBulkImportText: () => bulkImportText,
+  state,
   getCalendarData: () => calendarData,
-  getCalendarDay: () => calendarDay,
-  getCalendarMonth: () => calendarMonth,
-  getCalendarSemesterId: () => calendarSemesterId,
-  getCalendarView: () => calendarView,
-  getCalendarWeekStart: () => calendarWeekStart,
   getCatalogLinkSourceItems: () => catalogLinkSourceItems,
   getCopy: () => copy,
-  getCreateHomeworkSectionId: () => createHomeworkSectionId,
   getData: () => data,
-  getEditingTodo: () => editingTodo,
   getHomeworkItems: () => homeworkItems,
-  getHomeworkSavingById: () => homeworkSavingById,
-  getLinkReturnTo: () => linkReturnTo,
-  getSelectedHomework: () => selectedHomework,
-  getSelectedImportSectionIds: () => selectedImportSectionIds,
-  getSelectedTodo: () => selectedTodo,
   getSignedData: () => signedData,
-  getTodoSavingById: () => todoSavingById,
   getTodoSourceItems: () => todoSourceItems,
-  getUpdatingCatalogLinkSlug: () => updatingCatalogLinkSlug,
-  setBulkImportError: (v) => {
-    bulkImportError = v;
-  },
-  setBulkImportMessage: (v) => {
-    bulkImportMessage = v;
-  },
-  setBulkImportOpen: (v) => {
-    isBulkImportOpen = v;
-  },
-  setBulkImportSemesterId: (v) => {
-    bulkImportSemesterId = v;
-  },
-  setBulkImportText: (v) => {
-    bulkImportText = v;
-  },
-  setCalendarDay: (v) => {
-    calendarDay = v;
-  },
-  setCalendarMonth: (v) => {
-    calendarMonth = v;
-  },
-  setCalendarSemesterId: (v) => {
-    calendarSemesterId = v;
-  },
-  setCalendarView: (v) => {
-    calendarView = v;
-  },
-  setCalendarWeekStart: (v) => {
-    calendarWeekStart = v;
-  },
   setCatalogLinkSourceItems: (v) => {
     catalogLinkSourceItems = v;
-  },
-  setConfirmImportOpen: (v) => {
-    isConfirmImportOpen = v;
-  },
-  setCreateHomeworkAdvancedOpen: (v) => {
-    createHomeworkAdvancedOpen = v;
-  },
-  setCreateHomeworkError: (v) => {
-    createHomeworkError = v;
-  },
-  setCreateHomeworkPublishedAt: (v) => {
-    createHomeworkPublishedAt = v;
-  },
-  setCreateHomeworkSectionId: (v) => {
-    createHomeworkSectionId = v;
-  },
-  setCreateHomeworkSubmissionDueAt: (v) => {
-    createHomeworkSubmissionDueAt = v;
-  },
-  setCreateHomeworkSubmissionStartAt: (v) => {
-    createHomeworkSubmissionStartAt = v;
-  },
-  setCreateTodoError: (v) => {
-    createTodoError = v;
-  },
-  setCreatingHomework: (v) => {
-    isCreatingHomework = v;
-  },
-  setCreatingTodo: (v) => {
-    isCreatingTodo = v;
-  },
-  setEditTodoError: (v) => {
-    editTodoError = v;
-  },
-  setEditingTodo: (v) => {
-    editingTodo = v;
-  },
-  setExamView: (v) => {
-    examView = v;
-  },
-  setHomeworkActionError: (v) => {
-    homeworkActionError = v;
   },
   setHomeworkItems: (v) => {
     homeworkItems = v;
   },
-  setHomeworkSavingById: (v) => {
-    homeworkSavingById = v;
-  },
-  setHomeworkView: (v) => {
-    homeworkView = v;
-  },
-  setImportingSections: (v) => {
-    isImportingSections = v;
-  },
-  setLinkActionError: (v) => {
-    linkActionError = v;
-  },
-  setLinkReturnTo: (v) => {
-    linkReturnTo = v;
-  },
-  setLinkView: (v) => {
-    linkView = v;
-  },
-  setMatchedSections: (v) => {
-    matchedSections = v;
-  },
-  setMatchingSections: (v) => {
-    isMatchingSections = v;
-  },
-  setRemovingSectionId: (v) => {
-    removingSectionId = v;
-  },
-  setSelectedHomework: (v) => {
-    selectedHomework = v;
-  },
-  setSelectedImportSectionIds: (v) => {
-    selectedImportSectionIds = v;
-  },
-  setSelectedTodo: (v) => {
-    selectedTodo = v;
-  },
-  setShowCreateHomework: (v) => {
-    showCreateHomework = v;
-  },
-  setShowCreateTodo: (v) => {
-    showCreateTodo = v;
-  },
-  setSubscriptionActionError: (v) => {
-    subscriptionActionError = v;
-  },
-  setTodoActionError: (v) => {
-    todoActionError = v;
-  },
-  setTodoSavingById: (v) => {
-    todoSavingById = v;
-  },
   setTodoSourceItems: (v) => {
     todoSourceItems = v;
-  },
-  setTodoView: (v) => {
-    todoView = v;
-  },
-  setUnmatchedSectionCodes: (v) => {
-    unmatchedSectionCodes = v;
-  },
-  setUpdatingCatalogLinkSlug: (v) => {
-    updatingCatalogLinkSlug = v;
-  },
-  setUpdatingTodo: (v) => {
-    isUpdatingTodo = v;
   },
 });
 
@@ -352,13 +133,9 @@ let derivedState = $derived(
   buildWorkspaceControllerDerivedState({
     catalogLinkGroupLabels,
     data,
-    dateFallback: sectionCopy.dateTBD,
-    examFilter,
-    linkSearchQuery,
-    notAvailable: workspaceCopy.notAvailable,
+    linkSearchQuery: state.linkSearchQuery,
     currentCatalogLinkItems: catalogLinkSourceItems,
     currentTodoItems: todoSourceItems,
-    todoFilter,
   }),
 );
 let homeworkItems = $derived(derivedState.homeworkItems);
@@ -368,8 +145,16 @@ let signedData = $derived(
     todoSourceItems,
   ),
 );
+const showHomeworkActions = $derived(
+  signedData?.tab === "homeworks" &&
+    Boolean(signedData.homeworks) &&
+    hasWorkspaceSubscriptions(signedData),
+);
+const showExamActions = $derived(
+  signedData?.tab === "exams" && hasWorkspaceSubscriptions(signedData),
+);
+const showCollectionActions = $derived(showHomeworkActions || showExamActions);
 let homeworkReferenceDate = $derived(referenceDate(signedData?.referenceNow));
-let examRows = $derived(derivedState.examRows);
 let catalogLinkItems = $derived(derivedState.catalogLinkItems);
 let signedLinkGroups = $derived(derivedState.signedLinkGroups);
 let calendarData = $derived(derivedState.calendarData);
@@ -379,11 +164,13 @@ untrack(() =>
 $effect.pre(() => {
   syncCalendarStateFromUrl(new URL(routePage.url.href), calendarData);
 });
-let selectedImportSectionIdSet = $derived(new Set(selectedImportSectionIds));
+let selectedImportSectionIdSet = $derived(
+  new Set(state.selectedImportSectionIds),
+);
 let canMatchImportSections = $derived(
-  bulkImportSemesterId !== "" &&
-    bulkImportText.trim().length > 0 &&
-    !isMatchingSections,
+  state.bulkImportSemesterId !== "" &&
+    state.bulkImportText.trim().length > 0 &&
+    !state.isMatchingSections,
 );
 
 onMount(mount);
@@ -391,152 +178,160 @@ onMount(mount);
 
 <svelte:head><title>{pageTitle} - Life@USTC</title></svelte:head>
 
-<CollectionPage density="compact" panel={false} title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}>
+{#snippet pageActions()}
+  {#if signedData?.tab === "todos"}
+    <WorkspaceTaskAddButton
+
+      label={String(todosCopy.addButton)}
+
+      onclick={() => { state.createTodoError = ""; state.showCreateTodo = true; }}
+    />
+  {:else if showHomeworkActions}
+    <CollectionViewToggle view={state.homeworkView} copy={commonCopy.collectionView} onChange={(view) => { state.homeworkView = view; }} />
+    <WorkspaceTaskAddButton
+
+      disabled={signedData?.homeworkCapabilities?.canWriteShared !== true}
+      label={homeworksCopy.addButton}
+
+      onclick={openCreateHomeworkDialog}
+    />
+  {:else if showExamActions}
+    <CollectionViewToggle view={state.examView} copy={commonCopy.collectionView} onChange={(view) => { state.examView = view; }} />
+  {/if}
+{/snippet}
+
+<CollectionPage
+  density="compact"
+  actionsClass={showCollectionActions ? "w-auto justify-end gap-1.5 self-center" : undefined}
+  actions={showCollectionActions || signedData?.tab === "todos" ? pageActions : undefined}
+  panel={false}
+  title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}
+>
 
   {#if actionError}
-    <Alert.Root variant="destructive">
-      <Alert.Description>{actionError}</Alert.Description>
-    </Alert.Root>
+    <Alert.Message variant="destructive">{actionError}</Alert.Message>
   {/if}
 
   {#if signedData}
-    {#if signedData.tab === "todos" || signedData.tab === "homeworks" || signedData.tab === "exams"}
-      <SignedWorkspaceTaskTabs
-        activeTab={signedData.tab}
-        applyHomeworkDueAtSemesterEnd={applyHomeworkDueAtSemesterEnd}
-        applyHomeworkStartNow={applyHomeworkStartNow}
-        commentsCopy={commentsCopy}
-        commonCopy={commonCopy}
-        createHomeworkAction={createHomeworkAction}
-        createTodoAction={createTodoAction}
-        workspaceCopy={workspaceCopy}
-        workspaceTabHref={workspaceTabHref}
-        data={data}
-        deleteTodo={deleteTodo}
-        examMetadataLabels={examMetadataLabels}
-        examRows={examRows}
-        examTimeLabel={examTimeLabel}
-        homeworkActionError={homeworkActionError}
-        homeworkCopy={homeworkCopy}
-        homeworkReferenceDate={homeworkReferenceDate}
-        homeworksCopy={homeworksCopy}
-        isCreatingTodo={isCreatingTodo}
-        isUpdatingTodo={isUpdatingTodo}
-        namePrimary={namePrimary}
-        openCreateHomeworkDialog={openCreateHomeworkDialog}
-        openTodoEditor={openTodoEditor}
-        sectionCopy={sectionCopy}
-        signedData={signedData}
-        subscriptionsCopy={subscriptionsCopy}
-        todoActionError={todoActionError}
-        todoPriorityOptions={todoPriorityOptions}
-        todoSavingById={todoSavingById}
-        todosCopy={todosCopy}
-        toggleHomeworkCompletion={toggleHomeworkCompletion}
-        toggleTodoCompletion={toggleTodoCompletion}
-        updateTodoAction={updateTodoAction}
-        bind:createHomeworkAdvancedOpen
-        bind:createHomeworkError
-        bind:createHomeworkPublishedAt
-        bind:createHomeworkSectionId
-        bind:createHomeworkSubmissionDueAt
-        bind:createHomeworkSubmissionStartAt
-        bind:createTodoError
-        bind:editTodoError
-        bind:editingTodo
-        bind:examFilter
-        bind:homeworkFilter
+    {#if signedData.tab === "todos"}
+      <TodosTab
+
+        hasTodoItems={(signedData.todos?.length ?? 0) > 0}
+        {todosCopy}
+        {workspaceCopy}
+        {sectionCopy}
+        {commentsCopy}
+        locale={data.locale}
+        {todoPriorityOptions}
+        referenceDate={homeworkReferenceDate}
+        {openTodoEditor}
+        {toggleTodoCompletion}
+        {deleteTodo}
+        {createTodoAction}
+        {updateTodoAction}
+        todoItems={signedData.todos ?? []}
+        {commonCopy}
+        todoActionError={state.todoActionError}
+        todoSavingById={state.todoSavingById}
+        isCreatingTodo={state.isCreatingTodo}
+        isUpdatingTodo={state.isUpdatingTodo}
+        bind:showCreateTodo={state.showCreateTodo}
+        bind:selectedTodo={state.selectedTodo}
+        bind:editingTodo={state.editingTodo}
+        bind:createTodoError={state.createTodoError}
+        bind:editTodoError={state.editTodoError}
+      />
+    {:else if signedData.tab === "homeworks" && signedData.homeworks}
+      <HomeworksTab
+        view={state.homeworkView}
+        canWriteShared={signedData.homeworkCapabilities?.canWriteShared === true}
+
+        {CommentsPanel}
+        {commonCopy}
+        {workspaceCopy}
+        {sectionCopy}
+        {homeworksCopy}
+        {homeworkCopy}
+        homeworkActionError={state.homeworkActionError}
+        {commentsCopy}
+        locale={data.locale}
+        {signedData}
+        referenceDate={homeworkReferenceDate}
+        {toggleHomeworkCompletion}
+        {createHomeworkAction}
+        bind:showCreateHomework={state.showCreateHomework}
+        bind:createHomeworkAdvancedOpen={state.createHomeworkAdvancedOpen}
+        bind:createHomeworkPublishedAt={state.createHomeworkPublishedAt}
+        bind:createHomeworkSectionId={state.createHomeworkSectionId}
+        bind:createHomeworkSubmissionDueAt={state.createHomeworkSubmissionDueAt}
+        bind:createHomeworkSubmissionStartAt={state.createHomeworkSubmissionStartAt}
+        bind:selectedHomework={state.selectedHomework}
         bind:homeworkItems
-        bind:homeworkSavingById
-        bind:isCreatingHomework
-        bind:selectedHomework
-        bind:selectedTodo
-        bind:showCreateHomework
-        bind:showCreateTodo
-        bind:todoFilter
+        bind:homeworkSavingById={state.homeworkSavingById}
+        bind:createHomeworkError={state.createHomeworkError}
+        bind:isCreatingHomework={state.isCreatingHomework}
       />
+    {:else if signedData.tab === "exams" && signedData.subscriptions}
+      <ExamsTab {signedData} view={state.examView} />
     {:else if signedData.tab === "subscriptions" && signedData.subscriptions}
-      {@const subscriptionsSignedData = signedData as WorkspaceSubscriptionsTabProps["signedData"]}
-      <SignedWorkspaceSubscriptionsBranch
-        workspaceCopy={workspaceCopy}
-        sectionCopy={sectionCopy}
-        subscriptionsCopy={subscriptionsCopy}
-        signedData={subscriptionsSignedData}
-        selectedImportSectionIdSet={selectedImportSectionIdSet}
-        canMatchImportSections={canMatchImportSections}
-        formatMessage={formatMessage}
-        namePrimary={namePrimary}
-        nameSecondary={nameSecondary}
-        resetBulkImport={resetBulkImport}
-        searchQuickAddSections={searchQuickAddSections}
-        openBulkImportDialog={openBulkImportDialog}
-        subscribeQuickAddSections={subscribeQuickAddSections}
-        toggleImportSectionSelection={toggleImportSectionSelection}
-        matchImportSections={matchImportSections}
-        confirmImportSections={confirmImportSections}
-        removeSubscribedSection={removeSubscribedSection}
-        bulkImportMessage={bulkImportMessage}
-        bulkImportError={bulkImportError}
-        isMatchingSections={isMatchingSections}
-        isImportingSections={isImportingSections}
-        removingSectionId={removingSectionId}
-        subscriptionActionError={subscriptionActionError}
-        matchedSections={matchedSections}
-        unmatchedSectionCodes={unmatchedSectionCodes}
-        bind:isBulkImportOpen
-        bind:isConfirmImportOpen
-        bind:bulkImportSemesterId
-        bind:bulkImportText
+      <SubscriptionsTab
+        {workspaceCopy}
+        {sectionCopy}
+        {subscriptionsCopy}
+        signedData={signedData as WorkspaceSubscriptionsTabProps["signedData"]}
+        {selectedImportSectionIdSet}
+        {canMatchImportSections}
+        {formatMessage}
+        {namePrimary}
+        nameSecondary={(item) => nameSecondary(item, data.locale)}
+        {resetBulkImport}
+        {searchQuickAddSections}
+        {openBulkImportDialog}
+        {toggleImportSectionSelection}
+        {matchImportSections}
+        {confirmImportSections}
+        {removeSubscribedSection}
+        bulkImportMessage={state.bulkImportMessage}
+        bulkImportError={state.bulkImportError}
+        isMatchingSections={state.isMatchingSections}
+        isImportingSections={state.isImportingSections}
+        removingSectionId={state.removingSectionId}
+        {subscribeQuickAddSections}
+        subscriptionActionError={state.subscriptionActionError}
+        matchedSections={state.matchedSections}
+        unmatchedSectionCodes={state.unmatchedSectionCodes}
+        bind:isBulkImportOpen={state.isBulkImportOpen}
+        bind:isConfirmImportOpen={state.isConfirmImportOpen}
+        bind:bulkImportSemesterId={state.bulkImportSemesterId}
+        bind:bulkImportText={state.bulkImportText}
       />
-    {:else}
-      {@const calendarSignedData = signedData as WorkspaceCalendarTabProps["signedData"]}
-      <SignedWorkspacePublicTabs
-        copy={copy}
-        commonCopy={commonCopy}
-        busCopy={busCopy}
-        workspaceCopy={workspaceCopy}
-        sectionCopy={sectionCopy}
-        subscriptionsCopy={subscriptionsCopy}
-        calendarWeekdayLabels={calendarWeekdayLabels}
-        signedData={calendarSignedData}
-        workspaceTabHref={workspaceTabHref}
-        formatMessage={formatMessage}
-        sessionHref={sessionHref}
-        setCalendarView={setCalendarView}
-        setCalendarDay={setCalendarDay}
-        setCalendarMonth={setCalendarMonth}
-        setCalendarWeek={setCalendarWeek}
-        setCalendarSemester={setCalendarSemester}
-        addDays={addDays}
-        addMonths={addMonths}
-        monthWeeks={monthWeeks}
-        calendarEventsForDay={calendarEventsForDay}
-        calendarTimelineItemsForDay={calendarTimelineItemsForDay}
-        calendarWeekLabel={calendarWeekLabel}
-        calendarEventParts={calendarEventParts}
-        calendarHomeworkHref={calendarHomeworkHref}
-        calendarSessionChipFields={calendarSessionChipFields}
-        calendarExamChipFields={calendarExamChipFields}
-        calendarHomeworkChipFields={calendarHomeworkChipFields}
-        calendarTodoChipFields={calendarTodoChipFields}
-        calendarSemesterIndex={calendarSemesterIndex}
-        calendarView={calendarView}
-        calendarDay={calendarDay}
-        calendarMonth={calendarMonth}
-        calendarWeekStart={calendarWeekStart}
-        calendarSemesterId={calendarSemesterId}
-        calendarData={calendarData}
-        linkActionError={linkActionError}
-        linkReturnTo={linkReturnTo}
-        bind:linkSearchQuery
-        signedLinkGroups={signedLinkGroups}
-        submitWorkspaceLinkPin={submitWorkspaceLinkPin}
-        updatingCatalogLinkSlug={updatingCatalogLinkSlug}
+    {:else if signedData.tab === "links"}
+      <LinksTab
+        {workspaceCopy}
+        {submitWorkspaceLinkPin}
+        linkReturnTo={state.linkReturnTo}
+        linkActionError={state.linkActionError}
+        updatingCatalogLinkSlug={state.updatingCatalogLinkSlug}
+        groups={signedLinkGroups}
+        bind:linkSearchQuery={state.linkSearchQuery}
+      />
+    {:else if signedData.tab === "bus"}
+      <BusTab
+        {busCopy}
+        bus={signedData.bus ?? null}
+        savePreferences={true}
+      />
+    {:else if signedData.tab === "calendar"}
+      <CalendarTab explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
+        locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}
+        academic={hasWorkspaceSubscriptions(signedData)}
+        calendarLinkState={signedData.calendarLinkState} calendarSubscriptionUrl={signedData.calendarSubscriptionUrl}
+        {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
+        calendarView={state.calendarView} calendarDay={state.calendarDay}
+        calendarMonth={state.calendarMonth} calendarWeekStart={state.calendarWeekStart}
       />
     {/if}
   {:else if data.signedIn && data.userMissing}
-    <Alert.Root>
-      <Alert.Description>{commonCopy.userNotFound}</Alert.Description>
-    </Alert.Root>
+    <Alert.Message>{commonCopy.userNotFound}</Alert.Message>
   {/if}
 </CollectionPage>

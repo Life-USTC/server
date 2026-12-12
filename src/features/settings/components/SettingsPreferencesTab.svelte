@@ -1,25 +1,17 @@
 <script lang="ts">
-import { onMount } from "svelte";
-import {
-  loadStoredThemeMode,
-  SHELL_THEME_CHANGE_EVENT,
-  setStoredThemeMode,
-} from "#lib/components/shell/app-shell-actions.js";
-import type { ThemeMode } from "#lib/components/shell/layout-shell.js";
+import { getShellTheme } from "#lib/components/shell/app-shell-actions.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import { setClientLocale } from "#lib/locale/client-locale.js";
 import type { AppLocale } from "@/i18n/config";
 import type { SettingsCopy } from "./settings-component-types";
 
-export let copy: SettingsCopy;
-export let locale: AppLocale;
-
-let themeMode: ThemeMode = "system";
+let { copy, locale }: { copy: SettingsCopy; locale: AppLocale } = $props();
+const theme = getShellTheme();
 
 function selectTheme(value: string) {
   if (value === "system" || value === "light" || value === "dark") {
-    themeMode = setStoredThemeMode(value);
+    theme.setMode(value);
   }
 }
 
@@ -32,16 +24,6 @@ function selectLocale(value: string) {
     onBeforeRequest: () => {},
   });
 }
-
-onMount(() => {
-  const syncThemeMode = () => {
-    themeMode = loadStoredThemeMode(themeMode);
-  };
-  syncThemeMode();
-  window.addEventListener(SHELL_THEME_CHANGE_EVENT, syncThemeMode);
-  return () =>
-    window.removeEventListener(SHELL_THEME_CHANGE_EVENT, syncThemeMode);
-});
 </script>
 
 <section
@@ -62,9 +44,8 @@ onMount(() => {
         aria-labelledby="settings-appearance-label"
         class="grid w-full grid-cols-3"
         spacing={2}
-        type="single"
         required
-        value={themeMode}
+        value={theme.mode}
         variant="outline"
         onValueChange={selectTheme}
       >
@@ -93,7 +74,6 @@ onMount(() => {
         aria-labelledby="settings-language-label"
         class="grid w-full grid-cols-2"
         spacing={2}
-        type="single"
         required
         value={locale}
         variant="outline"

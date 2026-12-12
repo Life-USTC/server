@@ -1,3 +1,4 @@
+import { examTimeLabel } from "@/features/calendar/lib/exam-time";
 import { sectionDetailHomeworkPath } from "@/features/section-detail/lib/section-detail-tab";
 import {
   calendarEventParts,
@@ -23,14 +24,17 @@ export function calendarHomeworkHref(
     : fallbackHref;
 }
 
-export function calendarExamRoomsLabel(exam: { rooms?: unknown }) {
+export function calendarExamRoomsLabel(
+  exam: { rooms?: unknown },
+  includeCounts = true,
+) {
   if (!Array.isArray(exam.rooms))
     return compactDetail(String(exam.rooms ?? ""));
   return compactDetail(
     exam.rooms
       .map((room) => {
         const item = room as { count?: number; room?: string };
-        return item.count && item.count > 0
+        return includeCounts && item.count && item.count > 0
           ? `${item.room ?? ""}(${item.count})`
           : (item.room ?? "");
       })
@@ -86,7 +90,7 @@ export function calendarExamChipFields(
   exam: CalendarExamEvent,
 ): CalendarEventChipFields {
   return {
-    meta: calendarTimeRange(exam.startTime, exam.endTime),
+    meta: examTimeLabel(exam),
     detail: calendarEventParts([exam.examMode, calendarExamRoomsLabel(exam)]),
   };
 }

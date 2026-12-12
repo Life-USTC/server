@@ -1,20 +1,21 @@
 <script lang="ts">
+import { untrack } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import AppShell from "#lib/components/shell/AppShell.svelte";
-import { Toaster } from "#lib/components/ui/sonner/index.js";
+import Toaster from "#lib/components/ui/toast/Toaster.svelte";
+import { trackGoogleAnalyticsNavigation } from "@/lib/metrics/google-analytics";
 import { page as routePage } from "$app/state";
 import "./svelte.css";
-import type { LayoutData } from "./$types";
+import type { LayoutProps } from "./$types";
 
-interface Props {
-  data: LayoutData;
-  children?: import("svelte").Snippet;
-}
-
-let { data, children }: Props = $props();
+let { data, children }: LayoutProps = $props();
 
 let socialMetadata = $derived(routePage.data.socialMetadata);
 let documentTitle = $derived(socialMetadata?.title ?? "Life@USTC");
+
+trackGoogleAnalyticsNavigation(
+  untrack(() => data.googleAnalyticsMeasurementId),
+);
 </script>
 
 
@@ -63,6 +64,6 @@ let documentTitle = $derived(socialMetadata?.title ?? "Life@USTC");
   <meta name="twitter:image:alt" content={socialMetadata.image.alt} />
 </svelte:head>
 
-<AppShell data={data}>{@render children?.()}</AppShell>
+<AppShell data={data}>{@render children()}</AppShell>
 
-<Toaster mobileOffset={{ left: "1rem", right: "1rem" }} position="bottom-right" />
+<Toaster />

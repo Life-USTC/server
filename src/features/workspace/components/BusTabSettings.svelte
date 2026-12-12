@@ -9,7 +9,6 @@ import type {
   WorkspaceBusData,
 } from "@/features/workspace/lib/bus-tab-types";
 import BusCampusPickerGroup from "./BusCampusPickerGroup.svelte";
-
 export let idPrefix: string;
 export let wrapLabels = false;
 export let bus: WorkspaceBusData;
@@ -42,20 +41,19 @@ function selectDayType(value: string) {
         label={busCopy.planner.start}
         onSelect={selectBusStart}
         selectedCampusId={busStartCampusId}
-        testId="bus-start-stop-group"
+
         idPrefix={`${idPrefix}-start`}
       />
 
       <Field.Field>
         <Button
+          icon={ArrowLeftRightIcon}
           aria-label={busCopy.planner.reverse}
           class="h-11 w-full justify-center md:h-8"
           disabled={!busPlannerReady}
-          type="button"
           onclick={reverseBusStops}
           variant="outline"
         >
-          <ArrowLeftRightIcon data-icon="inline-start" />
           {busCopy.planner.reverse}
         </Button>
       </Field.Field>
@@ -67,7 +65,7 @@ function selectDayType(value: string) {
         label={busCopy.planner.end}
         onSelect={selectBusEnd}
         selectedCampusId={busEndCampusId}
-        testId="bus-end-stop-group"
+
         idPrefix={`${idPrefix}-end`}
       />
     </Field.Group>
@@ -85,7 +83,6 @@ function selectDayType(value: string) {
           aria-labelledby={`${idPrefix}-day-type-label`}
           class="grid w-full grid-cols-3"
           spacing={2}
-          type="single"
           required
           value={busDayType}
           variant="outline"

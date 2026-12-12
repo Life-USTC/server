@@ -3,7 +3,6 @@ import {
   entityNameSelect,
   localizedNameSelect,
 } from "@/features/section-detail/server/section-page-name-selects";
-import { sectionPageScheduleSelect } from "@/features/section-detail/server/section-page-schedule-select";
 import type { Prisma } from "@/generated/prisma/client";
 
 export const sectionPageTeachersSelect = {
@@ -13,6 +12,7 @@ export const sectionPageTeachersSelect = {
 export const sectionPageTeachersWithDepartmentSelect = {
   select: {
     ...entityNameSelect,
+    teacherTitle: { select: localizedNameSelect },
     department: {
       select: localizedNameSelect,
     },
@@ -22,11 +22,9 @@ export const sectionPageTeachersWithDepartmentSelect = {
 export const SECTION_RELATED_PREVIEW_LIMIT = 20;
 
 export const sectionPageRelatedSectionSelect = {
-  id: true,
   jwId: true,
   code: true,
-  semesterId: true,
-  semester: { select: { endDate: true, nameCn: true, startDate: true } },
+  semester: { select: { nameCn: true } },
   teachers: {
     select: {
       id: true,
@@ -38,7 +36,6 @@ export const sectionPageRelatedSectionSelect = {
 export const sectionPageSelect = {
   id: true,
   jwId: true,
-  retiredAt: true,
   code: true,
   credits: true,
   period: true,
@@ -81,6 +78,12 @@ export const sectionPageSelect = {
   roomType: {
     select: localizedNameSelect,
   },
+  teacherAssignments: {
+    select: {
+      role: true,
+      teacherLessonType: { select: { nameCn: true, nameEn: true } },
+    },
+  },
   teachers: sectionPageTeachersWithDepartmentSelect,
   adminClasses: {
     select: {
@@ -88,6 +91,5 @@ export const sectionPageSelect = {
       code: true,
     },
   },
-  schedules: sectionPageScheduleSelect,
   exams: sectionPageExamSelect,
 } satisfies Prisma.SectionSelect;

@@ -110,7 +110,6 @@ export function getAuthEnv(input: EnvInput = getDefaultEnvInput()) {
       AUTH_OIDC_CLIENT_SECRET: true,
       AUTH_SECRET: true,
       OAUTH_PROXY_SECRET: true,
-      E2E_DEBUG_AUTH: true,
       NODE_ENV: true,
     }),
     input,

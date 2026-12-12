@@ -14,12 +14,11 @@ export let value: string;
 <Item.Root variant="muted">
   <Item.Content class="min-w-0">
     <Item.Title>{label}</Item.Title>
-    <Item.Description class="break-all">{value}</Item.Description>
+    <Item.Description class="break-all font-mono">{value}</Item.Description>
   </Item.Content>
   {#if showCopy}
     <Item.Actions>
-      <Button type="button" variant="outline" onclick={() => copyText(value, copiedMessage)}>
-        <CopyIcon data-icon="inline-start" />
+      <Button icon={CopyIcon} variant="outline" onclick={() => copyText(value, copiedMessage)}>
         <span>{copyLabel}</span>
       </Button>
     </Item.Actions>

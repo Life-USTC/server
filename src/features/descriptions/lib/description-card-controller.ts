@@ -5,7 +5,6 @@ import {
 import type {
   DescriptionCopy,
   DescriptionData,
-  DescriptionHistoryItem,
   DescriptionTargetType,
   DescriptionViewer,
   EditorSummary,
@@ -22,7 +21,6 @@ export function createDescriptionCardActions(input: {
   setDescription: (value: DescriptionData) => void;
   setDraft: (value: string) => void;
   setEditing: (value: boolean) => void;
-  setHistory: (value: DescriptionHistoryItem[]) => void;
   setMessage: (value: string) => void;
   setSaving: (value: boolean) => void;
   setViewer: (value: DescriptionViewer) => void;
@@ -57,7 +55,6 @@ export function createDescriptionCardActions(input: {
       return;
     }
     input.setDescription(result.payload.description);
-    input.setHistory(result.payload.history);
     input.setViewer(result.payload.viewer);
   }
 

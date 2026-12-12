@@ -1,6 +1,6 @@
 import type { Dayjs } from "dayjs";
-import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 
 export type WeekStartsOn = 0 | 1;
 
@@ -53,8 +53,7 @@ export const formatDateTime = (date: Date, time: number, locale: string) => {
     .hour(Math.floor(time / 100))
     .minute(time % 100)
     .toDate();
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: APP_TIME_ZONE,
+  return createShanghaiDateTimeFormatter(locale, {
     weekday: "short",
     hour: "2-digit",
     minute: "2-digit",
@@ -62,8 +61,7 @@ export const formatDateTime = (date: Date, time: number, locale: string) => {
 };
 
 export const createWeekDayFormatter = (locale: string) =>
-  new Intl.DateTimeFormat(locale, {
-    timeZone: APP_TIME_ZONE,
+  createShanghaiDateTimeFormatter(locale, {
     weekday: "short",
     month: "2-digit",
     day: "2-digit",

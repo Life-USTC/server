@@ -20,10 +20,10 @@ export function secondaryName(item?: SecondaryName | null) {
 
 export function formatMessage(
   template: string,
-  values: Record<string, string>,
+  values: Record<string, string | number>,
 ) {
   return Object.entries(values).reduce(
-    (message, [key, value]) => message.replace(`{${key}}`, value),
+    (message, [key, value]) => message.replace(`{${key}}`, String(value)),
     template,
   );
 }
@@ -32,14 +32,6 @@ export function teacherName(teacher: TeacherName) {
   const primary = primaryName(teacher);
   const secondary = secondaryName(teacher);
   return secondary ? `${primary} (${secondary})` : primary;
-}
-
-export function sectionTeachersLabel(
-  section: { teachers: TeacherName[] },
-  noTeacherLabel: string,
-) {
-  if (section.teachers.length === 0) return noTeacherLabel;
-  return section.teachers.map(teacherName).join(", ");
 }
 
 export function yesNoLabel(

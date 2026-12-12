@@ -101,17 +101,23 @@ export async function resolveHomeworkSectionIds({
 
 export async function listSectionHomeworkItems({
   includeDeleted = false,
+  includeDescription = false,
   locale = DEFAULT_LOCALE,
   sectionIds,
   viewerUserId,
-}: SectionHomeworkItemInput) {
+}: SectionHomeworkItemInput & { includeDescription?: boolean }) {
   const loadHomeworks = () =>
     getPrisma(locale).homework.findMany({
       where: {
         ...homeworkSectionWhere(sectionIds),
         ...(includeDeleted ? {} : { deletedAt: null }),
       },
-      select: homeworkItemSummarySelect(),
+      select: {
+        ...homeworkItemSummarySelect(),
+        ...(includeDescription && {
+          description: { select: { content: true } },
+        }),
+      },
       orderBy: [
         { submissionDueAt: "asc" },
         { createdAt: "desc" },
@@ -269,6 +275,7 @@ export async function getSectionHomeworkAuditLogs(
 }
 
 export async function getSectionHomeworkDetail(input: {
+  includeHistory?: boolean;
   homeworkId: string;
   locale?: AppLocale;
   userId?: string | null;
@@ -283,7 +290,9 @@ export async function getSectionHomeworkDetail(input: {
 
   const [homeworkWithCompletion, auditLogs] = await Promise.all([
     withHomeworkCompletionsForViewer([homework], input.userId),
-    getSectionHomeworkAuditLogs(homework.id, homework.sectionId),
+    input.includeHistory === false
+      ? []
+      : getSectionHomeworkAuditLogs(homework.id, homework.sectionId),
   ]);
   const [item] = await withHomeworkCompletionRequiredForViewer(
     homeworkWithCompletion,
@@ -309,6 +318,7 @@ export async function listSectionHomeworks({
     }),
     listSectionHomeworkItems({
       includeDeleted,
+      includeDescription: true,
       locale,
       sectionIds,
       viewerUserId: userId,

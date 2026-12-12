@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { APP_LOCALES } from "@/i18n/config";
-import { parseRequiredDateInput } from "@/lib/time/date-time-from-hhmm";
-import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import { toCampusDatabaseDate } from "@/lib/time/campus-date";
 import { subscribedExamSchema } from "./academic-exam-response-schemas";
 import {
   booleanQuerySchema,
@@ -11,7 +10,7 @@ import {
 import { createPaginatedSchema } from "./response-schema-primitives";
 
 const examCalendarDateQuerySchema = dateQuerySchema()
-  .transform((date) => parseRequiredDateInput(formatShanghaiDate(date)))
+  .transform(toCampusDatabaseDate)
   .meta({
     override: {
       type: "string",
@@ -58,10 +57,14 @@ export const subscribedExamsResponseSchema =
   createPaginatedSchema(subscribedExamSchema);
 
 // Project the richer shared read model onto the existing public exam DTO.
-export const subscribedExamDtoSchema = subscribedExamSchema.extend({
+const subscribedExamDtoSchema = subscribedExamSchema.extend({
   section: subscribedExamSchema.shape.section
     .extend({
       course: subscribedExamSchema.shape.section.shape.course.strip(),
     })
     .strip(),
 });
+
+export const subscribedExamPageDtoSchema = createPaginatedSchema(
+  subscribedExamDtoSchema,
+);

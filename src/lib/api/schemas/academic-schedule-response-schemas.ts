@@ -1,13 +1,16 @@
 import * as z from "zod";
-import { dateTimeSchema } from "./response-schema-primitives";
+import {
+  campusCalendarDateSchema,
+  campusClockSchema,
+} from "./response-schema-primitives";
 
 export const scheduleBaseSchema = z.strictObject({
   id: z.number().int(),
   periods: z.number(),
-  date: dateTimeSchema.nullable(),
+  date: campusCalendarDateSchema.nullable(),
   weekday: z.number().int(),
-  startTime: z.string(),
-  endTime: z.string(),
+  startTime: campusClockSchema,
+  endTime: campusClockSchema,
   experiment: z.string().nullable(),
   customPlace: z.string().nullable(),
   lessonType: z.string().nullable(),

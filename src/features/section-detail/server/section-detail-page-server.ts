@@ -3,11 +3,6 @@ import {
   buildSectionStructuredData,
   serializeStructuredData,
 } from "@/features/catalog/lib/catalog-structured-data";
-import { DEMO_REFERENCE_NOW } from "@/features/demo/lib/demo-types";
-import {
-  getDemoCatalogPersonal,
-  getDemoCatalogSectionPage,
-} from "@/features/demo/server/demo-catalog";
 import {
   formatMessage,
   primaryName,
@@ -20,7 +15,6 @@ import {
   buildSocialMetadata,
   formatSocialMetadataMessage,
 } from "@/lib/social-metadata";
-import { requireCampusDateKeyForValue } from "@/lib/time/campus-date";
 import { getSectionDetailPageCopy } from "./section-detail-page-copy";
 import { parseSectionJwId } from "./section-detail-params";
 
@@ -50,20 +44,13 @@ async function loadSectionDetailPageData({
   const jwId = parseSectionJwId(params.jwId);
   if (jwId === null) error(404, "Section not found");
   const focusedHomeworkId = url.searchParams.get("homeworkId");
-  if (
-    locals.demo &&
-    !getDemoCatalogPersonal(jwId, locals.locale, focusedHomeworkId)
-  )
-    error(404, "Homework or section not found");
+
   const userId = null;
   const [pageData, viewer] = await Promise.all([
     runCloudflareTraceSpan(
       "catalog.detail.core",
       { "catalog.detail.kind": "section" },
-      () =>
-        locals.demo
-          ? getDemoCatalogSectionPage(jwId, locals.locale)
-          : getSectionPage(jwId, locals.locale),
+      () => getSectionPage(jwId, locals.locale),
     ),
     runCloudflareTraceSpan(
       "catalog.detail.viewer",
@@ -90,7 +77,7 @@ async function loadSectionDetailPageData({
   };
   const descriptionData = { description, history: [], viewer };
   const socialMetadata = buildSocialMetadata({
-    canonicalPath: `/catalog/sections/${jwId}`,
+    canonicalPath: `/catalog/sections/${section.jwId}`,
     description: formatSocialMetadataMessage(
       copy.metadata.social.sectionDescription,
       { code: section.code, name: courseName },
@@ -110,21 +97,19 @@ async function loadSectionDetailPageData({
   return {
     section,
     locale: locals.locale,
-    todayCalendarKey: requireCampusDateKeyForValue(
-      locals.demo ? new Date(DEMO_REFERENCE_NOW) : new Date(),
-    ),
-    copy,
+    copy: {
+      ...copy,
+      metadata: { pages: { sectionDetail: copy.metadata.pages.sectionDetail } },
+    },
+    officialProfile: pageData.officialProfile,
     descriptionData,
     commentsData: null,
-    detailSection: "overview" as const,
     homeworkData,
     focusedHomeworkId,
     homeworkView:
       url.searchParams.get("homeworkView") === "list" ? "list" : "cards",
     showSubscribeDialog:
-      !locals.demo &&
-      section.retiredAt === null &&
-      url.searchParams.get("subscribe") === "1",
+      section.retiredAt === null && url.searchParams.get("subscribe") === "1",
     socialMetadata,
     structuredDataJson: serializeStructuredData(
       buildSectionStructuredData({

@@ -1,9 +1,6 @@
-import {
-  getDpopJktFromPayload,
-  verifyJwsAccessToken,
-} from "better-auth/oauth2";
+import { getDpopJktFromPayload, getJwks } from "better-auth/oauth2";
 import type { JSONWebKeySet, JWTPayload, JWTVerifyOptions } from "jose";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createLocalJWKSet, createRemoteJWKSet, jwtVerify } from "jose";
 import { OAUTH_GRANT_ID_CLAIM } from "@/lib/oauth/constants";
 import { expandScopeClaim } from "@/lib/oauth/scope-registry";
 
@@ -49,11 +46,20 @@ export async function verifyAccessTokenJwtPayload(
     audience: options.audience,
   };
   return options.jwksFetch
-    ? await verifyJwsAccessToken(token, {
-        jwksFetch: options.jwksFetch,
-        jwksCacheKey: options.jwksCacheKey,
-        verifyOptions,
-      })
+    ? (
+        await jwtVerify(
+          token,
+          // getJwks retains the provider's cache and kid rotation, but rejects
+          // failed refreshes instead of accepting an expired cached key set.
+          createLocalJWKSet(
+            await getJwks(token, {
+              jwksFetch: options.jwksFetch,
+              jwksCacheKey: options.jwksCacheKey,
+            }),
+          ),
+          verifyOptions,
+        )
+      ).payload
     : (
         await jwtVerify(token, createRemoteJWKSet(new URL(options.jwksUrl)), {
           issuer: options.issuer,

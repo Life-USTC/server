@@ -1,5 +1,5 @@
 {
-  "$schema": "https://biomejs.dev/schemas/2.6.2/schema.json",
+  "$schema": "https://biomejs.dev/schemas/2.6.7/schema.json",
   "vcs": {
     "enabled": true,
     "clientKind": "git",
@@ -77,16 +77,6 @@
       "includes": ["**/*.yaml", "**/*.yml"],
       "formatter": {
         "enabled": false
-      }
-    },
-    {
-      "includes": ["tests/unit/**/*.ts", "tests/integration/**/*.ts"],
-      "linter": {
-        "rules": {
-          "correctness": {
-            "usePlaywrightValidDescribeCallback": "off"
-          }
-        }
       }
     }
   ]

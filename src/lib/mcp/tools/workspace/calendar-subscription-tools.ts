@@ -1,5 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
+import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
 import {
   mcpLocaleInputSchema,
@@ -33,7 +34,7 @@ export function registerCalendarSubscriptionTools(server: McpServer) {
     "workspace_calendar_feed_get",
     {
       description:
-        "Get the current user's calendar subscription information and subscribed sections. This MCP tool never returns a personal iCal feed URL, calendar path, credential, or token. Subscribing is not official USTC enrollment.",
+        "Get calendar subscription counts and up to five current-term sections. Use workspace_subscription_list for other terms or more sections. Personal iCal URLs and credentials stay in Life@USTC.",
       inputSchema: {
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
@@ -46,8 +47,11 @@ export function registerCalendarSubscriptionTools(server: McpServer) {
     "workspace_subscription_list",
     {
       description:
-        "List subscribed sections across all semesters, including past terms, for workspace and calendar personalization. Not official enrollment.",
+        "List a page of personal workspace/calendar subscriptions across terms. Pass semesterId for one term. Follow pagination for the next page.",
       inputSchema: {
+        semesterId: z.number().int().positive().optional(),
+        page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
+        limit: z.number().int().min(1).max(100).default(20),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
       },

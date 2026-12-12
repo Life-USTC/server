@@ -1,5 +1,5 @@
 <script lang="ts">
-import MoreHorizontalIcon from "@lucide/svelte/icons/more-horizontal";
+import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import type {
@@ -25,9 +25,7 @@ export let startEdit: () => void;
        edit, matching `updateHomework`. Only the creator may delete; moderation belongs to the admin surface. -->
   {#if canWrite && editing}
     <Button
-      class="min-h-11 sm:min-h-9 md:min-h-9"
       variant="outline"
-      type="button"
       onclick={() => {
         cancelEdit();
       }}
@@ -36,41 +34,25 @@ export let startEdit: () => void;
     </Button>
   {/if}
   {#if !editing && (canWrite || canManage)}
-    <DropdownMenu.Root>
-      <DropdownMenu.Trigger>
-        {#snippet child({ props })}
-          <Button
-            {...props}
-            aria-label={homeworkCopy.moreDetails}
-            class="min-h-11 min-w-11 sm:min-h-9 sm:min-w-9 md:min-h-9 md:min-w-9"
-            size="icon"
-            type="button"
-            variant="outline"
+    <MoreActionsMenu label={homeworkCopy.moreDetails}>
+      <DropdownMenu.Group>
+        {#if canWrite}
+          <DropdownMenu.Item onSelect={startEdit}>
+            {homeworkCopy.editAction}
+          </DropdownMenu.Item>
+        {/if}
+        {#if canWrite && canManage}
+          <DropdownMenu.Separator />
+        {/if}
+        {#if canManage}
+          <DropdownMenu.Item
+            onSelect={() => setDeleteHomeworkTarget(homework)}
+            variant="destructive"
           >
-            <MoreHorizontalIcon data-icon="inline-start" />
-          </Button>
-        {/snippet}
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end">
-        <DropdownMenu.Group>
-          {#if canWrite}
-            <DropdownMenu.Item onSelect={startEdit}>
-              {homeworkCopy.editAction}
-            </DropdownMenu.Item>
-          {/if}
-          {#if canWrite && canManage}
-            <DropdownMenu.Separator />
-          {/if}
-          {#if canManage}
-            <DropdownMenu.Item
-              onSelect={() => setDeleteHomeworkTarget(homework)}
-              variant="destructive"
-            >
-              {homeworkCopy.deleteAction}
-            </DropdownMenu.Item>
-          {/if}
-        </DropdownMenu.Group>
-      </DropdownMenu.Content>
-    </DropdownMenu.Root>
+            {homeworkCopy.deleteAction}
+          </DropdownMenu.Item>
+        {/if}
+      </DropdownMenu.Group>
+    </MoreActionsMenu>
   {/if}
 </div>

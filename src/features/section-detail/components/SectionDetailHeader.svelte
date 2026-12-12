@@ -1,29 +1,32 @@
 <script lang="ts">
+import TeacherIcon from "@lucide/svelte/icons/user-round";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import {
   type CatalogNamed,
-  catalogLocalizedNames,
+  catalogLocalizedDisplayName,
 } from "@/features/catalog/lib/catalog-list-display";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
-import type { SubmitFunction } from "$app/forms";
 import { page } from "$app/state";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
 
 type SectionHeaderCopy = {
+  subscriptions: SectionSubscriptionCopy;
+  teachers: string;
   addToCalendar: string;
   historicalSectionDescription: string;
   historicalSectionLabel: string;
   subscribeLabel: string;
-  teachingSection: string;
+  subscribeSuccess: string;
   unsubscribeLabel: string;
   unsubscribing: string;
 };
 
 type SectionHeaderSection = {
+  jwId: string | number;
   code: string;
-  teachers?: CatalogNamed[];
+  teachers?: (CatalogNamed & { id: string | number })[];
   semester?: { nameCn?: string | null } | null;
   retiredAt?: string | Date | null;
 };
@@ -33,60 +36,63 @@ type SectionHeaderViewer = {
   subscriptionKind?: "regular" | "auditor" | "teaching_assistant";
 };
 
-type SubscriptionActionKey = "subscribe" | "unsubscribe";
-
-export let courseName: string;
-export let readOnlyReason: string | undefined = undefined;
-export let courseSecondaryName: string;
-export let formError: string | null | undefined;
-export let onOpenCalendar: () => void;
-export let onOpenSubscribe: () => void;
-export let section: SectionHeaderSection;
-export let sectionCopy: SectionHeaderCopy;
-export let subscriptionAction: (
-  action: SubscriptionActionKey,
-) => SubmitFunction;
-export let subscriptionPendingAction: SubscriptionActionKey | null;
-export let viewer: SectionHeaderViewer;
-let locale: "en-us" | "zh-cn";
-$: locale = page.data.locale === "en-us" ? "en-us" : "zh-cn";
-$: hasCourseName = courseName !== section.code;
-$: teacherNames = catalogLocalizedNames(section.teachers ?? [], locale);
-$: subscriptionsCopy = getWorkspacePageCopy(locale).subscriptions;
+let {
+  courseName,
+  courseSecondaryName,
+  formError,
+  inlineMobileAction,
+  onOpenCalendar,
+  onOpenSubscribe,
+  section,
+  sectionCopy,
+  viewer,
+}: {
+  courseName: string;
+  courseSecondaryName: string;
+  formError: string | null | undefined;
+  inlineMobileAction: boolean;
+  onOpenCalendar: () => void;
+  onOpenSubscribe: () => void;
+  section: SectionHeaderSection;
+  sectionCopy: SectionHeaderCopy;
+  viewer: SectionHeaderViewer;
+} = $props();
+const locale = $derived(page.data.locale === "en-us" ? "en-us" : "zh-cn");
+const hasCourseName = $derived(courseName !== section.code);
+const subscriptionsCopy = $derived(sectionCopy.subscriptions);
 </script>
 
 <PageHeader
   title={courseName}
-  titleClass={hasCourseName ? "" : "font-mono [overflow-wrap:anywhere]"}
-  eyebrow={sectionCopy.teachingSection}
+  titleClass={hasCourseName ? "[overflow-wrap:anywhere]" : "font-mono [overflow-wrap:anywhere]"}
   description={courseSecondaryName}
-  actionsClass="hidden md:flex"
+  actionsClass={inlineMobileAction ? "w-auto self-start sm:self-center" : "hidden self-center md:flex"}
+  class="gap-1 [&>div:empty]:hidden [&_h1+p]:text-sm"
   density="detail"
 >
   {#snippet belowTitle()}
-    {#if teacherNames || hasCourseName || section.semester?.nameCn}
-    <div class="mt-2 grid min-w-0 gap-1">
-      {#if teacherNames}<p class="break-words text-sm">{teacherNames}</p>{/if}
-      {#if hasCourseName || section.semester?.nameCn}
-      <p class="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {#if hasCourseName}<span class="min-w-0 font-mono [overflow-wrap:anywhere]" data-slot="catalog-code">{section.code}</span>{/if}
-        {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
-      </p>
+    <div data-detail-identity class="mt-1 flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm leading-6 text-muted-foreground">
+      {#if section.semester?.nameCn}<span>{formatSemesterName(locale, section.semester.nameCn)}</span>{/if}
+      {#if (section.teachers?.length ?? 0) > 3}
+        <a class="inline-flex min-h-6 items-baseline gap-1 underline-offset-4 hover:underline" href={`/catalog/sections/${section.jwId}#teachers`}>
+          <TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" />
+          <span class="whitespace-nowrap">{`${sectionCopy.teachers} (${section.teachers?.length})`}</span>
+        </a>
+      {:else}
+        {#each section.teachers ?? [] as teacher (teacher.id)}
+          <a class="inline-flex min-h-6 min-w-6 items-baseline gap-1 text-primary-text underline underline-offset-4" href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="size-4 shrink-0 self-center" /><span class="[overflow-wrap:anywhere]">{catalogLocalizedDisplayName(teacher, locale)}</span></a>
+        {/each}
       {/if}
+      {#if hasCourseName}<span class="font-mono" data-slot="catalog-code">{section.code}</span>{/if}
     </div>
-    {/if}
   {/snippet}
   {#snippet actions()}
     <SectionDetailPrimaryActions
-      {courseName}
       onOpenCalendar={onOpenCalendar}
       onOpenSubscribe={onOpenSubscribe}
       retired={section.retiredAt != null}
-      sectionCopy={sectionCopy}
-      subscriptionAction={subscriptionAction}
-      subscriptionPendingAction={subscriptionPendingAction}
-      viewer={viewer}
-      {readOnlyReason}
+      {sectionCopy}
+      {viewer}
     />
   {/snippet}
   {#snippet after()}
@@ -99,16 +105,13 @@ $: subscriptionsCopy = getWorkspacePageCopy(locale).subscriptions;
     {#if section.retiredAt != null || formError}
       <div class="grid gap-4">
         {#if section.retiredAt != null}
-          <Alert.Root>
-            <Alert.Title>{sectionCopy.historicalSectionLabel}</Alert.Title>
-            <Alert.Description>{sectionCopy.historicalSectionDescription}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message heading={sectionCopy.historicalSectionLabel}>
+            {sectionCopy.historicalSectionDescription}
+          </Alert.Message>
         {/if}
 
         {#if formError}
-          <Alert.Root variant="destructive">
-            <Alert.Description>{formError}</Alert.Description>
-          </Alert.Root>
+          <Alert.Message variant="destructive">{formError}</Alert.Message>
         {/if}
       </div>
     {/if}

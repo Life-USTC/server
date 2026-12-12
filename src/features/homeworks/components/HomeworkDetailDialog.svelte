@@ -1,9 +1,8 @@
 <script lang="ts">
-import CheckCircleIcon from "@lucide/svelte/icons/check-circle";
-import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
-import { Button } from "#lib/components/ui/button/index.js";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
+import TaskCompletionButton from "#lib/components/TaskCompletionButton.svelte";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
 import {
@@ -23,12 +22,9 @@ import type {
   HomeworkDetailRelativeFormatter,
   HomeworkDetailToggle,
 } from "./homework-detail-types";
-
 export let CommentsPanel: HomeworkDetailCommentsPanel;
 export let additionalContent: Snippet | undefined = undefined;
 export let completionSaving = false;
-export let readOnlyReason: string | null | undefined = null;
-export let freezeReferenceTime = false;
 export let contextActions: Snippet | undefined = undefined;
 export let contextHref: string | null = null;
 export let contextLabel: string | null = null;
@@ -37,6 +33,7 @@ export let dateFallback: string;
 export let deadlineState:
   | ((value: HomeworkDateValue) => HomeworkDeadlineState)
   | undefined = undefined;
+export let eventLabel: string;
 export let editing = false;
 export let editingContent: Snippet | undefined = undefined;
 export let fmtDate: HomeworkDetailDateFormatter;
@@ -64,7 +61,7 @@ $: if (homework) {
 
 onMount(() => {
   const timer = window.setInterval(() => {
-    if (!freezeReferenceTime) liveReferenceDate = new Date();
+    liveReferenceDate = new Date();
   }, 60_000);
   return () => window.clearInterval(timer);
 });
@@ -83,7 +80,7 @@ onMount(() => {
     >
       <Dialog.Header class="shrink-0 px-6 pb-2 pt-5 pr-14 sm:px-10 sm:pb-3 sm:pt-7">
         <Dialog.Title class="break-words text-xl font-semibold tracking-tight sm:text-2xl">
-          {homework.title}
+          <AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix />
         </Dialog.Title>
         {#if contextLabel && contextHref}
           <Dialog.Description class="break-words text-sm sm:text-base">
@@ -110,7 +107,7 @@ onMount(() => {
               deadlineState={resolvedDeadlineState}
               {fmtDate}
               {homework}
-              referenceDate={freezeReferenceTime ? referenceDate : liveReferenceDate}
+              referenceDate={liveReferenceDate}
               {relativeEtaLabel}
             />
             <HomeworkDetailSecondaryDetails {copy} {fmtDate} {homework} {showPersonalStatus} />
@@ -122,7 +119,7 @@ onMount(() => {
             {copy}
             {homework}
             {permalinkBaseHref}
-            readOnlyReason={readOnlyReason ?? undefined}
+
           />
 
           {#if additionalContent}
@@ -132,24 +129,18 @@ onMount(() => {
       </ScrollArea>
 
       {#if showCompletion || (showContextActions && contextActions)}
-        <Dialog.Footer class="mx-0 mb-0 shrink-0 rounded-none border-t-0 p-4 sm:rounded-b-xl sm:px-10 sm:py-5">
+        <div data-slot="dialog-footer" class="mx-0 mb-0 shrink-0 rounded-none border-t-0 p-4 sm:rounded-b-xl sm:px-10 sm:py-5">
           <div class="flex w-full flex-col items-stretch justify-end gap-3 sm:flex-row sm:flex-wrap sm:items-center">
             {#if showCompletion && homework.completionRequired && onToggleCompletion}
-              <Button
-                class="order-1 min-h-11 min-w-0 w-full flex-1 whitespace-normal text-center sm:order-2 sm:min-h-9 sm:w-auto sm:flex-none md:min-h-9"
-                disabled={completionSaving || Boolean(readOnlyReason)}
-                title={readOnlyReason ?? undefined}
-                type="button"
+              <TaskCompletionButton
+                class="order-1 min-w-0 w-full flex-1 whitespace-normal text-center sm:order-2 sm:w-auto sm:flex-none"
+
+                completed={Boolean(homework.completed)}
+                saving={completionSaving}
+                savingLabel={copy.saving}
+                label={homework.completed ? copy.markIncomplete : copy.markComplete}
                 onclick={() => void onToggleCompletion?.()}
-              >
-                {#if homework.completed}
-                  <RefreshCwIcon data-icon="inline-start" />
-                  {completionSaving ? copy.saving : copy.markIncomplete}
-                {:else}
-                  <CheckCircleIcon data-icon="inline-start" />
-                  {completionSaving ? copy.saving : copy.markComplete}
-                {/if}
-              </Button>
+              />
             {/if}
             {#if showContextActions && contextActions}
               <div class="order-2 shrink-0 sm:order-1">
@@ -157,7 +148,7 @@ onMount(() => {
               </div>
             {/if}
           </div>
-        </Dialog.Footer>
+        </div>
       {/if}
     </Dialog.Content>
   </Dialog.Root>

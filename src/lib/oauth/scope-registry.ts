@@ -45,6 +45,18 @@ const BASE_OAUTH_SCOPES = [
   OAUTH_OFFLINE_ACCESS_SCOPE,
 ] as const;
 
+const SENSITIVE_OAUTH_SCOPES: ReadonlySet<string> = new Set([
+  OAUTH_EMAIL_SCOPE,
+  OAUTH_OFFLINE_ACCESS_SCOPE,
+  restReadScope("workspace.calendar-feed"),
+  restReadScope("admin"),
+  restWriteScope("admin"),
+]);
+
+export function isSensitiveOAuthScope(scope: string) {
+  return SENSITIVE_OAUTH_SCOPES.has(scope);
+}
+
 function featureScopes(feature: RestFeature) {
   return isReadOnlyRestFeature(feature)
     ? [restReadScope(feature)]

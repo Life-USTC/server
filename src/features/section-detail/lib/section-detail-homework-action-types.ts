@@ -3,7 +3,7 @@ import type {
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
-} from "./section-detail-controller-helpers";
+} from "./section-detail-controller-types";
 
 export type HomeworkCopy = SectionDetailPageData["copy"]["homeworks"];
 
@@ -22,6 +22,7 @@ export type SectionDetailHomeworkActionInput = {
   getHomeworks: () => SectionHomework[];
   getSelectedHomework: () => SectionHomework | null;
   getSectionId: () => number;
+  getSectionJwId: () => number | string;
   onSuccess?: (
     action: "create" | "update" | "delete" | "complete" | "uncomplete",
   ) => void;

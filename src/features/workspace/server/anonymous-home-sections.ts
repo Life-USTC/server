@@ -304,7 +304,7 @@ async function readActivities(locale: AppLocale): Promise<HomeActivityItem[]> {
     dateLabel: youngDateRange(event.startAt, event.endAt, copy),
     href: `/catalog/young-events/${event.youngId}`,
     key: event.youngId,
-    meta: event.location ?? event.organizer,
+    meta: event.location ?? event.organizingUnit,
     crossDay: event.crossDay,
     title: event.name,
   }));
