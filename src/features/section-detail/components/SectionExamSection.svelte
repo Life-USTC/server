@@ -1,88 +1,75 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
-import {
-  calendarEventDetail,
-  calendarEventLocation,
-  calendarEventTime,
-} from "@/features/section-detail/lib/section-calendar-display";
-import type { SectionCalendarEvent } from "./section-calendar-tab-types";
-export let locale = "";
+import type { SectionCalendarEvent } from "../lib/section-detail-calendar-events";
+import type { SectionDetailCopy } from "../lib/section-detail-controller-types";
 
-type SectionExamCopy = {
-  examEmpty: string;
-  dateTBD: string;
-  examBatch: string;
-  examCount: string;
-  examDate: string;
-  examMode: string;
-  examTime: string;
-  location: string;
-};
+type ExamEvent = Extract<SectionCalendarEvent, { kind: "exam" }>;
 
-export let events: SectionCalendarEvent[];
-export let fmtDate: (value: string | Date | null | undefined) => string;
-export let heading: string;
-export let roomMapCopy: RoomMapCopy;
-export let sectionCopy: SectionExamCopy;
+let {
+  locale,
+  events,
+  fmtDate,
+  heading,
+  roomMapCopy,
+  sectionCopy,
+}: {
+  locale: string;
+  events: ExamEvent[];
+  fmtDate: (value: string | Date | null | undefined) => string;
+  heading: string;
+  roomMapCopy: RoomMapCopy;
+  sectionCopy: SectionDetailCopy["sectionDetail"];
+} = $props();
 </script>
 
-{#if events.length > 0}
-  <div class="min-w-0 max-w-full">
-    <Table
-      class="min-w-[52rem] md:min-w-0"
-      containerLabel={heading}
+{#snippet rooms(event: ExamEvent)}
+  {#if event.roomCodes?.length}
+    <span class="inline-flex flex-wrap gap-1">
+      {#each event.roomCodes as room (room)}
+        <RoomMapPreview tableCell {locale} code={room} copy={roomMapCopy} />
+      {/each}
+    </span>
+  {:else}
+    {event.location}
+  {/if}
+{/snippet}
 
-    >
-      <caption class="sr-only">{heading}</caption>
-      <thead>
-        <tr>
-          <th scope="col">{sectionCopy.examBatch}</th>
-          <th scope="col">{sectionCopy.examDate}</th>
-          <th scope="col">{sectionCopy.examTime}</th>
-          <th scope="col">{sectionCopy.location}</th>
-          <th scope="col">{sectionCopy.examMode}</th>
-          <th scope="col">{sectionCopy.examCount}</th>
+{#if events.length > 0}
+  <Table class="max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5" containerLabel={heading}>
+    <caption class="sr-only">{heading}</caption>
+    <thead>
+      <tr>
+        <th scope="col">{sectionCopy.examType}</th>
+        <th scope="col">{sectionCopy.examDate}</th>
+        <th scope="col">{sectionCopy.examTime}</th>
+        <th scope="col">{sectionCopy.location}</th>
+        <th scope="col">{sectionCopy.examMode}</th>
+      </tr>
+    </thead>
+    <tbody>
+      {#each events as event (event.id)}
+        <tr id={event.id}>
+          <td class="max-sm:whitespace-normal">
+            <AgendaEventTitle prefix={sectionCopy.examEvent} title={event.examTypeLabel || sectionCopy.examEvent} />
+          </td>
+          <td class="whitespace-normal font-medium min-[360px]:whitespace-nowrap">
+            {#if event.dateKey}{fmtDate(event.dateKey)}{:else}{sectionCopy.dateTBD}{/if}
+          </td>
+          <td class="whitespace-normal sm:whitespace-nowrap">
+            {event.time}
+          </td>
+          <td class="whitespace-nowrap">
+            {@render rooms(event)}
+          </td>
+          <td class="whitespace-normal [overflow-wrap:anywhere] sm:min-w-20">{event.title || "—"}</td>
         </tr>
-      </thead>
-      <tbody>
-        {#each events as event (event.id)}
-          <tr id={event.id}>
-            <td class="whitespace-nowrap">
-              {calendarEventDetail(event, sectionCopy.examBatch, "—")}
-            </td>
-            <td class="whitespace-nowrap font-medium">
-              {#if event.date}{fmtDate(event.date)}{:else}{sectionCopy.dateTBD}{/if}
-            </td>
-            <td class="whitespace-nowrap">
-              {calendarEventTime(event, "—")}
-            </td>
-            <td class="whitespace-nowrap">
-              {#if event.roomCodes?.length}
-                <div class="flex flex-wrap items-center gap-x-1 gap-y-0.5">
-                  {#each event.roomCodes as room (room)}
-                    <RoomMapPreview tableCell  {locale} code={room} copy={roomMapCopy} />
-                  {/each}
-                </div>
-              {:else}
-                {calendarEventDetail(
-                  event,
-                  sectionCopy.location,
-                  calendarEventLocation(event, "—"),
-                )}
-              {/if}
-            </td>
-            <td class="whitespace-nowrap">{event.title || "—"}</td>
-            <td class="whitespace-nowrap text-left tabular-nums">
-              {calendarEventDetail(event, sectionCopy.examCount, "—")}
-            </td>
-          </tr>
-        {/each}
-      </tbody>
-    </Table>
-  </div>
+      {/each}
+    </tbody>
+  </Table>
 {:else}
   <CollectionEmpty variant="quiet" description={sectionCopy.examEmpty} />
 {/if}

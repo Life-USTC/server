@@ -12,6 +12,7 @@ export type CalendarGridEvent = {
   href?: string;
   label: string;
   title?: string;
+  typeLabel?: string;
   tooltip?: string;
   /** Untruncated third-line body for hover; falls back to detail. */
   tooltipDetail?: string;

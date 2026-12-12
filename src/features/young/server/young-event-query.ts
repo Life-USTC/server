@@ -21,7 +21,11 @@ export function normalizeYoungEventFilters(input: YoungEventListInput) {
     module: input.module?.trim() || undefined,
     activityLevel: input.activityLevel?.trim() || undefined,
     search: input.search?.trim() || undefined,
-    organizerId: input.organizerId?.trim() || undefined,
+    organizerIds: Array.isArray(input.organizerId)
+      ? input.organizerId
+      : input.organizerId?.trim()
+        ? [input.organizerId.trim()]
+        : [],
     organizationId: input.organizationId?.trim() || undefined,
   };
 }
@@ -112,19 +116,19 @@ function buildEventWhere(input: NormalizedYoungEventFilters) {
   if (activityLevel) where.activityLevel = activityLevel;
   const search = input.search;
   if (search) where.name = { contains: search, mode: "insensitive" };
-  const organizerId = input.organizerId;
-  if (organizerId) Object.assign(where, youngOrganizerWhere([organizerId]));
-  if (input.organizationId) {
-    where.AND = [schoolOrganizationWhere([input.organizationId])];
-  }
+  if (input.organizerIds.length)
+    Object.assign(where, youngOrganizerWhere(input.organizerIds));
   return where;
 }
 
 export function buildYoungEventListQuery(input: YoungEventListInput) {
   const filters = normalizeYoungEventFilters(input);
-  const baseWhere = input.tableFilters
+  const eventWhere = input.tableFilters
     ? buildYoungTableWhere(input.tableFilters, input.tableStatusLabels)
     : buildEventWhere(filters);
+  const baseWhere = filters.organizationId
+    ? { AND: [eventWhere, schoolOrganizationWhere([filters.organizationId])] }
+    : eventWhere;
   const dateRange = buildDateRangeWhere(input);
   const bothTimeBases =
     input.tableFilters != null &&

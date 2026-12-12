@@ -5,7 +5,7 @@ import type {
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
-} from "./section-detail-controller-helpers";
+} from "./section-detail-controller-types";
 
 type SectionDetailCopy = SectionDetailPageData["copy"];
 type SectionDetailSection = SectionDetailPageData["section"];

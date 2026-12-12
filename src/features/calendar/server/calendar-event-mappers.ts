@@ -1,3 +1,4 @@
+import { examTiming } from "@/features/calendar/lib/exam-time";
 import { toDateTimeFromHHmm } from "@/lib/time/date-time-from-hhmm";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
@@ -64,17 +65,15 @@ export function mapHomeworkCalendarEvent<
 export function mapExamCalendarEvent<Exam extends ExamCalendarSource>(
   exam: Exam,
 ) {
-  const at =
-    exam.startTime === null
-      ? null
-      : toDateTimeFromHHmm(exam.examDate, timeNumber(exam.startTime));
-  const dayStart = exam.examDate ? startOfShanghaiDay(exam.examDate) : null;
-  const endsAt =
-    exam.endTime === null
-      ? null
-      : toDateTimeFromHHmm(exam.examDate, timeNumber(exam.endTime));
+  const timing = examTiming(exam.examDate, {
+    startTime: exam.startTime == null ? null : Number(exam.startTime),
+    endTime: exam.endTime == null ? null : Number(exam.endTime),
+  });
+  const at = timing?.start ?? null;
+  const dayStart =
+    !at && exam.examDate ? startOfShanghaiDay(exam.examDate) : null;
   const filterEnd =
-    endsAt ?? (!at && dayStart ? addShanghaiTime(dayStart, 1, "day") : null);
+    timing?.end ?? (dayStart ? addShanghaiTime(dayStart, 1, "day") : null);
   const filterStart = at ?? dayStart;
   return {
     type: "exam" as const,

@@ -105,7 +105,7 @@ requirements:
     - Different pages and supported filters return the correct isolated records and totals.
 - id: section.mobile-detail-actions
   category: presentation
-  rule: Mobile section detail presents readable course identity, teachers and concise metadata.
+  rule: Mobile section detail presents readable identity and the exam, homework and schedule anchors below it. Anonymous subscription actions sit by the title.
   acceptance:
     given: An isolated Section has a long localized course name, a Teacher and populated semester, credit, capacity and period metadata.
     when: A browser opens Chinese and English detail at 320 and 390 pixel widths.
@@ -113,15 +113,27 @@ requirements:
     - The course name remains a readable heading without horizontal overflow.
     - The monospace Section code, localized semester and concise numeric metadata are directly reachable.
     - The Teacher reference displays the localized name and links to the exact Teacher.
+    - The visitor can open each detail route from the header and identify the selected destination.
+- id: section.introduction-information-order
+  category: presentation
+  rule: The teaching section starts with campus, credits, assessment, grading scheme and enrollment. The main column opens on a timeline at every width. A second view shows complete exam, homework and class tables in that order. Official course materials, staff, other sections and community contributions appear alongside or below the agenda.
+  acceptance:
+    given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
+    when: A visitor opens the introduction at desktop and mobile widths.
+    then:
+    - The subscription action aligns to the right. Available facts use the same unframed label and value treatment as second-classroom events.
+    - The exams, homework and schedule anchors open the corresponding tables. The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
+    - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
+    - The secondary content flows below the schedule when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
 - id: section.detail-canonical-url
   category: behavior
-  rule: The section detail entry point is /catalog/sections/[jwId]. Each sidebar tab has its own child page. Legacy fragments resolve to the matching page.
+  rule: The section detail entry point is /catalog/sections/[jwId]. The sidebar lists Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
   acceptance:
     given: An isolated Section has a persisted upstream jwId.
     when: A browser opens its entity URL with an extra query and hash.
     then:
     - The detail renders the course name.
-    - The canonical URL identifies the introduction page and omits the query and legacy fragment.
+    - The canonical URL identifies the teaching section and omits the query and fragment.
 - id: section.public-teacher-reference
   category: privacy
   applies_to:
@@ -501,7 +513,7 @@ capabilities:
           - section.jwId
           tertiary: []
       items:
-      - Sidebar tabs for description, schedule, exams, homework, comments and details.
+      - Timeline, exam, homework and schedule links with course information, discussion and additional details on the same page.
     requirement_refs:
     - subscription.subscription-language
   section-ical:

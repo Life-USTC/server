@@ -40,7 +40,7 @@ $: selected =
   calendarView === "week"
     ? calendarWeekStart
     : calendarView === "month" && !calendarDay.startsWith(calendarMonth)
-      ? calendarMonth + "-01"
+      ? `${calendarMonth}-01`
       : calendarDay || today;
 $: month = selected.slice(0, 7);
 $: rangeKeys = monthWeeks(month)
@@ -144,7 +144,7 @@ $: days = rangeKeys.map((key) => ({
       next={() => setCalendarDay(addMonths(month, 1) + "-01")}
       reset={() => setCalendarDay(today)} />
     {#if youngFailed}<p role="alert">{activityCopy.youngEvents.workspace.failed}</p><Button variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>{/if}
-    <MonthCalendar {days} {month} picked={selected} pick={setCalendarDay} {locale}
+    <MonthCalendar {days} {month} {today} picked={selected} pick={setCalendarDay} {locale}
       emptyLabel={youngLoading ? "" : workspaceCopy.calendarAgendaEmpty} todayLabel={workspaceCopy.todayAction} />
   {/if}
 </section>

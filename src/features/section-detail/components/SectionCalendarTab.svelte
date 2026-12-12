@@ -5,22 +5,27 @@ import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
 import { formatMessage } from "@/features/section-detail/lib/display";
-import {
-  calendarEventLocation,
-  sectionLessonRows,
-} from "@/features/section-detail/lib/section-calendar-display";
+import { sectionLessonRows } from "@/features/section-detail/lib/section-calendar-display";
 import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
-import type { SectionCalendarEvent } from "./section-calendar-tab-types";
-export let locale = "";
+import type { SectionCalendarEvent } from "../lib/section-detail-calendar-events";
 
-export let sectionCalendarEvents: SectionCalendarEvent[];
-export let roomMapCopy: RoomMapCopy;
-export let sectionCopy: SectionDetailCopy["sectionDetail"];
-$: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
+let {
+  locale,
+  sectionCalendarEvents,
+  roomMapCopy,
+  sectionCopy,
+}: {
+  locale: string;
+  sectionCalendarEvents: SectionCalendarEvent[];
+  roomMapCopy: RoomMapCopy;
+  sectionCopy: SectionDetailCopy["sectionDetail"];
+} = $props();
+
+const rows = $derived(sectionLessonRows(sectionCalendarEvents));
 </script>
 
 {#if rows.length}
-  <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:whitespace-normal" containerLabel={sectionCopy.lecture} >
+  <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:whitespace-normal" containerLabel={sectionCopy.lecture}>
     <caption class="sr-only">{sectionCopy.lecture}</caption>
     <thead>
       <tr>
@@ -32,7 +37,7 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
     </thead>
     <tbody>
       {#each rows as row, index (row.event.id)}
-        <tr>
+        <tr id={row.event.id} class="scroll-mt-4">
           {#if row.weekSpan}
             <td rowspan={row.weekSpan} class="tabular-nums">{row.week || "—"}</td>
           {/if}
@@ -43,7 +48,7 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
                 <span class="col-start-1 row-start-1">{formatMessage(sectionCopy.lectureNumber, { num: String(index + 1) })}</span>
               </span>
               <div class="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                {#each row.event.teachers ?? [] as teacher (teacher.id)}
+                {#each row.event.teachers as teacher (teacher.id)}
                   <a class="min-h-6 min-w-6 leading-6 text-muted-foreground" class:whitespace-nowrap={teacher.name.length <= 4} href={`/catalog/teachers/${teacher.id}`}><TeacherIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" />{teacher.name}</a>
                 {/each}
               </div>
@@ -59,10 +64,10 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
           <td class="text-foreground">
             {#if row.event.roomCodes?.length}
               {#each row.event.roomCodes as room (room)}
-                <RoomMapPreview tableCell  {locale} code={room} label={row.event.roomCodes.length === 1 ? calendarEventLocation(row.event, room) : room} copy={roomMapCopy} />
+                <RoomMapPreview tableCell {locale} code={room} label={row.event.roomCodes.length === 1 ? row.event.location : room} copy={roomMapCopy} />
               {/each}
             {:else}
-              {calendarEventLocation(row.event, "—")}
+              {row.event.location}
             {/if}
           </td>
         </tr>

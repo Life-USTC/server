@@ -59,7 +59,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
         with:
           skip-project-prepare: "true"
-      - name: Allocate one native shard per execution
+      - name: Group native shards by project
         id: matrix
         run: |
           bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
@@ -68,14 +68,16 @@ jobs:
             [.suites[] | recurse(.suites[]?) | .specs[]?.tests[].projectName]
             | group_by(.)
             | sort_by(.[0] == "api")
+            | 4 as $batch
             | [.[] | .[0] as $project | length as $count
-              | range(1; $count + 1) | {project: $project, shard: ., count: $count}]
+              | range(1; $count + 1; $batch)
+              | {project: $project, first: ., last: ([. + $batch - 1, $count] | min), count: $count}]
             | if length > 0 then . else error("No Playwright workflows discovered") end
           ' "$RUNNER_TEMP/workflows.json")
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
   workflows:
-    name: Business workflows / ${{ matrix.project }} ${{ matrix.shard }} of ${{ matrix.count }}
+    name: Business workflows / ${{ matrix.project }} ${{ matrix.first }}–${{ matrix.last }} of ${{ matrix.count }}
     needs: discover-workflows
     runs-on: linux-cpu
     timeout-minutes: 20
@@ -101,13 +103,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
-      DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
-      AUTH_DATABASE_URL: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
-      MAINTENANCE_DATABASE_URL: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
-      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
-      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
-      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
+      POSTGRES_ENDPOINT: 127.0.0.1:5432
       DEV_ADMIN_PASSWORD: dev-admin-password
       DEV_DEBUG_PASSWORD: dev-debug-password
     steps:
@@ -115,17 +111,9 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
         with:
           skip-project-prepare: "true"
-      - name: Prepare private development database
-        run: |
-          DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
-          psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
-            --set=database_name=life_ustc_test \
-            --set=app_password=runtime-test-password \
-            --set=auth_password=auth-runtime-test-password \
-            --set=maintenance_password=maintenance-runtime-test-password \
-            --file=prisma/roles/production-runtime-bootstrap.sql
-          ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
-      - run: bunx playwright install --only-shell chromium
+      - name: Install Chromium for browser workflows
+        if: ${{ matrix.project != 'api' }}
+        run: bunx playwright install --only-shell chromium
       - name: Download Playwright preview
         id: download-preview
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -133,30 +121,76 @@ jobs:
         with:
           name: playwright-preview
           path: ${{ runner.temp }}
-      - name: Unpack Playwright preview
-        id: unpack-preview
-        if: ${{ steps.download-preview.outcome == 'success' }}
-        run: tar --zstd -xf "$RUNNER_TEMP/playwright-preview.tar.zst"
-      - name: Run Playwright shard
+      - name: Prepare Playwright preview
         env:
-          PLAYWRIGHT_PREBUILT: ${{ steps.unpack-preview.outcome == 'success' && '1' || '0' }}
-          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
-          PLAYWRIGHT_SHARD: ${{ matrix.shard }}/${{ matrix.count }}
+          DOWNLOADED: ${{ steps.download-preview.outcome }}
         run: |
-          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/playwright-result.json"
-          bun run test --fully-parallel --project="$PLAYWRIGHT_PROJECT" --shard="$PLAYWRIGHT_SHARD" --add-reporter=json
-          jq -ce '
-            if .stats.expected == 1 and .stats.skipped == 0 and .stats.flaky == 0 then
-              .suites[] | recurse(.suites[]?) | .specs[]? | {file, title}
-            else error("Expected one passing Playwright case per shard") end
-          ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+          if [[ "$DOWNLOADED" == success ]]; then
+            tar --zstd -xf "$RUNNER_TEMP/playwright-preview.tar.zst"
+          else
+            bun run build
+          fi
+      - name: Run isolated Playwright shards
+        env:
+          PLAYWRIGHT_PREBUILT: "1"
+          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
+          FIRST_SHARD: ${{ matrix.first }}
+          LAST_SHARD: ${{ matrix.last }}
+          SHARD_COUNT: ${{ matrix.count }}
+        run: |
+          failed=0
+          for ((shard = FIRST_SHARD; shard <= LAST_SHARD; shard++)); do
+            echo "::group::$PLAYWRIGHT_PROJECT $shard/$SHARD_COUNT"
+            # Stop a failed shard immediately, but still execute its siblings.
+            set +e
+            (
+              set -e
+              database="life_ustc_test_$shard"
+              endpoint="$POSTGRES_ENDPOINT/$database"
+              createdb --maintenance-db="postgresql://postgres:postgres@$POSTGRES_ENDPOINT/life_ustc_test" "$database"
+              export FUNCTION_OWNER_DATABASE_URL="postgresql://postgres:postgres@$endpoint"
+              export DATABASE_URL="postgresql://life_ustc_runtime:runtime-test-password@$endpoint"
+              export AUTH_DATABASE_URL="postgresql://life_ustc_auth_runtime:auth-runtime-test-password@$endpoint"
+              export MAINTENANCE_DATABASE_URL="postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@$endpoint"
+              export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
+              export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
+              export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
+              DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
+              psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+                --set=database_name="$database" \
+                --set=app_password=runtime-test-password \
+                --set=auth_password=auth-runtime-test-password \
+                --set=maintenance_password=maintenance-runtime-test-password \
+                --file=prisma/roles/production-runtime-bootstrap.sql
+              ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+
+              reports="$RUNNER_TEMP/playwright-reports/$shard"
+              mkdir -p "$reports"
+              export PLAYWRIGHT_HTML_OUTPUT_DIR="$reports/playwright-report"
+              export PLAYWRIGHT_JSON_OUTPUT_FILE="$reports/result.json"
+              bun run test --fully-parallel --project="$PLAYWRIGHT_PROJECT" --shard="$shard/$SHARD_COUNT" \
+                --output="$reports/test-results" --add-reporter=json
+              jq -ce '
+                if .stats.expected == 1 and .stats.skipped == 0 and .stats.flaky == 0 then
+                  .suites[] | recurse(.suites[]?) | .specs[]? | {file, title}
+                else error("Expected one passing Playwright case per shard") end
+              ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
+            )
+            status=$?
+            set -e
+            if ((status != 0)); then failed=1; fi
+            # Wrangler stores R2, KV and Durable Object state at this fixed path.
+            if [[ -d .agent-work/playwright ]]; then
+              mv .agent-work/playwright "$RUNNER_TEMP/worker-state-$shard"
+            fi
+            echo "::endgroup::"
+          done
+          exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
-          path: |
-            playwright-report
-            test-results
+          name: playwright-report-${{ matrix.project }}-${{ matrix.first }}-${{ matrix.last }}
+          path: ${{ runner.temp }}/playwright-reports
           if-no-files-found: ignore
           retention-days: 7
 
