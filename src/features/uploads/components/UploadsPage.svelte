@@ -2,26 +2,25 @@
 import ChevronDown from "@lucide/svelte/icons/chevron-down";
 import { onMount } from "svelte";
 import ActiveFilters from "#lib/components/ActiveFilters.svelte";
-import EmptyState from "#lib/components/EmptyState.svelte";
+import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterActions from "#lib/components/FilterActions.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
+import MobileListCard from "#lib/components/MobileListCard.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import PageLayout from "#lib/components/PageLayout.svelte";
 import Panel from "#lib/components/Panel.svelte";
-import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
+import RecordCollection from "#lib/components/RecordCollection.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
-import Table from "#lib/components/ui/table/table.svelte";
 import { createCampusTimestampFormatter } from "#lib/time/shanghai-format.js";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
-import { tableFilterPageHref } from "@/lib/table-filter-query";
-import type { TableFilterField } from "@/lib/table-filters";
+import { activeTableFilters, type TableFilterField } from "@/lib/table-filters";
 import { formatBytes } from "@/shared/lib/format-bytes";
 import { afterNavigate, goto } from "$app/navigation";
 import type { PageData } from "../../../routes/workspace/uploads/$types";
@@ -79,33 +78,20 @@ function reset() {
   void goto("/workspace/uploads");
 }
 const activeFilters = $derived(
-  fields.flatMap((field) => {
-    const value = appliedFilters[field.name];
-    if (!value) return [];
-    const operator = appliedFilters[`${field.name}Op`] || "eq";
-    const operatorLabel =
-      data.copy.common.tableFilters.operators[
-        operator as keyof typeof data.copy.common.tableFilters.operators
-      ] ?? operator;
-    const summary = field.type
-      ? `${operatorLabel} ${value}${operator === "between" ? ` – ${appliedFilters[`${field.name}Max`] || ""}` : ""}`
-      : value;
-    const label = `${field.label}: ${summary}`;
-    return [
-      {
-        name: field.name,
-        href: tableFilterPageHref("/workspace/uploads", {
-          ...appliedFilters,
-          [field.name]: "",
-          [`${field.name}Op`]: "",
-          [`${field.name}Max`]: "",
-        }),
-        label,
-        removeLabel: copy.removeCondition.replace("{condition}", () => label),
-      },
-    ];
-  }),
+  activeTableFilters(
+    "/workspace/uploads",
+    appliedFilters,
+    fields,
+    data.copy.common.tableFilters,
+  ).map((filter) => ({
+    ...filter,
+    removeLabel: copy.removeCondition.replace(
+      "{condition}",
+      () => filter.label,
+    ),
+  })),
 );
+
 function removeFilter(event: MouseEvent, href: string) {
   const name = activeFilters.find((item) => item.href === href)?.name;
   if (name) draft.remove(event, [name, `${name}Op`, `${name}Max`]);
@@ -118,6 +104,10 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
 </script>
 
 <svelte:head><title>{copy.title} - Life@USTC</title></svelte:head>
+
+{#snippet uploadedAt(upload: Upload)}
+  <time datetime={upload.createdAt}>{formatDate(upload.createdAt)}</time>
+{/snippet}
 
 {#snippet uploadActions(upload: Upload)}
   <div class="flex flex-wrap gap-2">
@@ -141,7 +131,9 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
   </Panel>
   <Panel>
     <form id="uploads-filters" action="/workspace/uploads" method="get" onsubmit={apply} data-slot="collection-header">
-      {#each Object.entries(draft.values) as [name,value]}{#if value}<input type="hidden" {name} {value} />{/if}{/each}
+      {#each Object.entries(draft.values) as [name, value] (name)}
+        {#if value}<input type="hidden" {name} {value} />{/if}
+      {/each}
       <FilterToolbar filterTitle={copy.moreConditions} bind:open={filtersOpen} disabled={!ready} showFilterLabel advancedBeforeActions>
         {#snippet primary()}
           <div class="w-full min-w-0 md:w-auto md:min-w-48 md:flex-1">
@@ -162,38 +154,44 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
       </FilterToolbar>
     </form>
     <ActiveFilters items={activeFilters} ariaLabel={copy.appliedConditions} clearLabel={copy.reset} disabled={!ready} onremove={removeFilter} />
-      <ResponsiveCollection>
-        {#snippet desktop()}
-          <Table>
-            <thead><tr><th>{copy.tableName}</th><th>{copy.tableSize}</th><th>{copy.tableUploaded}</th><th>{copy.tableActions}</th></tr></thead>
-            <tbody>
-              {#each data.uploads as upload (upload.id)}
-                <tr>
-                  <td class="max-w-64"><TruncatedText class="font-medium" text={upload.filename} /></td>
-                  <td class="text-left tabular-nums">{formatBytes(upload.size)}</td>
-                  <td><time datetime={upload.createdAt}>{formatDate(upload.createdAt)}</time></td>
-                  <td>{@render uploadActions(upload)}</td>
-                </tr>
-              {/each}
-              {#if data.uploads.length === 0}<tr><td colspan={4}><EmptyState variant="results" title={data.hasUploads ? copy.noMatchTitle : copy.emptyTitle} description={data.hasUploads ? copy.noMatchDescription : copy.emptyDescription} /></td></tr>{/if}
-            </tbody>
-          </Table>
-        {/snippet}
-        {#snippet mobile()}
-          <Item.Group rows role="list">
-            {#each data.uploads as upload (upload.id)}
-              <Item.Root role="listitem">
-                <Item.Content>
-                  <p class="break-all font-medium">{upload.filename}</p>
-                  <Item.Description>{formatBytes(upload.size)} · <time datetime={upload.createdAt}>{formatDate(upload.createdAt)}</time></Item.Description>
-                  {@render uploadActions(upload)}
-                </Item.Content>
-              </Item.Root>
-            {/each}
-          </Item.Group>
-          {#if data.uploads.length === 0}<EmptyState variant="results" title={data.hasUploads ? copy.noMatchTitle : copy.emptyTitle} description={data.hasUploads ? copy.noMatchDescription : copy.emptyDescription} />{/if}
-        {/snippet}
-      </ResponsiveCollection>
+    <RecordCollection
+      rows={data.uploads}
+      rowKey={(upload) => upload.id}
+      label={copy.title}
+      columns={4}
+    >
+      {#snippet empty()}
+        <CollectionEmpty
+          title={data.hasUploads ? copy.noMatchTitle : copy.emptyTitle}
+          description={data.hasUploads ? copy.noMatchDescription : copy.emptyDescription}
+        />
+      {/snippet}
+      {#snippet card(upload)}
+        <MobileListCard>
+          <Item.Content class="min-w-0">
+            <Item.Title class="block line-clamp-none">{upload.filename}</Item.Title>
+            <Item.Description>{formatBytes(upload.size)} · {@render uploadedAt(upload)}</Item.Description>
+            {@render uploadActions(upload)}
+          </Item.Content>
+        </MobileListCard>
+      {/snippet}
+      {#snippet header()}
+        <thead>
+          <tr>
+            <th scope="col">{copy.tableName}</th>
+            <th scope="col">{copy.tableSize}</th>
+            <th scope="col">{copy.tableUploaded}</th>
+            <th scope="col">{copy.tableActions}</th>
+          </tr>
+        </thead>
+      {/snippet}
+      {#snippet cells(upload)}
+        <td class="max-w-64"><TruncatedText class="font-medium" text={upload.filename} /></td>
+        <td class="tabular-nums">{formatBytes(upload.size)}</td>
+        <td>{@render uploadedAt(upload)}</td>
+        <td>{@render uploadActions(upload)}</td>
+      {/snippet}
+    </RecordCollection>
     {#snippet footer()}
       <EndlessScroll state={endless} labels={data.copy.common.endlessScroll} />
     {/snippet}

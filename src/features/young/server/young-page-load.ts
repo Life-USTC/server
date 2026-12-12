@@ -107,7 +107,10 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
     data: result.data,
     pagination: result.pagination,
     filters,
-    tableFilters,
+    // A URL with both scopes narrows the result to their intersection.
+    tableFilters: filters.organizationId
+      ? { ...tableFilters, organizationId: filters.organizationId }
+      : tableFilters,
     categories,
     organizers,
     source: result.source,

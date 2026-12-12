@@ -64,6 +64,7 @@ export function youngListDayLabel(
   const date = new Date(`${dateKey}T12:00:00+08:00`);
   if (Number.isNaN(date.getTime())) return unknownLabel;
   return createShanghaiDateTimeFormatter(locale, {
+    year: "numeric",
     month: "long",
     day: "numeric",
     weekday: "short",
@@ -73,17 +74,15 @@ export function youngListDayLabel(
 export function groupYoungEventsByStartDate<
   T extends { startAt: string | null },
 >(events: readonly T[]) {
-  const ordered = [...events].sort((left, right) =>
-    (left.startAt ?? "9999").localeCompare(right.startAt ?? "9999"),
-  );
-  const groups: { key: string; events: T[] }[] = [];
-  for (const event of ordered) {
+  // Keep the query's priority and stable ties as additional pages arrive.
+  const groups = new Map<string, T[]>();
+  for (const event of events) {
     const key = youngDateTime(event.startAt)?.split(" ")[0] ?? "";
-    const current = groups.at(-1);
-    if (current?.key === key) current.events.push(event);
-    else groups.push({ key, events: [event] });
+    const group = groups.get(key);
+    if (group) group.push(event);
+    else groups.set(key, [event]);
   }
-  return groups;
+  return Array.from(groups, ([key, events]) => ({ key, events }));
 }
 
 export function youngDateRange(
@@ -132,12 +131,9 @@ export function youngListTimeLabel(
   isActive: boolean,
   copy: { unknownTime: string; unknownValue: string },
 ): string {
-  const formatted = youngDateTime(startAt);
-  if (formatted) {
-    const [date, time] = formatted.split(" ");
-    return time ? `${date} ${time.slice(0, 5)}` : formatted;
-  }
-  return isActive ? copy.unknownTime : copy.unknownValue;
+  return (
+    youngClockTime(startAt) ?? (isActive ? copy.unknownTime : copy.unknownValue)
+  );
 }
 
 export function youngDetailFacts(options: {

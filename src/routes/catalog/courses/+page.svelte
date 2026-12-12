@@ -2,10 +2,9 @@
 import CatalogListPage from "@/features/catalog/components/CatalogListPage.svelte";
 import CoursesResults from "@/features/catalog/components/CoursesResults.svelte";
 import { catalogColumnFilters } from "@/features/catalog/components/catalog-column-filters";
-import { catalogActiveFilters } from "@/features/catalog/lib/catalog-filter-view";
 import { buildCourseFilterOptions } from "@/features/catalog/lib/courses-page-view-model";
 import { createCatalogList } from "@/features/catalog/lib/create-catalog-list";
-import type { TableFilterField } from "@/lib/table-filters";
+import { activeTableFilters, type TableFilterField } from "@/lib/table-filters";
 import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
@@ -45,7 +44,7 @@ const columnFilters = $derived(
   }),
 );
 const activeFilters = $derived(
-  catalogActiveFilters(
+  activeTableFilters(
     "/catalog/courses",
     data.filters,
     [{ name: "search", label: commonLabels.search }, ...Object.values(fields)],
@@ -61,7 +60,6 @@ const description = $derived(
 
 <CatalogListPage
   title={courseLabels.title}
-   locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/courses" filterTitle={courseLabels.summary.filters}
   searchLabel={commonLabels.search} searchPlaceholder={courseLabels.searchPlaceholder}

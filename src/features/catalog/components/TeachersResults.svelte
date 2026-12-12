@@ -1,10 +1,10 @@
 <script lang="ts">
 import TeacherIcon from "@lucide/svelte/icons/user-round";
-import MobileListCard from "#lib/components/MobileListCard.svelte";
+import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import RecordCollection from "#lib/components/RecordCollection.svelte";
+import RecordLinkCard from "#lib/components/RecordLinkCard.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
-import * as Item from "#lib/components/ui/item/index.js";
-import Table from "#lib/components/ui/table/table.svelte";
 import {
   catalogLocalizedDisplayName,
   catalogPrimaryName as primaryName,
@@ -12,7 +12,6 @@ import {
 import { page as routePage } from "$app/state";
 import CatalogColumnFilter from "./CatalogColumnFilter.svelte";
 import CatalogEntityName from "./CatalogEntityName.svelte";
-import CatalogResults from "./CatalogResults.svelte";
 import CatalogTableLink from "./CatalogTableLink.svelte";
 import type { CatalogColumnFilterProps } from "./catalog-column-filters";
 import type {
@@ -30,118 +29,88 @@ interface Props {
 
 let { commonLabels, columnFilters, teacherLabels, teachers }: Props = $props();
 
-let locale = $derived(routePage.data.locale ?? "zh-cn");
-let showTitleColumn = $derived(Boolean(columnFilters.title));
-let showEmailColumn = $derived(Boolean(columnFilters.email));
+const locale = $derived(routePage.data.locale ?? "zh-cn");
+const showTitleColumn = $derived(Boolean(columnFilters.title));
+const showEmailColumn = $derived(Boolean(columnFilters.email));
 
 function teacherSectionsHref(teacher: TeacherListRow) {
   return `/catalog/teachers/${teacher.id}/sections`;
 }
 </script>
 
-<CatalogResults rows={teachers} title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription}>
+<RecordCollection
+  rows={teachers}
+  rowKey={(teacher) => teacher.id}
+  label={teacherLabels.title}
+  columns={4 + Number(showTitleColumn) + Number(showEmailColumn)}
+>
+  {#snippet empty()}
+    <CollectionEmpty title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription} />
+  {/snippet}
   {#snippet card(teacher)}
-    {@const teacherHref = `/catalog/teachers/${teacher.id}`}
+    <RecordLinkCard
+      href={`/catalog/teachers/${teacher.id}`}
+      name={catalogLocalizedDisplayName(teacher, locale)}
+      count={teacher._count.sections}
+      countLabel={teacherLabels.sections}
+      countHref={teacher._count.sections ? teacherSectionsHref(teacher) : undefined}
+    >
+      {#snippet title()}
+        <TeacherIcon aria-hidden="true" class="me-1 inline size-4 align-[-0.125em]" />
+        <CatalogEntityName item={teacher} {locale} />
+      {/snippet}
+      <RecordMetadata code={teacher.code} values={[
+        primaryName(teacher.department) || teacherLabels.noDepartment,
+        showTitleColumn ? primaryName(teacher.teacherTitle) : null,
+      ]} />
+      {#if showEmailColumn && teacher.email}
+        <span class="record-meta wrap-anywhere">{teacher.email}</span>
+      {/if}
+    </RecordLinkCard>
+  {/snippet}
+  {#snippet header()}
+    <thead>
+      <tr>
+        <th scope="col" class="pl-8"><CatalogColumnFilter {...columnFilters.name} idPrefix="desktop-teacher-name" /></th>
+        <th scope="col"><CatalogColumnFilter {...columnFilters.code} idPrefix="desktop-teacher-code" /></th>
+        <th scope="col"><CatalogColumnFilter {...columnFilters.department} idPrefix="desktop-teacher-department" /></th>
+        {#if showTitleColumn}
+          <th scope="col"><CatalogColumnFilter {...columnFilters.title} idPrefix="desktop-teacher-title" /></th>
+        {/if}
+        {#if showEmailColumn}
+          <th scope="col"><CatalogColumnFilter {...columnFilters.email} idPrefix="desktop-teacher-email" /></th>
+        {/if}
+        <th scope="col" class="pl-8"><CatalogColumnFilter {...columnFilters.sections} idPrefix="desktop-teacher-sections" /></th>
+      </tr>
+    </thead>
+  {/snippet}
+  {#snippet cells(teacher)}
+    {@const name = catalogLocalizedDisplayName(teacher, locale)}
     {@const sectionCount = teacher._count.sections}
-    <MobileListCard href={teacherHref}>
-      <Item.Content><Item.Title><TeacherIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" /><CatalogEntityName item={teacher} locale={locale} /></Item.Title></Item.Content>
-      <Item.Actions>
-        {#if sectionCount > 0}
-          <span
-            class="invisible min-w-11 tabular-nums text-sm"
-            aria-hidden="true"
-          >{sectionCount}</span>
-        {:else}
-          <span class="tabular-nums text-muted-foreground text-sm" >0</span>
-        {/if}
-      </Item.Actions>
-
-      <RecordMetadata code={teacher.code} values={[ teacher.department ? primaryName(teacher.department) : teacherLabels.noDepartment, showTitleColumn && teacher.teacherTitle ? primaryName(teacher.teacherTitle) : null, showEmailColumn ? teacher.email : null]} />
-    </MobileListCard>
-    {#if sectionCount > 0}
-      <a
-        href={teacherSectionsHref(teacher)}
-        class="absolute right-3 top-0 flex min-h-11 min-w-11 items-center justify-end text-sm tabular-nums text-muted-foreground underline-offset-2"
-
-      >{sectionCount}</a>
+    <td class="p-0">
+      <CatalogTableLink class="font-medium" href={`/catalog/teachers/${teacher.id}`}>
+        <TruncatedText text={name}>
+          <CatalogEntityName item={teacher} {locale} />
+        </TruncatedText>
+      </CatalogTableLink>
+    </td>
+    <td class="font-mono whitespace-nowrap">{teacher.code || "-"}</td>
+    <td><TruncatedText text={primaryName(teacher.department) || teacherLabels.noDepartment} /></td>
+    {#if showTitleColumn}
+      <td>{primaryName(teacher.teacherTitle) || commonLabels.unknown}</td>
     {/if}
+    {#if showEmailColumn}
+      <td><TruncatedText text={teacher.email ?? "-"} /></td>
+    {/if}
+    <td class="p-0 whitespace-nowrap tabular-nums">
+      {#if sectionCount > 0}
+        <CatalogTableLink href={teacherSectionsHref(teacher)} numeric>
+          <span class="sr-only">{name} {teacherLabels.sections}</span>
+          {sectionCount}
+        </CatalogTableLink>
+      {:else}
+        <span class="ps-8">0</span>
+      {/if}
+    </td>
   {/snippet}
-  {#snippet table(empty)}
-    <Table class="">
-      <thead>
-        <tr>
-          <th class="pl-8"><CatalogColumnFilter {...columnFilters.name} idPrefix="desktop-teacher-name" /></th>
-          <th><CatalogColumnFilter {...columnFilters.code} idPrefix="desktop-teacher-code" /></th>
-          <th><CatalogColumnFilter {...columnFilters.department} idPrefix="desktop-teacher-department" /></th>
-          {#if showTitleColumn}
-            <th><CatalogColumnFilter {...columnFilters.title} idPrefix="desktop-teacher-title" /></th>
-          {/if}
-          {#if showEmailColumn}
-            <th><CatalogColumnFilter {...columnFilters.email} idPrefix="desktop-teacher-email" /></th>
-          {/if}
-          <th class="pl-8"><CatalogColumnFilter {...columnFilters.sections} idPrefix="desktop-teacher-sections" /></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each teachers as teacher}
-          {@const teacherHref = `/catalog/teachers/${teacher.id}`}
-          {@const sectionCount = teacher._count.sections}
-          <tr>
-            <td class="p-0">
-              <CatalogTableLink class="font-medium" href={teacherHref}>
-              <TruncatedText class="font-medium"
-                  text={catalogLocalizedDisplayName(teacher, locale)}
-                >
-                  {#snippet children()}
-                    <CatalogEntityName item={teacher} locale={locale} />
-                  {/snippet}
-                </TruncatedText>
-              </CatalogTableLink>
-            </td>
-          <td class="whitespace-nowrap font-mono">
-            {teacher.code || "-"}
-          </td>
-            <td>
-              <TruncatedText
-                text={teacher.department
-                  ? primaryName(teacher.department)
-                  : teacherLabels.noDepartment}
-              />
-            </td>
-            {#if showTitleColumn}
-              <td>
-                {teacher.teacherTitle
-                  ? primaryName(teacher.teacherTitle)
-                  : commonLabels.unknown}
-              </td>
-            {/if}
-          {#if showEmailColumn}
-            <td>
-              <TruncatedText text={teacher.email ?? "-"} />
-            </td>
-          {/if}
-          <td class="p-0 whitespace-nowrap text-left tabular-nums">
-            {#if sectionCount > 0}
-              <CatalogTableLink
-                class="tabular-nums"
-                href={teacherSectionsHref(teacher)}
-                numeric
-              >
-                <span >{sectionCount}</span>
-              </CatalogTableLink>
-            {:else}
-              <span
-                class="flex h-full min-h-12 min-w-0 w-full items-center pr-3 pl-8 tabular-nums"
-
-              >0</span>
-            {/if}
-          </td>
-          </tr>
-        {/each}
-      {#if teachers.length === 0}
-          <tr><td colspan={4 + Number(showTitleColumn) + Number(showEmailColumn)}>{@render empty()}</td></tr>
-        {/if}
-      </tbody>
-    </Table>
-  {/snippet}
-</CatalogResults>
+</RecordCollection>

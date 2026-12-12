@@ -5,7 +5,6 @@ import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
-import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import {
   applyCatalogLinkPinnedSlugs,
   currentCatalogLinkReturnTo,
@@ -162,7 +161,7 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
       {#if panel === "shortcuts"}
         <OverviewLinksGrid title={workspacePageCopy.homepage.publicWorkspace.layout.shortcuts}
            workspaceCopy={workspacePageCopy.workspace}
-          {workspaceTabHref} {linkIconLabel} links={overviewLinkItems} {submitWorkspaceLinkPin} {updatingCatalogLinkSlug} />
+          {workspaceTabHref} links={overviewLinkItems} {submitWorkspaceLinkPin} {updatingCatalogLinkSlug} />
       {:else}
       <OverviewTab daily
 
@@ -172,7 +171,6 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
         {locale}
         {workspaceTabHref}
         {submitWorkspaceLinkPin}
-        {linkIconLabel}
         {calendarTimelineItemsForDay}
         {overviewLinkItems}
         {updatingCatalogLinkSlug}

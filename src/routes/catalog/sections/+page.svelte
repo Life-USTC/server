@@ -5,13 +5,10 @@ import CatalogListPage from "@/features/catalog/components/CatalogListPage.svelt
 import type { CatalogColumnFilterProps } from "@/features/catalog/components/catalog-column-filters";
 import type { SectionListOptionSource } from "@/features/catalog/components/catalog-section-list-types";
 import SectionsResults from "@/features/catalog/components/SectionsResults.svelte";
-import { catalogActiveFilters } from "@/features/catalog/lib/catalog-filter-view";
-import {
-  catalogHref,
-  catalogPrimaryName as primaryName,
-} from "@/features/catalog/lib/catalog-list-display";
+import { catalogPrimaryName as primaryName } from "@/features/catalog/lib/catalog-list-display";
 import { createCatalogList } from "@/features/catalog/lib/create-catalog-list";
-import type { TableFilterField } from "@/lib/table-filters";
+import { tableFilterPageHref } from "@/lib/table-filter-query";
+import { activeTableFilters, type TableFilterField } from "@/lib/table-filters";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page } from "$app/state";
 import type { PageData } from "./$types";
@@ -148,7 +145,7 @@ const columnFilters = $derived<Record<string, CatalogColumnFilterProps>>(
   ),
 );
 const activeFilters = $derived([
-  ...catalogActiveFilters(
+  ...activeTableFilters(
     "/catalog/sections",
     data.filters,
     [
@@ -161,7 +158,7 @@ const activeFilters = $derived([
   ...(data.filters.sort
     ? [
         {
-          href: catalogHref("/catalog/sections", {
+          href: tableFilterPageHref("/catalog/sections", {
             ...data.filters,
             page: "",
             sort: "",
@@ -181,7 +178,6 @@ const description = $derived(
 
 <CatalogListPage
   title={sectionLabels.title}
-   locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/sections" filterTitle={sectionLabels.summary.filters}
   searchLabel={commonLabels.search} searchPlaceholder={sectionLabels.searchPlaceholder}

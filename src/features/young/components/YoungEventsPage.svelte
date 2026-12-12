@@ -1,15 +1,13 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
+import BrowseFilters from "#lib/components/BrowseFilters.svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
-import FilterDialog from "#lib/components/FilterDialog.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
-import SearchField from "#lib/components/SearchField.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
-import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import { resolveStatusToken } from "#lib/ui/action-status-tokens.js";
@@ -19,8 +17,9 @@ import type {
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
+import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
-import { tableFilterValues } from "@/lib/table-filters";
+import { activeTableFilters } from "@/lib/table-filters";
 import { page as appPage } from "$app/state";
 import {
   groupYoungEventsByStartDate,
@@ -31,7 +30,11 @@ import {
   youngListDayLabel,
   youngListTimeLabel,
 } from "../lib/young-event-display";
-import { youngDetailHref } from "../lib/young-navigation";
+import { youngDetailHref, youngFilterEntries } from "../lib/young-navigation";
+import {
+  youngOrganizationFilter,
+  youngOrganizerHref,
+} from "../lib/young-organization-filter";
 import { youngEventTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
 
@@ -50,7 +53,6 @@ type Props = {
 let {
   header,
   organizerScope,
-
   categories,
   copy,
   data,
@@ -60,53 +62,44 @@ let {
   source,
 }: Props = $props();
 
-let draft = $derived({ ...tableFilters });
-const fields = $derived(
-  youngEventTableFields(
+const draft = createFilterDraft(() => tableFilters);
+function filtersFor(values: Record<string, string>) {
+  return youngEventTableFields(
     copy,
     categories,
     organizers,
-    draft.timeBasis,
-    draft.category,
-  ).filter((field) => !organizerScope || field.name !== "organizerId"),
+    values.timeBasis,
+    values.category,
+  ).filter((field) => !organizerScope || field.name !== "organizerId");
+}
+const fields = $derived(filtersFor(draft.values));
+const appliedFields = $derived.by(() => {
+  const fields = filtersFor(tableFilters);
+  const id = tableFilters.organizationId;
+  if (id) {
+    const unit = organizers.find(
+      (option) => option.id === youngOrganizationFilter(id),
+    );
+    fields.push({
+      name: "organizationId",
+      label: copy.youngEvents.organizingUnits,
+      options: [{ value: id, label: unit?.name || id }],
+    });
+  }
+  return fields;
+});
+const clearHref = $derived(
+  organizerScope ? youngOrganizerHref(organizerScope) : "/catalog/young-events",
 );
-const appliedFields = $derived(
-  youngEventTableFields(
-    copy,
-    categories,
-    organizers,
-    tableFilters.timeBasis,
-    tableFilters.category,
+const activeFilters = $derived(
+  activeTableFilters(
+    clearHref,
+    tableFilters,
+    appliedFields,
+    copy.common.tableFilters,
+    youngFilterEntries(tableFilters),
   ),
 );
-const columns = $derived([
-  { label: copy.youngEvents.eventName, names: ["search"] },
-  { label: copy.youngEvents.eventTime, names: ["startAt"] },
-  { label: copy.youngEvents.location, names: ["location"] },
-  { label: copy.youngEvents.capacity, names: ["capacity", "appliedCount"] },
-  { label: copy.youngEvents.status, names: ["status"] },
-]);
-const extras = $derived(
-  fields.filter(
-    (field) => !columns.some((column) => column.names.includes(field.name)),
-  ),
-);
-function patchDraft(patch: Record<string, string>) {
-  draft = { ...draft, ...patch };
-}
-
-function summaryValue(field: (typeof fields)[number], value: string) {
-  return field.options
-    ? value
-        .split(",")
-        .map(
-          (item) =>
-            field.options?.find((option) => option.value === item)?.label ??
-            item,
-        )
-        .join(", ")
-    : value;
-}
 const youngCopy = $derived(copy.youngEvents);
 const commonLabels = $derived(copy.common);
 
@@ -115,20 +108,18 @@ const descriptionParts = $derived(
 );
 const locale = $derived(appPage.data.locale === "en-us" ? "en-us" : "zh-cn");
 const groups = $derived(groupYoungEventsByStartDate(data));
-function listTime(event: YoungEventSummary) {
-  return youngListTimeLabel(event.startAt, event.isActive, youngCopy);
+function eventTime(event: YoungEventSummary) {
+  return (
+    youngDateRange(event.startAt, event.endAt, youngCopy) ??
+    (event.isActive ? youngCopy.unknownTime : youngCopy.unknownValue)
+  );
 }
-
-function listStatus(event: YoungEventSummary) {
-  return youngEventStatusLabel(event, youngCopy);
-}
-let filterOpen = $state(false);
 </script>
 
 {#snippet metaBadges(event: YoungEventSummary)}
   {@const legacyOrganizer = youngLegacyOrganizerLabel(event)}
-  <div class="mt-1 flex min-w-0 flex-wrap items-center gap-1.5" >
-    {#each [event.category, event.module, event.activityLevel] as value}
+  <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+    {#each [event.category, event.module, event.activityLevel] as value, index (index)}
       {#if value?.trim()}
         <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{value}</Badge>
       {/if}
@@ -148,21 +139,14 @@ let filterOpen = $state(false);
 {/snippet}
 
 {#snippet statusBadge(event: YoungEventSummary)}
-  <Badge
-    data-status-token={resolveStatusToken({
-      status: event.status,
-      isActive: event.isActive,
-    })}
-    variant={`status-${resolveStatusToken(event)}`}
-  >
-    {listStatus(event)}
+  {@const token = resolveStatusToken(event)}
+  <Badge data-status-token={token} variant={`status-${token}`} class="max-w-full whitespace-normal wrap-anywhere">
+    {youngEventStatusLabel(event, youngCopy)}
   </Badge>
 {/snippet}
 
 {#snippet paginationFooter()}
-  <div class="grid w-full gap-3">
-    <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />
-  </div>
+  <EndlessScroll state={endless} labels={commonLabels.endlessScroll} />
 {/snippet}
 
 {#snippet description()}
@@ -174,43 +158,57 @@ let filterOpen = $state(false);
 {/snippet}
 
 {#snippet empty()}
-  <CollectionEmpty description={organizerScope ? youngCopy.organizerEmptyDescription : youngCopy.description} title={youngCopy.noEventsFound} variant="browse" />
+  <CollectionEmpty
+    description={organizerScope ? youngCopy.organizerEmptyDescription : youngCopy.description}
+    title={youngCopy.noEventsFound}
+  />
 {/snippet}
 
-{#snippet columnFilter(label: string, names: string[], prefix: string)}
-  <YoungEventFilters {copy} fields={fields.filter((field) => names.includes(field.name))} values={draft} applied={tableFilters} onchange={patchDraft} {label} prefix={`${prefix}-${names[0]}`} formId="young-event-filters" />
+{#snippet columnFilter(label: string, names: string[])}
+  <YoungEventFilters
+    {copy}
+    fields={fields.filter((field) => names.includes(field.name))}
+    values={draft.values}
+    applied={tableFilters}
+    onchange={draft.update}
+    {label}
+    prefix={`desktop-${names[0]}`}
+    formId="young-event-filters"
+  />
 {/snippet}
 
 {#snippet eventTable()}
-  <Table containerLabel={youngCopy.organizerEvents} class={organizerScope ? "table-fixed xl:table-auto" : undefined}>
+  <Table containerLabel={organizerScope ? youngCopy.organizerEvents : youngCopy.title}>
     <thead>
       <tr>
-        <th>{@render columnFilter(youngCopy.eventName, ["search"], "desktop")}</th>
-        <th class="hidden sm:table-cell">{@render columnFilter(youngCopy.eventTime, ["startAt"], "desktop")}</th>
-        <th class="hidden xl:table-cell">{@render columnFilter(youngCopy.location, ["location"], "desktop")}</th>
-        <th class="hidden xl:table-cell">{@render columnFilter(youngCopy.capacity, ["capacity", "appliedCount"], "desktop")}</th>
-        <th class="w-24 xl:w-auto">{@render columnFilter(youngCopy.status, ["status"], "desktop")}</th>
+        <th scope="col">{@render columnFilter(youngCopy.eventName, ["search"])}</th>
+        <th scope="col">{@render columnFilter(youngCopy.eventTime, ["startAt"])}</th>
+        <th scope="col">{@render columnFilter(youngCopy.location, ["location"])}</th>
+        <th scope="col">{@render columnFilter(youngCopy.capacity, ["capacity", "appliedCount"])}</th>
+        <th scope="col">{@render columnFilter(youngCopy.status, ["status"])}</th>
       </tr>
     </thead>
     <tbody>
       {#each data as event (event.youngId)}
         <tr>
-          <td>
-              <a class="font-medium underline-offset-4 hover:underline" href={youngDetailHref(event.youngId)}>
-                <span>{event.name}</span>
-              </a>
-              {#if organizerScope}
-                <span class="block text-xs leading-5 text-muted-foreground sm:hidden">{youngDateRange(event.startAt, event.endAt, youngCopy) ?? youngCopy.unknownTime}</span>
-              {/if}
-              {@render metaBadges(event)}
+          <td class="wrap-anywhere">
+            <a class="record-title underline-offset-4 hover:underline" href={youngDetailHref(event.youngId)}>
+              {event.name}
+            </a>
+            {@render metaBadges(event)}
           </td>
-          <td class="hidden sm:table-cell">{youngDateRange(event.startAt, event.endAt, youngCopy) ?? youngCopy.unknownTime}</td>
-          <td class="hidden xl:table-cell"><span>{event.location ?? ""}</span></td>
-            <td class="hidden text-left tabular-nums xl:table-cell">{event.appliedCount != null || event.capacity != null ? youngCapacity(event.appliedCount, event.capacity, youngCopy.unknownValue) : ""}</td>
+          <td class="tabular-nums">{eventTime(event)}</td>
+          <td class="wrap-anywhere">{event.location ?? ""}</td>
+          <td class="tabular-nums">
+            {#if event.appliedCount != null || event.capacity != null}
+              {youngCapacity(event.appliedCount, event.capacity, youngCopy.unknownValue)}
+            {/if}
+          </td>
           <td>{@render statusBadge(event)}</td>
         </tr>
+      {:else}
+        <tr><td colspan={5}>{@render empty()}</td></tr>
       {/each}
-    {#if data.length === 0}<tr><td colspan={5}>{@render empty()}</td></tr>{/if}
     </tbody>
   </Table>
 {/snippet}
@@ -219,82 +217,60 @@ let filterOpen = $state(false);
   {#snippet belowTitle()}
     {@render description()}
   {/snippet}
-  <section class="grid min-w-0 gap-3">
-      <div class="grid min-w-0 gap-3" data-slot="table-filter-toolbar">
-      <div class="flex min-w-0 items-center gap-2">
-      <form id="young-event-filters" onsubmit={() => { filterOpen = false; }} action={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"} method="get" class="flex min-w-0 flex-1 items-center gap-2" data-slot="table-filter-apply">
-        {#each Object.entries(draft).filter(([, value]) => value) as [name, value]}
-          {#if name === "category"}
-            {#each tableFilterValues(value) as category}
-              <input type="hidden" name="category" value={decodeURIComponent(category)} />
-            {/each}
-          {:else}
-            <input type="hidden" {name} {value} />
-          {/if}
+  {#snippet toolbar()}
+    <BrowseFilters
+      formId="young-event-filters"
+      {clearHref}
+      {draft}
+      {activeFilters}
+      {commonLabels}
+      entries={youngFilterEntries(draft.values)}
+      filterTitle={youngCopy.moreFilters}
+      searchLabel={commonLabels.search}
+      searchPlaceholder={youngCopy.searchPlaceholder}
+    >
+      <TableFilterFields
+        {fields}
+        values={draft.values}
+        onchange={draft.update}
+        labels={commonLabels.tableFilters}
+        idPrefix="young-dialog"
+        formId="young-event-filters"
+      />
+    </BrowseFilters>
+  {/snippet}
+  <ResponsiveCollection desktop={eventTable}>
+    {#snippet mobile()}
+      <div class="grid min-w-0 gap-5">
+        {#each groups as group (group.key)}
+          <section class="grid min-w-0 gap-1">
+            <h2 class="text-sm font-medium text-muted-foreground">
+              {youngListDayLabel(group.key, locale, youngCopy.unknownDates)}
+            </h2>
+            <Item.Group rows role="list">
+              {#each group.events as event (event.youngId)}
+                <div role="listitem">
+                  <MobileListCard href={youngDetailHref(event.youngId)}>
+                    <Item.Content class="min-w-0 gap-1.5">
+                      <div class="flex flex-wrap items-start gap-2">
+                        <Item.Title class="block min-w-32 flex-1 line-clamp-none">{event.name}</Item.Title>
+                        {@render statusBadge(event)}
+                      </div>
+                      <p class="record-meta wrap-anywhere">
+                        <span class="tabular-nums">{youngListTimeLabel(event.startAt, event.isActive, youngCopy)}</span>
+                        {#if event.location} · {event.location}{/if}
+                      </p>
+                      {@render metaBadges(event)}
+                    </Item.Content>
+                  </MobileListCard>
+                </div>
+              {/each}
+            </Item.Group>
+          </section>
+        {:else}
+          {@render empty()}
         {/each}
-        <div class="flex min-w-0 flex-1">
-          <SearchField id="young-event-search" label={copy.common.search} placeholder={youngCopy.searchPlaceholder} bind:value={() => draft.search ?? "", (value) => patchDraft({ search: value })} />
-        </div>
-        <Button type="submit">{copy.common.applyFilters}</Button>
-      </form>
-      <FilterDialog title={youngCopy.moreFilters} bind:open={filterOpen} count={appliedFields.filter(field => Boolean(tableFilters[field.name])).length}>
-        <TableFilterFields {fields} values={draft} onchange={patchDraft} labels={copy.common.tableFilters} idPrefix="young-dialog" formId="young-event-filters" />
-        {#snippet actions()}
-          <Button variant="outline" href={organizerScope ? `/catalog/young-events/organizers/${encodeURIComponent(organizerScope)}` : "/catalog/young-events"}>{copy.common.clear}</Button>
-          <Button type="submit" form="young-event-filters">{copy.common.applyFilters}</Button>
-        {/snippet}
-      </FilterDialog>
       </div>
-      </div>
-      {#if appliedFields.some((field) => tableFilters[field.name])}
-        <div class="hidden flex-wrap gap-2 md:flex" role="group" aria-label={youngCopy.activeFilters}>
-          {#each appliedFields.filter((field) => tableFilters[field.name]) as field}
-            <Badge variant="outline" class="h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">{field.label}: {summaryValue(field, tableFilters[field.name])}</Badge>
-          {/each}
-        </div>
-      {/if}
-      {#if organizerScope}
-        {@render eventTable()}
-      {:else}
-      <ResponsiveCollection desktop={eventTable}>
-        {#snippet mobile()}
-
-          {#if data.length > 0}
-          <div class="grid gap-6">
-            {#each groups as group (group.key || "unknown")}
-              <section class="grid gap-1">
-                  <h2 class="text-sm font-medium text-muted-foreground">
-                    {youngListDayLabel(group.key, locale, youngCopy.unknownTime)}
-                  </h2>
-                <Item.Group rows role="list">
-                  {#each group.events as event (event.youngId)}
-                    <div role="listitem">
-                      <MobileListCard href={youngDetailHref(event.youngId)}>
-                        <Item.Content class="min-w-0 basis-full [overflow-wrap:anywhere]">
-                          <Item.Title>{event.name}</Item.Title>
-                          <p class="record-meta">
-                            <span>{listTime(event)}</span>
-                            {#if event.location}<span> · {event.location}</span>{/if}
-                          </p>
-                          {@render metaBadges(event)}
-                        </Item.Content>
-                        <Item.Actions>
-                          {@render statusBadge(event)}
-                        </Item.Actions>
-                      </MobileListCard>
-                    </div>
-                  {/each}
-                </Item.Group>
-              </section>
-            {/each}
-          </div>
-          {:else}
-            {@render empty()}
-          {/if}
-        {/snippet}
-
-      </ResponsiveCollection>
-      {/if}
-
-  </section>
+    {/snippet}
+  </ResponsiveCollection>
 </CollectionPage>

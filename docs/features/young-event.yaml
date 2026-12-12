@@ -30,6 +30,8 @@ requirements:
     - Repeated category parameters preserve multi-selection when loading more, while a single category parameter preserves literal commas and percent signs.
     - An unrestricted or multi-selected Web time basis matches either activity or signup dates; the existing API default remains the activity date.
     - Organizer count filtering determines both the matching total and returned page.
+    - Applying a search preserves repeated categories and any additional school organization constraint.
+    - Removing an applied comparison also removes its operator and bound. Other selections remain applied.
     - Invalid operators, oversized selections, invalid dates and reversed ranges are rejected.
 - id: young-event.shared-public-cache
   category: consistency
@@ -352,10 +354,12 @@ requirements:
     - There is no back button or expandable statistics toggle.
 - id: young-event.web-list-scan
   category: presentation
-  rule: The activity list is a date-grouped agenda. Each row shows the start time, name, place, up to three
-    horizontal category/module/level badges, the organizer as secondary text, and a status badge only (never the signup-list /
-    history filter labels). Ended rows without a start use the unknown-value label rather than “time to be
-    announced”. The platform name in the description links to the official site.
+  rule: Compact activity lists group rows by Shanghai start date, with the year in each heading.
+    Dates follow the first matching row in query order. Within each date, the list preserves server order.
+    Rows show the start time, name, place, up to three category, module and level badges, and the organizer.
+    The status badge uses the supplied activity status or, if absent, source-list membership.
+    Rows outside the active list with no start time use the unknown-value label. The platform name
+    in the description links to the official site.
   acceptance:
     given: Activities start on different Shanghai dates, including one without a start time and one ended
       without a start.
@@ -364,7 +368,7 @@ requirements:
     - Events with the same start date share one group, and an unknown start is its own group.
     - Category, module and level remain visible in at most three wrapping chips; the organizer remains visible
       alongside them. Long metadata fits narrow rows without horizontal overflow.
-    - Status labels stay short open/closed badges when upstream status is absent.
+    - Missing activity status falls back to source-list membership without implying signup availability.
 - id: young-event.web-calendar-empty
   category: presentation
   rule: Empty calendar cells stay blank. Only the selected-day agenda shows an empty message, with spacing below its date heading; the calendar omits range-wide empty messages and unknown-date counts.

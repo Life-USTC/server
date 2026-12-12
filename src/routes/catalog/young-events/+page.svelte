@@ -21,9 +21,6 @@ const feed = createEndlessList({
   <title>{data.copy.youngEvents.title} - Life@USTC</title>
 </svelte:head>
 
-
-
-
 <YoungEventsPage
   categories={data.categories}
   copy={data.copy}

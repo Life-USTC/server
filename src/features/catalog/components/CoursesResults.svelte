@@ -1,11 +1,12 @@
 <script lang="ts">
 import CourseIcon from "@lucide/svelte/icons/book-open";
+import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
-import Table from "#lib/components/ui/table/table.svelte";
 import {
   catalogLocalizedDisplayName,
   catalogPrimaryName as primaryName,
@@ -13,7 +14,6 @@ import {
 import { page as routePage } from "$app/state";
 import CatalogColumnFilter from "./CatalogColumnFilter.svelte";
 import CatalogEntityName from "./CatalogEntityName.svelte";
-import CatalogResults from "./CatalogResults.svelte";
 import CatalogTableLink from "./CatalogTableLink.svelte";
 import type { CatalogColumnFilterProps } from "./catalog-column-filters";
 import type {
@@ -30,63 +30,57 @@ interface Props {
 
 let { columnFilters, description, courseLabels, rows }: Props = $props();
 
-let locale = $derived(routePage.data.locale ?? "zh-cn");
+const locale = $derived(routePage.data.locale ?? "zh-cn");
 </script>
 
-<CatalogResults {rows} title={courseLabels.noCoursesFound} {description}>
+<RecordCollection
+  {rows}
+  rowKey={(course) => course.jwId}
+  label={courseLabels.title}
+  columns={5}
+>
+  {#snippet empty()}
+    <CollectionEmpty title={courseLabels.noCoursesFound} {description} />
+  {/snippet}
   {#snippet card(course)}
     {@const courseHref = `/catalog/courses/${course.jwId}`}
     <MobileListCard href={courseHref}>
-      <Item.Content><Item.Title><CourseIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" /><CatalogEntityName item={course} locale={locale} /></Item.Title></Item.Content>
-      <Item.Actions><TruncatedCode text={course.code} /></Item.Actions>
-
-      <RecordMetadata values={[course.educationLevel ? primaryName(course.educationLevel) : null, course.category ? catalogLocalizedDisplayName(course.category, locale) : null, course.classType ? primaryName(course.classType) : null]} />
+      <Item.Content class="min-w-0">
+        <Item.Title class="block line-clamp-none">
+          <CourseIcon aria-hidden="true" class="me-1 inline size-4 align-[-0.125em]" />
+          <CatalogEntityName item={course} {locale} />
+        </Item.Title>
+      </Item.Content>
+      <Item.Actions class="max-w-[45%]"><TruncatedCode text={course.code} /></Item.Actions>
+      <RecordMetadata values={[
+        primaryName(course.educationLevel),
+        course.category ? catalogLocalizedDisplayName(course.category, locale) : null,
+        primaryName(course.classType),
+      ]} />
     </MobileListCard>
   {/snippet}
-  {#snippet table(empty)}
-    <Table>
-      <thead>
-        <tr>
-          <th class="pl-8"><CatalogColumnFilter {...columnFilters.name} idPrefix="desktop-course-name" /></th>
-          <th><CatalogColumnFilter {...columnFilters.code} idPrefix="desktop-course-code" /></th>
-          <th><CatalogColumnFilter {...columnFilters.educationLevel} idPrefix="desktop-course-educationLevel" /></th>
-          <th><CatalogColumnFilter {...columnFilters.category} idPrefix="desktop-course-category" /></th>
-          <th><CatalogColumnFilter {...columnFilters.classType} idPrefix="desktop-course-classType" /></th>
-        </tr>
-      </thead>
-      <tbody>
-        {#each rows as course}
-          {@const courseHref = `/catalog/courses/${course.jwId}`}
-          <tr>
-            <td class="p-0">
-              <CatalogTableLink class="font-medium" href={courseHref}>
-              <TruncatedText class="font-medium"
-                  text={catalogLocalizedDisplayName(course, locale)}
-                >
-                  {#snippet children()}
-                    <CatalogEntityName item={course} locale={locale} />
-                  {/snippet}
-                </TruncatedText>
-              </CatalogTableLink>
-            </td>
-
-            <td><TruncatedCode text={course.code} /></td>
-            <td>{course.educationLevel ? primaryName(course.educationLevel) : "-"}</td>
-
-            <td>
-              {course.category
-                ? catalogLocalizedDisplayName(course.category, locale)
-                : "-"}
-            </td>
-          <td>
-            {course.classType ? primaryName(course.classType) : "-"}
-          </td>
-          </tr>
-        {/each}
-      {#if rows.length === 0}
-          <tr><td colspan={5}>{@render empty()}</td></tr>
-        {/if}
-      </tbody>
-    </Table>
+  {#snippet header()}
+    <thead>
+      <tr>
+        <th scope="col" class="pl-8"><CatalogColumnFilter {...columnFilters.name} idPrefix="desktop-course-name" /></th>
+        <th scope="col"><CatalogColumnFilter {...columnFilters.code} idPrefix="desktop-course-code" /></th>
+        <th scope="col"><CatalogColumnFilter {...columnFilters.educationLevel} idPrefix="desktop-course-educationLevel" /></th>
+        <th scope="col"><CatalogColumnFilter {...columnFilters.category} idPrefix="desktop-course-category" /></th>
+        <th scope="col"><CatalogColumnFilter {...columnFilters.classType} idPrefix="desktop-course-classType" /></th>
+      </tr>
+    </thead>
   {/snippet}
-</CatalogResults>
+  {#snippet cells(course)}
+    <td class="p-0">
+      <CatalogTableLink class="font-medium" href={`/catalog/courses/${course.jwId}`}>
+        <TruncatedText text={catalogLocalizedDisplayName(course, locale)}>
+          <CatalogEntityName item={course} {locale} />
+        </TruncatedText>
+      </CatalogTableLink>
+    </td>
+    <td><TruncatedCode text={course.code} /></td>
+    <td>{primaryName(course.educationLevel) || "-"}</td>
+    <td>{course.category ? catalogLocalizedDisplayName(course.category, locale) : "-"}</td>
+    <td>{primaryName(course.classType) || "-"}</td>
+  {/snippet}
+</RecordCollection>

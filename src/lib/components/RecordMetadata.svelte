@@ -9,11 +9,10 @@ const visible = $derived(
 </script>
 
 {#if code || visible.length}
-  <div class="record-meta flex basis-full flex-wrap items-baseline gap-x-2 gap-y-1" data-slot="record-metadata">
-    {#if code}<span class="font-mono">{code}</span>{/if}
-    {#each visible as value, index}
-      {#if index || code}<span aria-hidden="true">·</span>{/if}
-      <span class="min-w-0 [overflow-wrap:anywhere]">{value}</span>
+  <div class="record-meta flex min-w-0 basis-full flex-wrap items-baseline gap-x-3 gap-y-1" data-slot="record-metadata">
+    {#if code}<span class="min-w-0 font-mono wrap-anywhere">{code}</span>{/if}
+    {#each visible as value, index (index)}
+      <span class="min-w-0 wrap-anywhere">{value}</span>
     {/each}
   </div>
 {/if}

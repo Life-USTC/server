@@ -1,13 +1,16 @@
+import { filterEntries, tableFilterValues } from "@/lib/table-filters";
+
 const root = "/catalog/young-events";
 
 export function youngDetailHref(id: string): string {
   return `${root}/${encodeURIComponent(id)}`;
 }
 
-export function removeYoungFilter(url: URL, key: string): string {
-  const params = new URLSearchParams(url.searchParams);
-  params.delete(key);
-  params.delete("page");
-  if (key === "dateUnknown") params.delete("timeBasis");
-  return params.size ? `${url.pathname}?${params}` : url.pathname;
+// Commas in a category are literal. Submit each selection as its own parameter.
+export function youngFilterEntries(values: Record<string, string>) {
+  return filterEntries(values).flatMap(([name, value]): [string, string][] =>
+    name === "category"
+      ? tableFilterValues(value).map((item) => [name, decodeURIComponent(item)])
+      : [[name, value]],
+  );
 }

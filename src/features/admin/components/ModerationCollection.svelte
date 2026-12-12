@@ -1,12 +1,8 @@
 <script lang="ts" generics="T extends { id: string | number }">
 import type { Snippet } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import CollectionListShell from "#lib/components/CollectionListShell.svelte";
-import CollectionTableShell from "#lib/components/CollectionTableShell.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
-import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
-import * as Item from "#lib/components/ui/item/index.js";
-import Table from "#lib/components/ui/table/table.svelte";
+import RecordCollection from "#lib/components/RecordCollection.svelte";
 import type {
   AdminModerationFilterControls,
   AdminModerationFilterKind,
@@ -17,9 +13,8 @@ let {
   filterControls,
   items,
   label,
-
   emptyDescription,
-  card,
+  card: cardContent,
   columns,
   actionsLabel,
   tableClass,
@@ -38,51 +33,33 @@ let {
 } = $props();
 </script>
 
-{#snippet emptyState()}
-  <CollectionEmpty variant="compact" description={emptyDescription} />
-{/snippet}
-
-{#snippet desktopTable()}
-  <div class="min-w-0">
-    <CollectionTableShell {label}>
-      <Table class={tableClass}>
-        <thead>
-          <tr>
-            {#each columns as [field, width] (field)}
-              <th style:width={width + "%"}>{@render filterControls(field, "desktop")}</th>
-            {/each}
-            <th class="w-14 min-w-14"><span class="sr-only">{actionsLabel}</span></th>
-          </tr>
-        </thead>
-        <tbody>
-          {#each items as item (item.id)}
-            <tr class="group">{@render cells(item)}</tr>
-          {:else}
-            <tr><td colspan={columns.length + 1}>{@render emptyState()}</td></tr>
-          {/each}
-        </tbody>
-      </Table>
-    </CollectionTableShell>
-  </div>
-{/snippet}
-
-<ResponsiveCollection desktop={desktopTable}>
-  {#snippet mobile()}
-    <div class="mb-3 flex flex-wrap items-center gap-2" data-slot="collection-header">
-      {#each fields.filter((field) => field !== "search") as field (field)}
-        {@render filterControls(field, "mobile")}
-      {/each}
-    </div>
-    {#if items.length === 0}
-      {@render emptyState()}
-    {:else}
-      <CollectionListShell>
-        <Item.Group rows >
-          {#each items as item (item.id)}
-            <MobileListCard>{@render card(item)}</MobileListCard>
-          {/each}
-        </Item.Group>
-      </CollectionListShell>
-    {/if}
+<RecordCollection
+  rows={items}
+  rowKey={(item) => item.id}
+  {label}
+  columns={columns.length + 1}
+  {tableClass}
+  {cells}
+>
+  {#snippet empty()}
+    <CollectionEmpty variant="compact" description={emptyDescription} />
   {/snippet}
-</ResponsiveCollection>
+  {#snippet mobileHeader()}
+    {#each fields.filter((field) => field !== "search") as field (field)}
+      {@render filterControls(field, "mobile")}
+    {/each}
+  {/snippet}
+  {#snippet card(item)}
+    <MobileListCard>{@render cardContent(item)}</MobileListCard>
+  {/snippet}
+  {#snippet header()}
+    <thead>
+      <tr>
+        {#each columns as [field, width] (field)}
+          <th scope="col" style:width={width + "%"}>{@render filterControls(field, "desktop")}</th>
+        {/each}
+        <th scope="col" class="w-14 min-w-14"><span class="sr-only">{actionsLabel}</span></th>
+      </tr>
+    </thead>
+  {/snippet}
+</RecordCollection>

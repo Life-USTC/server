@@ -3,13 +3,12 @@ import CatalogColumnFilter from "@/features/catalog/components/CatalogColumnFilt
 import CatalogListPage from "@/features/catalog/components/CatalogListPage.svelte";
 import { catalogColumnFilters } from "@/features/catalog/components/catalog-column-filters";
 import TeachersResults from "@/features/catalog/components/TeachersResults.svelte";
-import { catalogActiveFilters } from "@/features/catalog/lib/catalog-filter-view";
 import {
   type CatalogNamed,
   catalogPrimaryName as primaryName,
 } from "@/features/catalog/lib/catalog-list-display";
 import { createCatalogList } from "@/features/catalog/lib/create-catalog-list";
-import type { TableFilterField } from "@/lib/table-filters";
+import { activeTableFilters, type TableFilterField } from "@/lib/table-filters";
 import type { PageData } from "./$types";
 
 type Option = CatalogNamed & { id: number | string };
@@ -77,7 +76,7 @@ const hiddenColumnFilters = $derived(
   ),
 );
 const activeFilters = $derived(
-  catalogActiveFilters(
+  activeTableFilters(
     "/catalog/teachers",
     data.filters,
     [
@@ -91,7 +90,6 @@ const activeFilters = $derived(
 
 <CatalogListPage
   title={teacherLabels.title}
-   locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/teachers" filterTitle={teacherLabels.filterTitle}
   searchLabel={teacherLabels.searchLabel} searchPlaceholder={teacherLabels.searchNameOrCode}

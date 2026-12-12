@@ -87,18 +87,3 @@ export function sectionSummaryParts(
 export function sectionSummary(section: SectionIdentity, locale = "zh-cn") {
   return sectionSummaryParts(section, locale).join("");
 }
-
-export function catalogHref(
-  path: string,
-  params: Record<string, string | null | undefined>,
-  page?: number,
-) {
-  const searchParams = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (value) searchParams.set(key, value);
-  }
-  if (page && page > 1) searchParams.set("page", String(page));
-
-  const query = searchParams.toString();
-  return query ? `${path}?${query}` : path;
-}
