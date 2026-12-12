@@ -66,6 +66,7 @@ export async function listUserCalendarEvents(
         calendarDateEnd,
         calendarDateStart,
         includeWindowEnd,
+        includeOvernightExams: eventWindowMode === "overlap",
         locale,
         now: atTime,
         sectionIds,

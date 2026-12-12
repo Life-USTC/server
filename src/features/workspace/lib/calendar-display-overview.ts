@@ -1,7 +1,7 @@
+import { examTiming } from "@/features/calendar/lib/exam-time";
 import { toDateKey, weekStartFor } from "@/features/workspace/lib/calendar";
 import type { CalendarExamEvent } from "@/features/workspace/lib/calendar-display-types";
 import { formatCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
-import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 
 export function workspaceOverviewWeekStart(
   overviewWeek: string | null | undefined,
@@ -25,8 +25,11 @@ export function overviewUpcomingExams<Exam extends CalendarExamEvent>(
   calendar: { allExams: Exam[] },
   referenceDate: Date,
 ) {
-  return [...calendar.allExams]
-    .filter((exam) => examIsUpcoming(exam, referenceDate))
+  return calendar.allExams
+    .filter((exam) => {
+      const timing = examTiming(exam.date, exam);
+      return timing !== null && timing.completedAt > referenceDate;
+    })
     .sort((left, right) => {
       const leftDate = left.date
         ? new Date(left.date).getTime()
@@ -37,25 +40,6 @@ export function overviewUpcomingExams<Exam extends CalendarExamEvent>(
       if (leftDate !== rightDate) return leftDate - rightDate;
       return (left.startTime ?? 2400) - (right.startTime ?? 2400);
     });
-}
-
-function examIsUpcoming(exam: CalendarExamEvent, referenceDate: Date) {
-  const examDay = toCampusDateKey(exam.date);
-  const referenceDay = toCampusDateKey(referenceDate);
-  if (!examDay || !referenceDay) return false;
-  if (examDay > referenceDay) return true;
-  if (examDay < referenceDay) return false;
-
-  const reference = shanghaiDayjs(referenceDate);
-  const referenceHHmm = reference.hour() * 100 + reference.minute();
-
-  if (exam.endTime === null || exam.endTime === undefined) {
-    return exam.startTime === null || exam.startTime === undefined
-      ? true
-      : exam.startTime >= referenceHHmm;
-  }
-
-  return exam.endTime >= referenceHHmm;
 }
 
 export function calendarSemesterIndex(calendar: {

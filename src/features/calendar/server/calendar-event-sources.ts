@@ -7,6 +7,7 @@ import {
   type SubscribedSectionContext,
 } from "@/features/subscriptions/server/subscription-read-model";
 import { listDueTodoSnapshots } from "@/features/todos/server/todo-service";
+import { addShanghaiTime } from "@/lib/time/shanghai-format";
 
 export type CalendarEventType =
   | "schedule"
@@ -19,6 +20,7 @@ export async function loadCalendarEventSources({
   calendarDateEnd,
   calendarDateStart,
   includeWindowEnd,
+  includeOvernightExams,
   locale,
   now = new Date(),
   sectionIds,
@@ -31,6 +33,7 @@ export async function loadCalendarEventSources({
   calendarDateEnd: Date;
   calendarDateStart: Date;
   includeWindowEnd: boolean;
+  includeOvernightExams: boolean;
   locale: string;
   now?: Date;
   sectionIds?: readonly number[];
@@ -69,7 +72,10 @@ export async function loadCalendarEventSources({
     includes("exam")
       ? listSubscribedExams(userId, {
           locale,
-          dateFrom: calendarDateStart,
+          // An exam that overlaps the first morning can start the previous day.
+          dateFrom: includeOvernightExams
+            ? addShanghaiTime(calendarDateStart, -1, "day")
+            : calendarDateStart,
           dateTo: calendarDateEnd,
           includeDateUnknown: false,
           sectionIds: scopedSectionIds,

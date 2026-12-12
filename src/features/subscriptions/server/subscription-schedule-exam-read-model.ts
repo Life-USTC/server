@@ -188,29 +188,29 @@ function upcomingKnownExamWhere(input: {
 }) {
   const referenceNow = shanghaiDayjs(input.atTime);
   const todayStart = toCampusDatabaseDate(input.atTime);
-  const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
+  const yesterday = toCampusDatabaseDate(
+    referenceNow.subtract(1, "day").toDate(),
+  );
   const nowHHmm = referenceNow.hour() * 100 + referenceNow.minute();
-  const sectionIds = Array.from(input.sectionIds);
+  const beforeDayEnd = referenceNow.isBefore(referenceNow.endOf("day"));
+  const start = prisma.exam.fields.startTime;
 
   return {
-    sectionId: { in: sectionIds },
+    sectionId: { in: Array.from(input.sectionIds) },
     section: { retiredAt: null },
     OR: [
-      { examDate: { gte: tomorrowStart } },
+      { examDate: { gt: todayStart } },
       {
-        AND: [
-          { examDate: { gte: todayStart, lt: tomorrowStart } },
-          {
-            OR: [
-              { endTime: null, startTime: null },
-              { endTime: { gte: nowHHmm } },
-              { endTime: null, startTime: { gte: nowHHmm } },
-            ],
-          },
+        examDate: todayStart,
+        OR: [
+          ...(beforeDayEnd ? [{ endTime: null }] : []),
+          { endTime: { gt: nowHHmm } },
+          { endTime: { lt: start } },
         ],
       },
+      { examDate: yesterday, endTime: { lt: start, gt: nowHHmm } },
     ],
-  };
+  } satisfies Prisma.ExamWhereInput;
 }
 
 function minuteToScheduleTime(minute: number) {

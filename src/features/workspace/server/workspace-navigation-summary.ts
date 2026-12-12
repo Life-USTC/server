@@ -70,7 +70,8 @@ async function loadNavigationAggregate(
   // Exam.examDate is a SQL DATE. Bind calendar-date keys rather than Shanghai
   // midnight instants, whose UTC date is the previous calendar day.
   const todayDate = referenceNow.format("YYYY-MM-DD");
-  const tomorrowDate = referenceNow.add(1, "day").format("YYYY-MM-DD");
+  const yesterdayDate = referenceNow.subtract(1, "day").format("YYYY-MM-DD");
+  const beforeDayEnd = referenceNow.isBefore(referenceNow.endOf("day"));
   const todayStart = referenceNow.startOf("day").toDate();
   const tomorrowStart = referenceNow.add(1, "day").startOf("day").toDate();
   const semesters =
@@ -204,18 +205,19 @@ async function loadNavigationAggregate(
             SELECT "sectionId" FROM active_sections
           )
           AND (
-            exam."examDate" >= ${tomorrowDate}::date
+            exam."examDate" > ${todayDate}::date
             OR (
-              exam."examDate" >= ${todayDate}::date
-              AND exam."examDate" < ${tomorrowDate}::date
+              exam."examDate" = ${todayDate}::date
               AND (
-                (exam."endTime" IS NULL AND exam."startTime" IS NULL)
-                OR exam."endTime" >= ${nowHHmm}
-                OR (
-                  exam."endTime" IS NULL
-                  AND exam."startTime" >= ${nowHHmm}
-                )
+                (exam."endTime" IS NULL AND ${beforeDayEnd})
+                OR exam."endTime" > ${nowHHmm}
+                OR exam."endTime" < exam."startTime"
               )
+            )
+            OR (
+              exam."examDate" = ${yesterdayDate}::date
+              AND exam."endTime" < exam."startTime"
+              AND exam."endTime" > ${nowHHmm}
             )
           )
       ) AS exams_count,

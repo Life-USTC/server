@@ -1,5 +1,6 @@
+import { examTimeLabel } from "@/features/calendar/lib/exam-time";
 import type { SectionCalendarEvent } from "./calendar";
-import { dateKey as buildDateKey, formatTime, timeSort } from "./date-display";
+import { dateKey as buildDateKey, timeSort } from "./date-display";
 import { primaryName } from "./display";
 import { calendarDetail } from "./section-calendar-detail-rows";
 import type {
@@ -34,7 +35,7 @@ export function buildSectionExamCalendarEvents({
       .filter(Boolean),
     title:
       exam.examMode ?? (primaryName(section.examMode) || sectionCopy.examEvent),
-    meta: `${formatTime(exam.startTime, notAvailable)}-${formatTime(exam.endTime, notAvailable)} · ${examRoomsLabel(exam, sectionCopy)}`,
+    meta: `${examTimeLabel(exam, notAvailable)} · ${examRoomsLabel(exam, sectionCopy)}`,
     badges: [
       primaryName(exam.examBatch),
       ...exam.examRooms.map((room) => `${room.room} (${room.count})`),
