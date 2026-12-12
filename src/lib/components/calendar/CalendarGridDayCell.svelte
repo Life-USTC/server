@@ -27,7 +27,7 @@ export let variant: "week" | "month" = "week";
         ? "min-h-24 border-r border-b"
         : "min-h-32 border-r border-b",
     isLastDay ? "border-r-0" : undefined,
-    day.isToday ? "ring-1 ring-primary ring-inset" : undefined,
+    day.isToday ? "ring-1 ring-primary-text ring-inset" : undefined,
     day.isMuted ? "bg-muted/40 text-muted-foreground" : "bg-background",
   )}
 >

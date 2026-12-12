@@ -31,7 +31,6 @@ export let commentsCopy: CommentsCopy;
 export let todoPriorityOptions: WorkspaceTodoPriorityOption[];
 export let locale: string;
 export let referenceDate: Date | string;
-export let readOnlyReason: string | undefined = undefined;
 
 export let openTodoEditor: (todo: WorkspaceTodoItem) => void;
 export let toggleTodoCompletion: TodoCompletionToggle;
@@ -86,7 +85,7 @@ function clearTodoFilter() {
   <WorkspaceTaskFilterToolbar id="todo-table-filters" {fields} commonNames={["completion", "priority", "dueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearTodoFilter} />
   <TodosCollection
     emptyTitle={commonCopy.taskFilters.emptyTodos}
-    {readOnlyReason}
+
     {filteredTodos}
     {hasTodoItems}
     onClearFilter={clearTodoFilter}
@@ -98,7 +97,7 @@ function clearTodoFilter() {
     {toggleTodoCompletion}
   />
 
-  {#if !readOnlyReason && showCreateTodo}
+  {#if showCreateTodo}
     <TodoFormDialog
       {commentsCopy}
       submit={createTodoAction}
@@ -114,7 +113,7 @@ function clearTodoFilter() {
   {/if}
 
   <TodoDetailDialog
-    {readOnlyReason}
+
     {deleteTodo}
     {display}
     onClose={closeDetail}
@@ -125,7 +124,7 @@ function clearTodoFilter() {
     {toggleTodoCompletion}
   />
 
-  {#if !readOnlyReason && editingTodo}
+  {#if editingTodo}
     <TodoFormDialog
       {commentsCopy}
       error={editTodoError}

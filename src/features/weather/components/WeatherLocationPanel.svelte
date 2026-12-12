@@ -39,19 +39,19 @@ function formatTemperature(value: number | null) {
 {/if}
 
 {#if !snapshot}
-  <p class="text-muted-foreground text-sm" data-testid="weather-unavailable">
+  <p class="text-muted-foreground text-sm" >
     {weatherCopy.unavailable}
   </p>
 {:else}
   {@const today = snapshot.daily[0]}
   <div
     class="grid min-w-0 gap-6"
-    data-testid="weather-location"
+
     data-weather-location={locationKey}
   >
     <section
       class="grid grid-cols-[auto_auto] grid-rows-[4rem_auto] items-center justify-start gap-x-5 gap-y-1"
-      data-testid="weather-current"
+
     >
       <WeatherConditionIcon
         condition={snapshot.current.condition}
@@ -59,17 +59,17 @@ function formatTemperature(value: number | null) {
       />
       <span
         class="text-6xl leading-none font-extralight tracking-tight"
-        data-testid="weather-temperature"
+
       >
         {formatTemperature(snapshot.current.temperature)}
       </span>
-      <span class="text-center text-sm" data-testid="weather-condition"
+      <span class="text-center text-sm"
         >{snapshot.current.condition.text}</span
       >
       {#if today}
         <p
           class="text-muted-foreground text-sm"
-          data-testid="weather-temperature-range"
+
         >
           {formatTemperature(today.temperatureHigh)} / {formatTemperature(
             today.temperatureLow,

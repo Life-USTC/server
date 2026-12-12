@@ -11,9 +11,6 @@ import YoungEventsPage from "./YoungEventsPage.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
-  readOnly?: boolean;
-  readOnlyReason?: string;
-  readOnlyLabel?: string;
   subscriptionState?: {
     subscribed: boolean;
     remindSignup?: boolean;
@@ -30,9 +27,6 @@ type Props = {
 };
 
 let {
-  readOnly = false,
-  readOnlyReason = "",
-  readOnlyLabel = "",
   subscriptionState,
   copy,
   organizer,
@@ -46,12 +40,12 @@ let {
 const youngCopy = $derived(copy.youngEvents);
 </script>
 
-<YoungEventsPage {readOnly} {copy} {categories} {tableFilters} organizers={[]} data={events.data} {source} {endless} organizerScope={organizer.id}>
+<YoungEventsPage  {copy} {categories} {tableFilters} organizers={[]} data={events.data} {source} {endless} organizerScope={organizer.id}>
   {#snippet header()}
     <PageHeader title={organizer.name} eyebrow={youngCopy.organizer} actionsClass="justify-start sm:justify-end">
       {#snippet actions()}
         {#if !organizer.sourceId}
-          <YoungSubscriptionControl compact {readOnly} {readOnlyReason} {readOnlyLabel} initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
+          <YoungSubscriptionControl compact    initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
         {/if}
       {/snippet}
 

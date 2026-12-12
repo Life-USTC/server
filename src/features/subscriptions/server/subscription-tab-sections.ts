@@ -67,7 +67,10 @@ export async function listSubscribedSectionsForSubscriptionsTab(
       };
 
       return getPrisma(locale).section.findMany({
-        where: { id: { in: ids } },
+        where: {
+          id: { in: ids },
+          ...(includeExams ? { retiredAt: null } : {}),
+        },
         select: includeExams ? { ...baseSelect, ...examSelect } : baseSelect,
         orderBy: [{ semester: { jwId: "desc" } }, { code: "asc" }],
       });

@@ -1,14 +1,14 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { buildSchema, lexicographicSortSchema, printSchema } from "graphql";
+import { lexicographicSortSchema, printSchema } from "graphql";
 import {
   GRAPHQL_OPERATIONS_RESOURCE_URI,
   GRAPHQL_SCHEMA_RESOURCE_URI,
 } from "./constants";
 import { publicGraphqlOperationsManifest } from "./operations";
-import { graphqlTypeDefs } from "./schema";
+import { graphqlSchema } from "./schema";
 
 export const graphqlSchemaSdl = `${printSchema(
-  lexicographicSortSchema(buildSchema(graphqlTypeDefs)),
+  lexicographicSortSchema(graphqlSchema),
 )}\n`;
 
 export const graphqlOperationsManifest = `${JSON.stringify(

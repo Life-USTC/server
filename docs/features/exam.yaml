@@ -25,9 +25,6 @@ requirements:
     then:
     - Each filter operates on the full owner collection.
     - Inclusive numeric ranges retain both boundary values.
-    test:
-      file: tests/unit/features/workspace/workspace-task-table-filters.test.ts
-      name: filters exam time, room alternatives, mode, and numeric attendance on full rows
 - id: exam.attached-to-section
   category: behavior
   rule: Every exam belongs to a section; personal exam views include the section and semester context
@@ -37,9 +34,6 @@ requirements:
     when: The signed desktop and mobile exam lists display all exams and follow each offering link.
     then:
     - Both exam rows identify the course and section code and open the exact section detail.
-    test:
-      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
-      name: exam.attached-to-section
 - id: exam.read-only
   category: authorization
   rule: Exams are read-only; no ordinary user edit entry point is provided.
@@ -48,9 +42,6 @@ requirements:
     when: The user browses signed desktop/mobile exam lists and the public section exam details.
     then:
     - Exam facts render without add, edit, delete, completion or text-edit controls; persisted exams remain unchanged.
-    test:
-      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
-      name: exam.read-only
 - id: exam.semester-required
   category: presentation
   rule: Semesters must be explicitly displayed when browsing exams across semesters. Mobile cards fully wrap the course title, including unbroken tokens, and present the subordinate monospace section code and semester before exam date facts.
@@ -59,9 +50,6 @@ requirements:
     when: The user reads all exams on desktop and mobile.
     then:
     - Every offering row explicitly displays its own semester alongside its section context.
-    test:
-      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
-      name: exam.semester-required
 - id: exam.completion-time-zone
   category: consistency
   rule: Exam completion uses the Asia/Shanghai calendar date and local HHMM times. When no exam time is
@@ -74,9 +62,6 @@ requirements:
     then:
     - HHMM uses Shanghai time; an untimed exam ends at 23:59:59.999 Shanghai.
     - The exact end is completed and the immediately preceding instant remains incomplete.
-    test:
-      file: tests/unit/features/workspace/exam-date-display.test.ts
-      name: exam.completion-time-zone
 - id: exam.mobile-toolbar-priority
   category: presentation
   rule: Every exam data column has header filters on desktop and compact controls above mobile cards. Type, batch and attendance count live in the top filter area. Completion, course, section, room and mode support multiple choices, dates and times support comparisons, and one Apply action commits all draft fields. Empty results preserve the entry points.
@@ -85,9 +70,6 @@ requirements:
     when: The mobile user opens the date header and selects and applies Upcoming, Ended and unrestricted choices.
     then:
     - Every filter is available in the header popover and selects exactly the corresponding exams.
-    test:
-      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
-      name: exam.mobile-toolbar-priority
 - id: exam.owned-page-completeness
   category: consistency
   rule: The authenticated REST exam handler returns complete, stable paginated owner-subscription results
@@ -102,9 +84,6 @@ requirements:
       context.
     - The second user sees only their own exam, and an exhausted page is empty.
     - Every response is private, no-store.
-    test:
-      file: tests/integration/workspace-exam-pagination.test.ts
-      name: exam.owned-page-completeness
 - id: exam.rest-read-scope
   category: authorization
   rule: A valid active REST bearer grant lacking workspace.exam:read cannot read subscribed exams.
@@ -113,9 +92,6 @@ requirements:
     when: The client requests the subscribed exam REST list with that token.
     then:
     - The request is rejected without returning exam data.
-    test:
-      file: tests/integration/workspace-exam-scope.test.ts
-      name: exam.rest-read-scope
 - id: exam.retired-exam-exclusion
   category: consistency
   rule: Workspace exam lists and totals exclude retired sections without deleting their existing subscription
@@ -126,9 +102,6 @@ requirements:
     then:
     - The retired exam is excluded from the list and total.
     - The subscription relationship is preserved.
-    test:
-      file: tests/integration/workspace-exam-list.test.ts
-      name: exam.retired-exam-exclusion
 - id: exam.mobile-display-overflow
   category: presentation
   rule: Mobile exam card/list display selection is available in a keyboard-accessible overflow menu.
@@ -137,9 +110,6 @@ requirements:
     when: The user opens the overflow menu and changes Card/List using only the keyboard.
     then:
     - Each selection changes the rendered display and returns focus to the trigger without horizontal document overflow.
-    test:
-      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
-      name: exam.mobile-display-overflow
 - id: exam.mobile-toolbar-targets
   category: presentation
   rule: Mobile exam collection header controls and their filter choices provide touch targets at least 44 by 44 CSS pixels.
@@ -148,9 +118,6 @@ requirements:
     when: The signed user inspects the date header trigger, every filter choice and the display overflow control.
     then:
     - Every visible toolbar control is at least 44 by 44 CSS pixels.
-    test:
-      file: tests/e2e/pages/workspace/exams/presentation-contract.test.ts
-      name: exam.mobile-toolbar-targets
 - id: exam.rest-date-semester-filters
   category: validation
   rule: The REST exam handler filters inclusive Shanghai calendar-day bounds and semester before pagination/counting.
@@ -164,9 +131,6 @@ requirements:
     - Bounds normalize to inclusive Shanghai days; unknown dates follow the explicit/default option.
     - Filtering precedes total and stable page slicing.
     - Invalid date/range/boolean/page-size input returns 400.
-    test:
-      file: tests/integration/workspace-exam-filters.test.ts
-      name: exam.rest-date-semester-filters
 - id: exam.graphql-page-completeness
   category: consistency
   rule: Workspace.exams GraphQL pages cover all subscribed active Sections across semesters by default,
@@ -178,9 +142,6 @@ requirements:
     then:
     - The four active owned exams appear exactly once, including past and unknown dates and their semester context.
     - Every page retains total=4; retired and unowned exams are excluded.
-    test:
-      file: tests/integration/graphql-exam-page-completeness.test.ts
-      name: exam.graphql-page-completeness
 capabilities:
   cross-section-exam-list:
     title: Cross-Section Exam List

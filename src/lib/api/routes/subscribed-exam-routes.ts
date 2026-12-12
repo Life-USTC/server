@@ -1,4 +1,4 @@
-import { listSubscribedExamPage } from "@/features/subscriptions/server/subscription-read-model";
+import { listRestSubscribedExamPage } from "@/features/subscriptions/server/subscription-rest-exam-page";
 import { handleRouteError, parseRouteSearchParams } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
@@ -29,9 +29,8 @@ export async function getSubscribedExamsRoute(request: Request) {
       "workspace.exams.read",
       {},
       () =>
-        listSubscribedExamPage(auth.userId, {
+        listRestSubscribedExamPage(auth.userId, {
           ...filters,
-          includeCatalogRelations: false,
           locale: locale ?? getRequestLocale(request),
           pagination: { page, pageSize },
         }),

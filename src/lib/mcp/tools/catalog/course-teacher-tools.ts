@@ -19,8 +19,8 @@ export function registerCourseTeacherTools(server: McpServer) {
     "catalog_teacher_search",
     {
       description:
-        "Search teachers by department or name/code. Use the returned id/code to filter catalog_section_search or catalog_schedule_list.",
-      inputSchema: {
+        "Find teachers. Pass search for a name or code, or filter by departmentId. Use the returned id or code to filter catalog_section_search or catalog_schedule_list.",
+      inputSchema: z.strictObject({
         departmentId: z.number().int().positive().optional(),
         search: z
           .string()
@@ -32,7 +32,7 @@ export function registerCourseTeacherTools(server: McpServer) {
         limit: z.number().int().min(1).max(100).default(20),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
-      },
+      }),
     },
     searchTeachersTool,
   );

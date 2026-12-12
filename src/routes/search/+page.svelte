@@ -5,7 +5,6 @@ import { get } from "svelte/store";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as InputGroup from "#lib/components/ui/input-group/index.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
 import GlobalSearchResults from "@/features/search/components/GlobalSearchResults.svelte";
 import {
   GLOBAL_SEARCH_MAX_QUERY_LENGTH,
@@ -35,12 +34,12 @@ let inputElement: HTMLInputElement | null = $state(null);
 const shellViewer = getShellViewer();
 let mounted = $state(false);
 const requestContext = $derived(
-  globalSearchRequestContext($shellViewer, data.locale, data.demo),
+  globalSearchRequestContext($shellViewer, data.locale),
 );
 
 const search = createGlobalSearchController({
   getRequestContext: () =>
-    globalSearchRequestContext(get(shellViewer), data.locale, data.demo),
+    globalSearchRequestContext(get(shellViewer), data.locale),
   limit: GLOBAL_SEARCH_PAGE_LIMIT,
   urlSync: {
     getPageUrl: () => new URL(routePage.url.href),
@@ -131,7 +130,7 @@ afterNavigate(({ to, shallow, type }) => {
   </Field.Field>
   {/snippet}
 
-    {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} />{/if}
+
     <GlobalSearchResults
       activeItemId={$activeItemId}
       copy={data.copy}

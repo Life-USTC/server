@@ -124,7 +124,7 @@ function createLayoutCopy(locale: LayoutLocale) {
       locale: messages.shell.locale,
       terms: messages.common.terms,
       privacy: messages.common.privacy,
-      mobileApp: messages.homepage.actions.mobileApp,
+      usageGuide: messages.common.usageGuide,
     },
     shell: {
       primaryDestinations: messages.shell.primaryDestinations,
@@ -151,7 +151,8 @@ function createLayoutCopy(locale: LayoutLocale) {
       error: messages.common.error,
       notFoundDescription: messages.notFound.description,
       notFoundTitle: messages.notFound.title,
-      somethingWentWrong: messages.common.somethingWentWrong,
+      retryDescription: messages.common.errorPageRetryDescription,
+      somethingWentWrong: messages.common.errorPageTitle,
       tryAgain: messages.common.tryAgain,
     },
     language: messages.language,

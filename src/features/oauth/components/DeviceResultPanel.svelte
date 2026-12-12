@@ -1,23 +1,19 @@
 <script lang="ts">
-import { Badge } from "#lib/components/ui/badge/index.js";
+import CircleCheck from "@lucide/svelte/icons/circle-check";
+import CircleX from "@lucide/svelte/icons/circle-x";
 import type { DeviceCopy } from "./device-component-types";
 
-export let copy: DeviceCopy;
-export let result: "approved" | "denied";
+let { copy, result }: { copy: DeviceCopy; result: "approved" | "denied" } =
+  $props();
 </script>
 
-<div class="grid gap-4 text-center">
-  <Badge class="mx-auto" variant={result === "approved" ? "default" : "outline"}>
-    {result === "approved" ? copy.deviceApprovedBadge : copy.deviceDeniedBadge}
-  </Badge>
-  <div>
-    <h2 class="font-semibold text-2xl tracking-normal">
-      {result === "approved" ? copy.deviceApprovedTitle : copy.deviceDeniedTitle}
-    </h2>
-    <p class="mt-2 text-muted-foreground">
-      {result === "approved"
-        ? copy.deviceApprovedDescription
-        : copy.deviceDeniedDescription}
-    </p>
-  </div>
+<div class="flex items-start gap-3">
+  {#if result === "approved"}
+    <CircleCheck class="mt-0.5 size-5 shrink-0 text-success-text" aria-hidden="true" />
+  {:else}
+    <CircleX class="mt-0.5 size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
+  {/if}
+  <p class="text-sm leading-relaxed">
+    {result === "approved" ? copy.deviceApprovedDescription : copy.deviceDeniedDescription}
+  </p>
 </div>

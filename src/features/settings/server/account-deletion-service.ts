@@ -1,6 +1,10 @@
 import { type AuditLogParams, fireAuditLog } from "@/lib/audit/write-audit-log";
 import { authPrisma } from "@/lib/db/auth-prisma";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
+import {
+  getAccountActivityDeletionKey,
+  recordAccountActivityLifecycle,
+} from "@/lib/metrics/account-activity-producer";
 
 type DeleteOwnAccountResult =
   | { ok: true }
@@ -23,9 +27,10 @@ export async function deleteOwnAccount(
 
   try {
     const auditId = crypto.randomUUID();
+    const accountKey = await getAccountActivityDeletionKey(userId);
     const [row] = await runSerializableTransaction(
-      (tx) =>
-        tx.$queryRaw<
+      async (tx) => {
+        const result = await tx.$queryRaw<
           Array<{
             status:
               | "cannot_remove_last_admin"
@@ -41,7 +46,17 @@ export async function deleteOwnAccount(
           ${audit.userAgent ?? null},
           ${audit.sessionId},
           ${audit.requestId ?? null}
-        ) AS status`,
+        ) AS status`;
+        // Account deletion and the durable tombstone commit together.
+        if (result[0]?.status === "deleted" && accountKey) {
+          await tx.$executeRaw`
+            INSERT INTO public."AccountActivityDeletionOutbox" ("accountKey")
+            VALUES (${accountKey})
+            ON CONFLICT DO NOTHING
+          `;
+        }
+        return result;
+      },
       "Failed to delete account",
       authPrisma,
     );
@@ -61,6 +76,7 @@ export async function deleteOwnAccount(
     if (row.status === "unauthorized") {
       return { ok: false, reason: "unauthorized" };
     }
+    recordAccountActivityLifecycle("account.deleted", userId);
     return { ok: true };
   } catch (error) {
     await fireAuditLog({

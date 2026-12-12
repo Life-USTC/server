@@ -2,6 +2,7 @@ import {
   isPublicNavigationPath,
   isSuccessfulPublicNavigationData,
   PUBLIC_NAVIGATION_HEADER,
+  PUBLIC_NAVIGATION_REFRESH_HEADER,
 } from "./public-navigation-contract";
 
 const entries = new Map<
@@ -65,12 +66,22 @@ export async function cachedPublicNavigationFetch(
   }
   const mask = url.searchParams.get("x-sveltekit-invalidated");
   const prefix = `${locale} ${url.origin}${url.pathname}`;
-  if (mask !== null && /^1+$/.test(mask)) {
+  const pageUrl = new URL(url);
+  pageUrl.pathname = path;
+  pageUrl.searchParams.delete("x-sveltekit-invalidated");
+  const refreshCurrentPage =
+    !globalThis.location ||
+    pageUrl.href === globalThis.location.href.split("#", 1)[0];
+  if (mask !== null && /^1+$/.test(mask) && refreshCurrentPage) {
     generation++;
     for (const key of entries.keys()) {
       if (key.startsWith(prefix)) entries.delete(key);
     }
-    return original(input, { ...init, cache: "no-store" });
+    const headers = new Headers(
+      init?.headers ?? (input instanceof Request ? input.headers : undefined),
+    );
+    headers.set(PUBLIC_NAVIGATION_REFRESH_HEADER, "1");
+    return original(input, { ...init, headers, cache: "no-store" });
   }
   const key = prefix + url.search;
   const hit = entries.get(key);
@@ -103,9 +114,18 @@ export async function cachedPublicNavigationFetch(
   if (!reusable || requestGeneration !== generation) {
     return new Response(body, response);
   }
+  // The shared response has already spent part of its lifetime at the edge.
+  // Count that age, including the original Shanghai midnight boundary.
+  const ageHeader = response.headers.get("age");
+  const ageMs =
+    ageHeader && /^\d+$/.test(ageHeader) ? Number(ageHeader) * 1000 : 0;
+  const remaining = lifetime(path, now - ageMs) - ageMs;
+  if (!Number.isFinite(remaining) || remaining <= 0) {
+    return new Response(body, response);
+  }
   entries.set(key, {
     body,
-    exp: now + lifetime(path, now),
+    exp: now + remaining,
     status: response.status,
     type: response.headers.get("content-type"),
   });

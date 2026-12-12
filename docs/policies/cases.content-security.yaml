@@ -14,9 +14,6 @@ requirements:
     - All four initial writes succeed; after suspension the REST principals return 403 Suspended, GraphQL returns 403 FORBIDDEN, and MCP returns its suspended domain error.
     - The browser shows the localized suspension heading and disables its comment editor.
     - Exactly the four initial comments remain persisted while the write scope is still granted.
-    test:
-      file: tests/e2e/pages/account-policy/comment-security.test.ts
-      name: cases.content-security.suspended-user-1
 - id: cases.content-security.upload-attachment-download-1
   category: authorization
   topic: upload-attachment-download
@@ -76,9 +73,6 @@ requirements:
     - Moderation-hidden parents deny ordinary viewers while permitting the author and administrator; restoration restores viewer access and parent deletion removes viewer and administrator access.
     - The owner retains independent access to their upload after parent deletion, but deleting the upload makes every signed-in principal receive 404 without bytes.
     - Preview requests follow the same current authorization results as byte requests.
-    test:
-      file: tests/e2e/pages/account-policy/attachment-security.test.ts
-      name: cases.content-security.upload-attachment-download-1
 - id: cases.content-security.destructive-actions-1
   category: presentation
   topic: destructive-actions
@@ -93,9 +87,6 @@ requirements:
       status, and emit no success announcement.
     - Successful deletion closes the dialog, removes the comment from the rendered thread, persists deleted
       status, and announces success through an atomic polite live region.
-    test:
-      file: tests/e2e/pages/account-policy/destructive-announcements.test.ts
-      name: cases.content-security.destructive-actions-1
 - id: cases.content-security.destructive-actions-2
   category: presentation
   topic: destructive-actions
@@ -110,9 +101,6 @@ requirements:
     - The pending request disables submission without presenting a completed suspension.
     - Success persists exactly one suspension with the submitted reason, updates the visible suspension controls,
       and announces success through an atomic polite live region.
-    test:
-      file: tests/e2e/pages/account-policy/destructive-announcements.test.ts
-      name: cases.content-security.destructive-actions-2
 - id: cases.content-security.destructive-actions-3
   category: presentation
   topic: destructive-actions
@@ -128,9 +116,6 @@ requirements:
     - Pending submission is disabled and leaves the current visibility unchanged.
     - Successful moderation persists softbanned status, updates the row to Private, closes the dialog, and
       announces success through an atomic polite live region.
-    test:
-      file: tests/e2e/pages/account-policy/destructive-announcements.test.ts
-      name: cases.content-security.destructive-actions-3
 - id: cases.content-security.deletion-confirmation
   category: presentation
   topic: destructive-actions
@@ -146,9 +131,6 @@ requirements:
     - Opening and cancelling send no deletion request and preserve the current account, active comment,
       or upload.
     - Confirmation sends exactly one deletion request and deletes the selected resource.
-    test:
-      file: tests/e2e/pages/account-policy/upload-management.test.ts
-      name: cases.content-security.deletion-confirmation
 refs:
 - feature: comment
   capability: object-comment-section

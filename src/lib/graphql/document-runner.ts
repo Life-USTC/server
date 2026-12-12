@@ -40,11 +40,9 @@ import {
   safeGraphqlRequestHeaders,
   safeGraphqlRequestUrl,
 } from "./operation-runner";
-import {
-  graphqlOperationValidationSchema,
-  graphqlPersistedOperationRegistry,
-} from "./operations";
+import { graphqlPersistedOperationRegistry } from "./operations";
 import { createDeadline } from "./request-deadline";
+import { graphqlSchema } from "./schema";
 import { createGraphqlYoga } from "./server";
 
 const mcpGraphqlYoga = createGraphqlYoga(true);
@@ -225,7 +223,7 @@ function scopePreflightVariables(
   variables: Record<string, unknown>,
 ) {
   const result = getVariableValues(
-    graphqlOperationValidationSchema,
+    graphqlSchema,
     operation.variableDefinitions ?? [],
     variables,
     { maxErrors: 10 },

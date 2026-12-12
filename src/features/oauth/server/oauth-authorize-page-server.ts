@@ -1,11 +1,8 @@
 import { isLoopbackHost } from "@better-auth/core/utils/host";
 import type { ServerLoadEvent } from "@sveltejs/kit";
 import { redirect } from "@sveltejs/kit";
-import {
-  formatOAuthMessage,
-  getOAuthCopy,
-  oauthScopeLabel,
-} from "@/features/oauth/lib/oauth-copy";
+import { isAPIError } from "better-auth/api";
+import { getOAuthCopy, oauthScopeLabel } from "@/features/oauth/lib/oauth-copy";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import { asOAuthProviderApi } from "@/lib/oauth/provider-api";
 import {
@@ -13,6 +10,7 @@ import {
   parseOAuthScopes,
 } from "./oauth-authorize-form";
 import { submitOAuthConsentAction } from "./oauth-consent-action";
+import { verifyOAuthProviderSignedQuery } from "./signed-oauth-query.server";
 
 function parseOAuthHost(value: string | null) {
   if (!value) return null;
@@ -34,27 +32,26 @@ export const loadOAuthAuthorizePage = async ({
   request,
   url,
 }: ServerLoadEvent) => {
+  const locale = locals.locale;
+  if (!url.searchParams.get("client_id")) {
+    return { state: "error" as const, code: "invalid_request", locale };
+  }
+
   const { authApi, getSessionFromHeaders } = await import("@/lib/auth/core");
   const session = await getSessionFromHeaders(request.headers);
   if (!session?.user?.id) {
     throw redirect(303, buildSignInPageUrl(currentOAuthAuthorizePath(url)));
   }
 
-  const copy = getOAuthCopy(locals.locale);
-  const clientId = url.searchParams.get("client_id");
   const oauthQuery = url.searchParams.toString();
-  const scopes = parseOAuthScopes(url.searchParams.get("scope"));
-  const clientLocation = parseOAuthHost(clientId);
-  const redirectLocation = parseOAuthHost(url.searchParams.get("redirect_uri"));
-
-  if (!clientId) {
-    return {
-      state: "error",
-      title: copy.errorPageTitle,
-      message: copy.errorMissingClientId,
-      hint: copy.errorPageHint,
-    };
+  const signedQuery = await verifyOAuthProviderSignedQuery(oauthQuery);
+  const clientId = signedQuery?.get("client_id");
+  if (!signedQuery || !clientId) {
+    return { state: "error" as const, code: "invalid_consent", locale };
   }
+  const scopes = [...new Set(parseOAuthScopes(signedQuery.get("scope")))];
+  const clientLocation = parseOAuthHost(clientId);
+  const redirectLocation = parseOAuthHost(signedQuery.get("redirect_uri"));
 
   try {
     const client = await asOAuthProviderApi(authApi).getOAuthClientPublic({
@@ -63,7 +60,7 @@ export const loadOAuthAuthorizePage = async ({
     });
 
     return {
-      state: "consent",
+      state: "consent" as const,
       clientName: client.client_name ?? client.client_id,
       clientHost: clientLocation?.host,
       redirectHost: redirectLocation?.host,
@@ -72,24 +69,19 @@ export const loadOAuthAuthorizePage = async ({
       scope: scopes.join(" "),
       scopes: scopes.map((scope) => ({
         value: scope,
-        label: oauthScopeLabel(locals.locale, scope),
+        label: oauthScopeLabel(locale, scope),
       })),
-      copy: {
-        ...copy,
-        title: copy.authorize,
-        description: formatOAuthMessage(copy.consentDescription, {
-          app: client.client_name ?? client.client_id,
-        }),
-      },
-      locale: locals.locale,
+      copy: getOAuthCopy(locale),
+      locale,
     };
-  } catch {
-    return {
-      state: "error",
-      title: copy.errorPageTitle,
-      message: copy.errorInvalidClient,
-      hint: copy.errorPageHint,
-    };
+  } catch (error) {
+    if (isAPIError(error) && error.statusCode === 404) {
+      return { state: "error" as const, code: "invalid_client", locale };
+    }
+    if (isAPIError(error) && error.statusCode === 401) {
+      return { state: "error" as const, code: "recent_auth_required", locale };
+    }
+    throw error;
   }
 };
 

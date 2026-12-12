@@ -4,10 +4,14 @@
   "preview_urls": false,
   "workers_dev": false,
   "main": "src/worker.js",
+  "build": {
+    "command": "bun scripts/production/wait-for-worker-release.ts"
+  },
   "upload_source_maps": true,
   "minify": true,
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "version_metadata": { "binding": "WORKER_VERSION" },
   // Only PublicSsr opts into caching; deployments keep separate cache keys.
   "cache": {
     "enabled": false,
@@ -29,7 +33,8 @@
   },
   "vars": {
     "NODE_ENV": "production",
-    "APP_PUBLIC_ORIGIN": "https://life-ustc.tiankaima.dev"
+    "APP_PUBLIC_ORIGIN": "https://life-ustc.tiankaima.dev",
+    "LEGACY_OBSERVABILITY_RETENTION_UNTIL": "2027-03-11T00:00:00Z"
   },
   "assets": {
     "directory": ".svelte-kit/cloudflare",
@@ -49,28 +54,17 @@
   },
   "triggers": {
     "crons": [
+      "* * * * *",
       "7 */2 * * *",
       "23 */6 * * *",
       "*/20 * * * *",
       "*/30 * * * *",
-      "*/10 * * * *",
-      "* * * * *"
+      "*/10 * * * *"
     ]
   },
   "observability": {
     "enabled": true,
-    "head_sampling_rate": 1,
-    "logs": {
-      "enabled": true,
-      "head_sampling_rate": 1,
-      "persist": true,
-      "invocation_logs": true
-    },
-    "traces": {
-      "enabled": true,
-      "persist": true,
-      "head_sampling_rate": 1
-    }
+    "traces": { "enabled": true }
   },
   "routes": [
     {
@@ -86,28 +80,20 @@
     "cpu_ms": 30000
   },
   "alias": {
-    "@better-auth/core/async_hooks": "./src/lib/cloudflare/better-auth-async-hooks.ts",
-    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js",
-    "kysely": "./src/lib/cloudflare/kysely-worker-shim.ts",
-    "@better-auth/kysely-adapter/dist/bun-sqlite-dialect-DzNwOpKv.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/d1-sqlite-dialect-C2B7YsIT.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/node-sqlite-dialect.mjs": "./src/lib/cloudflare/empty-optional-module.ts"
+    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js"
   },
   "hyperdrive": [
     {
       "binding": "HYPERDRIVE",
-      "id": "84d80963a096419cb1f1c9846f164bf1",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
+      "id": "84d80963a096419cb1f1c9846f164bf1"
     },
     {
       "binding": "HYPERDRIVE_AUTH",
-      "id": "b7f9049677d44b47881f5ceccb45d890",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
+      "id": "b7f9049677d44b47881f5ceccb45d890"
     },
     {
       "binding": "HYPERDRIVE_MAINTENANCE",
-      "id": "ad3117a4ce234e2387cf44522b65a7d9",
-      "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
+      "id": "ad3117a4ce234e2387cf44522b65a7d9"
     }
   ],
   "analytics_engine_datasets": [
@@ -116,6 +102,23 @@
       "dataset": "life_ustc_runtime"
     }
   ],
+  "d1_databases": [
+    {
+      "binding": "OBSERVABILITY_DB",
+      "database_name": "life-ustc-observability",
+      "database_id": "101850bb-881d-492a-b212-e0a88e06caae",
+      "migrations_dir": "d1/observability"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CATALOG_GENERATIONS",
+        "class_name": "CatalogGenerationObject",
+        "script_name": "life-ustc-catalog-generation"
+      }
+    ]
+  },
   "kv_namespaces": [
     {
       "binding": "CALENDAR_EXPORTS",
@@ -167,6 +170,10 @@
       {
         "binding": "AUDIT_LOG_WRITES",
         "queue": "life-ustc-audit-log-write"
+      },
+      {
+        "binding": "ACCOUNT_ACTIVITY_QUEUE",
+        "queue": "life-ustc-account-activity"
       }
     ],
     "consumers": [
@@ -181,6 +188,12 @@
         "max_batch_size": 20,
         "max_retries": 5,
         "dead_letter_queue": "life-ustc-audit-log-write-dlq"
+      },
+      {
+        "queue": "life-ustc-account-activity",
+        "max_batch_size": 80,
+        "max_batch_timeout": 10,
+        "max_retries": 5
       },
       {
         "queue": "life-ustc-calendar-export-rebuild-dlq",

@@ -1,6 +1,7 @@
 <script lang="ts">
 import CourseIcon from "@lucide/svelte/icons/book-open";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -32,18 +33,14 @@ let { columnFilters, description, courseLabels, rows }: Props = $props();
 let locale = $derived(routePage.data.locale ?? "zh-cn");
 </script>
 
-<CatalogResults {rows} filters={columnFilters} prefix="mobile-course-" title={courseLabels.noCoursesFound} {description}>
+<CatalogResults {rows} title={courseLabels.noCoursesFound} {description}>
   {#snippet card(course)}
     {@const courseHref = `/catalog/courses/${course.jwId}`}
     <MobileListCard href={courseHref}>
       <Item.Content><Item.Title><CourseIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" /><CatalogEntityName item={course} locale={locale} /></Item.Title></Item.Content>
       <Item.Actions><TruncatedCode text={course.code} /></Item.Actions>
 
-      <Item.Footer class="flex-wrap justify-start">
-        <span>{course.educationLevel ? primaryName(course.educationLevel) : "-"}</span>
-        <span>{course.category ? primaryName(course.category) : "-"}</span>
-        <span>{course.classType ? primaryName(course.classType) : "-"}</span>
-      </Item.Footer>
+      <RecordMetadata values={[course.educationLevel ? primaryName(course.educationLevel) : null, course.category ? catalogLocalizedDisplayName(course.category, locale) : null, course.classType ? primaryName(course.classType) : null]} />
     </MobileListCard>
   {/snippet}
   {#snippet table(empty)}

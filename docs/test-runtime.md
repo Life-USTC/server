@@ -1,20 +1,66 @@
-# Testing the server
+# Testing business workflows
 
-For setup, roles and commands, see [local development](local-development.md). Choose the smallest runtime that can expose the failure.
+Use [Playwright Test](https://playwright.dev/docs/writing-tests) directly in
+[tests/workflows/](../tests/workflows/), with native `page`, `request`, `expect`
+and hooks. Workflows verify saved state, subsequent reads, permissions and cleanup
+through real HTTP/browser entrypoints. Use accessible roles, names and labels;
+`page.request` shares the browser session. Do not add custom fixtures, wrappers,
+source-text assertions, mocks or production test hooks.
 
-| Failure                                                  | Where to test                                                                                                                                      |
-| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Incorrect calculation or error handling                  | [Vitest unit tests](../tests/unit/)                                                                                                                |
-| Component geometry, keyboard input or client state       | [Svelte browser component tests](../tests/components/)                                                                                             |
-| Incorrect persisted data, grants or row visibility       | [Database integration tests](../tests/integration/)                                                                                                |
-| Incorrect protocol mapping                               | [Node handler fixture](../tests/shared/node-protocol-fixture.ts) or [in-memory MCP fixture](../tests/integration/mcp/_harness/isolated-context.ts) |
-| Worker binding, redirect, authentication or HTTP caching | [Worker HTTP tests](../playwright.api.config.ts)                                                                                                   |
-| A user journey involving navigation, hydration or writes | [Playwright browser tests](../playwright.config.ts)                                                                                                |
+[Configuration](../playwright.config.ts) runs one worker against a disposable
+seeded database with restricted application roles: API journeys plus desktop and
+mobile Chromium. Native `webServer` builds the current source, starts `preview`
+on port 3100 and terminates it with SIGTERM. An occupied port fails. Local state
+lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work.
 
-Use independent observations for writes. Arrange data through the database owner, perform the operation with the application's restricted role, then check the committed effect. Use real sign-in when authentication itself is under test. Role-grant tests run serially because they change PostgreSQL cluster state.
+[CI](../.github/workflows/ci.yml) discovers the project executions while the
+static job builds the shared preview. Each native Playwright shard starts a fresh
+Worker and database. Shards use the shared preview when available and build
+locally when the download fails. The matrix runs at most eight shard jobs
+concurrently. The CI gate checks the static job, discovery, and the shard
+matrix on a GitHub-hosted runner.
 
-Each case owns its database and Worker. Finish response consumption and deferred work before teardown. Retry an observation only when repeating it has no side effects. For example, following a catalog link records a visit.
+## Local setup
 
-Mobile smoke tests sample public, signed-in and admin layouts. Check the intended destination as well as accessibility and overflow. Keep route-specific regressions beside the feature journey. Social-card cases compare raw and hydrated metadata in both locales and seed private values to detect leaks.
+Tests need a disposable PostgreSQL 16 database and PostgreSQL client tools.
+Install Chromium once with `bunx playwright install --with-deps chromium`.
 
-The [role preflight](../prisma/roles/verify-app-runtime.sql) compares target metadata with independently reviewed grants. Family-level integration tests exercise the actual read and write policies.
+Create a private database service; choose a free loopback port and unique
+container name when sharing a machine:
+
+```bash
+docker run --detach --rm --name life-ustc-workflows \
+  --env POSTGRES_DB=life_ustc_test --env POSTGRES_PASSWORD=postgres \
+  --publish 127.0.0.1:55432:5432 postgres:16
+docker exec life-ustc-workflows pg_isready -U postgres -d life_ustc_test
+```
+
+After PostgreSQL accepts connections, run from the repository root:
+
+```bash
+(
+set -e
+export FUNCTION_OWNER_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/life_ustc_test
+export DATABASE_URL=postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:55432/life_ustc_test
+export AUTH_DATABASE_URL=postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:55432/life_ustc_test
+export MAINTENANCE_DATABASE_URL=postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:55432/life_ustc_test
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
+export DEV_ADMIN_PASSWORD=dev-admin-password DEV_DEBUG_PASSWORD=dev-debug-password
+DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
+psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+  --set=database_name=life_ustc_test \
+  --set=app_password=runtime-test-password \
+  --set=auth_password=auth-runtime-test-password \
+  --set=maintenance_password=maintenance-runtime-test-password \
+  --file=prisma/roles/production-runtime-bootstrap.sql
+ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+bun run test
+)
+
+docker rm -f -v life-ustc-workflows
+```
+
+Wrangler provides local R2, KV, queue and catalog-generation bindings without
+cloud credentials. Stop the private database after testing or interrupted runs.

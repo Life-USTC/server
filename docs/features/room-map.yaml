@@ -27,9 +27,6 @@ requirements:
     - Valid raw inputs whose NFKC-normalized codes exceed 64 characters still query normally; an unknown
       normalized code returns unavailable rather than a validation or server error.
     - Invalid characters and more than 64 trimmed input characters are rejected.
-    test:
-      file: tests/unit/features/rooms/room-map.test.ts
-      name: room-map.normalization
 - id: room-map.coverage
   category: behavior
   rule: highlighted means a verified room annotation; overview means only a matching floor/building image
@@ -40,9 +37,6 @@ requirements:
     then:
     - Only the annotated room is highlighted.
     - Floor-rule matches are overview only and unknown rooms are unavailable.
-    test:
-      file: tests/unit/features/rooms/room-map.test.ts
-      name: room-map.coverage
 - id: room-map.public
   category: authorization
   rule: Public room lookup data are available without personal schedule scope. REST and GraphQL accept
@@ -55,9 +49,6 @@ requirements:
     then:
     - All calls succeed with matching room-map coverage.
     - The response contains only room map fields and no personal schedule data.
-    test:
-      file: tests/integration/mcp/catalog/room-maps.test.ts
-      name: room-map.public
 - id: room-map.calendar
   category: behavior
   rule: Calendar course and exam events prefer highlighted public room image URLs over available overview
@@ -67,9 +58,6 @@ requirements:
     when: A course and an exam event are serialized.
     then:
     - Both event attachments select the verified highlight.
-    test:
-      file: tests/unit/features/calendar/ical-room-maps.test.ts
-      name: room-map.calendar
 - id: room-map.web
   category: presentation
   rule: Room labels link to their dedicated room page and support a lazily loaded preview on pointer hover and keyboard focus.
@@ -78,9 +66,6 @@ requirements:
     when: The viewer hovers the label and then focuses it by keyboard.
     then:
     - The map is loaded lazily and shown on both interactions.
-    test:
-      file: tests/e2e/pages/rooms/test.ts
-      name: room-map.web
 - id: room-map.empty-samples
   category: presentation
   rule: The classroom map browse empty state offers sample room chips that start a lookup without requiring
@@ -91,9 +76,6 @@ requirements:
     then:
     - The empty guidance remains visible until a sample is chosen.
     - Choosing a sample loads that room’s map preview.
-    test:
-      file: tests/e2e/pages/rooms/test.ts
-      name: room-map.empty-samples
 - id: room-map.url-navigation
   category: behavior
   rule: The selected room has a dedicated /catalog/rooms/[code] URL. Existing directory query links retain their inline lookup. Search and room links
@@ -112,9 +94,6 @@ requirements:
     - URL and detail heading identify the chosen room, including after reload and history navigation.
     - Legacy directory queries expand the selected campus, building and floor; an initial directory keeps room lists collapsed.
     - A building without an authoritative campus remains available under an unknown-campus label.
-    test:
-      file: tests/e2e/pages/rooms/navigation.test.ts
-      name: room-map.url-navigation
 - id: room-map.exam-map-attachments
   category: behavior
   rule: Each mapped exam room contributes its public image URL to the event attachments, deduplicated
@@ -125,9 +104,6 @@ requirements:
     then:
     - Every distinct mapped room URL appears once in ATTACH.
     - Unknown rooms do not add guessed attachments.
-    test:
-      file: tests/unit/features/calendar/ical-room-maps.test.ts
-      name: room-map.exam-map-attachments
 - id: room-map.calendar-map-descriptions
   category: behavior
   rule: Calendar descriptions label each map link with its room so multiple room images remain distinguishable.
@@ -136,9 +112,6 @@ requirements:
     when: Chinese and English event descriptions are serialized.
     then:
     - Every map URL is labeled with its room code.
-    test:
-      file: tests/unit/features/calendar/ical-room-maps.test.ts
-      name: room-map.calendar-map-descriptions
 - id: room-map.unmapped-calendar-events
   category: behavior
   rule: Missing room maps never suppress an otherwise valid calendar event.
@@ -147,9 +120,6 @@ requirements:
     when: Calendar events are generated.
     then:
     - The events remain present without guessed map attachments.
-    test:
-      file: tests/unit/features/calendar/ical-room-maps.test.ts
-      name: room-map.unmapped-calendar-events
 - id: room-map.expanded-map-view
   category: presentation
   rule: Clicking or tapping a room map opens its expanded image with full-size viewing available.
@@ -158,9 +128,6 @@ requirements:
     when: The viewer opens and zooms the map.
     then:
     - An expanded image is visible, zoom works and the original image link is available.
-    test:
-      file: tests/e2e/pages/rooms/test.ts
-      name: room-map.expanded-map-view
 - id: room-map.keyboard-map-access
   category: presentation
   rule: Room preview and expanded-view actions are operable by keyboard.
@@ -170,9 +137,6 @@ requirements:
     then:
     - Preview and expansion are keyboard accessible.
     - Closing the dialog returns focus to the room control.
-    test:
-      file: tests/e2e/pages/rooms/test.ts
-      name: room-map.keyboard-map-access
 capabilities:
   room-map:
     title: Room map lookup

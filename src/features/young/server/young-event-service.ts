@@ -1,6 +1,6 @@
 import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 import { isRecord } from "@/lib/is-record";
 import {
@@ -19,6 +19,7 @@ import {
 } from "./young-calendar-query";
 import { youngEventImageUrl } from "./young-event-image-service";
 import { buildYoungEventListQuery } from "./young-event-query";
+import { cachedYoungMetadata } from "./young-metadata-cache";
 import { readYoungDepartmentNames } from "./young-organizer-service";
 
 export type YoungEventTimeBasis = "activity" | "registration";
@@ -140,7 +141,7 @@ export type YoungEventListInput = PaginationInput & {
   module?: string | null;
   activityLevel?: string | null;
   search?: string | null;
-  organizerId?: string | null;
+  organizerId?: string | string[] | null;
   organizationId?: string | null;
   dateFrom?: Date | string | null;
   dateTo?: Date | string | null;
@@ -225,7 +226,7 @@ export const YOUNG_EVENT_SELECT = {
   auditedAt: true,
   updatedAtUpstream: true,
   places: true,
-} satisfies Prisma.YoungEventSelect;
+} satisfies Partial<Record<Prisma.YoungEventScalarFieldEnum, true>>;
 
 type YoungEventRecord = Prisma.YoungEventGetPayload<{
   select: typeof YOUNG_EVENT_SELECT;
@@ -245,10 +246,82 @@ const selectOrganizingUnit = {
   where: { role: "organizing_unit" },
 } as const;
 
+const eventDetailSelect = {
+  ...YOUNG_EVENT_SELECT,
+  description: true,
+  participationNotes: true,
+} as const;
+const eventDetailColumns = Prisma.join(
+  Object.keys(eventDetailSelect).map((column) =>
+    Prisma.raw(`event."${column}"`),
+  ),
+);
+
 type YoungOrganizationMember = {
   role: string;
   organization: YoungOrganizationReference;
 };
+
+async function readYoungEventDetail(youngId: string, includeRawJson: boolean) {
+  type DetailRow = Prisma.YoungEventGetPayload<{
+    select: typeof eventDetailSelect;
+  }> & {
+    organizationMembers: YoungOrganizationMember[];
+    seriesParent: Pick<YoungSeriesEntry, "youngId" | "name"> | null;
+    seriesSessions: (Omit<YoungSeriesEntry, "startAt" | "endAt"> & {
+      startAt: number | null;
+      endAt: number | null;
+    })[];
+    rawJson?: Prisma.JsonValue;
+  };
+
+  const columns = includeRawJson
+    ? Prisma.sql`${eventDetailColumns}, event."rawJson"`
+    : eventDetailColumns;
+  // Epoch milliseconds preserve Prisma's UTC interpretation of child timestamps.
+  const [record] = await prisma.$queryRaw<DetailRow[]>`
+    SELECT ${columns},
+      COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'role', member.role,
+            'organization', jsonb_build_object(
+              'sourceId', organization."sourceId",
+              'name', organization.name
+            )
+          )
+          ORDER BY member."organizationSourceId"
+        )
+        FROM "YoungEventOrganizationMember" member
+        JOIN "YoungOrganization" organization
+          ON organization."sourceId" = member."organizationSourceId"
+        WHERE member."eventId" = event.id
+      ), '[]'::jsonb) AS "organizationMembers",
+      CASE WHEN parent."youngId" IS NOT NULL THEN jsonb_build_object(
+        'youngId', parent."youngId", 'name', parent.name
+      ) END AS "seriesParent",
+      CASE WHEN event."categoryCode" = '1' THEN COALESCE((
+        SELECT jsonb_agg(
+          jsonb_build_object(
+            'youngId', child."youngId",
+            'name', child.name,
+            'startAt', (EXTRACT(EPOCH FROM child."startAt") * 1000)::bigint,
+            'endAt', (EXTRACT(EPOCH FROM child."endAt") * 1000)::bigint,
+            'location', child.location
+          )
+          ORDER BY child."startAt" ASC NULLS LAST, child."youngId" ASC
+        )
+        FROM "YoungEvent" child
+        WHERE child."seriesParentYoungId" = event."youngId"
+      ), '[]'::jsonb) ELSE '[]'::jsonb END AS "seriesSessions"
+    FROM "YoungEvent" event
+    LEFT JOIN "YoungEvent" parent
+      ON parent."youngId" = NULLIF(event."seriesParentYoungId", '')
+      AND parent."categoryCode" = '1'
+    WHERE event."youngId" = ${youngId}
+  `;
+  return record ?? null;
+}
 
 function withYoungOrganizingUnit(
   record: YoungEventRecord,
@@ -293,45 +366,6 @@ function organizationsInRole(
     }));
 }
 
-async function readYoungSeries(
-  youngId: string,
-  categoryCode: string | null,
-  parentId: string | null,
-) {
-  const [seriesParent, sessions] = await Promise.all([
-    parentId
-      ? prisma.youngEvent.findUnique({
-          where: { youngId: parentId, categoryCode: "1" },
-          select: { youngId: true, name: true },
-        })
-      : null,
-    categoryCode === "1"
-      ? prisma.youngEvent.findMany({
-          where: { seriesParentYoungId: youngId },
-          select: {
-            youngId: true,
-            name: true,
-            startAt: true,
-            endAt: true,
-            location: true,
-          },
-          orderBy: [
-            { startAt: { sort: "asc", nulls: "last" } },
-            { youngId: "asc" },
-          ],
-        })
-      : [],
-  ]);
-  return {
-    seriesParent,
-    seriesSessions: sessions.map((session) => ({
-      ...session,
-      startAt: toShanghaiIso(session.startAt),
-      endAt: toShanghaiIso(session.endAt),
-    })),
-  };
-}
-
 function toShanghaiIso(date: Date | null | undefined): string | null {
   return date == null ? null : formatShanghaiTimestamp(date);
 }
@@ -355,9 +389,7 @@ function toYoungEventPlaces(
   return places.length > 0 ? places : null;
 }
 
-export function toYoungEventSummary(
-  record: YoungEventRecord,
-): YoungEventSummary {
+export function toYoungEventSummary(record: YoungEventRecord) {
   const startAt = toShanghaiIso(record.startAt);
   const endAt = toShanghaiIso(record.endAt);
   return {
@@ -424,14 +456,13 @@ export function toYoungEventSummary(
     auditedAt: toShanghaiIso(record.auditedAt),
     updatedAtUpstream: toShanghaiIso(record.updatedAtUpstream),
     places: toYoungEventPlaces(record.places),
-  };
+  } satisfies YoungEventSummary;
 }
 
 export async function getYoungSourceFreshness(): Promise<YoungSourceFreshness> {
-  const syncedAt = await cachedCatalogRuntimeData(
+  const syncedAt = await cachedYoungMetadata(
     "catalog:young-source",
     "global",
-    getCanonicalOrigin(),
     readYoungSyncedAt,
   );
   if (syncedAt == null) return { status: "unknown", lastSyncedAt: null };
@@ -610,18 +641,7 @@ export async function getYoungEvent(
       const record = await runCloudflareTraceSpan(
         "catalog.detail.young_event.query",
         {},
-        async () =>
-          await prisma.youngEvent.findUnique({
-            where: { youngId },
-            select: {
-              ...YOUNG_EVENT_SELECT,
-              rawJson: includeRawJson,
-              description: true,
-              participationNotes: true,
-              seriesParentYoungId: true,
-              organizationMembers: selectOrganization,
-            },
-          }),
+        () => readYoungEventDetail(youngId, includeRawJson),
       );
       if (record == null) return null;
       const { renderYoungEventHtml } = await import("./young-event-html");
@@ -630,33 +650,40 @@ export async function getYoungEvent(
         description,
         participationNotes,
         organizationMembers,
-        seriesParentYoungId,
+        seriesParent,
+        seriesSessions,
         ...summaryRecord
       } = record;
       const members = organizationMembers ?? [];
-      const [series, departmentNames] = await Promise.all([
-        readYoungSeries(
-          youngId,
-          record.categoryCode,
-          seriesParentYoungId ?? null,
-        ),
-        // Older databases and activity fixtures can still have the source
-        // department columns without a migrated organizing-unit relation.
-        members.some(({ role }) => role === "organizing_unit")
-          ? undefined
-          : readYoungDepartmentNames([
-              ...new Set(
-                members.flatMap(({ organization }) =>
-                  organization.name == null ? [organization.sourceId] : [],
-                ),
+      // Older databases and activity fixtures can still have the source
+      // department columns without a migrated organizing-unit relation.
+      const departmentNames = members.some(
+        ({ role }) => role === "organizing_unit",
+      )
+        ? undefined
+        : await readYoungDepartmentNames([
+            ...new Set(
+              members.flatMap(({ organization }) =>
+                organization.name == null ? [organization.sourceId] : [],
               ),
-            ]),
-      ]);
+            ),
+          ]);
       return {
         ...(projection === "web"
           ? toYoungWebEventSummary(summaryRecord, members)
           : withYoungOrganizingUnit(summaryRecord, members)),
-        ...series,
+        seriesParent: seriesParent
+          ? { youngId: seriesParent.youngId, name: seriesParent.name }
+          : null,
+        seriesSessions: seriesSessions.map(
+          ({ youngId, name, startAt, endAt, location }) => ({
+            youngId,
+            name,
+            startAt: toShanghaiIso(startAt == null ? null : new Date(startAt)),
+            endAt: toShanghaiIso(endAt == null ? null : new Date(endAt)),
+            location,
+          }),
+        ),
         sponsors: organizationsInRole(members, "sponsor", departmentNames),
         organizers: organizationsInRole(members, "organizer", departmentNames),
         // The column holds the upstream HTML verbatim; sanitizing and image
@@ -667,18 +694,35 @@ export async function getYoungEvent(
           participationNotes == null
             ? null
             : renderYoungEventHtml(participationNotes),
-        ...(includeRawJson ? { rawJson } : {}),
+        ...(includeRawJson ? { rawJson: rawJson ?? null } : {}),
       };
     },
-    { shouldCacheResult: (result) => result != null },
+    {
+      cacheInKv: projection !== "web",
+      shouldCacheResult: (result) => result != null,
+    },
+  );
+}
+
+export function getYoungEventWithSource(
+  youngId: string,
+  surface: "rest" | "graphql" | "mcp",
+): Promise<YoungEventDetail | null> {
+  return runCloudflareTraceSpan(
+    "catalog.detail.young_event.compatibility",
+    { "catalog.detail.interface": surface },
+    async (span) => {
+      const event = await getYoungEvent(youngId);
+      span?.setAttribute("catalog.detail.found", event != null);
+      return event;
+    },
   );
 }
 
 export async function listYoungEventCategories(): Promise<string[]> {
-  return cachedCatalogRuntimeData(
+  return cachedYoungMetadata(
     "catalog:young-event-categories",
     "all",
-    getCanonicalOrigin(),
     async () => {
       const rows = await prisma.youngEvent.findMany({
         where: { category: { not: null } },

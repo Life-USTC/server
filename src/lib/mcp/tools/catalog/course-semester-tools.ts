@@ -1,10 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
-import {
-  getCachedCurrentSemester,
-  listSemesters,
-} from "@/features/catalog/server/academic-metadata-read-model";
+import { getCachedCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
+import { listProtocolSemesters } from "@/features/catalog/server/public-semester-reader";
 import {
   jsonToolResult,
   mcpModeInputSchema,
@@ -24,7 +22,7 @@ export function registerCourseSemesterTools(server: McpServer) {
       },
     },
     async ({ page, limit, mode }) => {
-      const result = await listSemesters({ page, pageSize: limit });
+      const result = await listProtocolSemesters({ page, pageSize: limit });
 
       return jsonToolResult(result, {
         mode: resolveMcpMode(mode),

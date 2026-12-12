@@ -5,14 +5,16 @@ import {
 import { isRecord } from "@/lib/is-record";
 
 /** Overall activity windows describe availability, not necessarily attendance. */
-export function youngEventConflictIntervals(event: {
-  startAt: string | null;
-  endAt: string | null;
-  categoryCode: string | null;
-  formCode: string | null;
-  places: unknown;
-}): CalendarConflictInterval[] {
-  const envelope = calendarConflictInterval(event.startAt, event.endAt);
+export function youngEventConflictIntervals(
+  event: {
+    startAt: string | null;
+    endAt: string | null;
+    categoryCode: string | null;
+    formCode: string | null;
+    places: unknown;
+  },
+  envelope = calendarConflictInterval(event.startAt, event.endAt),
+): CalendarConflictInterval[] {
   if (!envelope) return [];
   const timedPlaces = Array.isArray(event.places)
     ? event.places.filter(

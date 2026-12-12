@@ -9,8 +9,10 @@ import {
   getCloudflareR2PublicationsBucket,
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
+import { detectRasterContentType } from "./publication-raster-content-type";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
+const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
 const PUBLICATION_IMAGE_FETCH_TIMEOUT_MS = 10_000;
 
@@ -71,6 +73,7 @@ type PublicationImageOriginFailureReason =
   | "fetch_failed"
   | "timeout"
   | "redirect_disallowed"
+  | "serial_archive_required"
   | "redirect_limit"
   | "redirect_missing_location"
   | "redirect_invalid"
@@ -83,13 +86,18 @@ export class PublicationImageOriginError extends Error {
   constructor(
     readonly reason: PublicationImageOriginFailureReason,
     message: string,
-    options?: ErrorOptions & { upstreamStatus?: number },
+    options?: ErrorOptions & {
+      upstreamStatus?: number;
+      retryAfterSeconds?: number;
+    },
   ) {
     super(message, options);
     this.upstreamStatus = options?.upstreamStatus;
+    this.retryAfterSeconds = options?.retryAfterSeconds;
   }
 
   readonly upstreamStatus: number | undefined;
+  readonly retryAfterSeconds: number | undefined;
 }
 
 function normalizeHost(value: string) {
@@ -237,7 +245,7 @@ async function findImageSource(hash: string) {
 }
 
 export function publicationImageR2Key(hash: string) {
-  return `publications/images/url-sha256/${hash}`;
+  return `${PUBLICATION_IMAGE_R2_PREFIX}${hash}`;
 }
 
 function normalizeEtag(etag: string) {
@@ -345,10 +353,26 @@ async function readLimitedBody(
   return bytes;
 }
 
+function parseOriginRetryAfter(value: string | null) {
+  if (!value) return undefined;
+  if (/^[0-9]+$/.test(value)) {
+    const seconds = Number(value);
+    return Number.isSafeInteger(seconds) ? seconds : undefined;
+  }
+  // The obsolete asctime form has an implicit UTC timezone.
+  const date = value.includes(",") ? value : `${value} GMT`;
+  if (!/^(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)(?:[a-z]*,| ).+ GMT$/i.test(date))
+    return undefined;
+  const retryAt = Date.parse(date);
+  if (!Number.isFinite(retryAt)) return undefined;
+  return Math.ceil((retryAt - Date.now()) / 1000);
+}
+
 async function fetchPublicationImage(
   initialUrl: URL,
   source: PublicationImageSourceOwner["publication"]["source"],
   registeredHost: string,
+  requiredHost?: string,
 ) {
   const controller = new AbortController();
   const timeout = setTimeout(
@@ -372,6 +396,12 @@ async function fetchPublicationImage(
         throw new PublicationImageOriginError(
           "redirect_disallowed",
           "Publication image redirect target is not allowed",
+        );
+      }
+      if (requiredHost && normalizeHost(currentUrl.hostname) !== requiredHost) {
+        throw new PublicationImageOriginError(
+          "serial_archive_required",
+          "Publication image requires a serial origin fetch",
         );
       }
       let response: Response;
@@ -418,33 +448,44 @@ async function fetchPublicationImage(
         throw new PublicationImageOriginError(
           "upstream_status",
           `Publication image origin responded ${response.status}`,
-          { upstreamStatus: response.status },
+          {
+            upstreamStatus: response.status,
+            retryAfterSeconds:
+              response.status === 429
+                ? parseOriginRetryAfter(response.headers.get("Retry-After"))
+                : undefined,
+          },
         );
       }
 
       const declaredContentType = response.headers.get("Content-Type");
-      const contentType = declaredContentType
+      const acceptedContentType = declaredContentType
         ? normalizeRasterContentType(declaredContentType)
         : imageContentTypeFromPath(currentUrl.toString());
-      if (!contentType || !RASTER_CONTENT_TYPES.has(contentType)) {
+      if (!acceptedContentType) {
         await response.body?.cancel().catch(() => undefined);
         throw new PublicationImageOriginError(
           "content_type",
           "Publication image origin returned a non-raster content type",
         );
       }
-      return {
-        bytes: await runCloudflareTraceSpan(
-          "publication.image.read_body",
-          { "publication.image.redirect_count": redirect },
-          async (span) => {
-            const bytes = await readLimitedBody(response, controller.signal);
-            span?.setAttribute("publication.image.bytes", bytes.byteLength);
-            return bytes;
-          },
-        ),
-        contentType,
-      };
+      const bytes = await runCloudflareTraceSpan(
+        "publication.image.read_body",
+        { "publication.image.redirect_count": redirect },
+        async (span) => {
+          const bytes = await readLimitedBody(response, controller.signal);
+          span?.setAttribute("publication.image.bytes", bytes.byteLength);
+          return bytes;
+        },
+      );
+      const contentType = detectRasterContentType(bytes);
+      if (!contentType) {
+        throw new PublicationImageOriginError(
+          "content_type",
+          "Publication image body has no supported raster signature",
+        );
+      }
+      return { bytes, contentType };
     }
   } finally {
     clearTimeout(timeout);
@@ -493,12 +534,13 @@ export async function listPublicationImagesForArchive(
   after: string,
   limit: number,
 ) {
+  // Keep the owner check per image so the ordered scan can stop at the page limit.
   const rows = await prisma.$queryRaw<Array<{ id: string; url: string }>>`
     SELECT image.id, image.url
     FROM "PublicationImageSource" image
     WHERE image.id > ${after}
-      AND EXISTS (
-        SELECT 1
+      AND (
+        SELECT true
         FROM "PublicationRevisionImageSource" ref
         JOIN "PublicationRevision" revision ON revision.id = ref."revisionId"
         JOIN "Publication" publication ON publication.id = revision."publicationId"
@@ -508,12 +550,28 @@ export async function listPublicationImagesForArchive(
           AND publication."deletedAt" IS NULL
           AND revision."publicationType" IN ('news', 'notice')
           AND publication."publicationType" IN ('news', 'notice')
+        LIMIT 1
       )
     ORDER BY image.id
     LIMIT ${limit + 1}
   `;
   const bucket = requirePublicationsBucket();
   const page = rows.slice(0, limit);
+  const listing =
+    page.length > 1
+      ? await bucket
+          .list({
+            prefix: PUBLICATION_IMAGE_R2_PREFIX,
+            startAfter: after ? publicationImageR2Key(after) : undefined,
+            limit: page.length,
+            include: ["httpMetadata"],
+          })
+          .catch(() => null)
+      : null;
+  const listedObjects = new Map(
+    listing?.objects.map((object) => [object.key, object]),
+  );
+  const lastListedKey = listing?.objects.at(-1)?.key;
   const images: Array<{ hash: string; host: string; archived: boolean }> = [];
   for (let i = 0; i < page.length; i += 6) {
     const batch = await Promise.all(
@@ -525,11 +583,17 @@ export async function listPublicationImagesForArchive(
           return null;
         }
         if (!host) return null;
+        const key = publicationImageR2Key(id);
+        // A truncated listing only proves absence up to its last object.
+        const covered =
+          listing &&
+          (!listing.truncated ||
+            (lastListedKey !== undefined && key <= lastListedKey));
         return {
           hash: id,
           host,
           archived: isArchivedImage(
-            await bucket.head(publicationImageR2Key(id)),
+            covered ? (listedObjects.get(key) ?? null) : await bucket.head(key),
           ),
         };
       }),
@@ -552,6 +616,7 @@ export async function archivePublicationImage(
     size: number;
     contentType: string;
   },
+  expectedHost?: string,
 ) {
   const owner = await findImageSource(hash);
   if (!owner || (await imageUrlHash(owner.originalUrl)) !== hash)
@@ -563,6 +628,14 @@ export async function archivePublicationImage(
     owner.registeredHost,
   );
   if (!origin) return "not_found";
+  const requiredHost =
+    expectedHost === undefined ? undefined : normalizeHost(expectedHost);
+  if (
+    requiredHost === null ||
+    (requiredHost && normalizeHost(origin.hostname) !== requiredHost)
+  ) {
+    return "serial_archive_required";
+  }
 
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
@@ -574,8 +647,7 @@ export async function archivePublicationImage(
 
   let image: { bytes: Uint8Array<ArrayBuffer>; contentType: string };
   if (upload) {
-    const contentType = normalizeRasterContentType(upload.contentType);
-    if (!contentType) return "invalid_image";
+    if (!normalizeRasterContentType(upload.contentType)) return "invalid_image";
     let bytes: Uint8Array<ArrayBuffer>;
     try {
       bytes = await readLimitedBody(upload.request, upload.request.signal);
@@ -590,9 +662,16 @@ export async function archivePublicationImage(
     if (bytes.byteLength !== upload.size || checksum !== upload.sha256) {
       return "invalid_image";
     }
+    const contentType = detectRasterContentType(bytes);
+    if (!contentType) return "invalid_image";
     image = { bytes, contentType };
   } else {
-    image = await fetchPublicationImage(origin, source, owner.registeredHost);
+    image = await fetchPublicationImage(
+      origin,
+      source,
+      owner.registeredHost,
+      requiredHost,
+    );
   }
 
   const stored = await storePublicationImage(
@@ -633,11 +712,19 @@ export async function getPublicationImageResponse(input: {
   const validCondition =
     condition &&
     /^(?:\*|(?:W\/)?"[^"\s,]*"(?:\s*,\s*(?:W\/)?"[^"\s,]*")*)$/.test(condition);
-  const object = validCondition
-    ? await bucket.get(key, {
-        onlyIf: new Headers({ "If-None-Match": condition }),
-      })
-    : await bucket.get(key);
+  const options = validCondition
+    ? { onlyIf: new Headers({ "If-None-Match": condition }) }
+    : undefined;
+  const readObject = () =>
+    options ? bucket.get(key, options) : bucket.get(key);
+  const object = await readObject().catch(async (error: unknown) => {
+    // R2 appends its ServiceUnavailable code to the binding error message.
+    if (!(error instanceof Error) || !error.message.endsWith("(10043)")) {
+      throw error;
+    }
+    await new Promise<void>((resolve) => setTimeout(resolve, 100));
+    return readObject();
+  });
   if (object) {
     const contentType = normalizeRasterContentType(
       object.httpMetadata?.contentType,

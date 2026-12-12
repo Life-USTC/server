@@ -13,9 +13,6 @@ requirements:
     then:
     - Both results display the localized shared name and their distinct public course codes.
     - Each course-list result links to its own course detail.
-    test:
-      file: tests/e2e/pages/shared-policy/catalog-identity.test.ts
-      name: cases.disambiguation.duplicate-course-names-1
 - id: cases.disambiguation.multiple-sections-same-course-1
   category: behavior
   topic: multiple-sections-same-course
@@ -30,9 +27,6 @@ requirements:
     - The import confirmation shows each matching section code, course name, and selected semester before subscribing to the two distinct sections.
     - Course-level facts and the public course API do not assign a single inferred semester.
     - The resulting subscriptions link to the selected teaching sections and retain the course identity.
-    test:
-      file: tests/e2e/pages/shared-policy/catalog-identity.test.ts
-      name: cases.disambiguation.multiple-sections-same-course-1 Subscription Web
 refs:
 - feature: course
   capability: course-list

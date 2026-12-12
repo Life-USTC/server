@@ -10,7 +10,7 @@ export type CalendarSection = Prisma.SectionGetPayload<{
 }>;
 export type CalendarHomework = Prisma.HomeworkGetPayload<{
   select: typeof homeworkCalendarSelect;
-}>;
+}> & { section: Pick<CalendarSection, "code" | "course"> };
 
 export type CalendarTodo = {
   id: string;

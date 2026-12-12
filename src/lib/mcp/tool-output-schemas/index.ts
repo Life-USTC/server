@@ -13,7 +13,6 @@ import {
 } from "@/lib/api/schemas/young-workspace-schemas";
 import { busModeOutputSchemas, busToolOutputSchemas } from "./bus";
 import {
-  type CatalogAcademicModeToolName,
   catalogAcademicModeOutputSchemas,
   catalogNonAcademicModeOutputSchemas,
   catalogToolOutputSchemas,
@@ -27,17 +26,14 @@ import {
   type McpToolOutputSchema,
   objectOutputSchema,
   objectOutputSchemaFromApi,
-  STRUCTURED_CONTENT_OUTPUT_SCHEMA,
 } from "./shared";
 import {
-  type WorkspaceAcademicModeToolName,
   workspaceAcademicModeOutputSchemas,
   workspaceNonAcademicModeOutputSchemas,
   workspaceToolOutputSchemas,
 } from "./workspace";
 
 export type { McpToolOutputSchema } from "./shared";
-export { STRUCTURED_CONTENT_OUTPUT_SCHEMA } from "./shared";
 
 const academicModeOutputSchemas = {
   ...catalogAcademicModeOutputSchemas,
@@ -55,8 +51,7 @@ const nonAcademicModeOutputSchemas = {
 
 type NonAcademicModeToolName = keyof typeof nonAcademicModeOutputSchemas;
 
-// Production startup asserts that every registered application tool has an
-// explicit entry. The fallback exists only for isolated SDK/test registrations.
+// Every registered application tool has an explicit output schema.
 const TOOL_OUTPUT_SCHEMAS: Record<string, McpToolOutputSchema> = {
   workspace_young_event_subscription_list: objectOutputSchemaFromApi(
     youngEventSubscriptionListSchema,
@@ -117,7 +112,9 @@ const TOOL_OUTPUT_SCHEMAS: Record<string, McpToolOutputSchema> = {
 };
 
 export function getMcpToolOutputSchema(name: string): McpToolOutputSchema {
-  return TOOL_OUTPUT_SCHEMAS[name] ?? STRUCTURED_CONTENT_OUTPUT_SCHEMA;
+  const schema = TOOL_OUTPUT_SCHEMAS[name];
+  if (!schema) throw new Error(`Missing output schema for MCP tool: ${name}`);
+  return schema;
 }
 
 export function getMcpToolOutputSchemaForMode(
@@ -147,7 +144,3 @@ export function hasMcpToolOutputSchema(name: string): boolean {
 export function getMcpToolOutputSchemaNames(): string[] {
   return Object.keys(TOOL_OUTPUT_SCHEMAS);
 }
-
-// Silence unused-type warnings for domain-specific name aliases used only via merge.
-void 0 as unknown as CatalogAcademicModeToolName;
-void 0 as unknown as WorkspaceAcademicModeToolName;

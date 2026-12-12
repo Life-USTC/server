@@ -3,14 +3,10 @@ import {
   normalizeCatalogListQuery,
 } from "@/features/catalog/lib/catalog-list-query";
 import { CATALOG_PAGE_SIZE } from "@/features/catalog/server/catalog-page-constants";
-import {
-  cachedCatalogListRuntimeData,
-  catalogListCacheNamespace,
-} from "@/features/catalog/server/catalog-runtime-cache";
 import { getSectionListFilterOptions } from "@/features/catalog/server/public-catalog-filter-options";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
-import { parsePositivePage, toLoadData } from "@/lib/load-data-utils";
+import { parsePositivePage } from "@/lib/load-data-utils";
 import { listSectionTableSummaries } from "./catalog-table-read-model";
 
 export async function getSectionListPage(
@@ -21,11 +17,8 @@ export async function getSectionListPage(
     "/catalog/sections",
     url.searchParams,
   );
-  const namespace = catalogListCacheNamespace("sections", locale, "page");
   const [result, filterOptions, messages] = await Promise.all([
-    cachedCatalogListRuntimeData(namespace, url.origin, searchParams, () =>
-      getUncachedSectionListPage(searchParams, locale),
-    ),
+    getSectionTablePage(searchParams, locale),
     getSectionListFilterOptions(locale, url.origin),
     getMessages(locale),
   ]);
@@ -39,7 +32,7 @@ export async function getSectionListPage(
   };
 }
 
-async function getUncachedSectionListPage(
+async function getSectionTablePage(
   searchParams: URLSearchParams,
   locale: AppLocale = DEFAULT_LOCALE,
 ) {
@@ -50,5 +43,5 @@ async function getUncachedSectionListPage(
     locale,
     pagination: { page, pageSize: CATALOG_PAGE_SIZE },
   });
-  return toLoadData({ ...result, filters });
+  return { ...result, filters };
 }

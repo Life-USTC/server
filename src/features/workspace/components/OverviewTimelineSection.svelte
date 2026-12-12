@@ -8,7 +8,6 @@ import type { OverviewStackItem } from "@/features/workspace/lib/overview-stack"
 import OverviewSection from "./OverviewSection.svelte";
 
 let {
-  testId,
   title,
   items,
   destinations,
@@ -16,7 +15,6 @@ let {
   class: className = "",
   wide = false,
 }: {
-  testId: string;
   title: string;
   items: OverviewStackItem[];
   destinations: Array<{ href: string; label: string }>;
@@ -27,7 +25,7 @@ let {
 } = $props();
 </script>
 
-<OverviewSection class={className} {testId} {title}>
+<OverviewSection class={className}  {title}>
   <Item.Group
     class={cn(
       "min-w-0 gap-0",

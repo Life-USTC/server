@@ -8,8 +8,9 @@ executable tests demonstrate observed behavior.
   `policies/`, and architectural decisions in `decisions/`.
 - Keep requirement IDs stable and unique. Link to the owning requirement instead
   of repeating it. Use `rationale` to explain a decision.
-- State acceptance in terms of inputs and observable outcomes. Optional test
-  references point to representative behavioral scenarios.
+- State acceptance in terms of inputs and observable outcomes. Keep test file
+  names and individual assertions out of requirements; workflows may cover
+  several requirements together.
 - Keep model and wire shapes in [Prisma](../prisma/schema.prisma),
   [OpenAPI](../public/openapi.generated.json), and the
   [GraphQL SDL](graphql/schema.graphql), instead of duplicating their schemas.

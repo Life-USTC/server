@@ -1,32 +1,37 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import svelteKitWorker from "life-ustc-sveltekit-worker";
-import {
-  identifyObservedRequest,
-  runWithObservability,
-} from "@/lib/db/observability-context";
+import { runWithObservability } from "@/lib/db/observability-context";
 import {
   maintainAuditLogRetention,
   maintainOAuthGrantUsageRetention,
   maintainObservabilityRetention,
 } from "./features/admin/server/audit-retention";
-import { refreshPrometheusActivity } from "./features/admin/server/prometheus-metrics-data";
 import { cleanupExpiredAuthRecords } from "./features/auth/server/auth-record-cleanup";
 import {
   isCatalogListPath,
   normalizeCatalogListQuery,
   resolveCatalogListPublicSsrMode,
 } from "./features/catalog/lib/catalog-list-query";
-import { setDemoPrivateHeaders } from "./features/demo/server/demo-request-boundary";
 import { cleanupStaleUploadPendingStorage } from "./features/uploads/server/upload-pending-cleanup";
 import { runWeatherCronSnapshot } from "./features/weather/server/weather-cron";
+import { maintainYoungObservationRetention } from "./features/young/server/young-observation-retention";
 import {
-  getCloudflareRuntimeTaskScheduler,
   runWithCloudflareRuntimeEnv,
   setCloudflareRequestContext,
 } from "./lib/adapters/cloudflare-runtime";
 import { handleAuditLogWriteBatch } from "./lib/audit/audit-log-queue";
-import { isDemoRequest } from "./lib/auth/demo-request-signal";
+import {
+  getCacheGenerationSelection,
+  invalidateCatalogDataCaches,
+  setCacheGeneration,
+} from "./lib/cache/cache-generation";
+import {
+  isCatalogGenerationReplicaName,
+  isCatalogGenerationToken,
+} from "./lib/cache/catalog-generation-protocol";
+import { publicDataDeadline } from "./lib/cache/public-data-freshness";
 import { CATALOG_EDGE_CACHE_TAG } from "./lib/catalog-edge-cache-tag";
+import { renderPublicNavigation } from "./lib/cloudflare/public-navigation-edge-cache";
 import {
   handlePublicSsrCachePurgeRequest,
   isPublicSsrCachePurgeRequest,
@@ -38,8 +43,11 @@ import {
 } from "./lib/cloudflare/public-ssr-cache-purge";
 import {
   buildPublicNotFoundHtml,
+  isCacheablePublicNavigation,
   isLegacyCalendarSubscriptionFeedRequest,
   PUBLIC_SSR_DEGRADED_HEADER,
+  PUBLIC_SSR_GENERATION_PARAM,
+  PUBLIC_SSR_GENERATION_REPLICA_HEADER,
   PUBLIC_SSR_HEADER,
   PUBLIC_SSR_LOCALE_CACHE_PARAM,
   PUBLIC_SSR_LOCALE_HEADER,
@@ -57,7 +65,9 @@ import {
   resolveSectionDetailTabQueryRedirect,
   resolveTeacherDetailTabQueryRedirect,
   shouldRoutePublicSsrCache,
+  usesImportedCatalogData,
 } from "./lib/cloudflare/public-ssr-gateway";
+import { preventSharedStorage } from "./lib/cloudflare/public-ssr-generation";
 import { maintenancePrisma } from "./lib/db/maintenance-prisma";
 import { prisma } from "./lib/db/prisma";
 import { setPrivateCacheDefaults } from "./lib/http-cache-control";
@@ -78,23 +88,34 @@ import {
   resolveWorkerQueue,
   setTrustedRequestIdHeader,
 } from "./lib/log/worker-entrypoint-observability";
+import {
+  consumeAccountActivity,
+  maintainAccountActivity,
+} from "./lib/metrics/account-activity-consumer";
+import { replayAccountActivityDeletions } from "./lib/metrics/account-activity-deletion-outbox";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
 
 const app = svelteKitWorker;
+
+export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-object";
+
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
 const YOUNG_NOTIFICATION_CRON = "*/10 * * * *";
-const PROMETHEUS_ACTIVITY_CRON = "* * * * *";
+const ACCOUNT_ACTIVITY_DELETION_REPLAY_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
 function cacheablePublicResponse(response) {
   return (
-    response.status >= 200 &&
-    response.status < 300 &&
-    response.headers.get("content-type")?.includes("text/html") &&
+    ((response.status >= 200 &&
+      response.status < 300 &&
+      response.headers.get("content-type")?.includes("text/html")) ||
+      // SvelteKit omits Content-Type on 304, but revalidation must still use
+      // the current data deadline instead of renewing the old HTML lifetime.
+      response.status === 304) &&
     !response.headers.has("set-cookie") &&
     response.headers.get(PUBLIC_SSR_DEGRADED_HEADER) !== "1"
   );
@@ -105,11 +126,18 @@ function prepareCachedRepresentation(response, pathname, renderStartedAt) {
 
   const headers = new Headers(response.headers);
   for (const [name, value] of Object.entries(
-    publicSsrCacheHeaders(pathname, new Date(), renderStartedAt),
+    publicSsrCacheHeaders(
+      pathname,
+      new Date(),
+      renderStartedAt,
+      publicDataDeadline(),
+    ),
   )) {
     headers.set(name, value);
   }
-  headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  if (usesImportedCatalogData(pathname))
+    headers.set("Cache-Tag", CATALOG_EDGE_CACHE_TAG);
+  else headers.delete("Cache-Tag");
   headers.delete("Vary");
   headers.delete("Content-Length");
   headers.delete("x-request-id");
@@ -157,9 +185,10 @@ class ScriptNonceRewriter {
 }
 
 function personalizeCachedResponse(response, requestId) {
-  const nonce = createNonce();
   const headers = new Headers(response.headers);
   const csp = headers.get("Content-Security-Policy");
+  const html = Boolean(headers.get("content-type")?.includes("text/html"));
+  const nonce = csp || html ? createNonce() : undefined;
   if (csp) {
     headers.set(
       "Content-Security-Policy",
@@ -179,9 +208,7 @@ function personalizeCachedResponse(response, requestId) {
     headers,
     status: response.status,
   });
-  if (!headers.get("content-type")?.includes("text/html") || !response.body) {
-    return rewritten;
-  }
+  if (!html || !response.body) return rewritten;
   return new HTMLRewriter()
     .on("script[nonce]", new ScriptNonceRewriter(nonce))
     .transform(rewritten);
@@ -210,19 +237,31 @@ function directRequest(request, requestId) {
 
 function publicSsrRequest(request, mode, locale, requestId) {
   const url = new URL(request.url);
-  const catalogListPath = isCatalogListPath(url.pathname);
+  const navigation = url.pathname.endsWith("/__data.json");
+  const pagePath = navigation
+    ? url.pathname.slice(0, -"/__data.json".length)
+    : url.pathname;
+  const catalogListPath = isCatalogListPath(pagePath);
   const canonicalQuery = catalogListPath
-    ? normalizeCatalogListQuery(url.pathname, url.searchParams)
+    ? normalizeCatalogListQuery(pagePath, url.searchParams)
     : new URLSearchParams();
+  if (navigation && catalogListPath) {
+    for (const [key, value] of url.searchParams) {
+      if (key.startsWith("x-sveltekit-")) canonicalQuery.append(key, value);
+    }
+    canonicalQuery.sort();
+  }
   if (mode === "page" && !catalogListPath) {
     for (const key of Array.from(new Set(url.searchParams.keys())).sort()) {
-      const value = url.searchParams.get(key);
-      if (value !== null) canonicalQuery.set(key, value);
+      for (const value of url.searchParams.getAll(key)) {
+        canonicalQuery.append(key, value);
+      }
     }
   }
   url.search = canonicalQuery.toString();
   url.searchParams.set(PUBLIC_SSR_LOCALE_CACHE_PARAM, locale);
   url.searchParams.set(PUBLIC_SSR_MODE_CACHE_PARAM, mode);
+  url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
   const headers = new Headers(request.headers);
   headers.delete("authorization");
   headers.delete("cookie");
@@ -243,12 +282,14 @@ function svelteKitPublicSsrRequest(request) {
   const url = new URL(request.url);
   url.searchParams.delete(PUBLIC_SSR_LOCALE_CACHE_PARAM);
   url.searchParams.delete(PUBLIC_SSR_MODE_CACHE_PARAM);
-  return new Request(url, request);
+  url.searchParams.delete(PUBLIC_SSR_GENERATION_PARAM);
+  const appRequest = new Request(url, request);
+  appRequest.headers.delete(PUBLIC_SSR_GENERATION_REPLICA_HEADER);
+  return appRequest;
 }
 
 export class PublicSsr extends WorkerEntrypoint {
   async fetch(request) {
-    const renderStartedAt = new Date();
     // This entrypoint is a separate invocation: the default entrypoint's
     // runtime context does not reach it, and the SvelteKit adapter drops the
     // execution context passed to `app.fetch` instead of exposing it as
@@ -258,16 +299,38 @@ export class PublicSsr extends WorkerEntrypoint {
     return await runWithCloudflareRuntimeEnv(
       this.env,
       async () => {
-        const response = await app.fetch(
-          svelteKitPublicSsrRequest(request),
-          this.env,
-          this.ctx,
-        );
-        return prepareCachedRepresentation(
-          response,
-          new URL(request.url).pathname,
-          renderStartedAt,
-        );
+        const url = new URL(request.url);
+        const pathname = url.pathname;
+        const render = async () => {
+          const renderStartedAt = new Date();
+          const response = await app.fetch(
+            svelteKitPublicSsrRequest(request),
+            this.env,
+            this.ctx,
+          );
+          return prepareCachedRepresentation(
+            response,
+            pathname,
+            renderStartedAt,
+          );
+        };
+        if (usesImportedCatalogData(pathname)) {
+          const generation = url.searchParams.get(PUBLIC_SSR_GENERATION_PARAM);
+          if (!isCatalogGenerationToken(generation)) {
+            setCacheGeneration(null);
+            return preventSharedStorage(await render());
+          }
+          const replica = request.headers.get(
+            PUBLIC_SSR_GENERATION_REPLICA_HEADER,
+          );
+          setCacheGeneration({
+            token: generation,
+            replica: isCatalogGenerationReplicaName(replica)
+              ? replica
+              : undefined,
+          });
+        }
+        return render();
       },
       this.ctx,
     );
@@ -281,17 +344,34 @@ export class PublicSsr extends WorkerEntrypoint {
    * purge a cache that never stored this HTML. The default entrypoint reaches
    * it over RPC from the authenticated internal purge route.
    */
-  async purgeCatalogRepresentations() {
+  async purgeCatalogRepresentations({
+    advanceGeneration = true,
+    navigation = false,
+  } = {}) {
+    if (advanceGeneration) {
+      // Description changes call this RPC directly, without the loader's
+      // post-commit hook. They must also fence delayed response writes.
+      await runWithCloudflareRuntimeEnv(
+        this.env,
+        invalidateCatalogDataCaches,
+        this.ctx,
+      );
+    }
     // Local workerd does not implement Workers Caching, even when enabled in
     // Wrangler. There is no stored representation to invalidate in that case.
     // A missing cache in production remains a configuration error.
-    if (
-      !this.ctx?.cache &&
-      (this.env?.NODE_ENV === "development" || this.env?.NODE_ENV === "test")
-    ) {
+    if (!this.ctx?.cache && this.env?.NODE_ENV === "development") {
       return { ok: true, tags: [] };
     }
-    return purgeEntrypointCatalogCache(this.ctx?.cache);
+    const [ssr, navigationPurge] = await Promise.all([
+      purgeEntrypointCatalogCache(this.ctx?.cache),
+      navigation
+        ? purgeCloudflareZoneCacheByTags(this.env, PUBLIC_SSR_CACHE_PURGE_TAGS)
+        : undefined,
+    ]);
+    return ssr.ok && navigationPurge && !navigationPurge.ok
+      ? navigationPurge
+      : ssr;
   }
 }
 
@@ -302,6 +382,7 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     edgeObservation.requestClass = requestClass;
     edgeObservation.route = route;
     edgeObservation.completed = true;
+    setCloudflareRequestContext({ method: request.method, requestId, route });
     return observedEdgeResponse({
       cacheOutcome,
       request,
@@ -319,10 +400,14 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
   // public SSR cache.
   if (isPublicSsrCachePurgeRequest(request)) {
     const purgeResponse = await handlePublicSsrCachePurgeRequest({
+      invalidateData: invalidateCatalogDataCaches,
       // `ctx.exports.X()` requires an Options argument: calling it bare throws
       // `TypeError: parameter 1 is not of type 'Options'` before the RPC is
       // ever dispatched, so the purge never reached `cache.purge()` at all.
-      purge: () => context.exports.PublicSsr({}).purgeCatalogRepresentations(),
+      purge: () =>
+        context.exports
+          .PublicSsr({})
+          .purgeCatalogRepresentations({ advanceGeneration: false }),
       request,
       secret: resolvePublicSsrCachePurgeSecret(env),
       zonePurge: () =>
@@ -434,8 +519,11 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
       "/catalog/teachers/:id",
     );
   }
-  const mode = resolvePublicSsrMode(request, resolveCatalogListPublicSsrMode);
-  if (!shouldRoutePublicSsrCache(request, mode)) {
+  const navigation = isCacheablePublicNavigation(request);
+  const mode = navigation
+    ? "page"
+    : resolvePublicSsrMode(request, resolveCatalogListPublicSsrMode);
+  if (!navigation && !shouldRoutePublicSsrCache(request, mode)) {
     const route = normalizeWorkerObservedRoute(new URL(request.url).pathname);
     edgeObservation.cacheOutcome = "dynamic";
     edgeObservation.requestClass = "dynamic";
@@ -461,13 +549,53 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     );
   }
   const cachedRequest = publicSsrRequest(request, mode, locale, requestId);
+  if (navigation) {
+    const response = await renderPublicNavigation(
+      cachedRequest,
+      env.CLOUDFLARE_ZONE_ID && env.CLOUDFLARE_API_TOKEN
+        ? env.WORKER_VERSION?.id
+        : undefined,
+      () => app.fetch(svelteKitPublicSsrRequest(cachedRequest), env, context),
+    );
+    return finish(
+      personalizeCachedResponse(response, requestId),
+      "public-ssr-cache",
+      edgeObservation.route,
+      resolveEdgeCacheOutcome(response),
+    );
+  }
   const cacheUrl = new URL(cachedRequest.url);
+  if (usesImportedCatalogData(cacheUrl.pathname)) {
+    const generation = await getCacheGenerationSelection();
+    if (!generation) {
+      const response = await app.fetch(
+        svelteKitPublicSsrRequest(cachedRequest),
+        env,
+        context,
+      );
+      return finish(
+        personalizeCachedResponse(preventSharedStorage(response), requestId),
+        "dynamic",
+        edgeObservation.route,
+      );
+    }
+    // A render that finishes after a publish cannot fill the new cache key.
+    cacheUrl.searchParams.set(PUBLIC_SSR_GENERATION_PARAM, generation.token);
+    if (generation.replica) {
+      cachedRequest.headers.set(
+        PUBLIC_SSR_GENERATION_REPLICA_HEADER,
+        generation.replica,
+      );
+    }
+  }
   edgeObservation.cacheOutcome = "unknown";
   edgeObservation.requestClass = "public-ssr-cache";
   const response = await context.exports
     .PublicSsr({ props: { locale, mode } })
-    .fetch(cachedRequest, {
-      cf: { cacheKey: cacheUrl.pathname + cacheUrl.search },
+    .fetch(new Request(cacheUrl, cachedRequest), {
+      cf: {
+        cacheKey: `/_life-ustc-ssr/v3${cacheUrl.pathname}${cacheUrl.search}`,
+      },
     });
   return finish(
     personalizeCachedResponse(response, requestId),
@@ -475,6 +603,16 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     edgeObservation.route,
     resolveEdgeCacheOutcome(response),
   );
+}
+
+async function recordWorkerEntrypointError(env, record) {
+  try {
+    // The invocation context has already unwound. Restore the bindings without
+    // reopening the database observation batch or changing the original error.
+    await runWithCloudflareRuntimeEnv(env, record);
+  } catch {
+    // Failure reporting must not replace the invocation error.
+  }
 }
 
 export default {
@@ -496,46 +634,35 @@ export default {
             requestId,
             route: edgeObservation.route,
           });
-          if (isDemoRequest(request)) {
-            edgeObservation.completed = true;
-            // Route demo requests before cache purge, redirects, shared cache,
-            // and persistent request observations. The hook owns admission.
-            return app
-              .fetch(directRequest(request, requestId), env, context)
-              .then((response) => {
-                const privateResponse = new Response(response.body, response);
-                setDemoPrivateHeaders(privateResponse.headers);
-                privateResponse.headers.set("x-request-id", requestId);
-                return privateResponse;
-              });
-          }
-          return runWithObservability(() => {
-            identifyObservedRequest(requestId);
-            return observeHttpFeature(request, requestId, () =>
+
+          return runWithObservability(() =>
+            observeHttpFeature(request, requestId, () =>
               handleFetch(request, env, context, requestId, edgeObservation),
-            );
-          }, getCloudflareRuntimeTaskScheduler());
+            ),
+          );
         },
         context,
       );
       return response;
     } catch (error) {
-      if (!edgeObservation.completed) {
-        edgeObservation.completed = true;
-        observedEdgeResponse({
-          cacheOutcome: edgeObservation.cacheOutcome,
-          request,
-          requestClass: edgeObservation.requestClass,
+      await recordWorkerEntrypointError(env, () => {
+        if (!edgeObservation.completed) {
+          edgeObservation.completed = true;
+          observedEdgeResponse({
+            cacheOutcome: edgeObservation.cacheOutcome,
+            request,
+            requestClass: edgeObservation.requestClass,
+            requestId,
+            response: new Response(null, { status: 500 }),
+            route: edgeObservation.route,
+            startMs,
+          });
+        }
+        logWorkerFetchError({
+          error,
+          ioObservedDurationMs: elapsedMs(startMs),
           requestId,
-          response: new Response(null, { status: 500 }),
-          route: edgeObservation.route,
-          startMs,
         });
-      }
-      logWorkerFetchError({
-        error,
-        ioObservedDurationMs: elapsedMs(startMs),
-        requestId,
       });
       throw error;
     }
@@ -547,35 +674,34 @@ export default {
       const queueResult = await runWithCloudflareRuntimeEnv(
         env,
         () =>
-          runWithObservability(
-            () => {
-              if (queue === "audit") {
-                return handleAuditLogWriteBatch(batch);
+          runWithObservability(() => {
+            if (queue === "account-activity") {
+              return consumeAccountActivity(batch, env.OBSERVABILITY_DB);
+            }
+            if (queue === "audit") {
+              return handleAuditLogWriteBatch(batch);
+            }
+            if (queue === "calendar") {
+              return import(
+                "./features/calendar/server/calendar-export-rebuild"
+              ).then(({ handleCalendarExportRebuildBatch }) =>
+                handleCalendarExportRebuildBatch(batch),
+              );
+            }
+            if (
+              queue === "audit-dead-letter" ||
+              queue === "calendar-dead-letter"
+            ) {
+              // Dead letters are terminal: log each message once and ack so the
+              // DLQ consumer can never retry-loop.
+              for (const message of batch.messages) {
+                logWorkerDeadLetterMessage({ message, queue });
+                message.ack();
               }
-              if (queue === "calendar") {
-                return import(
-                  "./features/calendar/server/calendar-export-rebuild"
-                ).then(({ handleCalendarExportRebuildBatch }) =>
-                  handleCalendarExportRebuildBatch(batch),
-                );
-              }
-              if (
-                queue === "audit-dead-letter" ||
-                queue === "calendar-dead-letter"
-              ) {
-                // Dead letters are terminal: log each message once and ack so the
-                // DLQ consumer can never retry-loop.
-                for (const message of batch.messages) {
-                  logWorkerDeadLetterMessage({ message, queue });
-                  message.ack();
-                }
-                return { outcome: "success" };
-              }
-              throw new Error("Unsupported queue");
-            },
-            getCloudflareRuntimeTaskScheduler(),
-            "queue.unhandled",
-          ),
+              return { outcome: "success" };
+            }
+            throw new Error("Unsupported queue");
+          }, "queue.unhandled"),
         context,
       );
       logWorkerQueueFinish({
@@ -601,87 +727,98 @@ export default {
       await runWithCloudflareRuntimeEnv(
         env,
         () =>
-          runWithObservability(
-            async () => {
-              if (controller.cron === UPLOAD_PENDING_CLEANUP_CRON) {
-                task = "upload-pending-cleanup";
-                const report = await cleanupStaleUploadPendingStorage(prisma);
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
-              }
+          runWithObservability(async () => {
+            if (controller.cron === UPLOAD_PENDING_CLEANUP_CRON) {
+              task = "upload-pending-cleanup";
+              const report = await cleanupStaleUploadPendingStorage(prisma);
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
 
-              if (controller.cron === AUTH_RECORD_CLEANUP_CRON) {
-                task = "auth-and-audit-retention";
-                const [authRecords, auditLog, oauthUsage, observability] =
-                  await Promise.all([
-                    cleanupExpiredAuthRecords(maintenancePrisma),
-                    maintainAuditLogRetention(maintenancePrisma),
-                    maintainOAuthGrantUsageRetention(maintenancePrisma),
-                    maintainObservabilityRetention(maintenancePrisma),
-                  ]);
-                if (!auditLog.auditRetentionComplete) {
-                  throw new Error(
-                    "Audit retention did not finish within its batch limit",
-                  );
-                }
-                logScheduledTaskFinish(
-                  task,
-                  {
-                    ...authRecords,
-                    ...auditLog,
-                    ...oauthUsage,
-                    ...observability,
-                  },
-                  elapsedMs(startMs),
+            if (controller.cron === AUTH_RECORD_CLEANUP_CRON) {
+              task = "auth-and-audit-retention";
+              const [
+                authRecords,
+                auditLog,
+                oauthUsage,
+                observability,
+                activity,
+              ] = await Promise.all([
+                cleanupExpiredAuthRecords(maintenancePrisma),
+                maintainAuditLogRetention(maintenancePrisma),
+                maintainOAuthGrantUsageRetention(maintenancePrisma),
+                // Frozen history keeps its original retention after cutover.
+                Date.now() <
+                Date.parse(env.LEGACY_OBSERVABILITY_RETENTION_UNTIL ?? "")
+                  ? maintainObservabilityRetention(maintenancePrisma)
+                  : undefined,
+                maintainAccountActivity(env.OBSERVABILITY_DB),
+              ]);
+              if (!auditLog.auditRetentionComplete) {
+                throw new Error(
+                  "Audit retention did not finish within its batch limit",
                 );
-                return;
               }
+              const youngObservations =
+                await maintainYoungObservationRetention(maintenancePrisma);
+              logScheduledTaskFinish(
+                task,
+                {
+                  ...authRecords,
+                  ...auditLog,
+                  ...oauthUsage,
+                  ...observability,
+                  ...activity,
+                  ...youngObservations,
+                },
+                elapsedMs(startMs),
+              );
+              return;
+            }
 
-              if (controller.cron === YOUNG_NOTIFICATION_CRON) {
-                task = "young-notifications";
-                const { runYoungNotificationCron } = await import(
-                  "./features/young/server/young-notification-cron"
-                );
-                const report =
-                  await runYoungNotificationCron(maintenancePrisma);
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
+            if (controller.cron === YOUNG_NOTIFICATION_CRON) {
+              task = "young-notifications";
+              const { runYoungNotificationCron } = await import(
+                "./features/young/server/young-notification-cron"
+              );
+              const report = await runYoungNotificationCron(maintenancePrisma);
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
+
+            if (controller.cron === ACCOUNT_ACTIVITY_DELETION_REPLAY_CRON) {
+              task = "account-activity-deletion-replay";
+              const replayed = await replayAccountActivityDeletions(
+                env.OBSERVABILITY_DB,
+              );
+              if (replayed > 0) {
+                logScheduledTaskFinish(task, { replayed }, elapsedMs(startMs));
               }
+              return;
+            }
 
-              if (controller.cron === PROMETHEUS_ACTIVITY_CRON) {
-                task = "prometheus-activity-refresh";
-                const { refreshed } = await refreshPrometheusActivity();
-                logScheduledTaskFinish(
-                  task,
-                  { refreshed: Number(refreshed) },
-                  elapsedMs(startMs),
-                );
-                return;
-              }
+            if (controller.cron === WEATHER_MAIN_CRON) {
+              task = "weather-refresh-ustc-main";
+              const report = await runWeatherCronSnapshot("ustc-main");
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
 
-              if (controller.cron === WEATHER_MAIN_CRON) {
-                task = "weather-refresh-ustc-main";
-                const report = await runWeatherCronSnapshot("ustc-main");
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
-              }
+            if (controller.cron === WEATHER_GAOXIN_CRON) {
+              task = "weather-refresh-ustc-gaoxin";
+              const report = await runWeatherCronSnapshot("ustc-gaoxin");
+              logScheduledTaskFinish(task, report, elapsedMs(startMs));
+              return;
+            }
 
-              if (controller.cron === WEATHER_GAOXIN_CRON) {
-                task = "weather-refresh-ustc-gaoxin";
-                const report = await runWeatherCronSnapshot("ustc-gaoxin");
-                logScheduledTaskFinish(task, report, elapsedMs(startMs));
-                return;
-              }
-
-              logUnknownScheduledTask(elapsedMs(startMs));
-            },
-            getCloudflareRuntimeTaskScheduler(),
-            "scheduled.unhandled",
-          ),
+            logUnknownScheduledTask(elapsedMs(startMs));
+          }, "scheduled.unhandled"),
         context,
       );
     } catch (error) {
-      logScheduledTaskError(task, elapsedMs(startMs), error);
+      await recordWorkerEntrypointError(env, () =>
+        logScheduledTaskError(task, elapsedMs(startMs), error),
+      );
       throw error;
     }
   },

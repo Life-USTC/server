@@ -10,7 +10,6 @@ import type {
   HomeworkDetailCopy,
   HomeworkDetailDateFormatter,
 } from "./homework-detail-types";
-
 export let showPersonalStatus = false;
 export let copy: HomeworkDetailCopy;
 export let fmtDate: HomeworkDetailDateFormatter;
@@ -26,7 +25,7 @@ function displayDate(value: HomeworkDateValue) {
 }
 </script>
 
-<section class="min-w-0" data-testid="homework-secondary-details">
+<section class="min-w-0" >
   <Table>
     <tbody>
       {#if showPersonalStatus || flagLabels.length > 0}

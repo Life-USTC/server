@@ -118,7 +118,7 @@ function apply(event: SubmitEvent) {
         <CollectionEmpty variant="compact" description={copy.noVersions} />
       {:else}
         <CollectionListShell>
-          <Item.Group rows data-testid="admin-bus-mobile-list">
+          <Item.Group rows >
             {#each visibleVersions as version (version.id)}
               <MobileListCard>
               <Item.Content class="min-w-0">

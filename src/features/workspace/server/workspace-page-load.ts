@@ -2,10 +2,7 @@ import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import { getWorkspacePageCopy } from "@/features/workspace/server/workspace-page-copy";
 import { loadSignedWorkspacePageData } from "@/features/workspace/server/workspace-page-load-signed";
 import type { WorkspacePageLoadEvent } from "@/features/workspace/server/workspace-page-load-types";
-import {
-  parsePositiveCalendarSemester,
-  parseSnapshotReferenceTime,
-} from "@/features/workspace/server/workspace-page-server";
+import { parsePositiveCalendarSemester } from "@/features/workspace/server/workspace-page-server";
 import {
   countWorkspaceStageQuery,
   createWorkspaceStageCounter,
@@ -48,9 +45,6 @@ export async function loadSignedWorkspacePage({
     tab === "calendar"
       ? parsePositiveCalendarSemester(url.searchParams.get("calendarSemester"))
       : undefined;
-  const referenceNow = parseSnapshotReferenceTime(
-    url.searchParams.get("snapshotAt"),
-  );
   const shouldRevealCalendarFeed =
     tab === "calendar" || tab === "subscriptions" || tab === "exams";
   const recent = shouldRevealCalendarFeed
@@ -85,7 +79,6 @@ export async function loadSignedWorkspacePage({
     locale,
     overviewWeek: url.searchParams.get("overviewWeek"),
     pageCopy,
-    referenceNow,
     requestId: locals.requestId,
     revealCalendarFeed: recent.ok,
     tab,

@@ -9,6 +9,7 @@ import {
   readCourseSummaryRows,
 } from "./academic-paginated-queries";
 import { cachedCatalogListRead } from "./catalog-list-cache";
+import { normalizeCourseFilters } from "./course-query-filters";
 import {
   buildCourseListWhere,
   type CourseListFilters,
@@ -40,9 +41,10 @@ export function listCourseSummaries(
   mode: "window",
 ): Promise<{ data: CourseRows; pagination: WindowPage }>;
 export function listCourseSummaries(
-  { filters, locale = DEFAULT_LOCALE, pagination }: CourseListInput,
+  { filters: input, locale = DEFAULT_LOCALE, pagination }: CourseListInput,
   mode?: "window",
 ) {
+  const filters = normalizeCourseFilters(input);
   return cachedCatalogListRead({
     filters,
     kind: "courses",

@@ -16,7 +16,6 @@ type CommentsComposerSectionProps = {
   commentCopy: CommentsCopy;
   /** When set, renders page-style h2 + primary action; collapsed trigger moves into that row. */
   heading?: string | null;
-  readOnlyReason?: string;
   handleEditorDrop: (event: DragEvent) => void;
   handleSubmitShortcut: (event: KeyboardEvent) => void;
   isAnonymous: boolean;
@@ -42,7 +41,7 @@ let {
   body = $bindable(),
   commentCopy,
   heading = null,
-  readOnlyReason = undefined,
+
   handleEditorDrop,
   handleSubmitShortcut,
   isAnonymous = $bindable(),
@@ -64,7 +63,6 @@ let {
 }: CommentsComposerSectionProps = $props();
 
 let composerOpen = $state(false);
-const readOnlyReasonId = $props.id();
 
 function closeComposer() {
   composerOpen = false;
@@ -75,15 +73,7 @@ function openComposer() {
 }
 </script>
 
-{#if readOnlyReason}
-  <div class="grid gap-2">
-    <div class="flex flex-wrap items-center justify-between gap-3">
-      {#if heading}<h2 class="section-heading">{heading}</h2>{/if}
-      <Button variant="outline" disabled aria-describedby={readOnlyReasonId}>{commentCopy.postAction}</Button>
-    </div>
-    <p id={readOnlyReasonId} class="text-sm text-muted-foreground">{readOnlyReason}</p>
-  </div>
-{:else if loading && !viewerResolved}
+{#if loading && !viewerResolved}
   {#if heading}
     <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
       <h2 class="section-heading">{heading}</h2>

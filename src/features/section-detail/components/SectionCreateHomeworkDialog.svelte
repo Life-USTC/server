@@ -8,7 +8,6 @@ import type {
   HomeworkFormCommentsCopy,
   HomeworkSemesterDates,
 } from "@/features/homeworks/components/homework-form-types";
-
 export let semester: HomeworkSemesterDates;
 export let classSectionJwId: number | string | null | undefined = undefined;
 export let classStarts: string[] = [];
@@ -39,7 +38,7 @@ export let submissionStartAt: string;
     copy={homeworkCopy}
     idPrefix="section-homework"
     bind:publishedAt={publishedAt}
-    styleGuidePrefix="section-create-homework"
+
     bind:submissionDueAt={submissionDueAt}
     bind:submissionStartAt={submissionStartAt}
   />

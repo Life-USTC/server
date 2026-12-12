@@ -31,7 +31,7 @@ import {
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
-import BusTabCompactSummary from "./BusTabCompactSummary.svelte";
+import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
 import BusTabSettings from "./BusTabSettings.svelte";
 import BusTabTimetable from "./BusTabTimetable.svelte";
 
@@ -41,8 +41,6 @@ export let busCopy: WorkspaceBusCopy;
 export let bus: WorkspaceBusData | null;
 export let compact = false;
 export let savePreferences = false;
-/** Trusted page mode: never use ordinary browser/account preferences. */
-export let readOnly = false;
 export let showPageHeader = false;
 export let onPlannerChange: (() => void) | undefined = undefined;
 
@@ -50,6 +48,9 @@ let loadedBus: WorkspaceBusData | null = bus;
 let busStateVersion = 0;
 let busDayType: "weekday" | "saturday" | "sunday" = "weekday";
 let busPlannerReady = false;
+let busNow = new Date(0);
+let originCampusId: number | null = null;
+let destinationCampusId: number | null = null;
 let timetableOpen = true;
 let plannerControlsOpen = false;
 let tableDraft: Record<string, string> = {};
@@ -68,8 +69,8 @@ let busController: AbortController | null = null;
 const state = createBusTabState({
   getBus: () => loadedBus,
   getBusCopy: () => busCopy,
-  getSavePreferences: () => savePreferences && !readOnly,
-  getFixedClock: () => readOnly,
+  getSavePreferences: () => savePreferences,
+  getFixedClock: () => false,
   invalidate: () => {
     busStateVersion += 1;
   },
@@ -77,7 +78,7 @@ const state = createBusTabState({
 let busApplicableRoutes: ReturnType<typeof state.applicableRoutes> = [];
 
 async function loadPublicBusData() {
-  if (loadedBus || readOnly) return;
+  if (loadedBus) return;
   busController?.abort();
   const controller = new AbortController();
   busController = controller;
@@ -93,20 +94,20 @@ async function loadPublicBusData() {
       return;
     }
     const result = (await response.json()) as WorkspaceBusData;
-    if (controller.signal.aborted || readOnly) return;
+    if (controller.signal.aborted) return;
     loadedBus = result;
     state.initializeWhenNeeded();
     restoreRecentRoute();
     synchronizeDraft();
   } catch {
-    if (!controller.signal.aborted && !readOnly) busLoadFailed = true;
+    if (!controller.signal.aborted) busLoadFailed = true;
   } finally {
-    if (!controller.signal.aborted && !readOnly) busLoading = false;
+    if (!controller.signal.aborted) busLoading = false;
   }
 }
 
 function restoreRecentRoute() {
-  if (readOnly || savePreferences || !loadedBus) return;
+  if (savePreferences || !loadedBus) return;
 
   try {
     const stored = JSON.parse(
@@ -142,7 +143,6 @@ function restoreRecentRoute() {
 
 function saveRecentRoute() {
   if (
-    readOnly ||
     savePreferences ||
     state.values.busStartCampusId == null ||
     state.values.busEndCampusId == null
@@ -244,6 +244,9 @@ $: {
     : [];
   busDayType = state.values.busDayType;
   busPlannerReady = state.values.busPlannerReady;
+  busNow = state.values.busNow;
+  originCampusId = state.values.busStartCampusId;
+  destinationCampusId = state.values.busEndCampusId;
   if (!draftInitialized && loadedBus) synchronizeDraft();
 }
 $: busNextTripHighlightKey = nextBusTripHighlightKey(busApplicableRoutes);
@@ -260,7 +263,7 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
       <BusTabSettings
         bus={loadedBus}
         idPrefix="bus-settings"
-        wrapLabels={readOnly}
+        wrapLabels={false}
         {busCopy}
         busDayType={plannerDraft.dayType}
         busEndCampusId={plannerDraft.endCampusId}
@@ -287,11 +290,9 @@ $: busShowsEstimatedHint = hasEstimatedBusTimes(
   {/if}
 
   {#if loadedBus}
-    <div data-testid="bus-responsive-planner" class="grid min-w-0 gap-3">
-      {#if compact}
-        <div class="lg:hidden">
-          <BusTabCompactSummary {busApplicableRoutes} {busCopy} {busPlannerReady} {reverseBusStops} />
-        </div>
+    <div  class="grid min-w-0 gap-3">
+      {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
+        <BusTabNextDepartures {busCopy} {compact} {originCampusId} {destinationCampusId} {reverseBusStops} />
       {/if}
       <form class="compact-toolbar" id={formId} onsubmit={applyFilters} data-slot="collection-header">
         <Field.Group class="flex-row flex-wrap items-center gap-3">

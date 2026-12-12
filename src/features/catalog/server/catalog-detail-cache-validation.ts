@@ -1,3 +1,5 @@
+import { officialAcademicProfileSchema } from "@/features/catalog/lib/official-academic-profile";
+
 type UnknownRecord = Record<string, unknown>;
 
 function isPlainRecord(value: unknown): value is UnknownRecord {
@@ -109,12 +111,7 @@ function isTeacherPageSection(value: unknown) {
   );
 }
 
-/**
- * Validates the exact public course page core shape before it can be served
- * from an anonymous cache. Mutable/user-specific fields are rejected by the
- * exact root and nested key checks.
- */
-export function isCoursePageCore(value: unknown) {
+function isCoursePageFacts(value: unknown) {
   if (
     !isPlainRecord(value) ||
     !hasExactKeys(value, [
@@ -154,6 +151,17 @@ export function isCoursePageCore(value: unknown) {
     (value._count.sections as number) >= 0 &&
     Array.isArray(value.sections) &&
     value.sections.every(isCoursePageSection)
+  );
+}
+
+/** Checks the cached public course record and its normalized official profile. */
+export function isCoursePageCore(value: unknown) {
+  return (
+    isPlainRecord(value) &&
+    hasExactKeys(value, ["course", "officialProfile"]) &&
+    isCoursePageFacts(value.course) &&
+    (value.officialProfile === null ||
+      officialAcademicProfileSchema.safeParse(value.officialProfile).success)
   );
 }
 

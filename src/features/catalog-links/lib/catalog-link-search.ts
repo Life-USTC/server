@@ -1,7 +1,9 @@
 import {
-  CATALOG_LINK_GROUP_ORDER,
-  type CatalogLinkGroup,
-} from "@/features/catalog-links/lib/catalog-links";
+  CATALOG_LINK_DIRECTORY,
+  CATALOG_LINK_DIRECTORY_ORDER,
+  type CatalogLinkDirectoryGroup,
+} from "./catalog-link-directory";
+import type { CatalogLinkGroup } from "./catalog-links";
 
 export type CatalogLinkSearchable = {
   description: string;
@@ -38,20 +40,32 @@ export function linkMatchesTokens(
   );
 }
 
-export function groupCatalogLinks<Link extends CatalogLinkSearchable>(
+export function groupCatalogLinks<
+  Link extends CatalogLinkSearchable & { slug: string },
+>(
   links: Link[],
   query: string,
-  labels: Record<CatalogLinkGroup, string>,
+  labels: Record<CatalogLinkDirectoryGroup, string>,
 ) {
   const tokens = searchQueryToTokens(query);
-  const visibleLinks =
-    tokens.length === 0
-      ? links
-      : links.filter((link) => linkMatchesTokens(link, tokens));
+  const visibleLinks = tokens.length
+    ? links.filter((link) => linkMatchesTokens(link, tokens))
+    : links;
+  const matchingLinks = new Map(visibleLinks.map((link) => [link.slug, link]));
 
-  return CATALOG_LINK_GROUP_ORDER.map((group) => ({
+  const groups = CATALOG_LINK_DIRECTORY_ORDER.map((group) => ({
     group,
     label: labels[group],
-    links: visibleLinks.filter((link) => link.group === group),
-  })).filter((entry) => entry.links.length > 0);
+    links: Object.keys(CATALOG_LINK_DIRECTORY[group]).flatMap((slug) => {
+      const link = matchingLinks.get(slug);
+      if (!link) return [];
+      matchingLinks.delete(slug);
+      return [link];
+    }),
+  }));
+
+  groups
+    .find(({ group }) => group === "campusServices")
+    ?.links.push(...matchingLinks.values());
+  return groups.filter(({ links }) => links.length > 0);
 }
