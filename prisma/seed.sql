@@ -686,6 +686,20 @@ INSERT INTO public."YoungEvent" ("youngId", name, category, department, organize
 INSERT INTO public."YoungEvent" ("youngId", name, category, "isActive", "rawJson") VALUES ('dev-scenario-young-event-ended', '第二课堂已结束活动', '单次项目', false, '{"id": "dev-scenario-young-event-ended"}'::jsonb) ON CONFLICT DO NOTHING;
 
 INSERT INTO public."YoungEvent"
+  ("youngId", name, category, location, "isActive", status, "activityStatusCode", "signupStatusCode",
+   "requiresSignup", "startAt", "endAt", "applyStartAt", "applyEndAt", "rawJson")
+VALUES
+  ('dev-young-club-go', '社团周末活动 · 围棋交流', '长期项目', '东区活动中心', false, '报名已结束', '28', '28', true,
+   '2026-08-30 00:00:00+08', '2027-01-10 23:59:00+08', NULL, NULL, '{}'::jsonb),
+  ('dev-young-club-music', '社团周末活动 · 午间音乐会', '单次项目', '西区礼堂', false, '发布', '10', NULL, false,
+   '2026-12-19 12:30:00+08', '2026-12-19 13:30:00+08', NULL, NULL, '{}'::jsonb),
+  ('dev-young-club-walk', '社团周末活动 · 校园摄影', '单次项目', '东区图书馆', false, '报名已结束', '28', '28', true,
+   '2026-12-20 14:00:00+08', '2026-12-20 16:00:00+08', '2026-12-01 08:00:00+08', '2026-12-10 12:00:00+08', '{}'::jsonb),
+  ('dev-young-club-books', '社团周末活动 · 读书会', '长期项目', '西区图书馆', true, '报名中', '26', '26', true,
+   '2026-04-08 12:00:00+08', '2027-01-01 12:00:00+08', NULL, NULL, '{}'::jsonb)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public."YoungEvent"
   ("youngId", name, "categoryCode", "isActive", "startAt", "endAt", location, "rawJson")
 VALUES
   ('dev-scenario-young-series', 'Fixture activity series', '1', false,

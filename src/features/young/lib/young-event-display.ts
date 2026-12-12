@@ -115,16 +115,6 @@ export function youngCapacity(
   return applied == null ? unknown : String(applied);
 }
 
-/** Prefer upstream status text; otherwise describe source-list membership. */
-export function youngEventStatusLabel(
-  event: { status: string | null; isActive: boolean },
-  copy: { statusActive: string; statusEnded: string },
-): string {
-  const status = event.status?.trim();
-  if (status) return status;
-  return event.isActive ? copy.statusActive : copy.statusEnded;
-}
-
 /** Ended rows must not claim a time is “to be announced”. */
 export function youngListTimeLabel(
   startAt: string | null | undefined,
@@ -134,20 +124,4 @@ export function youngListTimeLabel(
   return (
     youngClockTime(startAt) ?? (isActive ? copy.unknownTime : copy.unknownValue)
   );
-}
-
-export function youngDetailFacts(options: {
-  time: string | null;
-  place: string | null;
-  hours: string | null;
-  capacity: string | null;
-  deadline: string | null;
-}): string[] {
-  return [
-    options.time,
-    options.place,
-    options.hours,
-    options.capacity,
-    options.deadline,
-  ].filter((value): value is string => Boolean(value));
 }
