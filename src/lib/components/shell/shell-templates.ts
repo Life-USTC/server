@@ -2,7 +2,7 @@
 export type ShellTemplate =
   | "standard"
   | "academic-detail"
-  | "young-detail"
+  | "poster-detail"
   | "workspace"
   | "settings"
   | "home"
@@ -26,7 +26,7 @@ const templates: Record<ShellTemplate, Presentation> = {
     edgeToEdge: true,
     footer: "sidebar",
   },
-  "young-detail": {
+  "poster-detail": {
     focused: false,
     detailScroll: false,
     edgeToEdge: true,

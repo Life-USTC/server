@@ -2,7 +2,6 @@ import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-
 import type { CommentTargetOption } from "@/features/comments/lib/comment-ui";
 import { homeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type {
-  HomeworkAuditLog,
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
@@ -95,11 +94,4 @@ export function sectionHomeworkStatus(
   return homework.completion
     ? homeworkCopy.completedLabel
     : homeworkCopy.pendingLabel;
-}
-
-export function sectionHomeworkAuditLogs(
-  logs: HomeworkAuditLog[],
-  homeworkId: string,
-) {
-  return logs.filter((log) => log.homeworkId === homeworkId);
 }

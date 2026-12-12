@@ -12,29 +12,24 @@ import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { cn } from "#lib/utils.js";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
-import type { DemoIdentity } from "@/features/demo/lib/demo-types";
-import { getShellViewer } from "@/lib/shell/shell-viewer";
 import {
   formatRoomMapCopy,
   isRoomMapResult,
   type RoomMapCopy,
   type RoomMapResult,
 } from "../lib/room-map-types";
-
 export let code = "";
 export let initialMap: RoomMapResult | null = null;
-export let pageDemo: DemoIdentity | null | undefined = null;
 export let locale = "";
 export let label: string | undefined = undefined;
 export let copy: RoomMapCopy;
 export let loadOnMount = false;
 export let inline = false;
+export let showHeading = true;
 export let className = "";
 export let tableCell = false;
 export let refreshRevision = 0;
 
-const shellViewer = getShellViewer();
 let mounted = false;
 let settledOwner = "";
 let mapEpoch = "";
@@ -53,18 +48,15 @@ let suppressPreview = false;
 let requestController: AbortController | null = null;
 
 $: normalizedCode = code.trim().normalize("NFKC").toUpperCase();
-$: readEpoch = homePublicReadEpoch($shellViewer, pageDemo);
-$: ownerEpoch = readEpoch ? `${readEpoch}:${locale}:${refreshRevision}` : "";
+$: ownerEpoch = `${locale}:${refreshRevision}`;
 $: visibleMap =
   ownerEpoch && mapEpoch === ownerEpoch && map?.code === normalizedCode
     ? map
     : initialMap?.code === normalizedCode
       ? initialMap
       : null;
-$: imageUrl = allowedImage(
-  visibleMap?.imageUrl ?? visibleMap?.sourceImageUrl ?? null,
-);
-$: sourceImageUrl = allowedImage(visibleMap?.sourceImageUrl ?? null);
+$: imageUrl = visibleMap?.imageUrl ?? visibleMap?.sourceImageUrl ?? null;
+$: sourceImageUrl = visibleMap?.sourceImageUrl ?? null;
 $: statusLabel = visibleMap ? statusCopy(visibleMap.status) : "";
 $: if (mounted) synchronizeOwner(ownerEpoch, normalizedCode, loadOnMount);
 
@@ -101,16 +93,6 @@ function retireOwner(epoch: string) {
   previewOpen = false;
   dialogOpen = false;
   zoom = 1;
-}
-
-function allowedImage(url: string | null) {
-  if (!pageDemo || !url) return url;
-  return [
-    "/api/catalog/rooms/images/demo-floor.svg",
-    "/api/catalog/rooms/images/demo-room-101.svg",
-  ].includes(url)
-    ? url
-    : null;
 }
 
 onDestroy(() => {
@@ -173,7 +155,7 @@ async function loadMap() {
       `/api/catalog/rooms/${encodeURIComponent(code.trim())}/map`,
       {
         headers: { accept: "application/json" },
-        cache: pageDemo ? "no-store" : "default",
+        cache: "default",
         signal: controller.signal,
       },
     );
@@ -240,7 +222,7 @@ function handleWheel(event: WheelEvent) {
       <div class="grid gap-3">
         <div class="flex flex-wrap items-start justify-between gap-2">
           <div class="min-w-0">
-            <p class="truncate font-medium">{normalizedCode}</p>
+            {#if showHeading}<p class="truncate font-medium">{normalizedCode}</p>{/if}
             {#if visibleMap?.building || visibleMap?.floor}
               <p class="text-muted-foreground text-xs">
                 {[visibleMap?.building, visibleMap?.floor].filter(Boolean).join(" · ")}
@@ -299,7 +281,7 @@ function handleWheel(event: WheelEvent) {
       </div>
 {/snippet}
 
-<span class={cn("inline-flex max-w-full", tableCell && "align-middle", className)} data-testid="room-map-preview">
+<span class={cn("inline-flex max-w-full", tableCell && "align-middle", className)} >
   {#if inline}
     <div class="w-full">{@render mapDetails()}</div>
   {:else}
@@ -323,7 +305,7 @@ function handleWheel(event: WheelEvent) {
       anchor={trigger}
       align="start"
       class="w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-      data-testid="room-map-preview-popover"
+
       sideOffset={8}
       bind:ref={previewContent}
       initialFocus="none"
@@ -342,7 +324,7 @@ function handleWheel(event: WheelEvent) {
   <Dialog.Root bind:open={dialogOpen} onOpenChange={(open) => (dialogOpen = open)}>
     <Dialog.Content
       class="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col gap-3 overflow-hidden sm:max-w-6xl"
-      data-testid="room-map-dialog"
+
       finalFocus={restoreTriggerFocus}
     >
       <Dialog.Header heading={dialogTitle} description={dialogDescription} />
@@ -355,7 +337,7 @@ function handleWheel(event: WheelEvent) {
       {:else if imageUrl}
         <div
           class="max-h-[calc(100dvh-14rem)] min-h-0 w-full flex-1 overflow-auto rounded-xl border border-border bg-muted/20"
-          data-testid="room-map-scroll"
+
           onwheel={handleWheel}
         >
           <div style={`width: ${zoom * 100}%`}>

@@ -31,7 +31,6 @@ export let activeItemId: string | null = null;
 export let isSearching = false;
 export let showHint = false;
 export let showInitialHint = false;
-export let signedIn = false;
 export let variant: "dialog" | "page" = "dialog";
 export let scopeId = GLOBAL_SEARCH_SCOPE_ID;
 export let onSelect: (item: GlobalSearchResultItem) => void = () => {};
@@ -65,7 +64,6 @@ $: showEmpty =
   {#if variant === "page"}
     <GlobalSearchEmptyHints
       {copy}
-      {signedIn}
       onPickExample={onPickExample}
     />
   {:else}

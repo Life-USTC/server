@@ -7,7 +7,6 @@ import { Button } from "#lib/components/ui/button/index.js";
 import type { WorkspaceCopy } from "@/features/workspace/lib/workspace-controller-types";
 import OverviewSection from "./OverviewSection.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
-
 export let workspaceCopy: WorkspaceCopy;
 export let workspaceTabHref: WorkspaceCalendarTabHref;
 export let description: string;
@@ -18,7 +17,7 @@ let className = "";
 export { className as class };
 </script>
 
-<OverviewSection class={className} testId="workspace-overview-term-context" title={workspaceCopy.termSelection.title}>
+<OverviewSection class={className}  title={workspaceCopy.termSelection.title}>
   <SoftEmptyMessage message={description} />
   <div class="mt-1 flex flex-wrap gap-2">
     <Button icon={Search} href={workspaceTabHref("subscriptions")}>

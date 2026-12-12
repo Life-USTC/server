@@ -10,8 +10,6 @@ import type {
   LayoutCopy,
   LayoutUserSummary,
 } from "#lib/shell/layout-server-data.js";
-import type { DemoView } from "@/features/demo/lib/demo-types";
-
 export let avatarFallback: string;
 export let closeMenus: () => void;
 export let copy: LayoutCopy;
@@ -20,25 +18,24 @@ export let profileHref: string;
 export let setUserMenuOpen: (open: boolean) => void;
 export let user: LayoutUserSummary;
 export let userMenuOpen: boolean;
-
-export let demo: DemoView | null = null;
 let signOutForm: HTMLFormElement;
 </script>
 
-{#if user || demo}
-  <div id={demo ? "demo-navigation-menu" : "app-user-menu"}>
+{#if user}
+  <div id={"app-user-menu"}>
+
     {#if user}<form method="POST" action="/account/sign-out" bind:this={signOutForm}></form>{/if}
     <DropdownMenu.Root open={userMenuOpen} onOpenChange={setUserMenuOpen}>
       <DropdownMenu.ButtonTrigger
         variant="ghost"
         size="icon"
-        class="size-11 shrink-0 rounded-full"
-        aria-label={demo?.displayName ?? copy.shell.profileMenu}
-        title={user?.name ?? demo?.displayName ?? copy.shell.profileMenu}
+        class={"size-11 shrink-0 rounded-full"}
+        aria-label={copy.shell.profileMenu}
+        title={user?.name ?? copy.shell.profileMenu}
       >
         <Avatar class="size-8 rounded-full">
           {#if user?.image}<AvatarImage src={user.image} alt="" />{/if}
-          <AvatarFallback>{demo ? "D" : avatarFallback}</AvatarFallback>
+          <AvatarFallback>{avatarFallback}</AvatarFallback>
         </Avatar>
       </DropdownMenu.ButtonTrigger>
       <DropdownMenu.Content
@@ -49,12 +46,13 @@ let signOutForm: HTMLFormElement;
         <DropdownMenu.Group>
           <DropdownMenu.Label class="grid min-w-0"
             ><span class="truncate"
-              >{user?.name ?? demo?.displayName ?? copy.menu.me}</span
+              >{user?.name ?? copy.menu.me}</span
             >{#if user?.username}<span
                 class="truncate text-muted-foreground text-xs"
                 >@{user.username}</span
               >{/if}</DropdownMenu.Label
           >
+
           {#if user}
             <DropdownMenu.Item onSelect={closeMenus}>
               {#snippet render({ props })}
@@ -76,14 +74,10 @@ let signOutForm: HTMLFormElement;
               <a
                 {...props}
                 aria-current={currentPathname ===
-                (demo
-                  ? "/account/settings/profile"
-                  : "/account/settings/preferences")
+                ("/account/settings/preferences")
                   ? "page"
                   : undefined}
-                href={demo
-                  ? "/account/settings/profile"
-                  : "/account/settings/preferences"}
+                href={"/account/settings/preferences"}
               >
                 <SettingsIcon />
                 {copy.menu.settings}

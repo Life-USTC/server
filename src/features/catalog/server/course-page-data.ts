@@ -1,33 +1,14 @@
-import type { CourseDetailSection } from "@/features/catalog/components/catalog-detail-component-types";
 import { PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT } from "@/features/catalog/server/academic-query-includes";
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
-import { localizedNameSelect } from "@/features/section-detail/server/section-page-name-selects";
 import type { AppLocale } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
-import { toLoadData } from "@/lib/load-data-utils";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { isCoursePageCore } from "./catalog-detail-cache-validation";
-import { COURSE_SECTION_HISTORY_ORDER } from "./section-history-order";
+import {
+  queryCoursePageCore,
+  toCoursePageCore,
+} from "./course-page-core-query";
 
-const coursePageSectionsSelect = {
-  jwId: true,
-  code: true,
-  stdCount: true,
-  limitCount: true,
-  semester: { select: { nameCn: true } },
-  campus: {
-    select: {
-      ...localizedNameSelect,
-    },
-  },
-  teachers: {
-    select: {
-      ...localizedNameSelect,
-    },
-  },
-} as const;
-
-const COURSE_PAGE_CORE_CACHE_SHAPE = "page-core-v3";
+const COURSE_PAGE_CORE_CACHE_SHAPE = "page-core-v4";
 
 /**
  * Loads the immutable public course core. Viewer, description, and comments
@@ -38,59 +19,28 @@ export async function getCoursePage(
   locale: AppLocale = "zh-cn",
   sectionsPage = 1,
 ) {
+  const sectionOffset =
+    (sectionsPage - 1) * PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT;
   return cachedPublicDetailRuntimeData({
+    cacheInKv: false,
     id: jwId,
     kind: "course",
     locale,
     shape: `${COURSE_PAGE_CORE_CACHE_SHAPE}:sections-page=${sectionsPage}`,
     // Keep arbitrary out-of-range page numbers from creating persistent keys.
-    shouldCacheResult: (result) =>
-      sectionsPage === 1 ||
-      (sectionsPage - 1) * PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT <
-        result._count.sections,
+    shouldCacheResult: ({ course }) =>
+      sectionsPage === 1 || sectionOffset < course._count.sections,
     validateResult: isCoursePageCore,
     load: async () => {
-      const prisma = getPrisma(locale);
       const course = await runCloudflareTraceSpan(
         "catalog.detail.course.query",
         { "catalog.detail.kind": "course" },
-        async () =>
-          await prisma.course.findUnique({
-            where: { jwId },
-            select: {
-              id: true,
-              jwId: true,
-              code: true,
-              ...localizedNameSelect,
-              educationLevel: {
-                select: {
-                  ...localizedNameSelect,
-                },
-              },
-              category: {
-                select: {
-                  ...localizedNameSelect,
-                },
-              },
-              classType: {
-                select: {
-                  ...localizedNameSelect,
-                },
-              },
-              type: {
-                select: {
-                  ...localizedNameSelect,
-                },
-              },
-              _count: { select: { sections: true } },
-              sections: {
-                orderBy: COURSE_SECTION_HISTORY_ORDER,
-                skip: (sectionsPage - 1) * PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT,
-                take: PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT,
-                select: coursePageSectionsSelect,
-              },
-            },
-          }),
+        () =>
+          queryCoursePageCore(
+            jwId,
+            sectionOffset,
+            PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT,
+          ),
       );
 
       if (!course) return null;
@@ -98,13 +48,7 @@ export async function getCoursePage(
       return runCloudflareTraceSpan(
         "catalog.detail.course.transform",
         { "catalog.detail.kind": "course" },
-        () => {
-          const { sections, ...data } = course;
-          return toLoadData({
-            ...data,
-            sections: sections as unknown as CourseDetailSection[],
-          });
-        },
+        () => toCoursePageCore(course, locale),
       );
     },
   });

@@ -62,7 +62,7 @@
 				<Sheet.Title>{mobileTitle}</Sheet.Title>
 				<Sheet.Description>{mobileDescription}</Sheet.Description>
 			</div>
-			<Sheet.Close class="absolute top-2 right-2 z-10 flex size-11 items-center justify-center rounded-md hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={closeLabel}>
+			<Sheet.Close class="absolute top-2 right-2 z-10 flex size-11 items-center justify-center rounded-full hover:bg-sidebar-accent focus-visible:outline-2 focus-visible:outline-ring" aria-label={closeLabel}>
 				<XIcon class="size-4" />
 			</Sheet.Close>
 			<div class="flex h-full w-full flex-col">

@@ -20,6 +20,7 @@ import type {
 
 export let authorizations: SettingsOAuthAuthorization[];
 export let copy: SettingsCopy;
+export let isMounted: boolean;
 export let locale: AppLocale;
 
 let pendingAuthorization: SettingsOAuthAuthorization | null = null;
@@ -58,9 +59,9 @@ function revokeAction(consentId: string): SubmitFunction {
   {#if authorizations.length === 0}
     <EmptyState icon={KeyRoundIcon} title={copy.settings.authorizations.emptyTitle} description={copy.settings.authorizations.emptyDescription} />
   {:else}
-    <Item.Group role="list">
+    <Item.Group rows role="list">
       {#each authorizations as authorization}
-        <Item.Root role="listitem" variant="outline">
+        <Item.Root role="listitem">
           <Item.Content class="min-w-0">
             <Item.Title>
               {clientName(authorization)}
@@ -79,6 +80,7 @@ function revokeAction(consentId: string): SubmitFunction {
           <Item.Actions class="max-sm:w-full">
             <Button
               class="max-sm:w-full"
+              disabled={!isMounted}
               variant="outline"
               onclick={() => {
                 pendingAuthorization = authorization;

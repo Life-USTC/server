@@ -4,15 +4,6 @@ import type { RequestHandler } from "./$types";
 
 /**
  * Moderate one comment.
- * @pathParams resourceIdPathParamsSchema
- * @body adminModerateCommentRequestSchema
- * @response adminModeratedCommentResponseSchema
- * @response 400:openApiErrorSchema
- * @response 401:openApiErrorSchema
- * @response 403:openApiErrorSchema
- * @response 404:openApiErrorSchema
- * @response 429:openApiErrorSchema
- * @response 503:openApiErrorSchema
  */
 export const PATCH: RequestHandler = ({ request, params }) =>
   observedApiRoute(() => patchAdminCommentRoute(request, { id: params.id }))(

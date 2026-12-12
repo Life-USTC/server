@@ -1,6 +1,7 @@
 import rehypeAttr from "rehype-attr";
 import rehypeKatex from "rehype-katex";
 import rehypeStringify from "rehype-stringify";
+import remarkBreaks from "remark-breaks";
 import remarkDirective from "remark-directive";
 import remarkEmoji from "remark-emoji";
 import remarkGfm from "remark-gfm";
@@ -46,6 +47,7 @@ function createProcessor(options: MarkdownRenderOptions = {}) {
   }
 
   return processor
+    .use(remarkBreaks)
     .use(remarkRehype)
     .use(rehypeAttr, {})
     .use(rehypeSanitize, markdownSanitizeSchema)
@@ -56,7 +58,7 @@ function createProcessor(options: MarkdownRenderOptions = {}) {
 
 const noRemarkPlugins: PluggableList = [];
 
-// Building the 15-plugin chain costs more than running it, and the server
+// Building the Markdown processor costs more than running it, and the server
 // renders one comment body per thread node. A `unified` processor freezes on
 // first use and none of the plugins above keep per-run state, so one processor
 // per distinct options shape is reused across `processSync` calls. Keyed

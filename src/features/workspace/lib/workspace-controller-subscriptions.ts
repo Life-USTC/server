@@ -4,7 +4,7 @@ import {
   matchSubscriptionSections,
   removeSubscriptionSection,
 } from "./subscriptions";
-import type { MatchedSection } from "./workspace-controller-helpers";
+import type { MatchedSection } from "./workspace-controller-types";
 
 export type SubscriptionsCopy = {
   bulkImport: {

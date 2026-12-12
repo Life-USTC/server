@@ -2,11 +2,29 @@ import type { SectionListFilters } from "@/features/catalog/server/course-sectio
 import { buildSectionSearchWhere } from "@/features/catalog/server/section-search-query";
 import type { Prisma } from "@/generated/prisma/client";
 import {
-  applyIntegerFilter,
   buildJwIdFilter,
   buildRelatedFilter,
   parseIdsFilter,
 } from "@/lib/query-filter-helpers";
+import {
+  catalogIdCondition,
+  catalogNumericCondition,
+  normalizeCatalogFilters,
+} from "./catalog-query-filters";
+
+export const normalizeSectionFilters = (filters: SectionListFilters) =>
+  normalizeCatalogFilters(filters, [
+    "courseId",
+    "courseJwId",
+    "semesterId",
+    "semesterJwId",
+    "campusId",
+    "departmentId",
+    "categoryId",
+    "educationLevelId",
+    "classTypeId",
+    "teacherId",
+  ]);
 
 export function buildSectionListQuery(filters: SectionListFilters): {
   where: Prisma.SectionWhereInput;
@@ -36,30 +54,44 @@ export function buildSectionListQuery(filters: SectionListFilters): {
   } = filters;
   const where: Prisma.SectionWhereInput = { retiredAt: null };
 
-  applyIntegerFilter(where, "courseId", courseId);
+  where.courseId = catalogIdCondition(courseId);
   const courseFilter = buildJwIdFilter(courseJwId);
   if (courseFilter) {
     where.course = courseFilter;
   }
 
-  applyIntegerFilter(where, "semesterId", semesterId);
+  where.semesterId = catalogIdCondition(semesterId);
   const semesterFilter = buildJwIdFilter(semesterJwId);
   if (semesterFilter) {
     where.semester = semesterFilter;
   }
 
-  applyIntegerFilter(where, "campusId", campusId);
-  applyIntegerFilter(where, "openDepartmentId", departmentId);
+  where.campusId = catalogIdCondition(campusId);
+  where.openDepartmentId = catalogIdCondition(departmentId);
 
   const courseMetadataFilter: Prisma.CourseWhereInput = {};
-  applyIntegerFilter(courseMetadataFilter, "categoryId", categoryId);
-  applyIntegerFilter(
-    courseMetadataFilter,
-    "educationLevelId",
-    educationLevelId,
-  );
-  applyIntegerFilter(courseMetadataFilter, "classTypeId", classTypeId);
+  courseMetadataFilter.categoryId = catalogIdCondition(categoryId);
+  courseMetadataFilter.educationLevelId = catalogIdCondition(educationLevelId);
+  courseMetadataFilter.classTypeId = catalogIdCondition(classTypeId);
 
+  for (const key of [
+    "courseId",
+    "semesterId",
+    "campusId",
+    "openDepartmentId",
+  ] as const)
+    if (where[key] === undefined) delete where[key];
+  for (const key of ["categoryId", "classTypeId", "educationLevelId"] as const)
+    if (courseMetadataFilter[key] === undefined)
+      delete courseMetadataFilter[key];
+  for (const key of ["stdCount", "limitCount"] as const) {
+    const condition = catalogNumericCondition(
+      filters[key],
+      filters[`${key}Op`],
+      filters[`${key}Max`],
+    );
+    if (condition !== undefined) where[key] = condition;
+  }
   const teacherFilter = buildRelatedFilter("id", teacherId, teacherCode);
   if (teacherFilter) {
     where.teachers = {
@@ -81,10 +113,21 @@ export function buildSectionListQuery(filters: SectionListFilters): {
     courseCode,
     sectionCode,
     credits,
+    creditsOp: filters.creditsOp,
+    creditsMax: filters.creditsMax,
     sort,
     order,
   });
   const extraAnd: Prisma.SectionWhereInput[] = [];
+  if (filters.courseName)
+    extraAnd.push({
+      course: {
+        OR: [
+          { nameCn: { contains: filters.courseName, mode: "insensitive" } },
+          { nameEn: { contains: filters.courseName, mode: "insensitive" } },
+        ],
+      },
+    });
   if (Object.keys(courseMetadataFilter).length > 0) {
     extraAnd.push({ course: courseMetadataFilter });
   }

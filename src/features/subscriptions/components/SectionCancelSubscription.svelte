@@ -13,7 +13,7 @@ let {
   label,
   pending,
   stretched = false,
-  readOnlyReason,
+
   action,
 }: {
   copy: SectionSubscriptionCopy;
@@ -21,7 +21,6 @@ let {
   label: string;
   pending: boolean;
   stretched?: boolean;
-  readOnlyReason?: string;
   action: SubmitFunction;
 } = $props();
 let open = $state(false);
@@ -30,8 +29,7 @@ const confirmation = createSubscriptionConfirmationAction(() => action);
 onDestroy(() => confirmation.dispose());
 </script>
 <form bind:this={form} class={stretched ? "w-full" : undefined} method="POST" action="?/unsubscribe" use:enhance={confirmation.submit}>
-  <Button icon={CheckCircleIcon} class={stretched ? "w-full" : undefined} variant="outline" disabled={Boolean(readOnlyReason) || pending} title={readOnlyReason} aria-haspopup="dialog" onclick={() => { open = true; }}>{label}
+  <Button icon={CheckCircleIcon} class={stretched ? "w-full" : undefined} variant="outline" disabled={pending} aria-haspopup="dialog" onclick={() => { open = true; }}>{label}
   </Button>
 </form>
 <SubscriptionCancelDialog bind:open {name} {copy} onconfirm={() => confirmation.confirm(form)} />
-

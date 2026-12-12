@@ -9,43 +9,31 @@ import {
   normalizeHomeworkDetail,
 } from "@/features/homeworks/lib/homework-presentation";
 import SectionHomeworkActionBar from "./SectionHomeworkActionBar.svelte";
-import SectionHomeworkAuditTrail from "./SectionHomeworkAuditTrail.svelte";
 import SectionHomeworkEditForm from "./SectionHomeworkEditForm.svelte";
-import type { FormatMessage } from "./section-detail-component-types";
 import type {
   SectionHomeworkAction,
-  SectionHomeworkAuditLookup,
-  SectionHomeworkCommonCopy,
   SectionHomeworkCopy,
   SectionHomeworkDisplay,
-  SectionHomeworkFormatter,
   SectionHomeworkMarkdownCopy,
   SectionHomeworkSectionCopy,
   SectionHomeworkSemesterDate,
   SectionHomeworkSubmitHandler,
 } from "./section-homework-display-types";
-
 export let showPersonalStatus = false;
-export let readOnlyReason: string | null | undefined = null;
 export let referenceDate: string | undefined = undefined;
 export let classSectionJwId: number | string | null | undefined = undefined;
 export let classStarts: string[] = [];
 export let CommentsPanel: HomeworkDetailCommentsPanel;
-export let _auditLogsForHomework: SectionHomeworkAuditLookup;
 export let _canManageSelectedHomework: boolean;
 export let _canWriteHomework: boolean;
 export let _cancelEditHomework: () => void;
 export let _completionSaving: boolean;
 export let _commentsCopy: SectionHomeworkMarkdownCopy;
-export let _commonCopy: SectionHomeworkCommonCopy;
 export let _editHomeworkMessage: string;
 export let _editHomeworkPublishedAt: string;
 export let _editHomeworkSubmissionDueAt: string;
 export let _editHomeworkSubmissionStartAt: string;
 export let _editingHomework: boolean;
-export let _fmtDateTime: SectionHomeworkFormatter;
-export let _formatMessage: FormatMessage;
-export let _homeworkAuditActionLabel: (action: string) => string;
 export let _homeworkCopy: SectionHomeworkCopy;
 export let _sectionCopy: SectionHomeworkSectionCopy & {
   due: string;
@@ -78,9 +66,8 @@ $: permalinkBaseHref = _selectedHomework
 
 <HomeworkDetailDialog
   {showPersonalStatus}
-  {readOnlyReason}
+
   {referenceDate}
-  freezeReferenceTime={Boolean(readOnlyReason)}
   {CommentsPanel}
   completionSaving={_completionSaving}
   copy={_homeworkCopy}
@@ -103,7 +90,7 @@ $: permalinkBaseHref = _selectedHomework
     )}
   contextLabel={sectionLabel}
   showContextActions={_canWriteHomework || _canManageSelectedHomework}
-  showCompletion={canCompletePersonalHomework({isAuthenticated:showPersonalStatus}) || Boolean(readOnlyReason)}
+  showCompletion={canCompletePersonalHomework({isAuthenticated:showPersonalStatus})}
 >
   {#snippet editingContent()}
     {#if _selectedHomework}
@@ -141,18 +128,6 @@ $: permalinkBaseHref = _selectedHomework
         sectionCopy={_sectionCopy}
         setDeleteHomeworkTarget={_setDeleteHomeworkTarget}
         startEdit={_startEditHomework}
-      />
-    {/if}
-  {/snippet}
-  {#snippet additionalContent()}
-    {#if _selectedHomework}
-      <SectionHomeworkAuditTrail
-        commonCopy={_commonCopy}
-        fmtDateTime={_fmtDateTime}
-        formatMessage={_formatMessage}
-        homeworkAuditActionLabel={_homeworkAuditActionLabel}
-        homeworkCopy={_homeworkCopy}
-        logs={_auditLogsForHomework(_selectedHomework.id)}
       />
     {/if}
   {/snippet}

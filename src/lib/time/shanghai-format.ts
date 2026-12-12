@@ -13,14 +13,29 @@ const MODERN_SHANGHAI_END_MS =
   Date.UTC(10000, 0, 1) - MODERN_SHANGHAI_OFFSET_MS;
 const formatterCache = new Map<string, Intl.DateTimeFormat>();
 
-function modernShanghaiIso(input: Date) {
+function modernShanghaiLocalTimeMs(input: Date) {
   const time = input.getTime();
   if (!(time >= MODERN_SHANGHAI_START_MS && time < MODERN_SHANGHAI_END_MS))
     return null;
-  return new Date(time + MODERN_SHANGHAI_OFFSET_MS).toISOString();
+  return time + MODERN_SHANGHAI_OFFSET_MS;
 }
 
-function formatModernShanghaiTimestamp(input: Date) {
+function modernShanghaiIso(input: Date) {
+  const time = modernShanghaiLocalTimeMs(input);
+  return time === null ? null : new Date(time).toISOString();
+}
+
+/** Expiry boundary for content scoped to a Shanghai calendar day. */
+export function nextShanghaiMidnightMs(input: Date) {
+  const localTime = modernShanghaiLocalTimeMs(input);
+  if (localTime === null) {
+    return shanghaiDayjs(input).add(1, "day").startOf("day").valueOf();
+  }
+  const dayMs = 86_400_000;
+  return input.getTime() + dayMs - (localTime % dayMs);
+}
+
+export function formatModernShanghaiTimestamp(input: Date) {
   const iso = modernShanghaiIso(input);
   if (!iso) return null;
   return `${iso.slice(0, input.getUTCMilliseconds() === 0 ? 19 : 23)}+08:00`;
@@ -61,6 +76,10 @@ export function formatShanghaiDate(input: ConfigType): string {
 }
 
 export function formatShanghaiTime(input: ConfigType): string {
+  if (input instanceof Date) {
+    const iso = modernShanghaiIso(input);
+    if (iso) return iso.slice(11, 16);
+  }
   return shanghaiDayjs(input).format(APP_TIME_ONLY_FORMAT);
 }
 
@@ -70,7 +89,10 @@ export function toShanghaiDateTimeLocalValue(
   if (!value) return "";
   const parsed = value instanceof Date ? value : parseDateInput(value);
   if (!parsed) return "";
-  return shanghaiDayjs(parsed).format(APP_DATETIME_LOCAL_FORMAT);
+  const iso = modernShanghaiIso(parsed);
+  return iso
+    ? iso.slice(0, 16)
+    : shanghaiDayjs(parsed).format(APP_DATETIME_LOCAL_FORMAT);
 }
 
 export function parseShanghaiDateTimeLocalInput(
@@ -86,12 +108,7 @@ export function startOfShanghaiDay(input: ConfigType = new Date()): Date {
 }
 
 export function endOfShanghaiDay(input: ConfigType = new Date()): Date {
-  return shanghaiDayjs(input)
-    .hour(23)
-    .minute(59)
-    .second(0)
-    .millisecond(0)
-    .toDate();
+  return shanghaiDayjs(input).endOf("day").toDate();
 }
 
 export function addShanghaiTime(

@@ -2,6 +2,11 @@ import type { AppLocale } from "@/i18n/config";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { resolveApplicableRouteStops } from "../lib/bus-applicable-route-helpers";
 import { buildNextBusDeparturesFromData } from "../lib/bus-departures";
+import {
+  BUS_LOOKAHEAD_DAYS,
+  buildNoBusDepartureMessage,
+} from "../lib/bus-next-departure-guidance";
+import { selectNextBusDeparture } from "../lib/bus-next-departures";
 import { searchBusRoutesFromData } from "../lib/bus-route-search";
 import type {
   BusCampusSummary,
@@ -15,6 +20,7 @@ import {
   getBusTimetableData,
   getStaticBusTimetableData,
 } from "./bus-timetable-data";
+import { isBusVersionEffectiveOn } from "./bus-version";
 
 function isRouteCandidate(
   route: BusRouteSummary,
@@ -68,26 +74,77 @@ export async function getNextBusDepartures(input: {
   limit?: number;
   includeDeparted?: boolean;
   versionKey?: string | null;
-  userId?: string | null;
 }): Promise<BusNextDeparturesResult | null> {
   const now = input.atTime ? shanghaiDayjs(input.atTime) : shanghaiDayjs();
   const data = await getNextBusTimetableData({
-    locale: input.locale,
+    ...input,
     now: now.toISOString(),
-    originCampusId: input.originCampusId,
-    destinationCampusId: input.destinationCampusId,
-    versionKey: input.versionKey,
   });
   if (!data) return null;
 
-  return buildNextBusDeparturesFromData(data, {
-    originCampusId: input.originCampusId,
-    destinationCampusId: input.destinationCampusId,
-    atTime: now.toISOString(),
-    dayType: input.dayType,
-    limit: input.limit,
-    includeDeparted: input.includeDeparted,
+  const effectiveToday =
+    input.versionKey ||
+    (data.version &&
+      isBusVersionEffectiveOn(data.version, now.format("YYYY-MM-DD")));
+  const result = buildNextBusDeparturesFromData(
+    effectiveToday ? data : { ...data, trips: [] },
+    {
+      ...input,
+      atTime: now.toISOString(),
+      includeNextAvailableGuidance: Boolean(input.versionKey),
+    },
+  );
+  if (input.versionKey || selectNextBusDeparture(result)) return result;
+
+  const timetables = new Map<string, BusTimetableData | null>();
+  if (data.version) timetables.set(data.version.key, data);
+  for (let offset = 1; offset <= BUS_LOOKAHEAD_DAYS; offset += 1) {
+    const day = now.add(offset, "day").startOf("day");
+    const serviceDate = day.format("YYYY-MM-DD");
+    const version = data.availableVersions.find((candidate) =>
+      isBusVersionEffectiveOn(candidate, serviceDate),
+    );
+    if (!version) continue;
+
+    if (!timetables.has(version.key)) {
+      timetables.set(
+        version.key,
+        await getNextBusTimetableData({
+          ...input,
+          now: day.toISOString(),
+          versionKey: version.key,
+        }),
+      );
+    }
+    const timetable = timetables.get(version.key);
+    if (!timetable) continue;
+
+    const nextDay = buildNextBusDeparturesFromData(timetable, {
+      originCampusId: input.originCampusId,
+      destinationCampusId: input.destinationCampusId,
+      atTime: day.toISOString(),
+      limit: 1,
+      includeNextAvailableGuidance: false,
+    });
+    const trip = nextDay.departures[0];
+    if (trip?.departureAtMs != null) {
+      result.nextAvailableDeparture = {
+        ...trip,
+        minutesUntilDeparture: Math.ceil(
+          (trip.departureAtMs - now.valueOf()) / 60_000,
+        ),
+      };
+      break;
+    }
+  }
+
+  result.message = buildNoBusDepartureMessage({
+    applicableRouteCount: result.totalRoutes,
+    dayType: result.dayType,
+    departureCount: 0,
+    nextAvailableDeparture: result.nextAvailableDeparture,
   });
+  return result;
 }
 
 export async function searchBusRoutes(input: {

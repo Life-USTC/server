@@ -60,7 +60,7 @@ function getDebugPassword(envName: string) {
   }
 
   throw new Error(
-    `${envName} is required for debug auth credentials; configure it via wrangler.dev.jsonc, wrangler.e2e.jsonc, or the active test harness`,
+    `${envName} is required for debug auth credentials; configure it via wrangler.dev.jsonc or the development environment`,
   );
 }
 

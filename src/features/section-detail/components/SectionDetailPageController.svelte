@@ -1,18 +1,17 @@
 <script lang="ts">
-import type { ComponentProps } from "svelte";
-export let content: ComponentProps<typeof SectionDetailMainContent>["content"];
-
 import { toast } from "@ui-sdk/svelte/toast";
-import { onMount } from "svelte";
+import { onMount, type Snippet } from "svelte";
+import * as Alert from "#lib/components/ui/alert/index.js";
+import { Button } from "#lib/components/ui/button/index.js";
+import { Separator } from "#lib/components/ui/separator/index.js";
+import { Spinner } from "#lib/components/ui/spinner/index.js";
 import { nextHomeworkClassStarts } from "@/features/homeworks/lib/homework-due-shortcuts";
-import SectionDetailMainContent from "@/features/section-detail/components/SectionDetailMainContent.svelte";
 import SectionDetailPageHead from "@/features/section-detail/components/SectionDetailPageHead.svelte";
 import {
   loadSectionHomeworkAuditLogs,
   loadSectionHomeworkDetail,
 } from "@/features/section-detail/lib/homeworks";
 import { createSectionCalendarClipboardActions } from "@/features/section-detail/lib/section-detail-calendar-clipboard-actions";
-import { createSectionDetailCalendarDisplayActions } from "@/features/section-detail/lib/section-detail-calendar-display-actions";
 import { buildSectionDetailCalendarEvents } from "@/features/section-detail/lib/section-detail-calendar-events";
 import { sectionDetailCalendarUrls } from "@/features/section-detail/lib/section-detail-calendar-urls";
 import { createSectionDetailControllerDefaultState } from "@/features/section-detail/lib/section-detail-controller-default-state";
@@ -28,7 +27,6 @@ import {
   buildSectionPeriodDetailRows,
   canManageSectionHomework,
   canWriteSectionHomework,
-  sectionHomeworkAuditLogs,
 } from "@/features/section-detail/lib/section-detail-derived-state";
 import { createSectionDetailDisplayActions } from "@/features/section-detail/lib/section-detail-display-actions";
 import { createSectionDetailHomeworkActions } from "@/features/section-detail/lib/section-detail-homework-actions";
@@ -39,7 +37,11 @@ import {
 import { createSectionDetailUiActions } from "@/features/section-detail/lib/section-detail-ui-actions";
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
+import SectionDetailHeader from "./SectionDetailHeader.svelte";
+import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
 import SectionSubscribeDialog from "./SectionSubscribeDialog.svelte";
+export let content: Snippet<[typeof pageContent]>;
 
 type PageData = SectionDetailPageData;
 type ActionData = SectionDetailActionData;
@@ -64,19 +66,29 @@ let personalViewer: PageData["viewer"] = {
   signedIn: false,
   isSubscribed: false,
 };
-$: overlayData = {
-  ...data,
-  viewer: {
-    ...personalViewer,
-    loading: personalLoading,
-    failed: personalFailed,
-  },
+$: viewer = {
+  ...personalViewer,
+  loading: personalLoading,
+  failed: personalFailed,
 };
+$: personalReady = !personalLoading && !personalFailed;
+$: showPersonalStatus = personalReady && viewer.signedIn === true;
+$: pageLoading = streamLoading || personalLoading;
 async function loadPersonalData() {
   if ($shellViewer.status !== "ready") {
     personalFailed = $shellViewer.status === "error";
     personalLoading = !personalFailed;
     if (personalFailed) await shellViewer.retry();
+    return;
+  }
+  if (
+    !$shellViewer.viewer &&
+    (data.detailSection === "introduction" ||
+      data.detailSection === "schedule") &&
+    !data.focusedHomeworkId
+  ) {
+    personalLoading = false;
+    personalFailed = false;
     return;
   }
   personalAbortController?.abort();
@@ -231,16 +243,16 @@ const {
   getCommonCopy: () => _commonCopy,
   getHomeworkCopy: () => _homeworkCopy,
   getNotAvailable: () => _notAvailable,
-  getSection: () => displaySection,
   getSectionCopy: () => _sectionCopy,
 });
 
-const { fmtDate: _fmtDate, fmtDateTime: _fmtDateTime } =
-  createSectionDetailCalendarDisplayActions({
-    getNotAvailable: () => _notAvailable,
-    getSectionCalendarEvents: () => sectionCalendarEvents,
-    locale: data.locale,
-  });
+function _fmtDate(value: string | Date | null | undefined) {
+  return formatCampusDate(value, _notAvailable, data.locale);
+}
+
+function _fmtDateTime(value: string | Date | null | undefined) {
+  return formatCampusDateTime(value, _notAvailable, data.locale);
+}
 
 $: _copy = data.copy;
 $: _sectionCopy = _copy.sectionDetail;
@@ -303,6 +315,7 @@ const {
   setShowSubscribeDialog: set("showSubscribeDialog"),
   onSuccess: (action) => {
     void loadPersonalData();
+    void shellViewer.retry();
     state.showSubscribeDialog = false;
     toast.success(
       action === "subscribe"
@@ -379,10 +392,6 @@ function setAuditOpen(open: boolean) {
   if (open) void loadHomeworkAuditLogs();
 }
 
-function _auditLogsForHomework(homeworkId: string) {
-  return sectionHomeworkAuditLogs(state.homeworkAuditLogs, homeworkId);
-}
-
 onMount(() => {
   state.origin = window.location.origin;
   state.homeworkView = initialSectionHomeworkViewFromBrowser(
@@ -432,55 +441,113 @@ $: if (
 $: if (state.isCalendarDialogOpen) {
   void ensureSectionCalendarDialog();
 }
+$: pageError = personalFailed ? _sectionCopy.operationFailed : streamError;
+$: pageContent = {
+  descriptionData: panelDescriptionData,
+  displaySection,
+  periodDetailRows,
+  commentTargets: _commentTargets,
+  primaryName: _primaryName,
+  teacherName: _teacherName,
+  yesNo: _yesNo,
+  sectionCalendarEvents,
+  sectionExamEvents: sectionCalendarEvents.filter(
+    (event) => event.kind === "exam",
+  ),
+  fmtDate: _fmtDate,
+  openCalendarDialog: _openCalendarDialog,
+  homeworks: state.homeworks,
+  fmtDateTime: _fmtDateTime,
+  canWriteHomework: personalReady && _canWriteHomework,
+  showPersonalStatus,
+  showHomeworkSignIn: personalReady && !showPersonalStatus,
+  openHomeworkAuditDialog: () => setAuditOpen(true),
+  openCreateHomeworkDialog: _openCreateHomeworkDialog,
+  setSelectedHomework: selectHomework,
+};
 </script>
 
 <SectionDetailPageHead
   code={data.section.code}
   courseName={_courseName}
   formatMessage={_formatMessage}
-  structuredDataJson={data.demo ? "" : data.structuredDataJson}
+  structuredDataJson={data.structuredDataJson}
   titleTemplate={_copy.metadata.pages.sectionDetail}
 />
 
 <section class="flex min-h-full flex-col lg:h-full lg:min-h-0">
-  <SectionDetailMainContent {content}
-    canWriteHomework={!personalLoading && !personalFailed && _canWriteHomework}
-    commentTargets={_commentTargets}
-    commonCopy={_commonCopy}
-    courseName={_courseName}
-    courseSecondaryName={_courseSecondaryName}
-    data={overlayData}
-    descriptionData={panelDescriptionData}
-    displaySection={displaySection}
-    formError={form?.error}
-    fmtDate={_fmtDate}
-    fmtDateTime={_fmtDateTime}
-    homeworkCopy={_homeworkCopy}
-    homeworks={state.homeworks}
-    notAvailable={_notAvailable}
-    openCalendarDialog={_openCalendarDialog}
-    openCreateHomeworkDialog={_openCreateHomeworkDialog}
-    openHomeworkAuditDialog={() => setAuditOpen(true)}
-    openSubscribeDialog={_openSubscribeDialog}
-    {periodDetailRows}
-    primaryName={_primaryName}
-    roomMapCopy={data.copy.roomMap}
-    {sectionCalendarEvents}
-    sectionCopy={_sectionCopy}
-    setSelectedHomework={selectHomework}
-    {retryStreamPanels}
-    streamError={personalFailed ? _sectionCopy.operationFailed : streamError}
-    streamLoading={streamLoading || personalLoading}
-    teacherName={_teacherName}
-    viewer={overlayData.viewer}
-    yesNo={_yesNo}
-  />
+  <div class="grid flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-card lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
+    <div class="page-top-inset detail-frame-gutter border-b bg-card">
+      <div class="page-frame page-frame-content">
+        <SectionDetailHeader
+          courseName={_courseName}
+          courseSecondaryName={_courseSecondaryName}
+          formError={form?.error}
+          onOpenCalendar={_openCalendarDialog}
+          onOpenSubscribe={_openSubscribeDialog}
+          section={displaySection}
+          sectionCopy={_sectionCopy}
+          {viewer}
+        />
+      </div>
+    </div>
+
+    <div
+      class="detail-frame-gutter @container/detail min-w-0 min-h-0 overflow-x-clip py-4 lg:overflow-x-hidden lg:overflow-y-auto"
+      aria-busy={pageLoading}
+      data-detail-scroll-container
+    >
+      {#if pageLoading}
+        <div
+          class="page-frame page-frame-content text-muted-foreground flex items-center justify-center gap-2 px-2 py-6 text-sm"
+          role="status"
+        >
+          <Spinner class="size-4 shrink-0" />
+          <span>{data.locale === "zh-cn" ? "加载中..." : "Loading..."}</span>
+        </div>
+      {/if}
+
+      {#if pageError}
+        <Alert.Root class="page-frame page-frame-content mb-6" role="alert" variant="destructive">
+          <Alert.Title>{pageError}</Alert.Title>
+          <Alert.Description class="flex flex-wrap items-center gap-3">
+            <span>{_sectionCopy.pleaseRetry}</span>
+            <Button
+              size="sm"
+              variant="outline"
+              onclick={retryStreamPanels}
+            >
+              {_sectionCopy.pleaseRetry}
+            </Button>
+          </Alert.Description>
+        </Alert.Root>
+      {/if}
+
+      <div class="page-frame page-frame-content min-w-0" data-detail-reading-stream>
+        {@render content(pageContent)}
+      </div>
+    </div>
+
+    <div class="sticky bottom-0 z-10 bg-background md:hidden">
+      <Separator />
+      <div class="detail-frame-gutter py-3">
+        <SectionDetailPrimaryActions
+          onOpenCalendar={_openCalendarDialog}
+          onOpenSubscribe={_openSubscribeDialog}
+          retired={data.section.retiredAt != null}
+          sectionCopy={_sectionCopy}
+          stretched
+          {viewer}
+        />
+      </div>
+    </div>
+  </div>
 </section>
 
 {#if homeworkDialogs}
   <svelte:component
     this={homeworkDialogs.CreateHomeworkDialog}
-    classSectionJwId={data.demo ? undefined : data.section.jwId}
+    classSectionJwId={data.section.jwId}
     classStarts={nextHomeworkClassStarts(data.section.schedules ?? [])}
     locale={data.locale}
     semester={state.showCreateHomework ? { start: _semesterDate("start"), end: _semesterDate("end") } : {}}
@@ -498,27 +565,22 @@ $: if (state.isCalendarDialogOpen) {
 
   <svelte:component
     this={homeworkDialogs.HomeworkDetailDialog}
-    showPersonalStatus={!data.demo && !overlayData.viewer.loading && !overlayData.viewer.failed && overlayData.viewer.signedIn === true}
-    classSectionJwId={data.demo ? undefined : data.section.jwId}
+    {showPersonalStatus}
+    classSectionJwId={data.section.jwId}
     classStarts={nextHomeworkClassStarts(data.section.schedules ?? [])}
-    readOnlyReason={data.demo?.readOnlyReason}
-    referenceDate={data.demo?.referenceNow}
+
+    referenceDate={undefined}
     CommentsPanel={homeworkDialogs.CommentsPanel}
-    {_auditLogsForHomework}
     {_canManageSelectedHomework}
     _canWriteHomework={!personalLoading && !personalFailed && _canWriteHomework}
     _completionSaving={state.completionSaving}
     {_cancelEditHomework}
     {_commentsCopy}
-    {_commonCopy}
     _editHomeworkMessage={state.editHomeworkMessage}
     bind:_editHomeworkPublishedAt={state.editHomeworkPublishedAt}
     bind:_editHomeworkSubmissionDueAt={state.editHomeworkSubmissionDueAt}
     bind:_editHomeworkSubmissionStartAt={state.editHomeworkSubmissionStartAt}
     _editingHomework={state.editingHomework}
-    {_fmtDateTime}
-    {_formatMessage}
-    {_homeworkAuditActionLabel}
     {_homeworkCopy}
     {_sectionCopy}
     _selectedHomework={state.selectedHomework}
@@ -584,16 +646,16 @@ $: if (state.isCalendarDialogOpen) {
   />
 {/if}
 
-{#if state.showSubscribeDialog && !personalLoading && !personalFailed && (data.section.retiredAt == null || overlayData.viewer.isSubscribed)}
+{#if state.showSubscribeDialog && !personalLoading && !personalFailed && (data.section.retiredAt == null || viewer.isSubscribed)}
   <SectionSubscribeDialog
     close={_closeSubscribeDialog}
     courseName={_courseName}
-    isSubscribed={Boolean(overlayData.viewer.isSubscribed)}
+    isSubscribed={Boolean(viewer.isSubscribed)}
     openCalendar={() => { _closeSubscribeDialog(); state.isCalendarDialogOpen = true; }}
     commonCopy={_commonCopy}
     homeworkCopy={_homeworkCopy}
     sectionCopy={_sectionCopy}
-    signedIn={overlayData.viewer.signedIn === true}
+    signedIn={viewer.signedIn === true}
     subscriptionAction={_subscriptionAction}
     subscriptionPendingAction={state.subscriptionPendingAction}
   />

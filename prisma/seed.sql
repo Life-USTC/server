@@ -293,6 +293,8 @@ INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "p
 INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "periodsPerWeek", "timesPerWeek", "stdCount", "limitCount", "graduateAndPostgraduate", "dateTimePlaceText", "dateTimePlacePersonText", "actualPeriods", "theoryPeriods", "practicePeriods", "experimentPeriods", "machinePeriods", "designPeriods", "testPeriods", "scheduleState", "suggestScheduleWeeks", "suggestScheduleWeekInfo", "scheduleJsonParams", "selectedStdCount", remark, "scheduleRemark", "courseId", "semesterId", "campusId", "examModeId", "openDepartmentId", "teachLanguageId", "roomTypeId") VALUES (2, 9902001, 'IS3003.01', NULL, 2.5, 40, 2, 2, 58, 80, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '结合密码协议与工程实现，强调课堂演示和实验复盘。', '包含早课、午后与晚课时段。', 4, 1, 1, 1, 1, 1, 1) ON CONFLICT DO NOTHING;
 INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "periodsPerWeek", "timesPerWeek", "stdCount", "limitCount", "graduateAndPostgraduate", "dateTimePlaceText", "dateTimePlacePersonText", "actualPeriods", "theoryPeriods", "practicePeriods", "experimentPeriods", "machinePeriods", "designPeriods", "testPeriods", "scheduleState", "suggestScheduleWeeks", "suggestScheduleWeekInfo", "scheduleJsonParams", "selectedStdCount", remark, "scheduleRemark", "courseId", "semesterId", "campusId", "examModeId", "openDepartmentId", "teachLanguageId", "roomTypeId") VALUES (3, 9902004, 'MATH2001.01', NULL, 4, 64, 2, 2, 45, 70, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '用于验证跨学期关注班级、历史考试与订阅分组展示。', '包含早课、午后与晚课时段。', 2, 2, 1, 1, 1, 1, 1) ON CONFLICT DO NOTHING;
 INSERT INTO public."Section" (id, "jwId", code, "bizTypeId", credits, period, "periodsPerWeek", "timesPerWeek", "stdCount", "limitCount", "graduateAndPostgraduate", "dateTimePlaceText", "dateTimePlacePersonText", "actualPeriods", "theoryPeriods", "practicePeriods", "experimentPeriods", "machinePeriods", "designPeriods", "testPeriods", "scheduleState", "suggestScheduleWeeks", "suggestScheduleWeekInfo", "scheduleJsonParams", "selectedStdCount", remark, "scheduleRemark", "courseId", "semesterId", "campusId", "examModeId", "openDepartmentId", "teachLanguageId", "roomTypeId") VALUES (4, 9902003, 'ENVS3002.01', NULL, 3, 48, 2, 2, 57, 90, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, '课程覆盖环境样品分析、微生物过程与阶段性实验报告。', '包含早课、午后与晚课时段。', 3, 1, 1, 1, 1, 1, 1) ON CONFLICT DO NOTHING;
+INSERT INTO public."Section" (id, "jwId", code, "courseId", "semesterId", "campusId") VALUES (5, 9902005, 'IS3003.02', 4, 2, 1) ON CONFLICT DO NOTHING;
+INSERT INTO public."Section" (id, "jwId", code, "courseId", "semesterId", "campusId", "retiredAt") VALUES (6, 9902006, 'IS3003.03', 4, 1, 1, '2026-05-12') ON CONFLICT DO NOTHING;
 
 
 --
@@ -450,6 +452,7 @@ INSERT INTO public."DescriptionEdit" (id, "descriptionId", "editorId", "previous
 --
 
 INSERT INTO public."ExamBatch" (id, "jwId", "nameCn", "nameEn") VALUES (1, 9910081, '2026年春季学期 期末考试', 'Final Exam 2026 Spring') ON CONFLICT DO NOTHING;
+INSERT INTO public."ExamBatch" (id, "jwId", "nameCn", "nameEn") VALUES (2, 9910082, '2025年秋季学期 期末考试', 'Final Exam, 2025 Fall') ON CONFLICT DO NOTHING;
 
 
 --
@@ -459,7 +462,9 @@ INSERT INTO public."ExamBatch" (id, "jwId", "nameCn", "nameEn") VALUES (1, 99100
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (1, 9904002, 1, 900, 1100, '2026-05-10', 1, '闭卷', 1, 1) ON CONFLICT DO NOTHING;
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (4, 9904004, 1, 900, 1100, '2026-03-20', 1, '闭卷', 1, 3) ON CONFLICT DO NOTHING;
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (2, 9904001, 1, 900, 1100, '2026-05-09', 1, '闭卷', 1, 2) ON CONFLICT DO NOTHING;
-INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (3, 9904003, 1, 900, 1100, '2026-05-11', 1, '闭卷', 1, 4) ON CONFLICT DO NOTHING;
+INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (3, 9904003, 1, 900, 1100, NULL, 1, '闭卷', 1, 4) ON CONFLICT DO NOTHING;
+INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (5, 9904005, 1, 1300, 1400, '2026-02-14', 1, '闭卷', 2, 5) ON CONFLICT DO NOTHING;
+INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (6, 9904006, 1, 1300, 1400, '2026-05-09', 1, '闭卷', 1, 6) ON CONFLICT DO NOTHING;
 
 
 --
@@ -668,6 +673,8 @@ INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cm
 INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 2) ON CONFLICT DO NOTHING;
 INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 3) ON CONFLICT DO NOTHING;
 INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 4) ON CONFLICT DO NOTHING;
+INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 5) ON CONFLICT DO NOTHING;
+INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cmqw1sr9g0001bqt44c3s0kqa', 6) ON CONFLICT DO NOTHING;
 
 
 --
@@ -675,8 +682,45 @@ INSERT INTO public."UserSectionSubscription" ("userId", "sectionId") VALUES ('cm
 --
 
 INSERT INTO public."YoungOrganizer" (id, name, "normalizedName", "createdAt") VALUES ('dev-scenario-young-organizer', '学生会', '学生会', '2026-06-27 07:38:10.000') ON CONFLICT DO NOTHING;
-INSERT INTO public."YoungEvent" ("youngId", name, category, department, organizer, "organizerId", status, "activityStatusCode", "signupStatusCode", "requiresSignup", location, "imageUrl", hours, capacity, "appliedCount", "startAt", "endAt", "applyStartAt", "applyEndAt", "isActive", "rawJson", description, "participationNotes", "activityLevel", module, form, grades, sponsor, "contactName", "contactTel", duration, "serviceHour", "sumHours", "sumPersons", "partakeNum", "favCount", "limitNum", "createdAtUpstream", "auditedAt", "updatedAtUpstream", places) VALUES ('dev-scenario-young-event', '第二课堂示例活动', '单次项目', '校团委', '学生会', 'dev-scenario-young-organizer', '进行中', '26', '26', true, '东区图书馆', 'group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg', 2, 30, 5, '2026-05-10 06:00:00+00', '2026-05-10 08:00:00+00', '2026-04-28 16:00:00+00', '2026-05-09 15:59:59+00', true, '{"id": "dev-scenario-young-event", "itemName": "第二课堂示例活动", "itemStatus": "26", "applyStatus": "26", "needApply": "1", "pic": "group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg"}'::jsonb, '<p>示例活动介绍。</p><img src="https://young.ustc.edu.cn/login/group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg" alt="" width="640" height="360" />', '<p>请携带学生证现场签到。</p>', '校级', '智', '现场参与', '1,2,3,4', '校团委', '张三', '13800000000', 2.5, 1.5, 76, 27, 30, 4, 50, '2026-04-20 01:00:00+00', '2026-04-22 02:30:00+00', '2026-04-25 03:00:00+00', '[{"placeInfo": "东区图书馆一楼报告厅", "placeSt": "2026-05-10 14:00:00", "placeEt": "2026-05-10 16:00:00"}]'::jsonb) ON CONFLICT DO NOTHING;
+INSERT INTO public."YoungEvent" ("youngId", name, category, department, organizer, "organizerId", status, "activityStatusCode", "signupStatusCode", "requiresSignup", location, "imageUrl", hours, capacity, "appliedCount", "startAt", "endAt", "applyStartAt", "applyEndAt", "isActive", "rawJson", description, "participationNotes", "activityLevel", module, form, grades, sponsor, "contactName", "contactTel", duration, "serviceHour", "sumHours", "sumPersons", "partakeNum", "favCount", "limitNum", "createdAtUpstream", "auditedAt", "updatedAtUpstream", places) VALUES ('dev-scenario-young-event', '第二课堂示例活动', '单次项目', '校团委', '学生会', 'dev-scenario-young-organizer', '进行中', '26', '26', true, '东区图书馆', 'group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg', 2, 30, 5, '2026-05-10 06:00:00+00', '2026-05-10 08:00:00+00', '2026-04-28 16:00:00+00', '2026-05-09 15:59:59+00', true, '{"id": "dev-scenario-young-event", "itemName": "第二课堂示例活动", "itemStatus": "26", "applyStatus": "26", "needApply": "1", "pic": "group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg"}'::jsonb, '<p>示例活动介绍。</p><img src="https://young.ustc.edu.cn/login/group1/M00/31/B5/wKgUEWpR3ciAJX_MAABnEoFLBaI860.jpg" alt="" width="640" height="360" />', '<p>请携带学生证现场签到。</p><p>工会票务系统：https://ghticket.ustc.edu.cn/</p>', '校级', '智', '现场参与', '1,2,3,4', '校团委', '张三', '13800000000', 2.5, 1.5, 76, 27, 30, 4, 50, '2026-04-20 01:00:00+00', '2026-04-22 02:30:00+00', '2026-04-25 03:00:00+00', '[{"placeInfo": "东区图书馆一楼报告厅", "placeSt": "2026-05-10 14:00:00", "placeEt": "2026-05-10 16:00:00"}]'::jsonb) ON CONFLICT DO NOTHING;
 INSERT INTO public."YoungEvent" ("youngId", name, category, "isActive", "rawJson") VALUES ('dev-scenario-young-event-ended', '第二课堂已结束活动', '单次项目', false, '{"id": "dev-scenario-young-event-ended"}'::jsonb) ON CONFLICT DO NOTHING;
+
+INSERT INTO public."YoungEvent"
+  ("youngId", name, "categoryCode", "isActive", "startAt", "endAt", location, "rawJson")
+VALUES
+  ('dev-scenario-young-series', 'Fixture activity series', '1', false,
+   '2020-01-01 00:00:00', NULL, NULL, '{}'::jsonb),
+  ('dev-scenario-young-series-b', 'Second tied session', '2', false,
+   '2020-01-02 00:00:00', NULL, NULL, '{"pid":"dev-scenario-young-series"}'::jsonb),
+  ('dev-scenario-young-series-a', 'First tied session', '2', false,
+   '2020-01-02 00:00:00', '2020-01-02 01:00:00', 'Fixture hall', '{"pid":"dev-scenario-young-series"}'::jsonb),
+  ('dev-scenario-young-series-undated', 'Undated session', '2', false,
+   NULL, NULL, NULL, '{"pid":"dev-scenario-young-series"}'::jsonb),
+  ('dev-scenario-young-series-orphan', 'Session with an absent series', '2', false,
+   '2020-01-03 00:00:00', NULL, NULL, '{"pid":"dev-scenario-young-series-unavailable"}'::jsonb),
+  ('dev-scenario-young-series-nonparent', 'Session with a non-series reference', '2', false,
+   '2020-01-04 00:00:00', NULL, NULL, '{"pid":"dev-scenario-young-event-ended"}'::jsonb)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public."YoungOrganization" ("sourceId", name, "nameObservedAt", "nameSourceSha256")
+VALUES ('fixture-young-unit', 'Primary Unit', '2026-05-01', repeat('a', 64)),
+       ('fixture-young-organizer-a', 'Organizer A', '2026-05-01', repeat('a', 64)),
+       ('fixture-young-organizer-z', NULL, NULL, NULL),
+       ('fixture-young-sponsor', 'Program Sponsor', '2026-05-01', repeat('a', 64))
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public."YoungEventOrganizationMember" ("eventId", role, "organizationSourceId")
+SELECT event.id, organization.role, organization.source_id
+FROM public."YoungEvent" event
+CROSS JOIN (VALUES
+  ('organizing_unit', 'fixture-young-unit'),
+  ('organizer', 'fixture-young-organizer-a'),
+  ('organizer', 'fixture-young-organizer-z'),
+  ('sponsor', 'fixture-young-sponsor'),
+  ('sponsor', 'fixture-young-organizer-a')
+) AS organization (role, source_id)
+WHERE event."youngId" = 'dev-scenario-young-event'
+ON CONFLICT DO NOTHING;
 
 -- Account-deletion tests intentionally exercise ON DELETE SET NULL. Restore
 -- ownership on the named scenario rows so reseeding is a complete reset.
@@ -818,7 +862,7 @@ SELECT pg_catalog.setval('public."EducationLevel_id_seq"', 1, true);
 -- Name: ExamBatch_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."ExamBatch_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."ExamBatch_id_seq"', 2, true);
 
 
 --
@@ -839,7 +883,7 @@ SELECT pg_catalog.setval('public."ExamRoom_id_seq"', 4, true);
 -- Name: Exam_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Exam_id_seq"', 4, true);
+SELECT pg_catalog.setval('public."Exam_id_seq"', 6, true);
 
 
 --
@@ -881,7 +925,7 @@ SELECT pg_catalog.setval('public."SectionTeacher_id_seq"', 5, true);
 -- Name: Section_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Section_id_seq"', 4, true);
+SELECT pg_catalog.setval('public."Section_id_seq"', 6, true);
 
 
 --

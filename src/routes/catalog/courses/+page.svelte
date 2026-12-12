@@ -60,12 +60,12 @@ const description = $derived(
 </script>
 
 <CatalogListPage
-  title={courseLabels.title} description={courseLabels.subtitle}
-  demo={data.demo} locale={data.locale}
+  title={courseLabels.title}
+   locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/courses" filterTitle={courseLabels.summary.filters}
   searchLabel={commonLabels.search} searchPlaceholder={courseLabels.searchPlaceholder}
-  {draft} {formId}
+  {draft} {formId} {columnFilters}
 >
   <CoursesResults {columnFilters} {description} {courseLabels} rows={endless.items} />
 </CatalogListPage>

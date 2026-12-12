@@ -27,7 +27,6 @@ type HomeworkOverduePredicate = (
 type HomeworkAction = (homework: WorkspaceHomeworkItem) => string;
 
 export let showPersonalStatus = false;
-export let readOnlyReason: string | null | undefined = null;
 export let locale: string;
 export let unknownSemesterLabel: string;
 export let filteredHomeworkItems: WorkspaceHomeworkItem[];
@@ -68,7 +67,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
   {#if homework.completionRequired !== false}
     <TaskCompletionButton
       iconOnly
-      {readOnlyReason}
+
       completed={Boolean(homework.completion)}
       saving={homeworkSavingById[homework.id]}
       savingLabel={homeworksCopy.saving}
@@ -103,10 +102,10 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
 
 <ResponsiveCollection workspace>
   {#snippet mobile()}
-    <div class="min-w-0" data-testid="workspace-homeworks-cards">
+    <div class="min-w-0" >
       {#if filteredHomeworkItems.length > 0}
-        <Item.Group class="gap-0">
-          {#each filteredHomeworkItems as homework, index (homework.id)}
+        <Item.Group rows>
+          {#each filteredHomeworkItems as homework (homework.id)}
             <MobileListCard
 
               id={`homework-${homework.id}`}
@@ -153,9 +152,6 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
                 {@render actions(homework)}
               </Item.Actions>
             </MobileListCard>
-            {#if index < filteredHomeworkItems.length - 1}
-              <Item.Separator class="my-0" />
-            {/if}
           {/each}
         </Item.Group>
       {:else}
@@ -164,7 +160,7 @@ function propertyBadges(homework: WorkspaceHomeworkItem) {
     </div>
   {/snippet}
   {#snippet desktop()}
-    <Table class="min-w-0 w-full" data-testid="workspace-homeworks-list">
+    <Table class="min-w-0 w-full" >
       <thead>
         <tr>
           <th>{homeworksCopy.sectionLabel}</th>

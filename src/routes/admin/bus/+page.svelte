@@ -49,7 +49,7 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
 
 <AdminWorkspace>
   {#snippet header()}
-    <PageHeader title={copy.title} description={copy.subtitle} eyebrow={data.copy.admin.title}>
+    <PageHeader title={copy.title} description={copy.subtitle}>
       {#snippet actions()}
         <Button icon={Download} class="w-full sm:w-auto" disabled={Boolean(pendingAction)} onclick={() => (isImportDialogOpen = true)}>
           {copy.importAction}

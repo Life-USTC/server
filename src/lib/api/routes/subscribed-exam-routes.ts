@@ -1,4 +1,4 @@
-import { listSubscribedExamPage } from "@/features/subscriptions/server/subscription-read-model";
+import { listRestSubscribedExamPage } from "@/features/subscriptions/server/subscription-rest-exam-page";
 import { handleRouteError, parseRouteSearchParams } from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { getRequestLocale } from "@/lib/api/routes/request-locale";
@@ -7,11 +7,14 @@ import {
   subscribedExamsQuerySchema,
 } from "@/lib/api/schemas/subscribed-exams-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
+import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
 export async function getSubscribedExamsRoute(request: Request) {
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.exam", action: "read" },
-  });
+  const auth = await runCloudflareTraceSpan("workspace.exams.auth", {}, () =>
+    requireAuth(request, {
+      bearerScope: { feature: "workspace.exam", action: "read" },
+    }),
+  );
   if (auth instanceof Response) return auth;
   const query = parseRouteSearchParams(
     new URL(request.url).searchParams,
@@ -22,12 +25,16 @@ export async function getSubscribedExamsRoute(request: Request) {
 
   try {
     const { page, pageSize, locale, ...filters } = query;
-    const result = await listSubscribedExamPage(auth.userId, {
-      ...filters,
-      includeCatalogRelations: false,
-      locale: locale ?? getRequestLocale(request),
-      pagination: { page, pageSize },
-    });
+    const result = await runCloudflareTraceSpan(
+      "workspace.exams.read",
+      {},
+      () =>
+        listRestSubscribedExamPage(auth.userId, {
+          ...filters,
+          locale: locale ?? getRequestLocale(request),
+          pagination: { page, pageSize },
+        }),
+    );
     return schemaJsonResponse(subscribedExamPageDtoSchema, result);
   } catch (error) {
     return handleRouteError("Failed to fetch subscribed exams", error);

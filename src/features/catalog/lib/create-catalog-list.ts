@@ -1,4 +1,7 @@
-import { createEndlessList } from "@/lib/navigation/endless-list.svelte";
+import {
+  createEndlessList,
+  type ListPageBoundary,
+} from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { page } from "$app/state";
 import { catalogListPageHref } from "./catalog-list-query";
@@ -7,7 +10,7 @@ export function createCatalogList<Row>(
   source: () => {
     data: Row[];
     filters: Record<string, string | null | undefined>;
-    pagination: { page: number; totalPages: number };
+    pagination: ListPageBoundary;
   },
   key: (row: Row) => string | number,
 ) {

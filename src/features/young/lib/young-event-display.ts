@@ -1,4 +1,39 @@
-import { toShanghaiDateTimeLocalValue } from "@/lib/time/shanghai-format";
+import {
+  createShanghaiDateTimeFormatter,
+  toShanghaiDateTimeLocalValue,
+} from "@/lib/time/shanghai-format";
+
+export function youngLegacyOrganizerLabel(event: {
+  organizer: string | null;
+  sponsor: string | null;
+  upstreamOrganizerIds: string[];
+}) {
+  if (!event.upstreamOrganizerIds.length && event.organizer === event.sponsor)
+    return null;
+  return event.organizer;
+}
+
+const WEB_URL_MENTION =
+  /(?:^|[\s"'‘’“”<>[(=:,;：，。！？；、（【《「『])(https?:\/\/[^\s"'‘’“”<>()[\]，！？：；、（）【】《》「」『』]+)/giu;
+
+export function youngMentionsUnionTicketing(content: string | null): boolean {
+  for (const [, candidate] of (content ?? "").matchAll(WEB_URL_MENTION)) {
+    if (!candidate) continue;
+    try {
+      const url = new URL(candidate.replace(/[.,!?;。．｡]+$/u, ""));
+      if (
+        url.hostname === "ghticket.ustc.edu.cn" &&
+        !url.username &&
+        !url.password
+      ) {
+        return true;
+      }
+    } catch {
+      // Keep scanning after malformed URL mentions.
+    }
+  }
+  return false;
+}
 
 export function youngDateTime(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -28,8 +63,7 @@ export function youngListDayLabel(
   if (!dateKey) return unknownLabel;
   const date = new Date(`${dateKey}T12:00:00+08:00`);
   if (Number.isNaN(date.getTime())) return unknownLabel;
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: "Asia/Shanghai",
+  return createShanghaiDateTimeFormatter(locale, {
     month: "long",
     day: "numeric",
     weekday: "short",

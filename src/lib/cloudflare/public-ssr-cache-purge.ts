@@ -4,8 +4,7 @@
  * Two different caches sit in front of these responses:
  *
  * - the **zone/CDN cache**, driven by `Cloudflare-CDN-Cache-Control` and purged
- *   by `POST /zones/{zoneId}/purge_cache` (see
- *   `src/static-loader/edge-cache-purge.ts`);
+ *   by `POST /zones/{zoneId}/purge_cache`;
  * - the **Workers entrypoint cache** (`exports.PublicSsr.cache` in
  *   `wrangler.jsonc`), driven by `Cache-Control` and *not* reachable by any
  *   zone-level purge. Cloudflare is explicit that no zone purge — dashboard,
@@ -220,6 +219,7 @@ async function authorizePurgeRequest(request: Request, secret?: string) {
  * of recording a successful import.
  */
 export async function handlePublicSsrCachePurgeRequest(input: {
+  invalidateData?: () => Promise<void>;
   purge: () => Promise<PublicSsrCachePurgeResult>;
   request: Request;
   secret?: string;
@@ -230,6 +230,20 @@ export async function handlePublicSsrCachePurgeRequest(input: {
   }
   if (input.request.method !== "POST") {
     return jsonResponse(405, { error: "Method not allowed" });
+  }
+
+  // Fence data-cache writes before either HTTP cache can be refilled. The
+  // authenticated importer retries a non-2xx response after a committed import.
+  try {
+    await input.invalidateData?.();
+  } catch (error) {
+    logAppEvent("error", "edge.cache.purge.error", {
+      event: "edge.cache.purge.error",
+      source: "catalog-data",
+      outcome: "error",
+      detail: describeThrown(error),
+    });
+    return jsonResponse(502, { error: "Data cache invalidation failed" });
   }
 
   const zonePurge = input.zonePurge

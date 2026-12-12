@@ -6,6 +6,7 @@ import type {
   PageCatalogDetailTab,
   PageSsrClass,
 } from "@/lib/metrics/page-request-attribution";
+import type { RouteId } from "$app/types";
 
 export type PageAuthMode = "anonymous" | "authenticated";
 
@@ -28,7 +29,7 @@ export function recordPageRequestFinish(input: {
   method: string;
   requestId: string;
   responseBytes?: number;
-  routeId: string | null;
+  routeId: RouteId | null;
   status: number;
   timings: PageObservedTimings;
 }) {
@@ -70,7 +71,7 @@ export function recordPageRequestFinish(input: {
     locale: input.locale,
     method: input.method,
     responseBytes: input.responseBytes,
-    route,
+    routeId: input.routeId,
     ssrClass: input.attribution.ssrClass,
     status: input.status,
   });
@@ -113,7 +114,7 @@ export function recordPageRequestError(
     ioObservedDurationMs: input.timings.totalIoObservedDurationMs,
     locale: input.locale,
     method: input.method,
-    route,
+    routeId: input.routeId,
     ssrClass: input.attribution.ssrClass,
     status,
   });

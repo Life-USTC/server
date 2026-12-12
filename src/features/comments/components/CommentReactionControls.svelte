@@ -70,6 +70,7 @@ $: if (
   </div>
   {#each comment.reactions as reaction}
     <Button
+      size="sm"
       aria-label={`${commentReactionLabel(reaction.type)} ${reaction.count}`}
       disabled={!comment.canReact || pendingReactionKey === commentReactionKey(comment.id, reaction.type)}
       variant={reaction.viewerHasReacted ? "default" : "outline"}

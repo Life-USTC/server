@@ -75,7 +75,7 @@ export async function loadSignedWorkspaceTabData(input: {
   context: WorkspaceUserContext;
   locale: AppLocale;
   overviewWeek?: string | null;
-  referenceNow: Date | undefined;
+  referenceNow?: Date;
   revealCalendarFeed?: boolean;
   requestId: string | undefined;
   tab: string;
@@ -101,7 +101,10 @@ export async function loadSignedWorkspaceTabData(input: {
   );
   const todosPromise = shouldLoadTodos
     ? timeWorkspaceStage("todos", stageContext, () =>
-        workspaceTabs.getTodosTabData(input.userId),
+        workspaceTabs.getTodosTabData(
+          input.userId,
+          input.tab === "overview" ? "pending" : "all",
+        ),
       )
     : inactiveStage(null);
   const pendingTodosCountPromise = shouldLoadTodos

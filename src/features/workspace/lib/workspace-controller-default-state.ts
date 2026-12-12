@@ -3,7 +3,7 @@ import type {
   HomeworkItem,
   MatchedSection,
   TodoItem,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 
 export function createWorkspaceControllerDefaultState() {
   return {

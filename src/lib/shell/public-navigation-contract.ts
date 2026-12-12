@@ -1,6 +1,7 @@
 import { academicEntityPath } from "@/features/catalog/lib/academic-detail-path";
 /** Server attestation: every returned layout/page node is a public projection. */
 export const PUBLIC_NAVIGATION_HEADER = "x-life-public-navigation";
+export const PUBLIC_NAVIGATION_REFRESH_HEADER = "x-life-navigation-refresh";
 
 const PUBLIC_PATHS = new Set([
   "/campus",

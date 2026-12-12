@@ -1,106 +1,66 @@
-# Test runtime and fixtures
+# Testing business workflows
 
-Setup and role environment variables: [local development](local-development.md).
-Choose the runtime for the boundary being tested:
+Use [Playwright Test](https://playwright.dev/docs/writing-tests) directly in
+[tests/workflows/](../tests/workflows/), with native `page`, `request`, `expect`
+and hooks. Workflows verify saved state, subsequent reads, permissions and cleanup
+through real HTTP/browser entrypoints. Use accessible roles, names and labels;
+`page.request` shares the browser session. Do not add custom fixtures, wrappers,
+source-text assertions, mocks or production test hooks.
 
-| Boundary                          | Entry point                                                              | What it exercises                                                       |
-| --------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
-| Pure logic / mocked orchestration | [Unit config](../vitest.config.ts)                                       | Node code without real DB or Worker bindings                            |
-| Database                          | [isolatedDatabaseTest](../tests/shared/isolated-database.ts)             | Private migrated DB with production roles and RLS                       |
-| Node protocol                     | [nodeProtocolTest](../tests/shared/node-protocol-fixture.ts)             | Handlers with restricted DB roles and explicit test bindings            |
-| MCP SDK                           | [isolatedMcpTest](../tests/integration/mcp/_harness/isolated-context.ts) | SDK client/server over in-memory transport and synthetic authentication |
-| Worker HTTP / browser             | [isolated Worker](../tests/e2e/utils/isolated-worker.ts)                 | Compiled application in workerd, real HTTP and Worker bindings          |
+[Configuration](../playwright.config.ts) runs one worker against a disposable
+seeded database with restricted application roles: API journeys plus desktop and
+mobile Chromium. Native `webServer` builds the current source, starts `preview`
+on port 3100 and terminates it with SIGTERM. An occupied port fails. Local state
+lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work.
 
-Node protocol and in-memory MCP tests do not establish real Worker HTTP
-or authentication behavior. Runtime ownership contracts live beside the APIs:
-[Node](../tests/shared/node-runtime.ts),
-[Worker](../tests/e2e/utils/owned-worker.ts),
-[browser](../tests/e2e/utils/owned-page.ts), and
-[MCP](../tests/integration/mcp/_harness/isolated-context.ts).
+[CI](../.github/workflows/ci.yml) discovers the project executions while the
+static job builds the shared preview. Each native Playwright shard starts a fresh
+Worker and database. Shards use the shared preview when available and build
+locally when the download fails. The matrix runs at most eight shard jobs
+concurrently. The CI gate checks the static job, discovery, and the shard
+matrix on a GitHub-hosted runner.
 
-## Database and Worker isolation
+## Local setup
 
-Each application case owns an empty migrated DB clone; `owner` arranges data and
-observes persisted effects while application calls use restricted app/auth/maintenance
-connections. Worker cases, including anonymous reads, also own their process,
-origin and storage: a read can populate caches or enqueue background work.
-`createActor` / `createSession` bypass sign-in; use the real sign-in flow when testing it.
-Self-contained platform checks can own a separate Wrangler harness without a DB;
-[request-ID checks](../tests/e2e/src/app/infrastructure/worker-request-id-platform.test.ts)
-are one example.
+Tests need a disposable PostgreSQL 16 database and PostgreSQL client tools.
+Install Chromium once with `bunx playwright install --with-deps chromium`.
 
-## Runner configuration and retries
+Create a private database service; choose a free loopback port and unique
+container name when sharing a machine:
 
-[Test tags](../tests/ci/test-tags.ts) identify the operation under test and drive
-[CI grouping](../tests/ci/test-matrix.ts). Runner settings live in the
-[integration config](../vitest.integration.config.ts),
-[Worker HTTP config](../playwright.api.config.ts), and
-[browser config](../playwright.config.ts); CI overrides live in the
-[workflow](../.github/workflows/ci.yml).
+```bash
+docker run --detach --rm --name life-ustc-workflows \
+  --env POSTGRES_DB=life_ustc_test --env POSTGRES_PASSWORD=postgres \
+  --publish 127.0.0.1:55432:5432 postgres:16
+docker exec life-ustc-workflows pg_isready -U postgres -d life_ustc_test
+```
 
-Per-request `maxRetries: 1` is reserved for observations without side effects
-when a connection resets; the call site records why retrying is safe. A GET alone
-does not establish safety: catalog-link resolution records visits.
-[Retry regressions](../tests/integration/playwright-request-retry.test.ts)
-verify transport behavior, not call-site selection.
+After PostgreSQL accepts connections, run from the repository root:
 
-## Browser coverage
+```bash
+(
+set -e
+export FUNCTION_OWNER_DATABASE_URL=postgresql://postgres:postgres@127.0.0.1:55432/life_ustc_test
+export DATABASE_URL=postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:55432/life_ustc_test
+export AUTH_DATABASE_URL=postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:55432/life_ustc_test
+export MAINTENANCE_DATABASE_URL=postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:55432/life_ustc_test
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
+export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
+export DEV_ADMIN_PASSWORD=dev-admin-password DEV_DEBUG_PASSWORD=dev-debug-password
+DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
+psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+  --set=database_name=life_ustc_test \
+  --set=app_password=runtime-test-password \
+  --set=auth_password=auth-runtime-test-password \
+  --set=maintenance_password=maintenance-runtime-test-password \
+  --file=prisma/roles/production-runtime-bootstrap.sql
+ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+bun run test
+)
 
-[Page inventory](../tests/e2e/src/app/_shared/page-inventory.ts) lists desktop/mobile
-route samples; it does not establish behavior coverage.
-[Page contracts](../tests/e2e/src/app/_shared/page-contract.ts) compose common checks.
-The [accessibility helper](../tests/e2e/utils/ui-quality.ts) runs the selected WCAG A/AA axe rules, including contrast and target size.
-Serious/critical violations fail the gate; incomplete results are reported for
-review. A passing audit does not establish full accessibility coverage.
+docker rm -f -v life-ustc-workflows
+```
 
-Account browser scenarios can attach an independent persisted-state callback as
-the fifth field of a planned write in
-[accountRun](../tests/e2e/utils/account-fixture.ts). The owned request proxy waits
-for both response and state checks before releasing the response to the browser;
-a response assertion failure still runs the state check. Define expectations from
-scenario inputs, including intermediate values before a rollback. The profile
-save journey uses this boundary while retaining both reloads, visible toasts and
-post-drain state/audit checks. Writes made through `page.request` use the native
-Worker transport ledger and cannot satisfy a browser state callback.
-
-Calendar effect observations use a fresh native request context for each phase.
-For the isolated Worker's HTTP `localhost` origin, those anonymous probes connect
-to its IPv4 listener directly while retaining the original `Host` header. This
-avoids address-family fallback during each connection without changing browser
-cookies, WebAuthn or OAuth origins. HTTPS and other hosts retain their original
-endpoint. Each phase still consumes its responses and disposes its context, even
-when observation fails.
-
-### Owned browser transport
-
-The isolated Worker fixture gives each case a loopback SOCKS5 proxy via
-Playwright's public context `proxy` option. Only the exact owned `localhost`
-hostname and port select IPv4; other authorities retain normal address selection.
-`@pondwader/socks5-server` handles the protocol through its documented connection
-handler and custom-Duplex entry point. The fixture owns both raw socket endpoints,
-without HTTP parsing, URL rewriting, cookie copying or process-global agents.
-HTTP, HTTPS and redirects retain the original browser-managed cookie jar.
-
-`withSettledPageWrites` retains native `route.fetch({ maxRedirects: 0 })`, zero
-retries, observation before fulfillment and its write drain. The original browser
-context and its associated requests close before the proxy, then the
-Worker/database owner. Proxy disposal joins listener startup
-and **both source and target socket close events**; late handshakes cannot allocate
-a target after teardown. Native cases cover HTTP/non-owned HTTPS, cookie boundaries,
-redirects, resets, cancellation and partial startup. HTTPS controls generate a
-disposable certificate with OpenSSL and verify default certificate rejection.
-
-## Runtime role preflight
-
-`prisma/roles/verify-app-runtime.sql` reports role/grant metadata and boolean
-checks. Supply the reviewed expected privilege allowlists described in its
-header; do not construct the expected contract from a potentially drifted target.
-The owner-family check validates its exact owner predicate. The separate
-`collaborative_policy_inventory` check requires enabled/forced RLS and the
-reviewed runtime-applicable policy names, commands, roles and permissiveness for
-Comment, Description, DescriptionEdit, Homework, CommentAttachment and User;
-unexpected runtime policies fail the preflight. This inventory does not compare
-the collaborative policy expressions. Their family integration suites establish
-read/write semantics, including public reads and restricted actor behavior.
-A passing disposable-database preflight does not establish production effective
-permissions or completion of the importer identity rollout.
+Wrangler provides local R2, KV, queue and catalog-generation bindings without
+cloud credentials. Stop the private database after testing or interrupted runs.

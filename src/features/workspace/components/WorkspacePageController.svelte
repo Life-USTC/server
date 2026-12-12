@@ -3,44 +3,33 @@ import { onMount, untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import CommentsPanel from "@/features/comments/components/CommentsPanel.svelte";
-import {
-  addDays,
-  addMonths,
-  calendarEventParts,
-  calendarEventsForDay,
-  monthWeeks,
-} from "@/features/workspace/lib/calendar";
-import {
-  calendarHomeworkChipFields as buildCalendarHomeworkChipFields,
-  calendarExamChipFields,
-  calendarSemesterIndex,
-  calendarSessionChipFields,
-} from "@/features/workspace/lib/calendar-display";
+import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
 import { examTimeLabel } from "@/features/workspace/lib/exams";
 import { namePrimary } from "@/features/workspace/lib/localized-names";
 import {
   formatMessage,
   referenceDate,
 } from "@/features/workspace/lib/overview";
-import { todoPriorityOptions as buildTodoPriorityOptions } from "@/features/workspace/lib/todos";
+import {
+  todoPriorityOptions as buildTodoPriorityOptions,
+  todoPriorityOrder,
+} from "@/features/workspace/lib/todos/display";
 import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
 import {
   applyLocalHomeworkItemsToSignedData,
   applyLocalTodoItemsToSignedData,
   buildWorkspaceControllerDerivedState,
 } from "@/features/workspace/lib/workspace-controller-derived-state";
+import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
-  buildCalendarWeekdayLabels,
   type CatalogLinkItem,
-  isSignedWorkspaceData,
   type TodoItem,
-  todoPriorityOrder,
   type WorkspaceActionData,
   type WorkspacePageData,
-} from "@/features/workspace/lib/workspace-controller-helpers";
-import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
+import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { page as routePage } from "$app/state";
 import BusTab from "./BusTab.svelte";
 import CalendarTab from "./CalendarTab.svelte";
@@ -50,7 +39,7 @@ import LinksTab from "./LinksTab.svelte";
 import SubscriptionsTab from "./SubscriptionsTab.svelte";
 import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
 import TodosTab from "./TodosTab.svelte";
-import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
+import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 
 type PageData = WorkspacePageData;
 type ActionData = WorkspaceActionData;
@@ -89,22 +78,10 @@ let todoPriorityOptions = $derived(
   buildTodoPriorityOptions(todoPriorityOrder, todosCopy),
 );
 
-function calendarHomeworkChipFields(
-  homework: Parameters<typeof buildCalendarHomeworkChipFields>[0],
-) {
-  return buildCalendarHomeworkChipFields(
-    homework,
-    homeworksCopy.noCompletionRequired,
-  );
-}
-let calendarWeekdayLabels = $derived(buildCalendarWeekdayLabels(sectionCopy));
 let catalogLinkGroupLabels = $derived(workspaceCopy.linkHub.groups);
 
 const {
-  calendarHomeworkHref,
   calendarTimelineItemsForDay,
-  calendarTodoChipFields,
-  calendarWeekLabel,
   confirmImportSections,
   createHomeworkAction,
   createTodoAction,
@@ -119,12 +96,7 @@ const {
   removeSubscribedSection,
   resetBulkImport,
   searchQuickAddSections,
-  sessionHref,
   setCalendarDay,
-  setCalendarMonth,
-  setCalendarSemester,
-  setCalendarView,
-  setCalendarWeek,
   submitWorkspaceLinkPin,
   subscribeQuickAddSections,
   syncCalendarStateFromUrl,
@@ -195,7 +167,26 @@ onMount(mount);
 
 <svelte:head><title>{pageTitle} - Life@USTC</title></svelte:head>
 
-<CollectionPage density="compact" panel={false} title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}>
+{#snippet pageActions()}
+  {#if signedData?.tab === "todos"}
+    <WorkspaceTaskAddButton
+
+      label={String(todosCopy.addButton)}
+
+      onclick={() => { state.createTodoError = ""; state.showCreateTodo = true; }}
+    />
+  {:else if signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)}
+    <WorkspaceTaskAddButton
+
+      disabled={signedData.homeworkCapabilities?.canWriteShared !== true}
+      label={homeworksCopy.addButton}
+
+      onclick={openCreateHomeworkDialog}
+    />
+  {/if}
+{/snippet}
+
+<CollectionPage density="compact" actions={signedData?.tab === "todos" || (signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)) ? pageActions : undefined} panel={false} title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}>
 
   {#if actionError}
     <Alert.Message variant="destructive">{actionError}</Alert.Message>
@@ -204,7 +195,7 @@ onMount(mount);
   {#if signedData}
     {#if signedData.tab === "todos"}
       <TodosTab
-        readOnlyReason={signedData.demo?.readOnlyReason}
+
         hasTodoItems={(signedData.todos?.length ?? 0) > 0}
         {todosCopy}
         {workspaceCopy}
@@ -233,7 +224,7 @@ onMount(mount);
     {:else if signedData.tab === "homeworks" && signedData.homeworks}
       <HomeworksTab
         canWriteShared={signedData.homeworkCapabilities?.canWriteShared === true}
-        readOnlyReason={signedData.demo?.readOnlyReason}
+
         {CommentsPanel}
         {commonCopy}
         {workspaceCopy}
@@ -245,7 +236,6 @@ onMount(mount);
         locale={data.locale}
         {signedData}
         referenceDate={homeworkReferenceDate}
-        {openCreateHomeworkDialog}
         {toggleHomeworkCompletion}
         {createHomeworkAction}
         bind:showCreateHomework={state.showCreateHomework}
@@ -263,7 +253,7 @@ onMount(mount);
     {:else if signedData.tab === "exams" && signedData.subscriptions}
       {@const examSignedData = signedData as NonNullable<typeof signedData> & { subscriptions: NonNullable<typeof signedData.subscriptions> }}
       <ExamsTab
-        pageDemo={signedData.demo}
+
         {workspaceCopy}
         {subscriptionsCopy}
         {sectionCopy}
@@ -311,7 +301,6 @@ onMount(mount);
       <LinksTab
         {workspaceCopy}
         {submitWorkspaceLinkPin}
-        {linkIconLabel}
         linkReturnTo={state.linkReturnTo}
         linkActionError={state.linkActionError}
         updatingCatalogLinkSlug={state.updatingCatalogLinkSlug}
@@ -325,41 +314,13 @@ onMount(mount);
         savePreferences={true}
       />
     {:else if signedData.tab === "calendar"}
-      <CalendarTab
-        {copy}
-        {commonCopy}
-        {workspaceCopy}
-        {sectionCopy}
-        {subscriptionsCopy}
-        {calendarWeekdayLabels}
-        signedData={signedData as WorkspaceCalendarTabProps["signedData"]}
-        {workspaceTabHref}
-        {formatMessage}
-        {sessionHref}
-        {setCalendarView}
-        {setCalendarDay}
-        {setCalendarMonth}
-        {setCalendarWeek}
-        {setCalendarSemester}
-        {addDays}
-        {addMonths}
-        {monthWeeks}
-        {calendarEventsForDay}
-        {calendarTimelineItemsForDay}
-        {calendarWeekLabel}
-        {calendarEventParts}
-        {calendarHomeworkHref}
-        {calendarSessionChipFields}
-        {calendarExamChipFields}
-        {calendarHomeworkChipFields}
-        {calendarTodoChipFields}
-        {calendarSemesterIndex}
-        calendarView={state.calendarView}
-        calendarDay={state.calendarDay}
-        calendarMonth={state.calendarMonth}
-        calendarWeekStart={state.calendarWeekStart}
-        calendarSemesterId={state.calendarSemesterId}
-        {calendarData}
+      <CalendarTab explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
+        locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}
+        academic={hasWorkspaceSubscriptions(signedData)}
+        calendarLinkState={signedData.calendarLinkState} calendarSubscriptionUrl={signedData.calendarSubscriptionUrl}
+        {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
+        calendarView={state.calendarView} calendarDay={state.calendarDay}
+        calendarMonth={state.calendarMonth} calendarWeekStart={state.calendarWeekStart}
       />
     {/if}
   {:else if data.signedIn && data.userMissing}

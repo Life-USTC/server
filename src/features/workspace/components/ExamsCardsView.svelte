@@ -8,16 +8,15 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-types";
 import type { ExamDisplayRow } from "./workspace-exam-component-types";
-
 export let exams: ExamDisplayRow[];
 export let roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
 export let empty: Snippet;
 export let sectionCopy: WorkspaceSectionCopy;
 </script>
 
-<div class="min-w-0" data-testid="workspace-exams-cards">
-  <Item.Group class="gap-0">
-  {#each exams as exam, index (exam.id)}
+<div class="min-w-0" >
+  <Item.Group rows>
+  {#each exams as exam (exam.id)}
     <MobileListCard>
       <Item.Content class="min-w-0 gap-1">
         <Item.Title class="line-clamp-none block w-full min-w-0">
@@ -62,9 +61,6 @@ export let sectionCopy: WorkspaceSectionCopy;
         />
       </Item.Actions>
     </MobileListCard>
-    {#if index < exams.length - 1}
-      <Item.Separator class="my-0" />
-    {/if}
   {:else}
     {@render empty()}
   {/each}

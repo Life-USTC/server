@@ -7,5 +7,5 @@
   data-slot="card-title"
   {...props}
   bind:ref
-  baseClass="text-base leading-snug font-medium group-data-[size=sm]/card:text-sm"
+  baseClass="section-heading"
 />

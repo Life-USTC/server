@@ -59,7 +59,7 @@ async function changePasskey(action: "rename" | "delete") {
 }
 </script>
 
-<Item.Root variant="outline">
+<Item.Root>
   <Item.Content class="min-w-0">
     <label class="sr-only" for={`passkey-name-${passkey.id}`}>
       {copy.settings.passkeys.renameLabel.replace("{name}", displayName)}

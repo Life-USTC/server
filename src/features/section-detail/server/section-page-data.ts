@@ -1,68 +1,51 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
-import {
-  buildSectionPageLoadData,
-  SECTION_RELATED_PREVIEW_LIMIT,
-  sectionPageRelatedSectionSelect,
-  sectionPageSelect,
-  sectionPageTeachersWithDepartmentSelect,
-} from "@/features/section-detail/server/section-page-shape";
+import { toOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile";
 import type { AppLocale } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
+import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
+import { loadSectionPageCoreRecord } from "./section-page-core-query";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
 
-async function getSectionPageCore(jwId: number, locale: AppLocale) {
-  const relatedWhere = {
-    jwId: { not: jwId },
-    retiredAt: null,
-  } as const;
-  const section = await cachedPublicDetailRuntimeData({
+async function readSectionPageCore(jwId: number, locale: AppLocale) {
+  return cachedPublicDetailRuntimeData({
+    cacheInKv: false,
     id: jwId,
     kind: "section",
     locale,
-    shape: "page-core-v3",
+    shape: "page-core-v4",
     load: () =>
       runCloudflareTraceSpan(
         "catalog.detail.section.query",
         { "catalog.detail.kind": "section" },
-        async () =>
-          await getPrisma(locale).section.findUnique({
-            where: { jwId },
-            select: {
-              ...sectionPageSelect,
-              course: {
-                select: {
-                  ...sectionPageSelect.course.select,
-                  _count: { select: { sections: { where: relatedWhere } } },
-                  sections: {
-                    where: relatedWhere,
-                    orderBy: [
-                      { semester: { jwId: "desc" as const } },
-                      { code: "asc" as const },
-                      { jwId: "asc" as const },
-                    ],
-                    take: SECTION_RELATED_PREVIEW_LIMIT,
-                    select: sectionPageRelatedSectionSelect,
-                  },
-                },
-              },
-              description: false,
-              teachers: sectionPageTeachersWithDepartmentSelect,
-              exams: sectionPageSelect.exams,
-              schedules: sectionPageSelect.schedules,
-            },
+        () =>
+          withRuntimeDatabaseAdapter("app", async (db) => {
+            const core = await loadSectionPageCoreRecord(db, jwId, locale);
+            if (!core) return null;
+            const { officialProfile, ...section } = core;
+            return {
+              ...section,
+              officialProfile: toOfficialAcademicProfile(officialProfile),
+            };
           }),
       ),
   });
+}
 
-  if (!section) return null;
+type SectionCore = NonNullable<Awaited<ReturnType<typeof readSectionPageCore>>>;
 
+function prepareSectionPage(section: SectionCore) {
   return runCloudflareTraceSpan(
     "catalog.detail.section.transform",
     { "catalog.detail.kind": "section" },
     () => {
-      const { course: courseRecord, exams, schedules, ...data } = section;
+      const {
+        course: courseRecord,
+        exams,
+        officialProfile,
+        schedules,
+        ...data
+      } = section;
       const {
         _count: relatedCount,
         sections: relatedSections,
@@ -74,22 +57,39 @@ async function getSectionPageCore(jwId: number, locale: AppLocale) {
         examCount: exams.length,
         exams,
         scheduleCount: schedules.length,
-        schedules: schedules.map((schedule) => ({
+        schedules: schedules.map(({ teacherParticipations, ...schedule }) => ({
           ...schedule,
-          teachers: schedule.teacherParticipations.map(
-            ({ teacher }) => teacher,
-          ),
+          teachers: teacherParticipations.map(({ teacher }) => teacher),
         })),
       };
 
       return {
-        section: buildSectionPageLoadData(normalizedSection, {
+        officialProfile,
+        section: {
+          ...normalizedSection,
           otherCourseSectionCount: relatedCount.sections,
           otherCourseSections: relatedSections,
-        }),
+        },
       };
     },
   );
+}
+
+// The existing revision-scoped cache owns the raw records. Keep prepared pages
+// only as long as their source record is reachable in this isolate.
+const preparedPages = new WeakMap<
+  SectionCore,
+  ReturnType<typeof prepareSectionPage>
+>();
+
+async function getSectionPageCore(jwId: number, locale: AppLocale) {
+  const section = await readSectionPageCore(jwId, locale);
+  if (!section) return null;
+  const cached = preparedPages.get(section);
+  if (cached) return cached;
+  const prepared = prepareSectionPage(section);
+  preparedPages.set(section, prepared);
+  return prepared;
 }
 
 export async function getSectionPage(

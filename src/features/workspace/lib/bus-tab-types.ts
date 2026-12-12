@@ -32,7 +32,8 @@ export type WorkspaceBusCopy = Record<string, unknown> & {
   hideFullTimetable: string;
   hideRouteControls: string;
   nextDeparture: string;
-  noMoreBusToday: string;
+  noUpcomingService: string;
+  serviceTimeZone: string;
   planner: {
     routes: string;
     empty: string;

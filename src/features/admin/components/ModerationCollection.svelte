@@ -5,7 +5,6 @@ import CollectionListShell from "#lib/components/CollectionListShell.svelte";
 import CollectionTableShell from "#lib/components/CollectionTableShell.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
-import TableControlsRow from "#lib/components/TableControlsRow.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import type {
@@ -18,7 +17,7 @@ let {
   filterControls,
   items,
   label,
-  mobileTestId,
+
   emptyDescription,
   card,
   columns,
@@ -30,7 +29,6 @@ let {
   filterControls: AdminModerationFilterControls;
   items: T[];
   label: string;
-  mobileTestId?: string;
   emptyDescription: string;
   card: Snippet<[T]>;
   columns: [AdminModerationFilterKind, number][];
@@ -49,9 +47,6 @@ let {
     <CollectionTableShell {label}>
       <Table class={tableClass}>
         <thead>
-          <TableControlsRow colspan={columns.length + 1}>
-            {@render filterControls("search", "desktop")}
-          </TableControlsRow>
           <tr>
             {#each columns as [field, width] (field)}
               <th style:width={width + "%"}>{@render filterControls(field, "desktop")}</th>
@@ -74,7 +69,7 @@ let {
 <ResponsiveCollection desktop={desktopTable}>
   {#snippet mobile()}
     <div class="mb-3 flex flex-wrap items-center gap-2" data-slot="collection-header">
-      {#each fields as field (field)}
+      {#each fields.filter((field) => field !== "search") as field (field)}
         {@render filterControls(field, "mobile")}
       {/each}
     </div>
@@ -82,10 +77,9 @@ let {
       {@render emptyState()}
     {:else}
       <CollectionListShell>
-        <Item.Group class="gap-0" data-testid={mobileTestId}>
-          {#each items as item, index (item.id)}
+        <Item.Group rows >
+          {#each items as item (item.id)}
             <MobileListCard>{@render card(item)}</MobileListCard>
-            {#if index < items.length - 1}<Item.Separator class="my-0" />{/if}
           {/each}
         </Item.Group>
       </CollectionListShell>

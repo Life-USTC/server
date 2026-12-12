@@ -30,11 +30,8 @@ import {
   usageMarketingTitleClass,
 } from "@/features/usage/lib/usage-marketing-layout.js";
 import { goto } from "$app/navigation";
-
 import type { PageData } from "./$types";
-
 export let data: PageData;
-$: readOnlyReason = data.demo?.readOnlyReason ?? "";
 
 const MCP_ENDPOINT = "https://life-ustc.tiankaima.dev/api/mcp";
 const CHATGPT_DOCS_URL =
@@ -89,7 +86,7 @@ function selectClient(value: string) {
 
 {#snippet copyField(key: string, label: string, value: string)}
   <Button
-    class="group h-auto min-w-0 justify-between rounded-xl p-3 text-left whitespace-normal"
+    size="block"
     variant="outline"
     onclick={() => copyValue(key, value)}
   >
@@ -105,7 +102,7 @@ function selectClient(value: string) {
   <div class="grid gap-2">
     <h4 class="font-medium text-sm">{title}</h4>
     <Button
-      class="group h-auto min-w-0 w-full justify-between rounded-xl p-3 text-left whitespace-normal"
+      size="block"
       variant="outline"
       onclick={() => copyValue(key, value)}
     >
@@ -264,20 +261,16 @@ function selectClient(value: string) {
             <div class="grid gap-3">
               <span class={usageMarketingStepIndexClass}>{usageMarketingStepIndex(0)}</span>
               <h4 class={usageMarketingStepTitleClass}>
-                <svelte:element
-                  this={readOnlyReason ? "button" : "a"}
-                  type={readOnlyReason ? "button" : undefined}
-                  disabled={readOnlyReason ? true : undefined}
-                  aria-describedby={readOnlyReason ? "demo-information-reason" : undefined}
-                  title={readOnlyReason || undefined}
+                <a
+                  title={undefined}
                   class="inline-flex items-center gap-2 text-foreground underline-offset-4 hover:underline"
-                  href={readOnlyReason ? undefined : CHATGPT_DOCS_URL}
+                  href={CHATGPT_DOCS_URL}
                   rel="noreferrer"
                   target="_blank"
                 >
                   {data.copy.chatgpt.steps[0]}
                   <ExternalLinkIcon class="size-4 shrink-0" />
-                </svelte:element>
+                </a>
               </h4>
             </div>
             <a class="flex w-full max-w-2xl items-start justify-start" href={data.copy.chatgpt.overviewSrc} rel="noreferrer" target="_blank">
@@ -347,7 +340,7 @@ function selectClient(value: string) {
               <h4 class={usageMarketingStepTitleClass}>{data.copy.claude.steps[2]}</h4>
             </div>
             <p class="text-sm leading-6">{data.copy.claudeCompletion}</p>
-            <Button disabled={Boolean(readOnlyReason)} aria-describedby={readOnlyReason ? "demo-information-reason" : undefined} title={readOnlyReason || undefined} href={readOnlyReason ? undefined : CLAUDE_DOCS_URL} target="_blank" rel="noreferrer" variant="link" class="w-fit">{data.copy.claudeOfficial}<ExternalLinkIcon data-icon="inline-end" /></Button>
+            <Button title={undefined} href={CLAUDE_DOCS_URL} target="_blank" rel="noreferrer" variant="link" class="w-fit">{data.copy.claudeOfficial}<ExternalLinkIcon data-icon="inline-end" /></Button>
           </section>
         </div>
         </article>

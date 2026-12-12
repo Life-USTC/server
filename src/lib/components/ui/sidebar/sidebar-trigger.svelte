@@ -10,7 +10,7 @@
 		onclick,
 		children,
 		...restProps
-	}: WithElementRef<HTMLButtonAttributes, HTMLButtonElement> = $props();
+	}: WithElementRef<HTMLButtonAttributes, HTMLButtonElement> & { "aria-label": string } = $props();
 
 	const sidebar = useSidebar();
 </script>
@@ -19,7 +19,7 @@
 	bind:this={ref}
 	data-sidebar="trigger"
 	data-slot="sidebar-trigger"
-	class={cn("inline-flex size-9 shrink-0 appearance-none items-center justify-center rounded-md border-0 bg-transparent p-0 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4", className)}
+	class={cn("inline-flex size-9 shrink-0 appearance-none items-center justify-center rounded-full border-0 bg-transparent p-0 text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring [&_svg]:size-4", className)}
 	aria-expanded={sidebar.isMobile ? sidebar.openMobile : sidebar.state === "expanded"}
 	type="button"
 	onclick={(event) => {
@@ -29,5 +29,4 @@
 	{...restProps}
 >
 	{#if children}{@render children()}{:else}<PanelLeftIcon />{/if}
-	<span class="sr-only">Toggle Sidebar</span>
 </button>

@@ -22,13 +22,13 @@ export let sections: SubscriptionSection[];
 export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
 </script>
 
-<div class="min-w-0" data-testid="subscription-semester-cards">
-  <Item.Group class="gap-0">
-    {#each sections as section, index}
+<div class="min-w-0" >
+  <Item.Group rows>
+    {#each sections as section}
       <MobileListCard>
         <Item.Content class="min-w-0 basis-full">
-          <Item.Title class="block w-full line-clamp-none text-base">
-            <a class="flex min-h-11 min-w-0 items-center gap-1.5 break-words [overflow-wrap:anywhere]" href={`/catalog/sections/${section.jwId}`} data-testid="subscription-course-link"><ClassIcon aria-hidden="true" class="size-4 shrink-0" />{courseName(section)}</a>
+          <Item.Title class="block w-full line-clamp-none text-sm">
+            <a class="flex min-h-11 min-w-0 items-center gap-1.5 break-words [overflow-wrap:anywhere]" href={`/catalog/sections/${section.jwId}`} ><ClassIcon aria-hidden="true" class="size-4 shrink-0" />{courseName(section)}</a>
           </Item.Title>
           <TruncatedText class="text-sm text-muted-foreground" text={teacherNames(section)} />
         </Item.Content>
@@ -40,9 +40,6 @@ export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
           {@render sectionActions(section)}
         </Item.Actions>
       </MobileListCard>
-      {#if index < sections.length - 1}
-        <Item.Separator class="my-0" />
-      {/if}
     {/each}
   </Item.Group>
 </div>

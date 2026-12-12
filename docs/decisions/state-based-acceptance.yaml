@@ -11,8 +11,8 @@ context:
 - Successful responses, matching interfaces and consumed specification fields do not independently
   establish committed state or correct product requirements.
 decisions:
-- Maintain requirements and test references manually. Schema validation checks document structure
-  and business references; ordinary test execution does not certify semantic requirement coverage.
+- Maintain requirements and test references manually. Ordinary test execution does not certify semantic
+  requirement coverage.
 - Prepare each mutation case's precondition independently, then exercise the operation through its
   real browser or network entrypoint. Update, remove and repeat-operation cases must not depend on
   an earlier create action, whether in another test or an earlier CRUD step in the same test.

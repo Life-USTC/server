@@ -134,7 +134,7 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
 <PageLayout>
   {#snippet header()}<PageHeader title={copy.title} description={copy.description} />{/snippet}
   <Panel>
-    <div class="grid gap-2" aria-label={copy.usageLabel.replace("{used}", formatBytes(data.usedBytes)).replace("{total}", formatBytes(data.quotaBytes))}>
+    <div class="flex flex-wrap gap-x-4 gap-y-1" aria-label={copy.usageLabel.replace("{used}", formatBytes(data.usedBytes)).replace("{total}", formatBytes(data.quotaBytes))}>
       <p class="text-sm text-muted-foreground">{copy.usageLabel.replace("{used}", formatBytes(data.usedBytes)).replace("{total}", formatBytes(data.quotaBytes))}</p>
       <p class="text-sm text-muted-foreground">{copy.fileLimit.replace("{size}", formatBytes(data.maxFileSizeBytes))}</p>
     </div>
@@ -162,7 +162,6 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
       </FilterToolbar>
     </form>
     <ActiveFilters items={activeFilters} ariaLabel={copy.appliedConditions} clearLabel={copy.reset} disabled={!ready} onremove={removeFilter} />
-    <p class="text-sm text-muted-foreground">{copy.newestFirst}</p>
       <ResponsiveCollection>
         {#snippet desktop()}
           <Table>
@@ -181,9 +180,9 @@ let selected = $state<{ upload: Upload; action: "rename" | "delete" } | null>(
           </Table>
         {/snippet}
         {#snippet mobile()}
-          <Item.Group role="list" class="gap-3">
+          <Item.Group rows role="list">
             {#each data.uploads as upload (upload.id)}
-              <Item.Root role="listitem" variant="outline">
+              <Item.Root role="listitem">
                 <Item.Content>
                   <p class="break-all font-medium">{upload.filename}</p>
                   <Item.Description>{formatBytes(upload.size)} · <time datetime={upload.createdAt}>{formatDate(upload.createdAt)}</time></Item.Description>

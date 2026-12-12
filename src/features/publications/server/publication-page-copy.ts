@@ -10,6 +10,7 @@ const messages = {
 export function getPublicationPageCopy(locale: AppLocale) {
   return {
     ...messages[locale].publications,
+    retry: messages[locale].comments.retry,
     endlessScroll: messages[locale].common.endlessScroll,
   };
 }

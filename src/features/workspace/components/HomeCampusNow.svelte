@@ -3,9 +3,6 @@ import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { getShellViewer } from "#lib/shell/shell-viewer.js";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
-import type { DemoView } from "@/features/demo/lib/demo-types";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import type { HomeCampusNow } from "@/features/workspace/server/anonymous-home-sections";
 import type { AppLocale } from "@/i18n/config";
@@ -25,13 +22,14 @@ import HomeSection from "./HomeSection.svelte";
  * activities below them do not move when the board arrives.
  */
 let {
+  section: activeSection,
   busTitle,
   campusNow,
   locale,
   weatherTitle,
   weatherLocationNames,
-  demo = null,
 }: {
+  section: "bus" | "weather";
   busTitle: string;
   locale: AppLocale;
   campusNow: {
@@ -51,11 +49,8 @@ let {
   };
   weatherTitle: string;
   weatherLocationNames: Record<string, string>;
-  demo?: DemoView | null;
 } = $props();
 
-const shellViewer = getShellViewer();
-const readEpoch = $derived(homePublicReadEpoch($shellViewer, demo));
 async function readCampusNow(
   section: "weather" | "bus",
   controller: AbortController,
@@ -70,18 +65,16 @@ async function readCampusNow(
 }
 function campusBoard<K extends "weather" | "bus">(section: K) {
   let attempt = $state(0);
-  let result = $state<{ epoch: string; value: HomeCampusNow[K] | null }>();
+  let result = $state<HomeCampusNow[K] | null>();
 
   $effect(() => {
     void attempt;
     void locale;
-    const epoch = readEpoch;
     result = undefined;
-    if (!browser || !epoch) return;
+    if (!browser || section !== activeSection) return;
     const controller = new AbortController();
     function publish(value: HomeCampusNow[K] | null) {
-      if (!controller.signal.aborted && readEpoch === epoch)
-        result = { epoch, value };
+      if (!controller.signal.aborted) result = value;
     }
     void readCampusNow(section, controller).then(
       (body) => publish(body[section]),
@@ -92,7 +85,7 @@ function campusBoard<K extends "weather" | "bus">(section: K) {
 
   return {
     get value() {
-      return result && result.epoch === readEpoch ? result.value : undefined;
+      return result;
     },
     retry() {
       attempt += 1;
@@ -117,7 +110,7 @@ const bus = $derived(busBoard.value);
   Matches the shell's `viewer-loading` skeleton treatment.
 -->
 {#snippet weatherPlaceholder()}
-  <div aria-hidden="true" class="grid grid-cols-2 gap-x-4 gap-y-2" data-testid="home-campus-now-loading">
+  <div aria-hidden="true" class="grid grid-cols-2 gap-x-4 gap-y-2" >
     {#each [0, 1] as tile (tile)}
       <div aria-hidden="true" class="grid min-w-0 gap-1">
         <Skeleton class="h-5 w-16 rounded" />
@@ -130,7 +123,7 @@ const bus = $derived(busBoard.value);
 {/snippet}
 
 {#snippet busPlaceholder()}
-  <div aria-hidden="true" class="grid gap-1.5" data-testid="home-campus-now-loading">
+  <div aria-hidden="true" class="grid gap-1.5" >
     <Skeleton aria-hidden="true" class="h-5 w-28 rounded" />
     {#each Array.from({ length: HOME_COMPACT_ITEM_COUNT }, (_, index) => index) as row (row)}
       <Skeleton aria-hidden="true" class="h-6 w-full rounded" />
@@ -138,25 +131,8 @@ const bus = $derived(busBoard.value);
   </div>
 {/snippet}
 
-<!--
-  `aria-busy` on the stable section, matching the shell's `viewer-loading`
-  skeletons: the pending state is exposed on a container that never changes
-  identity, instead of a live region that would re-announce the board on every
-  refresh. The skeletons themselves carry no text and stay out of the tree.
--->
-<section
-  aria-busy={weather === undefined || bus === undefined}
-  class="grid min-w-0 gap-3 lg:col-span-2"
-  data-testid="home-campus-now"
->
-  <h2 class="sr-only">{campusNow.title}</h2>
-  <!--
-    `items-start` so an unavailable or short card keeps its own height. Equal
-    rows turned the weather card into a tall empty box whenever the shuttle
-    board beside it had more rows than the weather had readings.
-  -->
-  <div class="grid min-w-0 items-start gap-3 sm:grid-cols-2">
-    <HomeSection nested testId="home-weather" busy={weather === undefined}
+{#if activeSection === "weather"}
+    <HomeSection  busy={weather === undefined}
       title={weatherTitle} icon={CloudSunIcon} href="/catalog/weather" linkLabel={campusNow.weatherViewAll}
     >
       {#if weather === null || weather?.length === 0}
@@ -207,8 +183,9 @@ const bus = $derived(busBoard.value);
       {/if}
     </HomeSection>
 
-    <HomeSection nested testId="home-bus" busy={bus === undefined}
-      title={busTitle} icon={BusFrontIcon} href="/catalog/bus" linkLabel={campusNow.busViewAll}
+{:else}
+    <HomeSection  busy={bus === undefined}
+      title={busTitle} icon={BusFrontIcon} href={"/catalog/bus"} linkLabel={campusNow.busViewAll}
     >
       {#if bus === null}
         {@render note(campusNow.busUnavailable)}
@@ -219,15 +196,15 @@ const bus = $derived(busBoard.value);
         {@render note(bus.emptyNote)}
       {:else if bus}
         {@render note(bus.originNote)}
-        <ul class="grid gap-1.5">
+        <ul class="record-list">
           {#each bus.departures as departure, index (departure.key)}
             <li
-              class={["min-w-0 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5", index < HOME_COMPACT_ITEM_COUNT ? "flex" : "hidden lg:flex"]}
+              class={["min-w-0 py-3 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5", index < HOME_COMPACT_ITEM_COUNT ? "flex" : "hidden lg:flex"]}
             >
-              <span class="min-w-0 truncate">{departure.destination}</span>
+              <span class="record-title min-w-0">{departure.destination}</span>
               <span class="flex shrink-0 items-baseline gap-2">
                 <span class="tabular-nums">{departure.departureTime}</span>
-                <span class="text-muted-foreground text-sm">
+                <span class="record-meta">
                   {departure.relativeLabel}
                 </span>
               </span>
@@ -236,5 +213,4 @@ const bus = $derived(busBoard.value);
         </ul>
       {/if}
     </HomeSection>
-  </div>
-</section>
+{/if}

@@ -17,7 +17,6 @@ import type {
   SectionHomework,
   SectionHomeworkCopy,
 } from "./section-homework-tab-types";
-
 export let fmtDateTime: (value: string | Date | null | undefined) => string;
 export let homeworkCopy: SectionHomeworkCopy;
 export let homeworks: SectionHomework[];
@@ -45,15 +44,15 @@ onMount(() => {
   </div>
 {/snippet}
 
-<div data-testid="section-homeworks-list">
+<div >
   {#if homeworks.length === 0}
     <CollectionEmpty variant="quiet" description={sectionCopy.noHomework} />
   {:else}
     <ResponsiveCollection>
       {#snippet mobile()}
-        <div data-testid="section-homeworks-items">
-          <Item.Group class="gap-0">
-            {#each homeworks as homework, index (homework.id)}
+        <div >
+          <Item.Group rows>
+            {#each homeworks as homework (homework.id)}
               <MobileListCard>
                 <Item.Content class="min-w-0 gap-1">
                   <Item.Title class="line-clamp-none w-full min-w-0">
@@ -93,9 +92,6 @@ onMount(() => {
                   {/if}
                 </Item.Content>
               </MobileListCard>
-              {#if index < homeworks.length - 1}
-                <Item.Separator class="my-0" />
-              {/if}
             {/each}
           </Item.Group>
         </div>

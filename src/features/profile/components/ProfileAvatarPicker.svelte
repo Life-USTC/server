@@ -4,19 +4,19 @@ import type { Snippet } from "svelte";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type { ProfileFormUser } from "./profile-form-types";
-
 export let avatarOptions: string[];
 export let label: string;
 export let avatarOptionLabel: string;
 export let currentImage: string;
 export let disabled = false;
 export let emptyDescription: string | undefined = undefined;
-export let previewTestId: string | undefined = undefined;
-export let selectorTestId: string | undefined = undefined;
 export let children: Snippet | undefined = undefined;
 export let previewImage: string;
 export let selectedImage: string | undefined;
 export let user: ProfileFormUser;
+$: hasAvatarChoices =
+  avatarOptions.length > 1 ||
+  avatarOptions.some((avatar) => avatar !== currentImage);
 </script>
 
 {#if selectedImage && selectedImage !== currentImage}
@@ -28,7 +28,7 @@ export let user: ProfileFormUser;
     <Avatar class="size-20 shrink-0">
       <AvatarImage
         alt={label}
-        data-testid={previewTestId}
+
         src={previewImage}
       />
       <AvatarFallback>
@@ -36,10 +36,10 @@ export let user: ProfileFormUser;
       </AvatarFallback>
     </Avatar>
 
-    {#if avatarOptions.length > 0}
+    {#if hasAvatarChoices}
       <ToggleGroup.Root
         aria-label={label}
-        data-testid={selectorTestId}
+
         class="flex flex-wrap"
         disabled={disabled}
         spacing={2}
@@ -49,7 +49,7 @@ export let user: ProfileFormUser;
         {#each avatarOptions as avatar, index}
           <ToggleGroup.Item
             aria-label={`${avatarOptionLabel} ${index + 1}`}
-            class="size-12 rounded-full p-0 aria-checked:ring-2 aria-checked:ring-primary aria-checked:ring-offset-2"
+            class="size-12 rounded-full p-0 aria-checked:ring-2 aria-checked:ring-primary-text aria-checked:ring-offset-2"
             disabled={disabled}
             value={avatar}
           >
@@ -60,7 +60,7 @@ export let user: ProfileFormUser;
           </ToggleGroup.Item>
         {/each}
       </ToggleGroup.Root>
-    {:else if emptyDescription}
+    {:else if avatarOptions.length === 0 && emptyDescription}
       <Field.Description>{emptyDescription}</Field.Description>
     {/if}
   </div>

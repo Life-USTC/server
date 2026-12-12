@@ -1,7 +1,7 @@
 <script lang="ts">
-export let readOnlyReason: string | undefined = undefined;
-
+import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import { onDestroy } from "svelte";
+import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
 import {
@@ -32,7 +32,7 @@ import type {
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
   WorkspaceSubscriptionsCopy,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import {
   fetchPersonalCalendar,
@@ -42,6 +42,7 @@ import {
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { toCampusDateKey } from "@/lib/time/campus-date";
 import { browser } from "$app/env";
+import HomeSection from "./HomeSection.svelte";
 import OverviewFocusCard from "./OverviewFocusCard.svelte";
 import OverviewLinksGrid from "./OverviewLinksGrid.svelte";
 import OverviewTermSelectionCard from "./OverviewTermSelectionCard.svelte";
@@ -52,6 +53,7 @@ import type {
 } from "./overview-tab-types";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
+export let daily = false;
 
 export let workspaceCopy: WorkspaceCopy;
 export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
@@ -261,8 +263,23 @@ function overviewStack(
       upcoming: stack.upcoming.length,
       urgency: stack.urgency.length,
     }).list}
+    {#if daily}
+      {@const today = agendaDays[0]}
+      {@const items = today.events.filter((item) => !item.done)}
+      {@const copy = activityCopy.homepage.publicWorkspace.layout}
+      <div class="grid min-w-0 gap-4" data-overview-sections aria-busy={youngLoading}>
+        <HomeSection title={copy.today} icon={CalendarClockIcon} href={workspaceTabHref("calendar", { calendarView: "day", calendarDay: today.key })} linkLabel={copy.calendar} meta={today.dateLabel + " · " + today.weekdayLabel}>
+          <DayTimeline {items} {locale} emptyLabel={youngLoading ? "" : copy.empty} />
+          {#if youngFailed}
+            <p role="alert" class="text-sm">{activityCopy.youngEvents.workspace.failed}</p>
+            <Button class="self-start" variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>
+          {/if}
+
+        </HomeSection>
+      </div>
+    {:else}
     <div
-      class="grid min-w-0 gap-8 lg:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-10"
+      class="grid min-w-0 gap-8 @3xl/home-card:grid-cols-2 lg:items-start lg:gap-x-10 lg:gap-y-10"
       data-overview-sections
       aria-busy={youngLoading}
     >
@@ -284,7 +301,7 @@ function overviewStack(
         <OverviewTimelineSection
           class={listPlacement.class}
           wide={listPlacement.wide}
-          testId="workspace-overview-urgency"
+
           title={workspaceCopy.stack.urgency}
           items={stack.urgency.map(deadlineBadge)}
           destinations={[
@@ -299,7 +316,7 @@ function overviewStack(
         <OverviewTimelineSection
           class={listPlacement.class}
           wide={listPlacement.wide}
-          testId="workspace-overview-upcoming"
+
           title={workspaceCopy.stack.upcoming}
           items={stack.upcoming}
           destinations={[
@@ -312,6 +329,24 @@ function overviewStack(
         />
       {/if}
 
+
+
+
+
+      {#if overviewLinkItems.length > 0}
+      <OverviewLinksGrid
+
+        class={OVERVIEW_FULL_WIDTH_CLASS}
+        workspaceCopy={workspaceCopy}
+        workspaceTabHref={workspaceTabHref}
+        linkIconLabel={linkIconLabel}
+        links={overviewLinkItems}
+        submitWorkspaceLinkPin={submitWorkspaceLinkPin}
+        updatingCatalogLinkSlug={updatingCatalogLinkSlug}
+      />
+      {/if}
+    </div>
+    {/if}
       {#if !hasWorkspaceSubscriptions(signedData)}
         <WorkspaceNoSubscriptionsState
           class={OVERVIEW_FULL_WIDTH_CLASS}
@@ -324,7 +359,6 @@ function overviewStack(
           ]}
         />
       {/if}
-
       {#if signedData.overview && !signedData.overview.hasCurrentTermSelection && hasWorkspaceSubscriptions(signedData)}
         <OverviewTermSelectionCard
           class={OVERVIEW_FULL_WIDTH_CLASS}
@@ -337,18 +371,4 @@ function overviewStack(
           showHistoryActions={true}
         />
       {/if}
-
-      {#if overviewLinkItems.length > 0}
-      <OverviewLinksGrid
-        {readOnlyReason}
-        class={OVERVIEW_FULL_WIDTH_CLASS}
-        workspaceCopy={workspaceCopy}
-        workspaceTabHref={workspaceTabHref}
-        linkIconLabel={linkIconLabel}
-        links={overviewLinkItems}
-        submitWorkspaceLinkPin={submitWorkspaceLinkPin}
-        updatingCatalogLinkSlug={updatingCatalogLinkSlug}
-      />
-      {/if}
-    </div>
 {/if}

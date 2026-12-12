@@ -4,7 +4,7 @@ import type { WeatherSnapshot } from "./weather-types";
 
 function floorToHour(date: Date): Date {
   const d = new Date(date);
-  d.setMinutes(0, 0, 0);
+  d.setUTCMinutes(0, 0, 0);
   return d;
 }
 

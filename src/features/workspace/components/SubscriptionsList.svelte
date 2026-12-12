@@ -33,7 +33,6 @@ type SubscriptionListData = SubscriptionsData["subscriptions"];
 type SubscriptionSection = SubscriptionListData[number]["sections"][number];
 
 interface Props {
-  readOnlyReason?: string;
   workspaceCopy: WorkspaceCopy;
   formatMessage: FormatMessage;
   removeSubscribedSection: (
@@ -48,7 +47,6 @@ interface Props {
 }
 
 let {
-  readOnlyReason = undefined,
   workspaceCopy,
   formatMessage,
   removeSubscribedSection,
@@ -189,7 +187,6 @@ function handleRemoveDialogOpenChange(open: boolean) {
 {#snippet sectionActions(section: SubscriptionSection)}
   <TableIconButton
     label={subscriptionsCopy.kindEditor.title}
-    disabled={Boolean(readOnlyReason)}
     onclick={() => requestEditKind(section)}
     icon={Pencil}
   />
@@ -200,7 +197,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
     icon={ArrowUpRight}
   />
   <TableIconButton
-    disabled={Boolean(readOnlyReason) || removingSectionId === section.id}
+    disabled={removingSectionId === section.id}
     label={subscriptionsCopy.unsubscribe}
     variant="destructive"
     onclick={() => requestRemoveSection(section)}
@@ -220,7 +217,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
   {#if sectionGroups.length === 0}<CollectionEmpty variant="compact" description={subscriptionsCopy.noSubscriptions} />{/if}
   <div
     class="subscription-semester-groups grid min-w-0 gap-6"
-    data-testid="subscription-semester-groups"
+
   >
     {#each sectionGroups as group}
       <section class="grid min-w-0 gap-3">
@@ -230,16 +227,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
               name: group.label,
             })}
           </h3>
-          <span class="text-muted-foreground">
-            {formatMessage(
-              group.sections.length === 1
-                ? subscriptionsCopy.sectionIncluded
-                : subscriptionsCopy.sectionsIncluded,
-              {
-                count: group.sections.length,
-              },
-            )}
-          </span>
+
         </div>
         <ResponsiveCollection workspace>
           {#snippet mobile()}
@@ -255,7 +243,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
           {#snippet desktop()}
           <Table
             class="w-full table-fixed"
-            data-testid="subscription-semester-table"
+
           >
             <colgroup>
               <col />
@@ -281,9 +269,9 @@ function handleRemoveDialogOpenChange(open: boolean) {
                   <td>
                     <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                         <a
-                          class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-base font-medium"
+                          class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-sm font-medium"
                           href={`/catalog/sections/${section.jwId}`}
-                          data-testid="subscription-course-link"
+
                         >
                           <ClassIcon aria-hidden="true" class="size-4 shrink-0" /><TruncatedText text={courseName(section)} />
                         </a>

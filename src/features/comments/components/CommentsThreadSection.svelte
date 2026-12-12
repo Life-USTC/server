@@ -6,7 +6,6 @@ import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { CommentTargetLoadState } from "@/features/comments/lib/comment-panel-data";
 import type { CommentNodeWithContext } from "@/features/comments/lib/comment-ui";
 import type { CommentsCopy } from "./comment-component-types";
-
 export let commentCopy: CommentsCopy;
 export let comments: CommentNodeWithContext[];
 export let highlightedId: string | null;
@@ -38,7 +37,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
 {#snippet commentItem(comment: CommentNodeWithContext, depth = 0)}
   <article
     class={`grid min-w-0 gap-3 border-b border-border/70 py-4 last:border-b-0 ${
-      highlightedId === comment.id ? "rounded-lg ring-2 ring-primary/40" : ""
+      highlightedId === comment.id ? "rounded-lg ring-2 ring-primary-text/40" : ""
     }`}
     id={`comment-${comment.id}`}
     style={`padding-left: ${Math.min(depth, 3) * 1.25}rem`}
@@ -76,7 +75,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
   {#if targetLoadStates.some(hasTargetContinuation)}
     <div
       class="mb-4 flex min-w-0 flex-wrap gap-2"
-      data-testid="comment-target-load-controls"
+
     >
       {#each targetLoadStates as state}
         {#if !state.loaded && canLoadTarget(state)}

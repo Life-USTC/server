@@ -2,11 +2,8 @@
 import Plus from "@lucide/svelte/icons/plus";
 import { onMount } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-
 export let label: string;
-export let testId: string;
 export let disabled = false;
-export let readOnlyReason: string | null | undefined = undefined;
 export let onclick: () => void;
 let ready = false;
 onMount(() => {
@@ -14,16 +11,13 @@ onMount(() => {
 });
 </script>
 
-<div class="compact-toolbar flex justify-end">
   <Button
-    class="max-md:icon-action"
     aria-label={label}
-    data-testid={testId}
-    disabled={!ready || disabled || Boolean(readOnlyReason)}
-    title={readOnlyReason ?? undefined}
+
+    disabled={!ready || disabled}
+    title={undefined}
     {onclick}
   >
-    <Plus class="md:hidden" />
-    <span class="hidden md:inline">{label}</span>
+    <Plus aria-hidden="true" />
+    <span>{label}</span>
   </Button>
-</div>

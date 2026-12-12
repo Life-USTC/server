@@ -16,7 +16,7 @@ import type {
   WorkspaceTodoItem,
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
-import type { TodoDisplay } from "../lib/todos-tab-display";
+import type { TodoDisplay } from "../lib/todos/tab-display";
 
 type TodoCompletionToggle = (todo: WorkspaceTodoItem) => void | Promise<void>;
 
@@ -33,13 +33,12 @@ export let onSelect: (
 export let todoSavingById: Record<string, boolean>;
 export let todosCopy: WorkspaceTodosCopy;
 export let toggleTodoCompletion: TodoCompletionToggle;
-export let readOnlyReason: string | undefined = undefined;
 </script>
 
 {#snippet completion(todo: WorkspaceTodoItem)}
   <TaskCompletionButton
     iconOnly
-    {readOnlyReason}
+
     completed={todo.completed}
     saving={todoSavingById[todo.id]}
     savingLabel={todosCopy.saving}
@@ -71,10 +70,10 @@ export let readOnlyReason: string | undefined = undefined;
 
 <ResponsiveCollection workspace>
   {#snippet mobile()}
-    <div class="min-w-0" data-testid="workspace-todos-cards">
+    <div class="min-w-0" >
       {#if filteredTodos.length > 0}
-        <Item.Group class="gap-0">
-          {#each filteredTodos as todo, index (todo.id)}
+        <Item.Group rows>
+          {#each filteredTodos as todo (todo.id)}
             <MobileListCard>
               <Item.Content class="min-w-0 gap-1">
                 <Item.Title class="line-clamp-none w-full min-w-0">
@@ -100,9 +99,9 @@ export let readOnlyReason: string | undefined = undefined;
               </Item.Content>
               <Item.Actions class="shrink-0 self-start">
                 {@render completion(todo)}
-                <MoreActionsMenu label={todosCopy.editAriaLabel} disabled={Boolean(readOnlyReason)} title={readOnlyReason}>
+                <MoreActionsMenu label={todosCopy.editAriaLabel}>
                   <DropdownMenu.Group>
-                    <DropdownMenu.Item disabled={Boolean(readOnlyReason)} onSelect={() => openTodoEditor(todo)}>
+                    <DropdownMenu.Item onSelect={() => openTodoEditor(todo)}>
                       <Pencil />
                       {todosCopy.editTitle}
                     </DropdownMenu.Item>
@@ -110,9 +109,6 @@ export let readOnlyReason: string | undefined = undefined;
                 </MoreActionsMenu>
               </Item.Actions>
             </MobileListCard>
-            {#if index < filteredTodos.length - 1}
-              <Item.Separator class="my-0" />
-            {/if}
           {/each}
         </Item.Group>
       {:else}
@@ -156,7 +152,6 @@ export let readOnlyReason: string | undefined = undefined;
                 {@render completion(todo)}
                 <TableIconButton
                   label={todosCopy.editTitle}
-                  disabled={Boolean(readOnlyReason)}
                   variant="outline"
                   onclick={() => openTodoEditor(todo)}
                   icon={Pencil}

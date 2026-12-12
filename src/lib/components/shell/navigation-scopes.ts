@@ -3,9 +3,9 @@ import LandmarkIcon from "@lucide/svelte/icons/landmark";
 import PartyPopperIcon from "@lucide/svelte/icons/party-popper";
 import SunriseIcon from "@lucide/svelte/icons/sunrise";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
+import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
 import { detailNavigation } from "./detail-navigation";
 import {
-  buildAdminNavGroups,
   buildSettingsNavGroups,
   buildShellNavGroups,
   buildYoungNavGroups,
@@ -26,6 +26,8 @@ export type NavigationScope = {
   groups: ShellNavGroup[];
   /** Immediate rows shown beneath this directory in its parent sidebar. */
   previewLinks?: ShellLink[];
+  backHref?: string;
+  directoryCurrentHref?: string;
 };
 
 /** Exact exceptions precede the personal-workspace and public catalog prefixes. */
@@ -207,9 +209,11 @@ export function buildNavigationScopes(
   loading = false,
 ) {
   const all = buildShellNavGroups(copy, viewer, context);
-  const publicGroups = buildShellNavGroups(copy, null, context);
-  const find = (id: string) =>
-    all.flatMap((g) => g.links).find((link) => link.id === id);
+  const publicGroups = viewer?.signedIn
+    ? buildShellNavGroups(copy, null, context)
+    : all;
+  const links = all.flatMap((group) => group.links);
+  const find = (id: string) => links.find((link) => link.id === id);
   const scopes: Record<string, NavigationScope> = {};
   const add = (
     id: string,
@@ -268,8 +272,8 @@ export function buildNavigationScopes(
   );
   for (const feature of publicGroups.flatMap((g) => g.links)) {
     if (
-      feature.id &&
-      [
+      !feature.id ||
+      ![
         "courses",
         "sections",
         "teachers",
@@ -280,25 +284,40 @@ export function buildNavigationScopes(
         "news",
       ].includes(feature.id)
     )
-      if (detail && detail.collection.href === feature.href) {
-        add(feature.id, feature.label, "campus", [
-          ...(feature.id === "sections"
-            ? []
-            : [{ ...feature, items: undefined }]),
-          { ...detail.current, icon: feature.icon },
-        ]);
-      } else {
-        add(feature.id, feature.label, "campus", [feature], true);
+      continue;
+    if (detail && detail.collection.href === feature.href) {
+      add(feature.id, feature.label, "campus", [
+        ...(feature.id === "sections"
+          ? []
+          : [{ ...feature, items: undefined }]),
+        { ...detail.current, icon: feature.icon },
+      ]);
+    } else if (feature.id === "news") {
+      add("news", feature.label, "campus", [feature], true);
+      scopes.news.directoryCurrentHref = context.pathname;
+      if (context.pageData.publication) {
+        const from = publicationReturnHref(
+          new URLSearchParams(context.search).get("from"),
+        );
+        if (from !== feature.href) scopes.news.backHref = from;
       }
+    } else {
+      add(feature.id, feature.label, "campus", [feature], true);
+    }
   }
-  add(
-    "activities",
-    copy.shell.primaryDestinations.activities,
-    "root",
-    buildYoungNavGroups(copy, context.pathname, context.pageData).flatMap(
-      (g) => g.links,
-    ),
-  );
+  const [activities, calendarView, organizers] = buildYoungNavGroups(
+    copy,
+    context.pathname,
+    context.pageData,
+  )[0].links;
+  add("activities", copy.shell.primaryDestinations.activities, "root", [
+    {
+      ...activities,
+      items: [...(activities.items ?? []), calendarView, organizers],
+    },
+  ]);
+  scopes.activities.directoryCurrentHref = context.pathname;
+  scopes.activities.previewLinks = directoryRows([calendarView, organizers]);
   const notifications = find("activityNotifications");
   if (notifications)
     add(
@@ -307,7 +326,7 @@ export function buildNavigationScopes(
       "workspace",
       notifications.items?.map((link) => ({
         ...link,
-        icon: notifications.icon,
+        icon: link.icon ?? notifications.icon,
       })) ?? [notifications],
     );
   add(
@@ -325,9 +344,7 @@ export function buildNavigationScopes(
     publicGroups.filter((g) => g.id === "apps").flatMap((g) => g.links),
   );
   if (viewer?.isAdmin) {
-    const admin = buildAdminNavGroups(copy, viewer, context).flatMap(
-      (g) => g.links,
-    );
+    const admin = all.find((group) => group.id === "admin")?.links ?? [];
     add(
       "admin",
       copy.nav.admin.title,
@@ -342,7 +359,7 @@ export function buildNavigationScopes(
         "admin",
         moderation.items?.map((link) => ({
           ...link,
-          icon: moderation.icon,
+          icon: link.icon ?? moderation.icon,
         })) ?? [moderation],
       );
   }
@@ -383,7 +400,11 @@ export function buildNavigationScopes(
   // beyond the root rows and their immediate children need a local sidebar.
   const primaryId = primaryDestination(path);
   const rootEntry = primary.find((link) => link.id === primaryId);
-  if (rootEntry && current !== "activity-workspace") {
+  if (
+    rootEntry &&
+    current !== "activity-workspace" &&
+    !scopes[current]?.directoryCurrentHref
+  ) {
     const visible = [
       rootEntry,
       ...navigationScopeChildren(scopes, "root", rootEntry),

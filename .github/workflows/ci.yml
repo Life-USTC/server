@@ -1,103 +1,90 @@
 name: CI
 
 on:
-  workflow_dispatch:
+  workflow_dispatch: {}
   push:
     branches: ["main"]
-  pull_request:
-    branches: ["**"]
+  pull_request: {}
 
-# Keep PR checks on their pull-request ref, separate from manual branch runs.
-# New runs replace obsolete work on that ref without stopping main.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
-
-env:
-  # Only jobs declaring PostgreSQL connect; builds use the same datasource URL.
-  FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
-  DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
-  IMPORTER_DATABASE_URL: postgresql://life_ustc_importer:importer-test-password@127.0.0.1:5432/life_ustc_test
-  AUTH_DATABASE_URL: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
-  MAINTENANCE_DATABASE_URL: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
-  CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
-  CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
-  CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
 
 defaults:
   run:
     shell: bash
 
 jobs:
-  check:
-    name: Checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - &checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: ./.github/actions/setup-bun-env
-      - name: Verify development seed guard
-        run: bash tests/ci/seed-guard.test.sh
-      - name: Verify RLS metadata collector safety
-        run: python3 scripts/operations/test_rls_metadata_audit.py
-      - name: Test static import webhook and worker runtime
-        run: python3 -m unittest discover -s deploy/static-import/tests -p 'test_*.py'
-      - name: Build static import image
-        run: docker build --file deploy/static-import/Dockerfile --tag life-ustc-static-import:ci .
-      - name: Generate application, database, and Worker types
-        run: bun run app:prepare
-      - name: Check formatting and lint
-        run: bunx biome check
-      - name: Validate feature specifications
-        run: bun run specs:check
-      - name: Check Svelte components
-        run: bunx svelte-check --tsconfig ./tsconfig.json
-      - name: Check TypeScript
-        run: |
-          bunx tsc --noEmit -p tsconfig.typecheck.json
-          bunx tsc --noEmit -p tsconfig.typecheck.tests.json
-      - name: Verify OpenAPI parity
-        run: bun run openapi:check
-
-  test-unit:
-    name: Unit tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
+  check-static:
+    name: Check / Static
+    runs-on: linux-cpu-light
+    timeout-minutes: 15
     env:
-      GRAPHQL_SCHEMA_SKIP_BASE_COMPATIBILITY: "true"
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-      - name: Generate application, database, and Worker types
-        run: bun run app:prepare
-      - name: Run unit tests and check coverage
-        run: bunx vitest run --coverage
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() }}
         with:
-          name: vitest-coverage
-          path: coverage
-          if-no-files-found: warn
-          retention-days: 14
+          skip-project-prepare: "true"
+      - name: Build Playwright preview
+        run: bun run build
+      - name: Pack Playwright preview
+        run: |
+          tar -I 'zstd -12 --long=26' -cf "$RUNNER_TEMP/playwright-preview.tar.zst" \
+            .svelte-kit/cloudflare .svelte-kit/cloudflare-tmp .svelte-kit/output/server \
+            src/generated/prisma src/generated/prisma-node
+      - name: Publish Playwright preview
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        continue-on-error: true
+        with:
+          name: playwright-preview
+          path: ${{ runner.temp }}/playwright-preview.tar.zst
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 30
+      - run: bun run check
 
-  test-domain:
-    name: ${{ matrix.name }}
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    needs: [build-e2e-artifacts]
+  discover-workflows:
+    name: Discover Playwright workflows
+    runs-on: linux-cpu-light
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.matrix.outputs.shards }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: ./.github/actions/setup-bun-env
+        with:
+          skip-project-prepare: "true"
+      - name: Allocate one native shard per execution
+        id: matrix
+        run: |
+          bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
+          # Queue the browser projects first so their calendar revalidation waits overlap.
+          shards=$(jq -ce '
+            [.suites[] | recurse(.suites[]?) | .specs[]?.tests[].projectName]
+            | group_by(.)
+            | sort_by(.[0] == "api")
+            | [.[] | .[0] as $project | length as $count
+              | range(1; $count + 1) | {project: $project, shard: ., count: $count}]
+            | if length > 0 then . else error("No Playwright workflows discovered") end
+          ' "$RUNNER_TEMP/workflows.json")
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+
+  workflows:
+    name: Business workflows / ${{ matrix.project }} ${{ matrix.shard }} of ${{ matrix.count }}
+    needs: discover-workflows
+    runs-on: linux-cpu
+    timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: ${{ fromJSON(needs.build-e2e-artifacts.outputs.matrix) }}
-    env: &worker-env
-      AUTH_SECRET: e2e-dev-secret-not-for-production
-      WEBHOOK_SECRET: e2e-ci-secret
-      WEBHOOK_LOGIN_ENABLED: "true"
-      NO_PROXY: 127.0.0.1,localhost,::1
-    services: &test-database
+      max-parallel: 8
+      matrix:
+        include: ${{ fromJSON(needs.discover-workflows.outputs.shards) }}
+    services:
       postgres:
         image: postgres:16
         env:
@@ -106,146 +93,81 @@ jobs:
           POSTGRES_PASSWORD: postgres
         ports: [5432:5432]
         options: >-
-          --health-cmd "pg_isready -U postgres"
+          --tmpfs /var/lib/postgresql/data:rw,size=1g
+          --health-cmd "pg_isready -h 127.0.0.1 -U postgres -d life_ustc_test -t 1"
+          --health-start-period 5s
+          --health-start-interval 1s
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
+    env:
+      FUNCTION_OWNER_DATABASE_URL: postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_test
+      DATABASE_URL: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
+      AUTH_DATABASE_URL: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
+      MAINTENANCE_DATABASE_URL: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: postgresql://life_ustc_runtime:runtime-test-password@127.0.0.1:5432/life_ustc_test
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH: postgresql://life_ustc_auth_runtime:auth-runtime-test-password@127.0.0.1:5432/life_ustc_test
+      CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE: postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@127.0.0.1:5432/life_ustc_test
+      DEV_ADMIN_PASSWORD: dev-admin-password
+      DEV_DEBUG_PASSWORD: dev-debug-password
     steps:
-      - *checkout
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/setup-bun-env
-      - name: Resolve pinned Playwright version
-        if: ${{ matrix.browser }}
-        id: playwright-version
-        run: |
-          version=$(jq -r '.overrides["playwright-core"]' package.json)
-          if [ -z "$version" ] || [ "$version" = "null" ]; then
-            echo '::error::The Playwright browser cache key needs the playwright-core override in package.json; restore the override or update this step to resolve the version another way.'
-            exit 1
-          fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-      - name: Cache Playwright browser downloads
-        if: ${{ matrix.browser }}
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
-      - name: Install Chromium
-        if: ${{ matrix.browser }}
+          skip-project-prepare: "true"
+      - name: Prepare private development database
         run: |
-          bunx playwright install --only-shell chromium
-          if ! node --input-type=module -e 'import { chromium } from "playwright"; const browser = await chromium.launch(); await browser.close();'; then
-            bunx playwright install-deps chromium
-          fi
-      - name: Download application and Worker build
-        if: ${{ matrix.http || matrix.browser }}
+          DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
+          psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
+            --set=database_name=life_ustc_test \
+            --set=app_password=runtime-test-password \
+            --set=auth_password=auth-runtime-test-password \
+            --set=maintenance_password=maintenance-runtime-test-password \
+            --file=prisma/roles/production-runtime-bootstrap.sql
+          ALLOW_DATABASE_SEED=true DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" sh prisma/seed.sh
+      - run: bunx playwright install --only-shell chromium
+      - name: Download Playwright preview
+        id: download-preview
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
         with:
-          name: test-build
-          path: .svelte-kit
-      - uses: ./.github/actions/setup-test-database
-      - name: Service and in-process contracts
-        if: ${{ matrix.integration }}
+          name: playwright-preview
+          path: ${{ runner.temp }}
+      - name: Unpack Playwright preview
+        id: unpack-preview
+        if: ${{ steps.download-preview.outcome == 'success' }}
+        run: tar --zstd -xf "$RUNNER_TEMP/playwright-preview.tar.zst"
+      - name: Run Playwright shard
         env:
-          INTEGRATION_FILES: ${{ toJSON(matrix.integrationFiles) }}
-        run: bunx vitest run --config vitest.integration.config.ts --tags-filter='${{ matrix.tags }}'
-      - name: Worker request contracts
-        if: ${{ matrix.http }}
-        run: bunx playwright test --config playwright.api.config.ts --fully-parallel --workers=2 --grep='${{ matrix.grep }}'
-      - name: Browser and consumer contracts
-        if: ${{ matrix.browser }}
-        run: bunx playwright test --project=chromium --project=mobile-chrome --fully-parallel --workers=2 --grep='${{ matrix.grep }}'
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ always() && (matrix.http || matrix.browser) }}
-        with:
-          name: playwright-report-${{ matrix.slug }}
-          path: playwright-report/
-          if-no-files-found: ignore
-          retention-days: 14
-
-  test-rls:
-    name: Permissions
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    services: *test-database
-    steps:
-      - *checkout
-      - uses: ./.github/actions/setup-bun-env
-      - uses: ./.github/actions/setup-test-database
-      - name: Verify permission bootstrap is repeatable
-        run: psql "$FUNCTION_OWNER_DATABASE_URL" -X --quiet --single-transaction --file=tests/integration/fixtures/rls-runtime-bootstrap.sql
-      - name: Verify runtime roles
-        env:
-          RLS_TEST_ENABLED: "true"
-          AUTH_ROLE_TEST_ENABLED: "true"
-          FUNCTION_OWNER_ROLE_TEST_ENABLED: "true"
-          MAINTENANCE_ROLE_TEST_ENABLED: "true"
+          PLAYWRIGHT_PREBUILT: ${{ steps.unpack-preview.outcome == 'success' && '1' || '0' }}
+          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
+          PLAYWRIGHT_SHARD: ${{ matrix.shard }}/${{ matrix.count }}
         run: |
-          bunx vitest run \
-            --config vitest.integration.config.ts \
-            tests/integration/rls-database-contract.test.ts \
-            tests/integration/auth-runtime-contract.test.ts \
-            tests/integration/maintenance-runtime-contract.test.ts \
-            tests/integration/function-owner-role-contract.test.ts \
-            tests/integration/*-rls.test.ts
-          bunx vitest run \
-            --config vitest.integration.config.ts \
-            --tags-filter=@Database/Permissions \
-            tests/integration/feature-event-store.test.ts
-
-  build-e2e-artifacts:
-    name: Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    outputs:
-      matrix: ${{ steps.inventory.outputs.matrix }}
-    env: *worker-env
-    steps:
-      - *checkout
-      - uses: ./.github/actions/setup-bun-env
-      - name: Build application
-        run: bun run build
-      - name: Build isolated test Worker
-        run: bun run build:test-worker
-      - id: inventory
-        name: Collect feature test inventory
-        run: bun tests/ci/test-matrix.ts
+          export PLAYWRIGHT_JSON_OUTPUT_FILE="$RUNNER_TEMP/playwright-result.json"
+          bun run test --fully-parallel --project="$PLAYWRIGHT_PROJECT" --shard="$PLAYWRIGHT_SHARD" --add-reporter=json
+          jq -ce '
+            if .stats.expected == 1 and .stats.skipped == 0 and .stats.flaky == 0 then
+              .suites[] | recurse(.suites[]?) | .specs[]? | {file, title}
+            else error("Expected one passing Playwright case per shard") end
+          ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ failure() }}
         with:
-          name: test-build
+          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
           path: |
-            .svelte-kit/cloudflare
-            .svelte-kit/test-worker
-            .svelte-kit/output/client/.vite/manifest.json
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 14
+            playwright-report
+            test-results
+          if-no-files-found: ignore
+          retention-days: 7
 
-  static-loader-image:
-    name: Static loader
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    services: *test-database
-    steps:
-      - *checkout
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-        with:
-          bun-version-file: .bun-version
-      - name: Build static loader image
-        run: docker build --target loader -t life-ustc-static-loader:check .
-      - name: Verify static loader image and dry-run rollback
-        env:
-          DATABASE_URL: ${{ env.FUNCTION_OWNER_DATABASE_URL }}
-        run: bun tests/ci/static-loader-image.ts
-
-  specification-evidence:
-    # Keep this name: branch protection requires it as a status check.
-    name: Specification execution evidence / run
-    runs-on: ubuntu-latest
+  ci:
+    name: CI
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
-    needs: [check, build-e2e-artifacts, static-loader-image, test-unit, test-domain, test-rls]
-    if: ${{ always() }}
+    needs: [check-static, discover-workflows, workflows]
+    if: ${{ !cancelled() }}
     permissions: {}
     steps:
-      - name: Reject unsuccessful test or build jobs
+      - name: Require successful checks
         if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped') }}
         run: exit 1

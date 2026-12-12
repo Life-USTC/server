@@ -1,5 +1,6 @@
 <script lang="ts">
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -38,21 +39,17 @@ function sortDirection(key: string) {
 }
 </script>
 
-<CatalogResults {rows} filters={columnFilters} prefix="mobile-section-" testId="catalog-results-cards" title={sectionLabels.noSectionsFound} {description}>
+<CatalogResults {rows}  title={sectionLabels.noSectionsFound} {description}>
   {#snippet card(section)}
     {@const sectionHref = `/catalog/sections/${section.jwId}`}
     <MobileListCard href={sectionHref}>
       <Item.Content>
-        <Item.Title class="block w-full line-clamp-none break-words text-base">{primaryName(section.course) || section.code}</Item.Title>
+        <Item.Title class="block w-full line-clamp-none break-words">{primaryName(section.course) || section.code}</Item.Title>
         <Item.Description class="line-clamp-none">{catalogLocalizedNames(section.teachers, locale)}</Item.Description>
-        <span class="text-xs text-muted-foreground">{section.semester?.nameCn ? formatSemesterName(locale, section.semester.nameCn) : sectionLabels.noSemester}</span>
-        <span class="font-mono text-xs text-muted-foreground" data-slot="catalog-code">{section.code}</span>
+        <span class="record-meta">{section.semester?.nameCn ? formatSemesterName(locale, section.semester.nameCn) : sectionLabels.noSemester}</span>
+        <span class="font-mono record-meta" data-slot="catalog-code">{section.code}</span>
       </Item.Content>
-      <Item.Footer class="flex-wrap justify-start">
-        <span>{sectionLabels.credits}: {section.credits ?? "-"}</span>
-        <span>{sectionLabels.capacity}: {section.stdCount ?? (routePage.data.demo ? "-" : 0)} / {section.limitCount ?? "-"}</span>
-        <span>{section.campus ? primaryName(section.campus) : "-"}</span>
-      </Item.Footer>
+      <RecordMetadata values={[`${sectionLabels.credits}: ${section.credits ?? "-"}`, `${sectionLabels.capacity}: ${section.stdCount ?? 0} / ${section.limitCount ?? "-"}`, section.campus ? primaryName(section.campus) : null]} />
     </MobileListCard>
   {/snippet}
   {#snippet table(empty)}
@@ -67,7 +64,7 @@ function sortDirection(key: string) {
           <col class="w-24" />
           <col class="w-28" />
         </colgroup>
-        <thead class="bg-muted/30">
+        <thead>
           <tr>
             <th class="w-36" aria-sort={sortDirection("semester")}><CatalogColumnFilter {...columnFilters.semester} idPrefix="desktop-section-semester" /></th>
             <th class="pl-8" aria-sort={sortDirection("course")}><CatalogColumnFilter {...columnFilters.course} idPrefix="desktop-section-course" /></th>
@@ -83,13 +80,13 @@ function sortDirection(key: string) {
             {@const sectionHref = `/catalog/sections/${section.jwId}`}
             <tr>
               <td class="whitespace-nowrap">
-                {section.semester?.nameCn
+                <TruncatedText text={section.semester?.nameCn
                   ? formatSemesterName(locale, section.semester.nameCn)
-                  : sectionLabels.noSemester}
+                  : sectionLabels.noSemester} />
               </td>
               <td class="p-0 whitespace-normal">
                 <CatalogTableLink class="font-medium" href={sectionHref}>
-                  <span class="break-words text-base">{primaryName(section.course) || section.code}</span>
+                  <span class="break-words record-title">{primaryName(section.course) || section.code}</span>
                 </CatalogTableLink>
               </td>
           <td >
@@ -104,7 +101,7 @@ function sortDirection(key: string) {
             {section.credits ?? "-"}
           </td>
           <td class="text-left tabular-nums">
-            {section.stdCount ?? (routePage.data.demo ? "-" : 0)} / {section.limitCount ?? "-"}
+            {section.stdCount ?? (0)} / {section.limitCount ?? "-"}
           </td>
           <td >
             {section.campus ? primaryName(section.campus) : "-"}

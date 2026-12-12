@@ -30,7 +30,9 @@ export function compactWorkspaceCurrentSemester(snapshot: WorkspaceSnapshot) {
   return compactMcpPayload(snapshot.currentSemester);
 }
 
-export function summarizeWorkspaceCurrentSemester(snapshot: WorkspaceSnapshot) {
+export function summarizeWorkspaceCurrentSemester(
+  snapshot: Pick<WorkspaceSnapshot, "currentSemester">,
+) {
   return snapshot.currentSemester
     ? {
         code: snapshot.currentSemester.code,

@@ -14,7 +14,8 @@ let {
   formId,
   sorting,
   idPrefix,
-}: CatalogColumnFilterProps & { idPrefix: string } = $props();
+  inline = false,
+}: CatalogColumnFilterProps & { idPrefix: string; inline?: boolean } = $props();
 const sort = $derived(
   sorting && values.sort === sorting.key
     ? values.order === "desc"
@@ -25,18 +26,24 @@ const sort = $derived(
 const active = $derived(fields.some((field) => Boolean(values[field.name])));
 </script>
 
-<TableColumnHeader {label} {active} {sort}>
+{#snippet controls()}
   <div class="grid gap-4">
     <TableFilterFields {fields} {values} {onchange} {labels} {idPrefix} {formId} />
     {#if sorting}
       <Field.Set class="gap-2">
         <Field.Legend>{sorting.label}</Field.Legend>
-        <ToggleGroup.Root variant="outline" aria-label={sorting.label} value={sort ?? "default"} onValueChange={(value) => { if (value) onchange({ sort: value === "default" ? "" : sorting?.key ?? "", order: value === "default" ? "" : value }); }}>
-          <ToggleGroup.Item value="asc">{sorting.ascending}</ToggleGroup.Item>
-          <ToggleGroup.Item value="desc">{sorting.descending}</ToggleGroup.Item>
-          <ToggleGroup.Item value="default">{sorting.default}</ToggleGroup.Item>
+        <ToggleGroup.Root required spacing={1} class="rounded-lg bg-muted p-1" aria-label={sorting.label} value={sort ?? "default"} onValueChange={(value) => { if (value) onchange({ sort: value === "default" ? "" : sorting?.key ?? "", order: value === "default" ? "" : value }); }}>
+          <ToggleGroup.Item class="rounded-md font-normal" value="asc">{sorting.ascending}</ToggleGroup.Item>
+          <ToggleGroup.Item class="rounded-md font-normal" value="desc">{sorting.descending}</ToggleGroup.Item>
+          <ToggleGroup.Item class="rounded-md font-normal" value="default">{sorting.default}</ToggleGroup.Item>
         </ToggleGroup.Root>
       </Field.Set>
     {/if}
   </div>
-</TableColumnHeader>
+{/snippet}
+
+{#if inline}
+  {@render controls()}
+{:else}
+  <TableColumnHeader {label} {active} {sort}>{@render controls()}</TableColumnHeader>
+{/if}

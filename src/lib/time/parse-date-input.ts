@@ -16,15 +16,16 @@ const DATE_TIME_WITH_TZ_PATTERN =
   /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(Z|[+-]\d{2}:\d{2})$/i;
 const EXPLICIT_TIMEZONE_PATTERN = /(Z|[+-]\d{2}:\d{2})$/i;
 function isStrictDateOnly(value: string) {
-  return dayjs(value, "YYYY-MM-DD", true).isValid();
+  return dayjs.utc(value, "YYYY-MM-DD", true).isValid();
 }
 
 function isStrictDateTimeWithoutTimezone(value: string) {
-  const fractionLength = value.match(/\.(\d{1,3})$/)?.[1]?.length ?? 0;
-  const format = value.includes(":", 16)
-    ? `YYYY-MM-DDTHH:mm:ss${fractionLength ? `.${"S".repeat(fractionLength)}` : ""}`
-    : "YYYY-MM-DDTHH:mm";
-  return dayjs(value, format, true).isValid();
+  const format = value.includes(".")
+    ? "YYYY-MM-DDTHH:mm:ss.SSS"
+    : value.includes(":", 16)
+      ? "YYYY-MM-DDTHH:mm:ss"
+      : "YYYY-MM-DDTHH:mm";
+  return dayjs.utc(value, format, true).isValid();
 }
 
 function hasStrictDateTimeWithTimezone(value: string) {
@@ -48,7 +49,12 @@ export function parseDateInput(value: unknown): Date | null | undefined {
   const trimmed = value.trim();
   if (!trimmed) return null;
 
-  const normalized = trimmed.replace(" ", "T");
+  const normalized = trimmed
+    .replace(" ", "T")
+    .replace(
+      /\.(\d{1,2})(?=(?:Z|[+-]\d{2}:\d{2})?$)/i,
+      (_, fraction: string) => `.${fraction.padEnd(3, "0")}`,
+    );
   const hasExplicitTimezone = EXPLICIT_TIMEZONE_PATTERN.test(normalized);
   const isDateOnly = DATE_ONLY_PATTERN.test(normalized);
   const isDateTimeWithoutTimezone =

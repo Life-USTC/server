@@ -1,4 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import type { CatalogGenerationNamespace } from "../cache/catalog-generation-protocol";
 
 export type CloudflareR2Object = {
   body?: ReadableStream<Uint8Array>;
@@ -16,7 +17,20 @@ export type CloudflareR2Bucket = {
   ): Promise<
     (CloudflareR2Object & { body: ReadableStream<Uint8Array> }) | null
   >;
+  get(
+    key: string,
+    options: { onlyIf: Headers },
+  ): Promise<CloudflareR2Object | null>;
   head(key: string): Promise<CloudflareR2Object | null>;
+  list(options: {
+    prefix: string;
+    startAfter?: string;
+    limit: number;
+    include: ["httpMetadata"];
+  }): Promise<{
+    objects: (CloudflareR2Object & { key: string })[];
+    truncated: boolean;
+  }>;
   put(
     key: string,
     value:
@@ -29,6 +43,7 @@ export type CloudflareR2Bucket = {
       customMetadata?: Record<string, string>;
       httpMetadata?: { contentType?: string };
       sha256?: ArrayBuffer | string;
+      onlyIf?: { etagDoesNotMatch?: string; etagMatches?: string };
     },
   ): Promise<unknown>;
 };
@@ -117,10 +132,14 @@ export type CloudflareKVNamespace = {
     key: string,
     options: { cacheTtl?: number; type: "json" },
   ): Promise<T | null>;
+  getWithMetadata?<M>(
+    key: string,
+    options: { cacheTtl: number; type: "stream" },
+  ): Promise<{ value: ReadableStream<Uint8Array> | null; metadata: M | null }>;
   put(
     key: string,
     value: string,
-    options?: { expirationTtl?: number },
+    options?: { expirationTtl?: number; metadata?: object },
   ): Promise<void>;
 };
 
@@ -131,6 +150,7 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   CALENDAR_EXPORT_REBUILD?: CloudflareQueue;
   CALENDAR_EXPORTS?: CloudflareKVNamespace;
   CATALOG_DETAIL_CORE?: CloudflareKVNamespace;
+  CATALOG_GENERATIONS?: CatalogGenerationNamespace;
   HYPERDRIVE?: {
     connectionString?: unknown;
   };
@@ -138,6 +158,9 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
     connectionString?: unknown;
   };
   HYPERDRIVE_MAINTENANCE?: {
+    connectionString?: unknown;
+  };
+  HYPERDRIVE_SEMESTER_READ?: {
     connectionString?: unknown;
   };
   IMAGES?: CloudflareImagesBinding;
@@ -149,6 +172,8 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
 };
 
 type CloudflareRuntimeContext = {
+  // Inherit request metadata across nested hooks without sharing DB lifetimes.
+  requestCache: Map<symbol, unknown>;
   cache: Map<symbol, unknown>;
   cacheStorage?: CloudflareCacheStorage;
   cleanups: Set<() => Promise<void> | void>;
@@ -167,7 +192,6 @@ export type CloudflareRequestContext = {
 };
 
 const globalForCloudflareRuntime = globalThis as typeof globalThis & {
-  __lifeUstcCloudflareRuntimeEnv?: CloudflareRuntimeEnv;
   __lifeUstcCloudflareRuntimeStorage?: AsyncLocalStorage<CloudflareRuntimeContext>;
 };
 
@@ -219,9 +243,7 @@ function normalizeCloudflareTaskScheduler(
 }
 
 function getCurrentCloudflareRuntimeEnv() {
-  const context = cloudflareRuntimeStorage.getStore();
-  if (context) return context.env;
-  return globalForCloudflareRuntime.__lifeUstcCloudflareRuntimeEnv;
+  return cloudflareRuntimeStorage.getStore()?.env;
 }
 
 async function cleanupCloudflareRuntimeContext(
@@ -290,7 +312,9 @@ function normalizeCatalogInvalidator(executionContext: unknown) {
     | {
         exports?: {
           PublicSsr?: (options: Record<string, never>) => {
-            purgeCatalogRepresentations(): Promise<{
+            purgeCatalogRepresentations(options?: {
+              navigation: boolean;
+            }): Promise<{
               ok: boolean;
               reason?: string;
             }>;
@@ -302,7 +326,9 @@ function normalizeCatalogInvalidator(executionContext: unknown) {
   const publicSsr = exports?.PublicSsr;
   if (typeof publicSsr !== "function") return undefined;
   return async () => {
-    const result = await publicSsr({}).purgeCatalogRepresentations();
+    const result = await publicSsr({}).purgeCatalogRepresentations({
+      navigation: true,
+    });
     if (!result.ok) {
       throw new Error(`Public SSR cache purge failed: ${result.reason}`);
     }
@@ -326,6 +352,7 @@ export function runWithCloudflareRuntimeEnv<T>(
       ? (executionContext.tracing as CloudflareTracing)
       : parentContext?.tracing;
   const context: CloudflareRuntimeContext = {
+    requestCache: parentContext?.requestCache ?? new Map(),
     cache: new Map(),
     cacheStorage: normalizeCloudflareCacheStorage(),
     cleanups: new Set(),
@@ -420,15 +447,6 @@ export function setCloudflareRequestContext(request: CloudflareRequestContext) {
   if (context) context.request = request;
 }
 
-export function setCloudflareRuntimeEnv(env: unknown) {
-  const runtimeEnv = normalizeCloudflareRuntimeEnv(env);
-  if (runtimeEnv) {
-    globalForCloudflareRuntime.__lifeUstcCloudflareRuntimeEnv = runtimeEnv;
-    return;
-  }
-  delete globalForCloudflareRuntime.__lifeUstcCloudflareRuntimeEnv;
-}
-
 export function getCloudflareRuntimeEnvInput(): Partial<NodeJS.ProcessEnv> {
   const env = getCurrentCloudflareRuntimeEnv();
   if (!env) return {};
@@ -458,6 +476,13 @@ export function getCloudflareAuthHyperdriveConnectionString() {
 export function getCloudflareMaintenanceHyperdriveConnectionString() {
   const value =
     getCurrentCloudflareRuntimeEnv()?.HYPERDRIVE_MAINTENANCE?.connectionString;
+  return typeof value === "string" ? value.trim() || undefined : undefined;
+}
+
+export function getCloudflareSemesterReadConnectionString() {
+  const value =
+    getCurrentCloudflareRuntimeEnv()?.HYPERDRIVE_SEMESTER_READ
+      ?.connectionString;
   return typeof value === "string" ? value.trim() || undefined : undefined;
 }
 
@@ -497,6 +522,10 @@ export function getCloudflareCatalogDetailCoreNamespace() {
   return getCurrentCloudflareRuntimeEnv()?.CATALOG_DETAIL_CORE;
 }
 
+export function getCloudflareCatalogGenerationNamespace() {
+  return getCurrentCloudflareRuntimeEnv()?.CATALOG_GENERATIONS;
+}
+
 export function getCloudflareNamedCache(name: string) {
   return cloudflareRuntimeStorage.getStore()?.cacheStorage?.open(name);
 }
@@ -525,17 +554,9 @@ export function getCloudflareWeatherNamespace() {
   return getCurrentCloudflareRuntimeEnv()?.WEATHER;
 }
 
-/** Explicit injection for domain tests without a Workers execution context. */
-export function setCloudflareCatalogInvalidator(
-  invalidate: () => Promise<void>,
-) {
-  const context = cloudflareRuntimeStorage.getStore();
-  if (context) context.invalidateCatalogRepresentations = invalidate;
-}
-
 export async function invalidateCloudflareCatalogRepresentations() {
   const context = getCloudflareRuntimeContext();
-  // Node tools and direct domain tests have no shared HTML cache.
+  // Node tools have no shared HTML cache.
   if (!context) return;
   if (!context.invalidateCatalogRepresentations) {
     // Vite's platform proxy provides bindings but has no Worker HTML cache.

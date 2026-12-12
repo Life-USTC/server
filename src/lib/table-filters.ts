@@ -12,6 +12,7 @@ export type TableFilterField = {
   label: string;
   type?: "text" | "number" | "date" | "time";
   options?: { label: string; value: string }[];
+  nativeCheckbox?: boolean;
   min?: number;
   step?: number | "any";
   description?: string;

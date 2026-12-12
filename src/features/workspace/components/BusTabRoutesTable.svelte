@@ -14,7 +14,6 @@ import {
   busTripStopTimeForOrder,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
-
 export let busNextTripHighlightKey: string | null;
 export let routes: BusApplicableRoute[];
 export let label: string;
@@ -68,13 +67,13 @@ onMount(() => {
   <div
     bind:this={tableRegion}
     class="relative min-w-0"
-    data-testid="bus-timetable-scroll-region"
+
     style="--table-min-width: {tableMinWidth}"
   >
     <Table class="min-w-[var(--table-min-width)]">
       <caption class="sr-only">{label}</caption>
       {#each routeGroups as { route, stopColumns } (route.route.id)}
-        <tbody data-testid="bus-route-section">
+        <tbody >
           <tr>
             <th colspan={columnCount} scope="rowgroup">
               <h3 class="min-w-0 font-medium text-sm">
@@ -124,7 +123,7 @@ onMount(() => {
       <div
         aria-hidden="true"
         class="pointer-events-none absolute inset-y-0 left-0 z-10 flex w-10 items-center bg-gradient-to-r from-background to-transparent pl-1"
-        data-testid="bus-timetable-scroll-cue-left"
+
       >
         <ChevronLeftIcon class="size-4 rounded-full bg-background/90 text-muted-foreground shadow-sm" />
       </div>
@@ -133,7 +132,7 @@ onMount(() => {
       <div
         aria-hidden="true"
         class="pointer-events-none absolute inset-y-0 right-0 z-10 flex w-10 items-center justify-end bg-gradient-to-l from-background to-transparent pr-1"
-        data-testid="bus-timetable-scroll-cue-right"
+
       >
         <ChevronRightIcon class="size-4 rounded-full bg-background/90 text-muted-foreground shadow-sm" />
       </div>

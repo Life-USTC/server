@@ -6,7 +6,10 @@ import type {
   CalendarSessionEvent,
   CalendarTodoEvent,
 } from "@/features/workspace/lib/calendar-display-types";
-import type { CalendarEventChipFields } from "./calendar-display-details";
+import {
+  type CalendarEventChipFields,
+  calendarExamRoomsLabel,
+} from "./calendar-display-details";
 
 type TimelineOptions<
   Session extends CalendarSessionEvent,
@@ -43,6 +46,7 @@ export function buildCalendarTimelineItemsForDay<
       href: options.sessionHref(session),
       label: options.courseLabel,
       ...options.sessionFields(session),
+      place: session.location || "",
       sort: session.startTime ?? 2400,
       title: session.courseName,
       badge: session.badge,
@@ -53,6 +57,7 @@ export function buildCalendarTimelineItemsForDay<
       href: options.examsHref,
       label: options.examLabel,
       ...options.examFields(exam),
+      place: calendarExamRoomsLabel(exam, false),
       sort: exam.startTime ?? 2400,
       title: exam.courseName,
       tone: "error" as const,

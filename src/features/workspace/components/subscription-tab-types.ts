@@ -3,7 +3,7 @@ import type {
   WorkspaceCopy,
   WorkspaceSectionCopy,
   WorkspaceSubscriptionsCopy,
-} from "@/features/workspace/lib/workspace-controller-helpers";
+} from "@/features/workspace/lib/workspace-controller-types";
 import type {
   FormatMessage,
   NameFormatter,

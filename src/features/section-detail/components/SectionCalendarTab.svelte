@@ -1,10 +1,5 @@
 <script lang="ts">
 import TeacherIcon from "@lucide/svelte/icons/user-round";
-import type { DemoIdentity } from "@/features/demo/lib/demo-types";
-import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
-export let pageDemo: DemoIdentity | null | undefined = null;
-export let locale = "";
-
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
@@ -14,7 +9,9 @@ import {
   calendarEventLocation,
   sectionLessonRows,
 } from "@/features/section-detail/lib/section-calendar-display";
+import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
 import type { SectionCalendarEvent } from "./section-calendar-tab-types";
+export let locale = "";
 
 export let sectionCalendarEvents: SectionCalendarEvent[];
 export let roomMapCopy: RoomMapCopy;
@@ -23,7 +20,7 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
 </script>
 
 {#if rows.length}
-  <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:whitespace-normal" containerLabel={sectionCopy.lecture} data-testid="section-calendar-table">
+  <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1 max-sm:[&_th]:whitespace-normal" containerLabel={sectionCopy.lecture} >
     <caption class="sr-only">{sectionCopy.lecture}</caption>
     <thead>
       <tr>
@@ -62,7 +59,7 @@ $: rows = sectionLessonRows(sectionCalendarEvents, sectionCopy.week);
           <td class="text-foreground">
             {#if row.event.roomCodes?.length}
               {#each row.event.roomCodes as room (room)}
-                <RoomMapPreview tableCell {pageDemo} {locale} code={room} label={row.event.roomCodes.length === 1 ? calendarEventLocation(row.event, room) : room} copy={roomMapCopy} />
+                <RoomMapPreview tableCell  {locale} code={room} label={row.event.roomCodes.length === 1 ? calendarEventLocation(row.event, room) : room} copy={roomMapCopy} />
               {/each}
             {:else}
               {calendarEventLocation(row.event, "—")}

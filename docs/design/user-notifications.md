@@ -1,6 +1,6 @@
 # 课表与考试主动通知
 
-首版为当前订阅相关教学班、且在个人课表或考试范围内的用户提供站内通知。用户可以开启 QQ 私聊推送。服务端决定收件人、内容、发送时间和取消条件，Bot 投递消息并回传结果。
+本方案描述拟议的首版行为。站内通知面向当前订阅相关教学班、且在个人课表或考试范围内的用户。用户可以开启 QQ 私聊推送。服务端决定收件人、内容、发送时间和取消条件，Bot 投递消息并回传结果。
 
 ## 用户行为
 
@@ -30,7 +30,7 @@ QQ 调用结果区分确认成功、确认未发送和结果未知。超时或�
 
 ## PostgreSQL 与 Prisma
 
-现有导入器在事务中处理导入状态，已经区分考试来源不可用和确认空结果。考试有唯一的上游 `jwId`，导入也有删除旧记录的路径。首版在导入确认差异时显式写事件，跨上游标识匹配和单节课识别以验证过的来源语义为前提。 [导入写入](../../src/static-loader/database-writes.ts) · [快照验证](../../src/static-loader/validation.ts) · [Prisma 模型](../../prisma/schema.prisma)
+Server 维护 PostgreSQL 模型和迁移，Static Import Bridge 负责校验快照和写入课表、考试。Bridge 在事务中处理导入状态，已经区分考试来源不可用和确认空结果。考试有唯一的上游 `jwId`，导入也有删除旧记录的路径。首版在导入确认差异时显式写事件，跨上游标识匹配和单节课识别以验证过的来源语义为前提。 [导入写入](https://github.com/Life-USTC/static-import-bridge/blob/main/src/static-loader/import-sections.ts) · [快照验证](https://github.com/Life-USTC/static-import-bridge/blob/main/src/static-loader/validation.ts) · [Prisma 模型](../../prisma/schema.prisma)
 
 如果一种变更由多个入口写入，并且可通过旧值和新值可靠判断，可以用 PostgreSQL `AFTER` 触发器记录事件。触发器和原写入一起提交。Prisma 7 可用自定义 SQL migration 部署触发器，仓库已有先例。Prisma 查询扩展只能覆盖经过该客户端的调用。 [仓库触发器迁移](../../prisma/migrations/20260915140000_native_prometheus_counters/migration.sql) · [PostgreSQL 触发器](https://www.postgresql.org/docs/current/trigger-definition.html) · [Prisma 自定义迁移](https://www.prisma.io/docs/orm/prisma-migrate/workflows/unsupported-database-features)
 
@@ -43,6 +43,6 @@ QQ 调用结果区分确认成功、确认未发送和结果未知。超时或�
 - 服务中断后可以补处理已提交的事件。已开启 QQ 的用户可收到私聊，解绑或关闭后尚未发送的任务停止，站内已读状态仍由用户操作。
 - 退出订阅后，积压事件和已领取提醒不再生成新的投递；历史收件项可回看，其他用户无法读取或标记该项。QQ 超时后任务进入结果未知状态，恢复发送进程不会自动重放。
 
-本 PR 仅供行为和接口设计评审。导入器事件写入、来源完整性与取消语义验证、数据库迁移及实际 QQ 投递属于后续实施；当前排除的 static → bridge → server 导入工作不在本 PR 中推进。实现前需确认事件写入由哪个导入边界负责，以及 Bot 如何查询未知投递结果。
+实施前需验证单节课的身份与各来源的取消语义，确认在 Bridge 写入事务还是数据库触发器中记录事件，并约定 Bot 查询未知投递结果的接口。事件写入、数据库迁移和实际 QQ 投递均属后续工作。
 
 后续可增加课前提醒、新作业及截止提醒、个人待办提醒，并接入已有第二课堂提醒。更细的偏好和其他渠道在有使用需求时再引入。 [现有第二课堂通知服务](../../src/features/young/server/young-notification-service.ts)

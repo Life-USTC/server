@@ -1,8 +1,6 @@
 <script lang="ts">
-import { Badge } from "#lib/components/ui/badge/index.js";
 import { cn } from "#lib/utils.js";
 import type { ProfileCopy } from "@/features/profile/lib/profile-copy";
-import type { ProfileStat } from "./profile-contribution-types";
 
 type LegendItem = {
   className: string;
@@ -11,19 +9,9 @@ type LegendItem = {
 
 export let contributionLegend: LegendItem[];
 export let copy: ProfileCopy["publicProfile"];
-export let stats: ProfileStat[];
 </script>
 
 <div class="flex flex-wrap items-center justify-between gap-3">
-  <div class="flex flex-wrap gap-2">
-    {#each stats as stat}
-      <Badge variant="outline">
-        <span class="font-semibold">{stat.value}</span>
-        {" "}
-        {stat.label}
-      </Badge>
-    {/each}
-  </div>
   <div class="flex flex-wrap items-center justify-end gap-2 text-muted-foreground text-xs">
     <span>{copy.contribution.less}</span>
     {#each contributionLegend as item}

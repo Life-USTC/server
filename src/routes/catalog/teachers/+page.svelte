@@ -90,15 +90,15 @@ const activeFilters = $derived(
 </script>
 
 <CatalogListPage
-  title={teacherLabels.title} description={teacherLabels.subtitle}
-  demo={data.demo} locale={data.locale}
+  title={teacherLabels.title}
+   locale={data.locale}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/teachers" filterTitle={teacherLabels.filterTitle}
   searchLabel={teacherLabels.searchLabel} searchPlaceholder={teacherLabels.searchNameOrCode}
-  {draft} {formId}
+  {draft} {formId} {columnFilters}
 >
   {#snippet extraFilters()}
-    {#each hiddenColumnFilters as [key, filter] (key)}<CatalogColumnFilter {...filter} idPrefix={"teacher-extra-" + key} />{/each}
+    {#each hiddenColumnFilters as [key, filter] (key)}<CatalogColumnFilter inline {...filter} idPrefix={"teacher-extra-" + key} />{/each}
   {/snippet}
   <TeachersResults {commonLabels} {columnFilters} {teacherLabels} teachers={endless.items} />
 </CatalogListPage>

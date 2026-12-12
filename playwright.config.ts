@@ -1,40 +1,48 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const reportRoot = process.env.E2E_REPORT_ROOT ?? "playwright-report";
+const baseURL = "http://127.0.0.1:3100";
+const previewCommand = [
+  "bun run preview --port 3100",
+  `--var APP_PUBLIC_ORIGIN:${baseURL}`,
+  "--var AUTH_SECRET:local-development-only",
+  "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",
+  "--persist-to .agent-work/playwright",
+].join(" ");
 
+// Native webServer and browser/request fixtures own the application and clients.
+// https://playwright.dev/docs/test-webserver
 export default defineConfig({
-  testDir: "./tests/e2e",
-  testMatch: [
-    "src/app/**/*.spec.ts",
-    "src/app/**/*.test.ts",
-    "src/app/**/test.ts",
-  ],
-  outputDir: `${reportRoot}/e2e-results`,
-  fullyParallel: false,
-  forbidOnly: !!process.env.CI,
-  failOnFlakyTests: !!process.env.CI,
-  // Preserve deterministic failures; each case owns its runtime lifecycle.
-  retries: 0,
-  // Bound local resource use independently of test-state isolation.
+  testDir: "./tests/workflows",
   workers: 1,
-  reporter: [
-    [process.env.CI ? "dot" : "list"],
-    ["html", { open: "never", outputFolder: `${reportRoot}/html` }],
-  ],
+  forbidOnly: Boolean(process.env.CI),
+  reporter: process.env.CI ? [["github"], ["html", { open: "never" }]] : "list",
   use: {
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL },
     trace: "retain-on-failure",
-    screenshot: { mode: "only-on-failure", fullPage: true },
   },
-  globalSetup: "./tests/shared/runtime-database.ts",
   projects: [
+    // Run calendar before the API workflows schedule exports for the same user.
     {
       name: "chromium",
+      testMatch: "**/*.browser.spec.ts",
       use: { ...devices["Desktop Chrome"] },
     },
+    { name: "api", testMatch: "**/*.api.spec.ts" },
     {
-      name: "mobile-chrome",
+      name: "mobile",
+      testMatch: "**/*.browser.spec.ts",
       use: { ...devices["Pixel 7"] },
-      testMatch: ["mobile-pages/**/*.spec.ts"],
     },
   ],
+  webServer: {
+    command:
+      process.env.PLAYWRIGHT_PREBUILT === "1"
+        ? previewCommand
+        : `bun run build && ${previewCommand}`,
+    url: `${baseURL}/api/health`,
+    reuseExistingServer: false,
+    gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
+    timeout: 180_000,
+  },
 });

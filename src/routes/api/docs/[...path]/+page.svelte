@@ -2,13 +2,8 @@
 import CloudAlertIcon from "@lucide/svelte/icons/cloud-alert";
 import MenuIcon from "@lucide/svelte/icons/menu";
 import type { ApiReferenceConfiguration } from "@scalar/api-reference";
-import { onMount, tick } from "svelte";
-import { get } from "svelte/store";
+import { onMount, tick, untrack } from "svelte";
 import { OPENAPI_SPEC_API_PATH } from "#lib/openapi/spec.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import { guardDemoDocumentLinks } from "@/features/demo/lib/demo-document-links";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
-import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { afterNavigate } from "$app/navigation";
 import "@scalar/api-reference/style.css";
 import "@/features/api-docs/components/api-docs-scalar.css";
@@ -21,32 +16,23 @@ import {
   getApiDocsSelection,
   type OpenApiDocument,
 } from "@/features/api-docs/lib/docs-navigation";
-
 import type { PageData } from "./$types";
 
 type ReferenceConfig = Partial<ApiReferenceConfiguration> & {
   agent?: { disabled: boolean };
 };
 
-export let data: PageData;
+let { data }: { data: PageData } = $props();
 
 const specPath = OPENAPI_SPEC_API_PATH;
-const shellViewer = getShellViewer();
 let ownerEpoch = "";
 let generation = 0;
 let controller: AbortController | undefined;
-let expiryTimer: ReturnType<typeof setTimeout> | undefined;
-let stopLinks: (() => void) | undefined;
 const animationFrames = new Set<number>();
 function currentEpoch() {
-  if (
-    data.locale !== data.pageLocale ||
-    (data.pageDemo && data.pageDemo.expiresAt <= Date.now())
-  )
-    return "";
-  const epoch = homePublicReadEpoch(get(shellViewer), data.pageDemo);
-  return epoch ? `${epoch}:${data.pageLocale}` : "";
+  return data.locale;
 }
+
 function owns(expected: number, epoch: string) {
   return (
     mounted &&
@@ -59,12 +45,8 @@ function retireReference() {
   generation++;
   controller?.abort();
   controller = undefined;
-  if (expiryTimer) clearTimeout(expiryTimer);
-  expiryTimer = undefined;
   for (const frame of animationFrames) cancelAnimationFrame(frame);
   animationFrames.clear();
-  stopLinks?.();
-  stopLinks = undefined;
   reference?.destroy();
   reference = undefined;
   document.getElementById("api-reference")?.replaceChildren();
@@ -80,28 +62,25 @@ function syncReadOwner() {
   loading = true;
   loadError = false;
   if (!epoch) return;
-  if (data.pageDemo)
-    expiryTimer = setTimeout(
-      syncReadOwner,
-      Math.max(0, data.pageDemo.expiresAt - Date.now()),
-    );
+
   void loadSpec();
 }
 
 let currentPath = "";
-let apiDocument: OpenApiDocument | undefined;
-let selectedDocs: ApiDocsSelection | undefined;
-let mounted = false;
+let apiDocument = $state.raw<OpenApiDocument | undefined>();
+let selectedDocs = $state.raw<ApiDocsSelection | undefined>();
+let mounted = $state(false);
 let reference: { destroy: () => void } | undefined;
 let sidebarScrollY: number | undefined;
-let mobileNavigationOpen = false;
-let loadError = false;
-let loading = true;
-$: if (mounted) {
-  $shellViewer;
-  data;
-  syncReadOwner();
-}
+let mobileNavigationOpen = $state(false);
+let loadError = $state(false);
+let loading = $state(true);
+$effect(() => {
+  if (mounted) {
+    data;
+    untrack(syncReadOwner);
+  }
+});
 
 const referenceConfig = (
   content: OpenApiDocument,
@@ -122,14 +101,7 @@ const referenceConfig = (
     documentDownloadType: "none",
     withDefaultFonts: false,
     persistAuth: false,
-    ...(data.pageDemo
-      ? {
-          hideTestRequestButton: true,
-          customFetch: async () => {
-            throw new Error("Demo API documentation cannot execute requests");
-          },
-        }
-      : {}),
+    ...{},
     onLoaded: () => scheduleReferenceRouteRestore(expected, epoch),
     setPageTitle: ({ title }) => {
       if (!owns(expected, epoch)) return document.title;
@@ -168,7 +140,7 @@ async function loadSpec() {
   try {
     const response = await fetch(specPath, {
       signal: request.signal,
-      ...(data.pageDemo ? { cache: "no-store" as const } : {}),
+      ...{},
     });
     if (!response.ok)
       throw new Error(`OpenAPI request failed: ${response.status}`);
@@ -188,6 +160,7 @@ async function loadSpec() {
 }
 
 async function renderReference(expected = ++generation) {
+  if (import.meta.env.SSR) return;
   const content = apiDocument;
   const epoch = currentEpoch();
   if (!content || !epoch) return;
@@ -199,8 +172,6 @@ async function renderReference(expected = ++generation) {
   if (!owns(expected, epoch)) return;
   const container = document.getElementById("api-reference");
   if (!container) return;
-  stopLinks?.();
-  stopLinks = undefined;
   reference?.destroy();
   reference = undefined;
   container.replaceChildren();
@@ -210,16 +181,7 @@ async function renderReference(expected = ++generation) {
     container,
     referenceConfig(selectedDocs.document, expected, epoch),
   );
-  if (data.pageDemo)
-    stopLinks = guardDemoDocumentLinks(container, {
-      isCurrent: () => owns(expected, epoch),
-      isAllowed: (url) =>
-        url.origin === location.origin &&
-        ((url.pathname === location.pathname &&
-          url.search === location.search) ||
-          (url.pathname === specPath && !url.search)),
-      reason: data.pageDemo.readOnlyReason,
-    });
+
   // The render generation supersedes the fetch generation after the real body is read.
   if (owns(expected, epoch)) loading = false;
 }
@@ -270,16 +232,15 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
 
 {#snippet apiNavigation(closeMobileNavigation = false)}
   {#if selectedDocs}
-    {#each selectedDocs.groups as group}
+    {#each selectedDocs.groups as group (group.name)}
       <section class="api-docs-nav-group">
         <h2>{group.name}</h2>
         <ul>
-          {#each group.tags as tag}
+          {#each group.tags as tag (tag.href)}
             <li>
               <a
                 aria-current={selectedDocs.activeHref === tag.href ? "page" : undefined}
-                class:active={selectedDocs.activeHref === tag.href}
-                class="api-docs-nav-tag"
+                class={["api-docs-nav-tag", { active: selectedDocs.activeHref === tag.href }]}
                 data-sveltekit-reset="false"
                 href={tag.href}
                 onclick={(event) => handleNavigationClick(event, closeMobileNavigation)}
@@ -287,12 +248,11 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
                 {tag.displayName}
               </a>
               <ul class="api-docs-nav-operations">
-                {#each tag.operations as operation}
+                {#each tag.operations as operation (operation.href)}
                   <li>
                     <a
                       aria-current={selectedDocs.activeHref === operation.href ? "page" : undefined}
-                      class:active={selectedDocs.activeHref === operation.href}
-                      class="api-docs-nav-operation"
+                      class={["api-docs-nav-operation", { active: selectedDocs.activeHref === operation.href }]}
                       data-sveltekit-reset="false"
                       href={operation.href}
                       onclick={(event) => handleNavigationClick(event, closeMobileNavigation)}
@@ -321,10 +281,10 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
       <Button class="w-full sm:w-auto" href={specPath} variant="outline">{data.copy.apiDocs.rawSpecLink}</Button>
   {/snippet}
 
-  {#if data.pageDemo}<DemoNotice demo={data.pageDemo} locale={data.pageLocale} />{/if}
+
 
   {#if loadError}
-    <Empty.Root class="border border-border border-solid bg-card" data-testid="api-docs-load-error">
+    <Empty.Root role="main" aria-label={data.copy.apiDocs.title} class="border border-border border-solid bg-card" >
       <Empty.Header>
         <Empty.Media class="bg-destructive/10 text-destructive" variant="icon">
           <CloudAlertIcon aria-hidden="true" />
@@ -346,7 +306,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
             {#snippet render({ props })}
               <Button
                 class="w-full justify-between"
-                data-testid="api-docs-mobile-navigation-trigger"
+
                 type="button"
                 variant="outline"
                 {...props}
@@ -359,7 +319,7 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
           </Sheet.Trigger>
           <Sheet.Content
             class="w-[min(22rem,calc(100%-1rem))] overflow-y-auto p-0"
-            data-testid="api-docs-mobile-navigation-panel"
+
             side="left"
           >
             <div data-slot="sheet-header" class="border-b pr-12">
@@ -378,14 +338,14 @@ function scheduleReferenceRouteRestore(expected: number, epoch: string) {
       <aside
         class="api-docs-navigation api-docs-sidebar"
         aria-label={data.copy.apiDocs.navigationLabel}
-        data-testid="api-docs-desktop-navigation"
+
       >
         {@render apiNavigation()}
       </aside>
 
       <div id="api-reference" class="api-reference min-h-[42rem] overflow-hidden rounded-xl border border-border bg-background">
         {#if loading}
-          <div class="p-6">
+          <div class="p-6" role="main" aria-label={data.copy.apiDocs.title}>
             <p class="text-muted-foreground text-sm">{data.copy.common.loading}</p>
           </div>
         {/if}

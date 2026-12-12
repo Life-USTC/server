@@ -53,6 +53,7 @@ const SAFE_CACHE_OUTCOMES = new Set<EdgeCacheOutcome>([
 ]);
 
 export type WorkerQueue =
+  | "account-activity"
   | "audit"
   | "audit-dead-letter"
   | "calendar"
@@ -65,6 +66,7 @@ export type WorkerQueueCompletionOutcome =
   | "success";
 
 export function resolveWorkerQueue(queue: string): WorkerQueue {
+  if (queue === "life-ustc-account-activity") return "account-activity";
   if (queue === "life-ustc-audit-log-write") return "audit";
   if (queue === "life-ustc-calendar-export-rebuild") return "calendar";
   if (queue === "life-ustc-audit-log-write-dlq") return "audit-dead-letter";
@@ -208,10 +210,6 @@ export function observedEdgeResponse(input: {
     logEdgeObservationFailure(input, "request-id", error);
   }
 
-  // Scrapes must not record themselves as page traffic or recursively persist
-  // exporter failures as application issues. Prometheus tracks scrape health.
-  if (new URL(input.request.url).pathname === "/metrics") return response;
-
   let ioObservedDurationMs = 0;
   try {
     ioObservedDurationMs = elapsedMs(input.startMs);
@@ -228,6 +226,11 @@ export function observedEdgeResponse(input: {
 
   try {
     writeWorkerRequestAnalytics({
+      sectionDetailPage:
+        input.request.method === "GET" &&
+        /^\/catalog\/sections\/\d+(?:\/(?:overview|introduction|schedule|calendar|comments|exams|homework|teachers))?\/?$/.test(
+          new URL(input.request.url).pathname,
+        ),
       cacheOutcome: input.cacheOutcome,
       durationMs: ioObservedDurationMs,
       method: input.request.method,
@@ -392,8 +395,10 @@ export function logWorkerDeadLetterMessage(input: {
  * is what makes a failing scheduled invocation attributable.
  */
 export type ScheduledTask =
+  | "account-activity-deletion-replay"
   | "auth-and-audit-retention"
   | "auth-record-cleanup"
+  | "prometheus-activity-refresh"
   | "upload-pending-cleanup"
   | "weather-refresh-ustc-gaoxin"
   | "weather-refresh-ustc-main"

@@ -75,7 +75,7 @@ async function addPasskey() {
 
 <section class="grid gap-4" data-passkey-settings>
   <div class="grid gap-1">
-    <h2 class="text-base font-normal tracking-tight">{copy.settings.passkeys.title}</h2>
+    <h2 class="section-heading">{copy.settings.passkeys.title}</h2>
     <p class="text-muted-foreground text-sm">{copy.settings.passkeys.description}</p>
   </div>
 
@@ -157,7 +157,7 @@ async function addPasskey() {
     {:else if passkeys.length === 0}
       <EmptyState icon={Fingerprint} title={copy.settings.passkeys.emptyTitle} description={copy.settings.passkeys.emptyDescription} />
     {:else}
-      <Item.Group>
+      <Item.Group rows>
         {#each passkeys as passkey (passkey.id)}
           <SettingsPasskeyRow
             {copy}

@@ -1,4 +1,7 @@
-import { sectionCatalogInclude } from "@/features/catalog/server/academic-query-includes";
+import {
+  sectionCatalogInclude,
+  sectionCompactInclude,
+} from "@/features/catalog/server/academic-query-includes";
 import type { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma, withUserDbContext } from "@/lib/db/prisma";
@@ -42,23 +45,47 @@ export async function listSubscribedSectionPage(
   );
 }
 
-export async function listSubscribedMembershipPage(
+type MembershipPageOptions = {
+  semesterId?: number;
+  pagination: { page: number; pageSize: number };
+};
+
+function scopedMembershipPage<Include extends Prisma.SectionInclude>(
   userId: string,
-  options: Parameters<typeof listSubscribedSectionPage>[1],
+  { semesterId, pagination }: MembershipPageOptions,
+  include: Include,
 ) {
+  const where = {
+    userId,
+    ...(semesterId === undefined ? {} : { section: { semesterId } }),
+  };
   return withUserDbContext(userId, (tx) =>
     paginatedQuery(
       (skip, take) =>
         tx.userSectionSubscription.findMany({
-          where: { userId },
-          select: { kind: true, section: { include: sectionCatalogInclude } },
+          where,
+          select: { kind: true, section: { include } },
           orderBy: SUBSCRIBED_SECTION_ORDER_BY.map((section) => ({ section })),
           skip,
           take,
         }),
-      () => tx.userSectionSubscription.count({ where: { userId } }),
-      options.pagination.page,
-      options.pagination.pageSize,
+      () => tx.userSectionSubscription.count({ where }),
+      pagination.page,
+      pagination.pageSize,
     ),
   );
+}
+
+export function listSubscribedMembershipPage(
+  userId: string,
+  options: Parameters<typeof listSubscribedSectionPage>[1],
+) {
+  return scopedMembershipPage(userId, options, sectionCatalogInclude);
+}
+
+export function listSubscribedCalendarSectionPage(
+  userId: string,
+  options: MembershipPageOptions,
+) {
+  return scopedMembershipPage(userId, options, sectionCompactInclude);
 }

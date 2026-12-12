@@ -5,7 +5,6 @@ import { get } from "svelte/store";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as InputGroup from "#lib/components/ui/input-group/index.js";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
 import GlobalSearchResults from "@/features/search/components/GlobalSearchResults.svelte";
 import {
   GLOBAL_SEARCH_MAX_QUERY_LENGTH,
@@ -35,12 +34,12 @@ let inputElement: HTMLInputElement | null = $state(null);
 const shellViewer = getShellViewer();
 let mounted = $state(false);
 const requestContext = $derived(
-  globalSearchRequestContext($shellViewer, data.locale, data.demo),
+  globalSearchRequestContext($shellViewer, data.locale),
 );
 
 const search = createGlobalSearchController({
   getRequestContext: () =>
-    globalSearchRequestContext(get(shellViewer), data.locale, data.demo),
+    globalSearchRequestContext(get(shellViewer), data.locale),
   limit: GLOBAL_SEARCH_PAGE_LIMIT,
   urlSync: {
     getPageUrl: () => new URL(routePage.url.href),
@@ -65,7 +64,6 @@ const {
 } = search;
 
 function pickExample(example: string) {
-  // Debounced path updates ?q= and keeps the page search secondary to the top bar.
   applyQueryFromUrl(example);
   queueMicrotask(() => inputElement?.focus());
 }
@@ -82,7 +80,6 @@ onMount(() => {
     getPageUrl: () => new URL(routePage.url.href),
   });
   mounted = true;
-  // Keep the top-bar Ctrl-K control primary: only autofocus when a query is already present.
   if (new URL(routePage.url.href).searchParams.get("q")?.trim()) {
     queueMicrotask(() => inputElement?.focus());
   }
@@ -101,9 +98,9 @@ afterNavigate(({ to, shallow, type }) => {
 
 <svelte:head><title>{data.copy.pageTitle} - Life@USTC</title></svelte:head>
 
-<CollectionPage description={data.copy.pageDescription} title={data.copy.pageTitle}>
+<CollectionPage title={data.copy.pageTitle} width="reading" panel={false}>
   {#snippet toolbar()}
-  <Field.Field class="max-w-xl gap-1">
+  <Field.Field class="gap-1">
     <Field.Label class="sr-only" for="global-search-page-input">
       {data.copy.pageTitle}
     </Field.Label>
@@ -133,7 +130,7 @@ afterNavigate(({ to, shallow, type }) => {
   </Field.Field>
   {/snippet}
 
-    {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale} />{/if}
+
     <GlobalSearchResults
       activeItemId={$activeItemId}
       copy={data.copy}
@@ -142,7 +139,6 @@ afterNavigate(({ to, shallow, type }) => {
       onPickExample={pickExample}
       showHint={$showHint}
       showInitialHint={$showInitialHint}
-      signedIn={requestContext.includeWorkspace}
       variant="page"
       onResultKeydown={(event, itemIndex) =>
         handleResultKeydown(event, itemIndex, inputElement)}

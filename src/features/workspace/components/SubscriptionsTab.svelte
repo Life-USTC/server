@@ -1,9 +1,7 @@
 <script lang="ts">
-import { Button } from "#lib/components/ui/button/index.js";
 import BulkImportConfirmDialog from "@/features/subscriptions/components/BulkImportConfirmDialog.svelte";
 import BulkImportDialog from "@/features/subscriptions/components/BulkImportDialog.svelte";
 import type { BulkImportSectionView } from "@/features/subscriptions/components/bulk-import-types";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import SubscriptionsList from "./SubscriptionsList.svelte";
 import SubscriptionsQuickAddDialog from "./SubscriptionsQuickAddDialog.svelte";
@@ -15,7 +13,6 @@ import type {
   NameFormatter,
   WorkspaceSubscriptionsTabProps,
 } from "./subscription-tab-types";
-
 export let workspaceCopy: WorkspaceSubscriptionsTabProps["workspaceCopy"];
 export let sectionCopy: WorkspaceSubscriptionsTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceSubscriptionsTabProps["subscriptionsCopy"];
@@ -49,7 +46,6 @@ export let matchedSections: MatchedImportSection[];
 export let unmatchedSectionCodes: string[];
 
 let isQuickAddOpen = false;
-$: readOnlyReason = signedData.demo?.readOnlyReason;
 
 function openQuickAddDialog() {
   isQuickAddOpen = true;
@@ -71,21 +67,19 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     campusName: section.campus ? namePrimary(section.campus) : undefined,
     code: section.code,
     courseName: namePrimary(section.course),
-    courseSecondaryName: nameSecondary(section.course) || undefined,
+    courseSecondaryName: nameSecondary(section.course),
     id: section.id,
     semesterName: section.semester
       ? formatSemesterName(signedData.locale, namePrimary(section.semester))
       : undefined,
-    teacherNames:
-      section.teachers.map(namePrimary).filter(Boolean).join(", ") || undefined,
+    teacherNames: section.teachers.map(namePrimary).filter(Boolean).join(", "),
   }),
 );
 </script>
-<Button class="justify-self-start" href="/workspace/subscriptions/activities" variant="outline">{getWorkspacePageCopy(signedData.locale === "en-us" ? "en-us" : "zh-cn").youngEvents.workspace.manage}</Button>
 
 <section class="grid gap-4">
     <SubscriptionsTabToolbar
-      {readOnlyReason}
+
       calendarSubscriptionUrl={signedData.subscriptions.calendarSubscriptionUrl ?? null}
       calendarLinkState={signedData.calendarLinkState}
       showSubscriptionActions={signedData.subscriptions.subscriptions.length > 0}
@@ -102,7 +96,7 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
   />
 
   <SubscriptionsList
-    {readOnlyReason}
+
     {workspaceCopy}
     {formatMessage}
     {removeSubscribedSection}
@@ -114,7 +108,7 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     {openQuickAddDialog}
   />
 
-  {#if !readOnlyReason}
+
   <SubscriptionsQuickAddDialog
     bind:open={isQuickAddOpen}
     {formatMessage}
@@ -155,5 +149,5 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     setSectionSelection={setImportSectionSelection}
     unmatchedCodes={unmatchedSectionCodes}
   />
-  {/if}
+
 </section>

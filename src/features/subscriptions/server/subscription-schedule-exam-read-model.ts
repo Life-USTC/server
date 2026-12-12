@@ -3,14 +3,15 @@ import {
   sectionCatalogInclude,
 } from "@/features/catalog/server/academic-query-includes";
 import { buildScheduleEntryDto } from "@/features/catalog/server/schedule-read-model";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { subscribedScheduleEntrySchema } from "@/lib/api/schemas/schedule-response-schema-core";
 import { getPrisma, prisma } from "@/lib/db/prisma";
 import { toLocalizedNameDto } from "@/lib/localized-name";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { paginatedQuery } from "@/lib/query-pagination";
-import { parseDateInput } from "@/lib/time/parse-date-input";
+import { toCampusDatabaseDate } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import {
@@ -22,6 +23,7 @@ import {
   getSubscribedSectionIdsForSemester,
   withSubscribedSections,
 } from "./subscription-read-model-shared";
+import { restSectionCourseProjection } from "./subscription-rest-academic-projection";
 
 /**
  * Viewer-scoped reads run inside RLS transactions, which Hyperdrive's query
@@ -75,12 +77,18 @@ const subscribedSchedulePageInclude = {
   section: { include: sectionCatalogInclude },
 } satisfies Prisma.ScheduleInclude;
 
+type RestScheduleRecord = Prisma.ScheduleGetPayload<{
+  include: Omit<typeof subscribedScheduleInclude, "section"> & {
+    section: { include: { course: true; semester: true } };
+  };
+}>;
+
 export type SubscribedScheduleRecord = Prisma.ScheduleGetPayload<{
   include: typeof subscribedScheduleInclude;
 }>;
 
-export function toSubscribedScheduleEntryDto(
-  input: SubscribedScheduleRecord,
+export function buildSubscribedScheduleEntryDto(
+  input: RestScheduleRecord,
   locale: AppLocale,
 ) {
   const schedule = buildScheduleEntryDto(input, locale);
@@ -100,7 +108,7 @@ export function toSubscribedScheduleEntryDto(
       _count: { sections: source._count.sections },
     };
   });
-  return subscribedScheduleEntrySchema.parse({
+  return {
     ...schedule,
     teachers,
     teacherParticipations: schedule.teacherParticipations.map(
@@ -109,7 +117,16 @@ export function toSubscribedScheduleEntryDto(
         teacher: teachers[index],
       }),
     ),
-  });
+  };
+}
+
+export function toSubscribedScheduleEntryDto(
+  input: SubscribedScheduleRecord,
+  locale: AppLocale,
+) {
+  return subscribedScheduleEntrySchema.parse(
+    buildSubscribedScheduleEntryDto(input, locale),
+  );
 }
 
 const subscribedExamInclude = {
@@ -142,8 +159,8 @@ const subscribedExamOrderBy = [
 function dateRangeFilter(dateFrom?: Date, dateTo?: Date) {
   return dateFrom || dateTo
     ? {
-        ...(dateFrom ? { gte: dateFrom } : {}),
-        ...(dateTo ? { lte: dateTo } : {}),
+        ...(dateFrom ? { gte: toCampusDatabaseDate(dateFrom) } : {}),
+        ...(dateTo ? { lte: toCampusDatabaseDate(dateTo) } : {}),
       }
     : undefined;
 }
@@ -170,10 +187,7 @@ function upcomingKnownExamWhere(input: {
   sectionIds: readonly number[];
 }) {
   const referenceNow = shanghaiDayjs(input.atTime);
-  const todayStart = parseDateInput(formatShanghaiDate(input.atTime));
-  if (!(todayStart instanceof Date)) {
-    throw new Error("Failed to derive exam date cutoff");
-  }
+  const todayStart = toCampusDatabaseDate(input.atTime);
   const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
   const nowHHmm = referenceNow.hour() * 100 + referenceNow.minute();
   const sectionIds = Array.from(input.sectionIds);
@@ -199,6 +213,151 @@ function upcomingKnownExamWhere(input: {
   };
 }
 
+function minuteToScheduleTime(minute: number) {
+  return Math.floor(minute / 60) * 100 + (minute % 60);
+}
+
+type ScheduleListOptions = {
+  locale?: string;
+  dateFrom?: Date;
+  dateTo?: Date;
+  weekday?: number;
+  startMinuteFrom?: number;
+  startMinuteTo?: number;
+  limit?: number;
+  sectionIds?: readonly number[];
+  semesterId?: number;
+};
+
+async function readRestSubscribedSchedules(
+  ids: number[],
+  {
+    dateFrom,
+    dateTo,
+    weekday,
+    startMinuteFrom,
+    startMinuteTo,
+    limit,
+  }: ScheduleListOptions,
+): Promise<RestScheduleRecord[]> {
+  type Section = RestScheduleRecord["section"];
+  type Semester = NonNullable<Section["semester"]>;
+  type RawRow = Omit<RestScheduleRecord, "section"> & {
+    section: Omit<Section, "semester"> & {
+      semester:
+        | (Omit<Semester, "startDate" | "endDate"> & {
+            startDate: string | null;
+            endDate: string | null;
+          })
+        | null;
+    };
+  };
+
+  const predicates = [Prisma.sql`m."sectionId" = ANY(${ids})`];
+  if (dateFrom)
+    predicates.push(
+      Prisma.sql`m.date >= ${formatShanghaiDate(dateFrom)}::date`,
+    );
+  if (dateTo)
+    predicates.push(Prisma.sql`m.date <= ${formatShanghaiDate(dateTo)}::date`);
+  if (weekday) predicates.push(Prisma.sql`m.weekday = ${weekday}`);
+  if (startMinuteFrom !== undefined)
+    predicates.push(
+      Prisma.sql`m."startTime" >= ${minuteToScheduleTime(startMinuteFrom)}`,
+    );
+  if (startMinuteTo !== undefined)
+    predicates.push(
+      Prisma.sql`m."startTime" <= ${minuteToScheduleTime(startMinuteTo)}`,
+    );
+
+  // Bound meetings before loading relation data and counting teacher sections.
+  const rows = await prisma.$queryRaw<RawRow[]>`
+    WITH meetings AS MATERIALIZED (
+      SELECT m.*
+      FROM "Schedule" m
+      JOIN "Section" active ON active.id = m."sectionId" AND active."retiredAt" IS NULL
+      WHERE ${Prisma.join(predicates, " AND ")}
+      ORDER BY m.date, m."startTime", m.id
+      ${limit ? Prisma.sql`LIMIT ${limit}` : Prisma.empty}
+    ),
+    teacher_ids AS (
+      SELECT DISTINCT part."B" AS id
+      FROM meetings m JOIN "_ScheduleTeachers" part ON part."A" = m.id
+    ),
+    teacher_context AS MATERIALIZED (
+      SELECT t.id, jsonb_build_object(
+        'id', t.id, 'jwId', t."jwId", 'personId', t."personId", 'code', t.code,
+        'nameCn', t."nameCn", 'nameEn', t."nameEn",
+        'department', CASE WHEN d.id IS NOT NULL THEN jsonb_build_object(
+          'id', d.id, 'code', d.code, 'isCollege', d."isCollege",
+          'nameCn', d."nameCn", 'nameEn', d."nameEn") END,
+        'teacherTitle', to_jsonb(title),
+        '_count', jsonb_build_object('sections', (
+          SELECT count(*) FROM "_SectionTeachers" st
+          JOIN "Section" active ON active.id = st."A" AND active."retiredAt" IS NULL
+          WHERE st."B" = t.id
+        ))
+      ) AS teacher
+      FROM teacher_ids ids
+      JOIN "Teacher" t ON t.id = ids.id
+      LEFT JOIN "Department" d ON d.id = t."departmentId"
+      LEFT JOIN "TeacherTitle" title ON title.id = t."teacherTitleId"
+    )
+    SELECT m.*,
+      CASE WHEN room.id IS NOT NULL THEN to_jsonb(room) || jsonb_build_object(
+        'building', CASE WHEN building.id IS NOT NULL THEN to_jsonb(building) ||
+          jsonb_build_object('campus', to_jsonb(campus)) END,
+        'roomType', to_jsonb(room_type)) END AS room,
+      to_jsonb(projected_section) || jsonb_build_object(
+        'course', to_jsonb(projected_course), 'semester', to_jsonb(semester)) AS section,
+      to_jsonb(sg) AS "scheduleGroup",
+      COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+          'periods', part.periods, 'exerciseClass', part."exerciseClass", 'teacher', ctx.teacher
+        ) ORDER BY ctx.id)
+        FROM "_ScheduleTeachers" part JOIN teacher_context ctx ON ctx.id = part."B"
+        WHERE part."A" = m.id
+      ), '[]'::jsonb) AS "teacherParticipations"
+    FROM meetings m
+    JOIN "Section" s ON s.id = m."sectionId"
+    JOIN "Course" c ON c.id = s."courseId"
+    JOIN "ScheduleGroup" sg ON sg.id = m."scheduleGroupId"
+    ${restSectionCourseProjection}
+    LEFT JOIN "Semester" semester ON semester.id = s."semesterId"
+    LEFT JOIN "Room" room ON room.id = m."roomId"
+    LEFT JOIN "RoomType" room_type ON room_type.id = room."roomTypeId"
+    LEFT JOIN "Building" building ON building.id = room."buildingId"
+    LEFT JOIN "Campus" campus ON campus.id = building."campusId"
+    ORDER BY m.date, m."startTime", m.id
+  `;
+  return rows.map(({ section, ...row }) => {
+    const semester = section.semester;
+    return {
+      ...row,
+      section: {
+        ...section,
+        semester: semester
+          ? {
+              ...semester,
+              startDate: semester.startDate
+                ? new Date(semester.startDate)
+                : null,
+              endDate: semester.endDate ? new Date(semester.endDate) : null,
+            }
+          : null,
+      },
+    };
+  });
+}
+
+export function listSubscribedSchedules(
+  userId: string,
+  options: ScheduleListOptions & { sectionContext: "rest" },
+): Promise<RestScheduleRecord[]>;
+export function listSubscribedSchedules(
+  userId: string,
+  options?: ScheduleListOptions & { sectionContext?: SubscribedSectionContext },
+): Promise<SubscribedScheduleRecord[]>;
 export async function listSubscribedSchedules(
   userId: string,
   {
@@ -206,21 +365,16 @@ export async function listSubscribedSchedules(
     dateFrom,
     dateTo,
     weekday,
+    startMinuteFrom,
+    startMinuteTo,
     limit,
     sectionIds,
     semesterId,
     sectionContext = "compact",
-  }: {
-    locale?: string;
-    dateFrom?: Date;
-    dateTo?: Date;
-    weekday?: number;
-    limit?: number;
-    sectionIds?: readonly number[];
-    semesterId?: number;
-    sectionContext?: SubscribedSectionContext;
+  }: ScheduleListOptions & {
+    sectionContext?: SubscribedSectionContext | "rest";
   } = {},
-) {
+): Promise<RestScheduleRecord[] | SubscribedScheduleRecord[]> {
   const resolvedSectionIds =
     semesterId !== undefined
       ? await getSubscribedSectionIdsForSemester(userId, semesterId)
@@ -229,18 +383,52 @@ export async function listSubscribedSchedules(
   return withSubscribedSections(
     userId,
     async (ids) => {
+      if (sectionContext === "rest") {
+        return readRestSubscribedSchedules(ids, {
+          dateFrom,
+          dateTo,
+          weekday,
+          startMinuteFrom,
+          startMinuteTo,
+          limit,
+        });
+      }
+
       const localizedPrisma = getPrisma(locale);
       const dateFilter = dateRangeFilter(dateFrom, dateTo);
+      const hasStartWindow =
+        startMinuteFrom !== undefined || startMinuteTo !== undefined;
       const query = {
         where: {
           sectionId: { in: ids },
           section: { retiredAt: null },
           ...(dateFilter ? { date: dateFilter } : {}),
+          ...(hasStartWindow
+            ? {
+                startTime: {
+                  ...(startMinuteFrom !== undefined
+                    ? { gte: minuteToScheduleTime(startMinuteFrom) }
+                    : {}),
+                  ...(startMinuteTo !== undefined
+                    ? { lte: minuteToScheduleTime(startMinuteTo) }
+                    : {}),
+                },
+              }
+            : {}),
           ...(weekday ? { weekday } : {}),
         },
         orderBy: subscribedScheduleOrderBy,
         ...(limit ? { take: limit } : {}),
       } satisfies Prisma.ScheduleFindManyArgs;
+
+      if (hasStartWindow) {
+        // Prisma issues relation queries even when the schedule query returns no rows.
+        const first = await localizedPrisma.schedule.findFirst({
+          where: query.where,
+          select: { id: true },
+        });
+        if (!first) return [];
+      }
 
       return localizedPrisma.schedule.findMany({
         ...query,
@@ -461,10 +649,8 @@ export async function listSubscribedExamPage(
     includeDateUnknown = true,
     semesterId,
     pagination,
-    includeCatalogRelations = true,
   }: {
     locale?: string;
-    includeCatalogRelations?: boolean;
     dateFrom?: Date;
     dateTo?: Date;
     includeDateUnknown?: boolean;
@@ -479,6 +665,10 @@ export async function listSubscribedExamPage(
     semesterId !== undefined
       ? await getSubscribedSectionIdsForSemester(userId, semesterId)
       : await getSubscribedSectionIds(userId);
+  if (!sectionIds.length) {
+    const { page, pageSize } = normalizePagination(pagination);
+    return buildPaginatedResponse([], page, pageSize, 0);
+  }
   const localizedPrisma = getPrisma(locale);
   const where = {
     sectionId: { in: sectionIds },
@@ -490,13 +680,7 @@ export async function listSubscribedExamPage(
     (skip, take) =>
       localizedPrisma.exam.findMany({
         where,
-        include: includeCatalogRelations
-          ? subscribedExamPageInclude
-          : {
-              examBatch: true,
-              examRooms: true,
-              section: { include: { course: true, semester: true } },
-            },
+        include: subscribedExamPageInclude,
         orderBy: subscribedExamOrderBy,
         skip,
         take,
@@ -504,5 +688,6 @@ export async function listSubscribedExamPage(
     () => localizedPrisma.exam.count({ where }),
     pagination.page,
     pagination.pageSize,
+    { inferShortFirstPageTotal: true },
   );
 }

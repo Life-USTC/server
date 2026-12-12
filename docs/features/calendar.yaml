@@ -25,9 +25,6 @@ requirements:
     then:
     - Both calendar variants fetch and display only the new owner's activities without a document reload; academic course records also change owners.
     - Previous-owner course and activity records never render together with the new owner's shell identity, including after the held response settles.
-    test:
-      file: tests/e2e/src/app/workspace/calendar/activity-owner.test.ts
-      name: calendar.activity-owner-transition
 - id: calendar.personal-feed-http-cache
   category: privacy
   rule: Personal calendar feed responses use `private, max-age=0, must-revalidate` with CDN `no-store`, so
@@ -44,50 +41,25 @@ requirements:
     - The 200 and the 304 survive the hook as `private, max-age=0, must-revalidate` with CDN `no-store`, and
       the 304 has an empty body while the 200 carries the ICS.
     - The revoked-credential 410 uses private, no-store.
-    test:
-      file: tests/integration/calendar-feed-contract.test.ts
-      name: calendar.personal-feed-http-cache
 - id: calendar.views
   category: presentation
-  rule: Personal calendars provide day, week, and month views with individually subscribed activities.
-    Course subscriptions add a semester view while preserving day access on desktop and mobile. Visible
-    ranges longer than 366 inclusive days are loaded in bounded date windows, with all pages fetched and
-    overlapping activities displayed once.
-  rationale: Day, week, and month remain useful with or without courses; semester adds the academic planning
-    range without removing a shorter view. View controls identify Day, Week, Month and the academic Semester separately from returning to today. Academic, personal activity and public activity calendars keep previous period, today and next period in that order with period-specific accessible navigation names. A day agenda preserves course context and subscription badges.
+  rule: The workspace calendar opens on a month with one selected date. A selected day URL restores the same timeline. Academic and activity-only accounts use the same calendar.
   acceptance:
-    given: One isolated owner has a course and an activity subscription; another has only the same activity
-      subscription.
-    when: The actual desktop academic semester/month/week grids, desktop/mobile day agendas, and activity-only
-      day/week/month views render; users navigate days and reload the selected day URL.
+    given: A signed-in user opens the workspace calendar.
+    when: The user selects a date or navigates to another month.
     then:
-    - Academic grids include course events and subscribed activities; day agendas include only events
-      on the selected day.
-    - Previous day, next day, and today select the expected campus date; reloading preserves the selected
-      day and its events.
-    - Every activity-only mode displays the activity without requiring or leaking course subscriptions.
-    - Semester grids retain activities across their complete visible range without exceeding the API's
-      366-day request limit or duplicating activities that overlap adjacent request windows.
-    - The selected activity view remains visibly and accessibly selected when its control is clicked again.
-    test:
-      file: tests/e2e/src/app/workspace/calendar/presentation-contract.test.ts
-      name: calendar.day-navigation en-us 390
+    - The selected date determines the timeline on both desktop and mobile.
+    - Desktop cells preview up to two titles with an overflow count. Compact cells mark dates containing events.
+    - Today returns to the reference date. Older day and month links continue to open their respective dates.
 - id: calendar.mobile-agenda-first
   category: presentation
-  rule: At narrow widths, the personal academic calendar retains day, week, month and semester as vertically readable agendas covering the complete selected range with time, title, type, and available location context. View selection is separate from previous period, today and next period navigation. iCal actions remain accessible without page-level horizontal scrolling; desktop retains week, month and semester grids.
+  rule: The compact layout places the selected timeline below the month grid. Wide layouts place the expanded month grid and the timeline side by side.
   acceptance:
-    given: An isolated signed-in course subscriber opens a selected week on a 390px screen.
-    when: The browser reads the agenda, uses its iCal action, navigates periods, and selects day, week, month and semester.
+    given: A user opens a month on a narrow screen.
+    when: The user selects an empty date and then a date containing events.
     then:
-    - Week mode shows seven vertical day groups and real event context; day mode shows one day group.
-    - Day/week navigation and today/actions controls have at least 44px touch bounds and copied iCal links
-      are usable.
-    - Month and semester modes retain their full date ranges and activity links, rather than silently displaying only seven days.
-    - View names identify day, week, month and semester; navigation names identify the actual period and keep previous, today, next in that order.
-    - Navigation preserves the agenda without page-level horizontal overflow.
-    test:
-      file: tests/e2e/src/app/workspace/calendar/test.ts
-      name: calendar.mobile-agenda-first
+    - The timeline shows the selected date's empty state or time, title and available location.
+    - Previous month, today, next month and calendar actions remain accessible.
 - id: calendar.week-starts-sunday
   category: presentation
   rule: All academic, personal activity and public activity calendar grids start on Sunday and end on Saturday. Date cells
@@ -103,9 +75,6 @@ requirements:
     - Date cells and their actual course events align with the matching weekday column.
     - The public Section lecture table retains the correct date, teaching week, time and location cells;
       it does not present a weekday grid.
-    test:
-      file: tests/e2e/src/app/workspace/calendar/presentation-contract.test.ts
-      name: calendar.week-starts-sunday academic week
 - id: calendar.subscription-badges
   category: presentation
   rule: Personal Web calendar course cards show a localized teaching-assistant or auditor badge in desktop
@@ -119,9 +88,6 @@ requirements:
     - Only non-regular roles render the correct localized badge on course cards.
     - Course titles remain identical to regular-role titles and badges stay within card bounds.
     - No viewport gains page-level horizontal overflow.
-    test:
-      file: tests/e2e/src/app/workspace/calendar/subscription-badge.test.ts
-      name: 'calendar.subscription-badges: zh-CN'
 - id: calendar.event-card-types
   category: presentation
   rule: Calendar event cards carry course, exam, homework, todo, and individually subscribed Young activity
@@ -135,9 +101,6 @@ requirements:
     - All five event kinds are visible with their correct campus times and titles in both timezones.
     - The agenda places the 09:00 class, 12:00 homework, 13:00 exam and 15:00 todo in chronological order.
     - Course, exam and activity cards retain their respective navigation destinations.
-    test:
-      file: tests/e2e/src/app/workspace/calendar/presentation-contract.test.ts
-      name: calendar.event-card-types Asia/Shanghai › 390
 - id: calendar.feed-cache-refresh
   category: consistency
   rule: A stale cached personal export remains available while an asynchronous refresh is requested.
@@ -147,9 +110,6 @@ requirements:
     then:
     - The stale export returns immediately.
     - A deferred refresh is requested without rebuilding on the read path.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-cache-refresh
 - id: calendar.teaching-assistant-homework
   category: consistency
   rule: Personal pending-homework reads and calendar export sources preserve actual completion records.
@@ -165,9 +125,6 @@ requirements:
     - Only future uncompleted dated homework enters unified calendar and ICS.
     - Undated homework remains pending but has no dated calendar event.
     - Existing completion timestamps are unchanged.
-    test:
-      file: tests/integration/calendar-teaching-assistant-contract.test.ts
-      name: calendar.teaching-assistant-homework
 - id: calendar.revoked-feed-access
   category: privacy
   rule: The personal-feed access gate rejects a revoked credential with 410 and private, no-store, without
@@ -178,9 +135,6 @@ requirements:
     then:
     - Access is denied with 410 and private, no-store.
     - No authorized user/cache identity is returned.
-    test:
-      file: tests/unit/features/calendar/calendar-route-user-access.test.ts
-      name: calendar.revoked-feed-access
 - id: calendar.feed-refresh-visible
   category: consistency
   rule: After a separate consumer stores a refreshed export, the serving instance observes it on shared-cache
@@ -192,9 +146,6 @@ requirements:
     then:
     - The served calendar contains the refreshed export.
     - The serving isolate does not rebuild the export on the request path.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-refresh-visible
 - id: calendar.feed-unchanged-rebuild-write
   category: consistency
   rule: A rebuild that reproduces the stored personal export does not rewrite the shared cache entry, and
@@ -210,9 +161,6 @@ requirements:
     - The reproducing rebuild inside the freshness window writes nothing and keeps the stored ETag.
     - A changed rebuild is written with a new ETag.
     - The reproducing rebuild after the freshness window is written again with a renewed expiration.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-unchanged-rebuild-write
 - id: calendar.feed-auth-before-cache
   category: privacy
   rule: The personal feed route authorizes its current credential before reading any export cache. Authorized
@@ -226,9 +174,6 @@ requirements:
     - Authorized matching conditions return empty 304 responses.
     - A revoked credential returns 410 before any export-cache read, despite a matching cached ETag.
     - The replacement credential can still retrieve the authorized conditional response.
-    test:
-      file: tests/integration/calendar-feed-contract.test.ts
-      name: calendar.feed-auth-before-cache
 - id: calendar.feed-refresh-coalescing
   category: consistency
   rule: Repeated stale reads coalesce refresh requests during a bounded interval.
@@ -238,9 +183,6 @@ requirements:
     then:
     - The cached content remains readable.
     - One refresh request is emitted per coalescing interval.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-refresh-coalescing
 - id: calendar.feed-enqueue-retry
   category: consistency
   rule: A failed refresh enqueue remains retryable on subsequent reads.
@@ -251,9 +193,6 @@ requirements:
     - The failed enqueue is observed without blocking the stale response.
     - The subsequent read retries enqueue successfully rather than remaining suppressed by the failed
       attempt.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-enqueue-retry
 - id: calendar.feed-write-rebuild-independent
   category: consistency
   rule: A source write requests a rebuild independently of stale-read refresh coalescing.
@@ -262,9 +201,6 @@ requirements:
     when: A successful source write requests its calendar rebuild during that cooldown.
     then:
     - The write still emits its own rebuild request.
-    test:
-      file: tests/unit/features/calendar/calendar-export-cache.test.ts
-      name: calendar.feed-write-rebuild-independent
 - id: calendar.native-navigation-context
   category: consistency
   applies_to:
@@ -313,9 +249,6 @@ requirements:
     - Explicit section, exam, homework, todo and activity targets retain their domain identifiers and context.
     - Unknown source time remains marked unknown with no definite conflict interval, and teacher contact or source-private values are absent.
     - English requests localize course, teacher and room labels; custom places keep precedence and identifiers and source exam-room text remain unchanged.
-    test:
-      file: tests/integration/workspace-native-read-contract.test.ts
-      name: calendar.native-navigation-context
 - id: calendar.stored-teaching-week
   category: consistency
   rule: Academic month, semester and week grids use the existing stored schedule teaching week rather than the grid row ordinal. A row with missing, invalid or conflicting teaching weeks displays the generic week label without inventing a number.
@@ -326,9 +259,6 @@ requirements:
     then:
     - All three views retain teaching week 10 for an unambiguous row and the exact section link.
     - Mixed or unknown rows use the generic week label, while a known first teaching week remains week 1.
-    test:
-      file: tests/unit/features/workspace/calendar-grid-teaching-weeks.test.ts
-      name: keeps the same stored week across month, semester and week grids
 capabilities:
   personal-calendar-view:
     title: Personal Calendar View
@@ -355,7 +285,9 @@ capabilities:
         notes:
         - Returns course, exam, homework, todo, and subscribed Young activity events unified by overlapping
           date range.
-        - Each item has type, at, endsAt, and payload; young_event carries a public activity summary.
+        - Each item has type, atMs, endsAtMs, and payload. Full mode also includes at and endsAt.
+          Exams with a known date and unknown clock times carry examDate and null instants. ICS exports
+          them as date-only entries with the time marked TBD.
         - Date-only bounds include full Shanghai days, paired bounds or seven-day default, maximum 366
           days.
       - name: workspace_calendar_timeline_get
@@ -584,6 +516,6 @@ capabilities:
     - section.retired-read-semantics
 rationale:
 - Personal calendar day, week and month events are identified by their actual dates; semester context belongs to navigation instead of repeating on every event.
-- Calendar agenda views apply on desktop day view and mobile day/week/month/semester views. Desktop grid views apply to week/month/semester cells, where the business title and time identify each item; full class location and teachers remain available in the tooltip. Event type labels are explicit in the agenda, while compact grid cells use established type styling and exam labels.
+- The workspace month grid selects a date. Wide cells summarize event titles, and the selected timeline shows the time, title and available location.
 - Class and exam cards have start/end times and locations. Homework and todo cards have a due time and task context, so separate field views avoid pretending every event has a location or end time.
 - Campus event time is shared by calendar cards, agenda ordering and overview focus/week cards. Explicit Shanghai formatting prevents the server and browser host timezone from shifting a deadline, and the 24-hour display matches academic timetable slots.

@@ -6,6 +6,7 @@ import type {
 import type { WithElementRef } from "#lib/utils.js";
 
 export type ButtonVariant =
+	| "primary"
 	| "default"
 	| "outline"
 	| "secondary"
@@ -15,6 +16,7 @@ export type ButtonVariant =
 
 export type ButtonSize =
 	| "default"
+	| "block"
 	| "xs"
 	| "sm"
 	| "lg"
