@@ -4,11 +4,16 @@ import SectionDetailPageController from "@/features/section-detail/components/Se
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import type { ActionData, PageData } from "./$types";
 
-export let content: ComponentProps<
-  typeof SectionDetailPageController
->["content"];
-export let data: PageData;
-export let form: ActionData;
+let {
+  content,
+  data,
+  form,
+}: {
+  content: ComponentProps<typeof SectionDetailPageController>["content"];
+  data: PageData;
+  form: ActionData;
+} = $props();
+
 const shellViewer = getShellViewer();
 </script>
 

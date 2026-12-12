@@ -3,7 +3,7 @@ import type {
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
-} from "./section-detail-controller-helpers";
+} from "./section-detail-controller-types";
 
 export type HomeworkCopy = SectionDetailPageData["copy"]["homeworks"];
 

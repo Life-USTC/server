@@ -10,20 +10,15 @@ import {
 } from "@/features/homeworks/lib/homework-presentation";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
-import type { SectionCalendarEvent } from "@/features/section-detail/lib/calendar";
 import { formatMessage } from "@/features/section-detail/lib/display";
 import { buildSectionAgenda } from "@/features/section-detail/lib/section-agenda";
-import {
-  calendarEventDetail,
-  calendarEventLocation,
-  sectionLectures,
-} from "@/features/section-detail/lib/section-calendar-display";
+import { sectionLectures } from "@/features/section-detail/lib/section-calendar-display";
+import type { SectionCalendarEvent } from "@/features/section-detail/lib/section-detail-calendar-events";
 import type {
   SectionDetailCopy,
   SectionHomework,
 } from "@/features/section-detail/lib/section-detail-controller-types";
 import SectionDatedTimeline from "./SectionDatedTimeline.svelte";
-import type { SectionHomeworkCopy } from "./section-homework-tab-types";
 
 let {
   events,
@@ -33,6 +28,7 @@ let {
   sectionCopy,
   homeworkCopy,
   roomMapCopy,
+  personalReady,
   showPersonalStatus,
   selectHomework,
 }: {
@@ -41,8 +37,9 @@ let {
   semesterEnd: Date | string | null | undefined;
   locale: string;
   sectionCopy: SectionDetailCopy["sectionDetail"];
-  homeworkCopy: SectionHomeworkCopy;
+  homeworkCopy: SectionDetailCopy["homeworks"];
   roomMapCopy: RoomMapCopy;
+  personalReady: boolean;
   showPersonalStatus: boolean;
   selectHomework: (homework: SectionHomework) => void | Promise<void>;
 } = $props();
@@ -95,11 +92,12 @@ onMount(() => {
         </div>
         {/if}
       {:else}
-        {@const examName = item.event.examTypeLabel && item.event.examTypeLabel !== sectionCopy.examEvent
-          ? item.event.examTypeLabel
-          : calendarEventDetail(item.event, sectionCopy.examBatch, item.title)}
+        {@const location = item.event.location}
+        {@const examName = item.event.kind === "exam"
+          ? (item.event.examTypeLabel && item.event.examTypeLabel !== sectionCopy.examEvent
+            ? item.event.examTypeLabel : item.event.batch || item.title)
+          : ""}
         {@const showExamMode = item.kind === "exam" && item.title !== examName && item.title !== sectionCopy.examEvent}
-        {@const location = calendarEventDetail(item.event, sectionCopy.location, calendarEventLocation(item.event))}
         {#if item.kind === "class"}
           <p class="record-title">{formatMessage(sectionCopy.lectureNumber, { num: String(lectureNumbers.get(item.event.id) ?? "") })}</p>
         {:else}
@@ -122,6 +120,6 @@ onMount(() => {
       {/if}
     {/snippet}
   </SectionDatedTimeline>
-{:else}
+{:else if personalReady}
   <CollectionEmpty variant="quiet" description={sectionCopy.emptyTimeline} />
 {/if}

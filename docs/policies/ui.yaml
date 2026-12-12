@@ -5,15 +5,14 @@ requirements:
 - id: ui.layout-principles-1
   category: presentation
   topic: layout-principles
-  rule: Desktop course, section, and teacher detail pages place introductions, descriptions, homework content,
-    and comments in the main reading column. The teaching-section introduction prioritizes the agenda and places reading content in its secondary information area.
+  rule: Course and teacher introductions, descriptions and comments occupy the main reading column. Teaching sections put the agenda first, followed by the course information and discussion.
   acceptance:
     given: Public course, section, and teacher details have introductions and comments; the section also has
       homework.
     when: An anonymous browser opens each detail at 1280 pixels and measures each selected page within the content frame.
     then:
-    - Desktop course, section, and teacher detail pages place introductions, descriptions, homework content,
-      and comments in the main reading column. The teaching-section introduction prioritizes the agenda and places reading content in its secondary information area.
+    - The teaching section keeps its agenda and homework in the main column. Course information and discussion occupy the secondary column where space allows.
+    - Course and teacher detail keep their introductions, descriptions and comments in the main column.
 - id: ui.layout-principles-2
   category: presentation
   topic: layout-principles

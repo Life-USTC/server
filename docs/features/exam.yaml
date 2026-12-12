@@ -52,16 +52,17 @@ requirements:
     - Every offering row explicitly displays its own semester alongside its section context.
 - id: exam.completion-time-zone
   category: consistency
-  rule: Exam completion uses the Asia/Shanghai calendar date and local HHMM times. When no exam time is
-    available, the completion instant is the end of its exam date (23:59:59.999 Shanghai time); the exact
-    end instant counts as completed.
+  rule: Exam completion uses the Asia/Shanghai exam date and HHMM times. Only an end earlier
+    than a known start belongs to the next day. Without an end, completion uses 23:59:59.999
+    on the exam date. This cutoff is never presented as a published time.
   acceptance:
-    given: Exams have an explicit end time or no times, under UTC, Shanghai and Los Angeles host timezones.
-    when: The actual date helpers and row presentation model classify at the exact end and one millisecond
-      before it.
+    given: Same-day, overnight, start-only, end-only, untimed and undated exams.
+    when: A viewer filters the exam list or requests upcoming exams at the end and just before it.
     then:
-    - HHMM uses Shanghai time; an untimed exam ends at 23:59:59.999 Shanghai.
     - The exact end is completed and the immediately preceding instant remains incomplete.
+    - An exam from 23:00 to 01:00 stays active through midnight. Equal times do not imply a full day.
+    - An undated exam has no completion instant and stays out of dated overviews.
+    - Clock ranges mark a next-day end with (+1) and an unpublished bound with an ellipsis.
 - id: exam.mobile-toolbar-priority
   category: presentation
   rule: Every exam data column has header filters on desktop and compact controls above mobile cards. Type, batch and attendance count live in the top filter area. Completion, course, section, room and mode support multiple choices, dates and times support comparisons, and one Apply action commits all draft fields. Empty results preserve the entry points.

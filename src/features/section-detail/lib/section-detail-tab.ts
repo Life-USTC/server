@@ -40,12 +40,6 @@ export function isSectionDetailTab(
   return value != null && sectionDetailTabSet.has(value);
 }
 
-export function parseSectionDetailTab(
-  value: string | null | undefined,
-): SectionDetailTab {
-  return isSectionDetailTab(value) ? value : "overview";
-}
-
 export function sectionDetailPagePath(
   jwId: number | string,
   tab?: SectionDetailTab,

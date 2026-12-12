@@ -179,8 +179,8 @@ requirements:
 - id: overview.upcoming-exam-counts
   category: behavior
   rule: Upcoming exam counts are shared between the workspace web navigation, REST overview, and MCP overview.
-    They include known-date exams that have not ended or start later today, and exclude date-unknown exam
-    records that cannot be placed in the upcoming timeline.
+    They include known-date exams until the exclusive completion cutoff in exam.completion-time-zone,
+    including an overnight exam that started yesterday. Undated exams do not enter the count.
   acceptance:
     given: An isolated subscriber has ended, date-unknown, all-day, ongoing, later-today and tomorrow exams.
     when: Real session shell navigation, REST, GraphQL and OAuth HTTP MCP overview reads run at the same

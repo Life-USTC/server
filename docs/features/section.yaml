@@ -115,13 +115,14 @@ requirements:
     - The visitor can open each detail route from the header and identify the selected destination.
 - id: section.introduction-information-order
   category: presentation
-  rule: The introduction starts with unframed campus, credits, assessment, grading scheme and enrollment. Its main column presents exams, homework and the class schedule in that order. Exams and homework default to cards and can switch to tables at every width. The course introduction, materials, staff, other sections and community contributions are secondary.
+  rule: The teaching section starts with campus, credits, assessment, grading scheme and enrollment. The main column opens on a timeline at every width. A second view shows complete exam, homework and class tables in that order. Official course materials, staff, other sections and community contributions appear alongside or below the agenda.
   acceptance:
     given: A section has official materials, classes, future and elapsed deadlines, and different total and actual contact hours.
     when: A visitor opens the introduction at desktop and mobile widths.
     then:
     - The subscription action aligns to the right. Available facts use the same unframed label and value treatment as second-classroom events.
-    - The exams and homework anchors jump to their collections, and the schedule anchor jumps to the class schedule. Upcoming exams are shown before past exams.
+    - The exams, homework and schedule anchors open the corresponding tables. The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
+    - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The secondary content flows below the schedule when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
 - id: section.detail-canonical-url
   category: behavior
@@ -509,7 +510,7 @@ capabilities:
           - section.jwId
           tertiary: []
       items:
-      - Sidebar tabs for description, schedule, exams, homework, comments and details.
+      - Timeline, exam, homework and schedule links with course information, discussion and additional details on the same page.
     requirement_refs:
     - subscription.subscription-language
   section-ical:

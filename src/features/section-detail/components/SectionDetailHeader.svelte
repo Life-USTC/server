@@ -36,19 +36,30 @@ type SectionHeaderViewer = {
   subscriptionKind?: "regular" | "auditor" | "teaching_assistant";
 };
 
-export let courseName: string;
-export let courseSecondaryName: string;
-export let formError: string | null | undefined;
-export let inlineMobileAction: boolean;
-export let onOpenCalendar: () => void;
-export let onOpenSubscribe: () => void;
-export let section: SectionHeaderSection;
-export let sectionCopy: SectionHeaderCopy;
-export let viewer: SectionHeaderViewer;
-let locale: "en-us" | "zh-cn";
-$: locale = page.data.locale === "en-us" ? "en-us" : "zh-cn";
-$: hasCourseName = courseName !== section.code;
-$: subscriptionsCopy = sectionCopy.subscriptions;
+let {
+  courseName,
+  courseSecondaryName,
+  formError,
+  inlineMobileAction,
+  onOpenCalendar,
+  onOpenSubscribe,
+  section,
+  sectionCopy,
+  viewer,
+}: {
+  courseName: string;
+  courseSecondaryName: string;
+  formError: string | null | undefined;
+  inlineMobileAction: boolean;
+  onOpenCalendar: () => void;
+  onOpenSubscribe: () => void;
+  section: SectionHeaderSection;
+  sectionCopy: SectionHeaderCopy;
+  viewer: SectionHeaderViewer;
+} = $props();
+const locale = $derived(page.data.locale === "en-us" ? "en-us" : "zh-cn");
+const hasCourseName = $derived(courseName !== section.code);
+const subscriptionsCopy = $derived(sectionCopy.subscriptions);
 </script>
 
 <PageHeader
@@ -80,9 +91,8 @@ $: subscriptionsCopy = sectionCopy.subscriptions;
       onOpenCalendar={onOpenCalendar}
       onOpenSubscribe={onOpenSubscribe}
       retired={section.retiredAt != null}
-      sectionCopy={sectionCopy}
-      viewer={viewer}
-
+      {sectionCopy}
+      {viewer}
     />
   {/snippet}
   {#snippet after()}

@@ -54,12 +54,14 @@ requirements:
     - The detail entry retains existing completion permissions and teaching-assistant exclusions.
 - id: homework.collection-views
   category: presentation
-  rule: Teaching-section and workspace homework show cards by default and allow switching to a table at any width.
+  rule: Workspace homework opens in cards with an optional table. Teaching sections offer a combined timeline and a full homework table with a week of deadline counts.
   acceptance:
-    given: Dated and undated assignments are visible to the visitor.
-    when: The visitor switches between cards and table.
+    given: Assignments have deadlines on both sides of midnight in Shanghai, on the same date, in another week and with no deadline.
+    when: A visitor switches views, selects a campus date, changes weeks and returns to all homework.
     then:
-    - Both views show the same assignments and retain available detail and completion actions.
+    - The seven dates and their counts follow the campus week independently of the device time zone. A date with no deadlines displays an explicit empty state.
+    - All homework restores every available assignment including undated items. Opening a row retains the same details and personal permissions.
+    - Timeline previews contain only a short plain-text summary. Readers can open the full requirements on demand.
 - id: homework.actor-aware-mutations
   category: consistency
   rule: Shared homework edits attribute the service actor, and deletion carries that actor into its database transaction. Concurrent creator and moderation deletions join the first committed tombstone as successful replays, with one deletion audit event.
@@ -211,7 +213,7 @@ requirements:
     then:
     - Each filter displays exactly the expected fixture homework records.
     - Every direct filter and create control has a target at least 44 by 44 pixels, within a page without horizontal overflow.
-    - Homework uses its responsive card surface without a view-mode menu.
+    - Homework opens in cards. The two view buttons select cards or a table directly.
 - id: homework.mobile-toolbar-priority
   category: presentation
   applies_to:
@@ -513,14 +515,14 @@ requirements:
       the in-memory tool harness is not used to prove scope enforcement.
 - id: homework.responsive-workspace-view
   category: presentation
-  rule: Workspace homework displays cards on mobile and lists on desktop. One toolbar exposes title search, common personal-status/course/semester/deadline conditions, more section/assignment-attribute/description/timestamp conditions and applied-condition chips, including when no records match. Personal status and assignment attributes use distinct labels. All controls edit one retained draft, one Apply action commits the filters, and adjacent Reset clears draft and applied values; actual deadline ordering is visible. Table headings are plain labels and cards do not duplicate header controls. There is no view-mode control.
+  rule: Workspace homework starts in cards and provides a table at any width. One toolbar exposes title search, common personal-status/course/semester/deadline conditions, more section/assignment-attribute/description/timestamp conditions and applied-condition chips, including when no records match. Personal status and assignment attributes use distinct labels. All controls edit one retained draft, one Apply action commits the filters, and adjacent Reset clears draft and applied values; actual deadline ordering is visible. Table headings are plain labels. Both views share the same toolbar and keep applied filters when switching.
   acceptance:
     given: An authenticated owner subscribes to a section with actual homework records.
     when: The workspace renders at desktop and mobile widths and the viewer selects and applies every completion filter.
     then:
-    - Desktop displays the homework list and mobile displays cards.
+    - Cards are selected initially. Selecting the table shows the same filtered records.
     - The common personal-status toolbar control opens completion filters and selection works, including recovery from empty results.
-    - There is no display-mode selector or menu and no horizontal page overflow.
+    - View buttons expose their selected state and the page has no horizontal overflow.
 - id: homework.detail-secondary-content
   category: presentation
   rule: Homework description, additional timestamps, discussion and secondary actions are available in
@@ -839,11 +841,11 @@ capabilities:
       - inline homework discussion
       - user completion status
       - edit action
-      - cards/list view mode persisted in browser storage
+      - the timeline and full tables link to the same homework details
       - 'detail popup is one scrollable column: due datetime is primary, relative urgency is secondary, remaining facts
         (status, tags, publication, submission opens) are a table that does not repeat due date or platform createdAt,
         then description, then full-width discussion; edit/completion stay in the footer; do not use a two-column overlay'
-      - section cards use a responsive multi-column layout
+      - weekly deadline counts and an All homework action above the table
       - create and edit forms share the workspace field order and expose the same initially collapsed advisory homework guide
       - workspace compact details provide an explicit full-details link targeting the same homework on the section page
     requirement_refs:

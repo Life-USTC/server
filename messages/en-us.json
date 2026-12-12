@@ -2060,6 +2060,16 @@
     "summaryCapacityMeta": "Students / limit",
     "homeworkDescription": "Assignments collected from this section.",
     "homeworkHeading": "Section homework",
+    "loadingHomework": "Loading assignments…",
+    "homeworkDates": {
+      "count": "{count} due",
+      "label": "Homework deadlines",
+      "all": "All homework",
+      "previousWeek": "Previous week",
+      "nextWeek": "Next week",
+      "day": "{date}, {count} due",
+      "empty": "No homework is due on this day."
+    },
     "homeworkView": "Homework view",
     "cardsView": "Cards",
     "listView": "List",

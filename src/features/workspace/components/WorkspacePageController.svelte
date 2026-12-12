@@ -5,8 +5,10 @@ import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import CommentsPanel from "@/features/comments/components/CommentsPanel.svelte";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
-import { examTimeLabel } from "@/features/workspace/lib/exams";
-import { namePrimary } from "@/features/workspace/lib/localized-names";
+import {
+  namePrimary,
+  nameSecondary,
+} from "@/features/workspace/lib/localized-names";
 import {
   formatMessage,
   referenceDate,
@@ -28,7 +30,6 @@ import {
   type WorkspaceActionData,
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
-import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { page as routePage } from "$app/state";
@@ -92,10 +93,8 @@ const {
   createHomeworkAction,
   createTodoAction,
   deleteTodo,
-  examMetadataLabels,
   matchImportSections,
   mount,
-  nameSecondary,
   openBulkImportDialog,
   openCreateHomeworkDialog,
   openTodoEditor,
@@ -134,9 +133,7 @@ let derivedState = $derived(
   buildWorkspaceControllerDerivedState({
     catalogLinkGroupLabels,
     data,
-    dateFallback: sectionCopy.dateTBD,
     linkSearchQuery: state.linkSearchQuery,
-    notAvailable: workspaceCopy.notAvailable,
     currentCatalogLinkItems: catalogLinkSourceItems,
     currentTodoItems: todoSourceItems,
   }),
@@ -158,7 +155,6 @@ const showExamActions = $derived(
 );
 const showCollectionActions = $derived(showHomeworkActions || showExamActions);
 let homeworkReferenceDate = $derived(referenceDate(signedData?.referenceNow));
-let examRows = $derived(derivedState.examRows);
 let catalogLinkItems = $derived(derivedState.catalogLinkItems);
 let signedLinkGroups = $derived(derivedState.signedLinkGroups);
 let calendarData = $derived(derivedState.calendarData);
@@ -276,21 +272,7 @@ onMount(mount);
         bind:isCreatingHomework={state.isCreatingHomework}
       />
     {:else if signedData.tab === "exams" && signedData.subscriptions}
-      {@const examSignedData = signedData as NonNullable<typeof signedData> & { subscriptions: NonNullable<typeof signedData.subscriptions> }}
-      <ExamsTab
-        view={state.examView}
-
-        {workspaceCopy}
-        {subscriptionsCopy}
-        {sectionCopy}
-        signedData={examSignedData}
-        {workspaceTabHref}
-        {examTimeLabel}
-        {examMetadataLabels}
-        {namePrimary}
-        {examRows}
-        locale={data.locale}
-      />
+      <ExamsTab {signedData} view={state.examView} />
     {:else if signedData.tab === "subscriptions" && signedData.subscriptions}
       <SubscriptionsTab
         {workspaceCopy}
@@ -301,7 +283,7 @@ onMount(mount);
         {canMatchImportSections}
         {formatMessage}
         {namePrimary}
-        {nameSecondary}
+        nameSecondary={(item) => nameSecondary(item, data.locale)}
         {resetBulkImport}
         {searchQuickAddSections}
         {openBulkImportDialog}

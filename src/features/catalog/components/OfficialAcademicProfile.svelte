@@ -7,11 +7,13 @@ let {
   locale,
   kind,
   hiddenFacts = [],
+  sectionHeading,
 }: {
   profile: OfficialAcademicProfile;
   locale: AppLocale;
   kind: "course" | "section";
   hiddenFacts?: readonly (keyof OfficialAcademicProfile)[];
+  sectionHeading?: string;
 } = $props();
 
 const labels = {
@@ -113,16 +115,20 @@ const repeatedBook = $derived.by(() => {
 {/snippet}
 
 {#if description || visibleFacts.length || hasTextbooks || profile.references || paragraphs.length || profile.syllabus.topics.length}
-  <section class="@container/profile min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" >
-    {#if kind === "course"}<h2 class="section-heading">{copy.course}</h2>{/if}
+  <section class={["@container/profile grid min-w-0 gap-3 text-sm [overflow-wrap:anywhere]", kind === "section" && "pb-3"]}>
+    {#if kind === "course"}
+      <h2 class="section-heading">{copy.course}</h2>
+    {:else if description && sectionHeading}
+      <h2 class="section-heading">{sectionHeading}</h2>
+    {/if}
     {#if description}
       <p class={kind === "section" ? "max-w-[44rem] whitespace-pre-wrap text-[0.9375rem] leading-relaxed" : "max-w-[80ch] whitespace-pre-wrap leading-relaxed"}>{description}</p>
     {/if}
     {#if kind === "section" && (hasTextbooks || profile.references)}
-      <section class="grid gap-2 border-t pt-3">
+      <section class={["grid gap-2", description && "border-t pt-3"]}>
         {#if hasTextbooks}
           <div class="grid gap-1">
-            <h3 class="text-base font-semibold">{copy.textbook}</h3>
+            <h2 class="section-heading">{copy.textbook}</h2>
             {@render textbookContents()}
           </div>
         {/if}

@@ -3,7 +3,7 @@ import type {
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
-} from "@/features/section-detail/lib/section-detail-controller-helpers";
+} from "@/features/section-detail/lib/section-detail-controller-types";
 
 export function createSectionDetailControllerDefaultState(
   data: SectionDetailPageData,

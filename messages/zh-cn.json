@@ -1691,6 +1691,16 @@
     "summaryCapacityMeta": "学生数 / 容量",
     "homeworkDescription": "此班级收集的作业。",
     "homeworkHeading": "班级作业",
+    "loadingHomework": "正在加载作业…",
+    "homeworkDates": {
+      "count": "{count} 项",
+      "label": "作业截止日期",
+      "all": "全部作业",
+      "previousWeek": "上一周",
+      "nextWeek": "下一周",
+      "day": "{date}，{count} 项作业截止",
+      "empty": "当天没有作业截止。"
+    },
     "homeworkView": "作业视图",
     "cardsView": "卡片",
     "listView": "列表",

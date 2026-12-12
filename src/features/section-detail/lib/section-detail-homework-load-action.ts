@@ -2,7 +2,7 @@ import { loadSectionHomeworkDetail } from "./homeworks";
 import type {
   HomeworkAuditLog,
   SectionHomework,
-} from "./section-detail-controller-helpers";
+} from "./section-detail-controller-types";
 import type { SectionDetailHomeworkActionInput } from "./section-detail-homework-action-types";
 import { fetchSectionPersonalData } from "./section-personal-client";
 

@@ -7,9 +7,7 @@ import {
   toCampusDateKey,
 } from "@/lib/time/campus-date";
 import { formatShanghaiTime } from "@/lib/time/shanghai-format";
-import { formatTime } from "@/shared/lib/clock-time-format";
-import type { SectionCalendarEvent } from "./calendar";
-import { calendarEventTime } from "./section-calendar-display";
+import type { SectionCalendarEvent } from "./section-detail-calendar-events";
 import type { SectionHomework } from "./section-detail-controller-types";
 
 type AgendaItem = DayTimelineItem & {
@@ -31,7 +29,6 @@ export function buildSectionAgenda(input: {
   const historical = Boolean(semesterEnd && semesterEnd < today);
   const weekStart = campusWeekStartKey(today);
   const nextWeek = addCampusDays(weekStart, 7);
-  const nowClock = Number(formatShanghaiTime(input.reference).replace(":", ""));
   const items: AgendaItem[] = [];
 
   for (const event of input.events) {
@@ -45,11 +42,8 @@ export function buildSectionAgenda(input: {
         continue;
     } else if (
       !historical &&
-      event.dateKey &&
-      (event.dateKey < today ||
-        (event.dateKey === today &&
-          event.endTime != null &&
-          event.endTime <= nowClock))
+      event.completedAt &&
+      event.completedAt <= input.reference
     ) {
       continue;
     }
@@ -58,20 +52,7 @@ export function buildSectionAgenda(input: {
       date: event.dateKey,
       sort: event.sortValue,
       title: event.title,
-      meta:
-        event.kind === "class"
-          ? calendarEventTime(event)
-          : [
-              formatTime(
-                event.sortValue === Number.MAX_SAFE_INTEGER
-                  ? null
-                  : event.sortValue,
-                "",
-              ),
-              formatTime(event.endTime, ""),
-            ]
-              .filter(Boolean)
-              .join("–"),
+      meta: event.time,
       tone: event.kind === "exam" ? "error" : "primary",
       kind: event.kind,
       event,

@@ -6,12 +6,9 @@ import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
 import type { WorkspaceBusData } from "@/features/workspace/lib/bus-tab-types";
 import type { CalendarView } from "@/features/workspace/lib/calendar";
-import type {
-  WorkspaceExamRow,
-  WorkspaceExamSection,
-} from "@/features/workspace/lib/exams";
 import type { MatchedSubscriptionSection } from "@/features/workspace/lib/subscriptions";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { WorkspaceExamRow, WorkspaceExamSection } from "./exam-types";
 
 type WorkspaceRecord = Record<string, unknown>;
 

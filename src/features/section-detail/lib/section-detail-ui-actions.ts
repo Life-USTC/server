@@ -1,10 +1,12 @@
-import type { SubmitFunction } from "$app/forms";
 import {
   dateTimeInputValue,
-  initialHomeworkDraft,
-  type SectionDetailPageData,
-  type SectionHomework,
-} from "./section-detail-controller-helpers";
+  initialHomeworkTimestampDraft,
+} from "@/features/homeworks/lib/homework-timestamp-defaults";
+import type { SubmitFunction } from "$app/forms";
+import type {
+  SectionDetailPageData,
+  SectionHomework,
+} from "./section-detail-controller-types";
 
 export function createSectionDetailUiActions(input: {
   getSection: () => SectionDetailPageData["section"];
@@ -26,7 +28,7 @@ export function createSectionDetailUiActions(input: {
   ) => void;
 }) {
   function openCreateHomeworkDialog() {
-    const draft = initialHomeworkDraft();
+    const draft = initialHomeworkTimestampDraft();
     input.setCreateHomeworkPublishedAt(draft.publishedAt);
     input.setCreateHomeworkSubmissionStartAt(draft.submissionStartAt);
     input.setCreateHomeworkSubmissionDueAt(draft.submissionDueAt);

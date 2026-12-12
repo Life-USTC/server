@@ -2,7 +2,7 @@ import {
   applyHomeworkCompletionResult,
   type HomeworkCompletionResult,
 } from "@/features/homeworks/lib/homework-completion-client";
-import type { SectionHomework } from "./section-detail-controller-helpers";
+import type { SectionHomework } from "./section-detail-controller-types";
 
 export function applySectionHomeworkCompletion(input: {
   homeworks: SectionHomework[];

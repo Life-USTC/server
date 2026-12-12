@@ -40,7 +40,7 @@ $: selected =
   calendarView === "week"
     ? calendarWeekStart
     : calendarView === "month" && !calendarDay.startsWith(calendarMonth)
-      ? calendarMonth + "-01"
+      ? `${calendarMonth}-01`
       : calendarDay || today;
 $: month = selected.slice(0, 7);
 $: rangeKeys = monthWeeks(month)

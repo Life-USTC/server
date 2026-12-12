@@ -4,7 +4,6 @@ import { createWorkspaceFormSubmitActions } from "@/features/workspace/lib/form-
 import { createWorkspaceTodoActions } from "@/features/workspace/lib/todos/actions";
 import { createWorkspaceCalendarActions } from "@/features/workspace/lib/workspace-controller-calendar-actions";
 import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
-import { createWorkspaceDisplayActions } from "@/features/workspace/lib/workspace-controller-display-actions";
 import { createWorkspaceHomeworkStateActions } from "@/features/workspace/lib/workspace-controller-homework-state-actions";
 import { createWorkspaceLinkStateActions } from "@/features/workspace/lib/workspace-controller-link-state-actions";
 import { mountWorkspaceController } from "@/features/workspace/lib/workspace-controller-mount";
@@ -85,13 +84,6 @@ export function createWorkspacePageControllerActions(input: {
       );
     },
     setTodoItems: input.setTodoSourceItems,
-  });
-
-  const display = createWorkspaceDisplayActions({
-    getCountLabel: () => getSectionCopy().examCount,
-    getFinalLabel: () => getSectionCopy().examTypeFinal,
-    getLocale: () => input.getData().locale as "en-us" | "zh-cn",
-    getMidtermLabel: () => getSectionCopy().examTypeMidterm,
   });
 
   const form = createWorkspaceFormSubmitActions({
@@ -234,7 +226,6 @@ export function createWorkspacePageControllerActions(input: {
   return {
     openCreateHomeworkDialog,
     ...todo,
-    ...display,
     ...form,
     ...subscription,
     ...homework,

@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import {
   addCampusDays,
   campusWeekStartKey,
+  formatCampusDate,
   requireCampusDateKeyForValue,
 } from "@/lib/time/campus-date";
 
@@ -85,6 +86,37 @@ test("switch section homework views and follow same-page navigation", async ({
       new RegExp(`/catalog/sections/${jwId}#homework$`),
     );
     await expect(homeworkTable.getByRole("table")).toBeVisible();
+    const deadlines = homeworkTable.getByRole("region", {
+      name: "作业截止日期",
+    });
+    const dayButton = (day: string, count: number) =>
+      deadlines.getByRole("button", {
+        name: `${formatCampusDate(day, "", "zh-cn", { dateStyle: "full" })}，${count} 项作业截止`,
+        exact: true,
+      });
+    await expect(
+      deadlines.getByRole("button", { name: /项作业截止$/ }),
+    ).toHaveCount(7);
+    await dayButton(firstDay, 2).press("Enter");
+    await expect(dayButton(firstDay, 2)).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    await expect(assignment(first)).toBeVisible();
+    await expect(assignment(sameDay)).toBeVisible();
+    await expect(assignment(second)).toHaveCount(0);
+    await expect(assignment(undated)).toHaveCount(0);
+    await dayButton(secondDay, 1).click();
+    await expect(assignment(second)).toBeVisible();
+    await expect(assignment(first)).toHaveCount(0);
+    await dayButton(nextWeek, 0).click();
+    await expect(homeworkTable.getByText("当天没有作业截止。")).toBeVisible();
+    await deadlines.getByRole("button", { name: "下一周" }).click();
+    await dayButton(laterWeek, 1).click();
+    await expect(assignment(later)).toBeVisible();
+    await deadlines.getByRole("button", { name: "全部作业" }).click();
+    await expect(assignment(undated)).toBeVisible();
+    await expect(assignment(first)).toBeVisible();
     await links.getByRole("link", { name: "时间线", exact: true }).click();
     await expect(assignment(undated)).toBeVisible();
     const timelines = region.locator('[data-agenda-view="timeline"]');

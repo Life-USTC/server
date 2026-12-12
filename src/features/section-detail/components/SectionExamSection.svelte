@@ -4,33 +4,29 @@ import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
-import {
-  calendarEventDetail,
-  calendarEventLocation,
-  calendarEventTime,
-} from "@/features/section-detail/lib/section-calendar-display";
-import type { SectionCalendarEvent } from "./section-calendar-tab-types";
-export let locale = "";
+import type { SectionCalendarEvent } from "../lib/section-detail-calendar-events";
+import type { SectionDetailCopy } from "../lib/section-detail-controller-types";
 
-type SectionExamCopy = {
-  examEmpty: string;
-  dateTBD: string;
-  examEvent: string;
-  examType: string;
-  examDate: string;
-  examMode: string;
-  examTime: string;
-  location: string;
-};
+type ExamEvent = Extract<SectionCalendarEvent, { kind: "exam" }>;
 
-export let events: SectionCalendarEvent[];
-export let fmtDate: (value: string | Date | null | undefined) => string;
-export let heading: string;
-export let roomMapCopy: RoomMapCopy;
-export let sectionCopy: SectionExamCopy;
+let {
+  locale,
+  events,
+  fmtDate,
+  heading,
+  roomMapCopy,
+  sectionCopy,
+}: {
+  locale: string;
+  events: ExamEvent[];
+  fmtDate: (value: string | Date | null | undefined) => string;
+  heading: string;
+  roomMapCopy: RoomMapCopy;
+  sectionCopy: SectionDetailCopy["sectionDetail"];
+} = $props();
 </script>
 
-{#snippet rooms(event: SectionCalendarEvent)}
+{#snippet rooms(event: ExamEvent)}
   {#if event.roomCodes?.length}
     <span class="inline-flex flex-wrap gap-1">
       {#each event.roomCodes as room (room)}
@@ -38,7 +34,7 @@ export let sectionCopy: SectionExamCopy;
       {/each}
     </span>
   {:else}
-    {calendarEventDetail(event, sectionCopy.location, calendarEventLocation(event, "—"))}
+    {event.location}
   {/if}
 {/snippet}
 
@@ -61,10 +57,10 @@ export let sectionCopy: SectionExamCopy;
             <AgendaEventTitle prefix={sectionCopy.examEvent} title={event.examTypeLabel || sectionCopy.examEvent} />
           </td>
           <td class="whitespace-normal font-medium min-[360px]:whitespace-nowrap">
-            {#if event.date}{fmtDate(event.date)}{:else}{sectionCopy.dateTBD}{/if}
+            {#if event.dateKey}{fmtDate(event.dateKey)}{:else}{sectionCopy.dateTBD}{/if}
           </td>
           <td class="whitespace-normal sm:whitespace-nowrap">
-            {calendarEventTime(event, "—")}
+            {event.time}
           </td>
           <td class="whitespace-nowrap">
             {@render rooms(event)}

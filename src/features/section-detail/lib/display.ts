@@ -20,10 +20,10 @@ export function secondaryName(item?: SecondaryName | null) {
 
 export function formatMessage(
   template: string,
-  values: Record<string, string>,
+  values: Record<string, string | number>,
 ) {
   return Object.entries(values).reduce(
-    (message, [key, value]) => message.replace(`{${key}}`, value),
+    (message, [key, value]) => message.replace(`{${key}}`, String(value)),
     template,
   );
 }

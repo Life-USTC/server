@@ -8,7 +8,9 @@ import TableIcon from "@lucide/svelte/icons/table-2";
 import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
 import SignInButton from "#lib/components/SignInButton.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
+import { Spinner } from "#lib/components/ui/spinner/index.js";
 import OfficialAcademicProfile from "@/features/catalog/components/OfficialAcademicProfile.svelte";
+import LazyDescriptionCard from "@/features/descriptions/components/LazyDescriptionCard.svelte";
 import SectionAgenda from "@/features/section-detail/components/SectionAgenda.svelte";
 import SectionBasicInfoAdminClasses from "@/features/section-detail/components/SectionBasicInfoAdminClasses.svelte";
 import SectionBasicInfoDetails from "@/features/section-detail/components/SectionBasicInfoDetails.svelte";
@@ -50,17 +52,17 @@ function arrangementHref(tables: boolean) {
 
 const compactActionClass = "max-[449px]:size-11 max-[449px]:p-0";
 
-const module = detailPageModule(
-  () => import("@/features/descriptions/components/DescriptionCard.svelte"),
-);
-const DescriptionCard = $derived(module.component);
 const shellViewer = getShellViewer();
-const commentsModule = detailPageModule(
-  () => import("@/features/comments/components/CommentsPanel.svelte"),
-);
 let visibleCommentsSection = $state<number | null>(null);
+const commentsVisible = $derived(visibleCommentsSection === data.section.id);
+const commentsModule = detailPageModule(
+  async () =>
+    (await import("@/features/comments/components/CommentsPanel.svelte"))
+      .default,
+  () => commentsVisible,
+);
 const CommentsPanel = $derived(
-  visibleCommentsSection === data.section.id ? commentsModule.component : null,
+  commentsVisible ? commentsModule.component : null,
 );
 
 function observeComments(sectionId: number) {
@@ -69,8 +71,7 @@ function observeComments(sectionId: number) {
       location.hash === "#comments" ||
       (location.hash.startsWith("#comment-") &&
         !page.url.searchParams.has("homeworkId"));
-    // The shell navigates legacy fragments to their canonical tab. That page
-    // owns the read, including comment links that resolve to the homework tab.
+    // Let legacy links finish their redirect before loading discussion.
     if (
       hasCommentTarget() &&
       legacyDetailDestination("section", new URL(location.href))
@@ -105,7 +106,7 @@ function observeComments(sectionId: number) {
 </script>
 
 <SectionDetailRoute {data} {form}>
-  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
+  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
     {@const summary = [
       [sectionCopy.campus, facts.campus],
@@ -151,6 +152,11 @@ function observeComments(sectionId: number) {
                 {/if}
               </div>
             </div>
+            {#if personalLoading}
+              <p role="status" class="record-meta flex items-center gap-2">
+                <Spinner class="size-4" />{sectionCopy.loadingHomework}
+              </p>
+            {/if}
             {#if showTables}
               <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-4 gap-3">
                 <h3 id="section-exams-heading" class="section-heading">{sectionCopy.upcomingExams}</h3>
@@ -158,7 +164,9 @@ function observeComments(sectionId: number) {
               </section>
               <section id="homework" aria-labelledby="section-homework-heading" class="grid min-w-0 scroll-mt-4 gap-3">
                 <h3 id="section-homework-heading" class="section-heading">{sectionCopy.homeworkHeading}</h3>
-                <SectionHomeworkListView eventLabel={sectionCopy.routeTabs.homework} {fmtDateTime} {homeworkCopy} {homeworks} locale={data.locale} {showPersonalStatus} {sectionCopy} selectHomework={setSelectedHomework} />
+                {#if personalReady}
+                  <SectionHomeworkListView {fmtDateTime} {homeworkCopy} {homeworks} locale={data.locale} {showPersonalStatus} {sectionCopy} selectHomework={setSelectedHomework} />
+                {/if}
               </section>
               <section id="schedule" aria-labelledby="section-schedule-heading" class="grid min-w-0 scroll-mt-4 gap-3">
                 <div id="calendar" class="flex flex-wrap items-center justify-between gap-2">
@@ -170,16 +178,19 @@ function observeComments(sectionId: number) {
                 <SectionCalendarTab {roomMapCopy} locale={data.locale} {sectionCalendarEvents} {sectionCopy} />
               </section>
             {:else}
-              <SectionAgenda events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
+              <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
             {/if}
           </section>
         </div>
         <aside class="grid min-w-0 border-t pt-5 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*:not(#overview)]:border-t" aria-label={sectionCopy.basicInfo}>
           {#if data.officialProfile}
-            <section class="grid min-w-0 gap-3 pb-3">
-              <h2 class="section-heading">{sectionCopy.officialIntroduction}</h2>
-              <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="section" hiddenFacts={facts.repeatedOfficialFacts} />
-            </section>
+            <OfficialAcademicProfile
+              profile={data.officialProfile}
+              locale={data.locale}
+              kind="section"
+              sectionHeading={sectionCopy.officialIntroduction}
+              hiddenFacts={facts.repeatedOfficialFacts}
+            />
           {/if}
           {#if displaySection.teachers.length || displaySection.adminClasses.length}
             <div class="@container/section-context grid min-w-0 gap-3 py-3 first:pt-0">
@@ -202,27 +213,15 @@ function observeComments(sectionId: number) {
           {/if}
           <section class="min-w-0 py-3">
             {#key `description:section:${data.section.id}`}
-              {#if DescriptionCard}
-                <DescriptionCard
-                  resolveViewer
-                  targetType="section"
-                  targetId={data.section.id}
-                  initialData={descriptionData}
-                  locale={data.locale}
-                  copy={{ ...data.copy.descriptions, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
-                  heading={sectionCopy.communityIntroduction}
-                />
-              {:else}
-                <h2 class="section-heading">{sectionCopy.communityIntroduction}</h2>
-                {#if descriptionData.description.renderedHtml}
-                  <div class="markdown-preview" data-slot="markdown-preview">
-                    {@html descriptionData.description.renderedHtml}
-                  </div>
-                {/if}
-                {#if module.failed || !descriptionData.description.renderedHtml}
-                  <LazyModuleStatus failed={module.failed} heading={sectionCopy.communityIntroduction} loadFailed={data.copy.descriptions.loadFailed} retry={data.copy.descriptions.retry} onRetry={module.retry} />
-                {/if}
-              {/if}
+              <LazyDescriptionCard
+                resolveViewer
+                targetType="section"
+                targetId={data.section.id}
+                initialData={descriptionData}
+                locale={data.locale}
+                copy={{ ...data.copy.descriptions, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
+                heading={sectionCopy.communityIntroduction}
+              />
             {/key}
           </section>
           <section id="comments" class="scroll-mt-4 min-w-0 pt-3" {@attach observeComments(data.section.id)}>
