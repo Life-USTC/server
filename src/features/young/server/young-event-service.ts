@@ -141,7 +141,7 @@ export type YoungEventListInput = PaginationInput & {
   module?: string | null;
   activityLevel?: string | null;
   search?: string | null;
-  organizerId?: string | null;
+  organizerId?: string | string[] | null;
   organizationId?: string | null;
   dateFrom?: Date | string | null;
   dateTo?: Date | string | null;
@@ -389,9 +389,7 @@ function toYoungEventPlaces(
   return places.length > 0 ? places : null;
 }
 
-export function toYoungEventSummary(
-  record: YoungEventRecord,
-): YoungEventSummary {
+export function toYoungEventSummary(record: YoungEventRecord) {
   const startAt = toShanghaiIso(record.startAt);
   const endAt = toShanghaiIso(record.endAt);
   return {
@@ -458,7 +456,7 @@ export function toYoungEventSummary(
     auditedAt: toShanghaiIso(record.auditedAt),
     updatedAtUpstream: toShanghaiIso(record.updatedAtUpstream),
     places: toYoungEventPlaces(record.places),
-  };
+  } satisfies YoungEventSummary;
 }
 
 export async function getYoungSourceFreshness(): Promise<YoungSourceFreshness> {
@@ -581,6 +579,7 @@ type YoungCalendarInput = Pick<
   | "activityLevel"
   | "search"
   | "organizerId"
+  | "organizationId"
   | "timeBasis"
 > & {
   dateFrom: Date | string;
