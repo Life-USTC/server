@@ -7,6 +7,8 @@ import { resolveApiRouteFamily } from "@/lib/log/api-observability-path";
 import { emitLog } from "@/lib/log/app-log-emitter";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import type {
+  McpDeliveryStatus,
+  McpReplyOutcome,
   McpRequestSummary,
   McpResponsePhase,
 } from "@/lib/mcp/observability-types";
@@ -59,14 +61,16 @@ type PageRequestAnalyticsInput = {
 };
 
 type McpTransportAnalyticsInput = {
+  deliveryStatus?: McpDeliveryStatus;
   errorName?: string;
-  hasError?: boolean;
+  hasError: boolean;
   ioObservedDurationMs: number;
   method: string;
   path: string;
   phase: McpResponsePhase;
+  replyOutcome?: McpReplyOutcome;
   rpcSummary: McpRequestSummary | null;
-  inspectionTruncated?: boolean;
+  responseIncomplete: boolean;
   requestBytes?: number;
   responseBytes?: number;
   status: number;
@@ -641,7 +645,10 @@ const DB_STAGE_OUTCOMES = new Set(["error", "success"]);
 const OAUTH_EVENTS = new Set([
   "better-auth.error",
   "better-auth.response",
+  "oauth.browser.error_redirect",
   "oauth.callback.error",
+  "oauth.client_metadata.timeout",
+  "oauth.consent.failed",
   "oauth.device-authorization.failed",
   "oauth.device-token.grant-resolution-failed",
   "oauth.token.grant-binding-rejected",
@@ -687,13 +694,32 @@ const OAUTH_PHASES = new Set([
   "validate-refresh-resources",
 ]);
 const OAUTH_STATUS_REASONS = new Set([
+  "access_denied",
+  "authorization_pending",
+  "consent_failed",
+  "consent_required",
+  "expired_token",
   "invalid_client",
+  "invalid_client_metadata",
+  "invalid_consent",
   "invalid_grant",
+  "invalid_redirect_uri",
   "invalid_request",
   "invalid_scope",
+  "invalid_target",
   "invalid_token",
+  "login_required",
+  "recent_auth_required",
+  "redirect_uri_mismatch",
   "server_error",
+  "slow_down",
+  "state_invalid",
+  "state_mismatch",
+  "state_not_found",
+  "temporarily_unavailable",
+  "unauthorized_client",
   "unsupported_grant_type",
+  "unsupported_response_type",
   ...MCP_ERROR_NAMES,
 ]);
 const AUDIT_ACTIONS = new Set([
@@ -804,9 +830,16 @@ function oauthPathFamily(path: string) {
   if (pathname.includes("/.well-known/")) return "well-known";
   const segment = pathname.split("/").filter(Boolean).at(-1);
   if (segment === "token") return "token";
+  if (segment === "client-metadata") return "client-metadata";
   if (segment === "device-authorization") return "device-authorization";
   if (segment === "authorize") return "authorize";
-  if (segment === "callback") return "callback";
+  if (
+    segment === "callback" ||
+    pathname.startsWith("/api/auth/callback/") ||
+    pathname.startsWith("/api/auth/oauth2/callback/")
+  ) {
+    return "callback";
+  }
   if (segment === "introspect") return "introspect";
   if (segment === "register") return "register";
   if (segment === "revoke") return "revoke";
@@ -1051,8 +1084,6 @@ export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
 
 export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
   const rpcSummary = input.rpcSummary;
-  const responseHasError =
-    input.hasError === true || input.status >= 400 || input.phase === "error";
   const bodyKind = rpcSummary
     ? finiteEnum(rpcSummary.bodyKind, MCP_BODY_KINDS)
     : "none";
@@ -1067,11 +1098,13 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
       bodyKind,
       mcpToolFamily(rpcSummary),
       mcpErrorClass(input.errorName),
-      responseHasError
+      input.hasError
         ? "error"
-        : input.inspectionTruncated
+        : input.responseIncomplete
           ? "unknown"
           : "success",
+      input.replyOutcome ?? "none",
+      input.deliveryStatus ?? "none",
     ],
     doubles: [
       input.ioObservedDurationMs,
@@ -1079,7 +1112,8 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
       input.toolCount ?? 0,
       input.requestBytes ?? 0,
       input.responseBytes ?? 0,
-      input.inspectionTruncated ? 1 : 0,
+      // The existing slot flags incomplete observations, including older capped reads.
+      input.responseIncomplete ? 1 : 0,
     ],
   });
 }

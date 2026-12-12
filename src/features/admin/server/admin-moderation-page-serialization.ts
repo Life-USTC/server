@@ -4,7 +4,6 @@ import type {
   AdminModerationHomeworkRecord,
   AdminModerationSuspensionRecord,
 } from "@/features/admin/server/admin-moderation-types";
-import { toLoadData } from "@/lib/load-data-utils";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 
 type ModerationTab = "comments" | "descriptions" | "homeworks" | "suspensions";
@@ -17,7 +16,7 @@ export function serializeAdminModerationPageData(input: {
   suspensions: AdminModerationSuspensionRecord[];
   tab: ModerationTab;
 }) {
-  return toLoadData({
+  return {
     tab: input.tab,
     filters: input.filters,
     comments: input.comments.map((comment) => ({
@@ -51,5 +50,5 @@ export function serializeAdminModerationPageData(input: {
         ? toShanghaiIsoString(suspension.liftedAt)
         : null,
     })),
-  });
+  };
 }

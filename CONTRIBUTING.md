@@ -40,6 +40,19 @@ change, validation results, and applicable compatibility or migration concerns.
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests; its jobs and
 the compatibility workflow provide the review checks.
 
+## Production Worker releases
+
+The Wrangler build step in Cloudflare Workers Builds waits for successful CI on
+the exact `main` push. It also checks the database migration workflow, requiring
+an exact-head migration run for changes covered by its path filter. A failed
+check, incomplete checks after 12 minutes, or a superseded commit stops the
+upload. Use the Workers Builds check on the GitHub commit to find the associated
+Worker version. Retry that build after rerunning a failed GitHub check.
+
+The gate reads public GitHub Actions results. An optional
+`RELEASE_GITHUB_TOKEN` build secret with Actions and Contents read access can
+raise the API limit for shared runners.
+
 ## Catalog database
 
 Server owns the PostgreSQL schema, migrations, API and cache endpoint. Seed

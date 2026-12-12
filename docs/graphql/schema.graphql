@@ -40,6 +40,24 @@ type BusCampus {
   nameSecondary: String
 }
 
+type BusNextDeparture {
+  """Arrival as Unix milliseconds."""
+  arrivalAtMs: Float
+  arrivalEstimated: Boolean!
+
+  """Departure as Unix milliseconds."""
+  departureAtMs: Float
+  departureEstimated: Boolean!
+  destinationCampus: BusCampus
+  minutesUntilDeparture: Int
+  originCampus: BusCampus
+  routeDescription: String!
+  routeId: Int!
+  serviceDate: Date!
+  timeZone: String!
+  tripId: Int!
+}
+
 input BusPreferenceInput {
   preferredDestinationCampusId: Int
   preferredOriginCampusId: Int
@@ -102,6 +120,10 @@ type Campus {
 }
 
 type Catalog {
+  """
+  The next scheduled shuttle for this direction, looking up to seven days ahead.
+  """
+  busNextDeparture(atTime: DateTime, destinationCampusId: Int!, originCampusId: Int!, versionKey: String): BusNextDeparture
   busRoutes(page: PageInput): BusRoutePage!
   busTimetable(now: DateTime, page: PageInput, routeId: Int!, versionKey: String): BusRouteTimetable
   course(jwId: Int!): Course

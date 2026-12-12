@@ -9,6 +9,7 @@ import {
   badRequest,
   errorResponse,
   handleRouteError,
+  jsonResponse,
   notFound,
   parseRouteSearchParams,
   schemaJsonResponse,
@@ -39,16 +40,20 @@ function archiveError(error: unknown) {
   if (error instanceof PublicationImageOriginError) {
     if (error.reason === "serial_archive_required")
       return serialArchiveRequired();
+    const details = {
+      code: error.reason,
+      upstreamStatus: error.upstreamStatus,
+    };
     if (error.upstreamStatus === 429) {
-      const response = errorResponse(
-        "Publication image origin rate limited",
-        429,
+      return jsonResponse(
+        { error: "Publication image origin rate limited", ...details },
+        {
+          status: 429,
+          headers: {
+            "Retry-After": String(Math.max(60, error.retryAfterSeconds ?? 0)),
+          },
+        },
       );
-      response.headers.set(
-        "Retry-After",
-        String(Math.max(60, error.retryAfterSeconds ?? 0)),
-      );
-      return response;
     }
     if (
       error.upstreamStatus === 403 ||
@@ -58,9 +63,15 @@ function archiveError(error: unknown) {
       error.reason === "response_too_large" ||
       error.reason === "redirect_disallowed"
     ) {
-      return errorResponse("Publication image unavailable at its origin", 422);
+      return jsonResponse(
+        { error: "Publication image unavailable at its origin", ...details },
+        { status: 422 },
+      );
     }
-    return errorResponse("Publication image origin unavailable", 502);
+    return jsonResponse(
+      { error: "Publication image origin unavailable", ...details },
+      { status: 502 },
+    );
   }
   return handleRouteError("Failed to archive publication image", error);
 }
@@ -113,12 +124,20 @@ export async function archivePublicationImageRoute(
       !length ||
       !/^\d+$/.test(length) ||
       size < 1 ||
-      size > PUBLICATION_IMAGE_MAX_BYTES ||
       !sha256 ||
       !/^[a-f0-9]{64}$/.test(sha256) ||
       !contentType
     ) {
       return badRequest("Invalid publication image upload headers");
+    }
+    if (size > PUBLICATION_IMAGE_MAX_BYTES) {
+      return jsonResponse(
+        {
+          error: "Invalid publication image upload headers",
+          code: "response_too_large",
+        },
+        { status: 400 },
+      );
     }
     upload = { request, sha256, size, contentType };
   }
@@ -131,7 +150,10 @@ export async function archivePublicationImageRoute(
     if (status === "not_found") return notFound("Publication image not found");
     if (status === "serial_archive_required") return serialArchiveRequired();
     if (status === "invalid_image")
-      return badRequest("Invalid publication image upload");
+      return jsonResponse(
+        { error: "Invalid publication image upload", code: status },
+        { status: 400 },
+      );
     return schemaJsonResponse(publicationImageArchiveResponseSchema, {
       status,
     });

@@ -2,7 +2,6 @@ import type { SubmitFunction } from "$app/forms";
 
 export type DeviceCopy = {
   deviceApprove: string;
-  deviceApprovedBadge: string;
   deviceApprovedDescription: string;
   deviceApprovedTitle: string;
   deviceApproveTitle: string;
@@ -13,7 +12,6 @@ export type DeviceCopy = {
   deviceCodeNotFound: string;
   deviceCodeUsed: string;
   deviceDeny: string;
-  deviceDeniedBadge: string;
   deviceDeniedDescription: string;
   deviceDeniedTitle: string;
   deviceInvalidOrExpired: string;
@@ -29,7 +27,7 @@ export type DeviceCopy = {
 export type DeviceApprovalRequest = {
   clientName: string;
   resources: string[];
-  scopes: string[];
+  scopes: { label: string; value: string }[];
   userCode: string;
 };
 

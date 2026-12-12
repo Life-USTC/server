@@ -4,7 +4,6 @@ import {
   initialHomeworkDraft,
   type SectionDetailPageData,
   type SectionHomework,
-  sectionSemesterDate,
 } from "./section-detail-controller-helpers";
 
 export function createSectionDetailUiActions(input: {
@@ -62,7 +61,8 @@ export function createSectionDetailUiActions(input: {
   }
 
   function semesterDate(kind: "start" | "end") {
-    return sectionSemesterDate(input.getSection().semester, kind);
+    const { semester } = input.getSection();
+    return kind === "start" ? semester?.startDate : semester?.endDate;
   }
 
   function subscriptionAction(

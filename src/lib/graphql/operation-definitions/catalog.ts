@@ -245,6 +245,41 @@ export const catalogGraphqlOperationDefinitions = [
     scopes: [],
   }),
   query({
+    id: "catalog.bus.departure.next.v1",
+    title: "Get next bus departure",
+    description:
+      "Returns the next dated shuttle for two campuses, across service days.",
+    document: /* GraphQL */ `
+      query BusNextDeparture(
+        $originCampusId: Int!
+        $destinationCampusId: Int!
+        $atTime: DateTime
+        $versionKey: String
+      ) {
+        catalog {
+          busNextDeparture(
+            originCampusId: $originCampusId
+            destinationCampusId: $destinationCampusId
+            atTime: $atTime
+            versionKey: $versionKey
+          ) {
+            tripId
+            routeId
+            routeDescription
+            serviceDate
+            timeZone
+            departureAtMs
+            arrivalAtMs
+            departureEstimated
+            arrivalEstimated
+            minutesUntilDeparture
+          }
+        }
+      }
+    `,
+    scopes: [],
+  }),
+  query({
     id: "catalog.weather.get.v1",
     title: "Get weather",
     description:

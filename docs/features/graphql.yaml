@@ -710,7 +710,7 @@ capabilities:
       items:
       - account.profile / account.clientActivity
       - catalog.courses / catalog.sections / catalog.teachers
-      - catalog.semesters / catalog.currentSemester / catalog.busRoutes / catalog.busTimetable
+      - catalog.semesters / catalog.currentSemester / catalog.busRoutes / catalog.busTimetable / catalog.busNextDeparture
       - catalog.youngEvents / catalog.youngEvent
       - community.user
       - workspace.overview / workspace.todos

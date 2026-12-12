@@ -28,7 +28,6 @@ import {
   type WorkspaceActionData,
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
-import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
@@ -42,7 +41,6 @@ import SubscriptionsTab from "./SubscriptionsTab.svelte";
 import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
 import TodosTab from "./TodosTab.svelte";
 import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
-import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
 
 type CollectionView = "cards" | "list";
 type PageData = WorkspacePageData;
@@ -329,7 +327,6 @@ onMount(mount);
       <LinksTab
         {workspaceCopy}
         {submitWorkspaceLinkPin}
-        {linkIconLabel}
         linkReturnTo={state.linkReturnTo}
         linkActionError={state.linkActionError}
         updatingCatalogLinkSlug={state.updatingCatalogLinkSlug}
@@ -344,7 +341,9 @@ onMount(mount);
       />
     {:else if signedData.tab === "calendar"}
       <CalendarTab explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
-        signedData={signedData as WorkspaceCalendarTabProps["signedData"]}
+        locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}
+        academic={hasWorkspaceSubscriptions(signedData)}
+        calendarLinkState={signedData.calendarLinkState} calendarSubscriptionUrl={signedData.calendarSubscriptionUrl}
         {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
         calendarView={state.calendarView} calendarDay={state.calendarDay}
         calendarMonth={state.calendarMonth} calendarWeekStart={state.calendarWeekStart}

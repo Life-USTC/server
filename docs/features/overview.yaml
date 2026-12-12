@@ -547,8 +547,11 @@ capabilities:
       - name: workspace_deadline_list
         notes:
         - dayLimit defaults to 7.
-        - Merges homework_due, exam, and todo_due entries into one ordered list.
-        - Accepts optional atTime to anchor the deadline window instead of using the server clock.
+        - Returns a time-ordered page of homework_due, exam and todo_due entries. Page defaults to 1
+          and limit to 20, with both bounded to 1-100. The window total counts all matching deadlines.
+        - Reuse the returned range.from as atTime with the same dayLimit when requesting later pages.
+        - Default and full modes share the window, pagination and records. Full mode includes extra
+          fields on the same records.
     presentation:
       kind: fields
       views:

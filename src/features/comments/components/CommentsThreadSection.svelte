@@ -37,7 +37,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
 {#snippet commentItem(comment: CommentNodeWithContext, depth = 0)}
   <article
     class={`grid min-w-0 gap-3 border-b border-border/70 py-4 last:border-b-0 ${
-      highlightedId === comment.id ? "rounded-lg ring-2 ring-primary/40" : ""
+      highlightedId === comment.id ? "rounded-lg ring-2 ring-primary-text/40" : ""
     }`}
     id={`comment-${comment.id}`}
     style={`padding-left: ${Math.min(depth, 3) * 1.25}rem`}

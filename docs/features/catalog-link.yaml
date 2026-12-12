@@ -48,7 +48,8 @@ requirements:
   category: consistency
   rule: Public link lists preserve configured slug order and localized title, description and URL.
     REST and GraphQL support locale selection; GraphQL and MCP support token search, with MCP using
-    the default Chinese locale. This bounded static directory is returned without pagination.
+    the default Chinese locale. MCP returns pages using page and limit (1-100, defaulting to page 1
+    and 20 matches). REST and GraphQL return the full matching directory.
   rationale: The transports retain their explicit input contracts. REST has no search input and MCP
     has no locale input; their absence does not imply that those inputs are silently supported.
   acceptance:
@@ -57,8 +58,28 @@ requirements:
       MCP SDK in-memory client search empty, whitespace, Chinese, pinyin, mixed and unmatched queries.
     then:
     - REST and GraphQL return the configured localized fields in slug order.
-    - GraphQL and MCP return the same matching slugs; empty queries return all and unmatched queries return none.
-    - MCP total describes the whole directory and returned describes the filtered result count.
+    - Successive MCP pages yield the same matching slugs as GraphQL in configured order.
+    - Empty queries match all links and unmatched queries return an empty collection.
+    - MCP total describes the whole directory, pagination.total describes the filtered match count,
+      and returned describes the number of links on the requested page.
+- id: catalog-link.official-campus-services
+  category: behavior
+  rule: The public directory includes official links for classroom availability, payment, teaching
+    evaluations, union tickets, learning resources, meeting services, electronic signatures, library
+    catalog search, West and Gaoxin study room booking, campus maps, and entry for friends and family.
+    It also links to network self-service, student departure and return registration, VISTA, language
+    activity booking, and student housing. The sports venue guide explains how to book through the
+    university's official WeChat account. The academic guidance link uses the current university HTTPS address.
+    The visitor entry opens USTC's HTTPS sign-in with the school's visitor application as its destination.
+    The room directory and shuttle timetable use the same campus map link, and the room directory
+    also links to classroom availability.
+  acceptance:
+    given: A visitor browses campus links or opens the room directory or shuttle timetable.
+    when: The visitor searches for a service, reads its entry through the public REST directory,
+      or uses a contextual shortcut on the Web.
+    then:
+    - Chinese and English display the configured service names and the same official destinations.
+    - Following a service or shortcut uses the canonical campus link resolver.
 - id: catalog-link.public-web-personal-overlay
   category: authorization
   rule: Public links HTML contains no personal pin or click state. A session-only private, no-store projection
@@ -94,6 +115,18 @@ requirements:
     then:
     - The visible search is in the shared toolbar and searches title, description and domain across all groups.
     - Empty results preserve search and clearing restores the directory.
+- id: catalog-link.web-directory-views
+  category: presentation
+  rule: Each website appears in one purpose-based group with a recognizable icon. The Web directory
+    defaults to large linked cards, with a list view available at desktop and mobile widths. Both views
+    use the same categories, search, and filters. The browser remembers the selected view.
+  acceptance:
+    given: A browser opens the complete public website directory in each supported viewport.
+    when: The visitor selects a category, applies a search, switches between cards and list, and reloads.
+    then:
+    - The visible directory groups all configured links, and either view offers the same destinations.
+    - Switching views keeps the current filters, and reloading restores the chosen view.
+    - A signed-in viewer can pin or unpin a link in either view.
 - id: catalog-link.pin-limit
   category: validation
   rule: Currently a maximum of 4 links can be pinned; exceeding this displaces the earliest pinned link.
@@ -182,6 +215,7 @@ capabilities:
         notes:
         - Optional query reuses the web workspace link search behavior across title, description, titlePinyin,
           and descriptionPinyin.
+        - Use pagination.totalPages to tell whether to request another page.
         - The public output exposes target URLs but omits personal pin and click state.
     presentation:
       kind: fields

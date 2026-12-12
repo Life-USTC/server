@@ -7,10 +7,6 @@ import {
   listSectionHomeworks,
 } from "@/features/homeworks/server/homework-list-read-model";
 import type { SectionDetailPageData } from "@/features/section-detail/lib/section-detail-controller-types";
-import {
-  serializeDatesDeep,
-  toShanghaiIsoString,
-} from "@/lib/time/serialize-date-output";
 
 type SectionHomeworkDetail = NonNullable<
   Awaited<ReturnType<typeof getSectionHomeworkDetail>>
@@ -74,7 +70,7 @@ async function renderDescription(content: string) {
 }
 
 async function renderSectionHomeworkDetail(homework: SectionHomeworkDetail) {
-  const { section: _section, ...scopedHomework } = serializeDatesDeep(homework);
+  const { section: _section, ...scopedHomework } = homework;
   return {
     ...scopedHomework,
     description: scopedHomework.description
@@ -83,29 +79,6 @@ async function renderSectionHomeworkDetail(homework: SectionHomeworkDetail) {
           renderedHtml: await renderDescription(
             scopedHomework.description.content ?? "",
           ),
-        }
-      : null,
-    completion: homework.completion
-      ? {
-          completedAt: toShanghaiIsoString(homework.completion.completedAt),
-        }
-      : null,
-  };
-}
-
-function serializeSectionHomeworkSummary(
-  homework: Awaited<
-    ReturnType<typeof listSectionHomeworks>
-  >["homeworks"][number],
-) {
-  const { description, ...summary } = homework;
-  const serialized = serializeDatesDeep(summary);
-  return {
-    ...serialized,
-    descriptionPreview: homeworkDescriptionPreview(description?.content),
-    completion: homework.completion
-      ? {
-          completedAt: toShanghaiIsoString(homework.completion.completedAt),
         }
       : null,
   };
@@ -137,12 +110,10 @@ export async function getSectionHomeworkData(
     result.homeworks.some((item) => item.id === focusedDetail.homework.id)
       ? await renderSectionHomeworkDetail(focusedDetail.homework)
       : null;
-  const homeworks = result.homeworks.map((homework) => {
-    const summary = serializeSectionHomeworkSummary(homework);
-    return renderedDetail?.id === homework.id
-      ? { ...renderedDetail, descriptionPreview: summary.descriptionPreview }
-      : summary;
-  });
+  const homeworks = result.homeworks.map(({ description, ...summary }) => ({
+    ...(renderedDetail?.id === summary.id ? renderedDetail : summary),
+    descriptionPreview: homeworkDescriptionPreview(description?.content),
+  }));
 
   return {
     viewer: result.viewer,

@@ -9,6 +9,7 @@ import type {
 export type BusApplicableTrip = {
   trip: BusTripSummary;
   route: BusRouteSummary;
+  stopTimes: BusComputedStopTime[];
   startStop: BusRouteStopSummary;
   endStop: BusRouteStopSummary;
   startTime: BusComputedStopTime;
@@ -20,7 +21,7 @@ export type BusApplicableTrip = {
 export function buildApplicableBusTrip(input: {
   endIndex: number;
   endStop: BusRouteStopSummary;
-  nowMinutes: number;
+  elapsedMinutes: number;
   route: BusRouteSummary;
   startIndex: number;
   startStop: BusRouteStopSummary;
@@ -31,24 +32,27 @@ export function buildApplicableBusTrip(input: {
   );
   const startTime = stopTimes[input.startIndex];
   const endTime = stopTimes[input.endIndex];
-  const status =
+  const remaining =
     startTime.displayMinutes == null
       ? null
-      : startTime.displayMinutes >= input.nowMinutes
-        ? "upcoming"
-        : "departed";
+      : startTime.displayMinutes - input.elapsedMinutes;
+  const status =
+    remaining === null ? null : remaining < 0 ? "departed" : "upcoming";
 
   return {
     trip: input.trip,
     route: input.route,
+    stopTimes,
     startStop: input.startStop,
     endStop: input.endStop,
     startTime,
     endTime,
     status,
     minutesUntilDeparture:
-      startTime.displayMinutes == null
+      remaining === null
         ? null
-        : startTime.displayMinutes - input.nowMinutes,
+        : remaining < 0
+          ? Math.floor(remaining)
+          : Math.ceil(remaining),
   };
 }

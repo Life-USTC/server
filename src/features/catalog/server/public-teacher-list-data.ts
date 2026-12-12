@@ -6,7 +6,7 @@ import { CATALOG_PAGE_SIZE } from "@/features/catalog/server/catalog-page-consta
 import { getTeacherListFilterOptions } from "@/features/catalog/server/public-catalog-filter-options";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
-import { parsePositivePage, toLoadData } from "@/lib/load-data-utils";
+import { parsePositivePage } from "@/lib/load-data-utils";
 import { listTeacherTableSummaries } from "./catalog-table-read-model";
 
 export async function getTeacherListPage(
@@ -43,5 +43,5 @@ async function getTeacherTablePage(
     locale,
     pagination: { page, pageSize: CATALOG_PAGE_SIZE },
   });
-  return toLoadData({ ...result, filters });
+  return { ...result, filters };
 }

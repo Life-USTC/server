@@ -195,7 +195,8 @@ capabilities:
       - path: /api/workspace/schedules
         notes:
         - Resolves the current user's subscribed sections server-side.
-        - Supports dateFrom/dateTo, weekday, limit, and locale filters.
+        - Supports dateFrom/dateTo, weekday, limit, and locale filters. Both date bounds are inclusive
+          Shanghai calendar dates across REST, GraphQL and MCP.
         - weekday accepts 1-7 and limit accepts 1-300 on both REST and MCP.
         - Use /api/catalog/schedules for public schedule queries without personal subscription scope.
     graphql:

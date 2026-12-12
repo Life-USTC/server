@@ -33,6 +33,7 @@ test("todo create, update and delete persist only for the authenticated owner", 
       data: {
         title,
         content: "original",
+        dueAt: "2026-03-08T02:30:00+08:00",
         priority: "high",
         userId: foreign.id,
       },
@@ -47,6 +48,21 @@ test("todo create, update and delete persist only for the authenticated owner", 
       content: "original",
       completed: false,
     });
+    const search = await request.get("/api/search", {
+      params: { scope: "workspace", q: title },
+    });
+    await expect(search).toBeOK();
+    expect((await search.json()).groups).toContainEqual(
+      expect.objectContaining({
+        type: "todos",
+        items: expect.arrayContaining([
+          expect.objectContaining({
+            id: `todo:${id}`,
+            description: "2026-03-08",
+          }),
+        ]),
+      }),
+    );
     await test.step("reject repeated and whitespace-equivalent REST batch targets", async () => {
       const endpoint = "/api/workspace/todos/batch";
       for (const duplicate of [id, ` ${id} `]) {

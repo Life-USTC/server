@@ -108,12 +108,7 @@ export function startOfShanghaiDay(input: ConfigType = new Date()): Date {
 }
 
 export function endOfShanghaiDay(input: ConfigType = new Date()): Date {
-  return shanghaiDayjs(input)
-    .hour(23)
-    .minute(59)
-    .second(0)
-    .millisecond(0)
-    .toDate();
+  return shanghaiDayjs(input).endOf("day").toDate();
 }
 
 export function addShanghaiTime(

@@ -8,7 +8,7 @@ import {
   listYoungOrganizerSubscriptions,
 } from "@/features/young/server/young-subscription-service";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
-import { parsePositivePage, toLoadData } from "@/lib/load-data-utils";
+import { parsePositivePage } from "@/lib/load-data-utils";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import type { PageServerLoad } from "./$types";
 
@@ -43,7 +43,7 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
     query.set("page", String(lastPage));
     redirect(303, `${url.pathname}?${query}`);
   }
-  return toLoadData({
+  return {
     locale: locals.locale,
     youngSubscriptionFactsLabel: null,
     userId,
@@ -80,5 +80,5 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
       : null,
     unreadActivityNotificationsCount:
       await countUnreadYoungNotifications(userId),
-  });
+  };
 };

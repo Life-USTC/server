@@ -18,16 +18,13 @@ import {
   listYoungEvents,
   type YoungEventTimeBasis,
 } from "@/features/young/server/young-event-service";
-import {
-  optionalValue,
-  parsePositivePage,
-  toLoadData,
-} from "@/lib/load-data-utils";
+import { optionalValue, parsePositivePage } from "@/lib/load-data-utils";
 import {
   getWorkspacePageCopy,
   getYoungCalendarPageCopy,
 } from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import {
   listYoungOrganizerOptions,
   listYoungWebOrganizers,
@@ -111,16 +108,14 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
 
   return {
     copy,
-    ...toLoadData({
-      locale: locals.locale,
-      data: result.data,
-      pagination: result.pagination,
-      filters,
-      tableFilters,
-      categories,
-      organizers,
-      source: result.source,
-    }),
+    locale: locals.locale,
+    data: result.data,
+    pagination: result.pagination,
+    filters,
+    tableFilters,
+    categories,
+    organizers,
+    source: result.source,
   };
 }
 
@@ -136,7 +131,11 @@ function parseTimeBasis(value: string | null): YoungEventTimeBasis {
 
 export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
   const view = parseCalendarView(url.searchParams.get("view"));
-  const anchorDate = normalizeYoungCalendarDate(url.searchParams.get("date"));
+  const today = formatShanghaiDate(new Date());
+  const anchorDate = normalizeYoungCalendarDate(
+    url.searchParams.get("date"),
+    today,
+  );
   const range = youngCalendarRange(view, anchorDate);
   const filters: YoungCalendarPageFilters = {
     search: optionalValue(url.searchParams.get("search")),
@@ -161,16 +160,15 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
 
   return {
     copy: getYoungCalendarPageCopy(locals.locale),
-    ...toLoadData({
-      locale: locals.locale,
-      view,
-      anchorDate,
-      range,
-      filters,
-      data: result.data,
-      unknownDateCount: result.unknownDateCount,
-      source: result.source,
-    }),
+    locale: locals.locale,
+    view,
+    anchorDate,
+    today,
+    range,
+    filters,
+    data: result.data,
+    unknownDateCount: result.unknownDateCount,
+    source: result.source,
   };
 }
 
@@ -193,14 +191,12 @@ export async function loadYoungOrganizersPage({
   ]);
   return {
     copy: getWorkspacePageCopy(locals.locale),
-    ...toLoadData({
-      locale: locals.locale,
-      data: result.data,
-      pagination: result.pagination,
-      search,
-      tableFilters,
-      source,
-    }),
+    locale: locals.locale,
+    data: result.data,
+    pagination: result.pagination,
+    search,
+    tableFilters,
+    source,
   };
 }
 
@@ -245,14 +241,12 @@ export async function loadYoungOrganizerDetailPage({
   ]);
   return {
     copy,
-    ...toLoadData({
-      locale: locals.locale,
-      organizer,
-      events,
-      categories,
-      tableFilters,
-      source: events.source,
-    }),
+    locale: locals.locale,
+    organizer,
+    events,
+    categories,
+    tableFilters,
+    source: events.source,
   };
 }
 
@@ -266,7 +260,7 @@ export async function loadYoungEventDetailPage({
   ]);
 
   const { comments, youngEvents } = getWorkspacePageCopy(locals.locale);
-  return toLoadData({
+  return {
     copy: {
       comments: {
         title: comments.title,
@@ -279,5 +273,5 @@ export async function loadYoungEventDetailPage({
     event,
     commentsData: null,
     source,
-  });
+  };
 }

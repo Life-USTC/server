@@ -36,6 +36,18 @@ requirements:
       preview resolution and confirmation before subscription import.
     - The reference distinguishes Life@USTC subscriptions from official enrollment and states that full mode
       retains secret exclusions for private calendar URLs, credentials and tokens.
+- id: cases.mcp-assistant-workflows.community-write-task
+  category: behavior
+  rule: MCP supports an authorized contributor's task of rescheduling an assignment and
+    discussing it. Changes are visible to subsequent permitted reads.
+  acceptance:
+    given: An isolated contributor with OAuth write scopes and a published fixture assignment.
+    when: Update its deadline, publish and correct a comment, then restore the assignment
+      and withdraw the comment using the MCP HTTP tools.
+    then:
+    - Assignment reads show the changed deadline and the original title and description.
+    - Thread reads show the posted and corrected text and omit the withdrawn comment.
+    - The assignment's original deadline is visible after restoration.
 refs:
 - feature: mcp
   capability: tool-groups

@@ -22,12 +22,15 @@ export type BusVersionRuntime = {
   importedAt: Date;
 };
 
-function toDateKey(value: Date | null | undefined) {
-  return value ? value.toISOString().slice(0, 10) : null;
+function toDateKey(value: Date | string | null) {
+  return (value instanceof Date ? value.toISOString() : value)?.slice(0, 10);
 }
 
-function isVersionEffectiveOn(
-  version: { effectiveFrom: Date | null; effectiveUntil: Date | null },
+export function isBusVersionEffectiveOn(
+  version: {
+    effectiveFrom: Date | string | null;
+    effectiveUntil: Date | string | null;
+  },
   dateKey: string,
 ) {
   const from = toDateKey(version.effectiveFrom);
@@ -42,7 +45,7 @@ export function findEffectiveBusVersionFromRecords(
   dateKey: string,
 ) {
   return (
-    versions.find((version) => isVersionEffectiveOn(version, dateKey)) ??
+    versions.find((version) => isBusVersionEffectiveOn(version, dateKey)) ??
     versions[0] ??
     null
   );
@@ -53,7 +56,7 @@ export async function listEnabledBusVersionRecords() {
     where: { isEnabled: true },
     select: busVersionRuntimeSelect,
     orderBy: [
-      { effectiveFrom: "desc" },
+      { effectiveFrom: { sort: "desc", nulls: "last" } },
       { importedAt: "desc" },
       { id: "desc" },
     ],

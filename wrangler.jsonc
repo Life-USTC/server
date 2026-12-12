@@ -4,6 +4,9 @@
   "preview_urls": false,
   "workers_dev": false,
   "main": "src/worker.js",
+  "build": {
+    "command": "bun scripts/production/wait-for-worker-release.ts"
+  },
   "upload_source_maps": true,
   "minify": true,
   "compatibility_date": "2026-07-23",

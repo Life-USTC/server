@@ -12,7 +12,8 @@ let { data }: { data: PageData } = $props();
 
 
 
-<YoungCalendarPage  referenceNow={undefined}
+<YoungCalendarPage
+  today={data.today}
   anchorDate={data.anchorDate}
   copy={data.copy}
   data={data.data}

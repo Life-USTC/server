@@ -7,7 +7,7 @@ let { copy, footerLinks }: { copy: LayoutCopy; footerLinks: ShellLink[] } =
 </script>
 
 <footer
-  class="border-border relative z-20 flex min-h-16 w-full shrink-0 items-stretch border-t bg-muted/40 md:h-16 md:pb-0"
+  class="border-border relative z-20 flex min-h-16 w-full shrink-0 items-stretch border-t bg-[color-mix(in_oklab,var(--muted)_40%,var(--background))] md:h-16 md:pb-0"
 >
   <div
     class="flex min-w-0 flex-1 items-center justify-between gap-4 bg-transparent px-4 text-foreground/90 text-sm sm:px-5 lg:px-6"

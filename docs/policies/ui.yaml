@@ -806,7 +806,8 @@ requirements:
     given: Public discovery, policy, and usage pages with no authenticated viewer.
     when: The browser loads representative pages at desktop and mobile widths.
     then:
-    - A visible public footer retains navigable Terms, Privacy, and usage links.
+    - The shared footer lists Usage Guide, GitHub, Terms of Service, and Privacy Policy in that order.
+    - Usage guides share the footer surface and the shell spacing above it. The /usage entry opens the default guide.
 - id: ui.workspace-footer-policy-2
   category: presentation
   topic: workspace-footer-policy
@@ -817,7 +818,7 @@ requirements:
       their own profile made incomplete.
     then:
     - Workspace, settings, and administration routes omit the public footer navigation.
-    - Their sidebar legal navigation retains reachable Terms, Privacy, GitHub, and mobile usage links; this strip is not an appended public footer.
+    - Their sidebar legal navigation exposes Usage Guide, GitHub, Terms of Service, and Privacy Policy.
     - The incomplete profile reaches the canonical welcome route, which also omits the public footer.
 - id: ui.sign-in-focused-shell
   category: presentation
@@ -1386,7 +1387,10 @@ requirements:
   category: presentation
   topic: chrome-tokens
   rule: Shared theme tokens separate primary CTA fill (at most one solid primary action per view) and secondary
-    outline actions from status-* colors for 进行中, 报名中, 逾期 and 已结束. Collection empty surfaces reuse
+    outline actions from status-* colors for 进行中, 报名中, 逾期 and 已结束. In light mode, primary fills
+    and their foregrounds use the default filled button's accent color pair. Checked and mixed checkboxes
+    match their edge to that fill. Text, unchecked outlines and focus indicators use readable foreground
+    colors. Collection empty surfaces reuse
     filter-clear, browse, compact, setup and quiet variants instead of per-feature chrome.
   acceptance:
     given: Young and homework state labels include 进行中, 报名中, 逾期 and 已结束.

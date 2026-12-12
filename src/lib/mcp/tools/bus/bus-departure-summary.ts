@@ -1,31 +1,39 @@
 import type { getNextBusDepartures } from "@/features/bus/server/bus-service";
-import { summarizeBusDeparture } from "@/lib/mcp/tools/workspace/event-summary-bus-cards";
+import type { AppLocale } from "@/i18n/config";
 
 type NextBusDeparturesResult = NonNullable<
   Awaited<ReturnType<typeof getNextBusDepartures>>
 >;
 
-function omitRepeatedCampusesFromDepartures<
-  T extends {
-    originCampus?: unknown;
-    destinationCampus?: unknown;
-  },
->(departures: T[]) {
-  return departures.map(
-    ({
-      originCampus: _originCampus,
-      destinationCampus: _destinationCampus,
-      ...departure
-    }) => departure,
-  );
+type Departure = NextBusDeparturesResult["departures"][number];
+
+function compactDeparture(departure: Departure) {
+  const {
+    originCampus: _originCampus,
+    destinationCampus: _destinationCampus,
+    ...compact
+  } = departure;
+  return compact;
 }
 
-export function summarizeNextBusDepartures(result: NextBusDeparturesResult) {
+export function formatNextBusDepartures(
+  result: NextBusDeparturesResult,
+  locale: AppLocale,
+  mode: "default" | "full",
+) {
   return {
     ...result,
-    departures: omitRepeatedCampusesFromDepartures(result.departures),
-    nextAvailableDeparture: result.nextAvailableDeparture
-      ? summarizeBusDeparture(result.nextAvailableDeparture)
-      : null,
+    departures:
+      mode === "full"
+        ? result.departures
+        : result.departures.map(compactDeparture),
+    nextAvailableDeparture:
+      mode === "default" && result.nextAvailableDeparture
+        ? compactDeparture(result.nextAvailableDeparture)
+        : result.nextAvailableDeparture,
+    hint:
+      locale === "zh-cn"
+        ? "班次随日期变动，查询另一天时请重新传 atTime。"
+        : "Service varies by date. Query again with atTime for a different day.",
   };
 }

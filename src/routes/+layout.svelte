@@ -6,14 +6,9 @@ import Toaster from "#lib/components/ui/toast/Toaster.svelte";
 import { trackGoogleAnalyticsNavigation } from "@/lib/metrics/google-analytics";
 import { page as routePage } from "$app/state";
 import "./svelte.css";
-import type { LayoutData } from "./$types";
+import type { LayoutProps } from "./$types";
 
-interface Props {
-  data: LayoutData;
-  children?: import("svelte").Snippet;
-}
-
-let { data, children }: Props = $props();
+let { data, children }: LayoutProps = $props();
 
 let socialMetadata = $derived(routePage.data.socialMetadata);
 let documentTitle = $derived(socialMetadata?.title ?? "Life@USTC");
@@ -69,6 +64,6 @@ trackGoogleAnalyticsNavigation(
   <meta name="twitter:image:alt" content={socialMetadata.image.alt} />
 </svelte:head>
 
-<AppShell data={data}>{@render children?.()}</AppShell>
+<AppShell data={data}>{@render children()}</AppShell>
 
 <Toaster />

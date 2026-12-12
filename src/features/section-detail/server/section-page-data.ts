@@ -1,6 +1,5 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
 import { toOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile";
-import { buildSectionPageLoadData } from "@/features/section-detail/server/section-page-shape";
 import type { AppLocale } from "@/i18n/config";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -66,10 +65,11 @@ function prepareSectionPage(section: SectionCore) {
 
       return {
         officialProfile,
-        section: buildSectionPageLoadData(normalizedSection, {
+        section: {
+          ...normalizedSection,
           otherCourseSectionCount: relatedCount.sections,
           otherCourseSections: relatedSections,
-        }),
+        },
       };
     },
   );

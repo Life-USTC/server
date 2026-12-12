@@ -27,6 +27,11 @@ import type { ActionData, PageData } from "./$types";
 import SectionDetailRoute from "./SectionDetailRoute.svelte";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
+const sectionCopy = $derived(data.copy.sectionDetail);
+const commonCopy = $derived(data.copy.common);
+const homeworkCopy = $derived(data.copy.homeworks);
+const roomMapCopy = $derived(data.copy.roomMap);
+const notAvailable = $derived(sectionCopy.notAvailable);
 const showTables = $derived(
   page.url.searchParams.get("view") === "table" ||
     data.homeworkView === "list" ||
@@ -100,8 +105,7 @@ function observeComments(sectionId: number) {
 </script>
 
 <SectionDetailRoute {data} {form}>
-  {#snippet content({ data, descriptionData, commonCopy, notAvailable, primaryName, displaySection, sectionCopy, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, viewer, fmtDate, fmtDateTime, roomMapCopy, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, homeworkCopy, setSelectedHomework })}
-    {@const showPersonalStatus = !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
+  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
     {@const summary = [
       [sectionCopy.campus, facts.campus],
@@ -128,7 +132,7 @@ function observeComments(sectionId: number) {
                   <Button href={arrangementHref(false)} size="icon-sm" class="pointer-coarse:size-11" variant={showTables ? "ghost" : "secondary"} icon={CalendarClockIcon} aria-label={sectionCopy.routeTabs.timeline} title={sectionCopy.routeTabs.timeline} aria-current={showTables ? undefined : "location"} />
                   <Button href={arrangementHref(true)} size="icon-sm" class="pointer-coarse:size-11" variant={showTables ? "secondary" : "ghost"} icon={TableIcon} aria-label={sectionCopy.agendaTable} title={sectionCopy.agendaTable} aria-current={showTables ? "location" : undefined} />
                 </div>
-                {#if !viewer.loading && !viewer.failed && (viewer.isAuthenticated ?? viewer.signedIn === true)}
+                {#if showPersonalStatus}
                   <Button variant="outline" class={compactActionClass} title={homeworkCopy.auditTitle} onclick={openHomeworkAuditDialog}>
                     <ClipboardListIcon aria-hidden="true" class="min-[450px]:hidden" />
                     <span class="max-[449px]:sr-only">{homeworkCopy.auditTitle}</span>
@@ -139,7 +143,7 @@ function observeComments(sectionId: number) {
                     <PlusIcon aria-hidden="true" class="min-[450px]:hidden" />
                     <span class="max-[449px]:sr-only">{homeworkCopy.showCreate}</span>
                   </Button>
-                {:else if !viewer.loading && !viewer.failed && !(viewer.isAuthenticated ?? viewer.signedIn === true)}
+                {:else if showHomeworkSignIn}
                   <SignInButton variant="outline" class={compactActionClass} title={homeworkCopy.loginToCreate}>
                     <LogInIcon aria-hidden="true" class="min-[450px]:hidden" />
                     <span class="max-[449px]:sr-only">{homeworkCopy.loginToCreate}</span>

@@ -39,7 +39,6 @@ onMount(() => {
 <BusMapContent
   {copy}
   dayTypeLabels={data.copy.busDayType}
-  locale={data.locale}
   mapData={data.data}
   {refreshing}
   {refreshMap}

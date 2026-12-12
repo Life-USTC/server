@@ -19,24 +19,44 @@ rationale:
   jointly define the new client. They are peer primary controls, not secondary descriptive metadata; security
   boundaries must remain as readable as the name field.
 access:
-  anon: When accessing the authorization page, will first be guided to sign in.
+  anon: A request for consent first guides the user to sign in. An incomplete request can show recovery guidance.
   user: Can only approve or reject third-party client authorization requests.
   admin: Can manage OAuth clients in the admin backend.
   agent: Accesses restricted capabilities after obtaining a token through the standard authorization flow.
 requirements:
 - id: oauth.auth-page-clarity
   category: presentation
-  rule: The authorization page must clearly display the application name, requested permissions, client-id
-    host when URL-based, redirect host, per-scope controls, approve action, and reject action. Loopback
-    redirects warn that the callback returns to a local application.
+  rule: The focused authorization page displays the requesting application in its heading and lists the
+    requested permissions with individual checkboxes. It shows the redirect host and any distinct
+    URL-based client host. Loopback redirects identify the local application before the allow and deny actions.
   acceptance:
     given: A real URL-identified client and local native callback rendered in both locales at desktop
       and mobile widths.
     when: Open the authorization page and inspect its identity, permissions, actions, and local callback
       warning.
     then:
-    - The application name, client host, redirect host, readable permission controls, approve/deny actions,
-      and loopback warning are visible without overflow or browser errors.
+    - The application name, redirect host, any distinct client host, readable permission choices, allow and deny
+      actions, and loopback notice are visible without horizontal overflow or browser errors.
+- id: oauth.signin-options-layout
+  category: presentation
+  rule: Standard sign-in, OAuth continuation, and reauthentication share the localized sign-in heading.
+    The available provider and passkey actions have matching dimensions. The terms and privacy links
+    have readable spacing, and guidance describes where sign-in will return.
+- id: oauth.default-scope-consent-layout
+  category: presentation
+  rule: Short requests use a compact list. Long requests, including the provider defaults, group individual
+    permission checkboxes by area in a scrollable list with a live selection count. Allow and deny remain
+    reachable while reviewing the list. The identity group checkbox selects or clears its requested scopes
+    and indicates a partial selection. Registry-marked sensitive scopes carry a visible label and red text.
+    Sensitive identity scopes appear first in their group, and other sensitive scopes appear before the
+    remaining groups. A permission checkbox aligns with the first line of its label.
+  acceptance:
+    given: A client registered with the provider defaults and a signed authorization request for those scopes.
+    when: Open consent at desktop and mobile widths, toggle the identity group and an individual identity
+      checkbox using the keyboard, then clear the group and a later permission before allowing the remaining scopes.
+    then:
+    - The sensitive labels appear near the top. The group shows all, none, and mixed states as its members change.
+    - The actions stay in view, the selection count updates, and only the selected scopes appear in the token.
 - id: oauth.user-consent-framing
   category: presentation
   rule: Consent describes the requesting application and permissions in user-facing terms, including the
@@ -49,6 +69,19 @@ requirements:
     - Consent presents readable permission labels, preserves the selected subset through the UI and persisted
       grant, and returns only the selected token scopes.
     - Approval and rejection controls are disabled while the consent request is pending.
+- id: oauth.browser-error-recovery
+  category: behavior
+  rule: Browser OAuth failures use localized recovery pages for the relevant request state.
+    The provider's browser error entry point forwards only recognized error codes.
+    Consent requires a current signed request for display as well as submission.
+  acceptance:
+    given: A browser following a failed provider callback, an incomplete consent URL, or an unrecognized device code.
+    when: Read each failure on desktop and mobile and follow its recovery action.
+    then:
+    - State errors explain how to restart the request and provide a fresh sign-in action.
+    - Consent errors explain how to restart from the requesting app. Internal provider details are not displayed.
+    - A device error provides a way to enter another code. Device approval lists localized permissions.
+    - An unexpected consent client lookup failure follows the shared server-error path.
 - id: oauth.signed-consent-integrity
   category: authorization
   rule: Approval accepts only the current canonical signed-parameter format with an exact nonempty signed-name
@@ -294,6 +327,19 @@ requirements:
     - The emitted points separately contain provider, whole-request, and fixed-stage nonnegative durations.
     - No client identifier, resource value, cookie, token, code, verifier, secret, or raw error content
       appears in exported telemetry.
+- id: oauth.operational-failure-observability
+  category: privacy
+  rule: Provider-generated local browser error redirects, unexpected consent failures, token outcomes,
+    and confirmed client metadata deadlines record bounded reasons for OAuth operations monitoring.
+    A direct visit to the browser error page does not record a provider failure.
+  acceptance:
+    given: A real provider error redirect, a rejected token request, and a controlled metadata deadline.
+    when: Observe each path with Analytics Engine enabled.
+    then:
+    - Redirected browser failures and rejected token requests expose their fixed reason and operation
+      even when an error returns a redirect.
+    - A metadata deadline remains identifiable when the provider responds with invalid_client.
+    - Destinations, OAuth query values beyond bounded reason codes, and credentials are excluded.
 - id: oauth.provider-resource-policy-cache
   category: consistency
   rule: Better Auth solely owns idempotent resource initialization; the token route does not repeat it.
@@ -447,8 +493,8 @@ requirements:
 - id: oauth.authorization-management.recent-auth-for-consent
   category: authorization
   rule: Approving a new grant or expanding an existing grant requires an authoritative server-side session
-    created at least zero and strictly less than 15 minutes ago. A stale attempt records a denied audit event and returns sign-in
-    guidance without issuing a code.
+    created at least zero and strictly less than 15 minutes ago. A stale attempt records a denied audit
+    event. A valid pending consent can continue after a fresh sign-in and explicit approval.
   applies_to:
   - authorization-management
   acceptance:
@@ -458,8 +504,14 @@ requirements:
       sessions, after priming the request session cache.
     then:
     - Only the fresh session creates an authorization code and persists the approved scopes.
-    - All other sessions return the recent_auth_required sign-in guidance target, leave the grant unchanged,
-      and issue no code.
+    - Other sessions leave the grant unchanged and issue no code. Valid signed requests that do not require
+      the previous session open the reauthentication page with the original consent as the local destination.
+    - Sign-in preserves all verified OAuth query parameters, including repeated names and provider extensions
+      that share names with sign-in controls. The user sees the original consent again and can complete
+      the client's callback with the original state, PKCE, and resource.
+    - OAuth sign-in explains that the user will review permissions. Fresh sign-in for a pending request
+      tells the user that it returns to the authorization page. Only supported passkey sign-in is shown.
+    - Signed requests bound to a previous session receive the recent_auth_required restart guidance.
     - Identified stale, boundary, and future-created sessions persist one denied audit event with the
       appropriate grant or update action.
     - The sign-in guidance is available in English and Chinese.

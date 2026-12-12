@@ -8,8 +8,6 @@ const deviceCopyKeys = [
   "deviceClientRequest",
   "deviceRequestedPermissions",
   "deviceRequestedResources",
-  "deviceApprovedBadge",
-  "deviceDeniedBadge",
   "deviceApprovedTitle",
   "deviceDeniedTitle",
   "deviceApprovedDescription",

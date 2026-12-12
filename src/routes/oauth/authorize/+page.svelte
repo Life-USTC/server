@@ -1,80 +1,58 @@
 <script lang="ts">
-import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
-import PageHeader from "#lib/components/PageHeader.svelte";
-import * as Alert from "#lib/components/ui/alert/index.js";
-import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Card from "#lib/components/ui/card/index.js";
-import * as Item from "#lib/components/ui/item/index.js";
-import { Separator } from "#lib/components/ui/separator/index.js";
 import OAuthAuthorizeConsentPanel from "@/features/oauth/components/OAuthAuthorizeConsentPanel.svelte";
-
+import OAuthErrorPage from "@/features/oauth/components/OAuthErrorPage.svelte";
+import { formatOAuthMessage } from "@/features/oauth/lib/oauth-copy";
 import type { PageData } from "./$types";
 
-export let data: PageData;
-
-$: appName = data.state === "consent" ? (data.clientName ?? "OAuth") : "OAuth";
-$: pageTitle =
-  data.state === "error"
-    ? (data.title ?? "OAuth")
-    : (data.copy?.title ?? "OAuth");
-$: pageDescription =
-  data.state === "error" ? "" : (data.copy?.description ?? "");
+let { data }: { data: PageData } = $props();
 </script>
 
-<svelte:head><title>{pageTitle} - Life@USTC</title></svelte:head>
+<svelte:head>
+  {#if data.state === "consent"}
+    <title>{formatOAuthMessage(data.copy.consentTitle, { app: data.clientName })} - Life@USTC</title>
+  {/if}
+</svelte:head>
 
-<section class="mx-auto grid min-h-[calc(100dvh-14rem)] w-full max-w-2xl place-items-center py-10">
-  <Card.Root class="w-full">
-    <Card.Header class="gap-5 p-6">
-      <Item.Root class="items-center" variant="muted">
-        <Item.Media class="size-11" variant="image">
-          <img class="size-full object-cover" src={appIconUrl} alt="Life@USTC" />
-        </Item.Media>
-        <Item.Content class="gap-1">
-          <Badge class="w-fit" variant="secondary">OAuth</Badge>
-          <Item.Title>{appName}</Item.Title>
-          {#if data.clientHost && data.copy?.clientHostLabel}
-            <Item.Description class="break-all">
-              {data.copy?.clientHostLabel}: {data.clientHost}
-            </Item.Description>
-          {/if}
-          {#if data.redirectHost && data.copy?.redirectHostLabel}
-            <Item.Description class="break-all">
-              {data.copy?.redirectHostLabel}: {data.redirectHost}
-            </Item.Description>
-          {/if}
-          {#if data.redirectIsLoopback && data.copy?.loopbackRedirectWarning}
-            <Alert.Message class="py-2" variant="destructive">
-              {data.copy?.loopbackRedirectWarning}
-            </Alert.Message>
-          {/if}
-        </Item.Content>
-      </Item.Root>
-      <PageHeader
-        class="py-0"
-        title={pageTitle}
-        titleClass="text-2xl"
-        description={pageDescription}
-      />
-    </Card.Header>
-    <Separator />
-    <Card.Content class="grid gap-5 p-6">
-      {#if data.state === "error"}
-        <Alert.Root variant="destructive">
-          <Alert.Description>{data.message ?? ""}</Alert.Description>
-          {#if data.hint}
-            <Alert.Description class="text-destructive-text/90">{data.hint}</Alert.Description>
-          {/if}
-        </Alert.Root>
-      {:else if data.copy}
-        <OAuthAuthorizeConsentPanel
-          copy={data.copy}
-          locale={data.locale ?? "zh-cn"}
-          oauthQuery={data.oauthQuery ?? ""}
-          scope={data.scope ?? ""}
-          scopes={data.scopes ?? []}
-        />
-      {/if}
-    </Card.Content>
-  </Card.Root>
-</section>
+{#if data.state === "error"}
+  <OAuthErrorPage locale={data.locale} code={data.code} />
+{:else}
+  <section class="mx-auto grid min-w-0 w-full max-w-lg flex-1 place-items-center py-4 sm:py-6">
+    <Card.Root class="w-full min-w-0 gap-0 py-0">
+      <Card.Header class="gap-2 p-4 sm:p-6">
+        <h1 class="text-balance font-semibold text-xl leading-tight tracking-tight [overflow-wrap:anywhere] sm:text-2xl">
+          {formatOAuthMessage(data.copy.consentTitle, { app: data.clientName })}
+        </h1>
+        {#if data.clientHost || data.redirectHost}
+          <dl class="grid gap-1 text-muted-foreground text-sm">
+            {#if data.clientHost && data.clientHost !== data.redirectHost}
+              <div class="flex flex-wrap items-baseline gap-x-2">
+                <dt>{data.copy.clientHostLabel}</dt>
+                <dd class="text-foreground [overflow-wrap:anywhere]" dir="ltr">{data.clientHost}</dd>
+              </div>
+            {/if}
+            {#if data.redirectHost}
+              <div class="flex flex-wrap items-baseline gap-x-2">
+                <dt>{data.redirectIsLoopback ? data.copy.localRedirectHostLabel : data.copy.redirectHostLabel}</dt>
+                <dd class="text-foreground [overflow-wrap:anywhere]" dir="ltr">{data.redirectHost}</dd>
+              </div>
+            {/if}
+          </dl>
+        {/if}
+        {#if data.redirectIsLoopback}
+          <p class="text-muted-foreground text-sm">{data.copy.loopbackRedirectWarning}</p>
+        {/if}
+      </Card.Header>
+      <Card.Content class="grid min-w-0 gap-3 border-t p-4 sm:p-6">
+        {#key data.oauthQuery}
+          <OAuthAuthorizeConsentPanel
+            copy={data.copy}
+            oauthQuery={data.oauthQuery}
+            scope={data.scope}
+            scopes={data.scopes}
+          />
+        {/key}
+      </Card.Content>
+    </Card.Root>
+  </section>
+{/if}

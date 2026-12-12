@@ -1,3 +1,5 @@
+import { oauthScopeLabel } from "@/features/oauth/lib/oauth-copy";
+import type { AppLocale } from "@/i18n/config";
 import { authPrisma as prisma } from "@/lib/db/auth-prisma";
 import { normalizeUserCode } from "@/lib/oauth/device-code";
 import { getDeviceApprovalFailureReason } from "./device-approval-validation.server";
@@ -19,11 +21,13 @@ type DeviceApprovalRow = {
 export async function loadDeviceApprovalState({
   code,
   copy,
+  locale,
   request,
   url,
 }: {
   code: string;
   copy: DeviceCopy;
+  locale: AppLocale;
   request: Request;
   url: URL;
 }) {
@@ -93,7 +97,6 @@ export async function loadDeviceApprovalState({
       state: "error",
       title: copy.deviceCodeUsedTitle,
       reason: "used",
-      status: record.status,
       copy,
     };
   }
@@ -105,8 +108,11 @@ export async function loadDeviceApprovalState({
     request: {
       userCode: record.userCode,
       clientName: record.client.name ?? record.client.clientId,
-      resources: record.resources,
-      scopes: record.scopes,
+      resources: [...new Set(record.resources)],
+      scopes: [...new Set(record.scopes)].map((value) => ({
+        value,
+        label: oauthScopeLabel(locale, value),
+      })),
     },
     copy,
   };

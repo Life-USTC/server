@@ -1,5 +1,6 @@
 import { getAssistantWorkspaceSnapshot } from "@/features/workspace/server/workspace-snapshot";
 import type { AppLocale } from "@/i18n/config";
+import type { AnchorTimeInput } from "@/lib/mcp/tools/_shared/helper-schemas";
 import {
   getUserId,
   parseOptionalMcpDate,
@@ -7,7 +8,9 @@ import {
 
 type ToolExtra = { http?: { authInfo?: Parameters<typeof getUserId>[0] } };
 
-export function parseOptionalWorkspaceAtTime(atTime: string | undefined) {
+export function parseOptionalWorkspaceAtTime(
+  atTime: AnchorTimeInput | undefined,
+) {
   return parseOptionalMcpDate("atTime", atTime, {
     dateOnlyAsShanghaiStart: true,
   });
@@ -18,7 +21,7 @@ export async function loadWorkspaceSnapshotForTool({
   extra,
   locale,
 }: {
-  atTime?: string;
+  atTime?: AnchorTimeInput;
   extra: ToolExtra;
   locale: AppLocale;
 }) {

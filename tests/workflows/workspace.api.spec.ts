@@ -15,8 +15,8 @@ test.beforeEach(async ({ request }) => {
 test("catalog discovery, section subscription, kind change and removal", async ({
   request,
 }) => {
-  async function readSchedules() {
-    const response = await request.get("/api/workspace/schedules");
+  async function readSchedules(params?: Record<string, string>) {
+    const response = await request.get("/api/workspace/schedules", { params });
     await expect(response).toBeOK();
     const data: { schedules: { sectionId: number }[] } = await response.json();
     return data.schedules;
@@ -24,6 +24,13 @@ test("catalog discovery, section subscription, kind change and removal", async (
 
   const schedules = await readSchedules();
   expect(schedules.length).toBeGreaterThan(0);
+  const day = "2026-05-01";
+  const atMidnight = "2026-05-01T00:00:00+08:00";
+  const dayRows = await readSchedules({ dateFrom: day, dateTo: day });
+  expect(dayRows.length).toBeGreaterThan(0);
+  expect(
+    await readSchedules({ dateFrom: atMidnight, dateTo: atMidnight }),
+  ).toEqual(dayRows);
   const { data: sections } = await (
     await request.get("/api/catalog/sections?pageSize=100")
   ).json();
@@ -644,11 +651,66 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         name: "catalog_young_event_get",
         arguments: { youngId: event.youngId },
       });
+      const {
+        startAt,
+        endAt,
+        applyStartAt,
+        applyEndAt,
+        createdAt,
+        lastSeenAt,
+        createdAtUpstream,
+        updatedAtUpstream,
+        auditedAt,
+        conflictIntervals,
+        seriesSessions,
+        ...publicFacts
+      } = publicDetail;
+      const asMillis = (iso: string | null) =>
+        iso === null ? null : Date.parse(iso);
       expect(compact.structuredContent).toMatchObject({
         found: true,
-        event: publicDetail,
+        event: {
+          ...publicFacts,
+          startAtMs: asMillis(startAt),
+          endAtMs: asMillis(endAt),
+          applyStartAtMs: asMillis(applyStartAt),
+          applyEndAtMs: asMillis(applyEndAt),
+          createdAtMs: asMillis(createdAt),
+          lastSeenAtMs: asMillis(lastSeenAt),
+          createdAtUpstreamMs: asMillis(createdAtUpstream),
+          updatedAtUpstreamMs: asMillis(updatedAtUpstream),
+          auditedAtMs: asMillis(auditedAt),
+          ...(conflictIntervals && {
+            conflictIntervals: conflictIntervals.map(
+              ({ startAt, endAt }: { startAt: string; endAt: string }) => ({
+                startAtMs: Date.parse(startAt),
+                endAtMs: Date.parse(endAt),
+              }),
+            ),
+          }),
+          ...(seriesSessions && {
+            seriesSessions: seriesSessions.map(
+              ({
+                startAt,
+                endAt,
+                ...detail
+              }: {
+                startAt: string | null;
+                endAt: string | null;
+                youngId: string;
+                name: string;
+                location: string | null;
+              }) => ({
+                ...detail,
+                startAtMs: asMillis(startAt),
+                endAtMs: asMillis(endAt),
+              }),
+            ),
+          }),
+        },
       });
       expect(compact.structuredContent).not.toHaveProperty("event.rawJson");
+      expect(compact.structuredContent).not.toHaveProperty("event.startAt");
       const unavailable = await mcp.callTool({
         name: "catalog_young_event_get",
         arguments: { youngId: missingId },

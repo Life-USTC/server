@@ -8,11 +8,20 @@ import * as Accordion from "#lib/components/ui/accordion/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
+import {
+  CAMPUS_MAP_LINK,
+  CLASSROOM_AVAILABILITY_LINK,
+} from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
+import {
+  catalogLinkVisitHref,
+  localizeCatalogLink,
+} from "@/features/catalog-links/lib/catalog-links";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type {
   RoomMapBuilding,
   RoomMapCopy,
 } from "@/features/rooms/lib/room-map-types";
+import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { goto } from "$app/navigation";
 
 let {
@@ -20,13 +29,14 @@ let {
   buildings = [],
   initialRoom = "",
 
-  locale = "",
+  locale = DEFAULT_LOCALE,
 }: {
   copy: RoomMapCopy;
   buildings?: RoomMapBuilding[];
   initialRoom?: string;
-  locale?: string;
+  locale?: AppLocale;
 } = $props();
+const roomShortcuts = [CLASSROOM_AVAILABILITY_LINK, CAMPUS_MAP_LINK];
 let input = $state(untrack(() => initialRoom));
 let rawRoom = $derived(initialRoom.trim());
 let selectedRoom = $derived(rawRoom.normalize("NFKC").toUpperCase());
@@ -92,6 +102,18 @@ function floorLabel(floor: string) {
 </svelte:head>
 
 <CollectionPage description={copy.subtitle} title={copy.title}>
+  {#snippet actions()}
+    {#each roomShortcuts as link (link.slug)}
+      <Button
+        href={catalogLinkVisitHref(link.slug)}
+        rel="noopener noreferrer"
+        target="_blank"
+        variant="outline"
+      >
+        {localizeCatalogLink(link, locale).title}
+      </Button>
+    {/each}
+  {/snippet}
   {#snippet toolbar()}
     <form
       method="GET"

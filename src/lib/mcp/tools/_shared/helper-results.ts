@@ -1,9 +1,10 @@
 import { isRecord } from "@/lib/is-record";
 import { compactMcpPayload } from "@/lib/mcp/compact-dispatch";
-import { serializeDatesDeep } from "@/lib/time/serialize-date-output";
 import { resolveMcpMode } from "./helper-schemas";
 
-function toStructuredContent(value: unknown): Record<string, unknown> {
+function toStructuredContent(
+  value: unknown,
+): Record<string, unknown> & { success: boolean } {
   if (isRecord(value)) {
     return {
       ...value,
@@ -19,18 +20,6 @@ export function jsonToolResult(
 ) {
   const mode = resolveMcpMode(options?.mode);
   const payload = mode === "full" ? value : compactMcpPayload(value);
-  const serializedPayload = toStructuredContent(serializeDatesDeep(payload));
-  // Minified: indentation is a third of the text block and of the tokens every
-  // MCP client spends on it, and the JSON carries the same data either way.
-  const text = JSON.stringify(serializedPayload);
-  const structuredContent = JSON.parse(text) as Record<string, unknown>;
-  return {
-    structuredContent,
-    content: [
-      {
-        type: "text" as const,
-        text,
-      },
-    ],
-  };
+  // The tool adapter validates and encodes this payload for the transport.
+  return { structuredContent: toStructuredContent(payload), content: [] };
 }
