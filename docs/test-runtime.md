@@ -69,3 +69,20 @@ docker rm -f -v life-ustc-workflows
 
 Wrangler provides local R2, KV, queue and catalog-generation bindings without
 cloud credentials. Stop the private database after testing or interrupted runs.
+
+## GraphQL request limits
+
+With the same disposable database and environment, use these commands in
+place of `bun run test` to check both local Worker modes.
+
+```bash
+bun run test --project=api graphql-limits.api.spec.ts
+NODE_ENV=production bun run test --project=api graphql-limits.api.spec.ts
+```
+
+The default preview and CI exercise development introspection and its depth
+limit. The second run checks that the production bundle rejects schema
+discovery for anonymous and signed-in requests. Both runs use the local
+preview. The unfinished upload takes about five seconds and checks the
+Worker's read deadline. It does not establish whether an already-started
+mutation can be rolled back.
