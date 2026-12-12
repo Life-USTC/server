@@ -6,7 +6,7 @@ areas:
 policy_refs:
 - interface-hierarchy
 access:
-  anon: Can query the public academic catalog and bus timetable through /api/graphql.
+  anon: Can read public academic and bus data, public profiles, visible discussions and shared descriptions through /api/graphql.
   user: Can use public queries, authenticated Workspace and Account fields, and personal mutations through
     a trusted same-origin Session.
   admin: Uses the same Account, Workspace, Catalog, Community, and ordinary mutation surfaces as a regular
@@ -459,19 +459,20 @@ requirements:
     - Version 2 and selections of structured fields omit the source payload from the database read.
 - id: graphql.scoped-queries.community-read-boundary
   category: authorization
-  rule: Community exposes user profiles only; comment and shared-description reads are unavailable in
-    GraphQL.
+  rule: Community exposes user profiles, comment lists, focused threads, reply pages and shared descriptions.
+    A signed-out visitor sees public content. Sessions retain the reader's ordinary permissions. OAuth
+    queries require community.comment:read or community.description:read for the requested field.
+    A bearer without the required scope cannot fall back to public access.
   applies_to:
   - scoped-queries
-  rationale: Ambiguous community writes can be inspected using native MCP reads or /api/community/comments
-    and /api/community/descriptions. Those REST requests remain subject to oauth.rest-bearer-scopes; a
-    GraphQL token is not a REST token. graphql.graphql-operation-prompt owns the state-inspection and
-    no-blind-retry guidance.
   acceptance:
-    given: The current executable Community schema.
-    when: Authenticated callers request comment or description reads.
+    given: A discussion contains public and signed-in-only comments, replies and an edited description.
+    when: A visitor, author, administrator or scoped client reads the same target.
     then:
-    - Community has only the user field and rejects either unavailable read before execution.
+    - Visibility, hidden counts, author privacy and edit permissions match the ordinary REST reads.
+    - A focused read cannot reveal a hidden comment. Reply continuation is bound to its root and accepts 1 to 20 replies.
+    - Description history is empty unless includeHistory is true. Ordinary queries expose no moderation authority.
+    - A missing OAuth permission returns FORBIDDEN with the required feature scope.
 - id: graphql.request-single-operation
   category: validation
   rule: GraphQL HTTP accepts one operation request per HTTP call and rejects JSON arrays of batched operation

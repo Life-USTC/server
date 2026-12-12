@@ -12,7 +12,7 @@ import {
 } from "./academic-query-includes";
 import { toSectionSummaryDto } from "./academic-summary-dto-mappers";
 import { readAggregateFilteredCatalogRows } from "./catalog-aggregate-read";
-import { cachedCatalogListRead } from "./catalog-list-cache";
+import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
 import {
   buildSectionListQuery,
   type SectionListFilters,
@@ -37,6 +37,7 @@ export async function listSectionSummaries({
   };
 }) {
   const filters = normalizeSectionFilters(input);
+  if (!filters) return emptyCatalogPage(pagination);
   return cachedCatalogListRead({
     cacheInKv: !filters.search,
     filters,
@@ -48,15 +49,7 @@ export async function listSectionSummaries({
       if (filters.teacherCount !== undefined)
         return readAggregateFilteredCatalogRows(
           "sections",
-          {
-            filters: Object.fromEntries(
-              Object.entries(filters)
-                .filter(([, value]) => value != null)
-                .map(([key, value]) => [key, String(value)]),
-            ),
-            locale,
-            pagination,
-          },
+          { filters, locale, pagination },
           async (ids, locale) =>
             (
               await getPrisma(locale).section.findMany({
@@ -90,6 +83,7 @@ export async function listSections({
   };
 }) {
   const filters = normalizeSectionFilters(input);
+  if (!filters) return emptyCatalogPage(pagination);
   return cachedCatalogListRead({
     filters,
     kind: "sections",
@@ -100,15 +94,7 @@ export async function listSections({
       if (filters.teacherCount !== undefined)
         return readAggregateFilteredCatalogRows(
           "sections",
-          {
-            filters: Object.fromEntries(
-              Object.entries(filters)
-                .filter(([, value]) => value != null)
-                .map(([key, value]) => [key, String(value)]),
-            ),
-            locale,
-            pagination,
-          },
+          { filters, locale, pagination },
           (ids, locale) =>
             getPrisma(locale).section.findMany({
               where: { id: { in: ids } },

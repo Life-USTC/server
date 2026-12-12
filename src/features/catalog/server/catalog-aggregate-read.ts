@@ -4,12 +4,11 @@ import { getPrisma } from "@/lib/db/prisma";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import {
   buildCatalogTableQuery,
-  type CatalogTableFilters,
   type CatalogTableKind,
 } from "./catalog-table-query";
 
 type TableListInput = {
-  filters: CatalogTableFilters;
+  filters: Record<string, string | number | number[] | null | undefined>;
   locale?: AppLocale;
   pagination: { page: number; pageSize: number };
 };
@@ -26,7 +25,12 @@ export async function readAggregateFilteredCatalogRows<
   }: TableListInput,
   readRows: (ids: number[], locale: AppLocale) => Promise<T[]>,
 ) {
-  const { id, from, where, orderBy } = buildCatalogTableQuery(kind, input);
+  const filters = Object.fromEntries(
+    Object.entries(input)
+      .filter(([, value]) => value != null)
+      .map(([key, value]) => [key, String(value)]),
+  );
+  const { id, from, where, orderBy } = buildCatalogTableQuery(kind, filters);
   const pagination = normalizePagination(requested);
   const prisma = getPrisma(locale);
   // An empty out-of-range page still needs the exact total. A nonempty

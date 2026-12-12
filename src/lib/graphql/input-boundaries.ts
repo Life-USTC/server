@@ -1,5 +1,7 @@
 import { GraphQLError } from "graphql";
 import { BUS_VERSION_KEY_PATTERN } from "@/features/bus/lib/bus-version-key";
+import { catalogAdvancedSchemas } from "@/features/catalog/lib/catalog-advanced-filters";
+import { catalogSearchSchema } from "@/features/catalog/lib/catalog-search-schema";
 import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import {
   WEATHER_LOCATIONS,
@@ -58,17 +60,10 @@ function validateOptionalText(
 }
 
 export function validateGraphqlSearch(value: string | null | undefined) {
-  const search = validateOptionalText(
-    value,
-    "search",
-    GRAPHQL_LIMITS.searchChars,
-  );
-  if (search !== undefined && search.length < GRAPHQL_LIMITS.searchMinChars) {
-    badUserInput(
-      `search must contain at least ${GRAPHQL_LIMITS.searchMinChars} characters.`,
-    );
-  }
-  return search;
+  if (value == null) return undefined;
+  const parsed = catalogSearchSchema.safeParse(value);
+  if (!parsed.success) badUserInput(parsed.error.issues[0].message);
+  return parsed.data;
 }
 
 /** Young taxonomy values and searches accept one character, unlike catalog search. */
@@ -172,4 +167,21 @@ export function validateGraphqlRoomCode(value: string) {
   const parsed = roomCodeSchema.safeParse(value);
   if (!parsed.success) badUserInput("Invalid room code.");
   return parsed.data;
+}
+
+export function validateGraphqlAdvancedFilters<
+  K extends keyof typeof catalogAdvancedSchemas,
+>(kind: K, value: object | null | undefined) {
+  const result = catalogAdvancedSchemas[kind].safeParse(
+    Object.fromEntries(
+      Object.entries(value ?? {}).filter(([, value]) => value != null),
+    ),
+  );
+  if (!result.success)
+    badUserInput(
+      result.error.issues
+        .map((issue) => `${issue.path.join(".")}: ${issue.message}`)
+        .join("; "),
+    );
+  return result.data;
 }

@@ -1,25 +1,34 @@
 import { parseIdsFilter } from "@/lib/query-filter-helpers";
 
-/** Transport spelling must not partition equivalent public reads. */
+/** Keep one cache key per selection across URL, GraphQL and MCP inputs.
+ * A scalar filter narrows a plural selection. A disjoint selection needs no read.
+ */
 export function normalizeCatalogFilters<T extends object>(
   input: T,
   idFields: readonly string[],
-): T {
-  const filters = Object.fromEntries(
-    Object.entries(input).flatMap(([key, value]) => {
-      if (value === undefined || value === null || value === "") return [];
-      if (idFields.includes(key)) {
-        const ids = [...new Set(parseIdsFilter(String(value)))].sort(
-          (a, b) => a - b,
-        );
-        return ids.length
-          ? [[key, ids.length === 1 ? ids[0] : ids.join(",")]]
-          : [];
-      }
-      const normalized = typeof value === "string" ? value.trim() : value;
-      return normalized === "" ? [] : [[key, normalized]];
-    }),
-  );
+): T | null {
+  const filters: Record<string, unknown> = {};
+  for (const [key, raw] of Object.entries(input)) {
+    const value = typeof raw === "string" ? raw.trim() : raw;
+    if (value == null || value === "") continue;
+    const field = key.endsWith("Ids") ? key.slice(0, -1) : key;
+    if (!idFields.includes(field)) {
+      filters[key] = value;
+      continue;
+    }
+    const ids = new Set(parseIdsFilter(String(value)));
+    if (!ids.size) continue;
+    const previous = filters[field];
+    const selection =
+      previous === undefined
+        ? [...ids]
+        : parseIdsFilter(String(previous)).filter((id) => ids.has(id));
+    if (!selection.length) return null;
+    filters[field] =
+      selection.length === 1
+        ? selection[0]
+        : selection.sort((a, b) => a - b).join(",");
+  }
   return filters as T;
 }
 

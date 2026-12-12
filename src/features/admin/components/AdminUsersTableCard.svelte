@@ -16,21 +16,31 @@ import type {
   AdminUsersCommonCopy,
   AdminUsersCopy,
 } from "./admin-user-types";
-export let commonCopy: AdminUsersCommonCopy;
-export let values: Record<string, string>;
-export let onchange: (patch: Record<string, string>) => void;
-export let onapply: (event: SubmitEvent) => void;
-export let copy: AdminUsersCopy & {
-  accountsDescription: string;
-  accountsTitle: string;
-  noResults: string;
-};
-export let displayName: AdminUserFormatter;
-export let formatDate: (value: Date | string | null | undefined) => string;
-export let onSelect: (user: AdminUserRow) => void;
-export let suspensionLabel: AdminUserFormatter;
-export let users: AdminUserRow[];
-$: fields = adminUserTableFields(copy);
+
+let {
+  commonCopy,
+  values,
+  onchange,
+  onapply,
+  copy,
+  displayName,
+  formatDate,
+  onSelect,
+  suspensionLabel,
+  users,
+}: {
+  commonCopy: AdminUsersCommonCopy;
+  values: Record<string, string>;
+  onchange: (patch: Record<string, string>) => void;
+  onapply: (event: SubmitEvent) => void;
+  copy: AdminUsersCopy & { noResults: string };
+  displayName: AdminUserFormatter;
+  formatDate: (value: Date | string | null | undefined) => string;
+  onSelect: (user: AdminUserRow) => void;
+  suspensionLabel: AdminUserFormatter;
+  users: AdminUserRow[];
+} = $props();
+const fields = $derived(adminUserTableFields(copy));
 </script>
 
 {#snippet roleBadge(user: AdminUserRow)}
@@ -49,7 +59,16 @@ $: fields = adminUserTableFields(copy);
 {/snippet}
 
 {#snippet column(index: number, view: "mobile" | "desktop" = "desktop")}
-  <TableFieldFilter label={fields[index].label} fields={[fields[index]]} {values} {onchange} labels={commonCopy.tableFilters} idPrefix={`admin-users-${view}-${fields[index].name}`} formId={`admin-user-search-${view}-form`} />
+  {@const field = fields[index]}
+  <TableFieldFilter
+    label={field.label}
+    fields={[field]}
+    {values}
+    {onchange}
+    labels={commonCopy.tableFilters}
+    idPrefix={`admin-users-${view}-${field.name}`}
+    formId={`admin-user-search-${view}-form`}
+  />
 {/snippet}
 
 <section class="grid min-w-0 gap-3">

@@ -1,3 +1,4 @@
+import type { CourseListFilters } from "@/features/catalog/server/course-section-filter-types";
 import {
   findCourseDetailByJwId,
   listCourseSummaries,
@@ -12,41 +13,23 @@ import {
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
 
 export async function searchCoursesTool({
-  search,
-  educationLevelId,
-  categoryId,
-  classTypeId,
   page,
   limit,
   locale,
   mode,
-}: {
-  search?: string;
-  educationLevelId?: number;
-  categoryId?: number;
-  classTypeId?: number;
+  ...filters
+}: CourseListFilters & {
   page: number;
   limit: number;
   locale?: AppLocale;
   mode?: McpModeInput;
 }) {
   const result = await listCourseSummaries({
-    filters: {
-      categoryId,
-      classTypeId,
-      educationLevelId,
-      search,
-    },
+    filters,
     locale: locale ?? DEFAULT_LOCALE,
-    pagination: {
-      page,
-      pageSize: limit,
-    },
+    pagination: { page, pageSize: limit },
   });
-
-  return jsonToolResult(result, {
-    mode: resolveMcpMode(mode),
-  });
+  return jsonToolResult(result, { mode: resolveMcpMode(mode) });
 }
 
 export async function getCourseByJwIdTool({

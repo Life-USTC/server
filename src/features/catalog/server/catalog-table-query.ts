@@ -1,7 +1,3 @@
-import {
-  type CatalogListPath,
-  catalogTableFilterValues,
-} from "@/features/catalog/lib/catalog-list-query";
 import { Prisma } from "@/generated/prisma/client";
 import { searchTerms } from "@/lib/query-filter-helpers";
 import { parseSectionSearchQuery } from "./section-search-parser";
@@ -107,6 +103,21 @@ function teacherConditions(filters: CatalogTableFilters) {
 
 function sectionQuery(filters: CatalogTableFilters) {
   const conditions: Prisma.Sql[] = [Prisma.sql`"s"."retiredAt" IS NULL`];
+  addIds(conditions, filters, "courseId", column("s", "courseId"));
+  addIds(conditions, filters, "courseJwId", column("c", "jwId"));
+  addIds(conditions, filters, "semesterJwId", column("m", "jwId"));
+  addIds(conditions, filters, "ids", column("s", "id"));
+  addIds(conditions, filters, "jwIds", column("s", "jwId"));
+  if (filters.teacherId || filters.teacherCode) {
+    const teacherConditions: Prisma.Sql[] = [];
+    addIds(teacherConditions, filters, "teacherId", column("t", "id"));
+    if (filters.teacherCode)
+      teacherConditions.push(Prisma.sql`"t"."code" = ${filters.teacherCode}`);
+    conditions.push(
+      Prisma.sql`EXISTS (SELECT 1 FROM "_SectionTeachers" AS "st" JOIN "Teacher" AS "t" ON "t"."id" = "st"."B" WHERE "st"."A" = "s"."id" AND ${conjunction(teacherConditions)})`,
+    );
+  }
+
   for (const key of ["semesterId", "campusId"])
     addIds(conditions, filters, key, column("s", key));
   addIds(conditions, filters, "departmentId", column("s", "openDepartmentId"));
@@ -177,17 +188,8 @@ function sectionQuery(filters: CatalogTableFilters) {
 /** Only static SQL identifiers/operators are interpolated; all form values are bound. */
 export function buildCatalogTableQuery(
   kind: CatalogTableKind,
-  input: CatalogTableFilters,
+  filters: CatalogTableFilters,
 ) {
-  const params = new URLSearchParams(
-    Object.entries(input).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
-  const filters = catalogTableFilterValues(
-    `/catalog/${kind}` as CatalogListPath,
-    params,
-  );
   if (kind === "courses")
     return {
       id: column("c", "id"),

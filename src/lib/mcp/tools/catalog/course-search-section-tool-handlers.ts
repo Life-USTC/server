@@ -1,11 +1,14 @@
-import { findSectionDetailByJwId } from "@/features/catalog/server/course-section-queries";
+import type { SectionListFilters } from "@/features/catalog/server/course-section-filter-types";
+import {
+  findSectionDetailByJwId,
+  listSectionSummaries,
+} from "@/features/catalog/server/course-section-queries";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import {
   jsonToolResult,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
-import { searchSectionsForMcpTool } from "./course-search-section-tool";
 
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
 
@@ -48,53 +51,21 @@ export async function getSectionByJwIdTool({
 }
 
 export async function searchSectionsTool({
-  courseId,
-  courseJwId,
-  semesterId,
-  semesterJwId,
-  campusId,
-  departmentId,
-  teacherId,
-  teacherCode,
-  ids,
-  jwIds,
-  search,
+  mode,
+  locale,
   page,
   limit,
-  locale,
-  mode,
-}: {
-  courseId?: number;
-  courseJwId?: number;
-  semesterId?: number;
-  semesterJwId?: number;
-  campusId?: number;
-  departmentId?: number;
-  teacherId?: number;
-  teacherCode?: string;
-  ids?: number[];
-  jwIds?: number[];
-  search?: string;
+  ...filters
+}: SectionListFilters & {
   page: number;
   limit: number;
   locale?: AppLocale;
   mode?: McpModeInput;
 }) {
-  const result = await searchSectionsForMcpTool({
-    campusId,
-    courseId,
-    courseJwId,
-    departmentId,
-    ids,
-    jwIds,
-    limit,
+  const result = await listSectionSummaries({
+    filters,
     locale: locale ?? DEFAULT_LOCALE,
-    page,
-    search,
-    semesterId,
-    semesterJwId,
-    teacherCode,
-    teacherId,
+    pagination: { page, pageSize: limit },
   });
   if (mode === "full") return jsonToolResult(result, { mode });
 

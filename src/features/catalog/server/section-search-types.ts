@@ -26,7 +26,7 @@ export type SectionSearchConditionKey = Exclude<
 
 export type SectionSearchOverrides = {
   creditsOp?: string;
-  creditsMax?: string;
+  creditsMax?: string | number;
   teacher?: string | null;
   courseCode?: string | null;
   sectionCode?: string | null;

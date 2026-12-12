@@ -1,3 +1,7 @@
+import {
+  RouteBodyTooLargeError,
+  readJsonBodyWithinLimit,
+} from "@/lib/api/route-body-limit";
 export const MCP_REQUEST_BODY_LIMIT_BYTES = 64 * 1024;
 
 function jsonRpcErrorResponse(status: number, code: number, message: string) {
@@ -24,63 +28,22 @@ export async function readMcpJsonBodyWithinLimit(
     return { body: undefined };
   }
 
-  const declaredLength = request.headers.get("content-length");
-  if (
-    declaredLength &&
-    /^\d+$/.test(declaredLength) &&
-    Number(declaredLength) > MCP_REQUEST_BODY_LIMIT_BYTES
-  ) {
-    return {
-      response: jsonRpcErrorResponse(
-        413,
-        -32000,
-        `Request body must not exceed ${MCP_REQUEST_BODY_LIMIT_BYTES} bytes`,
-      ),
-    };
-  }
-
-  if (!request.body) {
-    return {
-      response: jsonRpcErrorResponse(400, -32700, "Parse error: Invalid JSON"),
-    };
-  }
-
-  const reader = request.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > MCP_REQUEST_BODY_LIMIT_BYTES) {
-      await reader.cancel();
-      return {
-        response: jsonRpcErrorResponse(
-          413,
-          -32000,
-          `Request body must not exceed ${MCP_REQUEST_BODY_LIMIT_BYTES} bytes`,
-        ),
-      };
-    }
-    chunks.push(value);
-  }
-
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-
   try {
-    const body: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    const body = await readJsonBodyWithinLimit(
+      request,
+      MCP_REQUEST_BODY_LIMIT_BYTES,
+    );
     if (Array.isArray(body)) {
       return {
         response: jsonRpcErrorResponse(400, -32600, "Invalid Request"),
       };
     }
     return { body };
-  } catch {
+  } catch (error) {
+    if (error instanceof RouteBodyTooLargeError) {
+      return { response: jsonRpcErrorResponse(413, -32000, error.message) };
+    }
+    if (!(error instanceof SyntaxError)) throw error;
     return {
       response: jsonRpcErrorResponse(400, -32700, "Parse error: Invalid JSON"),
     };
