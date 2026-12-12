@@ -18,6 +18,7 @@ const choices = z
     "Too many filter choices",
   )
   .optional();
+export const youngOrganizerChoices = choices;
 const number = z
   .string()
   .trim()

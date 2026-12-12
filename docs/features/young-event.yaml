@@ -390,6 +390,9 @@ requirements:
     then:
     - Every matching event appears in stable order with exactly the nine calendar fields, including late-day and overlapping events.
     - Unknown-date counts follow the selected filters and time basis; private conflicts are computed separately.
+    - A school source identifier in organizationId and its school-prefixed organizerId select the same
+      memberships in list and calendar views. Navigation preserves the scope. When both parameters
+      are supplied, an event must satisfy both. Multiple organizer selections are alternatives.
     - Full list pagination and contact/detail fields remain intact and cannot reuse the compact calendar shape.
     - Search percent, underscore, backslash, Unicode and quoted values agree with the public list; committed revisions refresh calendar and source facts.
 - id: young-event.known-calendar-conflicts
@@ -408,7 +411,7 @@ requirements:
     - Definite class, exam, workshop and overnight-session overlaps render after the private fetch completes.
     - Campaign and series windows, touching endpoints, missing end times, self-subscriptions and unknown exam times do not create definite conflicts.
     - Each owner receives only their own calendar; registration view never uses registration windows for conflicts.
-    - Public SQL and private ORM projections preserve the same explicit venue slots and reject contradictory slots.
+    - Public and private calendar projections preserve the same explicit venue slots and reject contradictory slots.
 - id: young-event.public-conflict-projection
   category: consistency
   applies_to:
