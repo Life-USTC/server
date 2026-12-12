@@ -1,8 +1,5 @@
-import {
-  examDateTime,
-  examReferenceNow,
-  formatDateOnly,
-} from "./exam-date-display";
+import { examTiming } from "@/features/calendar/lib/exam-time";
+import { resolveCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
 import type {
   WorkspaceExam,
   WorkspaceExamSection,
@@ -13,23 +10,18 @@ import { namePrimary } from "./localized-names";
 export function flattenExamRows<Section extends WorkspaceExamSection>(
   subscriptions: WorkspaceExamSubscriptions<Section>,
   referenceNow: Date | string | null | undefined,
-  options: {
-    dateFallback: string;
-    notAvailable: string;
-  },
+  notAvailable: string,
 ) {
-  const now = examReferenceNow(referenceNow);
+  const now = resolveCampusDate(referenceNow) ?? new Date();
   const rows = subscriptions.subscriptions.flatMap((subscription) =>
     subscription.sections.flatMap((section) =>
       section.exams.filter(examHasDetails).map((exam) => {
-        const end = examDateTime(exam.examDate, exam.endTime ?? exam.startTime);
+        const timing = examTiming(exam.examDate, exam);
         return {
           id: exam.id,
           section,
-          courseName: namePrimary(section.course) || options.notAvailable,
-          dateKey: exam.examDate
-            ? formatDateOnly(exam.examDate, options.dateFallback)
-            : null,
+          courseName: namePrimary(section.course) || notAvailable,
+          dateKey: toCampusDateKey(exam.examDate),
           examDate: exam.examDate,
           startTime: exam.startTime,
           endTime: exam.endTime,
@@ -41,7 +33,7 @@ export function flattenExamRows<Section extends WorkspaceExamSection>(
             .map((room) => room.room)
             .filter(Boolean)
             .join(", "),
-          completed: end ? end <= now : false,
+          completed: timing !== null && timing.completedAt <= now,
         };
       }),
     ),

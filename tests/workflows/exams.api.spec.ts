@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 
 type ExamFact = {
   jwId: number;
@@ -263,5 +264,114 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
     }
   } finally {
     await administrator.dispose();
+  }
+});
+
+test("exam overviews, calendar overlaps and feeds respect published Shanghai times", async ({
+  request,
+}) => {
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString)
+    throw new Error("A private workflow database is required");
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    const { rows } = await db.query<{ id: number }>(`
+      INSERT INTO "Exam" ("jwId", "sectionId", "examDate", "startTime", "endTime")
+      VALUES (9904981, 1, '2032-01-31', 1400, 1600),
+             (9904982, 1, '2032-01-31', 2300, 100),
+             (9904983, 1, '2032-01-31', 1500, NULL),
+             (9904984, 1, '2032-01-31', NULL, NULL),
+             (9904985, 1, '2032-01-31', NULL, 1630),
+             (9904986, 1, '2032-01-31', 1600, 1600)
+      RETURNING id
+    `);
+    try {
+      for (const [instant, total] of [
+        ["2032-01-31T15:59:59.999+08:00", 6],
+        ["2032-01-31T16:00:00+08:00", 4],
+        ["2032-01-31T16:30:00+08:00", 3],
+        ["2032-01-31T23:59:59.998+08:00", 3],
+        ["2032-01-31T23:59:59.999+08:00", 1],
+        ["2032-01-31T16:30:00Z", 1],
+        ["2032-02-01T01:00:00+08:00", 0],
+      ] as const) {
+        const overview = await request.get("/api/workspace/overview", {
+          params: { atTime: instant, limit: 10 },
+        });
+        await expect(overview).toBeOK();
+        const data = await overview.json();
+        expect(data.counts.upcomingExams, instant).toBe(total);
+        expect(data.exams.total, instant).toBe(total);
+        expect(data.exams.items, instant).toHaveLength(total);
+        if (total === 1) expect(data.exams.items[0].jwId).toBe(9904982);
+      }
+      const calendar = "/api/workspace/calendar/events";
+      const dateTo = "2032-02-01T02:00:00+08:00";
+      const overlap = await request.get(calendar, {
+        params: { dateFrom: "2032-02-01T00:30:00+08:00", dateTo },
+      });
+      await expect(overlap).toBeOK();
+      const startAt = "2032-01-31T23:00:00+08:00";
+      const endAt = "2032-02-01T01:00:00+08:00";
+      expect(await overlap.json()).toMatchObject({
+        data: [
+          {
+            type: "exam",
+            at: startAt,
+            endsAt: endAt,
+            conflictIntervals: [{ startAt, endAt }],
+          },
+        ],
+      });
+      const ended = await request.get(calendar, {
+        params: { dateFrom: endAt, dateTo },
+      });
+      await expect(ended).toBeOK();
+      expect(await ended.json()).toMatchObject({ data: [] });
+      const partial = await request.get(calendar, {
+        params: { dateFrom: "2032-01-31", dateTo: "2032-01-31" },
+      });
+      await expect(partial).toBeOK();
+      expect((await partial.json()).data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            at: "2032-01-31T15:00:00+08:00",
+            endsAt: null,
+            conflictIntervals: [],
+          }),
+          expect.objectContaining({
+            hasTime: false,
+            endsAt: null,
+            conflictIntervals: [],
+          }),
+        ]),
+      );
+      const feed = await request.get(
+        "/api/catalog/sections/9902002/calendar.ics",
+      );
+      await expect(feed).toBeOK();
+      const events = (await feed.text()).split("BEGIN:VEVENT");
+      const overnight = events.find((event) =>
+        event.includes("DTSTART;TZID=Asia/Shanghai:20320131T230000"),
+      );
+      expect(overnight).toContain("DTEND;TZID=Asia/Shanghai:20320201T010000");
+      const startOnly = events.find((event) =>
+        event.includes("DTSTART;TZID=Asia/Shanghai:20320131T150000"),
+      );
+      expect(startOnly).toBeDefined();
+      expect(startOnly).not.toContain("DTEND");
+    } finally {
+      await db.query('DELETE FROM "Exam" WHERE id = ANY($1::int[])', [
+        rows.map(({ id }) => id),
+      ]);
+    }
+  } finally {
+    await db.end();
   }
 });

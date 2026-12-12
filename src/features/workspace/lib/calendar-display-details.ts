@@ -1,3 +1,4 @@
+import { examTimeLabel } from "@/features/calendar/lib/exam-time";
 import { sectionDetailHomeworkPath } from "@/features/section-detail/lib/section-detail-tab";
 import {
   calendarEventParts,
@@ -89,7 +90,7 @@ export function calendarExamChipFields(
   exam: CalendarExamEvent,
 ): CalendarEventChipFields {
   return {
-    meta: calendarTimeRange(exam.startTime, exam.endTime),
+    meta: examTimeLabel(exam),
     detail: calendarEventParts([exam.examMode, calendarExamRoomsLabel(exam)]),
   };
 }

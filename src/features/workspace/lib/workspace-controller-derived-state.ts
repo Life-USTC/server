@@ -1,12 +1,10 @@
 import type { CatalogLinkDirectoryGroup } from "@/features/catalog-links/lib/catalog-link-directory";
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
 import { referenceDate } from "./overview-dates";
-import { workspaceExamRows } from "./workspace-controller-display";
 import { isSignedWorkspaceData } from "./workspace-controller-type-guards";
 import type {
   CalendarData,
   CatalogLinkItem,
-  ExamRow,
   HomeworkItem,
   SignedWorkspaceData,
   TodoItem,
@@ -57,9 +55,7 @@ export function applyLocalTodoItemsToSignedData(
 export function buildWorkspaceControllerDerivedState(input: {
   catalogLinkGroupLabels: Record<CatalogLinkDirectoryGroup, string>;
   data: WorkspacePageData;
-  dateFallback: string;
   linkSearchQuery: string;
-  notAvailable: string;
   currentCatalogLinkItems: CatalogLinkItem[];
   currentTodoItems: TodoItem[];
 }) {
@@ -68,12 +64,6 @@ export function buildWorkspaceControllerDerivedState(input: {
     ? signedData.homeworks.homeworkSummaries
     : [];
   const todoItems: TodoItem[] = signedData?.todos ? input.currentTodoItems : [];
-  const examRows: ExamRow[] = signedData?.subscriptions
-    ? workspaceExamRows(signedData.subscriptions, signedData.referenceNow, {
-        dateFallback: input.dateFallback,
-        notAvailable: input.notAvailable,
-      })
-    : [];
   const catalogLinkItems = signedData?.links
     ? input.currentCatalogLinkItems
     : [];
@@ -82,7 +72,6 @@ export function buildWorkspaceControllerDerivedState(input: {
     calendarData: (signedData?.overview?.calendar ??
       null) as CalendarData | null,
     catalogLinkItems,
-    examRows,
     homeworkItems,
     signedData,
     signedLinkGroups: signedData?.links

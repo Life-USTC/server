@@ -2,16 +2,15 @@
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
+import { examTimeLabel } from "@/features/calendar/lib/exam-time";
 import { sectionSummary } from "@/features/catalog/lib/catalog-list-display";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import { splitRoomLabels } from "@/features/rooms/lib/room-map-types";
-import { createExamTabDisplayActions } from "@/features/workspace/lib/exams-tab-display";
-import type {
-  SignedWorkspaceData,
-  WorkspaceCopy,
-  WorkspaceSectionCopy,
-  WorkspaceSubscriptionsCopy,
-} from "@/features/workspace/lib/workspace-controller-types";
+import { examMetadataLabels } from "@/features/workspace/lib/exam-display";
+import { flattenExamRows } from "@/features/workspace/lib/exam-rows";
+import { namePrimary } from "@/features/workspace/lib/localized-names";
+import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import {
@@ -25,33 +24,33 @@ import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelt
 import WorkspaceTaskColumnFilter from "./WorkspaceTaskColumnFilter.svelte";
 import type {
   ExamDisplayRow,
-  ExamMetadataLabels,
-  ExamTimeLabel,
-  NamePrimary,
   WorkspaceCardView,
-  WorkspaceExamRow,
-  WorkspaceTabHref,
 } from "./workspace-exam-component-types";
 
-type SignedWorkspaceExamData = SignedWorkspaceData & {
-  subscriptions: NonNullable<SignedWorkspaceData["subscriptions"]>;
-};
+let { signedData }: { signedData: SignedWorkspaceData } = $props();
 
-export let workspaceCopy: WorkspaceCopy;
-export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
-export let sectionCopy: WorkspaceSectionCopy;
-export let signedData: SignedWorkspaceExamData;
+const { locale, copy } = $derived(signedData);
+const {
+  workspace: workspaceCopy,
+  subscriptions: subscriptionsCopy,
+  sectionDetail: sectionCopy,
+} = $derived(copy);
+const examRows = $derived(
+  signedData.subscriptions
+    ? flattenExamRows(
+        signedData.subscriptions,
+        signedData.referenceNow,
+        workspaceCopy.notAvailable,
+      )
+    : [],
+);
+const fields = $derived(examTableFields(copy, examRows));
 
-export let workspaceTabHref: WorkspaceTabHref;
-export let examTimeLabel: ExamTimeLabel;
-export let examMetadataLabels: ExamMetadataLabels;
-export let namePrimary: NamePrimary;
+let mobileView = $state<WorkspaceCardView>("cards");
+let applied = $state<Record<string, string>>({ completion: "incomplete" });
+let draft = $state<Record<string, string>>({ completion: "incomplete" });
+const filteredExamRows = $derived(filterExamTable(examRows, fields, applied));
 
-export let examRows: WorkspaceExamRow[];
-let applied: Record<string, string> = { completion: "incomplete" };
-let draft = { ...applied };
-$: fields = examTableFields(signedData.copy, examRows);
-$: filteredExamRows = filterExamTable(examRows, fields, applied);
 function patchDraft(patch: Record<string, string>) {
   draft = { ...draft, ...patch };
 }
@@ -59,27 +58,20 @@ function applyFilters(event: SubmitEvent) {
   event.preventDefault();
   applied = { ...draft };
 }
-export let locale: string;
 
-let mobileView: WorkspaceCardView = "cards";
-
-$: ({ fmtExamDate } = createExamTabDisplayActions({
-  locale,
-  referenceNow: signedData.referenceNow,
-  sectionCopy,
-}));
 function clearExamFilter() {
   draft = {};
   applied = {};
 }
 
-$: showClearExamFilter =
+const showClearExamFilter = $derived(
   (applied.completion !== "incomplete" ||
     Object.keys(applied).some(
       (name) => name !== "completion" && Boolean(applied[name]),
     )) &&
-  examRows.length > 0;
-$: columns = {
+    examRows.length > 0,
+);
+const columns = $derived({
   course: { names: ["course"], label: subscriptionsCopy.courseName },
   section: { names: ["section", "semester"], label: subscriptionsCopy.section },
   date: { names: ["examDate", "completion"], label: sectionCopy.examDate },
@@ -88,28 +80,34 @@ $: columns = {
     label: sectionCopy.examTime,
   },
   rooms: { names: ["rooms"], label: sectionCopy.room },
-};
-$: exams = filteredExamRows.map(
-  (exam): ExamDisplayRow => ({
-    id: exam.id,
-    href: exam.section.jwId
-      ? `/catalog/sections/${exam.section.jwId}/schedule#exams`
-      : workspaceTabHref("subscriptions"),
-    course: sectionSummary(exam.section, locale),
-    section: exam.section.code ?? subscriptionsCopy.section,
-    semester: formatSemesterName(
-      locale,
-      namePrimary(exam.section.semester) || signedData.copy.common.unknown,
-    ),
-    date: exam.examDate ? fmtExamDate(exam.examDate) : sectionCopy.examDateTBD,
-    time: examTimeLabel(exam.startTime, exam.endTime) || "—",
-    status: exam.completed
-      ? workspaceCopy.nav.exams.filterCompleted
-      : workspaceCopy.nav.exams.filterIncomplete,
-    mode: exam.examMode,
-    metadata: examMetadataLabels(exam),
-    rooms: exam.rooms,
-  }),
+});
+const exams = $derived(
+  filteredExamRows.map(
+    (exam): ExamDisplayRow => ({
+      id: exam.id,
+      href: exam.section.jwId
+        ? `/catalog/sections/${exam.section.jwId}/schedule#exams`
+        : workspaceTabHref("subscriptions"),
+      course: sectionSummary(exam.section, locale),
+      section: exam.section.code ?? subscriptionsCopy.section,
+      semester: formatSemesterName(
+        locale,
+        namePrimary(exam.section.semester) || copy.common.unknown,
+      ),
+      date: exam.dateKey ?? sectionCopy.examDateTBD,
+      time: examTimeLabel(exam, "—"),
+      status: exam.completed
+        ? workspaceCopy.nav.exams.filterCompleted
+        : workspaceCopy.nav.exams.filterIncomplete,
+      mode: exam.examMode,
+      metadata: examMetadataLabels(exam, {
+        count: sectionCopy.examCount,
+        final: sectionCopy.examTypeFinal,
+        midterm: sectionCopy.examTypeMidterm,
+      }),
+      rooms: exam.rooms,
+    }),
+  ),
 );
 </script>
 
@@ -117,7 +115,7 @@ $: exams = filteredExamRows.map(
   {#if value}
     <span class="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 align-middle">
       {#each splitRoomLabels(value) as room (room)}
-        <RoomMapPreview  {locale} code={room} copy={workspaceCopy.roomMap} />
+        <RoomMapPreview {locale} code={room} copy={workspaceCopy.roomMap} />
       {/each}
     </span>
   {:else}{sectionCopy.roomTbd}{/if}
@@ -133,12 +131,12 @@ $: exams = filteredExamRows.map(
 {/snippet}
 
 {#snippet columnFilter(names: string[], label: string, prefix: string)}
-  <WorkspaceTaskColumnFilter fields={fields.filter((field) => names.includes(field.name))} values={draft} {applied} onchange={patchDraft} {label} prefix={`${prefix}-exam-${names[0]}`} labels={signedData.copy.common.tableFilters} formId="exam-table-filters" />
+  <WorkspaceTaskColumnFilter fields={fields.filter((field) => names.includes(field.name))} values={draft} {applied} onchange={patchDraft} {label} prefix={`${prefix}-exam-${names[0]}`} labels={copy.common.tableFilters} formId="exam-table-filters" />
 {/snippet}
 
 {#snippet mobileColumns()}
   <div class="flex flex-wrap gap-3">
-    {#each Object.values(columns) as column}
+    {#each Object.values(columns) as column (column.names[0])}
       {@render columnFilter(column.names, column.label, "mobile")}
     {/each}
   </div>
@@ -160,10 +158,10 @@ $: exams = filteredExamRows.map(
     />
   {:else}
     <form id="exam-table-filters" onsubmit={applyFilters} class="flex flex-wrap items-center gap-3" data-slot="table-filter-apply">
-      {#each fields.filter((field) => ["examType", "examBatch", "examTakeCount"].includes(field.name)) as field}
+      {#each fields.filter((field) => ["examType", "examBatch", "examTakeCount"].includes(field.name)) as field (field.name)}
         {@render columnFilter([field.name], field.label, "extra")}
       {/each}
-      <Button type="submit">{signedData.copy.common.applyFilters}</Button>
+      <Button type="submit">{copy.common.applyFilters}</Button>
     </form>
     <ResponsiveCollection workspace>
       {#snippet mobile()}

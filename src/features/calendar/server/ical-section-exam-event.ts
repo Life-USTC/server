@@ -3,10 +3,10 @@ import {
   ICalEventBusyStatus,
   ICalEventTransparency,
 } from "ical-generator";
+import { examTiming } from "@/features/calendar/lib/exam-time";
 import { ICAL_SITE_URL } from "@/features/calendar/server/ical-event-constants";
 import {
   buildLocationField,
-  eventTimeRange,
   type GeoData,
   type RoomMaps,
   toCategories,
@@ -30,14 +30,11 @@ export function createExamEvent(
   roomMaps: RoomMaps,
   locale: AppLocale,
 ) {
-  if (!exam.examDate) return;
+  const timing = examTiming(exam.examDate, exam);
+  if (!exam.examDate || !timing) return;
 
   const L = getIcalLabels(locale);
-  const { startTime, endTime } = exam;
-  const allDay = startTime === null;
-  const timing = allDay
-    ? { start: shanghaiDayjs(exam.examDate).startOf("day"), end: null }
-    : eventTimeRange(exam.examDate, startTime, endTime ?? startTime);
+  const allDay = !timing.start;
 
   const rooms = exam.examRooms
     .map((r) => r.room)
@@ -69,9 +66,11 @@ export function createExamEvent(
     .join("\n");
 
   calendar.createEvent({
-    ...timing,
+    start: timing.start
+      ? shanghaiDayjs(timing.start)
+      : shanghaiDayjs(exam.examDate).startOf("day"),
+    end: !allDay && timing.end ? shanghaiDayjs(timing.end) : null,
     allDay,
-    end: endTime === null ? null : timing.end,
     timezone: APP_TIME_ZONE,
     summary: `${section.course.nameCn} - ${typeLabel}`,
     description,

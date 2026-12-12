@@ -41,6 +41,16 @@ requirements:
     - The 200 and the 304 survive the hook as `private, max-age=0, must-revalidate` with CDN `no-store`, and
       the 304 has an empty body while the 200 carries the ICS.
     - The revoked-credential 410 uses private, no-store.
+- id: calendar.exam-overlap
+  category: consistency
+  rule: An overlap query includes an overnight exam that starts on the previous campus date
+    until its published end. A start-only query still checks the original start.
+  acceptance:
+    given: A subscribed exam spans 23:00 to 01:00 and another has no published end.
+    when: The owner requests a range starting after midnight or at the exact end.
+    then:
+    - The overnight exam overlaps a 00:30 window and is absent at 01:00.
+    - Only a published end is returned. A missing bound does not create a conflict interval.
 - id: calendar.views
   category: presentation
   rule: The workspace calendar opens on a month with one selected date. A selected day URL restores the same timeline. Academic and activity-only accounts use the same calendar.
