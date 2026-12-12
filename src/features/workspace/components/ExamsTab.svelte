@@ -1,7 +1,4 @@
 <script lang="ts">
-import type { DemoIdentity } from "@/features/demo/lib/demo-types";
-export let pageDemo: DemoIdentity | null | undefined = null;
-
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -120,7 +117,7 @@ $: exams = filteredExamRows.map(
   {#if value}
     <span class="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 align-middle">
       {#each splitRoomLabels(value) as room (room)}
-        <RoomMapPreview {pageDemo} {locale} code={room} copy={workspaceCopy.roomMap} />
+        <RoomMapPreview  {locale} code={room} copy={workspaceCopy.roomMap} />
       {/each}
     </span>
   {:else}{sectionCopy.roomTbd}{/if}

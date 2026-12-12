@@ -44,7 +44,6 @@ function busVersionNotice(version: {
 function getStaticBusTimetableCacheKey(input: {
   dateKey: string;
   locale: string;
-  version: BusVersionRuntime;
   versionKey?: string | null;
 }) {
   return JSON.stringify([
@@ -53,10 +52,6 @@ function getStaticBusTimetableCacheKey(input: {
     input.versionKey == null
       ? { type: "auto" }
       : { key: input.versionKey, type: "explicit" },
-    {
-      id: input.version.id,
-      importedAt: input.version.importedAt.toISOString(),
-    },
   ]);
 }
 
@@ -115,23 +110,9 @@ export async function getStaticBusTimetableData(
   const locale = input.locale ?? "zh-cn";
   const now = input.now ? shanghaiDayjs(input.now) : shanghaiDayjs();
   const dateKey = now.format("YYYY-MM-DD");
-  const versionRecordsPromise = listEnabledBusVersionRecords();
-  const explicitVersionPromise = input.versionKey
-    ? findEffectiveBusVersion(dateKey, input.versionKey)
-    : Promise.resolve(null);
-  const [versionRecords, explicitVersion] = await Promise.all([
-    versionRecordsPromise,
-    explicitVersionPromise,
-  ]);
-  const version = input.versionKey
-    ? explicitVersion
-    : findEffectiveBusVersionFromRecords(versionRecords, dateKey);
-  if (!version) return null;
-
   const cacheKey = getStaticBusTimetableCacheKey({
     dateKey,
     locale,
-    version,
     versionKey: input.versionKey,
   });
 
@@ -139,12 +120,25 @@ export async function getStaticBusTimetableData(
     `bus:timetable:${locale}`,
     cacheKey,
     getCanonicalOrigin(),
-    () =>
-      loadStaticBusTimetableData({
+    async () => {
+      // Selecting a timetable version is an origin read too. Do it only after
+      // the shared result cache misses, never as a prerequisite to its key.
+      const [versionRecords, explicitVersion] = await Promise.all([
+        listEnabledBusVersionRecords(),
+        input.versionKey
+          ? findEffectiveBusVersion(dateKey, input.versionKey)
+          : Promise.resolve(null),
+      ]);
+      const version = input.versionKey
+        ? explicitVersion
+        : findEffectiveBusVersionFromRecords(versionRecords, dateKey);
+      if (!version) return null;
+      return loadStaticBusTimetableData({
         locale,
         version,
         versionRecords,
-      }),
+      });
+    },
     {
       shouldCacheResult: (result) => result !== null,
       ttlMs: STATIC_BUS_TIMETABLE_CACHE_TTL_MS,

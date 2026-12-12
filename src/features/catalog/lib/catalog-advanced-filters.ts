@@ -20,21 +20,15 @@ const number = z
       .transform(Number),
   ])
   .pipe(z.number().min(0).max(CATALOG_MAX_ID));
-const ids = z
-  .union([
-    z.array(z.number().int().positive().max(CATALOG_MAX_ID)),
-    z
-      .string()
-      .regex(/^\d+(?:\s*,\s*\d+)*$/)
-      .transform((value) => value.split(",").map(Number)),
-  ])
-  .pipe(
-    z
-      .array(z.number().int().positive().max(CATALOG_MAX_ID))
-      .min(1)
-      .max(CATALOG_ID_LIST_MAX_ITEMS),
-  )
-  .optional();
+export const catalogId = z.number().int().positive().max(CATALOG_MAX_ID);
+export const catalogIds = z.array(catalogId).max(CATALOG_ID_LIST_MAX_ITEMS);
+export const catalogIdCsv = z
+  .string()
+  .trim()
+  .regex(/^\d+(?:\s*,\s*\d+)*$/)
+  .transform((value) => value.split(",").map(Number))
+  .pipe(catalogIds);
+const ids = z.union([catalogIds.min(1), catalogIdCsv]).optional();
 const operator = z
   .enum(["eq", "ne", "gt", "gte", "lt", "lte", "between"])
   .optional();
@@ -53,8 +47,10 @@ export const teacherAdvancedFilters = z.object({
   departmentIds: ids,
   teacherTitleIds: ids,
   teacherTitleId: z
-    .union([z.number(), z.string().regex(/^\d+$/).transform(Number)])
-    .pipe(z.number().int().positive().max(CATALOG_MAX_ID))
+    .union([
+      catalogId,
+      z.string().trim().regex(/^\d+$/).transform(Number).pipe(catalogId),
+    ])
     .optional(),
   sectionCount: count.optional(),
   sectionCountOp: operator,
@@ -96,9 +92,6 @@ export const sectionAdvancedFilters = z.object({
     .optional(),
   order: z.enum(["asc", "desc"]).optional(),
 });
-export type CourseAdvancedFilters = z.output<typeof courseAdvancedFilters>;
-export type TeacherAdvancedFilters = z.output<typeof teacherAdvancedFilters>;
-export type SectionAdvancedFilters = z.output<typeof sectionAdvancedFilters>;
 
 export function validateNumericFilters(
   value: Record<string, unknown>,
@@ -141,35 +134,3 @@ export const catalogAdvancedSchemas = {
   teachers: teacherAdvancedFilters.superRefine(validateNumericFilters),
   sections: sectionAdvancedFilters.superRefine(validateNumericFilters),
 };
-export function hasAdvancedCatalogFilters(
-  kind: keyof typeof catalogAdvancedSchemas,
-  filters: object,
-) {
-  return Object.entries(filters).some(
-    ([key, value]) =>
-      value != null && key in catalogAdvancedSchemas[kind].shape,
-  );
-}
-
-/** Map typed API lists to the same flat values used by the table query. */
-export function catalogTableApiFilters(
-  input: object,
-): Record<string, string | undefined> {
-  const values: Record<string, string | undefined> = {};
-  for (const [key, value] of Object.entries(input)) {
-    if (value == null) continue;
-    const normalizedKey =
-      key.endsWith("Ids") && key !== "jwIds" ? key.slice(0, -1) : key;
-    const encoded = Array.isArray(value) ? value.join(",") : String(value);
-    // Singular and plural filters intersect; a contradictory selection matches nothing.
-    const previous = values[normalizedKey];
-    values[normalizedKey] =
-      previous === undefined
-        ? encoded
-        : previous
-            .split(",")
-            .filter((id) => encoded.split(",").includes(id))
-            .join(",") || "0";
-  }
-  return values;
-}

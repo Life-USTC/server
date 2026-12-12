@@ -64,7 +64,7 @@ const paragraphs = $derived(
 </script>
 
 {#if description || facts.length || profile.textbook || profile.textbooks.length || profile.references || paragraphs.length || profile.syllabus.topics.length}
-  <section class="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" data-testid="official-academic-profile">
+  <section class="min-w-0 space-y-4 text-sm [overflow-wrap:anywhere]" >
     {#if kind === "course"}<h2 class="section-heading">{copy.course}</h2>{/if}
     {#if description}
       <p class="max-w-[80ch] whitespace-pre-wrap leading-relaxed">{description}</p>

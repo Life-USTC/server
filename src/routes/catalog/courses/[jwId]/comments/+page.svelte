@@ -7,7 +7,7 @@ import type { PageData } from "./$types";
 let { data }: { data: PageData } = $props();
 </script>
 
-<CatalogDetailPage {data}>
+<CatalogDetailPage header={data.header}>
   <section id="comments" data-detail-tab="comments" class="scroll-mt-4">
     {#key `comments:course:${data.course.id}`}
       <LazyCommentsPanel
@@ -20,7 +20,7 @@ let { data }: { data: PageData } = $props();
         targetId={data.course.id}
         heading={data.copy.courseDetail.tabs.comments}
         copy={data.copy.comments}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     {/key}
   </section>

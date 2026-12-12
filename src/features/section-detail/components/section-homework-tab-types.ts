@@ -1,7 +1,7 @@
 export type HomeworkView = "cards" | "list";
 
 export type SectionHomework = {
-  completion: { completedAt: string | null } | null;
+  completion: { completedAt: Date | string | null } | null;
   completionRequired?: boolean;
   description?: { content?: string | null } | null;
   id: string;

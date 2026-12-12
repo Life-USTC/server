@@ -1,6 +1,4 @@
 <script lang="ts">
-export let readOnlyReason: string | undefined = undefined;
-
 import Pin from "@lucide/svelte/icons/pin";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import type {
@@ -9,7 +7,6 @@ import type {
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
-
 export let link: WorkspaceOverviewLinkItem;
 export let linkReturnTo: string;
 export let workspaceCopy: Pick<WorkspaceCopy, "linkHub">;
@@ -24,7 +21,7 @@ $: action = link.isPinned ? "unpin" : "pin";
   method="POST"
   onsubmit={(event) => {
     event.preventDefault();
-    if (readOnlyReason) return;
+
     void submitWorkspaceLinkPin(link.slug, action);
   }}
 >
@@ -33,8 +30,7 @@ $: action = link.isPinned ? "unpin" : "pin";
   <input name="action" type="hidden" value={action} />
   <TableIconButton
     label={workspaceCopy.linkHub[action]}
-    disabled={Boolean(readOnlyReason) || updatingCatalogLinkSlug === link.slug}
-    title={readOnlyReason}
+    disabled={updatingCatalogLinkSlug === link.slug}
     type="submit"
     variant={link.isPinned ? "secondary" : "outline"}
     icon={Pin}

@@ -201,7 +201,7 @@ export function createWorkspacePageControllerActions(input: {
     replaceUrl: (href) => {
       const current = new URL(window.location.href);
       const next = new URL(href, current);
-      for (const key of ["snapshotAt", "calendarSemester"]) {
+      for (const key of ["calendarSemester"]) {
         const value = current.searchParams.get(key);
         if (value && !next.searchParams.has(key))
           next.searchParams.set(key, value);

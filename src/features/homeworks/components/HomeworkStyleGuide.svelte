@@ -1,9 +1,7 @@
 <script lang="ts">
 import * as Accordion from "#lib/components/ui/accordion/index.js";
 import type { HomeworkStyleGuideCopy } from "@/features/homeworks/lib/homework-style-guide";
-
 export let copy: HomeworkStyleGuideCopy;
-export let testIdPrefix: string;
 
 let guideValue: string[] = [];
 </script>
@@ -17,13 +15,13 @@ let guideValue: string[] = [];
   <Accordion.Item class="rounded-lg bg-muted/40 px-3" value="homework-style-guide">
     <Accordion.Trigger
       class="min-h-10 py-3 hover:no-underline"
-      data-testid={`${testIdPrefix}-style-guide-trigger`}
+
     >
       {copy.styleGuideTitle}
     </Accordion.Trigger>
     <Accordion.Content
       class="text-muted-foreground flex flex-col gap-3 pb-4"
-      data-testid={`${testIdPrefix}-style-guide-content`}
+
     >
       <p>{copy.styleGuideTitleGuidance}</p>
       <ul class="ml-5 list-disc space-y-1">

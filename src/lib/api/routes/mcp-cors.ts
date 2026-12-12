@@ -4,7 +4,8 @@ const MCP_CORS_HEADERS = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers":
     "Authorization, Content-Type, MCP-Method, MCP-Name, MCP-Protocol-Version",
-  "Access-Control-Expose-Headers": "Retry-After, WWW-Authenticate",
+  "Access-Control-Expose-Headers":
+    "Retry-After, WWW-Authenticate, X-Request-Id",
 } as const;
 
 function appendVaryHeader(headers: Headers, value: string) {

@@ -1,6 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
+  catalogId,
   teacherAdvancedFilters,
   validateNumericFilters,
 } from "@/features/catalog/lib/catalog-advanced-filters";
@@ -20,11 +21,11 @@ export function registerCourseTeacherTools(server: McpServer) {
     "catalog_teacher_search",
     {
       description:
-        "Search teachers by department or name/code. Use the returned id/code to filter catalog_section_search or catalog_schedule_list.",
+        "Find teachers. Pass search for a name or code, or filter by departmentId. Use the returned id or code to filter catalog_section_search or catalog_schedule_list.",
       inputSchema: z
-        .object({
+        .strictObject({
           ...teacherAdvancedFilters.shape,
-          departmentId: z.number().int().positive().optional(),
+          departmentId: catalogId.optional(),
           search: catalogSearchSchema.optional(),
           page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
           limit: z.number().int().min(1).max(100).default(20),

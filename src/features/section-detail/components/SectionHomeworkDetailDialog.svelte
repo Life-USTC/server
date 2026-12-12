@@ -19,9 +19,7 @@ import type {
   SectionHomeworkSemesterDate,
   SectionHomeworkSubmitHandler,
 } from "./section-homework-display-types";
-
 export let showPersonalStatus = false;
-export let readOnlyReason: string | null | undefined = null;
 export let referenceDate: string | undefined = undefined;
 export let classSectionJwId: number | string | null | undefined = undefined;
 export let classStarts: string[] = [];
@@ -68,9 +66,8 @@ $: permalinkBaseHref = _selectedHomework
 
 <HomeworkDetailDialog
   {showPersonalStatus}
-  {readOnlyReason}
+
   {referenceDate}
-  freezeReferenceTime={Boolean(readOnlyReason)}
   {CommentsPanel}
   completionSaving={_completionSaving}
   copy={_homeworkCopy}
@@ -93,7 +90,7 @@ $: permalinkBaseHref = _selectedHomework
     )}
   contextLabel={sectionLabel}
   showContextActions={_canWriteHomework || _canManageSelectedHomework}
-  showCompletion={canCompletePersonalHomework({isAuthenticated:showPersonalStatus}) || Boolean(readOnlyReason)}
+  showCompletion={canCompletePersonalHomework({isAuthenticated:showPersonalStatus})}
 >
   {#snippet editingContent()}
     {#if _selectedHomework}

@@ -16,7 +16,7 @@ import {
   type SelectionSetNode,
 } from "graphql";
 import { GRAPHQL_LIMITS } from "./constants";
-import { graphqlOperationValidationSchema } from "./validation-schema";
+import { graphqlSchema } from "./schema";
 
 export type GraphqlOperationType =
   | "mutation"
@@ -203,9 +203,7 @@ function selectionCost({
 
     if (selection.kind === Kind.INLINE_FRAGMENT) {
       const fragmentType = selection.typeCondition
-        ? graphqlOperationValidationSchema.getType(
-            selection.typeCondition.name.value,
-          )
+        ? graphqlSchema.getType(selection.typeCondition.name.value)
         : parentType;
       cost += selectionCost({
         selectionSet: selection.selectionSet,
@@ -226,7 +224,7 @@ function selectionCost({
     if (fragmentStack.has(fragmentName)) return GRAPHQL_LIMITS.cost + 1;
 
     fragmentStack.add(fragmentName);
-    const fragmentType = graphqlOperationValidationSchema.getType(
+    const fragmentType = graphqlSchema.getType(
       fragment.typeCondition.name.value,
     );
     cost += selectionCost({
@@ -252,13 +250,13 @@ export function estimateGraphqlOperationCost(
 ) {
   const parentType =
     operation.operation === "mutation"
-      ? graphqlOperationValidationSchema.getMutationType()
+      ? graphqlSchema.getMutationType()
       : operation.operation === "query"
-        ? graphqlOperationValidationSchema.getQueryType()
-        : graphqlOperationValidationSchema.getSubscriptionType();
+        ? graphqlSchema.getQueryType()
+        : graphqlSchema.getSubscriptionType();
   if (!parentType) return GRAPHQL_LIMITS.cost + 1;
   const coerced = getVariableValues(
-    graphqlOperationValidationSchema,
+    graphqlSchema,
     (operation.variableDefinitions ?? []).filter(
       (definition) =>
         definition.defaultValue ||

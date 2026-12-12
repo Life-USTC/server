@@ -26,7 +26,7 @@ export async function rebuildUserCalendarExport(userId: string) {
 
   let calendar: Awaited<ReturnType<typeof buildUserCalendarExport>>;
   try {
-    calendar = await buildUserCalendarExport(user, userId);
+    calendar = await buildUserCalendarExport(user);
   } catch (error) {
     writeCalendarExportRebuildAnalytics({ status: "refresh_error" });
     throw error;

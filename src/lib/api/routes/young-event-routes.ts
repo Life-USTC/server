@@ -6,6 +6,7 @@ import {
 } from "@/features/young/server/young-event-image-service";
 import {
   getYoungEvent,
+  getYoungEventWithSource,
   getYoungOrganizer,
   listYoungEvents,
   listYoungOrganizers,
@@ -26,6 +27,7 @@ import {
   paginatedYoungEventResponseSchema,
   paginatedYoungOrganizerResponseSchema,
   youngEventDetailSchema,
+  youngEventStructuredDetailSchema,
   youngEventsQuerySchema,
   youngOrganizerSummarySchema,
   youngOrganizersQuerySchema,
@@ -50,6 +52,7 @@ export async function getYoungEventsRoute(request: Request) {
       activityLevel: query.activityLevel,
       search: query.search,
       organizerId: query.organizerId,
+      organizationId: query.organizationId,
       dateFrom: query.dateFrom,
       dateTo: query.dateTo,
       timeBasis: query.timeBasis,
@@ -84,6 +87,7 @@ export async function getYoungOrganizersRoute(request: Request) {
   try {
     const result = await listYoungOrganizers({
       search: parsed.query.search,
+      scope: parsed.query.scope,
       page: parsed.pagination.page,
       pageSize: parsed.pagination.pageSize,
     });
@@ -120,14 +124,28 @@ export async function getYoungOrganizerDetailRoute(
 export async function getYoungEventDetailRoute(
   _request: Request,
   params: { youngId: string },
+  projection?: "structured",
 ) {
   try {
-    const event = await getYoungEvent(params.youngId);
+    const event =
+      projection === "structured"
+        ? await getYoungEvent(params.youngId, "page")
+        : await getYoungEventWithSource(params.youngId, "rest");
     if (event == null) {
       return notFound("Young event not found");
     }
+    if (projection === "structured") {
+      return schemaJsonResponse(youngEventStructuredDetailSchema, event, {
+        headers: PUBLIC_CATALOG_HEADERS,
+      });
+    }
     return schemaJsonResponse(youngEventDetailSchema, event, {
-      headers: PUBLIC_CATALOG_HEADERS,
+      headers: {
+        ...PUBLIC_CATALOG_HEADERS,
+        // RFC 9745 structured-field date for 2026-12-09 in Asia/Shanghai.
+        Deprecation: "@1796745600",
+        Link: `</api/catalog/young-events/by-id/${encodeURIComponent(params.youngId)}>; rel="successor-version"`,
+      },
     });
   } catch (error) {
     return handleRouteError("Failed to fetch young event", error);

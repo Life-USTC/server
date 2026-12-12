@@ -6,25 +6,16 @@ import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
  * public-SSR headers, and API/page observability for the Cloudflare Worker.
  */
 import { getOptionalTrimmedEnv, loadEnv } from "@/app-env";
-import {
-  resolveDemoBoundary,
-  setDemoPrivateHeaders,
-} from "@/features/demo/server/demo-request-boundary";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n/config";
 import {
   getCloudflareRequestContext,
-  getCloudflareRuntimeTaskScheduler,
   hasCloudflareRuntimeEnv,
   runCloudflareTraceSpan,
   runWithCloudflareRuntimeEnv,
   setCloudflareRequestContext,
 } from "@/lib/adapters/cloudflare-runtime";
 import { shouldRedirectIncompleteProfileToWelcome } from "@/lib/auth/auth-routing";
-import {
-  DEMO_COOKIE_NAME,
-  hasDemoCookie,
-  isDemoRequest,
-} from "@/lib/auth/demo-request-signal";
+import { hasBearerAuthorizationHeader } from "@/lib/auth/authorization-header";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import {
   PUBLIC_SSR_HEADER,
@@ -33,7 +24,6 @@ import {
   PUBLIC_SSR_NONCE_PLACEHOLDER,
 } from "@/lib/cloudflare/public-ssr-gateway";
 import {
-  identifyObservedRequest,
   identifyObservedUser,
   runWithObservability,
 } from "@/lib/db/observability-context";
@@ -48,7 +38,10 @@ import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import { getTrustedRequestId } from "@/lib/log/worker-entrypoint-observability";
-import { observeHttpFeature } from "@/lib/metrics/feature-http-operation";
+import {
+  observeHttpFeature,
+  observeUnmappedHttpActivity,
+} from "@/lib/metrics/feature-http-operation";
 import {
   type PageAuthMode,
   recordPageRequestError,
@@ -59,7 +52,6 @@ import {
   classifyPageSsrClass,
   resolvePageCatalogDetailTab,
 } from "@/lib/metrics/page-request-attribution";
-import googleAnalyticsHead from "@/lib/metrics/server/google-analytics.html?raw";
 import {
   OAUTH_DEVICE_AUTHORIZATION_ENDPOINT_PATH,
   OAUTH_TOKEN_ENDPOINT_PATH,
@@ -217,27 +209,20 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     getCloudflareRequestContext()?.requestId ??
     getTrustedRequestId(event.request) ??
     crypto.randomUUID();
-  identifyObservedRequest(requestId);
   event.locals.requestId = requestId;
   setCloudflareRequestContext({
     method: event.request.method,
     requestId,
     route: observedRoute(event.url.pathname, event.route.id),
   });
-  const isMetricsRequest = event.url.pathname === "/metrics";
-  const demoRequest = isDemoRequest(event.request);
-  const hasAuthSignal =
-    !isMetricsRequest && hasRequestAuthSignal(event.request.headers);
-  event.locals.publicSsr =
-    publicSsr && !hasAuthSignal && !hasDemoCookie(event.request.headers);
-  const apiObservability = demoRequest
-    ? null
-    : prepareApiObservability(
-        event.request,
-        event.url.pathname,
-        requestId,
-        startMs,
-      );
+  const hasAuthSignal = hasRequestAuthSignal(event.request.headers);
+  event.locals.publicSsr = publicSsr && !hasAuthSignal;
+  const apiObservability = prepareApiObservability(
+    event.request,
+    event.url.pathname,
+    requestId,
+    startMs,
+  );
   let appStartMs: number | undefined;
   let appIoObservedDurationMs = 0;
   let authIoObservedDurationMs = 0;
@@ -258,13 +243,7 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     ssrClass: classifyPageSsrClass(event.locals.publicSsr),
   });
   const recordPageFinish = (status: number, responseBytes?: number) => {
-    if (
-      demoRequest ||
-      isMetricsRequest ||
-      apiObservability ||
-      pageObservationRecorded
-    )
-      return;
+    if (apiObservability || pageObservationRecorded) return;
     pageObservationRecorded = true;
     recordPageRequestFinish({
       attribution: pageAttribution(),
@@ -279,13 +258,7 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     });
   };
   const recordPageError = (error: unknown) => {
-    if (
-      demoRequest ||
-      isMetricsRequest ||
-      apiObservability ||
-      pageObservationRecorded
-    )
-      return;
+    if (apiObservability || pageObservationRecorded) return;
     pageObservationRecorded = true;
     recordPageRequestError({
       attribution: pageAttribution(),
@@ -305,33 +278,11 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
       ? PUBLIC_SSR_NONCE_PLACEHOLDER
       : createScriptNonce();
     event.locals.authUser = null;
-    event.locals.demo = null;
-    if (demoRequest) {
-      const boundary = await resolveDemoBoundary(event.request);
-      if (boundary.response) {
-        const response = responseWithSecurityHeaders(boundary.response);
-        // An early hook response never reaches resolve's cookie finalizer.
-        if (boundary.clearCookie) {
-          response.headers.append(
-            "set-cookie",
-            event.cookies.serialize(DEMO_COOKIE_NAME, "", {
-              path: "/",
-              maxAge: 0,
-              httpOnly: true,
-              sameSite: "lax",
-              secure: event.url.protocol === "https:",
-            }),
-          );
-        }
-        response.headers.set("x-request-id", requestId);
-        return response;
-      }
-      event.locals.demo = boundary.identity;
-    }
+
     const csrfResponse = crossSiteFormResponse(event);
     if (csrfResponse) {
       const response = responseWithSecurityHeaders(csrfResponse);
-      if (apiObservability && !demoRequest) {
+      if (apiObservability) {
         recordObservedApiResponse(event.request, response.status);
       } else {
         recordPageFinish(response.status, contentLength(response));
@@ -341,24 +292,30 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     }
 
     const authStartMs = monotonicNowMs();
-    const sessionResult =
-      hasAuthSignal && !demoRequest
-        ? await runCloudflareTraceSpan(
-            "app.auth.session",
-            { "app.auth.signal_present": true },
-            () =>
-              import("@/lib/auth/core").then(
-                ({ getSessionFromHeadersWithResponseHeaders }) =>
-                  getSessionFromHeadersWithResponseHeaders(
-                    event.request.headers,
-                  ),
-              ),
-          )
-        : null;
+    const sessionResult = hasAuthSignal
+      ? await runCloudflareTraceSpan(
+          "app.auth.session",
+          { "app.auth.signal_present": true },
+          () =>
+            import("@/lib/auth/core").then(
+              ({ getSessionFromHeadersWithResponseHeaders }) =>
+                getSessionFromHeadersWithResponseHeaders(event.request.headers),
+            ),
+        )
+      : null;
     const session = sessionResult?.session ?? null;
     authIoObservedDurationMs = elapsedMs(authStartMs);
     event.locals.authUser = session?.user ?? null;
-    if (session?.user?.id) identifyObservedUser(session.user.id, "session");
+    if (
+      session?.user?.id &&
+      !(
+        isApiRequest(event.url.pathname) &&
+        hasBearerAuthorizationHeader(event.request.headers)
+      )
+    ) {
+      // A Bearer request is identified by its route after scope validation.
+      identifyObservedUser(session.user.id, "session");
+    }
     pageAuthMode = session?.user.id ? "authenticated" : "anonymous";
     if (
       shouldRedirectIncompleteProfileToWelcome({
@@ -427,12 +384,7 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
 </script></head>`;
                   })
                 : html
-              )
-                .replace(
-                  "%life.analytics%",
-                  demoRequest ? "" : googleAnalyticsHead,
-                )
-                .replace('<html lang="zh-CN">', `<html lang="${locale}">`),
+              ).replace('<html lang="zh-CN">', `<html lang="${locale}">`),
               nonce,
             ),
         }),
@@ -442,14 +394,13 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
     const shouldSetCsp = isHtmlResponse(response);
 
     const mutableResponse = responseWithSecurityHeaders(response);
-    if (demoRequest) setDemoPrivateHeaders(mutableResponse.headers);
+
     appendSessionCookies(mutableResponse.headers, sessionResult?.headers);
     // Unlike browser fetch, the server can see all Set-Cookie headers here,
     // including cookies emitted by SvelteKit resolve and session refresh.
     mutableResponse.headers.delete(PUBLIC_NAVIGATION_HEADER);
     if (
       event.isDataRequest &&
-      !demoRequest &&
       event.request.method === "GET" &&
       isPublicNavigationPath(event.url.pathname) &&
       mutableResponse.ok &&
@@ -459,7 +410,7 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
     ) {
       mutableResponse.headers.set(PUBLIC_NAVIGATION_HEADER, "1");
     }
-    if (apiObservability && !demoRequest) {
+    if (apiObservability) {
       recordObservedApiResponse(event.request, mutableResponse.status);
       mutableResponse.headers.set("x-request-id", apiObservability.requestId);
     } else {
@@ -488,7 +439,7 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
     recordPageFinish(mutableResponse.status, contentLength(mutableResponse));
     return mutableResponse;
   } catch (error) {
-    if (apiObservability && !demoRequest) {
+    if (apiObservability) {
       if (isRedirect(error)) {
         recordObservedApiResponse(event.request, error.status);
       } else {
@@ -514,9 +465,7 @@ let cloudflareWorkersModulePromise:
 /**
  * adapter-cloudflare 8 no longer provides `event.platform`: the Workers env is
  * exposed through the `cloudflare:workers` module instead (during `vite dev`
- * it is a virtual module backed by `getPlatformProxy`). The import rejects
- * outside a Workers runtime, such as Vitest, where tests keep injecting a
- * `platform` object on the event.
+ * it is a virtual module backed by `getPlatformProxy`).
  */
 function loadCloudflareWorkersModule() {
   cloudflareWorkersModulePromise ??= import("cloudflare:workers").then(
@@ -527,35 +476,28 @@ function loadCloudflareWorkersModule() {
 }
 
 export const handle: Handle = async (input) => {
-  const platform = input.event.platform as
-    | { env?: unknown; context?: unknown; ctx?: unknown }
-    | undefined;
-  // In the deployed Worker the entry (src/worker.js) has already established
-  // the shared runtime context with the per-request env and execution context
-  // (waitUntil, ctx.exports, tracing) it was invoked with, which test
-  // harnesses may have instrumented; inherit it instead of reading the
-  // `cloudflare:workers` module, which only exposes the raw bindings. The
-  // module is the env source for `vite dev`, where no Worker entry runs, and
-  // unit tests keep injecting `event.platform`.
+  // Worker entrypoints establish the request context; Vite supplies raw bindings.
   const workers = hasCloudflareRuntimeEnv()
     ? undefined
     : await loadCloudflareWorkersModule();
   return await runWithCloudflareRuntimeEnv(
-    platform?.env ?? workers?.env,
+    workers?.env,
     () =>
-      isDemoRequest(input.event.request)
-        ? handleWithRuntimeEnv(input)
-        : runWithObservability(
-            () =>
-              getCloudflareRequestContext() ||
-              getTrustedRequestId(input.event.request)
-                ? handleWithRuntimeEnv(input)
-                : observeHttpFeature(input.event.request, undefined, () =>
-                    handleWithRuntimeEnv(input),
-                  ),
-            getCloudflareRuntimeTaskScheduler(),
-          ),
-    platform?.ctx ?? platform?.context,
+      runWithObservability(() =>
+        observeUnmappedHttpActivity(
+          input.event.request,
+          input.event.route.id,
+          input.event.isDataRequest,
+          () =>
+            getCloudflareRequestContext() ||
+            getTrustedRequestId(input.event.request)
+              ? handleWithRuntimeEnv(input)
+              : observeHttpFeature(input.event.request, undefined, () =>
+                  handleWithRuntimeEnv(input),
+                ),
+        ),
+      ),
+    undefined,
   );
 };
 

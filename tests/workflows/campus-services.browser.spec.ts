@@ -1,0 +1,320 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ locale: "en-US" });
+
+test("school services are searchable and resolve to their official destinations", async ({
+  page,
+  request,
+}) => {
+  const serviceSlugs = [
+    "classroom-availability",
+    "campus-payments",
+    "teaching-evaluation",
+    "union-ticketing",
+    "learning-resources",
+    "meeting-services",
+    "electronic-signature",
+    "library-catalog",
+    "gaoxin-study-room-booking",
+    "campus-map",
+  ];
+  const destinations = [
+    {
+      slug: "visitor-entry",
+      titles: { "zh-cn": "亲友入校", "en-us": "Visitor Entry" },
+      url: "https://id.ustc.edu.cn/cas/login?service=https%3A%2F%2Fbwcqyrx.ustc.edu.cn%2Fweixin%2Fvalidate",
+    },
+    {
+      slug: "campus-network-self-service",
+      titles: {
+        "zh-cn": "校园网络自助",
+        "en-us": "Campus Network Self-Service",
+      },
+      url: "https://zczx.ustc.edu.cn/",
+    },
+    {
+      slug: "student-travel-registration",
+      titles: {
+        "zh-cn": "学生离返校登记",
+        "en-us": "Student Departure and Return Registration",
+      },
+      url: "https://lfxdj.ustc.edu.cn/",
+    },
+    {
+      slug: "west-study-room-booking",
+      titles: {
+        "zh-cn": "西区研讨室预约",
+        "en-us": "West Campus Study Room Booking",
+      },
+      url: "https://ic.lib.ustc.edu.cn/",
+    },
+    {
+      slug: "vista-global-learning",
+      titles: {
+        "zh-cn": "全球化学习平台 VISTA",
+        "en-us": "VISTA Global Learning Platform",
+      },
+      url: "https://vista.ustc.edu.cn/",
+    },
+    {
+      slug: "language-activity-booking",
+      titles: { "zh-cn": "外语活动预约", "en-us": "Language Activity Booking" },
+      url: "https://roombooking.cmet.ustc.edu.cn/protal/",
+    },
+    {
+      slug: "student-housing",
+      titles: { "zh-cn": "学生之家", "en-us": "Student Housing" },
+      url: "https://zhusu.ustc.edu.cn/homedl/sso-client/index",
+    },
+    {
+      slug: "sports-venue-booking",
+      titles: {
+        "zh-cn": "体育场馆预约指南",
+        "en-us": "Sports Venue Booking Guide",
+      },
+      url: "https://bwc.ustc.edu.cn/2025/1120/c39434a709626/page.htm",
+    },
+    {
+      slug: "study-guidance",
+      titles: { "zh-cn": "学业指导中心", "en-us": "Academic Guidance Center" },
+      url: "https://xyzd.ustc.edu.cn/",
+    },
+  ];
+  for (const locale of ["zh-cn", "en-us"] as const) {
+    const response = await request.get(`/api/catalog/links?locale=${locale}`);
+    await expect(response).toBeOK();
+    const { links } = await response.json();
+    expect(links).toEqual(
+      expect.arrayContaining(
+        serviceSlugs.map((slug) => expect.objectContaining({ slug })),
+      ),
+    );
+    for (const { slug, titles, url } of destinations) {
+      expect(links).toContainEqual(
+        expect.objectContaining({ slug, title: titles[locale], url }),
+      );
+    }
+  }
+
+  await page.goto("/catalog/links");
+  const main = page.getByRole("main");
+  const search = main.getByRole("searchbox");
+  const apply = main.getByRole("button", {
+    name: "Apply filters",
+    exact: true,
+  });
+  for (const { slug, titles, url } of destinations) {
+    const resolve = `/api/catalog/links/resolve?slug=${slug}`;
+    const redirect = await request.get(resolve, { maxRedirects: 0 });
+    expect(redirect.status()).toBe(307);
+    expect(redirect.headers().location).toBe(url);
+
+    const title = titles["en-us"];
+    await search.fill(title);
+    await apply.click();
+    await expect(main.getByRole("link", { name: title })).toHaveAttribute(
+      "href",
+      resolve,
+    );
+  }
+  await expect(
+    main.getByRole("link", { name: /^Academic Affairs System/ }),
+  ).toHaveCount(0);
+});
+
+test("website cards and list share categories, icons, and filters", async ({
+  page,
+  request,
+}) => {
+  const response = await request.get("/api/catalog/links?locale=en-us");
+  await expect(response).toBeOK();
+  const { links } = (await response.json()) as { links: { slug: string }[] };
+  const expected = links
+    .map(({ slug }) => `/api/catalog/links/resolve?slug=${slug}`)
+    .sort();
+
+  await page.goto("/catalog/links");
+  const main = page.getByRole("main");
+  const cards = main.getByRole("radio", { name: "Cards", exact: true });
+  const list = main.getByRole("radio", { name: "List", exact: true });
+  const search = main.getByRole("searchbox");
+  const apply = main.getByRole("button", {
+    name: "Apply filters",
+    exact: true,
+  });
+  const destinations = main.locator(
+    'a[href^="/api/catalog/links/resolve?slug="]:visible',
+  );
+  const icons = main.locator('[data-slot="catalog-link-icon"] svg:visible');
+
+  await expect(cards).toBeChecked();
+  await expect(destinations).toHaveCount(expected.length);
+  const cardUrls = await destinations.evaluateAll((anchors) =>
+    anchors.map((anchor) => anchor.getAttribute("href")).sort(),
+  );
+  expect(cardUrls).toEqual(expected);
+  await expect(icons).toHaveCount(expected.length);
+
+  const library = main.getByRole("link", {
+    name: /^West Campus Study Room Booking/,
+  });
+  const language = main.getByRole("link", {
+    name: /^Language Activity Booking/,
+  });
+  await search.fill("booking");
+  await apply.click();
+  await expect(library).toBeVisible();
+  await expect(language).toBeVisible();
+
+  await main.getByRole("button", { name: "Filter and sort" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog
+    .getByRole("checkbox", { name: "Library & Study Spaces", exact: true })
+    .click();
+  await dialog
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  await expect(language).toHaveCount(0);
+
+  await list.click();
+  await expect(list).toBeChecked();
+  await expect(search).toHaveValue("booking");
+  await expect(library).toHaveAttribute(
+    "href",
+    "/api/catalog/links/resolve?slug=west-study-room-booking",
+  );
+  await expect(language).toHaveCount(0);
+
+  await page.reload();
+  await expect(list).toBeChecked();
+  await expect(icons).toHaveCount(expected.length);
+  const listUrls = await destinations.evaluateAll((anchors) =>
+    [...new Set(anchors.map((anchor) => anchor.getAttribute("href")))].sort(),
+  );
+  expect(listUrls).toEqual(expected);
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+
+  await search.fill("vista.ustc.edu.cn");
+  await apply.click();
+  await expect(
+    main.getByRole("link", { name: /^VISTA Global Learning Platform/ }),
+  ).toBeVisible();
+  await list.press("ArrowLeft");
+  await expect(cards).toBeFocused();
+  await expect(cards).toBeChecked();
+  await expect(destinations).toHaveCount(1);
+});
+
+test("a website pinned in cards can be unpinned in the list", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto("/catalog/links");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("button", { name: "Pin", exact: true }).first(),
+  ).toBeAttached();
+  await main.getByRole("searchbox").fill("West Campus Study Room Booking");
+  await main
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  const pin = main.getByRole("button", { name: "Pin", exact: true });
+  const unpin = main.getByRole("button", { name: "Unpin", exact: true });
+
+  await pin.press("Enter");
+  await expect(unpin).toBeVisible();
+  await main.getByRole("radio", { name: "List", exact: true }).click();
+  await expect(unpin).toBeVisible();
+  await unpin.click();
+  await expect(pin).toBeVisible();
+});
+
+test("room and shuttle directories link to school services", async ({
+  page,
+}) => {
+  await page.goto("/catalog/rooms");
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("link", { name: "Free Classrooms", exact: true }),
+  ).toHaveAttribute(
+    "href",
+    "/api/catalog/links/resolve?slug=classroom-availability",
+  );
+  const campusMap = main.getByRole("link", { name: "Campus Map", exact: true });
+  await expect(campusMap).toHaveAttribute(
+    "href",
+    "/api/catalog/links/resolve?slug=campus-map",
+  );
+
+  await page.goto("/catalog/bus");
+  await expect(campusMap).toHaveAttribute(
+    "href",
+    "/api/catalog/links/resolve?slug=campus-map",
+  );
+});
+
+test("activities with an official ticket URL show the ticketing action", async ({
+  page,
+}) => {
+  await page.goto("/catalog/young-events/dev-scenario-young-event");
+  const main = page.getByRole("main");
+  const ticketing = main.getByRole("link", {
+    name: "Union Ticketing",
+    exact: true,
+  });
+  await expect(ticketing).toHaveAttribute(
+    "href",
+    "/api/catalog/links/resolve?slug=union-ticketing",
+  );
+  await expect(
+    main.getByRole("link", { name: "Register", exact: true }),
+  ).toHaveAttribute("href", "https://young.ustc.edu.cn");
+
+  await page.goto("/catalog/young-events/dev-scenario-young-event-ended");
+  await expect(ticketing).toHaveCount(0);
+});
+
+test("find the next shuttle after the last Friday departure", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-11T23:00:00+08:00"));
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      "life-ustc:recent-bus-route:v1",
+      JSON.stringify({ startCampusId: 1, endCampusId: 2 }),
+    );
+  });
+  await page.goto("/catalog/bus");
+  const summary = page.getByRole("region", { name: "Next departure" });
+  await expect(summary).toContainText("2026-12-13");
+  await expect(summary).toContainText("Beijing time");
+  const departure = summary.locator("time");
+  await expect(departure).toHaveText("07:00");
+  await expect(departure).toHaveAttribute(
+    "datetime",
+    "2026-12-12T23:00:00.000Z",
+  );
+
+  await page.getByRole("button", { name: "Change route", exact: true }).click();
+  await page.getByText("Saturday", { exact: true }).click();
+  await page
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  await expect(departure).toHaveAttribute(
+    "datetime",
+    "2026-12-12T23:00:00.000Z",
+  );
+});

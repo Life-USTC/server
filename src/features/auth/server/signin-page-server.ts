@@ -1,8 +1,8 @@
 import { type Cookies, fail, redirect } from "@sveltejs/kit";
-import { isDemoEnabled } from "@/features/demo/server/demo-session";
-import { getDemoCopy } from "@/features/demo/server/demo-workspace";
+import { verifyOAuthProviderSignedQuery } from "@/features/oauth/server/signed-oauth-query.server";
 import { allowDebugAuth } from "@/lib/auth/auth-config";
 import {
+  buildCurrentPathCallbackUrl,
   resolveSignInCallbackUrl,
   sanitizeAuthCallbackUrl,
 } from "@/lib/auth/auth-routing";
@@ -21,10 +21,6 @@ import {
   signInWith,
 } from "./signin-page-copy";
 
-function searchParamsObject(url: URL) {
-  return Object.fromEntries(url.searchParams.entries());
-}
-
 export async function loadSignInPage({
   locals,
   request,
@@ -34,8 +30,19 @@ export async function loadSignInPage({
   request: Request;
   url: URL;
 }) {
-  const callbackUrl = resolveSignInCallbackUrl(searchParamsObject(url));
-  const reauthentication = url.searchParams.get("reauth") === "1";
+  const params = url.searchParams;
+  // Provider extensions can share names with the sign-in page's controls.
+  const oauthContinuation =
+    params.has("sig") &&
+    params.has("client_id") &&
+    params.has("redirect_uri") &&
+    Boolean(await verifyOAuthProviderSignedQuery(params.toString()));
+  const callbackUrl = oauthContinuation
+    ? buildCurrentPathCallbackUrl("/oauth/authorize", params)
+    : resolveSignInCallbackUrl(Object.fromEntries(params));
+  const returningToConsent =
+    new URL(callbackUrl, url.origin).pathname === "/oauth/authorize";
+  const reauthentication = !oauthContinuation && params.get("reauth") === "1";
   const session = hasRequestAuthSignal(request.headers)
     ? await import("@/lib/auth/core").then(({ getSessionFromHeaders }) =>
         getSessionFromHeaders(request.headers),
@@ -48,15 +55,9 @@ export async function loadSignInPage({
   const copy = signInMessages[locals.locale];
   const names = providerNames(locals.locale);
   const debugAuthAllowed = allowDebugAuth();
-  const demoCopy = getDemoCopy(locals.locale);
   return {
-    demoEnabled:
-      isDemoEnabled() &&
-      !hasRequestAuthSignal(request.headers) &&
-      !request.headers.has("authorization"),
     callbackUrl,
-    reauthentication,
-    error: url.searchParams.get("error"),
+    error: oauthContinuation ? null : params.get("error"),
     providers: getSignInProviderIds(debugAuthAllowed).map((id) => ({
       id,
       name: names[id],
@@ -64,20 +65,21 @@ export async function loadSignInPage({
       debug: id === DEV_DEBUG_PROVIDER_ID || id === DEV_ADMIN_PROVIDER_ID,
     })),
     copy: {
-      demoEnter: demoCopy.enter,
-      demoDescription: demoCopy.description,
       title: copy.title,
-      description: copy.description,
+      guidance: reauthentication
+        ? returningToConsent
+          ? copy.oauthReauthenticationRequired
+          : copy.reauthenticationRequired
+        : returningToConsent
+          ? copy.oauthGuidance
+          : null,
       devDebugHint: debugAuthAllowed ? copy.devDebugHint : "",
       errorAccountNotLinked: copy.errorAccountNotLinked,
       errorGeneric: copy.errorGeneric,
       passkeyCancelled: copy.passkeyCancelled,
-      passkeyChecking: copy.passkeyChecking,
       passkeyError: copy.passkeyError,
       passkeyPending: copy.passkeyPending,
       passkeySignIn: copy.passkeySignIn,
-      passkeyUnsupported: copy.passkeyUnsupported,
-      reauthenticationRequired: copy.reauthenticationRequired,
       termsNotice: parseTermsNotice(copy.termsNotice),
     },
     showDebugProviders: debugAuthAllowed,

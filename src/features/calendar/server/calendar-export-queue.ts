@@ -18,18 +18,6 @@ export type CalendarExportRebuildMessage =
   | CalendarExportRebuildUserMessage
   | CalendarExportRebuildSectionMessage;
 
-type CalendarExportRebuildSender = (
-  message: CalendarExportRebuildMessage,
-) => Promise<void>;
-
-let senderForTest: CalendarExportRebuildSender | undefined;
-
-export function setCalendarExportRebuildSenderForTest(
-  sender?: CalendarExportRebuildSender,
-) {
-  senderForTest = sender;
-}
-
 export function parseCalendarExportRebuildMessage(
   value: unknown,
 ): CalendarExportRebuildMessage | null {
@@ -56,12 +44,6 @@ export function parseCalendarExportRebuildMessage(
 async function deliverCalendarExportRebuildMessage(
   message: CalendarExportRebuildMessage,
 ) {
-  if (senderForTest) {
-    await senderForTest(message);
-    writeCalendarExportRebuildAnalytics({ status: "enqueued" });
-    return;
-  }
-
   const queue = getCloudflareCalendarExportRebuildQueue();
   if (!queue) {
     throw new Error("CALENDAR_EXPORT_REBUILD binding is required");

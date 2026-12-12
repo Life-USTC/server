@@ -1,34 +1,31 @@
 # Contributing
 
 Start with the [README quick start](README.md#quick-start).
-[Local development](docs/local-development.md) covers the separate database and
-role setup for integration, Worker HTTP, and browser tests;
-[test runtime and fixtures](docs/test-runtime.md) explains which layer to use.
-Commands are defined in [package.json](package.json); `bun run check` runs the
-static, type, unit, and browser component checks. Run `bunx vitest run --coverage`
-locally when reviewing coverage.
+[Testing](docs/test-runtime.md) covers the disposable database setup and native
+Playwright business workflows. `bun run check` validates formatting, lint and
+application/test types; `bun run test` exercises HTTP and browser journeys.
 
 ## Behavior and specifications
 
 Business operations live in `src/features/<domain>/server`; REST, GraphQL, MCP,
 and Web expose those operations through their respective adapters.
 The [documentation index](docs/index.md) locates feature behavior and shared
-policies. Keep product decisions that cannot be inferred from the implementation in the
-relevant feature or policy. Avoid duplicating field lists, test inventories or
-code walkthroughs.
+policies. For a behavior change, update the affected requirements alongside the
+implementation; [specification authoring](docs/specification-authoring.md)
+explains the YAML vocabulary.
 
 ## API contracts
 
 Edit the REST contract in [OpenAPI](public/openapi.generated.json) alongside API changes.
 The compatibility workflow checks it against the base branch with oasdiff.
 
-When the executable GraphQL schema changes, regenerate the
-[SDL snapshot](docs/graphql/schema.graphql):
+For GraphQL behavior changes, update affected requirements, including
+[graphql.yaml](docs/features/graphql.yaml) where applicable. When the executable
+schema changes, regenerate the [SDL snapshot](docs/graphql/schema.graphql):
 
-```bash
-bunx vitest run --update tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
-bunx vitest run tests/unit/lib/graphql/graphql-schema-snapshot.test.ts
-```
+With the local development app running, use the standard GraphQL introspection
+query and GraphQL.js `buildClientSchema` / `printSchema` to regenerate the SDL.
+Review the resulting contract alongside the resolver change.
 
 The [API compatibility workflow](.github/workflows/api-compatibility.yml) compares both contracts with the base branch. GraphQL uses the breaking and dangerous change categories
 from GraphQL.js, allowing optional argument and input-field additions. Their
@@ -42,6 +39,19 @@ Use the [PR template](.github/PULL_REQUEST_TEMPLATE.md) to explain the behavior
 change, validation results, and applicable compatibility or migration concerns.
 The [CI workflow](.github/workflows/ci.yml) runs on pull requests; its jobs and
 the compatibility workflow provide the review checks.
+
+## Production Worker releases
+
+The Wrangler build step in Cloudflare Workers Builds waits for successful CI on
+the exact `main` push. It also checks the database migration workflow, requiring
+an exact-head migration run for changes covered by its path filter. A failed
+check, incomplete checks after 12 minutes, or a superseded commit stops the
+upload. Use the Workers Builds check on the GitHub commit to find the associated
+Worker version. Retry that build after rerunning a failed GitHub check.
+
+The gate reads public GitHub Actions results. An optional
+`RELEASE_GITHUB_TOKEN` build secret with Actions and Contents read access can
+raise the API limit for shared runners.
 
 ## Catalog database
 

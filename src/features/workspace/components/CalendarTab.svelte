@@ -6,8 +6,6 @@ import {
   addMonths,
   monthWeeks,
 } from "@/features/workspace/lib/calendar-date-keys";
-import { workspaceCalendarOwner } from "@/features/workspace/lib/workspace-calendar-owner";
-import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import {
   fetchPersonalCalendar,
   type PersonalCalendarItem,
@@ -19,11 +17,14 @@ import { formatCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
 import { browser } from "$app/env";
 import CalendarTabToolbar from "./CalendarTabToolbar.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
-
 export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
 export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
-export let signedData: WorkspaceCalendarTabProps["signedData"];
+export let locale: WorkspaceCalendarTabProps["locale"];
+export let loadedForUserId: string;
+export let academic: boolean;
+export let calendarLinkState: WorkspaceCalendarTabProps["calendarLinkState"];
+export let calendarSubscriptionUrl: WorkspaceCalendarTabProps["calendarSubscriptionUrl"];
 export let setCalendarDay: WorkspaceCalendarTabProps["setCalendarDay"];
 export let explicitSemester = false;
 export let calendarView: WorkspaceCalendarTabProps["calendarView"];
@@ -45,7 +46,6 @@ $: month = selected.slice(0, 7);
 $: rangeKeys = monthWeeks(month)
   .filter((week) => week.some((day) => day.startsWith(month)))
   .flat();
-$: academic = hasWorkspaceSubscriptions(signedData);
 const shellViewer = getShellViewer();
 let youngItems: PersonalCalendarItem[] = [];
 let youngFailed = false;
@@ -53,15 +53,12 @@ let youngLoading = true;
 let youngOwnerId = "";
 let youngController: AbortController | undefined;
 let requestedRange = "";
-$: calendarOwner = workspaceCalendarOwner($shellViewer, signedData.demo);
-$: ownerId = calendarOwner.id;
+$: ownerId = $shellViewer.viewer?.id ?? "";
 $: visibleYoungItems = youngOwnerId === ownerId ? youngItems : [];
-$: activityCopy = getWorkspacePageCopy(
-  signedData.locale === "en-us" ? "en-us" : "zh-cn",
-);
+$: activityCopy = getWorkspacePageCopy(locale === "en-us" ? "en-us" : "zh-cn");
 $: requestKey =
-  signedData.navStats.user.id === ownerId && rangeKeys.length
-    ? `${calendarOwner.epoch}:${signedData.locale}:${rangeKeys[0]}:${rangeKeys[rangeKeys.length - 1]}`
+  loadedForUserId === ownerId && rangeKeys.length
+    ? `${ownerId}:${locale}:${rangeKeys[0]}:${rangeKeys[rangeKeys.length - 1]}`
     : "";
 $: if (browser && requestKey !== requestedRange) {
   requestedRange = requestKey;
@@ -72,7 +69,7 @@ $: if (browser && requestKey !== requestedRange) {
   if (requestKey)
     void loadYoung(
       ownerId,
-      calendarOwner.epoch,
+      ownerId,
       rangeKeys[0],
       rangeKeys[rangeKeys.length - 1],
     );
@@ -90,22 +87,22 @@ async function loadYoung(
     const items = await fetchPersonalCalendar(from, to, controller.signal);
     if (
       !controller.signal.aborted &&
-      signedData.navStats.user.id === requestOwnerId &&
-      calendarOwner.epoch === requestEpoch
+      loadedForUserId === requestOwnerId &&
+      ownerId === requestEpoch
     )
       youngItems = items;
   } catch {
     if (
       !controller.signal.aborted &&
-      signedData.navStats.user.id === requestOwnerId &&
-      calendarOwner.epoch === requestEpoch
+      loadedForUserId === requestOwnerId &&
+      ownerId === requestEpoch
     )
       youngFailed = true;
   } finally {
     if (
       !controller.signal.aborted &&
-      signedData.navStats.user.id === requestOwnerId &&
-      calendarOwner.epoch === requestEpoch
+      loadedForUserId === requestOwnerId &&
+      ownerId === requestEpoch
     )
       youngLoading = false;
   }
@@ -116,11 +113,11 @@ $: termDays = new Set(academic ? calendarData?.semesterWeeks.flat() : []);
 $: activities = visibleYoungItems.filter((item) => item.type === "young_event");
 $: days = rangeKeys.map((key) => ({
   key,
-  dateLabel: formatCampusDate(key, key, signedData.locale, {
+  dateLabel: formatCampusDate(key, key, locale, {
     month: "short",
     day: "numeric",
   }),
-  weekdayLabel: formatCampusDate(key, key, signedData.locale, {
+  weekdayLabel: formatCampusDate(key, key, locale, {
     weekday: "long",
   }),
   isToday: key === today,
@@ -137,17 +134,17 @@ $: days = rangeKeys.map((key) => ({
 </script>
 
 <section class="grid gap-4">
-  {#if signedData.navStats.user.id !== ownerId}
+  {#if loadedForUserId !== ownerId}
     <p role="status">{activityCopy.youngEvents.workspace.loading}</p>
   {:else}
-    <CalendarTabToolbar {workspaceCopy} {sectionCopy} {subscriptionsCopy} {signedData}
-      monthLabel={(explicitSemester && calendarData?.activeCalendarSemesterName ? calendarData.activeCalendarSemesterName + " · " : "") + formatCampusDate(month + "-01", month, signedData.locale, { year: "numeric", month: "long" })}
+    <CalendarTabToolbar {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarLinkState} {calendarSubscriptionUrl}
+      monthLabel={(explicitSemester && calendarData?.activeCalendarSemesterName ? calendarData.activeCalendarSemesterName + " · " : "") + formatCampusDate(month + "-01", month, locale, { year: "numeric", month: "long" })}
       activitiesManageLabel={activityCopy.youngEvents.workspace.manage}
       previous={() => setCalendarDay(addMonths(month, -1) + "-01")}
       next={() => setCalendarDay(addMonths(month, 1) + "-01")}
       reset={() => setCalendarDay(today)} />
     {#if youngFailed}<p role="alert">{activityCopy.youngEvents.workspace.failed}</p><Button variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>{/if}
-    <MonthCalendar {days} {month} picked={selected} pick={setCalendarDay} locale={signedData.locale}
+    <MonthCalendar {days} {month} picked={selected} pick={setCalendarDay} {locale}
       emptyLabel={youngLoading ? "" : workspaceCopy.calendarAgendaEmpty} todayLabel={workspaceCopy.todayAction} />
   {/if}
 </section>

@@ -1,13 +1,3 @@
 #!/bin/sh
 
-if ! command -v bun >/dev/null 2>&1; then
-  echo "Bun is not installed. Please install Bun first." >&2
-  exit 1
-fi
-
-if ! bun run biome check; then
-  echo "Biome check failed. Commit aborted." >&2
-  exit 1
-fi
-
-exit 0
+exec bun run biome check

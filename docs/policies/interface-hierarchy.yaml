@@ -45,9 +45,6 @@ requirements:
     - Session and subscription-read callers see only their own memberships.
     - Only the token with both scopes at the REST audience receives the stored calendar credential and its separate feed URL.
     - Missing subscription scope, anonymous requests and a wrong audience return 401 without membership or credential data.
-    test:
-      file: tests/integration/rest-subscription-feed-disclosure.test.ts
-      name: interface-hierarchy.representative-cross-surface-contract-4
 - id: interface-hierarchy.representative-cross-surface-contract-6
   category: consistency
   topic: representative-cross-surface-contract
@@ -61,9 +58,6 @@ requirements:
     - All 130 eligible events appear exactly once in chronological order across all three transports.
     - Every page reports the full total and exact continuation state, while native MCP returns the complete range without sample truncation.
     - Out-of-range and undated tasks are excluded; a different owner sees only that owner's eligible events.
-    test:
-      file: tests/e2e/pages/workspace/calendar/transport-completeness.test.ts
-      name: interface-hierarchy.representative-cross-surface-contract-6
 - id: interface-hierarchy.transport-specific-exceptions-3
   category: consistency
   topic: transport-specific-exceptions
@@ -83,9 +77,6 @@ requirements:
     then:
     - Resource payloads exactly equal the canonical SDL and complete public manifest.
     - The manifest omits executable documents and both resources omit the authenticated user identifier.
-    test:
-      file: tests/integration/graphql-mcp-resources.test.ts
-      name: interface-hierarchy.transport-specific-exceptions-11
 - id: interface-hierarchy.catalog-rest-relationship-projections
   category: consistency
   topic: semantic-parity
@@ -103,9 +94,6 @@ requirements:
       its campus, building, semester, teaching language, classification, teaching assignments, schedule
       groups, schedules, exams, Section-teacher links and schedule-teacher participations.
     - The observed User, Session, UserSectionSubscription and AuditLog tables remain unchanged after each consumer stage.
-    test:
-      file: tests/integration/rest/catalog/relationship-projections.test.ts
-      name: interface-hierarchy.catalog-rest-relationship-projections Course
 - id: interface-hierarchy.catalog-mcp-relationship-projections
   category: consistency
   topic: semantic-parity
@@ -119,9 +107,6 @@ requirements:
     - Course and Section projections identify their persisted records and course relationships; course offerings and course-filtered Sections identify the same two Sections.
     - Embedded Teacher references on the current Section agree across Section search, course detail and Section detail.
     - Search results retain pagination and metadata; Section detail retains schedule time fields serialized as strings, Teacher assignment privacy and published exam room and monitor fields.
-    test:
-      file: tests/integration/mcp/catalog/search.test.ts
-      name: interface-hierarchy.catalog-mcp-relationship-projections
 - id: interface-hierarchy.catalog-explicit-read-parity
   category: consistency
   topic: semantic-parity
@@ -138,9 +123,6 @@ requirements:
     then:
     - All three transports return the same ordered IDs and matching total on every page, including empty results and reverse-inserted rows with tied primary sort keys.
     - Equivalent detail keys resolve the same entity; row IDs are never silently substituted for course or section JW IDs.
-    test:
-      file: tests/integration/rest/protocol-contracts/catalog-semantic-parity.test.ts
-      name: interface-hierarchy.catalog-explicit-read-parity
 - id: interface-hierarchy.workspace-explicit-read-parity
   category: consistency
   topic: semantic-parity
@@ -166,9 +148,6 @@ requirements:
     - Ordered identities equal the independently arranged fixture for each owner and filter, including reverse-inserted rows with tied primary sort keys.
     - Paginated bindings report exact totals and an empty page after the end; prefix bindings return the requested prefix.
     - Shared homework completion remains owner-specific and the empty owner receives no records.
-    test:
-      file: tests/integration/rest/protocol-contracts/workspace-semantic-parity.test.ts
-      name: interface-hierarchy.workspace-explicit-read-parity
 - id: interface-hierarchy.public-schedule-read-parity
   category: consistency
   topic: semantic-parity
@@ -186,9 +165,6 @@ requirements:
     - Both transports select exactly the expected ordered rows and totals, including empty/exhausted pages.
     - Conflicting identifiers and row/JW substitutions select no rows; tied sort keys use ascending row IDs.
     - Section-specific results retain the selected section JW identity and requested ordered prefix.
-    test:
-      file: tests/integration/rest/protocol-contracts/schedule-subscription-semantic-parity.test.ts
-      name: interface-hierarchy.public-schedule-read-parity
 - id: interface-hierarchy.subscription-read-parity
   category: consistency
   topic: semantic-parity
@@ -207,9 +183,6 @@ requirements:
     - Every owner receives exactly their ordered section IDs, JW IDs and membership kinds across transports.
     - GraphQL totals and exhausted pages match the complete REST/MCP sequence, including same-key boundaries.
     - The empty owner receives no records and forged query identity cannot select another user's membership.
-    test:
-      file: tests/integration/rest/protocol-contracts/schedule-subscription-semantic-parity.test.ts
-      name: interface-hierarchy.subscription-read-parity
 - id: interface-hierarchy.comment-read-parity
   category: consistency
   topic: semantic-parity
@@ -225,9 +198,6 @@ requirements:
     - Exact ordered root pages and totals, ten-reply previews and subsequent batches agree across both transports.
     - Nested focus and reply-as-anchor retain required ancestors and root identity; complete DTOs and action authority match for each viewer.
     - Anonymous REST hides logged-in-only roots; malformed cursors and missing targets retain declared HTTP and MCP error meanings.
-    test:
-      file: tests/integration/rest/protocol-contracts/community-read-semantic-parity.test.ts
-      name: interface-hierarchy.comment-read-parity
 - id: interface-hierarchy.public-homework-read-parity
   category: consistency
   topic: semantic-parity
@@ -243,9 +213,6 @@ requirements:
     then:
     - Every REST page equals the corresponding slice of the independently ordered MCP full list, with complete totals and empty exhaustion.
     - Owner completion differs correctly, anonymous REST completion is null, selector unions deduplicate, and invalid or missing targets preserve declared errors.
-    test:
-      file: tests/integration/rest/protocol-contracts/community-read-semantic-parity.test.ts
-      name: interface-hierarchy.public-homework-read-parity
 - id: interface-hierarchy.description-read-parity
   category: consistency
   topic: semantic-parity
@@ -261,9 +228,6 @@ requirements:
     then:
     - Full description and viewer payloads match after removing declared protocol envelopes, including the exact latest 20 history IDs.
     - Wrong identifier forms are not silently reinterpreted, empty descriptions remain valid and reads do not mutate history.
-    test:
-      file: tests/integration/rest/protocol-contracts/community-read-semantic-parity.test.ts
-      name: interface-hierarchy.description-read-parity
 - id: interface-hierarchy.public-profile-read-parity
   category: consistency
   topic: semantic-parity
@@ -277,9 +241,6 @@ requirements:
     then:
     - Found profiles share exact public identity and creation instant; REST and full MCP payloads match including zero contributions and the heatmap.
     - GraphQL returns only its five declared identity fields, private fields are absent, and missing identities retain each transport's not-found representation.
-    test:
-      file: tests/integration/profile-link-read-parity.test.ts
-      name: interface-hierarchy.public-profile-read-parity
 - id: interface-hierarchy.link-pin-read-parity
   category: consistency
   topic: semantic-parity
@@ -293,9 +254,6 @@ requirements:
     then:
     - All readers preserve the exact independent order and empty state, ignore a foreign userId query and report the four-pin bound.
     - The Web overview starts with that owner's ordered pins and overflow removes the deterministically oldest pin.
-    test:
-      file: tests/integration/profile-link-pins-read-parity.test.ts
-      name: interface-hierarchy.link-pin-read-parity
 - id: interface-hierarchy.overview-read-parity
   category: consistency
   topic: semantic-parity
@@ -312,9 +270,6 @@ requirements:
     - All three return the exact owner counts and default seven-day window; GraphQL preserves anchor milliseconds.
     - REST and MCP return the independently expected ordered samples and equal full sample DTOs without truncating counts.
     - One-millisecond boundary shifts, empty owners and a foreign userId query preserve the declared inclusion and ownership rules.
-    test:
-      file: tests/integration/mcp/workspace/overview-transport-contract.test.ts
-      name: interface-hierarchy.overview-read-parity
 - id: interface-hierarchy.young-public-read-parity
   category: consistency
   topic: semantic-parity
@@ -334,9 +289,6 @@ requirements:
     - Single-character taxonomy values select the same rows on all surfaces; combinations and mismatched IDs retain exact meaning.
     - Ordered IDs, complete totals, unknownDateCount and exhausted empty pages match the independently arranged fixture.
     - Both date bases retain Shanghai overlap boundaries and missing-date records without guessing times.
-    test:
-      file: tests/integration/rest/protocol-contracts/young-public-semantic-parity.test.ts
-      name: Young event search and taxonomy consumers
 - id: interface-hierarchy.semantic-parity-4
   category: consistency
   topic: semantic-parity
@@ -356,9 +308,6 @@ requirements:
     then:
     - All transports return the same seven events and exact start/end instants with explicit timestamp offsets.
     - Both endpoints are inclusive and the two outside records are absent.
-    test:
-      file: tests/e2e/pages/workspace/calendar/time-boundaries.test.ts
-      name: interface-hierarchy.semantic-parity-4
 - id: interface-hierarchy.public-detail-not-found-parity
   category: consistency
   topic: domain-errors
@@ -378,9 +327,6 @@ requirements:
       native MCP 200 with success false and not_found; optional native found flags are false.
     - Unknown bus-route detail is null in GraphQL and not_found with hasData false in native MCP.
     - The reads leave the fixture's shared domain rows, completions, reactions, attachments and audit state unchanged.
-    test:
-      file: tests/integration/rest/protocol-contracts/public-detail-error.test.ts
-      name: interface-hierarchy.public-detail-not-found-parity.course
 - id: interface-hierarchy.private-delete-error-parity
   category: authorization
   topic: semantic-parity
@@ -391,9 +337,6 @@ requirements:
     then:
     - Foreign and missing responses have equal public error payloads within each transport and reveal no foreign owner identity.
     - The exact stored foreign rows remain unchanged.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: interface-hierarchy.private-delete-error-parity
 - id: interface-hierarchy.shared-delete-error-parity
   category: authorization
   topic: semantic-parity
@@ -404,9 +347,6 @@ requirements:
     then:
     - Missing records return 404/NOT_FOUND/not_found; foreign shared records return 403/FORBIDDEN/forbidden.
     - The owned locked comment returns 403/FORBIDDEN/locked, and every rejected target remains unchanged.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: interface-hierarchy.shared-delete-error-parity
 - id: interface-hierarchy.suspended-delete-error-parity
   category: authorization
   topic: semantic-parity
@@ -417,9 +357,6 @@ requirements:
     then:
     - Every transport rejects the currently suspended actor with its declared permission encoding.
     - All three complete stored records remain unchanged.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: interface-hierarchy.suspended-delete-error-parity
 - id: interface-hierarchy.semantic-parity-9
   category: consistency
   topic: semantic-parity
@@ -435,9 +372,6 @@ requirements:
     then:
     - Each lookup returns the record whose JW ID matches, even when another record has that numeric row ID.
     - Each kind update changes only the section selected by its public JW ID.
-    test:
-      file: tests/integration/rest-catalog-identifier-parity.test.ts
-      name: interface-hierarchy.semantic-parity-12 / Course / REST
 - id: interface-hierarchy.semantic-parity-13
   category: consistency
   topic: semantic-parity
@@ -453,9 +387,6 @@ requirements:
     when: Actual GraphQL HTTP and native MCP add then remove the target using its JW ID.
     then:
     - Only the target membership changes; the complete witness membership, including its kind and timestamps, stays unchanged.
-    test:
-      file: tests/integration/rest-subscription-single-identifier.test.ts
-      name: interface-hierarchy.semantic-parity-15
 - id: interface-hierarchy.locale-caching-and-seo-1
   category: consistency
   topic: locale-caching-and-seo
@@ -470,9 +401,6 @@ requirements:
     when: Read their default SSR HTML, then switch to Chinese and English and compare full raw social metadata on the same URLs.
     then:
     - Default HTML is Chinese and indexable; translated presentation retains the identical canonical URL without locale-prefixed alternatives.
-    test:
-      file: tests/e2e/pages/courses/social-metadata.test.ts
-      name: interface-hierarchy.locale-caching-and-seo-3 Course
 - id: interface-hierarchy.locale-caching-and-seo-5
   category: consistency
   topic: locale-caching-and-seo
@@ -483,9 +411,6 @@ requirements:
     then:
     - Each forwarded cache key contains the resolved locale and representation mode.
     - Equivalent cookie and language-header choices share a key while different locales use disjoint keys.
-    test:
-      file: tests/unit/lib/misc/worker-routing-entrypoint.test.ts
-      name: interface-hierarchy.locale-caching-and-seo-5
 scopes:
 - id: catalog
   owns: Public academic and transit facts

@@ -120,3 +120,54 @@ export const todoFields = /* GraphQL */ `
   createdAt
   updatedAt
 `;
+
+// Keep the original indentation of the registered v1 document.
+export const youngEventDetailFields = /* GraphQL */ `youngId
+            name
+            category
+            department
+            organizer
+            organizerId
+            organizingUnit { sourceId name }
+            status
+            location
+            imageUrl
+            hours
+            capacity
+            appliedCount
+            startAt
+            endAt
+            applyStartAt
+            applyEndAt
+            isActive
+            sourceMissing
+            lastSeenAt
+            createdAt
+            activityLevel
+            module
+            form
+            grades
+            sponsor
+            contactName
+            contactTel
+            duration
+            serviceHour
+            sumHours
+            sumPersons
+            partakeNum
+            favCount
+            limitNum
+            createdAtUpstream
+            auditedAt
+            updatedAtUpstream
+            places {
+              placeInfo
+              placeSt
+              placeEt
+            }
+            description
+            participationNotes
+            sponsors { sourceId name }
+            organizers { sourceId name }
+            seriesParent { youngId name }
+            seriesSessions { youngId name startAt endAt location }`;

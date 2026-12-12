@@ -6,12 +6,9 @@ if [ "${ALLOW_DATABASE_SEED:-}" != "true" ]; then
 fi
 : "${DATABASE_URL:?DATABASE_URL is required to seed}"
 
-# Credential hashes are generated per run (see prisma/seed-credentials.ts) and
-# handed to seed.sql as psql variables; none are committed.
-credentials="$(mktemp)"
-trap 'rm -f "$credentials"' EXIT
-trap 'exit 1' HUP INT TERM
-bun prisma/seed-credentials.ts >"$credentials"
-
-psql -X -v ON_ERROR_STOP=1 --set=allow_database_seed=true "$DATABASE_URL" \
-  -f "$credentials" -f prisma/seed.sql
+# Generate both hashes before connecting; send only psql variables on stdin.
+seed_variables="$(bun prisma/seed-credentials.ts)"
+exec psql -X -v ON_ERROR_STOP=1 --set=allow_database_seed=true "$DATABASE_URL" \
+  -f - -f prisma/seed.sql <<EOF
+$seed_variables
+EOF

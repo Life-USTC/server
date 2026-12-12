@@ -5,12 +5,14 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
-import DemoNotice from "@/features/demo/components/DemoNotice.svelte";
-import { homePublicReadEpoch } from "@/features/demo/lib/demo-home-owner";
+import { CAMPUS_MAP_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
+import {
+  catalogLinkVisitHref,
+  localizeCatalogLink,
+} from "@/features/catalog-links/lib/catalog-links";
 import BusTab from "@/features/workspace/components/BusTab.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import type { PageData } from "./$types";
-
 export let data: PageData;
 let preferencesReady = false;
 let preferencesFailed = false;
@@ -19,12 +21,7 @@ $: viewerId = $shellViewer.viewer?.id ?? null;
 $: viewerStatus = $shellViewer.status;
 let mounted = false;
 let resolvedViewerId: string | null | undefined;
-$: demoRestricted = Boolean(data.demo || $shellViewer.demo);
-$: readEpoch =
-  !mounted && data.demo
-    ? "demo-ssr"
-    : homePublicReadEpoch($shellViewer, data.demo);
-$: viewerIdentity = `${viewerStatus}:${viewerId ?? ""}:${readEpoch}:${data.demo ? data.locale : ""}`;
+$: viewerIdentity = `${viewerStatus}:${viewerId ?? ""}:${"public"}:${""}`;
 $: if (mounted) resetPreferences(viewerIdentity);
 function resetPreferences(_identity: string) {
   preferencesController?.abort();
@@ -54,10 +51,10 @@ async function loadPreferences() {
   preferencesController = controller;
   preferencesReady = false;
   preferencesFailed = false;
-  if (demoRestricted || !viewerId) {
-    busData = readEpoch ? data.bus : null;
+  if (!viewerId) {
+    busData = data.bus;
     signedIn = false;
-    preferencesReady = Boolean(readEpoch);
+    preferencesReady = true;
     return;
   }
   try {
@@ -66,7 +63,7 @@ async function loadPreferences() {
       credentials: "same-origin",
       signal: controller.signal,
     });
-    if (controller.signal.aborted || demoRestricted) return;
+    if (controller.signal.aborted) return;
     if (response.status === 401) {
       signedIn = false;
       preferencesReady = true;
@@ -76,7 +73,7 @@ async function loadPreferences() {
     const result = (await response.json()) as {
       preference: BusUserPreferenceSummary;
     };
-    if (controller.signal.aborted || demoRestricted) return;
+    if (controller.signal.aborted) return;
     busData = data.bus ? { ...data.bus, preferences: result.preference } : null;
     signedIn = true;
     if (!plannerInteracted) plannerVersion += 1;
@@ -103,9 +100,18 @@ onMount(() => {
 </svelte:head>
 
 <CollectionPage description={data.copy.workspace.nav.bus.description} panel={false} title={data.copy.workspace.nav.bus.title}>
+  {#snippet actions()}
+    <Button
+      href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)}
+      rel="noopener noreferrer"
+      target="_blank"
+      variant="outline"
+    >
+      {localizeCatalogLink(CAMPUS_MAP_LINK, data.locale).title}
+    </Button>
+  {/snippet}
 
-  {#if data.demo}<DemoNotice demo={data.demo} locale={data.locale}><p data-testid="demo-campus-fictional">{data.sampleNotice}</p></DemoNotice>{/if}
-  {#if preferencesFailed && !demoRestricted}
+  {#if preferencesFailed}
     <Alert.Root variant="destructive">
       <Alert.Description>{data.copy.bus.preferencesLoadFailed}</Alert.Description>
       <Button variant="outline" onclick={() => void retryPreferences()}>{data.copy.bus.retry}</Button>
@@ -113,16 +119,16 @@ onMount(() => {
   {:else if !preferencesReady}
     <Skeleton class="h-9 w-32" />
   {/if}
-  {#if readEpoch}
-  {#key `${plannerVersion}:${readEpoch}`}
+
+  {#key `${plannerVersion}:${"public"}`}
   <BusTab
     busCopy={data.copy.bus}
     bus={busData}
     compact
-    readOnly={demoRestricted}
-    savePreferences={!demoRestricted && signedIn && preferencesReady}
+
+    savePreferences={signedIn && preferencesReady}
     onPlannerChange={() => { plannerInteracted = true; }}
   />
   {/key}
-  {/if}
+
 </CollectionPage>

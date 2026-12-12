@@ -13,6 +13,28 @@ export function youngLegacyOrganizerLabel(event: {
   return event.organizer;
 }
 
+const WEB_URL_MENTION =
+  /(?:^|[\s"'‘’“”<>[(=:,;：，。！？；、（【《「『])(https?:\/\/[^\s"'‘’“”<>()[\]，！？：；、（）【】《》「」『』]+)/giu;
+
+export function youngMentionsUnionTicketing(content: string | null): boolean {
+  for (const [, candidate] of (content ?? "").matchAll(WEB_URL_MENTION)) {
+    if (!candidate) continue;
+    try {
+      const url = new URL(candidate.replace(/[.,!?;。．｡]+$/u, ""));
+      if (
+        url.hostname === "ghticket.ustc.edu.cn" &&
+        !url.username &&
+        !url.password
+      ) {
+        return true;
+      }
+    } catch {
+      // Keep scanning after malformed URL mentions.
+    }
+  }
+  return false;
+}
+
 export function youngDateTime(value: string | null | undefined): string | null {
   if (!value) return null;
   return toShanghaiDateTimeLocalValue(value).replace("T", " ") || null;

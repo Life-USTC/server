@@ -6,7 +6,7 @@ import type { PageData } from "./$types";
 let { data }: { data: PageData } = $props();
 </script>
 
-<CatalogDetailPage {data}>
+<CatalogDetailPage header={data.header}>
   <section id="introduction" data-detail-tab="introduction" class="scroll-mt-4">
     {#key `description:teacher:${data.teacher.id}`}
       <LazyDescriptionCard
@@ -17,7 +17,7 @@ let { data }: { data: PageData } = $props();
         locale={data.locale}
         copy={data.copy.descriptions}
         heading={data.copy.descriptions.title}
-        readOnlyReason={data.demo?.readOnlyReason}
+
       />
     {/key}
   </section>

@@ -8,7 +8,6 @@ type Props = {
   children: Snippet;
   class?: string;
   href?: string | null;
-  testId?: string;
   title: string;
   viewAllHref?: string | null;
   viewAllLabel?: string;
@@ -20,7 +19,7 @@ let {
   children,
   class: className = "",
   href = null,
-  testId,
+
   title,
   viewAllHref = null,
   viewAllLabel = "",
@@ -28,7 +27,7 @@ let {
 }: Props = $props();
 </script>
 
-<section class={cn("grid min-w-0 content-start gap-3", className)} data-testid={testId}>
+<section class={cn("grid min-w-0 content-start gap-3", className)} >
   <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-2">
     <h2 class="section-heading">
       {#if href}

@@ -6,26 +6,29 @@ import {
   youngCalendarRange,
 } from "@/features/young/lib/young-calendar";
 import {
+  youngOrganizationFilter,
+  youngOrganizationSourceId,
+} from "@/features/young/lib/young-organization-filter";
+import {
   getYoungEvent,
   getYoungOrganizer,
   getYoungSourceFreshness,
   listYoungCalendarEvents,
   listYoungEventCategories,
   listYoungEvents,
-  listYoungOrganizers,
   type YoungEventTimeBasis,
 } from "@/features/young/server/young-event-service";
-import {
-  optionalValue,
-  parsePositivePage,
-  toLoadData,
-} from "@/lib/load-data-utils";
+import { optionalValue, parsePositivePage } from "@/lib/load-data-utils";
 import {
   getWorkspacePageCopy,
   getYoungCalendarPageCopy,
 } from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
-import { listYoungOrganizerOptions } from "./young-organizer-service";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import {
+  listYoungOrganizerOptions,
+  listYoungWebOrganizers,
+} from "./young-organizer-service";
 import { parseYoungTableFilters } from "./young-table-filter-schema";
 
 function tableFiltersFromUrl(url: URL, kind: "events" | "organizers") {
@@ -105,16 +108,14 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
 
   return {
     copy,
-    ...toLoadData({
-      locale: locals.locale,
-      data: result.data,
-      pagination: result.pagination,
-      filters,
-      tableFilters,
-      categories,
-      organizers,
-      source: result.source,
-    }),
+    locale: locals.locale,
+    data: result.data,
+    pagination: result.pagination,
+    filters,
+    tableFilters,
+    categories,
+    organizers,
+    source: result.source,
   };
 }
 
@@ -130,7 +131,11 @@ function parseTimeBasis(value: string | null): YoungEventTimeBasis {
 
 export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
   const view = parseCalendarView(url.searchParams.get("view"));
-  const anchorDate = normalizeYoungCalendarDate(url.searchParams.get("date"));
+  const today = formatShanghaiDate(new Date());
+  const anchorDate = normalizeYoungCalendarDate(
+    url.searchParams.get("date"),
+    today,
+  );
   const range = youngCalendarRange(view, anchorDate);
   const filters: YoungCalendarPageFilters = {
     search: optionalValue(url.searchParams.get("search")),
@@ -155,16 +160,15 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
 
   return {
     copy: getYoungCalendarPageCopy(locals.locale),
-    ...toLoadData({
-      locale: locals.locale,
-      view,
-      anchorDate,
-      range,
-      filters,
-      data: result.data,
-      unknownDateCount: result.unknownDateCount,
-      source: result.source,
-    }),
+    locale: locals.locale,
+    view,
+    anchorDate,
+    today,
+    range,
+    filters,
+    data: result.data,
+    unknownDateCount: result.unknownDateCount,
+    source: result.source,
   };
 }
 
@@ -176,7 +180,7 @@ export async function loadYoungOrganizersPage({
   const search = optionalValue(url.searchParams.get("search"));
   const tableFilters = tableFiltersFromUrl(url, "organizers");
   const [result, source] = await Promise.all([
-    listYoungOrganizers({
+    listYoungWebOrganizers({
       activeFirst: true,
       tableFilters,
       search,
@@ -187,14 +191,12 @@ export async function loadYoungOrganizersPage({
   ]);
   return {
     copy: getWorkspacePageCopy(locals.locale),
-    ...toLoadData({
-      locale: locals.locale,
-      data: result.data,
-      pagination: result.pagination,
-      search,
-      tableFilters,
-      source,
-    }),
+    locale: locals.locale,
+    data: result.data,
+    pagination: result.pagination,
+    search,
+    tableFilters,
+    source,
   };
 }
 
@@ -207,37 +209,44 @@ export async function loadYoungOrganizerDetailPage({
   scopedUrl.searchParams.delete("organizerId");
   const tableFilters = tableFiltersFromUrl(scopedUrl, "events");
   const copy = getWorkspacePageCopy(locals.locale);
+  const organizerResult = getYoungOrganizer(organizerId);
+  const sourceId = youngOrganizationSourceId(organizerId);
+  // Only a canonical school ID already matches the scope returned by lookup.
+  const organizerScope =
+    sourceId && youngOrganizationFilter(sourceId) === organizerId
+      ? Promise.resolve(organizerId)
+      : organizerResult.then((organizer) => organizer?.id ?? organizerId);
   const [organizer, categories, events] = await Promise.all([
-    getYoungOrganizer(organizerId),
+    organizerResult,
     listYoungEventCategories(),
-    listYoungEvents(
-      {
-        organizerId,
-        tableFilters: { ...tableFilters, organizerId },
-        dateUnknown: parseActiveParam(
-          scopedUrl.searchParams.get("dateUnknown"),
-        ),
-        timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
-        tableStatusLabels: {
-          statusOpen: copy.youngEvents.statusActive,
-          statusClosed: copy.youngEvents.statusEnded,
+    organizerScope.then((scope) =>
+      listYoungEvents(
+        {
+          organizerId: scope,
+          tableFilters: { ...tableFilters, organizerId: scope },
+          dateUnknown: parseActiveParam(
+            scopedUrl.searchParams.get("dateUnknown"),
+          ),
+          timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
+          tableStatusLabels: {
+            statusOpen: copy.youngEvents.statusActive,
+            statusClosed: copy.youngEvents.statusEnded,
+          },
+          page: parsePositivePage(url.searchParams.get("page")),
+          pageSize: CATALOG_PAGE_SIZE,
         },
-        page: parsePositivePage(url.searchParams.get("page")),
-        pageSize: CATALOG_PAGE_SIZE,
-      },
-      "window",
+        "window",
+      ),
     ),
   ]);
   return {
     copy,
-    ...toLoadData({
-      locale: locals.locale,
-      organizer,
-      events,
-      categories,
-      tableFilters,
-      source: events.source,
-    }),
+    locale: locals.locale,
+    organizer,
+    events,
+    categories,
+    tableFilters,
+    source: events.source,
   };
 }
 
@@ -251,7 +260,7 @@ export async function loadYoungEventDetailPage({
   ]);
 
   const { comments, youngEvents } = getWorkspacePageCopy(locals.locale);
-  return toLoadData({
+  return {
     copy: {
       comments: {
         title: comments.title,
@@ -264,5 +273,5 @@ export async function loadYoungEventDetailPage({
     event,
     commentsData: null,
     source,
-  });
+  };
 }

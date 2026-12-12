@@ -35,18 +35,31 @@ function stableBetterAuthResponseEvent(path: string, status: number) {
 
 function recordBetterAuthResponseAnalytics(input: {
   method: string;
-  path: string;
+  requestUrl: URL;
+  response: Response;
   start: number;
-  status: number;
   statusReason?: string;
 }) {
+  const { requestUrl, response } = input;
+  const location = response.headers.get("location");
+  const target =
+    location && response.status >= 300 && response.status < 400
+      ? URL.parse(location, requestUrl)
+      : null;
+  const redirectError =
+    target?.origin === requestUrl.origin &&
+    target.pathname === "/api/auth/error"
+      ? target.searchParams.get("error")
+      : null;
   writeOAuthEventAnalytics({
-    event: stableBetterAuthResponseEvent(input.path, input.status),
+    event: redirectError
+      ? "oauth.browser.error_redirect"
+      : stableBetterAuthResponseEvent(requestUrl.pathname, response.status),
     ioObservedDurationMs: elapsedMs(input.start),
     method: input.method,
-    path: input.path,
-    status: input.status,
-    statusReason: input.statusReason,
+    path: requestUrl.pathname,
+    status: response.status,
+    statusReason: redirectError || input.statusReason,
   });
 }
 
@@ -62,7 +75,7 @@ function recordBetterAuthErrorAnalytics(input: {
     method: input.method,
     path: input.path,
     status: 500,
-    statusReason: input.error instanceof Error ? input.error.name : "unknown",
+    statusReason: getSafeErrorName(input.error),
   });
 }
 
@@ -79,30 +92,14 @@ export async function withBetterAuthOAuthDebug(
   const url = new URL(request.url);
   const path = url.pathname;
 
-  if (debugMode === "off") {
+  if (debugMode === "off" || !shouldLogBetterAuthPath(path, debugMode)) {
     try {
       const res = await run(request);
       recordBetterAuthResponseAnalytics({
         method,
-        path,
+        requestUrl: url,
+        response: res,
         start,
-        status: res.status,
-      });
-      return res;
-    } catch (err) {
-      recordBetterAuthErrorAnalytics({ error: err, method, path, start });
-      throw err;
-    }
-  }
-
-  if (!shouldLogBetterAuthPath(path, debugMode)) {
-    try {
-      const res = await run(request);
-      recordBetterAuthResponseAnalytics({
-        method,
-        path,
-        start,
-        status: res.status,
       });
       return res;
     } catch (err) {
@@ -152,9 +149,9 @@ export async function withBetterAuthOAuthDebug(
     });
     recordBetterAuthResponseAnalytics({
       method,
-      path,
+      requestUrl: url,
+      response: res,
       start,
-      status: res.status,
       statusReason:
         typeof errorBody?.error === "string" ? errorBody.error : undefined,
     });

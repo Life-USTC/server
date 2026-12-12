@@ -40,6 +40,24 @@ type BusCampus {
   nameSecondary: String
 }
 
+type BusNextDeparture {
+  """Arrival as Unix milliseconds."""
+  arrivalAtMs: Float
+  arrivalEstimated: Boolean!
+
+  """Departure as Unix milliseconds."""
+  departureAtMs: Float
+  departureEstimated: Boolean!
+  destinationCampus: BusCampus
+  minutesUntilDeparture: Int
+  originCampus: BusCampus
+  routeDescription: String!
+  routeId: Int!
+  serviceDate: Date!
+  timeZone: String!
+  tripId: Int!
+}
+
 input BusPreferenceInput {
   preferredDestinationCampusId: Int
   preferredOriginCampusId: Int
@@ -102,6 +120,10 @@ type Campus {
 }
 
 type Catalog {
+  """
+  The next scheduled shuttle for this direction, looking up to seven days ahead.
+  """
+  busNextDeparture(atTime: DateTime, destinationCampusId: Int!, originCampusId: Int!, versionKey: String): BusNextDeparture
   busRoutes(page: PageInput): BusRoutePage!
   busTimetable(now: DateTime, page: PageInput, routeId: Int!, versionKey: String): BusRouteTimetable
   course(jwId: Int!): Course
@@ -118,7 +140,7 @@ type Catalog {
   youngEvent(youngId: String!): YoungEvent
   youngEvents(filter: YoungEventFilter, page: PageInput): YoungEventPage!
   youngOrganizer(organizerId: String!): YoungOrganizer
-  youngOrganizers(page: PageInput, search: String): YoungOrganizerPage!
+  youngOrganizers(page: PageInput, scope: YoungOrganizerScope, search: String): YoungOrganizerPage!
 }
 
 type CatalogClassName {
@@ -433,8 +455,10 @@ input CreateUploadSessionInput {
   size: Float!
 }
 
+"""A calendar date serialized as YYYY-MM-DD."""
 scalar Date
 
+"""An ISO 8601 datetime with an explicit timezone."""
 scalar DateTime
 
 type DeleteMutationPayload {
@@ -1192,6 +1216,8 @@ type YoungEvent {
   onlineMeetingInfo: String
   organizer: String
   organizerId: String
+  organizers: [YoungOrganizationReference!]
+  organizingUnit: YoungOrganizationReference
   partakeNum: Int
   participationNotes: String
   places: [YoungEventPlace!]
@@ -1200,15 +1226,18 @@ type YoungEvent {
   The complete upstream record as a JSON string. Only populated by the
   single-event query.
   """
-  rawJson: String
+  rawJson: String @deprecated(reason: "Use the structured activity fields or catalog.young_event.get.v2.")
   requiresSignup: Boolean
   requiresSignupInfo: Boolean
+  seriesParent: YoungSeriesEntry
+  seriesSessions: [YoungSeriesEntry!]
   serviceHour: Float
   signupDepartmentIds: [String!]!
   signupScopeCode: String
   signupStatusCode: String
   sourceMissing: Boolean!
   sponsor: String
+  sponsors: [YoungOrganizationReference!]
   startAt: DateTime
   status: String
   sumHours: Float
@@ -1228,6 +1257,7 @@ input YoungEventFilter {
   dateTo: String
   dateUnknown: Boolean
   module: String
+  organizationId: String
   organizerId: String
   search: String
   timeBasis: YoungEventTimeBasis
@@ -1297,12 +1327,18 @@ type YoungNotificationPage {
   pageInfo: PageInfo!
 }
 
+type YoungOrganizationReference {
+  name: String
+  sourceId: String!
+}
+
 type YoungOrganizer {
   activeCount: Int!
   historyCount: Int!
   id: String!
   name: String!
   normalizedName: String!
+  sourceId: String
   totalCount: Int!
   upcomingCount: Int!
 }
@@ -1315,6 +1351,10 @@ type YoungOrganizerPage {
 type YoungOrganizerReference {
   id: ID!
   name: String!
+}
+
+enum YoungOrganizerScope {
+  school
 }
 
 type YoungOrganizerSubscription {
@@ -1331,6 +1371,14 @@ type YoungOrganizerSubscriptionPage {
 type YoungOrganizerSubscriptionState {
   organizerId: ID!
   subscribed: Boolean!
+}
+
+type YoungSeriesEntry {
+  endAt: DateTime
+  location: String
+  name: String!
+  startAt: DateTime
+  youngId: String!
 }
 
 type YoungSourceFreshness {

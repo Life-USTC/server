@@ -2,20 +2,20 @@ name: API compatibility
 
 on:
   pull_request:
-    branches: ["**"]
     types: [opened, synchronize, reopened, labeled, unlabeled]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   openapi:
     name: OpenAPI compatibility
     runs-on: linux-cpu
     timeout-minutes: 10
-    permissions:
-      contents: read
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -36,10 +36,8 @@ jobs:
   graphql:
     if: ${{ !contains(github.event.pull_request.labels.*.name, 'graphql-breaking-approved') }}
     name: GraphQL compatibility
-    runs-on: linux-cpu
+    runs-on: linux-cpu-light
     timeout-minutes: 15
-    permissions:
-      contents: read
     steps:
       - name: Checkout source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

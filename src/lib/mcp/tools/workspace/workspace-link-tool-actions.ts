@@ -16,6 +16,7 @@ import {
   jsonToolResult,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 
 type ToolExtra = { http?: { authInfo?: AuthInfo } };
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
@@ -38,24 +39,43 @@ function catalogLinkToolSummary(link: CatalogLinkSummary) {
 export async function listCatalogLinksTool({
   locale = DEFAULT_LOCALE,
   query,
+  page,
+  limit,
   mode,
 }: {
   query?: string;
   locale?: AppLocale;
+  page?: number;
+  limit?: number;
   mode?: McpModeInput;
 }) {
   const resolvedMode = resolveMcpMode(mode);
   const data = getPublicCatalogLinksData(locale);
   const normalizedQuery = normalizeCatalogLinkQuery(query);
   const links = filterCatalogLinks(data.catalogLinks, normalizedQuery ?? "");
+  const {
+    page: currentPage,
+    pageSize,
+    skip,
+  } = normalizePagination({
+    page,
+    pageSize: limit,
+  });
+  const { data: pageLinks, pagination } = buildPaginatedResponse(
+    links.slice(skip, skip + pageSize),
+    currentPage,
+    pageSize,
+    links.length,
+  );
 
   return jsonToolResult(
     {
       success: true,
       query: normalizedQuery,
       total: data.catalogLinks.length,
-      returned: links.length,
-      links: links.map(catalogLinkToolSummary),
+      returned: pageLinks.length,
+      links: pageLinks.map(catalogLinkToolSummary),
+      pagination,
     },
     { mode: resolvedMode },
   );

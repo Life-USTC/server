@@ -10,6 +10,7 @@ import {
 } from "@/lib/api/schemas/academic-teacher-response-schemas";
 import { busPreferenceResponseSchema } from "@/lib/api/schemas/bus-response-schemas";
 import { compactOverviewResponseSchema } from "@/lib/api/schemas/overview-response-schemas";
+import { paginationSchema } from "@/lib/api/schemas/response-schema-primitives";
 import { youngEventSummarySchema } from "@/lib/api/schemas/young-event-schemas";
 import {
   compactSemesterSchema,
@@ -40,6 +41,8 @@ const localizedLabel = persistedLocalizedLabelSchema
   })
   .partial();
 const calendarCourseSchema = subscriptionFullCourseSchema.partial().extend({
+  categoryLabel: z.string().optional(),
+  educationLevelLabel: z.string().optional(),
   category: localizedLabel.nullable().optional(),
   classType: localizedLabel.nullable().optional(),
   classify: localizedLabel.nullable().optional(),
@@ -101,33 +104,48 @@ const calendarExamSchema = subscribedExamMcpSchema.partial().extend({
   examRooms: z.array(examRoomSchema.partial()).optional(),
 });
 
+const eventTimestamps = {
+  at: dateTimeSchema.nullable(),
+  endsAt: dateTimeSchema.nullable().optional(),
+  atMs: z.number().int().nullable().optional(),
+  endsAtMs: z.number().int().nullable().optional(),
+};
+const queryRangeSchema = z.strictObject({
+  from: dateTimeSchema,
+  to: dateTimeSchema,
+  fromMs: z.number().int(),
+  toMs: z.number().int(),
+  timeZone: z.literal("Asia/Shanghai"),
+});
+
+const deadlineEvents = [
+  z.strictObject({
+    type: z.literal("homework_due"),
+    ...eventTimestamps,
+    payload: calendarHomeworkSchema,
+  }),
+  z.strictObject({
+    type: z.literal("exam"),
+    ...eventTimestamps,
+    payload: calendarExamSchema,
+  }),
+  z.strictObject({
+    type: z.literal("todo_due"),
+    ...eventTimestamps,
+    payload: compactTodoSchema,
+  }),
+] as const;
+const deadlineEventSchema = z.discriminatedUnion("type", deadlineEvents);
+
 // Calendar event payloads are closed domain projections, selected by event type.
 // Cards omit known low-priority fields; full payloads use the shared API schemas.
 export const workspaceEventSchema = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("schedule"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
+    ...eventTimestamps,
     payload: calendarScheduleSchema,
   }),
-  z.strictObject({
-    type: z.literal("homework_due"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
-    payload: calendarHomeworkSchema,
-  }),
-  z.strictObject({
-    type: z.literal("exam"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
-    payload: calendarExamSchema,
-  }),
-  z.strictObject({
-    type: z.literal("todo_due"),
-    at: dateTimeSchema.nullable(),
-    endsAt: dateTimeSchema.nullable().optional(),
-    payload: compactTodoSchema,
-  }),
+  ...deadlineEvents,
   z.strictObject({
     type: z.literal("young_event"),
     at: dateTimeSchema.nullable(),
@@ -168,7 +186,9 @@ export const workspaceAggregateOutputSchemas = {
       currentSemesterSections: z.array(calendarSectionSchema),
     }),
     nextClass: workspaceEventSchema.nullable(),
-    upcomingDeadlines: eventCollectionSchema,
+    upcomingDeadlines: eventCollectionSchema.extend({
+      items: z.array(deadlineEventSchema),
+    }),
     upcomingEvents: eventCollectionSchema,
     todos: z.strictObject({
       incompleteCount: count,
@@ -188,8 +208,10 @@ export const workspaceAggregateOutputSchemas = {
     slug: z.string(),
   }),
   workspace_deadline_list: objectOutputSchema({
+    range: queryRangeSchema,
     total: count,
-    deadlines: z.array(workspaceEventSchema),
+    deadlines: z.array(deadlineEventSchema),
+    pagination: paginationSchema,
   }),
   workspace_overview_get: objectOutputSchema({
     user: compactUserSchema
@@ -216,5 +238,6 @@ export const workspaceAggregateOutputSchemas = {
   workspace_schedule_next: objectOutputSchema({
     nextClass: workspaceEventSchema.nullable(),
     currentSemester: currentSemesterSchema,
+    range: queryRangeSchema,
   }),
 };

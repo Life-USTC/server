@@ -1,14 +1,20 @@
 <script lang="ts">
-export let readOnlyReason: string | undefined = undefined;
-export let personal = true;
-export let revealRequest = 0;
-
+import LayoutGridIcon from "@lucide/svelte/icons/layout-grid";
+import ListIcon from "@lucide/svelte/icons/list";
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from "@ui-sdk/svelte/segmented-control";
+import { onMount } from "svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
+import FilterActions from "#lib/components/FilterActions.svelte";
+import FilterDialog from "#lib/components/FilterDialog.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
-import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
+import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
+import { cn } from "#lib/utils.js";
 import {
   linkGroupColumnsClass,
   linkGroupSectionClass,
@@ -19,23 +25,34 @@ import type {
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
+import {
+  getLocalStorageItem,
+  setLocalStorageItem,
+} from "@/lib/browser/local-storage";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { page } from "$app/state";
 import { filterLinkGroups, linkTableFields } from "../lib/link-table-filters";
 import CatalogLinkVisitAction from "./CatalogLinkVisitAction.svelte";
 import LinksTabList from "./LinksTabList.svelte";
 import LinksTabPinButton from "./LinksTabPinButton.svelte";
+export let personal = true;
+export let revealRequest = 0;
 
 export let workspaceCopy: WorkspaceCopy;
 export let submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
-export let linkIconLabel: (icon: string) => string;
 
 export let linkSearchQuery: string;
 export let linkReturnTo: string;
 export let linkActionError: string;
 export let updatingCatalogLinkSlug: string | null;
 export let groups: CatalogLinkGroupEntry[];
+
+const viewStorageKey = "life-ustc-catalog-links-view";
+const viewItemClass =
+  "button-touch-target inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs";
+let view: "grid" | "list" = "grid";
 let draft: Record<string, string> = { search: linkSearchQuery };
+let filterOpen = false;
 let applied: Record<string, string> = {};
 $: if (revealRequest) {
   draft = {};
@@ -61,25 +78,25 @@ function change(patch: Record<string, string>) {
 function apply(event: SubmitEvent) {
   event.preventDefault();
   applied = { ...draft };
+  filterOpen = false;
   linkSearchQuery = draft.search ?? "";
 }
-</script>
 
-{#snippet searchField(id: string)}
-  <SearchField
-    {id}
-    form="links-filters"
-    label={workspaceCopy.linkHub.searchPlaceholder}
-    placeholder={workspaceCopy.linkHub.searchPlaceholder}
-    value={draft.search ?? ""}
-    oninput={(event) => change({ search: event.currentTarget.value })}
-  />
-{/snippet}
+function changeView(value: string | null) {
+  if (value !== "grid" && value !== "list") return;
+  view = value;
+  setLocalStorageItem(viewStorageKey, value);
+}
+
+onMount(() => {
+  if (getLocalStorageItem(viewStorageKey) === "list") view = "list";
+});
+</script>
 
 {#snippet pin(link: WorkspaceOverviewLinkItem)}
   <LinksTabPinButton
     {link}
-    {readOnlyReason}
+
     {linkReturnTo}
     {workspaceCopy}
     {submitWorkspaceLinkPin}
@@ -87,66 +104,108 @@ function apply(event: SubmitEvent) {
   />
 {/snippet}
 
+{#snippet visit(link: WorkspaceOverviewLinkItem, compact = false)}
+  <li class="relative min-w-0" data-catalog-link-slug={link.slug} tabindex="-1">
+    <CatalogLinkVisitAction {link} {compact} reserveActionSpace={personal} />
+    {#if personal}
+      <div class="absolute end-2 top-2">
+        {@render pin(link)}
+      </div>
+    {/if}
+  </li>
+{/snippet}
+
 <section class="grid gap-4">
-  <form id="links-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3">
-    {#each filterFields.extras as field}<TableFieldFilter label={field.label} fields={[field]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`links-extra-${field.name}`} formId="links-filters" />{/each}
-    <Button type="submit">{common.applyFilters}</Button>
-  </form>
-  <ResponsiveCollection workspace={personal}>
-    {#snippet mobile()}
-      <div class="mb-3 flex flex-wrap items-center gap-2" data-slot="collection-header">
-        {@render searchField("catalog-link-search-mobile")}
-        {#each filterFields.columns as field}<TableFieldFilter label={field.label} fields={[field]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`links-mobile-${field.name}`} formId="links-filters" />{/each}
-      </div>
-      <div class={linkGroupColumnsClass}>
-        {#each filteredGroups as entry}
-          <section class={linkGroupSectionClass}>
-            <h3 class="font-medium text-muted-foreground text-sm">{entry.label}</h3>
-            <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-4">
-              {#each entry.links as link}
-                {#if personal}
-                  <div class="group relative min-w-0" data-catalog-link-slug={link.slug} tabindex="-1">
-                    <CatalogLinkVisitAction visitCountLabel={readOnlyReason ? workspaceCopy.linkHub.filterVisits : undefined} {readOnlyReason} {link} {linkIconLabel} reserveActionSpace />
-                    <div class={`absolute top-2 right-2 opacity-100 transition-opacity ${link.isPinned || readOnlyReason ? "" : "md:pointer-events-none md:opacity-0 md:group-focus-within:pointer-events-auto md:group-focus-within:opacity-100 md:group-hover:pointer-events-auto md:group-hover:opacity-100"}`}>
-                      {@render pin(link)}
-                    </div>
-                  </div>
-                {:else}
-                  <CatalogLinkVisitAction {link} {linkIconLabel} />
-                {/if}
-              {/each}
-            </div>
-          </section>
-        {:else}
-          <EmptyState
-            variant="start"
-            title={workspaceCopy.linkHub.empty}
-          />
-        {/each}
-      </div>
-    {/snippet}
-    {#snippet desktop()}
-      <LinksTabList
-        visitCountLabel={readOnlyReason ? workspaceCopy.linkHub.filterVisits : undefined}
-        {readOnlyReason}
-        colName={workspaceCopy.linkHub.colName}
-        colDescription={workspaceCopy.linkHub.colDescription}
-        colActions={workspaceCopy.linkHub.colActions}
-        emptyLabel={workspaceCopy.linkHub.empty}
-        actions={personal ? pin : undefined}
-        groups={filteredGroups}
-        fields={filterFields.columns}
-        values={draft}
-        onchange={change}
-        filterLabels={common.tableFilters}
-        {linkIconLabel}
+  <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center" data-slot="table-filter-toolbar">
+    <div class="flex min-w-0 flex-1 items-center gap-2">
+      <form id="links-filters" onsubmit={apply} class="flex min-w-0 flex-1 items-center gap-2">
+        <SearchField
+          id="catalog-link-search"
+          label={workspaceCopy.linkHub.searchPlaceholder}
+          placeholder={workspaceCopy.linkHub.searchPlaceholder}
+          value={draft.search ?? ""}
+          oninput={(event) => change({ search: event.currentTarget.value })}
+        />
+        <Button type="submit">{common.applyFilters}</Button>
+      </form>
+      <FilterDialog
+        title={common.filterTitle}
+        bind:open={filterOpen}
+        count={filterFields.columns.concat(filterFields.extras).filter(field => Boolean(applied[field.name])).length}
       >
-        {#snippet searchControls()}
-          {@render searchField("catalog-link-search-desktop")}
+        <div><TableFilterFields fields={filterFields.columns} values={draft} onchange={change} labels={common.tableFilters} idPrefix="links-dialog-columns" formId="links-filters" /></div>
+        <TableFilterFields fields={filterFields.extras} values={draft} onchange={change} labels={common.tableFilters} idPrefix="links-dialog-extras" formId="links-filters" />
+        {#snippet actions()}
+          <FilterActions form="links-filters" applyLabel={common.applyFilters} resetLabel={common.clear} onreset={() => { draft = {}; applied = {}; linkSearchQuery = ""; filterOpen = false; }} />
         {/snippet}
-      </LinksTabList>
-    {/snippet}
-  </ResponsiveCollection>
+      </FilterDialog>
+    </div>
+    <SegmentedControl
+      required
+      class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full border border-border bg-muted p-1"
+      aria-label={workspaceCopy.linkHub.viewMode}
+      value={view}
+      onValueChange={changeView}
+    >
+      <SegmentedControlItem value="grid" class={viewItemClass}>
+        <LayoutGridIcon class="size-4 shrink-0" aria-hidden="true" />
+        {workspaceCopy.linkHub.gridView}
+      </SegmentedControlItem>
+      <SegmentedControlItem value="list" class={viewItemClass}>
+        <ListIcon class="size-4 shrink-0" aria-hidden="true" />
+        {workspaceCopy.linkHub.listView}
+      </SegmentedControlItem>
+    </SegmentedControl>
+  </div>
+  {#if view === "grid"}
+    <div class={cn(linkGroupColumnsClass, "gap-6")} data-slot="catalog-link-grid">
+      {#each filteredGroups as entry (entry.group)}
+        <section class={linkGroupSectionClass}>
+          <h2 class="text-base font-semibold">{entry.label}</h2>
+          <ul class="grid min-w-0 gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+            {#each entry.links as link (link.slug)}
+              {@render visit(link)}
+            {/each}
+          </ul>
+        </section>
+      {:else}
+        <EmptyState variant="start" title={workspaceCopy.linkHub.empty} />
+      {/each}
+    </div>
+  {:else}
+    <ResponsiveCollection workspace={personal}>
+      {#snippet mobile()}
+        <div class={linkGroupColumnsClass} data-slot="catalog-link-list">
+          {#each filteredGroups as entry (entry.group)}
+            <section class={linkGroupSectionClass}>
+              <h2 class="text-base font-semibold">{entry.label}</h2>
+              <ul class="divide-y divide-border overflow-hidden rounded-xl border border-border">
+                {#each entry.links as link (link.slug)}
+                  {@render visit(link, true)}
+                {/each}
+              </ul>
+            </section>
+          {:else}
+            <EmptyState variant="start" title={workspaceCopy.linkHub.empty} />
+          {/each}
+        </div>
+      {/snippet}
+      {#snippet desktop()}
+        <LinksTabList
+          colName={workspaceCopy.linkHub.colName}
+          colDescription={workspaceCopy.linkHub.colDescription}
+          colActions={workspaceCopy.linkHub.colActions}
+          emptyLabel={workspaceCopy.linkHub.empty}
+          actions={personal ? pin : undefined}
+          groups={filteredGroups}
+          fields={filterFields.columns}
+          values={draft}
+          onchange={change}
+          filterLabels={common.tableFilters}
+        />
+      {/snippet}
+    </ResponsiveCollection>
+  {/if}
 
   {#if personal && linkActionError}
     <Alert.Root variant="destructive">
@@ -159,10 +218,8 @@ function apply(event: SubmitEvent) {
   <p class="text-muted-foreground text-xs">
     {workspaceCopy.linkHub.credit}
     <Button
-      class="h-auto p-0"
-      href={readOnlyReason ? undefined : "https://github.com/SmartHypercube/ustclife"}
-      disabled={Boolean(readOnlyReason)}
-      title={readOnlyReason}
+      class="h-auto p-0 text-xs md:p-0 md:text-xs"
+      href="https://github.com/SmartHypercube/ustclife"
       rel="noreferrer"
       target="_blank"
       variant="link"

@@ -6,6 +6,7 @@ import {
   sectionFields,
   semesterFields,
   teacherFields,
+  youngEventDetailFields,
 } from "./fragments";
 import { query } from "./helpers";
 
@@ -244,6 +245,41 @@ export const catalogGraphqlOperationDefinitions = [
     scopes: [],
   }),
   query({
+    id: "catalog.bus.departure.next.v1",
+    title: "Get next bus departure",
+    description:
+      "Returns the next dated shuttle for two campuses, across service days.",
+    document: /* GraphQL */ `
+      query BusNextDeparture(
+        $originCampusId: Int!
+        $destinationCampusId: Int!
+        $atTime: DateTime
+        $versionKey: String
+      ) {
+        catalog {
+          busNextDeparture(
+            originCampusId: $originCampusId
+            destinationCampusId: $destinationCampusId
+            atTime: $atTime
+            versionKey: $versionKey
+          ) {
+            tripId
+            routeId
+            routeDescription
+            serviceDate
+            timeZone
+            departureAtMs
+            arrivalAtMs
+            departureEstimated
+            arrivalEstimated
+            minutesUntilDeparture
+          }
+        }
+      }
+    `,
+    scopes: [],
+  }),
+  query({
     id: "catalog.weather.get.v1",
     title: "Get weather",
     description:
@@ -319,6 +355,7 @@ export const catalogGraphqlOperationDefinitions = [
               department
               organizer
               organizerId
+              organizingUnit { sourceId name }
               status
               location
               imageUrl
@@ -379,51 +416,42 @@ export const catalogGraphqlOperationDefinitions = [
       query CatalogYoungEvent($youngId: String!) {
         catalog {
           youngEvent(youngId: $youngId) {
-            youngId
-            name
-            category
-            department
-            organizer
-            organizerId
-            status
-            location
-            imageUrl
-            hours
-            capacity
-            appliedCount
-            startAt
-            endAt
-            applyStartAt
-            applyEndAt
-            isActive
-            sourceMissing
-            lastSeenAt
-            createdAt
-            activityLevel
-            module
-            form
-            grades
-            sponsor
-            contactName
-            contactTel
-            duration
-            serviceHour
-            sumHours
-            sumPersons
-            partakeNum
-            favCount
-            limitNum
-            createdAtUpstream
-            auditedAt
-            updatedAtUpstream
-            places {
-              placeInfo
-              placeSt
-              placeEt
-            }
-            description
-            participationNotes
+            ${youngEventDetailFields}
             rawJson
+          }
+        }
+      }
+    `,
+    scopes: [],
+  }),
+  query({
+    id: "catalog.young_event.get.v2",
+    title: "Get structured Young event detail",
+    description:
+      "Returns structured activity and registration details, venues, organizations, and sanitized rich text.",
+    document: /* GraphQL */ `
+      query CatalogYoungEventV2($youngId: String!) {
+        catalog {
+          youngEvent(youngId: $youngId) {
+            ${youngEventDetailFields}
+            activityStatusCode
+            signupStatusCode
+            requiresSignup
+            categoryCode
+            moduleCode
+            formCode
+            activityLevelCode
+            departmentId
+            upstreamOrganizerIds
+            upstreamSponsorIds
+            tagIds
+            signupScopeCode
+            signupDepartmentIds
+            requiresSignupInfo
+            allowedAttachmentTypes
+            isOnline
+            onlineMeetingInfo
+            externalSponsor
           }
         }
       }
@@ -434,17 +462,18 @@ export const catalogGraphqlOperationDefinitions = [
     id: "catalog.young_organizer.list.v1",
     title: "List Young organizers",
     description:
-      "Lists normalized Young organizers with counts; list activities using the organizerId event filter.",
+      "Lists Young organizers with counts. Use scope=school for organizations across all roles.",
     document: /* GraphQL */ `
-      query CatalogYoungOrganizers($page: PageInput, $search: String) {
+      query CatalogYoungOrganizers($page: PageInput, $search: String, $scope: YoungOrganizerScope) {
         catalog {
-          youngOrganizers(page: $page, search: $search) {
+          youngOrganizers(page: $page, search: $search, scope: $scope) {
             items {
               id
+              sourceId
               name
               normalizedName
               totalCount
-            activeCount
+              activeCount
               upcomingCount
               historyCount
             }
@@ -461,12 +490,13 @@ export const catalogGraphqlOperationDefinitions = [
     id: "catalog.young_organizer.get.v1",
     title: "Get Young organizer",
     description:
-      "Returns one normalized Young organizer with counts; list activities using the organizerId event filter.",
+      "Returns one school or legacy Young organizer with counts. Filter activities by the returned ID.",
     document: /* GraphQL */ `
       query CatalogYoungOrganizer($organizerId: String!) {
         catalog {
           youngOrganizer(organizerId: $organizerId) {
             id
+            sourceId
             name
             normalizedName
             totalCount

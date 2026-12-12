@@ -47,9 +47,6 @@ requirements:
     then:
     - All transports return the same exact ordered IDs, page totals and exhausted empty page.
     - Known dates precede unknown dates and equal-date rows follow descending JW ID order.
-    test:
-      file: tests/integration/catalog-directory-parity.test.ts
-      name: semester.list-order-pagination
 - id: semester.current-semester-by-rules
   category: consistency
   rule: The current-semester service selects only semesters whose inclusive date range contains the current
@@ -60,9 +57,6 @@ requirements:
     then:
     - The semester is current throughout its inclusive Shanghai date range.
     - No matching range returns null without choosing a past or future semester.
-    test:
-      file: tests/integration/current-semester-contract.test.ts
-      name: semester.current-semester-by-rules
 - id: semester.semester-visible-in-filters
   category: presentation
   rule: Section filters, course/teacher offerings, subscription groups/import selectors, task semester labels
@@ -74,9 +68,6 @@ requirements:
     then:
     - Every displayed semester identity uses the proper Chinese or English term name; numeric IDs remain form values only.
     - Selecting each term retains its own label and only its associated section records.
-    test:
-      file: tests/e2e/pages/account-policy/semester-presentation.test.ts
-      name: semester.semester-visible-in-filters Course
 - id: semester.current-semester.latest-startdate-wins
   category: consistency
   rule: The current semester is determined by date range; when multiple semester ranges overlap the current
@@ -90,9 +81,6 @@ requirements:
     then:
     - Before the later start, the older semester is returned.
     - Once both ranges contain the Shanghai date, the later startDate wins.
-    test:
-      file: tests/integration/current-semester-contract.test.ts
-      name: semester.current-semester.latest-startdate-wins
 - id: semester.current-semester-cache-invalidation
   category: consistency
   rule: Cached current-semester results are scoped by the Shanghai calendar date and imported semester
@@ -103,9 +91,6 @@ requirements:
     then:
     - Same-date same-revision reads reuse the cached value, including null.
     - A new Shanghai date or either import revision component causes a fresh database read and cannot retain the old value.
-    test:
-      file: tests/unit/features/catalog/current-semester-cache-contract.test.ts
-      name: semester.current-semester-cache-invalidation
 capabilities:
   semester-list:
     title: Semester List

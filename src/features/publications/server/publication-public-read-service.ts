@@ -30,81 +30,61 @@ function isPublicPublicationType(
   );
 }
 
-const PUBLICATION_DETAIL_SELECT = {
+const PUBLICATION_SOURCE_SELECT = {
   id: true,
-  canonicalUrl: true,
-  publicationType: true,
-  normalizedTitle: true,
-  publishedDateShanghai: true,
-  source: {
-    select: {
-      id: true,
-      name: true,
-      organizationLevel: true,
-    },
-  },
-  currentRevision: {
-    omit: { rawMetadata: true },
-    include: {
-      imageSourceRefs: {
-        orderBy: { imageSourceId: "asc" },
-        select: {
-          imageSourceId: true,
-          altText: true,
-          title: true,
-          caption: true,
-        },
-      },
-      objectLinks: {
-        select: {
-          role: true,
-          sortOrder: true,
-          altText: true,
-          filename: true,
-          sourceUrl: true,
-          object: {
-            select: {
-              kind: true,
-              sha256: true,
-              size: true,
-              contentType: true,
-              r2Key: true,
-              status: true,
-            },
-          },
-        },
-        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-      },
-    },
-  },
-} satisfies Prisma.PublicationSelect;
+  name: true,
+  organizationLevel: true,
+} as const;
 
-// Lists need revision metadata and object links, but never article bodies or
-// raw crawler metadata. Keep the wide read for the detail endpoint only.
+const PUBLICATION_REVISION_SUMMARY_SELECT = {
+  id: true,
+  revisionHash: true,
+  observedAt: true,
+  isTombstone: true,
+  publicationType: true,
+  title: true,
+  author: true,
+  reporter: true,
+  editor: true,
+  originalPublisher: true,
+  publishedAt: true,
+  updatedAtSource: true,
+  category: true,
+  summary: true,
+  sourcePageUrl: true,
+} as const;
+
+const PUBLICATION_OBJECT_LINKS = {
+  select: {
+    role: true,
+    sortOrder: true,
+    altText: true,
+    filename: true,
+    sourceUrl: true,
+    object: {
+      select: {
+        kind: true,
+        sha256: true,
+        size: true,
+        contentType: true,
+        r2Key: true,
+        status: true,
+      },
+    },
+  },
+  orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+} satisfies Prisma.PublicationRevision$objectLinksArgs;
+
+// Lists only need revision metadata and object links.
 const PUBLICATION_LIST_SELECT = {
   id: true,
   canonicalUrl: true,
   publicationType: true,
-  source: PUBLICATION_DETAIL_SELECT.source,
+  source: { select: PUBLICATION_SOURCE_SELECT },
   currentRevision: {
     select: {
-      id: true,
-      revisionHash: true,
-      observedAt: true,
-      isTombstone: true,
-      publicationType: true,
-      title: true,
-      author: true,
-      reporter: true,
-      editor: true,
-      originalPublisher: true,
-      publishedAt: true,
-      updatedAtSource: true,
-      category: true,
-      summary: true,
-      sourcePageUrl: true,
-      objectLinks:
-        PUBLICATION_DETAIL_SELECT.currentRevision.include.objectLinks,
+      ...PUBLICATION_REVISION_SUMMARY_SELECT,
+      objectLinks: PUBLICATION_OBJECT_LINKS,
     },
   },
 } satisfies Prisma.PublicationSelect;
@@ -329,43 +309,43 @@ function escapeLikePattern(value: string) {
   return value.replace(/[\\%_]/g, (match) => `\\${match}`);
 }
 
-/**
- * Mirrors the public list's Prisma visibility filter for SQL page reads.
- * Folded searches treat LIKE wildcards literally; unfolded searches retain
- * the existing Prisma contains/ILIKE semantics.
- */
-export function publicPublicationWhereSql(
+export function publicPublicationSqlPredicates(
   filters: PublicationReadFilters = {},
   searchMode: "literal" | "pattern" = "literal",
 ) {
-  const types = filters.type ? [filters.type] : [...PUBLIC_PUBLICATION_TYPES];
-  const conditions = [
+  const typeCondition = filters.type
+    ? Prisma.sql` = ${filters.type}::"PublicationType"`
+    : Prisma.sql`::text = ANY(${[...PUBLIC_PUBLICATION_TYPES]})`;
+  const publication = [
     Prisma.sql`p."deletedAt" IS NULL`,
-    Prisma.sql`p."publicationType"::text = ANY(${types})`,
-    Prisma.sql`cr."isTombstone" = false`,
-    Prisma.sql`cr."publicationType"::text = ANY(${types})`,
+    Prisma.sql`p."publicationType"${typeCondition}`,
   ];
-
   if (filters.source && filters.source.length > 0) {
-    conditions.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
+    publication.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
   }
-
-  if (filters.organizationLevel && filters.organizationLevel.length > 0) {
-    conditions.push(
-      Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`,
-    );
-  }
-
   if (filters.query) {
     const pattern = `%${searchMode === "literal" ? escapeLikePattern(filters.query) : filters.query}%`;
-    conditions.push(Prisma.sql`(
+    publication.push(Prisma.sql`(
       p."canonicalUrl" ILIKE ${pattern}
       OR p."title" ILIKE ${pattern}
       OR p."summary" ILIKE ${pattern}
     )`);
   }
 
-  return Prisma.join(conditions, " AND ");
+  return {
+    publication: Prisma.join(publication, " AND "),
+    revision: Prisma.sql`cr."isTombstone" = false AND cr."publicationType"${typeCondition}`,
+    source: filters.organizationLevel?.length
+      ? Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`
+      : Prisma.sql`true`,
+  };
+}
+
+/** Combines the public visibility predicates for reads joining all three tables. */
+function publicPublicationWhereSql(filters: PublicationReadFilters) {
+  const { publication, revision, source } =
+    publicPublicationSqlPredicates(filters);
+  return Prisma.sql`${publication} AND ${revision} AND ${source}`;
 }
 
 /**
@@ -734,26 +714,102 @@ async function findAlsoPublishedIn(record: {
   );
 }
 
+const publicationRevisionSummaryColumns = Prisma.join(
+  Object.keys(PUBLICATION_REVISION_SUMMARY_SELECT).map((column) =>
+    Prisma.raw(`cr."${column}"`),
+  ),
+);
+
+async function readPublicPublicationDetail(
+  id: string,
+  includeBodyText: boolean,
+) {
+  type DetailRow = PublicPublicationRevision &
+    Pick<PublicPublicationRecord, "canonicalUrl" | "source"> & {
+      publicationId: string;
+      visiblePublicationType: PublicPublicationRecord["publicationType"];
+      normalizedTitle: string;
+      publishedDateShanghai: Date;
+      bodyText: string | null;
+      extractionMethod: string | null;
+      classifierVersion: string | null;
+      imageSourceRefs: {
+        imageSourceId: string;
+        altText: string | null;
+        title: string | null;
+        caption: string | null;
+      }[];
+    };
+  const where = publicPublicationWhereSql({});
+  const bodyText = includeBodyText
+    ? Prisma.sql`cr."bodyText"`
+    : Prisma.sql`NULL::text AS "bodyText"`;
+  const [row] = await prisma.$queryRaw<DetailRow[]>`
+    SELECT p.id AS "publicationId", p."canonicalUrl",
+           p."publicationType" AS "visiblePublicationType",
+           p."normalizedTitle", p."publishedDateShanghai",
+           jsonb_build_object(
+             'id', s.id, 'name', s.name, 'organizationLevel', s."organizationLevel"
+           ) AS source,
+           ${publicationRevisionSummaryColumns},
+           ${bodyText}, cr."extractionMethod", cr."classifierVersion",
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object(
+               'imageSourceId', ref."imageSourceId", 'altText', ref."altText",
+               'title', ref.title, 'caption', ref.caption
+             ) ORDER BY ref."imageSourceId")
+             FROM "PublicationRevisionImageSource" ref
+             WHERE ref."revisionId" = cr.id
+           ), '[]'::jsonb) AS "imageSourceRefs",
+           COALESCE((
+             SELECT jsonb_agg(jsonb_build_object(
+               'role', link.role, 'sortOrder', link."sortOrder", 'altText', link."altText",
+               'filename', link.filename, 'sourceUrl', link."sourceUrl", 'object',
+               jsonb_build_object(
+                 'kind', obj.kind, 'sha256', obj.sha256, 'size', obj.size,
+                 'contentType', obj."contentType", 'r2Key', obj."r2Key", 'status', obj.status
+               )
+             ) ORDER BY link."sortOrder", link."createdAt")
+             FROM "PublicationObjectLink" link
+             JOIN "PublicationObject" obj ON obj.id = link."objectId"
+             WHERE link."revisionId" = cr.id
+           ), '[]'::jsonb) AS "objectLinks"
+    FROM "Publication" p
+    JOIN "PublicationSource" s ON s.id = p."sourceId"
+    JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+    WHERE p.id = ${id} AND ${where}
+  `;
+  if (!row) return null;
+  const {
+    publicationId,
+    canonicalUrl,
+    visiblePublicationType,
+    source,
+    normalizedTitle,
+    publishedDateShanghai,
+    ...currentRevision
+  } = row;
+  return {
+    id: publicationId,
+    canonicalUrl,
+    publicationType: visiblePublicationType,
+    source,
+    normalizedTitle,
+    publishedDateShanghai,
+    currentRevision,
+  };
+}
+
 export async function getPublicPublicationById(
   id: string,
   { includeBodyText = true } = {},
 ) {
-  const record = await prisma.publication.findFirst({
-    where: { id, ...publicPublicationWhere() },
-    select: {
-      ...PUBLICATION_DETAIL_SELECT,
-      currentRevision: {
-        ...PUBLICATION_DETAIL_SELECT.currentRevision,
-        omit: { bodyText: !includeBodyText, rawMetadata: true },
-      },
-    },
-  });
+  const record = await readPublicPublicationDetail(id, includeBodyText);
   if (!record) return null;
   const publication = mapPublication(record);
   if (!publication) return null;
 
   const revision = record.currentRevision;
-  if (!revision) return null;
   const [bodyMarkdown, alsoPublishedIn] = await Promise.all([
     readBodyMarkdown(revision),
     findAlsoPublishedIn(record),

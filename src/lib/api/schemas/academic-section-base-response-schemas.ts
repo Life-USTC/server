@@ -1,6 +1,9 @@
 import * as z from "zod";
 import { catalogClassNameSchema } from "@/features/catalog/lib/academic-source-metadata-schemas";
-import { dateTimeSchema } from "./response-schema-primitives";
+import {
+  campusCalendarDateSchema,
+  dateTimeSchema,
+} from "./response-schema-primitives";
 
 export const semesterSchema = z
   .strictObject({
@@ -8,8 +11,8 @@ export const semesterSchema = z
     jwId: z.number().int(),
     nameCn: z.string(),
     code: z.string(),
-    startDate: dateTimeSchema.nullable(),
-    endDate: dateTimeSchema.nullable(),
+    startDate: campusCalendarDateSchema.nullable(),
+    endDate: campusCalendarDateSchema.nullable(),
   })
   .meta({ id: "semesterSchema", outputId: "semesterSchema" });
 

@@ -1,6 +1,12 @@
 import * as z from "zod";
 import { busCampusSchema } from "./misc-response-schema-core";
-import { dateTimeSchema } from "./response-schema-primitives";
+import {
+  campusCalendarDateSchema,
+  campusClockSchema,
+  datedArrivalClockSchema,
+  datedDepartureClockSchema,
+  dateTimeSchema,
+} from "./response-schema-primitives";
 
 const busCampusSummarySchema = busCampusSchema.extend({
   namePrimary: z.string(),
@@ -11,7 +17,7 @@ const busTripStopTimeSummarySchema = z.strictObject({
   stopOrder: z.number().int(),
   campusId: z.number().int(),
   campusName: z.string(),
-  time: z.string().nullable(),
+  time: campusClockSchema.nullable(),
   minutesSinceMidnight: z.number().int().nullable(),
   isPassThrough: z.boolean(),
 });
@@ -44,9 +50,9 @@ const busTripSummarySchema = z.strictObject({
   dayType: z.enum(["weekday", "saturday", "sunday"]),
   position: z.number().int(),
   stopTimes: z.array(busTripStopTimeSummarySchema),
-  departureTime: z.string().nullable(),
+  departureTime: campusClockSchema.nullable(),
   departureMinutes: z.number().int().nullable(),
-  arrivalTime: z.string().nullable(),
+  arrivalTime: campusClockSchema.nullable(),
   arrivalMinutes: z.number().int().nullable(),
 });
 
@@ -58,8 +64,8 @@ export const busQueryResponseSchema = z.strictObject({
       id: z.number().int(),
       key: z.string(),
       title: z.string(),
-      effectiveFrom: dateTimeSchema.nullable(),
-      effectiveUntil: dateTimeSchema.nullable(),
+      effectiveFrom: campusCalendarDateSchema.nullable(),
+      effectiveUntil: campusCalendarDateSchema.nullable(),
       importedAt: dateTimeSchema,
       notice: z
         .strictObject({
@@ -74,8 +80,8 @@ export const busQueryResponseSchema = z.strictObject({
       id: z.number().int(),
       key: z.string(),
       title: z.string(),
-      effectiveFrom: dateTimeSchema.nullable(),
-      effectiveUntil: dateTimeSchema.nullable(),
+      effectiveFrom: campusCalendarDateSchema.nullable(),
+      effectiveUntil: campusCalendarDateSchema.nullable(),
       importedAt: dateTimeSchema,
       notice: z
         .strictObject({
@@ -139,22 +145,39 @@ const busNextDepartureSchema = z.strictObject({
   route: busRouteCoreSchema,
   originCampus: busCampusSummarySchema.nullable(),
   destinationCampus: busCampusSummarySchema.nullable(),
-  departureTime: z.string().nullable(),
-  arrivalTime: z.string().nullable(),
+  departureTime: datedDepartureClockSchema.nullable(),
+  arrivalTime: datedArrivalClockSchema.nullable(),
   departureEstimated: z.boolean(),
   arrivalEstimated: z.boolean(),
   minutesUntilDeparture: z.number().int().nullable(),
   dayType: z.enum(["weekday", "saturday", "sunday"]),
   status: z.enum(["upcoming", "departed"]),
+  serviceDate: z.iso.date().describe("Service date in Asia/Shanghai."),
+  departureAtMs: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Departure as Unix milliseconds."),
+  arrivalAtMs: z
+    .number()
+    .int()
+    .nullable()
+    .describe("Arrival as Unix milliseconds."),
 });
 
 export const busNextDeparturesResponseSchema = z.strictObject({
   originCampus: busCampusSummarySchema.nullable(),
   destinationCampus: busCampusSummarySchema.nullable(),
   atTime: dateTimeSchema,
+  timeZone: z.literal("Asia/Shanghai"),
   dayType: z.enum(["weekday", "saturday", "sunday"]),
   totalRoutes: z.number().int().nonnegative(),
   departures: z.array(busNextDepartureSchema),
   nextAvailableDeparture: busNextDepartureSchema.nullable(),
+  nextDeparture: busNextDepartureSchema
+    .nullable()
+    .describe(
+      "The first upcoming departure, including the next service date when today's departures have ended.",
+    ),
   message: z.string().nullable(),
 });

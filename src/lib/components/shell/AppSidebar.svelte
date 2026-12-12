@@ -281,7 +281,7 @@ function containsCurrent(link: ShellLink): boolean {
   mobileDescription={copy.shell.menu}
   closeLabel={copy.shell.closeNavigation}
   collapsible="icon"
-  data-testid="app-sidebar"
+
 >
   <nav
     bind:this={nav}
@@ -289,7 +289,7 @@ function containsCurrent(link: ShellLink): boolean {
     data-shell-navigation={sidebar.isMobile ? "mobile" : "desktop"}
     data-sidebar-level={level}
     data-shell-navigation-view={level}
-    data-testid={`${currentScope}-sidebar`}
+
     class="flex min-h-0 flex-1 flex-col"
   >
     <div data-slot="sidebar-header" data-sidebar="header" class={cn("gap-0 pb-0", sidebar.isMobile && "pr-12")}>
@@ -325,7 +325,7 @@ function containsCurrent(link: ShellLink): boolean {
                   <ArrowLeftIcon /><span>{copy.nav.backToNews}</span>
                 </a>
               {:else}
-              <button {...props} type="button" data-local-navigation-back data-testid={`${currentScope}-sidebar-back`} onclick={() => changeLevel(parentScope.id)}>
+              <button {...props} type="button" data-local-navigation-back  onclick={() => changeLevel(parentScope.id)}>
                 <ArrowLeftIcon /><span>{parentScope.label}</span>
               </button>
               {/if}

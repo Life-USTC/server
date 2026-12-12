@@ -1,7 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
+import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import {
-  flexDateInputSchema,
+  anchorTimeInputSchema,
   mcpLocaleInputSchema,
   mcpModeInputSchema,
 } from "@/lib/mcp/tools/_shared/helpers";
@@ -27,7 +28,7 @@ export function registerWorkspaceTools(server: McpServer) {
       inputSchema: {
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
-        atTime: flexDateInputSchema
+        atTime: anchorTimeInputSchema
           .optional()
           .describe(
             "Override the reference time for next class, deadlines, events, current semester, and preferred shuttle. Defaults to now.",
@@ -47,7 +48,7 @@ export function registerWorkspaceTools(server: McpServer) {
       inputSchema: {
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
-        atTime: flexDateInputSchema
+        atTime: anchorTimeInputSchema
           .optional()
           .describe(
             "Override the reference time for the next-class lookup. Defaults to now.",
@@ -61,15 +62,17 @@ export function registerWorkspaceTools(server: McpServer) {
     "workspace_deadline_list",
     {
       description:
-        "Merged list of upcoming homework deadlines, exams, and due todos within dayLimit days (default 7). " +
-        "Pass atTime to anchor the window instead of using the server clock.",
+        "List upcoming homework deadlines, exams, and due todos in time order. " +
+        "Reuse range.fromMs as atTime when requesting subsequent pages.",
       inputSchema: {
         dayLimit: z.number().int().min(1).max(30).default(7),
-        atTime: flexDateInputSchema
+        atTime: anchorTimeInputSchema
           .optional()
           .describe(
-            "Override the reference time for the deadline window. Defaults to now. Accepts YYYY-MM-DD or ISO 8601 with offset.",
+            "Override the reference time for the deadline window. Defaults to now. Accepts Unix milliseconds, YYYY-MM-DD, or ISO 8601 with offset.",
           ),
+        page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
+        limit: z.number().int().min(1).max(100).default(20),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
       },
@@ -80,7 +83,8 @@ export function registerWorkspaceTools(server: McpServer) {
   server.registerTool(
     "catalog_link_list",
     {
-      description: "List or search the public USTC campus link catalog.",
+      description:
+        "Find official USTC and campus service links. Pass query to search; use page and limit to browse more matches.",
       inputSchema: {
         locale: mcpLocaleInputSchema,
         query: z
@@ -91,6 +95,8 @@ export function registerWorkspaceTools(server: McpServer) {
           .describe(
             "Optional search query matched against title, description, and pinyin fields.",
           ),
+        page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
+        limit: z.number().int().min(1).max(100).default(20),
         mode: mcpModeInputSchema,
       },
     },

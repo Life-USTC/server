@@ -2,7 +2,6 @@ import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
-import { hasAdvancedCatalogFilters } from "../lib/catalog-advanced-filters";
 import { paginatedTeacherQuery } from "./academic-paginated-queries";
 import {
   teacherPublicDetailSelect,
@@ -12,14 +11,14 @@ import {
   toTeacherDetailDto,
   toTeacherListDto,
 } from "./academic-summary-dto-mappers";
-import { readAdvancedCatalogPage } from "./catalog-advanced-read";
-import { cachedCatalogListRead } from "./catalog-list-cache";
-import { buildTeacherWhere } from "./teacher-query";
+import { readAggregateFilteredCatalogRows } from "./catalog-aggregate-read";
+import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
+import { buildTeacherWhere, normalizeTeacherFilters } from "./teacher-query";
 
 type TeacherListFilters = Parameters<typeof buildTeacherWhere>[0];
 
 export function listTeacherSummaries({
-  filters,
+  filters: input,
   locale = DEFAULT_LOCALE,
   pagination,
 }: {
@@ -30,18 +29,21 @@ export function listTeacherSummaries({
     pageSize: number;
   };
 }) {
+  const filters = normalizeTeacherFilters(input);
+  if (!filters) return emptyCatalogPage(pagination);
   return cachedCatalogListRead({
+    cacheInKv: !filters.search,
     filters,
     kind: "teachers",
     locale,
     pagination,
     shape: "summary",
     load: () =>
-      hasAdvancedCatalogFilters("teachers", filters)
-        ? readAdvancedCatalogPage(
+      filters.sectionCount !== undefined
+        ? readAggregateFilteredCatalogRows(
             "teachers",
             { filters, locale, pagination },
-            async (ids) =>
+            async (ids, locale) =>
               (
                 await getPrisma(locale).teacher.findMany({
                   where: { id: { in: ids } },

@@ -1,7 +1,3 @@
-import {
-  type CatalogListPath,
-  catalogTableFilterValues,
-} from "@/features/catalog/lib/catalog-list-query";
 import { Prisma } from "@/generated/prisma/client";
 import { searchTerms } from "@/lib/query-filter-helpers";
 import { parseSectionSearchQuery } from "./section-search-parser";
@@ -192,32 +188,8 @@ function sectionQuery(filters: CatalogTableFilters) {
 /** Only static SQL identifiers/operators are interpolated; all form values are bound. */
 export function buildCatalogTableQuery(
   kind: CatalogTableKind,
-  input: CatalogTableFilters,
+  filters: CatalogTableFilters,
 ) {
-  const params = new URLSearchParams(
-    Object.entries(input).filter(
-      (entry): entry is [string, string] => entry[1] !== undefined,
-    ),
-  );
-  const filters = catalogTableFilterValues(
-    `/catalog/${kind}` as CatalogListPath,
-    params,
-  );
-  for (const key of [
-    "courseId",
-    "courseJwId",
-    "semesterJwId",
-    "teacherId",
-    "teacherCode",
-    "ids",
-    "jwIds",
-  ]) {
-    if (input[key] !== undefined) filters[key] = input[key];
-  }
-  // Empty singular/plural intersections are represented by an impossible ID.
-  for (const [key, value] of Object.entries(input)) {
-    if (value === "0" && key.endsWith("Id")) filters[key] = "0";
-  }
   if (kind === "courses")
     return {
       id: column("c", "id"),

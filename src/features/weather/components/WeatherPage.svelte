@@ -43,7 +43,7 @@ const allProviders = $derived([
 
 <!-- Mobile: segmented campus tabs (本部 | 高新). Desktop keeps both panels. -->
 {#if isMobile.current}
-<div data-testid="weather-campus-tabs">
+<div >
   <Tabs.Root value={activeCampus} onValueChange={onCampusChange}>
     <Tabs.List
       class="grid h-auto w-full grid-cols-2"
@@ -80,7 +80,7 @@ const allProviders = $derived([
 </div>
 
 {:else}
-<div class="grid min-w-0 gap-5 grid-cols-2" data-testid="weather-campus-grid">
+<div class="grid min-w-0 gap-5 grid-cols-2" >
   {#each locations as location (location.locationKey)}
     <Panel>
       {#snippet header()}
@@ -106,7 +106,7 @@ const allProviders = $derived([
 {#if latestFetchedAt}
   <div
     class="text-muted-foreground mt-3 flex flex-wrap items-center justify-end gap-x-3 gap-y-1 text-xs"
-    data-testid="weather-page-meta"
+
   >
     <span>
       {formatMessage(weatherCopy.updatedAt, {

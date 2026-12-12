@@ -1,16 +1,15 @@
 <script lang="ts">
-import ChevronLeft from "@lucide/svelte/icons/chevron-left";
-import ChevronRight from "@lucide/svelte/icons/chevron-right";
+import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svelte";
 import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as ButtonGroup from "#lib/components/ui/button-group/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
 import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
 export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
 export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
 export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
-export let signedData: WorkspaceCalendarTabProps["signedData"];
+export let calendarLinkState: WorkspaceCalendarTabProps["calendarLinkState"];
+export let calendarSubscriptionUrl: WorkspaceCalendarTabProps["calendarSubscriptionUrl"];
 export let activitiesManageLabel: string;
 export let monthLabel: string;
 export let previous: () => void;
@@ -21,13 +20,9 @@ const activitiesManageHref = "/workspace/subscriptions/activities";
 let personalCalendarLink: PersonalCalendarLinkButton | undefined;
 </script>
 
-<div class="flex flex-wrap items-center gap-2" data-testid="workspace-calendar-mobile-toolbar">
-  <h2 class="section-heading mr-auto">{monthLabel}</h2>
-  <ButtonGroup.Root aria-label={workspaceCopy.calendarNavigationLabel}>
-    <Button icon={ChevronLeft} variant="outline" size="icon" aria-label={sectionCopy.previousMonth} onclick={previous} />
-    <Button variant="outline" onclick={reset}>{workspaceCopy.todayAction}</Button>
-    <Button icon={ChevronRight} variant="outline" size="icon" aria-label={sectionCopy.nextMonth} onclick={next} />
-  </ButtonGroup.Root>
+<div class="flex flex-wrap items-center gap-2" >
+  <h2 class="calendar-heading mr-auto">{monthLabel}</h2>
+  <CalendarNavigation label={workspaceCopy.calendarNavigationLabel} previousLabel={sectionCopy.previousMonth} nextLabel={sectionCopy.nextMonth} todayLabel={workspaceCopy.todayAction} {previous} {next} {reset} />
       <div class="xl:hidden">
       <MoreActionsMenu label={workspaceCopy.calendarMoreActions}>
         <DropdownMenu.Group>
@@ -36,7 +31,7 @@ let personalCalendarLink: PersonalCalendarLinkButton | undefined;
               <a {...props} href={activitiesManageHref}>{activitiesManageLabel}</a>
             {/snippet}
           </DropdownMenu.Item>
-          {#if signedData.calendarLinkState || signedData.calendarSubscriptionUrl}
+          {#if calendarLinkState || calendarSubscriptionUrl}
             <DropdownMenu.Item onSelect={() => personalCalendarLink?.open()}>
               {subscriptionsCopy.iCalLink}
             </DropdownMenu.Item>
@@ -48,15 +43,15 @@ let personalCalendarLink: PersonalCalendarLinkButton | undefined;
     <Button href={activitiesManageHref} variant="outline">
       {activitiesManageLabel}
     </Button>
-    {#if signedData.calendarLinkState || signedData.calendarSubscriptionUrl}
+    {#if calendarLinkState || calendarSubscriptionUrl}
       <PersonalCalendarLinkButton
         bind:this={personalCalendarLink}
         buttonLabel={subscriptionsCopy.iCalLink}
         failureMessage={subscriptionsCopy.optOutRetry}
         {sectionCopy}
         showSubscriptionsLink={true}
-        subscriptionCalendarUrl={signedData.calendarSubscriptionUrl ?? ""}
-        calendarLinkState={signedData.calendarLinkState}
+        subscriptionCalendarUrl={calendarSubscriptionUrl ?? ""}
+        {calendarLinkState}
       />
     {/if}
   </div>

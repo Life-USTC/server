@@ -8,14 +8,12 @@ let {
   label,
   failedLabel,
   retryLabel,
-  testId,
 }: {
   src: string;
   name: string;
   label: string;
   failedLabel: string;
   retryLabel: string;
-  testId?: string;
 } = $props();
 let loaded = $state(false);
 let failed = $state(false);
@@ -32,7 +30,7 @@ function retry() {
 }
 </script>
 
-<div class="relative h-[clamp(11rem,31vw,21rem)] w-full overflow-hidden bg-muted" data-testid={testId}>
+<div class="relative h-[clamp(11rem,31vw,21rem)] w-full overflow-hidden bg-muted" >
   {#if failed}
     <div class="absolute inset-x-0 top-0 bottom-10 flex flex-col items-center justify-center gap-3 p-4 text-center text-sm" role="alert">
       <p>{failedLabel}</p>

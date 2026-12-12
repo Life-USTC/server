@@ -15,7 +15,10 @@ on:
     branches:
       - main
     paths:
-      - prisma/**
+      - "prisma/**"
+      - "!prisma/seed.sql"
+      - "!prisma/seed.sh"
+      - "!prisma/seed-credentials.ts"
 
 concurrency:
   group: db-migrate-deploy

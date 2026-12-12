@@ -7,6 +7,8 @@ import { resolveApiRouteFamily } from "@/lib/log/api-observability-path";
 import { emitLog } from "@/lib/log/app-log-emitter";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import type {
+  McpDeliveryStatus,
+  McpReplyOutcome,
   McpRequestSummary,
   McpResponsePhase,
 } from "@/lib/mcp/observability-types";
@@ -15,6 +17,23 @@ import type {
   PageCatalogDetailTab,
   PageSsrClass,
 } from "@/lib/metrics/page-request-attribution";
+import type { RouteId } from "$app/types";
+import { FEATURE_OPERATION_LABELS } from "./feature-operation-labels";
+
+type FeatureOperationAnalyticsInput = Record<
+  keyof typeof FEATURE_OPERATION_LABELS,
+  string
+> & { durationMs: number };
+
+const FEATURE_ANALYTICS_ALLOWED = {
+  feature: new Set<string>(FEATURE_OPERATION_LABELS.feature),
+  operation: new Set<string>(FEATURE_OPERATION_LABELS.operation),
+  protocol: new Set<string>(FEATURE_OPERATION_LABELS.protocol),
+  surface: new Set<string>(FEATURE_OPERATION_LABELS.surface),
+  authMode: new Set<string>(FEATURE_OPERATION_LABELS.authMode),
+  outcome: new Set<string>(FEATURE_OPERATION_LABELS.outcome),
+  errorClass: new Set<string>(FEATURE_OPERATION_LABELS.errorClass),
+};
 
 type ApiRequestAnalyticsInput = {
   authMode: string;
@@ -36,20 +55,22 @@ type PageRequestAnalyticsInput = {
   locale: string;
   method: string;
   responseBytes?: number;
-  route: string;
+  routeId: RouteId | null;
   ssrClass: PageSsrClass;
   status: number;
 };
 
 type McpTransportAnalyticsInput = {
+  deliveryStatus?: McpDeliveryStatus;
   errorName?: string;
-  hasError?: boolean;
+  hasError: boolean;
   ioObservedDurationMs: number;
   method: string;
   path: string;
   phase: McpResponsePhase;
+  replyOutcome?: McpReplyOutcome;
   rpcSummary: McpRequestSummary | null;
-  inspectionTruncated?: boolean;
+  responseIncomplete: boolean;
   requestBytes?: number;
   responseBytes?: number;
   status: number;
@@ -100,6 +121,7 @@ export type PublicRuntimeCacheAnalyticsNamespace =
   | "api:semesters"
   | "catalog:current-semester"
   | "catalog:young-source"
+  | "catalog:young-calendar-unknown-count"
   | "catalog:young-events-list"
   | "catalog:young-event-detail"
   | "catalog:young-event-categories"
@@ -215,7 +237,7 @@ export type QueueBatchAnalyticsInput = {
   maxAttempts: number;
   outcome: "error" | "partial" | "retry" | "success";
   processed: number;
-  queue: "audit" | "calendar" | "unknown";
+  queue: "account-activity" | "audit" | "calendar" | "unknown";
   retried: number;
   messageType: string;
 };
@@ -419,16 +441,45 @@ const API_AUTH_MODES = new Set([
 ]);
 const API_EVENTS = new Set(["error", "finish"]);
 const AUDIT_EVENTS = new Set(["error", "success"]);
-const QUEUE_NAMES = new Set(["audit", "calendar", "unknown"]);
-const QUEUE_MESSAGE_TYPES = new Set(["audit-log.write.v1", "unknown"]);
+const QUEUE_NAMES = new Set([
+  "account-activity",
+  "audit",
+  "calendar",
+  "unknown",
+]);
+const QUEUE_MESSAGE_TYPES = new Set([
+  "account-activity.v1",
+  "audit-log.write.v1",
+  "unknown",
+]);
 const QUEUE_OUTCOMES = new Set(["error", "partial", "retry", "success"]);
 const SCHEDULED_EVENTS = new Set(["error", "finish", "unknown"]);
+const RUNTIME_ISSUE_FAMILIES = [
+  ["admin.", "admin"],
+  ["audit-", "audit"],
+  ["calendar-", "calendar"],
+  ["edge.", "edge"],
+  ["graphql.", "graphql"],
+  ["oauth.", "oauth"],
+  ["page.", "page"],
+  ["postgres.", "database"],
+  ["prisma.", "database"],
+  ["request.", "request"],
+  ["scheduled.", "scheduled"],
+  ["search.", "search"],
+  ["sveltekit.", "sveltekit"],
+  ["upload-", "upload"],
+  ["user-", "security"],
+  ["worker.", "worker"],
+  ["workspace.", "workspace"],
+] as const;
 /**
  * The cron-to-task mapping lives in the Worker entrypoint; several tasks share
  * a schedule, so the cron expression alone cannot identify a failing task.
  * Keep this list aligned with `ScheduledTask` in worker-entrypoint-observability.
  */
 const SCHEDULED_TASKS = new Set([
+  "account-activity-deletion-replay",
   "auth-and-audit-retention",
   "auth-record-cleanup",
   "prometheus-activity-refresh",
@@ -450,55 +501,9 @@ const PAGE_CATALOG_DETAIL_TABS = new Set([
   "introduction",
   "not_applicable",
   "overview",
+  "schedule",
   "sections",
   "teachers",
-]);
-const PAGE_ROUTE_IDS = new Set([
-  "/",
-  "/account/settings",
-  "/account/settings/[tab]",
-  "/account/sign-in",
-  "/account/welcome",
-  "/admin",
-  "/admin/bus",
-  "/admin/moderation",
-  "/admin/oauth",
-  "/admin/users",
-  "/api/docs",
-  "/api/docs/[...path]",
-  "/catalog/bus",
-  "/catalog/bus/map",
-  "/catalog/courses",
-  "/catalog/courses/[jwId]",
-  "/catalog/courses/[jwId]/[section]",
-  "/catalog/links",
-  "/catalog/sections",
-  "/catalog/sections/[jwId]",
-  "/catalog/sections/[jwId]/[section]",
-  "/catalog/teachers",
-  "/catalog/teachers/[id]",
-  "/catalog/teachers/[id]/[section]",
-  "/catalog/young-events/calendar",
-  "/community/comments/[id]",
-  "/community/comments/guide",
-  "/community/users/[identifier]",
-  "/e2e/oauth/callback",
-  "/error",
-  "/guides/markdown-support",
-  "/oauth/authorize",
-  "/oauth/device",
-  "/privacy",
-  "/search",
-  "/terms",
-  "/usage/bot",
-  "/usage/cli",
-  "/usage/mcp",
-  "/usage/mobile",
-  "/workspace",
-  "/workspace/[tab]",
-  "/workspace/subscriptions",
-  "/workspace/subscriptions/sections",
-  "unmatched",
 ]);
 const CACHE_EVENTS = new Set([
   "colo_hit",
@@ -534,6 +539,7 @@ const CACHE_FIXED_NAMESPACES = new Set([
   "api:semesters",
   "catalog:current-semester",
   "catalog:young-source",
+  "catalog:young-calendar-unknown-count",
   "catalog:young-events-list",
   "catalog:young-event-detail",
   "catalog:young-event-categories",
@@ -639,7 +645,10 @@ const DB_STAGE_OUTCOMES = new Set(["error", "success"]);
 const OAUTH_EVENTS = new Set([
   "better-auth.error",
   "better-auth.response",
+  "oauth.browser.error_redirect",
   "oauth.callback.error",
+  "oauth.client_metadata.timeout",
+  "oauth.consent.failed",
   "oauth.device-authorization.failed",
   "oauth.device-token.grant-resolution-failed",
   "oauth.token.grant-binding-rejected",
@@ -685,13 +694,32 @@ const OAUTH_PHASES = new Set([
   "validate-refresh-resources",
 ]);
 const OAUTH_STATUS_REASONS = new Set([
+  "access_denied",
+  "authorization_pending",
+  "consent_failed",
+  "consent_required",
+  "expired_token",
   "invalid_client",
+  "invalid_client_metadata",
+  "invalid_consent",
   "invalid_grant",
+  "invalid_redirect_uri",
   "invalid_request",
   "invalid_scope",
+  "invalid_target",
   "invalid_token",
+  "login_required",
+  "recent_auth_required",
+  "redirect_uri_mismatch",
   "server_error",
+  "slow_down",
+  "state_invalid",
+  "state_mismatch",
+  "state_not_found",
+  "temporarily_unavailable",
+  "unauthorized_client",
   "unsupported_grant_type",
+  "unsupported_response_type",
   ...MCP_ERROR_NAMES,
 ]);
 const AUDIT_ACTIONS = new Set([
@@ -784,10 +812,6 @@ function apiRouteFamily(route: string) {
   return resolveApiRouteFamily(route);
 }
 
-function pageRouteId(route: string) {
-  return finiteEnum(route, PAGE_ROUTE_IDS);
-}
-
 function cacheNamespace(namespace: string) {
   return finiteEnum(namespace, CACHE_NAMESPACES);
 }
@@ -806,9 +830,16 @@ function oauthPathFamily(path: string) {
   if (pathname.includes("/.well-known/")) return "well-known";
   const segment = pathname.split("/").filter(Boolean).at(-1);
   if (segment === "token") return "token";
+  if (segment === "client-metadata") return "client-metadata";
   if (segment === "device-authorization") return "device-authorization";
   if (segment === "authorize") return "authorize";
-  if (segment === "callback") return "callback";
+  if (
+    segment === "callback" ||
+    pathname.startsWith("/api/auth/callback/") ||
+    pathname.startsWith("/api/auth/oauth2/callback/")
+  ) {
+    return "callback";
+  }
   if (segment === "introspect") return "introspect";
   if (segment === "register") return "register";
   if (segment === "revoke") return "revoke";
@@ -863,7 +894,7 @@ function finiteNumber(value: number | undefined | null) {
 }
 
 let analyticsBindingMissingLogged = false;
-let analyticsWriteFailureLogged = new WeakSet<object>();
+const analyticsWriteFailureLogged = new WeakSet<object>();
 
 function logAnalyticsDiagnostic(
   message: string,
@@ -902,12 +933,6 @@ function logAnalyticsWriteFailure(dataset: object, error: unknown) {
   });
 }
 
-/** Reset diagnostics state between isolated unit-test runtimes. */
-export function resetAnalyticsEngineDiagnosticsForTest() {
-  analyticsBindingMissingLogged = false;
-  analyticsWriteFailureLogged = new WeakSet<object>();
-}
-
 // Each event writer constructs fresh arrays for its point. Normalize them
 // before handing ownership to Analytics Engine.
 function normalizeFields<T>(
@@ -944,6 +969,50 @@ function writeAnalyticsDataPoint(input: {
   } catch (error) {
     logAnalyticsWriteFailure(dataset, error);
   }
+}
+
+export function writeFeatureOperationAnalytics(
+  input: FeatureOperationAnalyticsInput,
+) {
+  const allowed = FEATURE_ANALYTICS_ALLOWED;
+  const feature = finiteEnum(input.feature, allowed.feature);
+  if (feature === "unknown" || feature === "account.activity") return;
+
+  writeAnalyticsDataPoint({
+    indexes: [`feature:${feature}`],
+    blobs: [
+      "feature_operation_v1",
+      feature,
+      finiteEnum(input.operation, allowed.operation),
+      finiteEnum(input.protocol, allowed.protocol),
+      finiteEnum(input.surface, allowed.surface),
+      finiteEnum(input.authMode, allowed.authMode),
+      finiteEnum(input.outcome, allowed.outcome),
+      finiteEnum(input.errorClass, allowed.errorClass),
+    ],
+    doubles: [input.durationMs],
+  });
+}
+
+export function writeRuntimeIssueAnalytics(input: {
+  level: "warn" | "error";
+  event: string;
+  status?: number | null;
+}) {
+  const category =
+    RUNTIME_ISSUE_FAMILIES.find(([prefix]) =>
+      input.event.startsWith(prefix),
+    )?.[1] ?? "other";
+  writeAnalyticsDataPoint({
+    indexes: [`runtime-issue:${category}`],
+    blobs: [
+      "runtime_issue_v1",
+      input.level,
+      category,
+      input.status == null ? "none" : statusClass(input.status),
+    ],
+    doubles: [],
+  });
 }
 
 export function writeWorkerRequestAnalytics(
@@ -985,7 +1054,8 @@ export function writeApiRequestAnalytics(input: ApiRequestAnalyticsInput) {
 }
 
 export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
-  const route = pageRouteId(input.route);
+  // The SvelteKit hook supplies the matched manifest ID with placeholder parameters.
+  const route = input.routeId ?? "unmatched";
   const hasResponseBytes = input.responseBytes !== undefined;
   writeAnalyticsDataPoint({
     indexes: [`page:${route}`],
@@ -1014,8 +1084,6 @@ export function writePageRequestAnalytics(input: PageRequestAnalyticsInput) {
 
 export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
   const rpcSummary = input.rpcSummary;
-  const responseHasError =
-    input.hasError === true || input.status >= 400 || input.phase === "error";
   const bodyKind = rpcSummary
     ? finiteEnum(rpcSummary.bodyKind, MCP_BODY_KINDS)
     : "none";
@@ -1030,11 +1098,13 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
       bodyKind,
       mcpToolFamily(rpcSummary),
       mcpErrorClass(input.errorName),
-      responseHasError
+      input.hasError
         ? "error"
-        : input.inspectionTruncated
+        : input.responseIncomplete
           ? "unknown"
           : "success",
+      input.replyOutcome ?? "none",
+      input.deliveryStatus ?? "none",
     ],
     doubles: [
       input.ioObservedDurationMs,
@@ -1042,7 +1112,8 @@ export function writeMcpTransportAnalytics(input: McpTransportAnalyticsInput) {
       input.toolCount ?? 0,
       input.requestBytes ?? 0,
       input.responseBytes ?? 0,
-      input.inspectionTruncated ? 1 : 0,
+      // The existing slot flags incomplete observations, including older capped reads.
+      input.responseIncomplete ? 1 : 0,
     ],
   });
 }

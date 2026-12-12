@@ -1,4 +1,4 @@
-import type { CatalogLinkGroup } from "@/features/catalog-links/lib/catalog-links";
+import type { CatalogLinkDirectoryGroup } from "@/features/catalog-links/lib/catalog-link-directory";
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
 import { referenceDate } from "./overview-dates";
 import { workspaceExamRows } from "./workspace-controller-display";
@@ -55,7 +55,7 @@ export function applyLocalTodoItemsToSignedData(
 }
 
 export function buildWorkspaceControllerDerivedState(input: {
-  catalogLinkGroupLabels: Record<CatalogLinkGroup, string>;
+  catalogLinkGroupLabels: Record<CatalogLinkDirectoryGroup, string>;
   data: WorkspacePageData;
   dateFallback: string;
   linkSearchQuery: string;

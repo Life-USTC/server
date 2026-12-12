@@ -1,8 +1,14 @@
 <script lang="ts">
+import { parseDate } from "@internationalized/date";
+import MonthGrid from "#lib/components/calendar/MonthGrid.svelte";
+import type { YoungCalendarDay } from "@/features/young/lib/young-calendar";
+import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import type { YoungCalendarEvent } from "../server/young-event-service";
 
 let {
   events,
+  days,
   anchorDate,
   locale,
   hrefFor,
@@ -11,6 +17,7 @@ let {
   conflictLabel,
 }: {
   events: YoungCalendarEvent[];
+  days: YoungCalendarDay[];
   anchorDate: string;
   locale: string;
   hrefFor: (day: string) => string;
@@ -26,30 +33,28 @@ const palette: Record<string, string> = {
   劳: "#a46518",
 };
 const en = $derived(locale === "en-us");
-const date = (key: string) => new Date(key + "T00:00:00Z");
-const key = (d: Date) => d.toISOString().slice(0, 10);
-const first = $derived(date(anchorDate.slice(0, 7) + "-01"));
-function month(offset: number) {
-  return key(
-    new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + offset, 1)),
-  );
-}
-const days = $derived(
-  Array.from(
-    { length: new Date(date(month(1)).getTime() - 86400000).getUTCDate() },
-    (_, i) => anchorDate.slice(0, 8) + String(i + 1).padStart(2, "0"),
-  ),
+const anchor = $derived(parseDate(anchorDate).toDate(APP_TIME_ZONE));
+const monthDays = $derived(
+  days.filter((day) => day.key.slice(0, 7) <= anchorDate.slice(0, 7)),
 );
-function label(day: string, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat(locale, {
-    ...options,
-    timeZone: "UTC",
-  }).format(date(day));
-}
+const dayLabel = $derived(
+  createShanghaiDateTimeFormatter(locale, {
+    month: "long",
+    day: "numeric",
+    weekday: "long",
+  }),
+);
+const clock = $derived(
+  createShanghaiDateTimeFormatter(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }),
+);
 const other = $derived(en ? "Other" : "未分类");
-function times(e: YoungCalendarEvent, day: string) {
-  const start = Date.parse(day + "T00:00:00+08:00"),
-    end = start + 86400000;
+function times(e: YoungCalendarEvent, day: Date) {
+  const start = day.getTime();
+  const end = start + 86_400_000;
   const slots = e.conflictIntervals?.length
     ? e.conflictIntervals
     : e.startAt && (!e.endAt || e.startAt.slice(0, 10) === e.endAt.slice(0, 10))
@@ -65,9 +70,7 @@ function times(e: YoungCalendarEvent, day: string) {
 }
 const sessions = $derived(
   events
-    .flatMap((event) =>
-      times(event, anchorDate).map((slot) => ({ event, slot })),
-    )
+    .flatMap((event) => times(event, anchor).map((slot) => ({ event, slot })))
     .sort((a, b) => Date.parse(a.slot.startAt) - Date.parse(b.slot.startAt)),
 );
 const ongoing = $derived(
@@ -78,17 +81,9 @@ const ongoing = $derived(
       e.endAt &&
       e.startAt.slice(0, 10) !== e.endAt.slice(0, 10) &&
       e.startAt.slice(0, 10) <= anchorDate &&
-      Date.parse(e.endAt) > Date.parse(anchorDate + "T00:00:00+08:00"),
+      Date.parse(e.endAt) > anchor.getTime(),
   ),
 );
-function clock(stamp: string) {
-  return new Intl.DateTimeFormat(locale, {
-    timeZone: "Asia/Shanghai",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-  }).format(new Date(stamp));
-}
 </script>
 
 {#snippet eventInfo(event: YoungCalendarEvent, showDetails = false)}
@@ -100,45 +95,36 @@ function clock(stamp: string) {
     </span>
 {/snippet}
 
-<div class="agenda">
-  <section class="month" data-testid="young-calendar-grid">
-    <div class="grid">
-      {#each en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"] as w}<small>
-          {w}
-        </small>{/each}
-      {#each Array(first.getUTCDay()) as _}<span></span>{/each}
-      {#each days as day}<a
-          class="day"
-          class:selected={day === anchorDate}
-          aria-current={day === anchorDate ? "date" : undefined}
-          aria-label={label(day, { month: "long", day: "numeric" })}
-          href={hrefFor(day)}
-        >
-          {Number(day.slice(-2))}<span class="dots">
-            {#each [...new Set(events
-                  .filter((e) => times(e, day).length)
-                  .map((e) => e.module || other))] as m}<i
-                style:background={palette[m] || "gray"}
-              ></i>{/each}
-          </span>
-        </a>{/each}
-    </div>
+<div class="agenda calendar-month-layout">
+  <section >
+    <MonthGrid selected={anchorDate} {hrefFor}
+      weekdays={en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"]}
+      days={monthDays.map(day => ({
+        key: day.key,
+        label: dayLabel.format(day.date),
+        outside: day.isMuted,
+        isToday: day.isToday,
+        events: day.isMuted ? [] : events.filter(event => times(event, day.date).length).map(event => ({
+          title: event.name,
+          color: palette[event.module ?? ""] || "var(--muted-foreground)",
+        })),
+      }))} />
   </section>
-  <section data-testid="young-calendar-agenda">
-    <header>
-      <h3 id={"young-agenda-" + anchorDate}>
-        {label(anchorDate, { month: "long", day: "numeric", weekday: "long" })}
+  <section >
+    <header class="border-b pb-2">
+      <h3 class="section-heading" id={"young-agenda-" + anchorDate}>
+        {dayLabel.format(anchor)}
       </h3>
     </header>
     {#each sessions as { event, slot }}
       <a class="row" href={eventHref(event)}>
-        <span class="time"><time datetime={slot.startAt}>{clock(slot.startAt)}</time>{slot.endAt ? "–" + clock(slot.endAt) : ""}</span>
+        <span class="time"><time datetime={slot.startAt}>{clock.format(new Date(slot.startAt))}</time>{slot.endAt ? "–" + clock.format(new Date(slot.endAt)) : ""}</span>
         <span class="event-info">
           {@render eventInfo(event, true)}
         </span>
       </a>
     {/each}
-    {#if events.length && !sessions.length}<p>
+    {#if !sessions.length}<p class="record-meta py-4">
         {en ? "No scheduled sessions" : "当天暂无定时场次"}
       </p>{/if}
     {#if ongoing.length}<details>
@@ -154,72 +140,8 @@ function clock(stamp: string) {
 </div>
 
 <style>
-  .agenda {
-    max-width: 50rem;
-    width: 100%;
-    display: grid;
-    gap: 1rem;
-  }
-  .agenda section {
-    background: var(--card, #fff);
-    border: 1px solid var(--border, #ddd);
-    border-radius: 0.8rem;
-    padding: 1rem 1.25rem;
-  }
-  .agenda header,
-  .dots {
-    display: flex;
-    align-items: center;
-  }
-  .agenda header {
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-  .agenda header h3 {
-    font-size: 0.9375rem;
-    font-weight: 500;
-    margin: 0;
-  }
-  .agenda a {
-    color: inherit;
-    text-decoration: none;
-  }
-  .grid {
-    display: grid;
-    grid-template-columns: repeat(7, 1fr);
-    text-align: center;
-  }
-  .grid small {
-    padding: 0.4rem;
-  }
-  .day {
-    display: grid;
-    align-content: center;
-    justify-items: center;
-    font-size: 0.875rem;
-    min-height: 2.75rem;
-    border-radius: 0.4rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .day:hover {
-    background: var(--muted, #eee);
-  }
-  .day.selected {
-    background: var(--foreground, #252525);
-    color: var(--background, white);
-  }
-  .dots {
-    height: 0.45rem;
-    gap: 2px;
-  }
-  .dots i {
-    width: 5px;
-    height: 5px;
-    border-radius: 50%;
-  }
-  .selected i {
-    outline: 1px solid #ffffff88;
-  }
+  .agenda section { min-width:0; }
+  .agenda a { color:inherit; text-decoration:none; }
   .event-info {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -254,17 +176,17 @@ function clock(stamp: string) {
     align-items: center;
     padding: 0.5rem 0;
     display: grid;
-    grid-template-columns: 7.4rem minmax(0, 1fr);
+    grid-template-columns: 5rem minmax(0, 1fr);
     gap: 0.65rem;
-    border-top: 1px solid var(--border, #ddd);
+    border-bottom: 1px solid var(--border);
   }
   .row:hover .title {
     text-decoration: underline;
   }
   .time,
   small {
-    font-size: 0.75rem;
-    color: var(--muted-foreground, #595d63);
+    font-size: 0.8125rem;
+    color: var(--muted-foreground);
   }
   .time {
     line-height: 1.25rem;
@@ -288,9 +210,6 @@ function clock(stamp: string) {
     font-size: 0.8125rem;
   }
   @media (max-width: 600px) {
-    .agenda section {
-      padding: 0.85rem;
-    }
     .row {
       grid-template-columns: 5rem minmax(0, 1fr);
       gap: 0.5rem;

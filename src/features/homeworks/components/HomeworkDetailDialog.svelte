@@ -21,12 +21,9 @@ import type {
   HomeworkDetailRelativeFormatter,
   HomeworkDetailToggle,
 } from "./homework-detail-types";
-
 export let CommentsPanel: HomeworkDetailCommentsPanel;
 export let additionalContent: Snippet | undefined = undefined;
 export let completionSaving = false;
-export let readOnlyReason: string | null | undefined = null;
-export let freezeReferenceTime = false;
 export let contextActions: Snippet | undefined = undefined;
 export let contextHref: string | null = null;
 export let contextLabel: string | null = null;
@@ -62,7 +59,7 @@ $: if (homework) {
 
 onMount(() => {
   const timer = window.setInterval(() => {
-    if (!freezeReferenceTime) liveReferenceDate = new Date();
+    liveReferenceDate = new Date();
   }, 60_000);
   return () => window.clearInterval(timer);
 });
@@ -108,7 +105,7 @@ onMount(() => {
               deadlineState={resolvedDeadlineState}
               {fmtDate}
               {homework}
-              referenceDate={freezeReferenceTime ? referenceDate : liveReferenceDate}
+              referenceDate={liveReferenceDate}
               {relativeEtaLabel}
             />
             <HomeworkDetailSecondaryDetails {copy} {fmtDate} {homework} {showPersonalStatus} />
@@ -120,7 +117,7 @@ onMount(() => {
             {copy}
             {homework}
             {permalinkBaseHref}
-            readOnlyReason={readOnlyReason ?? undefined}
+
           />
 
           {#if additionalContent}
@@ -135,7 +132,7 @@ onMount(() => {
             {#if showCompletion && homework.completionRequired && onToggleCompletion}
               <TaskCompletionButton
                 class="order-1 min-w-0 w-full flex-1 whitespace-normal text-center sm:order-2 sm:w-auto sm:flex-none"
-                {readOnlyReason}
+
                 completed={Boolean(homework.completed)}
                 saving={completionSaving}
                 savingLabel={copy.saving}

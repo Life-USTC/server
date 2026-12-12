@@ -19,13 +19,9 @@ import type { PublicationPageCopy } from "./publication-component-types";
 let {
   data,
   copy,
-  readOnly = false,
-  readOnlyReason = "",
 }: {
   data: Pick<PageServerData, "publication">;
   copy: PublicationPageCopy;
-  readOnly?: boolean;
-  readOnlyReason?: string;
 } = $props();
 const publication = $derived(data.publication);
 const revision = $derived(publication.revision);
@@ -89,13 +85,12 @@ const articleInformation = $derived(
       <RenderedMarkdown class="publication-body min-w-0 text-base [--paragraph-indent:0]" html={data.publication.renderedBodyHtml} emptyLabel={copy.noBody} />
     {#if revision.sourcePageUrl}
       <footer class="flex flex-wrap items-center gap-x-3 border-t pt-3">
-        <Button href={readOnly ? undefined : revision.sourcePageUrl} disabled={readOnly}
+        <Button href={revision.sourcePageUrl}
           variant="link" class="px-0 text-primary-text"
-          aria-describedby={readOnly ? "demo-news-external-unavailable" : undefined}
-          target={readOnly ? undefined : "_blank"} rel="noreferrer noopener">
+          target={"_blank"} rel="noreferrer noopener">
           {copy.sourcePage}<ExternalLinkIcon aria-hidden="true" />
         </Button>
-        {#if readOnly}<span id="demo-news-external-unavailable" class="sr-only">{readOnlyReason}</span>{/if}
+
       </footer>
     {/if}
     {#if revision.objects.length > 0}

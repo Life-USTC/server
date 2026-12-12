@@ -1,11 +1,13 @@
 import * as z from "zod";
 import {
+  catalogIdCsv,
   courseAdvancedFilters,
   sectionAdvancedFilters,
   teacherAdvancedFilters,
   validateNumericFilters,
 } from "@/features/catalog/lib/catalog-advanced-filters";
 import {
+  CATALOG_MAX_ID,
   CATALOG_MAX_PAGE,
   SECTION_SCHEDULE_MAX_LIMIT,
 } from "@/features/catalog/lib/catalog-list-query";
@@ -17,7 +19,6 @@ import {
   integerQueryRangeSchema,
   integerQuerySchema,
   integerStringRangeSchema,
-  integerStringSchema,
   paginationPageSizeParam,
 } from "./request-schema-primitives";
 
@@ -33,9 +34,11 @@ const catalogPageSchema = integerStringRangeSchema({
   message: `page must be between 1 and ${CATALOG_MAX_PAGE}`,
 });
 
-const catalogIdSchema = integerStringSchema
-  .transform((value) => String(Number(value)))
-  .meta({ override: { type: "integer", format: "int64" } });
+const catalogIdSchema = integerQueryRangeSchema({
+  minimum: 1,
+  maximum: CATALOG_MAX_ID,
+  message: "Invalid catalog ID",
+});
 
 const weekdayQuerySchema = integerQueryRangeSchema({
   minimum: 1,
@@ -72,8 +75,8 @@ export const sectionsQuerySchema = catalogLocaleQuerySchema
     teacherId: catalogIdSchema.optional(),
     teacherCode: z.string().trim().min(1).optional(),
     search: catalogSearchSchema.optional(),
-    ids: z.string().trim().optional(),
-    jwIds: z.string().trim().optional(),
+    ids: catalogIdCsv.optional(),
+    jwIds: catalogIdCsv.optional(),
     page: catalogPageSchema.optional(),
     pageSize: paginationPageSizeParam(catalogPaginationPageSizeSchema),
   })
@@ -142,14 +145,12 @@ export const teachersQuerySchema = catalogLocaleQuerySchema
   })
   .superRefine(validateNumericFilters);
 
-export const coursesQuerySchema = catalogLocaleQuerySchema
-  .extend({
-    ...courseAdvancedFilters.shape,
-    search: catalogSearchSchema.optional(),
-    educationLevelId: catalogIdSchema.optional(),
-    categoryId: catalogIdSchema.optional(),
-    classTypeId: catalogIdSchema.optional(),
-    page: catalogPageSchema.optional(),
-    pageSize: paginationPageSizeParam(catalogPaginationPageSizeSchema),
-  })
-  .superRefine(validateNumericFilters);
+export const coursesQuerySchema = catalogLocaleQuerySchema.extend({
+  ...courseAdvancedFilters.shape,
+  search: catalogSearchSchema.optional(),
+  educationLevelId: catalogIdSchema.optional(),
+  categoryId: catalogIdSchema.optional(),
+  classTypeId: catalogIdSchema.optional(),
+  page: catalogPageSchema.optional(),
+  pageSize: paginationPageSizeParam(catalogPaginationPageSizeSchema),
+});

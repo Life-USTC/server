@@ -7,7 +7,3 @@ export function optionalValue(value: string | null) {
   const trimmed = value?.trim();
   return trimmed || undefined;
 }
-
-export function toLoadData<T>(value: T): T {
-  return JSON.parse(JSON.stringify(value)) as T;
-}

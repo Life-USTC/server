@@ -4,7 +4,7 @@ import {
   parseOptionalMcpDate,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
-import { summarizeNextBusDepartures } from "@/lib/mcp/tools/bus/bus-departure-summary";
+import { formatNextBusDepartures } from "@/lib/mcp/tools/bus/bus-departure-summary";
 import type {
   AtTimeInput,
   BusDayType,
@@ -34,7 +34,9 @@ export async function getNextBusesTool({
   mode?: McpModeInput;
 }) {
   const resolvedMode = resolveMcpMode(mode);
-  const parsedAtTime = parseOptionalMcpDate("atTime", atTime);
+  const parsedAtTime = parseOptionalMcpDate("atTime", atTime, {
+    dateOnlyAsShanghaiStart: true,
+  });
   if (!parsedAtTime.ok) {
     return parsedAtTime.result;
   }
@@ -50,17 +52,10 @@ export async function getNextBusesTool({
     versionKey,
   });
 
-  if (result && resolvedMode !== "full") {
-    return jsonToolResult(summarizeNextBusDepartures(result), {
-      mode: resolvedMode,
-    });
-  }
-
   return jsonToolResult(
-    result ?? {
-      hasData: false,
-      message: "No bus schedule data available",
-    },
+    result
+      ? formatNextBusDepartures(result, locale, resolvedMode)
+      : { hasData: false, message: "No bus schedule data available" },
     { mode: resolvedMode },
   );
 }

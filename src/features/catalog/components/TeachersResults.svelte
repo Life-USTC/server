@@ -1,6 +1,7 @@
 <script lang="ts">
 import TeacherIcon from "@lucide/svelte/icons/user-round";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
@@ -38,7 +39,7 @@ function teacherSectionsHref(teacher: TeacherListRow) {
 }
 </script>
 
-<CatalogResults rows={teachers} filters={columnFilters} prefix="mobile-teacher-" title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription}>
+<CatalogResults rows={teachers} title={teacherLabels.noTeachersFound} description={teacherLabels.emptyDescription}>
   {#snippet card(teacher)}
     {@const teacherHref = `/catalog/teachers/${teacher.id}`}
     {@const sectionCount = teacher._count.sections}
@@ -51,30 +52,17 @@ function teacherSectionsHref(teacher: TeacherListRow) {
             aria-hidden="true"
           >{sectionCount}</span>
         {:else}
-          <span class="tabular-nums text-muted-foreground text-sm" data-testid="teacher-section-count">0</span>
+          <span class="tabular-nums text-muted-foreground text-sm" >0</span>
         {/if}
       </Item.Actions>
 
-      <Item.Footer
-        class="flex-wrap justify-start gap-x-3 gap-y-1 text-sm"
-      >
-        {#if teacher.code}
-          <span class="font-mono text-muted-foreground">{teacher.code}</span>
-        {/if}
-      <span>{teacher.department ? primaryName(teacher.department) : teacherLabels.noDepartment}</span>
-      {#if showTitleColumn}
-        <span>{teacher.teacherTitle ? primaryName(teacher.teacherTitle) : commonLabels.unknown}</span>
-      {/if}
-        {#if showEmailColumn}
-          <span>{teacher.email ?? "-"}</span>
-        {/if}
-      </Item.Footer>
+      <RecordMetadata code={teacher.code} values={[ teacher.department ? primaryName(teacher.department) : teacherLabels.noDepartment, showTitleColumn && teacher.teacherTitle ? primaryName(teacher.teacherTitle) : null, showEmailColumn ? teacher.email : null]} />
     </MobileListCard>
     {#if sectionCount > 0}
       <a
         href={teacherSectionsHref(teacher)}
         class="absolute right-3 top-0 flex min-h-11 min-w-11 items-center justify-end text-sm tabular-nums text-muted-foreground underline-offset-2"
-        data-testid="teacher-section-count"
+
       >{sectionCount}</a>
     {/if}
   {/snippet}
@@ -139,12 +127,12 @@ function teacherSectionsHref(teacher: TeacherListRow) {
                 href={teacherSectionsHref(teacher)}
                 numeric
               >
-                <span data-testid="teacher-section-count">{sectionCount}</span>
+                <span >{sectionCount}</span>
               </CatalogTableLink>
             {:else}
               <span
                 class="flex h-full min-h-12 min-w-0 w-full items-center pr-3 pl-8 tabular-nums"
-                data-testid="teacher-section-count"
+
               >0</span>
             {/if}
           </td>

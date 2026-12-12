@@ -1,12 +1,9 @@
 import { getTeachersRoute } from "@/lib/api/routes/academic-teacher-routes";
-import { getDemoTeacherListRoute } from "@/lib/api/routes/demo-teacher-list-route";
 import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 
 /**
  * List teachers.
  */
-export const GET: RequestHandler = ({ request, locals }) =>
-  locals.demo
-    ? getDemoTeacherListRoute(request, locals.locale)
-    : observedApiRoute(getTeachersRoute)(request);
+export const GET: RequestHandler = ({ request }) =>
+  observedApiRoute(getTeachersRoute)(request);

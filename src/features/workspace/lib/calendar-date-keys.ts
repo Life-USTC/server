@@ -1,7 +1,6 @@
 import {
   addCampusDays,
   addCampusMonths,
-  campusDateKeyToLocalDate,
   campusMonthGridKeys,
   campusWeekKeys,
   campusWeekStartKey,
@@ -10,11 +9,6 @@ import {
   toCampusDateKey,
 } from "@/lib/time/campus-date";
 import type { CalendarView } from "./calendar-types";
-
-export function parseDateKey(key: string) {
-  // Display-only adapter for Svelte components that still read local Date fields.
-  return campusDateKeyToLocalDate(key) ?? new Date(Number.NaN);
-}
 
 export function toDateKey(date: Date) {
   return toCampusDateKey(date) ?? "";

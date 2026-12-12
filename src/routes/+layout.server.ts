@@ -1,4 +1,4 @@
-import { getDemoView } from "@/features/demo/server/demo-workspace";
+import { getOptionalTrimmedEnv } from "@/app-env";
 import { isViewerIndependentPublicPath } from "@/lib/cloudflare/public-ssr-gateway";
 import {
   buildLayoutCopy,
@@ -21,8 +21,11 @@ export const load: LayoutServerLoad = async ({ locals, url }) => {
 
   return {
     shellTemplate: "standard" as const,
-    demo: locals.demo ? getDemoView(locals.demo, locals.locale) : null,
+
     locale: locals.locale,
+    googleAnalyticsMeasurementId: getOptionalTrimmedEnv(
+      "PUBLIC_GA_MEASUREMENT_ID",
+    ),
     copy,
     socialMetadata: buildSocialMetadata({
       canonicalPath: url.pathname,

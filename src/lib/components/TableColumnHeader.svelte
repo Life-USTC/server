@@ -34,7 +34,7 @@ afterNavigate(({ shallow, type }) => {
   <Popover.Root bind:open>
     <Popover.Trigger>
       {#snippet render({ props })}
-        <Button {...props} {disabled} variant="ghost" class="justify-start border-x-0 px-0 md:px-0" data-active={active || sort ? "true" : undefined}>
+        <Button {...props} {disabled} variant="ghost" class="-mx-2 border-0 justify-start rounded-md px-2 font-normal data-[active=true]:text-primary-text md:px-2" data-active={active || sort ? "true" : undefined}>
           <span>{label}</span>
           {#if sort === "asc"}
             <ArrowUpIcon data-icon="inline-end" aria-hidden="true" />

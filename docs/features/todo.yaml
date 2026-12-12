@@ -19,9 +19,6 @@ requirements:
     then:
     - The deadline field preserves 14:30 across date selection and clears completely.
     - Calendar dates and controls use the selected locale; cancelling creates no Todo.
-    test:
-      file: tests/e2e/pages/workspace/todos/date-time-picker.test.ts
-      name: todo.date-time-input zh-cn/1280
 - id: todo.web-table-filters
   category: presentation
   rule: Todo title, priority, deadline, completion and content filters apply to the full loaded owner list. Priority and completion support multiple selections with OR within a field and AND across fields; deadlines compare Shanghai calendar dates. Search, common and more-condition controls share one toolbar draft committed by one Apply action.
@@ -31,9 +28,6 @@ requirements:
     then:
     - Matching uses the complete list and preserves deadline ordering.
     - An empty selection means unrestricted; unknown dates match only unrestricted date filters.
-    test:
-      file: tests/unit/features/workspace/workspace-task-table-filters.test.ts
-      name: matches title, priority alternatives, completion and Shanghai due dates together
 - id: todo.single-delete-replay
   category: consistency
   applies_to:
@@ -61,9 +55,6 @@ requirements:
     then:
     - The first request succeeds and the stored todo is absent before the response is accepted.
     - Retries return 404/NOT_FOUND/not_found and never recreate the row.
-    test:
-      file: tests/integration/rest/protocol-contracts/mutation-error.test.ts
-      name: "todo delete replay through rest preserves the committed state"
 - id: todo.personal-ownership
   category: authorization
   surfaces:
@@ -95,9 +86,6 @@ requirements:
     - Each successful mutation verifies its complete persisted result or absence, preserves both owners'
       unrelated records, and emits only the acting owner's calendar rebuild.
     - The other owner’s complete stored record remains unchanged after every transport.
-    test:
-      file: tests/e2e/pages/workspace/todos/ownership-contract.test.ts
-      name: consumer hides foreign rows at 390px
 - id: todo.web-list-state
   category: presentation
   rule: The Web todo list exposes title search, common completion/priority/deadline conditions, more content conditions and applied-condition chips in one toolbar shared by table and card views. All controls edit one retained draft and one Apply action updates the list; adjacent Reset clears draft and applied values. Filters remain reachable when no rows match, and an empty owner collection has a distinct no-todos message.
@@ -110,9 +98,6 @@ requirements:
       actions exist.
     - Repeated selection does not fall back to another filter.
     - Explicitly clearing the filter removes the restriction and restores the populated list.
-    test:
-      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
-      name: todo.web-list-state 390
 - id: todo.web-due-order
   category: presentation
   rule: The Web todo list orders dated tasks by deadline ascending, followed by undated tasks. This order applies to every completion filter and updates after edits; equal deadlines preserve the existing list order.
@@ -127,9 +112,6 @@ requirements:
     - Equal deadlines retain their specified initial order across filter changes.
     - Independently editing the oldest deadline moves the task to its new chronological position without
       a page reload while retaining completion state and all unrelated records.
-    test:
-      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
-      name: todo.web-due-order 390
 - id: todo.web-detail
   category: presentation
   rule: Todo detail and list views display the same priority value and localized badge semantics.
@@ -140,9 +122,6 @@ requirements:
     - List/card and detail display the same localized priority label.
     - Priority badge foreground, background and border colors match between the list/card and detail.
     - Raw priority enum values are not displayed in detail.
-    test:
-      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
-      name: todo.web-detail en-US/390
 - id: todo.purely-personal
   category: authorization
   rule: A todo can be created and managed without a section or section subscription and never appears
@@ -154,9 +133,6 @@ requirements:
     - All operations succeed without adding a section subscription.
     - The updated todo appears in the owner calendar and no matching shared homework exists.
     - Deletion removes the personal task.
-    test:
-      file: tests/integration/todo-lifecycle-contract.test.ts
-      name: todo.purely-personal
 - id: todo.due-date-calendar
   category: behavior
   rule: Only incomplete todos with a due date appear in the calendar.
@@ -167,9 +143,6 @@ requirements:
     then:
     - Only the dated incomplete todo appears initially.
     - Completion removes it, reopening restores it, and clearing the due date removes it again.
-    test:
-      file: tests/integration/todo-lifecycle-contract.test.ts
-      name: todo.due-date-calendar
 - id: todo.completed-retained
   category: presentation
   rule: Completing a todo preserves it in personal task history.
@@ -180,9 +153,6 @@ requirements:
     - The completed history retains the same identity, title, content, priority, due date and creation
       time.
     - Completion removes it from incomplete reads without deleting it; reopening moves the same row back.
-    test:
-      file: tests/integration/todo-lifecycle-contract.test.ts
-      name: todo.completed-retained
 - id: todo.bounded-summary-read
   category: consistency
   rule: Incomplete, completed and overdue summary counts cover all of the authenticated owner's todos
@@ -193,9 +163,6 @@ requirements:
     then:
     - Counts always include the complete owner task population.
     - Each returned list obeys its limit and selected completion filter.
-    test:
-      file: tests/integration/todo-overview-counts.test.ts
-      name: todo.bounded-summary-read
 - id: todo.mobile-toolbar-priority
   category: presentation
   rule: At mobile widths, todos use cards and desktop uses a table. Title search, common completion/priority/deadline conditions, more content conditions and applied-condition chips share one toolbar at every width; table headings are plain labels and cards do not duplicate header controls. One Apply action commits all draft fields, adjacent Reset clears them, and the actual deadline ordering is visible; there is no display-mode menu.
@@ -206,9 +173,6 @@ requirements:
     - Desktop displays a table and mobile displays cards.
     - The common-condition toolbar opens every completion filter, and each choice remains selectable; the mobile trigger and choices have at least 44px targets within the viewport.
     - No view-mode menu or list/card selector is shown, and the page does not overflow horizontally.
-    test:
-      file: tests/e2e/pages/workspace/todos/presentation-contract.test.ts
-      name: todo.mobile-toolbar-priority 390
 - id: todo.rest-list-limit
   category: validation
   applies_to:
@@ -226,9 +190,6 @@ requirements:
     when: The limit is omitted, on a boundary, fractional, or outside the interval.
     then:
     - The declared default reaches the read model and invalid limits are rejected before reading.
-    test:
-      file: tests/unit/features/todos/todo-specification-inputs.test.ts
-      name: "REST todo list limit > accepts limit undefined and reads 100 rows"
 - id: todo.rest-pagination-mode
   category: behavior
   rule: Supplying page or pageSize selects complete todo pagination with defaults page 1 and pageSize 20.
@@ -240,9 +201,6 @@ requirements:
     then:
     - All owner rows are reachable once; global counts retain completed history and no other owner's todo appears.
     - Legacy requests retain their shape and limits; ambiguous mode selection returns 400.
-    test:
-      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
-      name: todo.rest-complete-pagination
 - id: todo.rest-page-size
   category: validation
   applies_to:
@@ -260,9 +218,6 @@ requirements:
     when: Page size is within or outside its bounds.
     then:
     - Valid sizes are echoed and invalid values return 400.
-    test:
-      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
-      name: todo.rest-complete-pagination
 - id: todo.rest-page-number
   category: validation
   applies_to:
@@ -280,9 +235,6 @@ requirements:
     when: The page number is fractional or outside its bounds.
     then:
     - Invalid values return 400; exhausted valid pages return no items with the complete filtered total.
-    test:
-      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
-      name: todo.rest-complete-pagination
 - id: todo.rest-complete-pagination
   category: consistency
   applies_to:
@@ -313,9 +265,6 @@ requirements:
     when: Real scoped HTTP reads exhaust the owner's filtered pages.
     then:
     - Every expected ID appears once in stable order, metadata reports the complete filtered total and the next page is empty.
-    test:
-      file: tests/integration/rest/contracts/workspace-native-read-contract.test.ts
-      name: todo.rest-complete-pagination
 - id: todo.mcp-list-limit
   category: validation
   applies_to:
@@ -334,9 +283,6 @@ requirements:
     when: The limit is omitted, on a boundary, fractional, or outside the interval.
     then:
     - The declared default reaches the read model and invalid limits are rejected before reading.
-    test:
-      file: tests/unit/features/todos/todo-specification-inputs.test.ts
-      name: "MCP todo list limit > accepts limit undefined and reads 50 rows"
   rationale: The smaller default bounds assistant context; REST permits a larger initial list for general
     HTTP clients. Both retain the same maximum.
 - id: todo.rest-batch-patch-bounds
@@ -356,9 +302,6 @@ requirements:
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
     then:
     - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
-    test:
-      file: tests/unit/features/todos/todo-batch-route.test.ts
-      name: "patchTodoBatchRoute > accepts 100 unique items"
   rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
 - id: todo.rest-batch-delete-bounds
   category: validation
@@ -377,9 +320,6 @@ requirements:
     when: The collection is empty, at each boundary, too large, or contains duplicate IDs.
     then:
     - Accepted requests reach the service for every item; invalid sizes or repeated normalized targets produce no service calls.
-    test:
-      file: tests/unit/features/todos/todo-batch-route.test.ts
-      name: "deleteTodoBatchRoute > accepts 100 unique items"
   rationale: Normalized duplicate targets are rejected before any write, matching GraphQL and avoiding conflicting repeated state changes in one batch.
 - id: todo.rest-patch-ownership
   category: authorization
@@ -427,9 +367,6 @@ requirements:
     when: Anonymous, owner and other-user contexts invoke the ordinary REST endpoint.
     then:
     - Observed HTTP outcomes match each case and denied writes leave the database row unchanged.
-    test:
-      file: tests/integration/rest/todos/[id]/test.ts
-      name: "todo REST PATCH ownership > other admin"
 - id: todo.rest-delete-ownership
   category: authorization
   applies_to:
@@ -476,9 +413,6 @@ requirements:
     when: Anonymous, owner and other-user contexts invoke the ordinary REST endpoint.
     then:
     - Observed HTTP outcomes match each case and denied writes leave the database row unchanged.
-    test:
-      file: tests/integration/rest/todos/[id]/test.ts
-      name: "todo REST DELETE ownership > other admin"
 - id: todo.web-detail-actions
   category: presentation
   applies_to:
@@ -498,9 +432,6 @@ requirements:
     when: The footer actions are rendered.
     then:
     - The visible buttons occur in the specified order.
-    test:
-      file: tests/e2e/pages/workspace/todos/test.ts
-      name: todo.web-detail-actions
 - id: todo.web-create-target
   category: presentation
   applies_to:
@@ -521,9 +452,6 @@ requirements:
     when: The create button is measured.
     then:
     - Both CSS pixel dimensions meet the declared minimum.
-    test:
-      file: tests/e2e/pages/workspace/todos/test.ts
-      name: todo.web-create-target
 - id: todo.web-completed-title
   category: presentation
   applies_to:
@@ -542,9 +470,6 @@ requirements:
     when: Its detail dialog opens.
     then:
     - The rendered title has the declared computed text decoration.
-    test:
-      file: tests/e2e/pages/workspace/todos/test.ts
-      name: todo.web-completed-title
 - id: todo.update-calendar-after-commit
   category: consistency
   applies_to:
@@ -573,9 +498,6 @@ requirements:
     then:
     - No rebuild is queued before commit.
     - Exactly one owner rebuild is queued after commit.
-    test:
-      file: tests/unit/features/todos/todo-calendar-invalidation.test.ts
-      name: todo.update-calendar-after-commit
 - id: todo.update-calendar-rollback
   category: consistency
   applies_to:
@@ -602,9 +524,6 @@ requirements:
     when: The commit fails.
     then:
     - The update fails and no rebuild is queued.
-    test:
-      file: tests/unit/features/todos/todo-calendar-invalidation.test.ts
-      name: todo.update-calendar-rollback
 - id: todo.web-local-mutation-state
   category: presentation
   rule: Successful local todo creates, edits, completion changes and deletes update the list without a
@@ -619,9 +538,6 @@ requirements:
     - A marker on each original document survives its mutation and filter changes, proving that no full reload occurred.
     - Each case observes its own persisted result and calendar rebuild; completion additionally checks the native
       calendar export excludes completed and undated tasks while retaining the other dated incomplete task.
-    test:
-      file: tests/e2e/pages/workspace/todos/test.ts
-      name: todo.web-local-delete
 - id: todo.completed-not-urgent
   category: presentation
   rule: Completed todos do not appear in urgent overview or calendar information.
@@ -633,9 +549,6 @@ requirements:
     - Only the incomplete task appears in due samples and calendar events.
     - Completing it leaves no urgent items or calendar events and retains all three completed history
       rows.
-    test:
-      file: tests/integration/todo-lifecycle-contract.test.ts
-      name: todo.completed-not-urgent
 - id: todo.delete-calendar-after-commit
   category: consistency
   rule: A successful todo delete requests an owner calendar rebuild only after commit; a rolled-back delete
@@ -648,9 +561,6 @@ requirements:
     then:
     - The successful rebuild observes that deletion has committed.
     - The failed deletion preserves the todo and emits no rebuild.
-    test:
-      file: tests/integration/calendar-commit-contract.test.ts
-      name: todo deletion rebuild observes the committed absence
 - id: todo.batch-result-replay
   category: consistency
   rule: REST and GraphQL todo completion and deletion batches return one ordered result per input target.
@@ -664,9 +574,6 @@ requirements:
     - Both transports preserve input result order and independently commit the owned target despite adjacent failures.
     - Completion replay retains completed state; deletion replay changes the owned target result to not_found.
     - The foreign row remains exactly unchanged throughout every request.
-    test:
-      file: tests/integration/rest/contracts/rest-todo-batch-replay.test.ts
-      name: todo.batch-result-replay
 capabilities:
   todo-list:
     title: Todo List & Filter

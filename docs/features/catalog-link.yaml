@@ -44,27 +44,38 @@ requirements:
     - Anonymous and insufficient-scope writes are rejected; suspended owners may still pin and unpin.
     - Unknown slugs return REST 400 invalid_slug, GraphQL BAD_USER_INPUT or native MCP invalid_slug,
       preserve both owners' exact rows and retain the current ordered pins in REST and native MCP errors.
-    test:
-      file: tests/integration/rest/protocol-contracts/personal-setting-authority.test.ts
-      name: "link pins unpin preserves ownership through graphql"
 - id: catalog-link.transport-list-search-parity
   category: consistency
-  rule: Public link lists preserve configured slug order and localized title, description and URL.
-    REST and GraphQL support locale selection; GraphQL and MCP support token search, with MCP using
-    the default Chinese locale. This bounded static directory is returned without pagination.
-  rationale: The transports retain their explicit input contracts. REST has no search input and MCP
-    has no locale input; their absence does not imply that those inputs are silently supported.
+  rule: REST, GraphQL and MCP search localized titles, descriptions, pinyin and URLs using the same whitespace-separated tokens.
+    All terms must match. The directory retains configured order. REST and MCP accept locale, defaulting to Chinese.
+    GraphQL uses the request locale. REST and GraphQL return all matches. MCP page and limit accept 1 to 100 and default to 1 and 20.
   acceptance:
-    given: The configured static campus directory contains bilingual labels and searchable Chinese and pinyin terms.
-    when: Anonymous REST and actual Yoga request handlers read both locales, then GraphQL and a native
-      MCP SDK in-memory client search empty, whitespace, Chinese, pinyin, mixed and unmatched queries.
+    given: The configured campus directory contains bilingual links with Chinese and pinyin terms.
+    when: Readers search in either language using empty, whitespace, Chinese, pinyin, mixed and unmatched queries.
     then:
     - REST and GraphQL return the configured localized fields in slug order.
-    - GraphQL and MCP return the same matching slugs; empty queries return all and unmatched queries return none.
-    - MCP total describes the whole directory and returned describes the filtered result count.
-    test:
-      file: tests/integration/catalog-directory-parity.test.ts
-      name: catalog-link.transport-list-search-parity
+    - Successive MCP pages yield the same matching slugs as GraphQL in configured order.
+    - Empty queries match all links and unmatched queries return an empty collection.
+    - MCP total describes the whole directory, pagination.total describes the filtered match count,
+      and returned describes the number of links on the requested page.
+- id: catalog-link.official-campus-services
+  category: behavior
+  rule: The public directory includes official links for classroom availability, payment, teaching
+    evaluations, union tickets, learning resources, meeting services, electronic signatures, library
+    catalog search, West and Gaoxin study room booking, campus maps, and entry for friends and family.
+    It also links to network self-service, student departure and return registration, VISTA, language
+    activity booking, and student housing. The sports venue guide explains how to book through the
+    university's official WeChat account. The academic guidance link uses the current university HTTPS address.
+    The visitor entry opens USTC's HTTPS sign-in with the school's visitor application as its destination.
+    The room directory and shuttle timetable use the same campus map link, and the room directory
+    also links to classroom availability.
+  acceptance:
+    given: A visitor browses campus links or opens the room directory or shuttle timetable.
+    when: The visitor searches for a service, reads its entry through the public REST directory,
+      or uses a contextual shortcut on the Web.
+    then:
+    - Chinese and English display the configured service names and the same official destinations.
+    - Following a service or shortcut uses the canonical campus link resolver.
 - id: catalog-link.public-web-personal-overlay
   category: authorization
   rule: Public links HTML contains no personal pin or click state. A session-only private, no-store projection
@@ -78,9 +89,6 @@ requirements:
     - Successful owner projections are private, no-store and contain only that owner's pin/click state;
       Authorization headers are rejected and anonymous state is null.
     - Hydration displays the current owner's confirmed pins.
-    test:
-      file: tests/e2e/pages/workspace/links/transport-state-contract.test.ts
-      name: catalog-link.public-web-personal-overlay
 - id: catalog-link.search-fuzzy
   category: behavior
   rule: Search lowercases and splits queries on whitespace. Every token must occur in the title, description,
@@ -94,21 +102,27 @@ requirements:
     - Every token must match a title, description, URL or toneless pinyin substring.
     - Repeated whitespace and case differences do not change matches; missing tokens reject a link.
     - An empty query matches all links and misspellings are not silently treated as matches.
-    test:
-      file: tests/unit/features/catalog-links/catalog-links.test.ts
-      name: catalog-link.search-fuzzy
 - id: catalog-link.web-search-header
   category: presentation
-  rule: One visible global search control appears in the desktop grouped table header or the mobile card collection header. Name and description filters belong to their data columns; group and URL filters appear above the collection, with pin state and numeric visit comparisons available for a confirmed signed-in viewer. All search and filter drafts are committed by one Apply filters action, operate across every link group, and stay available when no links match.
+  rule: One visible global search control appears before filters and results in a shared toolbar on desktop and mobile, with Apply and a filter dialog containing Clear. Name and description filters belong to their data columns; group and URL filters appear in the filter dialog, with pin state and numeric visit comparisons available for a confirmed signed-in viewer. All search and filter drafts are committed by one Apply filters action, operate across every link group, and stay available when no links match.
   acceptance:
     given: A signed-in viewer has the full link directory at desktop and mobile widths.
     when: The viewer opens search with its keyboard shortcut, applies searches across groups and a query with no matches, and clears and reapplies the search.
     then:
-    - The visible search is in the collection header and searches title, description and domain across all groups.
+    - The visible search is in the shared toolbar and searches title, description and domain across all groups.
     - Empty results preserve search and clearing restores the directory.
-    test:
-      file: tests/e2e/pages/workspace/links/test.ts
-      name: 搜索可筛选链接
+- id: catalog-link.web-directory-views
+  category: presentation
+  rule: Each website appears in one purpose-based group with a recognizable icon. The Web directory
+    defaults to large linked cards, with a list view available at desktop and mobile widths. Both views
+    use the same categories, search, and filters. The browser remembers the selected view.
+  acceptance:
+    given: A browser opens the complete public website directory in each supported viewport.
+    when: The visitor selects a category, applies a search, switches between cards and list, and reloads.
+    then:
+    - The visible directory groups all configured links, and either view offers the same destinations.
+    - Switching views keeps the current filters, and reloading restores the chosen view.
+    - A signed-in viewer can pin or unpin a link in either view.
 - id: catalog-link.pin-limit
   category: validation
   rule: Currently a maximum of 4 links can be pinned; exceeding this displaces the earliest pinned link.
@@ -124,9 +138,6 @@ requirements:
     - Repeated pins are idempotent and preserve their original pin timestamp; later eviction follows that
       ordering.
     - Another owner stays unchanged and Web controls reflect the exact persisted final set.
-    test:
-      file: tests/e2e/pages/workspace/links/transport-state-contract.test.ts
-      name: catalog-link.pin-limit overflow
 - id: catalog-link.pin-error-clear
   category: presentation
   rule: A failed pin/unpin write returns an error and does not report successful state. The Web interface
@@ -141,9 +152,6 @@ requirements:
       owner's actual current pins; both display a localized failure heading.
     - Both owners' exact persisted pin/click state and the last confirmed pin controls remain unchanged.
     - The buttons recover from pending state and a successful retry updates the pin and clears the error.
-    test:
-      file: tests/e2e/pages/workspace/links/transport-state-contract.test.ts
-      name: catalog-link.pin-error-clear
 - id: catalog-link.visit-tracking-link
   category: behavior
   rule: Campus link cards use ordinary GET hyperlinks to the visit resolver, preserving browser link behavior.
@@ -155,9 +163,6 @@ requirements:
     - Campus link anchors have resolver URLs with slugs and preserve new-tab link behavior.
     - The actual click issues GET in a new browser tab and its real server response redirects to the expected
       destination.
-    test:
-      file: tests/e2e/pages/workspace/links/transport-state-contract.test.ts
-      name: catalog-link.visit-tracking-link
 - id: catalog-link.visit-owner-count
   category: behavior
   rule: A public visit redirect records click count only for its authenticated viewer. Anonymous visits
@@ -170,9 +175,6 @@ requirements:
     - All valid requests return the correct target redirect.
     - Anonymous reads leave all state unchanged; authenticated reads increment only the session owner
       and never change pins.
-    test:
-      file: tests/e2e/pages/workspace/links/transport-state-contract.test.ts
-      name: catalog-link.visit-owner-count
 - id: catalog-link.pin-write-gate
   category: authorization
   rule: Pin/unpin controls remain disabled until the viewer's private pin projection succeeds; unresolved
@@ -185,9 +187,6 @@ requirements:
     - Retry enables actions only after the real projection succeeds; exactly one explicit unpin persists
       afterward.
     - Applied public search text and results survive the failed projection and successful retry; editing a new draft leaves results unchanged until Apply.
-    test:
-      file: tests/e2e/pages/workspace/links/transport-state-contract.test.ts
-      name: catalog-link.pin-write-gate
 capabilities:
   link-browse:
     title: Link Browse & Search
@@ -212,6 +211,7 @@ capabilities:
         notes:
         - Optional query reuses the web workspace link search behavior across title, description, titlePinyin,
           and descriptionPinyin.
+        - Use pagination.totalPages to tell whether to request another page.
         - The public output exposes target URLs but omits personal pin and click state.
     presentation:
       kind: fields

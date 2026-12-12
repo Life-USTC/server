@@ -12,8 +12,6 @@ errors and prevents private Workers from stopping within their existing timeout.
 Bun applies the version-pinned patch during frozen installs. The patch includes
 the upstream TypeScript source and its generated JavaScript, declarations and
 source map, compiled with TypeScript 6.0.3 and the upstream compiler options.
-`tests/unit/lib/db/pg-cloudflare-lifecycle.test.ts` covers both close paths and
-active read failures; real Worker request tests verify application teardown.
 
 Remove the patch and its `patchedDependencies` entry when a released version
-contains this fix and passes the same lifecycle and Worker tests.
+contains this fix.

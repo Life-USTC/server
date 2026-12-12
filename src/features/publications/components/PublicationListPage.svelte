@@ -193,7 +193,7 @@ function removeFilter(event: MouseEvent, href: string) {
             {#await import("./PublicationAdvancedFilters.svelte")}
               <div class="h-6 animate-pulse rounded bg-muted" role="progressbar" aria-label={copy.sourceFilter}></div>
             {:then {default:PublicationAdvancedFilters}}
-              <PublicationAdvancedFilters {copy} {data} values={draft.values} onchange={change} onreset={reset} disabled={!ready} formId="publication-filters" />
+              <PublicationAdvancedFilters {copy} sourceOptions={data.sourceOptions} values={draft.values} onchange={change} onreset={reset} disabled={!ready} formId="publication-filters" />
             {/await}
           {/snippet}
           {#snippet actions()}

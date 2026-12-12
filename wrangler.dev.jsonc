@@ -2,18 +2,14 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "life-ustc-dev",
   "main": "src/worker.js",
+  "dev": { "ip": "127.0.0.1", "port": 3000 },
   "compatibility_date": "2026-07-23",
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "version_metadata": { "binding": "WORKER_VERSION" },
   "vars": {
     "NODE_ENV": "development",
     "APP_PUBLIC_ORIGIN": "http://127.0.0.1:3000",
-    "DEV_DEBUG_USERNAME": "dev-user",
-    "DEV_DEBUG_NAME": "Dev User",
-    "DEV_DEBUG_EMAIL": "dev-user@debug.local",
     "DEV_DEBUG_PASSWORD": "dev-debug-password",
-    "DEV_ADMIN_USERNAME": "dev-admin",
-    "DEV_ADMIN_NAME": "Dev Admin User",
-    "DEV_ADMIN_EMAIL": "dev-admin@debug.local",
     "DEV_ADMIN_PASSWORD": "dev-admin-password",
     "UPLOAD_TOTAL_QUOTA_MB": "1024"
   },
@@ -27,12 +23,16 @@
   "observability": {
     "enabled": false
   },
+  "d1_databases": [
+    {
+      "binding": "OBSERVABILITY_DB",
+      "database_name": "life-ustc-observability-dev",
+      "database_id": "00000000-0000-0000-0000-000000001929",
+      "migrations_dir": "d1/observability"
+    }
+  ],
   "alias": {
-    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js",
-    "kysely": "./src/lib/cloudflare/kysely-worker-shim.ts",
-    "@better-auth/kysely-adapter/dist/bun-sqlite-dialect-DzNwOpKv.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/d1-sqlite-dialect-C2B7YsIT.mjs": "./src/lib/cloudflare/empty-optional-module.ts",
-    "@better-auth/kysely-adapter/dist/node-sqlite-dialect.mjs": "./src/lib/cloudflare/empty-optional-module.ts"
+    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js"
   },
   "hyperdrive": [
     {
@@ -51,18 +51,29 @@
       "localConnectionString": "postgresql://postgres:postgres@127.0.0.1:5432/life_ustc_dev"
     }
   ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CATALOG_GENERATIONS",
+        "class_name": "CatalogGenerationObject"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "catalog-generation-v1",
+      "new_sqlite_classes": ["CatalogGenerationObject"]
+    }
+  ],
   "kv_namespaces": [
     {
-      "binding": "CALENDAR_EXPORTS",
-      "id": "c7411aac14fa45a6bb6f8b8f6b8e1a1d"
+      "binding": "CALENDAR_EXPORTS"
     },
     {
-      "binding": "CATALOG_DETAIL_CORE",
-      "id": "cd40f139a6c14613adba65dc294dc168"
+      "binding": "CATALOG_DETAIL_CORE"
     },
     {
-      "binding": "WEATHER",
-      "id": "6966f79ed6b3409580abc67daf1f403b"
+      "binding": "WEATHER"
     }
   ],
   "ratelimits": [
@@ -85,12 +96,10 @@
   ],
   "r2_buckets": [
     {
-      "binding": "R2_UPLOADS",
-      "bucket_name": "life-ustc"
+      "binding": "R2_UPLOADS"
     },
     {
-      "binding": "R2_PUBLICATIONS",
-      "bucket_name": "life-ustc-publications"
+      "binding": "R2_PUBLICATIONS"
     }
   ],
   "queues": {
@@ -98,6 +107,10 @@
       {
         "binding": "CALENDAR_EXPORT_REBUILD",
         "queue": "life-ustc-calendar-export-rebuild"
+      },
+      {
+        "binding": "ACCOUNT_ACTIVITY_QUEUE",
+        "queue": "life-ustc-account-activity"
       }
     ],
     "consumers": [
@@ -106,6 +119,12 @@
         "max_batch_size": 5,
         "max_retries": 3,
         "dead_letter_queue": "life-ustc-calendar-export-rebuild-dlq"
+      },
+      {
+        "queue": "life-ustc-account-activity",
+        "max_batch_size": 80,
+        "max_batch_timeout": 1,
+        "max_retries": 5
       }
     ]
   }

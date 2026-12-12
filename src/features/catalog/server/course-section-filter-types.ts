@@ -1,20 +1,24 @@
 import type { IntegerFilter } from "@/lib/query-filter-helpers";
-import type {
-  CourseAdvancedFilters,
-  SectionAdvancedFilters,
-} from "../lib/catalog-advanced-filters";
 
-export type CourseListFilters = CourseAdvancedFilters & {
+type CourseSelections = {
+  categoryIds?: number[];
+  classTypeIds?: number[];
+  educationLevelIds?: number[];
+};
+
+export type CourseListFilters = CourseSelections & {
+  name?: string;
+  code?: string;
   search?: string | null;
   educationLevelId?: IntegerFilter;
   categoryId?: IntegerFilter;
   classTypeId?: IntegerFilter;
 };
 
-export type SectionListFilters = Omit<
-  SectionAdvancedFilters,
-  "credits" | "teacher" | "courseCode" | "sectionCode" | "sort" | "order"
-> & {
+export type SectionListFilters = CourseSelections & {
+  semesterIds?: number[];
+  campusIds?: number[];
+  departmentIds?: number[];
   courseId?: IntegerFilter;
   courseJwId?: IntegerFilter;
   semesterId?: IntegerFilter;
@@ -24,6 +28,18 @@ export type SectionListFilters = Omit<
   categoryId?: IntegerFilter;
   educationLevelId?: IntegerFilter;
   classTypeId?: IntegerFilter;
+  courseName?: string;
+  stdCount?: string | number;
+  stdCountOp?: string;
+  stdCountMax?: string | number;
+  limitCount?: string | number;
+  limitCountOp?: string;
+  limitCountMax?: string | number;
+  teacherCount?: string | number;
+  teacherCountOp?: string;
+  teacherCountMax?: string | number;
+  creditsOp?: string;
+  creditsMax?: string | number;
   teacherId?: IntegerFilter;
   teacherCode?: string | null;
   teacher?: string | null;

@@ -18,6 +18,7 @@ import type {
 
 export let activity: SettingsSecurityActivity;
 export let copy: SettingsCopy;
+export let isMounted: boolean;
 export let locale: "en-us" | "zh-cn";
 
 let rotateDialogOpen = false;
@@ -58,7 +59,7 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
     </p>
   </div>
   <div>
-    <Button class="max-sm:w-full" variant="outline" onclick={() => (rotateDialogOpen = true)}>
+    <Button class="max-sm:w-full" disabled={!isMounted} variant="outline" onclick={() => (rotateDialogOpen = true)}>
       {copy.settings.security.calendarTokenRotate}
     </Button>
   </div>

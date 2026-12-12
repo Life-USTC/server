@@ -1,4 +1,5 @@
 import { scheduleInvalidateCalendarExportsForSection } from "@/features/calendar/server/calendar-export-invalidation";
+import { writeDescriptionRevision } from "@/features/descriptions/server/description-revision";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
 import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import {
@@ -86,22 +87,10 @@ export async function createHomeworkForSection(
     });
 
     if (homeworkInput.description) {
-      const descriptionRecord = await tx.description.create({
-        data: {
-          content: homeworkInput.description,
-          lastEditedAt: new Date(),
-          lastEditedById: userId,
-          homeworkId: homework.id,
-        },
-      });
-
-      await tx.descriptionEdit.create({
-        data: {
-          descriptionId: descriptionRecord.id,
-          editorId: userId,
-          previousContent: null,
-          nextContent: homeworkInput.description,
-        },
+      await writeDescriptionRevision(tx, {
+        content: homeworkInput.description,
+        target: { where: { homeworkId: homework.id } },
+        userId,
       });
     }
 

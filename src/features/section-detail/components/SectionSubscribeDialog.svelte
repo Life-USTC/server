@@ -37,9 +37,6 @@ export let subscriptionPendingAction: "subscribe" | "unsubscribe" | null;
       <Dialog.Title id="section-subscribe-title">
         {sectionCopy.subscribeLabel} · {courseName}
       </Dialog.Title>
-      <Dialog.Description>
-        {sectionCopy.subscriptionDisclaimer}
-      </Dialog.Description>
     </Dialog.Header>
     <Button icon={CalendarPlusIcon} class="w-fit" variant="outline" onclick={openCalendar}>{sectionCopy.addToCalendar}
     </Button>

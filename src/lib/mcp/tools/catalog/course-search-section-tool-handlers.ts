@@ -1,13 +1,22 @@
-import { findSectionDetailByJwId } from "@/features/catalog/server/course-section-queries";
+import type { SectionListFilters } from "@/features/catalog/server/course-section-filter-types";
+import {
+  findSectionDetailByJwId,
+  listSectionSummaries,
+} from "@/features/catalog/server/course-section-queries";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import {
   jsonToolResult,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
-import { searchSectionsForMcpTool } from "./course-search-section-tool";
 
 type McpModeInput = Parameters<typeof resolveMcpMode>[0];
+
+function omitLocalizedAliases<
+  T extends { namePrimary: string; nameSecondary: string | null },
+>({ namePrimary: _primary, nameSecondary: _secondary, ...label }: T) {
+  return label;
+}
 
 export async function getSectionByJwIdTool({
   jwId,
@@ -44,18 +53,29 @@ export async function getSectionByJwIdTool({
 export async function searchSectionsTool({
   mode,
   locale,
-  ...input
-}: import("@/features/catalog/server/course-section-filter-types").SectionListFilters & {
+  page,
+  limit,
+  ...filters
+}: SectionListFilters & {
   page: number;
   limit: number;
   locale?: AppLocale;
   mode?: McpModeInput;
 }) {
-  return jsonToolResult(
-    await searchSectionsForMcpTool({
-      ...input,
-      locale: locale ?? DEFAULT_LOCALE,
-    }),
-    { mode: resolveMcpMode(mode) },
-  );
+  const result = await listSectionSummaries({
+    filters,
+    locale: locale ?? DEFAULT_LOCALE,
+    pagination: { page, pageSize: limit },
+  });
+  if (mode === "full") return jsonToolResult(result, { mode });
+
+  return jsonToolResult({
+    ...result,
+    data: result.data.map((section) => ({
+      ...section,
+      course: omitLocalizedAliases(section.course),
+      campus: section.campus && omitLocalizedAliases(section.campus),
+      teachers: section.teachers.map(omitLocalizedAliases),
+    })),
+  });
 }

@@ -15,7 +15,6 @@ import type {
   HomeworkFormCommentsCopy,
   HomeworkSemesterDates,
 } from "./homework-form-types";
-
 export let semester: HomeworkSemesterDates;
 export let advancedOpen = false;
 export let commentsCopy: HomeworkFormCommentsCopy;
@@ -66,7 +65,6 @@ export let isMajor: boolean | undefined = undefined;
 export let markdownModeLabel = "";
 export let publishedAt = "";
 export let requiresTeam: boolean | undefined = undefined;
-export let styleGuidePrefix = idPrefix;
 export let submissionDueAt = "";
 export let submissionStartAt = "";
 export let title = "";
@@ -120,5 +118,5 @@ $: dueShortcuts = buildHomeworkDueShortcuts({
       />
     {/snippet}
   </HomeworkTimestampFields>
-  <HomeworkStyleGuide {copy} testIdPrefix={styleGuidePrefix} />
+  <HomeworkStyleGuide {copy}  />
 </Field.Group>

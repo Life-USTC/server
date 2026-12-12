@@ -7,6 +7,7 @@ import type {
 } from "@/features/catalog/server/section-search-types";
 import type { Prisma } from "@/generated/prisma/client";
 import { ilike, searchTerms } from "@/lib/query-filter-helpers";
+import { catalogNumericCondition } from "./catalog-query-filters";
 
 function localizedNameCondition(value: string) {
   return {
@@ -127,7 +128,18 @@ export function buildSectionSearchWhere(
   const orderBy = buildSectionOrderBy(parsed.sort, parsed.order || "asc");
   const conditions = SECTION_SEARCH_CONDITIONS.flatMap((field) => {
     const value = parsed[field.key];
-    const condition = value ? field.build(value) : undefined;
+    const condition =
+      field.key === "credits" && overrides.credits != null
+        ? {
+            credits: catalogNumericCondition(
+              overrides.credits,
+              overrides.creditsOp,
+              overrides.creditsMax,
+            ),
+          }
+        : value
+          ? field.build(value)
+          : undefined;
     return condition ? [condition] : [];
   });
 

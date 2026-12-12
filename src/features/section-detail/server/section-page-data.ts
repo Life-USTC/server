@@ -1,83 +1,33 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
-import {
-  buildSectionPageLoadData,
-  SECTION_RELATED_PREVIEW_LIMIT,
-  sectionPageRelatedSectionSelect,
-  sectionPageSelect,
-  sectionPageTeachersWithDepartmentSelect,
-} from "@/features/section-detail/server/section-page-shape";
+import { toOfficialAcademicProfile } from "@/features/catalog/server/official-academic-profile";
 import type { AppLocale } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
+import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 
-import { loadSectionPageExams } from "./section-page-exams";
-import { loadSectionPageLabels } from "./section-page-labels";
+import { loadSectionPageCoreRecord } from "./section-page-core-query";
 import { loadSectionPageMutableData } from "./section-page-mutable-data";
 
 async function readSectionPageCore(jwId: number, locale: AppLocale) {
-  const relatedWhere = {
-    jwId: { not: jwId },
-    retiredAt: null,
-  } as const;
   return cachedPublicDetailRuntimeData({
+    cacheInKv: false,
     id: jwId,
     kind: "section",
     locale,
-    shape: "page-core-v3",
+    shape: "page-core-v4",
     load: () =>
       runCloudflareTraceSpan(
         "catalog.detail.section.query",
         { "catalog.detail.kind": "section" },
-        async () => {
-          const db = getPrisma(locale);
-          const [core, sections, labels, exams] = await Promise.all([
-            db.section.findUnique({
-              where: { jwId },
-              select: {
-                ...sectionPageSelect,
-                course: {
-                  select: {
-                    ...sectionPageSelect.course.select,
-                    _count: { select: { sections: { where: relatedWhere } } },
-                  },
-                },
-                campus: false,
-                roomType: false,
-                teachLanguage: false,
-                examMode: false,
-                openDepartment: false,
-                description: false,
-                teachers: sectionPageTeachersWithDepartmentSelect,
-                exams: false,
-                schedules: sectionPageSelect.schedules,
-              },
-            }),
-            db.section.findMany({
-              where: {
-                ...relatedWhere,
-                course: { sections: { some: { jwId } } },
-              },
-              orderBy: [
-                { semester: { jwId: "desc" } },
-                { code: "asc" },
-                { jwId: "asc" },
-              ],
-              take: SECTION_RELATED_PREVIEW_LIMIT,
-              select: sectionPageRelatedSectionSelect,
-            }),
-            loadSectionPageLabels(db, jwId, locale),
-            loadSectionPageExams(db, jwId, locale),
-          ]);
-          return (
-            core &&
-            labels && {
-              ...core,
-              ...labels,
-              exams,
-              course: { ...core.course, sections },
-            }
-          );
-        },
+        () =>
+          withRuntimeDatabaseAdapter("app", async (db) => {
+            const core = await loadSectionPageCoreRecord(db, jwId, locale);
+            if (!core) return null;
+            const { officialProfile, ...section } = core;
+            return {
+              ...section,
+              officialProfile: toOfficialAcademicProfile(officialProfile),
+            };
+          }),
       ),
   });
 }
@@ -89,7 +39,13 @@ function prepareSectionPage(section: SectionCore) {
     "catalog.detail.section.transform",
     { "catalog.detail.kind": "section" },
     () => {
-      const { course: courseRecord, exams, schedules, ...data } = section;
+      const {
+        course: courseRecord,
+        exams,
+        officialProfile,
+        schedules,
+        ...data
+      } = section;
       const {
         _count: relatedCount,
         sections: relatedSections,
@@ -108,10 +64,12 @@ function prepareSectionPage(section: SectionCore) {
       };
 
       return {
-        section: buildSectionPageLoadData(normalizedSection, {
+        officialProfile,
+        section: {
+          ...normalizedSection,
           otherCourseSectionCount: relatedCount.sections,
           otherCourseSections: relatedSections,
-        }),
+        },
       };
     },
   );

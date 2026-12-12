@@ -16,7 +16,7 @@ import {
 } from "@/features/descriptions/server/description-targets";
 import { getResolvedDescriptionPayload } from "@/features/descriptions/server/descriptions-server";
 import { getViewerContext } from "@/lib/auth/viewer-context";
-import { normalizePagination } from "@/lib/pagination";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { requireGraphqlScope } from "./auth";
 import type { GraphqlContext } from "./context";
 import { validateOptionalGraphqlId } from "./input-boundaries";
@@ -224,12 +224,12 @@ export const graphqlCommunityResolvers = {
     });
     return {
       items: result.comments,
-      pageInfo: {
-        page: pagination.page,
-        pageSize: pagination.pageSize,
-        total: result.total,
-        totalPages: Math.max(1, Math.ceil(result.total / pagination.pageSize)),
-      },
+      pageInfo: buildPaginatedResponse(
+        result.comments,
+        pagination.page,
+        pagination.pageSize,
+        result.total,
+      ).pagination,
       hiddenCount: result.hiddenCount,
       viewer: result.viewer,
       target: await commentListTargetPayload(

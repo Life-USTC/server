@@ -8,6 +8,13 @@ import {
 } from "@/features/subscriptions/server/subscription-read-model";
 import { listDueTodoSnapshots } from "@/features/todos/server/todo-service";
 
+export type CalendarEventType =
+  | "schedule"
+  | "homework_due"
+  | "exam"
+  | "todo_due"
+  | "young_event";
+
 export async function loadCalendarEventSources({
   calendarDateEnd,
   calendarDateStart,
@@ -16,6 +23,7 @@ export async function loadCalendarEventSources({
   now = new Date(),
   sectionIds,
   sectionContext = "full",
+  types,
   userId,
   windowEnd,
   windowStart,
@@ -27,6 +35,7 @@ export async function loadCalendarEventSources({
   now?: Date;
   sectionIds?: readonly number[];
   sectionContext?: SubscribedSectionContext;
+  types?: readonly CalendarEventType[];
   userId: string;
   windowEnd: Date;
   windowStart: Date;
@@ -35,43 +44,54 @@ export async function loadCalendarEventSources({
     userId,
     sectionIds,
   );
+  const includes = (type: CalendarEventType) => !types || types.includes(type);
 
   const [schedules, homeworks, exams, todos] = await Promise.all([
-    listSubscribedSchedules(userId, {
-      locale,
-      dateFrom: calendarDateStart,
-      dateTo: calendarDateEnd,
-      sectionIds: scopedSectionIds,
-      sectionContext,
-    }),
-    listSubscribedHomeworks(userId, {
-      locale,
-      completed: false,
-      dueAtFrom: windowStart,
-      dueAtTo: windowEnd,
-      now,
-      sectionIds: scopedSectionIds,
-    }),
-    listSubscribedExams(userId, {
-      locale,
-      dateFrom: calendarDateStart,
-      dateTo: calendarDateEnd,
-      includeDateUnknown: false,
-      sectionIds: scopedSectionIds,
-      sectionContext,
-    }),
-    listDueTodoSnapshots({
-      completed: false,
-      dueAtFrom: windowStart,
-      dueAtTo: windowEnd,
-      includeDueAtTo: includeWindowEnd,
-      userId,
-    }),
+    includes("schedule")
+      ? listSubscribedSchedules(userId, {
+          locale,
+          dateFrom: calendarDateStart,
+          dateTo: calendarDateEnd,
+          sectionIds: scopedSectionIds,
+          sectionContext,
+        })
+      : [],
+    includes("homework_due")
+      ? listSubscribedHomeworks(userId, {
+          locale,
+          completed: false,
+          dueAtFrom: windowStart,
+          dueAtTo: windowEnd,
+          now,
+          sectionIds: scopedSectionIds,
+        })
+      : [],
+    includes("exam")
+      ? listSubscribedExams(userId, {
+          locale,
+          dateFrom: calendarDateStart,
+          dateTo: calendarDateEnd,
+          includeDateUnknown: false,
+          sectionIds: scopedSectionIds,
+          sectionContext,
+        })
+      : [],
+    includes("todo_due")
+      ? listDueTodoSnapshots({
+          completed: false,
+          dueAtFrom: windowStart,
+          dueAtTo: windowEnd,
+          includeDueAtTo: includeWindowEnd,
+          userId,
+        })
+      : [],
   ]);
 
   return {
     exams,
-    homeworkItems: await withHomeworkItemState(homeworks, userId),
+    homeworkItems: homeworks.length
+      ? await withHomeworkItemState(homeworks, userId)
+      : [],
     schedules,
     todos,
   };

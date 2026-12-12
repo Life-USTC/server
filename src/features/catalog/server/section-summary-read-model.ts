@@ -2,7 +2,6 @@ import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
-import { hasAdvancedCatalogFilters } from "../lib/catalog-advanced-filters";
 import {
   paginatedSectionCatalogQuery,
   paginatedSectionSummaryQuery,
@@ -12,12 +11,13 @@ import {
   sectionSummarySelect,
 } from "./academic-query-includes";
 import { toSectionSummaryDto } from "./academic-summary-dto-mappers";
-import { readAdvancedCatalogPage } from "./catalog-advanced-read";
-import { cachedCatalogListRead } from "./catalog-list-cache";
+import { readAggregateFilteredCatalogRows } from "./catalog-aggregate-read";
+import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
 import {
   buildSectionListQuery,
   type SectionListFilters,
 } from "./course-section-query-filters";
+import { normalizeSectionFilters } from "./section-query-filters";
 
 export const SECTION_SUMMARY_DEFAULT_ORDER_BY = [
   { semester: { jwId: "desc" } },
@@ -25,7 +25,7 @@ export const SECTION_SUMMARY_DEFAULT_ORDER_BY = [
 ] satisfies Prisma.SectionOrderByWithRelationInput[];
 
 export async function listSectionSummaries({
-  filters,
+  filters: input,
   locale = DEFAULT_LOCALE,
   pagination,
 }: {
@@ -36,18 +36,21 @@ export async function listSectionSummaries({
     pageSize: number;
   };
 }) {
+  const filters = normalizeSectionFilters(input);
+  if (!filters) return emptyCatalogPage(pagination);
   return cachedCatalogListRead({
+    cacheInKv: !filters.search,
     filters,
     kind: "sections",
     locale,
     pagination,
     shape: "summary",
     load: async () => {
-      if (hasAdvancedCatalogFilters("sections", filters))
-        return readAdvancedCatalogPage(
+      if (filters.teacherCount !== undefined)
+        return readAggregateFilteredCatalogRows(
           "sections",
           { filters, locale, pagination },
-          async (ids) =>
+          async (ids, locale) =>
             (
               await getPrisma(locale).section.findMany({
                 where: { id: { in: ids } },
@@ -68,7 +71,7 @@ export async function listSectionSummaries({
 }
 
 export async function listSections({
-  filters,
+  filters: input,
   locale = DEFAULT_LOCALE,
   pagination,
 }: {
@@ -79,6 +82,8 @@ export async function listSections({
     pageSize: number;
   };
 }) {
+  const filters = normalizeSectionFilters(input);
+  if (!filters) return emptyCatalogPage(pagination);
   return cachedCatalogListRead({
     filters,
     kind: "sections",
@@ -86,11 +91,11 @@ export async function listSections({
     pagination,
     shape: "catalog",
     load: async () => {
-      if (hasAdvancedCatalogFilters("sections", filters))
-        return readAdvancedCatalogPage(
+      if (filters.teacherCount !== undefined)
+        return readAggregateFilteredCatalogRows(
           "sections",
           { filters, locale, pagination },
-          (ids) =>
+          (ids, locale) =>
             getPrisma(locale).section.findMany({
               where: { id: { in: ids } },
               include: sectionCatalogInclude,

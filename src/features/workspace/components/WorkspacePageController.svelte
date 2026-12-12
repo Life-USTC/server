@@ -27,7 +27,6 @@ import {
   type WorkspaceActionData,
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
-import { linkIconLabel } from "@/features/workspace/lib/workspace-link-icon";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
@@ -41,7 +40,6 @@ import SubscriptionsTab from "./SubscriptionsTab.svelte";
 import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
 import TodosTab from "./TodosTab.svelte";
 import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
-import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
 
 type PageData = WorkspacePageData;
 type ActionData = WorkspaceActionData;
@@ -172,17 +170,17 @@ onMount(mount);
 {#snippet pageActions()}
   {#if signedData?.tab === "todos"}
     <WorkspaceTaskAddButton
-      readOnlyReason={signedData.demo?.readOnlyReason}
+
       label={String(todosCopy.addButton)}
-      testId="workspace-todos-add"
+
       onclick={() => { state.createTodoError = ""; state.showCreateTodo = true; }}
     />
   {:else if signedData?.tab === "homeworks" && signedData.homeworks && hasWorkspaceSubscriptions(signedData)}
     <WorkspaceTaskAddButton
-      readOnlyReason={signedData.demo?.readOnlyReason}
+
       disabled={signedData.homeworkCapabilities?.canWriteShared !== true}
       label={homeworksCopy.addButton}
-      testId="workspace-homeworks-add"
+
       onclick={openCreateHomeworkDialog}
     />
   {/if}
@@ -197,7 +195,7 @@ onMount(mount);
   {#if signedData}
     {#if signedData.tab === "todos"}
       <TodosTab
-        readOnlyReason={signedData.demo?.readOnlyReason}
+
         hasTodoItems={(signedData.todos?.length ?? 0) > 0}
         {todosCopy}
         {workspaceCopy}
@@ -226,7 +224,7 @@ onMount(mount);
     {:else if signedData.tab === "homeworks" && signedData.homeworks}
       <HomeworksTab
         canWriteShared={signedData.homeworkCapabilities?.canWriteShared === true}
-        readOnlyReason={signedData.demo?.readOnlyReason}
+
         {CommentsPanel}
         {commonCopy}
         {workspaceCopy}
@@ -255,7 +253,7 @@ onMount(mount);
     {:else if signedData.tab === "exams" && signedData.subscriptions}
       {@const examSignedData = signedData as NonNullable<typeof signedData> & { subscriptions: NonNullable<typeof signedData.subscriptions> }}
       <ExamsTab
-        pageDemo={signedData.demo}
+
         {workspaceCopy}
         {subscriptionsCopy}
         {sectionCopy}
@@ -303,7 +301,6 @@ onMount(mount);
       <LinksTab
         {workspaceCopy}
         {submitWorkspaceLinkPin}
-        {linkIconLabel}
         linkReturnTo={state.linkReturnTo}
         linkActionError={state.linkActionError}
         updatingCatalogLinkSlug={state.updatingCatalogLinkSlug}
@@ -318,7 +315,9 @@ onMount(mount);
       />
     {:else if signedData.tab === "calendar"}
       <CalendarTab explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
-        signedData={signedData as WorkspaceCalendarTabProps["signedData"]}
+        locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}
+        academic={hasWorkspaceSubscriptions(signedData)}
+        calendarLinkState={signedData.calendarLinkState} calendarSubscriptionUrl={signedData.calendarSubscriptionUrl}
         {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
         calendarView={state.calendarView} calendarDay={state.calendarDay}
         calendarMonth={state.calendarMonth} calendarWeekStart={state.calendarWeekStart}

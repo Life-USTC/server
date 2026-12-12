@@ -3,9 +3,7 @@
  *
  * These endpoints carry session-dependent or clock-dependent data for pages
  * whose HTML is public and shared-cacheable. Clients and route files both derive their paths from
- * here; `tests/unit/lib/navigation/internal-routes.test.ts` verifies each path
- * resolves to a route file and to the public page it supplements, so renaming
- * a public route cannot silently orphan its viewer endpoint.
+ * here so clients share the owning page’s endpoint paths.
  */
 export const INTERNAL_ROUTE_PREFIX = "/_internal";
 

@@ -1,14 +1,13 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
+  catalogId,
+  catalogIds,
   courseAdvancedFilters,
   sectionAdvancedFilters,
   validateNumericFilters,
 } from "@/features/catalog/lib/catalog-advanced-filters";
-import {
-  CATALOG_ID_LIST_MAX_ITEMS,
-  CATALOG_MAX_PAGE,
-} from "@/features/catalog/lib/catalog-list-query";
+import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import { catalogSearchSchema } from "@/features/catalog/lib/catalog-search-schema";
 import {
   mcpLocaleInputSchema,
@@ -28,20 +27,18 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_course_search",
     {
       description:
-        "Search public courses by Chinese/English name, course code, education level, category, or class type. Use this before catalog_section_search when starting from a course name.",
-      inputSchema: z
-        .object({
-          ...courseAdvancedFilters.shape,
-          search: catalogSearchSchema.optional(),
-          educationLevelId: z.number().int().positive().optional(),
-          categoryId: z.number().int().positive().optional(),
-          classTypeId: z.number().int().positive().optional(),
-          page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
-          limit: z.number().int().min(1).max(100).default(20),
-          locale: mcpLocaleInputSchema,
-          mode: mcpModeInputSchema,
-        })
-        .superRefine(validateNumericFilters),
+        "Find public courses. Pass search for a Chinese/English name or course code; use the returned id or jwId to filter catalog_section_search.",
+      inputSchema: z.strictObject({
+        ...courseAdvancedFilters.shape,
+        search: catalogSearchSchema.optional(),
+        educationLevelId: catalogId.optional(),
+        categoryId: catalogId.optional(),
+        classTypeId: catalogId.optional(),
+        page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
+        limit: z.number().int().min(1).max(100).default(20),
+        locale: mcpLocaleInputSchema,
+        mode: mcpModeInputSchema,
+      }),
     },
     searchCoursesTool,
   );
@@ -50,7 +47,7 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_course_get",
     {
       description:
-        "Fetch one detailed course by USTC JW course ID, with its 20 most recent sections and complete section count.",
+        "Get a course by JW ID with a teaching-section count. Full mode adds up to 20 recent sections. Use catalog_section_search for a term or a specific page.",
       inputSchema: {
         jwId: z.number().int().positive(),
         locale: mcpLocaleInputSchema,
@@ -78,27 +75,21 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_section_search",
     {
       description:
-        "Search public sections by course, semester, campus, department, teacher, IDs, or text. " +
-        "Use this to find a section jwId before subscription or section-scoped schedule/homework/exam calls.",
+        "Find public teaching sections. Pass search for a course name or section code, or use course, semester, campus, department, teacher or ID filters. " +
+        "Use the returned section jwId for details, schedules, exams or subscriptions.",
       inputSchema: z
-        .object({
+        .strictObject({
           ...sectionAdvancedFilters.shape,
-          courseId: z.number().int().positive().optional(),
-          courseJwId: z.number().int().positive().optional(),
-          semesterId: z.number().int().positive().optional(),
-          semesterJwId: z.number().int().positive().optional(),
-          campusId: z.number().int().positive().optional(),
-          departmentId: z.number().int().positive().optional(),
-          teacherId: z.number().int().positive().optional(),
+          courseId: catalogId.optional(),
+          courseJwId: catalogId.optional(),
+          semesterId: catalogId.optional(),
+          semesterJwId: catalogId.optional(),
+          campusId: catalogId.optional(),
+          departmentId: catalogId.optional(),
+          teacherId: catalogId.optional(),
           teacherCode: z.string().trim().min(1).optional(),
-          ids: z
-            .array(z.number().int().positive())
-            .max(CATALOG_ID_LIST_MAX_ITEMS)
-            .optional(),
-          jwIds: z
-            .array(z.number().int().positive())
-            .max(CATALOG_ID_LIST_MAX_ITEMS)
-            .optional(),
+          ids: catalogIds.optional(),
+          jwIds: catalogIds.optional(),
           search: catalogSearchSchema.optional(),
           page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
           limit: z.number().int().min(1).max(100).default(20),

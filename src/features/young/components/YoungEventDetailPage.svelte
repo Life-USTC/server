@@ -9,12 +9,18 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { resolveStatusToken } from "#lib/ui/action-status-tokens.js";
+import { UNION_TICKETING_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
+import {
+  catalogLinkVisitHref,
+  localizeCatalogLink,
+} from "@/features/catalog-links/lib/catalog-links";
 import type { CommentsInitialData } from "@/features/comments/lib/comment-panel-data";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import type {
   YoungEventDetail,
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
+import type { AppLocale } from "@/i18n/config";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import {
   youngCapacity,
@@ -22,15 +28,15 @@ import {
   youngDateTime,
   youngEventStatusLabel,
   youngLegacyOrganizerLabel,
+  youngMentionsUnionTicketing,
 } from "../lib/young-event-display";
-import { youngOrganizationEventsHref } from "../lib/young-organization-filter";
-import YoungSourceNote from "./YoungSourceNote.svelte";
+import {
+  youngOrganizationFilter,
+  youngOrganizerHref,
+} from "../lib/young-organization-filter";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
-  readOnly?: boolean;
-  readOnlyReason?: string;
-  readOnlyLabel?: string;
   subscriptionState?: {
     subscribed: boolean;
     remindSignup?: boolean;
@@ -43,17 +49,16 @@ type Props = {
     youngEvents: AppPageCopy["youngEvents"];
   };
   event: Omit<YoungEventDetail, "rawJson">;
+  locale: AppLocale;
   source: YoungSourceFreshness;
 };
 
 let {
-  readOnly = false,
-  readOnlyReason = "",
-  readOnlyLabel = "",
   subscriptionState,
   commentsData = null,
   copy,
   event,
+  locale,
   source,
 }: Props = $props();
 
@@ -133,32 +138,41 @@ const eventTime = $derived(
   youngDateRange(event.startAt, event.endAt, youngCopy),
 );
 const organizers = $derived(event.organizers ?? []);
+const sponsors = $derived(event.sponsors ?? []);
 const legacyOrganizer = $derived(youngLegacyOrganizerLabel(event));
-const showAffiliation = $derived(
-  event.department &&
-    (organizers.length
-      ? !organizers.some(({ name }) => name === event.department)
-      : event.department !== legacyOrganizer),
-);
 const signupHref = "https://young.ustc.edu.cn";
 const signupLabel = $derived(
   event.requiresSignup === false || !event.isActive
     ? youngCopy.viewOfficial
     : youngCopy.signupCta,
 );
+const showTicketing = $derived(
+  youngMentionsUnionTicketing(event.description) ||
+    youngMentionsUnionTicketing(event.participationNotes),
+);
 </script>
 
-<header data-testid="young-event-banner">
+{#snippet organizationLinks(units: NonNullable<YoungEventDetail["organizers"]>)}
+  <ul class="flex flex-wrap gap-x-3 gap-y-1">
+    {#each units as unit (unit.sourceId)}
+      <li class="min-w-0">
+        <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizerHref(youngOrganizationFilter(unit.sourceId))}>{unit.name ?? `${youngCopy.organizationNamePending} (${unit.sourceId})`}</a>
+      </li>
+    {/each}
+  </ul>
+{/snippet}
+
+<header >
   {#if event.imageUrl}
     {#key event.imageUrl}
-      <DetailPoster testId="young-event-poster" src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
+      <DetailPoster  src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
     {/key}
   {/if}
 <div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
     <PageHeader eyebrow={youngCopy.eventName} title={event.name} />
     <div class="grid min-w-0 gap-4">
-      <div class="flex min-w-0 flex-wrap gap-2" data-testid="young-event-badges">
+      <div class="flex min-w-0 flex-wrap gap-2" >
         <Badge
           data-status-token={statusToken}
           variant={`status-${statusToken}`}
@@ -169,28 +183,29 @@ const signupLabel = $derived(
           <Badge variant="outline">{badge}</Badge>
         {/each}
       </div>
-      <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" data-testid="young-event-overview">
-        {#if organizers.length}
+      <dl class="grid empty:hidden grid-cols-[fit-content(36%)_minmax(0,1fr)] items-baseline gap-x-4 gap-y-2 text-sm leading-5 [&>dt]:text-muted-foreground [&>dd]:[overflow-wrap:anywhere] [&>dd]:tabular-nums" >
+        {#if event.department || event.departmentId}
           <dt>{youngCopy.organizingUnits}</dt>
           <dd>
-            <ul class="flex flex-wrap gap-x-3 gap-y-1">
-              {#each organizers as organizer (organizer.sourceId)}
-                <li class="min-w-0">
-                  <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizationEventsHref(organizer.sourceId)}>{organizer.name ?? `${youngCopy.organizationNamePending} (${organizer.sourceId})`}</a>
-                </li>
-              {/each}
-            </ul>
+            {#if event.departmentId}
+              {@render organizationLinks([{ sourceId: event.departmentId, name: event.department }])}
+            {:else}{event.department}{/if}
           </dd>
-        {:else if legacyOrganizer}
-          <dt>{youngCopy.organizingUnits}</dt>
+        {/if}
+        {#if sponsors.length}
+          <dt>{youngCopy.sponsor}</dt>
+          <dd>{@render organizationLinks(sponsors)}</dd>
+        {/if}
+        {#if organizers.length}
+          <dt>{youngCopy.deliveryUnits}</dt>
+          <dd>{@render organizationLinks(organizers)}</dd>
+        {:else if legacyOrganizer && legacyOrganizer !== event.department}
+          <dt>{youngCopy.deliveryUnits}</dt>
           <dd>
             {#if event.organizerId}
               <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{legacyOrganizer}</a>
             {:else}{legacyOrganizer}{/if}
           </dd>
-        {/if}
-        {#if showAffiliation}
-          <dt>{youngCopy.affiliation}</dt><dd>{event.department}</dd>
         {/if}
         {#if event.seriesParent}
           <dt>{youngCopy.seriesParent}</dt>
@@ -212,25 +227,33 @@ const signupLabel = $derived(
           <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
         {/if}
       </dl>
-      <div class="flex flex-wrap items-center gap-2 [&>[data-testid=demo-young-subscription-facts]]:basis-full">
+      <div class="flex flex-wrap items-center gap-2 [&>.subscription-facts]:basis-full">
         <Button
           variant="primary"
-          href={readOnly ? undefined : signupHref}
-          disabled={readOnly}
-          aria-describedby={readOnly ? "young-action-reason" : undefined}
+          href={signupHref}
           rel="noreferrer noopener"
           target="_blank"
-          data-testid="young-event-signup"
+
         >
           {signupLabel}
         </Button>
-        <YoungSubscriptionControl {readOnly} {readOnlyLabel} {readOnlyReason} initialState={subscriptionState}
+        {#if showTicketing}
+          <Button
+            href={catalogLinkVisitHref(UNION_TICKETING_LINK.slug)}
+            rel="noopener noreferrer"
+            target="_blank"
+            variant="outline"
+          >
+            {localizeCatalogLink(UNION_TICKETING_LINK, locale).title}
+          </Button>
+        {/if}
+        <YoungSubscriptionControl    initialState={subscriptionState}
           compact
           id={event.youngId}
           copy={youngCopy.workspace}
         />
       </div>
-      {#if readOnly}<span class="sr-only" id="young-action-reason">{readOnlyReason}</span>{/if}
+
     </div>
   </div>
 </div>
@@ -283,15 +306,11 @@ const signupLabel = $derived(
         </div>
       </Panel>
     {/if}
-    <YoungSourceNote
-      labels={youngCopy}
-      {source}
-    />
     <section id="comments" class="scroll-mt-4">
       {#key `comments:young-event:${event.youngId}`}
         {#if CommentsPanel}
           <CommentsPanel
-            readOnlyReason={readOnly ? readOnlyReason : undefined}
+
             heading={copy.comments.title}
             initialData={commentsData}
             permalinkBaseHref={commentTargetPermalinkBaseHref({

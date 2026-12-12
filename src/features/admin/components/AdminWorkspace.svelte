@@ -19,7 +19,7 @@ let {
 }: Props = $props();
 </script>
 
-<div data-testid="admin-workspace">
+<div >
   <CollectionPage panel={false} width="full">
     {#snippet header()}{@render pageHeader()}{/snippet}
     {#snippet before()}

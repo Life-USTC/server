@@ -1,3 +1,4 @@
+import type { CourseListFilters } from "@/features/catalog/server/course-section-filter-types";
 import {
   findCourseDetailByJwId,
   listCourseSummaries,
@@ -17,7 +18,7 @@ export async function searchCoursesTool({
   locale,
   mode,
   ...filters
-}: import("@/features/catalog/server/course-section-filter-types").CourseListFilters & {
+}: CourseListFilters & {
   page: number;
   limit: number;
   locale?: AppLocale;
@@ -45,7 +46,19 @@ export async function getCourseByJwIdTool({
   return jsonToolResult(
     {
       success: Boolean(course),
-      ...(course ? {} : { error: "not_found", message: "Course not found" }),
+      ...(course
+        ? {
+            sectionCount: course._count.sections,
+            hint:
+              (locale ?? DEFAULT_LOCALE) === "zh-cn"
+                ? "用 catalog_section_search 传 courseJwId，可按 semesterId 分页查看教学班。"
+                : "Use catalog_section_search with courseJwId and optional semesterId to page through sections.",
+          }
+        : {
+            error: "not_found",
+            message: "Course not found",
+            hint: "Use catalog_course_search to find a valid course jwId.",
+          }),
       found: Boolean(course),
       course,
     },

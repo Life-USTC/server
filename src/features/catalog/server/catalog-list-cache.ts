@@ -1,27 +1,19 @@
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import type { AppLocale } from "@/i18n/config";
+import { canonicalCacheInput } from "@/lib/cache/cache-key";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { getCanonicalOrigin } from "@/lib/site-url";
 
 type CatalogListKind = "courses" | "schedules" | "sections" | "teachers";
 
-function normalizeCacheKeyValue(value: unknown): unknown {
-  if (value instanceof Date) return value.toISOString();
-  if (Array.isArray(value)) {
-    return value
-      .map(normalizeCacheKeyValue)
-      .sort((left, right) =>
-        JSON.stringify(left).localeCompare(JSON.stringify(right)),
-      );
-  }
-  if (!value || typeof value !== "object") return value;
-
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([, entry]) => entry !== undefined)
-      .sort(([left], [right]) => left.localeCompare(right))
-      .map(([key, entry]) => [key, normalizeCacheKeyValue(entry)]),
-  );
+/** A disjoint selection already has a known result, without a cache or database read. */
+export function emptyCatalogPage(pagination: {
+  page: number;
+  pageSize: number;
+}) {
+  const { page, pageSize } = normalizePagination(pagination);
+  return Promise.resolve(buildPaginatedResponse<never>([], page, pageSize, 0));
 }
 
 export function catalogListReadCacheKey(input: {
@@ -29,7 +21,16 @@ export function catalogListReadCacheKey(input: {
   pagination: { page: number; pageSize: number };
   shape: string;
 }) {
-  return JSON.stringify(normalizeCacheKeyValue(input));
+  const filters = { ...input.filters };
+  // ID selections are sets; sort precedence and other arrays are ordered.
+  for (const field of ["ids", "jwIds"] as const) {
+    if (Array.isArray(filters[field])) {
+      filters[field] = [...new Set(filters[field])].sort(
+        (a, b) => Number(a) - Number(b),
+      );
+    }
+  }
+  return canonicalCacheInput({ ...input, filters });
 }
 
 export function catalogListReadCacheNamespace(
@@ -40,6 +41,7 @@ export function catalogListReadCacheNamespace(
 }
 
 export function cachedCatalogListRead<T>(input: {
+  cacheInKv?: boolean;
   filters: Readonly<Record<string, unknown>>;
   kind: CatalogListKind;
   load: () => Promise<T>;
@@ -57,5 +59,6 @@ export function cachedCatalogListRead<T>(input: {
     }),
     getCanonicalOrigin(),
     input.load,
+    { cacheInKv: input.cacheInKv },
   );
 }

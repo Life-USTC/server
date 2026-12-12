@@ -11,7 +11,6 @@ import ProfileIdentityFields from "@/features/profile/components/ProfileIdentity
 import type { SubmitFunction } from "$app/forms";
 import { enhance } from "$app/forms";
 import type { WelcomePageData } from "./welcome-component-types";
-
 export let data: WelcomePageData;
 export let completeProfileAction: SubmitFunction;
 export let formMessage: string | null | undefined;
@@ -62,7 +61,7 @@ onDestroy(() => {
         bind:selectedImage
         {user}
         emptyDescription={welcomeCopy.avatarLater}
-        selectorTestId="avatar-selector"
+
       >
         <Field.Field for="avatar" label={profileCopy.avatarUpload}>
           <Input
