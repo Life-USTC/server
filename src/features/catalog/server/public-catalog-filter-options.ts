@@ -1,5 +1,4 @@
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
-import { entityNameSelect } from "@/features/section-detail/server/section-page-name-selects";
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
@@ -8,13 +7,18 @@ import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 
 type CourseOptionGroup = "educationLevels" | "categories" | "classTypes";
-type CourseOptionRow = {
-  optionGroup: CourseOptionGroup;
+type NamedOption = {
   id: number;
   nameCn: string;
   nameEn: string | null;
 };
-type CourseOption = ReturnType<typeof toLocalizedNameDto> & { id: number };
+type CourseOptionRow = NamedOption & { optionGroup: CourseOptionGroup };
+const optionSelect = { id: true, nameCn: true, nameEn: true } as const;
+
+// Keep Prisma's computed-field proxies out of SvelteKit page data and the cache.
+function localizedOption(row: NamedOption, locale: AppLocale) {
+  return { id: row.id, ...toLocalizedNameDto(row, locale) };
+}
 
 const courseOptionsQuery = Prisma.sql`
   SELECT "optionGroup", "id", "nameCn", "nameEn"
@@ -47,16 +51,16 @@ async function readCourseFilterOptions(locale: AppLocale) {
           nameEn,
         }));
       });
-  const options: Record<CourseOptionGroup, CourseOption[]> = {
+  const options: Record<
+    CourseOptionGroup,
+    ReturnType<typeof localizedOption>[]
+  > = {
     educationLevels: [],
     categories: [],
     classTypes: [],
   };
-  for (const { optionGroup, id, nameCn, nameEn } of rows) {
-    options[optionGroup].push({
-      id,
-      ...toLocalizedNameDto({ nameCn, nameEn }, locale),
-    });
+  for (const row of rows) {
+    options[row.optionGroup].push(localizedOption(row, locale));
   }
   return options;
 }
@@ -93,43 +97,44 @@ export function getSectionListFilterOptions(locale: AppLocale, origin: string) {
           orderBy: { jwId: "desc" },
         }),
         prisma.campus.findMany({
-          select: entityNameSelect,
+          select: optionSelect,
           where: { sections: { some: { retiredAt: null } } },
           orderBy: { nameCn: "asc" },
         }),
         prisma.department.findMany({
-          select: entityNameSelect,
+          select: optionSelect,
           where: { sections: { some: { retiredAt: null } } },
           orderBy: { nameCn: "asc" },
         }),
         prisma.courseCategory.findMany({
-          select: entityNameSelect,
+          select: optionSelect,
           where: {
             courses: { some: { sections: { some: { retiredAt: null } } } },
           },
           orderBy: { nameCn: "asc" },
         }),
         prisma.educationLevel.findMany({
-          select: entityNameSelect,
+          select: optionSelect,
           where: {
             courses: { some: { sections: { some: { retiredAt: null } } } },
           },
           orderBy: { nameCn: "asc" },
         }),
         prisma.classType.findMany({
-          select: entityNameSelect,
+          select: optionSelect,
           where: {
             courses: { some: { sections: { some: { retiredAt: null } } } },
           },
           orderBy: { nameCn: "asc" },
         }),
       ]);
+      const localize = (row: NamedOption) => localizedOption(row, locale);
       return {
-        campuses,
-        categories,
-        classTypes,
-        departments,
-        educationLevels,
+        campuses: campuses.map(localize),
+        categories: categories.map(localize),
+        classTypes: classTypes.map(localize),
+        departments: departments.map(localize),
+        educationLevels: educationLevels.map(localize),
         semesters,
       };
     },
@@ -146,12 +151,12 @@ export function getTeacherListFilterOptions(locale: AppLocale, origin: string) {
       const [departments, teacherTitles] = await Promise.all([
         prisma.department.findMany({
           where: { teachers: { some: {} } },
-          select: { id: true, nameCn: true, nameEn: true },
+          select: optionSelect,
           orderBy: { nameCn: "asc" },
         }),
         prisma.teacherTitle.findMany({
           where: { teachers: { some: {} } },
-          select: { id: true, nameCn: true, nameEn: true },
+          select: optionSelect,
           orderBy: { nameCn: "asc" },
         }),
       ]);
