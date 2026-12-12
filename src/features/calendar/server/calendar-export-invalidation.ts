@@ -1,4 +1,7 @@
-import { invalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-cache";
+import {
+  invalidateUserCalendarExportCache,
+  noteUserCalendarWrite,
+} from "@/features/calendar/server/calendar-export-cache";
 import {
   scheduleSectionCalendarExportRebuild,
   scheduleUserCalendarExportRebuild,
@@ -11,6 +14,7 @@ export { invalidateUserCalendarExportCache };
  * waitUntil delete/fan-out.
  */
 export function scheduleInvalidateUserCalendarExportCache(userId: string) {
+  noteUserCalendarWrite(userId);
   scheduleUserCalendarExportRebuild(userId);
 }
 

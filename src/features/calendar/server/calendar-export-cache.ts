@@ -25,6 +25,7 @@ const USER_CALENDAR_EXPORT_KV_CACHE_TTL_SECONDS =
 const USER_CALENDAR_EXPORT_REVALIDATE_TTL_MS =
   USER_CALENDAR_EXPORT_KV_CACHE_TTL_SECONDS * 1_000;
 const MAX_USER_CALENDAR_EXPORT_CACHE_ENTRIES = 100;
+const FIRST_WRITE_RECHECK_MS = 2_000;
 
 export type UserCalendarExportCacheStatus = "fresh" | "miss" | "stale";
 
@@ -54,6 +55,8 @@ type MemoryUserCalendarExport = {
 };
 
 const userCalendarExportCache = new Map<string, MemoryUserCalendarExport>();
+// A write may precede the first local poll of an existing KV export.
+const recentCalendarWrites = new Map<string, number>();
 const userCalendarExportRefreshes = new Map<
   string,
   Promise<UserCalendarExportWithEtag | null>
@@ -91,13 +94,11 @@ function pruneExpiredEntries(nowMs: number) {
   }
 }
 
-function pruneOldestEntries() {
-  while (
-    userCalendarExportCache.size > MAX_USER_CALENDAR_EXPORT_CACHE_ENTRIES
-  ) {
-    const oldestKey = userCalendarExportCache.keys().next().value;
-    if (!oldestKey) return;
-    userCalendarExportCache.delete(oldestKey);
+function pruneOldestEntries(entries: Map<string, unknown>) {
+  while (entries.size > MAX_USER_CALENDAR_EXPORT_CACHE_ENTRIES) {
+    const oldestKey = entries.keys().next().value;
+    if (oldestKey === undefined) return;
+    entries.delete(oldestKey);
   }
 }
 
@@ -128,6 +129,40 @@ export function requestMatchesEtag(request: Request, etag: string) {
     const normalized = token.trim().replace(/^W\//, "");
     return normalized === "*" || normalized === etag;
   });
+}
+
+// The queue consumer updates KV in a separate isolate. Keep serving the last
+// good feed while it runs, but let this owner see the result on an earlier poll.
+export function noteUserCalendarWrite(userId: string) {
+  const now = Date.now();
+  recentCalendarWrites.delete(userId);
+  recentCalendarWrites.set(userId, now);
+  pruneOldestEntries(recentCalendarWrites);
+  const entry = userCalendarExportCache.get(userId);
+  if (entry) {
+    entry.revalidateAtMs = Math.min(
+      entry.revalidateAtMs,
+      now + FIRST_WRITE_RECHECK_MS,
+    );
+  }
+}
+
+function nextRevalidation(userId: string, generatedAtMs: number) {
+  const now = Date.now();
+  const written = recentCalendarWrites.get(userId);
+  if (written !== undefined && generatedAtMs < written) {
+    const deadline = written + USER_CALENDAR_EXPORT_REVALIDATE_TTL_MS;
+    // A delayed queue, unchanged export or lagging replica must not turn
+    // every conditional GET into a KV read. Back off within one normal TTL.
+    if (now < deadline) {
+      return Math.min(
+        deadline,
+        now + Math.max(FIRST_WRITE_RECHECK_MS, now - written),
+      );
+    }
+  }
+  recentCalendarWrites.delete(userId);
+  return now + USER_CALENDAR_EXPORT_REVALIDATE_TTL_MS;
 }
 
 async function readStoredCalendar(userId: string) {
@@ -193,18 +228,18 @@ async function readStoredCalendar(userId: string) {
       current && current.calendar.generatedAtMs > entry.generatedAtMs
         ? current.calendar
         : entry;
+    const revalidateAtMs = nextRevalidation(userId, calendar.generatedAtMs);
     if (current) {
       current.calendar = calendar;
-      current.revalidateAtMs =
-        Date.now() + USER_CALENDAR_EXPORT_REVALIDATE_TTL_MS;
+      current.revalidateAtMs = revalidateAtMs;
     } else {
       userCalendarExportCache.set(userId, {
         calendar,
-        revalidateAtMs: Date.now() + USER_CALENDAR_EXPORT_REVALIDATE_TTL_MS,
+        revalidateAtMs,
         rebuildAfterMs: 0,
       });
+      pruneOldestEntries(userCalendarExportCache);
     }
-    pruneOldestEntries();
     return calendar;
   } catch {
     recordCalendarFeedCacheStatus("store_error");
@@ -311,10 +346,10 @@ export async function storeBuiltUserCalendarExport(
   };
   userCalendarExportCache.set(userId, {
     calendar: stored,
-    revalidateAtMs: Date.now() + USER_CALENDAR_EXPORT_REVALIDATE_TTL_MS,
+    revalidateAtMs: nextRevalidation(userId, stored.generatedAtMs),
     rebuildAfterMs: 0,
   });
-  pruneOldestEntries();
+  pruneOldestEntries(userCalendarExportCache);
   const persistence = persistStoredCalendar(userId, stored);
   if (options.defer) {
     const deferredPersistence = persistence.then((persisted) => {
@@ -439,6 +474,7 @@ export async function getCachedUserCalendarExport(
 }
 
 export async function invalidateUserCalendarExportCache(userId: string) {
+  recentCalendarWrites.delete(userId);
   userCalendarExportCache.delete(userId);
   userCalendarExportRefreshes.delete(userId);
 

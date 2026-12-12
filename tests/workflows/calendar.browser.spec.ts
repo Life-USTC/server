@@ -24,20 +24,28 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
   const url = await field.inputValue();
   const title = `Calendar ${crypto.randomUUID().slice(0, 8)}`;
   const dueAt = new Date(Date.now() + 86_400_000).toISOString();
-  const created = await page.request.post("/api/workspace/todos", {
-    data: { title, dueAt },
-  });
-  await expect(created).toBeOK();
-  const { id } = await created.json();
   const subscriber = await playwright.request.newContext();
   try {
+    // A returning subscriber already holds a feed and polls conditionally.
+    const initial = await subscriber.get(url);
+    await expect(initial).toBeOK();
+    const initialEtag = initial.headers().etag;
+    expect(initialEtag).toMatch(/^"[^"]+"$/);
+    expect(await initial.text()).not.toContain(title);
+    const created = await page.request.post("/api/workspace/todos", {
+      data: { title, dueAt },
+    });
+    await expect(created).toBeOK();
+    const { id } = await created.json();
     await expect
       .poll(
         async () => {
-          const response = await subscriber.get(url);
-          return response.ok() ? await response.text() : "";
+          const response = await subscriber.get(url, {
+            headers: { "If-None-Match": initialEtag },
+          });
+          return response.status() === 200 ? await response.text() : "";
         },
-        { timeout: 75_000 },
+        { timeout: 30_000 },
       )
       .toContain(title);
 
@@ -49,6 +57,7 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
     );
     expect(feed.headers()["cloudflare-cdn-cache-control"]).toBe("no-store");
     const etag = feed.headers().etag;
+    expect(etag).not.toBe(initialEtag);
     expect(etag).toMatch(/^"[^"]+"$/);
     for (const validator of [etag, `W/${etag}`, `"other", ${etag}`]) {
       const unchanged = await subscriber.get(url, {
@@ -104,7 +113,7 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
             validatorChanged: Boolean(validator) && validator !== etag,
           };
         },
-        { timeout: 75_000 },
+        { timeout: 30_000 },
       )
       .toEqual({
         status: 200,
