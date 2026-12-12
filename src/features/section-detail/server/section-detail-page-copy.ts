@@ -11,6 +11,7 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
   const copy = messages[locale];
   return {
     common: {
+      collectionView: copy.common.collectionView,
       error: copy.common.error,
       home: copy.common.home,
       sections: copy.common.sections,
@@ -33,6 +34,12 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
     roomMap: copy.roomMap,
     sectionDetail: {
       ...copy.sectionDetail,
+      routeTabs: {
+        timeline: copy.shell.detailNavigation.timeline,
+        exams: copy.shell.detailNavigation.exams,
+        schedule: copy.shell.detailNavigation.schedule,
+        homework: copy.shell.detailNavigation.homework,
+      },
       subscriptions: {
         mySubscription: copy.subscriptions.mySubscription,
         manageSubscription: copy.subscriptions.manageSubscription,

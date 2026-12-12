@@ -169,6 +169,7 @@ export function createWorkspacePageControllerActions(input: {
 
   const calendarDisplay = createWorkspaceCalendarDisplayActions({
     getCommonCourseLabel: () => getCommonCopy().courses,
+    getExamTypeLabels: getSectionCopy,
     getEventLabels: () => ({
       exam: input.getCopy().CalendarEventCard.exam,
       homework: input.getCopy().CalendarEventCard.homework,

@@ -1,33 +1,36 @@
-import { onMount } from "svelte";
+import { onDestroy } from "svelte";
 
-/** Load this page's interactive component after hydration, retaining its retry action. */
-export function detailPageModule<T>(load: () => Promise<{ default: T }>) {
+/** Load once when needed, with explicit retry after a failed chunk download. */
+export function detailPageModule<T>(
+  load: () => Promise<T>,
+  enabled: () => boolean = () => true,
+) {
   let component = $state.raw<T | null>(null);
   let failed = $state(false);
-  let mounted = false;
+  let disposed = false;
   let pending = false;
 
   async function retry() {
-    if (!mounted || pending) return;
+    if (disposed || pending || component) return;
     pending = true;
     failed = false;
     try {
       const result = await load();
-      if (mounted) component = result.default;
+      if (!disposed) component = result;
     } catch {
-      if (mounted) failed = true;
+      if (!disposed) failed = true;
     } finally {
       pending = false;
     }
   }
 
-  onMount(() => {
-    mounted = true;
-    void retry();
-    return () => {
-      mounted = false;
-    };
+  $effect(() => {
+    if (enabled() && !component && !failed) void retry();
   });
+  onDestroy(() => {
+    disposed = true;
+  });
+
   return {
     get component() {
       return component;

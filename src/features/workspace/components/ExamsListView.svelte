@@ -1,7 +1,7 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import type { Snippet } from "svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import TableRowActions from "#lib/components/TableRowActions.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
@@ -45,7 +45,7 @@ export let filterControls: Snippet<[string[], string, string]>;
               class="block min-w-0 max-w-full overflow-hidden py-0.5 font-medium text-foreground"
               href={exam.href}
             >
-              <ClassIcon class="me-1 inline size-4" aria-hidden="true" /><TruncatedText text={exam.course} />
+              <TruncatedText text={exam.course}><AgendaEventTitle prefix={sectionCopy.examEvent} title={exam.course} decorativePrefix /></TruncatedText>
             </a>
             <details class="mt-1 text-xs text-muted-foreground">
               <summary class="cursor-pointer py-1">{sectionCopy.moreDetails}</summary>

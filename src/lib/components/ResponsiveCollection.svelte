@@ -10,6 +10,7 @@ import { cn } from "#lib/utils.js";
 type Props = {
   class?: string;
   workspace?: boolean;
+  view?: "cards" | "list";
   desktop: Snippet;
   mobile: Snippet;
 };
@@ -17,6 +18,7 @@ type Props = {
 let {
   class: className = "",
   workspace = false,
+  view,
   desktop,
   mobile,
 }: Props = $props();
@@ -29,10 +31,14 @@ const slot = $derived(
   class={cn("min-w-0", className)}
   data-slot={slot}
 >
-  <div class={collectionCompactClass} data-slot={`${slot}-mobile`}>
+  {#if view !== "list"}
+  <div class={view ? "min-w-0" : collectionCompactClass} data-slot={`${slot}-mobile`}>
     {@render mobile()}
   </div>
-  <div class={workspace ? collectionDesktopScrollClass : collectionDesktopClass} data-slot={`${slot}-desktop`}>
+  {/if}
+  {#if view !== "cards"}
+  <div class={view ? "min-w-0 overflow-x-auto" : workspace ? collectionDesktopScrollClass : collectionDesktopClass} data-slot={`${slot}-desktop`}>
     {@render desktop()}
   </div>
+  {/if}
 </div>

@@ -15,6 +15,7 @@ export type CalendarExamEvent = {
   date?: Date | string | null;
   endTime?: number | null;
   examMode?: string | null;
+  examType?: number | null;
   rooms?: unknown;
   startTime?: number | null;
 };

@@ -38,6 +38,7 @@ export function serializeWorkspaceOverview(overview: OverviewData) {
       startTime: exam.startTime,
       endTime: exam.endTime,
       examMode: exam.examMode,
+      examType: exam.examType,
       rooms: exam.rooms,
     })),
     semesterHomeworks: overview.semesterHomeworks.map((homework) => ({

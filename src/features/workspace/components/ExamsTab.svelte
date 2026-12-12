@@ -19,7 +19,6 @@ import {
 } from "../lib/workspace-task-table-filters";
 import ExamsCardsView from "./ExamsCardsView.svelte";
 import ExamsListView from "./ExamsListView.svelte";
-import ExamsTabToolbar from "./ExamsTabToolbar.svelte";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 import WorkspaceTaskColumnFilter from "./WorkspaceTaskColumnFilter.svelte";
 import type {
@@ -27,7 +26,13 @@ import type {
   WorkspaceCardView,
 } from "./workspace-exam-component-types";
 
-let { signedData }: { signedData: SignedWorkspaceData } = $props();
+let {
+  signedData,
+  view,
+}: {
+  signedData: SignedWorkspaceData;
+  view: WorkspaceCardView;
+} = $props();
 
 const { locale, copy } = $derived(signedData);
 const {
@@ -46,7 +51,6 @@ const examRows = $derived(
 );
 const fields = $derived(examTableFields(copy, examRows));
 
-let mobileView = $state<WorkspaceCardView>("cards");
 let applied = $state<Record<string, string>>({ completion: "incomplete" });
 let draft = $state<Record<string, string>>({ completion: "incomplete" });
 const filteredExamRows = $derived(filterExamTable(examRows, fields, applied));
@@ -86,7 +90,7 @@ const exams = $derived(
     (exam): ExamDisplayRow => ({
       id: exam.id,
       href: exam.section.jwId
-        ? `/catalog/sections/${exam.section.jwId}/schedule#exams`
+        ? `/catalog/sections/${exam.section.jwId}#exams`
         : workspaceTabHref("subscriptions"),
       course: sectionSummary(exam.section, locale),
       section: exam.section.code ?? subscriptionsCopy.section,
@@ -163,21 +167,10 @@ const exams = $derived(
       {/each}
       <Button type="submit">{copy.common.applyFilters}</Button>
     </form>
-    <ResponsiveCollection workspace>
+    {#if view === "cards"}{@render mobileColumns()}{/if}
+    <ResponsiveCollection workspace {view}>
       {#snippet mobile()}
-        <div class="mb-3 flex items-center justify-between gap-2" data-slot="collection-header">
-          {#if mobileView === "cards"}{@render mobileColumns()}{/if}
-          <ExamsTabToolbar
-            {workspaceCopy}
-            {mobileView}
-            onMobileViewChange={(value) => { mobileView = value; }}
-          />
-        </div>
-        {#if mobileView === "cards"}
-          <ExamsCardsView {exams} {roomLinks} {empty} {sectionCopy} />
-        {:else}
-          {@render examsList()}
-        {/if}
+        <ExamsCardsView {exams} {roomLinks} {empty} {sectionCopy} />
       {/snippet}
       {#snippet desktop()}
         {@render examsList()}

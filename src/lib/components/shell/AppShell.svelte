@@ -248,6 +248,8 @@ async function resolveClientShell(
   navigationType: ClientShellNavigationType = "mount",
   force = false,
 ) {
+  // The destination's navigation will resolve the viewer once.
+  if (detailRedirect && !force) return;
   const serverNavigation = workspaceNavigationFromPageData(
     routePage.data,
     viewerOwnerId,
@@ -473,13 +475,13 @@ let presentation = $derived(
   shellPresentation(routePage.data.shellTemplate, Boolean(viewerUser)),
 );
 let detailWorkspace = $derived(presentation.detailScroll);
+const detailRedirect = $derived(
+  detailWorkspace
+    ? legacyDetailDestination(routePage.data.shellDetail, routePage.url)
+    : null,
+);
 $effect(() => {
-  if (!detailWorkspace) return;
-  const destination = legacyDetailDestination(
-    routePage.data.shellDetail,
-    routePage.url,
-  );
-  if (destination) void goto(destination, { replace: true });
+  if (detailRedirect) void goto(detailRedirect, { replace: true });
 });
 
 let focusedShell = $derived(presentation.focused);

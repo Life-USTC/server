@@ -9,12 +9,13 @@ export type SectionPersonalData = Pick<
 export async function fetchSectionPersonalData(input: {
   jwId: number | string;
   focusedHomeworkId: string | null;
-  signal: AbortSignal;
+  signal?: AbortSignal;
 }): Promise<SectionPersonalData> {
   const params = new URLSearchParams();
   if (input.focusedHomeworkId)
     params.set("homeworkId", input.focusedHomeworkId);
-  const response = await fetch(`${sectionViewerPath(input.jwId)}?${params}`, {
+  const path = sectionViewerPath(input.jwId);
+  const response = await fetch(params.size ? `${path}?${params}` : path, {
     cache: "no-store",
     credentials: "same-origin",
     signal: input.signal,

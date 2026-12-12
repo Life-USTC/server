@@ -19,7 +19,7 @@ let {
   icon: Component;
   href?: string;
   linkLabel?: string;
-  meta?: string;
+  meta?: string | Snippet;
   busy?: boolean;
   children: Snippet;
 } = $props();
@@ -32,7 +32,7 @@ let {
       <Icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span class="min-w-0 break-words">{title}</span>
     </h2>
-    {#if meta}<span class="record-meta">{meta}</span>{/if}
+    {#if typeof meta === "function"}{@render meta()}{:else if meta}<span class="record-meta">{meta}</span>{/if}
     </div>
     {#if href && linkLabel}
     <Button

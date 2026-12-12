@@ -3,8 +3,7 @@ import type {
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
-} from "@/features/section-detail/lib/section-detail-controller-helpers";
-import type { SectionHomeworkView } from "@/features/section-detail/lib/section-detail-controller-navigation";
+} from "@/features/section-detail/lib/section-detail-controller-types";
 
 export function createSectionDetailControllerDefaultState(
   data: SectionDetailPageData,
@@ -31,9 +30,6 @@ export function createSectionDetailControllerDefaultState(
     editingHomework: false,
     homeworkAuditLogs: data.homeworkData.auditLogs as HomeworkAuditLog[],
     homeworkMessage: "",
-    homeworkView: (data.homeworkView === "list"
-      ? "list"
-      : "cards") as SectionHomeworkView,
     homeworkViewer: data.homeworkData.viewer as HomeworkViewer,
     homeworks: data.homeworkData.homeworks as SectionHomework[],
     isCalendarDialogOpen: false,

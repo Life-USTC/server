@@ -1,7 +1,7 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import type { Snippet } from "svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -15,9 +15,9 @@ export let sectionCopy: WorkspaceSectionCopy;
 </script>
 
 <div class="min-w-0" >
-  <Item.Group rows>
+  <Item.Group>
   {#each exams as exam (exam.id)}
-    <MobileListCard>
+    <MobileListCard variant="outline">
       <Item.Content class="min-w-0 gap-1">
         <Item.Title class="line-clamp-none block w-full min-w-0">
           <a
@@ -25,7 +25,7 @@ export let sectionCopy: WorkspaceSectionCopy;
             href={exam.href}
           >
             <span class="min-w-0 max-w-full break-words [overflow-wrap:anywhere]">
-            <ClassIcon class="me-1 inline size-4" aria-hidden="true" />{exam.course}
+            <AgendaEventTitle prefix={sectionCopy.examEvent} title={exam.course} decorativePrefix />
             </span>
           </a>
         </Item.Title>
@@ -36,12 +36,7 @@ export let sectionCopy: WorkspaceSectionCopy;
         <Item.Description
           class="line-clamp-none flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 break-words"
         >
-          <span class="max-w-full break-words">
-            {sectionCopy.examDate}: {exam.date}
-          </span>
-          <span class="max-w-full break-words">
-            {sectionCopy.examTime}: {exam.time}
-          </span>
+          <span class="max-w-full break-words tabular-nums">{exam.date} · {exam.time}</span>
           <span class="max-w-full break-words">
             {sectionCopy.room}:
             {@render roomLinks(exam.rooms)}

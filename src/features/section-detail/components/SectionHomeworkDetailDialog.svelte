@@ -8,6 +8,7 @@ import {
   formatHomeworkDueRelativeTime,
   normalizeHomeworkDetail,
 } from "@/features/homeworks/lib/homework-presentation";
+import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import SectionHomeworkActionBar from "./SectionHomeworkActionBar.svelte";
 import SectionHomeworkEditForm from "./SectionHomeworkEditForm.svelte";
 import type {
@@ -65,6 +66,7 @@ $: permalinkBaseHref = _selectedHomework
 </script>
 
 <HomeworkDetailDialog
+  eventLabel={getWorkspacePageCopy(locale === "en-us" ? "en-us" : "zh-cn").CalendarEventCard.homework}
   {showPersonalStatus}
 
   {referenceDate}

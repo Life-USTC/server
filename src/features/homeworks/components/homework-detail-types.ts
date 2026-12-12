@@ -53,6 +53,7 @@ export type HomeworkDetailProps = {
   copy: HomeworkDetailCopy;
   dateFallback: string;
   deadlineState?: (value: HomeworkDateValue) => HomeworkDeadlineState;
+  eventLabel: string;
   editing?: boolean;
   editingContent?: HomeworkDetailActionsSnippet;
   fmtDate: HomeworkDetailDateFormatter;

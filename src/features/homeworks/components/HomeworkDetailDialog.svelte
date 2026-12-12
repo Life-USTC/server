@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
+import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import TaskCompletionButton from "#lib/components/TaskCompletionButton.svelte";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
@@ -32,6 +33,7 @@ export let dateFallback: string;
 export let deadlineState:
   | ((value: HomeworkDateValue) => HomeworkDeadlineState)
   | undefined = undefined;
+export let eventLabel: string;
 export let editing = false;
 export let editingContent: Snippet | undefined = undefined;
 export let fmtDate: HomeworkDetailDateFormatter;
@@ -78,7 +80,7 @@ onMount(() => {
     >
       <Dialog.Header class="shrink-0 px-6 pb-2 pt-5 pr-14 sm:px-10 sm:pb-3 sm:pt-7">
         <Dialog.Title class="break-words text-xl font-semibold tracking-tight sm:text-2xl">
-          {homework.title}
+          <AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix />
         </Dialog.Title>
         {#if contextLabel && contextHref}
           <Dialog.Description class="break-words text-sm sm:text-base">

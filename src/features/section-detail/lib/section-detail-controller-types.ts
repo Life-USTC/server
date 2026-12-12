@@ -55,6 +55,7 @@ export type SectionDetailExam = {
     room?: string | null;
   }>;
   examTakeCount?: number | null;
+  examType?: number | null;
   id: string | number;
   startTime?: number | null;
 };
@@ -145,15 +146,6 @@ export type SectionDetailPageData = {
   commentsData: CommentsInitialData | null;
   copy: SectionDetailCopy;
   descriptionData: DescriptionPayload;
-  detailSection:
-    | "overview"
-    | "introduction"
-    | "schedule"
-    | "calendar"
-    | "exams"
-    | "homework"
-    | "teachers"
-    | "comments";
   focusedHomeworkId?: string | null;
   homeworkData: {
     auditLogs: HomeworkAuditLog[];
@@ -165,7 +157,6 @@ export type SectionDetailPageData = {
   section: SectionDetailSection;
   showSubscribeDialog: boolean;
   structuredDataJson: string;
-  todayCalendarKey: string;
   viewer: {
     loading?: boolean;
     failed?: boolean;
@@ -186,6 +177,7 @@ export type SectionHomework = {
   commentCount?: number;
   createdById?: string | null;
   description?: { content?: string | null; renderedHtml?: string } | null;
+  descriptionPreview?: string;
   id: string;
   isMajor: boolean;
   publishedAt?: string | Date | null;

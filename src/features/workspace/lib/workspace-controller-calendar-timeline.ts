@@ -29,6 +29,7 @@ export function buildWorkspaceCalendarTimelineItems({
   commonCourseLabel,
   events,
   examLabel,
+  examTypeLabels,
   homeworkHref,
   homeworkLabel,
   noCompletionRequired,
@@ -40,6 +41,7 @@ export function buildWorkspaceCalendarTimelineItems({
   commonCourseLabel: string;
   events: ReturnType<typeof calendarEventsForDay>;
   examLabel: string;
+  examTypeLabels: { examTypeMidterm: string; examTypeFinal: string };
   homeworkHref: (homework: CalendarData["semesterHomeworks"][number]) => string;
   homeworkLabel: string;
   noCompletionRequired: string;
@@ -61,6 +63,7 @@ export function buildWorkspaceCalendarTimelineItems({
       courseLabel: commonCourseLabel,
       examFields: calendarExamChipFields,
       examLabel,
+      examTypeLabels,
       examsHref: tabHref("exams"),
       homeworkFields: (homework) =>
         calendarHomeworkChipFields(homework, noCompletionRequired),

@@ -3,7 +3,7 @@ import {
   getHomeworkTitleValidationError,
 } from "@/features/homeworks/lib/homework-schema";
 import { parseShanghaiDateTimeLocalInput } from "@/lib/time/shanghai-format";
-import type { SectionDetailPageData } from "./section-detail-controller-helpers";
+import type { SectionDetailPageData } from "./section-detail-controller-types";
 
 type HomeworkCopy = SectionDetailPageData["copy"]["homeworks"];
 

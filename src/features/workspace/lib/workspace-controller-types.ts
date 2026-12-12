@@ -86,6 +86,7 @@ export type WorkspaceOverviewExamItem = WorkspaceRecord & {
   dateKey?: string | null;
   endTime?: number | null;
   examMode?: string | null;
+  examType?: number | null;
   id: number | string;
   rooms?: unknown;
   startTime?: number | null;
