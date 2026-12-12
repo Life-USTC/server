@@ -14,11 +14,16 @@ on port 3100 and terminates it with SIGTERM. An occupied port fails. Local state
 lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work.
 
 [CI](../.github/workflows/ci.yml) discovers the project executions while the
-static job builds the shared preview. Each native Playwright shard starts a fresh
-Worker and database. Shards use the shared preview when available and build
-locally when the download fails. The matrix runs at most eight shard jobs
-concurrently. The CI gate checks the static job, discovery, and the shard
-matrix on a GitHub-hosted runner.
+static job builds the shared preview. Up to eight jobs run concurrently. Each
+job shares dependency installation, a PostgreSQL service and a preview build
+across up to four consecutive native shards of one project. A failed download
+triggers one local build. Only browser jobs install Chromium.
+
+Each shard runs one case with a fresh migrated and seeded database, restricted
+roles, a new Worker and separate local binding storage. Failed shards leave
+their reports and traces in numbered directories in the job artifact. Later
+shards still run, and any failed shard fails the job. The CI gate checks the
+static job, discovery and the full matrix on a GitHub-hosted runner.
 
 ## Local setup
 
