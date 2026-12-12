@@ -86,6 +86,7 @@ export function registerWorkspaceTools(server: McpServer) {
       description:
         "Find official USTC and campus service links. Pass query to search; use page and limit to browse more matches.",
       inputSchema: {
+        locale: mcpLocaleInputSchema,
         query: z
           .string()
           .trim()

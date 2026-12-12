@@ -40,6 +40,16 @@ export function linkMatchesTokens(
   );
 }
 
+export function filterCatalogLinks<Link extends CatalogLinkSearchable>(
+  links: Link[],
+  query: string,
+) {
+  const tokens = searchQueryToTokens(query);
+  return tokens.length === 0
+    ? links
+    : links.filter((link) => linkMatchesTokens(link, tokens));
+}
+
 export function groupCatalogLinks<
   Link extends CatalogLinkSearchable & { slug: string },
 >(
@@ -47,10 +57,7 @@ export function groupCatalogLinks<
   query: string,
   labels: Record<CatalogLinkDirectoryGroup, string>,
 ) {
-  const tokens = searchQueryToTokens(query);
-  const visibleLinks = tokens.length
-    ? links.filter((link) => linkMatchesTokens(link, tokens))
-    : links;
+  const visibleLinks = filterCatalogLinks(links, query);
   const matchingLinks = new Map(visibleLinks.map((link) => [link.slug, link]));
 
   const groups = CATALOG_LINK_DIRECTORY_ORDER.map((group) => ({

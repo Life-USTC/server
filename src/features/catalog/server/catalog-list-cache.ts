@@ -2,9 +2,19 @@ import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runt
 import type { AppLocale } from "@/i18n/config";
 import { canonicalCacheInput } from "@/lib/cache/cache-key";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
+import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { getCanonicalOrigin } from "@/lib/site-url";
 
 type CatalogListKind = "courses" | "schedules" | "sections" | "teachers";
+
+/** A disjoint selection already has a known result, without a cache or database read. */
+export function emptyCatalogPage(pagination: {
+  page: number;
+  pageSize: number;
+}) {
+  const { page, pageSize } = normalizePagination(pagination);
+  return Promise.resolve(buildPaginatedResponse<never>([], page, pageSize, 0));
+}
 
 export function catalogListReadCacheKey(input: {
   filters: Readonly<Record<string, unknown>>;

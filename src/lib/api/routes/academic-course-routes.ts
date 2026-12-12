@@ -25,8 +25,13 @@ export async function getCoursesRoute(request: Request) {
     return parsed;
   }
 
-  const { query: parsedQuery, pagination } = parsed;
-  const { locale: _locale, ...filters } = parsedQuery;
+  const { query, pagination } = parsed;
+  const {
+    locale: _locale,
+    page: _page,
+    pageSize: _pageSize,
+    ...filters
+  } = query;
   const { cacheHeaders, locale } = localeResolution;
 
   try {

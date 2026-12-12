@@ -46,16 +46,12 @@ requirements:
       preserve both owners' exact rows and retain the current ordered pins in REST and native MCP errors.
 - id: catalog-link.transport-list-search-parity
   category: consistency
-  rule: Public link lists preserve configured slug order and localized title, description and URL.
-    REST and GraphQL support locale selection; GraphQL and MCP support token search, with MCP using
-    the default Chinese locale. MCP returns pages using page and limit (1-100, defaulting to page 1
-    and 20 matches). REST and GraphQL return the full matching directory.
-  rationale: The transports retain their explicit input contracts. REST has no search input and MCP
-    has no locale input; their absence does not imply that those inputs are silently supported.
+  rule: REST, GraphQL and MCP search localized titles, descriptions, pinyin and URLs using the same whitespace-separated tokens.
+    All terms must match. The directory retains configured order. REST and MCP accept locale, defaulting to Chinese.
+    GraphQL uses the request locale. REST and GraphQL return all matches. MCP page and limit accept 1 to 100 and default to 1 and 20.
   acceptance:
-    given: The configured static campus directory contains bilingual labels and searchable Chinese and pinyin terms.
-    when: Anonymous REST and actual Yoga request handlers read both locales, then GraphQL and a native
-      MCP SDK in-memory client search empty, whitespace, Chinese, pinyin, mixed and unmatched queries.
+    given: The configured campus directory contains bilingual links with Chinese and pinyin terms.
+    when: Readers search in either language using empty, whitespace, Chinese, pinyin, mixed and unmatched queries.
     then:
     - REST and GraphQL return the configured localized fields in slug order.
     - Successive MCP pages yield the same matching slugs as GraphQL in configured order.

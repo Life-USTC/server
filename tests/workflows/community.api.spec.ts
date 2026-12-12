@@ -1,0 +1,364 @@
+import { expect, test } from "@playwright/test";
+
+test("publish homework, discuss it, mark it completed, edit and remove it", async ({
+  baseURL,
+  playwright,
+  request,
+}) => {
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  const sectionResponse = await request.get("/api/catalog/sections/9902001");
+  await expect(sectionResponse).toBeOK();
+  const section = await sectionResponse.json();
+  const title = `Homework workflow ${crypto.randomUUID()}`;
+  const initialDescription = "Initial assignment\nBring a calculator";
+  const created = await request.post("/api/community/section-homeworks", {
+    data: {
+      sectionId: section.id,
+      title,
+      description: initialDescription,
+    },
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  const path = `/api/community/section-homeworks/${id}`;
+  expect(await (await request.get(path)).json()).toMatchObject({
+    homework: { id, title },
+  });
+  const descriptionPath = `/api/community/descriptions?targetType=homework&homeworkId=${id}`;
+  const initial = await request.get(descriptionPath);
+  await expect(initial).toBeOK();
+  expect(await initial.json()).toMatchObject({
+    description: {
+      content: initialDescription,
+      renderedHtml: "<p>Initial assignment<br>\nBring a calculator</p>",
+    },
+    history: [{ previousContent: null, nextContent: initialDescription }],
+  });
+  const comment = await request.post("/api/community/comments", {
+    data: {
+      targetType: "homework",
+      homeworkId: id,
+      body: `Question about ${title}`,
+    },
+  });
+  await expect(comment).toBeOK();
+  const { id: commentId } = await comment.json();
+  const thread = `/api/community/comments?targetType=homework&homeworkId=${id}`;
+  const threadResponse = await request.get(thread);
+  await expect(threadResponse).toBeOK();
+  const { data: comments } = await threadResponse.json();
+  expect(comments).toContainEqual(expect.objectContaining({ id: commentId }));
+  await test.step("read a discussion as its author and a signed-out visitor", async () => {
+    const visitor = await playwright.request.newContext({ baseURL });
+    const createdComments: string[] = [];
+    try {
+      for (const fields of [
+        {
+          body: "Only signed-in classmates",
+          visibility: "logged_in_only",
+          isAnonymous: true,
+        },
+        { body: "First reply", parentId: commentId },
+        { body: "Second reply", parentId: commentId },
+      ]) {
+        const response = await request.post("/api/community/comments", {
+          data: { targetType: "homework", homeworkId: id, ...fields },
+        });
+        await expect(response).toBeOK();
+        createdComments.push((await response.json()).id);
+      }
+      const [restricted, ...replies] = createdComments;
+      const query = `query Discussion($id: ID!, $root: ID!, $cursor: String) {
+        community {
+          comments(target: {targetType: HOMEWORK, homeworkId: $id}) {
+            items { id isAnonymous authorHidden author { id } canEdit canDelete canModerate }
+            pageInfo { total }
+            hiddenCount
+            viewer { userId isAuthenticated isAdmin }
+          }
+          comment(id: $root) { focusId thread { id } }
+          commentReplies(id: $root, limit: 1, cursor: $cursor) {
+            rootId thread { replies { id } } nextCursor
+          }
+          description(target: {targetType: HOMEWORK, homeworkId: $id}) {
+            description { content renderedHtml } history { id }
+          }
+        }
+      }`;
+      const variables = { id, root: commentId };
+      for (const reader of [visitor, request]) {
+        const page = await reader.get(thread);
+        await expect(page).toBeOK();
+        const { data, pagination, meta } = await page.json();
+        const response = await reader.post("/api/graphql", {
+          data: { query, variables },
+        });
+        await expect(response).toBeOK();
+        const graph = await response.json();
+        expect(graph.errors).toBeUndefined();
+        const community = graph.data.community;
+        expect(data).toMatchObject(community.comments.items);
+        expect(community.comments).toMatchObject({
+          pageInfo: { total: pagination.total },
+          hiddenCount: meta.hiddenCount,
+          viewer: {
+            userId: meta.viewer.userId,
+            isAuthenticated: reader === request,
+            isAdmin: false,
+          },
+        });
+        expect(
+          community.comments.items.some(
+            (item: { id: string }) => item.id === restricted,
+          ),
+        ).toBe(reader === request);
+        expect(community.comment.focusId).toBe(commentId);
+        expect(community.description).toEqual({
+          description: {
+            content: initialDescription,
+            renderedHtml: "<p>Initial assignment<br>\nBring a calculator</p>",
+          },
+          history: [],
+        });
+        const firstPage = community.commentReplies;
+        expect(firstPage.rootId).toBe(commentId);
+        expect(firstPage.nextCursor).toBeTruthy();
+        const next = await reader.post("/api/graphql", {
+          data: {
+            query,
+            variables: { ...variables, cursor: firstPage.nextCursor },
+          },
+        });
+        const secondPage = (await next.json()).data.community.commentReplies;
+        expect(secondPage.nextCursor).toBeNull();
+        expect(
+          [firstPage, secondPage]
+            .map((page) => page.thread[0].replies[0].id)
+            .sort(),
+        ).toEqual(replies.toSorted());
+      }
+      const denied = await visitor.post("/api/graphql", {
+        data: {
+          query:
+            "query($id: ID!) { community { comment(id: $id) { thread { body } } } }",
+          variables: { id: restricted },
+        },
+      });
+      const deniedBody = await denied.json();
+      expect(deniedBody.data).toBeNull();
+      expect(["FORBIDDEN", "NOT_FOUND"]).toContain(
+        deniedBody.errors[0].extensions.code,
+      );
+    } finally {
+      await visitor.dispose();
+      for (const createdId of createdComments.reverse()) {
+        await expect(
+          await request.delete(`/api/community/comments/${createdId}`),
+        ).toBeOK();
+      }
+    }
+  });
+  await test.step("reject duplicate comment deletion targets before writing", async () => {
+    const endpoint = "/api/community/comments/batch";
+    for (const duplicate of [commentId, ` ${commentId} `]) {
+      const rejected = await request.delete(endpoint, {
+        data: { ids: [commentId, duplicate] },
+      });
+      expect(rejected.status()).toBe(400);
+      expect(await rejected.json()).toEqual({ error: "Invalid batch payload" });
+      const current = await request.get(thread);
+      await expect(current).toBeOK();
+      expect((await current.json()).data).toEqual(comments);
+    }
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    const distinct = await request.delete(endpoint, { data: { ids } });
+    await expect(distinct).toBeOK();
+    expect(await distinct.json()).toMatchObject({
+      results: ids.map((id) => ({ id, success: false })),
+    });
+  });
+  await expect(
+    await request.patch(`/api/community/comments/${commentId}`, {
+      data: { body: "Question resolved" },
+    }),
+  ).toBeOK();
+  expect((await (await request.get(thread)).json()).data).toContainEqual(
+    expect.objectContaining({ id: commentId, body: "Question resolved" }),
+  );
+  await test.step("reject duplicate homework completion targets before writing", async () => {
+    const endpoint = "/api/workspace/homeworks/completions";
+    const before = await request.get(path);
+    await expect(before).toBeOK();
+    const { homework } = await before.json();
+    for (const duplicate of [id, ` ${id} `]) {
+      const rejected = await request.put(endpoint, {
+        data: {
+          items: [
+            { homeworkId: id, completed: true },
+            { homeworkId: duplicate, completed: false },
+          ],
+        },
+      });
+      expect(rejected.status()).toBe(400);
+      expect(await rejected.json()).toEqual({
+        error: "Invalid completion batch payload",
+      });
+      const current = await request.get(path);
+      await expect(current).toBeOK();
+      expect((await current.json()).homework.completion).toEqual(
+        homework.completion,
+      );
+    }
+    const ids = [crypto.randomUUID(), crypto.randomUUID()];
+    const distinct = await request.put(endpoint, {
+      data: {
+        items: ids.map((homeworkId) => ({ homeworkId, completed: true })),
+      },
+    });
+    await expect(distinct).toBeOK();
+    expect(await distinct.json()).toMatchObject({
+      results: ids.map((homeworkId) => ({ homeworkId, success: false })),
+    });
+  });
+  await expect(
+    await request.put(`/api/workspace/homeworks/${id}/completion`, {
+      data: { completed: true },
+    }),
+  ).toBeOK();
+  const completed = await (await request.get(path)).json();
+  expect(completed.homework.completion).toBeTruthy();
+  await expect(
+    await request.patch(path, {
+      data: { title: `${title} edited`, description: "Updated assignment" },
+    }),
+  ).toBeOK();
+  expect(await (await request.get(path)).json()).toMatchObject({
+    homework: {
+      id,
+      title: `${title} edited`,
+      description: { content: "Updated assignment" },
+    },
+  });
+  const edited = await request.get(descriptionPath);
+  await expect(edited).toBeOK();
+  const { description, history } = await edited.json();
+  expect(history).toMatchObject([
+    { previousContent: initialDescription, nextContent: "Updated assignment" },
+    { previousContent: null, nextContent: initialDescription },
+  ]);
+
+  const admin = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  try {
+    await expect(
+      await admin.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    const historyResponse = await admin.post("/api/graphql", {
+      data: {
+        query: `query History($id: ID!, $comment: ID!) {
+          community {
+            description(target: {targetType: HOMEWORK, homeworkId: $id}, includeHistory: true) {
+              viewer { isAdmin }
+              history { previousContent nextContent }
+            }
+            comment(id: $comment) { thread { canModerate } }
+          }
+        }`,
+        variables: { id, comment: commentId },
+      },
+    });
+    expect(await historyResponse.json()).toEqual({
+      data: {
+        community: {
+          description: {
+            viewer: { isAdmin: false },
+            history: [
+              {
+                previousContent: initialDescription,
+                nextContent: "Updated assignment",
+              },
+              { previousContent: null, nextContent: initialDescription },
+            ],
+          },
+          comment: { thread: [{ canModerate: false }] },
+        },
+      },
+    });
+    await expect(
+      await admin.patch(`/api/admin/descriptions/${description.id}`, {
+        data: { content: "Moderated assignment" },
+      }),
+    ).toBeOK();
+    const otherPage = await admin.get("/api/workspace/homeworks");
+    await expect(otherPage).toBeOK();
+    expect((await otherPage.json()).data).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
+  } finally {
+    await admin.dispose();
+  }
+
+  const moderated = await request.get(descriptionPath);
+  await expect(moderated).toBeOK();
+  expect(await moderated.json()).toMatchObject({
+    description: {
+      id: description.id,
+      content: "Moderated assignment",
+      lastEditedBy: { username: "dev-admin" },
+    },
+    history: [
+      {
+        previousContent: "Updated assignment",
+        nextContent: "Moderated assignment",
+      },
+      {
+        previousContent: initialDescription,
+        nextContent: "Updated assignment",
+      },
+      { previousContent: null, nextContent: initialDescription },
+    ],
+  });
+  const workspacePage = await request.get(
+    "/api/workspace/homeworks?pageSize=50",
+    {
+      headers: { "accept-language": "en-US" },
+    },
+  );
+  await expect(workspacePage).toBeOK();
+  expect(workspacePage.headers()["cache-control"]).toMatch(/private, no-store/);
+  expect((await workspacePage.json()).data).toContainEqual(
+    expect.objectContaining({
+      id,
+      title: `${title} edited`,
+      completion: completed.homework.completion,
+      commentCount: 1,
+      createdBy: expect.objectContaining({ username: "dev-user" }),
+      section: expect.objectContaining({
+        id: section.id,
+        course: expect.objectContaining({
+          namePrimary: section.course.nameEn || section.course.nameCn,
+        }),
+      }),
+      description: expect.objectContaining({ content: "Moderated assignment" }),
+    }),
+  );
+  await expect(
+    await request.delete(`/api/community/comments/${commentId}`),
+  ).toBeOK();
+  expect((await (await request.get(thread)).json()).data).not.toContainEqual(
+    expect.objectContaining({ id: commentId }),
+  );
+  await expect(await request.delete(path)).toBeOK();
+  expect((await request.get(path)).status()).toBe(404);
+});

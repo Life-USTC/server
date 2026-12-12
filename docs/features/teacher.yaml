@@ -17,7 +17,8 @@ access:
 requirements:
 - id: teacher.web-table-filters
   category: behavior
-  rule: The Web teacher table filters name, code, email, department, title and active Section count. Metadata supports multiple IDs; count supports eq, ne, gt, gte, lt, lte and inclusive between. All conditions apply before pagination, and zero includes teachers with only retired Sections.
+  rule: The Web teacher table and public REST, GraphQL and MCP searches filter name, code, email, department, title and active Section count.
+    A departmentId or teacherTitleId narrows the corresponding departmentIds or teacherTitleIds selection. Metadata supports multiple IDs; count supports eq, ne, gt, gte, lt, lte and inclusive between. All conditions apply before pagination, and zero includes teachers with only retired Sections.
   acceptance:
     given: Teachers have zero, one and two active Sections, including a teacher with only retired history.
     when: The public Web table service combines display-field filters and pages through each count comparison.

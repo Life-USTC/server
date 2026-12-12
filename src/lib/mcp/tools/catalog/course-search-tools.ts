@@ -1,11 +1,14 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import {
-  CATALOG_ID_LIST_MAX_ITEMS,
-  CATALOG_MAX_PAGE,
-  CATALOG_SEARCH_MAX_LENGTH,
-  CATALOG_SEARCH_MIN_LENGTH,
-} from "@/features/catalog/lib/catalog-list-query";
+  catalogId,
+  catalogIds,
+  courseAdvancedFilters,
+  sectionAdvancedFilters,
+  validateNumericFilters,
+} from "@/features/catalog/lib/catalog-advanced-filters";
+import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
+import { catalogSearchSchema } from "@/features/catalog/lib/catalog-search-schema";
 import {
   mcpLocaleInputSchema,
   mcpModeInputSchema,
@@ -26,15 +29,11 @@ export function registerCourseSearchTools(server: McpServer) {
       description:
         "Find public courses. Pass search for a Chinese/English name or course code; use the returned id or jwId to filter catalog_section_search.",
       inputSchema: z.strictObject({
-        search: z
-          .string()
-          .trim()
-          .min(CATALOG_SEARCH_MIN_LENGTH)
-          .max(CATALOG_SEARCH_MAX_LENGTH)
-          .optional(),
-        educationLevelId: z.number().int().positive().optional(),
-        categoryId: z.number().int().positive().optional(),
-        classTypeId: z.number().int().positive().optional(),
+        ...courseAdvancedFilters.shape,
+        search: catalogSearchSchema.optional(),
+        educationLevelId: catalogId.optional(),
+        categoryId: catalogId.optional(),
+        classTypeId: catalogId.optional(),
         page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
         limit: z.number().int().min(1).max(100).default(20),
         locale: mcpLocaleInputSchema,
@@ -78,34 +77,26 @@ export function registerCourseSearchTools(server: McpServer) {
       description:
         "Find public teaching sections. Pass search for a course name or section code, or use course, semester, campus, department, teacher or ID filters. " +
         "Use the returned section jwId for details, schedules, exams or subscriptions.",
-      inputSchema: z.strictObject({
-        courseId: z.number().int().positive().optional(),
-        courseJwId: z.number().int().positive().optional(),
-        semesterId: z.number().int().positive().optional(),
-        semesterJwId: z.number().int().positive().optional(),
-        campusId: z.number().int().positive().optional(),
-        departmentId: z.number().int().positive().optional(),
-        teacherId: z.number().int().positive().optional(),
-        teacherCode: z.string().trim().min(1).optional(),
-        ids: z
-          .array(z.number().int().positive())
-          .max(CATALOG_ID_LIST_MAX_ITEMS)
-          .optional(),
-        jwIds: z
-          .array(z.number().int().positive())
-          .max(CATALOG_ID_LIST_MAX_ITEMS)
-          .optional(),
-        search: z
-          .string()
-          .trim()
-          .min(CATALOG_SEARCH_MIN_LENGTH)
-          .max(CATALOG_SEARCH_MAX_LENGTH)
-          .optional(),
-        page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
-        limit: z.number().int().min(1).max(100).default(20),
-        locale: mcpLocaleInputSchema,
-        mode: mcpModeInputSchema,
-      }),
+      inputSchema: z
+        .strictObject({
+          ...sectionAdvancedFilters.shape,
+          courseId: catalogId.optional(),
+          courseJwId: catalogId.optional(),
+          semesterId: catalogId.optional(),
+          semesterJwId: catalogId.optional(),
+          campusId: catalogId.optional(),
+          departmentId: catalogId.optional(),
+          teacherId: catalogId.optional(),
+          teacherCode: z.string().trim().min(1).optional(),
+          ids: catalogIds.optional(),
+          jwIds: catalogIds.optional(),
+          search: catalogSearchSchema.optional(),
+          page: z.number().int().min(1).max(CATALOG_MAX_PAGE).default(1),
+          limit: z.number().int().min(1).max(100).default(20),
+          locale: mcpLocaleInputSchema,
+          mode: mcpModeInputSchema,
+        })
+        .superRefine(validateNumericFilters),
     },
     searchSectionsTool,
   );

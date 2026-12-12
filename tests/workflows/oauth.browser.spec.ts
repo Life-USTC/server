@@ -514,6 +514,43 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
             expect(thread.structuredContent).toMatchObject({
               data: [{ id: commentId, body }],
             });
+            const discussion = await client.callTool({
+              name: "graphql_operation_run",
+              arguments: {
+                document:
+                  "query ReadComment($id: ID!) { community { comment(id: $id) { focusId thread { id body canModerate } } } }",
+                variables: { id: commentId },
+              },
+            });
+            expect(discussion.structuredContent).toMatchObject({
+              data: {
+                community: {
+                  comment: {
+                    focusId: commentId,
+                    thread: [{ id: commentId, body, canModerate: false }],
+                  },
+                },
+              },
+            });
+            const restricted = await client.callTool({
+              name: "graphql_operation_run",
+              arguments: {
+                document:
+                  "query ReadDescription($id: ID!) { community { description(target: {targetType: HOMEWORK, homeworkId: $id}) { description { content } } } }",
+                variables: { id: homeworkId },
+              },
+            });
+            expect(restricted.structuredContent).toMatchObject({
+              success: false,
+              errors: [
+                {
+                  extensions: {
+                    code: "FORBIDDEN",
+                    requiredScopes: ["community.description:read"],
+                  },
+                },
+              ],
+            });
             const edited = await client.callTool({
               name: "community_comment_update",
               arguments: { commentId, body: correctedBody },

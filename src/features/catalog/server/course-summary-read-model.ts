@@ -8,7 +8,7 @@ import {
   paginatedCourseQuery,
   readCourseSummaryRows,
 } from "./academic-paginated-queries";
-import { cachedCatalogListRead } from "./catalog-list-cache";
+import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
 import { normalizeCourseFilters } from "./course-query-filters";
 import {
   buildCourseListWhere,
@@ -45,6 +45,14 @@ export function listCourseSummaries(
   mode?: "window",
 ) {
   const filters = normalizeCourseFilters(input);
+  if (!filters) {
+    if (mode !== "window") return emptyCatalogPage(pagination);
+    const { page, pageSize } = normalizePagination(pagination);
+    return Promise.resolve({
+      data: [],
+      pagination: { page, pageSize, hasNextPage: false },
+    });
+  }
   return cachedCatalogListRead({
     filters,
     kind: "courses",

@@ -17,7 +17,10 @@ access:
 requirements:
 - id: course.web-table-filters
   category: behavior
-  rule: Course names and codes support case-insensitive text filters; category, class type and education level accept up to 100 comma-separated positive IDs. Web filters combine before stable database pagination. REST, GraphQL and MCP retain their existing scalar query contracts.
+  rule: Course names and codes support case-insensitive text filters; category, class type and education level accept up to 100 comma-separated positive IDs. All filters combine before stable database pagination.
+    REST, GraphQL and MCP accept name, code, categoryIds, classTypeIds and educationLevelIds.
+    REST uses comma-separated IDs. GraphQL accepts lists and MCP accepts lists or comma-separated values.
+    Each singular ID narrows its plural selection, so a disjoint pair yields no matches.
   acceptance:
     given: Two courses have different categories and shared class type and education level.
     when: The public Web table read service combines text and metadata filters and reads one result per page.

@@ -1,13 +1,12 @@
-import { handleRouteError, parseIntegerList } from "@/lib/api/helpers";
+import { handleRouteError, parseRouteQuery } from "@/lib/api/helpers";
+import { schemaJsonResponse } from "@/lib/api/responses";
 import { getSectionDetailAction } from "@/lib/api/routes/academic-section-detail-action";
 import { withParsedSectionJwId } from "@/lib/api/routes/academic-section-jw-route";
-import { listSectionsAction } from "@/lib/api/routes/academic-section-list-action";
 import { matchSectionCodesAction } from "@/lib/api/routes/academic-section-match-action";
 import {
   parseSectionDetailRouteQuery,
   parseSectionMatchCodesRequest,
   parseSectionSchedulesRouteQuery,
-  parseSectionsRouteQuery,
 } from "@/lib/api/routes/academic-section-route-request";
 import {
   getSectionScheduleGroupsAction,
@@ -17,6 +16,8 @@ import {
   getRequestLocale,
   resolvePublicCatalogLocale,
 } from "@/lib/api/routes/request-locale";
+import { sectionsQuerySchema } from "@/lib/api/schemas/request-schemas";
+import { paginatedSectionResponseSchema } from "@/lib/api/schemas/response-schemas";
 
 export async function getSectionsRoute(request: Request) {
   const localeResolution = resolvePublicCatalogLocale(request);
@@ -24,24 +25,35 @@ export async function getSectionsRoute(request: Request) {
     return localeResolution;
   }
 
-  const parsed = parseSectionsRouteQuery(request);
+  const parsed = parseRouteQuery(
+    new URL(request.url).searchParams,
+    sectionsQuerySchema,
+    "Invalid section query",
+    { logErrors: true },
+  );
   if (parsed instanceof Response) {
     return parsed;
   }
 
-  const { query: parsedQuery, pagination } = parsed;
-  const { locale: _locale, ...filters } = parsedQuery;
+  const { query, pagination } = parsed;
+  const {
+    locale: _locale,
+    page: _page,
+    pageSize: _pageSize,
+    ...filters
+  } = query;
   try {
-    return await listSectionsAction(
-      {
-        ...filters,
-        ids: parseIntegerList(filters.ids),
-        jwIds: parseIntegerList(filters.jwIds),
-      },
-      pagination,
-      localeResolution.locale,
-      localeResolution.cacheHeaders,
+    const { listSectionSummaries } = await import(
+      "@/features/catalog/server/course-section-queries"
     );
+    const result = await listSectionSummaries({
+      filters,
+      pagination,
+      locale: localeResolution.locale,
+    });
+    return schemaJsonResponse(paginatedSectionResponseSchema, result, {
+      headers: localeResolution.cacheHeaders,
+    });
   } catch (error) {
     return handleRouteError("Failed to fetch sections", error);
   }

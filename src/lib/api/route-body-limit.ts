@@ -26,20 +26,13 @@ function concatChunks(chunks: Uint8Array[], total: number) {
   return bytes;
 }
 
-/**
- * Read and parse a JSON body, refusing anything above `maxBytes`.
- *
- * A declared `content-length` above the budget is refused before the body is
- * touched at all; otherwise the stream is cancelled as soon as the budget is
- * exceeded, so the oversized remainder is never buffered.
- *
- * @throws {RouteBodyTooLargeError} when the body exceeds `maxBytes`.
- * @throws {SyntaxError} when the received bytes are not valid JSON.
- */
-export async function readJsonBodyWithinLimit(
+/** Stop buffering at the byte budget and release the reader on every exit. */
+export async function readBodyWithinLimit(
   request: Request,
   maxBytes: number,
-): Promise<unknown> {
+  signal: AbortSignal = request.signal,
+): Promise<Uint8Array<ArrayBuffer>> {
+  signal.throwIfAborted();
   const declaredLength = request.headers.get("content-length");
   if (
     declaredLength &&
@@ -48,23 +41,41 @@ export async function readJsonBodyWithinLimit(
   ) {
     throw new RouteBodyTooLargeError(maxBytes);
   }
-
-  // Runtimes that materialize the body eagerly expose no stream to meter.
-  if (!request.body) return await request.json();
+  if (!request.body) return new Uint8Array();
 
   const reader = request.body.getReader();
+  const cancel = () => {
+    void reader.cancel(signal.reason).catch(() => {});
+  };
+  signal.addEventListener("abort", cancel, { once: true });
   const chunks: Uint8Array[] = [];
   let total = 0;
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      throw new RouteBodyTooLargeError(maxBytes);
+  try {
+    while (true) {
+      signal.throwIfAborted();
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        // A broken or stalled cancellation hook must not mask/delay the 413.
+        void reader.cancel().catch(() => {});
+        throw new RouteBodyTooLargeError(maxBytes);
+      }
+      chunks.push(value);
     }
-    chunks.push(value);
+    return concatChunks(chunks, total);
+  } finally {
+    signal.removeEventListener("abort", cancel);
+    reader.releaseLock();
   }
+}
 
-  return JSON.parse(new TextDecoder().decode(concatChunks(chunks, total)));
+export async function readJsonBodyWithinLimit(
+  request: Request,
+  maxBytes: number,
+): Promise<unknown> {
+  return JSON.parse(
+    new TextDecoder().decode(await readBodyWithinLimit(request, maxBytes)),
+  );
 }

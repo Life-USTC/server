@@ -312,6 +312,13 @@ capabilities:
     auth: anon
     web: stable
     graphql:
+      queries:
+      - name: description
+        parent: Community
+        rest_equivalent: GET /api/community/descriptions
+        mcp_equivalent: community_description_get
+        notes:
+        - Anonymous reads follow public visibility. OAuth requires community.description:read. History is opt-in through includeHistory.
       mutations:
       - name: descriptionSet
         auth: user

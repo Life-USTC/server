@@ -12,7 +12,7 @@ import {
   toTeacherListDto,
 } from "./academic-summary-dto-mappers";
 import { readAggregateFilteredCatalogRows } from "./catalog-aggregate-read";
-import { cachedCatalogListRead } from "./catalog-list-cache";
+import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
 import { buildTeacherWhere, normalizeTeacherFilters } from "./teacher-query";
 
 type TeacherListFilters = Parameters<typeof buildTeacherWhere>[0];
@@ -30,6 +30,7 @@ export function listTeacherSummaries({
   };
 }) {
   const filters = normalizeTeacherFilters(input);
+  if (!filters) return emptyCatalogPage(pagination);
   return cachedCatalogListRead({
     cacheInKv: !filters.search,
     filters,
@@ -41,15 +42,7 @@ export function listTeacherSummaries({
       filters.sectionCount !== undefined
         ? readAggregateFilteredCatalogRows(
             "teachers",
-            {
-              filters: Object.fromEntries(
-                Object.entries(filters)
-                  .filter(([, value]) => value != null)
-                  .map(([key, value]) => [key, String(value)]),
-              ),
-              locale,
-              pagination,
-            },
+            { filters, locale, pagination },
             async (ids, locale) =>
               (
                 await getPrisma(locale).teacher.findMany({

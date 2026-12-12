@@ -33,7 +33,8 @@ requirements:
     - Only the failed module is retried, with no document navigation or uncaught exception.
 - id: section.web-table-filters
   category: behavior
-  rule: The Web Section table filters all displayed fields plus department and course classifications. Metadata accepts multiple IDs; credits, enrolled count, capacity and teacher count support eq, ne, gt, gte, lt, lte and inclusive between before database pagination. Null numbers match no comparison, including ne. Structured controls override the equivalent advanced-search tag.
+  rule: The Web Section table and REST, GraphQL and MCP searches filter course name and code, section code, teacher,
+    department, campus, semester and course classifications. A scalar ID narrows the matching plural selection. Metadata accepts multiple IDs; credits, enrolled count, capacity and teacher count support eq, ne, gt, gte, lt, lte and inclusive between before database pagination. Null numbers match no comparison, including ne. Structured controls override the equivalent advanced-search tag.
   acceptance:
     given: Active Sections have zero, fractional, populated and null numeric values, different teacher counts and a retired control row.
     when: The public Web table service applies numeric comparisons, metadata and text filters with advanced search.
@@ -428,8 +429,10 @@ capabilities:
       filters:
       - Semester selector
       - Generic search
-      - 'REST/MCP: campusId, departmentId, teacherId, teacherCode, ids, jwIds, courseId, courseJwId, semesterId, semesterJwId,
-        advanced search syntax'
+      - Existing scalar identifiers, ids, jwIds and advanced search syntax on REST, GraphQL and MCP
+      - courseName, courseCode, sectionCode, teacher, teacherCode, semesterIds, campusIds, departmentIds, categoryIds, classTypeIds and educationLevelIds
+      - credits, stdCount, limitCount and teacherCount with an optional Op and an inclusive Max for between
+      - sort by campus, capacity, code, course, credits, semester or teacher with asc or desc order
     requirement_refs:
     - subscription.subscription-language
   section-detail:
