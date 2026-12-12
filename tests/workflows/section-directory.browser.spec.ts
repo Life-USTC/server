@@ -1,0 +1,47 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ locale: "en-US" });
+
+test("filter teaching sections by campus and open a course section", async ({
+  page,
+  request,
+}) => {
+  const chinese = await request.get("/catalog/sections", {
+    headers: { "Accept-Language": "zh-CN" },
+  });
+  await expect(chinese).toBeOK();
+  expect(await chinese.text()).toContain("东校区");
+
+  const response = await page.goto("/catalog/sections");
+  expect(response?.status()).toBe(200);
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("heading", { name: "Sections", exact: true }),
+  ).toBeVisible();
+  const search = main.getByRole("searchbox");
+  await search.fill("ASTRON1501");
+  await main.getByRole("button", { name: "Filters", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("checkbox", { name: "East Campus" }).click();
+  await dialog.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("search") === "ASTRON1501" &&
+      Boolean(url.searchParams.get("campusId")),
+  );
+  const section = main.getByRole("link", {
+    name: /Introduction to Astrophysics/,
+  });
+  await expect(section).toHaveAttribute("href", "/catalog/sections/9902002");
+  await expect(
+    main.getByText("ASTRON1501.01", { exact: true }).filter({ visible: true }),
+  ).toBeVisible();
+  await expect(main).not.toContainText("9902002");
+  await expect(
+    main.getByRole("link", { name: /Environmental Microbiology/ }),
+  ).toHaveCount(0);
+  await section.click();
+  await expect(page).toHaveURL(/\/catalog\/sections\/9902002$/);
+  await expect(main).toContainText("ASTRON1501.01");
+  await expect(main).not.toContainText("9902002");
+});
