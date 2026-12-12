@@ -156,6 +156,9 @@ requirements:
     then:
     - The served calendar contains the refreshed export.
     - The serving isolate does not rebuild the export on the request path.
+    - After accepting a change for this owner, the serving instance checks for a new export
+      on an earlier poll. It backs off if the export is unchanged. Other owners and instances keep the
+      ordinary revalidation interval.
 - id: calendar.feed-unchanged-rebuild-write
   category: consistency
   rule: A rebuild that reproduces the stored personal export does not rewrite the shared cache entry, and
