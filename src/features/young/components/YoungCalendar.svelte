@@ -10,7 +10,6 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { buttonVariants } from "#lib/components/ui/button/index.js";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import {
-  normalizeYoungCalendarDate,
   type YoungCalendarView,
   youngCalendarAgenda,
   youngCalendarDays,
@@ -31,7 +30,7 @@ import YoungMonthAgenda from "./YoungMonthAgenda.svelte";
 export let anchorDate: string;
 export let events: YoungCalendarEvent[] = [];
 export let locale = "zh-cn";
-export let referenceNow: string | undefined = undefined;
+export let today: string;
 export let timeBasis: YoungEventTimeBasis = "activity";
 export let view: YoungCalendarView = "month";
 export let conflictIds = new Set<string>();
@@ -61,14 +60,7 @@ export let eventHref = (event: YoungCalendarEvent) =>
   `/catalog/young-events/${event.youngId}`;
 
 $: range = youngCalendarRange(view, anchorDate);
-$: days = youngCalendarDays(
-  view,
-  range,
-  events,
-  referenceNow ? new Date(referenceNow) : undefined,
-  timeBasis,
-  anchorDate,
-);
+$: days = youngCalendarDays(view, range, events, today, timeBasis, anchorDate);
 $: dayFormatter = createShanghaiDateTimeFormatter(locale, { day: "numeric" });
 $: weeks = youngCalendarWeeks(days).map((week) => ({
   days: week.days.map((day) => ({
@@ -178,11 +170,11 @@ function crossesDate(event: YoungCalendarEvent) {
     <CalendarNavigation label={labels.viewLabel} previousLabel={labels.previous} nextLabel={labels.next} todayLabel={labels.today}
       previousHref={hrefFor(view, youngCalendarPreviousDate(view, anchorDate))}
       nextHref={hrefFor(view, youngCalendarNextDate(view, anchorDate))}
-      todayHref={hrefFor(view, normalizeYoungCalendarDate(referenceNow?.slice(0, 10) ?? null))} />
+      todayHref={hrefFor(view, today)} />
   </div>
 
   {#if view === "month" && timeBasis === "activity"}
-    <YoungMonthAgenda {referenceNow} {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
+    <YoungMonthAgenda {days} {anchorDate} {events} {locale} {eventHref} {conflictIds} {conflictLabel} hrefFor={(day) => hrefFor("month", day)} />
   {:else}
   <div class="md:hidden" >
     <div aria-label={labels.agenda} class="grid gap-5" role="region">

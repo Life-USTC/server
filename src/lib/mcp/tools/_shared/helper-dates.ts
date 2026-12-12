@@ -2,7 +2,8 @@ import { parseDateInput } from "@/lib/time/parse-date-input";
 import { startOfShanghaiDay } from "@/lib/time/shanghai-format";
 import { jsonToolResult } from "./helper-results";
 
-const MCP_DATE_FILTER_USAGE = "Use YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS+08:00.";
+const MCP_DATE_FILTER_USAGE =
+  "Use a campus date (YYYY-MM-DD) or an ISO 8601 datetime.";
 
 const DATE_ONLY_INPUT_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -54,15 +55,16 @@ export function getTodayBounds(atTime?: Date) {
 
 export function parseOptionalMcpDate(
   name: string,
-  value?: string,
+  value?: string | number,
   options: OptionalMcpDateParseOptions = {},
 ): OptionalMcpDate {
-  if (!value) {
+  if (value === undefined || value === "") {
     return { ok: true, dateOnly: false };
   }
 
-  const parsed = parseDateInput(value);
-  if (!(parsed instanceof Date)) {
+  const parsed =
+    typeof value === "number" ? new Date(value) : parseDateInput(value);
+  if (!(parsed instanceof Date) || !Number.isFinite(parsed.getTime())) {
     return {
       ok: false,
       result: jsonToolResult({
@@ -73,7 +75,8 @@ export function parseOptionalMcpDate(
     };
   }
 
-  const dateOnly = DATE_ONLY_INPUT_PATTERN.test(value.trim());
+  const dateOnly =
+    typeof value === "string" && DATE_ONLY_INPUT_PATTERN.test(value.trim());
   return {
     ok: true,
     value:

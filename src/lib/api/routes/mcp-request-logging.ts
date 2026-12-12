@@ -5,7 +5,12 @@ import {
   shouldLogSuccessfulRequest,
 } from "@/lib/log/request-log-sampling";
 import type { McpAuthFailureDiagnostics } from "@/lib/mcp/auth-errors";
-import type { McpResponsePhase } from "@/lib/mcp/observability-types";
+import type {
+  McpDeliveryStatus,
+  McpReplyOutcome,
+  McpResponsePhase,
+} from "@/lib/mcp/observability-types";
+import { hasExplicitMcpToolScopes } from "@/lib/mcp/tool-scopes";
 
 export type McpRequestSummary = Awaited<
   ReturnType<
@@ -15,11 +20,16 @@ export type McpRequestSummary = Awaited<
 
 function safeRpcSummary(summary: McpRequestSummary | null, request: Request) {
   if (!summary) return undefined;
+  const rpcMethod = safeRpcMethod(summary.methods);
+  const toolName = summary.toolNames[0];
+  const registeredToolName =
+    toolName && hasExplicitMcpToolScopes(toolName) ? toolName : "unknown";
   return {
     rpcBodyKind: summary.bodyKind,
     rpcCount: summary.rpcCount,
     rpcToolCount: summary.toolNames.length,
-    rpcMethod: safeRpcMethod(summary.methods),
+    rpcMethod,
+    toolName: rpcMethod === "tools/call" ? registeredToolName : undefined,
     protocolFamily: safeProtocolFamily(
       summary.protocolVersion ??
         request.headers.get("mcp-protocol-version") ??
@@ -98,11 +108,14 @@ export function logMcpTransportRequest({
 
 export function logMcpTransportResponse({
   context,
+  deliveryStatus,
   hasError,
-  inspectionTruncated,
   ioObservedDurationMs,
   errorName,
   phase,
+  replyOutcome,
+  responseBytes,
+  responseIncomplete,
   rpcSummary,
   status,
   authFailureDiagnostics,
@@ -111,23 +124,23 @@ export function logMcpTransportResponse({
 }: {
   authFailureDiagnostics?: McpAuthFailureDiagnostics | null;
   context: McpLogContext;
+  deliveryStatus?: McpDeliveryStatus;
   errorName?: string;
-  hasError?: boolean;
-  inspectionTruncated?: boolean;
+  hasError: boolean;
   ioObservedDurationMs: number;
   phase: McpResponsePhase;
+  replyOutcome?: McpReplyOutcome;
+  responseBytes?: number;
+  responseIncomplete: boolean;
   rpcSummary: McpRequestSummary | null;
   status: number;
   toolCount?: number;
   wwwAuthenticatePrefix?: string | null;
 }) {
   const { correlationId, request, requestUrl } = context;
-  const responseHasError =
-    hasError === true || status >= 400 || phase === "error";
-  const inspectionWasTruncated = inspectionTruncated === true;
   if (
-    !responseHasError &&
-    !inspectionWasTruncated &&
+    !hasError &&
+    !responseIncomplete &&
     !shouldLogSuccessfulRequest({
       durationMs: ioObservedDurationMs,
       requestId: correlationId,
@@ -137,37 +150,39 @@ export function logMcpTransportResponse({
   ) {
     return;
   }
+  const observation = {
+    status,
+    ioObservedDurationMs,
+    phase,
+    hasError,
+    deliveryStatus,
+    replyOutcome,
+    responseBytes,
+    responseIncomplete,
+    ...safeRpcSummary(rpcSummary, request),
+    ...(errorName === undefined ? {} : { errorName }),
+    ...(authFailureDiagnostics ?? {}),
+    ...(toolCount === undefined ? {} : { toolCount }),
+    ...(wwwAuthenticatePrefix === undefined ? {} : { wwwAuthenticatePrefix }),
+  };
+  const serverError =
+    phase === "error" || status >= 500 || deliveryStatus === "failed";
+  const sdkOrRpcError =
+    status < 400 &&
+    (replyOutcome === "sdk_error" || replyOutcome === "rpc_error");
   logAppEvent(
-    phase === "error" ||
-      status >= 500 ||
-      (status < 400 && responseHasError && phase === "handled")
+    serverError || sdkOrRpcError
       ? "error"
-      : "info",
+      : hasError && status < 400
+        ? "warn"
+        : "info",
     "mcp.transport.response",
     {
       correlationId,
       method: request.method,
       path: requestUrl.pathname,
-      status,
-      ioObservedDurationMs,
-      phase,
-      hasError: responseHasError,
-      inspectionTruncated: inspectionWasTruncated,
-      ...safeRpcSummary(rpcSummary, request),
-      ...(errorName === undefined ? {} : { errorName }),
-      ...(authFailureDiagnostics ?? {}),
-      ...(toolCount === undefined ? {} : { toolCount }),
-      ...(wwwAuthenticatePrefix === undefined ? {} : { wwwAuthenticatePrefix }),
+      ...observation,
     },
   );
-  logOAuthDebug("mcp.response", request, {
-    status,
-    ioObservedDurationMs,
-    phase,
-    hasError: responseHasError,
-    inspectionTruncated: inspectionWasTruncated,
-    ...(authFailureDiagnostics ?? {}),
-    ...(toolCount === undefined ? {} : { toolCount }),
-    ...(wwwAuthenticatePrefix === undefined ? {} : { wwwAuthenticatePrefix }),
-  });
+  logOAuthDebug("mcp.response", request, observation);
 }

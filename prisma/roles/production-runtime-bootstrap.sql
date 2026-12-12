@@ -252,6 +252,10 @@ TO life_ustc_auth_runtime;
 GRANT USAGE, SELECT ON SEQUENCE "VerifiedEmail_id_seq"
 TO life_ustc_auth_runtime;
 GRANT INSERT ON TABLE "AuditLog" TO life_ustc_auth_runtime;
+GRANT INSERT ON TABLE "AccountActivityDeletionOutbox" TO life_ustc_auth_runtime;
+DROP POLICY IF EXISTS "AccountActivityDeletionOutbox_auth_insert" ON "AccountActivityDeletionOutbox";
+CREATE POLICY "AccountActivityDeletionOutbox_auth_insert" ON "AccountActivityDeletionOutbox"
+  FOR INSERT TO life_ustc_auth_runtime WITH CHECK (true);
 
 GRANT USAGE ON SCHEMA public TO life_ustc_function_owner;
 GRANT SELECT ON TABLE
@@ -277,6 +281,10 @@ GRANT SELECT, UPDATE, DELETE ON TABLE
   "FeatureOperationEvent",
   "RuntimeIssueEvent"
 TO life_ustc_function_owner;
+GRANT SELECT, INSERT, UPDATE ("lastSeenAt"), DELETE ON TABLE "AccountActivity"
+TO life_ustc_function_owner;
+GRANT SELECT ("eventId", "source", "observedAt"), UPDATE ("eventId"), DELETE
+ON TABLE "YoungEventObservation" TO life_ustc_function_owner;
 GRANT SELECT, INSERT, UPDATE ON TABLE "PrometheusMetricsCache"
 TO life_ustc_function_owner;
 GRANT DELETE ON TABLE "User" TO life_ustc_function_owner;
@@ -314,6 +322,8 @@ ALTER FUNCTION public.maintain_observability_event_retention(
   timestamp without time zone,
   integer
 ) OWNER TO life_ustc_function_owner;
+ALTER FUNCTION public.purge_expired_young_event_observations()
+  OWNER TO life_ustc_function_owner;
 ALTER FUNCTION public.delete_own_account(
   text,
   text,
@@ -490,6 +500,13 @@ TO life_ustc_runtime;
 
 GRANT CONNECT ON DATABASE :"database_name" TO life_ustc_maintenance_runtime;
 GRANT USAGE ON SCHEMA public TO life_ustc_maintenance_runtime;
+GRANT SELECT, DELETE ON TABLE "AccountActivityDeletionOutbox" TO life_ustc_maintenance_runtime;
+DROP POLICY IF EXISTS "AccountActivityDeletionOutbox_maintenance_select" ON "AccountActivityDeletionOutbox";
+CREATE POLICY "AccountActivityDeletionOutbox_maintenance_select" ON "AccountActivityDeletionOutbox"
+  FOR SELECT TO life_ustc_maintenance_runtime USING (true);
+DROP POLICY IF EXISTS "AccountActivityDeletionOutbox_maintenance_delete" ON "AccountActivityDeletionOutbox";
+CREATE POLICY "AccountActivityDeletionOutbox_maintenance_delete" ON "AccountActivityDeletionOutbox"
+  FOR DELETE TO life_ustc_maintenance_runtime USING (true);
 GRANT EXECUTE ON FUNCTION public.cleanup_expired_auth_records(
   timestamp without time zone,
   integer
@@ -514,8 +531,15 @@ GRANT EXECUTE ON FUNCTION public.maintain_audit_log_retention(
 DROP POLICY IF EXISTS "FeatureOperationEvent_function_owner" ON "FeatureOperationEvent";
 CREATE POLICY "FeatureOperationEvent_function_owner" ON "FeatureOperationEvent"
   FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "AccountActivity_function_owner" ON "AccountActivity";
+CREATE POLICY "AccountActivity_function_owner" ON "AccountActivity"
+  FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
+ALTER FUNCTION public.project_account_activity() OWNER TO life_ustc_function_owner;
 DROP POLICY IF EXISTS "RuntimeIssueEvent_function_owner" ON "RuntimeIssueEvent";
 CREATE POLICY "RuntimeIssueEvent_function_owner" ON "RuntimeIssueEvent"
+  FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
+DROP POLICY IF EXISTS "YoungEventObservation_function_owner" ON "YoungEventObservation";
+CREATE POLICY "YoungEventObservation_function_owner" ON "YoungEventObservation"
   FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
 ALTER TABLE "PrometheusMetricsCache" ENABLE ROW LEVEL SECURITY;
 ALTER TABLE "PrometheusMetricsCache" FORCE ROW LEVEL SECURITY;
@@ -529,6 +553,8 @@ GRANT EXECUTE ON FUNCTION public.maintain_observability_event_retention(
   timestamp without time zone,
   integer
 ) TO life_ustc_maintenance_runtime;
+GRANT EXECUTE ON FUNCTION public.purge_expired_young_event_observations()
+  TO life_ustc_maintenance_runtime;
 GRANT EXECUTE ON FUNCTION public.refresh_prometheus_activity_snapshot()
   TO life_ustc_maintenance_runtime;
 GRANT EXECUTE ON FUNCTION public.read_prometheus_metrics_snapshot()

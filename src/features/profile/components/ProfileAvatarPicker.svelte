@@ -49,7 +49,7 @@ $: hasAvatarChoices =
         {#each avatarOptions as avatar, index}
           <ToggleGroup.Item
             aria-label={`${avatarOptionLabel} ${index + 1}`}
-            class="size-12 rounded-full p-0 aria-checked:ring-2 aria-checked:ring-primary aria-checked:ring-offset-2"
+            class="size-12 rounded-full p-0 aria-checked:ring-2 aria-checked:ring-primary-text aria-checked:ring-offset-2"
             disabled={disabled}
             value={avatar}
           >

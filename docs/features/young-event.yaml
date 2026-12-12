@@ -75,6 +75,17 @@ requirements:
     then:
     - Activity facts, the official signup link, and public navigation are available without sign-in.
     - Returning through the second-classroom sidebar reaches the public activity list.
+- id: young-event.web-union-ticketing
+  category: behavior
+  rule: An activity detail with an official USTC union ticket URL in its description or
+    participation notes provides a Union Ticketing link beside the existing second-classroom action.
+    The ticket link resolves through the public campus directory.
+  acceptance:
+    given: Two imported activities, one with an official union ticket URL and one without.
+    when: A guest opens each detail page.
+    then:
+    - Only the ticketed activity displays a link to the official union ticketing service.
+    - Both activity pages provide their existing official second-classroom link.
 - id: young-event.static-snapshot-sourced
   category: behavior
   rule: Catalog activity reads use the imported static snapshot and do not require request-time access
@@ -151,8 +162,8 @@ requirements:
   rule: Curated columns cover the high-value upstream fields, including the rich-text description and
     participation notes, the 第二课堂 module, activity level and participation form, attendance and hour counters,
     the sponsor and contact person, and the per-slot venue list. The upstream record, including itemPlaceDTO
-    and its place details split into snapshot subtables, stays available under rawJson for REST, GraphQL,
-    and MCP consumers.
+    and its place details split into snapshot subtables, stays available under rawJson through the
+    compatibility REST detail, the GraphQL source field and MCP full mode.
   rationale: 'Confirmed publication decision: retain the existing source activity record and structured
     participation fields so clients can explain source audience, registration eligibility, venue slots
     and provenance. Source identity/scope codes are opaque source facts, not account identifiers or proof
@@ -168,6 +179,38 @@ requirements:
     - Raw source fields and reconstructed itemPlaceDTO are retained exactly (GraphQL uses a JSON string).
     - Curated public activity facts and venue slots retain their values without adding viewer/account/participation
       state.
+- id: young-event.structured-activity-detail
+  category: consistency
+  rule: The structured REST activity detail, registered GraphQL activity detail v2, and default MCP
+    activity detail use the public activity fields, including the location, participation and
+    registration requirements, venues, organizations, series and sanitized prose. These reads omit
+    the source payload.
+  acceptance:
+    given: An activity with a source record, structured participation details and sanitized prose.
+    when: An anonymous client reads the structured REST detail, registered GraphQL v2 operation,
+      and default MCP detail.
+    then:
+    - Structured location and sanitized description retain their published values.
+    - The response and database projection omit the raw source payload. Existing clients can read
+      the raw payload through the compatibility REST detail, registered GraphQL v1 operation,
+      and MCP full mode.
+    - Successful compatibility REST details carry Deprecation and Link headers pointing clients to
+      the structured detail. GraphQL marks rawJson deprecated.
+    - A missing activity returns 404 in REST and null in GraphQL.
+- id: young-event.upstream-observation-retention
+  category: privacy
+  rule: The restricted upstream observation archive keeps the latest collected event object for each
+    activity and source. Each observation records the upstream endpoint without query parameters and
+    the source fetch time. The maintenance job deletes observations older than 30 days.
+  acceptance:
+    given: The same event is observed by two source requests and one observation ages past 30 days.
+    when: The snapshot is applied, an application role attempts a direct read, and scheduled maintenance runs.
+    then:
+    - Each source retains its most recent original event object and recorded source provenance.
+    - Application and authentication roles cannot read the archive. The maintenance role can purge
+      expired rows without reading payloads.
+    - Replays preserve the latest observation, and expiration of an archive row preserves the event
+      and subscriptions.
 - id: young-event.rich-text-sanitized
   category: validation
   rule: 'Every public interface sanitizes description and participationNotes before exposing renderable
@@ -427,7 +470,7 @@ requirements:
     - Query-free public Young routes remain allowed.
 - id: young-event.web-mobile-calendar
   category: presentation
-  rule: The activity month picker shows the current month and the agenda for the selected date without day/week/month switching controls. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
+  rule: The activity month picker shows the current month and the agenda for the selected date without day/week/month switching controls. The public calendar uses the same Shanghai current date in the server render and browser. Public and workspace month views share the same grid and navigation controls, with an expanded grid beside the selected agenda on wide screens and compact dates above it on narrow screens.
   acceptance:
     given: An anonymous mobile visitor opens a month agenda with a selected date late in the month.
     when: The visitor selects an earlier date.
@@ -545,6 +588,12 @@ capabilities:
           cached proxy path.'
       - path: /api/catalog/young-events/[youngId]
         notes:
+        - Compatibility detail with the rawJson field.
+        - Successful responses carry Deprecation and a successor-version Link to the structured detail.
+        - 404 when the youngId is unknown.
+      - path: /api/catalog/young-events/by-id/[youngId]
+        notes:
+        - Structured detail with the same public fields and sanitized prose, omitting rawJson.
         - 404 when the youngId is unknown.
       - path: /api/catalog/young-organizers
         notes:
@@ -581,8 +630,9 @@ capabilities:
         mcp_equivalent: catalog_young_event_get
         notes:
         - Returns null when the youngId is unknown.
-        - Only this query populates description, participationNotes, and rawJson; rawJson is a JSON string
-          because the schema has no JSON scalar.
+        - This query populates description and participationNotes. The deprecated rawJson field returns
+          the source record as a JSON string. Registered v1 selects rawJson and registered v2 selects
+          structured activity and registration details.
       - name: youngOrganizers
         parent: Catalog
         rest_equivalent: GET /api/catalog/young-organizers
@@ -598,12 +648,13 @@ capabilities:
         notes:
         - Accepts active, category, module, activityLevel, search, organizerId, dateFrom, dateTo, timeBasis,
           page, limit, and mode inputs.
-        - Default mode returns compact summaries with category, module, activityLevel, and form; full
-          mode adds the organizer, department, poster, counters, timestamps, and places.
+        - Default mode keeps the organizing unit when known, activity and signup facts, and the source
+          availability flag. Full mode adds department, poster, audit timestamps, and places.
       - name: catalog_young_event_get
         rest_equivalent: GET /api/catalog/young-events/[youngId]
         notes:
         - Accepts youngId and mode inputs.
+        - Default mode returns structured activity detail. Full mode also includes the deprecated rawJson field.
       - name: catalog_young_organizer_list
         rest_equivalent: GET /api/catalog/young-organizers
       - name: catalog_young_organizer_get

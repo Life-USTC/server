@@ -181,7 +181,7 @@ export type SectionDetailActionData =
   | undefined;
 
 export type SectionHomework = {
-  completion: { completedAt: string | null } | null;
+  completion: { completedAt: Date | string | null } | null;
   completionRequired?: boolean;
   commentCount?: number;
   createdById?: string | null;

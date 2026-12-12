@@ -29,8 +29,8 @@ requirements:
   category: presentation
   rule: The canonical MCP tool-result serializer returns an object containing a boolean success field.
     Its text JSON and structuredContent are identical, and the text block is minified JSON without
-    indentation or line breaks. Scalar and array payloads are nested under result; explicit success=false
-    is preserved.
+    indentation or line breaks. Scalar and array payloads are nested under result. A failed tool result
+    preserves success=false and sets the protocol isError flag.
   rationale: Indentation is about a third of the text block that clients pay for in tokens and carries
     no data, while structuredContent stays duplicated because the spec recommends the text form for
     backwards compatibility and offers no client capability to detect that it can be dropped.
@@ -40,6 +40,7 @@ requirements:
     then:
     - Every result contains boolean success.
     - Object payload fields and explicit false are retained.
+    - Failed operations set isError. Successful reads, including empty results, signal success.
     - Nonobjects are nested under result.
     - Text JSON and structuredContent equal the independent expected projection.
     - The text block equals the minified JSON encoding of that projection, including for nested payloads.
@@ -79,16 +80,18 @@ requirements:
     - Top-level collections retain their length across modes.
 - id: mcp.catalog-search-length
   category: validation
-  rule: Course, section and teacher MCP search strings accept2-200 characters after trimming.
+  rule: Course, section and teacher MCP search tools accept the search argument with 2-200 characters
+    after trimming. Unknown arguments, including query, produce an input validation error.
   rationale: Tool inventory is canonical in mcp.personal-workspace-focus. Young pagination has its own
     documented domain bounds.
   acceptance:
     given: Three academic search tools in a case-owned database behind the production Node loopback
-      routes, each receiving 1, 2, 200 and 201 characters.
+      routes, each receiving 1, 2, 200 and 201 characters through search and a misspelled argument.
     when: Anonymous callers use the real HTTP MCP endpoint.
     then:
-    - 2/200-character searches execute;1/201-character inputs return a tool validation error without a
-      data payload.
+    - Searches with 2 or 200 characters execute.
+    - Searches with 1 or 201 characters and unknown arguments return a tool validation error without
+      a data payload.
 - id: mcp.catalog-pagination
   category: validation
   rule: Academic semester, course, section and teacher MCP lists accept page/limit1-100 with defaults
@@ -109,6 +112,52 @@ requirements:
     tools and past-term subscription recovery.
   rationale: Payload compaction and full-mode shape rules are canonical in mcp.property-priority-parity
     and mcp.output-modes.
+- id: mcp.bounded-subscription-history
+  category: presentation
+  rule: workspace_subscription_list accepts semesterId and returns up to limit subscriptions and
+    pagination metadata. Both modes use the same page and membership kinds. The default limit is 20
+    and the maximum is 100. A result with another page gives the next page in its hint.
+  acceptance:
+    given: A user has subscribed sections across multiple terms.
+    when: Call the MCP list with a term filter and a small limit, then follow the hint in full mode.
+    then:
+    - The two pages include different memberships from only the selected term.
+    - Totals and page counts describe the filtered history.
+- id: mcp.focused-time-results
+  category: presentation
+  rule: Next-class and deadline results include the query window and timezone. Focused queries read
+    only the relevant calendar sources. atTime accepts a campus date, a datetime or Unix milliseconds.
+  acceptance:
+    given: A Shanghai date anchor, deadlines at known instants and a stable page size.
+    when: Read the first deadline page and follow its hint to the second page.
+    then:
+    - Reusing range.fromMs as atTime preserves the query window and item order.
+    - The returned epoch times resolve to the same instants as the readable timestamps in full mode.
+- id: mcp.campus-time-output
+  category: presentation
+  rule: Typed time values in MCP tool results use Unix milliseconds for instants and YYYY-MM-DD for
+    campus calendar dates. Full mode also includes readable timestamps. Successful time-bearing results
+    include a single localized hint about Hefei campus time in Asia/Shanghai (UTC+8).
+  acceptance:
+    given: Semester dates, exact deadlines, and a shuttle scheduled on a known service day.
+    when: A native MCP client calls the tools in both modes and reuses a Unix millisecond anchor.
+    then:
+    - Default results expose each instant once with an Ms suffix. Full results retain ISO timestamps for
+      those instants, and both modes use date-only campus dates.
+    - Dated shuttle results preserve serviceDate and the timezone. The default result uses the departure
+      and arrival epochs as the authoritative times.
+    - The hint appears once at the result root and the JSON text matches structuredContent.
+- id: mcp.course-disambiguation
+  category: presentation
+  rule: Compact course search includes available category and education-level labels alongside the
+    course name and identifiers. Course detail includes a teaching-section count and directs callers
+    to catalog_section_search for term filtering and section pagination.
+  acceptance:
+    given: A course with known category and level and at least one teaching section.
+    when: A caller uses course search and course detail in default mode.
+    then:
+    - The caller can identify the education level without fetching full course records.
+    - The course detail reports the section count and a usable follow-up tool.
 - id: mcp.privacy-safe-default
   category: privacy
   rule: Authorization and privacy restrictions apply identically in default and full mode. Full mode may
@@ -333,7 +382,9 @@ requirements:
 - id: mcp.transport-observability
   category: privacy
   rule: MCP transport logging must never include bearer tokens, cookies, exception messages, or tool argument
-    values. Closed method/protocol-family categories remain available when authentication rejects a parsed request.
+    keys or values. Closed method and protocol-family categories and allowlisted tool names remain
+    available when authentication rejects a parsed request. Tool execution spans use the registered
+    tool name and a bounded outcome. Trusted browser clients can read the Worker request ID header.
   acceptance:
     given: The real transport handler, body summarizer, bookkeeping, app logger and verbose OAuth logger
       with external execution and emission sinks replaced.
@@ -342,6 +393,20 @@ requirements:
     then:
     - Both log channels retain method/path/counts/status and the safe TypeError classification.
     - Neither channel emits secret values, argument keys or exception messages.
+- id: mcp.transport-response-accounting
+  category: consistency
+  rule: Transport telemetry distinguishes successful replies, domain failures, SDK tool errors,
+    JSON-RPC errors, and notification acknowledgements. It counts uncompressed bytes as the response
+    is consumed and reports completed, cancelled and failed delivery without inspecting its contents.
+    OAuth usage counts a domain failure as an error.
+  acceptance:
+    given: Both Streamable HTTP protocol families serve registered tools and discovery from the Worker.
+    when: A client receives a large discovery response, a missing-record result and an SDK input
+      error, or cancels consumption of an accepted stream.
+    then:
+    - The served byte count and outcome are observable even above the former inspection cap.
+    - The two failure types are distinguishable from a successful empty result.
+    - Cancellation is recorded once with the bytes emitted before cancellation.
 - id: mcp.mutation-rate-limits
   category: validation
   rule: Native MCP mutations preflight the requested tool against the shared per-host/user/feature-action
@@ -413,6 +478,8 @@ requirements:
     Public catalog tools advertise noauth; ordinary personal tools advertise their fixed feature scopes.
     graphql_operation_run advertises conservative write/destructive/open-world hints and delegates exact
     scopes to selected operations.
+    Repeated shapes within each tool's output schema use local JSON Schema references. Both Streamable
+    HTTP protocol families advertise all registered tools with self-contained input and output schemas.
   rationale: Public catalog descriptor noauth and anonymous HTTP calls are canonical in mcp.public-catalog-access.
     Mode shape parity is canonical in mcp.output-modes.
 - id: mcp.typed-output-fields
@@ -471,8 +538,8 @@ requirements:
       a client also calls an unknown tool.
     then:
     - Canonical text and structured JSON reach the client unchanged.
-    - Missing status/structured content, non-JSON text, empty content, and conflicting text/structured
-      values fail at the registration boundary.
+    - Missing status or structured content, empty content, noncanonical text and an inconsistent
+      isError flag fail at the registration boundary.
     - SDK-generated failures retain isError and text without fabricating a successful domain envelope.
 - id: mcp.http-methods
   category: behavior

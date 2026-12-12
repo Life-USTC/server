@@ -106,6 +106,10 @@ export const compactCourseSchema = courseSchema
     namePrimary: true,
     nameSecondary: true,
   })
+  .extend({
+    categoryLabel: z.string().optional(),
+    educationLevelLabel: z.string().optional(),
+  })
   .strict();
 
 export const compactCourseReferenceSchema = compactCourseSchema.omit({

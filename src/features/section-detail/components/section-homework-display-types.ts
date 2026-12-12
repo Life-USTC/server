@@ -38,7 +38,7 @@ export type SectionHomeworkSectionCopy = {
 };
 
 export type SectionHomeworkDisplay = {
-  completion: { completedAt: string | null } | null;
+  completion: { completedAt: Date | string | null } | null;
   completionRequired?: boolean;
   description?: {
     content?: string | null;

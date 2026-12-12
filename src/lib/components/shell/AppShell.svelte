@@ -11,7 +11,7 @@ import AppSidebar from "#lib/components/shell/AppSidebar.svelte";
 import AppTopbar from "#lib/components/shell/AppTopbar.svelte";
 import {
   loadStoredThemeMode,
-  SHELL_THEME_CHANGE_EVENT,
+  provideShellTheme,
   setStoredThemeMode,
 } from "#lib/components/shell/app-shell-actions.js";
 import {
@@ -104,6 +104,12 @@ interface Props {
 let { data, children }: Props = $props();
 
 let themeMode: ThemeMode = $state("system");
+provideShellTheme({
+  get mode() {
+    return themeMode;
+  },
+  setMode: setThemeMode,
+});
 let sidebarOpen = $state(true);
 let globalSearchOpen = $state(false);
 let GlobalSearchDialog:
@@ -322,51 +328,37 @@ async function setLocale(locale: "en-us" | "zh-cn") {
   });
 }
 
+function refreshVisibleShell() {
+  if (
+    shellMounted &&
+    document.visibilityState === "visible" &&
+    data.resolveViewerOnClient &&
+    !shellBootstrapAbortController &&
+    Date.now() - lastShellRead > 30_000
+  ) {
+    void resolveClientShell("goto", true);
+  }
+}
+
 onMount(() => {
   shellMounted = true;
   sidebarOpen =
     loadSidebarPreferences().open ??
     !window.matchMedia("(max-width: 1023px)").matches;
   void resolveClientShell();
-  const refreshVisibleShell = () => {
-    if (
-      document.visibilityState === "visible" &&
-      data.resolveViewerOnClient &&
-      !shellBootstrapAbortController &&
-      Date.now() - lastShellRead > 30_000
-    ) {
-      void resolveClientShell("goto", true);
-    }
-  };
-  document.addEventListener("visibilitychange", refreshVisibleShell);
   themeMode = loadStoredThemeMode(themeMode);
   applyShellTheme(themeMode);
-  window.addEventListener("keydown", handleGlobalSearchKeydown);
 
-  const syncThemeMode = (event: Event) => {
-    const nextThemeMode = (event as CustomEvent<ThemeMode>).detail;
-    if (
-      nextThemeMode === "system" ||
-      nextThemeMode === "light" ||
-      nextThemeMode === "dark"
-    ) {
-      themeMode = nextThemeMode;
-    }
-  };
   const systemTheme = window.matchMedia("(prefers-color-scheme: dark)");
   const applySystemTheme = () => {
     if (themeMode === "system") applyShellTheme(themeMode);
   };
-  window.addEventListener(SHELL_THEME_CHANGE_EVENT, syncThemeMode);
   systemTheme.addEventListener("change", applySystemTheme);
 
   return () => {
-    document.removeEventListener("visibilitychange", refreshVisibleShell);
     shellMounted = false;
     globalSearchGeneration += 1;
     cancelShellBootstrap();
-    window.removeEventListener("keydown", handleGlobalSearchKeydown);
-    window.removeEventListener(SHELL_THEME_CHANGE_EVENT, syncThemeMode);
     systemTheme.removeEventListener("change", applySystemTheme);
   };
 });
@@ -487,7 +479,7 @@ $effect(() => {
     routePage.data.shellDetail,
     routePage.url,
   );
-  if (destination) void goto(destination, { replaceState: true });
+  if (destination) void goto(destination, { replace: true });
 });
 
 let focusedShell = $derived(presentation.focused);
@@ -505,6 +497,9 @@ let globalSearchShortcutLabel = $derived(
     : data.copy.globalSearch.shortcut,
 );
 </script>
+
+<svelte:window onkeydown={handleGlobalSearchKeydown} />
+<svelte:document onvisibilitychange={refreshVisibleShell} />
 
 <a
   class="sr-only top-3 left-3 z-50 rounded-md bg-background font-medium text-foreground shadow-lg outline-none focus:fixed focus:not-sr-only focus:px-4 focus:py-2 focus-visible:ring-2 focus-visible:ring-ring"

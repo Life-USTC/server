@@ -64,10 +64,11 @@ function observeComments(sectionId: number) {
     };
   };
 }
+const sectionCopy = $derived(data.copy.sectionDetail);
 </script>
 
 <SectionDetailRoute {data} {form}>
-  {#snippet content({ data, descriptionData, commonCopy, notAvailable, primaryName, displaySection, sectionCopy, yesNo, teacherName, periodDetailRows, commentTargets })}
+  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets })}
     <section id="introduction" data-detail-tab="introduction" class="grid gap-4 scroll-mt-4">
       {#if data.officialProfile}
         <OfficialAcademicProfile profile={data.officialProfile} locale={data.locale} kind="section" />
@@ -100,7 +101,7 @@ function observeComments(sectionId: number) {
         <a href={`/catalog/courses/${displaySection.course.jwId}`} class="flex min-h-11 w-fit items-center gap-2 text-sm font-medium underline-offset-4 hover:underline">
           <BookOpenIcon aria-hidden="true" class="size-4 shrink-0" />{primaryName(displaySection.course)}
         </a>
-        <SectionBasicInfoDetails {commonCopy} {notAvailable} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
+        <SectionBasicInfoDetails commonCopy={data.copy.common} notAvailable={sectionCopy.notAvailable} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
         {#if displaySection.teachers.length > 3 || displaySection.teachers.some((teacher) => teacher.teacherTitle || teacher.department)}
           <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
         {/if}

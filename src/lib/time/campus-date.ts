@@ -14,13 +14,6 @@ const MONTH_KEY_PATTERN = /^\d{4}-\d{2}$/;
 
 type CampusDateValue = ConfigType | null | undefined;
 
-function dateKeyParts(key: string) {
-  if (!DATE_KEY_PATTERN.test(key)) return null;
-  const [year, month, day] = key.split("-").map(Number);
-  if (!year || !month || !day) return null;
-  return { day, month, year };
-}
-
 export function resolveCampusDate(value: CampusDateValue) {
   if (value === null || value === undefined) return null;
   if (value instanceof Date) {
@@ -43,6 +36,11 @@ function requireCampusDateKey(key: string): Dayjs {
 export function toCampusDateKey(value: CampusDateValue) {
   const date = resolveCampusDate(value);
   return date ? formatShanghaiDate(date) : null;
+}
+
+/** Encode a Shanghai calendar date for a PostgreSQL date column. */
+export function toCampusDatabaseDate(value: Date) {
+  return new Date(formatShanghaiDate(value));
 }
 
 export function requireCampusDateKeyForValue(value: CampusDateValue) {
@@ -118,14 +116,6 @@ export function campusMonthGridKeys(monthKey: string) {
       start.add(weekIndex * 7 + dayIndex, "day").format(APP_DATE_ONLY_FORMAT),
     ),
   );
-}
-
-export function campusDateKeyToLocalDate(key: string) {
-  const parts = dateKeyParts(key);
-  if (!parts || !isCampusDateKey(key)) return null;
-  // Deliberate display-only adapter: legacy Svelte calendar components read
-  // local Date fields such as getDate(), while date keys remain campus-owned.
-  return new Date(parts.year, parts.month - 1, parts.day);
 }
 
 export function formatCampusDate(

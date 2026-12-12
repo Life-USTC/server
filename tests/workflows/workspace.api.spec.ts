@@ -1,3 +1,7 @@
+import {
+  Client,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ request }) => {
@@ -11,16 +15,61 @@ test.beforeEach(async ({ request }) => {
 test("catalog discovery, section subscription, kind change and removal", async ({
   request,
 }) => {
+  async function readSchedules(params?: Record<string, string>) {
+    const response = await request.get("/api/workspace/schedules", { params });
+    await expect(response).toBeOK();
+    const data: { schedules: { sectionId: number }[] } = await response.json();
+    return data.schedules;
+  }
+
+  const schedules = await readSchedules();
+  expect(schedules.length).toBeGreaterThan(0);
+  const day = "2026-05-01";
+  const atMidnight = "2026-05-01T00:00:00+08:00";
+  const dayRows = await readSchedules({ dateFrom: day, dateTo: day });
+  expect(dayRows.length).toBeGreaterThan(0);
+  expect(
+    await readSchedules({ dateFrom: atMidnight, dateTo: atMidnight }),
+  ).toEqual(dayRows);
   const { data: sections } = await (
     await request.get("/api/catalog/sections?pageSize=100")
   ).json();
-  const section = sections[0];
+  const section = sections.find(
+    ({ id }: { id: number }) => id === schedules[0].sectionId,
+  );
+  expect(section).toBeDefined();
+  const otherSchedules = schedules.filter(
+    ({ sectionId }) => sectionId !== section.id,
+  );
   const detail = await request.get(`/api/catalog/sections/${section.jwId}`);
   await expect(detail).toBeOK();
   const course = await request.get(
     `/api/catalog/courses/${section.course.jwId}`,
   );
   await expect(course).toBeOK();
+  const historyPath = `/catalog/courses/${section.course.jwId}/sections`;
+  const history = await request.get(historyPath);
+  await expect(history).toBeOK();
+  const sectionLink = `href="/catalog/sections/${section.jwId}"`;
+  expect(await history.text()).toContain(sectionLink);
+  // With 20 rows per page, this is the largest safe Section history offset.
+  const lastAddressablePage = await request.get(
+    `${historyPath}?sectionsPage=450359962737050`,
+  );
+  await expect(lastAddressablePage).toBeOK();
+  expect(await lastAddressablePage.text()).not.toContain(sectionLink);
+  const teacherId = section.teachers[0]?.id;
+  expect(teacherId).toBeGreaterThan(0);
+  const teachingHistory = await request.get(
+    `/catalog/teachers/${teacherId}/sections`,
+  );
+  await expect(teachingHistory).toBeOK();
+  expect(await teachingHistory.text()).toContain(sectionLink);
+  const teachingSection = await request.get(
+    `/catalog/sections/${section.jwId}`,
+  );
+  await expect(teachingSection).toBeOK();
+  expect(await teachingSection.text()).toContain(section.code);
   const before = await (
     await request.get("/api/workspace/subscriptions/current")
   ).json();
@@ -36,6 +85,7 @@ test("catalog discovery, section subscription, kind change and removal", async (
     (await (await request.get("/api/workspace/subscriptions/current")).json())
       .subscription.sections,
   ).not.toContainEqual(expect.objectContaining({ id: section.id }));
+  expect(await readSchedules()).toEqual(otherSchedules);
   await expect(
     await request.patch("/api/workspace/subscriptions", {
       data: { sectionIds: [section.id] },
@@ -52,6 +102,7 @@ test("catalog discovery, section subscription, kind change and removal", async (
   ).toContainEqual(
     expect.objectContaining({ id: section.id, kind: "auditor" }),
   );
+  expect(await readSchedules()).toEqual(schedules);
   await expect(
     await request.delete("/api/workspace/subscriptions", {
       data: { sectionIds: [section.id] },
@@ -80,10 +131,9 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
   playwright,
   request,
 }) => {
-  const { data: sections } = await (
-    await request.get("/api/catalog/sections?pageSize=1")
-  ).json();
-  const section = sections[0];
+  const sectionResponse = await request.get("/api/catalog/sections/9902001");
+  await expect(sectionResponse).toBeOK();
+  const section = await sectionResponse.json();
   const title = `Homework workflow ${crypto.randomUUID()}`;
   const initialDescription = "Initial assignment\nBring a calculator";
   const created = await request.post("/api/community/section-homeworks", {
@@ -230,6 +280,11 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
         data: { content: "Moderated assignment" },
       }),
     ).toBeOK();
+    const otherPage = await admin.get("/api/workspace/homeworks");
+    await expect(otherPage).toBeOK();
+    expect((await otherPage.json()).data).not.toContainEqual(
+      expect.objectContaining({ id }),
+    );
   } finally {
     await admin.dispose();
   }
@@ -254,6 +309,30 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
       { previousContent: null, nextContent: initialDescription },
     ],
   });
+  const workspacePage = await request.get(
+    "/api/workspace/homeworks?pageSize=50",
+    {
+      headers: { "accept-language": "en-US" },
+    },
+  );
+  await expect(workspacePage).toBeOK();
+  expect(workspacePage.headers()["cache-control"]).toMatch(/private, no-store/);
+  expect((await workspacePage.json()).data).toContainEqual(
+    expect.objectContaining({
+      id,
+      title: `${title} edited`,
+      completion: completed.homework.completion,
+      commentCount: 1,
+      createdBy: expect.objectContaining({ username: "dev-user" }),
+      section: expect.objectContaining({
+        id: section.id,
+        course: expect.objectContaining({
+          namePrimary: section.course.nameEn || section.course.nameCn,
+        }),
+      }),
+      description: expect.objectContaining({ content: "Moderated assignment" }),
+    }),
+  );
   await expect(
     await request.delete(`/api/community/comments/${commentId}`),
   ).toBeOK();
@@ -365,11 +444,13 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
     await request.get("/api/catalog/young-events?pageSize=1")
   ).json();
   const event = events[0];
-  await test.step("read public organization roles anonymously", async () => {
+  await test.step("read public activity facts across Web, REST, GraphQL and MCP", async () => {
+    const missingId = "dev-scenario-young-event-absent";
     const anonymous = await playwright.request.newContext({
       baseURL,
-      extraHTTPHeaders: { "accept-language": "en-US" },
+      extraHTTPHeaders: { "accept-language": "en-US", origin: baseURL ?? "" },
     });
+    const mcp = new Client({ name: "native-workflow", version: "1.0.0" });
     try {
       const page = await anonymous.get(
         `/catalog/young-events/${event.youngId}`,
@@ -400,7 +481,15 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         `/api/catalog/young-events/${event.youngId}`,
       );
       await expect(detail).toBeOK();
-      expect(await detail.json()).toMatchObject({
+      const structuredPath = `/api/catalog/young-events/by-id/${event.youngId}`;
+      expect(detail.headers().deprecation).toBe("@1796745600");
+      expect(detail.headers().link).toBe(
+        `<${structuredPath}>; rel="successor-version"`,
+      );
+      const activity = await detail.json();
+      const facts = {
+        youngId: event.youngId,
+        organizerId: event.organizerId,
         organizingUnit: {
           sourceId: "fixture-young-unit",
           name: "Primary Unit",
@@ -413,17 +502,266 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
           { sourceId: "fixture-young-organizer-a", name: "Organizer A" },
           { sourceId: "fixture-young-organizer-z", name: null },
         ],
+      };
+      expect(activity).toMatchObject(facts);
+      expect(activity.rawJson).toMatchObject({
+        id: event.youngId,
+        itemStatus: "26",
+        itemName: "第二课堂示例活动",
       });
+      const structuredDetail = await anonymous.get(structuredPath);
+      await expect(structuredDetail).toBeOK();
+      expect(structuredDetail.headers().deprecation).toBeUndefined();
+      expect(structuredDetail.headers().link).toBeUndefined();
+      const { rawJson, ...publicDetail } = activity;
+      expect(await structuredDetail.json()).toEqual(publicDetail);
+
+      const graphql = await anonymous.post("/api/graphql", {
+        data: {
+          query: `
+            query ActivityDetails($id: String!, $missing: String!) {
+              catalog {
+                youngEvent(youngId: $id) {
+                  youngId organizerId
+                  ...YoungSource
+                  organizingUnit { sourceId name }
+                  sponsors { sourceId name }
+                  organizers { sourceId name }
+                }
+                structured: youngEvent(youngId: $id) { youngId location requiresSignup }
+                missing: youngEvent(youngId: $missing) { youngId }
+              }
+            }
+            fragment YoungSource on YoungEvent { source: rawJson }
+          `,
+          variables: { id: event.youngId, missing: missingId },
+        },
+      });
+      await expect(graphql).toBeOK();
+      const graph = await graphql.json();
+      expect(graph.errors).toBeUndefined();
+      const {
+        youngEvent,
+        structured,
+        missing: missingEvent,
+      } = graph.data.catalog;
+      expect(missingEvent).toBeNull();
+      expect(youngEvent).toMatchObject(facts);
+      expect(JSON.parse(youngEvent.source)).toEqual(rawJson);
+      expect(structured).toEqual({
+        youngId: event.youngId,
+        location: activity.location,
+        requiresSignup: activity.requiresSignup,
+      });
+
+      const seriesId = "dev-scenario-young-series";
+      const seriesPage = await anonymous.get(
+        `/catalog/young-events/${seriesId}`,
+      );
+      await expect(seriesPage).toBeOK();
+      const seriesLinks = Array.from(
+        (await seriesPage.text()).matchAll(
+          /href="\/catalog\/young-events\/dev-scenario-young-series-(a|b|undated)"/g,
+        ),
+        ([, suffix]) => suffix,
+      );
+      expect(seriesLinks).toEqual(["a", "b", "undated"]);
+
+      const series = await anonymous.get(
+        `/api/catalog/young-events/by-id/${seriesId}`,
+      );
+      await expect(series).toBeOK();
+      expect(await series.json()).toMatchObject({
+        seriesParent: null,
+        seriesSessions: [
+          {
+            youngId: `${seriesId}-a`,
+            startAt: "2020-01-02T08:00:00+08:00",
+            endAt: "2020-01-02T09:00:00+08:00",
+            location: "Fixture hall",
+          },
+          {
+            youngId: `${seriesId}-b`,
+            startAt: "2020-01-02T08:00:00+08:00",
+            endAt: null,
+            location: null,
+          },
+          {
+            youngId: `${seriesId}-undated`,
+            startAt: null,
+            endAt: null,
+            location: null,
+          },
+        ],
+      });
+
+      const seriesChildren = await anonymous.post("/api/graphql", {
+        data: {
+          query: `
+            query SeriesChildren($child: String!, $orphan: String!, $other: String!) {
+              catalog {
+                child: youngEvent(youngId: $child) {
+                  seriesParent { youngId name }
+                  seriesSessions { youngId }
+                }
+                orphan: youngEvent(youngId: $orphan) { seriesParent { youngId } }
+                other: youngEvent(youngId: $other) { seriesParent { youngId } }
+              }
+            }
+          `,
+          variables: {
+            child: `${seriesId}-a`,
+            orphan: `${seriesId}-orphan`,
+            other: `${seriesId}-nonparent`,
+          },
+        },
+      });
+      await expect(seriesChildren).toBeOK();
+      expect(await seriesChildren.json()).toEqual({
+        data: {
+          catalog: {
+            child: {
+              seriesParent: {
+                youngId: seriesId,
+                name: "Fixture activity series",
+              },
+              seriesSessions: [],
+            },
+            orphan: { seriesParent: null },
+            other: { seriesParent: null },
+          },
+        },
+      });
+
+      const mcpURL = new URL("/api/mcp", baseURL);
+      await mcp.connect(
+        new StreamableHTTPClientTransport(mcpURL, {
+          requestInit: { headers: { origin: mcpURL.origin } },
+        }),
+      );
+      const full = await mcp.callTool({
+        name: "catalog_young_event_get",
+        arguments: { youngId: event.youngId, mode: "full" },
+      });
+      expect(full.structuredContent).toMatchObject({
+        found: true,
+        event: { ...facts, rawJson: activity.rawJson },
+      });
+      const compact = await mcp.callTool({
+        name: "catalog_young_event_get",
+        arguments: { youngId: event.youngId },
+      });
+      const {
+        startAt,
+        endAt,
+        applyStartAt,
+        applyEndAt,
+        createdAt,
+        lastSeenAt,
+        createdAtUpstream,
+        updatedAtUpstream,
+        auditedAt,
+        conflictIntervals,
+        seriesSessions,
+        ...publicFacts
+      } = publicDetail;
+      const asMillis = (iso: string | null) =>
+        iso === null ? null : Date.parse(iso);
+      expect(compact.structuredContent).toMatchObject({
+        found: true,
+        event: {
+          ...publicFacts,
+          startAtMs: asMillis(startAt),
+          endAtMs: asMillis(endAt),
+          applyStartAtMs: asMillis(applyStartAt),
+          applyEndAtMs: asMillis(applyEndAt),
+          createdAtMs: asMillis(createdAt),
+          lastSeenAtMs: asMillis(lastSeenAt),
+          createdAtUpstreamMs: asMillis(createdAtUpstream),
+          updatedAtUpstreamMs: asMillis(updatedAtUpstream),
+          auditedAtMs: asMillis(auditedAt),
+          ...(conflictIntervals && {
+            conflictIntervals: conflictIntervals.map(
+              ({ startAt, endAt }: { startAt: string; endAt: string }) => ({
+                startAtMs: Date.parse(startAt),
+                endAtMs: Date.parse(endAt),
+              }),
+            ),
+          }),
+          ...(seriesSessions && {
+            seriesSessions: seriesSessions.map(
+              ({
+                startAt,
+                endAt,
+                ...detail
+              }: {
+                startAt: string | null;
+                endAt: string | null;
+                youngId: string;
+                name: string;
+                location: string | null;
+              }) => ({
+                ...detail,
+                startAtMs: asMillis(startAt),
+                endAtMs: asMillis(endAt),
+              }),
+            ),
+          }),
+        },
+      });
+      expect(compact.structuredContent).not.toHaveProperty("event.rawJson");
+      expect(compact.structuredContent).not.toHaveProperty("event.startAt");
+      const unavailable = await mcp.callTool({
+        name: "catalog_young_event_get",
+        arguments: { youngId: missingId },
+      });
+      expect(unavailable.structuredContent).toMatchObject({
+        found: false,
+        event: null,
+      });
+
       const ended = await anonymous.get(
         "/catalog/young-events/dev-scenario-young-event-ended",
       );
       await expect(ended).toBeOK();
       expect(await ended.text()).not.toContain("fixture-young-");
-      const missing = await anonymous.get(
-        "/catalog/young-events/dev-scenario-young-event-absent",
+      expect(
+        (await anonymous.get(`/catalog/young-events/${missingId}`)).status(),
+      ).toBe(404);
+      expect(
+        (
+          await anonymous.get(`/api/catalog/young-events/${missingId}`)
+        ).status(),
+      ).toBe(404);
+      expect(
+        (
+          await anonymous.get(`/api/catalog/young-events/by-id/${missingId}`)
+        ).status(),
+      ).toBe(404);
+
+      const organizerPath = "/catalog/young-events/organizers/";
+      const activityLink = `href="/catalog/young-events/${event.youngId}"`;
+      const schoolId = "school%3Afixture-young-organizer-a";
+      for (const organizerId of [
+        schoolId,
+        "school%3A%2566ixture-young-organizer-a",
+        event.organizerId,
+      ]) {
+        const page = await anonymous.get(organizerPath + organizerId);
+        await expect(page).toBeOK();
+        expect(await page.text()).toContain(activityLink);
+      }
+      const unknownDates = await anonymous.get(
+        `${organizerPath}${schoolId}?dateUnknown=true`,
       );
-      expect(missing.status()).toBe(404);
+      await expect(unknownDates).toBeOK();
+      expect(await unknownDates.text()).not.toContain(activityLink);
+      const missingOrganizer = await anonymous.get(
+        `${organizerPath}school%3Amissing-organizer`,
+      );
+      expect(missingOrganizer.status()).toBe(404);
     } finally {
+      await mcp.close();
       await anonymous.dispose();
     }
   });

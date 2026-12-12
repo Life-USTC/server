@@ -20,6 +20,21 @@ access:
   agent: Can read overview results with the same semantics as the authenticated workspace; REST and MCP
     should return consistent overview information.
 requirements:
+- id: overview.public-web-analytics
+  category: privacy
+  rule: Google Analytics page tracking is available for the public home, search, course and section
+    page groups when PUBLIC_GA_MEASUREMENT_ID is configured. Enable it only for a GA4 web stream
+    with Enhanced Measurement turned off. A shared browser hook reports completed navigation using
+    fixed page titles and canonical page groups. Analytics excludes search text, URL queries, dynamic
+    route identifiers and authorization callbacks.
+  acceptance:
+    given: A browser on a supported public page and a configured GA4 web stream with Enhanced
+      Measurement turned off.
+    when: Enter the site, navigate between supported pages, then follow an authorization flow.
+    then:
+    - A completed supported visit reports only fixed page and source fields.
+    - Search input, entity identifiers, callbacks and sensitive route values do not enter page events.
+    - A missing GA measurement ID starts no third-party tag.
 - id: overview.decision-page
   category: presentation
   rule: The home page offers day, campus updates and campus services presets in reading and keyboard order,
@@ -532,8 +547,11 @@ capabilities:
       - name: workspace_deadline_list
         notes:
         - dayLimit defaults to 7.
-        - Merges homework_due, exam, and todo_due entries into one ordered list.
-        - Accepts optional atTime to anchor the deadline window instead of using the server clock.
+        - Returns a time-ordered page of homework_due, exam and todo_due entries. Page defaults to 1
+          and limit to 20, with both bounded to 1-100. The window total counts all matching deadlines.
+        - Reuse the returned range.from as atTime with the same dayLimit when requesting later pages.
+        - Default and full modes share the window, pagination and records. Full mode includes extra
+          fields on the same records.
     presentation:
       kind: fields
       views:

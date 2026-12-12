@@ -1,9 +1,17 @@
-import { GraphQLError } from "graphql";
+import {
+  GraphQLError,
+  type GraphQLObjectType,
+  type GraphQLResolveInfo,
+  getNamedType,
+} from "graphql";
+import { collectSubfields } from "graphql/execution/collectFields";
 import { createSchema } from "graphql-yoga";
+import { selectNextBusDeparture } from "@/features/bus/lib/bus-next-departures";
 import {
   getBusRouteTimetable,
   listBusRoutes,
 } from "@/features/bus/server/bus-catalog";
+import { getNextBusDepartures } from "@/features/bus/server/bus-query-service";
 import { getCachedCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { listCourseSummaries } from "@/features/catalog/server/course-summary-read-model";
 import { listProtocolSemesters } from "@/features/catalog/server/public-semester-reader";
@@ -19,6 +27,7 @@ import { getRoomMapForValidatedCode } from "@/features/rooms/server/room-map-ser
 import { getWeatherSnapshot } from "@/features/weather/server/weather-service";
 import {
   getYoungEvent,
+  getYoungEventWithSource,
   getYoungOrganizer,
   listYoungEvents,
   listYoungOrganizers,
@@ -338,7 +347,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
     The complete upstream record as a JSON string. Only populated by the
     single-event query.
     """
-    rawJson: String
+    rawJson: String @deprecated(reason: "Use the structured activity fields or catalog.young_event.get.v2.")
   }
 
   type YoungSourceFreshness {
@@ -424,6 +433,23 @@ export const graphqlTypeDefs = /* GraphQL */ `
     alternateRoutes: [BusRoute!]!
   }
 
+  type BusNextDeparture {
+    tripId: Int!
+    routeId: Int!
+    routeDescription: String!
+    originCampus: BusCampus
+    destinationCampus: BusCampus
+    timeZone: String!
+    serviceDate: Date!
+    """Departure as Unix milliseconds."""
+    departureAtMs: Float
+    """Arrival as Unix milliseconds."""
+    arrivalAtMs: Float
+    departureEstimated: Boolean!
+    arrivalEstimated: Boolean!
+    minutesUntilDeparture: Int
+  }
+
   ${graphqlScopeTypeDefs}
 
   type WeatherCondition {
@@ -498,6 +524,13 @@ export const graphqlTypeDefs = /* GraphQL */ `
       now: DateTime
       versionKey: String
     ): BusRouteTimetable
+    """The next scheduled shuttle for this direction, looking up to seven days ahead."""
+    busNextDeparture(
+      originCampusId: Int!
+      destinationCampusId: Int!
+      atTime: DateTime
+      versionKey: String
+    ): BusNextDeparture
     links(query: String): [CatalogLink!]!
     roomMap(code: String!): RoomMap!
     weather(locationKey: String!): WeatherSnapshot
@@ -793,6 +826,41 @@ export const graphqlSchema = createSchema<
             alternateRoutes: capGraphqlAlternateRoutes(result.alternateRoutes),
           };
         },
+        async busNextDeparture(
+          _parent,
+          args: {
+            originCampusId: number;
+            destinationCampusId: number;
+            atTime?: string | null;
+            versionKey?: string | null;
+          },
+          context,
+        ) {
+          const result = await getNextBusDepartures({
+            originCampusId: requireGraphqlId(
+              args.originCampusId,
+              "originCampusId",
+            ),
+            destinationCampusId: requireGraphqlId(
+              args.destinationCampusId,
+              "destinationCampusId",
+            ),
+            locale: context.locale,
+            atTime: args.atTime ?? undefined,
+            versionKey: validateGraphqlVersionKey(args.versionKey),
+            limit: 1,
+          });
+          if (!result) return null;
+
+          const next = selectNextBusDeparture(result);
+          return next
+            ? {
+                ...next,
+                timeZone: result.timeZone,
+                routeDescription: next.route.descriptionPrimary,
+              }
+            : null;
+        },
         links(_parent, args: { query?: string | null }, context) {
           const links = getPublicCatalogLinksData(context.locale).catalogLinks;
           const query = args.query?.trim();
@@ -877,8 +945,25 @@ export const graphqlSchema = createSchema<
             throw error;
           }
         },
-        async youngEvent(_parent, args: { youngId: string }) {
-          return getYoungEvent(requireGraphqlYoungEventId(args.youngId));
+        youngEvent(
+          _parent,
+          args: { youngId: string },
+          _context,
+          info: GraphQLResolveInfo,
+        ) {
+          const youngId = requireGraphqlYoungEventId(args.youngId);
+          const fields = collectSubfields(
+            info.schema,
+            info.fragments,
+            info.variableValues,
+            getNamedType(info.returnType) as GraphQLObjectType,
+            info.fieldNodes,
+          );
+          return [...fields.values()].some(
+            ([field]) => field.name.value === "rawJson",
+          )
+            ? getYoungEventWithSource(youngId, "graphql")
+            : getYoungEvent(youngId, "page");
         },
         youngOrganizers(
           _parent,

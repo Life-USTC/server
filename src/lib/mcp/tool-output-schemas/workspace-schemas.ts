@@ -178,7 +178,7 @@ export const fullCalendarSubscriptionMutationSchema =
 
 export const fullCalendarSubscriptionReadSchema =
   calendarSubscriptionReadSchema.extend({
-    sections: z.array(
+    currentSemesterSections: z.array(
       subscriptionFullSectionSchema.extend({ kind: subscriptionKindSchema }),
     ),
   });
@@ -216,7 +216,7 @@ export const compactWorkspaceExamSchema = compactExamSchema.extend({
 
 export function calendarFeedOutputSchema(subscriptionSchema: z.ZodType) {
   return z.union([
-    exactSuccessOutput({ subscription: subscriptionSchema }),
+    exactSuccessOutput({ subscription: subscriptionSchema, hint: z.string() }),
     z.strictObject({
       success: z.literal(false),
       error: z.string(),

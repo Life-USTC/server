@@ -23,6 +23,14 @@
   "observability": {
     "enabled": false
   },
+  "d1_databases": [
+    {
+      "binding": "OBSERVABILITY_DB",
+      "database_name": "life-ustc-observability-dev",
+      "database_id": "00000000-0000-0000-0000-000000001929",
+      "migrations_dir": "d1/observability"
+    }
+  ],
   "alias": {
     "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js"
   },
@@ -99,6 +107,10 @@
       {
         "binding": "CALENDAR_EXPORT_REBUILD",
         "queue": "life-ustc-calendar-export-rebuild"
+      },
+      {
+        "binding": "ACCOUNT_ACTIVITY_QUEUE",
+        "queue": "life-ustc-account-activity"
       }
     ],
     "consumers": [
@@ -107,6 +119,12 @@
         "max_batch_size": 5,
         "max_retries": 3,
         "dead_letter_queue": "life-ustc-calendar-export-rebuild-dlq"
+      },
+      {
+        "queue": "life-ustc-account-activity",
+        "max_batch_size": 80,
+        "max_batch_timeout": 1,
+        "max_retries": 5
       }
     ]
   }

@@ -9,13 +9,13 @@ import { getOptionalTrimmedEnv, loadEnv } from "@/app-env";
 import { LOCALE_COOKIE, negotiateLocale } from "@/i18n/config";
 import {
   getCloudflareRequestContext,
-  getCloudflareRuntimeTaskScheduler,
   hasCloudflareRuntimeEnv,
   runCloudflareTraceSpan,
   runWithCloudflareRuntimeEnv,
   setCloudflareRequestContext,
 } from "@/lib/adapters/cloudflare-runtime";
 import { shouldRedirectIncompleteProfileToWelcome } from "@/lib/auth/auth-routing";
+import { hasBearerAuthorizationHeader } from "@/lib/auth/authorization-header";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import {
   PUBLIC_SSR_HEADER,
@@ -24,7 +24,6 @@ import {
   PUBLIC_SSR_NONCE_PLACEHOLDER,
 } from "@/lib/cloudflare/public-ssr-gateway";
 import {
-  identifyObservedRequest,
   identifyObservedUser,
   runWithObservability,
 } from "@/lib/db/observability-context";
@@ -39,7 +38,10 @@ import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import { getTrustedRequestId } from "@/lib/log/worker-entrypoint-observability";
-import { observeHttpFeature } from "@/lib/metrics/feature-http-operation";
+import {
+  observeHttpFeature,
+  observeUnmappedHttpActivity,
+} from "@/lib/metrics/feature-http-operation";
 import {
   type PageAuthMode,
   recordPageRequestError,
@@ -50,7 +52,6 @@ import {
   classifyPageSsrClass,
   resolvePageCatalogDetailTab,
 } from "@/lib/metrics/page-request-attribution";
-import googleAnalyticsHead from "@/lib/metrics/server/google-analytics.html?raw";
 import {
   OAUTH_DEVICE_AUTHORIZATION_ENDPOINT_PATH,
   OAUTH_TOKEN_ENDPOINT_PATH,
@@ -208,16 +209,13 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     getCloudflareRequestContext()?.requestId ??
     getTrustedRequestId(event.request) ??
     crypto.randomUUID();
-  identifyObservedRequest(requestId);
   event.locals.requestId = requestId;
   setCloudflareRequestContext({
     method: event.request.method,
     requestId,
     route: observedRoute(event.url.pathname, event.route.id),
   });
-  const isMetricsRequest = event.url.pathname === "/metrics";
-  const hasAuthSignal =
-    !isMetricsRequest && hasRequestAuthSignal(event.request.headers);
+  const hasAuthSignal = hasRequestAuthSignal(event.request.headers);
   event.locals.publicSsr = publicSsr && !hasAuthSignal;
   const apiObservability = prepareApiObservability(
     event.request,
@@ -245,7 +243,7 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     ssrClass: classifyPageSsrClass(event.locals.publicSsr),
   });
   const recordPageFinish = (status: number, responseBytes?: number) => {
-    if (isMetricsRequest || apiObservability || pageObservationRecorded) return;
+    if (apiObservability || pageObservationRecorded) return;
     pageObservationRecorded = true;
     recordPageRequestFinish({
       attribution: pageAttribution(),
@@ -260,7 +258,7 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     });
   };
   const recordPageError = (error: unknown) => {
-    if (isMetricsRequest || apiObservability || pageObservationRecorded) return;
+    if (apiObservability || pageObservationRecorded) return;
     pageObservationRecorded = true;
     recordPageRequestError({
       attribution: pageAttribution(),
@@ -308,7 +306,16 @@ const handleWithRuntimeEnv: Handle = async ({ event, resolve }) => {
     const session = sessionResult?.session ?? null;
     authIoObservedDurationMs = elapsedMs(authStartMs);
     event.locals.authUser = session?.user ?? null;
-    if (session?.user?.id) identifyObservedUser(session.user.id, "session");
+    if (
+      session?.user?.id &&
+      !(
+        isApiRequest(event.url.pathname) &&
+        hasBearerAuthorizationHeader(event.request.headers)
+      )
+    ) {
+      // A Bearer request is identified by its route after scope validation.
+      identifyObservedUser(session.user.id, "session");
+    }
     pageAuthMode = session?.user.id ? "authenticated" : "anonymous";
     if (
       shouldRedirectIncompleteProfileToWelcome({
@@ -377,9 +384,7 @@ if (window.PerformanceObserver?.supportedEntryTypes?.includes("largest-contentfu
 </script></head>`;
                   })
                 : html
-              )
-                .replace("%life.analytics%", googleAnalyticsHead)
-                .replace('<html lang="zh-CN">', `<html lang="${locale}">`),
+              ).replace('<html lang="zh-CN">', `<html lang="${locale}">`),
               nonce,
             ),
         }),
@@ -478,15 +483,19 @@ export const handle: Handle = async (input) => {
   return await runWithCloudflareRuntimeEnv(
     workers?.env,
     () =>
-      runWithObservability(
-        () =>
-          getCloudflareRequestContext() ||
-          getTrustedRequestId(input.event.request)
-            ? handleWithRuntimeEnv(input)
-            : observeHttpFeature(input.event.request, undefined, () =>
-                handleWithRuntimeEnv(input),
-              ),
-        getCloudflareRuntimeTaskScheduler(),
+      runWithObservability(() =>
+        observeUnmappedHttpActivity(
+          input.event.request,
+          input.event.route.id,
+          input.event.isDataRequest,
+          () =>
+            getCloudflareRequestContext() ||
+            getTrustedRequestId(input.event.request)
+              ? handleWithRuntimeEnv(input)
+              : observeHttpFeature(input.event.request, undefined, () =>
+                  handleWithRuntimeEnv(input),
+                ),
+        ),
       ),
     undefined,
   );

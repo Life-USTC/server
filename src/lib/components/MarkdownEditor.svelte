@@ -73,7 +73,7 @@ function setActiveTab(value: string) {
 
   {#snippet editorField()}
     <div
-      class="rounded-md border border-transparent transition-colors data-[drag-active=true]:border-primary data-[drag-active=true]:bg-primary/5"
+      class="rounded-md border border-transparent transition-colors data-[drag-active=true]:border-primary-text data-[drag-active=true]:bg-primary/5"
       data-drag-active={isDragActive}
     >
       <InputGroup.Root class="h-auto min-h-32">
