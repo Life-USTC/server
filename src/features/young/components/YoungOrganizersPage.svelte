@@ -114,8 +114,11 @@ function eventsHref(id: string) {
           {organizer.name}
         </a>
       </td>
-      <td class="tabular-nums">
-        <a class="underline underline-offset-4" href={eventsHref(organizer.id)}>
+      <td class="p-0 tabular-nums">
+        <a
+          class="block px-(--table-cell-inset) py-3 underline underline-offset-4"
+          href={eventsHref(organizer.id)}
+        >
           <span class="sr-only">{organizer.name} {youngCopy.activeEvents}</span>
           {organizer.activeCount}
         </a>

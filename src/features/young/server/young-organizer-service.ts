@@ -273,8 +273,13 @@ function readYoungDirectoryRows({
       SELECT false AS school, o.id, o.name, e."isActive", e."startAt", e."endAt"
       FROM "YoungOrganizer" o
       JOIN "YoungEvent" e ON e."organizerId" = o.id
-      WHERE NOT EXISTS (
-        SELECT 1 FROM school_memberships m WHERE m."eventId" = e.id
+      -- An unassigned activity makes its legacy target visible. Count the
+      -- entire target so this row agrees with its detail and signup links.
+      WHERE EXISTS (
+        SELECT 1 FROM "YoungEvent" unassigned
+        WHERE unassigned."organizerId" = o.id AND NOT EXISTS (
+          SELECT 1 FROM school_memberships m WHERE m."eventId" = unassigned.id
+        )
       )
     `;
   return prisma.$queryRaw<YoungDirectoryRow[]>`
