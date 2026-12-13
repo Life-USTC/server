@@ -6699,6 +6699,71 @@
         }
       }
     },
+    "/api/catalog/semesters/{jwId}/section-index": {
+      "get": {
+        "operationId": "getSemesterSectionIndex",
+        "summary": "Get all active sections for one semester",
+        "description": "Download the complete public index for local course matching. Use the upstream semester jwId. No filters, pagination, login or enrollment codes are needed. Entries use Chinese source names and ascending section jwId order.",
+        "tags": [
+          "catalog.semesters"
+        ],
+        "parameters": [
+          {
+            "in": "path",
+            "name": "jwId",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Complete semester index, including an empty list for an existing semester without active sections",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/semesterSectionIndexSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid semester identifier or unsupported query",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown semester",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The complete index could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalog/teachers/{id}": {
       "get": {
         "operationId": "getTeacher",
@@ -12481,6 +12546,77 @@
             }
           }
         ]
+      },
+      "semesterSectionIndexSchema": {
+        "type": "object",
+        "properties": {
+          "semesterJwId": {
+            "type": "integer",
+            "format": "int32",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "sections": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "jwId": {
+                  "type": "integer",
+                  "format": "int32",
+                  "minimum": 1,
+                  "maximum": 2147483647
+                },
+                "code": {
+                  "type": "string"
+                },
+                "course": {
+                  "type": "object",
+                  "properties": {
+                    "code": {
+                      "type": "string"
+                    },
+                    "nameCn": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "code",
+                    "nameCn"
+                  ],
+                  "additionalProperties": false
+                },
+                "teachers": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "nameCn": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "nameCn"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "jwId",
+                "code",
+                "course",
+                "teachers"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "semesterJwId",
+          "sections"
+        ],
+        "additionalProperties": false
       },
       "semesterSchema": {
         "type": "object",

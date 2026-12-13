@@ -47,6 +47,85 @@ test("public metadata advertises the languages used by its filter dictionaries",
   }
 });
 
+test("a public term index keeps upstream identities and only the fields needed for local matching", async ({
+  request,
+}) => {
+  const path = (id: number | string) =>
+    `/api/catalog/semesters/${id}/section-index`;
+  const contract = await request.get("/api/openapi");
+  await expect(contract).toBeOK();
+  const route = (await contract.json()).paths[
+    "/api/catalog/semesters/{jwId}/section-index"
+  ].get;
+  expect(route.operationId).toBe("getSemesterSectionIndex");
+  expect(route.parameters).toMatchObject([
+    { in: "path", name: "jwId", required: true },
+  ]);
+
+  const spring = await request.get(path(9900001));
+  await expect(spring).toBeOK();
+  expect(spring.headers()["cache-control"]).toContain("public");
+  expect(spring.headers()["cache-tag"]).toBe("catalog");
+  expect(spring.headers()["set-cookie"]).toBeUndefined();
+  const index = await spring.json();
+  // The other term also offers IS3003. Retired section 9902006 stays out of discovery.
+  expect(index).toEqual({
+    semesterJwId: 9900001,
+    sections: [
+      {
+        jwId: 9902001,
+        code: "IS3003.01",
+        course: { code: "IS3003", nameCn: "密码工程原理与实践" },
+        teachers: [{ nameCn: "林璟锵" }, { nameCn: "王伟" }],
+      },
+      {
+        jwId: 9902002,
+        code: "ASTRON1501.01",
+        course: { code: "ASTRON1501", nameCn: "天体物理概观" },
+        teachers: [{ nameCn: "王伟" }],
+      },
+      {
+        jwId: 9902003,
+        code: "ENVS3002.01",
+        course: { code: "ENVS3002", nameCn: "环境微生物学" },
+        teachers: [{ nameCn: "童中华" }],
+      },
+    ],
+  });
+  const previous = await request.get(path(9900000));
+  await expect(previous).toBeOK();
+  expect(await previous.json()).toMatchObject({
+    semesterJwId: 9900000,
+    sections: [
+      { jwId: 9902004 },
+      { jwId: 9902005, code: "IS3003.02", teachers: [] },
+    ],
+  });
+
+  const en = await request.get(path(9900001), {
+    headers: { Cookie: "NEXT_LOCALE=en-us", "Accept-Language": "en-US" },
+  });
+  await expect(en).toBeOK();
+  expect(await en.json()).toEqual(index);
+  expect(en.headers()["cache-control"]).toBe(spring.headers()["cache-control"]);
+
+  for (const url of [
+    path(0),
+    path(-1),
+    path(1.5),
+    path("current"),
+    path(2147483648),
+    `${path(9900001)}?page=1`,
+  ]) {
+    const response = await request.get(url);
+    expect(response.status()).toBe(400);
+    expect(response.headers()["cache-control"]).toBe("private, no-store");
+  }
+  const absent = await request.get(path(2147483647));
+  expect(absent.status()).toBe(404);
+  expect(absent.headers()["cache-control"]).toBe("private, no-store");
+});
+
 test("filter and page the same public catalog across REST, GraphQL and MCP", async ({
   baseURL,
   request,

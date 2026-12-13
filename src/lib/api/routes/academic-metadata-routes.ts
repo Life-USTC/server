@@ -1,10 +1,19 @@
+import { semesterSectionIndexSchema } from "@/features/catalog/lib/academic-section-list-response-schemas";
+import { CATALOG_MAX_ID } from "@/features/catalog/lib/catalog-list-query";
 import {
   getAcademicMetadata,
   getCachedCurrentSemester,
   listSemesters,
 } from "@/features/catalog/server/academic-metadata-read-model";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
-import { handleRouteError, notFound, parseRouteQuery } from "@/lib/api/helpers";
+import { getSemesterSectionIndex } from "@/features/catalog/server/semester-section-index";
+import {
+  badRequest,
+  handleRouteError,
+  notFound,
+  parseInteger,
+  parseRouteQuery,
+} from "@/lib/api/helpers";
 import { schemaJsonResponse } from "@/lib/api/responses";
 import { resolvePublicCatalogLocale } from "@/lib/api/routes/request-locale";
 import { semestersQuerySchema } from "@/lib/api/schemas/request-schemas";
@@ -69,6 +78,33 @@ export async function getSemestersRoute(request: Request) {
     });
   } catch (error) {
     return handleRouteError("Failed to fetch semesters", error);
+  }
+}
+
+export async function getSemesterSectionIndexRoute(
+  request: Request,
+  jwId: string,
+) {
+  const semesterJwId = parseInteger(jwId);
+  if (
+    semesterJwId === null ||
+    semesterJwId < 1 ||
+    semesterJwId > CATALOG_MAX_ID
+  ) {
+    return badRequest("Invalid semester ID");
+  }
+  if (new URL(request.url).search) {
+    return badRequest("The semester section index takes no query parameters");
+  }
+
+  try {
+    const index = await getSemesterSectionIndex(semesterJwId);
+    if (!index) return notFound("Semester not found");
+    return schemaJsonResponse(semesterSectionIndexSchema, index, {
+      headers: PUBLIC_CATALOG_HEADERS,
+    });
+  } catch (error) {
+    return handleRouteError("Failed to fetch semester section index", error);
   }
 }
 
