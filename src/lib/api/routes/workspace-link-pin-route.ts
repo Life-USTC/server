@@ -52,11 +52,11 @@ export async function postWorkspaceLinkPinRoute(request: Request) {
   }
   const { userId } = auth;
 
-  const formData = await request.formData();
+  const formData = await request.formData().catch(() => null);
   const parsedBody = workspaceLinkPinRequestSchema.safeParse({
-    slug: formData.get("slug"),
-    returnTo: formData.get("returnTo"),
-    action: formData.get("action"),
+    slug: formData?.get("slug"),
+    returnTo: formData?.get("returnTo") ?? undefined,
+    action: formData?.get("action") ?? undefined,
   });
 
   if (!parsedBody.success) {
@@ -71,7 +71,7 @@ export async function postWorkspaceLinkPinRoute(request: Request) {
 
   const { slug } = parsedBody.data;
   const returnTo = sanitizeWorkspaceReturnTo(parsedBody.data.returnTo);
-  const action = parsedBody.data.action === "unpin" ? "unpin" : "pin";
+  const action = parsedBody.data.action ?? "pin";
   const link = resolveCatalogLinkBySlug(slug);
 
   if (!link) {
