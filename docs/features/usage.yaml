@@ -90,6 +90,16 @@ requirements:
     then:
     - Each control copies the command alone and indicates which command was copied.
     - The sample output preserves column alignment and fits the page at widths down to 320 CSS pixels.
+- id: usage.clipboard-readiness
+  category: behavior
+  rule: CLI commands and MCP setup values remain readable and selectable while their copy controls load.
+  acceptance:
+    given: A reader opens either guide with scripts delayed or disabled.
+    when: The guide first appears.
+    then:
+    - Commands, field values and the public prompt can be selected by hand.
+    - Copy controls stay disabled until they can handle a click, tap or key press.
+    - Once available the first activation copies the requested text or offers manual recovery.
 - id: usage.clipboard-recovery
   category: behavior
   rule: If the browser blocks copying a CLI command, MCP field or setup prompt, the reader can select

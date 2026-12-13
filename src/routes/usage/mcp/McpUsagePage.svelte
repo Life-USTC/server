@@ -9,7 +9,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
 import { cn } from "#lib/utils.js";
-import CopyFeedback from "@/features/usage/components/CopyFeedback.svelte";
+import GuideCopyBlock from "@/features/usage/components/GuideCopyBlock.svelte";
 import ManualCopy from "@/features/usage/components/ManualCopy.svelte";
 import { createGuideClipboard } from "@/features/usage/lib/guide-clipboard.svelte.js";
 import {
@@ -63,40 +63,22 @@ function selectClient(value: string) {
 
 <svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
 
-{#snippet manualCopy(key: string)}
-  {#if clipboard.manual?.key === key}
-    <ManualCopy label={data.clipboard.manual} value={clipboard.manual.value} />
-  {/if}
-{/snippet}
-
 {#snippet copyField(key: string, label: string, value: string)}
-  <Button
-    size="block"
-    variant="outline"
-    onclick={() => clipboard.copy(key, value)}
-  >
+  <GuideCopyBlock {clipboard} labels={data.clipboard} copyKey={key} {value}>
     <span class="grid min-w-0 flex-1 gap-0.5">
       <span class="text-muted-foreground text-xs">{label}</span>
       <code class="whitespace-normal break-all font-mono text-sm">{value}</code>
     </span>
-    <CopyFeedback copied={clipboard.copiedKey === key} label={data.clipboard.copy} copiedLabel={data.clipboard.copied} />
-  </Button>
-  {@render manualCopy(key)}
+  </GuideCopyBlock>
 {/snippet}
 
 {#snippet commandField(key: string, title: string, value: string)}
   <div class="grid gap-2">
     <h4 class="font-medium text-sm">{title}</h4>
-    <Button
-      size="block"
-      variant="outline"
-      onclick={() => clipboard.copy(key, value)}
-    >
+    <GuideCopyBlock {clipboard} labels={data.clipboard} copyKey={key} {value}>
       <span class="sr-only">{title}</span>
       <code class="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-sm leading-6">{value}</code>
-      <CopyFeedback copied={clipboard.copiedKey === key} label={data.clipboard.copy} copiedLabel={data.clipboard.copied} />
-    </Button>
-    {@render manualCopy(key)}
+    </GuideCopyBlock>
   </div>
 {/snippet}
 
@@ -156,6 +138,7 @@ function selectClient(value: string) {
         <div class={usageMarketingCtaRowClass}>
           <Button
             class={usageMarketingPrimaryCtaClass}
+            disabled={!clipboard.ready}
             onclick={() => clipboard.copy("endpoint", MCP_ENDPOINT)}
           >
             {#if clipboard.copiedKey === "endpoint"}
@@ -167,7 +150,9 @@ function selectClient(value: string) {
             {/if}
           </Button>
         </div>
-        {@render manualCopy("endpoint")}
+        {#if clipboard.manual?.key === "endpoint"}
+          <ManualCopy label={data.clipboard.manual} value={MCP_ENDPOINT} />
+        {/if}
       </div>
 
       {#if activeClient === "chatgpt"}
@@ -354,15 +339,14 @@ function selectClient(value: string) {
     </Tabs.Root>
     <section class="grid min-w-0 gap-3" data-usage-marketing="public-verification">
       <h2 class={usageMarketingSectionTitleClass}>{data.copy.verifyTitle}</h2>
-      <Button
-        size="block"
-        variant="outline"
-        onclick={() => clipboard.copy("public-query", data.copy.verifyPrompt)}
+      <GuideCopyBlock
+        {clipboard}
+        labels={data.clipboard}
+        copyKey="public-query"
+        value={data.copy.verifyPrompt}
       >
         <span class="min-w-0 whitespace-pre-line text-pretty leading-6 wrap-anywhere">{data.copy.verifyPrompt}</span>
-        <CopyFeedback copied={clipboard.copiedKey === "public-query"} label={data.clipboard.copy} copiedLabel={data.clipboard.copied} />
-      </Button>
-      {@render manualCopy("public-query")}
+      </GuideCopyBlock>
       <p class="max-w-prose text-sm text-muted-foreground leading-6">{data.copy.verifyDescription}</p>
     </section>
     <section class="grid gap-3">
