@@ -222,12 +222,14 @@ requirements:
     - Valid values are preserved after trimming; invalid values are rejected.
 - id: openapi.public-catalog-locale
   category: consistency
-  rule: Omitted public catalog REST locale deterministically selects zh-cn. An explicit en-us or zh-cn selects that variant; cookies and Accept-Language cannot personalize it.
+  rule: Public catalog REST requests use zh-cn by default. An explicit en-us or zh-cn selects that variant regardless of cookies and Accept-Language.
   acceptance:
-    given: Requests omit locale or explicitly select either supported locale while carrying conflicting locale cookies and headers.
-    when: The actual public catalog locale resolver handles each request.
+    given: A caller reads the metadata operation and sends public catalog requests with conflicting locale cookies and headers.
+    when: The public catalog resolver handles requests with either supported locale, no locale or an invalid value.
     then:
-    - Omission selects zh-cn; explicit input selects the corresponding public variant regardless of cookies or headers.
+    - The metadata operation advertises an optional locale query with default zh-cn and both supported languages.
+    - Omission selects zh-cn and each supported input selects its public variant, including the metadata filter dictionaries.
+    - An empty or unsupported locale returns a private, non-cacheable 400 response.
 - id: openapi.public-catalog-query-canonicalization
   category: consistency
   rule: Public course, section and teacher REST list queries canonicalize equivalent IDs and retain the first repeated parameter; query ordering and undeclared parameters do not change the parsed read request.
@@ -453,8 +455,10 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/metadata
+        method: GET
         notes:
         - Returns filter dictionaries (education level, course category, campus, etc.).
+        - Use locale=en-us for English names. Omitting locale or selecting zh-cn returns Chinese names.
         - courseClassifies may be empty in static-loaded environments because the static snapshot has
           no classification source field.
       - path: /api/account/preferences

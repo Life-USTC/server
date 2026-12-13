@@ -4,6 +4,49 @@ import {
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
 
+test("public metadata advertises the languages used by its filter dictionaries", async ({
+  request,
+}) => {
+  const path = "/api/catalog/metadata";
+  const contract = await request.get("/api/openapi");
+  await expect(contract).toBeOK();
+  const operation = (await contract.json()).paths[path].get;
+  expect(operation.operationId).toBe("getMetadata");
+  const locale = operation.parameters.find(
+    (param: { name: string }) => param.name === "locale",
+  );
+  expect(locale).toMatchObject({
+    in: "query",
+    schema: { type: "string", default: "zh-cn", enum: ["en-us", "zh-cn"] },
+  });
+  expect(locale.required).not.toBe(true);
+
+  for (const [query, otherLanguage, namePrimary] of [
+    ["", "en-us", "高新区"],
+    ["?locale=en-us", "zh-cn", "Gaoxin Campus"],
+    ["?locale=zh-cn", "en-us", "高新区"],
+  ]) {
+    const response = await request.get(path + query, {
+      headers: {
+        Cookie: `NEXT_LOCALE=${otherLanguage}`,
+        "Accept-Language": otherLanguage,
+      },
+    });
+    await expect(response).toBeOK();
+    expect(response.headers()["cache-control"]).toContain("public");
+    expect((await response.json()).campuses).toContainEqual(
+      expect.objectContaining({ jwId: 63, namePrimary }),
+    );
+  }
+
+  for (const locale of ["", "fr-fr"]) {
+    const response = await request.get(path, { params: { locale } });
+    expect(response.status()).toBe(400);
+    expect(response.headers()["cache-control"]).toBe("private, no-store");
+    expect(await response.json()).toEqual({ error: "Invalid locale" });
+  }
+});
+
 test("filter and page the same public catalog across REST, GraphQL and MCP", async ({
   baseURL,
   request,
