@@ -10,7 +10,6 @@ import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
-import { resolveStatusToken } from "#lib/ui/action-status-tokens.js";
 import type {
   YoungEventSummary,
   YoungOrganizerSummary,
@@ -21,15 +20,16 @@ import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import { activeTableFilters } from "@/lib/table-filters";
 import { page as appPage } from "$app/state";
+import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
   groupYoungEventsByStartDate,
   youngCapacity,
   youngDateRange,
-  youngEventStatusLabel,
   youngLegacyOrganizerLabel,
   youngListDayLabel,
   youngListTimeLabel,
 } from "../lib/young-event-display";
+import { youngEventStatus } from "../lib/young-event-status";
 import { youngDetailHref, youngFilterEntries } from "../lib/young-navigation";
 import {
   youngOrganizationFilter,
@@ -37,6 +37,7 @@ import {
 } from "../lib/young-organization-filter";
 import { youngEventTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
+import YoungEventStatus from "./YoungEventStatus.svelte";
 
 type Props = {
   header?: Snippet;
@@ -62,6 +63,7 @@ let {
   source,
 }: Props = $props();
 
+const now = createYoungEventClock(() => data);
 const draft = createFilterDraft(() => tableFilters);
 function filtersFor(values: Record<string, string>) {
   return youngEventTableFields(
@@ -139,10 +141,7 @@ function eventTime(event: YoungEventSummary) {
 {/snippet}
 
 {#snippet statusBadge(event: YoungEventSummary)}
-  {@const token = resolveStatusToken(event)}
-  <Badge data-status-token={token} variant={`status-${token}`} class="max-w-full whitespace-normal wrap-anywhere">
-    {youngEventStatusLabel(event, youngCopy)}
-  </Badge>
+  <YoungEventStatus status={youngEventStatus(event, now(), youngCopy)} />
 {/snippet}
 
 {#snippet paginationFooter()}

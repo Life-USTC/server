@@ -8,7 +8,6 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { resolveStatusToken } from "#lib/ui/action-status-tokens.js";
 import { UNION_TICKETING_LINK } from "@/features/catalog-links/lib/catalog-link-catalog-official-services";
 import {
   catalogLinkVisitHref,
@@ -22,18 +21,20 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { AppLocale } from "@/i18n/config";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import { createYoungEventClock } from "../lib/young-event-clock.svelte";
 import {
   youngCapacity,
   youngDateRange,
   youngDateTime,
-  youngEventStatusLabel,
   youngLegacyOrganizerLabel,
   youngMentionsUnionTicketing,
 } from "../lib/young-event-display";
+import { youngEventStatus } from "../lib/young-event-status";
 import {
   youngOrganizationFilter,
   youngOrganizerHref,
 } from "../lib/young-organization-filter";
+import YoungEventStatus from "./YoungEventStatus.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
@@ -104,18 +105,8 @@ const badges = $derived(
     ]),
   ].filter((value): value is string => value != null && value !== ""),
 );
-const statusLabel = $derived(
-  youngEventStatusLabel(event, {
-    statusActive: youngCopy.statusActive,
-    statusEnded: youngCopy.statusEnded,
-  }),
-);
-const statusToken = $derived(
-  resolveStatusToken({
-    status: event.status,
-    isActive: event.isActive,
-  }),
-);
+const now = createYoungEventClock(() => [event]);
+const status = $derived(youngEventStatus(event, now(), youngCopy));
 const placeLabel = $derived(
   event.location ??
     event.places
@@ -129,10 +120,10 @@ const capacityLabel = $derived(
     ? youngCapacity(event.appliedCount, event.capacity, youngCopy.unknownValue)
     : null,
 );
-const deadlineLabel = $derived(
+const signupWindow = $derived(
   event.requiresSignup === false
-    ? youngCopy.signupNotRequired
-    : youngDateTime(event.applyEndAt),
+    ? null
+    : youngDateRange(event.applyStartAt, event.applyEndAt, youngCopy),
 );
 const eventTime = $derived(
   youngDateRange(event.startAt, event.endAt, youngCopy),
@@ -141,11 +132,6 @@ const organizers = $derived(event.organizers ?? []);
 const sponsors = $derived(event.sponsors ?? []);
 const legacyOrganizer = $derived(youngLegacyOrganizerLabel(event));
 const signupHref = "https://young.ustc.edu.cn";
-const signupLabel = $derived(
-  event.requiresSignup === false || !event.isActive
-    ? youngCopy.viewOfficial
-    : youngCopy.signupCta,
-);
 const showTicketing = $derived(
   youngMentionsUnionTicketing(event.description) ||
     youngMentionsUnionTicketing(event.participationNotes),
@@ -162,23 +148,18 @@ const showTicketing = $derived(
   </ul>
 {/snippet}
 
-<header >
+<header>
   {#if event.imageUrl}
     {#key event.imageUrl}
-      <DetailPoster  src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
+      <DetailPoster src={event.imageUrl} name={event.name} label={youngCopy.poster} failedLabel={youngCopy.posterFailed} retryLabel={copy.comments.retry} />
     {/key}
   {/if}
 <div class="page-frame page-frame-content detail-frame-gutter relative pb-6" class:page-top-inset={!event.imageUrl}>
   <div class="grid min-w-0 gap-4 border-b pb-6">
     <PageHeader eyebrow={youngCopy.eventName} title={event.name} />
     <div class="grid min-w-0 gap-4">
-      <div class="flex min-w-0 flex-wrap gap-2" >
-        <Badge
-          data-status-token={statusToken}
-          variant={`status-${statusToken}`}
-        >
-          {statusLabel}
-        </Badge>
+      <div class="flex min-w-0 flex-wrap items-center gap-2">
+        <YoungEventStatus {status} />
         {#each badges as badge (badge)}
           <Badge variant="outline">{badge}</Badge>
         {/each}
@@ -211,14 +192,17 @@ const showTicketing = $derived(
           <dt>{youngCopy.seriesParent}</dt>
           <dd><a class="text-primary-text underline underline-offset-4" href={`/catalog/young-events/${encodeURIComponent(event.seriesParent.youngId)}`}>{event.seriesParent.name}</a></dd>
         {/if}
+        {#if status.publication}
+          <dt>{youngCopy.publicationStatus}</dt><dd>{status.publication}</dd>
+        {/if}
         {#if eventTime}
-          <dt>{youngCopy.eventTime}</dt><dd>{eventTime}</dd>
+          <dt>{youngCopy.eventTime}</dt><dd class="text-balance tabular-nums">{eventTime}</dd>
         {/if}
         {#if placeLabel}
           <dt>{youngCopy.location}</dt><dd>{placeLabel}</dd>
         {/if}
-        {#if deadlineLabel}
-          <dt>{event.requiresSignup === false ? youngCopy.signupWindow : youngCopy.signupDeadline}</dt><dd>{deadlineLabel}</dd>
+        {#if signupWindow}
+          <dt>{youngCopy.signupWindow}</dt><dd class="text-balance tabular-nums">{signupWindow}</dd>
         {/if}
         {#if capacityLabel}
           <dt>{youngCopy.capacity}</dt><dd>{capacityLabel}</dd>
@@ -233,9 +217,8 @@ const showTicketing = $derived(
           href={signupHref}
           rel="noreferrer noopener"
           target="_blank"
-
         >
-          {signupLabel}
+          {status.canRegister ? youngCopy.signupCta : youngCopy.viewOfficial}
         </Button>
         {#if showTicketing}
           <Button

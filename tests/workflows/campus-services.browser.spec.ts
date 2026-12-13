@@ -266,9 +266,10 @@ test("room and shuttle directories link to school services", async ({
   );
 });
 
-test("activities with an official ticket URL show the ticketing action", async ({
+test("activities retain official ticketing when registration closes", async ({
   page,
 }) => {
+  await page.clock.install({ time: new Date("2026-05-09T15:58:00Z") });
   await page.goto("/catalog/young-events/dev-scenario-young-event");
   const main = page.getByRole("main");
   const ticketing = main.getByRole("link", {
@@ -283,8 +284,76 @@ test("activities with an official ticket URL show the ticketing action", async (
     main.getByRole("link", { name: "Register", exact: true }),
   ).toHaveAttribute("href", "https://young.ustc.edu.cn");
 
+  await expect(main.getByText("Upcoming", { exact: true })).toBeVisible();
+  await expect(
+    main.getByText("Registration open", { exact: true }),
+  ).toBeVisible();
+
+  await page.clock.fastForward(120_000);
+  await expect(
+    main.getByText("Registration closed", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "Register", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    main.getByRole("link", { name: "View official activity" }),
+  ).toHaveAttribute("href", "https://young.ustc.edu.cn");
+  await expect(ticketing).toBeVisible();
+
+  await page.goto("/catalog/young-events/dev-scenario-young-series-b");
+  await expect(main.getByText("In progress", { exact: true })).toHaveCount(0);
+  await expect(
+    main.getByText("Historical activity list", { exact: true }),
+  ).toBeVisible();
+
   await page.goto("/catalog/young-events/dev-scenario-young-event-ended");
   await expect(ticketing).toHaveCount(0);
+  await expect(
+    main.getByText("Historical activity list", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "Register", exact: true }),
+  ).toHaveCount(0);
+});
+
+test("activity dates and registration stay independent in search results and details", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date("2026-12-13T09:00:00+08:00"));
+  const main = page.getByRole("main");
+  const list = `/catalog/young-events?search=${encodeURIComponent("社团周末")}`;
+  await page.goto(list);
+  for (const [name, phase, signup] of [
+    ["围棋交流", "In progress", "Registration closed"],
+    ["校园摄影", "Upcoming", "Registration closed"],
+    ["午间音乐会", "Upcoming", "No registration required"],
+    ["读书会", "In progress", "Check registration on Young"],
+  ]) {
+    const event = page.getByRole("link", { name: new RegExp(name) });
+    const row = main
+      .getByRole("row")
+      .or(main.getByRole("listitem"))
+      .filter({ has: event });
+    await expect(row.getByText(phase, { exact: true })).toBeVisible();
+    await expect(row.getByText(signup, { exact: true })).toBeVisible();
+    await event.click();
+    await expect(
+      main.getByRole("heading", { name: new RegExp(name) }),
+    ).toBeVisible();
+    await expect(main.getByText(phase, { exact: true })).toBeVisible();
+    await expect(main.getByText(signup, { exact: true })).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "View official activity" }),
+    ).toHaveAttribute("href", "https://young.ustc.edu.cn");
+    await expect(
+      main.getByRole("link", { name: "Register", exact: true }),
+    ).toHaveCount(0);
+    await expect(
+      main.getByText("Registration window", { exact: true }),
+    ).toHaveCount(name === "校园摄影" ? 1 : 0);
+    await page.goBack();
+  }
 });
 
 test("find the next shuttle after the last Friday departure", async ({
