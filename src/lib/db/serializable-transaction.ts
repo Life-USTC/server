@@ -1,17 +1,8 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { ownData } from "@/lib/own-data";
 
 type SerializableTransactionClient = Pick<typeof prisma, "$transaction">;
-
-function ownData(value: unknown, key: string): unknown {
-  if (typeof value !== "object" || value === null) return undefined;
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    return descriptor && "value" in descriptor ? descriptor.value : undefined;
-  } catch {
-    return undefined;
-  }
-}
 
 function isDriverWriteConflict(error: unknown, requirePostgresCode: boolean) {
   if (ownData(error, "name") !== "DriverAdapterError") return false;
