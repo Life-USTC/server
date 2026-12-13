@@ -21,7 +21,6 @@ import { toLocalizedNameDto } from "@/lib/localized-name";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import { formatTime } from "@/shared/lib/time-utils";
 import {
-  type CourseSummaryRecord,
   toCourseDetailDto,
   toCourseDto,
   toSectionCompactDto,
@@ -29,23 +28,49 @@ import {
 } from "./academic-summary-dto-mappers";
 import { toOfficialAcademicProfile } from "./official-academic-profile";
 
-const sectionDetailInclude = {
-  ...sectionInclude,
-  roomType: true,
-  schedules: true,
-  scheduleGroups: true,
-  teachers: { select: teacherPublicReferenceSelect },
-  teacherAssignments: { select: teacherAssignmentPublicSelect },
-  exams: {
-    include: {
-      examBatch: true,
-      examRooms: true,
-    },
-  },
-} as const satisfies Prisma.SectionInclude;
+export type SectionDetailOptions = {
+  includeExams?: boolean;
+  includeSchedules?: boolean;
+  includeTeacherDepartments?: boolean;
+};
 
-export type SectionDetailRecord = Prisma.SectionGetPayload<{
-  include: typeof sectionDetailInclude;
+function sectionDetailInclude({
+  includeSchedules,
+  includeTeacherDepartments,
+  includeExams,
+}: Required<SectionDetailOptions>) {
+  return {
+    ...sectionInclude,
+    roomType: true,
+    schedules: {
+      take: includeSchedules ? undefined : 0,
+      include: {
+        room: {
+          select: {
+            id: true,
+            jwId: true,
+            code: true,
+            nameCn: true,
+            nameEn: true,
+          },
+        },
+      },
+    },
+    scheduleGroups: { take: includeSchedules ? undefined : 0 },
+    teachers: { select: teacherPublicReferenceSelect },
+    teacherAssignments: {
+      take: includeTeacherDepartments ? undefined : 0,
+      select: teacherAssignmentPublicSelect,
+    },
+    exams: {
+      take: includeExams ? undefined : 0,
+      include: { examBatch: true, examRooms: true },
+    },
+  } satisfies Prisma.SectionInclude;
+}
+
+type SectionDetailRecord = Prisma.SectionGetPayload<{
+  include: ReturnType<typeof sectionDetailInclude>;
 }>;
 
 function sectionBaseDto(input: SectionDetailRecord) {
@@ -97,7 +122,7 @@ function namedValueDto(
   return input ? { id: input.id, ...toLocalizedNameDto(input, locale) } : null;
 }
 
-export function toSectionDetailDto(
+function toSectionDetailDto(
   input: SectionDetailRecord & { officialProfile?: unknown },
   locale: AppLocale,
 ): SectionDetailDto {
@@ -107,7 +132,7 @@ export function toSectionDetailDto(
       input.officialProfile === undefined
         ? undefined
         : toOfficialAcademicProfile(input.officialProfile),
-    course: toCourseDto(input.course as CourseSummaryRecord, locale),
+    course: toCourseDto(input.course, locale),
     semester: input.semester
       ? {
           id: input.semester.id,
@@ -164,6 +189,14 @@ export function toSectionDetailDto(
       startUnit: schedule.startUnit,
       endUnit: schedule.endUnit,
       roomId: schedule.roomId,
+      room: schedule.room
+        ? {
+            id: schedule.room.id,
+            jwId: schedule.room.jwId,
+            code: schedule.room.code,
+            ...toLocalizedNameDto(schedule.room, locale),
+          }
+        : null,
       sectionId: schedule.sectionId,
       scheduleGroupId: schedule.scheduleGroupId,
     })),
@@ -328,73 +361,37 @@ export async function findSectionByJwId(
 export async function findSectionDetailByJwId(
   jwId: number,
   locale: AppLocale = DEFAULT_LOCALE,
-  options?: {
-    includeExams?: boolean;
-    includeSchedules?: boolean;
-    includeTeacherDepartments?: boolean;
-  },
+  options: SectionDetailOptions = {},
 ) {
-  const hasPartialFlags =
-    options != null &&
-    (options.includeExams !== undefined ||
-      options.includeSchedules !== undefined ||
-      options.includeTeacherDepartments !== undefined);
-
-  const shape = hasPartialFlags
-    ? `detail-v2:exams=${options.includeExams === true}:schedules=${options.includeSchedules === true}:teacher-departments=${options.includeTeacherDepartments === true}`
-    : "detail-v2:full";
+  // With no flags all collections are returned. Once any flag is supplied,
+  // only explicitly requested collections are included.
+  const full =
+    options.includeExams === undefined &&
+    options.includeSchedules === undefined &&
+    options.includeTeacherDepartments === undefined;
+  const includeExams = full || options.includeExams === true;
+  const includeSchedules = full || options.includeSchedules === true;
+  const includeTeacherDepartments =
+    full || options.includeTeacherDepartments === true;
 
   return cachedPublicDetailRuntimeData({
     id: jwId,
     kind: "section",
     locale,
-    shape,
+    shape: `detail-v3:exams=${includeExams}:schedules=${includeSchedules}:teacher-departments=${includeTeacherDepartments}`,
     load: async () => {
-      if (!hasPartialFlags) {
-        const section = await getPrisma(locale).section.findUnique({
-          where: { jwId },
-          include: sectionDetailInclude,
-          omit: { officialProfile: false },
-        });
-        return section ? toSectionDetailDto(section, locale) : null;
-      }
-
       const section = await getPrisma(locale).section.findUnique({
         where: { jwId },
-        include: buildPartialSectionDetailInclude(options),
+        include: sectionDetailInclude({
+          includeExams,
+          includeSchedules,
+          includeTeacherDepartments,
+        }),
         omit: { officialProfile: false },
       });
-
       return section ? toSectionDetailDto(section, locale) : null;
     },
   });
-}
-
-function buildPartialSectionDetailInclude(options: {
-  includeExams?: boolean;
-  includeSchedules?: boolean;
-  includeTeacherDepartments?: boolean;
-}) {
-  const includeExams = options.includeExams === true;
-  const includeSchedules = options.includeSchedules === true;
-  return {
-    ...sectionInclude,
-    roomType: true,
-    schedules: { take: includeSchedules ? undefined : 0 },
-    scheduleGroups: { take: includeSchedules ? undefined : 0 },
-    teachers: { select: teacherPublicReferenceSelect },
-    teacherAssignments: {
-      take: options.includeTeacherDepartments === true ? undefined : 0,
-      select: teacherAssignmentPublicSelect,
-    },
-    exams: {
-      take: includeExams ? undefined : 0,
-      include: {
-        examBatch: true,
-        examRooms: true,
-      },
-    },
-  } as const;
 }
 
 export async function findSectionsByJwIds(

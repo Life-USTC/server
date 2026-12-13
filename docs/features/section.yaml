@@ -456,6 +456,9 @@ capabilities:
           missing values do not inherit the course profile.
         - Direct historical lookup remains available for inactive Sections; retiredAt records when the
           Section was marked inactive.
+        - Each meeting retains roomId and customPlace. When a room is assigned, room identifies it by
+          id, jwId and code with the same localized names as the section schedule. The value is null
+          for an unassigned room. Clients may encounter older responses without this field.
         - Optional includeExams, includeSchedules, and includeTeacherDepartments query flags return narrow
           stream-block payloads without loading unrelated child collections.
     graphql:

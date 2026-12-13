@@ -31148,6 +31148,50 @@
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
                 },
+                "room": {
+                  "nullable": true,
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "jwId": {
+                      "type": "integer",
+                      "minimum": -9007199254740991,
+                      "maximum": 9007199254740991
+                    },
+                    "nameCn": {
+                      "type": "string"
+                    },
+                    "nameEn": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    },
+                    "namePrimary": {
+                      "type": "string"
+                    },
+                    "nameSecondary": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "jwId",
+                    "nameCn",
+                    "nameEn",
+                    "code",
+                    "namePrimary",
+                    "nameSecondary"
+                  ],
+                  "additionalProperties": false,
+                  "description": "Localized room reference for this meeting. When unassigned, the venue may still be given in customPlace."
+                },
                 "sectionId": {
                   "type": "integer",
                   "minimum": -9007199254740991,

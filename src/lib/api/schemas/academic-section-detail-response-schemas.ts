@@ -7,6 +7,7 @@ import {
 } from "./academic-course-response-schemas";
 import {
   campusSchema,
+  roomSchema,
   roomTypeSchema,
 } from "./academic-location-response-schemas";
 import {
@@ -43,6 +44,21 @@ export {
   teacherAssignmentSchema,
 } from "./academic-teacher-assignment-response-schemas";
 
+const sectionMeetingSchema = scheduleBaseSchema.extend({
+  room: roomSchema
+    .pick({
+      id: true,
+      jwId: true,
+      code: true,
+      nameCn: true,
+      nameEn: true,
+      namePrimary: true,
+      nameSecondary: true,
+    })
+    .nullable()
+    .optional(),
+});
+
 export const sectionDetailSchema = sectionBaseSchema.extend({
   officialProfile: officialAcademicProfileSchema.nullable().optional(),
   course: courseSchema,
@@ -52,7 +68,7 @@ export const sectionDetailSchema = sectionBaseSchema.extend({
   examMode: examModeSchema.nullable(),
   teachLanguage: teachLanguageSchema.nullable(),
   roomType: roomTypeSchema.nullable(),
-  schedules: z.array(scheduleBaseSchema),
+  schedules: z.array(sectionMeetingSchema),
   scheduleGroups: z.array(scheduleGroupSchema),
   teachers: z.array(teacherPublicReferenceSchema),
   teacherAssignments: z.array(teacherAssignmentSchema),
