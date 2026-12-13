@@ -15,7 +15,7 @@ export const INVENTORY_REPORT_PATH =
 const OUTPUT = INVENTORY_REPORT_PATH;
 const TEMPORARY = `${OUTPUT}.tmp`;
 const SQL_SHA256 =
-  "b8e33bc8d0e723e07c8afb2a3e6c9535dcb6ab5cc2880aa487a833402039f3b3";
+  "251bc2a594351cf26be3eec7fc7b181301607e4b3d456ca26c350b27eff441a7";
 const REPORTS = [
   [
     "schema_context",
@@ -53,6 +53,10 @@ const REPORTS = [
     "notification_aggregates",
     "report kind is_read expiry organizer_association event_association notifications",
   ],
+] as const;
+const FOLLOW_SCOPE = [
+  "follow_scope",
+  "report follows no_linked_events no_host_candidate multiple_host_candidates unnamed_host same_name_hosts overlapping_legacy_events would_gain_events would_lose_events would_gain_and_lose",
 ] as const;
 
 type Stage =
@@ -104,9 +108,10 @@ function validateResults(result: unknown) {
   const selects = result.filter(
     (entry) => isRecord(entry) && entry.command === "SELECT",
   );
-  if (selects.length !== REPORTS.length)
+  const expected = [...REPORTS, FOLLOW_SCOPE];
+  if (selects.length !== expected.length)
     throw new InventoryFailure("UNEXPECTED_REPORT_COUNT");
-  const reports = REPORTS.map(([name, fields], index) => {
+  const reports = expected.map(([name, fields], index) => {
     const entry: unknown = selects[index];
     if (
       !isRecord(entry) ||
@@ -147,7 +152,26 @@ function validateResults(result: unknown) {
   ) {
     throw new InventoryFailure("INCOMPLETE_READONLY_CONTEXT");
   }
-  return reports;
+  const totals: unknown = reports[1].rows[0];
+  const scope = reports[REPORTS.length];
+  const counts: unknown = scope.rows[0];
+  if (
+    scope.rows.length !== 1 ||
+    !isRecord(counts) ||
+    !isRecord(totals) ||
+    counts.follows !== totals.organizer_follows
+  ) {
+    throw new InventoryFailure("INCOMPLETE_FOLLOW_SCOPE");
+  }
+  const { report: _report, ...followScope } = counts;
+  if (
+    !Object.values(followScope).every(
+      (count) => typeof count === "string" && /^(0|[1-9]\d{0,18})$/.test(count),
+    )
+  ) {
+    throw new InventoryFailure("INVALID_FOLLOW_COUNT");
+  }
+  return { reports: reports.slice(0, REPORTS.length), followScope };
 }
 
 async function main() {
@@ -209,7 +233,7 @@ async function main() {
     stage = "inventory";
     const result: unknown = await client.query(sql.toString("utf8"));
     stage = "validate";
-    const reports = validateResults(result);
+    const { reports, followScope } = validateResults(result);
     if (backgroundFailure) throw backgroundFailure;
     stage = "close";
     await client.end();
@@ -224,6 +248,7 @@ async function main() {
         sqlSha256: SQL_SHA256,
         rollbackCompleted: true,
         reports,
+        followScope,
       },
       null,
       2,
@@ -238,7 +263,7 @@ async function main() {
     console.log(
       JSON.stringify({
         operation: "inspect-young-organizers",
-        reports: 9,
+        reports: reports.length,
         rollback: "completed",
       }),
     );

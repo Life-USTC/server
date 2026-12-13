@@ -21,6 +21,7 @@ the reasons for architectural choices.
 | GraphQL SDL                                                      | [schema.graphql](graphql/schema.graphql)                             |
 | Generated REST contract                                          | [openapi.generated.json](../public/openapi.generated.json)           |
 | Models and enums                                                 | [schema.prisma](../prisma/schema.prisma)                             |
+| Young organization IDs, existing follows and manual inspection   | [Organizer migration](young-organizer-migration.md)                  |
 | Editing specifications                                           | [Specification authoring](specification-authoring.md)                |
 | Native business workflows and verification scope                 | [Test runtime](test-runtime.md)                                      |
 | Making changes, updating interface snapshots and submitting a PR | [Contributing](../CONTRIBUTING.md)                                   |

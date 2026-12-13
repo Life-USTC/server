@@ -225,4 +225,70 @@ SELECT 'notification_aggregates' AS report,kind,is_read,expiry,organizer_associa
 FROM classified GROUP BY kind,is_read,expiry,organizer_association,event_association
 ORDER BY kind,is_read,expiry,organizer_association,event_association;
 
+-- Separate followScope diagnostic. Model a replacement, never an instruction
+-- to convert. Each legacy target would follow every delivery organizer ID on
+-- its activities, then see each ID's full school directory. Keep all event
+-- rows, including source-missing history. No names or saved arrays infer IDs.
+-- Group the catalog by its real activity keys before joining any follows.
+WITH candidates AS (
+  SELECT DISTINCT e."organizerId" AS legacy_id, m."organizationSourceId" AS source_id
+  FROM public."YoungEvent" e
+  JOIN public."YoungEventOrganizationMember" m ON m."eventId" = e.id
+  WHERE e."organizerId" IS NOT NULL AND m.role = 'organizer'
+), directory AS (
+  -- Match schoolOrganizationWhere, counting overlapping roles only once.
+  SELECT "eventId" AS event_id, "organizationSourceId" AS source_id
+  FROM public."YoungEventOrganizationMember"
+  UNION
+  SELECT e.id, e."departmentId" FROM public."YoungEvent" e
+  WHERE e."departmentId" IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public."YoungEventOrganizationMember" m
+    WHERE m."eventId" = e.id AND m.role = 'organizing_unit'
+  )
+), reach AS (
+  -- Each candidate already reaches its own target. A second legacy ID or
+  -- an unlinked activity means a gain. Group once, even for campus-wide IDs.
+  SELECT d.source_id, bool_or(e."organizerId" IS NULL)
+    OR min(e."organizerId" COLLATE "C") <> max(e."organizerId" COLLATE "C") AS adds_events
+  FROM directory d JOIN public."YoungEvent" e ON e.id = d.event_id
+  GROUP BY d.source_id
+), names AS (
+  SELECT "sourceId", name,
+    name IS NOT NULL AND count(*) OVER (PARTITION BY name COLLATE "C") > 1 AS shared_name
+  FROM public."YoungOrganization"
+), expansion AS (
+  SELECT c.legacy_id, count(*) AS candidates,
+    bool_or(r.adds_events) AS adds_events,
+    bool_or(n.name IS NULL) AS unnamed, bool_or(n.shared_name) AS shared_name
+  FROM candidates c
+  JOIN reach r ON r.source_id = c.source_id
+  LEFT JOIN names n ON n."sourceId" = c.source_id
+  GROUP BY c.legacy_id
+), matches AS (
+  -- A legacy event without a delivery ID can still match another event's
+  -- candidate through a different role. Compare the actual sets.
+  SELECT e."organizerId" AS legacy_id, count(c.source_id) AS paths
+  FROM public."YoungEvent" e
+  LEFT JOIN directory d ON d.event_id = e.id
+  LEFT JOIN candidates c ON c.legacy_id = e."organizerId" AND c.source_id = d.source_id
+  WHERE e."organizerId" IS NOT NULL
+  GROUP BY e.id
+), coverage AS (
+  SELECT legacy_id, bool_or(paths = 0) AS loses_events, bool_or(paths > 1) AS overlaps
+  FROM matches GROUP BY legacy_id
+)
+SELECT 'follow_scope' AS report, count(*) AS follows,
+  count(*) FILTER (WHERE v.legacy_id IS NULL) AS no_linked_events,
+  count(*) FILTER (WHERE v.legacy_id IS NOT NULL AND x.legacy_id IS NULL) AS no_host_candidate,
+  count(*) FILTER (WHERE x.candidates > 1) AS multiple_host_candidates,
+  count(*) FILTER (WHERE x.unnamed) AS unnamed_host,
+  count(*) FILTER (WHERE x.shared_name) AS same_name_hosts,
+  count(*) FILTER (WHERE v.overlaps) AS overlapping_legacy_events,
+  count(*) FILTER (WHERE x.adds_events) AS would_gain_events,
+  count(*) FILTER (WHERE v.loses_events) AS would_lose_events,
+  count(*) FILTER (WHERE x.adds_events AND v.loses_events) AS would_gain_and_lose
+FROM public."UserYoungOrganizerSubscription" f
+LEFT JOIN expansion x ON x.legacy_id = f."organizerId"
+LEFT JOIN coverage v ON v.legacy_id = f."organizerId";
+
 ROLLBACK;
