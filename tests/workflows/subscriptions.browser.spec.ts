@@ -12,14 +12,17 @@ const membership = `
   WHERE u.email = $1 AND s."jwId" = 9902001
 `;
 
-test("each section role persists across languages, layouts and reopening the editor", async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   await expect(
     await page.request.post("/api/auth/sign-in/email", {
       data: { email: owner, password: "dev-debug-password" },
     }),
   ).toBeOK();
+});
+
+test("each section role persists across languages, layouts and reopening the editor", async ({
+  page,
+}) => {
   const subscriptions = "/api/workspace/subscriptions/current";
   const before = await page.request.get(subscriptions);
   await expect(before).toBeOK();
@@ -90,5 +93,93 @@ test("each section role persists across languages, layouts and reopening the edi
     throw error;
   } finally {
     await db.end();
+  }
+});
+
+test("a section role stays selected and a failed save can be retried without losing the editor", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto("/workspace/subscriptions");
+  const row = page
+    .locator("main tr:visible, main [data-slot=item]:visible")
+    .filter({
+      has: page.locator('a[href="/catalog/sections/9902001"]'),
+    });
+  const edit = row.getByRole("button", { name: role });
+  const dialog = page.getByRole("dialog", { name: role });
+  await edit.click();
+  await expect(dialog).toContainText("IS3003.01");
+  const choices = dialog.getByRole("radiogroup", { name: role });
+  const regular = choices.getByRole("radio", { name: "Regular" });
+  await regular.click();
+  await expect(regular).toBeChecked();
+  const auditor = dialog.getByRole("radio", { name: "Auditor" });
+  await regular.press("ArrowRight");
+  await expect(auditor).toBeFocused();
+  await expect(auditor).toBeChecked();
+  const save = dialog.getByRole("button", { name: "Save" });
+  await page.context().setOffline(true);
+  try {
+    await save.click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      "Couldn’t confirm the role change. Try again.",
+    );
+    await expect(auditor).toBeChecked();
+  } finally {
+    await page.context().setOffline(false);
+  }
+
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    // Hold just this membership until the user tries to dismiss the pending edit.
+    await db.query("BEGIN");
+    try {
+      await db.query("SET LOCAL idle_in_transaction_session_timeout = '8s'");
+      expect(
+        (await db.query(`${membership} FOR UPDATE OF subscription`, [owner]))
+          .rows,
+      ).toEqual([{ kind: "regular" }]);
+      const saving = page.waitForRequest(
+        (request) =>
+          request.method() === "PATCH" && request.url().endsWith(endpoint),
+      );
+      await save.click();
+      await saving;
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+      await expect(
+        dialog.getByRole("button", { name: "Saving…" }),
+      ).toBeDisabled();
+      await expect(auditor).toBeDisabled();
+      await expect(
+        dialog.getByRole("button", { name: "Cancel" }),
+      ).toBeDisabled();
+      await expect(dialog.getByRole("button", { name: "Close" })).toHaveCount(
+        0,
+      );
+    } finally {
+      await db.query("ROLLBACK");
+    }
+    await expect(dialog).toBeHidden();
+    expect((await db.query(membership, [owner])).rows).toEqual([
+      { kind: "auditor" },
+    ]);
+    await edit.click();
+    await expect(auditor).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+  } finally {
+    await db.end();
+    await expect(
+      await page.request.patch(endpoint, { data: { kind: "regular" } }),
+    ).toBeOK();
   }
 });

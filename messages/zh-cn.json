@@ -305,7 +305,8 @@
       "title": "班级订阅身份",
       "save": "保存",
       "cancel": "取消",
-      "failed": "保存班级订阅身份失败",
+      "saving": "正在保存…",
+      "failed": "未能确认订阅身份是否已更新，请重试。",
       "regular": "普通",
       "auditor": "旁听",
       "teaching_assistant": "助教"
