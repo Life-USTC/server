@@ -77,7 +77,6 @@ export async function loadSignedWorkspaceTabData(input: {
   locale: AppLocale;
   overviewWeek?: string | null;
   referenceNow?: Date;
-  revealCalendarFeed?: boolean;
   requestId: string | undefined;
   tab: WorkspaceNavTabId;
   userId: string;
@@ -97,7 +96,7 @@ export async function loadSignedWorkspaceTabData(input: {
   // pool's bounded connections instead of queueing on one connection.
   const shouldLoadTodos = input.tab === "todos" || input.tab === "overview";
   const semestersPromise = timeWorkspaceStage("semesters", stageContext, () =>
-    workspaceApi.getWorkspaceSemesters(),
+    workspaceApi.listSemesterOptions(),
   );
   const todosPromise = shouldLoadTodos
     ? timeWorkspaceStage("todos", stageContext, () =>
@@ -176,27 +175,23 @@ export async function loadSignedWorkspaceTabData(input: {
     input.tab === "subscriptions" || input.tab === "exams"
       ? timeWorkspaceStage("subscriptions", stageContext, () =>
           workspaceTabs.getSubscriptionsTabData(input.userId, input.locale, {
-            calendarFeedToken: input.revealCalendarFeed
-              ? input.context.user.calendarFeedToken
-              : undefined,
             includeExams: input.tab === "exams",
             referenceNow: input.referenceNow,
             sectionIds: input.context.sectionIds,
+            semesters: semestersPromise,
             subscriptionKinds: input.context.subscriptionKinds,
           }),
         )
       : inactiveStage(null);
   const calendarSubscriptionUrlPromise =
-    input.tab === "calendar"
-      ? timeWorkspaceStage("calendar-subscription", stageContext, () =>
+    input.context.calendarFeedToken === undefined
+      ? inactiveStage(null)
+      : timeWorkspaceStage("calendar-subscription", stageContext, () =>
           workspaceTabs.getCalendarSubscriptionUrl(
             input.userId,
-            input.revealCalendarFeed
-              ? input.context.user.calendarFeedToken
-              : undefined,
+            input.context.calendarFeedToken,
           ),
-        )
-      : inactiveStage(null);
+        );
 
   const [
     navStats,

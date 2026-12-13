@@ -43,10 +43,10 @@ export async function loadSignedWorkspacePageData(input: {
     },
     async () => {
       const [context, viewer] = await Promise.all([
-        workspaceModule.getWorkspaceUserContext(
-          input.userId,
-          userContextCounter,
-        ),
+        workspaceModule.getWorkspaceUserContext(input.userId, {
+          stageCounter: userContextCounter,
+          includeCalendarFeed: input.revealCalendarFeed,
+        }),
         input.tab === "homeworks"
           ? getViewerContext({
               userId: input.userId,
@@ -100,7 +100,6 @@ export async function loadSignedWorkspacePageData(input: {
         locale: input.locale,
         overviewWeek: input.overviewWeek,
         requestId: input.requestId,
-        revealCalendarFeed: input.revealCalendarFeed,
         tab: input.tab,
         userId: input.userId,
       }),
@@ -120,8 +119,7 @@ export async function loadSignedWorkspacePageData(input: {
     overview: overview ? serializeWorkspaceOverview(overview) : null,
     homeworks,
     subscriptions,
-    calendarSubscriptionUrl:
-      subscriptions?.calendarSubscriptionUrl ?? calendarSubscriptionUrl ?? null,
+    calendarSubscriptionUrl,
     todos,
   };
 }

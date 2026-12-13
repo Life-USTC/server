@@ -30,6 +30,7 @@ requirements:
     - All reads return only the viewer's sections with their unchanged personal kinds and exam data.
     - The matching snapshot avoids an additional membership read while standalone or mismatched calls retain RLS lookup.
     - The snapshot stays in server request data and does not change independent workspace query contexts.
+    - Navigation and the active tab use the same ordered semester list for that request.
 - id: subscription.calendar-link-recovery
   category: presentation
   rule: Personal calendar links remain discoverable in subscriptions and calendar, including empty

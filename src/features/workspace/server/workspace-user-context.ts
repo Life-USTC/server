@@ -20,7 +20,9 @@ export type WorkspaceSubscribedSection = {
 };
 
 export type WorkspaceUserContext = {
-  user: WorkspaceUserSummary & { calendarFeedToken: string | null };
+  user: WorkspaceUserSummary;
+  /** Undefined hides the link. Null means a recent session may create it. */
+  calendarFeedToken?: string | null;
   sectionIds: number[];
   subscribedSections: WorkspaceSubscribedSection[];
   subscriptionKinds?: UserSubscriptionKindsSnapshot;
@@ -28,7 +30,13 @@ export type WorkspaceUserContext = {
 
 export async function getWorkspaceUserContext(
   userId: string,
-  stageCounter?: WorkspaceStageCounter,
+  {
+    includeCalendarFeed = false,
+    stageCounter,
+  }: {
+    includeCalendarFeed?: boolean;
+    stageCounter?: WorkspaceStageCounter;
+  } = {},
 ): Promise<WorkspaceUserContext | null> {
   countWorkspaceStageQuery(stageCounter);
   if (stageCounter && !getUserRlsTransactionClient()) {
@@ -41,7 +49,7 @@ export async function getWorkspaceUserContext(
         id: true,
         name: true,
         username: true,
-        calendarFeedToken: true,
+        calendarFeedToken: includeCalendarFeed,
         sectionSubscriptions: {
           select: {
             kind: true,
@@ -61,8 +69,8 @@ export async function getWorkspaceUserContext(
       id: user.id,
       name: user.name,
       username: user.username,
-      calendarFeedToken: user.calendarFeedToken,
     },
+    calendarFeedToken: includeCalendarFeed ? user.calendarFeedToken : undefined,
     sectionIds: user.sectionSubscriptions.map((row) => row.section.id),
     subscribedSections: user.sectionSubscriptions.map((row) => row.section),
     subscriptionKinds: {

@@ -27,7 +27,6 @@ export type MatchedImportSection = {
 
 export type WorkspaceSubscriptionsSignedData = SignedWorkspaceData & {
   subscriptions: NonNullable<SignedWorkspaceData["subscriptions"]> & {
-    calendarSubscriptionUrl?: string | null;
     semesters: Array<{
       id: number | string;
       nameCn: string;

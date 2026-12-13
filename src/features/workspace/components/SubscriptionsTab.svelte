@@ -7,45 +7,41 @@ import SubscriptionsList from "./SubscriptionsList.svelte";
 import SubscriptionsQuickAddDialog from "./SubscriptionsQuickAddDialog.svelte";
 import SubscriptionsStatusAlerts from "./SubscriptionsStatusAlerts.svelte";
 import SubscriptionsTabToolbar from "./SubscriptionsTabToolbar.svelte";
-import type {
-  FormatMessage,
-  MatchedImportSection,
-  NameFormatter,
-  WorkspaceSubscriptionsTabProps,
-} from "./subscription-tab-types";
-export let workspaceCopy: WorkspaceSubscriptionsTabProps["workspaceCopy"];
-export let sectionCopy: WorkspaceSubscriptionsTabProps["sectionCopy"];
-export let subscriptionsCopy: WorkspaceSubscriptionsTabProps["subscriptionsCopy"];
-export let signedData: WorkspaceSubscriptionsTabProps["signedData"];
+import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
 
-export let selectedImportSectionIdSet: Set<number>;
-export let canMatchImportSections: boolean;
-export let formatMessage: FormatMessage;
-export let namePrimary: NameFormatter;
-export let nameSecondary: NameFormatter;
-export let resetBulkImport: WorkspaceSubscriptionsTabProps["resetBulkImport"];
-export let searchQuickAddSections: WorkspaceSubscriptionsTabProps["searchQuickAddSections"];
-export let openBulkImportDialog: WorkspaceSubscriptionsTabProps["openBulkImportDialog"];
-export let toggleImportSectionSelection: WorkspaceSubscriptionsTabProps["toggleImportSectionSelection"];
-export let matchImportSections: WorkspaceSubscriptionsTabProps["matchImportSections"];
-export let confirmImportSections: WorkspaceSubscriptionsTabProps["confirmImportSections"];
-export let removeSubscribedSection: WorkspaceSubscriptionsTabProps["removeSubscribedSection"];
+let {
+  workspaceCopy,
+  sectionCopy,
+  subscriptionsCopy,
+  signedData,
+  formatMessage,
+  namePrimary,
+  nameSecondary,
+  removeSubscribedSection,
+  removingSectionId,
+  subscriptionActionError,
+  searchQuickAddSections,
+  subscribeQuickAddSections,
+  openBulkImportDialog,
+  resetBulkImport,
+  isBulkImportOpen = $bindable(),
+  isConfirmImportOpen = $bindable(),
+  bulkImportSemesterId = $bindable(),
+  bulkImportText = $bindable(),
+  bulkImportMessage,
+  bulkImportError,
+  canMatchImportSections,
+  matchImportSections,
+  isMatchingSections,
+  matchedSections,
+  unmatchedSectionCodes,
+  selectedImportSectionIdSet,
+  toggleImportSectionSelection,
+  confirmImportSections,
+  isImportingSections,
+}: WorkspaceSubscriptionsTabProps = $props();
 
-export let isBulkImportOpen: boolean;
-export let isConfirmImportOpen: boolean;
-export let bulkImportSemesterId: string;
-export let bulkImportText: string;
-export let bulkImportMessage: string;
-export let bulkImportError: string;
-export let isMatchingSections: boolean;
-export let isImportingSections: boolean;
-export let removingSectionId: WorkspaceSubscriptionsTabProps["removingSectionId"];
-export let subscribeQuickAddSections: WorkspaceSubscriptionsTabProps["subscribeQuickAddSections"];
-export let subscriptionActionError: string;
-export let matchedSections: MatchedImportSection[];
-export let unmatchedSectionCodes: string[];
-
-let isQuickAddOpen = false;
+let isQuickAddOpen = $state(false);
 
 function openQuickAddDialog() {
   isQuickAddOpen = true;
@@ -62,8 +58,8 @@ function setImportSectionSelection(sectionId: number, checked: boolean) {
   }
 }
 
-$: bulkImportSections = matchedSections.map<BulkImportSectionView>(
-  (section) => ({
+const bulkImportSections = $derived(
+  matchedSections.map<BulkImportSectionView>((section) => ({
     campusName: section.campus ? namePrimary(section.campus) : undefined,
     code: section.code,
     courseName: namePrimary(section.course),
@@ -73,21 +69,20 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
       ? formatSemesterName(signedData.locale, namePrimary(section.semester))
       : undefined,
     teacherNames: section.teachers.map(namePrimary).filter(Boolean).join(", "),
-  }),
+  })),
 );
 </script>
 
 <section class="grid gap-4">
-    <SubscriptionsTabToolbar
-
-      calendarSubscriptionUrl={signedData.subscriptions.calendarSubscriptionUrl ?? null}
-      calendarLinkState={signedData.calendarLinkState}
-      showSubscriptionActions={signedData.subscriptions.subscriptions.length > 0}
-      {openBulkImportDialog}
-      {openQuickAddDialog}
-      {sectionCopy}
-      {subscriptionsCopy}
-    />
+  <SubscriptionsTabToolbar
+    calendarSubscriptionUrl={signedData.calendarSubscriptionUrl ?? null}
+    calendarLinkState={signedData.calendarLinkState}
+    showSubscriptionActions={signedData.subscriptions.subscriptions.length > 0}
+    {openBulkImportDialog}
+    {openQuickAddDialog}
+    {sectionCopy}
+    {subscriptionsCopy}
+  />
 
   <SubscriptionsStatusAlerts
     {bulkImportError}
@@ -96,7 +91,6 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
   />
 
   <SubscriptionsList
-
     {workspaceCopy}
     {formatMessage}
     {removeSubscribedSection}
@@ -107,7 +101,6 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     {openBulkImportDialog}
     {openQuickAddDialog}
   />
-
 
   <SubscriptionsQuickAddDialog
     bind:open={isQuickAddOpen}
@@ -149,5 +142,4 @@ $: bulkImportSections = matchedSections.map<BulkImportSectionView>(
     setSectionSelection={setImportSectionSelection}
     unmatchedCodes={unmatchedSectionCodes}
   />
-
 </section>

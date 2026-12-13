@@ -46,7 +46,7 @@ export async function loadSignedWorkspacePage({
       ? parsePositiveCalendarSemester(url.searchParams.get("calendarSemester"))
       : undefined;
   const shouldRevealCalendarFeed =
-    tab === "calendar" || tab === "subscriptions" || tab === "exams";
+    tab === "calendar" || tab === "subscriptions";
   const recent = shouldRevealCalendarFeed
     ? await (async () => {
         const recentSessionCounter = createWorkspaceStageCounter({

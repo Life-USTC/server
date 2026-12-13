@@ -42,6 +42,7 @@ requirements:
     when: The user browses signed desktop/mobile exam lists and the public section exam details.
     then:
     - Exam facts render without add, edit, delete, completion or text-edit controls; persisted exams remain unchanged.
+    - Opening Exams leaves personal calendar credentials unchanged and keeps the private feed URL out of the page, even after a recent sign-in.
 - id: exam.semester-required
   category: presentation
   rule: Semesters must be explicitly displayed when browsing exams across semesters. Mobile cards fully wrap the course title, including unbroken tokens, and present the subordinate monospace section code and semester before exam date facts.

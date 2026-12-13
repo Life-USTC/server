@@ -18,6 +18,7 @@ import type {
   OverviewDataOptions,
 } from "./workspace-overview-types";
 
+export { listSemesterOptions } from "@/features/catalog/server/academic-metadata-read-model";
 export {
   getWorkspaceNavStats,
   getWorkspaceUserContext,
@@ -25,7 +26,6 @@ export {
   type WorkspaceUserContext,
   type WorkspaceUserSummary,
 } from "./workspace-nav-stats";
-export { getWorkspaceSemesters } from "./workspace-overview-context";
 export type {
   CalendarTodoItem,
   OverviewData,

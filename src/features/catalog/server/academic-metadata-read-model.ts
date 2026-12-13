@@ -157,6 +157,13 @@ export async function getAcademicMetadata(
   });
 }
 
+export async function listSemesterOptions() {
+  return prisma.semester.findMany({
+    select: { id: true, nameCn: true, startDate: true, endDate: true },
+    orderBy: { startDate: "asc" },
+  });
+}
+
 export function listSemesters(input: { page: number; pageSize?: number }) {
   return paginatedQuery(
     (skip, take) =>
