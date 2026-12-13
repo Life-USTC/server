@@ -96,6 +96,27 @@ export function workspaceTabHref(
   return appendSearch(workspacePathForNavTab(id), query);
 }
 
+export function todoIdFromHash(hash: string) {
+  const ids = new URLSearchParams(hash.slice(1)).getAll("todo");
+  // Treat ambiguous links like empty ones. A missing parameter opens the list.
+  return ids.length > 1 ? "" : (ids[0] ?? null);
+}
+
+export function todoDetailHash(id: string | null, hash = "") {
+  // Retain unrelated anchors verbatim, including a bare #section.
+  const parts = hash
+    .slice(1)
+    .split("&")
+    .filter((part) => part && !new URLSearchParams(part).has("todo"));
+  if (id !== null) parts.push(new URLSearchParams({ todo: id }).toString());
+  return parts.length ? `#${parts.join("&")}` : "";
+}
+
+// Keep the private selection in the fragment, outside navigation requests.
+export function todoDetailHref(id: string) {
+  return workspaceTabHref("todos") + todoDetailHash(id);
+}
+
 export function homeTabCompatibilityRedirectHref(url: URL) {
   const tab = url.searchParams.get("tab");
   if (!tab || !legacyHomeTabIdSet.has(tab)) return null;

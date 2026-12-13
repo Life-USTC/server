@@ -154,10 +154,13 @@ test("today and the next seven days share one schedule across layout changes", a
       "weather",
     ]);
     await task.click();
-    await expect(page).toHaveURL(/\/workspace\/todos/);
+    await expect(page).toHaveURL(`/workspace/todos#todo=${id}`);
+    await expect(page.getByRole("dialog", { name: title })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL("/workspace/todos");
     await expect(
       page.getByRole("button", { name: title, exact: true }),
-    ).toBeVisible();
+    ).toBeFocused();
   } finally {
     await expect(
       await page.request.delete(`/api/workspace/todos/${id}`),

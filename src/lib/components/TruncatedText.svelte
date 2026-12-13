@@ -1,6 +1,7 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import type { Action } from "svelte/action";
+import { on } from "svelte/events";
 import * as Tooltip from "#lib/components/ui/tooltip/index.js";
 import { cn } from "#lib/utils.js";
 
@@ -50,8 +51,10 @@ const observeOverflow: Action<HTMLSpanElement, string> = (node) => {
 
   interactiveParent = parent ?? null;
   observer.observe(node);
-  parent?.addEventListener("focusin", show);
-  parent?.addEventListener("focusout", hide);
+  // Removing a focused row can fire focusout during a render. Use Svelte's
+  // event boundary so tooltip state changes stay outside the list update.
+  const stopFocusIn = parent && on(parent, "focusin", show);
+  const stopFocusOut = parent && on(parent, "focusout", hide);
   queueMicrotask(measure);
 
   return {
@@ -59,9 +62,8 @@ const observeOverflow: Action<HTMLSpanElement, string> = (node) => {
     destroy: () => {
       observer.disconnect();
       if (interactiveParent === parent) interactiveParent = null;
-      if (!parent) return;
-      parent.removeEventListener("focusin", show);
-      parent.removeEventListener("focusout", hide);
+      stopFocusIn?.();
+      stopFocusOut?.();
     },
   };
 };

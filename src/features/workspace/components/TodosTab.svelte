@@ -3,6 +3,9 @@ import { toast } from "@ui-sdk/svelte/toast";
 import { tick } from "svelte";
 import { SvelteSet } from "svelte/reactivity";
 import * as Alert from "#lib/components/ui/alert/index.js";
+import { Button } from "#lib/components/ui/button/index.js";
+import { goto } from "$app/navigation";
+import { page } from "$app/state";
 import { referenceDate } from "../lib/overview-dates";
 import { deleteTodoById, updateTodoCompletion } from "../lib/todos/api";
 import { replaceTodoById } from "../lib/todos/state";
@@ -11,6 +14,7 @@ import type {
   SignedWorkspaceData,
   TodoItem,
 } from "../lib/workspace-controller-types";
+import { todoDetailHash, todoIdFromHash } from "../lib/workspace-nav";
 import {
   filterTodoTable,
   todoTableFields,
@@ -32,12 +36,13 @@ const commonCopy = $derived(signedData.copy.common);
 const todosCopy = $derived(signedData.copy.todos);
 let todoItems = $derived(signedData.todos ?? []);
 let editingTodo = $state<TodoItem | null>(null);
-let selectedId = $state<string | null>(null);
+const currentURL = $derived(page.shallow?.url ?? page.url);
+const selectedId = $derived(todoIdFromHash(currentURL.hash));
 const selectedTodo = $derived(
   todoItems.find((item) => item.id === selectedId) ?? null,
 );
 const savingIds = new SvelteSet<string>();
-let todoActionError = $state("");
+let failedUpdateId = $state<string | null>(null);
 
 let applied = $state<Record<string, string>>({ completion: "incomplete" });
 const fields = $derived(todoTableFields({ todos: todosCopy }));
@@ -52,28 +57,50 @@ const display = $derived(
   }),
 );
 let panel: HTMLElement | undefined;
-let detailTrigger: HTMLButtonElement | undefined;
 
-function selectTodo(todo: TodoItem, trigger: HTMLButtonElement) {
-  detailTrigger = trigger;
-  selectedId = todo.id;
+function selectTodo(todo: TodoItem | null) {
+  const next = new URL(currentURL.href);
+  next.hash = todoDetailHash(todo?.id ?? null, next.hash);
+  return goto(next, { shallow: true, replace: true, state: page.state });
+}
+
+async function focusList(id?: string | null) {
+  await tick();
+  if (
+    !panel?.isConnected ||
+    selectedId !== null ||
+    editingTodo ||
+    showCreateTodo
+  )
+    return;
+
+  // Both layouts are mounted, but a filtered task may have no visible title.
+  if (id) {
+    const titles = panel.querySelectorAll<HTMLButtonElement>(
+      `[data-todo-id="${CSS.escape(id)}"]`,
+    );
+    for (const title of titles) {
+      if (title.getClientRects().length) return title.focus();
+    }
+  }
+  panel.querySelector<HTMLInputElement>('input[type="search"]')?.focus();
 }
 
 async function closeDetail() {
-  selectedId = null;
-  await tick();
-  detailTrigger?.focus();
+  const id = selectedId;
+  await selectTodo(null);
+  await focusList(id);
 }
 
-function openTodoEditor(todo: TodoItem) {
-  selectedId = null;
-  editingTodo = todo;
+async function openTodoEditor(todo: TodoItem) {
+  if (selectedId !== null) await selectTodo(null);
+  if (panel?.isConnected) editingTodo = todo;
 }
 
 async function toggleTodoCompletion(todo: TodoItem) {
   if (savingIds.has(todo.id)) return;
   const next = { ...todo, completed: !todo.completed };
-  todoActionError = "";
+  failedUpdateId = null;
   savingIds.add(todo.id);
   todoItems = replaceTodoById(todoItems, next);
   try {
@@ -81,12 +108,13 @@ async function toggleTodoCompletion(todo: TodoItem) {
       completed: next.completed,
       todoId: todo.id,
     });
+    if (!panel?.isConnected) return;
     toast.success(
       next.completed ? todosCopy.completeSuccess : todosCopy.uncompleteSuccess,
     );
   } catch {
     todoItems = replaceTodoById(todoItems, todo);
-    todoActionError = todosCopy.saveFailed;
+    failedUpdateId = todo.id;
   } finally {
     savingIds.delete(todo.id);
   }
@@ -94,30 +122,33 @@ async function toggleTodoCompletion(todo: TodoItem) {
 
 async function deleteFromDetail(todo: TodoItem) {
   const index = filteredTodos.findIndex((item) => item.id === todo.id);
-  todoActionError = "";
   await deleteTodoById(todo.id);
-  if (selectedId !== todo.id) return;
-  selectedId = null;
+  if (!panel?.isConnected) return;
+  const stillSelected = selectedId === todo.id;
+  if (stillSelected) await selectTodo(null);
+  if (failedUpdateId === todo.id) failedUpdateId = null;
   todoItems = todoItems.filter((item) => item.id !== todo.id);
+  if (!stillSelected || !panel?.isConnected) return;
   toast.success(todosCopy.deleteSuccess);
-  await tick();
-  if (!panel) return;
-
-  // The old trigger no longer exists. Restore focus in the visible layout.
-  const titles = Array.from(
-    panel.querySelectorAll<HTMLButtonElement>('[data-slot="todo-title"]'),
-  ).filter((button) => button.getClientRects().length);
-  const target =
-    titles[index] ??
-    titles.at(-1) ??
-    panel.querySelector<HTMLInputElement>('input[type="search"]');
-  target?.focus();
+  const neighbor =
+    index < 0 ? null : (filteredTodos[index] ?? filteredTodos.at(-1));
+  await focusList(neighbor?.id);
 }
 </script>
 
 <section bind:this={panel} class="grid gap-4">
-  {#if todoActionError}
-    <Alert.Message variant="destructive">{todoActionError}</Alert.Message>
+  {#if selectedId !== null && !selectedTodo}
+    <Alert.Message>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <span>{todosCopy.linkUnavailable}</span>
+        <Button variant="outline" size="sm" class="min-h-11 md:min-h-8" onclick={closeDetail}>
+          {todosCopy.backToList}
+        </Button>
+      </div>
+    </Alert.Message>
+  {/if}
+  {#if failedUpdateId && failedUpdateId !== selectedId}
+    <Alert.Message variant="destructive">{todosCopy.saveFailed}</Alert.Message>
   {/if}
 
   <WorkspaceFilteredList id="todo-table-filters" {fields} copy={commonCopy} bind:applied>
@@ -143,20 +174,26 @@ async function deleteFromDetail(todo: TodoItem) {
       {todosCopy}
       todo={editingTodo}
       onClose={() => {
+        const edited = editingTodo;
         showCreateTodo = false;
         editingTodo = null;
+        if (edited) void focusList(edited.id);
       }}
     />
   {/if}
 
-  <TodoDetailDialog
-    deleteTodo={deleteFromDetail}
-    {display}
-    onClose={closeDetail}
-    {openTodoEditor}
-    todo={selectedTodo}
-    {savingIds}
-    {todosCopy}
-    {toggleTodoCompletion}
-  />
+  {#key selectedId}
+    <TodoDetailDialog
+      closeLabel={commonCopy.close}
+      saveFailed={failedUpdateId === selectedId}
+      deleteTodo={deleteFromDetail}
+      {display}
+      onClose={closeDetail}
+      {openTodoEditor}
+      todo={selectedTodo}
+      {savingIds}
+      {todosCopy}
+      {toggleTodoCompletion}
+    />
+  {/key}
 </section>

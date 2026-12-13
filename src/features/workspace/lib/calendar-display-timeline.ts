@@ -14,7 +14,7 @@ import {
 } from "./calendar-display-helpers";
 import type { calendarEventsForDay } from "./calendar-event-groups";
 import type { WorkspaceOverviewExamItem } from "./workspace-controller-types";
-import { workspaceTabHref } from "./workspace-nav";
+import { todoDetailHref, workspaceTabHref } from "./workspace-nav";
 
 function examRoomsLabel(
   rooms: WorkspaceOverviewExamItem["rooms"],
@@ -104,7 +104,7 @@ export function calendarTimelineItemsForDay(
     ...events.todos.map((todo) => ({
       done: Boolean(todo.completed),
       key: `todo-${todo.id}`,
-      href: workspaceTabHref("todos"),
+      href: todoDetailHref(todo.id),
       label: labels.todo,
       meta: todo.dueAt ? formatShanghaiTime(todo.dueAt) : "",
       detail: calendarEventParts([

@@ -59,6 +59,7 @@ requirements:
     when: The user selects a date or navigates to another month.
     then:
     - The selected date determines the timeline on both desktop and mobile.
+    - A todo opens its own detail dialog from both the semester timeline and events outside the selected semester.
     - Desktop cells preview up to two titles with an overflow count. Compact cells mark dates containing events.
     - Today returns to the reference date. Older day, week and month links continue to select the corresponding dates.
     - Tab enters the month at the selected date and moves on to the agenda. Arrow keys move by a day or a week. Home and End select Sunday and Saturday. Focus follows the date across month boundaries.

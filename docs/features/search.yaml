@@ -69,6 +69,7 @@ requirements:
     - Anonymous responses omit workspace scope and private hits.
     - Signed-in searches wait for viewer resolution, repeat the URL query for the resolved owner, and clear
       stale private results before applying the next viewer's response.
+    - The page and search dialog distinguish personal todos by priority, completion and Shanghai due time when available. Each selection opens the matching owned task.
 - id: search.public-page
   category: presentation
   rule: The /search page lists public catalog and link matches for anonymous queries and supports keyboard
@@ -104,6 +105,7 @@ capabilities:
         notes:
         - Accepts q or query, locale, optional limit, and scope catalog or workspace.
         - Personal results require a resolved signed-in viewer.
+        - A todo result includes localized priority and completion context, its due date and time when set, and a task-specific fragment in href.
     graphql: unavailable
     mcp: unavailable
     presentation:

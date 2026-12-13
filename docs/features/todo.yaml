@@ -133,14 +133,19 @@ requirements:
     - The preview renders the formatting and the saved task retains the original text.
 - id: todo.web-detail
   category: presentation
-  rule: Todo detail and list views display the same priority value and localized badge semantics.
+  rule: The web detail dialog resolves the task by ID from the current owner's list. The list and
+    detail use the same localized priority badge. The URL fragment selects a task independently of filters.
   acceptance:
-    given: The authenticated owner has low-, medium- and high-priority todos.
-    when: Each todo is opened from desktop and mobile views in Chinese and English.
+    given: An owner has tasks at every priority, including completed and incomplete tasks with the same title.
+    when: The owner follows a task link, reloads, goes Back or Forward, or closes a dialog on desktop or mobile in either language.
     then:
     - List/card and detail display the same localized priority label.
     - Priority badge foreground, background and border colors match between the list/card and detail.
     - Raw priority enum values are not displayed in detail.
+    - /workspace/todos#todo=<id> opens only the matching task. A completed task keeps its due date without a countdown or overdue warning.
+    - Missing, removed, ambiguous or other-owner selections offer a localized return to the list without showing the identifier or private content.
+    - Closing the dialog preserves the list filters and returns focus to the visible task or the search field. Editing and confirmed deletion clear the selection.
+    - Long titles wrap. The content scrolls between the title and the actions, including on a phone in landscape.
 - id: todo.purely-personal
   category: authorization
   rule: A todo can be created and managed without a section or section subscription and never appears
@@ -573,6 +578,7 @@ requirements:
     when: An edit loses connectivity, or a deletion is delayed or fails before a successful retry.
     then:
     - The edit keeps its entered values and shows the validation or save error inside the form.
+    - A failed completion change restores the previous state and makes the error visible in the active dialog or list.
     - Pending confirmation announces progress and blocks repeat submissions and dismissal.
     - A failed deletion offers retry and cancel without dropping the task or reverting other changes.
     - Only a confirmed deletion removes the selected item. The next visible task, the previous one,
@@ -734,7 +740,7 @@ capabilities:
           - todos.content
           tertiary: []
       items:
-      - detail popup stacks title, then due datetime, relative urgency, a table of remaining facts (priority, completion),
+      - detail popup stacks title, then due datetime, urgency for open tasks, a table of remaining facts (priority, completion),
         then content; completion/edit/delete stay in the footer
       - completed status action button
       - 'filter: incomplete/completed/all'
@@ -742,6 +748,7 @@ capabilities:
     requirement_refs:
     - todo.rest-list-limit
     - todo.mcp-list-limit
+    - todo.web-detail
     - todo.web-detail-actions
     - todo.web-confirmed-writes
     - todo.web-create-target
