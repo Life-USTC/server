@@ -2,28 +2,30 @@
 import ArrowDown from "@lucide/svelte/icons/arrow-down";
 import ArrowUp from "@lucide/svelte/icons/arrow-up";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
+import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import LinkIcon from "@lucide/svelte/icons/link";
 import NewspaperIcon from "@lucide/svelte/icons/newspaper";
 import SearchIcon from "@lucide/svelte/icons/search";
 import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import type { Snippet } from "svelte";
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import HomeCampusNow from "@/features/workspace/components/HomeCampusNow.svelte";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
+import { homeCard } from "@/features/workspace/lib/home-card.svelte";
+import {
+  type HomePanel,
+  type HomeTile,
+  homePresets,
+  presetTiles,
+  readHomeLayout,
+} from "@/features/workspace/lib/home-layout";
 import { homeMasonry } from "@/features/workspace/lib/home-masonry";
 import type { loadHomePage } from "@/features/workspace/server/anonymous-home-page-load";
-import type {
-  AnonymousHomeInformation,
-  HomeListItem,
-} from "@/features/workspace/server/anonymous-home-sections";
-import {
-  HOME_ACTIVITIES_PATH,
-  HOME_NOTICES_PATH,
-} from "@/lib/navigation/internal-routes";
+import type { HomeListItem } from "@/features/workspace/server/anonymous-home-sections";
 import HomeSection from "./HomeSection.svelte";
 
 type HomePageData = Awaited<ReturnType<typeof loadHomePage>>;
@@ -37,101 +39,44 @@ let {
 } = $props();
 
 const shellViewer = getShellViewer();
-const hasPersonalOverview = $derived(Boolean($shellViewer.viewer));
-const publicReadEpoch = $derived("public");
-const publicDataReady = $derived(Boolean(publicReadEpoch));
+const ownerId = $derived($shellViewer.viewer?.id);
+const locale = $derived(data.locale);
+const viewer = $derived(ownerId ? { ownerId, locale, overviewWeek } : null);
 const home = $derived(data.homeCopy.homepage);
 const info = $derived(home.information);
-const campusNow = $derived(info.campusNow);
 const pub = $derived(home.publicWorkspace);
-function publicList<K extends "notices" | "activities">(
-  section: K,
-  path: string,
-) {
-  let recovered = $state<{
-    epoch: string;
-    items: AnonymousHomeInformation[K];
-  }>();
-  let request = $state.raw<AbortController>();
-
-  $effect(() => {
-    void data.information[section];
-    void data.locale;
-    void undefined;
-    void publicReadEpoch;
-    recovered = undefined;
-    return () => {
-      request?.abort();
-      request = undefined;
-    };
-  });
-
-  async function retry() {
-    const epoch = publicReadEpoch;
-    if (!epoch || request) return;
-    const controller = new AbortController();
-    request = controller;
-    try {
-      const response = await fetch(path, {
-        cache: "no-store",
-        headers: { accept: "application/json" },
-        signal: controller.signal,
-      });
-      if (!response.ok) return;
-      const body: Partial<AnonymousHomeInformation> = await response.json();
-      const items = body[section];
-      if (
-        items != null &&
-        !controller.signal.aborted &&
-        epoch === publicReadEpoch
-      )
-        recovered = { epoch, items };
-    } catch {
-      // Leave the retry action available after a network failure.
-    } finally {
-      if (request === controller) request = undefined;
-    }
-  }
-
-  return {
-    get items() {
-      if (!publicDataReady) return null;
-      return recovered?.epoch === publicReadEpoch
-        ? recovered.items
-        : data.information[section];
-    },
-    get loading() {
-      return Boolean(request);
-    },
-    retry,
-  };
-}
-
-const noticeList = publicList("notices", HOME_NOTICES_PATH);
-const activityList = publicList("activities", HOME_ACTIVITIES_PATH);
+const currentLocale = () => locale;
+const boards = {
+  weather: homeCard("weather", currentLocale),
+  bus: homeCard("bus", currentLocale),
+};
+const noticeList = homeCard(
+  "notices",
+  currentLocale,
+  () => data.information.notices,
+);
+const activityList = homeCard(
+  "activities",
+  currentLocale,
+  () => data.information.activities,
+);
 const notices = $derived(noticeList.items);
 const activities = $derived(activityList.items);
 
-const layouts = {
-  day: ["schedule", "shortcuts", "news", "activities", "weather", "bus"],
-  campus: ["news", "activities", "weather", "bus", "schedule", "shortcuts"],
-  links: ["shortcuts", "weather", "bus", "schedule", "news", "activities"],
-} as const;
-type Preset = keyof typeof layouts;
-const presets: Preset[] = ["day", "campus", "links"];
-type Panel = (typeof layouts.day)[number];
-type Tile = { id: Panel; full: boolean };
-function presetTiles(key: Preset): Tile[] {
-  return layouts[key].map((id) => ({
-    id,
-    full: key === "day" && id === "schedule",
-  }));
-}
 const preferenceKey = "life-ustc-home-layout";
-let tiles = $state<Tile[]>(presetTiles("day"));
+let custom = $state.raw<HomeTile[] | null>(null);
 let editing = $state(false);
-let useColumns = $state(true);
-const dailyColumns = $derived(hasPersonalOverview && useColumns);
+let editorRows = $state<HTMLOListElement>();
+const dailyColumns = $derived(Boolean(viewer && !custom));
+const tiles = $derived(custom ?? presetTiles("day"));
+const activePreset = $derived(
+  !dailyColumns &&
+    homePresets.find((key) =>
+      presetTiles(key).every(
+        (tile, i) => tile.id === tiles[i].id && tile.full === tiles[i].full,
+      ),
+    ),
+);
 const panelNames = $derived({
   schedule: pub.layout.schedule,
   shortcuts: pub.layout.shortcuts,
@@ -142,65 +87,47 @@ const panelNames = $derived({
 });
 onMount(() => {
   try {
-    const saved = localStorage.getItem(preferenceKey);
-    if (!saved || saved === "columns") return;
-    const legacy = presets.find((key) => key === saved);
-    if (legacy) {
-      useColumns = false;
-      tiles = presetTiles(legacy);
-      return;
-    }
-    const parsed = JSON.parse(saved);
-    if (
-      !Array.isArray(parsed) ||
-      parsed.some((tile) => !tile || typeof tile.full !== "boolean")
-    )
-      return;
-    const migrated: Tile[] = parsed.flatMap((tile) =>
-      tile.id === "links"
-        ? [
-            { ...tile, id: "weather" },
-            { ...tile, id: "bus" },
-          ]
-        : tile.id === "schedule" && parsed.some((item) => item.id === "links")
-          ? [tile, { ...tile, id: "shortcuts" }]
-          : [tile],
-    );
-    if (
-      migrated.length === layouts.day.length &&
-      layouts.day.every((id) => migrated.some((tile) => tile.id === id))
-    ) {
-      useColumns = false;
-      tiles = migrated;
-    }
+    custom = readHomeLayout(localStorage.getItem(preferenceKey));
   } catch {
-    // Keep the default layout when the preference cannot be read.
+    // Storage may be blocked for this browser.
   }
 });
-function restoreColumns() {
-  useColumns = true;
+
+function applyLayout(next: HomeTile[] | null) {
+  custom = next;
   try {
-    localStorage.setItem(preferenceKey, "columns");
-  } catch {
-    // Storage is optional.
-  }
-}
-function applyLayout(next: Tile[]) {
-  useColumns = false;
-  tiles = next;
-  try {
-    localStorage.setItem(preferenceKey, JSON.stringify(next));
+    localStorage.setItem(
+      preferenceKey,
+      next ? JSON.stringify(next) : "columns",
+    );
   } catch {
     // The current visit still uses the chosen layout.
   }
 }
-function move(index: number, offset: number) {
+
+function toggleWidth(id: HomePanel) {
+  applyLayout(
+    tiles.map((tile) =>
+      tile.id === id ? { ...tile, full: !tile.full } : tile,
+    ),
+  );
+}
+
+async function move(index: number, offset: -1 | 1) {
   const next = [...tiles];
   const other = index + offset;
   if (other < 0 || other >= next.length) return;
   [next[index], next[other]] = [next[other], next[index]];
   applyLayout(next);
+  await tick();
+
+  // Moving a keyed row can drop focus. At either end only the reverse move is enabled.
+  const direction = other === 0 ? 1 : other === next.length - 1 ? -1 : offset;
+  editorRows?.children[other]
+    ?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]`)
+    ?.focus();
 }
+
 const destinations = $derived([
   { href: "/catalog/sections", label: pub.cards.sections.title },
   { href: "/catalog/links", label: pub.cards.links.title },
@@ -244,56 +171,97 @@ const destinations = $derived([
   <title>{pub.title} - Life@USTC</title>
 </svelte:head>
 
-<div class="grid min-w-0 gap-6 pb-2 lg:gap-8">
-
-  <header class="flex min-w-0 flex-wrap items-center justify-between gap-4">
-    <div class="grid min-w-0 gap-1">
-      <h1 class="page-heading text-pretty">{pub.title}</h1>
-    </div>
+<div class="grid min-w-0 gap-4 pb-2 sm:gap-6 lg:gap-8">
+  <header class="flex min-w-0 flex-wrap items-center justify-between gap-2">
+    <h1 class="page-heading text-pretty">{pub.title}</h1>
     <div class="flex flex-wrap items-center gap-2">
-      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" >
+      <Button icon={SearchIcon} href="/catalog/sections" variant="outline" size="sm" class="min-h-11 md:min-h-8">
         {pub.cards.sections.title}
       </Button>
-      <Button variant="outline" aria-expanded={editing} aria-controls="home-layout-editor" onclick={() => editing = !editing}>
-        {editing ? pub.layout.done : pub.layout.edit}
+      <Button
+        variant={editing ? "secondary" : "outline"}
+        size="sm"
+        class="min-h-11 min-w-11 md:min-h-8"
+        aria-expanded={editing}
+        aria-controls="home-layout-editor"
+        aria-label={editing ? pub.layout.done : pub.layout.edit}
+        title={editing ? pub.layout.done : pub.layout.edit}
+        onclick={() => editing = !editing}
+      >
+        {#if editing}
+          {pub.layout.done}
+        {:else}
+          <LayoutGrid aria-hidden="true" class="size-4 min-[380px]:hidden" />
+          <span class="max-[380px]:sr-only">{pub.layout.edit}</span>
+        {/if}
       </Button>
     </div>
   </header>
 
   {#if editing}
     <section id="home-layout-editor" aria-label={pub.layout.label} class="grid gap-3 border-y py-4">
-      <div class="flex flex-wrap gap-2">
-        {#if hasPersonalOverview}<Button variant={dailyColumns ? "secondary" : "outline"} size="sm" aria-pressed={dailyColumns} onclick={restoreColumns}>{pub.layout.columns}</Button>{/if}
-        {#each presets as key (key)}
-          {@const active = !dailyColumns && presetTiles(key).every((tile, i) => tile.id === tiles[i].id && tile.full === tiles[i].full)}
-          <Button size="sm" variant={active ? "secondary" : "outline"} aria-pressed={active} data-preset={key}
-            onclick={() => applyLayout(presetTiles(key))}>{pub.layout[key]}</Button>
+      <div class={viewer ? "grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" : "flex flex-wrap gap-2"}>
+        {#if viewer}
+          <Button
+            variant={dailyColumns ? "secondary" : "outline"}
+            size="sm"
+            aria-pressed={dailyColumns}
+            onclick={() => applyLayout(null)}
+          >
+            {pub.layout.columns}
+          </Button>
+        {/if}
+        {#each homePresets as key (key)}
+          <Button
+            size="sm"
+            variant={activePreset === key ? "secondary" : "outline"}
+            aria-pressed={activePreset === key}
+            data-preset={key}
+            onclick={() => applyLayout(presetTiles(key))}
+          >
+            {pub.layout[key]}
+          </Button>
         {/each}
       </div>
+      <p class="record-meta">{dailyColumns ? pub.layout.choose : pub.layout.help}</p>
       {#if !dailyColumns}
-      <ol class="divide-y">
-        {#each tiles as tile, i (tile.id)}
-          <li data-layout-row={tile.id} class="flex flex-wrap items-center justify-between gap-2 py-1">
-            <span class="text-sm font-medium">{panelNames[tile.id]}</span>
-            <div class="flex items-center gap-1">
-              <Button variant="outline" size="sm" data-width-toggle aria-label={panelNames[tile.id] + " · " + pub.layout.full} aria-pressed={tile.full}
-                onclick={() => applyLayout(tiles.map((item) => item.id === tile.id ? { ...item, full: !item.full } : item))}>{tile.full ? pub.layout.full : pub.layout.half}</Button>
-              <Button variant="ghost" size="icon" icon={ArrowUp} disabled={i === 0} aria-label={pub.layout.up + " · " + panelNames[tile.id]} onclick={() => move(i, -1)} />
-              <Button variant="ghost" size="icon" icon={ArrowDown} disabled={i === tiles.length - 1} aria-label={pub.layout.down + " · " + panelNames[tile.id]} onclick={() => move(i, 1)} />
-            </div>
-          </li>
-        {/each}
-      </ol>
+        <ol class="divide-y" bind:this={editorRows}>
+          {#each tiles as tile, i (tile.id)}
+            {@const name = panelNames[tile.id]}
+            <li data-layout-row={tile.id} class="flex items-center justify-between gap-2 py-1">
+              <span class="min-w-0 text-sm font-medium wrap-anywhere">{name}</span>
+              <div class="flex shrink-0 items-center gap-1">
+                <Button
+                  variant="outline" size="sm" data-width-toggle
+                  aria-label={name + " · " + pub.layout.full} aria-pressed={tile.full}
+                  onclick={() => toggleWidth(tile.id)}
+                >
+                  {tile.full ? pub.layout.full : pub.layout.half}
+                </Button>
+                <Button
+                  variant="ghost" size="icon" icon={ArrowUp} data-move="-1"
+                  disabled={i === 0} aria-label={pub.layout.up + " · " + name}
+                  onclick={() => move(i, -1)}
+                />
+                <Button
+                  variant="ghost" size="icon" icon={ArrowDown} data-move="1"
+                  disabled={i === tiles.length - 1} aria-label={pub.layout.down + " · " + name}
+                  onclick={() => move(i, 1)}
+                />
+              </div>
+            </li>
+          {/each}
+        </ol>
       {/if}
     </section>
   {/if}
-  {#snippet boardCard(panel: Panel, personal?: Snippet<["schedule" | "shortcuts"]>, full = false)}
+  {#snippet boardCard(panel: HomePanel, personal?: Snippet<["schedule" | "shortcuts"]>, full = false)}
     <div class={["min-w-0", full && "lg:col-span-2"]} data-home-panel={panel} data-full={full}>
       {#if panel === "schedule" || panel === "shortcuts"}
         {#if personal}
           {@render personal(panel)}
         {:else if panel === "schedule"}
-          <HomeSection title={info.signInPrompt.title} icon={CalendarClockIcon} >
+          <HomeSection title={info.signInPrompt.title} icon={CalendarClockIcon}>
             <Button class="justify-self-start" href="/account/sign-in">{home.actions.signIn}</Button>
           </HomeSection>
         {:else}
@@ -306,50 +274,45 @@ const destinations = $derived([
           </HomeSection>
         {/if}
       {:else if panel === "weather" || panel === "bus"}
-        <HomeCampusNow section={panel}  busTitle={pub.cards.bus.title} locale={data.locale}
-          {campusNow} weatherLocationNames={data.homeCopy.weather.locationNames} weatherTitle={data.homeCopy.weather.title} />
-        {:else if panel === "news"}
-          <HomeSection   busy={!publicDataReady || noticeList.loading}
-            title={info.notices.title} icon={NewspaperIcon} href={"/news"} linkLabel={info.notices.viewAll}
-          >
-            {#if !publicDataReady}
-              <Skeleton class="h-24 w-full" aria-hidden="true" />
-            {:else if notices === null}
-              {@render note(info.notices.unavailable)}
-              <Button class="justify-self-start" variant="outline" size="sm" disabled={noticeList.loading} onclick={noticeList.retry}>{info.notices.retry}</Button>
-            {:else}
-              {@render itemList(dailyColumns ? notices.slice(0, 3) : notices, info.notices.empty)}
-            {/if}
-          </HomeSection>
-        {:else}
-          <HomeSection   busy={!publicDataReady || activityList.loading}
-            title={info.activities.title} icon={SparklesIcon} href={"/catalog/young-events"} linkLabel={info.activities.viewAll}
-          >
-            {#if !publicDataReady}
-              <Skeleton class="h-24 w-full" aria-hidden="true" />
-            {:else if activities === null}
-              {@render note(info.activities.unavailable)}
-              <Button class="justify-self-start" variant="outline" size="sm" disabled={activityList.loading} onclick={activityList.retry}>{info.activities.retry}</Button>
-            {:else if activities.length === 0}
-              {@render note(info.activities.empty)}
-            {:else}
-              {#each [false, true] as crossDay}
-                {@const group = activities.filter((item) => item.crossDay === crossDay)}
-                {#if group.length}
-                  <div class="grid min-w-0 gap-1">
-                    {#if crossDay || activities.some((item) => item.crossDay)}<h3 class="text-sm font-medium leading-snug">{crossDay ? info.activities.crossDay : info.activities.upcoming}</h3>{/if}
-                    {@render itemList(dailyColumns ? group.slice(0, 2) : group, info.activities.empty)}
-                  </div>
-                {/if}
-              {/each}
-            {/if}
-          </HomeSection>
-        {/if}
+        <HomeCampusNow board={boards[panel]} copy={data.homeCopy} />
+      {:else if panel === "news"}
+        <HomeSection busy={noticeList.loading}
+          title={info.notices.title} icon={NewspaperIcon} href="/news" linkLabel={info.notices.viewAll}
+        >
+          {#if !notices}
+            {@render note(info.notices.unavailable)}
+            <Button class="justify-self-start" variant="outline" size="sm" disabled={noticeList.loading} onclick={noticeList.retry}>{info.notices.retry}</Button>
+          {:else}
+            {@render itemList(dailyColumns ? notices.slice(0, 3) : notices, info.notices.empty)}
+          {/if}
+        </HomeSection>
+      {:else}
+        <HomeSection busy={activityList.loading}
+          title={info.activities.title} icon={SparklesIcon} href="/catalog/young-events" linkLabel={info.activities.viewAll}
+        >
+          {#if !activities}
+            {@render note(info.activities.unavailable)}
+            <Button class="justify-self-start" variant="outline" size="sm" disabled={activityList.loading} onclick={activityList.retry}>{info.activities.retry}</Button>
+          {:else if activities.length === 0}
+            {@render note(info.activities.empty)}
+          {:else}
+            {#each [false, true] as crossDay (crossDay)}
+              {@const group = activities.filter((item) => item.crossDay === crossDay)}
+              {#if group.length}
+                <div class="grid min-w-0 gap-1">
+                  {#if crossDay || activities.some((item) => item.crossDay)}<h3 class="text-sm font-medium leading-snug">{crossDay ? info.activities.crossDay : info.activities.upcoming}</h3>{/if}
+                  {@render itemList(dailyColumns ? group.slice(0, 2) : group, info.activities.empty)}
+                </div>
+              {/if}
+            {/each}
+          {/if}
+        </HomeSection>
+      {/if}
     </div>
   {/snippet}
   {#snippet board(personal?: Snippet<["schedule" | "shortcuts"]>)}
     {#if dailyColumns}
-      <div  class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+      <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
         <div class="grid min-w-0 gap-4">
           {@render boardCard("schedule", personal)}
           {@render boardCard("shortcuts", personal)}
@@ -369,11 +332,13 @@ const destinations = $derived([
       </div>
     {/if}
   {/snippet}
-  {#if hasPersonalOverview}
+  {#if viewer}
     {#await import("./HomePersonalOverview.svelte")}
       <Skeleton class="h-48 w-full" aria-hidden="true" />
     {:then { default: HomePersonalOverview }}
-      <HomePersonalOverview copy={home.personal} locale={data.locale} {overviewWeek}  children={board} />
+      {#key viewer}
+        <HomePersonalOverview {...viewer} children={board} />
+      {/key}
     {/await}
   {:else}
     {@render board()}
