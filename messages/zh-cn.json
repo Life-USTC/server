@@ -2495,6 +2495,8 @@
     "anonymousLabel": "匿名"
   },
   "todos": {
+    "linkUnavailable": "无法查看这条待办，可能已删除或属于其他账户。",
+    "backToList": "返回待办列表",
     "title": "待办事项",
     "subtitle": "管理你的个人待办任务",
     "addButton": "添加待办",

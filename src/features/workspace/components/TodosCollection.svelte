@@ -16,6 +16,7 @@ import type {
   WorkspaceTodoItem,
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
+import { todoPriorityVariant } from "../lib/todos/display";
 import type { TodoDisplay } from "../lib/todos/tab-display";
 
 let {
@@ -36,7 +37,7 @@ let {
   onClearFilter: () => void;
   filteredTodos: WorkspaceTodoItem[];
   openTodoEditor: (todo: WorkspaceTodoItem) => void;
-  onSelect: (todo: WorkspaceTodoItem, trigger: HTMLButtonElement) => void;
+  onSelect: (todo: WorkspaceTodoItem) => void;
   savingIds: ReadonlySet<string>;
   todosCopy: WorkspaceTodosCopy;
   toggleTodoCompletion: (todo: WorkspaceTodoItem) => void | Promise<void>;
@@ -56,11 +57,7 @@ let {
 
 {#snippet priority(todo: WorkspaceTodoItem)}
   <Badge
-    variant={todo.priority === "high"
-      ? "destructive"
-      : todo.priority === "medium"
-        ? "secondary"
-        : "outline"}
+    variant={todoPriorityVariant[todo.priority]}
   >
     {todosCopy.priority[todo.priority]}
   </Badge>
@@ -88,7 +85,8 @@ let {
                     class="flex min-h-11 w-full min-w-0 max-w-full items-center text-left underline-offset-4 hover:underline"
                     type="button"
                     data-slot="todo-title"
-                    onclick={(event) => onSelect(todo, event.currentTarget)}
+                    data-todo-id={todo.id}
+                    onclick={() => onSelect(todo)}
                   >
                     <span
                       class:line-through={todo.completed}
@@ -145,7 +143,8 @@ let {
                 class:line-through={todo.completed}
                 type="button"
                 data-slot="todo-title"
-                onclick={(event) => onSelect(todo, event.currentTarget)}
+                data-todo-id={todo.id}
+                onclick={() => onSelect(todo)}
               >
                 <TruncatedText text={todo.title} lines={2} />
               </button>

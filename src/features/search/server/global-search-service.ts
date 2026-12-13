@@ -15,6 +15,7 @@ import type {
 } from "@/features/search/server/global-search-types";
 import { GLOBAL_SEARCH_GROUP_ORDER } from "@/features/search/server/global-search-types";
 import { sectionDetailHomeworkPath } from "@/features/section-detail/lib/section-detail-tab";
+import { todoDetailHref } from "@/features/workspace/lib/workspace-nav";
 import type { AppLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
 import { withUserDbContext } from "@/lib/db/prisma";
@@ -23,7 +24,10 @@ import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analyti
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { ilike } from "@/lib/query-filter-helpers";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
-import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import {
+  formatShanghaiDate,
+  formatShanghaiTime,
+} from "@/lib/time/shanghai-format";
 
 const DEFAULT_LIMIT = 5;
 /** Catalog search is shared across users; a five-minute lifetime bounds every cache layer. */
@@ -239,6 +243,7 @@ async function searchWorkspaceGroups(
             title: true,
             dueAt: true,
             completed: true,
+            priority: true,
           },
           orderBy: [{ dueAt: "asc" }, { createdAt: "desc" }],
           take: limit,
@@ -264,17 +269,21 @@ async function searchWorkspaceGroups(
       });
     }
     if (todos.length > 0) {
+      const labels = getMessages(locale).todos;
       groups.push({
         type: "todos",
         items: todos.map((todo) => ({
           id: `todo:${todo.id}`,
           title: todo.title,
-          description: todo.dueAt
-            ? formatShanghaiDate(todo.dueAt)
-            : todo.completed
-              ? "completed"
-              : null,
-          href: "/workspace/todos",
+          description: [
+            todo.completed && labels.filterCompleted,
+            todo.dueAt &&
+              `${formatShanghaiDate(todo.dueAt)} ${formatShanghaiTime(todo.dueAt)}`,
+            labels.priority[todo.priority],
+          ]
+            .filter(Boolean)
+            .join(" · "),
+          href: todoDetailHref(todo.id),
         })),
       });
     }

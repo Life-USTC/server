@@ -1,8 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("create, edit and delete a todo through the workspace and verify saved state", async ({
-  page,
-}) => {
+test.beforeEach(async ({ page }) => {
   await expect(
     await page.request.post("/api/auth/sign-in/email", {
       data: { email: "dev-user@debug.local", password: "dev-debug-password" },
@@ -13,6 +11,11 @@ test("create, edit and delete a todo through the workspace and verify saved stat
       data: { locale: "en-us" },
     }),
   ).toBeOK();
+});
+
+test("create, edit and delete a todo through the workspace and verify saved state", async ({
+  page,
+}) => {
   const title = `Browser todo ${crypto.randomUUID()}`;
   const content =
     "**Linear algebra**\nCheck $x^2 + y^2 = 1$.\n\n<script>unsafe()</script>";
@@ -49,6 +52,15 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   await expect(dialog.getByRole("strong")).toHaveText("Linear algebra");
   await expect(dialog.locator(".katex")).toBeVisible();
   await expect(dialog.locator("script")).toHaveCount(0);
+  await page.context().setOffline(true);
+  const complete = dialog.getByRole("button", { name: "Mark as complete" });
+  try {
+    await complete.click();
+    await expect(dialog.getByRole("alert")).toHaveText("Failed to save");
+    await expect(complete).toBeEnabled();
+  } finally {
+    await page.context().setOffline(false);
+  }
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Edit Todo", exact: true })
@@ -87,7 +99,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
 
   await page
     .getByRole("button", { name: `${title} edited`, exact: true })
-    .click();
+    .press("Enter");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete todo", exact: true })
@@ -126,9 +138,85 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   expect(
     (await (await page.request.get("/api/workspace/todos")).json()).todos,
   ).not.toContainEqual(expect.objectContaining({ id: todo.id }));
+  expect(await page.pageErrors()).toEqual([]);
   await page.reload();
   await expect(page.getByRole("button", { name: "Add Todo" })).toBeEnabled();
   await expect(
     page.getByRole("button", { name: `${title} edited`, exact: true }),
   ).toHaveCount(0);
+});
+
+test("calendar and search open the right todo when titles repeat or a task is complete", async ({
+  page,
+}) => {
+  const title = `Lab report ${Date.now()}`;
+  const api = "/api/workspace/todos";
+  const ids: string[] = [];
+  try {
+    for (const [content, dueAt] of [
+      ["Review results", "2026-04-28T10:15:00+08:00"],
+      ["Send the signed copy", "2026-04-28T21:35:00+08:00"],
+    ]) {
+      const response = await page.request.post(api, {
+        data: { title, content, dueAt },
+      });
+      await expect(response).toBeOK();
+      ids.push((await response.json()).id);
+    }
+    const [first, second] = ids;
+    const day = "/workspace/calendar?calendarDay=2026-04-28&calendarView=day";
+    const dialog = page.getByRole("dialog", { name: title });
+    await page.goto(day);
+    await page
+      .getByRole("main")
+      .getByRole("link")
+      .filter({ hasText: title })
+      .filter({ hasText: "21:35" })
+      .press("Enter");
+    await expect(page).toHaveURL(`/workspace/todos#todo=${second}`);
+    await expect(dialog).toContainText("Send the signed copy");
+    await page.goBack();
+    await expect(page).toHaveURL(day);
+    await page.goForward();
+    await expect(dialog).toContainText("Send the signed copy");
+
+    await expect(
+      await page.request.patch(`${api}/${first}`, {
+        data: { completed: true },
+      }),
+    ).toBeOK();
+    await page.goto(`/search?q=${encodeURIComponent(title)}`);
+    const results = page.getByRole("option").filter({ hasText: title });
+    await expect(results).toHaveCount(2);
+    const done = results.filter({ hasText: "Completed" });
+    await expect(done).toContainText("10:15");
+    await done.press("Enter");
+    const link = `/workspace/todos#todo=${first}`;
+    await expect(page).toHaveURL(link);
+    await expect(dialog).toContainText("Review results");
+    await page.reload();
+    await expect(dialog).toContainText("Review results");
+    await expect(dialog).not.toContainText("Overdue");
+    await page.keyboard.press("Escape");
+    await expect(
+      page.getByRole("searchbox", { name: "Search titles" }),
+    ).toBeFocused();
+
+    await expect(await page.request.delete(`${api}/${first}`)).toBeOK();
+    ids.shift();
+    await page.goto(link);
+    await page.reload();
+    await expect(
+      page.getByText("This todo is unavailable.", { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    await page.getByRole("button", { name: "Back to todos" }).click();
+    await expect(page).toHaveURL("/workspace/todos");
+    await expect(
+      page.getByRole("button", { name: title, exact: true }),
+    ).toBeVisible();
+  } finally {
+    for (const id of ids)
+      await expect(await page.request.delete(`${api}/${id}`)).toBeOK();
+  }
 });

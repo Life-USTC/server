@@ -17,9 +17,12 @@ import type {
   WorkspaceTodoItem,
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
+import { todoPriorityVariant } from "../lib/todos/display";
 import type { TodoDisplay } from "../lib/todos/tab-display";
 
 let {
+  closeLabel,
+  saveFailed,
   display,
   deleteTodo,
   onClose,
@@ -29,6 +32,8 @@ let {
   todosCopy,
   toggleTodoCompletion,
 }: {
+  closeLabel: string;
+  saveFailed: boolean;
   display: TodoDisplay;
   deleteTodo: (todo: WorkspaceTodoItem) => Promise<void>;
   onClose: () => void;
@@ -51,24 +56,26 @@ function deleteDescription(todo: WorkspaceTodoItem) {
   {@const selected = todo}
   <Dialog.Root open={true} onOpenChange={(open) => { if (!open) onClose(); }}>
     <Dialog.Content
-      class="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] min-h-0 max-w-lg flex-col gap-0 overflow-clip p-0 sm:h-[min(64vh,36rem)] sm:max-h-[min(64vh,36rem)] sm:max-w-lg"
+      {closeLabel}
+      initialFocus="content"
+      class="min-w-0 grid-rows-[auto_minmax(4rem,1fr)_auto] gap-0 p-0 sm:max-h-[min(calc(100dvh-2rem),40rem)] sm:max-w-lg"
     >
-      <Dialog.Header class="shrink-0 px-5 pb-2 pt-4 pr-12">
-        <Dialog.Title class={cn("break-words", todo.completed && "line-through")}
-          >{todo.title}</Dialog.Title
-        >
+      <Dialog.Header class="min-w-0 px-5 pt-4 pb-3">
+        <Dialog.Title class={cn("pr-3 leading-tight font-semibold wrap-anywhere [@media(max-height:30rem)]:text-sm", todo.completed && "line-through")}>
+          {todo.title}
+        </Dialog.Title>
         <Dialog.Description class="sr-only">
           {todosCopy.priority[todo.priority]} · {display.fmtDate(todo.dueAt)}
         </Dialog.Description>
       </Dialog.Header>
-      <ScrollArea class="h-0 min-h-0 flex-1">
-        <div class="grid min-w-0 gap-4 px-5 py-4">
+      <ScrollArea class="min-h-0 min-w-0">
+        <div class="grid min-w-0 gap-4 px-5 pt-2 pb-5">
           <div class="min-w-0">
             <p class="text-muted-foreground text-sm">{todosCopy.dueAtLabel}</p>
             <p class="mt-1 text-xl font-semibold tracking-tight">
               {display.fmtDate(todo.dueAt)}
             </p>
-            {#if todo.dueAt}
+            {#if todo.dueAt && !todo.completed}
               <p
                 class={cn(
                   "mt-1 text-sm",
@@ -91,11 +98,7 @@ function deleteDescription(todo: WorkspaceTodoItem) {
                   </th>
                   <td class="h-auto px-0 py-2">
                     <Badge
-                      variant={todo.priority === "high"
-                        ? "destructive"
-                        : todo.priority === "medium"
-                          ? "secondary"
-                          : "outline"}
+                      variant={todoPriorityVariant[todo.priority]}
                     >
                       {todosCopy.priority[todo.priority]}
                     </Badge>
@@ -116,23 +119,26 @@ function deleteDescription(todo: WorkspaceTodoItem) {
             </Table>
           </div>
           {#if todo.content}
-            <LazyMarkdownPreview class="min-w-0 break-words text-sm" content={todo.content} />
+            <LazyMarkdownPreview class="min-w-0 text-sm [--paragraph-indent:0]" content={todo.content} />
           {:else}
             <p class="text-muted-foreground text-sm">{todosCopy.contentEmpty}</p>
           {/if}
         </div>
       </ScrollArea>
-      <div data-slot="dialog-footer" class="mx-0 mb-0 shrink-0 p-4">
-        <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
+      <div data-slot="dialog-footer" class="mx-0 mb-0 grid p-3 sm:grid-cols-1 sm:px-5">
+        {#if saveFailed}
+          <Alert.Message variant="destructive">{todosCopy.saveFailed}</Alert.Message>
+        {/if}
+        <div class="flex w-full items-center gap-2 sm:gap-3">
           <AlertDialog.Root pendingAnnouncement={todosCopy.deleting}>
             <AlertDialog.Trigger
               aria-label={todosCopy.deleteAriaLabel}
-              class={cn(buttonVariants({ variant: "destructive" }), "w-full sm:w-auto")}
+              class={cn(buttonVariants({ variant: "destructive" }), "max-sm:size-11 max-sm:shrink-0 max-sm:p-0")}
               disabled={savingIds.has(todo.id)}
               type="button"
             >
               <Trash2 data-icon="inline-start" />
-              {todosCopy.delete}
+              <span class="max-sm:sr-only">{todosCopy.delete}</span>
             </AlertDialog.Trigger>
             <AlertDialog.Content class="max-w-md sm:max-w-md">
               <AlertDialog.Heading
@@ -161,7 +167,7 @@ function deleteDescription(todo: WorkspaceTodoItem) {
             </AlertDialog.Content>
           </AlertDialog.Root>
           <TaskCompletionButton
-            class="w-full sm:w-auto"
+            class="min-w-0 whitespace-normal max-sm:flex-1 max-sm:px-1 sm:max-md:px-3"
             completed={todo.completed}
             saving={savingIds.has(todo.id)}
             savingLabel={todosCopy.saving}
@@ -170,14 +176,12 @@ function deleteDescription(todo: WorkspaceTodoItem) {
           />
           <Button
             icon={Pencil}
-            class="w-full sm:ml-auto sm:w-auto"
+            class="ml-auto max-sm:size-11 max-sm:shrink-0 max-sm:p-0"
             disabled={savingIds.has(todo.id)}
             variant="outline"
-            onclick={() => {
-              openTodoEditor(todo);
-            }}
+            onclick={() => openTodoEditor(todo)}
           >
-            {todosCopy.editTitle}
+            <span class="max-sm:sr-only">{todosCopy.editTitle}</span>
           </Button>
         </div>
       </div>

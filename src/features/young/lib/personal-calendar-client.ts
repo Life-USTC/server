@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import type { WorkspaceTimelineItem } from "@/features/workspace/lib/workspace-agenda";
+import { todoDetailHref } from "@/features/workspace/lib/workspace-nav";
 import {
   type personalCalendarItemSchema,
   personalCalendarPageSchema,
@@ -80,7 +81,10 @@ export function personalItemsForDay(
     })
     .map((item) => ({
       key: item.id,
-      href: item.url,
+      href:
+        item.type === "todo_due" && item.target?.kind === "todo"
+          ? todoDetailHref(item.target.id)
+          : item.url,
       title: item.title,
       label: item.title,
       meta: [item.at, item.endsAt]

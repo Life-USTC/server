@@ -48,20 +48,33 @@ test("todo create, update and delete persist only for the authenticated owner", 
       content: "original",
       completed: false,
     });
-    const search = await request.get("/api/search", {
+    for (const [locale, priority] of [
+      ["zh-cn", "高"],
+      ["en-us", "High"],
+    ]) {
+      const search = await request.get("/api/search", {
+        params: { scope: "workspace", q: title, locale },
+      });
+      await expect(search).toBeOK();
+      expect((await search.json()).groups).toContainEqual(
+        expect.objectContaining({
+          type: "todos",
+          items: expect.arrayContaining([
+            expect.objectContaining({
+              id: `todo:${id}`,
+              description: `2026-03-08 02:30 · ${priority}`,
+              href: `/workspace/todos#todo=${id}`,
+            }),
+          ]),
+        }),
+      );
+    }
+    const foreignSearch = await other.get("/api/search", {
       params: { scope: "workspace", q: title },
     });
-    await expect(search).toBeOK();
-    expect((await search.json()).groups).toContainEqual(
-      expect.objectContaining({
-        type: "todos",
-        items: expect.arrayContaining([
-          expect.objectContaining({
-            id: `todo:${id}`,
-            description: "2026-03-08",
-          }),
-        ]),
-      }),
+    await expect(foreignSearch).toBeOK();
+    expect((await foreignSearch.json()).groups).not.toContainEqual(
+      expect.objectContaining({ type: "todos" }),
     );
     await test.step("reject repeated and whitespace-equivalent REST batch targets", async () => {
       const endpoint = "/api/workspace/todos/batch";

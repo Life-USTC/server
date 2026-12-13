@@ -1,4 +1,11 @@
 export const todoPriorityOrder = ["medium", "high", "low"] as const;
+
+export const todoPriorityVariant = {
+  high: "destructive",
+  medium: "secondary",
+  low: "outline",
+} as const;
+
 type TodoState = {
   completed: boolean;
 };

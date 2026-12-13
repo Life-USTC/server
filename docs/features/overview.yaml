@@ -260,6 +260,7 @@ requirements:
     - Today shows times, titles and available locations in chronological order, with ongoing and overdue items marked.
     - Next 7 days covers today and the next six Shanghai dates. The current focus precedes outstanding
       deadlines and upcoming events. Completed tasks are absent from both views.
+    - Selecting a todo in either view opens that exact task even when another has the same title.
     - Switching views or moving the schedule card keeps its loaded events. A reload restores the
       layout and starts on Today.
 - id: overview.workspace-card-disambiguation
