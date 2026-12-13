@@ -68,6 +68,27 @@ requirements:
     - The hero figure and tab bounds fit their containing regions, and numbered steps remain vertically ordered.
     - Copy fields do not hide overflow; CLI preformatted output retains its column whitespace.
     - The Bot schedule image opens in a dialog and Escape returns focus to its trigger.
+- id: usage.cli-examples
+  category: presentation
+  rule: The CLI guide labels its public excerpts with the release and capture date. Each example pairs
+    the original command with its output, including the spacing of Han characters in terminal columns.
+  acceptance:
+    given: An anonymous reader visits the English or Chinese guide on a phone or desktop.
+    when: The reader copies installation, course, bus and teacher commands using touch or the keyboard.
+    then:
+    - Each control copies the command alone and indicates which command was copied.
+    - The sample output preserves column alignment and fits the page at widths down to 320 CSS pixels.
+- id: usage.clipboard-recovery
+  category: behavior
+  rule: If the browser blocks copying a CLI command, MCP field or setup prompt, the reader can select
+    the complete value and retry without leaving the guide.
+  acceptance:
+    given: A reader has denied clipboard access.
+    when: The reader tries to copy a value, then grants access and retries.
+    then:
+    - The guide shows the original text in a labeled read-only field and selects it on focus.
+    - A successful retry copies only that value and clears the fallback.
+    - A late result from an earlier request cannot replace the feedback for a newer selection.
 - id: usage.bot-image-recovery
   category: behavior
   rule: Bot example and preview image failures show localized recovery controls with retry and the original image URL.

@@ -599,6 +599,11 @@
     }
   },
   "usagePages": {
+    "clipboard": {
+      "copy": "Copy",
+      "copied": "Copied",
+      "manual": "Couldn’t copy automatically. Select the text below and copy it manually."
+    },
     "bot": {
       "imageFailure": {
         "title": "Image could not load",
@@ -647,8 +652,6 @@
       "subtitle": "Connect Life@USTC to ChatGPT, Claude, or any other MCP-compatible client.",
       "primaryAction": "Copy MCP endpoint",
       "copiedAction": "Endpoint copied",
-      "copyValueAction": "Copy",
-      "copiedValueAction": "Copied",
       "fieldLabels": {
         "name": "Name",
         "description": "Description",
@@ -727,45 +730,16 @@
     },
     "cli": {
       "title": "Life@USTC in your terminal",
-      "subtitle": "Access campus information and your workspace from the terminal.",
+      "subtitle": "Search courses, teachers and shuttle times without signing in.",
       "primaryAction": "View on GitHub",
       "installTitle": "Install with Go",
-      "installCommand": "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest",
       "copyInstallAction": "Copy install command",
-      "copiedInstallAction": "Copied",
-      "startTitle": "Real command results",
-      "steps": [
-        {
-          "title": "life-ustc catalog course -s \"线性代数\" --no-interactive --limit 3",
-          "resultLines": [
-            "Showing 3 of 6 · page 1 of 2",
-            "CODE      NAME          LEVEL  JW ID",
-            "MATH1004  线性代数(A1)  本科   9499",
-            "MATH1005  线性代数(A2)  本科   9202",
-            "MATH1009  线性代数(B1)  本科   9498"
-          ]
-        },
-        {
-          "title": "life-ustc catalog bus --all --limit 4",
-          "resultLines": [
-            "东区 -> 北区 -> 西区",
-            "07:30 → 07:40  (东区 → 西区)",
-            "09:20 → 09:30  (东区 → 西区)",
-            "09:35 → 09:45  (东区 → 西区)",
-            "11:35 → 11:45  (东区 → 西区)"
-          ]
-        },
-        {
-          "title": "life-ustc catalog teacher -s \"zhang\" --no-interactive --limit 3",
-          "resultLines": [
-            "Showing 3 of 236 · page 1 of 79",
-            "NAME    DEPARTMENT    CODE       ID",
-            "吴章友  临床医学院    FY1020026  6458195",
-            "张一飞  研究生院      06896      6455773",
-            "张一鸣  附属第一医院  FY1060422  6457224"
-          ]
-        }
-      ]
+      "copyCommandAction": "Copy command",
+      "startTitle": "Try a command",
+      "sampleNotice": "v0.3.0 · Dec 13, 2026. Results may change.",
+      "course": "Find a course",
+      "bus": "Check shuttle times",
+      "teacher": "Find a teacher"
     }
   },
   "admin": {
