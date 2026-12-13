@@ -43,6 +43,17 @@ requirements:
     - Same-field metadata choices combine with OR and different fields combine with AND.
     - Structured text and credit controls override matching search tags; other tags and stable sorting remain effective.
     - Zero teacher counts and filtered page totals remain correct.
+- id: section.gaoxin-campus-name
+  category: consistency
+  rule: Academic campus names use Gaoxin Campus in English for 高新区 when the registrar still supplies
+    the legacy English label. Campus searches recognize the displayed name and both original names.
+  acceptance:
+    given: A teaching section belongs to the 高新区 campus with JW ID 63 and the English name "high and new  campus".
+    when: A visitor browses academic records, filters by campus or searches with a campus tag in either locale.
+    then:
+    - English views show Gaoxin Campus. Chinese views keep 高新区 and use Gaoxin Campus as the secondary name where applicable.
+    - The Gaoxin tag, the quoted display name and the original names find the same section, subject to all other filters.
+    - Raw Chinese and English fields stay unchanged. Other campuses and later source translations retain their own labels.
 - id: section.list-row-baselines
   category: presentation
   rule: Teaching-section list rows vertically align the linked course name with neighboring semester, teacher, credit, capacity and campus values.

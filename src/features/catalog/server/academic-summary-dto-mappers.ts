@@ -27,8 +27,9 @@ import type {
   teacherPublicDetailSelect,
   teacherPublicListSelect,
 } from "@/features/catalog/server/academic-query-includes";
-import type { Prisma, Section } from "@/generated/prisma/client";
+import type { Campus, Prisma, Section } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
+import { toLocalizedCampusName } from "@/lib/academic-campus";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 
@@ -153,13 +154,13 @@ function semesterDto(input: SectionCompactRecord["semester"]) {
     : null;
 }
 
-function campusDto(input: SectionCompactRecord["campus"], locale: AppLocale) {
+export function toCampusDto(input: Campus | null, locale: AppLocale) {
   return input
     ? {
         id: input.id,
         jwId: input.jwId,
         code: input.code,
-        ...toLocalizedNameDto(input, locale),
+        ...toLocalizedCampusName(input, locale),
       }
     : null;
 }
@@ -185,7 +186,7 @@ export function toSectionCompactDto(
     ...sectionBaseDto(input),
     course: toCourseDto(input.course, locale),
     semester: semesterDto(input.semester),
-    campus: campusDto(input.campus, locale),
+    campus: toCampusDto(input.campus, locale),
     openDepartment: input.openDepartment
       ? {
           id: input.openDepartment.id,
@@ -210,7 +211,7 @@ export function toCourseDetailDto(
     sections: input.sections.map((section) => ({
       ...sectionBaseDto(section),
       semester: semesterDto(section.semester),
-      campus: campusDto(section.campus, locale),
+      campus: toCampusDto(section.campus, locale),
       teachers: section.teachers.map((teacher) =>
         teacherIdentityDto(teacher, locale),
       ),
@@ -248,14 +249,7 @@ export function toSectionSummaryDto(
           code: input.semester.code,
         }
       : null,
-    campus: input.campus
-      ? {
-          id: input.campus.id,
-          jwId: input.campus.jwId,
-          ...toLocalizedNameDto(input.campus, locale),
-          code: input.campus.code,
-        }
-      : null,
+    campus: toCampusDto(input.campus, locale),
     teachers: input.teachers.map((teacher) => ({
       id: teacher.id,
       jwId: teacher.jwId,

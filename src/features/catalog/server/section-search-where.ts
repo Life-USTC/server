@@ -6,6 +6,7 @@ import type {
   SectionSearchOverrides,
 } from "@/features/catalog/server/section-search-types";
 import type { Prisma } from "@/generated/prisma/client";
+import { campusAliasMatch } from "@/lib/academic-campus";
 import { ilike, searchTerms } from "@/lib/query-filter-helpers";
 import { catalogNumericCondition } from "./catalog-query-filters";
 
@@ -41,7 +42,11 @@ const SECTION_SEARCH_CONDITIONS: Array<{
   { key: "lectureCode", build: (value) => ({ code: ilike(value) }) },
   {
     key: "campus",
-    build: (value) => ({ campus: localizedNameCondition(value) }),
+    build: (value) => {
+      const { OR } = localizedNameCondition(value);
+      const alias = campusAliasMatch(value);
+      return { campus: { OR: alias ? [...OR, alias] : OR } };
+    },
   },
   {
     key: "credits",
