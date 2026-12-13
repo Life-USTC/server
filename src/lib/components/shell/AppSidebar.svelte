@@ -183,7 +183,7 @@ function revealCurrent(node: HTMLElement, active: boolean) {
 function preloadScheduleOnHover(
   event: PointerEvent & { currentTarget: HTMLAnchorElement },
 ) {
-  if (event.pointerType !== "mouse") return;
+  if (event.pointerType !== "mouse" || !navigator.onLine) return;
   const connection = (
     navigator as Navigator & { connection?: { saveData?: boolean } }
   ).connection;
@@ -194,6 +194,7 @@ function preloadScheduleOnHover(
   const timer = window.setTimeout(() => {
     listeners.abort();
     if (
+      navigator.onLine &&
       anchor.isConnected &&
       anchor.href === href &&
       anchor.matches(":hover") &&
