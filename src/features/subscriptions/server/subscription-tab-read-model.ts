@@ -1,8 +1,7 @@
 import { selectCurrentSemesterFromList } from "@/features/catalog/lib/current-semester";
+import { listSemesterOptions } from "@/features/catalog/server/academic-metadata-read-model";
 import { DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
-import { getCalendarSubscriptionUrl } from "./subscription-calendar-read-model";
 import {
   getUserSubscriptionKinds,
   type UserSubscriptionKindsSnapshot,
@@ -16,14 +15,13 @@ export async function getSubscriptionsTabData(
   userId: string,
   locale = DEFAULT_LOCALE,
   options: {
-    calendarFeedToken?: string | null;
     includeExams?: boolean;
     referenceNow?: Date;
     sectionIds?: readonly number[];
+    semesters?: ReturnType<typeof listSemesterOptions>;
     subscriptionKinds?: UserSubscriptionKindsSnapshot;
   } = {},
 ) {
-  const localizedPrisma = getPrisma(locale);
   // Only reuse the same actor's request-local read; standalone or mismatched
   // callers still establish their own membership/RLS boundary.
   const kinds =
@@ -33,16 +31,12 @@ export async function getSubscriptionsTabData(
   const sectionIds = options.sectionIds?.filter((id) => kinds.has(id)) ?? [
     ...kinds.keys(),
   ];
-  const [sections, semesters, calendarSubscriptionUrl] = await Promise.all([
+  const [sections, semesters] = await Promise.all([
     listSubscribedSectionsForSubscriptionsTab(userId, locale, {
       includeExams: options.includeExams,
       sectionIds,
     }),
-    localizedPrisma.semester.findMany({
-      select: { id: true, nameCn: true, startDate: true, endDate: true },
-      orderBy: { startDate: "asc" },
-    }),
-    getCalendarSubscriptionUrl(userId, options.calendarFeedToken),
+    options.semesters ?? listSemesterOptions(),
   ]);
 
   return {
@@ -74,7 +68,6 @@ export async function getSubscriptionsTabData(
         options.referenceNow ?? new Date(),
       )?.id ?? null,
     userId,
-    calendarSubscriptionUrl,
   };
 }
 

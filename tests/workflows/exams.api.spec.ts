@@ -7,6 +7,50 @@ type ExamFact = {
   section: { semester: { id: number; nameCn: string } };
 };
 
+test("opening signed exams leaves personal calendar links to the pages that offer them", async ({
+  request,
+}) => {
+  const email = "dev-user@debug.local";
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email, password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const read =
+    'SELECT "calendarFeedToken" AS token FROM "User" WHERE email = $1';
+  const restore = 'UPDATE "User" SET "calendarFeedToken" = $2 WHERE email = $1';
+  await db.connect();
+  try {
+    const initial = (await db.query(read, [email])).rows[0].token;
+    try {
+      await db.query(restore, [email, null]);
+      const exams = await request.get("/workspace/exams");
+      await expect(exams).toBeOK();
+      expect((await exams.text()).includes("IS3003.01")).toBe(true);
+      expect((await db.query(read, [email])).rows[0].token === null).toBe(true);
+
+      const subscriptions = await request.get("/workspace/subscriptions");
+      await expect(subscriptions).toBeOK();
+      const { token } = (await db.query(read, [email])).rows[0];
+      expect(Boolean(token)).toBe(true);
+      expect((await subscriptions.text()).includes(token)).toBe(true);
+      const revisit = await request.get("/workspace/exams");
+      await expect(revisit).toBeOK();
+      expect((await revisit.text()).includes(token)).toBe(false);
+      expect((await db.query(read, [email])).rows[0].token === token).toBe(
+        true,
+      );
+    } finally {
+      await db.query(restore, [email, initial]);
+    }
+  } finally {
+    await db.end();
+  }
+});
+
 test("read the complete owned exam collection through signed REST and GraphQL", async ({
   baseURL,
   playwright,

@@ -1,20 +1,9 @@
+import { listSemesterOptions } from "@/features/catalog/server/academic-metadata-read-model";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { prisma as basePrisma, getPrisma } from "@/lib/db/prisma";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { resolveOverviewSemesterContext } from "./workspace-overview-semesters";
 import type { OverviewDataOptions } from "./workspace-overview-types";
-
-export function getWorkspaceSemesters() {
-  return basePrisma.semester.findMany({
-    select: {
-      id: true,
-      nameCn: true,
-      startDate: true,
-      endDate: true,
-    },
-    orderBy: { startDate: "asc" },
-  });
-}
 
 export async function resolveWorkspaceOverviewContext(
   userId: string,
@@ -30,7 +19,7 @@ export async function resolveWorkspaceOverviewContext(
   const [semesters, user] = await Promise.all([
     options.semesters
       ? Promise.resolve(Array.from(options.semesters))
-      : getWorkspaceSemesters(),
+      : listSemesterOptions(),
     options.user
       ? Promise.resolve(options.user)
       : basePrisma.user.findUnique({
