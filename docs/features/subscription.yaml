@@ -295,6 +295,8 @@ requirements:
     when: The workspace role editor saves teaching-assistant, auditor and regular roles in both languages
       at desktop and mobile widths.
     then:
+    - Switching from the table to cards keeps the role button in place during a click. A responsive
+      change to button sizing takes effect immediately, including controls above the tapped row.
     - Each successful save persists the requested role for the owner.
     - Reopening the workspace editor selects the persisted role.
 - id: subscription.cancel-confirmation
