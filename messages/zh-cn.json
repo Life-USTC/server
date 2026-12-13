@@ -1167,9 +1167,11 @@
       "autosaveHint": "已登录时会自动保存当前选择。",
       "unset": "未设置",
       "save": "保存偏好",
+      "retry": "重新保存",
       "saving": "保存中…",
       "saved": "偏好已保存",
-      "saveFailed": "偏好保存失败"
+      "saveFailed": "路线已应用，暂时无法确认是否保存。",
+      "sessionChanged": "登录状态已变更，请重新加载后再保存。"
     },
     "planner": {
       "start": "出发站",

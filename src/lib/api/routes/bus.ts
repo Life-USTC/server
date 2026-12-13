@@ -2,6 +2,7 @@ import { selectNextBusDeparture } from "@/features/bus/lib/bus-next-departures";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import {
   badRequest,
+  errorResponse,
   handleRouteError,
   jsonResponse,
   notFound,
@@ -21,7 +22,10 @@ import {
   busQueryResponseSchema,
   busRouteSearchResponseSchema,
 } from "@/lib/api/schemas/response-schemas";
-import { requireAuth, resolveSessionUserId } from "@/lib/auth/api-auth";
+import {
+  requireAuthPrincipal,
+  resolveSessionUserId,
+} from "@/lib/auth/api-auth";
 import {
   PRIVATE_LOCALE_CATALOG_HEADERS,
   PUBLIC_BUS_CACHE_HEADERS,
@@ -137,10 +141,29 @@ export async function getBusNextDeparturesRoute(request: Request) {
   }
 }
 
-export async function getBusPreferencesRoute(request: Request) {
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.bus-preferences", action: "read" },
+async function requireBusPreferenceOwner(
+  request: Request,
+  action: "read" | "write",
+) {
+  const auth = await requireAuthPrincipal(request, {
+    bearerScope: { feature: "workspace.bus-preferences", action },
   });
+  if (auth instanceof Response) return auth;
+  // A second tab can change the session while the planner is still open.
+  // The expected viewer can only reject a request, never select its owner.
+  const expected = request.headers.get("x-life-expected-viewer");
+  if (
+    auth.kind === "session" &&
+    expected !== null &&
+    expected !== encodeURIComponent(auth.userId)
+  ) {
+    return errorResponse("The signed-in account has changed", 409);
+  }
+  return auth;
+}
+
+export async function getBusPreferencesRoute(request: Request) {
+  const auth = await requireBusPreferenceOwner(request, "read");
   if (auth instanceof Response) return auth;
   const { userId } = auth;
 
@@ -156,9 +179,7 @@ export async function getBusPreferencesRoute(request: Request) {
 }
 
 export async function postBusPreferencesRoute(request: Request) {
-  const auth = await requireAuth(request, {
-    bearerScope: { feature: "workspace.bus-preferences", action: "write" },
-  });
+  const auth = await requireBusPreferenceOwner(request, "write");
   if (auth instanceof Response) return auth;
   const { userId } = auth;
 

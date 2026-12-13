@@ -387,3 +387,132 @@ test("find the next shuttle after the last Friday departure", async ({
     "2026-12-12T23:00:00.000Z",
   );
 });
+
+test.describe("shuttle preferences", () => {
+  const api = "/api/workspace/bus-preferences";
+
+  test.beforeEach(async ({ page }) => {
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+      }),
+    ).toBeOK();
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: "en-us" },
+      }),
+    ).toBeOK();
+  });
+
+  test("retry saves the applied journey without committing a newer draft", async ({
+    page,
+    context,
+  }) => {
+    const original = await page.request.get(api);
+    await expect(original).toBeOK();
+    const initial = {
+      preferredOriginCampusId: 1,
+      preferredDestinationCampusId: 2,
+      showDepartedTrips: true,
+    };
+    try {
+      await expect(await page.request.post(api, { data: initial })).toBeOK();
+      await page.goto("/catalog/bus");
+      const edit = page.getByRole("button", { name: "Change route" });
+      const departed = page.getByRole("switch", {
+        name: "Show departed trips",
+      });
+      const apply = page.getByRole("button", { name: "Apply filters" });
+      const alert = page.getByRole("main").getByRole("alert");
+      await edit.click();
+      await expect(departed).toBeChecked();
+      await departed.click();
+      await page.keyboard.press("Escape");
+      await expect(departed).toBeHidden();
+
+      await context.setOffline(true);
+      await apply.click();
+      await expect(alert).toContainText(
+        "Route applied. Couldn’t confirm the save.",
+      );
+      const retry = alert.getByRole("button", { name: "Retry save" });
+      await expect(retry).toBeInViewport({ ratio: 1 });
+      await context.setOffline(false);
+      expect((await (await page.request.get(api)).json()).preference).toEqual(
+        initial,
+      );
+
+      await edit.click();
+      await expect(departed).not.toBeChecked();
+      await departed.click();
+      await page.keyboard.press("Escape");
+      await expect(departed).toBeHidden();
+      const saved = page.waitForResponse("**/api/workspace/bus-preferences");
+      await retry.press("Enter");
+      expect((await saved).status()).toBe(200);
+      await expect(alert).toHaveCount(0);
+      await expect(apply).toBeFocused();
+      expect((await (await page.request.get(api)).json()).preference).toEqual({
+        ...initial,
+        showDepartedTrips: false,
+      });
+      await edit.click();
+      await expect(departed).toBeChecked();
+    } finally {
+      await context.setOffline(false);
+      await expect(
+        await page.request.post(api, {
+          data: (await original.json()).preference,
+        }),
+      ).toBeOK();
+    }
+  });
+
+  test("a stale planner cannot write to a different account", async ({
+    page,
+    context,
+  }) => {
+    const hydrated = page.waitForResponse("**/api/workspace/bus-preferences");
+    await page.goto("/catalog/bus");
+    const loaded = await hydrated;
+    expect(loaded.status()).toBe(200);
+    const viewer = loaded.request().headers()["x-life-expected-viewer"];
+    expect(viewer).toBeTruthy();
+    await page.getByRole("button", { name: "Change route" }).click();
+    const departed = page.getByRole("switch", { name: "Show departed trips" });
+    await departed.click();
+    await page.keyboard.press("Escape");
+    await expect(departed).toBeHidden();
+
+    await context.clearCookies();
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    const original = await page.request.get(api);
+    await expect(original).toBeOK();
+    const staleRead = await page.request.get(api, {
+      headers: { "x-life-expected-viewer": viewer },
+    });
+    expect(staleRead.status()).toBe(409);
+    const save = page.waitForResponse("**/api/workspace/bus-preferences");
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    expect((await save).status()).toBe(409);
+    const alert = page.getByRole("main").getByRole("alert");
+    await expect(alert).toContainText(
+      "Your session changed. Reload before saving.",
+    );
+    expect(await (await page.request.get(api)).json()).toEqual(
+      await original.json(),
+    );
+
+    const current = page.waitForResponse("**/api/workspace/bus-preferences");
+    await alert.getByRole("button", { name: "Reload" }).click();
+    expect((await current).status()).toBe(200);
+    await expect(alert).toHaveCount(0);
+  });
+});

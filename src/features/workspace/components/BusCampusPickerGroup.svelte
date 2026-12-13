@@ -2,13 +2,22 @@
 import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type { BusCampusSummary } from "@/features/bus/lib/bus-timetable-types";
-export let campuses: BusCampusSummary[];
-export let disabled: boolean;
-export let label: string;
-export let onSelect: (campusId: number) => void;
-export let selectedCampusId: number | null;
-export let idPrefix: string;
-export let wrapLabels = false;
+
+let {
+  campuses,
+  disabled,
+  label,
+  onSelect,
+  selectedCampusId,
+  idPrefix,
+}: {
+  campuses: BusCampusSummary[];
+  disabled: boolean;
+  label: string;
+  onSelect: (campusId: number) => void;
+  selectedCampusId: number | null;
+  idPrefix: string;
+} = $props();
 
 function selectCampus(value: string) {
   if (!value) return;
@@ -20,23 +29,24 @@ function selectCampus(value: string) {
 }
 </script>
 
-<Field.Field data-disabled={disabled ? "true" : undefined} >
+<Field.Field data-disabled={disabled ? "true" : undefined}>
   <Field.Title id={`${idPrefix}-label`}>{label}</Field.Title>
   <ToggleGroup.Root
     aria-labelledby={`${idPrefix}-label`}
-    class={wrapLabels ? "grid w-full grid-cols-2 md:grid-cols-3" : "grid w-full grid-cols-3"}
+    class="grid w-full grid-cols-3"
+    required
     spacing={2}
     value={selectedCampusId === null ? "" : String(selectedCampusId)}
     variant="outline"
     onValueChange={selectCampus}
   >
-    {#each campuses as campus}
+    {#each campuses as campus (campus.id)}
       <ToggleGroup.Item
-        class={wrapLabels ? "h-auto min-h-11 w-full justify-center py-2 md:h-auto md:min-h-11 md:px-1 md:py-1.5" : "h-11 w-full justify-center md:h-8"}
+        class="min-h-11 min-w-0 w-full justify-center whitespace-normal px-1 wrap-anywhere"
         {disabled}
         value={String(campus.id)}
       >
-        {#if wrapLabels}<span class="min-w-0 whitespace-normal">{campus.namePrimary}</span>{:else}{campus.namePrimary}{/if}
+        {campus.namePrimary}
       </ToggleGroup.Item>
     {/each}
   </ToggleGroup.Root>

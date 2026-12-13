@@ -1167,9 +1167,11 @@
       "autosaveHint": "Signed-in changes are saved automatically.",
       "unset": "Not set",
       "save": "Save preferences",
+      "retry": "Retry save",
       "saving": "Saving…",
       "saved": "Preferences saved.",
-      "saveFailed": "Failed to save preferences."
+      "saveFailed": "Route applied. Couldn’t confirm the save.",
+      "sessionChanged": "Your session changed. Reload before saving."
     },
     "planner": {
       "start": "Start stop",
