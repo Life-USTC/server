@@ -1,6 +1,7 @@
 import { getOptionalTrimmedEnv } from "@/app-env";
 import { getSafeErrorCauseDetails } from "@/lib/log/safe-error-cause";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
+import { ownData } from "@/lib/own-data";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 
 export const LOG_LEVEL_ORDER = ["debug", "info", "warn", "error"] as const;
@@ -58,42 +59,27 @@ type SafeDatabaseErrorDetails = {
       };
 };
 
-function readProperty(value: object, key: string): unknown {
-  try {
-    return Reflect.get(value, key);
-  } catch {
-    return undefined;
-  }
-}
-
-function readSafeDatabaseCode(value: unknown) {
-  if (typeof value !== "string") return undefined;
-  if (SQLSTATE_CODE_PATTERN.test(value)) return value;
-  if (PRISMA_ERROR_CODE_PATTERN.test(value)) return value;
-  return undefined;
-}
-
-/** New textual diagnostics must not evaluate getters, even on Error wrappers. */
-function readOwnDataProperty(value: object, key: string): unknown {
-  try {
-    const descriptor = Object.getOwnPropertyDescriptor(value, key);
-    return descriptor && "value" in descriptor ? descriptor.value : undefined;
-  } catch {
-    return undefined;
-  }
+// Prisma 7 wraps PostgreSQL failures on both raw and model queries. The
+// adapter also carries messages, SQL details and hints. Only take the
+// matching SQLSTATE fields from the postgres variant.
+function readPostgresAdapterCode(meta: unknown): string | undefined {
+  const adapter = ownData(meta, "driverAdapterError");
+  if (ownData(adapter, "name") !== "DriverAdapterError") return undefined;
+  const cause = ownData(adapter, "cause");
+  if (ownData(cause, "kind") !== "postgres") return undefined;
+  const code = ownData(cause, "originalCode");
+  return typeof code === "string" &&
+    SQLSTATE_CODE_PATTERN.test(code) &&
+    code === ownData(cause, "code")
+    ? code
+    : undefined;
 }
 
 function readTransactionReason(
   error: object,
+  meta: unknown,
 ): SafeDatabaseErrorDetails["transaction"] {
-  if (readOwnDataProperty(error, "code") !== "P2028") return undefined;
-  const meta = readOwnDataProperty(error, "meta");
-  const candidates = [
-    meta && typeof meta === "object"
-      ? readOwnDataProperty(meta, "error")
-      : undefined,
-    readOwnDataProperty(error, "message"),
-  ];
+  const candidates = [ownData(meta, "error"), ownData(error, "message")];
   for (const candidate of candidates) {
     if (typeof candidate !== "string" || candidate.length > 512) continue;
     // Exact Prisma 7.10.1 TransactionManagerError templates only. A formatted
@@ -132,14 +118,11 @@ function readTransactionReason(
 }
 
 function readTransactionTimeout(
-  error: object,
+  meta: unknown,
 ): SafeDatabaseErrorDetails["transaction"] {
-  if (readProperty(error, "code") !== "P2028") return undefined;
-  const meta = readProperty(error, "meta");
-  if (!meta || typeof meta !== "object") return undefined;
-  const operation = readProperty(meta, "operation");
-  const timeoutMs = readProperty(meta, "timeout");
-  const elapsedMs = readProperty(meta, "timeTaken");
+  const operation = ownData(meta, "operation");
+  const timeoutMs = ownData(meta, "timeout");
+  const elapsedMs = ownData(meta, "timeTaken");
   if (
     (operation !== "query" &&
       operation !== "commit" &&
@@ -172,16 +155,22 @@ function collectSafeDatabaseErrorDetails(
 
   ancestors.add(error);
   try {
+    const outerCode = ownData(error, "code");
+    const meta = ownData(error, "meta");
     // Structured execution metadata wins even when a wrapper had a textual
     // reason. Keep the first valid structured timeout across nested causes.
-    if (details.transaction?.reason !== "execution_timeout") {
-      const timeout = readTransactionTimeout(error);
+    if (
+      outerCode === "P2028" &&
+      details.transaction?.reason !== "execution_timeout"
+    ) {
+      const timeout = readTransactionTimeout(meta);
       if (timeout) details.transaction = timeout;
-      else details.transaction ??= readTransactionReason(error);
+      else details.transaction ??= readTransactionReason(error, meta);
     }
     for (const key of SAFE_DATABASE_CODE_KEYS) {
-      const code = readSafeDatabaseCode(readProperty(error, key));
-      if (!code) continue;
+      const code = ownData(error, key);
+      if (typeof code !== "string" || !SQLSTATE_CODE_PATTERN.test(code))
+        continue;
       if (PRISMA_ERROR_CODE_PATTERN.test(code)) {
         details.prismaCode ??= code;
       } else {
@@ -189,13 +178,16 @@ function collectSafeDatabaseErrorDetails(
       }
     }
 
-    for (const key of ["meta", "cause"] as const) {
-      collectSafeDatabaseErrorDetails(
-        readProperty(error, key),
-        details,
-        ancestors,
-        depth + 1,
-      );
+    collectSafeDatabaseErrorDetails(meta, details, ancestors, depth + 1);
+    collectSafeDatabaseErrorDetails(
+      ownData(error, "cause"),
+      details,
+      ancestors,
+      depth + 1,
+    );
+    if (!details.code && (outerCode === "P2010" || outerCode === "P2039")) {
+      const sqlState = readPostgresAdapterCode(meta);
+      if (sqlState) details.code = sqlState;
     }
   } finally {
     ancestors.delete(error);
