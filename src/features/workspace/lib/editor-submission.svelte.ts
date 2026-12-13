@@ -1,7 +1,8 @@
 import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy } from "svelte";
 import type { SubmitFunction } from "$app/forms";
-import { invalidateAll } from "$app/navigation";
+import { refreshAll } from "$app/navigation";
+import { page } from "$app/state";
 
 type Submission = {
   validationError: string;
@@ -69,11 +70,22 @@ export function editorSubmission(read: (data: FormData) => Submission) {
       }
       // Restore focus after the list reflects the edit and its current filters.
       saved = true;
-      const refreshed = await invalidateAll().then(
-        () => true,
-        () => false,
-      );
-      if (!controller.signal.aborted) finish(refreshed);
+      const refreshed =
+        navigator.onLine &&
+        (await refreshAll().then(
+          () => !page.error,
+          () => false,
+        ));
+      if (!controller.signal.aborted) {
+        finish(refreshed);
+      } else if (
+        cancelSave &&
+        page.error &&
+        page.url.pathname === request.successPath
+      ) {
+        // A failed refresh can destroy the form before Kit sets page.error.
+        toast.error(request.refreshFailed);
+      }
     };
   };
 
