@@ -1256,6 +1256,7 @@ model PublicationObjectLink {
 
   @@unique([revisionId, objectId, role])
   @@index([revisionId, role])
+  @@index([objectId])
 }
 
 model IngestionRun {

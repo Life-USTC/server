@@ -911,48 +911,29 @@ export async function getPublicPublicationObjectResponse(input: {
   kind: PublicPublicationObject["kind"];
   sha256: string;
 }) {
-  const record = await prisma.publicationObject.findUnique({
-    where: { kind_sha256: { kind: input.kind, sha256: input.sha256 } },
-    include: {
-      links: {
-        include: {
-          revision: {
-            include: {
-              publication: {
-                select: {
-                  id: true,
-                  deletedAt: true,
-                  publicationType: true,
-                },
-              },
-              currentFor: {
-                select: { id: true },
-              },
-            },
-          },
-        },
-      },
-    },
-  });
-
-  if (!record || !isPublicObjectStatus(record.status)) {
-    return null;
-  }
-
-  const hasPublicCurrentRevisionLink = record.links.some((link) => {
-    const revision = link.revision;
-    const publication = revision.publication;
-    return (
-      link.role === input.kind &&
-      revision.isTombstone === false &&
-      revision.currentFor?.id === publication.id &&
-      publication.deletedAt === null &&
-      isPublicPublicationType(revision.publicationType) &&
-      isPublicPublicationType(publication.publicationType)
-    );
-  });
-  if (!hasPublicCurrentRevisionLink) return null;
-  if (record.r2Key !== publicationObjectKey(input.kind, input.sha256)) {
+  type StorageRow = Pick<
+    PublicPublicationObjectLink["object"],
+    "r2Key" | "size" | "contentType"
+  >;
+  const { publication, revision } = publicPublicationSqlPredicates();
+  const [record] = await prisma.$queryRaw<StorageRow[]>`
+    SELECT o."r2Key", o.size, o."contentType"
+    FROM "PublicationObject" o
+    WHERE o.kind = ${input.kind}::"PublicationObjectKind"
+      AND o.sha256 = ${input.sha256}
+      AND o.status = ANY(${[...PUBLIC_OBJECT_STATUSES]}::"PublicationObjectStatus"[])
+      AND EXISTS (
+        SELECT 1 FROM "PublicationObjectLink" link
+        JOIN "PublicationRevision" cr ON cr.id = link."revisionId"
+        JOIN "Publication" p ON p.id = cr."publicationId" AND p."currentRevisionId" = cr.id
+        WHERE link."objectId" = o.id AND link.role = o.kind
+          AND ${publication} AND ${revision}
+      )
+  `;
+  if (
+    !record ||
+    record.r2Key !== publicationObjectKey(input.kind, input.sha256)
+  ) {
     return null;
   }
 
