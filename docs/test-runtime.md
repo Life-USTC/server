@@ -16,10 +16,12 @@ lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work
 [CI](../.github/workflows/ci.yml) discovers the project executions while the
 static job builds the shared preview. Up to eight jobs run concurrently. Each
 job shares dependency installation, a PostgreSQL service and a preview build
-across a group of up to 22 consecutive native shards of one project. Discovery
-splits each project into similarly sized groups. For example, 62 browser cases
-use groups of 21, 21 and 20. A failed download triggers one local build. Only
-browser jobs install Chromium.
+across consecutive native shards of one project. Discovery targets three jobs
+each for desktop and mobile and two for API so all three can start together.
+For example, 69 desktop cases use three groups of 23. A project gets additional
+groups if any job would exceed 32 cases. The eight-job concurrency limit still
+applies. A failed download triggers one local build. Only browser jobs install
+Chromium.
 
 Each job runs Prisma migrations once on an empty PostgreSQL database. Each
 shard clones that untouched schema with `createdb --template`, applies the
