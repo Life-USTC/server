@@ -7,6 +7,7 @@ import SearchIcon from "@lucide/svelte/icons/search";
 import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
+import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -22,7 +23,6 @@ import {
 } from "@/features/workspace/lib/home-layout";
 import { homeMasonry } from "@/features/workspace/lib/home-masonry";
 import { fetchHomeViewer } from "@/features/workspace/lib/home-viewer-client";
-import { latestRead } from "@/features/workspace/lib/latest-read.svelte";
 import type { loadHomePage } from "@/features/workspace/server/anonymous-home-page-load";
 import type { HomeListItem } from "@/features/workspace/server/anonymous-home-sections";
 import {

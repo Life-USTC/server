@@ -140,15 +140,20 @@
     "noResults": "未找到相关结果",
     "searching": "搜索中…",
     "hint": "输入至少 2 个字符开始搜索",
+    "loadFailed": "搜索结果加载失败。",
+    "retry": "重试",
+    "openFailed": "无法打开搜索，请检查网络后重试。",
     "openSearch": "打开搜索",
     "close": "关闭",
+    "allResults": "全部结果",
     "viewAllResults": "查看全部搜索结果",
     "examplesLabel": "试试这些",
+    "clearSearch": "清空搜索",
     "examples": {
-      "course": "微积分",
-      "section": "CS101",
-      "teacher": "张三",
-      "link": "教务"
+      "courses": "线性代数",
+      "sections": "IS3003",
+      "teachers": "王伟",
+      "links": "VPN"
     },
     "groups": {
       "courses": "课程",

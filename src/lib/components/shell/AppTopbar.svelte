@@ -28,6 +28,7 @@ interface Props {
   localeMenuOpen: boolean;
   onOpenGlobalSearch: () => void;
   globalSearchShortcutLabel: string;
+  searchPending: boolean;
   setLocale: (locale: "en-us" | "zh-cn") => void;
   setLocaleMenuOpen: (open: boolean) => void;
   setThemeMenuOpen: (open: boolean) => void;
@@ -58,6 +59,7 @@ let {
   localeMenuOpen,
   onOpenGlobalSearch,
   globalSearchShortcutLabel,
+  searchPending,
   setLocale,
   setLocaleMenuOpen,
   setThemeMenuOpen,
@@ -127,6 +129,7 @@ onMount(() => {
       <GlobalSearchTrigger
         copy={copy.globalSearch}
         onOpen={onOpenGlobalSearch}
+        pending={searchPending}
         shortcutLabel={globalSearchShortcutLabel}
         {signedIn}
       />

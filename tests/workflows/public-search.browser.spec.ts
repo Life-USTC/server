@@ -2,6 +2,106 @@ import { expect, test } from "@playwright/test";
 
 test.use({ locale: "en-US" });
 
+test("search keeps the query offline and replaces results without reloading the page", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/search?q=密码");
+  const main = page.getByRole("main");
+  const input = main.getByRole("combobox", { name: "Search" });
+  const options = main.getByRole("option");
+  const failure = main.getByRole("alert");
+  await expect(options.first()).toBeVisible();
+  await expect(input).toHaveValue("密码");
+  await expect(input).toBeInViewport({ ratio: 1 });
+  await expect(options.first()).toBeInViewport({ ratio: 1 });
+
+  await context.setOffline(true);
+  try {
+    await input.fill("代数");
+    await expect(failure).toHaveText("Couldn’t load search results.");
+    await expect(main.getByText("No results found")).toHaveCount(0);
+    await expect(options).toHaveCount(0);
+    await expect(input).toHaveValue("代数");
+    await expect(input).toHaveAttribute("aria-expanded", "false");
+    expect(new URL(page.url()).searchParams.get("q")).toBe("代数");
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await main.getByRole("button", { name: "Try again" }).click();
+  await expect(input).toBeFocused();
+  await expect(options.first()).toContainText("MATH2001");
+  await expect(failure).toHaveCount(0);
+  await input.press("ArrowDown");
+  await expect(options.first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/catalog\/sections\/9902004$/);
+  await page.goBack();
+  await expect(input).toHaveValue("代数");
+
+  await input.fill("orbital geometry");
+  await expect(main.getByText("No results found")).toBeVisible();
+  await expect(failure).toHaveCount(0);
+  await main.getByRole("button", { name: "Clear search" }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(page).toHaveURL("/search");
+  await main.getByRole("button", { name: "IS3003" }).click();
+  await expect(
+    main.getByRole("group", { name: "Sections" }).getByRole("option").first(),
+  ).toContainText("IS3003");
+  await expect(page).toHaveURL("/search?q=IS3003");
+});
+
+test("the search dialog recovers in landscape and opens the full results", async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 568, height: 280 });
+  await page.goto("/catalog/sections");
+  if (isMobile) {
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "200%";
+    });
+  }
+  const trigger = page.getByRole("button", { name: "Open search" });
+  const dialog = page.getByRole("dialog");
+  const input = dialog.getByRole("combobox");
+  await trigger.click();
+  await expect(input).toBeFocused();
+  await context.setOffline(true);
+  try {
+    await input.fill("密码");
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Couldn’t load search results.",
+    );
+    await expect(dialog.getByText("No results found")).toHaveCount(0);
+    await expect(input).toHaveValue("密码");
+  } finally {
+    await context.setOffline(false);
+  }
+  await dialog.getByRole("button", { name: "Try again" }).click();
+  await expect(input).toBeFocused();
+  await expect(dialog.getByRole("option").first()).toContainText("IS3003");
+  const viewAll = dialog.getByRole("button", {
+    name: "View all search results",
+  });
+  await expect(viewAll).toBeInViewport({ ratio: 1 });
+  await expect(
+    dialog.getByRole("button", { name: "Close", exact: true }),
+  ).toBeInViewport({ ratio: 1 });
+  await viewAll.click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("main").getByRole("combobox")).toHaveValue(
+    "密码",
+  );
+  await expect(
+    page.getByRole("main").getByRole("option").first(),
+  ).toContainText("IS3003");
+});
+
 test("news search submits the whole draft from More and resets the applied URL", async ({
   page,
 }) => {
