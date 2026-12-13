@@ -47,6 +47,8 @@ import BusTabTimetable from "./BusTabTimetable.svelte";
 
 const RECENT_BUS_ROUTE_KEY = "life-ustc:recent-bus-route:v1";
 const formId = "bus-table-filters";
+const scrollClearance =
+  "scroll-mb-[calc(4.25rem+env(safe-area-inset-bottom))] max-[20rem]:scroll-mb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:scroll-mb-3";
 
 let {
   bus,
@@ -194,6 +196,7 @@ function reverseBusStops() {
 }
 
 let applyButton = $state<HTMLButtonElement | null>(null);
+let departureSummary = $state<HTMLElement>();
 
 function retrySave() {
   applyButton?.focus({ preventScroll: true });
@@ -201,8 +204,18 @@ function retrySave() {
 }
 
 function showSaveError(element: HTMLElement) {
-  if (document.activeElement === applyButton)
-    element.scrollIntoView({ block: "nearest" });
+  const active = document.activeElement;
+  if (active !== applyButton && active !== departureSummary) return;
+  element.focus({ preventScroll: true });
+  // The separate departure request can finish after the save fails and
+  // push Retry below the navigation. Respect focus moving elsewhere.
+  const observer = new ResizeObserver(() => {
+    if (element.matches(":focus-within"))
+      element.scrollIntoView({ block: "nearest" });
+  });
+  observer.observe(element);
+  if (departureSummary) observer.observe(departureSummary);
+  return () => observer.disconnect();
 }
 
 function revealPlannerControl(event: FocusEvent) {
@@ -235,10 +248,19 @@ function applyFilters(event: SubmitEvent) {
   event.preventDefault();
   if (!busPlannerReady) return;
   const next = plannerDraft;
+  const journeyChanged =
+    next.startCampusId !== originCampusId ||
+    next.endCampusId !== destinationCampusId;
   applied = next;
   draft = undefined;
   tableFilters = tableDraft;
   plannerControlsOpen = false;
+  // Return to the live departure only for a new journey. Timetable filters
+  // and background updates should leave the reader in place.
+  if (journeyChanged) {
+    departureSummary?.focus({ preventScroll: true });
+    departureSummary?.scrollIntoView({ block: "nearest" });
+  }
   const { startCampusId, endCampusId, showDepartedTrips } = next;
   if (savedPreference) {
     preferences.save({
@@ -256,6 +278,7 @@ function applyFilters(event: SubmitEvent) {
 
 function clearFilters() {
   beginEdit();
+  plannerControlsOpen = false;
   tableDraft = {};
   draft = undefined;
 }
@@ -264,12 +287,20 @@ function clearFilters() {
 <div class="grid min-w-0 gap-3">
   {#if loadedBus}
     {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
-      <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
+      <BusTabNextDepartures bind:ref={departureSummary} {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
     {/if}
-    <form class="grid min-w-0 scroll-mt-16 scroll-mb-[calc(4.25rem+env(safe-area-inset-bottom))] gap-2 max-[20rem]:scroll-mb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:scroll-mb-3" id={formId} onsubmit={applyFilters} data-slot="collection-header">
-      <Popover.Root bind:open={plannerControlsOpen}>
-        <div class="compact-toolbar sticky top-[calc(3.75rem+1px)] z-10 flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 bg-background">
-          <div class="flex min-w-0 flex-wrap items-center gap-x-4">
+    <form class="grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
+      <Popover.Root
+        bind:open={plannerControlsOpen}
+        onOpenChange={(_, { reason, event, cancel }) => {
+          // Keep the toolbar still until the Apply or Clear click has landed.
+          if (reason !== "outside-press" && reason !== "focus-out") return;
+          const target = event?.target;
+          if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
+        }}
+      >
+        <div class="compact-toolbar sticky top-[calc(3.75rem+1px)] z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-4 max-[20rem]:[&_svg]:hidden">
             <Popover.Trigger>
               {#snippet render({ props })}
                 <Button {...props} variant="outline" class="group h-11 gap-1 px-2 md:min-h-11 max-[22rem]:[&_svg]:hidden">
@@ -301,8 +332,8 @@ function clearFilters() {
               />
             </TableColumnHeader>
           </div>
-          <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
-            <Button class="min-h-11 md:min-h-11 max-sm:flex-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
+          <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
+            <Button class="min-h-11 md:min-h-11 max-[35rem]:flex-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
             <Button class="min-h-11 md:min-h-11" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
             {#if preferences.status === "saving"}
               <span class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
@@ -312,7 +343,7 @@ function clearFilters() {
             {/if}
           </div>
         </div>
-        <Popover.Content inline role="dialog" aria-label={busCopy.changeRoute} class="z-auto w-full min-w-0 bg-background px-3 py-2 shadow-none">
+        <Popover.Content inline role="dialog" aria-label={busCopy.changeRoute} class="z-auto w-full min-w-0 bg-background p-2 shadow-none">
           <div class="@container/journey" onfocusin={revealPlannerControl} {@attach revealPlanner}>
             <BusTabSettings
               bus={loadedBus}
@@ -328,7 +359,7 @@ function clearFilters() {
     </form>
 
     {#if preferences.status === "failed" || preferences.status === "session-changed"}
-      <Alert.Root variant="destructive" class="flex scroll-mb-3 flex-wrap items-center gap-x-4 gap-y-2" {@attach showSaveError}>
+      <Alert.Root variant="destructive" tabindex={-1} class="flex flex-wrap items-center gap-x-4 gap-y-2 {scrollClearance}" {@attach showSaveError}>
         {#if preferences.status === "session-changed"}
           <Alert.Description>{busCopy.preferences.sessionChanged}</Alert.Description>
           <Button class="min-h-11" variant="outline" onclick={() => window.location.reload()}>{busCopy.retry}</Button>
