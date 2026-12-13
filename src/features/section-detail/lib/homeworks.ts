@@ -1,94 +1,102 @@
 import { apiClient } from "@/lib/api/client";
+import {
+  homeworkCreateResponseSchema,
+  homeworkUpdateResponseSchema,
+} from "@/lib/api/schemas/homeworks-response-schemas";
+import type {
+  HomeworkAuditLog,
+  SectionHomework,
+} from "./section-detail-controller-types";
+import type { SectionHomeworkMutationPayload } from "./section-detail-homework-form";
 
-export type SectionHomeworkRequest = {
-  description: string;
-  isMajor: boolean;
-  publishedAt: string | null;
-  requiresTeam: boolean;
-  submissionDueAt: string | null;
-  submissionStartAt: string | null;
-  title: string;
-};
+const homeworksPath = "/api/community/section-homeworks";
 
-export type SectionHomeworkUpdateResult = "ok" | "homework-error";
-
-export async function loadSectionHomeworkDetail<Homework, AuditLog>(
-  homeworkId: number | string,
+export async function loadSectionHomeworkDetail(
+  homeworkId: string,
   errorMessage: string,
 ) {
-  const result = await apiClient.GET<{
-    auditLogs: AuditLog[];
-    homework: Homework;
-  }>(`/api/community/section-homeworks/${homeworkId}`, {
+  const { data, response } = await apiClient.GET<{
+    homework: SectionHomework;
+  }>(`${homeworksPath}/${homeworkId}`, {
     params: { query: { includeHistory: "false" } },
   });
-  if (!result.response.ok || !result.data) throw new Error(errorMessage);
-  return {
-    auditLogs: result.data.auditLogs,
-    homework: result.data.homework,
-  };
+  if (!response.ok || !data?.homework) throw new Error(errorMessage);
+  const { section: _section, ...homework } = data.homework;
+  return homework;
 }
 
-export async function loadSectionHomeworkAuditLogs<AuditLog>(
-  sectionId: number | string,
+export async function loadSectionHomeworkAuditLogs(
+  sectionId: number,
   errorMessage: string,
 ) {
-  const result = await apiClient.GET<{
-    auditLogs: AuditLog[];
-  }>("/api/community/section-homeworks/audit", {
+  const { data, response } = await apiClient.GET<{
+    auditLogs: HomeworkAuditLog[];
+  }>(`${homeworksPath}/audit`, {
     params: { query: { sectionId } },
   });
-  if (!result.response.ok || !result.data) throw new Error(errorMessage);
-  return result.data.auditLogs;
+  if (!response.ok || !data) throw new Error(errorMessage);
+  return data.auditLogs;
 }
 
-export async function createSectionHomework(
-  sectionId: number | string,
-  input: SectionHomeworkRequest,
-  signal: AbortSignal,
-) {
-  const { data, response } = await apiClient.POST<{ id: string }>(
-    "/api/community/section-homeworks",
-    { body: { sectionId, ...input }, signal },
-  );
-  if (
-    response.status === 201 &&
-    !response.redirected &&
-    typeof data?.id === "string" &&
-    data.id.trim()
-  ) {
-    return "created";
-  }
+type WriteFailure = "unauthorized" | "rejected" | "unconfirmed";
+
+function failure(response: Response): WriteFailure {
+  if (response.redirected) return "unconfirmed";
   if (response.status === 401) return "unauthorized";
   return response.status >= 400 && response.status < 500
     ? "rejected"
     : "unconfirmed";
 }
 
-export async function updateSectionHomework(
-  homeworkId: number | string,
-  input: SectionHomeworkRequest,
-): Promise<SectionHomeworkUpdateResult> {
-  const result = await apiClient.PATCH(
-    `/api/community/section-homeworks/${homeworkId}`,
-    {
-      body: {
-        title: input.title,
-        description: input.description,
-        publishedAt: input.publishedAt || null,
-        submissionStartAt: input.submissionStartAt || null,
-        submissionDueAt: input.submissionDueAt || null,
-        isMajor: input.isMajor,
-        requiresTeam: input.requiresTeam,
-      },
-    },
-  );
-  return result.response.ok ? "ok" : "homework-error";
+export async function saveSectionHomework({
+  homeworkId,
+  sectionId,
+  payload,
+  signal,
+}: {
+  sectionId: number;
+  signal: AbortSignal;
+} & (
+  | { homeworkId?: undefined; payload: SectionHomeworkMutationPayload }
+  | { homeworkId: string; payload: Partial<SectionHomeworkMutationPayload> }
+)): Promise<SectionHomework | WriteFailure> {
+  const { data, response } = homeworkId
+    ? await apiClient.PATCH(`${homeworksPath}/${homeworkId}`, {
+        body: payload,
+        signal,
+      })
+    : await apiClient.POST(homeworksPath, {
+        body: { sectionId, ...payload },
+        signal,
+      });
+
+  if (signal.aborted || response.redirected) return "unconfirmed";
+  if (response.status !== (homeworkId ? 200 : 201)) return failure(response);
+
+  const result = homeworkId
+    ? homeworkUpdateResponseSchema.safeParse(data)
+    : homeworkCreateResponseSchema.safeParse(data);
+  if (!result.success) return "unconfirmed";
+  const { section: _section, ...homework } = result.data.homework;
+  if (homework.sectionId !== sectionId || !homework.id.trim())
+    return "unconfirmed";
+  if ("success" in result.data) {
+    if (!result.data.success || homework.id !== homeworkId)
+      return "unconfirmed";
+  } else if (result.data.id !== homework.id) return "unconfirmed";
+  return homework;
 }
 
-export async function deleteSectionHomework(homeworkId: number | string) {
-  const result = await apiClient.DELETE(
-    `/api/community/section-homeworks/${homeworkId}`,
+export async function deleteSectionHomework(
+  homeworkId: string,
+  signal: AbortSignal,
+): Promise<WriteFailure | null> {
+  const { data, response } = await apiClient.DELETE<{ success: boolean }>(
+    `${homeworksPath}/${homeworkId}`,
+    { signal },
   );
-  return result.response.ok;
+  if (signal.aborted) return "unconfirmed";
+  if (response.status === 200 && !response.redirected && data?.success === true)
+    return null;
+  return failure(response);
 }

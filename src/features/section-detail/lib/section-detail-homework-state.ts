@@ -20,7 +20,7 @@ export function applySectionHomeworkCompletion(input: {
     homeworks,
     selectedHomework:
       input.selectedHomework?.id === input.homeworkId
-        ? (homeworks.find((item) => item.id === input.homeworkId) ?? null)
+        ? applyHomeworkCompletionResult(input.selectedHomework, input.result)
         : input.selectedHomework,
   };
 }

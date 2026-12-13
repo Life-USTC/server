@@ -2,8 +2,12 @@ import {
   getHomeworkDescriptionValidationError,
   getHomeworkTitleValidationError,
 } from "@/features/homeworks/lib/homework-schema";
+import { dateTimeInputValue } from "@/features/homeworks/lib/homework-timestamp-defaults";
 import { parseShanghaiDateTimeLocalInput } from "@/lib/time/shanghai-format";
-import type { SectionDetailPageData } from "./section-detail-controller-types";
+import type {
+  SectionDetailPageData,
+  SectionHomework,
+} from "./section-detail-controller-types";
 
 type HomeworkCopy = SectionDetailPageData["copy"]["homeworks"];
 
@@ -102,4 +106,31 @@ export function sectionHomeworkPayloadFromFormData({
       requiresTeam: formCheckbox(formData, "requiresTeam"),
     },
   };
+}
+
+// Dates are displayed to the minute. Preserve any seconds and other contributors'
+// changes by omitting fields the user left alone.
+export function sectionHomeworkChanges(
+  original: SectionHomework,
+  draft: SectionHomeworkMutationPayload,
+): Partial<SectionHomeworkMutationPayload> {
+  const changes: Partial<SectionHomeworkMutationPayload> = {};
+  if (draft.title !== original.title.trim()) changes.title = draft.title;
+  const description = (original.description?.content ?? "")
+    .replace(/\r\n?/g, "\n")
+    .trim();
+  if (draft.description !== description)
+    changes.description = draft.description;
+  if (draft.isMajor !== original.isMajor) changes.isMajor = draft.isMajor;
+  if (draft.requiresTeam !== original.requiresTeam)
+    changes.requiresTeam = draft.requiresTeam;
+  for (const field of [
+    "publishedAt",
+    "submissionStartAt",
+    "submissionDueAt",
+  ] as const) {
+    if ((draft[field] ?? "") !== dateTimeInputValue(original[field]))
+      changes[field] = draft[field];
+  }
+  return changes;
 }

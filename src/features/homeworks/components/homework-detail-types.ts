@@ -46,8 +46,6 @@ export type HomeworkDetailProps = {
   dateFallback: string;
   deadlineState?: (value: HomeworkDateValue) => HomeworkDeadlineState;
   eventLabel: string;
-  editing?: boolean;
-  editingContent?: HomeworkDetailActionsSnippet;
   fmtDate: HomeworkDetailDateFormatter;
   homework: HomeworkDetailModel | null;
   onClose: () => void;

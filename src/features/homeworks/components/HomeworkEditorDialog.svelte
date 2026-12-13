@@ -6,11 +6,12 @@ import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
 import { enhance, type SubmitFunction } from "$app/forms";
-import type { HomeworkCreateCopy } from "./homework-form-types";
 
 let {
   onClose,
   copy,
+  title,
+  submitLabel,
   children,
   submitAction,
   onsubmit,
@@ -18,7 +19,9 @@ let {
   error,
 }: {
   onClose: () => void;
-  copy: HomeworkCreateCopy;
+  copy: { cancel: string; saving: string };
+  title: string;
+  submitLabel: string;
   children: Snippet;
   submitAction?: SubmitFunction;
   onsubmit?: (event: SubmitEvent) => void;
@@ -39,7 +42,7 @@ function enhanceSubmission(form: HTMLFormElement) {
   }}
 >
   <Dialog.Content
-    closeLabel={copy.cancel + " · " + copy.createTitle}
+    closeLabel={copy.cancel + " · " + title}
     showCloseButton={!saving}
     class="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] min-h-0 max-w-2xl flex-col gap-0 overflow-clip p-0 max-[360px]:h-[calc(100dvh-1rem)] max-[360px]:max-h-[calc(100dvh-1rem)] max-[360px]:w-[calc(100%-1rem)] sm:h-[min(78vh,48rem)] sm:max-h-[min(78vh,48rem)] sm:max-w-2xl"
   >
@@ -52,7 +55,7 @@ function enhanceSubmission(form: HTMLFormElement) {
       aria-busy={saving}
     >
       <Dialog.Header class="shrink-0 border-b px-4 py-4 pr-14 sm:px-6 sm:pr-14">
-        <Dialog.Title class="break-words">{copy.createTitle}</Dialog.Title>
+        <Dialog.Title class="break-words">{title}</Dialog.Title>
       </Dialog.Header>
       <ScrollArea class="h-0 min-h-0 flex-1">
         <Field.Group class="min-w-0 gap-4 px-4 py-4 sm:px-6 sm:py-5 [&_input[type=datetime-local]::-webkit-calendar-picker-indicator]:hidden">
@@ -70,8 +73,8 @@ function enhanceSubmission(form: HTMLFormElement) {
         onCancel={onClose}
         cancelDisabled={saving}
       >
-        <Button class="max-sm:flex-1" loading={saving} disabled={saving} type="submit">
-          {saving ? copy.saving : copy.createAction}
+        <Button class="max-sm:flex-1" loading={saving} aria-label={saving ? copy.saving : undefined} disabled={saving} type="submit">
+          {saving ? copy.saving : submitLabel}
         </Button>
       </Dialog.Actions>
     </form>
