@@ -17,6 +17,7 @@ test("anonymous todo reads and writes require a session", async ({
 }) => {
   const id = crypto.randomUUID();
   expect((await request.get(api)).status()).toBe(401);
+  expect((await request.get(`${api}/${id}`)).status()).toBe(401);
   expect(
     (await request.post(api, { data: { title: "Private task" } })).status(),
   ).toBe(401);
@@ -112,12 +113,24 @@ test.describe("personal todos", () => {
       await expect(created).toBeOK();
       const { id } = await created.json();
       const path = `${api}/${id}`;
+      expect(created.headers().location).toBe(path);
       const listed = await request.get(api);
       await expect(listed).toBeOK();
       const { todos } = await listed.json();
       expect(todos).toMatchObject([
         { id, title, content: "original", completed: false, priority: "high" },
       ]);
+
+      const detail = await request.get(path);
+      await expect(detail).toBeOK();
+      expect(detail.headers()["cache-control"]).toContain("no-store");
+      expect(await detail.json()).toEqual(todos[0]);
+
+      const inaccessible = await other.get(path);
+      const missing = await request.get(`${api}/${crypto.randomUUID()}`);
+      expect(inaccessible.status()).toBe(404);
+      expect(missing.status()).toBe(404);
+      expect(await inaccessible.json()).toEqual(await missing.json());
 
       for (const [locale, priority] of [
         ["zh-cn", "高"],
@@ -173,13 +186,22 @@ test.describe("personal todos", () => {
         content: "saved",
         completed: true,
       };
-      await expect(await request.patch(path, { data: changes })).toBeOK();
+      const changed = await request.patch(path, {
+        data: { ...changes, dueAt: null },
+      });
+      await expect(changed).toBeOK();
+      const { todo } = await changed.json();
+      expect(todo).toMatchObject({ id, ...changes, dueAt: null });
+      const updated = await request.get(path);
+      await expect(updated).toBeOK();
+      expect(await updated.json()).toEqual(todo);
       const completed = await request.get(api, { params: { completed: true } });
       await expect(completed).toBeOK();
       expect((await completed.json()).todos).toMatchObject([
         { id, ...changes },
       ]);
       await expect(await request.delete(path)).toBeOK();
+      expect((await request.get(path)).status()).toBe(404);
       const after = await request.get(api);
       await expect(after).toBeOK();
       expect((await after.json()).todos).toEqual([]);
@@ -194,6 +216,13 @@ test.describe("personal todos", () => {
         await expect(task).toBeOK();
         const { id: privateId } = await task.json();
         const privatePath = `${api}/${privateId}`;
+        const own = await other.get(privatePath);
+        await expect(own).toBeOK();
+        expect(await own.json()).toMatchObject({
+          id: privateId,
+          completed: false,
+        });
+        expect((await request.get(privatePath)).status()).toBe(404);
         const blocked = await request.patch(privatePath, {
           data: { completed: true },
         });

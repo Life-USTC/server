@@ -213,6 +213,19 @@ requirements:
     - The conditions panel opens with completion choices. The mobile trigger and each choice have at least 44px targets.
     - Escape restores focus and keeps edits for the next opening. Removing a chip returns focus to search.
     - No view-mode menu or list/card selector is shown, and the page does not overflow horizontally.
+- id: todo.rest-detail
+  category: authorization
+  applies_to:
+  - todo-list
+  rule: The Location returned on creation supports a direct owner read with the same session or workspace.todo:read
+    scope as the list. Reading one item does not fetch the collection or compute summary counts.
+  acceptance:
+    given: Two authenticated owners, including an administrator, have separate tasks.
+    when: The owner opens the new task, edits it, clears its deadline, marks it complete and deletes it.
+    then:
+    - GET returns one private, non-cacheable todo with exactly the list item fields and current values.
+    - A suspended owner retains private access. Anonymous requests return 401.
+    - A foreign task, even for an administrator, returns the same 404 as a missing or deleted ID.
 - id: todo.rest-list-limit
   category: validation
   applies_to:
@@ -718,6 +731,10 @@ capabilities:
         - todo.rest-complete-pagination
         - todo.rest-page-size
         - todo.rest-page-number
+      - path: /api/workspace/todos/[id]
+        method: GET
+        requirement_refs:
+        - todo.rest-detail
     mcp:
       tools:
       - name: workspace_todo_list

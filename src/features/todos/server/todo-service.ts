@@ -114,6 +114,16 @@ export async function createTodo(input: TodoCreateInput) {
   return todo;
 }
 
+export function getOwnedTodo(id: string, userId: string) {
+  const owner = normalizeTodoUserId(userId);
+  return withUserDbContext(owner, (tx) =>
+    tx.todo.findUnique({
+      where: { id, userId: owner },
+      select: todoSnapshotSelect,
+    }),
+  );
+}
+
 export async function listTodos(where: Prisma.TodoWhereInput) {
   return listTodoSnapshots({ where });
 }

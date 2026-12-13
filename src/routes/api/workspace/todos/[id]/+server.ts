@@ -1,6 +1,16 @@
-import { deleteTodoRoute, patchTodoRoute } from "@/lib/api/routes/todos";
+import {
+  deleteTodoRoute,
+  getTodoRoute,
+  patchTodoRoute,
+} from "@/lib/api/routes/todos";
 import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
+
+/**
+ * Read one todo belonging to the signed-in user.
+ */
+export const GET: RequestHandler = ({ request, params }) =>
+  observedApiRoute(() => getTodoRoute(request, { id: params.id }))(request);
 
 /**
  * Update one todo.
