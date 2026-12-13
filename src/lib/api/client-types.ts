@@ -8,6 +8,7 @@ export type ApiOptions = {
   body?: unknown;
   headers?: HeadersInit;
   credentials?: RequestCredentials;
+  signal?: AbortSignal;
 };
 
 export type ApiSuccess<T> = { data: T; error: undefined; response: Response };

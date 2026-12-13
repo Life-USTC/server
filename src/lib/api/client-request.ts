@@ -20,6 +20,7 @@ export async function apiRequest<T>(
     method,
     headers,
     credentials: options?.credentials,
+    signal: options?.signal,
   };
 
   if (options?.body !== undefined) {

@@ -305,7 +305,8 @@
       "title": "Section subscription role",
       "save": "Save",
       "cancel": "Cancel",
-      "failed": "Failed to save section subscription role",
+      "saving": "Saving…",
+      "failed": "Couldn’t confirm the role change. Try again.",
       "regular": "Regular",
       "auditor": "Auditor",
       "teaching_assistant": "Teaching assistant"
