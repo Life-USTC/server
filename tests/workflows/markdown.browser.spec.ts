@@ -1,4 +1,39 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Response, test } from "@playwright/test";
+
+test("the guide starts with small Plex fonts and can load every script on demand", async ({
+  page,
+}) => {
+  const requests: Response[] = [];
+  page.on("response", (response) => {
+    if (new URL(response.url()).pathname.startsWith("/static/fonts/ibm-plex/"))
+      requests.push(response);
+  });
+
+  await page.goto("/guides/markdown-support");
+  const used = await page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts]
+      .filter((face) => face.status === "loaded")
+      .map((face) => face.family);
+  });
+  expect(used).toContain("IBM Plex Sans");
+  expect(used).toContain("IBM Plex Mono");
+
+  // The guide includes prose, emphasis and code. Together they should
+  // transfer less than just the original 234 KB regular face.
+  const files = await Promise.all(requests.map((response) => response.body()));
+  const bytes = files.reduce((sum, file) => sum + file.length, 0);
+  expect(bytes).toBeGreaterThan(0);
+  expect(bytes).toBeLessThan(200_000);
+
+  // A missing asset in a less common script would otherwise go unnoticed.
+  await page.evaluate(async () => {
+    const faces = [...document.fonts].filter((face) =>
+      face.family.startsWith("IBM Plex"),
+    );
+    await Promise.all(faces.map((face) => face.load()));
+  });
+});
 
 test("the Markdown guide can load every math font under the Worker font policy", async ({
   page,
