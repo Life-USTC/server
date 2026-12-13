@@ -122,26 +122,21 @@ export function getYoungCalendarPageCopy(locale: AppLocale) {
 }
 
 export function getAnonymousHomePageCopy(locale: AppLocale) {
-  const copy = getMessages(locale);
+  const { homepage, workspace, weather } = getMessages(locale);
   return {
     homepage: {
-      actions: copy.homepage.actions,
-      appIconAlt: copy.homepage.appIconAlt,
-      information: copy.homepage.information,
+      actions: { signIn: homepage.actions.signIn },
+      information: homepage.information,
       personal: {
-        ...copy.homepage.personal,
-        linksTitle: copy.workspace.linkHub.title,
+        failed: homepage.personal.failed,
+        retry: homepage.personal.retry,
+        linksTitle: workspace.linkHub.title,
       },
-      publicWorkspace: copy.homepage.publicWorkspace,
-      subtitle: copy.homepage.subtitle,
-      title: copy.homepage.title,
-    },
-    metadata: {
-      home: copy.metadata.pages.home,
+      publicWorkspace: homepage.publicWorkspace,
     },
     weather: {
-      locationNames: copy.weather.locationNames,
-      title: copy.weather.title,
+      locationNames: weather.locationNames,
+      title: weather.title,
     },
   };
 }

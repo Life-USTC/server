@@ -9,24 +9,25 @@ export function homeMasonry(board: HTMLElement, _tiles: unknown) {
     if (styles.getPropertyValue("--home-columns").trim() !== "2") {
       board.style.height = "";
       for (const card of cards) {
-        card.style.gridArea = "";
+        card.style.gridRow = "";
+        card.style.removeProperty("--home-column");
         card.style.translate = "";
       }
       return;
     }
     const gap = Number.parseFloat(styles.rowGap);
     const bottoms = [0, 0];
-    // Width is controlled by CSS. Placing an item in either equal-width column
-    // keeps its measured height, including after text wraps or live data arrives.
-    for (const card of cards) {
+    // CSS assigns widths before this read. Measure all six cards together so
+    // changing one column never forces a layout to measure the next card.
+    const heights = cards.map((card) => card.getBoundingClientRect().height);
+    for (const [index, card] of cards.entries()) {
       const full = card.dataset.full === "true";
       const column = bottoms[0] <= bottoms[1] ? 0 : 1;
       const top = full ? Math.max(...bottoms) : bottoms[column];
-      card.style.gridArea = full
-        ? "1 / 1 / 2 / 3"
-        : `1 / ${column + 1} / 2 / span 1`;
+      card.style.gridRow = "1";
+      card.style.setProperty("--home-column", String(column + 1));
       card.style.translate = `0 ${top}px`;
-      const bottom = top + card.getBoundingClientRect().height + gap;
+      const bottom = top + heights[index] + gap;
       if (full) bottoms.fill(bottom);
       else bottoms[column] = bottom;
     }

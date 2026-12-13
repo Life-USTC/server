@@ -14,6 +14,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("today and the next seven days share one schedule across layout changes", async ({
+  baseURL,
+  browser,
   page,
 }) => {
   const title = `Meet the adviser ${Date.now()}`;
@@ -24,6 +26,55 @@ test("today and the next seven days share one schedule across layout changes", a
   const { id } = await created.json();
 
   try {
+    const order =
+      await test.step("read the public board before sign-in resolves", async () => {
+        const context = await browser.newContext({
+          baseURL,
+          javaScriptEnabled: false,
+          storageState: await page.context().storageState(),
+          viewport: page.viewportSize(),
+        });
+        try {
+          const landing = await context.newPage();
+          await landing.goto("/");
+          await expect(
+            landing.locator(
+              '[data-home-panel=schedule] a[href="/account/sign-in"]',
+            ),
+          ).toBeVisible();
+          await expect(landing.getByText(title)).toHaveCount(0);
+          expect(
+            await landing
+              .locator("[data-home-panel] nav a")
+              .evaluateAll((links) =>
+                links.map((link) => link.getAttribute("href")),
+              ),
+          ).toEqual([
+            "/catalog/sections",
+            "/catalog/courses",
+            "/catalog/teachers",
+            "/catalog/links",
+            "/catalog/bus",
+            "/usage/mobile",
+          ]);
+          return await landing
+            .locator("[data-home-panel]")
+            .evaluateAll((cards) =>
+              cards.map((card) => card.getAttribute("data-home-panel")),
+            );
+        } finally {
+          await context.close();
+        }
+      });
+    expect(order).toEqual([
+      "schedule",
+      "shortcuts",
+      "bus",
+      "news",
+      "activities",
+      "weather",
+    ]);
+
     const reads: string[] = [];
     page.on("request", (request) => {
       const { pathname, searchParams } = new URL(request.url());
@@ -43,6 +94,13 @@ test("today and the next seven days share one schedule across layout changes", a
 
     await expect(schedule).toHaveAttribute("aria-busy", "false");
     await expect(today).toHaveAttribute("aria-selected", "true");
+    expect(
+      await page
+        .locator("[data-home-panel]")
+        .evaluateAll((cards) =>
+          cards.map((card) => card.getAttribute("data-home-panel")),
+        ),
+    ).toEqual(order);
     await expect(task).toHaveCount(0);
     await today.press("ArrowRight");
     await expect(week).toBeFocused();

@@ -451,27 +451,27 @@
         },
         "mobileApp": {
           "title": "App",
-          "description": "打开 App Store 页面，并查看 iPhone 端的应用介绍。"
+          "description": "iPhone 版介绍与下载"
         },
         "sections": {
           "title": "班级",
-          "description": "查看上课时间、教室、教师与日历订阅信息。"
+          "description": "上课时间、教室与课表订阅"
         },
         "courses": {
           "title": "课程",
-          "description": "搜索课程目录，并继续查看各个班级详情。"
+          "description": "课程介绍与开课班级"
         },
         "teachers": {
           "title": "教师",
-          "description": "查看教师资料以及他们当前授课的班级。"
+          "description": "教师资料与授课班级"
         },
         "links": {
           "title": "网站",
-          "description": "教务、邮箱等校园常用入口，一键直达。"
+          "description": "教务系统、邮箱与校园服务"
         },
         "bus": {
           "title": "校车",
-          "description": "按出发与到达校区查看下一班车。"
+          "description": "各校区发车时间"
         }
       }
     },
