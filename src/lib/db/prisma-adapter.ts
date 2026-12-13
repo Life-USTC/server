@@ -134,6 +134,9 @@ export function createPrismaAdapter(
   return new PrismaPg(
     {
       connectionString: resolvedConnectionString,
+      // Prisma issues independent relation reads on one transaction client.
+      // pg keeps their results in order. RLS setup is still awaited before any reads.
+      pipeline: database === "app",
       // On Workers every request builds a fresh pool (pg sockets cannot be
       // reused across requests), which the runtime context disconnects before
       // the request completes. Concurrent queries (Promise.all, RLS tx +
