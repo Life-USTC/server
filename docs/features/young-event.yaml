@@ -159,6 +159,9 @@ requirements:
     then:
     - Each school organization has its own result. The combined legacy label is absent.
     - The official name with punctuation remains a single organization.
+    - If a separate activity under the same legacy ID lacks any school assignment, the Web
+      directory shows that legacy target. Its signup, upcoming and history counts use all
+      activities with the exact legacy ID, once each. Count filters and links agree with that scope.
 - id: young-event.raw-payload-preserved
   category: consistency
   rule: Curated columns cover the high-value upstream fields, including the rich-text description and

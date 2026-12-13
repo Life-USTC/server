@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 
 test.use({ locale: "en-US" });
 
@@ -167,6 +169,73 @@ test("Young search keeps independent organization scopes and repeated categories
   await expect(
     main.getByRole("link", { name: /Fixture activity series/ }),
   ).toBeVisible();
+});
+
+test("a visible legacy organizer counts all its activities, including school assignments", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const youngId = randomUUID();
+  const organizer = "dev-scenario-young-organizer";
+  const path = "/catalog/young-events";
+  const directory = `${path}/organizers`;
+  const main = page.getByRole("main");
+
+  // The seeded activity lists Organizer A as both a host and a sponsor.
+  await page.goto(`${directory}?search=Organizer%20A`);
+  await expect(
+    main.getByRole("link", { name: /^Organizer A .*Signup list 1$/ }),
+  ).toBeVisible();
+  await page.goto(`${directory}?search=学生会`);
+  await expect(
+    main.getByText("No organizers found").filter({ visible: true }),
+  ).toBeVisible();
+
+  await db.connect();
+  try {
+    // One unassigned activity makes the original label eligible for the directory.
+    await db.query(
+      `INSERT INTO "YoungEvent" ("youngId", name, "organizerId", "isActive", "rawJson")
+       VALUES ($1, 'Undated rehearsal', $2, false, '{}')`,
+      [youngId, organizer],
+    );
+    const detail = await page.request.get(
+      `/api/catalog/young-organizers/${organizer}`,
+    );
+    await expect(detail).toBeOK();
+    const counts = await detail.json();
+    expect(counts).toMatchObject({ totalCount: 2, activeCount: 1 });
+    await page.goto(
+      `${directory}?search=学生会&activeCount=1&upcomingCount=${counts.upcomingCount}&historyCount=${counts.historyCount}`,
+    );
+    const signups = main.getByRole("link", {
+      name: /^学生会 .*Signup list 1$/,
+    });
+    await expect(signups).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: "学生会", exact: true }),
+    ).toHaveAttribute("href", `${directory}/${organizer}`);
+    await signups.click();
+    await expect(page).toHaveURL(
+      `${path}?active=true&organizerId=${organizer}`,
+    );
+    await expect(
+      main.getByRole("link", { name: /^第二课堂示例活动/ }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: /^Undated rehearsal/ }),
+    ).toHaveCount(0);
+  } finally {
+    try {
+      await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = $1', [
+        youngId,
+      ]);
+    } finally {
+      await db.end();
+    }
+  }
 });
 
 test("an administrator can inspect a filtered account and return to the same results", async ({
