@@ -339,7 +339,15 @@ export async function planPublicationObjects(input: {
   }
   if (pendingIds.length > 0) {
     await prisma.publicationObject.updateMany({
-      where: { id: { in: pendingIds } },
+      // Another upload can finish after the R2 check. Reset only unfinished
+      // objects that need a state change, preserving any verified bytes.
+      where: {
+        id: { in: pendingIds },
+        OR: [
+          { status: { in: ["uploaded", "failed"] } },
+          { status: "pending", lastError: { not: null } },
+        ],
+      },
       data: { status: "pending", lastError: null },
     });
   }

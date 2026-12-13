@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { type APIResponse, expect, test } from "@playwright/test";
+import { Client } from "pg";
 
 const ingestionHeaders = {
   "X-Publication-Ingestion-Secret": "local-publication-workflow",
@@ -72,6 +73,18 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const firstDate = "2025-01-01T12:00:00Z";
   const firstBatchId = `${runId}-first`;
   const siblingUrl = `https://${host}/reprints/${runId}`;
+  const firstArticle = {
+    ...publication,
+    revisionHash: sha256(`${runId}-first`),
+    observedAt: firstDate,
+    imageSources: { [hash]: imageUrl },
+    imageMetadata: {
+      [hash]: { altText: "Campus photo", caption: "Campus caption" },
+    },
+    bodyText: "Plain-text article fallback",
+    rawMetadata: { note: "Internal fixture metadata" },
+    objects: manifest,
+  };
   const created = await request.post(batches, {
     headers: ingestionHeaders,
     data: {
@@ -79,18 +92,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
       batchId: firstBatchId,
       observedAt: firstDate,
       items: [
-        {
-          ...publication,
-          revisionHash: sha256(`${runId}-first`),
-          observedAt: firstDate,
-          imageSources: { [hash]: imageUrl },
-          imageMetadata: {
-            [hash]: { altText: "Campus photo", caption: "Campus caption" },
-          },
-          bodyText: "Plain-text article fallback",
-          rawMetadata: { note: "Internal fixture metadata" },
-          objects: manifest,
-        },
+        firstArticle,
         {
           ...publication,
           canonicalUrl: siblingUrl,
@@ -129,20 +131,18 @@ test("archive a publication image, revalidate it and remove it in a new revision
       },
     });
 
-    const plan = await request.post(
-      "/api/ingestion/publications/objects/plan",
-      {
-        headers: ingestionHeaders,
-        data: {
-          batchId: firstBatchId,
-          objects: manifest.map(({ kind, sha256 }) => ({ kind, sha256 })),
-        },
+    const planPath = "/api/ingestion/publications/objects/plan";
+    const plan = await request.post(planPath, {
+      headers: ingestionHeaders,
+      data: {
+        batchId: firstBatchId,
+        objects: manifest.map(({ kind, sha256 }) => ({ kind, sha256 })),
       },
-    );
+    });
     await expect(plan).toBeOK();
     const { objects } = await plan.json();
     expect(objects).toHaveLength(files.length);
-    for (const file of files) {
+    const [, attachment, delivered] = files.map((file) => {
       const planned = objects.find(
         ({ kind, sha256: digest }: { kind: string; sha256: string }) =>
           kind === file.kind && digest === sha256(file.bytes),
@@ -151,13 +151,114 @@ test("archive a publication image, revalidate it and remove it in a new revision
         status: "upload_required",
         uploadUrl: expect.any(String),
       });
-      await expect(
-        await request.put(planned.uploadUrl, {
+      return [
+        planned.uploadUrl,
+        {
           data: file.bytes,
           headers: { ...ingestionHeaders, ...planned.requiredHeaders },
-        }),
-      ).toBeOK();
-    }
+        },
+      ] as const;
+    });
+    await expect(await request.put(...delivered)).toBeOK();
+    const retry = {
+      ...batch,
+      batchId: randomUUID(),
+      observedAt: firstDate,
+      items: [firstArticle],
+    };
+    const redelivery = await request.post(batches, {
+      headers: ingestionHeaders,
+      data: retry,
+    });
+    await expect(redelivery).toBeOK();
+    const missing = manifest
+      .slice(0, 2)
+      .map(({ kind, sha256 }) => ({ kind, sha256 }));
+    expect(await redelivery.json()).toMatchObject({
+      results: [
+        {
+          status: "unchanged",
+          revisionId: article.revisionId,
+          objectsNeedingUpload: missing,
+        },
+      ],
+    });
+
+    const resume = await request.post(planPath, {
+      headers: ingestionHeaders,
+      data: { batchId: retry.batchId, objects: [missing[0]] },
+    });
+    await expect(resume).toBeOK();
+    const [body] = (await resume.json()).objects;
+    expect(body).toMatchObject({
+      ...missing[0],
+      status: "upload_required",
+      uploadUrl: expect.stringContaining(`/${retry.batchId}/`),
+    });
+
+    await test.step("an overlapping plan keeps uploads visible", async () => {
+      const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+      if (!connectionString)
+        throw new Error("Missing isolated workflow database");
+      const db = new Client({ connectionString });
+      const inFlight: Promise<APIResponse>[] = [];
+      let replies: APIResponse[];
+      // The first writer holds the tuple lock while waiting for our transaction.
+      // A second writer queues for that same tuple after comparing both R2 objects.
+      const writers = async () => {
+        const result = await db.query(
+          `SELECT count(*)::int AS writers FROM pg_locks
+           WHERE locktype = 'tuple' AND relation = '"PublicationObject"'::regclass
+             AND database = (SELECT oid FROM pg_database WHERE datname = current_database())`,
+        );
+        return result.rows[0].writers;
+      };
+      await db.connect();
+      try {
+        await db.query("BEGIN");
+        await db.query(
+          `SELECT id FROM "PublicationObject" WHERE kind = 'asset' AND sha256 = $1 FOR UPDATE`,
+          [missing[1].sha256],
+        );
+        inFlight.push(request.put(...attachment));
+        await expect.poll(writers).toBe(1);
+        inFlight.push(
+          request.post(planPath, {
+            headers: ingestionHeaders,
+            data: { batchId: retry.batchId, objects: missing },
+          }),
+        );
+        await expect.poll(writers).toBe(2);
+        await expect(
+          await request.put(body.uploadUrl, {
+            headers: { ...ingestionHeaders, ...body.requiredHeaders },
+            data: markdown,
+          }),
+        ).toBeOK();
+        const during = await request.get(detailPath);
+        await expect(during).toBeOK();
+        expect((await during.json()).revision.bodyMarkdown).toBe(
+          markdown.toString(),
+        );
+      } finally {
+        // Disconnecting releases the row lock even if the assertion failed.
+        await db.end();
+        replies = await Promise.all(inFlight);
+      }
+      for (const response of replies) await expect(response).toBeOK();
+    });
+
+    const final = await request.post(batches, {
+      headers: ingestionHeaders,
+      data: { ...retry, batchId: randomUUID() },
+    });
+    await expect(final).toBeOK();
+    const { results } = await final.json();
+    expect(results[0]).toMatchObject({
+      status: "unchanged",
+      revisionId: article.revisionId,
+    });
+    expect(results[0]).not.toHaveProperty("objectsNeedingUpload");
 
     const read = await request.get(detailPath);
     await expect(read).toBeOK();
