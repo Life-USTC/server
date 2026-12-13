@@ -24,7 +24,7 @@ let {
 <div data-slot="alert-dialog-footer">
   <Cancel type="button" disabled={busy || pending} variant={secondaryCancel ? "secondary" : "outline"}>{cancelLabel}</Cancel>
   <Button type={onclick ? "button" : "submit"} variant={destructive ? "destructive" : "default"} disabled={busy || pending || confirmDisabled} {onclick}>
-    {#if pending}<Spinner data-icon="inline-start" aria-label={pendingLabel} />{:else if Icon}<Icon data-icon="inline-start" />{/if}
+    {#if pending}<Spinner data-icon="inline-start" aria-hidden={pendingLabel ? true : undefined} />{:else if Icon}<Icon data-icon="inline-start" />{/if}
     {pending && pendingLabel ? pendingLabel : confirmLabel}
   </Button>
 </div>

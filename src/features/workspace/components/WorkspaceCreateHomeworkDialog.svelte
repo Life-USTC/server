@@ -3,9 +3,9 @@ import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy, untrack } from "svelte";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
-import HomeworkCreateDialog from "@/features/homeworks/components/HomeworkCreateDialog.svelte";
+import HomeworkEditorDialog from "@/features/homeworks/components/HomeworkEditorDialog.svelte";
 import HomeworkEditorFields from "@/features/homeworks/components/HomeworkEditorFields.svelte";
-import { HOMEWORK_CREATE_TIMEOUT_MS } from "@/features/homeworks/lib/homework-limits";
+import { HOMEWORK_WRITE_TIMEOUT_MS } from "@/features/homeworks/lib/homework-limits";
 import { initialHomeworkTimestampDraft } from "@/features/homeworks/lib/homework-timestamp-defaults";
 import type { SubmitFunction } from "$app/forms";
 import { actionResultError, validateCreateHomeworkForm } from "../lib/forms";
@@ -51,7 +51,7 @@ const submit: SubmitFunction = ({ cancel, controller, formData }) => {
     controller.abort();
     saving = false;
     error = copy.createUnconfirmed;
-  }, HOMEWORK_CREATE_TIMEOUT_MS);
+  }, HOMEWORK_WRITE_TIMEOUT_MS);
   cancelSave = () => {
     clearTimeout(timer);
     controller.abort();
@@ -81,7 +81,15 @@ const submit: SubmitFunction = ({ cancel, controller, formData }) => {
 };
 </script>
 
-<HomeworkCreateDialog {copy} {onClose} {saving} {error} submitAction={submit}>
+<HomeworkEditorDialog
+  title={copy.createTitle}
+  submitLabel={copy.createAction}
+  {copy}
+  {onClose}
+  {saving}
+  {error}
+  submitAction={submit}
+>
   <Field.Field data-disabled={saving ? "true" : undefined}>
     <Field.Label for="workspace-homework-section">{copy.sectionLabel}</Field.Label>
     <div class="grid min-w-0">
@@ -121,4 +129,4 @@ const submit: SubmitFunction = ({ cancel, controller, formData }) => {
     bind:submissionDueAt={dates.submissionDueAt}
     bind:submissionStartAt={dates.submissionStartAt}
   />
-</HomeworkCreateDialog>
+</HomeworkEditorDialog>

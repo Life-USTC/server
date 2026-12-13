@@ -20,8 +20,6 @@ let {
   dateFallback,
   deadlineState,
   eventLabel,
-  editing = false,
-  editingContent,
   fmtDate,
   homework,
   onClose,
@@ -88,22 +86,18 @@ $effect(() => {
 
       <ScrollArea class="h-0 min-h-0 flex-1">
         <div class="grid min-w-0 gap-6 px-6 py-4 sm:gap-7 sm:px-10 sm:py-5">
-          {#if editing && editingContent}
-            {@render editingContent()}
-          {:else}
-            <HomeworkDeadlineSummary
-              {showPersonalStatus}
-              {copy}
-              {dateFallback}
-              deadlineState={resolvedDeadlineState}
-              {fmtDate}
-              {homework}
-              referenceDate={liveReferenceDate}
-              {relativeEtaLabel}
-            />
-            <HomeworkDetailSecondaryDetails {copy} {fmtDate} {homework} {showPersonalStatus} />
-            <HomeworkDetailDescription {copy} {homework} />
-          {/if}
+          <HomeworkDeadlineSummary
+            {showPersonalStatus}
+            {copy}
+            {dateFallback}
+            deadlineState={resolvedDeadlineState}
+            {fmtDate}
+            {homework}
+            referenceDate={liveReferenceDate}
+            {relativeEtaLabel}
+          />
+          <HomeworkDetailSecondaryDetails {copy} {fmtDate} {homework} {showPersonalStatus} />
+          <HomeworkDetailDescription {copy} {homework} />
 
           <HomeworkDetailDiscussion
             {copy}

@@ -1,46 +1,75 @@
 <script lang="ts">
+import { onDestroy } from "svelte";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
-import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
+import { HOMEWORK_WRITE_TIMEOUT_MS } from "@/features/homeworks/lib/homework-limits";
+import { formatMessage } from "../lib/display";
+import { deleteSectionHomework } from "../lib/homeworks";
+import type {
+  SectionDetailCopy,
+  SectionHomework,
+} from "../lib/section-detail-controller-types";
 
-type HomeworkTarget = {
-  title: string;
-};
+let {
+  homework,
+  copy,
+  onCancel,
+  onDeleted,
+}: {
+  homework: SectionHomework;
+  copy: SectionDetailCopy["homeworks"];
+  onCancel: () => void;
+  onDeleted: () => void;
+} = $props();
 
-export let formatMessage: (
-  template: string,
-  values: Record<string, string>,
-) => string;
-export let homeworkCopy: SectionDetailCopy["homeworks"];
-export let onCancel: () => void;
-export let onConfirm: () => void | Promise<void>;
-export let target: HomeworkTarget;
+const lifetime = new AbortController();
+onDestroy(() => lifetime.abort());
+let pending = $state(false);
+let error = $state("");
 
-let pending = false;
-
-async function confirmDelete(event: MouseEvent) {
-  event.preventDefault();
+async function confirmDelete() {
   if (pending) return;
   pending = true;
+  error = "";
   try {
-    await onConfirm();
+    const result = await deleteSectionHomework(
+      homework.id,
+      AbortSignal.any([
+        lifetime.signal,
+        AbortSignal.timeout(HOMEWORK_WRITE_TIMEOUT_MS),
+      ]),
+    );
+    if (lifetime.signal.aborted) return;
+    if (result) {
+      if (result === "unauthorized") error = copy.errorUnauthorized;
+      else if (result === "rejected") error = copy.deleteFailed;
+      else error = copy.deleteUnconfirmed;
+      return;
+    }
+  } catch {
+    if (!lifetime.signal.aborted) error = copy.deleteUnconfirmed;
+    return;
   } finally {
     pending = false;
   }
+  onDeleted();
 }
 </script>
 
 <AlertDialog.Root
-  open={true}
+  open
+  dismissible={!pending}
   onOpenChange={(open) => {
-    if (!open) onCancel();
+    if (!open && !pending) onCancel();
   }}
 >
   <AlertDialog.Confirmation
-    title={homeworkCopy.deleteTitle}
-    description={formatMessage(homeworkCopy.deleteDescription, { title: target.title })}
-    cancelLabel={homeworkCopy.cancel}
-    confirmLabel={homeworkCopy.deleteAction}
+    title={copy.deleteTitle}
+    description={formatMessage(copy.deleteDescription, { title: homework.title })}
+    cancelLabel={copy.cancel}
+    confirmLabel={copy.deleteAction}
+    pendingLabel={copy.deleting}
     {pending}
+    {error}
     secondaryCancel
     onclick={confirmDelete}
   />

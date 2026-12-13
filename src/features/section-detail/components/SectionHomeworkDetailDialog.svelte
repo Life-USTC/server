@@ -1,4 +1,6 @@
 <script lang="ts">
+import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
+import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
 import HomeworkDetailDialog from "@/features/homeworks/components/HomeworkDetailDialog.svelte";
 import { canCompletePersonalHomework } from "@/features/homeworks/lib/homework-capabilities";
@@ -7,127 +9,111 @@ import {
   formatHomeworkDueRelativeTime,
   normalizeHomeworkDetail,
 } from "@/features/homeworks/lib/homework-presentation";
-import SectionHomeworkActionBar from "./SectionHomeworkActionBar.svelte";
-import SectionHomeworkEditForm from "./SectionHomeworkEditForm.svelte";
 import type {
-  SectionHomeworkAction,
-  SectionHomeworkCopy,
-  SectionHomeworkDisplay,
-  SectionHomeworkMarkdownCopy,
-  SectionHomeworkSectionCopy,
-  SectionHomeworkSemesterDate,
-  SectionHomeworkSubmitHandler,
-} from "./section-homework-display-types";
-export let showPersonalStatus = false;
-export let referenceDate: string | undefined = undefined;
-export let classSectionJwId: number | string | null | undefined = undefined;
-export let classStarts: string[] = [];
-export let _canManageSelectedHomework: boolean;
-export let _canWriteHomework: boolean;
-export let _cancelEditHomework: () => void;
-export let _completionSaving: boolean;
-export let _commentsCopy: SectionHomeworkMarkdownCopy;
-export let _editHomeworkMessage: string;
-export let _editHomeworkPublishedAt: string;
-export let _editHomeworkSubmissionDueAt: string;
-export let _editHomeworkSubmissionStartAt: string;
-export let _editingHomework: boolean;
-export let _homeworkCopy: SectionHomeworkCopy;
-export let _sectionCopy: SectionHomeworkSectionCopy & {
-  due: string;
-  notAvailable: string;
-  routeTabs: { homework: string };
-};
-export let _selectedHomework: SectionHomeworkDisplay | null;
-export let _semesterDate: SectionHomeworkSemesterDate;
-export let _setDeleteHomeworkTarget: SectionHomeworkAction;
-export let _startEditHomework: () => void;
-export let _toggleHomeworkCompletion: SectionHomeworkAction;
-export let _updateHomework: SectionHomeworkSubmitHandler;
-export let close: () => void;
-export let locale: string;
-export let sectionLabel: string;
-export let sectionJwId: number | string;
+  SectionDetailCopy,
+  SectionDetailSection,
+  SectionHomework,
+} from "../lib/section-detail-controller-types";
+import SectionHomeworkDeleteDialog from "./SectionHomeworkDeleteDialog.svelte";
+import SectionHomeworkEditor from "./SectionHomeworkEditor.svelte";
 
-$: detailHomework = _selectedHomework
-  ? normalizeHomeworkDetail(_selectedHomework, {
-      contextLabel: sectionLabel,
-    })
-  : null;
-$: permalinkBaseHref = _selectedHomework
-  ? commentTargetPermalinkBaseHref({
-      homeworkId: _selectedHomework.id,
-      sectionJwId,
-      type: "homework",
-    })
-  : null;
+let {
+  homework,
+  copy,
+  locale,
+  section,
+  sectionLabel,
+  canWrite,
+  canDelete,
+  showPersonalStatus,
+  completionSaving,
+  onClose,
+  onToggleCompletion,
+  onUpdated,
+  onDeleted,
+}: {
+  homework: SectionHomework;
+  copy: SectionDetailCopy;
+  locale: string;
+  section: SectionDetailSection;
+  sectionLabel: string;
+  canWrite: boolean;
+  canDelete: boolean;
+  showPersonalStatus: boolean;
+  completionSaving: boolean;
+  onClose: () => void;
+  onToggleCompletion: (homework: SectionHomework) => Promise<void>;
+  onUpdated: (homework: SectionHomework) => void;
+  onDeleted: (id: string) => void;
+} = $props();
+
+let action = $state<"edit" | "delete" | null>(null);
+const labels = $derived(copy.homeworks);
+const fallback = $derived(copy.sectionDetail.notAvailable);
+const detail = $derived(
+  normalizeHomeworkDetail(homework, { contextLabel: sectionLabel }),
+);
+const permalinkBaseHref = $derived(
+  commentTargetPermalinkBaseHref({
+    homeworkId: homework.id,
+    sectionJwId: section.jwId,
+    type: "homework",
+  }),
+);
 </script>
 
 <HomeworkDetailDialog
-  eventLabel={_sectionCopy.routeTabs.homework}
+  eventLabel={copy.sectionDetail.routeTabs.homework}
   {showPersonalStatus}
-
-  {referenceDate}
-  completionSaving={_completionSaving}
-  copy={_homeworkCopy}
-  dateFallback={_sectionCopy.notAvailable}
-  editing={_editingHomework}
-  fmtDate={(value) =>
-    formatHomeworkDetailDateTime(value, locale, _sectionCopy.notAvailable)}
-  homework={detailHomework}
-  onClose={close}
-  onToggleCompletion={() => {
-    if (_selectedHomework) return _toggleHomeworkCompletion(_selectedHomework);
-  }}
+  {completionSaving}
+  copy={labels}
+  dateFallback={fallback}
+  fmtDate={(value) => formatHomeworkDetailDateTime(value, locale, fallback)}
+  homework={detail}
+  {onClose}
+  onToggleCompletion={() => onToggleCompletion(homework)}
   {permalinkBaseHref}
-  relativeEtaLabel={(value, liveReferenceDate) =>
-    formatHomeworkDueRelativeTime(
-      value,
-      liveReferenceDate,
-      locale,
-      _sectionCopy.notAvailable,
-    )}
+  relativeEtaLabel={(value, reference) => formatHomeworkDueRelativeTime(value, reference, locale, fallback)}
   contextLabel={sectionLabel}
-  showContextActions={_canWriteHomework || _canManageSelectedHomework}
-  showCompletion={canCompletePersonalHomework({isAuthenticated:showPersonalStatus})}
+  showContextActions={canWrite}
+  showCompletion={canCompletePersonalHomework({ isAuthenticated: showPersonalStatus })}
 >
-  {#snippet editingContent()}
-    {#if _selectedHomework}
-      <SectionHomeworkEditForm
-        {classSectionJwId}
-  {classStarts}
-        {locale}
-
-
-
-
-
-        cancelEdit={_cancelEditHomework}
-        commentsCopy={_commentsCopy}
-        bind:editHomeworkMessage={_editHomeworkMessage}
-        bind:editHomeworkPublishedAt={_editHomeworkPublishedAt}
-        bind:editHomeworkSubmissionDueAt={_editHomeworkSubmissionDueAt}
-        bind:editHomeworkSubmissionStartAt={_editHomeworkSubmissionStartAt}
-        homework={_selectedHomework}
-        homeworkCopy={_homeworkCopy}
-        semesterDate={_semesterDate}
-        updateHomework={_updateHomework}
-      />
-    {/if}
-  {/snippet}
   {#snippet contextActions()}
-    {#if _selectedHomework && (_canWriteHomework || _canManageSelectedHomework)}
-      <SectionHomeworkActionBar
-        canManage={_canManageSelectedHomework}
-        canWrite={_canWriteHomework}
-        cancelEdit={_cancelEditHomework}
-        editing={_editingHomework}
-        homework={_selectedHomework}
-        homeworkCopy={_homeworkCopy}
-        sectionCopy={_sectionCopy}
-        setDeleteHomeworkTarget={_setDeleteHomeworkTarget}
-        startEdit={_startEditHomework}
-      />
-    {/if}
+    <MoreActionsMenu label={labels.moreDetails}>
+      <DropdownMenu.Group>
+        <DropdownMenu.Item disabled={completionSaving} onSelect={() => { action = "edit"; }}>
+          {labels.editAction}
+        </DropdownMenu.Item>
+        {#if canDelete}
+          <DropdownMenu.Separator />
+          <DropdownMenu.Item
+            disabled={completionSaving}
+            onSelect={() => { action = "delete"; }}
+            variant="destructive"
+          >
+            {labels.deleteAction}
+          </DropdownMenu.Item>
+        {/if}
+      </DropdownMenu.Group>
+    </MoreActionsMenu>
   {/snippet}
 </HomeworkDetailDialog>
+
+{#if action === "edit" && canWrite}
+  <SectionHomeworkEditor
+    {section}
+    {sectionLabel}
+    {locale}
+    {copy}
+    {homework}
+    onClose={() => { action = null; }}
+    onSaved={onUpdated}
+  />
+{:else if action === "delete" && canDelete}
+  <SectionHomeworkDeleteDialog
+    {homework}
+    copy={labels}
+    onCancel={() => { action = null; }}
+    onDeleted={() => onDeleted(homework.id)}
+  />
+{/if}

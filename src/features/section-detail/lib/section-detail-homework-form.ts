@@ -2,8 +2,12 @@ import {
   getHomeworkDescriptionValidationError,
   getHomeworkTitleValidationError,
 } from "@/features/homeworks/lib/homework-schema";
+import { dateTimeInputValue } from "@/features/homeworks/lib/homework-timestamp-defaults";
 import { parseShanghaiDateTimeLocalInput } from "@/lib/time/shanghai-format";
-import type { SectionDetailPageData } from "./section-detail-controller-types";
+import type {
+  SectionDetailPageData,
+  SectionHomework,
+} from "./section-detail-controller-types";
 
 type HomeworkCopy = SectionDetailPageData["copy"]["homeworks"];
 
@@ -102,4 +106,41 @@ export function sectionHomeworkPayloadFromFormData({
       requiresTeam: formCheckbox(formData, "requiresTeam"),
     },
   };
+}
+
+// A single-line input strips line breaks. Leave a space between imported words.
+export function homeworkTitleInputValue(title: string) {
+  return title.replace(/\r\n?|\n/g, " ").trim();
+}
+
+function comparableDescription(text: string) {
+  return text.replace(/\r\n?/g, "\n").trim();
+}
+
+// Compare with the form's representation so untouched fields, including
+// seconds that aren't shown in the date inputs, stay out of a partial edit.
+export function sectionHomeworkChanges(
+  original: SectionHomework,
+  draft: SectionHomeworkMutationPayload,
+): Partial<SectionHomeworkMutationPayload> {
+  const changes: Partial<SectionHomeworkMutationPayload> = {};
+  if (draft.title !== homeworkTitleInputValue(original.title))
+    changes.title = draft.title;
+  if (
+    comparableDescription(draft.description) !==
+    comparableDescription(original.description?.content ?? "")
+  )
+    changes.description = draft.description;
+  if (draft.isMajor !== original.isMajor) changes.isMajor = draft.isMajor;
+  if (draft.requiresTeam !== original.requiresTeam)
+    changes.requiresTeam = draft.requiresTeam;
+  for (const field of [
+    "publishedAt",
+    "submissionStartAt",
+    "submissionDueAt",
+  ] as const) {
+    if ((draft[field] ?? "") !== dateTimeInputValue(original[field]))
+      changes[field] = draft[field];
+  }
+  return changes;
 }

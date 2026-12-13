@@ -305,3 +305,205 @@ test("a homework discussion is available from the workspace and the section", as
     ).toBeOK();
   }
 });
+
+test("retain a section homework draft and retry unconfirmed edits and deletions", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+
+  const { id: sectionId } = await (
+    await page.request.get("/api/catalog/sections/9902005")
+  ).json();
+  const title = `Matrix decomposition ${crypto.randomUUID()}`;
+  const revised = `Revised ${title}`;
+  const description = "Compare the two solutions.";
+  const base = "/api/community/section-homeworks";
+  const created = await page.request.post(base, {
+    data: { sectionId, title, description },
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  const resource = `${base}/${id}`;
+  const route = `/catalog/sections/9902005?homeworkId=${id}`;
+  try {
+    await page.goto(route);
+    const details = page.getByRole("dialog", { name: title, exact: true });
+    await expect(details.getByText(description)).toBeVisible();
+    const draft = "A question about the second step";
+    await details.getByRole("button", { name: "Post comment" }).click();
+    await details.getByRole("textbox", { name: "Comment body" }).fill(draft);
+    await details.getByRole("button", { name: "More details" }).click();
+    await page.getByRole("menuitem", { name: "Edit details" }).click();
+    const editor = page.getByRole("dialog", { name: "Edit details" });
+    const field = editor.getByRole("textbox", { name: "Title", exact: true });
+    await field.fill(revised);
+    const save = editor.getByRole("button", { name: "Save changes" });
+    await expect(save).toBeInViewport({ ratio: 1 });
+    await page.context().setOffline(true);
+    await save.click();
+    await expect(editor.getByRole("alert")).toContainText(
+      "confirm the changes",
+    );
+    await expect(field).toHaveValue(revised);
+    await page.context().setOffline(false);
+    expect(
+      (await (await page.request.get(resource)).json()).homework.title,
+    ).toBe(title);
+    await save.click();
+
+    const updated = page.getByRole("dialog", { name: revised, exact: true });
+    await expect(updated.getByText(description)).toBeVisible();
+    await expect(
+      updated.getByRole("textbox", { name: "Comment body" }),
+    ).toHaveValue(draft);
+    expect(
+      (await (await page.request.get(resource)).json()).homework.title,
+    ).toBe(revised);
+
+    // Open the regular list row, whose summary omits the full description.
+    await page.goto("/catalog/sections/9902005");
+    const row = page
+      .getByRole("button", { name: revised, exact: true })
+      .first();
+    await row.click();
+    await expect(updated.getByText(description)).toBeVisible();
+    await updated.getByRole("button", { name: "Mark as complete" }).click();
+    await expect(
+      updated.getByRole("button", { name: "Mark as incomplete" }),
+    ).toBeEnabled();
+    await expect(updated.getByText(description)).toBeVisible();
+    const item = await page.request.get(resource);
+    await expect(item).toBeOK();
+    expect((await item.json()).homework.completion.completedAt).toBeTruthy();
+
+    await updated.getByRole("button", { name: "More details" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    const confirmation = page.getByRole("alertdialog", {
+      name: "Delete homework",
+    });
+    await expect(confirmation).toContainText(revised);
+    const remove = confirmation.getByRole("button", { name: "Delete" });
+    await page.context().setOffline(true);
+    await remove.click();
+    await expect(confirmation.getByRole("alert")).toContainText(
+      "confirm deletion",
+    );
+    await page.context().setOffline(false);
+    await expect(await page.request.get(resource)).toBeOK();
+    await remove.click();
+    await expect(confirmation).toHaveCount(0);
+    await expect(updated).toHaveCount(0);
+    expect((await page.request.get(resource)).status()).toBe(404);
+    await expect(row).toHaveCount(0);
+    await page.goto(route);
+    await expect(
+      page.getByRole("button", { name: "Create", exact: true }),
+    ).toBeEnabled();
+    await expect(updated).toHaveCount(0);
+    await expect(row).toHaveCount(0);
+  } finally {
+    await page.context().setOffline(false);
+    if ((await page.request.get(resource)).ok()) {
+      await expect(await page.request.delete(resource)).toBeOK();
+    }
+  }
+});
+
+test("a collaborator can rename homework without overwriting a newer description or rounding its deadline", async ({
+  page,
+  request,
+}) => {
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+
+  const { id: sectionId } = await (
+    await request.get("/api/catalog/sections/9902005")
+  ).json();
+  const title = `Group project ${crypto.randomUUID()}`;
+  const importedTitle = title.replace("Group ", "Group\n");
+  const description = "Use the updated dataset.";
+  const submissionDueAt = "2027-01-02T15:59:59.000Z";
+  const base = "/api/community/section-homeworks";
+  const created = await request.post(base, {
+    data: {
+      sectionId,
+      title: importedTitle,
+      description: "Use the original dataset.\r\nSee the appendix.",
+      submissionDueAt,
+    },
+  });
+  await expect(created).toBeOK();
+  const { id, homework } = await created.json();
+  const resource = `${base}/${id}`;
+  try {
+    await page.goto(`/catalog/sections/9902005?homeworkId=${id}`);
+    const details = page.getByRole("dialog", { name: title });
+    await details.getByRole("button", { name: "More details" }).click();
+    const edit = page.getByRole("menuitem", { name: "Edit details" });
+    await expect(edit).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
+    await edit.click();
+    const editor = page.getByRole("dialog", { name: "Edit details" });
+    const save = editor.getByRole("button", { name: "Save changes" });
+    const titleInput = editor.getByRole("textbox", {
+      name: "Title",
+      exact: true,
+    });
+    await expect(titleInput).toHaveValue(title);
+    await save.click();
+    await expect(editor).toBeHidden();
+    const unchanged = await request.get(resource);
+    await expect(unchanged).toBeOK();
+    const snapshot = await unchanged.json();
+    expect(snapshot.homework.title).toBe(importedTitle);
+    expect(snapshot.auditLogs).toHaveLength(1);
+
+    await details.getByRole("button", { name: "More details" }).click();
+    await edit.click();
+    await titleInput.fill(`New ${title}`);
+    await expect(
+      await request.patch(resource, {
+        data: { description, requiresTeam: true },
+      }),
+    ).toBeOK();
+    await save.click();
+    const updated = page.getByRole("dialog", { name: `New ${title}` });
+    await expect(updated).toBeVisible();
+    const read = await request.get(resource);
+    await expect(read).toBeOK();
+    const { homework: saved } = await read.json();
+    expect(saved).toMatchObject({
+      id,
+      createdById: homework.createdById,
+      title: `New ${title}`,
+      description: { content: description },
+      requiresTeam: true,
+    });
+    expect(Date.parse(saved.submissionDueAt)).toBe(Date.parse(submissionDueAt));
+    await expect(updated.getByText(description)).toBeVisible();
+  } finally {
+    await expect(await request.delete(resource)).toBeOK();
+  }
+});

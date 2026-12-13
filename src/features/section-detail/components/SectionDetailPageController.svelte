@@ -5,7 +5,7 @@ import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
-import { nextHomeworkClassStarts } from "@/features/homeworks/lib/homework-due-shortcuts";
+import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
 import SectionDetailPageHead from "@/features/section-detail/components/SectionDetailPageHead.svelte";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import {
@@ -36,12 +36,14 @@ import {
   canManageSectionHomework,
   canWriteSectionHomework,
 } from "@/features/section-detail/lib/section-detail-derived-state";
-import { createSectionDetailHomeworkActions } from "@/features/section-detail/lib/section-detail-homework-actions";
+import {
+  applySectionHomeworkCompletion,
+  removeSectionHomework,
+} from "@/features/section-detail/lib/section-detail-homework-state";
 import {
   sectionDetailNavigationTabs,
   sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
-import { createSectionDetailUiActions } from "@/features/section-detail/lib/section-detail-ui-actions";
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
 import {
   activeDetailTab,
@@ -51,6 +53,7 @@ import {
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
+import type { SubmitFunction } from "$app/forms";
 import { page } from "$app/state";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
@@ -79,6 +82,7 @@ function set<K extends keyof typeof model>(key: K) {
 
 const shellViewer = getShellViewer();
 let personalLoading = $state(true);
+let initialHomeworkId = untrack(() => data.focusedHomeworkId ?? null);
 let personalFailed = $state(false);
 let personalAbortController: AbortController | null = null;
 let personalViewer = $state<SectionDetailPageData["viewer"]>({
@@ -108,7 +112,7 @@ async function loadPersonalData() {
   try {
     const result = await fetchSectionPersonalData({
       jwId: data.section.jwId,
-      focusedHomeworkId: data.focusedHomeworkId ?? null,
+      focusedHomeworkId: initialHomeworkId,
       signal: controller.signal,
     });
     if (controller.signal.aborted) return;
@@ -116,21 +120,15 @@ async function loadPersonalData() {
     model.homeworkViewer = result.homeworkData.viewer;
     model.homeworks = result.homeworkData.homeworks;
     model.homeworkAuditLogs = result.homeworkData.auditLogs;
-    syncFocusedHomework(model.homeworks);
+    if (initialHomeworkId) {
+      model.selectedHomework =
+        model.homeworks.find((item) => item.id === initialHomeworkId) ?? null;
+      initialHomeworkId = null;
+    }
   } catch {
     if (!controller.signal.aborted) personalFailed = true;
   } finally {
     if (!controller.signal.aborted) personalLoading = false;
-  }
-}
-
-function syncFocusedHomework(homeworks: SectionHomework[]) {
-  if (data.focusedHomeworkId == null) return;
-  const focused = homeworks.find(
-    (homework) => homework.id === data.focusedHomeworkId,
-  );
-  if (focused) {
-    model.selectedHomework = focused;
   }
 }
 
@@ -140,27 +138,24 @@ let homeworkAuditRequest = 0;
 async function selectHomework(homework: SectionHomework) {
   const requestId = ++homeworkDetailRequest;
   try {
-    const detail = await loadSectionHomeworkDetail<
-      SectionHomework,
-      HomeworkAuditLog
-    >(homework.id, _sectionCopy.operationFailed);
+    const detail = await loadSectionHomeworkDetail(
+      homework.id,
+      sectionCopy.operationFailed,
+    );
     if (requestId !== homeworkDetailRequest) return;
-
-    const { section: _section, ...scopedHomework } = detail.homework;
-    model.homeworkAuditLogs = detail.auditLogs;
-    model.selectedHomework = scopedHomework;
+    model.selectedHomework = detail;
   } catch {
     if (requestId !== homeworkDetailRequest) return;
-    toast.error(_sectionCopy.operationFailed);
+    toast.error(sectionCopy.operationFailed);
   }
 }
 
 async function loadHomeworkAuditLogs() {
   const requestId = ++homeworkAuditRequest;
   try {
-    const auditLogs = await loadSectionHomeworkAuditLogs<HomeworkAuditLog>(
+    const auditLogs = await loadSectionHomeworkAuditLogs(
       data.section.id,
-      _sectionCopy.operationFailed,
+      sectionCopy.operationFailed,
     );
     if (requestId !== homeworkAuditRequest || !model.isHomeworkAuditDialogOpen)
       return;
@@ -168,7 +163,7 @@ async function loadHomeworkAuditLogs() {
   } catch {
     if (requestId !== homeworkAuditRequest || !model.isHomeworkAuditDialogOpen)
       return;
-    toast.error(_sectionCopy.operationFailed);
+    toast.error(sectionCopy.operationFailed);
   }
 }
 
@@ -179,45 +174,44 @@ function scrollToFocusedHomework() {
 
 function auditActionLabel(action: string) {
   return homeworkAuditActionLabel(action, {
-    created: _homeworkCopy.auditCreated,
-    updated: _homeworkCopy.auditUpdated,
-    deleted: _homeworkCopy.auditDeleted,
+    created: homeworkCopy.auditCreated,
+    updated: homeworkCopy.auditUpdated,
+    deleted: homeworkCopy.auditDeleted,
   });
 }
 
 function auditActorName(log: HomeworkAuditLog) {
-  return log.actor?.name ?? log.actor?.username ?? _commonCopy.unknown;
+  return log.actor?.name ?? log.actor?.username ?? commonCopy.unknown;
 }
 
 function yesNo(value: boolean | null | undefined) {
   return yesNoLabel(value, {
-    fallback: _notAvailable,
-    no: _sectionCopy.no,
-    yes: _sectionCopy.yes,
+    fallback: notAvailable,
+    no: sectionCopy.no,
+    yes: sectionCopy.yes,
   });
 }
 
-function _fmtDate(value: string | Date | null | undefined) {
-  return formatCampusDate(value, _notAvailable, data.locale);
+function fmtDate(value: string | Date | null | undefined) {
+  return formatCampusDate(value, notAvailable, data.locale);
 }
 
-function _fmtDateTime(value: string | Date | null | undefined) {
-  return formatCampusDateTime(value, _notAvailable, data.locale);
+function fmtDateTime(value: string | Date | null | undefined) {
+  return formatCampusDateTime(value, notAvailable, data.locale);
 }
 
-const _copy = $derived(data.copy);
-const _sectionCopy = $derived(_copy.sectionDetail);
-const _homeworkCopy = $derived(_copy.homeworks);
-const _commentsCopy = $derived(_copy.comments);
-const _commonCopy = $derived(_copy.common);
-const _notAvailable = $derived(_sectionCopy.notAvailable);
-const _courseName = $derived(
+const copy = $derived(data.copy);
+const sectionCopy = $derived(copy.sectionDetail);
+const homeworkCopy = $derived(copy.homeworks);
+const commonCopy = $derived(copy.common);
+const notAvailable = $derived(sectionCopy.notAvailable);
+const courseName = $derived(
   primaryName(data.section.course) || data.section.code,
 );
-const _courseSecondaryName = $derived(secondaryName(data.section.course));
-const _sectionHomeworkLabel = $derived(
+const courseSecondaryName = $derived(secondaryName(data.section.course));
+const sectionHomeworkLabel = $derived(
   [
-    _courseName,
+    courseName,
     data.section.code,
     data.section.semester?.nameCn &&
       formatSemesterName(data.locale, data.section.semester.nameCn),
@@ -225,8 +219,8 @@ const _sectionHomeworkLabel = $derived(
     .filter(Boolean)
     .join(" · "),
 );
-const _commentTargets = $derived(
-  buildSectionDetailCommentTargets(_copy, data.section),
+const commentTargets = $derived(
+  buildSectionDetailCommentTargets(copy, data.section),
 );
 const calendarUrls = $derived(
   sectionDetailCalendarUrls({
@@ -236,105 +230,116 @@ const calendarUrls = $derived(
 );
 const singleCalendarUrl = $derived(calendarUrls.singleCalendarUrl);
 const periodDetailRows = $derived(
-  buildSectionPeriodDetailRows(_sectionCopy, data.section),
+  buildSectionPeriodDetailRows(sectionCopy, data.section),
 );
-const _canWriteHomework = $derived(
+const canWriteHomework = $derived(
   canWriteSectionHomework(model.homeworkViewer),
 );
-const _canManageSelectedHomework = $derived(
+const canManageSelectedHomework = $derived(
   canManageSectionHomework(model.homeworkViewer, model.selectedHomework),
 );
 const sectionCalendarEvents = $derived(
   buildSectionDetailCalendarEvents({
-    notAvailable: _notAvailable,
+    notAvailable,
     section: data.section,
-    sectionCopy: _sectionCopy,
+    sectionCopy,
   }),
 );
 
-const {
-  cancelEditHomework: _cancelEditHomework,
-  closeSubscribeDialog: _closeSubscribeDialog,
-  openSubscribeDialog: _openSubscribeDialog,
-  semesterDate: _semesterDate,
-  startEditHomework: _startEditHomework,
-  subscriptionAction: _subscriptionAction,
-} = createSectionDetailUiActions({
-  getSection: () => data.section,
-  getSelectedHomework: () => model.selectedHomework,
-  setEditHomeworkMessage: set("editHomeworkMessage"),
-  setEditHomeworkPublishedAt: set("editHomeworkPublishedAt"),
-  setEditHomeworkSubmissionDueAt: set("editHomeworkSubmissionDueAt"),
-  setEditHomeworkSubmissionStartAt: set("editHomeworkSubmissionStartAt"),
-  setEditingHomework: set("editingHomework"),
-  setShowSubscribeDialog: set("showSubscribeDialog"),
-  onSuccess: (action) => {
-    void loadPersonalData();
-    void shellViewer.retry();
-    model.showSubscribeDialog = false;
-    toast.success(
-      action === "subscribe"
-        ? _sectionCopy.subscribeSuccess
-        : _sectionCopy.unsubscribeSuccess,
-    );
-  },
-  setSubscriptionPendingAction: set("subscriptionPendingAction"),
-});
+function openSubscribeDialog() {
+  model.showSubscribeDialog = true;
+}
 
-function _closeCalendarDialog() {
+function closeSubscribeDialog() {
+  model.showSubscribeDialog = false;
+}
+
+function subscriptionAction(
+  action: "subscribe" | "unsubscribe",
+): SubmitFunction {
+  return () => {
+    model.subscriptionPendingAction = action;
+    return async ({ result, update }) => {
+      try {
+        await update({ navigate: false, reset: false });
+        if (result.type !== "success" && result.type !== "redirect") return;
+        closeSubscribeDialog();
+        void loadPersonalData();
+        void shellViewer.retry();
+        toast.success(
+          action === "subscribe"
+            ? sectionCopy.subscribeSuccess
+            : sectionCopy.unsubscribeSuccess,
+        );
+      } finally {
+        model.subscriptionPendingAction = null;
+      }
+    };
+  };
+}
+
+function closeCalendarDialog() {
   model.isCalendarDialogOpen = false;
 }
 
-const {
-  clearClipboardTimer: _clearClipboardTimer,
-  copyText: _copyText,
-  openCalendarDialog: _openCalendarDialog,
-} = createSectionCalendarClipboardActions({
-  getCopiedMessage: () => _sectionCopy.copied,
-  getFailureMessage: () => _sectionCopy.operationFailed,
-  setCalendarDialogOpen: set("isCalendarDialogOpen"),
-  setClipboardError: set("clipboardError"),
-  setClipboardMessage: set("clipboardMessage"),
-  setCopiedCalendarTarget: set("copiedCalendarTarget"),
-});
+const { clearClipboardTimer, copyText, openCalendarDialog } =
+  createSectionCalendarClipboardActions({
+    getCopiedMessage: () => sectionCopy.copied,
+    getFailureMessage: () => sectionCopy.operationFailed,
+    setCalendarDialogOpen: set("isCalendarDialogOpen"),
+    setClipboardError: set("clipboardError"),
+    setClipboardMessage: set("clipboardMessage"),
+    setCopiedCalendarTarget: set("copiedCalendarTarget"),
+  });
 
-const {
-  loadHomeworks,
-  deleteHomework: _deleteHomework,
-  toggleHomeworkCompletion: _toggleHomeworkCompletion,
-  updateHomework: _updateHomework,
-} = createSectionDetailHomeworkActions({
-  cancelEditHomework: _cancelEditHomework,
-  getDeleteHomeworkTarget: () => model.deleteHomeworkTarget,
-  getEditHomeworkPublishedAt: () => model.editHomeworkPublishedAt,
-  getEditHomeworkSubmissionDueAt: () => model.editHomeworkSubmissionDueAt,
-  getEditHomeworkSubmissionStartAt: () => model.editHomeworkSubmissionStartAt,
-  getHomeworkCopy: () => _homeworkCopy,
-  getHomeworkViewer: () => model.homeworkViewer,
-  getHomeworks: () => model.homeworks,
-  getSectionId: () => data.section.id,
-  getSectionJwId: () => data.section.jwId,
-  onSuccess: (action) => {
-    const message =
-      action === "update"
-        ? _homeworkCopy.updateSuccess
-        : action === "delete"
-          ? _homeworkCopy.deleteSuccess
-          : action === "complete"
-            ? _homeworkCopy.markComplete
-            : _homeworkCopy.markIncomplete;
-    toast.success(message);
-  },
-  getSelectedHomework: () => model.selectedHomework,
-  setCompletionSaving: set("completionSaving"),
-  setDeleteHomeworkTarget: set("deleteHomeworkTarget"),
-  setEditHomeworkMessage: set("editHomeworkMessage"),
-  setHomeworkAuditLogs: set("homeworkAuditLogs"),
-  onError: (message) => toast.error(message),
-  setHomeworkViewer: set("homeworkViewer"),
-  setHomeworks: set("homeworks"),
-  setSelectedHomework: set("selectedHomework"),
-});
+function homeworkSaved(saved: SectionHomework) {
+  if (model.selectedHomework?.id === saved.id) model.selectedHomework = saved;
+  // Only the list read provides the plain-text previews and canonical deadline order.
+  const index = model.homeworks.findIndex((item) => item.id === saved.id);
+  if (index < 0) model.homeworks.push(saved);
+  else model.homeworks[index] = saved;
+  void loadPersonalData();
+}
+
+function homeworkDeleted(deletedId: string) {
+  const { homeworks, selectedHomework } = removeSectionHomework({
+    deletedId,
+    homeworks: model.homeworks,
+    selectedHomework: model.selectedHomework,
+  });
+  model.homeworks = homeworks;
+  model.selectedHomework = selectedHomework;
+  toast.success(homeworkCopy.deleteSuccess);
+}
+
+async function toggleHomeworkCompletion(homework: SectionHomework) {
+  if (model.completionSaving) return;
+  model.completionSaving = true;
+  try {
+    const result = await updateHomeworkCompletion({
+      completed: !homework.completion,
+      fallbackMessage: homeworkCopy.completionFailed,
+      homeworkId: homework.id,
+    });
+    const next = applySectionHomeworkCompletion({
+      homeworkId: homework.id,
+      homeworks: model.homeworks,
+      result,
+      selectedHomework: model.selectedHomework,
+    });
+    model.homeworks = next.homeworks;
+    model.selectedHomework = next.selectedHomework;
+    toast.success(
+      result.completed
+        ? homeworkCopy.markComplete
+        : homeworkCopy.markIncomplete,
+    );
+  } catch {
+    toast.error(homeworkCopy.completionFailed);
+  } finally {
+    model.completionSaving = false;
+  }
+}
 
 function setAuditOpen(open: boolean) {
   model.isHomeworkAuditDialogOpen = open;
@@ -366,7 +371,7 @@ onMount(() => {
     personalAbortController?.abort();
     homeworkDetailRequest += 1;
     homeworkAuditRequest += 1;
-    _clearClipboardTimer();
+    clearClipboardTimer();
   };
 });
 
@@ -376,7 +381,6 @@ const homeworkModule = detailPageModule(
     Boolean(
       model.showCreateHomework ||
         model.selectedHomework ||
-        model.deleteHomeworkTarget ||
         model.isHomeworkAuditDialogOpen,
     ),
 );
@@ -391,7 +395,6 @@ const calendarModule = detailPageModule(
 );
 const homeworkDialogs = $derived(homeworkModule.component);
 const CalendarSubscriptionDialog = $derived(calendarModule.component);
-const classStarts = $derived(nextHomeworkClassStarts(data.section.schedules));
 
 const pageContent = $derived({
   descriptionData: data.descriptionData,
@@ -399,7 +402,7 @@ const pageContent = $derived({
   personalReady,
   personalLoading,
   periodDetailRows,
-  commentTargets: _commentTargets,
+  commentTargets,
   primaryName,
   teacherName,
   yesNo,
@@ -407,11 +410,11 @@ const pageContent = $derived({
   sectionExamEvents: sectionCalendarEvents.filter(
     (event) => event.kind === "exam",
   ),
-  fmtDate: _fmtDate,
-  openCalendarDialog: _openCalendarDialog,
+  fmtDate,
+  openCalendarDialog,
   homeworks: model.homeworks,
-  fmtDateTime: _fmtDateTime,
-  canWriteHomework: personalReady && _canWriteHomework,
+  fmtDateTime,
+  canWriteHomework: personalReady && canWriteHomework,
   showPersonalStatus,
   showHomeworkSignIn: personalReady && !showPersonalStatus,
   openHomeworkAuditDialog: () => setAuditOpen(true),
@@ -424,10 +427,10 @@ const pageContent = $derived({
 
 <SectionDetailPageHead
   code={data.section.code}
-  courseName={_courseName}
+  {courseName}
   {formatMessage}
   structuredDataJson={data.structuredDataJson}
-  titleTemplate={_copy.metadata.pages.sectionDetail}
+  titleTemplate={copy.metadata.pages.sectionDetail}
 />
 
 <section class="flex min-h-full flex-col lg:h-full lg:min-h-0">
@@ -435,24 +438,24 @@ const pageContent = $derived({
     <div class="page-top-inset detail-frame-gutter border-b bg-card">
       <div class="page-frame page-frame-content">
         <SectionDetailHeader
-          courseName={_courseName}
-          courseSecondaryName={_courseSecondaryName}
+          {courseName}
+          {courseSecondaryName}
           formError={form?.error}
-          onOpenCalendar={_openCalendarDialog}
-          onOpenSubscribe={_openSubscribeDialog}
+          onOpenCalendar={openCalendarDialog}
+          onOpenSubscribe={openSubscribeDialog}
           section={data.section}
-          sectionCopy={_sectionCopy}
+          {sectionCopy}
           {viewer}
           inlineMobileAction={!showPersonalStatus}
         />
       </div>
-      <nav aria-label={_sectionCopy.teachingSection} class="page-frame page-frame-content grid auto-cols-fr grid-flow-col border-t lg:hidden">
+      <nav aria-label={sectionCopy.teachingSection} class="page-frame page-frame-content grid auto-cols-fr grid-flow-col border-t lg:hidden">
         {#each sectionDetailNavigationTabs as tab (tab)}
           <a
             aria-current={activeDetailTab("section", page.url) === tab ? "location" : undefined}
             class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground hover:bg-muted/50 aria-[current=location]:border-primary-text aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
             href={detailTabHref("section", `/catalog/sections/${data.section.jwId}`, tab, page.url.search)}
-          >{_sectionCopy.routeTabs[tab]}</a>
+          >{sectionCopy.routeTabs[tab]}</a>
         {/each}
       </nav>
     </div>
@@ -464,14 +467,14 @@ const pageContent = $derived({
     >
       {#if personalFailed}
         <Alert.Root class="page-frame page-frame-content mb-6" role="alert" variant="destructive">
-          <Alert.Title>{_sectionCopy.personalLoadFailed}</Alert.Title>
+          <Alert.Title>{sectionCopy.personalLoadFailed}</Alert.Title>
           <Alert.Description>
             <Button
               size="sm"
               variant="outline"
               onclick={loadPersonalData}
             >
-              {_copy.comments.retry}
+              {copy.comments.retry}
             </Button>
           </Alert.Description>
         </Alert.Root>
@@ -479,7 +482,7 @@ const pageContent = $derived({
 
       {#each [homeworkModule, calendarModule] as dialog (dialog)}
         {#if dialog.failed}
-          <LazyModuleStatus failed heading={_sectionCopy.agendaTitle} loadFailed={_sectionCopy.operationFailed} retry={_copy.comments.retry} onRetry={dialog.retry} />
+          <LazyModuleStatus failed heading={sectionCopy.agendaTitle} loadFailed={sectionCopy.operationFailed} retry={copy.comments.retry} onRetry={dialog.retry} />
         {/if}
       {/each}
       <div class="page-frame page-frame-content min-w-0" data-detail-reading-stream>
@@ -492,10 +495,10 @@ const pageContent = $derived({
       <Separator />
       <div class="detail-frame-gutter py-3">
         <SectionDetailPrimaryActions
-          onOpenCalendar={_openCalendarDialog}
-          onOpenSubscribe={_openSubscribeDialog}
+          onOpenCalendar={openCalendarDialog}
+          onOpenSubscribe={openSubscribeDialog}
           retired={data.section.retiredAt != null}
-          sectionCopy={_sectionCopy}
+          {sectionCopy}
           stretched
           {viewer}
         />
@@ -506,95 +509,68 @@ const pageContent = $derived({
 </section>
 
 {#if homeworkDialogs}
-  {#if model.showCreateHomework && personalReady && _canWriteHomework}
-    {#key data.section.id}
-      <homeworkDialogs.CreateHomeworkDialog
-        sectionId={data.section.id}
-        classSectionJwId={data.section.jwId}
-        {classStarts}
+  {#if model.showCreateHomework && personalReady && canWriteHomework}
+    <homeworkDialogs.HomeworkEditor
+      section={data.section}
+      sectionLabel={sectionHomeworkLabel}
+      locale={data.locale}
+      {copy}
+      onClose={() => { model.showCreateHomework = false; }}
+      onSaved={homeworkSaved}
+    />
+  {/if}
+
+  {#if model.selectedHomework}
+    {#key model.selectedHomework.id}
+      <homeworkDialogs.HomeworkDetailDialog
+        homework={model.selectedHomework}
+        section={data.section}
+        sectionLabel={sectionHomeworkLabel}
         locale={data.locale}
-        semester={{ start: _semesterDate("start"), end: _semesterDate("end") }}
-        onClose={() => { model.showCreateHomework = false; }}
-        onCreated={loadHomeworks}
-        commentsCopy={_commentsCopy}
-        homeworkCopy={_homeworkCopy}
-        sectionLabel={_sectionHomeworkLabel}
+        {copy}
+        {showPersonalStatus}
+        canWrite={personalReady && canWriteHomework}
+        canDelete={personalReady && canManageSelectedHomework}
+        completionSaving={model.completionSaving}
+        onClose={() => { model.selectedHomework = null; }}
+        onToggleCompletion={toggleHomeworkCompletion}
+        onUpdated={homeworkSaved}
+        onDeleted={homeworkDeleted}
       />
     {/key}
   {/if}
-
-  <homeworkDialogs.HomeworkDetailDialog
-    {showPersonalStatus}
-    classSectionJwId={data.section.jwId}
-    {classStarts}
-
-    {_canManageSelectedHomework}
-    _canWriteHomework={personalReady && _canWriteHomework}
-    _completionSaving={model.completionSaving}
-    {_cancelEditHomework}
-    {_commentsCopy}
-    _editHomeworkMessage={model.editHomeworkMessage}
-    bind:_editHomeworkPublishedAt={model.editHomeworkPublishedAt}
-    bind:_editHomeworkSubmissionDueAt={model.editHomeworkSubmissionDueAt}
-    bind:_editHomeworkSubmissionStartAt={model.editHomeworkSubmissionStartAt}
-    _editingHomework={model.editingHomework}
-    {_homeworkCopy}
-    {_sectionCopy}
-    _selectedHomework={model.selectedHomework}
-    {_semesterDate}
-    _setDeleteHomeworkTarget={set("deleteHomeworkTarget")}
-    {_startEditHomework}
-    {_toggleHomeworkCompletion}
-    {_updateHomework}
-    locale={data.locale}
-    sectionLabel={_sectionHomeworkLabel}
-    sectionJwId={data.section.jwId}
-    close={() => {
-      model.selectedHomework = null;
-      _cancelEditHomework();
-    }}
-  />
 
   {#if model.isHomeworkAuditDialogOpen}
     <homeworkDialogs.HomeworkAuditDialog
       actionLabel={auditActionLabel}
       actorName={auditActorName}
-      fmtDateTime={_fmtDateTime}
+      {fmtDateTime}
       {formatMessage}
-      homeworkCopy={_homeworkCopy}
+      {homeworkCopy}
       logs={model.homeworkAuditLogs}
-      sectionCopy={_sectionCopy}
+      {sectionCopy}
       setOpen={setAuditOpen}
     />
   {/if}
 
-  {#if model.deleteHomeworkTarget}
-    <homeworkDialogs.HomeworkDeleteDialog
-      {formatMessage}
-      homeworkCopy={_homeworkCopy}
-      onCancel={() => { model.deleteHomeworkTarget = null; }}
-      onConfirm={_deleteHomework}
-      target={model.deleteHomeworkTarget}
-    />
-  {/if}
 {/if}
 
 {#if CalendarSubscriptionDialog}
   <CalendarSubscriptionDialog
     clipboardError={model.clipboardError}
     clipboardMessage={model.clipboardMessage}
-    close={_closeCalendarDialog}
-    copy={_sectionCopy}
+    close={closeCalendarDialog}
+    copy={sectionCopy}
     isOpen={model.isCalendarDialogOpen}
     onOpenChange={set("isCalendarDialogOpen")}
-    personalScope={{ label: _sectionCopy.subscriptionUrlLabel, description: _sectionCopy.subscriptionUrlDescription, linkLabel: _sectionCopy.subscriptionMissing }}
+    personalScope={{ label: sectionCopy.subscriptionUrlLabel, description: sectionCopy.subscriptionUrlDescription, linkLabel: sectionCopy.subscriptionMissing }}
     showSubscriptionsLink={false}
     urls={[{
       copied: model.copiedCalendarTarget === "single",
-      description: _sectionCopy.calendarUrlDescription,
+      description: sectionCopy.calendarUrlDescription,
       id: "calendar-url",
-      label: _sectionCopy.calendarUrlLabel,
-      onCopy: () => _copyText(singleCalendarUrl, "single"),
+      label: sectionCopy.calendarUrlLabel,
+      onCopy: () => copyText(singleCalendarUrl, "single"),
       value: singleCalendarUrl,
     }]}
   />
@@ -602,15 +578,15 @@ const pageContent = $derived({
 
 {#if model.showSubscribeDialog && personalReady && (data.section.retiredAt == null || viewer.isSubscribed)}
   <SectionSubscribeDialog
-    close={_closeSubscribeDialog}
-    courseName={_courseName}
+    close={closeSubscribeDialog}
+    {courseName}
     isSubscribed={Boolean(viewer.isSubscribed)}
-    openCalendar={() => { _closeSubscribeDialog(); model.isCalendarDialogOpen = true; }}
-    commonCopy={_commonCopy}
-    homeworkCopy={_homeworkCopy}
-    sectionCopy={_sectionCopy}
+    openCalendar={() => { closeSubscribeDialog(); model.isCalendarDialogOpen = true; }}
+    {commonCopy}
+    {homeworkCopy}
+    {sectionCopy}
     signedIn={viewer.signedIn === true}
-    subscriptionAction={_subscriptionAction}
+    {subscriptionAction}
     subscriptionPendingAction={model.subscriptionPendingAction}
   />
 {/if}

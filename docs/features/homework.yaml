@@ -586,6 +586,19 @@ requirements:
     - A rejected submission explains the error. An unconfirmed save advises checking the list before retrying. Neither shows success or automatically repeats the write.
     - A pending save blocks repeated submissions, Escape and outside dismissal. A late response cannot close a new draft.
     - Confirmed creation refreshes the relevant list. Reopening the editor starts a new draft with Shanghai time defaults.
+- id: homework.edit-recovery
+  category: consistency
+  rule: A section edit or deletion stays attached to its homework until the matching request finishes.
+  acceptance:
+    given: An active contributor edits shared homework or its creator confirms deletion from the section.
+    when: The write is slow, rejected or interrupted, or the user retries after reconnecting.
+    then:
+    - Keep Save and Cancel visible separately from the scrolling fields. Preserve any unfinished comment in the detail view.
+    - While pending, prevent a second submission and dismissal. Report a rejection or unconfirmed result in the same dialog.
+    - Keep the draft or confirmation available on failure. Never retry automatically or report success for an unverified response.
+    - Send only changed fields on edit so a title change preserves another contributor's description, flags and precise deadlines.
+    - On confirmed edit, show the saved details, dates and flags. Completing the homework keeps its full description.
+    - On confirmed deletion, remove the matching homework from the list and close its details.
 - id: homework.transport-creator-delete
   category: authorization
   rule: Ordinary homework deletion retains creator-only authority on REST, GraphQL and MCP; administrator
