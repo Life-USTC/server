@@ -93,8 +93,20 @@ test.describe("guides without JavaScript", () => {
   test("examples remain selectable while copying is unavailable", async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
     const main = page.getByRole("main");
     await page.goto("/usage/mcp?client=claude");
+    const instructions = main.getByRole("link", {
+      name: "Official Claude connector instructions",
+    });
+    await instructions.scrollIntoViewIfNeeded();
+    await expect(instructions).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }),
+    ).toBeLessThanOrEqual(0);
     await expect(
       main.getByRole("button", { name: "Copy MCP endpoint" }),
     ).toBeDisabled();

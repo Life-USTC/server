@@ -235,7 +235,6 @@ function selectClient(value: string) {
               <span class={usageMarketingStepIndexClass}>{usageMarketingStepIndex(0)}</span>
               <h4 class={usageMarketingStepTitleClass}>
                 <a
-                  title={undefined}
                   class="inline-flex items-center gap-2 text-foreground underline-offset-4 hover:underline"
                   href={CHATGPT_DOCS_URL}
                   rel="noreferrer"
@@ -313,7 +312,16 @@ function selectClient(value: string) {
               <h4 class={usageMarketingStepTitleClass}>{data.copy.claude.steps[2]}</h4>
             </div>
             <p class="text-sm leading-6">{data.copy.claudeCompletion}</p>
-            <Button title={undefined} href={CLAUDE_DOCS_URL} target="_blank" rel="noreferrer" variant="link" class="w-fit">{data.copy.claudeOfficial}<ExternalLinkIcon data-icon="inline-end" /></Button>
+            <Button
+              href={CLAUDE_DOCS_URL}
+              target="_blank"
+              rel="noreferrer"
+              variant="link"
+              class="w-fit max-w-full text-start whitespace-normal wrap-anywhere"
+            >
+              {data.copy.claudeOfficial}
+              <ExternalLinkIcon data-icon="inline-end" />
+            </Button>
           </section>
         </div>
         </article>
