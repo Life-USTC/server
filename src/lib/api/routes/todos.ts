@@ -8,6 +8,7 @@ import {
 import {
   createTodoAction,
   deleteTodoAction,
+  getTodoAction,
   listTodoPageAction,
   listTodosAction,
   updateTodoAction,
@@ -115,6 +116,22 @@ export async function postTodoRoute(request: Request) {
     return await createTodoAction(userId, parsedBody, parsedDueAt.dueAt);
   } catch (error) {
     return handleRouteError("Failed to create todo", error);
+  }
+}
+
+export async function getTodoRoute(request: Request, params: TodoIdParams) {
+  const id = parseTodoIdParams(params);
+  if (id instanceof Response) return id;
+
+  const auth = await requireAuth(request, {
+    bearerScope: { feature: "workspace.todo", action: "read" },
+  });
+  if (auth instanceof Response) return auth;
+
+  try {
+    return await getTodoAction(id, auth.userId);
+  } catch (error) {
+    return handleRouteError("Failed to fetch todo", error);
   }
 }
 

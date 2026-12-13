@@ -2,6 +2,7 @@ import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
 import {
   createTodo,
   deleteOwnedTodo,
+  getOwnedTodo,
   listPaginatedTodoSummary,
   listTodoSummary,
   type TodoListFilters,
@@ -15,6 +16,11 @@ import {
   jsonResponse,
   notFound,
 } from "@/lib/api/helpers";
+
+export async function getTodoAction(id: string, userId: string) {
+  const todo = await getOwnedTodo(id, userId);
+  return todo ? jsonResponse(todo) : notFound();
+}
 
 export async function listTodosAction(
   userId: string,
