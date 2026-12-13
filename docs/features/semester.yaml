@@ -91,7 +91,32 @@ requirements:
     then:
     - Same-date same-revision reads reuse the cached value, including null.
     - A new Shanghai date or either import revision component causes a fresh database read and cannot retain the old value.
+- id: semester.public-section-index
+  category: behavior
+  rule: A public semester index supplies the complete active teaching-section list for on-device matching.
+    The client sends the school's semester identifier. It does not send a student's chosen courses.
+  acceptance:
+    given: Two semesters share a course. Sections can have the same code, have no teachers or be retired.
+    when: A caller requests the index for one semester with different language and session settings.
+    then:
+    - Only active sections in that term appear, in ascending upstream section ID order. Repeated codes keep distinct identities.
+    - The same public codes, Chinese course names and teacher names are returned for every viewer. A committed catalog refresh replaces the previous snapshot.
+    - A known empty term succeeds with an empty list. An unknown term returns 404. Invalid identifiers and query parameters return 400.
 capabilities:
+  semester-section-index:
+    title: Semester Section Index
+    auth: anon
+    links:
+      models:
+      - Semester
+      - Section
+      - Course
+      - Teacher
+    rest:
+      routes:
+      - path: /api/catalog/semesters/{jwId}/section-index
+        notes:
+        - One complete term for local matching. The ordinary sections collection handles filtered and paginated browsing.
   semester-list:
     title: Semester List
     auth: anon

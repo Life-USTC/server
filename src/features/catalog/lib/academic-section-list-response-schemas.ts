@@ -62,6 +62,18 @@ const teacherSummarySchema = z.strictObject({
   nameEn: z.string().nullable(),
 });
 
+export const semesterSectionIndexSchema = z.strictObject({
+  semesterJwId: z.int32().positive(),
+  sections: z.array(
+    z.strictObject({
+      jwId: z.int32().positive(),
+      code: z.string(),
+      course: z.strictObject({ code: z.string(), nameCn: z.string() }),
+      teachers: z.array(z.strictObject({ nameCn: z.string() })),
+    }),
+  ),
+});
+
 export const sectionSummarySchema = z.strictObject({
   id: z.number().int(),
   jwId: z.number().int(),
