@@ -1,9 +1,10 @@
 import { error } from "@sveltejs/kit";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
-import { publicationSummary } from "@/features/publications/lib/publication-summary";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import { getPublicPublicationById } from "@/features/publications/server/publication-public-read-service";
+import { publicationDetailSummary } from "@/features/publications/server/publication-summary";
 import { updateSocialMetadata } from "@/lib/social-metadata";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async (event) => {
@@ -17,6 +18,9 @@ export const load: PageServerLoad = async (event) => {
   }
 
   const { revision } = publication;
+  const { summary, description, category } =
+    publicationDetailSummary(publication);
+  const type = publication.publicationType === "news" ? copy.news : copy.notice;
   return {
     publication: {
       id: publication.id,
@@ -26,16 +30,12 @@ export const load: PageServerLoad = async (event) => {
       alsoPublishedIn: publication.alsoPublishedIn,
       revision: {
         title: revision.title,
-        summary: publicationSummary(
-          revision.title,
-          revision.summary,
-          revision.bodyMarkdown,
-        ),
+        summary,
         author: revision.author,
         reporter: revision.reporter,
         editor: revision.editor,
         originalPublisher: revision.originalPublisher,
-        category: revision.category,
+        category,
         publishedAt: revision.publishedAt,
         updatedAtSource: revision.updatedAtSource,
         sourcePageUrl: revision.sourcePageUrl,
@@ -46,7 +46,15 @@ export const load: PageServerLoad = async (event) => {
 
     copy,
     socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
-      description: publication.revision.summary ?? copy.pageDescription,
+      description:
+        description ||
+        [
+          type,
+          publication.source.name,
+          revision.publishedAt && formatShanghaiDate(revision.publishedAt),
+        ]
+          .filter(Boolean)
+          .join(" · "),
       title: `${publication.revision.title} - ${copy.title}`,
     }),
   };

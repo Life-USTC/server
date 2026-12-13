@@ -14,6 +14,7 @@ import type { AppLocale } from "@/i18n/config";
 import { publicationsQuerySchema } from "@/lib/api/schemas/request-schemas";
 import { prisma } from "@/lib/db/prisma";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
+import { publicationListSummary } from "./publication-summary";
 
 const FILTER_PARAMS = [
   "type",
@@ -46,7 +47,11 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
           source,
           revision: {
             title: revision.title,
-            summary: revision.summary,
+            summary: publicationListSummary(
+              source.id,
+              revision.title,
+              revision.summary,
+            ),
             publishedAt: revision.publishedAt,
             updatedAtSource: revision.updatedAtSource,
           },
@@ -153,7 +158,11 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
                 source: { id: sourceId, name, organizationLevel },
                 revision: {
                   title: title ?? "",
-                  summary,
+                  summary: publicationListSummary(
+                    sourceId,
+                    title ?? "",
+                    summary,
+                  ),
                   publishedAt,
                   updatedAtSource,
                 },
