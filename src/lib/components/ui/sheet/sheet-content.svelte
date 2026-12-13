@@ -16,11 +16,13 @@
 		class: className,
 		side = "right",
 		showCloseButton = true,
+		closeLabel = "Close",
 		children,
 		...restProps
 	}: ComponentProps<typeof DialogContent> & { ref?: HTMLElement | null } & {
 		side?: Side;
 		showCloseButton?: boolean;
+		closeLabel?: string;
 		children: Snippet;
 	} = $props();
 </script>
@@ -46,7 +48,7 @@
 					variant="ghost"
 					class="absolute top-3 right-3"
 					size="icon-sm"
-					aria-label="Close"
+					aria-label={closeLabel}
 					{...props}
 				>
 					<XIcon />

@@ -4,7 +4,6 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
-import { referenceDate } from "@/features/workspace/lib/overview";
 import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
 import {
   applyLocalHomeworkItemsToSignedData,
@@ -41,11 +40,9 @@ let actionError = $derived(form?.error ?? "");
 let commonCopy = $derived(copy.common);
 let workspaceCopy = $derived(copy.workspace);
 let homeworksCopy = $derived(copy.homeworks);
-let homeworkCopy = $derived(copy.myHomeworks);
 let sectionCopy = $derived(copy.sectionDetail);
 let subscriptionsCopy = $derived(copy.subscriptions);
 let todosCopy = $derived(copy.todos);
-let commentsCopy = $derived(copy.comments);
 let pageTitle = $derived(
   data.signedIn && data.mainContentLabel
     ? data.mainContentLabel
@@ -83,8 +80,9 @@ const showHomeworkActions = $derived(
 const showExamActions = $derived(
   signedData?.tab === "exams" && hasWorkspaceSubscriptions(signedData),
 );
-const showCollectionActions = $derived(showHomeworkActions || showExamActions);
-let homeworkReferenceDate = $derived(referenceDate(signedData?.referenceNow));
+const showCollectionActions = $derived(
+  signedData?.tab === "todos" || showHomeworkActions || showExamActions,
+);
 let calendarData = $derived(derivedState.calendarData);
 untrack(() =>
   syncCalendarStateFromUrl(new URL(routePage.url.href), calendarData),
@@ -99,18 +97,19 @@ $effect.pre(() => {
 {#snippet pageActions()}
   {#if signedData?.tab === "todos"}
     <WorkspaceTaskAddButton
-
-      label={String(todosCopy.addButton)}
-
+      label={todosCopy.addButton}
       onclick={() => { state.showCreateTodo = true; }}
     />
   {:else if showHomeworkActions}
-    <CollectionViewToggle view={state.homeworkView} copy={commonCopy.collectionView} onChange={(view) => { state.homeworkView = view; }} />
+    <CollectionViewToggle
+      view={state.homeworkView}
+      copy={commonCopy.collectionView}
+      onChange={(view) => { state.homeworkView = view; }}
+    />
     <WorkspaceTaskAddButton
-
+      compact
       disabled={signedData?.homeworkCapabilities?.canWriteShared !== true}
       label={homeworksCopy.addButton}
-
       onclick={openCreateHomeworkDialog}
     />
   {:else if showExamActions}
@@ -120,8 +119,9 @@ $effect.pre(() => {
 
 <CollectionPage
   density="compact"
+  titleClass={showHomeworkActions || signedData?.tab === "todos" ? "flex min-h-11 items-center md:min-h-8" : undefined}
   actionsClass={showCollectionActions ? "w-auto justify-end gap-1.5 self-center" : undefined}
-  actions={showCollectionActions || signedData?.tab === "todos" ? pageActions : undefined}
+  actions={showCollectionActions ? pageActions : undefined}
   panel={false}
   title={data.signedIn && data.mainContentLabel ? data.mainContentLabel : undefined}
 >
@@ -138,18 +138,8 @@ $effect.pre(() => {
     {:else if panel?.tab === "homeworks" && signedData.homeworks}
       <panel.Component
         view={state.homeworkView}
-        canWriteShared={signedData.homeworkCapabilities?.canWriteShared === true}
-
-        {commonCopy}
-        {workspaceCopy}
-        {sectionCopy}
-        {homeworksCopy}
-        {homeworkCopy}
-        homeworkActionError={state.homeworkActionError}
-        {commentsCopy}
-        locale={data.locale}
         {signedData}
-        referenceDate={homeworkReferenceDate}
+        homeworkActionError={state.homeworkActionError}
         {toggleHomeworkCompletion}
         {createHomeworkAction}
         bind:showCreateHomework={state.showCreateHomework}
@@ -159,10 +149,9 @@ $effect.pre(() => {
         bind:createHomeworkSubmissionDueAt={state.createHomeworkSubmissionDueAt}
         bind:createHomeworkSubmissionStartAt={state.createHomeworkSubmissionStartAt}
         bind:selectedHomework={state.selectedHomework}
-        bind:homeworkItems
-        bind:homeworkSavingById={state.homeworkSavingById}
+        homeworkSavingById={state.homeworkSavingById}
         bind:createHomeworkError={state.createHomeworkError}
-        bind:isCreatingHomework={state.isCreatingHomework}
+        isCreatingHomework={state.isCreatingHomework}
       />
     {:else if panel?.tab === "exams" && signedData.subscriptions}
       <panel.Component {signedData} view={state.examView} />

@@ -4,6 +4,7 @@ import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import Pencil from "@lucide/svelte/icons/pencil";
 import UserMinus from "@lucide/svelte/icons/user-minus";
 import { toast } from "@ui-sdk/svelte/toast";
+import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import TableRowActions from "#lib/components/TableRowActions.svelte";
@@ -23,9 +24,9 @@ import type {
   WorkspaceRootCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { invalidateAll } from "$app/navigation";
-import SubscriptionFilters from "./SubscriptionFilters.svelte";
 import SubscriptionKindDialog from "./SubscriptionKindDialog.svelte";
 import SubscriptionsCardsView from "./SubscriptionsCardsView.svelte";
+import WorkspaceFilteredList from "./WorkspaceFilteredList.svelte";
 
 let {
   sections,
@@ -133,7 +134,26 @@ function handleRemoveDialogOpenChange(open: boolean) {
   />
 {/snippet}
 
-<SubscriptionFilters {fields} {copy} bind:applied empty={sectionGroups.length === 0} />
+<WorkspaceFilteredList
+  id="subscriptions-filters"
+  {fields}
+  bind:applied
+  copy={copy.common}
+  searchField={{ name: "course", label: subscriptionsCopy.search, hint: subscriptionsCopy.searchHint }}
+  rangeHint={subscriptionsCopy.rangeHint}
+>
+  {#snippet results(reset)}
+    {#if sectionGroups.length === 0}
+      <CollectionEmpty
+        variant="filter-clear"
+        title={subscriptionsCopy.noMatches}
+        description={subscriptionsCopy.filterHint}
+        clearFilterLabel={copy.common.clearFilters}
+        onClearFilter={reset}
+      />
+    {/if}
+  {/snippet}
+</WorkspaceFilteredList>
 {#each sectionGroups as group (group.key)}
   <section class="grid min-w-0 gap-2">
     <h3 class="text-sm font-medium text-muted-foreground">

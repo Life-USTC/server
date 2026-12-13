@@ -14,6 +14,7 @@ let {
   advancedFooter,
   actions,
   filterTitle = "",
+  closeLabel,
   activeCount = 0,
   open = $bindable(false),
   disabled = false,
@@ -25,6 +26,7 @@ let {
   advancedFooter?: Snippet;
   actions?: Snippet;
   filterTitle?: string;
+  closeLabel?: string;
   activeCount?: number;
   open?: boolean;
   disabled?: boolean;
@@ -64,7 +66,7 @@ onMount(() => {
           </Button>
         {/snippet}
       </Sheet.Trigger>
-      <Sheet.Content side={narrow ? "bottom" : "right"} class={narrow ? "max-h-[85dvh] gap-0 overflow-hidden rounded-t-xl p-0" : "gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"}>
+      <Sheet.Content {closeLabel} side={narrow ? "bottom" : "right"} class={narrow ? "max-h-[85dvh] gap-0 overflow-hidden rounded-t-xl p-0" : "gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"}>
         <div data-slot="sheet-header" class="shrink-0 border-b pr-12">
           <Sheet.Title>{filterTitle}</Sheet.Title>
           <Sheet.Description class="sr-only">{filterTitle}</Sheet.Description>

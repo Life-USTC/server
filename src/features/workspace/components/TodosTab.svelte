@@ -18,7 +18,7 @@ import {
 import TodoDetailDialog from "./TodoDetailDialog.svelte";
 import TodoFormDialog from "./TodoFormDialog.svelte";
 import TodosCollection from "./TodosCollection.svelte";
-import WorkspaceTaskFilterToolbar from "./WorkspaceTaskFilterToolbar.svelte";
+import WorkspaceFilteredList from "./WorkspaceFilteredList.svelte";
 
 let {
   signedData,
@@ -40,7 +40,6 @@ const savingIds = new SvelteSet<string>();
 let todoActionError = $state("");
 
 let applied = $state<Record<string, string>>({ completion: "incomplete" });
-let draft = $state<Record<string, string>>({ completion: "incomplete" });
 const fields = $derived(todoTableFields({ todos: todosCopy }));
 const filteredTodos = $derived(filterTodoTable(todoItems, fields, applied));
 const display = $derived(
@@ -114,11 +113,6 @@ async function deleteFromDetail(todo: TodoItem) {
     panel.querySelector<HTMLInputElement>('input[type="search"]');
   target?.focus();
 }
-
-function clearTodoFilter() {
-  draft = {};
-  applied = {};
-}
 </script>
 
 <section bind:this={panel} class="grid gap-4">
@@ -126,19 +120,22 @@ function clearTodoFilter() {
     <Alert.Message variant="destructive">{todoActionError}</Alert.Message>
   {/if}
 
-  <WorkspaceTaskFilterToolbar id="todo-table-filters" {fields} commonNames={["completion", "priority", "dueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearTodoFilter} />
-  <TodosCollection
-    emptyTitle={commonCopy.taskFilters.emptyTodos}
-    {filteredTodos}
-    hasTodoItems={todoItems.length > 0}
-    onClearFilter={clearTodoFilter}
-    {display}
-    {openTodoEditor}
-    onSelect={selectTodo}
-    {savingIds}
-    {todosCopy}
-    {toggleTodoCompletion}
-  />
+  <WorkspaceFilteredList id="todo-table-filters" {fields} copy={commonCopy} bind:applied>
+    {#snippet results(reset)}
+      <TodosCollection
+        emptyTitle={commonCopy.taskFilters.emptyTodos}
+        {filteredTodos}
+        hasTodoItems={todoItems.length > 0}
+        onClearFilter={reset}
+        {display}
+        {openTodoEditor}
+        onSelect={selectTodo}
+        {savingIds}
+        {todosCopy}
+        {toggleTodoCompletion}
+      />
+    {/snippet}
+  </WorkspaceFilteredList>
 
   {#if showCreateTodo || editingTodo}
     <TodoFormDialog

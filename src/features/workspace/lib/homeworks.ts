@@ -1,5 +1,4 @@
 type HomeworkCompletionState = {
-  completionRequired?: boolean;
   completion?: unknown | null;
 };
 
@@ -18,20 +17,6 @@ type HomeworkWithSection = {
     semesterName?: string | null;
   } | null;
 };
-
-export function homeworkStatusLabel(
-  homework: HomeworkCompletionState,
-  labels: {
-    completed: string;
-    noCompletionRequired: string;
-    pending: string;
-  },
-) {
-  if (homework.completionRequired === false) {
-    return labels.noCompletionRequired;
-  }
-  return homework.completion ? labels.completed : labels.pending;
-}
 
 export function homeworkSectionOptionLabel(
   section: HomeworkSectionLabel,
