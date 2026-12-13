@@ -338,6 +338,38 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         requiresSignup: activity.requiresSignup,
       });
 
+      const schema = await anonymous.post("/api/graphql", {
+        headers: { accept: "application/graphql-response+json" },
+        data: {
+          query: `{
+            __type(name: "YoungEvent") {
+              fields(includeDeprecated: true) { name isDeprecated deprecationReason }
+            }
+          }`,
+        },
+      });
+      const discovery = await schema.json();
+      if (process.env.NODE_ENV === "production") {
+        expect(schema.status()).toBe(400);
+        expect(discovery).not.toHaveProperty("data");
+        expect(discovery.errors).toContainEqual(
+          expect.objectContaining({
+            message: expect.stringContaining('"__type"'),
+            extensions: { code: "GRAPHQL_VALIDATION_FAILED" },
+          }),
+        );
+      } else {
+        await expect(schema).toBeOK();
+        expect(discovery.errors).toBeUndefined();
+        expect(discovery.data.__type.fields).toContainEqual({
+          name: "rawJson",
+          isDeprecated: true,
+          deprecationReason: expect.stringContaining(
+            "catalog.young_event.get.v2",
+          ),
+        });
+      }
+
       const seriesId = "dev-scenario-young-series";
       const seriesPage = await anonymous.get(
         `/catalog/young-events/${seriesId}`,
@@ -616,7 +648,8 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       throw new Error("Missing isolated workflow database");
     const owner = new PgClient({ connectionString });
     const youngId = crypto.randomUUID();
-    const marker = crypto.randomUUID();
+    const publishedMarker = crypto.randomUUID();
+    const restrictedMarker = crypto.randomUUID();
     const subscription = `/api/workspace/young-event-subscriptions/${youngId}`;
     const purge =
       "SELECT public.purge_expired_young_event_observations()::int AS deleted";
@@ -628,8 +661,8 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
         rows: [record],
       } = await owner.query(
         `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "rawJson")
-         VALUES ($1, 'Campus concert', true, '{"published": true}') RETURNING id`,
-        [youngId],
+         VALUES ($1, 'Campus concert', true, jsonb_build_object('published', $2::text)) RETURNING id`,
+        [youngId, publishedMarker],
       );
       created = true;
       await owner.query(
@@ -638,7 +671,7 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
                 now() - age, jsonb_build_object('restricted', $2::text)
          FROM (VALUES ('active', interval '719 hours'), ('ended', interval '721 hours'),
                       ('series', interval '722 hours')) AS observations(source, age)`,
-        [record.id, marker],
+        [record.id, restrictedMarker],
       );
       await expect(
         await request.put(subscription, { data: { subscribed: true } }),
@@ -649,9 +682,24 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       await expect(legacy).toBeOK();
       await expect(structured).toBeOK();
       const { rawJson: published, ...detail } = await legacy.json();
-      expect(published).toEqual({ published: true });
-      expect(await legacy.text()).not.toContain(marker);
+      expect(published).toEqual({ published: publishedMarker });
+      expect(await legacy.text()).not.toContain(restrictedMarker);
       expect(await structured.json()).toEqual(detail);
+
+      const webPath = `/catalog/young-events/${youngId}`;
+      for (const [url, contentType] of [
+        [webPath, "text/html"],
+        [`${webPath}/__data.json`, "application/json"],
+      ]) {
+        const response = await anonymous.get(url);
+        await expect(response).toBeOK();
+        expect(response.headers()["content-type"]).toContain(contentType);
+        const body = await response.text();
+        expect(body).toContain(youngId);
+        expect(body).toContain("Campus concert");
+        expect(body).not.toContain(publishedMarker);
+        expect(body).not.toContain(restrictedMarker);
+      }
 
       for (const [role, url] of [
         ["life_ustc_runtime", process.env.DATABASE_URL],
