@@ -4,7 +4,7 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
-import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import type { HomeViewerData } from "@/features/workspace/lib/workspace-controller-types";
 import {
   applyCatalogLinkPinnedSlugs,
   currentCatalogLinkReturnTo,
@@ -12,19 +12,21 @@ import {
 } from "@/features/workspace/lib/workspace-link-pin-client";
 import type { AppLocale } from "@/i18n/config";
 import { HOME_VIEWER_PATH } from "@/lib/navigation/internal-routes";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import type { getAnonymousHomePageCopy } from "@/lib/shell/page-copy";
 import { addCampusDays } from "@/lib/time/campus-date";
 import OverviewLinksGrid from "./OverviewLinksGrid.svelte";
 import OverviewTab from "./OverviewTab.svelte";
 
 let {
   children,
+  home,
   ownerId,
   locale,
   overviewWeek,
 }: {
   children: Snippet<[Snippet<["schedule" | "shortcuts"]>]>;
   ownerId: string;
+  home: ReturnType<typeof getAnonymousHomePageCopy>["homepage"];
   locale: AppLocale;
   overviewWeek: string | null;
 } = $props();
@@ -32,9 +34,9 @@ let {
 // The parent keys this component by account, locale and requested preview week.
 const controller = new AbortController();
 const { signal } = controller;
-const pageCopy = $derived(getWorkspacePageCopy(locale));
-const copy = $derived(pageCopy.homepage.personal);
-let data = $state.raw<SignedWorkspaceData | null>();
+const copy = $derived(home.personal);
+const labels = $derived(home.publicWorkspace.layout);
+let data = $state.raw<HomeViewerData | null>();
 let pinnedSlugs = $state.raw<string[]>();
 const links = $derived(data?.overview?.overviewLinks ?? []);
 const today = $derived(data?.overview?.calendar?.todayDate);
@@ -56,13 +58,15 @@ async function load() {
       signal,
     });
     if (res.ok) {
-      const body: SignedWorkspaceData = await res.json();
+      const body: HomeViewerData = await res.json();
       if (
         body.signedIn &&
+        body.locale === locale &&
+        body.copy &&
         body.navStats?.user.id === ownerId &&
         body.overview?.calendar
       ) {
-        if (!signal.aborted) data = { ...body, locale, copy: pageCopy };
+        if (!signal.aborted) data = body;
         return;
       }
     }
@@ -116,17 +120,17 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
       </Alert.Message>
     {:else}
       <Button class="justify-self-start" href="/catalog/links" variant="outline">
-        {pageCopy.workspace.linkHub.title}
+        {copy.linksTitle}
       </Button>
     {/if}
   {:else if panel === "schedule"}
-    <OverviewTab signedData={data} {calendar} bind:view />
+    <OverviewTab signedData={data} {labels} {calendar} bind:view />
   {:else}
     {#if pinError}
       <Alert.Message variant="destructive">{pinError}</Alert.Message>
     {/if}
     <OverviewLinksGrid
-      title={data.copy.homepage.publicWorkspace.layout.shortcuts}
+      title={labels.shortcuts}
       workspaceCopy={data.copy.workspace}
       links={pinnedSlugs ? applyCatalogLinkPinnedSlugs(links, pinnedSlugs) : links}
       {submitWorkspaceLinkPin}

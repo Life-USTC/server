@@ -1,7 +1,7 @@
 <script lang="ts">
 import type { WorkspaceAgendaDay } from "@/features/workspace/lib/workspace-agenda";
 import { formatCampusDate } from "@/lib/time/campus-date";
-import AgendaDate from "./AgendaDate.svelte";
+import AgendaDate, { type TimelineWeekLabels } from "./AgendaDate.svelte";
 import { calendarColor } from "./calendar-tone";
 import DayTimeline from "./DayTimeline.svelte";
 import MonthGrid from "./MonthGrid.svelte";
@@ -11,6 +11,7 @@ let {
   month,
   locale,
   today,
+  weekLabels,
   todayLabel,
   emptyLabel,
   status,
@@ -21,6 +22,7 @@ let {
   days: WorkspaceAgendaDay[];
   month: string;
   locale: string;
+  weekLabels: TimelineWeekLabels;
   today: string;
   todayLabel: string;
   emptyLabel: string;
@@ -72,7 +74,7 @@ const cells = $derived(
             {formatCampusDate(today, selected.dateLabel, locale, { weekday: "short", month: "short", day: "numeric" })}
           </time>
         {:else}
-          <AgendaDate date={selected.key} {today} {locale} />
+          <AgendaDate date={selected.key} {today} {locale} {weekLabels} />
         {/if}
       </h2>
       <div class="pt-2">

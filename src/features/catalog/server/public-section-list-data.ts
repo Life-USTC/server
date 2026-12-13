@@ -17,10 +17,10 @@ export async function getSectionListPage(
     "/catalog/sections",
     url.searchParams,
   );
-  const [result, filterOptions, messages] = await Promise.all([
+  const messages = getMessages(locale);
+  const [result, filterOptions] = await Promise.all([
     getSectionTablePage(searchParams, locale),
     getSectionListFilterOptions(locale, url.origin),
-    getMessages(locale),
   ]);
   return {
     ...result,

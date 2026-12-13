@@ -6,12 +6,13 @@ type DatedTimelineItem = DayTimelineItem & { date: string | null };
 
 <script lang="ts" generics="Item extends DatedTimelineItem">
 import type { Snippet } from "svelte";
-import AgendaDate from "#lib/components/calendar/AgendaDate.svelte";
+import AgendaDate, { type TimelineWeekLabels } from "#lib/components/calendar/AgendaDate.svelte";
 import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
 
-let { items, locale, undatedLabel, today, itemContent }: {
+let { items, weekLabels, locale, undatedLabel, today, itemContent }: {
   items: Item[];
   locale: string;
+  weekLabels: TimelineWeekLabels;
   undatedLabel: string;
   today: string;
   itemContent: Snippet<[Item]>;
@@ -37,7 +38,7 @@ const groups = $derived.by(() => {
   {#each groups.dated as [date, day] (date)}
     <div>
       <h3 class="text-sm font-medium">
-        <AgendaDate {date} {today} {locale} />
+        <AgendaDate {date} {today} {locale} {weekLabels} />
       </h3>
       <DayTimeline items={day} {locale} {itemContent} emptyLabel="" />
     </div>

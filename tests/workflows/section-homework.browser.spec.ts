@@ -250,12 +250,32 @@ test("a homework discussion is available from the workspace and the section", as
     }),
   ).toBeOK();
   await page.goto("/workspace/homeworks");
-  await page.getByRole("button", { name: "历史学期复盘作业" }).first().click();
+  const task = page.getByRole("button", { name: "历史学期复盘作业" }).first();
+  await expect(task).toBeVisible();
   const dialog = page.getByRole("dialog");
+  const comments = dialog
+    .getByRole("alert")
+    .filter({ hasText: "Unable to load comments." });
+  const preview = dialog
+    .getByRole("alert")
+    .filter({ hasText: "Couldn’t load the formatted preview." });
+  await page.context().setOffline(true);
+  try {
+    await task.click();
+    await expect(comments).toBeVisible();
+    await expect(preview).toBeVisible();
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await comments.getByRole("button", { name: "Retry" }).click();
   const submit = dialog.getByRole("button", {
     name: "Post comment",
     exact: true,
   });
+  await expect(submit).toBeVisible();
+  await expect(preview).toBeVisible();
+  await preview.getByRole("button", { name: "Retry" }).click();
+  await expect(preview).toHaveCount(0);
   await submit.click();
   const message = `Review question ${crypto.randomUUID()}`;
   await dialog

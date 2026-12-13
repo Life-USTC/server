@@ -93,11 +93,11 @@ async function searchCatalogGroups(
   locale: AppLocale,
   limit: number,
 ): Promise<GlobalSearchResultGroup[]> {
-  const [courses, teachers, sections, messages] = await Promise.all([
+  const messages = getMessages(locale);
+  const [courses, teachers, sections] = await Promise.all([
     searchCoursesForGlobal(query, locale, limit),
     searchTeachersForGlobal(query, locale, limit),
     searchSectionsForGlobal(query, locale, limit),
-    getMessages(locale),
   ]);
 
   const groupItems: Partial<

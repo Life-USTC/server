@@ -71,6 +71,7 @@ let personalCalendarLink = $state<PersonalCalendarLinkButton>();
     <Button href={activitiesManageHref} variant="outline">{copy.youngEvents.workspace.manage}</Button>
     {#if canOpenFeed}
       <PersonalCalendarLinkButton
+        recoveryCopy={copy.subscriptions.calendarRecovery}
         bind:this={personalCalendarLink}
         buttonLabel={copy.subscriptions.iCalLink}
         failureMessage={copy.subscriptions.optOutRetry}

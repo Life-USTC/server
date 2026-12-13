@@ -4,7 +4,7 @@ import {
   updateOwnedTodo,
 } from "@/features/todos/server/todo-service";
 import { getWorkspaceUserId } from "@/features/workspace/server/workspace-page-server";
-import { getWorkspaceActionCopy } from "./workspace-action-copy";
+import { getMessages } from "@/i18n/messages.server";
 import type { WorkspacePageLoadEvent } from "./workspace-page-load-types";
 import { readTodoForm } from "./workspace-todo-form";
 
@@ -14,7 +14,7 @@ export async function createTodoWorkspaceAction({
   locals,
   request,
 }: WorkspaceActionEvent) {
-  const copy = getWorkspaceActionCopy(locals.locale).todos;
+  const copy = getMessages(locals.locale).todos;
   const userId = await getWorkspaceUserId(request);
   if (!userId) return fail(401, { error: copy.saveFailed });
 
@@ -29,7 +29,7 @@ export async function updateTodoWorkspaceAction({
   locals,
   request,
 }: WorkspaceActionEvent) {
-  const copy = getWorkspaceActionCopy(locals.locale).todos;
+  const copy = getMessages(locals.locale).todos;
   const userId = await getWorkspaceUserId(request);
   if (!userId) return fail(401, { error: copy.saveFailed });
 

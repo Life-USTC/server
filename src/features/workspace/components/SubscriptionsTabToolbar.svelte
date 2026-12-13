@@ -40,6 +40,7 @@ onMount(() => {
     </Button>
   {/if}
   <PersonalCalendarLinkButton
+    recoveryCopy={copy.calendarRecovery}
     bind:this={calendarLink}
     buttonLabel={copy.iCalLink}
     compactLabel={hasSections ? copy.calendarShort : undefined}

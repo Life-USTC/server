@@ -3,7 +3,7 @@ import LinkIcon from "@lucide/svelte/icons/link";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
 import type {
-  WorkspaceCopy,
+  HomeViewerData,
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
@@ -20,7 +20,10 @@ let {
   updatingCatalogLinkSlug,
 }: {
   title: string;
-  workspaceCopy: WorkspaceCopy;
+  workspaceCopy: Pick<
+    HomeViewerData["copy"]["workspace"],
+    "viewAll" | "linkHub"
+  >;
   links: WorkspaceOverviewLinkItem[];
   submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
   updatingCatalogLinkSlug: string | null;

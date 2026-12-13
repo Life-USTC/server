@@ -1,8 +1,7 @@
 <script lang="ts">
+import { getContentStatus } from "#lib/components/shell/app-shell-actions.js";
 import LazyCommentsPanel from "@/features/comments/components/LazyCommentsPanel.svelte";
-import { getCommentsCopy } from "@/features/comments/lib/comments-copy";
 import type { HomeworkDetailModel } from "@/features/homeworks/lib/homework-presentation";
-import { page } from "$app/state";
 import type { HomeworkDetailCopy } from "./homework-detail-types";
 
 let {
@@ -15,13 +14,13 @@ let {
   permalinkBaseHref?: string | null;
 } = $props();
 
-const messages = $derived(getCommentsCopy(page.data.locale ?? "zh-cn"));
+const status = getContentStatus();
 </script>
 
 <section class="min-w-0">
   {#key homework.id}
     <LazyCommentsPanel
-      copy={messages.comments}
+      copy={status()}
       heading={copy.commentsTitle}
       {permalinkBaseHref}
       targetId={homework.id}

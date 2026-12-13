@@ -11,6 +11,7 @@ import AppSidebar from "#lib/components/shell/AppSidebar.svelte";
 import AppTopbar from "#lib/components/shell/AppTopbar.svelte";
 import {
   loadStoredThemeMode,
+  provideContentStatus,
   provideShellTheme,
   setStoredThemeMode,
 } from "#lib/components/shell/app-shell-actions.js";
@@ -104,6 +105,7 @@ interface Props {
 let { data, children }: Props = $props();
 
 let themeMode: ThemeMode = $state("system");
+provideContentStatus(() => data.copy.contentStatus);
 provideShellTheme({
   get mode() {
     return themeMode;

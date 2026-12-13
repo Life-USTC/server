@@ -25,7 +25,8 @@ export async function resolveWorkspaceOverviewSectionScope(input: {
   semesters: WorkspaceSemester[];
   userId: string;
 }) {
-  const [sections, kinds, messages] = await Promise.all([
+  const messages = getMessages(input.locale);
+  const [sections, kinds] = await Promise.all([
     listSubscribedWorkspaceSections(input.userId, {
       locale: input.locale,
       dateFrom: input.scheduleDateStart,
@@ -39,7 +40,6 @@ export async function resolveWorkspaceOverviewSectionScope(input: {
       sectionIds: input.sectionIds,
     }),
     getUserSubscriptionKinds(input.userId),
-    getMessages(input.locale),
   ]);
   const allSections = sections.map((section) => {
     const kind = kinds.get(section.id);

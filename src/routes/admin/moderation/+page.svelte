@@ -37,7 +37,6 @@ import {
   buildCommentStatusOptions,
   buildSuspensionDurationOptions,
 } from "@/features/admin/lib/moderation-page-options";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { tableFilterPageHref } from "@/lib/table-filter-query";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
 import { goto, invalidateAll } from "$app/navigation";
@@ -76,9 +75,7 @@ $: draft = Object.fromEntries(
     value === "all" ? "" : value,
   ]),
 );
-$: common = getWorkspacePageCopy(
-  data.locale === "en-us" ? "en-us" : "zh-cn",
-).common;
+$: common = data.copy.common;
 $: filterFields = moderationTableFields(data.tab, _copy, common.tableFilters);
 function change(patch: Record<string, string>) {
   draft = { ...draft, ...patch };

@@ -3,6 +3,7 @@ import {
   sectionDetailHomeworkPath,
   sectionDetailPagePath,
 } from "@/features/section-detail/lib/section-detail-tab";
+import type { getCalendarTimelineCopy } from "@/lib/shell/page-copy";
 import { formatShanghaiTime } from "@/lib/time/shanghai-format";
 import { formatExamTypeLabel } from "@/shared/lib/exam-utils";
 import {
@@ -12,10 +13,7 @@ import {
   timeSortValue,
 } from "./calendar-display-helpers";
 import type { calendarEventsForDay } from "./calendar-event-groups";
-import type {
-  WorkspaceOverviewExamItem,
-  WorkspaceRootCopy,
-} from "./workspace-controller-types";
+import type { WorkspaceOverviewExamItem } from "./workspace-controller-types";
 import { workspaceTabHref } from "./workspace-nav";
 
 function examRoomsLabel(
@@ -34,7 +32,7 @@ function examRoomsLabel(
 
 export function calendarTimelineItemsForDay(
   events: ReturnType<typeof calendarEventsForDay>,
-  copy: WorkspaceRootCopy,
+  copy: ReturnType<typeof getCalendarTimelineCopy>,
 ) {
   const { CalendarEventCard: labels } = copy;
   return [

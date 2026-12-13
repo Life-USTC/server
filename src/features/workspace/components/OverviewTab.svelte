@@ -7,7 +7,10 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
 import { homeSchedule } from "@/features/workspace/lib/home-schedule";
 import type { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
-import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import type {
+  HomeLayoutLabels,
+  HomeViewerData,
+} from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { formatCampusDate } from "@/lib/time/campus-date";
 import HomeSection from "./HomeSection.svelte";
@@ -16,16 +19,17 @@ import OverviewWeek from "./OverviewWeek.svelte";
 
 let {
   signedData,
+  labels,
   calendar,
   view = $bindable(),
 }: {
-  signedData: SignedWorkspaceData;
+  signedData: HomeViewerData;
+  labels: HomeLayoutLabels;
   calendar: ReturnType<typeof personalCalendar>;
   view: string;
 } = $props();
 
 const copy = $derived(signedData.copy);
-const labels = $derived(copy.homepage.publicWorkspace.layout);
 const locale = $derived(signedData.locale);
 const preview = $derived(signedData.overview?.calendar);
 const schedule = $derived(
@@ -66,7 +70,7 @@ const loading = $derived(calendar.status === "loading");
         </Tabs.Content>
         <Tabs.Content value="week" class="min-w-0 empty:hidden">
           {#if view === "week"}
-            <OverviewWeek {schedule} {signedData} ready={calendar.status === "ready"} />
+            <OverviewWeek {labels} {schedule} {signedData} ready={calendar.status === "ready"} />
           {/if}
         </Tabs.Content>
       </Tabs.Root>

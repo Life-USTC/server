@@ -63,6 +63,7 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
     {/if}
   {/snippet}
   <AdminBusVersions
+    common={data.copy.common}
     {copy}
     {enhancedAction}
     locale={data.locale}
