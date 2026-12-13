@@ -28,13 +28,14 @@ export function homeworkDateError(input: {
     return "Invalid submission due";
   }
 
-  if (
-    input.submissionStartAt &&
-    input.submissionDueAt &&
-    input.submissionStartAt.getTime() > input.submissionDueAt.getTime()
-  ) {
-    return "Submission start must be before due";
-  }
+  return submissionWindowError(input.submissionStartAt, input.submissionDueAt);
+}
 
-  return "";
+export function submissionWindowError(
+  start: Date | null | undefined,
+  due: Date | null | undefined,
+) {
+  return start && due && start > due
+    ? "Submission start must be before due"
+    : "";
 }

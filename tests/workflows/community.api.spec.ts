@@ -361,4 +361,97 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
   );
   await expect(await request.delete(path)).toBeOK();
   expect((await request.get(path)).status()).toBe(404);
+  const stale = await request.patch(path, {
+    data: { description: "Late edit" },
+  });
+  expect(stale.status()).toBe(403);
+  expect(await stale.json()).toEqual({ error: "Homework deleted" });
+});
+
+test("keep a valid submission window when contributors edit one boundary at a time", async ({
+  request,
+}) => {
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  const section = await request.get("/api/catalog/sections/9902001");
+  await expect(section).toBeOK();
+  const title = `Submission window ${crypto.randomUUID()}`;
+  const start = "2031-11-18T21:00:00+08:00";
+  const due = "2031-11-23T21:00:00+08:00";
+  const base = "/api/community/section-homeworks";
+  const created = await request.post(base, {
+    data: {
+      sectionId: (await section.json()).id,
+      title,
+      submissionStartAt: start,
+      submissionDueAt: due,
+    },
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  const path = `${base}/${id}`;
+  try {
+    const original = await request.get(path);
+    await expect(original).toBeOK();
+    const before = await original.json();
+    expect(before.auditLogs).toHaveLength(1);
+    const message = "Submission start must be before due";
+    const lateStart = await request.patch(path, {
+      data: {
+        submissionStartAt: "2031-11-23T13:00:01Z",
+        title: "Invalid update",
+        description: "Do not publish",
+      },
+    });
+    expect(lateStart.status()).toBe(400);
+    expect(await lateStart.json()).toEqual({ error: message });
+
+    const earlyDue = await request.post("/api/graphql", {
+      data: {
+        query: `mutation ($id: ID!, $input: UpdateHomeworkInput!) {
+          homeworkUpdate(id: $id, input: $input) { id }
+        }`,
+        variables: { id, input: { submissionDueAt: "2031-11-18T12:59:59Z" } },
+      },
+    });
+    expect(earlyDue.status()).toBe(400);
+    expect(await earlyDue.json()).toMatchObject({
+      errors: [{ message, extensions: { code: "BAD_USER_INPUT" } }],
+    });
+    const unchanged = await request.get(path);
+    await expect(unchanged).toBeOK();
+    expect(await unchanged.json()).toEqual(before);
+
+    const laterStart = "2031-11-22T21:00:00+08:00";
+    const earlierDue = "2031-11-20T21:00:00+08:00";
+    const edits = await Promise.all([
+      request.patch(path, { data: { submissionStartAt: laterStart } }),
+      request.patch(path, { data: { submissionDueAt: earlierDue } }),
+    ]);
+    expect(edits.map((r) => r.status()).sort()).toEqual([200, 400]);
+    const after = await request.get(path);
+    await expect(after).toBeOK();
+    const { homework, auditLogs } = await after.json();
+    expect(auditLogs).toHaveLength(2);
+    expect([homework.submissionStartAt, homework.submissionDueAt]).toEqual(
+      edits[0]?.ok() ? [laterStart, due] : [start, earlierDue],
+    );
+
+    const equal = await request.patch(path, {
+      data: { submissionStartAt: homework.submissionDueAt },
+    });
+    await expect(equal).toBeOK();
+    const cleared = await request.patch(path, {
+      data: { submissionStartAt: null, submissionDueAt: start },
+    });
+    await expect(cleared).toBeOK();
+    expect(await (await request.get(path)).json()).toMatchObject({
+      homework: { title, submissionStartAt: null, submissionDueAt: start },
+    });
+  } finally {
+    await expect(await request.delete(path)).toBeOK();
+  }
 });

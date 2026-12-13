@@ -2,18 +2,15 @@ import { parseHomeworkDateInput } from "@/features/homeworks/server/homework-dat
 import { prepareHomeworkUpdate } from "@/features/homeworks/server/prepare-homework-update";
 import { badRequest } from "@/lib/api/helpers";
 
-export function parseUpdateHomeworkInput(
-  parsedBody: {
-    description?: string | null;
-    isMajor?: boolean | null;
-    publishedAt?: string | null;
-    requiresTeam?: boolean | null;
-    submissionDueAt?: string | null;
-    submissionStartAt?: string | null;
-    title?: string;
-  },
-  userId: string,
-) {
+export function parseUpdateHomeworkInput(parsedBody: {
+  description?: string | null;
+  isMajor?: boolean | null;
+  publishedAt?: string | null;
+  requiresTeam?: boolean | null;
+  submissionDueAt?: string | null;
+  submissionStartAt?: string | null;
+  title?: string;
+}) {
   const hasDescription = Object.hasOwn(parsedBody, "description");
   const hasPublishedAt = Object.hasOwn(parsedBody, "publishedAt");
   const hasSubmissionStartAt = Object.hasOwn(parsedBody, "submissionStartAt");
@@ -39,7 +36,6 @@ export function parseUpdateHomeworkInput(
     isMajor: parsedBody.isMajor,
     requiresTeam: parsedBody.requiresTeam,
     title: parsedBody.title,
-    userId,
   });
 
   if (!prepared.ok) {

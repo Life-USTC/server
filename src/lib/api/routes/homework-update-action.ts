@@ -18,7 +18,7 @@ export async function updateHomeworkAction(
   parsedBody: Parameters<typeof parseUpdateHomeworkInput>[0],
   audit?: HomeworkAuditContext,
 ) {
-  const parsedUpdate = parseUpdateHomeworkInput(parsedBody, userId);
+  const parsedUpdate = parseUpdateHomeworkInput(parsedBody);
   if (parsedUpdate instanceof Response) return parsedUpdate;
 
   const result = await updateHomework({
@@ -28,6 +28,7 @@ export async function updateHomeworkAction(
     audit,
   });
   if (!result.ok) {
+    if (result.error === "date") return badRequest(result.message);
     if (result.error === "no_changes") return badRequest("No changes");
     if (result.error === "not_found") return notFound();
     if (result.error === "deleted") return forbidden("Homework deleted");

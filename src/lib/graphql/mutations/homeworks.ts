@@ -145,7 +145,6 @@ export const homeworkMutationResolvers = {
       requiresTeam: input.requiresTeam,
       title:
         input.title == null ? undefined : normalizeHomeworkTitle(input.title),
-      userId: principal.userId,
     });
     if (!prepared.ok) {
       badMutationInput(
@@ -164,7 +163,10 @@ export const homeworkMutationResolvers = {
       update: prepared.update,
       userId: principal.userId,
     });
-    if (!result.ok) handleHomeworkFailure(result, "Homework");
+    if (!result.ok) {
+      if (result.error === "date") badMutationInput(result.message);
+      handleHomeworkFailure(result, "Homework");
+    }
 
     const homework = await requireHomeworkItemById({
       homeworkId: id,

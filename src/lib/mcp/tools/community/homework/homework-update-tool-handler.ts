@@ -53,7 +53,6 @@ export async function updateHomeworkOnSectionTool(
     isMajor,
     requiresTeam,
     title,
-    userId,
   });
   if (!prepared.ok) {
     return homeworkUpdateToolFailure(
@@ -70,6 +69,13 @@ export async function updateHomeworkOnSectionTool(
     userId,
   });
   if (!result.ok) {
+    if (result.error === "date") {
+      return homeworkUpdateToolFailure(
+        result.message,
+        resolvedMode,
+        result.error,
+      );
+    }
     if (result.error === "no_changes") {
       return jsonToolResult(
         { success: false, error: result.error, message: "No changes" },

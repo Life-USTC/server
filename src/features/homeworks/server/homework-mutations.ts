@@ -1,4 +1,5 @@
 import { scheduleInvalidateCalendarExportsForSection } from "@/features/calendar/server/calendar-export-invalidation";
+import type { Homework } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
 import { prisma, withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
@@ -6,16 +7,13 @@ import {
   type HomeworkAuditContext,
   homeworkAuditAttribution,
 } from "./homework-audit";
+import { submissionWindowError } from "./homework-dates";
 import { updateHomeworkDescription } from "./homework-description";
-import {
-  type HomeworkUpdateIntent,
-  hasHomeworkUpdateIntentChanges,
-  homeworkUpdateChangedFields,
-} from "./homework-update-intent";
 import {
   type HomeworkWriteAuthError,
   requireActiveHomeworkWriter,
 } from "./homework-write-auth";
+import type { HomeworkUpdate } from "./prepare-homework-update";
 
 type HomeworkMutationError =
   | "deleted"
@@ -26,72 +24,89 @@ type HomeworkMutationError =
 
 export async function updateHomework(input: {
   homeworkId: string;
-  update: HomeworkUpdateIntent;
+  update: HomeworkUpdate;
   userId: string;
   audit?: HomeworkAuditContext;
 }) {
-  const writer = await requireActiveHomeworkWriter(input.userId);
+  const { homeworkId, userId, update } = input;
+  const writer = await requireActiveHomeworkWriter(userId);
   if (!writer.ok) return writer;
 
-  const homework = await prisma.homework.findUnique({
-    where: { id: input.homeworkId },
-    select: { id: true, deletedAt: true, sectionId: true },
-  });
-
-  if (!homework) {
-    return { ok: false as const, error: "not_found" as HomeworkMutationError };
-  }
-
-  if (homework.deletedAt) {
-    return { ok: false as const, error: "deleted" as HomeworkMutationError };
-  }
-
-  if (!hasHomeworkUpdateIntentChanges(input.update)) {
-    return { ok: false as const, error: "no_changes" as HomeworkMutationError };
-  }
-
+  const { fields, description } = update;
+  const fieldNames = Object.keys(fields);
   const writeHomeworkUpdate = () =>
-    withUserDbContext(input.userId, async (tx) => {
-      if (input.update.homeworkUpdates) {
+    withUserDbContext(userId, async (tx) => {
+      // Concurrent collaborators may change opposite ends of the window.
+      // Read the saved boundary and check deletion under the same lock as the edit.
+      const [current] = await tx.$queryRaw<
+        Pick<Homework, "sectionId" | "submissionStartAt" | "submissionDueAt">[]
+      >`
+        SELECT "sectionId", "submissionStartAt", "submissionDueAt"
+        FROM "Homework" WHERE id = ${homeworkId} AND "deletedAt" IS NULL
+        FOR NO KEY UPDATE
+      `;
+      if (!current) {
+        // A locking read uses the UPDATE policy, which hides deleted rows.
+        // Only the public read can distinguish a deleted target from a missing one.
+        const record = await tx.homework.findUnique({
+          where: { id: homeworkId },
+          select: { deletedAt: true },
+        });
+        if (!record) return { ok: false, error: "not_found" } as const;
+        return {
+          ok: false,
+          error: record.deletedAt ? "deleted" : "forbidden",
+        } as const;
+      }
+      if (!fieldNames.length && description === undefined)
+        return { ok: false, error: "no_changes" } as const;
+
+      if (
+        fields.submissionStartAt !== undefined ||
+        fields.submissionDueAt !== undefined
+      ) {
+        const proposed = { ...current, ...fields };
+        const message = submissionWindowError(
+          proposed.submissionStartAt,
+          proposed.submissionDueAt,
+        );
+        if (message) return { ok: false, error: "date", message } as const;
+      }
+
+      if (fieldNames.length) {
         await tx.homework.update({
-          where: { id: input.homeworkId },
-          data: {
-            ...input.update.homeworkUpdates,
-            updatedBy: { connect: { id: input.userId } },
-          },
+          where: { id: homeworkId },
+          data: { ...fields, updatedById: userId },
+          select: { id: true },
         });
       }
 
-      await updateHomeworkDescription(tx, {
-        description: input.update.description,
-        homeworkId: input.homeworkId,
-        userId: input.userId,
-      });
-
+      await updateHomeworkDescription(tx, { description, homeworkId, userId });
       await writeAuditLog(
         {
           action: "homework_update",
-          ...homeworkAuditAttribution(input.userId, input.audit),
-          targetId: input.homeworkId,
+          ...homeworkAuditAttribution(userId, input.audit),
+          targetId: homeworkId,
           targetType: "homework",
           metadata: {
-            sectionId: homework.sectionId,
-            changedFields: homeworkUpdateChangedFields(input.update),
+            sectionId: current.sectionId,
+            changedFields:
+              description === undefined
+                ? fieldNames
+                : ["description", ...fieldNames],
           },
         },
         tx,
       );
+      return { ok: true, sectionId: current.sectionId } as const;
     });
 
-  try {
-    await writeHomeworkUpdate();
-  } catch (error) {
+  const result = await writeHomeworkUpdate().catch((error: unknown) => {
     if (!isPrismaUniqueConstraintError(error)) throw error;
-    await writeHomeworkUpdate();
-  }
-
-  scheduleInvalidateCalendarExportsForSection(homework.sectionId);
-
+    return writeHomeworkUpdate();
+  });
+  if (!result.ok) return result;
+  scheduleInvalidateCalendarExportsForSection(result.sectionId);
   return { ok: true as const };
 }
 
