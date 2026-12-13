@@ -29,14 +29,14 @@ requirements:
 - id: teacher.list-hides-sparse-columns
   category: presentation
   rule: The teachers browse table hides title and email columns when every row on the current page lacks
-    a title or email. Section counts greater than zero link to that teacher’s teaching-history anchor.
+    a title or email. Positive section counts link to the teacher’s history page.
   acceptance:
     given: A teachers list page whose visible rows have no titles and no emails, and at least one teacher
       with a positive section count.
     when: An anonymous browser opens the desktop teachers table.
     then:
     - Title and email column headers are absent.
-    - The positive section count is a link to the teacher detail sections anchor.
+    - The positive section count links to /catalog/teachers/[id]/sections.
 - id: teacher.identified-by-name
   category: presentation
   rule: Teacher names are the primary display labels. Teachers with equal names remain distinct records
@@ -91,6 +91,7 @@ requirements:
     then:
     - The detail renders the Teacher name.
     - The canonical URL uses the Teacher database id and omits the extra query and hash.
+    - 'A legacy #sections link opens the history page and preserves the requested sectionsPage in the browser URL.'
 - id: teacher.bounded-detail-history
   category: consistency
   rule: 'Detail returns 20 Section offerings per page and the full count, including retired offerings.
@@ -103,7 +104,8 @@ requirements:
       Section.
     then:
     - The initial 20 offerings remain visible while the next 3 append once, including retired offerings.
-    - 'Incremental reads use sectionsPage and #sections without changing the current URL; a direct page-two reload still returns 3 rows with no-store.'
+    - Incremental reads use sectionsPage on the sections page without changing the current URL.
+    - A direct page-two reload returns 3 rows with no-store.
     - Canonical URLs omit pagination and retired details remain reachable.
 - id: teacher.chronological-history
   category: consistency
