@@ -415,9 +415,25 @@ test.describe("personal todos", () => {
               );
               const owned = await request.get(api);
               await expect(owned).toBeOK();
-              expect((await owned.json()).todos).toMatchObject(
+              const { todos } = await owned.json();
+              expect(todos).toMatchObject(
                 completing ? [{ id, completed: true }] : [],
               );
+              if (transport === "REST" && completing) {
+                expect(response.headers()["cache-control"]).toBe(
+                  "private, no-store",
+                );
+                expect(body.results[ids.indexOf(id)].todo).toEqual({
+                  id,
+                  title,
+                  content: "original",
+                  priority: "high",
+                  completed: true,
+                  dueAt: "2026-03-08T02:30:00.123+08:00",
+                  createdAt: todos[0].createdAt,
+                  updatedAt: todos[0].updatedAt,
+                });
+              }
               expect((await db.query(readForeign, [adminId])).rows).toEqual(
                 original,
               );
