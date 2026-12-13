@@ -2,7 +2,6 @@
 import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy, untrack } from "svelte";
 import EditorDialog from "#lib/components/EditorDialog.svelte";
-import * as Field from "#lib/components/ui/field/index.js";
 import HomeworkEditorFields from "@/features/homeworks/components/HomeworkEditorFields.svelte";
 import { HOMEWORK_WRITE_TIMEOUT_MS } from "@/features/homeworks/lib/homework-limits";
 import {
@@ -123,10 +122,10 @@ async function submit(event: SubmitEvent) {
   {error}
   onsubmit={submit}
 >
-  <Field.Field class="rounded-lg bg-muted/40 p-3">
-    <Field.Title>{labels.sectionLabel}</Field.Title>
-    <p class="break-words text-sm font-medium">{sectionLabel}</p>
-  </Field.Field>
+  <p class="flex flex-wrap items-baseline gap-x-2 gap-y-1 rounded-lg bg-muted/40 px-3 py-2 text-sm [@media(max-height:30rem)]:py-1">
+    <span class="text-muted-foreground">{labels.sectionLabel}</span>
+    <span class="font-medium wrap-anywhere">{sectionLabel}</span>
+  </p>
   <HomeworkEditorFields
     sectionJwId={section.jwId}
     {locale}

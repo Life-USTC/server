@@ -1,5 +1,4 @@
 <script lang="ts">
-import { toast } from "@ui-sdk/svelte/toast";
 import DateTimePicker from "#lib/components/DateTimePicker.svelte";
 import EditorDialog from "#lib/components/EditorDialog.svelte";
 import MarkdownEditor from "#lib/components/MarkdownEditor.svelte";
@@ -46,10 +45,9 @@ const { feedback, submit } = editorSubmission((data) => ({
   timeoutMs: TODO_WRITE_TIMEOUT_MS,
   failed: todosCopy.saveFailed,
   unconfirmed: todosCopy.saveUnconfirmed,
-  onSaved() {
-    onClose();
-    toast.success(todo ? todosCopy.updateSuccess : todosCopy.createSuccess);
-  },
+  success: todo ? todosCopy.updateSuccess : todosCopy.createSuccess,
+  refreshFailed: todosCopy.refreshFailed,
+  onClose,
 }));
 const saving = $derived(feedback.saving);
 </script>

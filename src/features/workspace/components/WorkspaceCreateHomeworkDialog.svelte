@@ -1,5 +1,4 @@
 <script lang="ts">
-import { toast } from "@ui-sdk/svelte/toast";
 import { untrack } from "svelte";
 import EditorDialog from "#lib/components/EditorDialog.svelte";
 import * as Field from "#lib/components/ui/field/index.js";
@@ -43,10 +42,9 @@ const { feedback, submit } = editorSubmission((data) => ({
   timeoutMs: HOMEWORK_WRITE_TIMEOUT_MS,
   failed: copy.createFailed,
   unconfirmed: copy.createUnconfirmed,
-  onSaved() {
-    onClose();
-    toast.success(copy.createSuccess);
-  },
+  success: copy.createSuccess,
+  refreshFailed: copy.refreshFailed,
+  onClose,
 }));
 const saving = $derived(feedback.saving);
 </script>

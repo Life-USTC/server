@@ -1,5 +1,7 @@
+import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy } from "svelte";
 import type { SubmitFunction } from "$app/forms";
+import { invalidateAll } from "$app/navigation";
 
 type Submission = {
   validationError: string;
@@ -7,7 +9,9 @@ type Submission = {
   timeoutMs: number;
   failed: string;
   unconfirmed: string;
-  onSaved: () => void;
+  success: string;
+  refreshFailed: string;
+  onClose: () => void;
 };
 
 export function editorSubmission(read: (data: FormData) => Submission) {
@@ -22,29 +26,38 @@ export function editorSubmission(read: (data: FormData) => Submission) {
     if (feedback.error) return cancel();
 
     feedback.saving = true;
+    let saved = false;
+    function finish(refreshed = false) {
+      clearTimeout(timer);
+      cancelSave = undefined;
+      feedback.saving = false;
+      if (!saved) return;
+      request.onClose();
+      if (refreshed) toast.success(request.success);
+      else toast.error(request.refreshFailed);
+    }
+
     const timer = setTimeout(() => {
       controller.abort();
-      feedback.saving = false;
-      feedback.error = request.unconfirmed;
+      if (!saved) feedback.error = request.unconfirmed;
+      finish();
     }, request.timeoutMs);
     cancelSave = () => {
       clearTimeout(timer);
       controller.abort();
     };
 
-    return async ({ result, update }) => {
-      clearTimeout(timer);
+    return async ({ result }) => {
       if (controller.signal.aborted) return;
-      cancelSave = undefined;
-      feedback.saving = false;
       if (result.type === "failure") {
         const message = result.data?.error;
         feedback.error =
           typeof message === "string" && message.trim()
             ? message
             : request.failed;
-        return;
+        return finish();
       }
+
       // A lost response or a sign-in redirect cannot confirm the write.
       if (
         result.type !== "redirect" ||
@@ -52,10 +65,15 @@ export function editorSubmission(read: (data: FormData) => Submission) {
         result.location !== request.successPath
       ) {
         feedback.error = request.unconfirmed;
-        return;
+        return finish();
       }
-      request.onSaved();
-      await update({ navigate: false });
+      // Restore focus after the list reflects the edit and its current filters.
+      saved = true;
+      const refreshed = await invalidateAll().then(
+        () => true,
+        () => false,
+      );
+      if (!controller.signal.aborted) finish(refreshed);
     };
   };
 

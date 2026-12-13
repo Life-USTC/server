@@ -96,7 +96,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   await save.click();
   await expect(
     page.getByRole("button", { name: `${title} edited`, exact: true }),
-  ).toBeVisible();
+  ).toBeFocused();
   await page.reload();
   await expect(
     page.getByRole("button", { name: `${title} edited`, exact: true }),
@@ -107,9 +107,25 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     expect.objectContaining({ id: todo.id, content, title: `${title} edited` }),
   );
 
+  const search = page.getByRole("searchbox", { name: "Search titles" });
+  await search.fill("edited");
+  await search.press("Enter");
   await page
     .getByRole("button", { name: `${title} edited`, exact: true })
     .press("Enter");
+  await dialog
+    .getByRole("button", { name: "Edit Todo", exact: true })
+    .press("Enter");
+  await dialog.getByLabel("Title", { exact: true }).fill(title);
+  await save.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("edited");
+  await expect(
+    page.getByRole("button", { name: title, exact: true }),
+  ).toHaveCount(0);
+  await search.fill("");
+  await search.press("Enter");
+  await page.getByRole("button", { name: title, exact: true }).press("Enter");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete todo", exact: true })
@@ -125,7 +141,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     await expect(confirmation.getByRole("alert")).toContainText(
       "Couldn’t confirm deletion",
     );
-    await expect(confirmation).toContainText(`${title} edited`);
+    await expect(confirmation).toContainText(title);
   } finally {
     await page.context().setOffline(false);
   }
@@ -143,7 +159,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   await expect(confirmation).toBeHidden();
   await expect(dialog).toBeHidden();
   await expect(
-    page.getByRole("button", { name: `${title} edited`, exact: true }),
+    page.getByRole("button", { name: title, exact: true }),
   ).toHaveCount(0);
   expect(
     (await (await page.request.get("/api/workspace/todos")).json()).todos,
@@ -152,7 +168,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   await page.reload();
   await expect(page.getByRole("button", { name: "Add Todo" })).toBeEnabled();
   await expect(
-    page.getByRole("button", { name: `${title} edited`, exact: true }),
+    page.getByRole("button", { name: title, exact: true }),
   ).toHaveCount(0);
 });
 
