@@ -299,7 +299,7 @@ requirements:
     - Saves run in order. A later Apply replaces any waiting choice. A draft is never sent.
     - During a save the planner shows progress. Only a matching server receipt confirms the latest choice.
     - A failed save offers Retry save for the applied journey without changing a newer draft.
-    - Leaving the page discards unsent choices. A change to a different signed-in account in another tab rejects a stale preference read or write with HTTP 409 and offers Reload.
+    - Leaving the page discards unsent choices. A stale preference read or write after a sign-out (401) or an account switch (409) offers to reload the planner for the current viewer.
 - id: bus.request-time-planning
   category: consistency
   rule: Bus planner and map results reflect their request reference time rather than a previously rendered

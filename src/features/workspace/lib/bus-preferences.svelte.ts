@@ -11,6 +11,10 @@ function viewerHeaders(viewer: string) {
   return { "x-life-expected-viewer": encodeURIComponent(viewer) };
 }
 
+function sessionChanged(response: Response) {
+  return response.status === 401 || response.status === 409;
+}
+
 export async function readBusPreference(viewer: string, signal: AbortSignal) {
   const response = await fetch(preferencePath, {
     cache: "no-store",
@@ -18,7 +22,7 @@ export async function readBusPreference(viewer: string, signal: AbortSignal) {
     credentials: "same-origin",
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
   });
-  if (response.status === 409) return "session-changed" as const;
+  if (sessionChanged(response)) return "session-changed" as const;
   if (!response.ok) throw new Error("Could not read shuttle preferences");
   const { preference } = (await response.json()) as {
     preference: BusUserPreferenceSummary;
@@ -81,7 +85,7 @@ export function createBusPreferenceSave(
             AbortSignal.timeout(timeoutMs),
           ]),
         });
-        if (result.response.status === 401 || result.response.status === 409) {
+        if (sessionChanged(result.response)) {
           pending = undefined;
           status = "session-changed";
           return;
