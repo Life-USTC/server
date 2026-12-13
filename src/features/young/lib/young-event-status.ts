@@ -14,8 +14,10 @@ function activityPhase(event: YoungEventSummary, now: number) {
   if (start > end) return null;
   if (now >= end) return "statusClosed";
   if (now < start) return "activityUpcoming";
-  if (start <= now && now < end) return "activityOngoing";
-  return null;
+  // A past start without a recorded end cannot establish an ongoing event.
+  return Number.isFinite(start) && Number.isFinite(end)
+    ? "activityOngoing"
+    : null;
 }
 
 function registration(event: YoungEventSummary, now: number, ended: boolean) {

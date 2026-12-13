@@ -301,6 +301,12 @@ test("activities retain official ticketing when registration closes", async ({
   ).toHaveAttribute("href", "https://young.ustc.edu.cn");
   await expect(ticketing).toBeVisible();
 
+  await page.goto("/catalog/young-events/dev-scenario-young-series-b");
+  await expect(main.getByText("In progress", { exact: true })).toHaveCount(0);
+  await expect(
+    main.getByText("Historical activity list", { exact: true }),
+  ).toBeVisible();
+
   await page.goto("/catalog/young-events/dev-scenario-young-event-ended");
   await expect(ticketing).toHaveCount(0);
   await expect(
