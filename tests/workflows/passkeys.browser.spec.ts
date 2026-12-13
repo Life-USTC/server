@@ -3,7 +3,7 @@ import { Client } from "pg";
 
 test.use({ locale: "en-US" });
 
-test("rename a passkey and cancel deletion of the exact saved name", async ({
+test("rename a passkey, cancel deletion, then delete the named key once", async ({
   page,
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
@@ -41,10 +41,10 @@ test("rename a passkey and cancel deletion of the exact saved name", async ({
     await page.reload();
     await expect(renamed).toHaveValue(saved);
     await renamed.fill("Unsaved edit");
-    await page
+    const remove = page
       .getByRole("form", { name: saved, exact: true })
-      .getByRole("button", { name: "Delete", exact: true })
-      .click();
+      .getByRole("button", { name: "Delete", exact: true });
+    await remove.click();
     const dialog = page.getByRole("alertdialog", { name: "Delete passkey?" });
     await expect(dialog).toHaveAccessibleDescription(
       `After deleting ${saved}, you can no longer use it to sign in.`,
@@ -63,6 +63,42 @@ test("rename a passkey and cancel deletion of the exact saved name", async ({
         )
       ).rows,
     ).toEqual([{ name: saved }]);
+
+    // Keep the real deletion in flight until the keyboard checks finish.
+    await remove.click();
+    const endpoint = "/api/auth/passkey/delete-passkey";
+    let attempts = 0;
+    page.on("request", (request) => {
+      if (request.method() === "POST" && request.url().endsWith(endpoint))
+        attempts++;
+    });
+    await db.query("BEGIN");
+    try {
+      await db.query("SET LOCAL idle_in_transaction_session_timeout = '8s'");
+      await db.query('SELECT id FROM "Passkey" WHERE id = $1 FOR UPDATE', [id]);
+      const submitted = page.waitForRequest((request) =>
+        request.url().endsWith(endpoint),
+      );
+      await dialog.getByRole("button", { name: "Delete", exact: true }).click();
+      await submitted;
+      await page.keyboard.press("Escape");
+      await page.keyboard.press("Enter");
+      await expect(dialog).toContainText(saved);
+      await expect(
+        dialog.getByRole("button", { name: "Cancel" }),
+      ).toBeDisabled();
+      await expect(
+        dialog.getByRole("button", { name: "Deleting…" }),
+      ).toBeDisabled();
+    } finally {
+      await db.query("ROLLBACK");
+    }
+    await expect(dialog).toBeHidden();
+    await expect(renamed).toHaveCount(0);
+    expect(attempts).toBe(1);
+    expect(
+      (await db.query('SELECT id FROM "Passkey" WHERE id = $1', [id])).rows,
+    ).toHaveLength(0);
   } finally {
     await db.query('DELETE FROM "Passkey" WHERE id = $1 AND "userId" = $2', [
       id,

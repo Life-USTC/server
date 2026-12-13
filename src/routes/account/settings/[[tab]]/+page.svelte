@@ -8,11 +8,6 @@ import SettingsDangerTab from "@/features/settings/components/SettingsDangerTab.
 import SettingsPreferencesTab from "@/features/settings/components/SettingsPreferencesTab.svelte";
 import SettingsProfileTab from "@/features/settings/components/SettingsProfileTab.svelte";
 import SettingsSecurityTab from "@/features/settings/components/SettingsSecurityTab.svelte";
-import type { SettingsPendingAccountAction } from "@/features/settings/components/settings-component-types";
-import {
-  createDeleteAccountAction,
-  createSettingsAccountAction,
-} from "@/features/settings/lib/settings-page-actions";
 import { resolveSettingsPageHeading } from "@/features/settings/lib/settings-page-heading";
 import type { SettingsTab } from "@/features/settings/lib/settings-tabs";
 import { afterNavigate, goto } from "$app/navigation";
@@ -20,25 +15,8 @@ import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
 
-let deleteConfirmValue = $state("");
-let isDeleteAccountOpen = $state(false);
-let isDeletingAccount = $state(false);
 let isMounted = $state(false);
-let pendingAccountAction = $state<SettingsPendingAccountAction>(null);
 let selectedImage = $derived(data.user.image ?? undefined);
-let unlinkAccountId = $state<string | null>(null);
-const accountAction = createSettingsAccountAction({
-  setPendingAccountAction: (value) => {
-    pendingAccountAction = value;
-  },
-});
-
-const deleteAccountAction = createDeleteAccountAction({
-  setDeletingAccount: (value) => {
-    isDeletingAccount = value;
-  },
-});
-
 let currentImage = $derived(data.user.image ?? "");
 let previewImage = $derived(
   selectedImage || currentImage || "/images/icon.png",
@@ -63,16 +41,6 @@ afterNavigate(({ shallow, to }) => {
   nextUrl.searchParams.delete("message");
   void goto(nextUrl, { shallow: true, replace: true });
 });
-$effect.pre(() => {
-  if (
-    unlinkAccountId &&
-    !data.accounts.some(
-      (account) => account.id === unlinkAccountId && account.linked,
-    )
-  ) {
-    unlinkAccountId = null;
-  }
-});
 let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
 </script>
 
@@ -88,19 +56,15 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
       {previewImage}
       bind:selectedImage
       user={data.user}
-
     />
   {:else if tab === "preferences"}
     <SettingsPreferencesTab copy={copy} locale={data.locale} />
   {:else if tab === "accounts"}
     <SettingsAccountsTab
-      {accountAction}
       accounts={data.accounts}
       {copy}
       locale={data.locale}
       {isMounted}
-      {pendingAccountAction}
-      bind:unlinkAccountId
     />
   {:else if tab === "authorizations"}
     <SettingsAuthorizationsTab
@@ -117,14 +81,7 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
       locale={data.locale}
     />
   {:else}
-    <SettingsDangerTab
-      {copy}
-      {deleteAccountAction}
-      bind:deleteConfirmValue
-      bind:isDeleteAccountOpen
-      {isDeletingAccount}
-      {isMounted}
-    />
+    <SettingsDangerTab {copy} {isMounted} />
   {/if}
 {/snippet}
 

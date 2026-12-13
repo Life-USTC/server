@@ -4,7 +4,6 @@ export function createAdminOAuthControllerDefaultState<Client>(input: {
   return {
     copyMessage: "",
     copyMessageVariant: "default" as "destructive" | "default",
-    deletingClientId: null as string | null,
     isCreateDialogOpen: false,
     isCreatingClient: false,
     isCredentialsDialogOpen: false,

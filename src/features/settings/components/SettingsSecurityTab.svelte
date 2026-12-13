@@ -1,9 +1,9 @@
 <script lang="ts">
 import ActivityIcon from "@lucide/svelte/icons/activity";
 import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -129,17 +129,14 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
   </nav>
 </section>
 
-<AlertDialog.Root bind:open={rotateDialogOpen}>
-  <AlertDialog.Content class="max-w-md sm:max-w-md">
-    <AlertDialog.Heading
-      title={copy.settings.security.calendarTokenConfirmTitle}
-      description={copy.settings.security.calendarTokenConfirmDescription}
-    />
-    <form method="POST" action="?/rotateCalendarToken">
-      <AlertDialog.Actions
-        cancelLabel={copy.profile.cancel}
-        confirmLabel={copy.settings.security.calendarTokenConfirm}
-      />
-    </form>
-  </AlertDialog.Content>
-</AlertDialog.Root>
+{#if rotateDialogOpen}
+  <ConfirmationDialog
+    labels={copy.confirmation}
+    title={copy.settings.security.calendarTokenConfirmTitle}
+    description={copy.settings.security.calendarTokenConfirmDescription}
+    cancelLabel={copy.profile.cancel}
+    confirmLabel={copy.settings.security.calendarTokenConfirm}
+    action="?/rotateCalendarToken"
+    close={() => { rotateDialogOpen = false; }}
+  />
+{/if}

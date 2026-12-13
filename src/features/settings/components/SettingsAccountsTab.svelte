@@ -1,28 +1,41 @@
 <script lang="ts">
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
+import { redirectWithExternalFallback } from "#lib/navigation/redirect.js";
 import type { AppLocale } from "@/i18n/config";
 import { formatMessage } from "@/shared/lib/format-message";
-import { enhance } from "$app/forms";
+import { enhance, type SubmitFunction } from "$app/forms";
 import SettingsPasskeysCard from "./SettingsPasskeysCard.svelte";
 import SettingsUstcIdentityPanel from "./SettingsUstcIdentityPanel.svelte";
-import type {
-  SettingsAccount,
-  SettingsAccountAction,
-  SettingsCopy,
-  SettingsPendingAccountAction,
-} from "./settings-component-types";
+import type { SettingsAccount, SettingsCopy } from "./settings-component-types";
 
-export let accountAction: SettingsAccountAction;
 export let accounts: SettingsAccount[];
 export let copy: SettingsCopy;
 export let locale: AppLocale;
 export let isMounted: boolean;
-export let pendingAccountAction: SettingsPendingAccountAction;
-export let unlinkAccountId: string | null;
-$: hasPendingAccountAction = Boolean(pendingAccountAction);
+let connecting: string | null = null;
+let unlinkAccountId: string | null = null;
+
+function linkAccount(providerId: string): SubmitFunction {
+  return ({ cancel }) => {
+    if (connecting) return cancel();
+    connecting = providerId;
+    return async ({ result, update }) => {
+      try {
+        if (result.type === "redirect") {
+          await redirectWithExternalFallback(result.location);
+        } else {
+          await update({ navigate: false, reset: false });
+        }
+      } finally {
+        connecting = null;
+      }
+    };
+  };
+}
+
 $: unlinkAccount = accounts.find(
   (account) => account.id === unlinkAccountId && account.linked,
 );
@@ -45,9 +58,8 @@ $: unlinkAccount = accounts.find(
           {#if account.linked}
             <Badge variant="secondary">{copy.profile.connected}</Badge>
             <Button
-
               variant="outline"
-              disabled={!isMounted || !account.canUnlink || hasPendingAccountAction}
+              disabled={!isMounted || !account.canUnlink || Boolean(connecting)}
               onclick={() => {
                 unlinkAccountId = account.id;
               }}
@@ -58,15 +70,14 @@ $: unlinkAccount = accounts.find(
             <form
               method="POST"
               action="?/linkAccount"
-              use:enhance={accountAction(account.id, "connect")}
+              use:enhance={linkAccount(account.id)}
             >
               <input type="hidden" name="providerId" value={account.id} />
               <Button
                 type="submit"
-                disabled={!isMounted || hasPendingAccountAction}
+                disabled={!isMounted || Boolean(connecting)}
               >
-                {pendingAccountAction?.providerId === account.id &&
-                pendingAccountAction.type === "connect"
+                {connecting === account.id
                   ? copy.profile.pleaseWait
                   : copy.profile.connect}
               </Button>
@@ -88,35 +99,17 @@ $: unlinkAccount = accounts.find(
 <SettingsPasskeysCard {copy} {locale} />
 
 {#if unlinkAccount}
-  {@const disconnecting = pendingAccountAction?.providerId === unlinkAccount.id && pendingAccountAction.type === "disconnect"}
-  <AlertDialog.Root
-    open={true}
-    onOpenChange={(open) => {
-      if (!open && !hasPendingAccountAction) unlinkAccountId = null;
-    }}
+  <ConfirmationDialog
+    labels={copy.confirmation}
+    title={copy.profile.disconnectConfirmTitle}
+    description={formatMessage(copy.profile.disconnectConfirmDescription, { provider: unlinkAccount.name })}
+    cancelLabel={copy.profile.cancel}
+    confirmLabel={copy.profile.disconnect}
+    pendingLabel={copy.profile.disconnecting}
+    secondaryCancel
+    action="?/unlinkAccount"
+    close={() => { unlinkAccountId = null; }}
   >
-    <AlertDialog.Content
-      class="max-w-md sm:max-w-md"
-    >
-      <AlertDialog.Heading
-        title={copy.profile.disconnectConfirmTitle}
-        description={formatMessage(copy.profile.disconnectConfirmDescription, { provider: unlinkAccount.name })}
-      />
-      <form
-          method="POST"
-          action="?/unlinkAccount"
-          use:enhance={accountAction(unlinkAccount.id, "disconnect")}
-        >
-          <input type="hidden" name="provider" value={unlinkAccount.id} />
-        <AlertDialog.Actions
-          cancelLabel={copy.profile.cancel}
-          confirmLabel={disconnecting ? copy.profile.disconnecting : copy.profile.disconnect}
-          pending={disconnecting}
-          busy={hasPendingAccountAction}
-          confirmDisabled={!isMounted}
-          secondaryCancel
-        />
-      </form>
-    </AlertDialog.Content>
-  </AlertDialog.Root>
+    <input type="hidden" name="provider" value={unlinkAccount.id} />
+  </ConfirmationDialog>
 {/if}

@@ -1,6 +1,6 @@
+import { getSettingsCopy } from "@/features/settings/lib/settings-copy";
 import type { SettingsTab } from "@/features/settings/lib/settings-tabs";
 import { getSettingsPageData } from "@/features/settings/server/settings-page-data";
-import { getSettingsPageCopy } from "@/features/settings/server/settings-page-server";
 import type { AppLocale } from "@/i18n/config";
 
 export type SettingsPageLoadInput = {
@@ -20,6 +20,6 @@ export async function loadSettingsPage({
 }: SettingsPageLoadInput) {
   return {
     ...(await getSettingsPageData(request, url, tab)),
-    copy: getSettingsPageCopy(locals.locale),
+    copy: getSettingsCopy(locals.locale),
   };
 }

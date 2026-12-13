@@ -1,8 +1,8 @@
 <script lang="ts">
 import KeyRoundIcon from "@lucide/svelte/icons/key-round";
 import TrashIcon from "@lucide/svelte/icons/trash-2";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -13,7 +13,6 @@ import {
 import type { AppLocale } from "@/i18n/config";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
 import { formatMessage } from "@/shared/lib/format-message";
-import { enhance, type SubmitFunction } from "$app/forms";
 import type {
   SettingsCopy,
   SettingsOAuthAuthorization,
@@ -25,7 +24,6 @@ export let isMounted: boolean;
 export let locale: AppLocale;
 
 let pendingAuthorization: SettingsOAuthAuthorization | null = null;
-let revokingConsentId: string | null = null;
 
 let channelLabels: Partial<Record<string, string>>;
 $: channelLabels = copy.settings.security.channels;
@@ -36,20 +34,6 @@ function clientName(authorization: SettingsOAuthAuthorization) {
     authorization.clientName?.trim() ||
     copy.settings.authorizations.unnamedClient
   );
-}
-
-function revokeAction(consentId: string): SubmitFunction {
-  return () => {
-    revokingConsentId = consentId;
-    return async ({ result, update }) => {
-      try {
-        if (result.type === "redirect") pendingAuthorization = null;
-        await update({ navigate: false, reset: false });
-      } finally {
-        revokingConsentId = null;
-      }
-    };
-  };
 }
 </script>
 
@@ -136,35 +120,17 @@ function revokeAction(consentId: string): SubmitFunction {
 </section>
 
 {#if pendingAuthorization}
-  <AlertDialog.Root
-    open={true}
-    onOpenChange={(open) => {
-      if (!open && !revokingConsentId) pendingAuthorization = null;
-    }}
+  <ConfirmationDialog
+    labels={copy.confirmation}
+    title={copy.settings.authorizations.revokeTitle}
+    description={formatMessage(copy.settings.authorizations.revokeDescription, { name: clientName(pendingAuthorization) })}
+    cancelLabel={copy.profile.cancel}
+    confirmLabel={copy.settings.authorizations.revoke}
+    pendingLabel={copy.settings.authorizations.revoking}
+    icon={TrashIcon}
+    action="?/revokeAuthorization"
+    close={() => { pendingAuthorization = null; }}
   >
-    <AlertDialog.Content class="max-w-md sm:max-w-md">
-      <AlertDialog.Heading
-        title={copy.settings.authorizations.revokeTitle}
-        description={formatMessage(copy.settings.authorizations.revokeDescription, { name: clientName(pendingAuthorization) })}
-      />
-      <form
-        method="POST"
-        action="?/revokeAuthorization"
-        use:enhance={revokeAction(pendingAuthorization.consentId)}
-      >
-        <input
-          type="hidden"
-          name="consentId"
-          value={pendingAuthorization.consentId}
-        />
-        <AlertDialog.Actions
-          cancelLabel={copy.profile.cancel}
-          confirmLabel={copy.settings.authorizations.revoke}
-          pendingLabel={copy.settings.authorizations.revoking}
-          pending={Boolean(revokingConsentId)}
-          icon={TrashIcon}
-        />
-      </form>
-    </AlertDialog.Content>
-  </AlertDialog.Root>
+    <input type="hidden" name="consentId" value={pendingAuthorization.consentId} />
+  </ConfirmationDialog>
 {/if}

@@ -1,10 +1,11 @@
 <script lang="ts">
+import TrashIcon from "@lucide/svelte/icons/trash-2";
 import { toast } from "@ui-sdk/svelte/toast";
 import { onMount } from "svelte";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import AdminDeleteDialog from "@/features/admin/components/AdminDeleteDialog.svelte";
 import AdminOAuthClients from "@/features/admin/components/AdminOAuthClients.svelte";
 import AdminOAuthCreateDialog from "@/features/admin/components/AdminOAuthCreateDialog.svelte";
 import AdminOAuthCredentialsDialog from "@/features/admin/components/AdminOAuthCredentialsDialog.svelte";
@@ -73,29 +74,21 @@ const {
   closeCredentialsDialog: _closeCredentialsDialog,
   copyText: _copyText,
   createClientAction,
-  deleteClientAction,
   openCreateDialog: _openCreateDialog,
-} = createOAuthPageActions<OAuthClient>({
+} = createOAuthPageActions({
   getAuthMethods: () => data.authMethods,
   getCopy: () => _copy,
-  getPendingDeleteClient: () => state.pendingDeleteClient,
   getSelectedAuthMethod: () => state.selectedAuthMethod,
   getSelectedScopes: () => state.selectedScopes,
   onCopySuccess: (message) => {
     toast.success(message);
   },
-  onSuccess: (action) => {
-    toast.success(
-      action === "create" ? _copy.createSuccess : _copy.deleteSuccess,
-    );
-  },
+  onSuccess: () => toast.success(_copy.createSuccess),
   setCopyMessage: set("copyMessage"),
   setCopyMessageVariant: set("copyMessageVariant"),
-  setDeletingClientId: set("deletingClientId"),
   setIsCreateDialogOpen: set("isCreateDialogOpen"),
   setIsCreatingClient: set("isCreatingClient"),
   setIsCredentialsDialogOpen: set("isCredentialsDialogOpen"),
-  setPendingDeleteClient: set("pendingDeleteClient"),
   setSelectedAuthMethod: set("selectedAuthMethod"),
   setSelectedScopes: set("selectedScopes"),
 });
@@ -194,18 +187,19 @@ onMount(() => {
 
 {#if state.pendingDeleteClient}
   {@const client = state.pendingDeleteClient}
-  <AdminDeleteDialog
+  <ConfirmationDialog
+    labels={data.copy.confirmation}
     titleId="oauth-delete-title"
-    title={_copy.deleteClient}
+    title={_copy.deleteClientTitle}
+    pendingLabel={data.copy.confirmation.deleting}
     description={formatMessage(_copy.deleteClientDescription, { name: client.name ?? _copy.unnamedClient })}
     cancelLabel={_copy.cancel}
     confirmLabel={_copy.deleteClient}
     close={() => { state.pendingDeleteClient = null; }}
     action="?/deleteClient"
-    submit={deleteClientAction}
-    busy={Boolean(state.deletingClientId)}
+    icon={TrashIcon}
   >
     <input type="hidden" name="clientId" value={client.clientId} />
     <p class="break-all font-mono text-muted-foreground text-xs">{client.clientId}</p>
-  </AdminDeleteDialog>
+  </ConfirmationDialog>
 {/if}

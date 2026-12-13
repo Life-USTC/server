@@ -7,6 +7,10 @@ import {
   passkeyAuthClient,
   passkeyClientErrorKind,
 } from "#lib/auth/passkey-client.js";
+import {
+  CONFIRMATION_TIMEOUT_MS,
+  reloadPage,
+} from "#lib/browser/confirmation.js";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -30,7 +34,29 @@ let name = "";
 let error = "";
 let supported: boolean | null = null;
 
-$: passkeys = $passkeyQuery.data ?? [];
+let removed: string[] = [];
+let refreshFailed = false;
+$: passkeys = ($passkeyQuery.data ?? []).filter(
+  (key) => !removed.includes(key.id),
+);
+
+async function onDeleted(id: string) {
+  // Better Auth refetches passkeys and SvelteKit refreshes linked account availability.
+  // Neither read should leave a confirmed deletion actionable.
+  removed = [...removed, id];
+  toast.success(copy.settings.passkeys.deleted);
+  const timer = setTimeout(() => {
+    refreshFailed = true;
+  }, CONFIRMATION_TIMEOUT_MS);
+  try {
+    await invalidateAll();
+    refreshFailed = false;
+  } catch {
+    refreshFailed = true;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 onMount(() => {
   supported = isPasskeySupported();
@@ -90,6 +116,12 @@ async function addPasskey() {
       </Alert.Root>
     {/if}
 
+    {#if refreshFailed}
+      <Alert.Message variant="destructive">
+        {copy.confirmation.refreshFailed}
+        <Button variant="outline" type="button" onclick={reloadPage}>{copy.confirmation.reload}</Button>
+      </Alert.Message>
+    {/if}
     {#if error}
       <Alert.Message variant="destructive">{error}</Alert.Message>
     {/if}
@@ -163,7 +195,8 @@ async function addPasskey() {
             {copy}
             {locale}
             {passkey}
-            reportError={(cause) => { error = errorMessage(cause, true); }}
+            errorMessage={(cause) => errorMessage(cause, true)}
+            {onDeleted}
             onSuccess={(message) => toast.success(message)}
           />
         {/each}

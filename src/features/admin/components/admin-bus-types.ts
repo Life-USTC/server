@@ -10,6 +10,11 @@ export type AdminBusVersion = {
   tripCount: number;
 };
 
+export type AdminBusVersionAction = (
+  version: AdminBusVersion,
+  action: "activate" | "delete",
+) => void;
+
 export type AdminBusEnhancedAction = (
   actionKey: string,
   onSuccess?: () => void,

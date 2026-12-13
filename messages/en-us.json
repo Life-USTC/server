@@ -37,6 +37,14 @@
       "workspace": "Workspace"
     }
   },
+  "confirmation": {
+    "close": "Close",
+    "deleting": "Deleting…",
+    "pending": "Working…",
+    "unconfirmed": "We couldn’t confirm the change. Reload the page to check before trying again.",
+    "reload": "Reload page",
+    "refreshFailed": "Changes saved. Reload the page to see them."
+  },
   "common": {
     "collectionView": {
       "label": "Display mode",
@@ -2253,11 +2261,11 @@
     "ustcIdentityUnknown": "Unknown",
     "signOut": "Sign Out",
     "deleteAccountTitle": "Delete Account",
-    "deleteAccountDescription": "Permanently delete your account and all associated data. This action cannot be undone.",
+    "deleteAccountDescription": "Deleting your account removes your profile and subscriptions and disconnects linked sign-ins.",
     "deleteAccount": "Delete Account",
     "deletingAccount": "Deleting...",
-    "deleteAccountConfirmTitle": "Are you absolutely sure?",
-    "deleteAccountConfirmDescription": "This action cannot be undone. This will permanently delete your account, all linked accounts, section subscriptions, and remove all your data from our servers.",
+    "deleteAccountConfirmTitle": "Delete your Life@USTC account?",
+    "deleteAccountConfirmDescription": "This can’t be undone. Your sign-in links and subscriptions will be removed. Audit and suspension records are kept without your account ID.",
     "deleteAccountConfirmPrompt": "Type {phrase} to confirm:",
     "deleteAccountFinalAdmin": "At least one admin must remain before this account can be deleted.",
     "deleteAccountSuccess": "Account Deleted",
@@ -3139,6 +3147,7 @@
     "noClientsDescription": "Create a client to register a trusted service, CLI, or native application.",
     "createdAtLabel": "Created",
     "deleteClient": "Delete",
+    "deleteClientTitle": "Delete OAuth client?",
     "deleteClientDescription": "This removes \"{name}\" and blocks future token use.",
     "deleteError": "Failed to delete client",
     "deleteClientFailed": "Failed to delete client",
