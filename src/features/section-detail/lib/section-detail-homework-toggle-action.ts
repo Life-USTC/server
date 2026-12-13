@@ -8,7 +8,6 @@ export function createSectionHomeworkToggleAction(
 ) {
   async function toggleHomeworkCompletion(homework: SectionHomework) {
     const copy = input.getHomeworkCopy();
-    input.setHomeworkMessage("");
     input.setCompletionSaving(true);
     try {
       const result = await updateHomeworkCompletion({
@@ -26,7 +25,7 @@ export function createSectionHomeworkToggleAction(
       input.setSelectedHomework(next.selectedHomework);
       input.onSuccess?.(result.completed ? "complete" : "uncomplete");
     } catch {
-      input.setHomeworkMessage(copy.completionFailed);
+      input.onError(copy.completionFailed);
     } finally {
       input.setCompletionSaving(false);
     }

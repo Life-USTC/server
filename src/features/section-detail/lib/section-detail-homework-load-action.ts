@@ -11,11 +11,13 @@ export function createSectionHomeworkLoadAction(
 ) {
   async function loadHomeworks() {
     const homeworkCopy = input.getHomeworkCopy();
+    const sectionId = input.getSectionId();
     try {
       const { homeworkData: payload } = await fetchSectionPersonalData({
         jwId: input.getSectionJwId(),
         focusedHomeworkId: null,
       });
+      if (input.getSectionId() !== sectionId) return;
       input.setHomeworkViewer(payload.viewer ?? input.getHomeworkViewer());
       const homeworks = payload.homeworks ?? input.getHomeworks();
       input.setHomeworks(homeworks);
@@ -47,10 +49,9 @@ export function createSectionHomeworkLoadAction(
           });
         }
       }
-    } catch (error) {
-      input.setHomeworkMessage(
-        error instanceof Error ? error.message : homeworkCopy.loadFailed,
-      );
+    } catch {
+      if (input.getSectionId() !== sectionId) return;
+      input.onError(homeworkCopy.loadFailed);
     }
   }
 

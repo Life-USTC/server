@@ -150,6 +150,8 @@ export type WorkspaceHomeworkSectionOption = WorkspaceRecord & {
   courseName?: string | null;
   id: number | string;
   nextClassStarts?: string[];
+  jwId?: number | null;
+  semesterStart?: string | null;
   semesterEnd?: string | null;
   semesterName?: string | null;
   teacherName?: string | null;

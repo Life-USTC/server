@@ -34,10 +34,11 @@ export async function updateHomeworkCompletion(input: {
   completed: boolean;
   fallbackMessage: string;
   homeworkId: number | string;
+  signal?: AbortSignal;
 }): Promise<HomeworkCompletionResult> {
   const result = await apiClient.PUT(
     `/api/workspace/homeworks/${input.homeworkId}/completion`,
-    { body: { completed: input.completed } },
+    { body: { completed: input.completed }, signal: input.signal },
   );
 
   if (!result.response.ok) {

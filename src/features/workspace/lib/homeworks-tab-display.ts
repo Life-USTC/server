@@ -67,6 +67,6 @@ export function createHomeworkTabDisplayActions({
     homeworkSectionHref: (homework: WorkspaceHomeworkItem) =>
       buildHomeworkSectionHref(homework, returnTo),
     homeworkSectionLabel: (section: HomeworkSectionOption) =>
-      homeworkSectionOptionLabel(section, workspaceCopy.notAvailable),
+      homeworkSectionOptionLabel(section, workspaceCopy.notAvailable, locale),
   };
 }
