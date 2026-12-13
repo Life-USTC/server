@@ -1,31 +1,46 @@
 <script lang="ts">
-import type { ComponentProps } from "svelte";
+import type { PluggableList } from "unified";
 import { getContentStatus } from "#lib/components/shell/app-shell-actions.js";
 import LazyModuleStatus from "./LazyModuleStatus.svelte";
-import type MarkdownPreview from "./MarkdownPreview.svelte";
 import RenderedMarkdown from "./RenderedMarkdown.svelte";
 
-let props: ComponentProps<typeof MarkdownPreview> = $props();
+let {
+  content = "",
+  emptyLabel,
+  remarkPlugins,
+  class: className,
+}: {
+  content?: string;
+  emptyLabel?: string;
+  remarkPlugins?: PluggableList;
+  class?: string;
+} = $props();
+
 const status = getContentStatus();
-const load = () => import("./MarkdownPreview.svelte");
-let retry = $state.raw<ReturnType<typeof load>>();
+
+async function format(text: string, plugins?: PluggableList) {
+  const { renderPreview } = await import("./markdown-preview-client");
+  return renderPreview(text, plugins);
+}
+
+let preview = $derived(content.trim() ? format(content, remarkPlugins) : null);
 </script>
 
-{#if !props.content?.trim()}
-  <RenderedMarkdown emptyLabel={props.emptyLabel} class={props.class} />
+{#if !preview}
+  <RenderedMarkdown {emptyLabel} class={className} />
 {:else}
-  {#await retry ?? load()}
-    <p class="whitespace-pre-wrap text-sm wrap-anywhere" aria-busy="true">{props.content}</p>
-  {:then { default: Preview }}
-    <Preview {...props} />
+  {#await preview}
+    <p class="whitespace-pre-wrap text-sm wrap-anywhere" aria-busy="true">{content}</p>
+  {:then html}
+    <RenderedMarkdown {html} {emptyLabel} class={className} />
   {:catch}
-    <p class="whitespace-pre-wrap text-sm wrap-anywhere">{props.content}</p>
+    <p class="whitespace-pre-wrap text-sm wrap-anywhere">{content}</p>
     <LazyModuleStatus
       failed
       heading={status().previewLabel}
       loadFailed={status().previewFailed}
       retry={status().retry}
-      onRetry={() => { retry = load(); }}
+      onRetry={() => { preview = format(content, remarkPlugins); }}
     />
   {/await}
 {/if}

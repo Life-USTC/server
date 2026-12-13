@@ -146,6 +146,42 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   ).toHaveCount(0);
 });
 
+test("a todo can preview prose before math and retry the first formula offline", async ({
+  page,
+}) => {
+  await page.goto("/workspace/todos");
+  await page.getByRole("button", { name: "Add Todo", exact: true }).click();
+  const dialog = page.getByRole("dialog");
+  const editor = dialog.getByRole("textbox", { name: "Description" });
+  const preview = dialog.getByRole("tab", { name: "Preview" });
+  const write = dialog.getByRole("tab", { name: "Write" });
+
+  await editor.fill("**Read**\nPrice: $5\n\n`$variable$`");
+  await preview.click();
+  await expect(dialog.getByRole("strong")).toHaveText("Read");
+  await expect(dialog.locator("br")).toHaveCount(1);
+  await expect(dialog.locator("code")).toHaveText("$variable$");
+  await expect(dialog.locator(".katex")).toHaveCount(0);
+
+  const content = "Check $x^2$.\n\n$$\ny = 2\n$$\n\n~~~math\nz^3\n~~~";
+  await write.click();
+  await editor.fill(content);
+  const retry = dialog.getByRole("button", { name: "Retry" });
+  await page.context().setOffline(true);
+  try {
+    await preview.click();
+    await expect(retry).toBeVisible();
+    await expect(dialog.getByText(content, { exact: true })).toBeVisible();
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await retry.click();
+  await expect(dialog.locator(".katex")).toHaveCount(3);
+  await expect(dialog.locator(".katex-display")).toHaveCount(2);
+  await write.click();
+  await expect(editor).toHaveValue(content);
+});
+
 test("calendar and search open the right todo when titles repeat or a task is complete", async ({
   page,
 }) => {

@@ -11,7 +11,18 @@ type MarkdownGuideCopy = {
   mdxDescription: string;
 };
 
-export function buildMarkdownGuideSections(guide: MarkdownGuideCopy) {
+function imageExample(url: string) {
+  return `![Life@USTC icon](${url}){width=96 align=center}
+
+::::center
+**Centered content using Directives**
+::::`;
+}
+
+export function buildMarkdownGuideSections(
+  guide: MarkdownGuideCopy,
+  iconUrl: string,
+) {
   return [
     {
       title: guide.markdownTitle,
@@ -71,11 +82,9 @@ Something went wrong.
     {
       title: guide.mdxTitle,
       description: guide.mdxDescription,
-      code: `![Life@USTC icon](/images/icon.png){width=96 align=center}
-
-::::center
-**Centered content using Directives**
-::::`,
+      // Keep the stable public URL for readers who paste the example.
+      code: imageExample("/images/icon.png"),
+      preview: imageExample(iconUrl),
     },
   ];
 }

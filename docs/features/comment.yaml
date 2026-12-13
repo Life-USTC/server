@@ -109,6 +109,16 @@ requirements:
     when: The shared comment serializer builds the viewer projection.
     then:
     - Source Markdown is retained; rendered HTML contains the campus link and no executable script.
+- id: comment.formatting-guide
+  category: presentation
+  rule: The formatting guide serves its examples and their sanitized previews together without requiring
+    the browser to load the editor or math renderer.
+  acceptance:
+    given: A reader opens the formatting guide with JavaScript disabled.
+    when: The reader compares the five examples with their rendered output.
+    then:
+    - The page shows emphasis, a table, inline and display math, marked text and the centered icon.
+    - Readers can copy the public image path from the source, even when the preview reuses the smaller app icon.
 - id: comment.markdown-font-csp
   category: presentation
   rule: Production builds emit Markdown and KaTeX font files as same-origin assets instead of data URIs

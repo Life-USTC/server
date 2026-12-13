@@ -126,11 +126,12 @@ requirements:
     previews and saved descriptions support Markdown and math. A failed formatter request leaves the source
     readable as plain text and offers a retry without losing the current draft.
   acceptance:
-    given: An owner writes a task description with emphasis and math.
-    when: The first preview cannot load and the owner retries after reconnecting.
+    given: An owner writes a task description with emphasis, code and a price, then adds formulas.
+    when: The first formatter or math request fails and the owner retries after reconnecting.
     then:
+    - Previewing prose, prices and code needs no math renderer.
     - The draft stays readable and embedded HTML cannot execute.
-    - The preview renders the formatting and the saved task retains the original text.
+    - Inline, display and fenced math render after retry. The saved task retains the original text.
 - id: todo.web-detail
   category: presentation
   rule: The web detail dialog resolves the task by ID from the current owner's list. The list and
