@@ -379,3 +379,90 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
     await db.end();
   }
 });
+
+test("an empty subscription filter can be corrected without losing other drafts", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto("/workspace/subscriptions");
+  const main = page.getByRole("main");
+  const query = main.getByRole("searchbox", {
+    name: "Course name or section code",
+  });
+  const filters = main.getByRole("button", {
+    name: "More conditions",
+    exact: true,
+  });
+  const list = main
+    .locator('a[href^="/catalog/sections/"]:visible')
+    .filter({ hasText: /\S/ });
+  await expect(list).toHaveCount(6);
+  await filters.click();
+  const sheet = page.getByRole("dialog", { name: "More conditions" });
+  const credits = sheet.getByRole("spinbutton", {
+    name: "Credits",
+    exact: true,
+  });
+  await sheet
+    .getByRole("combobox", { name: /Credits/ })
+    .selectOption("between");
+  await credits.fill("2.5");
+  const upper = sheet.getByRole("spinbutton", { name: /Upper bound/ });
+  await upper.fill("2");
+  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  await expect(sheet.getByRole("alert")).toContainText("lower first");
+  await expect(credits).toHaveValue("2.5");
+  await upper.fill("3");
+  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  await expect(sheet).toBeHidden();
+  await expect(list).toHaveCount(2);
+  await expect(main.getByRole("heading", { name: /Fall 2025/ })).toHaveCount(0);
+
+  await query.fill("no such class");
+  await expect(list).toHaveCount(2);
+  await query.press("Enter");
+  await expect(list).toHaveCount(0);
+  await expect(main.getByText("No matching sections")).toBeVisible();
+  await expect(main.getByText("No section subscriptions yet")).toHaveCount(0);
+  const applied = main.getByRole("group", { name: "Applied conditions" });
+  await expect(applied.getByRole("button")).toHaveCount(2);
+  await query.fill("IS3003.01");
+  await applied
+    .getByRole("button", { name: /Remove condition.*Credits.*2\.5.*3/ })
+    .click();
+  await expect(query).toHaveValue("IS3003.01");
+  await expect(list).toHaveCount(0);
+  await query.press("Enter");
+  await expect(list).toHaveCount(1);
+  await expect(list.first()).toHaveAttribute(
+    "href",
+    "/catalog/sections/9902001",
+  );
+  await applied.getByRole("button", { name: /IS3003\.01/ }).click();
+  await expect(list).toHaveCount(6);
+
+  await filters.click();
+  await expect(credits).toHaveValue("");
+  await expect(sheet.getByRole("combobox", { name: /Credits/ })).toHaveValue(
+    "eq",
+  );
+  await sheet.getByRole("checkbox", { name: "Spring 2026" }).check();
+  await sheet.getByRole("checkbox", { name: "Fall 2025" }).check();
+  await sheet.getByRole("button", { name: "Apply filters" }).click();
+  await expect(applied).toContainText("Spring 2026");
+  await expect(applied).toContainText("Fall 2025");
+  await expect(list).toHaveCount(6);
+  await query.fill("no such class");
+  await query.press("Enter");
+  await main
+    .getByRole("button", { name: "Clear Filters", exact: true })
+    .click();
+  await expect(query).toHaveValue("");
+  await expect(query).toBeFocused();
+  await expect(applied).toHaveCount(0);
+  await expect(list).toHaveCount(6);
+});

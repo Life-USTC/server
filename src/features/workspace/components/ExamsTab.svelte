@@ -18,9 +18,9 @@ import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-con
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { tableFilterValues } from "@/lib/table-filters";
 import {
-  taskFilterChips,
-  withoutTaskFilter,
-} from "../lib/workspace-task-filter-state";
+  withoutWorkspaceFilter,
+  workspaceFilterChips,
+} from "../lib/workspace-filter-state";
 import {
   examTableFields,
   filterExamTable,
@@ -74,8 +74,8 @@ function applyFilters(event: SubmitEvent) {
 }
 
 function removeFilter(name: string) {
-  draft = withoutTaskFilter(draft, name);
-  applied = withoutTaskFilter(applied, name);
+  draft = withoutWorkspaceFilter(draft, name);
+  applied = withoutWorkspaceFilter(applied, name);
 }
 
 function clearExamFilter() {
@@ -84,7 +84,7 @@ function clearExamFilter() {
 }
 
 const active = $derived(
-  taskFilterChips(fields, applied, copy.common, removeFilter),
+  workspaceFilterChips(fields, applied, copy.common, removeFilter),
 );
 const defaultFilter = $derived(
   active.length === 1 &&

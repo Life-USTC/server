@@ -5,41 +5,57 @@ import MobileListCard from "#lib/components/MobileListCard.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
+import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import type {
-  SubscriptionsData,
-  WorkspaceCopy,
-  WorkspaceSubscriptionsCopy,
+  SubscribedSection,
+  WorkspaceRootCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 
-type SubscriptionListData = SubscriptionsData["subscriptions"];
-type SubscriptionSection = SubscriptionListData[number]["sections"][number];
+let {
+  courseName,
+  teacherNames,
+  copy,
+  sectionActions,
+  sections,
+}: {
+  courseName: (section: SubscribedSection) => string;
+  teacherNames: (section: SubscribedSection) => string;
+  copy: WorkspaceRootCopy;
+  sectionActions: Snippet<[SubscribedSection]>;
+  sections: SubscribedSection[];
+} = $props();
 
-export let courseName: (section: SubscriptionSection) => string;
-export let teacherNames: (section: SubscriptionSection) => string;
-export let workspaceCopy: WorkspaceCopy;
-export let sectionActions: Snippet<[SubscriptionSection]>;
-export let sections: SubscriptionSection[];
-export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
+function credits(value: SubscribedSection["credits"]) {
+  const labels = copy.subscriptions;
+  if (value == null) return labels.unknownCredits;
+  if (value === 1) return labels.oneCredit;
+  return formatMessage(labels.creditCount, { count: value });
+}
 </script>
 
-<div class="min-w-0" >
-  <Item.Group rows>
-    {#each sections as section}
-      <MobileListCard>
-        <Item.Content class="min-w-0 basis-full">
-          <Item.Title class="block w-full line-clamp-none text-sm">
-            <a class="flex min-h-11 min-w-0 items-center gap-1.5 break-words [overflow-wrap:anywhere]" href={`/catalog/sections/${section.jwId}`} ><ClassIcon aria-hidden="true" class="size-4 shrink-0" />{courseName(section)}</a>
-          </Item.Title>
-          <TruncatedText class="text-sm text-muted-foreground" text={teacherNames(section)} />
-        </Item.Content>
-        <Item.Footer class="flex-wrap justify-start gap-2">
-          {#if section.kind !== "regular"}<Badge variant="secondary">{subscriptionsCopy.kindEditor[section.kind]}</Badge>{/if}
-          <Badge variant="outline">{section.credits ?? workspaceCopy.notAvailable} {subscriptionsCopy.credits}</Badge>
-        </Item.Footer>
-        <Item.Actions class="shrink-0 self-start">
+<Item.Group rows>
+  {#each sections as section (section.id)}
+    <MobileListCard class="gap-y-1">
+      <Item.Content class="min-w-0 basis-full">
+        <Item.Title class="block w-full line-clamp-none text-sm">
+          <a class="flex min-h-11 min-w-0 items-center gap-1.5 break-words [overflow-wrap:anywhere]" href={`/catalog/sections/${section.jwId}`}>
+            <ClassIcon aria-hidden="true" class="size-4 shrink-0" />
+            {courseName(section)}
+          </a>
+        </Item.Title>
+        <TruncatedText class="text-sm text-muted-foreground" text={teacherNames(section)} />
+      </Item.Content>
+      <Item.Footer class="flex-wrap gap-y-1">
+        <span class="flex flex-wrap items-center gap-2">
+          {#if section.kind !== "regular"}
+            <Badge variant="secondary">{copy.subscriptions.kindEditor[section.kind]}</Badge>
+          {/if}
+          <span class="text-sm text-muted-foreground">{credits(section.credits)}</span>
+        </span>
+        <Item.Actions role="group" aria-label={courseName(section)} class="ml-auto shrink-0 gap-1">
           {@render sectionActions(section)}
         </Item.Actions>
-      </MobileListCard>
-    {/each}
-  </Item.Group>
-</div>
+      </Item.Footer>
+    </MobileListCard>
+  {/each}
+</Item.Group>
