@@ -1620,6 +1620,20 @@
         "tags": [
           "catalog.metadata"
         ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "default": "zh-cn",
+              "type": "string",
+              "enum": [
+                "en-us",
+                "zh-cn"
+              ]
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful response",
