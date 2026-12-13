@@ -196,13 +196,13 @@ const showTicketing = $derived(
           <dt>{youngCopy.publicationStatus}</dt><dd>{status.publication}</dd>
         {/if}
         {#if eventTime}
-          <dt>{youngCopy.eventTime}</dt><dd>{eventTime}</dd>
+          <dt>{youngCopy.eventTime}</dt><dd class="text-balance tabular-nums">{eventTime}</dd>
         {/if}
         {#if placeLabel}
           <dt>{youngCopy.location}</dt><dd>{placeLabel}</dd>
         {/if}
         {#if signupWindow}
-          <dt>{youngCopy.signupWindow}</dt><dd>{signupWindow}</dd>
+          <dt>{youngCopy.signupWindow}</dt><dd class="text-balance tabular-nums">{signupWindow}</dd>
         {/if}
         {#if capacityLabel}
           <dt>{youngCopy.capacity}</dt><dd>{capacityLabel}</dd>
