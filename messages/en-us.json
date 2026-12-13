@@ -140,15 +140,20 @@
     "noResults": "No results found",
     "searching": "Searching…",
     "hint": "Type at least 2 characters to search",
+    "loadFailed": "Couldn’t load search results.",
+    "retry": "Try again",
+    "openFailed": "Couldn’t open search. Try again when you’re online.",
     "openSearch": "Open search",
     "close": "Close",
+    "allResults": "All results",
     "viewAllResults": "View all search results",
     "examplesLabel": "Try these",
+    "clearSearch": "Clear search",
     "examples": {
-      "course": "calculus",
-      "section": "CS101",
-      "teacher": "Zhang",
-      "link": "registrar"
+      "courses": "linear algebra",
+      "sections": "IS3003",
+      "teachers": "Lin",
+      "links": "VPN"
     },
     "groups": {
       "courses": "Courses",

@@ -1,3 +1,4 @@
+import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import type {
   AnonymousHomeInformation,
   HomeCampusNow,
@@ -8,8 +9,6 @@ import {
   HOME_CAMPUS_NOW_PATH,
   HOME_NOTICES_PATH,
 } from "@/lib/navigation/internal-routes";
-
-import { latestRead } from "./latest-read.svelte";
 
 type Cards = AnonymousHomeInformation & HomeCampusNow;
 const paths = {

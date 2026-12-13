@@ -82,15 +82,28 @@ requirements:
     - Keyboard navigation can focus and follow a result link.
 - id: search.empty-guidance
   category: presentation
-  rule: An empty /search page offers type chips and example queries, and keeps the in-page search field
-    visually secondary to the top-bar global search control. Its placeholder describes the current
-    search scope and its keyboard focus ring follows the shared input group.
+  rule: The /search page keeps one search field with a scope-aware placeholder and a shared input-group
+    focus ring. Offer localized examples for courses, sections, teachers and links while the query is empty.
   acceptance:
     given: An anonymous browser opens /search with no query.
-    when: The empty state renders and the visitor activates an example chip.
+    when: The visitor activates an example and then clears the query.
     then:
-    - Type chips and example queries are visible under the demoted page search field.
-    - Activating an example fills the page query and begins search.
+    - Each example identifies a result type, fills the search field and opens matching results.
+    - Clearing the query removes the results and restores the examples without adding history entries.
+- id: search.recovery
+  category: consistency
+  rule: Only successful searches with no matches show an empty state. On failure or timeout, keep the
+    query, remove obsolete results and offer a direct retry. Typing updates the URL in place on /search
+    without reloading the page or viewer. Composition waits for committed text.
+  acceptance:
+    given: The search page or dialog has shown results and the connection drops.
+    when: A new query fails, then the connection returns and the visitor retries.
+    then:
+    - The failure is announced, old options cannot be activated and the query remains editable.
+    - Retry repeats the current search, restores input focus and makes the new options reachable by keyboard.
+    - Long labels stay within the phone viewport, with room for the title, description and code.
+    - The dialog keeps its close and View all actions reachable in landscape. A failed first open offers
+      feedback and a later open can retry. Escape and navigation cancel an outstanding open.
 capabilities:
   global-search:
     title: Global Search

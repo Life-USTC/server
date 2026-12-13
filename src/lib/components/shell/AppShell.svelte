@@ -1,4 +1,5 @@
 <script lang="ts">
+import { toast } from "@ui-sdk/svelte/toast";
 import { onMount, setContext, untrack } from "svelte";
 import { writable } from "svelte/store";
 import { shouldRedirectIncompleteProfileToWelcome } from "#lib/auth/auth-routing.js";
@@ -42,7 +43,7 @@ import {
   type ShellViewerState,
 } from "#lib/shell/shell-viewer.js";
 import { cn } from "#lib/utils.js";
-import { afterNavigate, goto } from "$app/navigation";
+import { afterNavigate, beforeNavigate, goto } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
 import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
 import { legacyDetailDestination } from "./detail-navigation";
@@ -133,7 +134,6 @@ let viewerFailed = $state(false);
 const shellViewer = writable<ShellViewerState>(
   untrack(() => ({
     viewer: viewerUser,
-
     status: viewerLoading ? "loading" : "ready",
   })),
 );
@@ -148,45 +148,53 @@ let shellBootstrapAbortController: AbortController | null = null;
 let shellBootstrapGeneration = 0;
 let lastShellRead = 0;
 let shellMounted = false;
-let globalSearchGeneration = 0;
+let pendingSearch = $state<symbol>();
+const searchErrorId = "global-search-open";
 let shellResolved = $state(false);
 
 let footerLinks = $derived(buildFooterLinks(data.copy.footer));
 
-async function ensureGlobalSearchDialog() {
-  return (
-    GlobalSearchDialog ??
-    (await import("@/features/search/components/GlobalSearchDialog.svelte"))
-      .default
-  );
-}
-
-function globalSearchOwner() {
-  return JSON.stringify([
-    viewerUser?.id,
-    undefined,
-    undefined,
-    data.locale,
-    routePage.url.pathname,
-    shellBootstrapGeneration,
-  ]);
-}
-
 async function openGlobalSearch() {
-  const generation = ++globalSearchGeneration;
-  const owner = globalSearchOwner();
-  const component = await ensureGlobalSearchDialog();
-  if (
-    !shellMounted ||
-    generation !== globalSearchGeneration ||
-    owner !== globalSearchOwner()
-  )
-    return;
-  GlobalSearchDialog = component;
+  if (pendingSearch || globalSearchOpen || navigating.to) return;
+  if (!GlobalSearchDialog) {
+    toast.dismiss(searchErrorId);
+    const token = Symbol();
+    const locale = data.locale;
+    const viewer = viewerOwnerId;
+    const current = () =>
+      pendingSearch === token &&
+      data.locale === locale &&
+      (!viewer || viewerOwnerId === viewer);
+    pendingSearch = token;
+    const failed = () => {
+      if (current())
+        toast.error(data.copy.globalSearch.openFailed, { id: searchErrorId });
+      if (pendingSearch === token) pendingSearch = undefined;
+    };
+    const timeout = setTimeout(failed, 15_000);
+    try {
+      const component = await import(
+        "@/features/search/components/GlobalSearchDialog.svelte"
+      );
+      if (!current()) return;
+      GlobalSearchDialog = component.default;
+    } catch {
+      failed();
+      return;
+    } finally {
+      clearTimeout(timeout);
+      if (pendingSearch === token) pendingSearch = undefined;
+    }
+  }
   globalSearchOpen = true;
 }
 
 async function handleGlobalSearchKeydown(event: KeyboardEvent) {
+  if (pendingSearch && event.key === "Escape") {
+    pendingSearch = undefined;
+    event.preventDefault();
+    return;
+  }
   if (
     shellPresentation(routePage.data.shellTemplate, Boolean(viewerUser)).focused
   )
@@ -361,17 +369,21 @@ onMount(() => {
 
   return () => {
     shellMounted = false;
-    globalSearchGeneration += 1;
+    pendingSearch = undefined;
     cancelShellBootstrap();
     systemTheme.removeEventListener("change", applySystemTheme);
   };
+});
+
+beforeNavigate(() => {
+  pendingSearch = undefined;
 });
 
 afterNavigate(({ from, to, type, shallow }) => {
   if (shallow && type === "goto") return;
   if (!from || !to) return;
   if (!shallow) completedNavigationGeneration += 1;
-  globalSearchGeneration += 1;
+  globalSearchOpen = false;
   void resolveClientShell(type);
   if (
     to.url.hash ||
@@ -388,7 +400,7 @@ $effect.pre(() => {
       shellResolved = false;
       workspaceNavigation = null;
       globalSearchOpen = false;
-      globalSearchGeneration += 1;
+      pendingSearch = undefined;
       closeMenus();
     }
     viewerUser = data.user;
@@ -399,7 +411,6 @@ $effect.pre(() => {
 $effect.pre(() => {
   const snapshot: ShellViewerState = {
     viewer: viewerUser,
-
     status: viewerLoading ? "loading" : viewerFailed ? "error" : "ready",
   };
   untrack(() => shellViewer.set(snapshot));
@@ -522,6 +533,7 @@ let globalSearchShortcutLabel = $derived(
     copy={data.copy}
     focused={focusedShell}
     {globalSearchShortcutLabel}
+    searchPending={Boolean(pendingSearch)}
     {homeHref}
     {homeLabel}
     {hideSignIn}
@@ -657,9 +669,6 @@ let globalSearchShortcutLabel = $derived(
         copy={data.copy.globalSearch}
         locale={data.locale}
         bind:open={globalSearchOpen}
-        on:openChange={(event) => {
-          globalSearchOpen = event.detail;
-        }}
       />
     {/if}
   </Sidebar.Provider>
