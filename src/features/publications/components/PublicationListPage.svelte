@@ -171,14 +171,14 @@ function removeFilter(event: MouseEvent, href: string) {
 <CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
   {#snippet toolbar()}
     <div class="grid min-w-0 gap-3">
-      <form id="publication-filters" method="get" action="/news" onsubmit={apply}>
+      <form id="publication-filters" class="min-w-0" method="get" action="/news" onsubmit={apply}>
         {#if draft.values.type}<input type="hidden" name="type" value={draft.values.type} />{/if}
         {#each publicationFilterIds(draft.values.source) as source (source)}<input type="hidden" name="source" value={source} />{/each}
         {#each publicationFilterLevels(draft.values.organizationLevel) as level (level)}<input type="hidden" name="organizationLevel" value={level} />{/each}
         {#if draft.values.fold === "1"}<input type="hidden" name="fold" value="1" />{/if}
         <FilterToolbar filterTitle={copy.advancedFilters} activeCount={advancedCount} bind:open={filtersOpen} disabled={!ready} advancedBeforeActions>
           {#snippet primary()}
-            <div class="flex min-w-0 flex-1 max-md:basis-[calc(100%-7rem)] md:min-w-52">
+            <div class="flex min-w-0 flex-1 max-md:basis-[max(8rem,100%-7rem)] md:min-w-52">
               <SearchField
                 id="publication-query"
                 name="query"
@@ -196,7 +196,7 @@ function removeFilter(event: MouseEvent, href: string) {
               disabled={!ready}
               bind:value={() => draft.values.type || "all", changeType}
               aria-label={copy.publicationType}
-              class="max-md:order-1 max-md:basis-40 max-md:grow max-md:[&>button]:flex-1 max-sm:[&>button]:px-1.5"
+              class="max-md:order-1 max-md:min-w-0 max-md:basis-40 max-md:grow max-md:[&>button]:flex-auto max-sm:[&>button]:min-w-[44px]! max-sm:[&>button]:px-[min(0.375rem,6px)]"
             >
               <ToggleGroup.Item value="all" class={toolbarControlClass}>{copy.all}</ToggleGroup.Item>
               <ToggleGroup.Item value="news" class={toolbarControlClass}>{copy.news}</ToggleGroup.Item>

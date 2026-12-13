@@ -38,7 +38,7 @@ let {
 
 <header class={cn("grid min-w-0 gap-4", density === "detail" ? "pb-4" : "", className)}>
   <div class="flex min-w-0 flex-wrap items-start justify-between gap-4">
-    <div class="min-w-0 flex-1">
+    <div class="min-w-0 flex-1 basis-[min(100%,7rem)]">
       {#if eyebrowContent}
         <div class="mb-2">
           {@render eyebrowContent()}

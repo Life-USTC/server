@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+
+test("search, account and workspace navigation remain reachable at double text size", async ({
+  page,
+  isMobile,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.setViewportSize(
+    isMobile ? { width: 667, height: 375 } : { width: 768, height: 900 },
+  );
+  await page.goto("/workspace/todos");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  if (!isMobile) {
+    if ((await menu.getAttribute("aria-expanded")) !== "true")
+      await menu.click();
+    await expect(menu).toHaveAttribute("aria-expanded", "true");
+    for (const name of ["Language selector", "Theme selector"]) {
+      await expect(page.getByRole("button", { name })).toBeInViewport({
+        ratio: 1,
+      });
+    }
+  }
+  const profile = page.getByRole("button", { name: "Profile menu" });
+  const search = page.getByRole("button", { name: "Open search" });
+  await expect(profile).toBeInViewport({ ratio: 1 });
+  await expect(search).toBeInViewport({ ratio: 1 });
+  if (isMobile) await search.tap();
+  else await search.press("Enter");
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("combobox")).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  if (isMobile) {
+    await menu.tap();
+    await dialog.getByRole("link", { name: "Homework", exact: true }).tap();
+    await expect(page).toHaveURL(/\/workspace\/homeworks/);
+    await expect(dialog).toBeHidden();
+  } else {
+    await expect(search).toBeFocused();
+    await page.keyboard.press("Control+Shift+K");
+    await expect(page.getByRole("searchbox")).toBeFocused();
+  }
+});

@@ -6,7 +6,6 @@ import SignInButton from "#lib/components/SignInButton.svelte";
 import type { ThemeMode } from "#lib/components/shell/layout-shell.js";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { IsMobile } from "#lib/hooks/is-mobile.svelte.js";
 import type {
   LayoutCopy,
   LayoutUserSummary,
@@ -72,7 +71,6 @@ let {
   homeHref = "/",
   homeLabel = copy.shell.discovery.home,
 }: Props = $props();
-const mobile = new IsMobile();
 const sidebar = Sidebar.useSidebar();
 let menuButton = $state<HTMLButtonElement | null>(null);
 let mounted = $state(false);
@@ -89,16 +87,16 @@ onMount(() => {
 
 <header
   data-shell-topbar
-  class="bg-card/95 sticky top-0 z-20 shrink-0 border-b backdrop-blur"
+  class="@container/topbar bg-card/95 sticky top-0 z-20 shrink-0 border-b backdrop-blur"
 >
   <div
-    class="flex min-h-[3.75rem] items-center gap-0.5 px-2 py-2 min-[360px]:gap-2 sm:px-4"
+    class="topbar-row flex min-h-[3.75rem] items-center gap-0.5 px-2 py-2 min-[360px]:gap-2 sm:px-4"
   >
     <a
       aria-label={`Life@USTC: ${homeLabel}`}
       class="hidden h-11 min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md font-semibold leading-none transition-opacity hover:opacity-75 min-[320px]:inline-flex px-1 sm:px-2 {focused
         ? ''
-        : 'lg:hidden'}"
+        : 'md:hidden'}"
       data-shell-brand
       href={homeHref}
       title={homeLabel}
@@ -109,69 +107,49 @@ onMount(() => {
         alt=""
         aria-hidden="true"
       />
-      <span class="sr-only sm:not-sr-only">Life@USTC</span>
+      <span class="hidden @min-[34rem]/topbar:inline">Life@USTC</span>
     </a>
 
     {#if !focused}
-      <!-- #1077: stay visible/focusable through the tablet range (hidden only
-           at >=1024px), while the focused onboarding shell has no sidebar to
-           toggle at all. -->
+      <!-- The inline sidebar takes over the button at lg. -->
       <Sidebar.Trigger
         bind:ref={menuButton}
         data-topbar-menu=""
         aria-expanded={mounted && !sidebar.isMobile ? sidebar.open : sidebar.openMobile}
         aria-label={copy.shell.menu}
+        title={sidebar.isMobile ? copy.shell.menu : copy.shell.toggleSidebar}
         class="size-11 lg:hidden"
         onclick={closeMenus}
       />
     {/if}
 
-
     {#if !focused && !searchPage}
-      <div class="compact-toolbar hidden min-w-0 flex-1 justify-center md:flex">
-        <GlobalSearchTrigger
-          copy={copy.globalSearch}
-          onOpen={onOpenGlobalSearch}
-          shortcutLabel={globalSearchShortcutLabel}
-          {signedIn}
-          variant="desktop"
-        />
-      </div>
+      <GlobalSearchTrigger
+        copy={copy.globalSearch}
+        onOpen={onOpenGlobalSearch}
+        shortcutLabel={globalSearchShortcutLabel}
+        {signedIn}
+      />
     {/if}
 
-    <div class="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-0.5 min-[360px]:gap-2">
-      {#if !focused && !searchPage}
-        <div class="md:hidden">
-          <GlobalSearchTrigger
-            copy={copy.globalSearch}
-            onOpen={onOpenGlobalSearch}
-            shortcutLabel={globalSearchShortcutLabel}
-            {signedIn}
-            variant="mobile"
-          />
-        </div>
-      {/if}
-
-      {#if focused || !mobile.current}
-      <AppPreferencesMenu
-        {copy}
-        {locale}
-        {localeMenuOpen}
-        {setLocale}
-        {setLocaleMenuOpen}
-        {setThemeMenuOpen}
-        {setThemeMode}
-        {themeMenuOpen}
-        {themeMode}
-      />
+    <!-- Before hydration the server cannot tell which preferences menu fits. -->
+    <div class="actions ml-auto flex shrink-0 items-center gap-0.5 min-[360px]:gap-2 {focused ? '' : 'max-md:[&>[data-shell-preferences]]:hidden'}">
+      {#if focused || !sidebar.isMobile}
+        <AppPreferencesMenu
+          {copy}
+          {locale}
+          {localeMenuOpen}
+          {setLocale}
+          {setLocaleMenuOpen}
+          {setThemeMenuOpen}
+          {setThemeMode}
+          {themeMenuOpen}
+          {themeMode}
+        />
       {/if}
 
       {#if viewerLoading}
-        <Skeleton
-          aria-hidden="true"
-          class="h-8 w-20 rounded-md"
-
-        />
+        <Skeleton aria-hidden="true" class="size-11 rounded-full" />
       {:else if user}
         <AppUserMenu
           {avatarFallback}
@@ -182,7 +160,6 @@ onMount(() => {
           {setUserMenuOpen}
           {user}
           {userMenuOpen}
-
         />
       {:else if !hideSignIn}
         <SignInButton class="icon-action" size="icon" aria-label={copy.menu.signIn} title={copy.menu.signIn} data-shell-sign-in>
@@ -192,3 +169,34 @@ onMount(() => {
     </div>
   </div>
 </header>
+
+<style>
+  /* Leave room for search and account actions when text is enlarged. */
+  @container topbar (width < 20rem) {
+    .topbar-row {
+      min-height: 60px;
+      padding: 8px;
+    }
+
+    .topbar-row,
+    .actions,
+    .actions :global([data-shell-preferences]) {
+      gap: 4px;
+    }
+
+    .topbar-row > :global(:is(button, a)),
+    .actions :global(:is(button, a, [data-slot="skeleton"])) {
+      --toolbar-face-inset: 4px;
+      min-width: 44px;
+      min-height: 44px;
+      max-width: 56px;
+      max-height: 56px;
+    }
+
+    .topbar-row img,
+    .actions :global([data-slot="avatar"]) {
+      max-width: 40px;
+      max-height: 40px;
+    }
+  }
+</style>
