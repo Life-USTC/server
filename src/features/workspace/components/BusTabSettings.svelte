@@ -43,7 +43,8 @@ function selectDayType(value: string) {
 }
 </script>
 
-<Field.Set class="grid min-w-0 gap-3 @min-[35rem]/journey:grid-cols-[minmax(0,2fr)_minmax(13rem,1fr)]">
+<!-- Two four-column groups and Reverse fit in 26rem with 44px targets. -->
+<Field.Set class="grid min-w-0 gap-3 @min-[35.5rem]/journey:grid-cols-[minmax(26rem,2fr)_minmax(9.25rem,1fr)] @min-[35.5rem]/journey:gap-x-1 @min-[41rem]/journey:gap-x-3">
   <Field.Legend class="sr-only">{busCopy.changeRoute}</Field.Legend>
   <div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] content-start items-center gap-1">
     <Field.Title id="bus-startCampusId">{busCopy.planner.start}</Field.Title>
@@ -51,20 +52,20 @@ function selectDayType(value: string) {
       aria-label={busCopy.planner.reverse}
       title={busCopy.planner.reverse}
       size="icon"
-      class="size-11 @min-[35rem]/journey:col-start-2 @min-[35rem]/journey:row-span-2"
+      class="size-11 @min-[26rem]/journey:col-start-2 @min-[26rem]/journey:row-span-2"
       disabled={!busPlannerReady}
       onclick={reverseBusStops}
       variant="outline"
     >
       <ArrowLeftRightIcon aria-hidden="true" />
     </Button>
-    <Field.Title id="bus-endCampusId" class="justify-self-end @min-[35rem]/journey:justify-self-start">{busCopy.planner.end}</Field.Title>
+    <Field.Title id="bus-endCampusId" class="justify-self-end @min-[26rem]/journey:justify-self-start">{busCopy.planner.end}</Field.Title>
 
-    <div class="col-span-full grid min-w-0 grid-cols-2 gap-3 @min-[35rem]/journey:contents">
+    <div class="col-span-full grid min-w-0 grid-cols-2 gap-3 @min-[26rem]/journey:contents">
       {#each stops as stop (stop)}
         <ToggleGroup.Root
           aria-labelledby={`bus-${stop}`}
-          class="grid w-full min-w-0 grid-cols-2 @lg/journey:grid-cols-3"
+          class="grid w-full min-w-0 grid-cols-2 @min-[26rem]/journey:grid-cols-4 @min-[26rem]/journey:@max-[41rem]/journey:gap-x-0.5"
           required
           spacing={1}
           value={String(selection[stop] ?? "")}
@@ -73,7 +74,7 @@ function selectDayType(value: string) {
         >
           {#each bus.campuses as campus (campus.id)}
             <ToggleGroup.Item
-              class="min-h-11 w-full min-w-0 justify-center whitespace-normal px-0.5 wrap-anywhere"
+              class="min-h-11 w-full min-w-0 justify-center whitespace-normal px-0.5 wrap-anywhere last:odd:col-span-2 @min-[26rem]/journey:px-0 @min-[26rem]/journey:@max-[41rem]/journey:text-[0.8125rem]"
               disabled={!busPlannerReady}
               value={String(campus.id)}
             >
@@ -85,13 +86,13 @@ function selectDayType(value: string) {
     </div>
   </div>
 
-  <div class="grid min-w-0 content-start gap-1">
+  <div class="@container/schedule grid min-w-0 content-start gap-1">
     <Field.Title id="bus-settings-day-type-label">
       {busCopy.query.dayType}
     </Field.Title>
     <ToggleGroup.Root
       aria-labelledby="bus-settings-day-type-label"
-      class="grid w-full grid-cols-3"
+      class="grid w-full grid-cols-3 @max-[13rem]/schedule:grid-cols-[minmax(0,1fr)_2.75rem_2.75rem]"
       spacing={1}
       required
       value={selection.dayType}
@@ -100,11 +101,17 @@ function selectDayType(value: string) {
     >
       {#each days as day (day)}
         <ToggleGroup.Item
-          class="min-h-11 min-w-0 whitespace-normal px-0.5 wrap-anywhere"
+          aria-label={busCopy.dayType[day]}
+          class="min-h-11 min-w-0 whitespace-normal px-0.5 wrap-anywhere @max-[13rem]/schedule:px-0 @max-[13rem]/schedule:text-[0.8125rem] @max-[13rem]/schedule:tracking-tight"
           disabled={!busPlannerReady}
           value={day}
         >
-          {busCopy.dayType[day]}
+          {#if busCopy.compactDayType}
+            <span class="@max-[13rem]/schedule:hidden">{busCopy.dayType[day]}</span>
+            <span class="hidden @max-[13rem]/schedule:inline">{busCopy.compactDayType[day]}</span>
+          {:else}
+            {busCopy.dayType[day]}
+          {/if}
         </ToggleGroup.Item>
       {/each}
     </ToggleGroup.Root>

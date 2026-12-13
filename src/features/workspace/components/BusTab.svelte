@@ -256,6 +256,7 @@ function applyFilters(event: SubmitEvent) {
 
 function clearFilters() {
   beginEdit();
+  plannerControlsOpen = false;
   tableDraft = {};
   draft = undefined;
 }
@@ -267,9 +268,17 @@ function clearFilters() {
       <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
     {/if}
     <form class="grid min-w-0 scroll-mt-16 scroll-mb-[calc(4.25rem+env(safe-area-inset-bottom))] gap-2 max-[20rem]:scroll-mb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:scroll-mb-3" id={formId} onsubmit={applyFilters} data-slot="collection-header">
-      <Popover.Root bind:open={plannerControlsOpen}>
-        <div class="compact-toolbar sticky top-[calc(3.75rem+1px)] z-10 flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 bg-background">
-          <div class="flex min-w-0 flex-wrap items-center gap-x-4">
+      <Popover.Root
+        bind:open={plannerControlsOpen}
+        onOpenChange={(_, { reason, event, cancel }) => {
+          // Keep the toolbar still until the Apply or Clear click has landed.
+          if (reason !== "outside-press" && reason !== "focus-out") return;
+          const target = event?.target;
+          if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
+        }}
+      >
+        <div class="compact-toolbar sticky top-[calc(3.75rem+1px)] z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-4 max-[20rem]:[&_svg]:hidden">
             <Popover.Trigger>
               {#snippet render({ props })}
                 <Button {...props} variant="outline" class="group h-11 gap-1 px-2 md:min-h-11 max-[22rem]:[&_svg]:hidden">
@@ -301,8 +310,8 @@ function clearFilters() {
               />
             </TableColumnHeader>
           </div>
-          <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
-            <Button class="min-h-11 md:min-h-11 max-sm:flex-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
+          <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
+            <Button class="min-h-11 md:min-h-11 max-[35rem]:flex-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
             <Button class="min-h-11 md:min-h-11" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
             {#if preferences.status === "saving"}
               <span class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
@@ -312,7 +321,7 @@ function clearFilters() {
             {/if}
           </div>
         </div>
-        <Popover.Content inline role="dialog" aria-label={busCopy.changeRoute} class="z-auto w-full min-w-0 bg-background px-3 py-2 shadow-none">
+        <Popover.Content inline role="dialog" aria-label={busCopy.changeRoute} class="z-auto w-full min-w-0 bg-background p-2 shadow-none">
           <div class="@container/journey" onfocusin={revealPlannerControl} {@attach revealPlanner}>
             <BusTabSettings
               bus={loadedBus}

@@ -419,6 +419,9 @@ test.describe("guest shuttle journeys", () => {
     await edit.press("Enter");
     await expect(reverse).toBeFocused();
 
+    await expect(dialog.getByRole("radio", { name: "太湖路园区" })).toHaveCount(
+      2,
+    );
     // A fixed navigation bar can cover a control inside the viewport.
     const targets = dialog.getByRole("radio").or(reverse).or(edit).or(apply);
     await expect
@@ -428,6 +431,7 @@ test.describe("guest shuttle journeys", () => {
             .filter((element) => {
               const { x, y, width, height } = element.getBoundingClientRect();
               return (
+                width < 44 ||
                 height < 44 ||
                 !element.contains(
                   document.elementFromPoint(x + width / 2, y + height / 2),
@@ -467,6 +471,16 @@ test.describe("guest shuttle journeys", () => {
     await expect(summary).toHaveAttribute("aria-busy", "false");
     await page.reload();
     await expect(departure).toHaveText("~22:18");
+
+    await edit.click();
+    const taihu = start.getByRole("radio", { name: "太湖路园区" });
+    await taihu.click();
+    await expect(taihu).toBeChecked();
+    // Apply directly while the inline editor is still open.
+    if (isMobile) await apply.tap();
+    else await apply.click();
+    await expect(summary).toContainText("太湖路园区 → 东区");
+    await expect(departure).toHaveText("21:30");
   });
 });
 
