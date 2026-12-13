@@ -5,7 +5,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import type { homeCard } from "@/features/workspace/lib/home-card.svelte";
-import type { getAnonymousHomePageCopy } from "@/lib/shell/page-copy";
+import type { AnonymousHomePageCopy } from "@/features/workspace/server/workspace-page-load-types";
 import HomeSection from "./HomeSection.svelte";
 
 let {
@@ -15,7 +15,7 @@ let {
   board:
     | ReturnType<typeof homeCard<"bus">>
     | ReturnType<typeof homeCard<"weather">>;
-  copy: ReturnType<typeof getAnonymousHomePageCopy>;
+  copy: AnonymousHomePageCopy;
 } = $props();
 
 const campusNow = $derived(copy.homepage.information.campusNow);

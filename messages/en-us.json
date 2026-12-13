@@ -451,27 +451,27 @@
         },
         "mobileApp": {
           "title": "App",
-          "description": "Open the App Store page and overview for the iPhone app experience."
+          "description": "iPhone app and download link"
         },
         "sections": {
           "title": "Sections",
-          "description": "Inspect schedules, classrooms, teachers, and calendar feeds."
+          "description": "Class times, rooms and calendar feeds"
         },
         "courses": {
           "title": "Courses",
-          "description": "Search the course catalog and jump into section details."
+          "description": "Course catalog and available sections"
         },
         "teachers": {
           "title": "Teachers",
-          "description": "Look up teacher profiles and the sections they teach."
+          "description": "Teacher profiles and classes"
         },
         "links": {
           "title": "Websites",
-          "description": "Jump to academic affairs, email, and other frequently used services."
+          "description": "Academic affairs, email and campus services"
         },
         "bus": {
-          "title": "Bus",
-          "description": "Check the next departure between campuses."
+          "title": "Shuttle Bus",
+          "description": "Departures between campuses"
         }
       }
     },

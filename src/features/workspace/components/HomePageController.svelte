@@ -1,6 +1,4 @@
 <script lang="ts">
-import ArrowDown from "@lucide/svelte/icons/arrow-down";
-import ArrowUp from "@lucide/svelte/icons/arrow-up";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import LinkIcon from "@lucide/svelte/icons/link";
@@ -8,7 +6,8 @@ import NewspaperIcon from "@lucide/svelte/icons/newspaper";
 import SearchIcon from "@lucide/svelte/icons/search";
 import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import type { Snippet } from "svelte";
-import { onMount, tick } from "svelte";
+import { onMount } from "svelte";
+import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
@@ -19,13 +18,19 @@ import { homeCard } from "@/features/workspace/lib/home-card.svelte";
 import {
   type HomePanel,
   type HomeTile,
-  homePresets,
-  presetTiles,
   readHomeLayout,
 } from "@/features/workspace/lib/home-layout";
 import { homeMasonry } from "@/features/workspace/lib/home-masonry";
+import { fetchHomeViewer } from "@/features/workspace/lib/home-viewer-client";
+import { latestRead } from "@/features/workspace/lib/latest-read.svelte";
 import type { loadHomePage } from "@/features/workspace/server/anonymous-home-page-load";
 import type { HomeListItem } from "@/features/workspace/server/anonymous-home-sections";
+import {
+  getLocalStorageItem,
+  setLocalStorageItem,
+} from "@/lib/browser/local-storage";
+import HomeGuestPanel from "./HomeGuestPanel.svelte";
+import HomeLayoutEditor from "./HomeLayoutEditor.svelte";
 import HomeSection from "./HomeSection.svelte";
 
 type HomePageData = Awaited<ReturnType<typeof loadHomePage>>;
@@ -41,7 +46,29 @@ let {
 const shellViewer = getShellViewer();
 const ownerId = $derived($shellViewer.viewer?.id);
 const locale = $derived(data.locale);
-const viewer = $derived(ownerId ? { ownerId, locale, overviewWeek } : null);
+let attempt = $state(0);
+const viewer = $derived(
+  ownerId ? { ownerId, locale, overviewWeek, attempt } : null,
+);
+const personal = latestRead(
+  () => viewer,
+  async (request, signal) => {
+    const [{ default: Panel }, data] = await Promise.all([
+      import("./HomePersonalOverview.svelte"),
+      fetchHomeViewer(request, signal),
+    ]);
+    return data ? { Panel, data } : null;
+  },
+);
+const overview = $derived(personal.value);
+
+// Mount outside the boards to retain focus on public links during sign-in.
+// Only render the two private snippets for the session that supplied them.
+type PersonalPanel = Snippet<["schedule" | "shortcuts"]>;
+let panels = $state.raw<{
+  session: NonNullable<typeof overview>;
+  render: PersonalPanel;
+}>();
 const home = $derived(data.homeCopy.homepage);
 const info = $derived(home.information);
 const pub = $derived(home.publicWorkspace);
@@ -66,17 +93,7 @@ const activities = $derived(activityList.items);
 const preferenceKey = "life-ustc-home-layout";
 let custom = $state.raw<HomeTile[] | null>(null);
 let editing = $state(false);
-let editorRows = $state<HTMLOListElement>();
-const dailyColumns = $derived(Boolean(viewer && !custom));
-const tiles = $derived(custom ?? presetTiles("day"));
-const activePreset = $derived(
-  !dailyColumns &&
-    homePresets.find((key) =>
-      presetTiles(key).every(
-        (tile, i) => tile.id === tiles[i].id && tile.full === tiles[i].full,
-      ),
-    ),
-);
+const compactLists = $derived(viewer && !custom);
 const panelNames = $derived({
   schedule: pub.layout.schedule,
   shortcuts: pub.layout.shortcuts,
@@ -85,57 +102,15 @@ const panelNames = $derived({
   news: info.notices.title,
   activities: info.activities.title,
 });
+
 onMount(() => {
-  try {
-    custom = readHomeLayout(localStorage.getItem(preferenceKey));
-  } catch {
-    // Storage may be blocked for this browser.
-  }
+  custom = readHomeLayout(getLocalStorageItem(preferenceKey));
 });
 
 function applyLayout(next: HomeTile[] | null) {
   custom = next;
-  try {
-    localStorage.setItem(
-      preferenceKey,
-      next ? JSON.stringify(next) : "columns",
-    );
-  } catch {
-    // The current visit still uses the chosen layout.
-  }
+  setLocalStorageItem(preferenceKey, next ? JSON.stringify(next) : "columns");
 }
-
-function toggleWidth(id: HomePanel) {
-  applyLayout(
-    tiles.map((tile) =>
-      tile.id === id ? { ...tile, full: !tile.full } : tile,
-    ),
-  );
-}
-
-async function move(index: number, offset: -1 | 1) {
-  const next = [...tiles];
-  const other = index + offset;
-  if (other < 0 || other >= next.length) return;
-  [next[index], next[other]] = [next[other], next[index]];
-  applyLayout(next);
-  await tick();
-
-  // Moving a keyed row can drop focus. At either end only the reverse move is enabled.
-  const direction = other === 0 ? 1 : other === next.length - 1 ? -1 : offset;
-  editorRows?.children[other]
-    ?.querySelector<HTMLButtonElement>(`[data-move="${direction}"]`)
-    ?.focus();
-}
-
-const destinations = $derived([
-  { href: "/catalog/sections", label: pub.cards.sections.title },
-  { href: "/catalog/links", label: pub.cards.links.title },
-  { href: "/catalog/bus", label: pub.cards.bus.title },
-  { href: "/usage/mobile", label: pub.cards.mobileApp.title },
-  { href: "/catalog/courses", label: pub.cards.courses.title },
-  { href: "/catalog/teachers", label: pub.cards.teachers.title },
-]);
 </script>
 
 {#snippet note(message: string)}
@@ -199,79 +174,73 @@ const destinations = $derived([
   </header>
 
   {#if editing}
-    <section id="home-layout-editor" aria-label={pub.layout.label} class="grid gap-3 border-y py-4">
-      <div class={viewer ? "grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" : "flex flex-wrap gap-2"}>
-        {#if viewer}
-          <Button
-            variant={dailyColumns ? "secondary" : "outline"}
-            size="sm"
-            aria-pressed={dailyColumns}
-            onclick={() => applyLayout(null)}
-          >
-            {pub.layout.columns}
-          </Button>
-        {/if}
-        {#each homePresets as key (key)}
-          <Button
-            size="sm"
-            variant={activePreset === key ? "secondary" : "outline"}
-            aria-pressed={activePreset === key}
-            data-preset={key}
-            onclick={() => applyLayout(presetTiles(key))}
-          >
-            {pub.layout[key]}
-          </Button>
-        {/each}
-      </div>
-      <p class="record-meta">{dailyColumns ? pub.layout.choose : pub.layout.help}</p>
-      {#if !dailyColumns}
-        <ol class="divide-y" bind:this={editorRows}>
-          {#each tiles as tile, i (tile.id)}
-            {@const name = panelNames[tile.id]}
-            <li data-layout-row={tile.id} class="flex items-center justify-between gap-2 py-1">
-              <span class="min-w-0 text-sm font-medium wrap-anywhere">{name}</span>
-              <div class="flex shrink-0 items-center gap-1">
-                <Button
-                  variant="outline" size="sm" data-width-toggle
-                  aria-label={name + " · " + pub.layout.full} aria-pressed={tile.full}
-                  onclick={() => toggleWidth(tile.id)}
-                >
-                  {tile.full ? pub.layout.full : pub.layout.half}
-                </Button>
-                <Button
-                  variant="ghost" size="icon" icon={ArrowUp} data-move="-1"
-                  disabled={i === 0} aria-label={pub.layout.up + " · " + name}
-                  onclick={() => move(i, -1)}
-                />
-                <Button
-                  variant="ghost" size="icon" icon={ArrowDown} data-move="1"
-                  disabled={i === tiles.length - 1} aria-label={pub.layout.down + " · " + name}
-                  onclick={() => move(i, 1)}
-                />
-              </div>
-            </li>
-          {/each}
-        </ol>
-      {/if}
-    </section>
+    <HomeLayoutEditor {custom} {panelNames} labels={pub.layout} {applyLayout} />
   {/if}
-  {#snippet boardCard(panel: HomePanel, personal?: Snippet<["schedule" | "shortcuts"]>, full = false)}
-    <div class={["min-w-0", full && "lg:col-span-2"]} data-home-panel={panel} data-full={full}>
-      {#if panel === "schedule" || panel === "shortcuts"}
-        {#if personal}
-          {@render personal(panel)}
-        {:else if panel === "schedule"}
-          <HomeSection title={info.signInPrompt.title} icon={CalendarClockIcon}>
-            <Button class="justify-self-start" href="/account/sign-in">{home.actions.signIn}</Button>
-          </HomeSection>
+  {#snippet pending(panel: "schedule" | "shortcuts")}
+    <HomeSection title={panelNames[panel]} icon={panel === "schedule" ? CalendarClockIcon : LinkIcon} busy>
+      <div role="status" aria-label={panelNames[panel]} aria-busy="true" class="grid gap-3">
+        {#if panel === "schedule"}
+          <Skeleton class="h-11 w-full md:h-9" />
+          <div aria-hidden="true" class="grid">
+            {#each [0, 1, 2] as row (row)}
+              <div class="grid min-h-16 grid-cols-[4rem_1fr] items-center gap-4 md:min-h-14">
+                <Skeleton class="h-4 w-12" />
+                <Skeleton class={row === 1 ? "h-4 w-1/2" : "h-4 w-3/4"} />
+              </div>
+            {/each}
+          </div>
         {:else}
-          <HomeSection title={pub.layout.shortcuts} icon={LinkIcon}>
-            <nav aria-label={pub.exploreLabel} class="flex flex-wrap items-center gap-x-4 gap-y-1">
-              {#each destinations as destination (destination.href)}
-                <Button class="px-0" href={destination.href} size="sm" variant="link">{destination.label}</Button>
-              {/each}
-            </nav>
-          </HomeSection>
+          <div aria-hidden="true" class="grid gap-1 @md/home-card:grid-cols-2">
+            {#each [0, 1, 2, 3] as slot (slot)}
+              <div class="flex min-h-13 items-center gap-3 px-2">
+                <Skeleton class="size-8" />
+                <Skeleton class="h-4 w-1/2" />
+              </div>
+            {/each}
+          </div>
+        {/if}
+      </div>
+    </HomeSection>
+  {/snippet}
+
+  {#if overview}
+    {#key overview}
+      {@const session = overview}
+      <session.Panel
+        data={session.data}
+        {home}
+        attach={(render) => {
+          panels = { session, render };
+          return () => { panels = undefined; };
+        }}
+      />
+    {/key}
+  {/if}
+
+  {#snippet boardCard(panel: HomePanel, full = false)}
+    <div class={["min-w-0", full ? "lg:col-[1/-1]" : "lg:col-start-(--home-column)"]} data-home-panel={panel} data-full={full}>
+      {#if panel === "schedule" || panel === "shortcuts"}
+        {#if !viewer}
+          <HomeGuestPanel {panel} {home} />
+        {:else if overview === null}
+          {#if panel === "schedule"}
+            <Alert.Message variant="destructive">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span>{home.personal.failed}</span>
+                <Button variant="outline" class="min-h-11 text-foreground md:min-h-8" onclick={() => attempt++}>
+                  {home.personal.retry}
+                </Button>
+              </div>
+            </Alert.Message>
+          {:else}
+            <Button class="justify-self-start" href="/catalog/links" variant="outline">
+              {home.personal.linksTitle}
+            </Button>
+          {/if}
+        {:else if overview && panels?.session === overview}
+          {@render panels.render(panel)}
+        {:else}
+          {@render pending(panel)}
         {/if}
       {:else if panel === "weather" || panel === "bus"}
         <HomeCampusNow board={boards[panel]} copy={data.homeCopy} />
@@ -283,7 +252,7 @@ const destinations = $derived([
             {@render note(info.notices.unavailable)}
             <Button class="justify-self-start" variant="outline" size="sm" disabled={noticeList.loading} onclick={noticeList.retry}>{info.notices.retry}</Button>
           {:else}
-            {@render itemList(dailyColumns ? notices.slice(0, 3) : notices, info.notices.empty)}
+            {@render itemList(compactLists ? notices.slice(0, 3) : notices, info.notices.empty)}
           {/if}
         </HomeSection>
       {:else}
@@ -301,7 +270,7 @@ const destinations = $derived([
               {#if group.length}
                 <div class="grid min-w-0 gap-1">
                   {#if crossDay || activities.some((item) => item.crossDay)}<h3 class="text-sm font-medium leading-snug">{crossDay ? info.activities.crossDay : info.activities.upcoming}</h3>{/if}
-                  {@render itemList(dailyColumns ? group.slice(0, 2) : group, info.activities.empty)}
+                  {@render itemList(compactLists ? group.slice(0, 2) : group, info.activities.empty)}
                 </div>
               {/if}
             {/each}
@@ -310,37 +279,24 @@ const destinations = $derived([
       {/if}
     </div>
   {/snippet}
-  {#snippet board(personal?: Snippet<["schedule" | "shortcuts"]>)}
-    {#if dailyColumns}
-      <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
-        <div class="grid min-w-0 gap-4">
-          {@render boardCard("schedule", personal)}
-          {@render boardCard("shortcuts", personal)}
-          {@render boardCard("bus")}
-        </div>
-        <div class="grid min-w-0 gap-4">
-          {@render boardCard("news")}
-          {@render boardCard("activities")}
-          {@render boardCard("weather")}
-        </div>
+  {#if !custom}
+    <div class="grid min-w-0 items-start gap-4 lg:grid-cols-2">
+      <div class="grid min-w-0 gap-4">
+        {@render boardCard("schedule")}
+        {@render boardCard("shortcuts")}
+        {@render boardCard("bus")}
       </div>
-    {:else}
-      <div use:homeMasonry={tiles} class="grid min-w-0 content-start items-start gap-4 lg:grid-cols-2 lg:[--home-columns:2]">
-        {#each tiles as tile (tile.id)}
-          {@render boardCard(tile.id, personal, tile.full)}
-        {/each}
+      <div class="grid min-w-0 gap-4">
+        {@render boardCard("news")}
+        {@render boardCard("activities")}
+        {@render boardCard("weather")}
       </div>
-    {/if}
-  {/snippet}
-  {#if viewer}
-    {#await import("./HomePersonalOverview.svelte")}
-      <Skeleton class="h-48 w-full" aria-hidden="true" />
-    {:then { default: HomePersonalOverview }}
-      {#key viewer}
-        <HomePersonalOverview {...viewer} {home} children={board} />
-      {/key}
-    {/await}
+    </div>
   {:else}
-    {@render board()}
+    <div use:homeMasonry={custom} class="grid min-w-0 content-start items-start gap-4 lg:grid-cols-2 lg:[--home-columns:2]">
+      {#each custom as tile (tile.id)}
+        {@render boardCard(tile.id, tile.full)}
+      {/each}
+    </div>
   {/if}
 </div>

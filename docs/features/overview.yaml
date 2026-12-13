@@ -40,11 +40,12 @@ requirements:
   rule: The home page offers day, campus updates and campus services presets. Visitors can reorder
     six cards, choose full or half desktop widths and keep that layout in the browser. Card order is
     shared by keyboard navigation and the phone layout. Half-width desktop cards follow the shorter
-    column after a size change. Full-width cards start below both columns. By default signed-in
-    visitors see their schedule, shortcuts and shuttle departures in the left column, with notices,
-    activities and weather on the right. Phones stack those columns in that order.
-    The heading keeps the teaching-section search. The services preset promotes campus tools and
-    guest catalog navigation, with the complete directory available in the sidebar.
+    column after a size change. Full-width cards start below both columns. The default layout puts
+    schedule, shortcuts and shuttle departures on the left, with notices, activities and weather on
+    the right. Phones stack those columns in that order. The public page keeps those positions while
+    sign-in resolves. Guests can browse sections, courses and teachers beside the sign-in prompt,
+    then open websites, bus times and the mobile app from Quick links. The heading keeps section
+    search and the sidebar has the complete directory.
     Activity summaries classify actual Shanghai dates
     before pagination. Same-day activities and known
     starts without an end on the current day or later appear separately from ongoing or future cross-day
@@ -58,7 +59,8 @@ requirements:
     when: The visitor reads the campus information, the campus services and the sidebar directory, switches layouts and reloads.
     then:
     - The home content ends after the cards, and the search still opens the teaching-section catalog.
-    - The chosen preset controls panel order and survives reload. The campus website directory remains accessible.
+    - The chosen preset controls panel order and survives reload. Guests and signed-in visitors can restore the default columns.
+    - Sign-in retains keyboard focus on public notices. A failed personal download leaves the public cards and website directory available. Retry only reloads the private panels.
     - Moving a card keeps keyboard focus on its move control, switching direction at either end.
     - Resolving the viewer and rearranging panels preserve each public board read for the current visit.
     - Pin controls are separate from website links. A failed pin keeps its previous state and the open schedule tab.
@@ -248,8 +250,8 @@ requirements:
     - Anonymous homepage HTML and page-data expose neither owner's identity or task titles and contain no personal navigation projection.
 - id: overview.personal-next-action-page
   category: presentation
-  rule: The default signed-in layout starts with Today's schedule in Shanghai time. The date heading
-    links to the corresponding calendar day. The next seven days are available in the same card
+  rule: The default signed-in layout starts with Today's schedule in Shanghai time. The View calendar
+    link beside the date opens that calendar day. The next seven days are available in the same card
     with the same underlying event range.
   acceptance:
     given: A subscriber has an ongoing class, a subscribed activity, homework and personal tasks.

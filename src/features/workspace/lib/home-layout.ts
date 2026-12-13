@@ -16,7 +16,7 @@ export function presetTiles(key: Preset): HomeTile[] {
   }));
 }
 
-/** A missing or invalid preference leaves the signed-in two-column layout intact. */
+/** A missing or invalid preference preserves the default columns. */
 export function readHomeLayout(saved: string | null): HomeTile[] | null {
   if (!saved || saved === "columns") return null;
   const preset = homePresets.find((key) => key === saved);
