@@ -86,3 +86,40 @@ for (const { locale, verify, copied, steps, privacy } of [
     });
   });
 }
+
+test.describe("guides without JavaScript", () => {
+  test.use({ locale: "en-US", javaScriptEnabled: false });
+
+  test("examples remain selectable while copying is unavailable", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const main = page.getByRole("main");
+    await page.goto("/usage/mcp?client=claude");
+    const instructions = main.getByRole("link", {
+      name: "Official Claude connector instructions",
+    });
+    await instructions.scrollIntoViewIfNeeded();
+    await expect(instructions).toBeInViewport({ ratio: 1 });
+    expect(
+      await page.evaluate(() => {
+        const { scrollWidth, clientWidth } = document.documentElement;
+        return scrollWidth - clientWidth;
+      }),
+    ).toBeLessThanOrEqual(0);
+    await expect(
+      main.getByRole("button", { name: "Copy MCP endpoint" }),
+    ).toBeDisabled();
+    const prompt = main.getByRole("button", { name: /catalog_section_search/ });
+    await expect(prompt).toBeDisabled();
+    await expect(prompt).toHaveCSS("user-select", "text");
+    await expect(prompt).toContainText("search=计算机视觉");
+    await page.goto("/usage/cli");
+    const install = main.getByRole("button", { name: /go install/ });
+    await expect(install).toBeDisabled();
+    await expect(install).toHaveCSS("user-select", "text");
+    await expect(install).toContainText(
+      "github.com/Life-USTC/CLI/cmd/life-ustc@latest",
+    );
+  });
+});

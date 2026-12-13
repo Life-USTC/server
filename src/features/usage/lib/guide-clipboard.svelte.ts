@@ -1,7 +1,8 @@
-import { onDestroy } from "svelte";
+import { onMount } from "svelte";
 import { writeClipboardText } from "#lib/browser/clipboard.js";
 
 export function createGuideClipboard() {
+  let ready = $state(false);
   let copiedKey = $state<string>();
   let manual = $state<{ key: string; value: string }>();
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -15,7 +16,10 @@ export function createGuideClipboard() {
     manual = undefined;
   }
 
-  onDestroy(reset);
+  onMount(() => {
+    ready = true;
+    return reset;
+  });
 
   async function copy(key: string, value: string) {
     reset();
@@ -33,6 +37,9 @@ export function createGuideClipboard() {
   return {
     copy,
     reset,
+    get ready() {
+      return ready;
+    },
     get copiedKey() {
       return copiedKey;
     },

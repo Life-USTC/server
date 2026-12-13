@@ -3,8 +3,7 @@ import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
 import TerminalIcon from "@lucide/svelte/icons/terminal";
 import { Button } from "#lib/components/ui/button/index.js";
 import { cn } from "#lib/utils.js";
-import CopyFeedback from "@/features/usage/components/CopyFeedback.svelte";
-import ManualCopy from "@/features/usage/components/ManualCopy.svelte";
+import GuideCopyBlock from "@/features/usage/components/GuideCopyBlock.svelte";
 import { createGuideClipboard } from "@/features/usage/lib/guide-clipboard.svelte.js";
 import {
   usageMarketingBlurbClass,
@@ -28,11 +27,12 @@ const install = "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest";
 
 {#snippet command(value: string, label: string)}
   <div class="grid min-w-0 gap-2">
-    <Button
-      size="block"
-      variant="outline"
+    <GuideCopyBlock
+      {clipboard}
+      labels={data.clipboard}
+      {value}
+      {label}
       class="gap-3 rounded-lg bg-background font-normal"
-      onclick={() => clipboard.copy(value, value)}
     >
       <span aria-hidden="true" class="self-start font-mono text-primary-text">$</span>
       <!-- Keep each flag with its value when a command wraps. -->
@@ -41,11 +41,7 @@ const install = "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest";
           {index ? " " : ""}<span class="inline-block max-w-full">{part}</span>
         {/each}
       </code>
-      <CopyFeedback copied={clipboard.copiedKey === value} {label} copiedLabel={data.clipboard.copied} />
-    </Button>
-    {#if clipboard.manual?.key === value}
-      <ManualCopy label={data.clipboard.manual} {value} />
-    {/if}
+    </GuideCopyBlock>
   </div>
 {/snippet}
 
