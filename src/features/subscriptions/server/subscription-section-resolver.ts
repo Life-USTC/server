@@ -1,5 +1,9 @@
 import { sectionCompactInclude } from "@/features/catalog/server/academic-query-includes";
 import { toSectionCompactDto } from "@/features/catalog/server/academic-summary-dto-mappers";
+import {
+  catalogCodeFilter,
+  catalogCodeKey,
+} from "@/features/catalog/server/section-code-filter";
 import { resolveSectionCodeMatchSemester } from "@/features/catalog/server/section-code-match-semester";
 import { buildSectionCodeSuggestions } from "@/features/catalog/server/section-code-match-suggestions";
 import type { Prisma } from "@/generated/prisma/client";
@@ -8,22 +12,34 @@ import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { uniqueSectionIds } from "./subscription-section-id-helpers";
 
-function uniqueCodes(codes: readonly string[] = []) {
-  const seen = new Set<string>();
-  const unique: string[] = [];
+// Subscription receipts preserve the first spelling entered by the user.
+export function uniqueSubscriptionCodes(codes: readonly string[]) {
+  const unique = new Map<string, string>();
   for (const code of codes) {
-    const trimmed = code.trim();
-    if (!trimmed) continue;
-    const normalized = normalizeCode(trimmed);
-    if (seen.has(normalized)) continue;
-    seen.add(normalized);
-    unique.push(trimmed);
+    const key = catalogCodeKey(code);
+    if (key && !unique.has(key)) unique.set(key, code.trim());
   }
-  return unique;
+  return [...unique.values()];
 }
 
-function normalizeCode(code: string) {
-  return code.trim().toUpperCase();
+export function subscriptionCodeMatches(
+  requestedCodes: readonly string[],
+  sections: readonly { code: string; course: { code: string } }[],
+) {
+  if (!requestedCodes.length) return { matchedCodes: [], unmatchedCodes: [] };
+  const found = new Set<string>();
+  for (const section of sections) {
+    found.add(catalogCodeKey(section.code));
+    found.add(catalogCodeKey(section.course.code));
+  }
+
+  const matchedCodes: string[] = [];
+  const unmatchedCodes: string[] = [];
+  for (const code of requestedCodes) {
+    if (found.has(catalogCodeKey(code))) matchedCodes.push(code);
+    else unmatchedCodes.push(code);
+  }
+  return { matchedCodes, unmatchedCodes };
 }
 
 export async function resolveCalendarSubscriptionSections({
@@ -40,7 +56,7 @@ export async function resolveCalendarSubscriptionSections({
   semesterId?: number;
 }) {
   const requestedSectionIds = uniqueSectionIds(sectionIds);
-  const requestedCodes = uniqueCodes(codes);
+  const requestedCodes = uniqueSubscriptionCodes(codes);
   const semester =
     requestedCodes.length > 0 || semesterId !== undefined
       ? await resolveSectionCodeMatchSemester(semesterId)
@@ -59,13 +75,11 @@ export async function resolveCalendarSubscriptionSections({
     });
   }
   if (semester && requestedCodes.length > 0) {
+    const code = catalogCodeFilter(requestedCodes);
     where.push({
       semesterId: semester.id,
       ...(!includeRetired ? { retiredAt: null } : {}),
-      OR: [
-        { code: { in: requestedCodes, mode: "insensitive" } },
-        { course: { code: { in: requestedCodes, mode: "insensitive" } } },
-      ],
+      OR: [{ code }, { course: { code } }],
     });
   }
 
@@ -87,27 +101,9 @@ export async function resolveCalendarSubscriptionSections({
   );
 
   const foundSectionIds = new Set(sections.map((section) => section.id));
-  const requestedCodeByNormalized = new Map(
-    requestedCodes.map((code) => [normalizeCode(code), code] as const),
-  );
-  const matchedCodeSet = new Set<string>();
-  for (const section of sections) {
-    const sectionCodeMatch = requestedCodeByNormalized.get(
-      normalizeCode(section.code),
-    );
-    if (sectionCodeMatch) {
-      matchedCodeSet.add(sectionCodeMatch);
-    }
-    const courseCodeMatch = requestedCodeByNormalized.get(
-      normalizeCode(section.course.code),
-    );
-    if (courseCodeMatch) {
-      matchedCodeSet.add(courseCodeMatch);
-    }
-  }
-
-  const unmatchedCodes = requestedCodes.filter(
-    (code) => !matchedCodeSet.has(code),
+  const { matchedCodes, unmatchedCodes } = subscriptionCodeMatches(
+    requestedCodes,
+    sections,
   );
   const suggestions =
     semester && unmatchedCodes.length > 0
@@ -121,7 +117,7 @@ export async function resolveCalendarSubscriptionSections({
     semester: semester
       ? { id: semester.id, nameCn: semester.nameCn, code: semester.code }
       : null,
-    matchedCodes: requestedCodes.filter((code) => matchedCodeSet.has(code)),
+    matchedCodes,
     unmatchedCodes,
     matchedSectionIds: requestedSectionIds.filter((id) =>
       foundSectionIds.has(id),

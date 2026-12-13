@@ -191,6 +191,10 @@ requirements:
     then:
     - Only the exact section or the matching course's sections are returned.
     - Preview leaves all memberships unchanged.
+    - The public catalog and MCP section-code previews also match complete section codes without
+      case sensitivity. They preserve each active section and its original spelling, even when two
+      sections share a code. A change of case alone produces no unmatched code or suggestion.
+    - Course-code expansion remains specific to subscription lookup and import.
 - id: subscription.per-user-rate-limit
   category: validation
   rule: Subscription batch writes enforce the configured per-user request budget. Exhausting one owner’s

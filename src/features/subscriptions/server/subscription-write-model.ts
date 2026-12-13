@@ -10,7 +10,11 @@ import {
   subscribedSectionsFromUser,
 } from "./subscription-read-model-shared";
 import { uniqueSectionIds } from "./subscription-section-id-helpers";
-import { resolveCalendarSubscriptionSections } from "./subscription-section-resolver";
+import {
+  resolveCalendarSubscriptionSections,
+  subscriptionCodeMatches,
+  uniqueSubscriptionCodes,
+} from "./subscription-section-resolver";
 
 async function getSectionIdByJwId(
   jwId: number,
@@ -182,30 +186,11 @@ function filterResolvedCalendarSubscriptionSections(
   const sections = resolved.sections.filter((section) =>
     acceptedSectionIdSet.has(section.id),
   );
-  const acceptedCodeSet = new Set(
-    sections.flatMap((section) =>
-      [section.code, section.course.code].map((code) =>
-        code.trim().toUpperCase(),
-      ),
-    ),
-  );
-  const seenCodes = new Set<string>();
-  const uniqueRequestedCodes: string[] = [];
-  for (const requestedCode of requestedCodes) {
-    const code = requestedCode.trim();
-    const normalized = code.toUpperCase();
-    if (!code || seenCodes.has(normalized)) continue;
-    seenCodes.add(normalized);
-    uniqueRequestedCodes.push(code);
-  }
-
   return {
     ...resolved,
-    matchedCodes: uniqueRequestedCodes.filter((code) =>
-      acceptedCodeSet.has(code.toUpperCase()),
-    ),
-    unmatchedCodes: uniqueRequestedCodes.filter(
-      (code) => !acceptedCodeSet.has(code.toUpperCase()),
+    ...subscriptionCodeMatches(
+      uniqueSubscriptionCodes(requestedCodes),
+      sections,
     ),
     sections,
     total: sections.length,
