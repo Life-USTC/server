@@ -5,7 +5,7 @@ import {
   CollapsiblePanel,
   CollapsibleTrigger,
 } from "@ui-sdk/svelte/collapsible";
-import { onMount } from "svelte";
+import { onMount, tick } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import TableColumnHeader from "#lib/components/TableColumnHeader.svelte";
@@ -13,7 +13,7 @@ import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Field from "#lib/components/ui/field/index.js";
+import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import {
@@ -205,6 +205,32 @@ function showSaveError(element: HTMLElement) {
     element.scrollIntoView({ block: "nearest" });
 }
 
+function revealPlannerControl(event: FocusEvent) {
+  const control = event.target;
+  if (!(control instanceof HTMLElement) || !control.matches(":focus-visible"))
+    return;
+
+  // The sticky Apply row and mobile navigation shrink the usable viewport.
+  const nav = document.querySelector("[data-mobile-primary-navigation]");
+  const top = (applyButton?.getBoundingClientRect().bottom ?? 0) + 4;
+  const bottom = (nav?.getBoundingClientRect().top || window.innerHeight) - 4;
+  const bounds = control.getBoundingClientRect();
+  if (bounds.bottom > bottom) window.scrollBy(0, bounds.bottom - bottom);
+  else if (bounds.top < top) window.scrollBy(0, bounds.top - top);
+}
+
+function revealPlanner(panel: HTMLElement) {
+  const form = panel.closest("form");
+  form?.scrollIntoView({ block: "nearest" });
+  return () => {
+    // On a short screen, Escape may return focus above the viewport.
+    void tick().then(() => {
+      if (form?.matches(":focus-within"))
+        form.scrollIntoView({ block: "nearest" });
+    });
+  };
+}
+
 function applyFilters(event: SubmitEvent) {
   event.preventDefault();
   if (!busPlannerReady) return;
@@ -238,51 +264,67 @@ function clearFilters() {
 <div class="grid min-w-0 gap-3">
   {#if loadedBus}
     {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
-      <BusTabNextDepartures {busCopy} compact {originCampusId} {destinationCampusId} {reverseBusStops} />
+      <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
     {/if}
-    <form class="compact-toolbar" id={formId} onsubmit={applyFilters} data-slot="collection-header">
-      <Field.Group class="flex-row flex-wrap items-center gap-3">
-        <TableColumnHeader label={busCopy.changeRoute} active={true} bind:open={plannerControlsOpen}>
-          <BusTabSettings
-            bus={loadedBus}
-            {busCopy}
-            {busPlannerReady}
-            selection={plannerDraft}
-            onchange={updatePlanner}
-            {reverseBusStops}
-          />
-        </TableColumnHeader>
-        <TableFieldFilter
-          label={busCopy.planner.routes}
-          fields={[{ name: "routeId", label: busCopy.planner.routes, options: routeOptions }]}
-          values={tableDraft}
-          onchange={updateFilters}
-          labels={busCopy.tableFilters}
-          idPrefix="bus-routes"
-          {formId}
-        />
-        <TableColumnHeader
-          label={busCopy.route.stops}
-          active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}
-        >
-          <TableFilterFields
-            fields={stopFields}
-            values={tableDraft}
-            onchange={updateFilters}
-            labels={busCopy.tableFilters}
-            idPrefix="bus-stops"
-            {formId}
-          />
-        </TableColumnHeader>
-        <Button bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
-        <Button variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
-        {#if preferences.status === "saving"}
-          <span class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
-            <Spinner class="size-4" />
-            {busCopy.preferences.saving}
-          </span>
-        {/if}
-      </Field.Group>
+    <form class="grid min-w-0 scroll-mt-16 scroll-mb-[calc(4.25rem+env(safe-area-inset-bottom))] gap-2 max-[20rem]:scroll-mb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:scroll-mb-3" id={formId} onsubmit={applyFilters} data-slot="collection-header">
+      <Popover.Root bind:open={plannerControlsOpen}>
+        <div class="compact-toolbar sticky top-[calc(3.75rem+1px)] z-10 flex min-w-0 flex-wrap items-center gap-x-6 gap-y-1 bg-background">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-4">
+            <Popover.Trigger>
+              {#snippet render({ props })}
+                <Button {...props} variant="outline" class="group h-11 gap-1 px-2 md:min-h-11 max-[22rem]:[&_svg]:hidden">
+                  {busCopy.changeRoute}
+                  <ChevronDownIcon data-icon="inline-end" class="group-aria-expanded:rotate-180" aria-hidden="true" />
+                </Button>
+              {/snippet}
+            </Popover.Trigger>
+            <TableFieldFilter
+              label={busCopy.planner.routes}
+              fields={[{ name: "routeId", label: busCopy.planner.routes, options: routeOptions }]}
+              values={tableDraft}
+              onchange={updateFilters}
+              labels={busCopy.tableFilters}
+              idPrefix="bus-routes"
+              {formId}
+            />
+            <TableColumnHeader
+              label={busCopy.route.stops}
+              active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}
+            >
+              <TableFilterFields
+                fields={stopFields}
+                values={tableDraft}
+                onchange={updateFilters}
+                labels={busCopy.tableFilters}
+                idPrefix="bus-stops"
+                {formId}
+              />
+            </TableColumnHeader>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
+            <Button class="min-h-11 md:min-h-11 max-sm:flex-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
+            <Button class="min-h-11 md:min-h-11" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
+            {#if preferences.status === "saving"}
+              <span class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
+                <Spinner class="size-4" />
+                {busCopy.preferences.saving}
+              </span>
+            {/if}
+          </div>
+        </div>
+        <Popover.Content inline role="dialog" aria-label={busCopy.changeRoute} class="z-auto w-full min-w-0 bg-background px-3 py-2 shadow-none">
+          <div class="@container/journey" onfocusin={revealPlannerControl} {@attach revealPlanner}>
+            <BusTabSettings
+              bus={loadedBus}
+              {busCopy}
+              {busPlannerReady}
+              selection={plannerDraft}
+              onchange={updatePlanner}
+              {reverseBusStops}
+            />
+          </div>
+        </Popover.Content>
+      </Popover.Root>
     </form>
 
     {#if preferences.status === "failed" || preferences.status === "session-changed"}

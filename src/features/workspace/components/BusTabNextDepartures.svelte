@@ -1,6 +1,5 @@
 <script lang="ts">
 import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
-import { onMount } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
@@ -12,127 +11,122 @@ import type {
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
-export let busCopy: WorkspaceBusCopy;
-export let compact: boolean;
-export let originCampusId: number;
-export let destinationCampusId: number;
-export let reverseBusStops: () => void;
+let {
+  busCopy,
+  originCampusId,
+  destinationCampusId,
+  reverseBusStops,
+}: {
+  busCopy: WorkspaceBusCopy;
+  originCampusId: number;
+  destinationCampusId: number;
+  reverseBusStops: () => void;
+} = $props();
 
 type NextDeparturesResponse = BusNextDeparturesResult & {
   nextDeparture: BusNextDeparture | null;
 };
 
-let mounted = false;
-let pending = true;
-let failed = false;
-let controller: AbortController | undefined;
-let result: NextDeparturesResponse | null = null;
-let lastQuery: string | undefined;
-let timer: ReturnType<typeof setTimeout> | undefined;
+let result = $state.raw<NextDeparturesResponse | null>();
+let pending = $state(true);
+let attempt = $state(0);
 
-async function loadNextDepartures(origin: number, destination: number) {
-  const query = `${origin}:${destination}`;
-  const atTime = new Date();
-  const nowMs = atTime.getTime();
-  clearTimeout(timer);
-  controller?.abort();
-  const request = new AbortController();
-  controller = request;
-  failed = false;
-  pending = true;
-  if (
-    query !== lastQuery ||
-    (result?.nextDeparture?.departureAtMs ?? Infinity) < nowMs
-  ) {
-    result = null;
-  }
-  lastQuery = query;
+const journey = $derived({ originCampusId, destinationCampusId, attempt });
 
-  const params = new URLSearchParams({
-    originCampusId: String(origin),
-    destinationCampusId: String(destination),
-    atTime: atTime.toISOString(),
-    limit: "3",
-  });
+$effect(() => {
+  const { originCampusId: origin, destinationCampusId: destination } = journey;
+  const controller = new AbortController();
+  const { signal } = controller;
+  let timer: ReturnType<typeof setTimeout>;
 
-  try {
-    const response = await fetch(`/api/catalog/bus/next?${params}`, {
-      signal: request.signal,
+  async function refresh(previous?: NextDeparturesResponse | null) {
+    const atTime = new Date();
+    pending = true;
+    // Keep a current clock visible during a background refresh, but never
+    // display a departure from a different journey or one that already left.
+    if (
+      !previous ||
+      (previous.nextDeparture?.departureAtMs ?? Infinity) < atTime.getTime()
+    ) {
+      result = undefined;
+    }
+    const params = new URLSearchParams({
+      originCampusId: String(origin),
+      destinationCampusId: String(destination),
+      atTime: atTime.toISOString(),
+      limit: "3",
     });
-    if (!response.ok) throw new Error("Shuttle lookup failed");
-    const next = (await response.json()) as NextDeparturesResponse;
-    if (request.signal.aborted) return;
+    let next: NextDeparturesResponse | null;
+    try {
+      const response = await fetch(`/api/catalog/bus/next?${params}`, {
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      });
+      if (!response.ok) throw new Error("Shuttle lookup failed");
+      next = await response.json();
+    } catch {
+      next = null;
+    }
+    if (signal.aborted) return;
 
+    pending = false;
     result = next;
-  } catch {
-    if (!request.signal.aborted) {
-      failed = true;
-      result = null;
-    }
-  } finally {
-    if (!request.signal.aborted) {
-      pending = false;
-      const expiresAt = Math.min(
-        Date.now() + 5 * 60_000,
-        nextShanghaiMidnightMs(atTime),
-        (result?.nextDeparture?.departureAtMs ?? Infinity) + 1,
-      );
-      timer = setTimeout(
-        () => void loadNextDepartures(origin, destination),
-        expiresAt - Date.now(),
-      );
-    }
+    const expiresAt = Math.min(
+      Date.now() + 5 * 60_000,
+      nextShanghaiMidnightMs(atTime),
+      (next?.nextDeparture?.departureAtMs ?? Infinity) + 1,
+    );
+    timer = setTimeout(() => void refresh(next), expiresAt - Date.now());
   }
-}
+
+  void refresh();
+  return () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
+});
 
 function timeLabel(time: string | null, estimated: boolean) {
   return time == null ? "—" : estimated ? `~${time}` : time;
 }
 
-onMount(() => {
-  mounted = true;
-  return () => {
-    clearTimeout(timer);
-    controller?.abort();
-  };
-});
-
-$: if (mounted) void loadNextDepartures(originCampusId, destinationCampusId);
-$: nextDeparture = result?.nextDeparture;
-$: following =
+const nextDeparture = $derived(result?.nextDeparture);
+const following = $derived(
   result?.departures.filter((trip) => trip.tripId !== nextDeparture?.tripId) ??
-  [];
+    [],
+);
 </script>
 
-<section aria-label={busCopy.nextDeparture} aria-busy={pending} class="grid min-w-0 gap-3">
-  <p class="text-muted-foreground text-sm">{busCopy.nextDeparture}</p>
+<section aria-label={busCopy.nextDeparture} aria-busy={pending} class="grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+  <p class="text-muted-foreground text-sm sm:col-span-full">{busCopy.nextDeparture}</p>
   {#if nextDeparture && nextDeparture.departureAtMs !== null}
-    <div class="flex flex-wrap items-end justify-between gap-x-6 gap-y-2 lg:justify-start lg:gap-x-8">
+    <div class="flex min-w-0 flex-wrap items-center gap-x-9 gap-y-3">
       <div class="grid gap-1">
         <p class="text-muted-foreground text-sm">
           {nextDeparture.serviceDate} · {busCopy.dayType[nextDeparture.dayType]} · {busCopy.serviceTimeZone}
         </p>
-        <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-medium font-mono text-4xl tabular-nums tracking-tight lg:text-3xl">
-          {timeLabel(nextDeparture.departureTime, nextDeparture.departureEstimated)}
-        </time>
+        <div class="flex flex-wrap items-end justify-start gap-x-8 gap-y-2">
+          <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-medium font-mono text-4xl tabular-nums tracking-tight lg:text-3xl">
+            {timeLabel(nextDeparture.departureTime, nextDeparture.departureEstimated)}
+          </time>
+          <div class="grid text-muted-foreground text-xs">
+            <span>{busCopy.arriveAt}</span>
+            <span class="font-mono text-base tabular-nums">
+              {timeLabel(nextDeparture.arrivalTime, nextDeparture.arrivalEstimated)}
+            </span>
+          </div>
+        </div>
       </div>
-      <div class="grid text-right text-muted-foreground text-xs lg:text-left">
-        <span>{busCopy.arriveAt}</span>
-        <span class="font-mono text-sm tabular-nums">
-          {timeLabel(nextDeparture.arrivalTime, nextDeparture.arrivalEstimated)}
-        </span>
+      <div class="grid gap-1">
+        <p class="min-w-0 font-medium">
+          <BusRouteDescription description={nextDeparture.route.descriptionPrimary} />
+        </p>
+        <p class="text-muted-foreground text-sm">
+          {nextDeparture.originCampus?.namePrimary} → {nextDeparture.destinationCampus?.namePrimary}
+        </p>
       </div>
     </div>
-    <div class="grid gap-1">
-      <p class="min-w-0 font-medium">
-        <BusRouteDescription description={nextDeparture.route.descriptionPrimary} />
-      </p>
-      <p class="text-muted-foreground text-sm">
-        {nextDeparture.originCampus?.namePrimary} → {nextDeparture.destinationCampus?.namePrimary}
-      </p>
-    </div>
-    {#if compact && following.length > 0}
-      <div class="grid gap-2 lg:hidden">
+    {#if following.length > 0}
+      <div class="grid gap-2 sm:col-span-full sm:row-start-3 lg:hidden">
         <p class="font-medium text-sm">{busCopy.upcomingTrips}</p>
         <Item.Group class="grid gap-2 sm:grid-cols-2">
           {#each following as trip (trip.tripId)}
@@ -152,23 +146,21 @@ $: following =
     {/if}
   {:else if pending}
     <Skeleton class="h-10 w-40" />
-  {:else if failed}
+  {:else if result === null}
     <div class="flex flex-wrap items-center gap-2" role="status">
       <p class="text-muted-foreground text-sm">{busCopy.loadFailed}</p>
-      <Button variant="outline" onclick={() => void loadNextDepartures(originCampusId, destinationCampusId)}>{busCopy.retry}</Button>
+      <Button variant="outline" onclick={() => attempt++}>{busCopy.retry}</Button>
     </div>
   {:else}
     <p class="font-medium text-lg">{busCopy.noUpcomingService}</p>
   {/if}
 
-  {#if compact}
-    <div class="flex flex-wrap justify-end gap-2 lg:hidden">
-      <Button icon={ArrowLeftRightIcon} variant="outline" onclick={reverseBusStops}>
-        {busCopy.planner.reverse}
-      </Button>
-      <Button href="/catalog/bus/map" variant="ghost">
-        {busCopy.transitMap}
-      </Button>
-    </div>
-  {/if}
+  <div class="flex flex-wrap items-center gap-2 sm:col-start-2 sm:row-start-2">
+    <Button class="min-h-11 md:min-h-11" icon={ArrowLeftRightIcon} variant="outline" onclick={reverseBusStops}>
+      {busCopy.planner.reverse}
+    </Button>
+    <Button href="/catalog/bus/map" class="min-h-11 md:min-h-11" variant="ghost">
+      {busCopy.transitMap}
+    </Button>
+  </div>
 </section>

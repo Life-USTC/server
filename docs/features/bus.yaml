@@ -104,6 +104,8 @@ requirements:
     then:
     - All required controls are available and the single Apply updates the selected route and visible timetable together.
     - The day type stays selected when it is chosen again, so the timetable always states which schedule it lists.
+    - On narrow and short screens the picker keeps the campus choices and Apply clear of the navigation. Escape returns focus to Change route and retains the draft.
+    - If the next departure cannot be loaded after a route change, the previous route's departure disappears and Reload retries the applied journey.
 - id: bus.visual-priority
   category: presentation
   rule: The bus planner presents the next boardable departure together with the selected origin, destination

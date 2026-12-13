@@ -52,7 +52,7 @@ $effect.pre(() => {
   <title>{data.copy.workspace.nav.bus.title} - Life@USTC</title>
 </svelte:head>
 
-<CollectionPage description={data.copy.workspace.nav.bus.description} panel={false} title={data.copy.workspace.nav.bus.title}>
+<CollectionPage actionsClass="w-auto self-center" panel={false} title={data.copy.workspace.nav.bus.title}>
   {#snippet actions()}
     <Button
       href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)}
