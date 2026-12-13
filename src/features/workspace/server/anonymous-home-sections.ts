@@ -15,6 +15,7 @@ import { youngDateRange } from "@/features/young/lib/young-event-display";
 import { readYoungHomeActivities } from "@/features/young/server/young-home-activities";
 import type { AppLocale } from "@/i18n/config";
 import { logAppEvent } from "@/lib/log/app-logger";
+import { getCloudflareRuntimeTaskScheduler } from "@/lib/ports/runtime";
 import {
   type getAnonymousHomePageCopy,
   getWorkspacePageCopy,
@@ -137,8 +138,13 @@ function isHomeSectionBudgetError(
 
 function withBudget<T>(work: Promise<T>, budgetMs: number): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const budget = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new HomeSectionBudgetError()), budgetMs);
+  const budget = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, budgetMs);
+  }).then(() => {
+    // Racing the deadline leaves the query running. Keep its client alive
+    // without making the response wait for the request's final disconnect.
+    getCloudflareRuntimeTaskScheduler()?.(work.catch(() => undefined));
+    throw new HomeSectionBudgetError();
   });
   return Promise.race([work, budget]).finally(() => {
     if (timer) clearTimeout(timer);
