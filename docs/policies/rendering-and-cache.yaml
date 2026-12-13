@@ -584,8 +584,17 @@ requirements:
 - id: rendering-and-cache.contributor-notes-4
   category: consistency
   topic: contributor-notes
-  rule: Application navigation configures route-code preload on hover and data preload on tap/click. Application
-    links do not opt back into hover-triggered data preload.
+  rule: Online navigation preloads route code on hover and page data on tap or click. The section
+    schedule shortcut may also preload data after a sustained mouse hover with data saving off.
+    When the browser reports it is offline, suspend speculative navigation requests and keep links
+    usable. Restore the online policy on reconnect without requiring a reload.
+  acceptance:
+    given: A user has an open homework list and loses connectivity.
+    when: The pointer rests over a navigation link and the user reconnects.
+    then:
+    - The offline hover makes no route code or page data request and raises no navigation error.
+    - A fresh hover after reconnect can fetch route code without fetching page data. Keyboard activation opens the destination.
+    - The section schedule shortcut checks connectivity again when its delayed preview is due.
 cache_contracts:
 - id: public-html
   representations:

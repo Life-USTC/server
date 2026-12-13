@@ -1,5 +1,6 @@
 <script lang="ts">
 import { untrack } from "svelte";
+import { online } from "svelte/reactivity/window";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import AppShell from "#lib/components/shell/AppShell.svelte";
 import Toaster from "#lib/components/ui/toast/Toaster.svelte";
@@ -12,6 +13,23 @@ let { data, children }: LayoutProps = $props();
 
 let socialMetadata = $derived(routePage.data.socialMetadata);
 let documentTitle = $derived(socialMetadata?.title ?? "Life@USTC");
+
+// SvelteKit reads these attributes at pointer time. Cover portalled links
+// too, and restore the app template's policy when connectivity returns.
+$effect(() => {
+  if (online.current !== false) return;
+  const { dataset } = document.body;
+  const code = dataset.sveltekitPreloadCode;
+  const data = dataset.sveltekitPreloadData;
+  dataset.sveltekitPreloadCode = "false";
+  dataset.sveltekitPreloadData = "false";
+  return () => {
+    if (code === undefined) delete dataset.sveltekitPreloadCode;
+    else dataset.sveltekitPreloadCode = code;
+    if (data === undefined) delete dataset.sveltekitPreloadData;
+    else dataset.sveltekitPreloadData = data;
+  };
+});
 
 trackGoogleAnalyticsNavigation(
   untrack(() => data.googleAnalyticsMeasurementId),
