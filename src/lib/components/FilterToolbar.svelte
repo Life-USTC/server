@@ -1,10 +1,11 @@
 <script lang="ts">
 import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
-import { onMount, type Snippet } from "svelte";
+import type { Snippet } from "svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Sheet from "#lib/components/ui/sheet/index.js";
+import { IsMobile } from "#lib/hooks/is-mobile.svelte.js";
 import { cn } from "#lib/utils.js";
 import { afterNavigate } from "$app/navigation";
 
@@ -34,26 +35,16 @@ let {
   advancedBeforeActions?: boolean;
 } = $props();
 
-let narrow = $state(false);
+const narrow = new IsMobile();
 
 afterNavigate(({ shallow, type }) => {
   if (shallow && type === "goto") return;
 
   open = false;
 });
-
-onMount(() => {
-  const query = window.matchMedia("(max-width: 767px)");
-  const update = () => {
-    narrow = query.matches;
-  };
-  update();
-  query.addEventListener("change", update);
-  return () => query.removeEventListener("change", update);
-});
 </script>
 
-<div class="compact-toolbar flex min-w-0 flex-wrap items-end gap-2" data-slot="filter-toolbar">
+<div class="compact-toolbar @container/filters flex min-w-0 flex-wrap items-end gap-2 [&>[data-slot=search-field]]:basis-[min(100%,8rem)]" data-slot="filter-toolbar">
   {@render primary()}
   {#if advanced}
     <Sheet.Root bind:open>
@@ -61,12 +52,12 @@ onMount(() => {
         {#snippet render({ props })}
           <Button {...props} aria-expanded={open} type="button" variant="outline" class={cn(toolbarControlClass, !advancedBeforeActions && "order-2 md:order-4")} {disabled}>
             <SlidersHorizontalIcon data-icon="inline-start" aria-hidden="true" />
-            <span class={cn(!showFilterLabel && "max-md:sr-only")}>{filterTitle}</span>
+            <span class={cn(!showFilterLabel && "max-md:sr-only @max-[22rem]/filters:sr-only")}>{filterTitle}</span>
             {#if activeCount}<Badge variant="secondary">{activeCount}</Badge>{/if}
           </Button>
         {/snippet}
       </Sheet.Trigger>
-      <Sheet.Content {closeLabel} side={narrow ? "bottom" : "right"} class={narrow ? "max-h-[85dvh] gap-0 overflow-hidden rounded-t-xl p-0" : "gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"}>
+      <Sheet.Content {closeLabel} side={narrow.current ? "bottom" : "right"} class={narrow.current ? "max-h-[85dvh] gap-0 overflow-hidden rounded-t-xl p-0" : "gap-0 overflow-hidden p-0 data-[side=right]:w-full data-[side=right]:sm:max-w-lg"}>
         <div data-slot="sheet-header" class="shrink-0 border-b pr-12">
           <Sheet.Title>{filterTitle}</Sheet.Title>
           <Sheet.Description class="sr-only">{filterTitle}</Sheet.Description>

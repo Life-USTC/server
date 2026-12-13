@@ -52,7 +52,7 @@
 			data-slot="sidebar"
 			data-mobile="true"
 			class={cn(
-				"bg-sidebar text-sidebar-foreground w-(--sidebar-width) max-w-full p-0",
+				"bg-sidebar text-sidebar-foreground max-w-full p-0 data-[side=left]:w-(--sidebar-width) data-[side=right]:w-(--sidebar-width)",
 				className
 			)}
 			style="--sidebar-width: {SIDEBAR_WIDTH_MOBILE};"

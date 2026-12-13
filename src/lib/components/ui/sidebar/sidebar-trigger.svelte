@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PanelLeftCloseIcon from "@lucide/svelte/icons/panel-left-close";
+	import PanelLeftOpenIcon from "@lucide/svelte/icons/panel-left-open";
 	import PanelLeftIcon from "@lucide/svelte/icons/panel-left";
 	import { cn, type WithElementRef } from "#lib/utils.js";
 	import type { HTMLButtonAttributes } from "svelte/elements";
@@ -28,5 +30,13 @@
 	}}
 	{...restProps}
 >
-	{#if children}{@render children()}{:else}<PanelLeftIcon />{/if}
+	{#if children}
+		{@render children()}
+	{:else if sidebar.isMobile}
+		<PanelLeftIcon />
+	{:else if sidebar.open}
+		<PanelLeftCloseIcon />
+	{:else}
+		<PanelLeftOpenIcon />
+	{/if}
 </button>

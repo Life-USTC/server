@@ -30,11 +30,11 @@ let {
 onMount(() => (shortcut ? mountPageSearchShortcut(() => ref) : undefined));
 </script>
 
-<div class="min-w-0 flex-1" data-slot="search-field">
+<div class="@container/search-field min-w-0 flex-1" data-slot="search-field">
   <label class="sr-only" for={inputProps.id}>{label}</label>
   <InputGroupRoot>
     <InputGroupAddon><SearchIcon aria-hidden="true" /></InputGroupAddon>
     <InputGroupInput {...inputProps} bind:ref bind:value type="search" />
-    {#if shortcut}<InputGroupAddon align="inline-end"><PageSearchShortcutHint /></InputGroupAddon>{/if}
+    {#if shortcut}<InputGroupAddon align="inline-end" class="@max-[16rem]/search-field:hidden"><PageSearchShortcutHint /></InputGroupAddon>{/if}
   </InputGroupRoot>
 </div>

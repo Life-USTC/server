@@ -572,7 +572,7 @@ let globalSearchShortcutLabel = $derived(
       saveSidebarPreferences({ ...loadSidebarPreferences(), open })}
     data-shell-detail-workspace={detailWorkspace ? "true" : undefined}
     class={cn(
-      "flex flex-col pb-[calc(4rem+env(safe-area-inset-bottom))] lg:h-screen lg:min-h-0 lg:overflow-hidden lg:pb-0",
+      "flex flex-col lg:h-screen lg:min-h-0 lg:overflow-hidden",
       detailWorkspace ? "h-dvh min-h-0 overflow-hidden" : "min-h-screen",
     )}
   >

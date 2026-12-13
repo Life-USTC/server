@@ -1,7 +1,5 @@
 <script lang="ts">
 import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-import PanelLeftCloseIcon from "@lucide/svelte/icons/panel-left-close";
-import PanelLeftOpenIcon from "@lucide/svelte/icons/panel-left-open";
 import { type Snippet, tick } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
@@ -111,7 +109,7 @@ function revealCurrent(node: HTMLElement, active: boolean) {
     const flow = node.closest('[data-slot="sidebar-flow"]');
     if (!owner || !viewport || !flow) return;
     const pathname = currentPathname;
-    const sheet = node.closest('[data-slot="sidebar"][data-mobile="true"]');
+    const sheet = node.closest('[data-sidebar="sidebar"][data-mobile="true"]');
     let cancelled = false;
     let observer: ResizeObserver | undefined;
     const stop = () => {
@@ -271,18 +269,26 @@ function containsCurrent(link: ShellLink): boolean {
 
 {#snippet linkLabel(link: ShellLink, depth: number)}
   {#if link.icon}{@const Icon = link.icon}<Icon />{:else if link.glyph}<SettingsGlyph name={link.glyph} />{:else}<span class="size-4 shrink-0" aria-hidden="true"></span>{/if}
-  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium", link.labelLines && "text-balance")}>{#if link.labelLines}{#each link.labelLines as line, index}<span class={cn("block", index > 0 && "text-xs font-normal text-muted-foreground")}>{line}</span>{/each}{:else}{link.label}{/if}</span>
+  <span class={cn("min-w-0 flex-1", depth === 0 && "font-medium", link.labelLines && "text-balance")}>
+    {#if link.labelLines}
+      {#each link.labelLines as line, index (index)}
+        <span class={cn("block", index > 0 && "text-xs font-normal text-muted-foreground")}>{line}</span>
+      {/each}
+    {:else}
+      {link.label}
+    {/if}
+  </span>
 {/snippet}
 
 <Sidebar.Root
-  class={dockAboveFooter && !sidebar.isMobile
-    ? "top-0! bottom-16! h-auto! max-h-none!"
-    : undefined}
+  class={cn(
+    !sidebar.isMobile && "max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]! max-lg:h-auto!",
+    dockAboveFooter && !sidebar.isMobile && "lg:bottom-16! lg:h-auto!"
+  )}
   mobileTitle={scope.label}
   mobileDescription={copy.shell.menu}
   closeLabel={copy.shell.closeNavigation}
   collapsible="icon"
-
 >
   <nav
     bind:this={nav}
@@ -290,18 +296,17 @@ function containsCurrent(link: ShellLink): boolean {
     data-shell-navigation={sidebar.isMobile ? "mobile" : "desktop"}
     data-sidebar-level={level}
     data-shell-navigation-view={level}
-
-    class="flex min-h-0 flex-1 flex-col"
+    class="@container/navigation flex min-h-0 flex-1 flex-col"
   >
     <div data-slot="sidebar-header" data-sidebar="header" class={cn("gap-0 pb-0", sidebar.isMobile && "pr-12")}>
       <div class="flex items-center gap-2 group-data-[collapsible=icon]:flex-col">
-        <ul data-slot="sidebar-menu" data-sidebar="menu" class="min-w-0 flex-1">
+        <ul data-slot="sidebar-menu" data-sidebar="menu" class="@container/brand min-w-0 flex-1">
           <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
             <Sidebar.MenuButton class="h-11 group-data-[collapsible=icon]:p-1!" tooltipContent={compactTooltips ? "Life@USTC" : undefined}>
               {#snippet child({ props })}
                 <a {...props} href={homeHref} id="app-logo" aria-label="Life@USTC" onclick={() => sidebar.setOpenMobile(false)}>
                   <img class="size-6 rounded-md" src={appIconUrl} alt="" aria-hidden="true" />
-                  <span>Life@USTC</span>
+                  <span class="hidden @min-[8rem]/brand:inline">Life@USTC</span>
                 </a>
               {/snippet}
             </Sidebar.MenuButton>
@@ -311,10 +316,8 @@ function containsCurrent(link: ShellLink): boolean {
           <Sidebar.Trigger
             aria-label={copy.shell.toggleSidebar}
             title={copy.shell.toggleSidebar}
-            class="size-11 group-data-[collapsible=icon]:w-8"
-          >
-            {#if sidebar.state === "expanded"}<PanelLeftCloseIcon />{:else}<PanelLeftOpenIcon />{/if}
-          </Sidebar.Trigger>
+            class="hidden size-11 group-data-[collapsible=icon]:w-8 lg:inline-flex"
+          />
         {/if}
       </div>
       {#if parentScope}
@@ -338,28 +341,28 @@ function containsCurrent(link: ShellLink): boolean {
     <div data-slot="sidebar-content" data-sidebar="content">
       {#key level}
       <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow" class:sidebar-level-enter={true}>
-        {#each scope.groups as group}
+        {#each scope.groups as group (group.id ?? group.label)}
           <div data-slot="sidebar-group" data-sidebar="group">
             {#if level !== "root" && !group.links.some((link) => link.label === group.label)}
               <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
             {/if}
             <div data-slot="sidebar-group-content" data-sidebar="group-content">
               <ul data-slot="sidebar-menu" data-sidebar="menu">
-                {#each group.links as link}
+                {#each group.links as link (link.href)}
                   {#if scope.directoryCurrentHref}
                     {@render directoryEntry(link, 0)}
                   {:else}
-                  {@const children = navigationScopeChildren(scopes, level, link)}
-                  <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-                    {@render entry(link, 0)}
-                    {#if children.length}
-                      <ul data-slot="sidebar-menu-sub" data-sidebar="menu-sub">
-                        {#each children as child}
-                          <li data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item" class="group/menu-sub-item">{@render entry(child, 1)}</li>
-                        {/each}
-                      </ul>
-                    {/if}
-                  </li>
+                    {@const children = navigationScopeChildren(scopes, level, link)}
+                    <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
+                      {@render entry(link, 0)}
+                      {#if children.length}
+                        <ul data-slot="sidebar-menu-sub" data-sidebar="menu-sub">
+                          {#each children as child (child.href)}
+                            <li data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item" class="group/menu-sub-item">{@render entry(child, 1)}</li>
+                          {/each}
+                        </ul>
+                      {/if}
+                    </li>
                   {/if}
                 {/each}
               </ul>
@@ -368,28 +371,52 @@ function containsCurrent(link: ShellLink): boolean {
         {/each}
       </div>
       {/key}
+      {#if footerLinks.length}
+        <nav
+          aria-label={copy.shell.footerNavigation}
+          class="mt-auto flex shrink-0 flex-wrap gap-x-3 gap-y-1 border-t p-2 text-xs group-data-[collapsible=icon]:hidden"
+          data-shell-legal-nav
+        >
+          {#each footerLinks as link (link.href)}
+            <a
+              href={link.href}
+              rel={link.rel}
+              target={link.target}
+              onclick={() => sidebar.setOpenMobile(false)}
+              class="py-1.5"
+            >{link.label}</a>
+          {/each}
+        </nav>
+      {/if}
     </div>
   </nav>
   {#if !sidebar.isMobile}<Sidebar.Rail label={copy.shell.toggleSidebar} />{/if}
-  {#if sidebar.isMobile && mobilePreferences}<div data-slot="sidebar-footer" data-sidebar="footer" class="border-t">{@render mobilePreferences()}</div>{/if}
-  {#if footerLinks.length}<div data-slot="sidebar-footer" data-sidebar="footer" class="border-t p-2"
-      ><nav
-        aria-label={copy.shell.footerNavigation}
-        class="flex flex-wrap gap-x-3 gap-y-1 text-xs group-data-[collapsible=icon]:hidden"
-        data-shell-legal-nav
-      >
-        {#each footerLinks as link}<a
-            href={link.href}
-            rel={link.rel}
-            target={link.target}
-            onclick={() => sidebar.setOpenMobile(false)}
-            class="py-1.5">{link.label}</a
-          >{/each}
-      </nav></div>{/if}
+  {#if sidebar.isMobile && mobilePreferences}
+    <div data-slot="sidebar-footer" data-sidebar="footer" class="shrink-0 border-t">
+      {@render mobilePreferences()}
+    </div>
+  {/if}
 </Sidebar.Root>
 
 
 <style>
+  /* Leave more of a narrow sidebar for the destination names. */
+  @container navigation (width < 12rem) {
+    [data-sidebar="menu-sub"] {
+      margin-inline-start: 12px;
+      padding-inline-start: 8px;
+    }
+
+    [data-sidebar="group"] {
+      padding-inline: 8px;
+    }
+
+    [data-navigation-depth] {
+      padding-inline-start: 8px;
+      gap: 8px;
+    }
+  }
+
   .sidebar-level-enter {
     animation: sidebar-level-enter 180ms ease-out;
   }
