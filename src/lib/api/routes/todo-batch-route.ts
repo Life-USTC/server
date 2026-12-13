@@ -4,8 +4,8 @@ import {
 } from "@/features/todos/server/todo-batch-service";
 import {
   handleRouteError,
-  jsonResponse,
   parseRouteJsonBody,
+  schemaJsonResponse,
 } from "@/lib/api/helpers";
 import {
   todoBatchDeleteRequestSchema,
@@ -16,7 +16,6 @@ import {
   todoCompletionBatchResponseSchema,
 } from "@/lib/api/schemas/response-schemas";
 import { requireAuth } from "@/lib/auth/api-auth";
-import { serializeDatesDeep } from "@/lib/time/serialize-date-output";
 
 export async function patchTodoBatchRoute(request: Request) {
   const auth = await requireAuth(request, {
@@ -35,9 +34,7 @@ export async function patchTodoBatchRoute(request: Request) {
   try {
     const results = await setTodoCompletionsBatch(auth.userId, body.items);
 
-    return jsonResponse(
-      todoCompletionBatchResponseSchema.parse(serializeDatesDeep({ results })),
-    );
+    return schemaJsonResponse(todoCompletionBatchResponseSchema, { results });
   } catch (error) {
     return handleRouteError("Failed to update todo batch", error);
   }
@@ -60,7 +57,7 @@ export async function deleteTodoBatchRoute(request: Request) {
   try {
     const results = await deleteTodosBatch(auth.userId, body.ids);
 
-    return jsonResponse(todoBatchDeleteResponseSchema.parse({ results }));
+    return schemaJsonResponse(todoBatchDeleteResponseSchema, { results });
   } catch (error) {
     return handleRouteError("Failed to delete todo batch", error);
   }

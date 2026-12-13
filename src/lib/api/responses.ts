@@ -18,6 +18,10 @@ export function errorResponse(message: string, status: number) {
 }
 
 export function jsonResponse(body: unknown, init?: ResponseInit) {
+  return sendJson(() => JSON.stringify(serializeDatesDeep(body)), init);
+}
+
+function sendJson(serialize: () => string | undefined, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
   if (!headers.has("Cache-Control")) {
     headers.set("Cache-Control", "private, no-store");
@@ -31,7 +35,7 @@ export function jsonResponse(body: unknown, init?: ResponseInit) {
     "response.serialize",
     { "response.format": "json" },
     (span) => {
-      const serialized = JSON.stringify(serializeDatesDeep(body));
+      const serialized = serialize();
       const bytes =
         span?.isTraced && serialized !== undefined
           ? new TextEncoder().encode(serialized)
@@ -47,18 +51,24 @@ export function jsonResponse(body: unknown, init?: ResponseInit) {
   );
 }
 
-/**
- * Serializes transport-specific values and validates the exact public wire
- * payload before it leaves an HTTP adapter. The parsed value is returned so
- * Zod's object allowlists also prevent accidental database-field exposure.
- */
-export function schemaJsonResponse<Schema extends z.ZodType>(
-  schema: Schema,
+// A response schema may omit optional keys, but must not introduce Dates
+// or other values that still need transport-specific conversion.
+type JsonPayload =
+  | null
+  | string
+  | number
+  | boolean
+  | JsonPayload[]
+  | { [key: string]: JsonPayload | undefined };
+
+export function schemaJsonResponse(
+  schema: z.ZodType<JsonPayload>,
   body: unknown,
   init?: ResponseInit,
 ) {
-  const payload: z.output<Schema> = schema.parse(serializeDatesDeep(body));
-  return jsonResponse(payload, init);
+  // Normalize once, then encode only the fields allowed by the public schema.
+  const payload = schema.parse(serializeDatesDeep(body));
+  return sendJson(() => JSON.stringify(payload), init);
 }
 
 export function createdJsonResponse(body: unknown, location: string) {
