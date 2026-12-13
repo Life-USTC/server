@@ -1,50 +1,11 @@
 import type { AppLocale } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
 
-export type WorkspacePageCopy = ReturnType<typeof getWorkspacePageCopy>;
-export type AppPageCopy = WorkspacePageCopy;
-
-function createWorkspacePageCopy(locale: AppLocale) {
-  const copy = getMessages(locale);
-
-  return {
-    bus: {
-      ...copy.bus,
-      tableFilters: copy.common.tableFilters,
-      applyFilters: copy.common.applyFilters,
-      clear: copy.common.clear,
-    },
-    CalendarEventCard: copy.CalendarEventCard,
-    common: copy.common,
-    comments: copy.comments,
-    workspace: {
-      ...copy.workspace,
-      roomMap: copy.roomMap,
-    },
-    homepage: copy.homepage,
-    homeworks: copy.homeworks,
-    metadata: copy.metadata.pages,
-    myHomeworks: copy.myHomeworks,
-    roomMap: copy.roomMap,
-    sectionDetail: copy.sectionDetail,
-    subscriptions: copy.subscriptions,
-    todos: copy.todos,
-    youngEvents: copy.youngEvents,
-  };
-}
-
-const workspaceCopyByLocale = {
-  "zh-cn": createWorkspacePageCopy("zh-cn"),
-  "en-us": createWorkspacePageCopy("en-us"),
-};
-
-export function getWorkspacePageCopy(locale: AppLocale) {
-  return workspaceCopyByLocale[locale];
-}
+export type AppPageCopy = ReturnType<typeof getMessages>;
 
 // Home and Calendar render the same timeline. Only Home needs to send its
 // labels separately, after the private viewer request resolves.
-export function getCalendarTimelineCopy(copy: WorkspacePageCopy) {
+export function getCalendarTimelineCopy(copy: AppPageCopy) {
   const { sectionDetail, common, homeworks } = copy;
   return {
     CalendarEventCard: copy.CalendarEventCard,
@@ -62,7 +23,7 @@ export function getCalendarTimelineCopy(copy: WorkspacePageCopy) {
   };
 }
 
-export function getHomeViewerCopy(copy: WorkspacePageCopy) {
+export function getHomeViewerCopy(copy: AppPageCopy) {
   const { workspace, subscriptions, youngEvents } = copy;
   const { nav, linkHub } = workspace;
   return {
@@ -97,6 +58,24 @@ export function getHomeViewerCopy(copy: WorkspacePageCopy) {
     },
   };
 }
+
+export function getYoungListPageCopy(locale: AppLocale) {
+  const { common, youngEvents } = getMessages(locale);
+  return {
+    youngEvents,
+    common: {
+      applyFilters: common.applyFilters,
+      applyShort: common.applyShort,
+      clear: common.clear,
+      endlessScroll: common.endlessScroll,
+      filterTitle: common.filterTitle,
+      search: common.search,
+      tableFilters: common.tableFilters,
+    },
+  };
+}
+
+export type YoungListPageCopy = ReturnType<typeof getYoungListPageCopy>;
 
 export function getYoungCalendarPageCopy(locale: AppLocale) {
   const { youngEvents, workspace, sectionDetail } = getMessages(locale);

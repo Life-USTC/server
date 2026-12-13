@@ -1,7 +1,7 @@
 <script lang="ts">
 import TableColumnHeader from "#lib/components/TableColumnHeader.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import type { TableFilterField } from "@/lib/table-filters";
 
 let {
@@ -14,7 +14,7 @@ let {
   label,
   formId,
 }: {
-  copy: AppPageCopy;
+  copy: YoungListPageCopy;
   fields: TableFilterField[];
   values: Record<string, string>;
   applied: Record<string, string>;

@@ -7,9 +7,9 @@ import {
   listYoungEventSubscriptions,
   listYoungOrganizerSubscriptions,
 } from "@/features/young/server/young-subscription-service";
+import { getMessages } from "@/i18n/messages.server";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import { parsePositivePage } from "@/lib/load-data-utils";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
@@ -43,11 +43,13 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
     query.set("page", String(lastPage));
     redirect(303, `${url.pathname}?${query}`);
   }
+  const { common, youngEvents } = getMessages(locals.locale);
   return {
     locale: locals.locale,
     youngSubscriptionFactsLabel: null,
     userId,
-    copy: getWorkspacePageCopy(locals.locale),
+    copy: youngEvents.workspace,
+    endlessScroll: common.endlessScroll,
     unread: url.searchParams.get("unread") === "true",
     events: events
       ? {

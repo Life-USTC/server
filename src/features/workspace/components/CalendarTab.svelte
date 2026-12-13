@@ -20,7 +20,7 @@ import { goto } from "$app/navigation";
 import { page } from "$app/state";
 import CalendarTabToolbar from "./CalendarTabToolbar.svelte";
 
-let { signedData }: { signedData: SignedWorkspaceData } = $props();
+let { signedData }: { signedData: SignedWorkspaceData<"calendar"> } = $props();
 const shellViewer = getShellViewer();
 const currentOwner = $derived(
   $shellViewer.viewer?.id === signedData.navStats.user.id,

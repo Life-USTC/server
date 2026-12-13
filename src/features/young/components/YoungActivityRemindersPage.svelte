@@ -22,7 +22,7 @@ import type { PageData } from "../../../routes/workspace/subscriptions/activitie
 
 let { data, endless }: { data: PageData; endless: EndlessScrollState } =
   $props();
-const copy = $derived(data.copy.youngEvents.workspace);
+const copy = $derived(data.copy);
 const result = $derived(data.events ?? data.organizers ?? data.notifications);
 /**
  * All three `?view=` states share this route, so the heading has to name the
@@ -95,7 +95,7 @@ async function markRead(id: string) {
 <svelte:head><title>{viewLabel} - Life@USTC</title></svelte:head>
 
 {#snippet paginationFooter()}
-  <EndlessScroll state={endless} labels={data.copy.common.endlessScroll} />
+  <EndlessScroll state={endless} labels={data.endlessScroll} />
 {/snippet}
 
 {#snippet filtersHeader()}

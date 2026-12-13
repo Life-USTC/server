@@ -21,7 +21,7 @@ import {
 } from "@/features/workspace/lib/subscription-section-utils";
 import type {
   SubscribedSection,
-  WorkspaceRootCopy,
+  WorkspaceTabCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { invalidateAll } from "$app/navigation";
 import SubscriptionKindDialog from "./SubscriptionKindDialog.svelte";
@@ -34,7 +34,7 @@ let {
   locale,
 }: {
   sections: SubscribedSection[];
-  copy: WorkspaceRootCopy;
+  copy: WorkspaceTabCopy<"subscriptions">;
   locale: string;
 } = $props();
 const {

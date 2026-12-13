@@ -17,10 +17,10 @@ export function createTodoTabDisplayActions({
   sectionCopy,
   todosCopy,
 }: {
-  workspaceCopy: WorkspaceCopy;
+  workspaceCopy: Pick<WorkspaceCopy, "completedStatus" | "pendingStatus">;
   locale: string;
   referenceDate: Date | string;
-  sectionCopy: WorkspaceSectionCopy;
+  sectionCopy: Pick<WorkspaceSectionCopy, "dateTBD">;
   todosCopy: WorkspaceTodosCopy;
 }) {
   return {

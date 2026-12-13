@@ -8,7 +8,7 @@ import * as Item from "#lib/components/ui/item/index.js";
 import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import type {
   SubscribedSection,
-  WorkspaceRootCopy,
+  WorkspaceTabCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 
 let {
@@ -20,7 +20,7 @@ let {
 }: {
   courseName: (section: SubscribedSection) => string;
   teacherNames: (section: SubscribedSection) => string;
-  copy: WorkspaceRootCopy;
+  copy: Pick<WorkspaceTabCopy<"subscriptions">, "subscriptions">;
   sectionActions: Snippet<[SubscribedSection]>;
   sections: SubscribedSection[];
 } = $props();

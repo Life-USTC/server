@@ -152,3 +152,42 @@ test("homework cards and the table share one filter draft and recover from empty
     await page.context().setOffline(false);
   }
 });
+
+test("switching from todos to homework keeps the right filters and editor after a language change", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/workspace/todos");
+  await page.getByRole("searchbox", { name: "Search titles" }).fill("Draft");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  if (isMobile) await menu.tap();
+  await page.getByRole("link", { name: "Homework", exact: true }).click();
+  await expect(page).toHaveURL(/\/workspace\/homeworks/);
+  await expect(page.getByRole("searchbox")).toHaveValue("");
+  await expect(
+    page.getByRole("button", { name: "Add homework" }),
+  ).toBeEnabled();
+
+  try {
+    if (isMobile) await menu.tap();
+    await page.getByRole("button", { name: "Language selector" }).click();
+    await page.getByRole("menuitemradio", { name: "中文" }).click();
+    await page.getByRole("button", { name: "添加作业" }).click();
+    const editor = page.getByRole("dialog", { name: "新建作业" });
+    await editor.getByRole("textbox", { name: "说明" }).fill("**阅读**");
+    await editor.getByRole("tab", { name: "预览" }).click();
+    await expect(
+      editor.getByRole("strong").filter({ hasText: "阅读" }),
+    ).toBeVisible();
+    await editor.getByRole("tab", { name: "编辑" }).click();
+    await expect(editor.getByRole("textbox", { name: "说明" })).toHaveValue(
+      "**阅读**",
+    );
+  } finally {
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: "en-us" },
+      }),
+    ).toBeOK();
+  }
+});

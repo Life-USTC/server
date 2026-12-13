@@ -3,7 +3,7 @@ import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import type {
   SubscribedSection,
-  WorkspaceRootCopy,
+  WorkspaceTabCopy,
 } from "./workspace-controller-types";
 
 type SemesterGroup = {
@@ -54,7 +54,10 @@ type SectionFilter = TableFilterField & {
 
 export function subscriptionFilterFields(
   groups: SemesterGroup[],
-  { subscriptions: copy, sectionDetail }: WorkspaceRootCopy,
+  {
+    subscriptions: copy,
+    sectionDetail,
+  }: Pick<WorkspaceTabCopy<"subscriptions">, "subscriptions" | "sectionDetail">,
 ): SectionFilter[] {
   const names = new Set<string>();
   for (const { sections } of groups) {
