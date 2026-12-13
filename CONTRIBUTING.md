@@ -51,8 +51,8 @@ Worker version. Retry that build after rerunning a failed GitHub check.
 
 The first check runs immediately. While the exact CI run is pending, the gate
 checks once a minute to conserve GitHub API quota. It checks every 30 seconds
-during run discovery and migration checks, and in the final minute of the
-release window.
+during run discovery and migration checks. With less than 90 seconds left,
+the next wait is capped at 30 seconds to leave time for the final reads.
 
 The gate retries a transient GitHub read at most twice within the same
 12-minute deadline. It honors GitHub's retry delay and exhausted rate-limit

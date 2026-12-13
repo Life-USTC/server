@@ -204,11 +204,11 @@ async function main() {
     }
 
     console.log(`Waiting for Worker release checks for ${sha}`);
-    // A known CI run takes several minutes. Keep the shorter interval for
-    // discovery, migrations and the final minute of the release window.
+    // Space out known pending CI reads, but leave at least one short
+    // interval for the final CI, migration and branch checks.
     const remaining = remainingMs(release);
     const interval =
-      ci && !ciPassed && remaining > ciPollIntervalMs
+      ci && !ciPassed && remaining >= ciPollIntervalMs + pollIntervalMs
         ? ciPollIntervalMs
         : pollIntervalMs;
     await Bun.sleep(Math.min(interval, remaining));
