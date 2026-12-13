@@ -2,6 +2,7 @@
 import * as Alert from "#lib/components/ui/alert/index.js";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
+import { formatMessage } from "@/shared/lib/format-message";
 
 let {
   open = $bindable(false),
@@ -51,7 +52,7 @@ async function confirm(event: MouseEvent) {
   <AlertDialog.Content>
     <AlertDialog.Heading
       title={copy.unsubscribeTitle}
-      description={copy.unsubscribeDescription.replace("{name}", name)}
+      description={formatMessage(copy.unsubscribeDescription, { name })}
     />
     {#if failed}<Alert.Message variant="destructive">{copy.optOutError}</Alert.Message>{/if}
     <div data-slot="alert-dialog-footer">

@@ -6,6 +6,7 @@ import TableRowActions from "#lib/components/TableRowActions.svelte";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
+import { formatMessage } from "@/shared/lib/format-message";
 import { enhance } from "$app/forms";
 import type {
   AdminBusCopy,
@@ -85,14 +86,11 @@ let activateDialogOpen = $state(false);
     <AlertDialog.Content class="max-w-md sm:max-w-md">
       <AlertDialog.Heading
         title={copy.activateTitle}
-        description={copy.activateDescription.replace("{title}", version.title)}
+        description={formatMessage(copy.activateDescription, { title: version.title })}
       />
-      <div class="grid gap-1 px-5 py-4 text-sm">
-        <div class="font-medium">{version.title}</div>
-        <div class="break-all font-mono text-muted-foreground text-xs">
-          {version.key}
-        </div>
-      </div>
+      <p class="text-sm text-muted-foreground wrap-anywhere">
+        {copy.colKey}: <code>{version.key}</code>
+      </p>
       <form
         method="POST"
         action="?/activateVersion"

@@ -1,6 +1,7 @@
 <script lang="ts">
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
+import { formatMessage } from "@/shared/lib/format-message";
 import type { AdminModerationDescription } from "./admin-moderation-description-types";
 import type { AdminModerationCopy } from "./admin-moderation-page-types";
 
@@ -8,10 +9,6 @@ export let copy: AdminModerationCopy;
 export let description: AdminModerationDescription;
 export let descriptionTargetHref: (
   description: AdminModerationDescription,
-) => string;
-export let formatMessage: (
-  template: string,
-  values: Record<string, string>,
 ) => string;
 </script>
 

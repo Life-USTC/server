@@ -18,10 +18,8 @@ import { readPublicCourseDescriptionByJwId } from "@/features/descriptions/serve
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
-import {
-  buildSocialMetadata,
-  formatSocialMetadataMessage,
-} from "@/lib/social-metadata";
+import { buildSocialMetadata } from "@/lib/social-metadata";
+import { formatMessage } from "@/shared/lib/format-message";
 import { loadCatalogDetailCommentsData } from "./catalog-detail-comments";
 import {
   getCourseDetailCopy,
@@ -135,10 +133,10 @@ async function loadCourseDetailPageData({
         );
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
-    description: formatSocialMetadataMessage(
-      copy.metadata.social.courseDescription,
-      { code: course.code, name: displayName },
-    ),
+    description: formatMessage(copy.metadata.social.courseDescription, {
+      code: course.code,
+      name: displayName,
+    }),
     imageAlt: copy.metadata.social.imageAlt,
     locale: locals.locale,
     origin: url.origin,
@@ -243,14 +241,13 @@ async function loadTeacherDetailPageData({
   );
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
-    description: formatSocialMetadataMessage(
-      copy.metadata.social.teacherDescription,
-      { name: displayName },
-    ),
+    description: formatMessage(copy.metadata.social.teacherDescription, {
+      name: displayName,
+    }),
     imageAlt: copy.metadata.social.imageAlt,
     locale: locals.locale,
     origin: url.origin,
-    title: `${formatSocialMetadataMessage(copy.metadata.pages.teacherDetail, {
+    title: `${formatMessage(copy.metadata.pages.teacherDetail, {
       name: displayName,
     })} - Life@USTC`,
   });

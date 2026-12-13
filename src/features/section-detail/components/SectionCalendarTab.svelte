@@ -4,9 +4,9 @@ import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
-import { formatMessage } from "@/features/section-detail/lib/display";
 import { sectionLessonRows } from "@/features/section-detail/lib/section-calendar-display";
 import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
+import { formatMessage } from "@/shared/lib/format-message";
 import type { SectionCalendarEvent } from "../lib/section-detail-calendar-events";
 
 let {

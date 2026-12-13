@@ -4,6 +4,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import type { AppLocale } from "@/i18n/config";
+import { formatMessage } from "@/shared/lib/format-message";
 import { enhance } from "$app/forms";
 import SettingsPasskeysCard from "./SettingsPasskeysCard.svelte";
 import SettingsUstcIdentityPanel from "./SettingsUstcIdentityPanel.svelte";
@@ -32,7 +33,7 @@ $: unlinkAccount = accounts.find(
   class="grid gap-4"
 >
   <Item.Group role="list">
-    {#each accounts as account}
+    {#each accounts as account (account.id)}
       <Item.Root role="listitem" variant="outline">
         <Item.Content class="min-w-0">
           <Item.Title>{account.name}</Item.Title>
@@ -99,7 +100,7 @@ $: unlinkAccount = accounts.find(
     >
       <AlertDialog.Heading
         title={copy.profile.disconnectConfirmTitle}
-        description={copy.profile.disconnectConfirmDescription.replace("{provider}", unlinkAccount.name)}
+        description={formatMessage(copy.profile.disconnectConfirmDescription, { provider: unlinkAccount.name })}
       />
       <form
           method="POST"

@@ -1,3 +1,4 @@
+import { formatMessage } from "@/shared/lib/format-message";
 import {
   type CatalogNamed,
   catalogLocalizedDisplayName,
@@ -21,7 +22,7 @@ export function buildCatalogDetailHeader(
     : { course: "课程", teacher: "教师" };
   return {
     title: primary || name,
-    documentTitle: `${titleTemplate.replace("{name}", name)} - Life@USTC`,
+    documentTitle: `${formatMessage(titleTemplate, { name })} - Life@USTC`,
     eyebrow: courseCode === undefined ? labels.teacher : labels.course,
     courseCode,
     secondaryTitle: english && secondary !== primary ? secondary : "",

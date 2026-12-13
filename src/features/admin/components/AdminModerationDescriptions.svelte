@@ -2,6 +2,7 @@
 import ResultsSummary from "#lib/components/ResultsSummary.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
+import { formatMessage } from "@/shared/lib/format-message";
 import AdminEditAction from "./AdminEditAction.svelte";
 import {
   adminModerationDescriptionEditedAt,
@@ -21,10 +22,6 @@ export let descriptionTargetHref: (
   description: AdminModerationDescription,
 ) => string;
 export let formatDate: (value: string | Date) => string;
-export let formatMessage: (
-  template: string,
-  values: Record<string, string>,
-) => string;
 export let onManage: (description: AdminModerationDescription) => void;
 export let targetLabel: (description: AdminModerationDescription) => string;
 </script>

@@ -466,3 +466,59 @@ test("an empty subscription filter can be corrected without losing other drafts"
   await expect(applied).toHaveCount(0);
   await expect(list).toHaveCount(6);
 });
+
+test("a long course name stays inside the subscription list and confirmation", async ({
+  page,
+  isMobile,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const name = "Astrophysics_$&_{name}_WednesdayEveningObservatoryPracticum";
+  const course = 9901002;
+  const rename = 'UPDATE "Course" SET "nameEn" = $1 WHERE "jwId" = $2';
+  await db.connect();
+  try {
+    const {
+      rows: [original],
+    } = await db.query('SELECT "nameEn" FROM "Course" WHERE "jwId" = $1', [
+      course,
+    ]);
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: "en-us" },
+      }),
+    ).toBeOK();
+    if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
+    await db.query(rename, [name, course]);
+    try {
+      await page.goto("/workspace/subscriptions");
+      const actions = page.getByRole("group", { name, exact: true });
+      const remove = actions.getByRole("button", {
+        name: "Unsubscribe from section",
+      });
+      await remove.click();
+      const dialog = page.getByRole("alertdialog");
+      await expect(dialog).toHaveAccessibleDescription(
+        `You’ll no longer see the schedule, exams, or homework for “${name}” in your workspace.`,
+      );
+      expect(
+        await dialog.evaluate((node) => {
+          const root = document.documentElement;
+          return (
+            node.scrollWidth <= node.clientWidth &&
+            root.scrollWidth <= root.clientWidth
+          );
+        }),
+      ).toBe(true);
+      await dialog.getByRole("button", { name: "Keep Subscription" }).click();
+      await expect(dialog).toBeHidden();
+      await page.reload();
+      await expect(remove).toBeVisible();
+    } finally {
+      await db.query(rename, [original.nameEn, course]);
+    }
+  } finally {
+    await db.end();
+  }
+});

@@ -9,6 +9,7 @@ import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
 import SignInButton from "#lib/components/SignInButton.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
+import CatalogDetailHead from "@/features/catalog/components/CatalogDetailHead.svelte";
 import OfficialAcademicProfile from "@/features/catalog/components/OfficialAcademicProfile.svelte";
 import LazyDescriptionCard from "@/features/descriptions/components/LazyDescriptionCard.svelte";
 import SectionAgenda from "@/features/section-detail/components/SectionAgenda.svelte";
@@ -99,6 +100,8 @@ function observeComments(sectionId: number) {
   };
 }
 </script>
+
+<CatalogDetailHead title={data.socialMetadata.title} structuredDataJson={data.structuredDataJson} />
 
 {#key `${data.section.id}:${data.focusedHomeworkId ?? ""}:${data.showSubscribeDialog}:${$shellViewer.status}:${$shellViewer.viewer?.id ?? ""}`}
 <SectionDetailPageController {data} {form}>

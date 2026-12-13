@@ -6,10 +6,8 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
-import SectionDetailPageHead from "@/features/section-detail/components/SectionDetailPageHead.svelte";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import {
-  formatMessage,
   homeworkAuditActionLabel,
   primaryName,
   secondaryName,
@@ -425,14 +423,6 @@ const pageContent = $derived({
 });
 </script>
 
-<SectionDetailPageHead
-  code={data.section.code}
-  {courseName}
-  {formatMessage}
-  structuredDataJson={data.structuredDataJson}
-  titleTemplate={copy.metadata.pages.sectionDetail}
-/>
-
 <section class="flex min-h-full flex-col lg:h-full lg:min-h-0">
   <div class="grid flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-card lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
     <div class="page-top-inset detail-frame-gutter border-b bg-card">
@@ -545,7 +535,6 @@ const pageContent = $derived({
       actionLabel={auditActionLabel}
       actorName={auditActorName}
       {fmtDateTime}
-      {formatMessage}
       {homeworkCopy}
       logs={model.homeworkAuditLogs}
       {sectionCopy}

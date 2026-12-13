@@ -84,13 +84,3 @@ export function updateSocialMetadata(
     title,
   };
 }
-
-export function formatSocialMetadataMessage(
-  template: string,
-  values: Record<string, string>,
-) {
-  return Object.entries(values).reduce(
-    (message, [key, value]) => message.split(`{${key}}`).join(value),
-    template,
-  );
-}

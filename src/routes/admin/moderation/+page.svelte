@@ -26,7 +26,6 @@ import {
   moderationCommentAuthorLabel,
   moderationDescriptionEditedAt,
   moderationDescriptionTargetHref,
-  moderationFormatMessage,
   moderationStatusLabel,
   moderationTargetHref,
   moderationTargetLabel,
@@ -39,6 +38,7 @@ import {
 } from "@/features/admin/lib/moderation-page-options";
 import { tableFilterPageHref } from "@/lib/table-filter-query";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
+import { formatMessage } from "@/shared/lib/format-message";
 import { goto, invalidateAll } from "$app/navigation";
 
 import type { ActionData, PageData } from "./$types";
@@ -219,7 +219,6 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
       descriptions={data.descriptions}
       descriptionTargetHref={moderationDescriptionTargetHref}
       formatDate={_formatDate}
-      formatMessage={moderationFormatMessage}
       onManage={_openDescriptionDialog}
       targetLabel={(item) => moderationTargetLabel(item, _copy)}
     />
@@ -237,7 +236,6 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
       copy={_copy}
       enhanceLiftSuspension={(id) => _enhanceAdminAction(`liftSuspension:${id}`)}
       formatDate={_formatDate}
-      formatMessage={moderationFormatMessage}
       liftingSuspensionId={_pendingServerAction?.startsWith("liftSuspension:") ? _pendingServerAction.slice("liftSuspension:".length) : null}
       suspensions={data.suspensions}
     />
@@ -284,7 +282,7 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
   <AdminDeleteDialog
     titleId="moderation-delete-homework-title"
     title={_copy.deleteHomeworkTitle}
-    description={moderationFormatMessage(_copy.deleteHomeworkDescription, { title: _pendingDeleteHomework.title })}
+    description={formatMessage(_copy.deleteHomeworkDescription, { title: _pendingDeleteHomework.title })}
     cancelLabel={_copy.cancelButton}
     confirmLabel={deleting ? _copy.saving : _copy.deleteHomeworkAction}
     busy={deleting}
@@ -313,7 +311,6 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
     toast.success(_copy.descriptionUpdateSuccess);
   })}
   formatDate={_formatDate}
-  formatMessage={moderationFormatMessage}
   isSaving={_pendingServerAction === "description"}
   targetLabel={(item) => moderationTargetLabel(item, _copy)}
 />
