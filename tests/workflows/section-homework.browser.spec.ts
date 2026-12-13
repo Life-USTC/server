@@ -442,14 +442,15 @@ test("a collaborator can rename homework without overwriting a newer description
     await request.get("/api/catalog/sections/9902005")
   ).json();
   const title = `Group project ${crypto.randomUUID()}`;
+  const importedTitle = title.replace("Group ", "Group\n");
   const description = "Use the updated dataset.";
   const submissionDueAt = "2027-01-02T15:59:59.000Z";
   const base = "/api/community/section-homeworks";
   const created = await request.post(base, {
     data: {
       sectionId,
-      title,
-      description: "Use the original dataset.",
+      title: importedTitle,
+      description: "Use the original dataset.\r\nSee the appendix.",
       submissionDueAt,
     },
   });
@@ -465,15 +466,29 @@ test("a collaborator can rename homework without overwriting a newer description
     await expect(page.getByRole("menuitem", { name: "Delete" })).toHaveCount(0);
     await edit.click();
     const editor = page.getByRole("dialog", { name: "Edit details" });
-    await editor
-      .getByRole("textbox", { name: "Title", exact: true })
-      .fill(`New ${title}`);
+    const save = editor.getByRole("button", { name: "Save changes" });
+    const titleInput = editor.getByRole("textbox", {
+      name: "Title",
+      exact: true,
+    });
+    await expect(titleInput).toHaveValue(title);
+    await save.click();
+    await expect(editor).toBeHidden();
+    const unchanged = await request.get(resource);
+    await expect(unchanged).toBeOK();
+    const snapshot = await unchanged.json();
+    expect(snapshot.homework.title).toBe(importedTitle);
+    expect(snapshot.auditLogs).toHaveLength(1);
+
+    await details.getByRole("button", { name: "More details" }).click();
+    await edit.click();
+    await titleInput.fill(`New ${title}`);
     await expect(
       await request.patch(resource, {
         data: { description, requiresTeam: true },
       }),
     ).toBeOK();
-    await editor.getByRole("button", { name: "Save changes" }).click();
+    await save.click();
     const updated = page.getByRole("dialog", { name: `New ${title}` });
     await expect(updated).toBeVisible();
     const read = await request.get(resource);

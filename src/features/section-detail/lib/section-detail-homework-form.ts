@@ -108,18 +108,28 @@ export function sectionHomeworkPayloadFromFormData({
   };
 }
 
-// Dates are displayed to the minute. Preserve any seconds and other contributors'
-// changes by omitting fields the user left alone.
+// A single-line input strips line breaks. Leave a space between imported words.
+export function homeworkTitleInputValue(title: string) {
+  return title.replace(/\r\n?|\n/g, " ").trim();
+}
+
+function comparableDescription(text: string) {
+  return text.replace(/\r\n?/g, "\n").trim();
+}
+
+// Compare with the form's representation so untouched fields, including
+// seconds that aren't shown in the date inputs, stay out of a partial edit.
 export function sectionHomeworkChanges(
   original: SectionHomework,
   draft: SectionHomeworkMutationPayload,
 ): Partial<SectionHomeworkMutationPayload> {
   const changes: Partial<SectionHomeworkMutationPayload> = {};
-  if (draft.title !== original.title.trim()) changes.title = draft.title;
-  const description = (original.description?.content ?? "")
-    .replace(/\r\n?/g, "\n")
-    .trim();
-  if (draft.description !== description)
+  if (draft.title !== homeworkTitleInputValue(original.title))
+    changes.title = draft.title;
+  if (
+    comparableDescription(draft.description) !==
+    comparableDescription(original.description?.content ?? "")
+  )
     changes.description = draft.description;
   if (draft.isMajor !== original.isMajor) changes.isMajor = draft.isMajor;
   if (draft.requiresTeam !== original.requiresTeam)

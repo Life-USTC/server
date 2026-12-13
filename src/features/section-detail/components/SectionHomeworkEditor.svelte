@@ -16,6 +16,7 @@ import type {
   SectionHomework,
 } from "../lib/section-detail-controller-types";
 import {
+  homeworkTitleInputValue,
   sectionHomeworkChanges,
   sectionHomeworkPayloadFromFormData,
 } from "../lib/section-detail-homework-form";
@@ -134,7 +135,7 @@ async function submit(event: SubmitEvent) {
     copy={labels}
     disabled={saving}
     idPrefix="section-homework"
-    title={homework?.title ?? ""}
+    title={homeworkTitleInputValue(homework?.title ?? "")}
     description={homework?.description?.content ?? ""}
     isMajor={homework?.isMajor}
     requiresTeam={homework?.requiresTeam}
