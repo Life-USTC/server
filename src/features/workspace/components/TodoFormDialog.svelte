@@ -1,4 +1,6 @@
 <script lang="ts">
+import { toast } from "@ui-sdk/svelte/toast";
+import { onDestroy } from "svelte";
 import DateTimePicker from "#lib/components/DateTimePicker.svelte";
 import MarkdownEditor from "#lib/components/MarkdownEditor.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
@@ -15,36 +17,85 @@ import {
 } from "@/features/todos/lib/todo-limits";
 import type {
   WorkspaceTodoItem,
-  WorkspaceTodoPriorityOption,
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { toShanghaiDateTimeLocalValue } from "@/lib/time/shanghai-format";
 import { enhance, type SubmitFunction } from "$app/forms";
+import { actionResultError, validateTodoForm } from "../lib/forms";
+import { TODO_WRITE_TIMEOUT_MS } from "../lib/todos/api";
+import { todoPriorityOptions, todoPriorityOrder } from "../lib/todos/display";
 
-export let commentsCopy: CommentsCopy;
-export let error: string;
-export let saving: boolean;
-export let onClose: () => void;
-export let todo: WorkspaceTodoItem | null = null;
-export let todoPriorityOptions: WorkspaceTodoPriorityOption[];
-export let todosCopy: WorkspaceTodosCopy;
-export let submit: SubmitFunction;
-$: initialPriority = todo?.priority ?? "medium";
-$: priorityValue = initialPriority;
-$: idPrefix = todo ? "edit-todo" : "create-todo";
-$: titleId = `${idPrefix}-title`;
-$: priorityId = `${idPrefix}-priority`;
-$: dueAtLabelId = `${idPrefix}-due-at-label`;
-$: contentLabelId = `${idPrefix}-content-label`;
+let {
+  commentsCopy,
+  onClose,
+  todo,
+  todosCopy,
+}: {
+  commentsCopy: CommentsCopy;
+  onClose: () => void;
+  todo: WorkspaceTodoItem | null;
+  todosCopy: WorkspaceTodosCopy;
+} = $props();
+
+let saving = $state(false);
+let error = $state("");
+let priorityValue = $derived(todo?.priority ?? "medium");
+const idPrefix = $derived(todo ? "edit-todo" : "create-todo");
+const titleId = $derived(`${idPrefix}-title`);
+const priorityId = $derived(`${idPrefix}-priority`);
+const dueAtLabelId = $derived(`${idPrefix}-due-at-label`);
+const contentLabelId = $derived(`${idPrefix}-content-label`);
+
+let cancelSave: (() => void) | undefined;
+onDestroy(() => cancelSave?.());
+
+const submit: SubmitFunction = ({ cancel, controller, formData }) => {
+  if (saving) return cancel();
+  error = validateTodoForm(formData, todosCopy);
+  if (error) return cancel();
+
+  saving = true;
+  const timer = setTimeout(() => {
+    controller.abort();
+    saving = false;
+    error = todosCopy.saveUnconfirmed;
+  }, TODO_WRITE_TIMEOUT_MS);
+  cancelSave = () => {
+    clearTimeout(timer);
+    controller.abort();
+  };
+  return async ({ result, update }) => {
+    clearTimeout(timer);
+    if (controller.signal.aborted) return;
+    cancelSave = undefined;
+    try {
+      if (result.type === "failure") {
+        error = actionResultError(result, todosCopy.saveFailed);
+        return;
+      }
+      if (result.type === "error") {
+        error = todosCopy.saveFailed;
+        return;
+      }
+      await update({ navigate: false });
+      toast.success(todo ? todosCopy.updateSuccess : todosCopy.createSuccess);
+      onClose();
+    } finally {
+      saving = false;
+    }
+  };
+};
 </script>
 
 <Dialog.Root
-  open={true}
+  open
+  dismissible={!saving}
   onOpenChange={(open) => {
-    if (!open) onClose();
+    if (!open && !saving) onClose();
   }}
 >
   <Dialog.Content
+    showCloseButton={!saving}
     class="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] min-h-0 max-w-lg flex-col gap-0 overflow-clip p-0 sm:h-[min(64vh,36rem)] sm:max-h-[min(64vh,36rem)] sm:max-w-lg"
   >
     <form
@@ -58,11 +109,13 @@ $: contentLabelId = `${idPrefix}-content-label`;
         heading={todo ? todosCopy.editTitle : todosCopy.createTitle}
         description={todo ? todosCopy.editDescription : todosCopy.subtitle}
       />
+      {#if error}
+        <div class="shrink-0 px-5 pt-2">
+          <Alert.Message variant="destructive">{error}</Alert.Message>
+        </div>
+      {/if}
       <ScrollArea class="h-0 min-h-0 flex-1">
         <Field.Group class="gap-4 px-5 py-4">
-          {#if error}
-            <Alert.Message variant="destructive">{error}</Alert.Message>
-          {/if}
           <Field.Field data-disabled={saving ? "true" : undefined} for={titleId} label={todosCopy.titleLabel}>
             <Input
               id={titleId}
@@ -81,7 +134,7 @@ $: contentLabelId = `${idPrefix}-content-label`;
               class="w-full"
               id={priorityId}
               name="priority"
-              options={todoPriorityOptions}
+              options={todoPriorityOptions(todoPriorityOrder, todosCopy)}
             />
           </Field.Field>
           <Field.Field data-disabled={saving ? "true" : undefined}>

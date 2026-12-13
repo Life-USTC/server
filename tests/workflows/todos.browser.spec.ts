@@ -57,10 +57,21 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     .getByRole("dialog")
     .getByLabel("Title", { exact: true })
     .fill(`${title} edited`);
-  await page
-    .getByRole("dialog")
-    .getByRole("button", { name: "Save Changes", exact: true })
-    .click();
+  const save = dialog.getByRole("button", {
+    name: "Save Changes",
+    exact: true,
+  });
+  await page.context().setOffline(true);
+  try {
+    await save.click();
+    await expect(dialog.getByRole("alert")).toHaveText("Failed to save");
+    await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
+      `${title} edited`,
+    );
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await save.click();
   await expect(
     page.getByRole("button", { name: `${title} edited`, exact: true }),
   ).toBeVisible();
@@ -81,14 +92,43 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     .getByRole("dialog")
     .getByRole("button", { name: "Delete todo", exact: true })
     .click();
-  await page
-    .getByRole("alertdialog")
-    .getByRole("button", { name: "Delete", exact: true })
-    .click();
+  const confirmation = page.getByRole("alertdialog", {
+    name: "Delete this todo?",
+  });
+  await page.context().setOffline(true);
+  try {
+    await confirmation
+      .getByRole("button", { name: "Delete", exact: true })
+      .click();
+    await expect(confirmation.getByRole("alert")).toContainText(
+      "Couldn’t confirm deletion",
+    );
+    await expect(confirmation).toContainText(`${title} edited`);
+  } finally {
+    await page.context().setOffline(false);
+  }
+  expect(
+    (await (await page.request.get("/api/workspace/todos")).json()).todos,
+  ).toContainEqual(expect.objectContaining({ id: todo.id }));
+
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "DELETE" &&
+      new URL(response.url()).pathname === `/api/workspace/todos/${todo.id}`,
+  );
+  await confirmation.getByRole("button", { name: "Try again" }).click();
+  expect((await deleted).status()).toBe(200);
+  await expect(confirmation).toBeHidden();
+  await expect(dialog).toBeHidden();
   await expect(
     page.getByRole("button", { name: `${title} edited`, exact: true }),
   ).toHaveCount(0);
   expect(
     (await (await page.request.get("/api/workspace/todos")).json()).todos,
   ).not.toContainEqual(expect.objectContaining({ id: todo.id }));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Add Todo" })).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: `${title} edited`, exact: true }),
+  ).toHaveCount(0);
 });

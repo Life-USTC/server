@@ -5,19 +5,12 @@ import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
 import { referenceDate } from "@/features/workspace/lib/overview";
-import {
-  todoPriorityOptions as buildTodoPriorityOptions,
-  todoPriorityOrder,
-} from "@/features/workspace/lib/todos/display";
 import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
 import {
   applyLocalHomeworkItemsToSignedData,
-  applyLocalTodoItemsToSignedData,
   buildWorkspaceControllerDerivedState,
 } from "@/features/workspace/lib/workspace-controller-derived-state";
-import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
-  type TodoItem,
   type WorkspaceActionData,
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
@@ -39,12 +32,10 @@ const panel = $derived(data.panel);
 
 const state = $state({
   ...createWorkspaceControllerDefaultState(),
+  showCreateTodo: false,
   homeworkView: "cards" as CollectionView,
   examView: "cards" as CollectionView,
 });
-let todoSourceItems: TodoItem[] = $derived(
-  isSignedWorkspaceData(data) ? (data.todos ?? []) : [],
-);
 let copy = $derived(data.copy);
 let actionError = $derived(form?.error ?? "");
 let commonCopy = $derived(copy.common);
@@ -60,22 +51,13 @@ let pageTitle = $derived(
     ? data.mainContentLabel
     : copy.metadata.home,
 );
-let todoPriorityOptions = $derived(
-  buildTodoPriorityOptions(todoPriorityOrder, todosCopy),
-);
-
 const {
   calendarTimelineItemsForDay,
   createHomeworkAction,
-  createTodoAction,
-  deleteTodo,
   openCreateHomeworkDialog,
-  openTodoEditor,
   setCalendarDay,
   syncCalendarStateFromUrl,
   toggleHomeworkCompletion,
-  toggleTodoCompletion,
-  updateTodoAction,
 } = createWorkspacePageControllerActions({
   state,
   getCalendarData: () => calendarData,
@@ -83,27 +65,15 @@ const {
   getData: () => data,
   getHomeworkItems: () => homeworkItems,
   getSignedData: () => signedData,
-  getTodoSourceItems: () => todoSourceItems,
   setHomeworkItems: (v) => {
     homeworkItems = v;
   },
-  setTodoSourceItems: (v) => {
-    todoSourceItems = v;
-  },
 });
 
-let derivedState = $derived(
-  buildWorkspaceControllerDerivedState({
-    data,
-    currentTodoItems: todoSourceItems,
-  }),
-);
+const derivedState = $derived(buildWorkspaceControllerDerivedState(data));
 let homeworkItems = $derived(derivedState.homeworkItems);
 let signedData = $derived(
-  applyLocalTodoItemsToSignedData(
-    applyLocalHomeworkItemsToSignedData(derivedState.signedData, homeworkItems),
-    todoSourceItems,
-  ),
+  applyLocalHomeworkItemsToSignedData(derivedState.signedData, homeworkItems),
 );
 const showHomeworkActions = $derived(
   signedData?.tab === "homeworks" &&
@@ -132,7 +102,7 @@ $effect.pre(() => {
 
       label={String(todosCopy.addButton)}
 
-      onclick={() => { state.createTodoError = ""; state.showCreateTodo = true; }}
+      onclick={() => { state.showCreateTodo = true; }}
     />
   {:else if showHomeworkActions}
     <CollectionViewToggle view={state.homeworkView} copy={commonCopy.collectionView} onChange={(view) => { state.homeworkView = view; }} />
@@ -162,32 +132,9 @@ $effect.pre(() => {
 
   {#if signedData}
     {#if panel?.tab === "todos"}
-      <panel.Component
-        hasTodoItems={(signedData.todos?.length ?? 0) > 0}
-        {todosCopy}
-        {workspaceCopy}
-        {sectionCopy}
-        {commentsCopy}
-        locale={data.locale}
-        {todoPriorityOptions}
-        referenceDate={homeworkReferenceDate}
-        {openTodoEditor}
-        {toggleTodoCompletion}
-        {deleteTodo}
-        {createTodoAction}
-        {updateTodoAction}
-        todoItems={signedData.todos ?? []}
-        {commonCopy}
-        todoActionError={state.todoActionError}
-        todoSavingById={state.todoSavingById}
-        isCreatingTodo={state.isCreatingTodo}
-        isUpdatingTodo={state.isUpdatingTodo}
-        bind:showCreateTodo={state.showCreateTodo}
-        bind:selectedTodo={state.selectedTodo}
-        bind:editingTodo={state.editingTodo}
-        bind:createTodoError={state.createTodoError}
-        bind:editTodoError={state.editTodoError}
-      />
+      {#key signedData.navStats.user.id}
+        <panel.Component {signedData} bind:showCreateTodo={state.showCreateTodo} />
+      {/key}
     {:else if panel?.tab === "homeworks" && signedData.homeworks}
       <panel.Component
         view={state.homeworkView}

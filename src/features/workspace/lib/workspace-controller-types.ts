@@ -61,11 +61,6 @@ export type WorkspaceCalendarTodoItem = WorkspaceRecord & {
   title: string;
 };
 
-export type WorkspaceTodoPriorityOption = {
-  label: string;
-  value: string;
-};
-
 export type WorkspaceSessionItem = WorkspaceRecord & {
   weekIndex?: number | null;
   courseName: string;

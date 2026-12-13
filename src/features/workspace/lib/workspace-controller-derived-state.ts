@@ -5,7 +5,6 @@ import type {
   CalendarData,
   HomeworkItem,
   SignedWorkspaceData,
-  TodoItem,
   WorkspacePageData,
 } from "./workspace-controller-types";
 
@@ -33,36 +32,15 @@ export function applyLocalHomeworkItemsToSignedData(
   };
 }
 
-export function applyLocalTodoItemsToSignedData(
-  signedData: SignedWorkspaceData | null,
-  todoItems: TodoItem[],
-) {
-  if (!signedData?.todos) return signedData;
-
-  return {
-    ...signedData,
-    todos: todoItems,
-    navStats: {
-      ...signedData.navStats,
-      pendingTodosCount: todoItems.filter((todo) => !todo.completed).length,
-    },
-  };
-}
-
-export function buildWorkspaceControllerDerivedState(input: {
-  data: WorkspacePageData;
-  currentTodoItems: TodoItem[];
-}) {
-  const signedData = isSignedWorkspaceData(input.data) ? input.data : null;
+export function buildWorkspaceControllerDerivedState(data: WorkspacePageData) {
+  const signedData = isSignedWorkspaceData(data) ? data : null;
   const homeworkItems = signedData?.homeworks
     ? signedData.homeworks.homeworkSummaries
     : [];
-  const todoItems: TodoItem[] = signedData?.todos ? input.currentTodoItems : [];
   return {
     calendarData: (signedData?.overview?.calendar ??
       null) as CalendarData | null,
     homeworkItems,
     signedData,
-    todoItems,
   };
 }
