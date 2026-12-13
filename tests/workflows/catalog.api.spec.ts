@@ -208,3 +208,120 @@ test("filter and page the same public catalog across REST, GraphQL and MCP", asy
     await client.close();
   }
 });
+
+test("Young module codes, legacy labels and full names select the same activities", async ({
+  baseURL,
+  request,
+}) => {
+  const path = "/api/catalog/young-events";
+  const search = "五育活动";
+  for (const [moduleCode, short] of [
+    ["d", "德"],
+    ["z", "智"],
+    ["t", "体"],
+    ["m", "美"],
+    ["l", "劳"],
+  ]) {
+    const label = `${short}育`;
+    for (const value of [moduleCode, short, label]) {
+      const response = await request.get(path, {
+        params: { search, module: value },
+      });
+      await expect(response).toBeOK();
+      expect(await response.json()).toMatchObject({
+        data: [
+          {
+            youngId: `dev-young-module-${moduleCode}`,
+            moduleCode,
+            module: label,
+            category: "单次项目",
+          },
+        ],
+        pagination: { total: 1 },
+      });
+    }
+  }
+
+  const excluded = await request.get(path, {
+    params: { search, module: "美育", category: "系列项目" },
+  });
+  expect(await excluded.json()).toMatchObject({
+    data: [],
+    pagination: { total: 0 },
+  });
+
+  const legacy = await request.get(path, {
+    params: { search: "模块兼容", module: "m" },
+  });
+  expect(await legacy.json()).toMatchObject({
+    data: expect.arrayContaining([
+      expect.objectContaining({
+        youngId: "dev-young-legacy-module-label",
+        module: "美育",
+      }),
+      expect.objectContaining({
+        youngId: "dev-young-legacy-module-new",
+        module: "美育",
+      }),
+    ]),
+    pagination: { total: 2 },
+  });
+  const other = await request.get(path, {
+    params: { search: "模块兼容", module: "其他" },
+  });
+  expect(await other.json()).toMatchObject({
+    data: [{ moduleCode: "campus", module: "其他" }],
+    pagination: { total: 1 },
+  });
+
+  const graph = await request.post("/api/graphql", {
+    data: {
+      query: `query Activities($filter: YoungEventFilter) {
+        catalog { youngEvents(filter: $filter) {
+          items { youngId moduleCode module } pageInfo { total }
+        } }
+      }`,
+      variables: { filter: { search: "模块兼容", module: "德育" } },
+    },
+  });
+  await expect(graph).toBeOK();
+  expect(await graph.json()).toEqual({
+    data: {
+      catalog: {
+        youngEvents: {
+          items: [
+            {
+              youngId: "dev-young-legacy-module-conflict",
+              moduleCode: "d",
+              module: "德育",
+            },
+          ],
+          pageInfo: { total: 1 },
+        },
+      },
+    },
+  });
+
+  const endpoint = new URL("/api/mcp", baseURL);
+  const client = new Client({ name: "catalog-workflow", version: "1.0.0" });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(endpoint, {
+        requestInit: { headers: { origin: endpoint.origin } },
+      }),
+    );
+    const result = await client.callTool({
+      name: "catalog_young_event_list",
+      arguments: { search, module: "m", mode: "full" },
+    });
+    expect(result.isError).not.toBe(true);
+    expect(result.structuredContent).toMatchObject({
+      data: [
+        { youngId: "dev-young-module-m", moduleCode: "m", module: "美育" },
+      ],
+      pagination: { total: 1 },
+    });
+  } finally {
+    await client.close();
+  }
+});

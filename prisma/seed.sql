@@ -700,6 +700,28 @@ VALUES
 ON CONFLICT DO NOTHING;
 
 INSERT INTO public."YoungEvent"
+  ("youngId", name, category, "isActive", "moduleCode", module, "startAt", "endAt", location, "rawJson")
+SELECT 'dev-young-module-' || code, '五育活动 · ' || title, '单次项目', false, code, label,
+  '2026-12-16 06:00:00'::timestamp, '2026-12-16 08:00:00'::timestamp, place,
+  jsonb_build_object('module', code, 'module_dictText', label)
+FROM (VALUES
+  ('d', '德', '志愿服务', '东区活动中心'),
+  ('z', '智', '数学沙龙', '东区图书馆'),
+  ('t', '体', '冬季长跑', '西区操场'),
+  ('m', '美', '吉他排练', '西区礼堂'),
+  ('l', '劳', '校园园艺', '东区花园')
+) AS modules(code, label, title, place)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public."YoungEvent" ("youngId", name, category, "isActive", "moduleCode", module, "rawJson")
+VALUES
+  ('dev-young-legacy-module-label', '模块兼容 · 旧标签', '系列项目', false, NULL, '美', '{}'::jsonb),
+  ('dev-young-legacy-module-new', '模块兼容 · 新标签', '系列项目', false, NULL, '美育', '{}'::jsonb),
+  ('dev-young-legacy-module-other', '模块兼容 · 其他', '系列项目', false, 'campus', '其他', '{}'::jsonb),
+  ('dev-young-legacy-module-conflict', '模块兼容 · 有效代码', '系列项目', false, 'd', '美', '{"module": "d"}'::jsonb)
+ON CONFLICT DO NOTHING;
+
+INSERT INTO public."YoungEvent"
   ("youngId", name, "categoryCode", "isActive", "startAt", "endAt", location, "rawJson")
 VALUES
   ('dev-scenario-young-series', 'Fixture activity series', '1', false,

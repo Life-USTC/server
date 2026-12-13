@@ -137,3 +137,53 @@ test("an administrator can inspect a filtered account and return to the same res
   await expect(search).toHaveValue("");
   await expect(results).toContainText("dev-admin@debug.local");
 });
+
+test("Young module filters preserve old links and show full names on lists and calendars", async ({
+  page,
+}) => {
+  const path = "/catalog/young-events";
+  const params = new URLSearchParams({ search: "五育活动", module: "美" });
+  await page.goto(`${path}?${params}`);
+  const main = page.getByRole("main");
+  await expect(
+    main.getByRole("link", { name: "Clear: Module: 美育" }),
+  ).toBeVisible();
+  await main.getByRole("button", { name: /More filters/ }).click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("checkbox", { name: "美育" })).toBeChecked();
+  await dialog.getByRole("checkbox", { name: "体育" }).click();
+  await dialog.getByRole("button", { name: "Apply filters" }).click();
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams
+        .getAll("module")
+        .join(",")
+        .split(",")
+        .sort()
+        .join(",") === "m,t",
+  );
+  await expect(
+    main.getByRole("link", { name: /五育活动 · 吉他排练/ }),
+  ).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: /五育活动 · 冬季长跑/ }),
+  ).toBeVisible();
+  await expect(
+    main.getByText("五育活动 · 志愿服务", { exact: true }),
+  ).toHaveCount(0);
+
+  params.set("date", "2026-12-16");
+  for (const value of ["m", "美", "美育"]) {
+    params.set("module", value);
+    await page.goto(`${path}/calendar?${params}`);
+    await expect(
+      main.getByRole("link", { name: /美育.*吉他排练/ }),
+    ).toBeVisible();
+    await expect(
+      main.getByRole("link", { name: /五育活动 · 冬季长跑/ }),
+    ).toHaveCount(0);
+  }
+  await main.getByRole("link", { name: /美育.*吉他排练/ }).click();
+  await expect(page).toHaveURL(/\/dev-young-module-m(?:\?|$)/);
+  await expect(main.getByText("美育", { exact: true })).toBeVisible();
+});

@@ -162,7 +162,7 @@ export function registerYoungEventTools(server: McpServer) {
     "catalog_young_event_list",
     {
       description:
-        "List second-classroom (第二课堂) signup events from young.ustc.edu.cn: name, category, module, activity level, participation form, signup window, event time, capacity, applied count, and status. Filter by module (德/智/体/美/劳) or activity level (院级/校级/…). Sign-up itself happens on young.ustc.edu.cn.",
+        "List second-classroom (第二课堂) signup events from young.ustc.edu.cn: name, category, module, activity level, participation form, signup window, event time, capacity, applied count, and status. Filter by module (德育/智育/体育/美育/劳育) or activity level (院级/校级/…). Sign-up itself happens on young.ustc.edu.cn.",
       inputSchema: {
         active: z
           .boolean()
@@ -184,7 +184,7 @@ export function registerYoungEventTools(server: McpServer) {
           .max(100)
           .optional()
           .describe(
-            "Exact second-classroom module filter, e.g. 德/智/体/美/劳.",
+            "Second-classroom module code (d/z/t/m/l), short label (德/智/体/美/劳), or full label (德育/智育/体育/美育/劳育).",
           ),
         activityLevel: z
           .string()
