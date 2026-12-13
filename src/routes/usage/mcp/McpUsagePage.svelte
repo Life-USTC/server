@@ -4,14 +4,14 @@ import CheckIcon from "@lucide/svelte/icons/check";
 import CopyIcon from "@lucide/svelte/icons/copy";
 import DownloadIcon from "@lucide/svelte/icons/download";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
-import { onDestroy } from "svelte";
-import { writeClipboardText } from "#lib/browser/clipboard.js";
 import * as Accordion from "#lib/components/ui/accordion/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
 import { cn } from "#lib/utils.js";
 import CopyFeedback from "@/features/usage/components/CopyFeedback.svelte";
+import ManualCopy from "@/features/usage/components/ManualCopy.svelte";
+import { createGuideClipboard } from "@/features/usage/lib/guide-clipboard.svelte.js";
 import {
   usageMarketingBlurbClass,
   usageMarketingCtaRowClass,
@@ -44,39 +44,16 @@ const CHATGPT_DESCRIPTION = "Modern, unified MCP entrypoint of USTC";
 const CODEX_COMMAND = `codex mcp add life-ustc --url ${MCP_ENDPOINT}\ncodex mcp login life-ustc`;
 const CLAUDE_CODE_COMMAND = `claude mcp add --scope user --transport http life-ustc ${MCP_ENDPOINT}`;
 
-let copiedKey = $state<string | null>(null);
-let copyFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
-let copyAttempt = 0;
-let destroyed = false;
-onDestroy(() => {
-  destroyed = true;
-  copyAttempt += 1;
-  clearTimeout(copyFeedbackTimer);
-});
+const clipboard = createGuideClipboard();
 const activeClient = $derived(data.client);
 
 // TODO(#962): add dark-mode variants of the tutorial screenshots once assets are available.
 // For now, images are wrapped in a rounded bordered container so they remain visible in dark mode.
 
-async function copyValue(key: string, value: string) {
-  const attempt = ++copyAttempt;
-  await writeClipboardText(value);
-  if (destroyed || attempt !== copyAttempt) return;
-  clearTimeout(copyFeedbackTimer);
-  copiedKey = key;
-  copyFeedbackTimer = setTimeout(() => {
-    copiedKey = null;
-    copyFeedbackTimer = undefined;
-  }, 1800);
-}
-
-function copyEndpoint() {
-  return copyValue("endpoint", MCP_ENDPOINT);
-}
-
 function selectClient(value: string) {
   if (value === "chatgpt" || value === "claude" || value === "other") {
     if (value === data.client) return;
+    clipboard.reset();
     const url = new URL(window.location.href);
     url.searchParams.set("client", value);
     void goto(url, { reset: false });
@@ -86,18 +63,25 @@ function selectClient(value: string) {
 
 <svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
 
+{#snippet manualCopy(key: string)}
+  {#if clipboard.manual?.key === key}
+    <ManualCopy label={data.clipboard.manual} value={clipboard.manual.value} />
+  {/if}
+{/snippet}
+
 {#snippet copyField(key: string, label: string, value: string)}
   <Button
     size="block"
     variant="outline"
-    onclick={() => copyValue(key, value)}
+    onclick={() => clipboard.copy(key, value)}
   >
     <span class="grid min-w-0 flex-1 gap-0.5">
       <span class="text-muted-foreground text-xs">{label}</span>
       <code class="whitespace-normal break-all font-mono text-sm">{value}</code>
     </span>
-    <CopyFeedback copied={copiedKey === key} label={data.copy.copyValueAction} copiedLabel={data.copy.copiedValueAction} />
+    <CopyFeedback copied={clipboard.copiedKey === key} label={data.clipboard.copy} copiedLabel={data.clipboard.copied} />
   </Button>
+  {@render manualCopy(key)}
 {/snippet}
 
 {#snippet commandField(key: string, title: string, value: string)}
@@ -106,12 +90,13 @@ function selectClient(value: string) {
     <Button
       size="block"
       variant="outline"
-      onclick={() => copyValue(key, value)}
+      onclick={() => clipboard.copy(key, value)}
     >
       <span class="sr-only">{title}</span>
       <code class="min-w-0 flex-1 whitespace-pre-wrap break-all font-mono text-sm leading-6">{value}</code>
-      <CopyFeedback copied={copiedKey === key} label={data.copy.copyValueAction} copiedLabel={data.copy.copiedValueAction} />
+      <CopyFeedback copied={clipboard.copiedKey === key} label={data.clipboard.copy} copiedLabel={data.clipboard.copied} />
     </Button>
+    {@render manualCopy(key)}
   </div>
 {/snippet}
 
@@ -122,7 +107,7 @@ function selectClient(value: string) {
 {/snippet}
 
 <span class="sr-only" aria-live="polite">
-  {copiedKey ? data.copy.copiedValueAction : ""}
+  {clipboard.copiedKey ? data.clipboard.copied : ""}
 </span>
 
 {#snippet chatgptFormValues()}
@@ -171,9 +156,9 @@ function selectClient(value: string) {
         <div class={usageMarketingCtaRowClass}>
           <Button
             class={usageMarketingPrimaryCtaClass}
-            onclick={copyEndpoint}
+            onclick={() => clipboard.copy("endpoint", MCP_ENDPOINT)}
           >
-            {#if copiedKey === "endpoint"}
+            {#if clipboard.copiedKey === "endpoint"}
               <CheckIcon data-icon="inline-start" />
               {data.copy.copiedAction}
             {:else}
@@ -182,6 +167,7 @@ function selectClient(value: string) {
             {/if}
           </Button>
         </div>
+        {@render manualCopy("endpoint")}
       </div>
 
       {#if activeClient === "chatgpt"}
@@ -371,11 +357,12 @@ function selectClient(value: string) {
       <Button
         size="block"
         variant="outline"
-        onclick={() => copyValue("public-query", data.copy.verifyPrompt)}
+        onclick={() => clipboard.copy("public-query", data.copy.verifyPrompt)}
       >
         <span class="min-w-0 whitespace-pre-line text-pretty leading-6 wrap-anywhere">{data.copy.verifyPrompt}</span>
-        <CopyFeedback copied={copiedKey === "public-query"} label={data.copy.copyValueAction} copiedLabel={data.copy.copiedValueAction} />
+        <CopyFeedback copied={clipboard.copiedKey === "public-query"} label={data.clipboard.copy} copiedLabel={data.clipboard.copied} />
       </Button>
+      {@render manualCopy("public-query")}
       <p class="max-w-prose text-sm text-muted-foreground leading-6">{data.copy.verifyDescription}</p>
     </section>
     <section class="grid gap-3">

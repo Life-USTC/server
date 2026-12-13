@@ -18,6 +18,7 @@ export const load: PageServerLoad = ({ locals, url }) => {
   return {
     client,
     copy: copy.usagePages.mcp,
+    clipboard: copy.usagePages.clipboard,
     metadataTitle: copy.metadata.pages.mcp,
   };
 };

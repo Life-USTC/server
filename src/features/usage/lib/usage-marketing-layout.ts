@@ -34,12 +34,6 @@ export const usageMarketingSectionTitleClass =
 
 export const usageMarketingExampleGridClass = "grid min-w-0 gap-6";
 
-export const usageMarketingExampleCardClass =
-  "grid min-w-0 content-start rounded-xl border border-border bg-card text-foreground shadow-sm";
-
-export const usageMarketingExampleCardBodyClass =
-  "grid min-w-0 gap-5 p-5 sm:p-6";
-
 export const usageMarketingStepGridClass = "grid min-w-0 gap-12 py-10 lg:py-14";
 
 export const usageMarketingStepColumnClass = "grid min-w-0 content-start gap-6";

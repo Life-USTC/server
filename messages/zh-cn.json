@@ -599,6 +599,11 @@
     }
   },
   "usagePages": {
+    "clipboard": {
+      "copy": "复制",
+      "copied": "已复制",
+      "manual": "自动复制失败，请选中下方文字手动复制。"
+    },
     "bot": {
       "imageFailure": {
         "title": "图片未能加载",
@@ -647,8 +652,6 @@
       "subtitle": "把 Life@USTC 连接到 ChatGPT、Claude 或其他支持 MCP 的客户端。",
       "primaryAction": "复制 MCP 端点",
       "copiedAction": "端点已复制",
-      "copyValueAction": "复制",
-      "copiedValueAction": "已复制",
       "fieldLabels": {
         "name": "名称",
         "description": "描述",
@@ -727,45 +730,16 @@
     },
     "cli": {
       "title": "终端里的 Life@USTC",
-      "subtitle": "在终端中查询校园信息和个人工作台。",
+      "subtitle": "无需登录即可查课程、查教师、看班车时刻。",
       "primaryAction": "在 GitHub 查看",
       "installTitle": "使用 Go 安装",
-      "installCommand": "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest",
       "copyInstallAction": "复制安装命令",
-      "copiedInstallAction": "已复制",
-      "startTitle": "真实运行示例",
-      "steps": [
-        {
-          "title": "life-ustc catalog course -s \"线性代数\" --no-interactive --limit 3",
-          "resultLines": [
-            "Showing 3 of 6 · page 1 of 2",
-            "CODE      NAME          LEVEL  JW ID",
-            "MATH1004  线性代数(A1)  本科   9499",
-            "MATH1005  线性代数(A2)  本科   9202",
-            "MATH1009  线性代数(B1)  本科   9498"
-          ]
-        },
-        {
-          "title": "life-ustc catalog bus --all --limit 4",
-          "resultLines": [
-            "东区 -> 北区 -> 西区",
-            "07:30 → 07:40  (东区 → 西区)",
-            "09:20 → 09:30  (东区 → 西区)",
-            "09:35 → 09:45  (东区 → 西区)",
-            "11:35 → 11:45  (东区 → 西区)"
-          ]
-        },
-        {
-          "title": "life-ustc catalog teacher -s \"zhang\" --no-interactive --limit 3",
-          "resultLines": [
-            "Showing 3 of 236 · page 1 of 79",
-            "NAME    DEPARTMENT    CODE       ID",
-            "吴章友  临床医学院    FY1020026  6458195",
-            "张一飞  研究生院      06896      6455773",
-            "张一鸣  附属第一医院  FY1060422  6457224"
-          ]
-        }
-      ]
+      "copyCommandAction": "复制命令",
+      "startTitle": "试试这些命令",
+      "sampleNotice": "v0.3.0 · 2026 年 12 月 13 日节选，数据会更新。",
+      "course": "搜索课程",
+      "bus": "查看班车时刻",
+      "teacher": "搜索教师"
     }
   },
   "admin": {
