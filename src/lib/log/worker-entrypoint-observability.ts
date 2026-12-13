@@ -7,6 +7,10 @@ import {
   writeScheduledTaskAnalytics,
   writeWorkerRequestAnalytics,
 } from "@/lib/metrics/analytics-engine";
+import {
+  observedCatalogPage,
+  observedPagePath,
+} from "@/lib/metrics/page-request-attribution";
 
 export const INTERNAL_REQUEST_ID_HEADER = "x-life-ustc-request-id";
 const REQUEST_ID_PATTERN =
@@ -40,8 +44,6 @@ const SAFE_STATIC_PUBLIC_ROUTES = new Set([
   "/usage/mobile",
 ]);
 
-const CATALOG_DETAIL_ROUTE = /^\/catalog\/(courses|sections|teachers)\/[^/]+$/;
-const CATALOG_LIST_ROUTE = /^\/catalog\/(courses|sections|teachers)$/;
 const SAFE_CACHE_OUTCOMES = new Set<EdgeCacheOutcome>([
   "bypass",
   "dynamic",
@@ -90,14 +92,14 @@ export function setTrustedRequestIdHeader(headers: Headers, requestId: string) {
 }
 
 export function normalizePublicSsrObservedRoute(pathname: string) {
-  if (pathname === "/account/sign-in") return "/account/sign-in";
-  const detail = CATALOG_DETAIL_ROUTE.exec(pathname);
-  if (detail) return `/catalog/${detail[1]}/:id`;
-  if (CATALOG_LIST_ROUTE.test(pathname)) return pathname;
-  if (pathname === "/api/docs" || pathname.startsWith("/api/docs/")) {
+  const path = observedPagePath(pathname);
+  if (path === "/account/sign-in") return "/account/sign-in";
+  const page = observedCatalogPage(path);
+  if (page) return `/catalog/${page.collection}${page.detail ? "/:id" : ""}`;
+  if (path === "/api/docs" || path.startsWith("/api/docs/")) {
     return "/api/docs/:page";
   }
-  if (SAFE_STATIC_PUBLIC_ROUTES.has(pathname)) return pathname;
+  if (SAFE_STATIC_PUBLIC_ROUTES.has(path)) return path;
   return "public-page";
 }
 
