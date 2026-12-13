@@ -162,6 +162,21 @@ requirements:
     then:
     - Useful labels are retained.
     - Site, column, home, unknown, punctuation-only, and URL-only values are dropped.
+- id: publications.archived-web-summaries
+  category: presentation
+  rule: Web lists, including keyword and grouped results, and detail pages omit a verified site
+    description only when both publisher and complete text match. A detail page omits a category
+    identical to its title. Public API responses retain the archived values.
+  acceptance:
+    given: A publisher has archived a site label as one summary and a real sentence starting with that
+      label as another. One category repeats the title and another identifies a topic.
+    when: A reader filters, searches, groups reprints and opens both notices.
+    then:
+    - The site label and duplicate category disappear. The complete sentence and distinct category remain.
+    - A useful article lead may describe a link preview without repeating the first paragraph on the page.
+    - When no useful description exists, the description, Open Graph and Twitter tags agree on the
+      localized publication type, publisher and publication date if present.
+    - The public API still returns the original revision, summary and category.
 - id: publications.list-summary-url-truncate
   category: presentation
   rule: News list rows omit empty summaries and truncate long URL-like summaries so row height stays even

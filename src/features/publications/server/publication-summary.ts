@@ -1,0 +1,64 @@
+import type { PublicPublicationDetail } from "./publication-public-read-service";
+import { siteDescriptions } from "./publication-site-descriptions";
+
+const LIST_URL_MAX = 48;
+
+function compact(value: string) {
+  return value.replace(/\s+/gu, "").replace(/[。.!！?？:：]+$/u, "");
+}
+
+function articleDescription(
+  sourceId: string,
+  title: string,
+  summary: string | null,
+) {
+  const text = summary?.trim() ?? "";
+  if (!text || /^https?:\/\/\S+$/iu.test(text)) return "";
+  if (siteDescriptions.get(sourceId)?.includes(text.replace(/\s+/gu, " ")))
+    return "";
+  const normalized = compact(text);
+  return normalized && normalized !== compact(title) ? text : "";
+}
+
+export function publicationListSummary(
+  sourceId: string,
+  title: string,
+  summary: string | null,
+) {
+  return articleDescription(sourceId, title, summary).replace(
+    /https?:\/\/\S+/giu,
+    (url) =>
+      url.length > LIST_URL_MAX ? `${url.slice(0, LIST_URL_MAX - 1)}…` : url,
+  );
+}
+
+// Stop at the first difference. Normalizing a long article just to compare
+// its opening line would allocate another copy of the entire Markdown body.
+function repeatsLead(body: string, summary: string) {
+  const lead = compact(summary);
+  let offset = 0;
+  for (let i = 0; i < body.length; i++) {
+    const char = body.charAt(i);
+    if (/\s/u.test(char)) continue;
+    if (char !== lead.charAt(offset)) return false;
+    offset++;
+    if (offset === lead.length) return true;
+  }
+  return false;
+}
+
+export function publicationDetailSummary({
+  source,
+  revision,
+}: PublicPublicationDetail) {
+  const { title, bodyMarkdown, category } = revision;
+  const description = articleDescription(source.id, title, revision.summary);
+  // A lead already visible in the body is still useful in link previews.
+  const repeatedLead =
+    description && bodyMarkdown && repeatsLead(bodyMarkdown, description);
+  return {
+    description,
+    summary: repeatedLead ? "" : description,
+    category: category?.trim() === title.trim() ? null : category,
+  };
+}

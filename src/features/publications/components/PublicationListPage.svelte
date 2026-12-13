@@ -22,10 +22,6 @@ import {
   publicationDetailHref,
   publicationListHref,
 } from "@/features/publications/lib/publication-page-navigation";
-import {
-  publicationListSummary,
-  publicationListSummaryIsUrlHeavy,
-} from "@/features/publications/lib/publication-summary";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
@@ -45,6 +41,7 @@ let {
   data: PublicationListPageData;
   endless: EndlessScrollState;
 } = $props();
+const embeddedUrl = /https?:\/\/\S+/iu;
 let filtersOpen = $state(false);
 let ready = $state(false);
 onMount(() => {
@@ -241,7 +238,7 @@ function removeFilter(event: MouseEvent, href: string) {
     {:else}
       <ul class="record-list" aria-label={copy.pageTitle}>
         {#each data.publications.data as item (item.id)}
-          {@const summary = publicationListSummary(item.revision.title, item.revision.summary)}
+          {@const summary = item.revision.summary}
           <li class="record-row">
             <h2 class="record-title min-w-0">
               <a class="hover:underline" href={publicationDetailHref(item.id, returnHref)}>{item.revision.title}</a>
@@ -258,7 +255,7 @@ function removeFilter(event: MouseEvent, href: string) {
             </div>
             {#if summary}
               <p
-                class="min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] {publicationListSummaryIsUrlHeavy(summary)
+                class="min-w-0 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere] {embeddedUrl.test(summary)
                   ? 'line-clamp-1'
                   : 'line-clamp-2'}"
               >
