@@ -3,9 +3,16 @@ import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-con
 import SubscriptionAddDialog from "./SubscriptionAddDialog.svelte";
 import SubscriptionsList from "./SubscriptionsList.svelte";
 import SubscriptionsTabToolbar from "./SubscriptionsTabToolbar.svelte";
+import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 
 let { signedData }: { signedData: SignedWorkspaceData } = $props();
-const { copy, subscriptions } = $derived(signedData);
+const { copy, subscriptions, locale } = $derived(signedData);
+const sections = $derived(
+  subscriptions?.subscriptions.flatMap(
+    (subscription) => subscription.sections,
+  ) ?? [],
+);
+const labels = $derived(copy.subscriptions);
 let adding = $state<"quick" | "bulk" | null>(null);
 
 function openQuickAddDialog() {
@@ -18,24 +25,30 @@ function openBulkImportDialog() {
 </script>
 
 {#if subscriptions}
-  <section class="grid gap-4">
-    <SubscriptionsTabToolbar {signedData} {openBulkImportDialog} {openQuickAddDialog} />
-    <SubscriptionsList
-      subscriptions={subscriptions.subscriptions}
-      workspaceCopy={copy.workspace}
-      sectionCopy={copy.sectionDetail}
-      subscriptionsCopy={copy.subscriptions}
-      {openBulkImportDialog}
-      {openQuickAddDialog}
-    />
+  <section class="grid min-w-0 gap-4">
+    <SubscriptionsTabToolbar {signedData} hasSections={sections.length > 0} {openBulkImportDialog} {openQuickAddDialog} />
+    {#if sections.length}
+      <SubscriptionsList {sections} {copy} {locale} />
+    {:else}
+      <WorkspaceNoSubscriptionsState
+        title={labels.noSubscriptions}
+        description={labels.noSubscriptionsDescription}
+        actions={[
+          {label: labels.quickAdd.title, onclick: openQuickAddDialog},
+          {label: labels.bulkImport.title, onclick: openBulkImportDialog, variant: "outline"},
+          {href: "/catalog/sections", label: labels.browseSections, variant: "outline"},
+          {href: "/catalog/courses", label: labels.browseCourses, variant: "ghost"},
+        ]}
+      />
+    {/if}
   </section>
 
   {#if adding}
     <SubscriptionAddDialog
       mode={adding}
       {subscriptions}
-      copy={copy.subscriptions}
-      locale={signedData.locale}
+      copy={labels}
+      {locale}
       onClose={() => { adding = null; }}
     />
   {/if}

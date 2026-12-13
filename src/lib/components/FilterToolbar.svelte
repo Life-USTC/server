@@ -11,6 +11,7 @@ import { afterNavigate } from "$app/navigation";
 let {
   primary,
   advanced,
+  advancedFooter,
   actions,
   filterTitle = "",
   activeCount = 0,
@@ -21,6 +22,7 @@ let {
 }: {
   primary: Snippet;
   advanced?: Snippet;
+  advancedFooter?: Snippet;
   actions?: Snippet;
   filterTitle?: string;
   activeCount?: number;
@@ -68,6 +70,9 @@ onMount(() => {
           <Sheet.Description class="sr-only">{filterTitle}</Sheet.Description>
         </div>
         <div class="min-h-0 flex-1 overflow-y-auto p-4">{@render advanced()}</div>
+        {#if advancedFooter}
+          <div class="shrink-0 border-t p-4">{@render advancedFooter()}</div>
+        {/if}
       </Sheet.Content>
     </Sheet.Root>
   {/if}

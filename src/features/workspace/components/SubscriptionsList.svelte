@@ -4,154 +4,67 @@ import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import Pencil from "@lucide/svelte/icons/pencil";
 import UserMinus from "@lucide/svelte/icons/user-minus";
 import { toast } from "@ui-sdk/svelte/toast";
-import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
-import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import TableRowActions from "#lib/components/TableRowActions.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
-import { Button } from "#lib/components/ui/button/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import SubscriptionCancelDialog from "@/features/subscriptions/components/SubscriptionCancelDialog.svelte";
 import { removeSubscribedSectionIds } from "@/features/subscriptions/lib/subscription-import-client";
-import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
 import { formatMessage } from "@/features/workspace/lib/overview-formatters";
-import { groupSubscribedSectionsBySemester } from "@/features/workspace/lib/subscription-section-utils";
+import {
+  filterSubscriptionGroups,
+  groupSubscribedSectionsBySemester,
+  subscriptionFilterFields,
+} from "@/features/workspace/lib/subscription-section-utils";
 import type {
-  SubscriptionsData,
-  WorkspaceCopy,
-  WorkspaceSectionCopy,
-  WorkspaceSubscriptionsCopy,
+  SubscribedSection,
+  WorkspaceRootCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
-import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
 import { invalidateAll } from "$app/navigation";
-import { page as routePage } from "$app/state";
+import SubscriptionFilters from "./SubscriptionFilters.svelte";
 import SubscriptionKindDialog from "./SubscriptionKindDialog.svelte";
 import SubscriptionsCardsView from "./SubscriptionsCardsView.svelte";
-import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
-
-type SubscriptionListData = SubscriptionsData["subscriptions"];
-type SubscriptionSection = SubscriptionListData[number]["sections"][number];
-
-interface Props {
-  workspaceCopy: WorkspaceCopy;
-  sectionCopy: WorkspaceSectionCopy;
-  subscriptions: SubscriptionListData;
-  subscriptionsCopy: WorkspaceSubscriptionsCopy;
-  openBulkImportDialog: () => void;
-  openQuickAddDialog: () => void;
-}
 
 let {
-  workspaceCopy,
-  sectionCopy,
-  subscriptions,
-  subscriptionsCopy,
-  openBulkImportDialog,
-  openQuickAddDialog,
-}: Props = $props();
+  sections,
+  copy,
+  locale,
+}: {
+  sections: SubscribedSection[];
+  copy: WorkspaceRootCopy;
+  locale: string;
+} = $props();
+const {
+  subscriptions: subscriptionsCopy,
+  sectionDetail: sectionCopy,
+  workspace: workspaceCopy,
+} = $derived(copy);
+let applied = $state<Record<string, string>>({});
+const groups = $derived(
+  groupSubscribedSectionsBySemester(
+    sections,
+    workspaceCopy.notAvailable,
+    locale,
+  ),
+);
+const fields = $derived(subscriptionFilterFields(groups, copy));
+const sectionGroups = $derived(
+  filterSubscriptionGroups(groups, fields, applied),
+);
 
-let editingSection: SubscriptionSection | null = $state(null);
+let editingSection: SubscribedSection | null = $state(null);
 
-function requestEditKind(section: SubscriptionSection) {
+function requestEditKind(section: SubscribedSection) {
   editingSection = section;
 }
 
 let removingSectionId = $state<number | null>(null);
-let pendingRemoveSection: SubscriptionSection | null = $state(null);
+let pendingRemoveSection: SubscribedSection | null = $state(null);
 let removeDialogOpen = $state(false);
 
-let locale = $derived(routePage.data.locale ?? "zh-cn");
-const common = $derived(
-  getWorkspacePageCopy(locale === "en-us" ? "en-us" : "zh-cn").common,
-);
-let draft = $state<Record<string, string>>({});
-let applied = $state<Record<string, string>>({});
-const allSections = $derived(
-  subscriptions.flatMap((subscription) => subscription.sections),
-);
-const columns = $derived<TableFilterField[][]>([
-  [
-    { name: "course", label: subscriptionsCopy.courseName },
-    { name: "code", label: subscriptionsCopy.section },
-    {
-      name: "kind",
-      label: subscriptionsCopy.kindEditor.title,
-      options: subscriptionKindSchema.options.map((value) => ({
-        value,
-        label: subscriptionsCopy.kindEditor[value],
-      })),
-    },
-  ],
-  [
-    {
-      name: "teacher",
-      label: String(sectionCopy.teachers),
-      options: [
-        ...new Set(
-          allSections.flatMap((section) =>
-            section.teachers
-              .map((teacher) => teacher.namePrimary)
-              .filter((name): name is string => Boolean(name)),
-          ),
-        ),
-      ].map((value) => ({ value: encodeURIComponent(value), label: value })),
-    },
-  ],
-  [
-    {
-      name: "credits",
-      label: subscriptionsCopy.credits,
-      type: "number",
-      min: 0,
-      step: 0.5,
-    },
-  ],
-]);
-const semesterField = $derived<TableFilterField>({
-  name: "semester",
-  label: subscriptionsCopy.semester,
-  options: groupSubscribedSectionsBySemester(
-    allSections,
-    workspaceCopy.notAvailable,
-    locale,
-  ).map((group) => ({ value: group.key, label: group.label })),
-});
-function change(patch: Record<string, string>) {
-  draft = { ...draft, ...patch };
-}
-function apply(event: SubmitEvent) {
-  event.preventDefault();
-  applied = { ...draft };
-}
-function matches(section: SubscriptionSection) {
-  const values = {
-    course: courseName(section),
-    code: section.code,
-    kind: section.kind,
-    teacher: section.teachers.map((teacher) =>
-      teacher.namePrimary ? encodeURIComponent(teacher.namePrimary) : "",
-    ),
-    credits: section.credits,
-    semester: String(section.semester?.id ?? "unknown"),
-  };
-  return [...columns.flat(), semesterField].every((field) =>
-    matchTableFilter(values[field.name as keyof typeof values], field, applied),
-  );
-}
-let sectionGroups = $derived(
-  subscriptions.flatMap((subscription) =>
-    groupSubscribedSectionsBySemester(
-      subscription.sections.filter(matches),
-      workspaceCopy.notAvailable,
-      locale,
-    ),
-  ),
-);
-
-function teacherNames(section: SubscriptionSection) {
+function teacherNames(section: SubscribedSection) {
   return (
     section.teachers
       .map((teacher) => teacher.namePrimary)
@@ -160,11 +73,11 @@ function teacherNames(section: SubscriptionSection) {
   );
 }
 
-function courseName(section: SubscriptionSection) {
+function courseName(section: SubscribedSection) {
   return section.course.namePrimary ?? workspaceCopy.notAvailable;
 }
 
-function requestRemoveSection(section: SubscriptionSection) {
+function requestRemoveSection(section: SubscribedSection) {
   pendingRemoveSection = section;
   removeDialogOpen = true;
 }
@@ -198,7 +111,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
 }
 </script>
 
-{#snippet sectionActions(section: SubscriptionSection)}
+{#snippet sectionActions(section: SubscribedSection)}
   <TableIconButton
     label={subscriptionsCopy.kindEditor.title}
     onclick={() => requestEditKind(section)}
@@ -220,129 +133,80 @@ function handleRemoveDialogOpenChange(open: boolean) {
   />
 {/snippet}
 
-{#if subscriptions.length > 0}
-  <form id="subscriptions-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3 [&_[data-slot=table-column-header]_button]:mx-0">
-    <TableFieldFilter label={semesterField.label} fields={[semesterField]} values={draft} onchange={change} labels={common.tableFilters} idPrefix="subscriptions-extra" formId="subscriptions-filters" />
-    {#each columns as fields, index (fields[0].name)}
-      <TableFieldFilter label={fields[0].label} {fields} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`subscriptions-column-${index}`} formId="subscriptions-filters" />
-    {/each}
-    <Button type="submit">{common.applyFilters}</Button>
-  </form>
-  {#if sectionGroups.length === 0}<CollectionEmpty variant="compact" description={subscriptionsCopy.noSubscriptions} />{/if}
-  <div
-    class="subscription-semester-groups grid min-w-0 gap-6"
+<SubscriptionFilters {fields} {copy} bind:applied empty={sectionGroups.length === 0} />
+{#each sectionGroups as group (group.key)}
+  <section class="grid min-w-0 gap-2">
+    <h3 class="text-sm font-medium text-muted-foreground">
+      {formatMessage(subscriptionsCopy.semesterGroup, {name:group.label})}
+    </h3>
+    <ResponsiveCollection workspace>
+      {#snippet mobile()}
+        <SubscriptionsCardsView {courseName} {teacherNames} {copy} {sectionActions} sections={group.sections} />
+      {/snippet}
+      {#snippet desktop()}
+        <Table class="w-full table-fixed">
+          <colgroup>
+            <col />
+            <col class="w-1/4" />
+            <col class="w-20" />
+            <col class="w-32" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th>{subscriptionsCopy.courseName}</th>
+              <th>{sectionCopy.teachers}</th>
+              <th class="text-left">
+                {subscriptionsCopy.credits}
+              </th>
+              <th>
+                <span class="sr-only">{sectionCopy.moreDetails}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {#each group.sections as section (section.id)}
+              <tr class="group">
+                <td>
+                  <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <a
+                      class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-sm font-medium"
+                      href={`/catalog/sections/${section.jwId}`}
+                    >
+                      <ClassIcon aria-hidden="true" class="size-4 shrink-0" /><TruncatedText text={courseName(section)} />
+                    </a>
+                    {#if section.kind !== "regular"}
+                      <Badge variant="secondary">{subscriptionsCopy.kindEditor[section.kind]}</Badge>
+                    {/if}
+                  </div>
+                </td>
 
-  >
-    {#each sectionGroups as group (group.key)}
-      <section class="grid min-w-0 gap-3">
-        <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-          <h3 class="font-medium text-muted-foreground">
-            {formatMessage(subscriptionsCopy.semesterGroup, {
-              name: group.label,
-            })}
-          </h3>
+                <td><TruncatedText text={teacherNames(section)} /></td>
+                <td class="text-left">{section.credits ?? workspaceCopy.notAvailable}</td>
 
-        </div>
-        <ResponsiveCollection workspace>
-          {#snippet mobile()}
-            <SubscriptionsCardsView
-              {courseName}
-              {teacherNames}
-              {workspaceCopy}
-              {sectionActions}
-              sections={group.sections}
-              subscriptionsCopy={subscriptionsCopy}
-            />
-          {/snippet}
-          {#snippet desktop()}
-          <Table
-            class="w-full table-fixed"
-
-          >
-            <colgroup>
-              <col />
-              <col class="w-1/4" />
-              <col class="w-20" />
-              <col class="w-32" />
-            </colgroup>
-            <thead>
-              <tr>
-                <th>{subscriptionsCopy.courseName}</th>
-                <th>{sectionCopy.teachers}</th>
-                <th class="text-left">
-                  {subscriptionsCopy.credits}
-                </th>
-                <th>
-                  <span class="sr-only">{sectionCopy.moreDetails}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {#each group.sections as section (section.id)}
-                <tr class="group">
-                  <td>
-                    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                        <a
-                          class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-sm font-medium"
-                          href={`/catalog/sections/${section.jwId}`}
-
-                        >
-                          <ClassIcon aria-hidden="true" class="size-4 shrink-0" /><TruncatedText text={courseName(section)} />
-                        </a>
-                      {#if section.kind !== "regular"}
-                        <Badge variant="secondary">{subscriptionsCopy.kindEditor[section.kind]}</Badge>
-                      {/if}
-                    </div>
-                  </td>
-
-                  <td><TruncatedText text={teacherNames(section)} /></td>
-                  <td class="text-left">{section.credits ?? workspaceCopy.notAvailable}</td>
-
-                  <td>
+                <td>
+                  <div role="group" aria-label={courseName(section)}>
                     <TableRowActions>
                       {@render sectionActions(section)}
                     </TableRowActions>
-                  </td>
-                </tr>
-              {/each}
-            </tbody>
-          </Table>
-          {/snippet}
-        </ResponsiveCollection>
-      </section>
-    {/each}
-  </div>
-{:else}
-  <WorkspaceNoSubscriptionsState
-    title={subscriptionsCopy.noSubscriptions}
-    description={subscriptionsCopy.noSubscriptionsDescription}
-    actions={[
-      {
-        label: subscriptionsCopy.quickAdd.title,
-        onclick: openQuickAddDialog
-      },
-
-      {
-        label: subscriptionsCopy.bulkImport.title,
-        onclick: openBulkImportDialog,
-        variant: "outline",
-      },
-      {
-        href: "/catalog/sections",
-        label: subscriptionsCopy.browseSections,
-        variant: "outline",
-      },
-      {
-        href: "/catalog/courses",
-        label: subscriptionsCopy.browseCourses,
-        variant: "ghost",
-      },
-    ]}
-  />
-{/if}
+                  </div>
+                </td>
+              </tr>
+            {/each}
+          </tbody>
+        </Table>
+      {/snippet}
+    </ResponsiveCollection>
+  </section>
+{/each}
 
 {#if pendingRemoveSection}
-<SubscriptionCancelDialog bind:open={removeDialogOpen} name={courseName(pendingRemoveSection)} copy={subscriptionsCopy} onconfirm={confirmRemoveSection} onOpenChange={handleRemoveDialogOpenChange} />
+  <SubscriptionCancelDialog
+    bind:open={removeDialogOpen}
+    name={courseName(pendingRemoveSection)}
+    copy={subscriptionsCopy}
+    onconfirm={confirmRemoveSection}
+    onOpenChange={handleRemoveDialogOpenChange}
+  />
 {/if}
 
 {#if editingSection}

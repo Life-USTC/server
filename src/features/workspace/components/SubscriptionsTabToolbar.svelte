@@ -9,10 +9,12 @@ import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
 
 let {
   signedData,
+  hasSections,
   openBulkImportDialog,
   openQuickAddDialog,
 }: {
   signedData: SignedWorkspaceData;
+  hasSections: boolean;
   openBulkImportDialog: () => void;
   openQuickAddDialog: () => void;
 } = $props();
@@ -26,19 +28,22 @@ onMount(() => {
 });
 </script>
 
-<div class="grid min-w-0 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
-  {#if signedData.subscriptions?.subscriptions.length}
-    <Button icon={BookPlus} class="w-full sm:w-auto" onclick={openQuickAddDialog}>
-      {copy.quickAdd.title}
+<div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
+  {#if hasSections}
+    <Button icon={BookPlus} class="max-sm:flex-1 max-sm:px-2" aria-label={copy.quickAdd.title} onclick={openQuickAddDialog}>
+      <span class="sm:hidden">{copy.subscribeShort}</span>
+      <span class="max-sm:hidden">{copy.quickAdd.title}</span>
     </Button>
-    <Button icon={ClipboardList} class="w-full sm:w-auto" variant="outline" onclick={openBulkImportDialog}>
-      {copy.bulkImport.title}
+    <Button icon={ClipboardList} class="max-sm:flex-1 max-sm:px-2" variant="outline" aria-label={copy.bulkImport.title} onclick={openBulkImportDialog}>
+      <span class="sm:hidden">{copy.importShort}</span>
+      <span class="max-sm:hidden">{copy.bulkImport.title}</span>
     </Button>
   {/if}
   <PersonalCalendarLinkButton
     bind:this={calendarLink}
     buttonLabel={copy.iCalLink}
-    className="w-full sm:w-auto"
+    compactLabel={hasSections ? copy.calendarShort : undefined}
+    className={hasSections ? "max-sm:px-2" : "w-full sm:w-auto"}
     failureMessage={copy.optOutRetry}
     {sectionCopy}
     showIcon

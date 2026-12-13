@@ -1,7 +1,12 @@
 <script lang="ts">
 import Link2 from "@lucide/svelte/icons/link-2";
+import { onDestroy } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import { Button } from "#lib/components/ui/button/index.js";
+import {
+  Button,
+  type ButtonSize,
+  type ButtonVariant,
+} from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import CalendarSubscriptionDialog from "@/features/calendar/components/CalendarSubscriptionDialog.svelte";
@@ -12,31 +17,36 @@ import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { refreshAll } from "$app/navigation";
 import { page } from "$app/state";
 
-export let calendarLinkState:
-  | "ready"
-  | "reauthenticate"
-  | "unavailable"
-  | undefined = undefined;
-export let buttonLabel: string;
-export let className = "";
-export let failureMessage: string;
-/** When false, only the dialog is rendered; call `open()` from a parent control. */
-export let renderTrigger = true;
-export let sectionCopy: WorkspaceSectionCopy;
-export let showIcon = false;
-export let showSubscriptionsLink = true;
-export let size: "default" | "sm" | "lg" | "icon" | undefined = "default";
-export let subscriptionCalendarUrl: string;
-export let variant:
-  | "default"
-  | "outline"
-  | "secondary"
-  | "ghost"
-  | "destructive"
-  | "link"
-  | undefined = "outline";
+let {
+  calendarLinkState,
+  buttonLabel,
+  compactLabel,
+  className = "",
+  failureMessage,
+  renderTrigger = true,
+  sectionCopy,
+  showIcon = false,
+  showSubscriptionsLink = true,
+  size = "default",
+  subscriptionCalendarUrl,
+  variant = "outline",
+}: {
+  calendarLinkState?: "ready" | "reauthenticate" | "unavailable";
+  buttonLabel: string;
+  compactLabel?: string;
+  className?: string;
+  failureMessage: string;
+  /** Call open() from the parent control when the trigger is hidden. */
+  renderTrigger?: boolean;
+  sectionCopy: WorkspaceSectionCopy;
+  showIcon?: boolean;
+  showSubscriptionsLink?: boolean;
+  size?: ButtonSize;
+  subscriptionCalendarUrl: string;
+  variant?: ButtonVariant;
+} = $props();
 
-$: absoluteSubscriptionUrl = (() => {
+const absoluteSubscriptionUrl = $derived.by(() => {
   if (!subscriptionCalendarUrl) return "";
   if (
     subscriptionCalendarUrl.startsWith("http://") ||
@@ -46,14 +56,16 @@ $: absoluteSubscriptionUrl = (() => {
   }
   if (typeof window === "undefined") return subscriptionCalendarUrl;
   return `${window.location.origin}${subscriptionCalendarUrl}`;
-})();
+});
 
-$: recoveryCopy = getWorkspacePageCopy(
-  page.data.locale === "en-us" ? "en-us" : "zh-cn",
-).subscriptions.calendarRecovery;
-$: returnTo = page.url.pathname + page.url.search;
-let retrying = false;
-let retryFailed = false;
+const recoveryCopy = $derived(
+  getWorkspacePageCopy(page.data.locale === "en-us" ? "en-us" : "zh-cn")
+    .subscriptions.calendarRecovery,
+);
+const returnTo = $derived(page.url.pathname + page.url.search);
+let retrying = $state(false);
+let retryFailed = $state(false);
+
 async function retryLink() {
   if (retrying) return;
   retrying = true;
@@ -66,23 +78,25 @@ async function retryLink() {
     retrying = false;
   }
 }
-let isOpen = false;
-let clipboardMessage = "";
-let clipboardError = "";
-let copied = false;
+let isOpen = $state(false);
+let clipboardMessage = $state("");
+let clipboardError = $state("");
+let copied = $state(false);
 let resetTimer: ReturnType<typeof setTimeout> | null = null;
 
 function resetClipboardState() {
+  if (resetTimer) clearTimeout(resetTimer);
+  resetTimer = null;
   clipboardMessage = "";
   clipboardError = "";
   copied = false;
 }
 
+onDestroy(() => {
+  if (resetTimer) clearTimeout(resetTimer);
+});
+
 export function open() {
-  if (resetTimer) {
-    clearTimeout(resetTimer);
-    resetTimer = null;
-  }
   resetClipboardState();
   retryFailed = false;
   isOpen = true;
@@ -90,13 +104,7 @@ export function open() {
 
 function setOpen(next: boolean) {
   isOpen = next;
-  if (!next) {
-    if (resetTimer) {
-      clearTimeout(resetTimer);
-      resetTimer = null;
-    }
-    resetClipboardState();
-  }
+  if (!next) resetClipboardState();
 }
 
 function close() {
@@ -113,12 +121,7 @@ async function copyUrl() {
     await writeClipboardText(absoluteSubscriptionUrl);
     clipboardMessage = sectionCopy.copied;
     copied = true;
-    if (resetTimer) clearTimeout(resetTimer);
-    resetTimer = setTimeout(() => {
-      clipboardMessage = "";
-      copied = false;
-      resetTimer = null;
-    }, 2000);
+    resetTimer = setTimeout(resetClipboardState, 2000);
   } catch {
     clipboardError = failureMessage;
   }
@@ -126,11 +129,16 @@ async function copyUrl() {
 </script>
 
 {#if renderTrigger}
-  <Button class={className} {size} {variant} onclick={open}>
+  <Button class={className} {size} {variant} onclick={open} aria-label={buttonLabel}>
     {#if showIcon}
       <Link2 data-icon="inline-start" />
     {/if}
-    {buttonLabel}
+    {#if compactLabel}
+      <span class="sm:hidden">{compactLabel}</span>
+      <span class="max-sm:hidden">{buttonLabel}</span>
+    {:else}
+      {buttonLabel}
+    {/if}
   </Button>
 {/if}
 

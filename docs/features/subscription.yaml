@@ -83,6 +83,21 @@ requirements:
     - The heading, legend and confirmation action count only new selections. A zero selection cannot submit.
     - While a save is pending the dialog stays open and prevents duplicate submissions. An unconfirmed
       save leaves the selection available to retry. A failed refresh after success offers a reload.
+- id: subscription.list-filters
+  category: presentation
+  rule: A subscription search is local to the owner's list. Applying the draft filters every semester
+    at once. An empty result preserves the filters and the owner's memberships.
+  acceptance:
+    given: The owner has sections in multiple semesters, including fractional credits.
+    when: The owner applies a name or code together with additional conditions, edits the draft and
+      removes or resets applied conditions.
+    then:
+    - Multiple selected semesters, teachers or roles match within their respective fields. Different
+      fields must all match. A credit range includes both limits and rejects incomplete or reversed limits.
+    - Applying the draft keeps matching sections in their original semester groups and hides empty groups.
+      Removing one condition preserves unrelated draft edits. Reset clears the draft and all conditions.
+    - A search with no matches offers a way to clear the filters. Only an owner who has no sections
+      sees the getting-started guidance.
 - id: subscription.user-scoped
   category: authorization
   rule: Only the authenticated owner may read or change their section subscriptions. Personal academic
@@ -542,19 +557,14 @@ capabilities:
         section codes such as MATH1001.01 from course selection results, and accepts the pasted text for the matching
         semester
       - Batch subscribe and unsubscribe actions
-      - Subscribed sections are grouped by semester into separate responsive tables ordered from the latest semester
-        to the earliest; the layout stays single-column until an extra-wide viewport, where supporting browsers use
-        native CSS Grid Lanes to pack tables into two columns and other browsers fall back to a row-ordered two-column
-        grid
-      - One shared filter toolbar above all semester groups contains semester, course name, section code, membership
-        role, teachers and numeric credits, retaining multiple selections and numeric comparisons. One Apply filters
-        action commits all drafts across the complete list; groups with no matching sections disappear. The toolbar
-        remains available for empty results, and each group's table uses plain data-column labels without repeated
-        filter controls or pagination.
-      - Long course names and teacher lists are visually truncated inside table rows; when truncated, their complete
-        text remains available from the shared tooltip and the section details dialog
-      - Each table row opens a details dialog with section metadata, a course-homepage link, and an unsubscribe action
-        guarded by a destructive confirmation dialog
+      - Sections appear in a single column of semester groups, newest first. Small screens use cards.
+        Tables share the same column widths across semesters. Section names link to the exact class
+        without displaying the section code in the row.
+      - A shared search accepts a course name or section code. Additional conditions include semester,
+        section code, membership role, teachers and numeric credits. One action applies the complete
+        draft. The list shows removable conditions even when no section matches.
+      - Long table entries retain the full course name and teacher list in tooltips. Each section
+        offers actions to change the subscription role, open its details and confirm unsubscription.
       - Matched quick-add options show course, code, semester, campus, and teachers; already-subscribed sections cannot
         be selected again
       - Unmatched codes

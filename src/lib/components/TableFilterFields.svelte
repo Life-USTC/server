@@ -19,6 +19,7 @@ let {
   labels,
   idPrefix,
   formId,
+  stackOperators = false,
 }: {
   fields: TableFilterField[];
   values: Record<string, string>;
@@ -26,6 +27,7 @@ let {
   labels: TableFilterLabels;
   idPrefix: string;
   formId?: string;
+  stackOperators?: boolean;
 } = $props();
 
 function toggle(name: string, value: string, checked: boolean) {
@@ -78,10 +80,10 @@ function toggle(name: string, value: string, checked: boolean) {
       </Field.Set>
     {:else}
       <Field.Field data-filter-field={field.name} for={id} label={field.label}>
-        <div class={temporal ? "grid min-w-0 gap-2" : "flex min-w-0 items-center gap-2"}>
+        <div class={temporal ? "grid min-w-0 gap-2" : "flex min-w-0 items-center gap-2"} class:flex-wrap={stackOperators && !temporal}>
         {#if field.type && field.type !== "text"}
-          <NativeSelect.Root aria-label={`${field.label} · ${labels.operator}`} value={values[`${field.name}Op`] || "eq"} onchange={(event) => onchange({ [`${field.name}Op`]: event.currentTarget.value })} class={temporal ? "w-full" : "w-28 shrink-0"}>
-            {#each Object.entries(labels.operators) as [operator, label]}
+          <NativeSelect.Root aria-label={`${field.label} · ${labels.operator}`} value={values[`${field.name}Op`] || "eq"} onchange={(event) => onchange({ [`${field.name}Op`]: event.currentTarget.value })} class={temporal || stackOperators ? "w-full" : "w-28 shrink-0"}>
+            {#each Object.entries(labels.operators) as [operator, label] (operator)}
               <option value={operator as NumericFilterOperator}>{({eq:"=",ne:"≠",gt:">",gte:"≥",lt:"<",lte:"≤",between:"↔"} as Record<string,string>)[operator]} {label}</option>
             {/each}
           </NativeSelect.Root>
