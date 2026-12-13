@@ -2,7 +2,10 @@ import { parsePublicationDateInput } from "@/features/publications/lib/publicati
 import { Prisma } from "@/generated/prisma/client";
 import type { PublicationIngestionBatchRequest } from "@/lib/api/schemas/request-publication-ingestion-schemas";
 import { PublicationIngestionBadRequestError } from "./publication-ingestion-errors";
-import { canonicalize } from "./publication-ingestion-keys";
+import {
+  canonicalPublicationJson,
+  publicationTextHash,
+} from "./publication-ingestion-keys";
 
 export function parsePublicationDate(value: string | null | undefined) {
   const parsed = parsePublicationDateInput(value);
@@ -26,23 +29,11 @@ function normalizeStoredJson(value: unknown) {
     : value;
 }
 
-function toHex(bytes: Uint8Array) {
-  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join(
-    "",
-  );
-}
-
-/** Validate the crawler's URL-hash mapping before it becomes public routing
- * metadata. The hash covers the exact URL string as UTF-8. */
-export async function validatePublicationImageSources(
+export function validatePublicationImageSources(
   imageSources: Record<string, string>,
 ) {
   for (const [hash, value] of Object.entries(imageSources)) {
-    const digest = await globalThis.crypto.subtle.digest(
-      "SHA-256",
-      new TextEncoder().encode(value),
-    );
-    if (toHex(new Uint8Array(digest)) !== hash) {
+    if (publicationTextHash(value) !== hash) {
       throw new PublicationIngestionBadRequestError(
         `Image source key does not match its URL: ${hash}`,
       );
@@ -109,7 +100,7 @@ type PublicationRevisionSemantics = {
 };
 
 function revisionSemanticObjectKey(object: PublicationRevisionSemanticObject) {
-  return JSON.stringify(canonicalize(object));
+  return canonicalPublicationJson(object);
 }
 
 function sortRevisionSemanticObjects(
@@ -278,9 +269,9 @@ function revisionSemanticsFromStored(
 export function storedRevisionSemanticsKey(
   revision: StoredPublicationRevision,
 ) {
-  return JSON.stringify(canonicalize(revisionSemanticsFromStored(revision)));
+  return canonicalPublicationJson(revisionSemanticsFromStored(revision));
 }
 
 export function incomingRevisionSemanticsKey(item: PublicationIngestionItem) {
-  return JSON.stringify(canonicalize(revisionSemanticsFromItem(item)));
+  return canonicalPublicationJson(revisionSemanticsFromItem(item));
 }

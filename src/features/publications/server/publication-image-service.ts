@@ -9,6 +9,7 @@ import {
   getCloudflareR2PublicationsBucket,
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
+import { publicationTextHash } from "./publication-ingestion-keys";
 import { detectRasterContentType } from "./publication-raster-content-type";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
@@ -181,16 +182,6 @@ export function parsePublicationImageOrigin(
     return null;
   }
   return url;
-}
-
-function imageUrlHash(value: string) {
-  return globalThis.crypto.subtle
-    .digest("SHA-256", new TextEncoder().encode(value))
-    .then((digest) =>
-      Array.from(new Uint8Array(digest), (byte) =>
-        byte.toString(16).padStart(2, "0"),
-      ).join(""),
-    );
 }
 
 async function findImageSource(hash: string) {
@@ -619,7 +610,7 @@ export async function archivePublicationImage(
   expectedHost?: string,
 ) {
   const owner = await findImageSource(hash);
-  if (!owner || (await imageUrlHash(owner.originalUrl)) !== hash)
+  if (!owner || publicationTextHash(owner.originalUrl) !== hash)
     return "not_found";
   const source = owner.publication.source;
   const origin = parsePublicationImageOrigin(
@@ -702,7 +693,7 @@ export async function getPublicationImageResponse(input: {
     source,
     record.registeredHost,
   );
-  if (!originUrl || (await imageUrlHash(originalUrl)) !== input.hash) {
+  if (!originUrl || publicationTextHash(originalUrl) !== input.hash) {
     return null;
   }
 

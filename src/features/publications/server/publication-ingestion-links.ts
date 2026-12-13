@@ -33,7 +33,9 @@ export async function flushPublicationLinks(
   links: PendingPublicationLinks[],
 ) {
   const manifests = new Map<string, PublicationObjectManifest>();
-  const images = new Map<string, string>();
+  // An unchanged revision already matched its stored image URLs, metadata and
+  // object links. It still needs batch-level object claims for upload retries.
+  const newLinks = links.filter(({ unchanged }) => !unchanged);
   for (const { item } of links) {
     const seen = new Set<string>();
     for (const manifest of item.objects) {
@@ -51,14 +53,6 @@ export async function flushPublicationLinks(
         );
       }
       if (!previous) manifests.set(key, manifest);
-    }
-    for (const [id, url] of Object.entries(item.imageSources)) {
-      if (images.has(id) && images.get(id) !== url) {
-        throw new PublicationIngestionBadRequestError(
-          `Image source ${id} does not match its stored URL`,
-        );
-      }
-      images.set(id, url);
     }
   }
 
@@ -117,27 +111,29 @@ export async function flushPublicationLinks(
       })),
       skipDuplicates: true,
     });
-    await tx.publicationObjectLink.createMany({
-      data: links.flatMap(({ revisionId, item }) =>
-        item.objects.map((manifest) => {
-          const object = objects.get(objectIdentity(manifest));
-          if (!object)
-            throw new PublicationIngestionBadRequestError(
-              `Object manifest does not match ${manifest.kind}/${manifest.sha256}`,
-            );
-          return {
-            revisionId,
-            objectId: object.id,
-            role: manifest.kind,
-            sortOrder: manifest.sortOrder ?? null,
-            altText: manifest.altText ?? null,
-            filename: manifest.filename ?? null,
-            sourceUrl: manifest.sourceUrl ?? null,
-          };
-        }),
-      ),
-      skipDuplicates: true,
-    });
+    if (newLinks.length) {
+      await tx.publicationObjectLink.createMany({
+        data: newLinks.flatMap(({ revisionId, item }) =>
+          item.objects.map((manifest) => {
+            const object = objects.get(objectIdentity(manifest));
+            if (!object)
+              throw new PublicationIngestionBadRequestError(
+                `Object manifest does not match ${manifest.kind}/${manifest.sha256}`,
+              );
+            return {
+              revisionId,
+              objectId: object.id,
+              role: manifest.kind,
+              sortOrder: manifest.sortOrder ?? null,
+              altText: manifest.altText ?? null,
+              filename: manifest.filename ?? null,
+              sourceUrl: manifest.sourceUrl ?? null,
+            };
+          }),
+        ),
+        skipDuplicates: true,
+      });
+    }
     for (const { item, unchanged } of links) {
       if (!unchanged) continue;
       const missing = item.objects
@@ -150,33 +146,62 @@ export async function flushPublicationLinks(
     }
   }
 
-  if (images.size > 0) {
-    await tx.publicationImageSource.createMany({
-      data: [...images].map(([id, url]) => ({ id, url })),
-      skipDuplicates: true,
-    });
-    const stored = await tx.publicationImageSource.findMany({
-      where: { id: { in: [...images.keys()] } },
-      select: { id: true, url: true },
-    });
-    for (const source of stored) {
-      if (source.url !== images.get(source.id)) {
+  await registerPublicationImages(tx, newLinks);
+}
+
+async function registerPublicationImages(
+  tx: Prisma.TransactionClient,
+  links: PendingPublicationLinks[],
+) {
+  const images = new Map<string, string>();
+  for (const { item } of links) {
+    for (const [id, url] of Object.entries(item.imageSources)) {
+      if (images.has(id) && images.get(id) !== url) {
         throw new PublicationIngestionBadRequestError(
-          `Image source ${source.id} does not match its stored URL`,
+          `Image source ${id} does not match its stored URL`,
         );
       }
+      images.set(id, url);
     }
-    await tx.publicationRevisionImageSource.createMany({
-      data: links.flatMap(({ revisionId, item }) =>
-        Object.keys(item.imageSources).map((id) => ({
-          revisionId,
-          imageSourceId: id,
-          altText: item.imageMetadata?.[id]?.altText ?? null,
-          title: item.imageMetadata?.[id]?.title ?? null,
-          caption: item.imageMetadata?.[id]?.caption ?? null,
-        })),
-      ),
-      skipDuplicates: true,
-    });
   }
+
+  if (!images.size) return;
+
+  // A single ingestion request can carry tens of thousands of image links.
+  // Keep the bind count independent of the number of URLs and captions.
+  const sources = JSON.stringify([...images].map(([id, url]) => ({ id, url })));
+  const inserted = await tx.$executeRaw`
+    INSERT INTO "PublicationImageSource" ("id", "url", "updatedAt")
+    SELECT id, url, ${new Date()}
+    FROM jsonb_to_recordset(${sources}::jsonb) AS incoming(id text, url text)
+    ON CONFLICT ("id") DO NOTHING
+  `;
+  // A skipped row could be a concurrent insertion with a conflicting URL.
+  if (inserted !== images.size) {
+    const [conflict] = await tx.$queryRaw<Array<{ id: string }>>`
+      SELECT stored.id FROM "PublicationImageSource" AS stored
+      JOIN jsonb_to_recordset(${sources}::jsonb) AS incoming(id text, url text) USING (id)
+      WHERE stored.url <> incoming.url
+      LIMIT 1
+    `;
+    if (conflict) {
+      throw new PublicationIngestionBadRequestError(
+        `Image source ${conflict.id} does not match its stored URL`,
+      );
+    }
+  }
+  const refs = links.flatMap(({ revisionId, item }) =>
+    Object.keys(item.imageSources).map((imageSourceId) => ({
+      ...item.imageMetadata?.[imageSourceId],
+      revisionId,
+      imageSourceId,
+    })),
+  );
+  await tx.$executeRaw`
+    INSERT INTO "PublicationRevisionImageSource" ("revisionId", "imageSourceId", "altText", "title", "caption")
+    SELECT "revisionId", "imageSourceId", "altText", title, caption
+    FROM jsonb_to_recordset(${JSON.stringify(refs)}::jsonb)
+      AS link("revisionId" text, "imageSourceId" text, "altText" text, title text, caption text)
+    ON CONFLICT ("revisionId", "imageSourceId") DO NOTHING
+  `;
 }

@@ -119,7 +119,7 @@ export async function ingestItem(
   revisionPolicy?: "missingOnly",
 ): Promise<PublicationIngestionItemResult> {
   if (!item.tombstone) {
-    await validatePublicationImageSources(item.imageSources);
+    validatePublicationImageSources(item.imageSources);
   }
   if (!sourceAllowsUrl(source, item.canonicalUrl)) {
     return result(

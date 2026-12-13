@@ -15,6 +15,136 @@ function sha256(value: string | Buffer) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+test("retry an image import after a conflicting URL without leaking the rejected batch", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const clientRunId = randomUUID();
+  const sourceId = `images-${clientRunId}`;
+  const host = "photo-workflow.example";
+  const observedAt = "2026-09-01";
+  const url = `https://${host}/讲座/${clientRunId}?q=a%2Bb&caption=下午`;
+  const id = sha256(url);
+  const otherUrl = `${url}&page=2`;
+  const otherId = sha256(otherUrl);
+  const item = {
+    sourceId,
+    canonicalUrl: `https://${host}/notice`,
+    title: "Open lecture",
+    publicationType: "notice",
+    observedAt,
+    revisionHash: sha256(clientRunId),
+    imageSources: { [id]: url, [otherId]: otherUrl },
+    imageMetadata: {
+      [id]: { altText: "A student’s notes", caption: "图 1\n第二行" },
+    },
+  };
+  const data = {
+    protocolVersion: "1",
+    producerVersion: "playwright",
+    clientRunId,
+    observedAt,
+    batchId: randomUUID(),
+    sources: [{ id: sourceId, name: "Lecture photos", allowedHosts: [host] }],
+    items: [item],
+  };
+
+  await db.connect();
+  try {
+    const invalid = await request.post(batches, {
+      headers: ingestionHeaders,
+      data: {
+        ...data,
+        items: [
+          {
+            ...item,
+            imageSources: {
+              ...item.imageSources,
+              [id]: url.replaceAll("%2B", "+"),
+            },
+          },
+        ],
+      },
+    });
+    expect(invalid.status()).toBe(400);
+    expect(await invalid.json()).toEqual({
+      error: `Image source key does not match its URL: ${id}`,
+    });
+
+    // One conflicting row must roll back the article, receipt and other new URL.
+    await db.query(
+      'INSERT INTO "PublicationImageSource" (id, url, "updatedAt") VALUES ($1,$2,now())',
+      [id, `${url}&wrong`],
+    );
+    const rejected = await request.post(batches, {
+      headers: ingestionHeaders,
+      data,
+    });
+    expect(rejected.status()).toBe(400);
+    expect(await rejected.json()).toEqual({
+      error: `Image source ${id} does not match its stored URL`,
+    });
+    const remaining = await db.query(
+      `SELECT 1 FROM "PublicationSource" WHERE id = $1
+       UNION ALL SELECT 1 FROM "IngestionRun" WHERE "clientRunId" = $2
+       UNION ALL SELECT 1 FROM "PublicationImageSource" WHERE id = $3`,
+      [sourceId, clientRunId, otherId],
+    );
+    expect(remaining.rows).toEqual([]);
+    await db.query('DELETE FROM "PublicationImageSource" WHERE id = $1', [id]);
+
+    const accepted = await request.post(batches, {
+      headers: ingestionHeaders,
+      data,
+    });
+    await expect(accepted).toBeOK();
+    const {
+      results: [created],
+    } = await accepted.json();
+    expect(created.status).toBe("created");
+    const again = await request.post(batches, {
+      headers: ingestionHeaders,
+      data: { ...data, batchId: randomUUID() },
+    });
+    await expect(again).toBeOK();
+    expect((await again.json()).results).toMatchObject([
+      { status: "unchanged", revisionId: created.revisionId },
+    ]);
+    const refs = await db.query(
+      `SELECT s.url, r."altText", r.title, r.caption FROM "PublicationRevisionImageSource" r
+       JOIN "PublicationImageSource" s ON s.id = r."imageSourceId"
+       WHERE r."revisionId" = $1 ORDER BY s.url`,
+      [created.revisionId],
+    );
+    expect(refs.rows).toEqual([
+      { url, ...item.imageMetadata[id], title: null },
+      { url: otherUrl, altText: null, title: null, caption: null },
+    ]);
+  } finally {
+    try {
+      await db.query(
+        `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN
+         (SELECT id FROM "Publication" WHERE "sourceId" = $1)`,
+        [sourceId],
+      );
+      await db.query('DELETE FROM "PublicationSource" WHERE id = $1', [
+        sourceId,
+      ]);
+      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
+        clientRunId,
+      ]);
+      await db.query(
+        'DELETE FROM "PublicationImageSource" WHERE id IN ($1,$2)',
+        [id, otherId],
+      );
+    } finally {
+      await db.end();
+    }
+  }
+});
+
 test("archive a publication image, revalidate it and remove it in a new revision", async ({
   request,
 }) => {
