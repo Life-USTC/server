@@ -49,6 +49,13 @@ check, incomplete checks after 12 minutes, or a superseded commit stops the
 upload. Use the Workers Builds check on the GitHub commit to find the associated
 Worker version. Retry that build after rerunning a failed GitHub check.
 
+The gate retries a transient GitHub read at most twice within the same
+12-minute deadline. It honors GitHub's retry delay and exhausted rate-limit
+window. A 403 or 429 without timing information waits at least a minute
+before retrying, following [GitHub's recommendations](https://docs.github.com/en/rest/using-the-rest-api/best-practices-for-using-the-rest-api#handle-rate-limit-errors-appropriately).
+An HTTP 403 alone does not identify the cause. A persistent error stops the
+upload.
+
 The gate reads public GitHub Actions results. An optional
 `RELEASE_GITHUB_TOKEN` build secret with Actions and Contents read access can
 raise the API limit for shared runners.
