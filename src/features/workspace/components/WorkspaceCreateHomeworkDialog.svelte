@@ -12,7 +12,7 @@ import { actionResultError, validateCreateHomeworkForm } from "../lib/forms";
 import type {
   WorkspaceHomeworkSectionOption,
   WorkspaceHomeworksCopy,
-  WorkspaceRootCopy,
+  WorkspaceTabCopy,
 } from "../lib/workspace-controller-types";
 
 let {
@@ -24,7 +24,7 @@ let {
   onClose,
 }: {
   copy: WorkspaceHomeworksCopy;
-  commentsCopy: WorkspaceRootCopy["comments"];
+  commentsCopy: WorkspaceTabCopy<"homeworks">["comments"];
   sections: WorkspaceHomeworkSectionOption[];
   sectionLabel: (section: WorkspaceHomeworkSectionOption) => string;
   locale: string;

@@ -13,7 +13,7 @@ export type ExamDisplayRow = ReturnType<typeof examDisplayRow>;
 
 export function examDisplayRow(
   exam: ExamRow,
-  { copy, locale }: Pick<SignedWorkspaceData, "copy" | "locale">,
+  { copy, locale }: Pick<SignedWorkspaceData<"exams">, "copy" | "locale">,
 ) {
   const { sectionDetail, subscriptions, workspace } = copy;
   const { section } = exam;

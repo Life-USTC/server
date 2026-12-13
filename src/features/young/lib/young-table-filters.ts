@@ -1,4 +1,4 @@
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import { type TableFilterField, tableFilterValues } from "@/lib/table-filters";
 
 import { youngModules } from "./young-module";
@@ -18,7 +18,7 @@ export const youngOrganizerNumberFields = [
 ] as const;
 
 export function youngEventTableFields(
-  copy: AppPageCopy,
+  copy: YoungListPageCopy,
   categories: string[],
   organizers: { id: string; name: string }[],
   timeBasis?: string,
@@ -110,7 +110,7 @@ export function youngEventTableFields(
 }
 
 export function youngOrganizerTableFields(
-  copy: AppPageCopy,
+  copy: YoungListPageCopy,
 ): TableFilterField[] {
   const c = copy.youngEvents;
   return [

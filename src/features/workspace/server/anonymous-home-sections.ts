@@ -16,12 +16,10 @@ import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import { youngDateRange } from "@/features/young/lib/young-event-display";
 import { readYoungHomeActivities } from "@/features/young/server/young-home-activities";
 import type { AppLocale } from "@/i18n/config";
+import { getMessages } from "@/i18n/messages.server";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { getCloudflareRuntimeTaskScheduler } from "@/lib/ports/runtime";
-import {
-  type getAnonymousHomePageCopy,
-  getWorkspacePageCopy,
-} from "@/lib/shell/page-copy";
+import type { getAnonymousHomePageCopy } from "@/lib/shell/page-copy";
 import { formatCampusDateTime } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import {
@@ -310,7 +308,7 @@ async function readActivities(locale: AppLocale): Promise<HomeActivityItem[]> {
   // The shared home representation lasts until Shanghai midnight, so classify
   // by the day boundary, never by one visitor's request time.
   const today = shanghaiDayjs().startOf("day");
-  const copy = getWorkspacePageCopy(locale).youngEvents;
+  const copy = getMessages(locale).youngEvents;
   const events = await readYoungHomeActivities(today.toDate(), ACTIVITY_LIMIT);
   return events.map((event) => ({
     dateLabel: youngDateRange(event.startAt, event.endAt, copy),

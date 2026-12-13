@@ -14,7 +14,7 @@ let {
   today,
   selectDay,
 }: {
-  signedData: SignedWorkspaceData;
+  signedData: SignedWorkspaceData<"calendar">;
   month: string;
   semester?: string | null;
   today: string;

@@ -5,7 +5,7 @@ import TableIconButton from "#lib/components/TableIconButton.svelte";
 import TableRowActions from "#lib/components/TableRowActions.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
-import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-types";
+import type { WorkspaceTabCopy } from "@/features/workspace/lib/workspace-controller-types";
 import type { ExamDisplayRow } from "../lib/exam-display";
 
 let {
@@ -19,7 +19,7 @@ let {
   exams: ExamDisplayRow[];
   roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
   empty: Snippet;
-  sectionCopy: WorkspaceSectionCopy;
+  sectionCopy: WorkspaceTabCopy<"exams">["sectionDetail"];
   columns: Record<
     "course" | "section" | "date" | "time" | "rooms",
     { names: string[]; label: string }

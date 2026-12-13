@@ -33,7 +33,7 @@ let {
   signedData,
   view,
 }: {
-  signedData: SignedWorkspaceData;
+  signedData: SignedWorkspaceData<"exams">;
   view: "cards" | "list";
 } = $props();
 

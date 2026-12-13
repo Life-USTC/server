@@ -37,7 +37,7 @@ let {
   showCreateHomework = $bindable(),
 }: {
   view: "cards" | "list";
-  signedData: SignedWorkspaceData;
+  signedData: SignedWorkspaceData<"homeworks">;
   showCreateHomework: boolean;
 } = $props();
 

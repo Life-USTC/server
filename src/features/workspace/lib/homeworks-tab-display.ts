@@ -40,12 +40,12 @@ export function createHomeworkTabDisplayActions({
   referenceDate,
   sectionCopy,
 }: {
-  workspaceCopy: WorkspaceCopy;
+  workspaceCopy: Pick<WorkspaceCopy, "notAvailable">;
   homeworkCopy: HomeworkCopy;
   homeworksCopy: HomeworksCopy;
   locale: string;
   referenceDate: Date | string;
-  sectionCopy: WorkspaceSectionCopy;
+  sectionCopy: Pick<WorkspaceSectionCopy, "dateTBD">;
 }) {
   const returnTo = workspaceTabHref("homeworks");
   const { fmtDate, relativeDueLabel, isDueOverdue } = workspaceDeadlineLabels(

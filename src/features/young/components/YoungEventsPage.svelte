@@ -18,7 +18,7 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import { activeTableFilters } from "@/lib/table-filters";
 import { page as appPage } from "$app/state";
 import { createYoungEventClock } from "../lib/young-event-clock.svelte";
@@ -44,7 +44,7 @@ type Props = {
   header?: Snippet;
   organizerScope?: string;
   categories: string[];
-  copy: AppPageCopy;
+  copy: YoungListPageCopy;
   data: YoungEventSummary[];
   tableFilters: Record<string, string>;
   organizers: Pick<YoungOrganizerSummary, "id" | "name">[];

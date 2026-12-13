@@ -15,7 +15,7 @@ import { formatSemesterName } from "@/lib/text/format-semester-name";
 import type { createHomeworkTabDisplayActions } from "../lib/homeworks-tab-display";
 import type {
   WorkspaceHomeworkItem,
-  WorkspaceRootCopy,
+  WorkspaceTabCopy,
 } from "../lib/workspace-controller-types";
 
 let {
@@ -33,7 +33,10 @@ let {
 }: {
   view: "cards" | "list";
   locale: string;
-  copy: WorkspaceRootCopy;
+  copy: Pick<
+    WorkspaceTabCopy<"homeworks">,
+    "homeworks" | "myHomeworks" | "common"
+  >;
   display: ReturnType<typeof createHomeworkTabDisplayActions>;
   filteredHomeworkItems: WorkspaceHomeworkItem[];
   hasHomeworkItems: boolean;

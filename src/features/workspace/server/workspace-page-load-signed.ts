@@ -1,7 +1,6 @@
 import { homeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import { serializeWorkspaceOverview } from "@/features/workspace/server/workspace-overview-serialization";
-import type { WorkspacePageCopy } from "@/features/workspace/server/workspace-page-load-types";
 import {
   loadSignedWorkspaceTabData,
   timeWorkspaceStage,
@@ -19,7 +18,6 @@ export async function loadSignedWorkspacePageData(input: {
   calendarSemesterId: number | undefined;
   locale: AppLocale;
   overviewWeek: string | null;
-  pageCopy: WorkspacePageCopy;
   revealCalendarFeed?: boolean;
   requestId: string | undefined;
   tab: WorkspaceNavTabId;
@@ -66,10 +64,8 @@ export async function loadSignedWorkspacePageData(input: {
 
   if (!context) {
     return {
-      copy: input.pageCopy,
       locale: input.locale,
       signedIn: true,
-      tab: input.tab,
       userMissing: true,
     };
   }
@@ -108,11 +104,9 @@ export async function loadSignedWorkspacePageData(input: {
 
   return {
     homeworkCapabilities: capabilities,
-    copy: input.pageCopy,
     locale: input.locale,
     referenceNow: toShanghaiIsoString(new Date()),
     signedIn: true,
-    tab: input.tab,
     overviewWeek: input.overviewWeek,
     navStats,
     subscribedSectionCount: context.sectionIds.length,

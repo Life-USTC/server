@@ -1,6 +1,6 @@
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import { listPublicationSourceDirectory } from "@/features/publications/server/publication-source-directory-service";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
+import { getMessages } from "@/i18n/messages.server";
 import { updateSocialMetadata } from "@/lib/social-metadata";
 import type { PageServerLoad } from "./$types";
 
@@ -10,7 +10,7 @@ export const load: PageServerLoad = async (event) => {
     listPublicationSourceDirectory(),
   ]);
   const copy = getPublicationPageCopy(event.locals.locale);
-  const common = getWorkspacePageCopy(event.locals.locale).common;
+  const common = getMessages(event.locals.locale).common;
 
   return {
     directory,

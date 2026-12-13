@@ -1,11 +1,9 @@
 <script lang="ts">
 import WorkspacePageController from "@/features/workspace/components/WorkspacePageController.svelte";
-import type { ActionData, PageData } from "./$types";
-export let data: PageData;
-export let form: ActionData | undefined = undefined;
+import type { PageProps } from "./$types";
+
+let { data, form }: PageProps = $props();
 </script>
-
-
 
 {#key data.navStats?.user.id}
   <WorkspacePageController {data} {form} />

@@ -28,7 +28,7 @@ let {
   signedData,
   showCreateTodo = $bindable(),
 }: {
-  signedData: SignedWorkspaceData;
+  signedData: SignedWorkspaceData<"todos">;
   showCreateTodo: boolean;
 } = $props();
 

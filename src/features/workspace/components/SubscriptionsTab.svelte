@@ -5,7 +5,8 @@ import SubscriptionsList from "./SubscriptionsList.svelte";
 import SubscriptionsTabToolbar from "./SubscriptionsTabToolbar.svelte";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 
-let { signedData }: { signedData: SignedWorkspaceData } = $props();
+let { signedData }: { signedData: SignedWorkspaceData<"subscriptions"> } =
+  $props();
 const { copy, subscriptions, locale } = $derived(signedData);
 const sections = $derived(
   subscriptions?.subscriptions.flatMap(
