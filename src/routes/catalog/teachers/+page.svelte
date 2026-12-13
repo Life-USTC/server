@@ -79,10 +79,7 @@ const activeFilters = $derived(
   activeTableFilters(
     "/catalog/teachers",
     data.filters,
-    [
-      { name: "search", label: teacherLabels.searchLabel },
-      ...Object.values(fields),
-    ],
+    [{ name: "search", label: commonLabels.search }, ...Object.values(fields)],
     commonLabels.tableFilters,
   ),
 );
@@ -92,7 +89,7 @@ const activeFilters = $derived(
   title={teacherLabels.title}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/teachers" filterTitle={teacherLabels.filterTitle}
-  searchLabel={teacherLabels.searchLabel} searchPlaceholder={teacherLabels.searchNameOrCode}
+  searchLabel={teacherLabels.searchLabel} searchPlaceholder={teacherLabels.searchPlaceholder}
   {draft} {formId} {columnFilters}
 >
   {#snippet extraFilters()}

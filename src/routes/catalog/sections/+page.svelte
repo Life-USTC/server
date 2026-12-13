@@ -181,7 +181,7 @@ const description = $derived(
   title={sectionLabels.title}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/sections" filterTitle={sectionLabels.summary.filters}
-  searchLabel={commonLabels.search} searchPlaceholder={sectionLabels.searchPlaceholder}
+  searchLabel={sectionLabels.searchLabel} searchPlaceholder={sectionLabels.searchPlaceholder}
   {draft} {formId} {columnFilters}
 >
   {#snippet extraFilters()}

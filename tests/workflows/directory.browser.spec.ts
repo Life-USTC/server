@@ -17,6 +17,9 @@ test("search teachers and read the matching history, introduction and comments",
   await expect(results).toBeVisible();
   const search = main.getByRole("searchbox");
   const apply = main.getByRole("button", { name: "Apply filters" });
+  await expect(apply).toHaveText(compact ? "Apply" : "Apply filters", {
+    useInnerText: true,
+  });
   await search.fill("nonexistent-teacher-code");
   await apply.click();
   await expect(
@@ -31,11 +34,16 @@ test("search teachers and read the matching history, introduction and comments",
   await expect(search).toHaveValue("");
   await expect(results).toBeVisible();
 
+  await page.keyboard.press("Control+Shift+k");
+  await expect(search).toBeFocused();
   await search.fill("T2401001");
   await search.press("Enter");
   await expect(page).toHaveURL(
     (url) => url.searchParams.get("search") === "T2401001",
   );
+  expect(
+    await search.evaluate((input) => input.scrollWidth <= input.clientWidth),
+  ).toBe(true);
   await expect(results.getByRole("link", { name: /Wang Wei/ })).toHaveCount(0);
   const history = results.getByRole("link", {
     name: /Lin Jingqiang.*Sections 2/,
