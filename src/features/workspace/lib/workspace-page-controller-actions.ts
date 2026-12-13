@@ -1,7 +1,6 @@
 import { toast } from "@ui-sdk/svelte/toast";
 import { initialHomeworkTimestampDraft } from "@/features/homeworks/lib/homework-timestamp-defaults";
-import { createWorkspaceFormSubmitActions } from "@/features/workspace/lib/form-actions";
-import { createWorkspaceTodoActions } from "@/features/workspace/lib/todos/actions";
+import { createHomeworkSubmitAction } from "@/features/workspace/lib/form-actions";
 import { createWorkspaceCalendarActions } from "@/features/workspace/lib/workspace-controller-calendar-actions";
 import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
 import { createWorkspaceHomeworkStateActions } from "@/features/workspace/lib/workspace-controller-homework-state-actions";
@@ -9,7 +8,6 @@ import type {
   CalendarData,
   HomeworkItem,
   SignedWorkspaceData,
-  TodoItem,
   WorkspacePageData,
   WorkspaceRootCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
@@ -26,10 +24,8 @@ export function createWorkspacePageControllerActions(input: {
   getData: () => WorkspacePageData;
   getHomeworkItems: () => HomeworkItem[];
   getSignedData: () => SignedWorkspaceData | null;
-  getTodoSourceItems: () => TodoItem[];
   getCopy: () => WorkspaceRootCopy;
   setHomeworkItems: Setter<HomeworkItem[]>;
-  setTodoSourceItems: Setter<TodoItem[]>;
 }) {
   const { state } = input;
   function set<K extends keyof WorkspaceControllerState>(key: K) {
@@ -41,12 +37,6 @@ export function createWorkspacePageControllerActions(input: {
   const getHomeworksCopy = () => input.getCopy().homeworks;
   const getSectionCopy = () => input.getCopy().sectionDetail;
   const getCommonCopy = () => input.getCopy().common;
-
-  function openTodoEditor(todo: TodoItem) {
-    state.selectedTodo = null;
-    state.editTodoError = "";
-    state.editingTodo = todo;
-  }
 
   function openCreateHomeworkDialog() {
     const draft = initialHomeworkTimestampDraft();
@@ -61,38 +51,12 @@ export function createWorkspacePageControllerActions(input: {
     state.showCreateHomework = true;
   }
 
-  const todo = createWorkspaceTodoActions({
-    state,
-    getTodoItems: input.getTodoSourceItems,
-    getTodosCopy,
-    onSuccess: (action) => {
-      const todosCopy = getTodosCopy();
-      toast.success(
-        action === "delete"
-          ? todosCopy.deleteSuccess
-          : action === "complete"
-            ? todosCopy.completeSuccess
-            : todosCopy.uncompleteSuccess,
-      );
-    },
-    setTodoItems: input.setTodoSourceItems,
-  });
-
-  const form = createWorkspaceFormSubmitActions({
+  const createHomeworkAction = createHomeworkSubmitAction({
     state,
     getHomeworksCopy,
-    getTodosCopy,
-    onSuccess: (action) => {
-      if (action === "createHomework") state.showCreateHomework = false;
-      toast.success(
-        String(
-          action === "createHomework"
-            ? getHomeworksCopy().createSuccess
-            : action === "createTodo"
-              ? getTodosCopy().createSuccess
-              : getTodosCopy().updateSuccess,
-        ),
-      );
+    onSuccess: () => {
+      state.showCreateHomework = false;
+      toast.success(String(getHomeworksCopy().createSuccess));
     },
   });
 
@@ -159,11 +123,9 @@ export function createWorkspacePageControllerActions(input: {
 
   return {
     openCreateHomeworkDialog,
-    ...todo,
-    ...form,
+    createHomeworkAction,
     ...homework,
     ...calendarDisplay,
     ...calendar,
-    openTodoEditor,
   };
 }

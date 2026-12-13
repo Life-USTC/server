@@ -1,13 +1,16 @@
 <script lang="ts">
 import Pencil from "@lucide/svelte/icons/pencil";
 import Trash2 from "@lucide/svelte/icons/trash-2";
+import { AlertDialogClose } from "@ui-sdk/svelte/alert-dialog";
 import LazyMarkdownPreview from "#lib/components/LazyMarkdownPreview.svelte";
 import TaskCompletionButton from "#lib/components/TaskCompletionButton.svelte";
+import * as Alert from "#lib/components/ui/alert/index.js";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button, buttonVariants } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
+import { Spinner } from "#lib/components/ui/spinner/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import { cn } from "#lib/utils.js";
 import type {
@@ -22,22 +25,19 @@ let {
   onClose,
   openTodoEditor,
   todo,
-  todoSavingById,
+  savingIds,
   todosCopy,
   toggleTodoCompletion,
 }: {
   display: TodoDisplay;
-  deleteTodo: (todo: WorkspaceTodoItem) => void | Promise<void>;
+  deleteTodo: (todo: WorkspaceTodoItem) => Promise<void>;
   onClose: () => void;
   openTodoEditor: (todo: WorkspaceTodoItem) => void;
   todo: WorkspaceTodoItem | null;
-  todoSavingById: Record<string, boolean>;
+  savingIds: ReadonlySet<string>;
   todosCopy: WorkspaceTodosCopy;
   toggleTodoCompletion: (todo: WorkspaceTodoItem) => void;
 } = $props();
-
-let deleteConfirmOpen = $state(false);
-let deletePending = $state(false);
 
 function deleteDescription(todo: WorkspaceTodoItem) {
   return todosCopy.deleteConfirmDescription.replace(
@@ -45,29 +45,11 @@ function deleteDescription(todo: WorkspaceTodoItem) {
     () => todo.title,
   );
 }
-
-async function confirmDelete(event: MouseEvent) {
-  event.preventDefault();
-  if (!todo || deletePending || todoSavingById[todo.id]) return;
-  deletePending = true;
-  try {
-    await deleteTodo(todo);
-  } finally {
-    deletePending = false;
-  }
-}
 </script>
 
 {#if todo}
-  <Dialog.Root
-    open={true}
-    onOpenChange={(open) => {
-      if (!open) {
-        deletePending = false;
-        onClose();
-      }
-    }}
-  >
+  {@const selected = todo}
+  <Dialog.Root open={true} onOpenChange={(open) => { if (!open) onClose(); }}>
     <Dialog.Content
       class="flex h-[calc(100dvh-2rem)] max-h-[calc(100dvh-2rem)] min-h-0 max-w-lg flex-col gap-0 overflow-clip p-0 sm:h-[min(64vh,36rem)] sm:max-h-[min(64vh,36rem)] sm:max-w-lg"
     >
@@ -142,35 +124,46 @@ async function confirmDelete(event: MouseEvent) {
       </ScrollArea>
       <div data-slot="dialog-footer" class="mx-0 mb-0 shrink-0 p-4">
         <div class="flex w-full flex-col gap-3 sm:flex-row sm:items-center">
-          <AlertDialog.Root
-            open={deleteConfirmOpen}
-            onOpenChange={(open) => {
-              deleteConfirmOpen = open;
-              if (!open) deletePending = false;
-            }}
-          >
+          <AlertDialog.Root pendingAnnouncement={todosCopy.deleting}>
             <AlertDialog.Trigger
               aria-label={todosCopy.deleteAriaLabel}
               class={cn(buttonVariants({ variant: "destructive" }), "w-full sm:w-auto")}
-              disabled={todoSavingById[todo.id] || deletePending}
+              disabled={savingIds.has(todo.id)}
               type="button"
             >
               <Trash2 data-icon="inline-start" />
               {todosCopy.delete}
             </AlertDialog.Trigger>
-            <AlertDialog.Confirmation
-              title={todosCopy.deleteConfirmTitle}
-              description={deleteDescription(todo)}
-              cancelLabel={todosCopy.cancel}
-              confirmLabel={deletePending || todoSavingById[todo.id] ? todosCopy.saving : todosCopy.delete}
-              pending={deletePending || todoSavingById[todo.id]}
-              onclick={confirmDelete}
-            />
+            <AlertDialog.Content class="max-w-md sm:max-w-md">
+              <AlertDialog.Heading
+                title={todosCopy.deleteConfirmTitle}
+                description={deleteDescription(todo)}
+                descriptionClass="[overflow-wrap:anywhere]"
+              />
+              <AlertDialogClose value="confirm" action={() => deleteTodo(selected)}>
+                {#snippet render({ props, state })}
+                  {#if state.error}
+                    <Alert.Message variant="destructive">{todosCopy.deleteFailed}</Alert.Message>
+                  {/if}
+                  <div data-slot="alert-dialog-footer">
+                    <AlertDialog.Cancel>{todosCopy.cancel}</AlertDialog.Cancel>
+                    <Button {...props} variant="destructive">
+                      {#if state.pending}
+                        <Spinner aria-hidden="true" data-icon="inline-start" />
+                        {todosCopy.deleting}
+                      {:else}
+                        {state.error ? todosCopy.retryDelete : todosCopy.delete}
+                      {/if}
+                    </Button>
+                  </div>
+                {/snippet}
+              </AlertDialogClose>
+            </AlertDialog.Content>
           </AlertDialog.Root>
           <TaskCompletionButton
             class="w-full sm:w-auto"
             completed={todo.completed}
-            saving={todoSavingById[todo.id]}
+            saving={savingIds.has(todo.id)}
             savingLabel={todosCopy.saving}
             label={display.todoActionLabel(todo)}
             onclick={() => void toggleTodoCompletion(todo)}
@@ -178,7 +171,7 @@ async function confirmDelete(event: MouseEvent) {
           <Button
             icon={Pencil}
             class="w-full sm:ml-auto sm:w-auto"
-            disabled={todoSavingById[todo.id]}
+            disabled={savingIds.has(todo.id)}
             variant="outline"
             onclick={() => {
               openTodoEditor(todo);

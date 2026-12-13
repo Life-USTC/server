@@ -18,29 +18,36 @@ import type {
 } from "@/features/workspace/lib/workspace-controller-types";
 import type { TodoDisplay } from "../lib/todos/tab-display";
 
-type TodoCompletionToggle = (todo: WorkspaceTodoItem) => void | Promise<void>;
-
-export let display: TodoDisplay;
-export let hasTodoItems: boolean;
-export let emptyTitle: string;
-export let onClearFilter: () => void;
-export let filteredTodos: WorkspaceTodoItem[];
-export let openTodoEditor: (todo: WorkspaceTodoItem) => void;
-export let onSelect: (
-  todo: WorkspaceTodoItem,
-  trigger: HTMLButtonElement,
-) => void;
-export let todoSavingById: Record<string, boolean>;
-export let todosCopy: WorkspaceTodosCopy;
-export let toggleTodoCompletion: TodoCompletionToggle;
+let {
+  display,
+  hasTodoItems,
+  emptyTitle,
+  onClearFilter,
+  filteredTodos,
+  openTodoEditor,
+  onSelect,
+  savingIds,
+  todosCopy,
+  toggleTodoCompletion,
+}: {
+  display: TodoDisplay;
+  hasTodoItems: boolean;
+  emptyTitle: string;
+  onClearFilter: () => void;
+  filteredTodos: WorkspaceTodoItem[];
+  openTodoEditor: (todo: WorkspaceTodoItem) => void;
+  onSelect: (todo: WorkspaceTodoItem, trigger: HTMLButtonElement) => void;
+  savingIds: ReadonlySet<string>;
+  todosCopy: WorkspaceTodosCopy;
+  toggleTodoCompletion: (todo: WorkspaceTodoItem) => void | Promise<void>;
+} = $props();
 </script>
 
 {#snippet completion(todo: WorkspaceTodoItem)}
   <TaskCompletionButton
     iconOnly
-
     completed={todo.completed}
-    saving={todoSavingById[todo.id]}
+    saving={savingIds.has(todo.id)}
     savingLabel={todosCopy.saving}
     label={display.todoActionLabel(todo)}
     onclick={() => void toggleTodoCompletion(todo)}
@@ -70,7 +77,7 @@ export let toggleTodoCompletion: TodoCompletionToggle;
 
 <ResponsiveCollection workspace>
   {#snippet mobile()}
-    <div class="min-w-0" >
+    <div class="min-w-0">
       {#if filteredTodos.length > 0}
         <Item.Group rows>
           {#each filteredTodos as todo (todo.id)}
@@ -80,6 +87,7 @@ export let toggleTodoCompletion: TodoCompletionToggle;
                   <button
                     class="flex min-h-11 w-full min-w-0 max-w-full items-center text-left underline-offset-4 hover:underline"
                     type="button"
+                    data-slot="todo-title"
                     onclick={(event) => onSelect(todo, event.currentTarget)}
                   >
                     <span
@@ -101,7 +109,7 @@ export let toggleTodoCompletion: TodoCompletionToggle;
                 {@render completion(todo)}
                 <MoreActionsMenu label={todosCopy.editAriaLabel}>
                   <DropdownMenu.Group>
-                    <DropdownMenu.Item onSelect={() => openTodoEditor(todo)}>
+                    <DropdownMenu.Item disabled={savingIds.has(todo.id)} onSelect={() => openTodoEditor(todo)}>
                       <Pencil />
                       {todosCopy.editTitle}
                     </DropdownMenu.Item>
@@ -136,6 +144,7 @@ export let toggleTodoCompletion: TodoCompletionToggle;
                 class="block min-h-11 min-w-0 max-w-full text-left font-medium hover:underline"
                 class:line-through={todo.completed}
                 type="button"
+                data-slot="todo-title"
                 onclick={(event) => onSelect(todo, event.currentTarget)}
               >
                 <TruncatedText text={todo.title} lines={2} />
@@ -153,6 +162,7 @@ export let toggleTodoCompletion: TodoCompletionToggle;
                 <TableIconButton
                   label={todosCopy.editTitle}
                   variant="outline"
+                  disabled={savingIds.has(todo.id)}
                   onclick={() => openTodoEditor(todo)}
                   icon={Pencil}
                 />

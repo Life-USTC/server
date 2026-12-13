@@ -549,6 +549,23 @@ requirements:
     - A marker on each original document survives its mutation and filter changes, proving that no full reload occurred.
     - Each case observes its own persisted result and calendar rebuild; completion additionally checks the native
       calendar export excludes completed and undated tasks while retaining the other dated incomplete task.
+- id: todo.web-confirmed-writes
+  category: presentation
+  applies_to:
+  - todo-list
+  - todo-edit
+  rule: Keep a pending delete in its confirmation dialog until the service acknowledges the selected ID.
+    If the request fails or times out, keep that item available and explain how to retry or refresh.
+    Preserve the current draft on failed saves.
+  acceptance:
+    given: A signed-in user selects a todo from a filtered list.
+    when: An edit loses connectivity, or a deletion is delayed or fails before a successful retry.
+    then:
+    - The edit keeps its entered values and shows the validation or save error inside the form.
+    - Pending confirmation announces progress and blocks repeat submissions and dismissal.
+    - A failed deletion offers retry and cancel without dropping the task or reverting other changes.
+    - Only a confirmed deletion removes the selected item. The next visible task, the previous one,
+      or the search field receives focus. A fresh read omits the removed item.
 - id: todo.completed-not-urgent
   category: presentation
   rule: Completed todos do not appear in urgent overview or calendar information.
@@ -715,6 +732,7 @@ capabilities:
     - todo.rest-list-limit
     - todo.mcp-list-limit
     - todo.web-detail-actions
+    - todo.web-confirmed-writes
     - todo.web-create-target
     - todo.web-completed-title
   todo-edit:
@@ -803,6 +821,7 @@ capabilities:
     requirement_refs:
     - todo.rest-batch-patch-bounds
     - todo.rest-batch-delete-bounds
+    - todo.web-confirmed-writes
     - todo.rest-patch-ownership
     - todo.rest-delete-ownership
 rationale:

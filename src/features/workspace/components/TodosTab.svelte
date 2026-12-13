@@ -1,17 +1,16 @@
 <script lang="ts">
+import { toast } from "@ui-sdk/svelte/toast";
 import { tick } from "svelte";
+import { SvelteSet } from "svelte/reactivity";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import type { CommentsCopy } from "@/features/comments/components/comment-component-types";
-import { createTodoTabDisplayActions } from "@/features/workspace/lib/todos/tab-display";
+import { referenceDate } from "../lib/overview-dates";
+import { deleteTodoById, updateTodoCompletion } from "../lib/todos/api";
+import { replaceTodoById } from "../lib/todos/state";
+import { createTodoTabDisplayActions } from "../lib/todos/tab-display";
 import type {
-  WorkspaceCopy,
-  WorkspaceSectionCopy,
-  WorkspaceTodoItem,
-  WorkspaceTodoPriorityOption,
-  WorkspaceTodosCopy,
-} from "@/features/workspace/lib/workspace-controller-types";
-import type { SubmitFunction } from "$app/forms";
-import type { WorkspaceCommonCopy } from "../lib/workspace-controller-types";
+  SignedWorkspaceData,
+  TodoItem,
+} from "../lib/workspace-controller-types";
 import {
   filterTodoTable,
   todoTableFields,
@@ -21,63 +20,108 @@ import TodoFormDialog from "./TodoFormDialog.svelte";
 import TodosCollection from "./TodosCollection.svelte";
 import WorkspaceTaskFilterToolbar from "./WorkspaceTaskFilterToolbar.svelte";
 
-type TodoCompletionToggle = (todo: WorkspaceTodoItem) => void | Promise<void>;
+let {
+  signedData,
+  showCreateTodo = $bindable(),
+}: {
+  signedData: SignedWorkspaceData;
+  showCreateTodo: boolean;
+} = $props();
 
-export let commonCopy: WorkspaceCommonCopy;
-export let todosCopy: WorkspaceTodosCopy;
-export let workspaceCopy: WorkspaceCopy;
-export let sectionCopy: WorkspaceSectionCopy;
-export let commentsCopy: CommentsCopy;
-export let todoPriorityOptions: WorkspaceTodoPriorityOption[];
-export let locale: string;
-export let referenceDate: Date | string;
+const commonCopy = $derived(signedData.copy.common);
+const todosCopy = $derived(signedData.copy.todos);
+let todoItems = $derived(signedData.todos ?? []);
+let editingTodo = $state<TodoItem | null>(null);
+let selectedId = $state<string | null>(null);
+const selectedTodo = $derived(
+  todoItems.find((item) => item.id === selectedId) ?? null,
+);
+const savingIds = new SvelteSet<string>();
+let todoActionError = $state("");
 
-export let openTodoEditor: (todo: WorkspaceTodoItem) => void;
-export let toggleTodoCompletion: TodoCompletionToggle;
-export let deleteTodo: (todo: WorkspaceTodoItem) => void | Promise<void>;
-export let createTodoAction: SubmitFunction;
-export let updateTodoAction: SubmitFunction;
-
-export let showCreateTodo: boolean;
-export let selectedTodo: WorkspaceTodoItem | null;
-export let editingTodo: WorkspaceTodoItem | null;
-export let hasTodoItems: boolean;
-export let todoItems: WorkspaceTodoItem[];
-let applied: Record<string, string> = { completion: "incomplete" };
-let draft = { ...applied };
-$: fields = todoTableFields({ todos: todosCopy });
-$: filteredTodos = filterTodoTable(todoItems, fields, applied);
-export let createTodoError: string;
-export let editTodoError: string;
-export let todoActionError: string;
-export let todoSavingById: Record<string, boolean>;
-export let isCreatingTodo: boolean;
-export let isUpdatingTodo: boolean;
-$: display = createTodoTabDisplayActions({
-  workspaceCopy,
-  locale,
-  referenceDate,
-  sectionCopy,
-  todosCopy,
-});
+let applied = $state<Record<string, string>>({ completion: "incomplete" });
+let draft = $state<Record<string, string>>({ completion: "incomplete" });
+const fields = $derived(todoTableFields({ todos: todosCopy }));
+const filteredTodos = $derived(filterTodoTable(todoItems, fields, applied));
+const display = $derived(
+  createTodoTabDisplayActions({
+    workspaceCopy: signedData.copy.workspace,
+    locale: signedData.locale,
+    referenceDate: referenceDate(signedData.referenceNow),
+    sectionCopy: signedData.copy.sectionDetail,
+    todosCopy,
+  }),
+);
+let panel: HTMLElement | undefined;
 let detailTrigger: HTMLButtonElement | undefined;
-function selectTodo(todo: WorkspaceTodoItem, trigger: HTMLButtonElement) {
+
+function selectTodo(todo: TodoItem, trigger: HTMLButtonElement) {
   detailTrigger = trigger;
-  selectedTodo = todo;
+  selectedId = todo.id;
 }
+
 async function closeDetail() {
-  selectedTodo = null;
+  selectedId = null;
   await tick();
   detailTrigger?.focus();
 }
+
+function openTodoEditor(todo: TodoItem) {
+  selectedId = null;
+  editingTodo = todo;
+}
+
+async function toggleTodoCompletion(todo: TodoItem) {
+  if (savingIds.has(todo.id)) return;
+  const next = { ...todo, completed: !todo.completed };
+  todoActionError = "";
+  savingIds.add(todo.id);
+  todoItems = replaceTodoById(todoItems, next);
+  try {
+    await updateTodoCompletion({
+      completed: next.completed,
+      todoId: todo.id,
+    });
+    toast.success(
+      next.completed ? todosCopy.completeSuccess : todosCopy.uncompleteSuccess,
+    );
+  } catch {
+    todoItems = replaceTodoById(todoItems, todo);
+    todoActionError = todosCopy.saveFailed;
+  } finally {
+    savingIds.delete(todo.id);
+  }
+}
+
+async function deleteFromDetail(todo: TodoItem) {
+  const index = filteredTodos.findIndex((item) => item.id === todo.id);
+  todoActionError = "";
+  await deleteTodoById(todo.id);
+  if (selectedId !== todo.id) return;
+  selectedId = null;
+  todoItems = todoItems.filter((item) => item.id !== todo.id);
+  toast.success(todosCopy.deleteSuccess);
+  await tick();
+  if (!panel) return;
+
+  // The old trigger no longer exists. Restore focus in the visible layout.
+  const titles = Array.from(
+    panel.querySelectorAll<HTMLButtonElement>('[data-slot="todo-title"]'),
+  ).filter((button) => button.getClientRects().length);
+  const target =
+    titles[index] ??
+    titles.at(-1) ??
+    panel.querySelector<HTMLInputElement>('input[type="search"]');
+  target?.focus();
+}
+
 function clearTodoFilter() {
   draft = {};
   applied = {};
 }
 </script>
 
-<section class="grid gap-4">
-
+<section bind:this={panel} class="grid gap-4">
   {#if todoActionError}
     <Alert.Message variant="destructive">{todoActionError}</Alert.Message>
   {/if}
@@ -85,58 +129,37 @@ function clearTodoFilter() {
   <WorkspaceTaskFilterToolbar id="todo-table-filters" {fields} commonNames={["completion", "priority", "dueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearTodoFilter} />
   <TodosCollection
     emptyTitle={commonCopy.taskFilters.emptyTodos}
-
     {filteredTodos}
-    {hasTodoItems}
+    hasTodoItems={todoItems.length > 0}
     onClearFilter={clearTodoFilter}
     {display}
     {openTodoEditor}
     onSelect={selectTodo}
-    {todoSavingById}
+    {savingIds}
     {todosCopy}
     {toggleTodoCompletion}
   />
 
-  {#if showCreateTodo}
+  {#if showCreateTodo || editingTodo}
     <TodoFormDialog
-      {commentsCopy}
-      submit={createTodoAction}
-      error={createTodoError}
-      saving={isCreatingTodo}
+      commentsCopy={signedData.copy.comments}
+      {todosCopy}
+      todo={editingTodo}
       onClose={() => {
         showCreateTodo = false;
-        createTodoError = "";
+        editingTodo = null;
       }}
-      {todoPriorityOptions}
-      {todosCopy}
     />
   {/if}
 
   <TodoDetailDialog
-
-    {deleteTodo}
+    deleteTodo={deleteFromDetail}
     {display}
     onClose={closeDetail}
     {openTodoEditor}
     todo={selectedTodo}
-    {todoSavingById}
+    {savingIds}
     {todosCopy}
     {toggleTodoCompletion}
   />
-
-  {#if editingTodo}
-    <TodoFormDialog
-      {commentsCopy}
-      error={editTodoError}
-      saving={isUpdatingTodo}
-      onClose={() => {
-        editingTodo = null;
-        editTodoError = "";
-      }}
-      todo={editingTodo}
-      {todoPriorityOptions}
-      {todosCopy}
-      submit={updateTodoAction}
-    />
-  {/if}
 </section>
