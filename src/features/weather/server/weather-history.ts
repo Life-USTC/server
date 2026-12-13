@@ -10,7 +10,6 @@ function floorToHour(date: Date): Date {
 
 export async function writeWeatherHistory(
   snapshot: WeatherSnapshot,
-  providerBlobs: { amap?: unknown; openMeteo?: unknown },
 ): Promise<void> {
   const observedAt = floorToHour(new Date(snapshot.fetchedAt));
   await prisma.weatherObservation.upsert({
@@ -24,7 +23,7 @@ export async function writeWeatherHistory(
     create: {
       locationKey: snapshot.location.key,
       observedAt,
-      providerBlobs: providerBlobs as Prisma.InputJsonValue,
+      providerBlobs: snapshot.extensions as Prisma.InputJsonValue,
       mergedSnapshot: snapshot as unknown as Prisma.InputJsonValue,
     },
   });

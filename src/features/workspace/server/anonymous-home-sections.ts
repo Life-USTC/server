@@ -1,6 +1,8 @@
 import { getNextDeparturesFromHubCampus } from "@/features/bus/server/bus-service";
 import { listPublicationHeadlines } from "@/features/publications/server/publication-public-read-service";
+import { nextWeatherHours } from "@/features/weather/server/forecast-window";
 import { readWeatherCache } from "@/features/weather/server/weather-cache";
+import { weatherText } from "@/features/weather/server/weather-presentation";
 import {
   WEATHER_LOCATIONS,
   type WeatherLocationKey,
@@ -22,6 +24,10 @@ import {
 } from "@/lib/shell/page-copy";
 import { formatCampusDateTime } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import {
+  formatShanghaiDate,
+  formatShanghaiTime,
+} from "@/lib/time/shanghai-format";
 
 /**
  * `/` is the one home for every visitor and is admitted to shared HTML caching
@@ -187,36 +193,36 @@ function formatDegrees(value: number | null | undefined): string | null {
  * second one.
  */
 async function readWeather(
+  locale: AppLocale,
   copy: ReturnType<typeof getAnonymousHomePageCopy>,
 ): Promise<HomeWeatherTile[]> {
   const campusNow = copy.homepage.information.campusNow;
-  const now = shanghaiDayjs();
-  const todayKey = now.format("YYYY-MM-DD");
+  const now = new Date();
+  const todayKey = formatShanghaiDate(now);
   const tiles = await Promise.all(
     WEATHER_LOCATIONS.map(async (location) => {
       const snapshot = await readWeatherCache(location.key);
       if (!snapshot) return null;
-      const daily = snapshot.daily ?? [];
-      const today =
-        daily.find((day) => day.date.slice(0, 10) === todayKey) ?? daily.at(0);
+      const today = snapshot.daily.find((day) => day.date === todayKey);
       const high = formatDegrees(today?.temperatureHigh);
       const low = formatDegrees(today?.temperatureLow);
       return {
-        condition: snapshot.current.condition.text,
-        hourly: (snapshot.hourly ?? [])
-          .filter((hour) => shanghaiDayjs(hour.at).isAfter(now))
-          .slice(0, HOME_WEATHER_HOURLY_LIMIT)
-          .flatMap((hour) => {
-            const temperature = formatDegrees(hour.temperature);
-            if (!temperature) return [];
-            return [
-              {
-                key: hour.at,
-                label: shanghaiDayjs(hour.at).format("HH:mm"),
-                temperature,
-              },
-            ];
-          }),
+        condition: weatherText(snapshot.current.condition, locale),
+        hourly: nextWeatherHours(
+          snapshot.hourly,
+          now.getTime(),
+          HOME_WEATHER_HOURLY_LIMIT,
+        ).flatMap((hour) => {
+          const temperature = formatDegrees(hour.temperature);
+          if (!temperature) return [];
+          return [
+            {
+              key: hour.at,
+              label: formatShanghaiTime(new Date(hour.at)),
+              temperature,
+            },
+          ];
+        }),
         locationKey: location.key,
         rangeLabel:
           high && low
@@ -339,7 +345,7 @@ export async function loadHomeCampusNow(input: {
   const [weather, bus] = await Promise.all([
     input.section === "bus"
       ? null
-      : readSection("weather", requestId, () => readWeather(copy)),
+      : readSection("weather", requestId, () => readWeather(locale, copy)),
     input.section === "weather"
       ? null
       : readSection("bus", requestId, () => readBus(locale, copy)),

@@ -2993,7 +2993,7 @@
   },
   "weather": {
     "title": "校园天气",
-    "description": "本部与高新校区的实时天气、逐小时降水预报与天气预警。",
+    "description": "本部与高新校区的天气实况、预报和预警。",
     "campusTabsLabel": "校区",
     "locationNames": {
       "ustc-main": "本部",
@@ -3009,7 +3009,7 @@
     "wind": "{direction}风 {value} 级",
     "temperatureLegend": "温度 (°C)",
     "precipitationLegend": "降水概率 (%)",
-    "hourlyChartHint": "方向键选择小时，Esc 关闭详情",
+    "hourlyChartHint": "用方向键选择小时，按 Esc 关闭详情。",
     "hourlyForecast": "未来 24 小时预报",
     "precipitationProbability": "降水概率 {value}%",
     "dailyForecast": "每日预报",
@@ -3019,9 +3019,15 @@
     "dataProviders": "数据来源",
     "unavailable": "天气数据暂不可用，请稍后重试。",
     "today": "今天",
-    "feelsLikeLabel": "体感温度",
-    "humidityLabel": "湿度",
-    "windLabel": "风"
+    "noReading": "暂无实况",
+    "observedAt": "{value} 实测",
+    "observed": "实测",
+    "modeled": "模型估算",
+    "todayRange": "最高 {high}° · 最低 {low}°",
+    "low": "最低",
+    "high": "最高",
+    "amap": "高德天气",
+    "openMeteo": "Open-Meteo"
   },
   "youngEvents": {
     "title": "第二课堂",

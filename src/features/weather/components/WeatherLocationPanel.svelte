@@ -2,185 +2,128 @@
 import Droplets from "@lucide/svelte/icons/droplets";
 import Thermometer from "@lucide/svelte/icons/thermometer";
 import Wind from "@lucide/svelte/icons/wind";
-import { createShanghaiDateTimeFormatter } from "#lib/time/shanghai-format.js";
-import WeatherConditionIcon from "@/features/weather/components/WeatherConditionIcon.svelte";
-import WeatherHourlyChart from "@/features/weather/components/WeatherHourlyChart.svelte";
-import type { WeatherPageLocation } from "@/features/weather/server/weather-page-load";
+import Panel from "#lib/components/Panel.svelte";
+import * as Alert from "#lib/components/ui/alert/index.js";
+import type {
+  WeatherCopy,
+  WeatherPageLocation,
+} from "@/features/weather/server/weather-page-load";
 import { temperatureRangePositions } from "@/features/weather/weather-ui";
-import type { AppLocale } from "@/i18n/config";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
 import { formatMessage } from "@/shared/lib/format-message";
+import WeatherConditionIcon from "./WeatherConditionIcon.svelte";
+import WeatherHourlyChart from "./WeatherHourlyChart.svelte";
 
-type Props = {
-  location: WeatherPageLocation;
-  locale: AppLocale;
-  showHeading?: boolean;
-  weatherCopy: AppPageCopy["weather"];
-};
-
-let { location, locale, showHeading = true, weatherCopy }: Props = $props();
-
-const DAILY_SLOTS = 7;
+let { location, copy }: { location: WeatherPageLocation; copy: WeatherCopy } =
+  $props();
 const { locationKey, snapshot } = $derived(location);
+const heading = $props.id();
 
-const weekdayFormatter = $derived(
-  createShanghaiDateTimeFormatter(locale, { weekday: "short" }),
-);
-
-function formatTemperature(value: number | null) {
+function temperature(value: number | null) {
   return value === null ? "—" : `${Math.round(value)}°`;
 }
 </script>
 
-{#if showHeading}
-  <h2 class="section-heading" data-weather-location={locationKey}>
-    {weatherCopy.locationNames[locationKey]}
-  </h2>
-{/if}
+<Panel class="gap-3 max-md:gap-0">
+  {#snippet header()}
+    <h2 id={heading} class="section-heading max-md:sr-only" data-weather-location={locationKey}>
+      {copy.locationNames[locationKey]}
+    </h2>
+  {/snippet}
 
-{#if !snapshot}
-  <p class="text-muted-foreground text-sm" >
-    {weatherCopy.unavailable}
-  </p>
-{:else}
-  {@const today = snapshot.daily[0]}
-  <div
-    class="grid min-w-0 gap-6"
+  {#if !snapshot}
+    <p class="text-muted-foreground text-sm">{copy.unavailable}</p>
+  {:else}
+    {@const { current, hourly, daily, alerts } = snapshot}
+    <div class="grid min-w-0 gap-5 tabular-nums" data-weather-location={locationKey}>
+      {#each alerts as alert (alert)}
+        <Alert.Root aria-label={copy.alerts}>
+          <Alert.Title class="wrap-anywhere">{alert.title}{alert.level ? ` (${alert.level})` : ""}</Alert.Title>
+          {#if alert.content}<Alert.Description class="wrap-anywhere">{alert.content}</Alert.Description>{/if}
+        </Alert.Root>
+      {/each}
 
-    data-weather-location={locationKey}
-  >
-    <section
-      class="grid grid-cols-[auto_auto] grid-rows-[4rem_auto] items-center justify-start gap-x-5 gap-y-1"
-
-    >
-      <WeatherConditionIcon
-        condition={snapshot.current.condition}
-        class="size-16"
-      />
-      <span
-        class="text-6xl leading-none font-extralight tracking-tight"
-
-      >
-        {formatTemperature(snapshot.current.temperature)}
-      </span>
-      <span class="text-center text-sm"
-        >{snapshot.current.condition.text}</span
-      >
-      {#if today}
-        <p
-          class="text-muted-foreground text-sm"
-
-        >
-          {formatTemperature(today.temperatureHigh)} / {formatTemperature(
-            today.temperatureLow,
-          )}
-        </p>
-      {/if}
-    </section>
-
-    <section class="grid grid-cols-3 gap-2">
-      {#if snapshot.current.feelsLike !== undefined}
-        <div class="rounded-lg border p-2.5">
-          <p class="text-muted-foreground flex items-center gap-1 text-xs">
-            <Thermometer class="size-3.5" />
-            {weatherCopy.feelsLikeLabel}
-          </p>
-          <p class="mt-1 font-medium">
-            {formatTemperature(snapshot.current.feelsLike)}
-          </p>
+      <section class="grid content-start gap-3 md:min-h-20" aria-label={copy.currentConditions}>
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+          <div class="flex items-center gap-2">
+            {#if current.temperature != null && current.condition}
+              <WeatherConditionIcon icon={current.condition.icon} class="size-12" />
+            {/if}
+            <span class="text-5xl font-light tracking-tight">{temperature(current.temperature)}</span>
+          </div>
+          <div class="grid min-w-0 gap-0.5">
+            <span class="font-medium">{current.temperature === null ? copy.noReading : current.condition?.text}</span>
+            {#if current.range}<span class="text-muted-foreground text-sm">{current.range}</span>{/if}
+          </div>
         </div>
-      {/if}
-      {#if snapshot.current.humidity !== undefined}
-        <div class="rounded-lg border p-2.5">
-          <p class="text-muted-foreground flex items-center gap-1 text-xs">
-            <Droplets class="size-3.5" />
-            {weatherCopy.humidityLabel}
-          </p>
-          <p class="mt-1 font-medium">{snapshot.current.humidity}%</p>
-        </div>
-      {/if}
-      {#if snapshot.current.windDirection && snapshot.current.windSpeed !== undefined}
-        <div class="rounded-lg border p-2.5">
-          <p class="text-muted-foreground flex items-center gap-1 text-xs">
-            <Wind class="size-3.5" />
-            {weatherCopy.windLabel}
-          </p>
-          <p class="mt-1 font-medium">
-            {formatMessage(weatherCopy.wind, {
-              direction: snapshot.current.windDirection,
-              value: String(snapshot.current.windSpeed),
-            })}
-          </p>
-        </div>
-      {/if}
-    </section>
 
-    {#if snapshot.hourly.length > 0}
-      <section class="grid gap-2">
-        <h3 class="text-sm font-medium">{weatherCopy.hourlyForecast}</h3>
-        <WeatherHourlyChart hours={snapshot.hourly} {weatherCopy} />
+        {#if current.humidity != null || current.wind || current.feelsLike != null || current.observation}
+          <div class="text-muted-foreground flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+            {#if current.feelsLike != null}
+              <span class="inline-flex items-center gap-1">
+                <Thermometer class="size-4" aria-hidden="true" />
+                {formatMessage(copy.feelsLike, { value: String(Math.round(current.feelsLike)) })}
+              </span>
+            {/if}
+            {#if current.humidity != null}
+              <span class="inline-flex items-center gap-1">
+                <Droplets class="size-4" aria-hidden="true" />
+                {formatMessage(copy.humidity, { value: String(current.humidity) })}
+              </span>
+            {/if}
+            {#if current.wind}
+              <span class="inline-flex items-center gap-1">
+                <Wind class="size-4" aria-hidden="true" />
+                {current.wind}
+              </span>
+            {/if}
+            {#if current.observation}
+              <span class="text-xs">{current.observation}</span>
+            {/if}
+          </div>
+        {/if}
       </section>
-    {/if}
 
-    {#if snapshot.daily.length > 0}
-      {@const days = snapshot.daily.slice(0, DAILY_SLOTS)}
-      {@const ranges = temperatureRangePositions(
-        days.map((d) => ({
-          low: d.temperatureLow,
-          high: d.temperatureHigh,
-        })),
-      )}
-      <section class="grid gap-2">
-        <h3 class="text-sm font-medium">{weatherCopy.dailyForecast}</h3>
-        <ul class="grid gap-1.5">
-          {#each days as day, i (day.date)}
-            <li class="flex items-center gap-3 text-sm">
-              <span class="w-12 shrink-0">
-                {i === 0
-                  ? weatherCopy.today
-                  : weekdayFormatter.format(new Date(day.date))}
-              </span>
-              <WeatherConditionIcon
-                condition={day.condition}
-                class="size-4 shrink-0"
-              />
-              <span class="text-muted-foreground w-8 text-right">
-                {formatTemperature(day.temperatureLow)}
-              </span>
-              <span
-                class="bg-muted relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full"
-              >
-                <span
-                  class="absolute inset-y-0 rounded-full bg-gradient-to-r from-[var(--weather-temp-low)] to-[var(--weather-temp-high)]"
-                  style:left="{ranges[i].left}%"
-                  style:width="{ranges[i].width}%"
-                ></span>
-              </span>
-              <span class="w-8 text-right font-medium">
-                {formatTemperature(day.temperatureHigh)}
-              </span>
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/if}
-
-    <section class="grid gap-2">
-      <h3 class="text-sm font-medium">{weatherCopy.alerts}</h3>
-      {#if snapshot.alerts.length === 0}
-        <p class="text-muted-foreground text-sm">{weatherCopy.noAlerts}</p>
-      {:else}
-        <ul class="grid gap-1">
-          {#each snapshot.alerts as alert (alert.title)}
-            <li class="text-sm">
-              <span class="font-medium">{alert.title}</span>
-              {#if alert.level}
-                <span class="text-muted-foreground"> ({alert.level})</span>
-              {/if}
-            </li>
-          {/each}
-        </ul>
+      {#if hourly.length}
+        <WeatherHourlyChart hours={hourly} {copy} labelledBy={heading} />
       {/if}
-    </section>
-  </div>
-{/if}
+
+      {#if daily.length}
+        {@const ranges = temperatureRangePositions(daily)}
+        <section class="grid gap-2">
+          <h3 class="text-sm font-medium">{copy.dailyForecast}</h3>
+          <ul class="grid gap-2">
+            {#each daily as day, i (day.date)}
+              <li class="flex items-center gap-1.5 text-sm sm:gap-2">
+                <time class="w-11 shrink-0" datetime={day.date} title={day.date}>{day.label}</time>
+                <span class="text-muted-foreground flex min-w-0 flex-[1.6] max-w-40 items-center gap-1.5">
+                  {#if day.condition}
+                    <WeatherConditionIcon icon={day.condition.icon} class="size-4 shrink-0" />
+                    <span class="wrap-anywhere">{day.condition.text}</span>
+                  {/if}
+                </span>
+                <span class="text-muted-foreground w-8 text-right">
+                  <span class="sr-only">{copy.low} </span>{temperature(day.temperatureLow)}
+                </span>
+                <span class="bg-muted relative h-1.5 min-w-0 flex-1 overflow-hidden rounded-full" aria-hidden="true">
+                  <span class="absolute inset-y-0 min-w-1 rounded-full bg-gradient-to-r from-[var(--weather-temp-low)] to-[var(--weather-temp-high)]"
+                    style:left="min({ranges[i].left}%, calc(100% - 0.25rem))" style:width="{ranges[i].width}%"></span>
+                </span>
+                <span class="w-8 text-right font-medium">
+                  <span class="sr-only">{copy.high} </span>{temperature(day.temperatureHigh)}
+                </span>
+              </li>
+            {/each}
+          </ul>
+        </section>
+      {/if}
+
+      <div class="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-1 border-t pt-3 text-xs">
+        <span>{snapshot.updatedAt}</span>
+        {#if snapshot.providers.length}
+          <span><span class="sr-only">{copy.dataProviders} </span>{snapshot.providers.join(" · ")}</span>
+        {/if}
+        {#if !alerts.length}<span class="ms-auto">{copy.noAlerts}</span>{/if}
+      </div>
+    </div>
+  {/if}
+</Panel>

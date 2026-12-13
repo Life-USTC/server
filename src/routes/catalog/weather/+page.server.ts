@@ -15,8 +15,8 @@ export const load: PageServerLoad = async (event) => {
   return {
     ...data,
     socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
-      description: data.copy.weather.description,
-      title: `${data.copy.weather.title} - Life@USTC`,
+      description: data.copy.description,
+      title: `${data.copy.title} - Life@USTC`,
     }),
   };
 };
