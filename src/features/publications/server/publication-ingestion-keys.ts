@@ -1,3 +1,4 @@
+import { hash } from "node:crypto";
 import type {
   PublicationIngestionBatchRequest,
   PublicationObjectManifest,
@@ -7,46 +8,28 @@ import {
   type PublicationIngestionServicePrincipal,
 } from "@/lib/auth/service-principal";
 
-export function canonicalize(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(canonicalize);
-  if (value && typeof value === "object") {
+// Order object keys without copying the entire batch. Arrays keep their order.
+export function canonicalPublicationJson(input: object) {
+  return JSON.stringify(input, (_key, value: unknown) => {
+    if (!value || typeof value !== "object" || Array.isArray(value))
+      return value;
     return Object.fromEntries(
-      Object.entries(value)
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([key, nested]) => [key, canonicalize(nested)]),
+      Object.entries(value).sort(([left], [right]) =>
+        left.localeCompare(right),
+      ),
     );
-  }
-  return value;
+  });
 }
 
-async function sha256Text(value: string) {
-  const digest = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(value),
-  );
-  return Array.from(new Uint8Array(digest), (byte) =>
-    byte.toString(16).padStart(2, "0"),
-  ).join("");
+/** Hash the exact UTF-8 text, before any URL parsing or normalization. */
+export function publicationTextHash(value: string) {
+  return hash("sha256", value, "hex");
 }
 
-export async function publicationIngestionPayloadDigest(
+export function publicationIngestionPayloadDigest(
   payload: PublicationIngestionBatchRequest,
 ) {
-  // Stringify with sorted keys via the replacer instead of materializing a
-  // fully canonicalized deep copy first: batches carry up to 100 full-text
-  // items, and the extra copy meaningfully raises the Worker memory peak.
-  return sha256Text(
-    JSON.stringify(payload, (_key, value: unknown) => {
-      if (!value || typeof value !== "object" || Array.isArray(value)) {
-        return value;
-      }
-      return Object.fromEntries(
-        Object.entries(value).sort(([left], [right]) =>
-          left.localeCompare(right),
-        ),
-      );
-    }),
-  );
+  return publicationTextHash(canonicalPublicationJson(payload));
 }
 
 export function publicationPrincipalKey(

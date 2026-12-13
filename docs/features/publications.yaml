@@ -394,6 +394,8 @@ requirements:
       under another source.
     then:
     - Same source/URL reuses the publication and same revision hash reuses immutable revision identity.
+    - Image IDs hash the exact UTF-8 URL, including escaping and query strings. A conflicting stored URL
+      rolls back the entire batch. A corrected retry can use the same batch ID.
     - Changes to attribution, image alt/title/caption, attachment filename/source URL/alt text, or object
       sort order reject under the old hash without rewriting stored data.
     - New revisions retain separate metadata while reusing the shared object and image identities; another
@@ -601,6 +603,7 @@ requirements:
     then:
     - First ingestion stays within 150 queries and unchanged redelivery within 40 queries.
     - Replay returns the stored result, revisions remain unique, and each batch owns all 150 object claims.
+    - An unchanged revision reuses matching image and object links without writing them again.
 - id: publications.transaction-timeout
   category: consistency
   rule: A timed-out ingestion transaction returns its failure without immediately repeating the same

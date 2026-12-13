@@ -86,7 +86,6 @@ function storedResult(
 }
 
 async function ingestWithRetry(
-  _principal: PublicationIngestionServicePrincipal,
   payload: PublicationIngestionBatchRequest,
   payloadDigest: string,
   principalKey: string,
@@ -286,14 +285,9 @@ export async function ingestPublicationBatch(input: {
 }) {
   const { payload, principal } = input;
   const principalKey = publicationPrincipalKey(principal);
-  const payloadDigest = await publicationIngestionPayloadDigest(payload);
+  const payloadDigest = publicationIngestionPayloadDigest(payload);
   try {
-    return await ingestWithRetry(
-      principal,
-      payload,
-      payloadDigest,
-      principalKey,
-    );
+    return await ingestWithRetry(payload, payloadDigest, principalKey);
   } catch (error) {
     if (!isUniqueViolation(error)) throw error;
     const existing = await prisma.ingestionBatch.findUnique({
