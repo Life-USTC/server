@@ -4,6 +4,7 @@ const repository = "https://api.github.com/repos/Life-USTC/server/";
 const branch = "main";
 const maxWaitMs = 12 * 60_000;
 const pollIntervalMs = 30_000;
+const ciPollIntervalMs = 60_000;
 const maxRetries = 2;
 
 type Release = { sha: string; deadline: number };
@@ -182,7 +183,8 @@ async function main() {
   const migrationRequired = await requiresMigration(release);
   let ciPassed = false;
   for (;;) {
-    ciPassed ||= passed("CI", await latestRun(release, "ci.yml"));
+    const ci = ciPassed ? undefined : await latestRun(release, "ci.yml");
+    ciPassed ||= passed("CI", ci);
     if (ciPassed) {
       const migration = await latestRun(
         release,
@@ -202,7 +204,14 @@ async function main() {
     }
 
     console.log(`Waiting for Worker release checks for ${sha}`);
-    await Bun.sleep(Math.min(pollIntervalMs, remainingMs(release)));
+    // A known CI run takes several minutes. Keep the shorter interval for
+    // discovery, migrations and the final minute of the release window.
+    const remaining = remainingMs(release);
+    const interval =
+      ci && !ciPassed && remaining > ciPollIntervalMs
+        ? ciPollIntervalMs
+        : pollIntervalMs;
+    await Bun.sleep(Math.min(interval, remaining));
   }
 }
 

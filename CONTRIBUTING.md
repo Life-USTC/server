@@ -49,6 +49,11 @@ check, incomplete checks after 12 minutes, or a superseded commit stops the
 upload. Use the Workers Builds check on the GitHub commit to find the associated
 Worker version. Retry that build after rerunning a failed GitHub check.
 
+The first check runs immediately. While the exact CI run is pending, the gate
+checks once a minute to conserve GitHub API quota. It checks every 30 seconds
+during run discovery and migration checks, and in the final minute of the
+release window.
+
 The gate retries a transient GitHub read at most twice within the same
 12-minute deadline. It honors GitHub's retry delay and exhausted rate-limit
 window. A 403 or 429 without timing information waits at least a minute
