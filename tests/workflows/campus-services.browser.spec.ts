@@ -356,36 +356,118 @@ test("activity dates and registration stay independent in search results and det
   }
 });
 
-test("find the next shuttle after the last Friday departure", async ({
-  page,
-}) => {
-  await page.clock.setFixedTime(new Date("2026-12-11T23:00:00+08:00"));
-  await page.addInitScript(() => {
-    localStorage.setItem(
-      "life-ustc:recent-bus-route:v1",
-      JSON.stringify({ startCampusId: 1, endCampusId: 2 }),
+test.describe("guest shuttle journeys", () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      const key = "life-ustc:recent-bus-route:v1";
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(
+        key,
+        JSON.stringify({ startCampusId: 1, endCampusId: 2 }),
+      );
+    });
+  });
+
+  test("find the next shuttle after the last Friday departure", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-12-11T23:00:00+08:00"));
+    await page.goto("/catalog/bus");
+    const summary = page.getByRole("region", { name: "Next departure" });
+    await expect(summary).toContainText("2026-12-13");
+    await expect(summary).toContainText("Beijing time");
+    const departure = summary.locator("time");
+    await expect(departure).toHaveText("07:00");
+    await expect(departure).toHaveAttribute(
+      "datetime",
+      "2026-12-12T23:00:00.000Z",
+    );
+
+    await page
+      .getByRole("button", { name: "Change route", exact: true })
+      .click();
+    await page.getByText("Saturday", { exact: true }).click();
+    await page
+      .getByRole("button", { name: "Apply filters", exact: true })
+      .click();
+    await expect(departure).toHaveAttribute(
+      "datetime",
+      "2026-12-12T23:00:00.000Z",
     );
   });
-  await page.goto("/catalog/bus");
-  const summary = page.getByRole("region", { name: "Next departure" });
-  await expect(summary).toContainText("2026-12-13");
-  await expect(summary).toContainText("Beijing time");
-  const departure = summary.locator("time");
-  await expect(departure).toHaveText("07:00");
-  await expect(departure).toHaveAttribute(
-    "datetime",
-    "2026-12-12T23:00:00.000Z",
-  );
 
-  await page.getByRole("button", { name: "Change route", exact: true }).click();
-  await page.getByText("Saturday", { exact: true }).click();
-  await page
-    .getByRole("button", { name: "Apply filters", exact: true })
-    .click();
-  await expect(departure).toHaveAttribute(
-    "datetime",
-    "2026-12-12T23:00:00.000Z",
-  );
+  test("change a shuttle route on a small screen and retry an offline departure", async ({
+    page,
+    context,
+    isMobile,
+  }) => {
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 640 } : { width: 640, height: 320 },
+    );
+    await page.clock.setFixedTime(new Date("2026-12-13T19:45:00+08:00"));
+    await page.goto("/catalog/bus");
+    const summary = page.getByRole("region", { name: "Next departure" });
+    const departure = summary.locator("time");
+    await expect(departure).toHaveText("21:15");
+    const edit = page.getByRole("button", { name: "Change route" });
+    const apply = page.getByRole("button", { name: "Apply filters" });
+    const dialog = page.getByRole("dialog", { name: "Change route" });
+    const reverse = dialog.getByRole("button", { name: "Reverse" });
+    const departed = dialog.getByRole("switch", {
+      name: "Show departed trips",
+    });
+    await edit.press("Enter");
+    await expect(reverse).toBeFocused();
+
+    // A fixed navigation bar can cover a control inside the viewport.
+    const targets = dialog.getByRole("radio").or(reverse).or(edit).or(apply);
+    await expect
+      .poll(() =>
+        targets.evaluateAll((elements) =>
+          elements
+            .filter((element) => {
+              const { x, y, width, height } = element.getBoundingClientRect();
+              return (
+                height < 44 ||
+                !element.contains(
+                  document.elementFromPoint(x + width / 2, y + height / 2),
+                )
+              );
+            })
+            .map(
+              (element) =>
+                element.getAttribute("aria-label") ?? element.textContent,
+            ),
+        ),
+      )
+      .toEqual([]);
+
+    await reverse.press("Enter");
+    const start = dialog.getByRole("group", { name: "Start stop" });
+    await expect(start.getByRole("radio", { name: "西区" })).toBeChecked();
+    await departed.click();
+    await expect(departed).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(edit).toBeFocused();
+    await expect(apply).toBeInViewport({ ratio: 1 });
+    await expect(departure).toHaveText("21:15");
+
+    try {
+      await context.setOffline(true);
+      await apply.click();
+      await expect(summary).toContainText("Shuttle data could not be loaded");
+      await expect(departure).toHaveCount(0);
+    } finally {
+      await context.setOffline(false);
+    }
+    await summary.getByRole("button", { name: "Reload" }).click();
+    await expect(departure).toHaveText("~22:18");
+    await expect(summary).toContainText("西区 → 东区");
+    await expect(summary).toHaveAttribute("aria-busy", "false");
+    await page.reload();
+    await expect(departure).toHaveText("~22:18");
+  });
 });
 
 test.describe("shuttle preferences", () => {
