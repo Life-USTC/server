@@ -289,6 +289,17 @@ requirements:
     then:
     - Pending or failed reads produce no preference writes and leave persisted preferences unchanged.
     - A successful read preserves the in-progress route choice; only a subsequent Apply writes the new preference.
+- id: bus.preference-save-recovery
+  category: behavior
+  rule: Keep the applied timetable usable during a save. Confirm only the latest applied preferences and offer recovery when confirmation fails.
+  acceptance:
+    given: A signed-in viewer has loaded personal shuttle preferences and can edit the route.
+    when: The viewer applies choices while another save is pending or the connection drops.
+    then:
+    - Saves run in order. A later Apply replaces any waiting choice. A draft is never sent.
+    - During a save the planner shows progress. Only a matching server receipt confirms the latest choice.
+    - A failed save offers Retry save for the applied journey without changing a newer draft.
+    - Leaving the page discards unsent choices. A change to a different signed-in account in another tab rejects a stale preference read or write with HTTP 409 and offers Reload.
 - id: bus.request-time-planning
   category: consistency
   rule: Bus planner and map results reflect their request reference time rather than a previously rendered

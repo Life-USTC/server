@@ -3665,6 +3665,7 @@
       "get": {
         "operationId": "workspace_bus_preferences_get",
         "summary": "Get bus preferences",
+        "description": "The web planner sends X-Life-Expected-Viewer with the percent-encoded viewer ID. A different signed-in session owner returns 409 before preferences are read or saved. This optional check does not select the account or affect bearer requests.",
         "tags": [
           "workspace.bus-preferences"
         ],
@@ -3699,12 +3700,23 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "The signed-in account changed since the planner opened.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
           }
         }
       },
       "post": {
         "operationId": "workspace_bus_preferences_set",
         "summary": "Update bus preferences",
+        "description": "The web planner sends X-Life-Expected-Viewer with the percent-encoded viewer ID. A different signed-in session owner returns 409 before preferences are read or saved. This optional check does not select the account or affect bearer requests.",
         "tags": [
           "workspace.bus-preferences"
         ],
@@ -3752,6 +3764,16 @@
           },
           "401": {
             "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The signed-in account changed since the planner opened.",
             "content": {
               "application/json": {
                 "schema": {
