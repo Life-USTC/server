@@ -43,9 +43,3 @@ export type WorkspaceExamRow<Section extends WorkspaceExamSection> = {
   rooms: string;
   completed: boolean;
 };
-
-export type ExamLabels = {
-  count: string;
-  final: string;
-  midterm: string;
-};

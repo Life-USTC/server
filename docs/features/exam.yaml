@@ -65,12 +65,17 @@ requirements:
     - Clock ranges mark a next-day end with (+1) and an unpublished bound with an ellipsis.
 - id: exam.mobile-toolbar-priority
   category: presentation
-  rule: Every exam data column has header filters on desktop and compact controls above mobile cards. Type, batch and attendance count live in the top filter area. Completion, course, section, room and mode support multiple choices, dates and times support comparisons, and one Apply action commits all draft fields. Empty results preserve the entry points.
+  rule: Cards keep Date and Apply above the first exam. On narrow screens Filters reveals the other
+    header controls, including type, batch and attendance. The table keeps data filters in its column
+    headings. Both views share the draft. Applying it updates results and removable condition chips.
+    Removing one chip clears only its field and range bounds. Empty results keep the controls available.
   acceptance:
-    given: The owner has one upcoming and one ended exam.
-    when: The mobile user opens the date header and selects and applies Upcoming, Ended and unrestricted choices.
+    given: A signed user has future, ended and undated exams.
+    when: The user opens Date, edits the status choices, switches views and applies.
     then:
-    - Every filter is available in the header popover and selects exactly the corresponding exams.
+    - Upcoming and Date TBD are selected by default. An unpublished date is labeled Date TBD without an Upcoming badge.
+    - Each choice selects only its own group. Clearing the restriction and applying shows all three.
+    - The draft survives dismissal and view changes. A filter update works offline after the page is ready.
 - id: exam.owned-page-completeness
   category: consistency
   rule: The authenticated REST exam handler returns complete, stable paginated owner-subscription results
@@ -103,22 +108,23 @@ requirements:
     then:
     - The retired exam is excluded from the list and total.
     - The subscription relationship is preserved.
-- id: exam.mobile-display-overflow
+- id: exam.mobile-display-mode
   category: presentation
-  rule: Mobile exam card/list display selection is available in a keyboard-accessible overflow menu.
+  rule: The exam page uses the same keyboard-accessible Cards and Table controls as homework at every width.
   acceptance:
     given: The signed mobile exam list contains both upcoming and ended exams.
-    when: The user opens the overflow menu and changes Card/List using only the keyboard.
+    when: The user switches between Cards and Table using the keyboard.
     then:
-    - Each selection changes the rendered display and returns focus to the trigger without horizontal document overflow.
+    - The selected button retains focus and exposes its pressed state. The filters and results are preserved.
+    - The table can scroll inside its own labeled region without horizontal document overflow.
 - id: exam.mobile-toolbar-targets
   category: presentation
-  rule: Mobile exam collection header controls and their filter choices provide touch targets at least 44 by 44 CSS pixels.
+  rule: Mobile exam header controls, filter choices and card links provide touch targets of at least 44 by 44 CSS pixels.
   acceptance:
     given: The exam workspace renders at 320 and 390 CSS pixels wide.
-    when: The signed user inspects the date header trigger, every filter choice and the display overflow control.
+    when: The user opens Date and Filters and navigates the exam cards.
     then:
-    - Every visible toolbar control is at least 44 by 44 CSS pixels.
+    - Each target has at least 44 by 44 CSS pixels without overlapping a neighbor.
 - id: exam.rest-date-semester-filters
   category: validation
   rule: The REST exam handler filters inclusive Shanghai calendar-day bounds and semester before pagination/counting.
@@ -219,8 +225,8 @@ capabilities:
           - exams.id
           tertiary: []
       items:
-      - 'completion filter: incomplete/completed/all'
-      - mobile compact column filters with a shared draft, one top Apply action and overflow display-mode control
+      - Upcoming, Date TBD and Ended choices with a shared draft and one Apply action
+      - Cards and Table share filters at every width
       - Filter-empty explanation and clear-filter action
   section-exam-info:
     title: Section Exam Info

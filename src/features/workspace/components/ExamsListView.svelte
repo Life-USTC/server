@@ -1,86 +1,100 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import type { Snippet } from "svelte";
-import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import TableRowActions from "#lib/components/TableRowActions.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-types";
-import type { ExamDisplayRow } from "./workspace-exam-component-types";
+import type { ExamDisplayRow } from "../lib/exam-display";
 
-export let exams: ExamDisplayRow[];
-export let roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
-export let empty: Snippet;
-export let sectionCopy: WorkspaceSectionCopy;
-export let columns: Record<
-  "course" | "section" | "date" | "time" | "rooms",
-  { names: string[]; label: string }
->;
-export let filterControls: Snippet<[string[], string, string]>;
+let {
+  exams,
+  roomLinks,
+  empty,
+  sectionCopy,
+  columns,
+  filterControls,
+}: {
+  exams: ExamDisplayRow[];
+  roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
+  empty: Snippet;
+  sectionCopy: WorkspaceSectionCopy;
+  columns: Record<
+    "course" | "section" | "date" | "time" | "rooms",
+    { names: string[]; label: string }
+  >;
+  filterControls: Snippet<[string[], string, string]>;
+} = $props();
 </script>
 
 {#snippet filter(column: (typeof columns)["course"])}
   {@render filterControls(column.names, column.label, "desktop")}
 {/snippet}
 
-  <Table class="min-w-0 w-full">
-    <thead>
-      <tr>
-        <th>{@render filter(columns.course)}</th>
-        <th>{@render filter(columns.section)}</th>
-        <th>{@render filter(columns.date)}</th>
-        <th>{@render filter(columns.time)}</th>
-        <th>{@render filter(columns.rooms)}</th>
-        <th
-          ><span class="sr-only">{sectionCopy.moreDetails}</span></th
-        >
-      </tr>
-    </thead>
-    <tbody>
-      {#each exams as exam}
-        <tr class="group">
-          <td>
-            <a
-              class="block min-w-0 max-w-full overflow-hidden py-0.5 font-medium text-foreground"
-              href={exam.href}
-            >
-              <TruncatedText text={exam.course}><AgendaEventTitle prefix={sectionCopy.examEvent} title={exam.course} decorativePrefix /></TruncatedText>
-            </a>
+<Table containerLabel={sectionCopy.examEvent} class="w-full min-w-[42rem]">
+  <thead>
+    <tr>
+      <th>{@render filter(columns.course)}</th>
+      <th>{@render filter(columns.section)}</th>
+      <th>{@render filter(columns.date)}</th>
+      <th>{@render filter(columns.time)}</th>
+      <th>{@render filter(columns.rooms)}</th>
+      <th><span class="sr-only">{sectionCopy.moreDetails}</span></th>
+    </tr>
+  </thead>
+  <tbody>
+    {#each exams as exam (exam.id)}
+      <tr class="group">
+        <td>
+          <a
+            class="button-touch-target flex min-w-0 max-w-full items-center overflow-hidden py-0.5 font-medium text-foreground hover:underline"
+            href={exam.href}
+            aria-label={exam.summary}
+          >
+            <TruncatedText text={exam.course}>{exam.course}</TruncatedText>
+          </a>
+          {#if exam.teachers}<span class="block text-sm text-muted-foreground">{exam.teachers}</span>{/if}
+          {#if exam.metadata.length}
             <details class="mt-1 text-xs text-muted-foreground">
-              <summary class="cursor-pointer py-1">{sectionCopy.moreDetails}</summary>
+              <summary class="min-h-11 cursor-pointer content-center md:pointer-fine:min-h-8">{sectionCopy.moreDetails}</summary>
               <ul class="mt-1 grid gap-1">
-                {#each exam.metadata as label}<li>{label}</li>{/each}
+                {#each exam.metadata as label, i (i)}<li>{label}</li>{/each}
               </ul>
             </details>
-          </td>
-          <td>
-            {exam.section}
-            <span class="block text-muted-foreground text-sm">{exam.semester}</span>
-          </td>
-          <td>
-            {exam.date}
+          {/if}
+        </td>
+        <td>
+          <span class="font-mono text-sm">{exam.section}</span>
+          <span class="block text-muted-foreground text-sm">{exam.semester}</span>
+        </td>
+        <td>
+          {#if exam.date}
+            <time class="whitespace-nowrap tabular-nums" datetime={exam.date}>{exam.date}</time>
             <span class="block text-xs text-muted-foreground">{exam.status}</span>
-          </td>
-          <td>
-            {exam.time}
-            {#if exam.mode}<span class="block text-xs text-muted-foreground">{exam.mode}</span>{/if}
-          </td>
-          <td>
-            {@render roomLinks(exam.rooms)}
-          </td>
-          <td>
-            <TableRowActions>
-              <TableIconButton href={exam.href} label={sectionCopy.moreDetails} icon={ArrowUpRight} />
-            </TableRowActions>
-          </td>
-        </tr>
-      {:else}
-        <tr class="hover:bg-transparent">
-          <td class="p-0" colspan={6}>
-            {@render empty()}
-          </td>
-        </tr>
-      {/each}
-    </tbody>
-  </Table>
+          {:else}
+            {sectionCopy.examDateTBD}
+          {/if}
+        </td>
+        <td>
+          <span class="whitespace-nowrap tabular-nums">{exam.time || "—"}</span>
+          {#if exam.mode}<span class="block text-xs text-muted-foreground">{exam.mode}</span>{/if}
+        </td>
+        <td>
+          {@render roomLinks(exam.rooms)}
+        </td>
+        <td>
+          <TableRowActions>
+            <TableIconButton href={exam.href} label={sectionCopy.moreDetails} icon={ArrowUpRight} />
+          </TableRowActions>
+        </td>
+      </tr>
+    {:else}
+      <tr class="hover:bg-transparent">
+        <td class="p-0" colspan={6}>
+          {@render empty()}
+        </td>
+      </tr>
+    {/each}
+  </tbody>
+</Table>
