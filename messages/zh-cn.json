@@ -675,10 +675,32 @@
       },
       "guideVerified": "配置说明于2026年11月4日按官方文档核对；菜单和可用入口可能随账号或工作区不同。",
       "verifyTitle": "试一次公开查询",
-      "verifyPrompt": "请使用 Life@USTC 的 catalog_section_search，search=计算机视觉，limit=3，列出返回的班级及其编号。",
-      "verifyDescription": "这个查询只读取公开课程目录，不需要你的个人课表。展开工具结果，确认内容来自 Life@USTC；仅显示已连接并不代表查询已经完成。",
-      "recoveryTitle": "查询没有成功时",
-      "recoveryDescription": "确认服务器地址以 /api/mcp 结尾，并已在当前对话启用 Life@USTC。授权过期时，在客户端重新连接后继续查询。若连接或结果展示仍失败，反馈客户端名称、发生时间和错误提示，不要提供令牌或私人会话链接。",
+      "verifyPrompt": "请用 Life@USTC 的 catalog_section_search 查询 search=计算机视觉，limit=3。\n列出课名、班号、学期和教学班编号（jwId）。",
+      "verifyDescription": "把这段话粘贴到对话中。查询只读取公开课程目录。展开 Life@USTC 的工具结果，核对回答中的班号和教学班编号是否与结果一致。",
+      "recoveryTitle": "查询卡在哪一步？",
+      "recoverySteps": [
+        {
+          "title": "连接失败或协议不兼容",
+          "description": "复制上方完整的服务器地址，保留末尾的 /api/mcp。使用支持 Streamable HTTP 的远程 MCP 客户端。若提示协议版本不受支持，请更新客户端后重新连接。"
+        },
+        {
+          "title": "授权已过期",
+          "description": "在客户端设置中重新连接 Life@USTC。核对账号和申请的权限，完成授权后回到对话。不要把令牌粘贴到聊天框。"
+        },
+        {
+          "title": "已连接，但看不到工具",
+          "description": "在当前对话中启用 Life@USTC，查看是否有 catalog_section_search。若客户端支持刷新工具列表，请刷新后再看。使用团队工作区时，可请管理员确认访问权限。"
+        },
+        {
+          "title": "出现 Cloudflare 验证",
+          "description": "若看到 cloudflare_challenge，请在浏览器中按提示完成验证，再试一次公开查询。若仍然要求验证，请停止重试并反馈。"
+        },
+        {
+          "title": "工具已运行，但回答加载失败",
+          "description": "先展开工具结果。如果已经返回教学班，可在新对话中重试这次公开查询。涉及修改数据的操作，请先核对保存结果，避免重复提交。"
+        }
+      ],
+      "recoveryDescription": "反馈时请提供客户端、时间、出错步骤和脱敏后的提示。不要提供令牌、账号信息或私人对话链接。",
       "claudeCompletion": "连接后进入对话，通过 + → Connectors 启用 Life@USTC，发送下面的公开查询，再查看工具返回结果。",
       "claudeOfficial": "Claude 官方连接器说明"
     },
