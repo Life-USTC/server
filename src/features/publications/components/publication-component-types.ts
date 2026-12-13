@@ -1,4 +1,5 @@
 import type { PublicationSourceOrganizationLevel } from "@/features/publications/lib/publication-source-levels";
+import type { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import type {
   PublicPublicationListItem,
   PublicPublicationObject,
@@ -7,10 +8,7 @@ import type {
   PublicPublicationSourceDirectory,
   PublicPublicationSourceSummary,
 } from "@/features/publications/server/publication-source-directory-service";
-import type {
-  EndlessScrollLabels,
-  ListPageBoundary,
-} from "@/lib/navigation/endless-list.svelte";
+import type { ListPageBoundary } from "@/lib/navigation/endless-list.svelte";
 import type { TableFilterLabels } from "@/lib/table-filters";
 
 export type PublicationListFilters = {
@@ -58,83 +56,4 @@ export type PublicationSourceSummary = PublicPublicationSourceSummary;
 
 export type PublicationObject = PublicPublicationObject;
 
-export type PublicationPageCopy = {
-  endlessScroll: EndlessScrollLabels;
-  title: string;
-  pageTitle: string;
-  pageDescription: string;
-  news: string;
-  notice: string;
-  all: string;
-  publicationType: string;
-  headline: string;
-  source: string;
-  search: string;
-  searchPlaceholder: string;
-  applyFilters: string;
-  clearFilters: string;
-  emptyTitle: string;
-  noMatchTitle: string;
-  noMatchDescription: string;
-  newestFirst: string;
-  foldedNewestFirst: string;
-  pendingFilters: string;
-  emptyDescription: string;
-  author: string;
-  reporter: string;
-  editor: string;
-  originalPublisher: string;
-  imageCaptions: string;
-  category: string;
-  attachmentNumber: string;
-  publishedAt: string;
-  updatedAt: string;
-  readMore: string;
-  sourcePage: string;
-  backToList: string;
-  attachments: string;
-  media: string;
-  openAttachment: string;
-  noBody: string;
-  notFoundTitle: string;
-  notFoundDescription: string;
-  missingDate: string;
-  objectLabels: Record<string, string>;
-  foldToggle: string;
-  foldSiblingCount: string;
-  foldSiblingCountOne: string;
-  alsoPublishedIn: string;
-  sourcesTitle: string;
-  sourcesPageTitle: string;
-  sourcesPageDescription: string;
-  sourcesTotals: string;
-  sourcesEmptyTitle: string;
-  sourcesEmptyDescription: string;
-  sourcesGroupSummary: string;
-  sourceCountOne: string;
-  sourceCountOther: string;
-  publicationCountOne: string;
-  publicationCountOther: string;
-  sourceArticleCount: string;
-  lastPublishedAt: string;
-  neverPublished: string;
-  sourceHosts: string;
-  viewSourceArticles: string;
-  backToSources: string;
-  organizationLevel: string;
-  organizationLevelFilter: string;
-  sourceFilter: string;
-  sourceFilterHint: string;
-  advancedFilters: string;
-  activeFilters: string;
-  removeFilter: string;
-  searchSources: string;
-  sourceSearchEmpty: string;
-  articleInformation: string;
-  summaryPrefix: string;
-  openImage: string;
-  imageFailed: string;
-  retry: string;
-  sourceFilterEmpty: string;
-  organizationLevelLabels: Record<PublicationSourceOrganizationLevel, string>;
-};
+export type PublicationPageCopy = ReturnType<typeof getPublicationPageCopy>;

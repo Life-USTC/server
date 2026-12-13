@@ -1,5 +1,4 @@
 <script lang="ts">
-import FilterActions from "#lib/components/FilterActions.svelte";
 import { Checkbox } from "#lib/components/ui/checkbox/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import {
@@ -17,17 +16,13 @@ let {
   sourceOptions,
   values,
   onchange,
-  onreset,
   disabled = false,
-  formId,
 }: {
   copy: PublicationPageCopy;
   sourceOptions: PublicationSourceOption[];
   values: Record<string, string>;
   onchange: (patch: Record<string, string>) => void;
-  onreset: () => void;
   disabled?: boolean;
-  formId: string;
 } = $props();
 const availableLevels = $derived([
   ...new Set(sourceOptions.map((option) => option.organizationLevel)),
@@ -52,5 +47,4 @@ const availableLevels = $derived([
     <Checkbox id="publication-fold" {disabled} checked={values.fold === "1"} onCheckedChange={checked=>onchange({fold:checked?"1":""})} />
     <Field.Label for="publication-fold">{copy.foldToggle}</Field.Label>
   </Field.Field>
-  <FilterActions form={formId} applyLabel={copy.applyFilters} resetLabel={copy.clearFilters} {onreset} {disabled} />
 </Field.Group>

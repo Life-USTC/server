@@ -3,7 +3,6 @@ import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog
 import { PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS } from "@/features/catalog/server/catalog-runtime-cache";
 import type { Prisma } from "@/generated/prisma/client";
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
-import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { cachedPublicRuntimeData } from "@/lib/public-runtime-cache";
 import {
@@ -12,7 +11,10 @@ import {
 } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import { youngModuleLabel } from "../lib/young-module";
-import type { buildYoungEventListQuery } from "./young-event-query";
+import {
+  type buildYoungEventListQuery,
+  readYoungSearch,
+} from "./young-event-query";
 import type { YoungCalendarEvent } from "./young-event-service";
 
 type EventQuery = ReturnType<typeof buildYoungEventListQuery>;
@@ -149,7 +151,6 @@ function scalarCalendarReads({ filters, dateRange }: EventQuery) {
     if (value) base.push(`"${field}" = ${bind(value)}`);
   }
   // Match Prisma's insensitive contains semantics, including SQL wildcards.
-  if (filters.search) base.push(`"name" ILIKE ${bind(`%${filters.search}%`)}`);
   const start =
     dateRange.timeBasis === "registration" ? '"applyStartAt"' : '"startAt"';
   const end =
@@ -216,26 +217,33 @@ async function cachedUnknownDateCount(
 /** Public snapshot facts only; private calendar data retains its RLS use-cases. */
 export async function readYoungCalendarFacts(query: EventQuery) {
   const { filters, where, unknownWhere, dateOrderBy } = query;
-  // Module aliases and organizer membership share the list predicates.
-  // Scalar ranges retain their compact driver projection.
-  const { loadRecords, countUnknown } =
-    filters.organizerIds.length || filters.organizationId || filters.module
-      ? {
-          loadRecords: () =>
-            prisma.youngEvent.findMany({
-              where,
-              orderBy: dateOrderBy,
-              select: calendarSelect,
-            }),
-          countUnknown: () => prisma.youngEvent.count({ where: unknownWhere }),
-        }
-      : scalarCalendarReads(query);
+  return readYoungSearch(query.searching, async (db) => {
+    // Module aliases and organizer membership share the list predicates.
+    // Scalar ranges retain their compact driver projection.
+    const { loadRecords, countUnknown } =
+      filters.organizerIds.length ||
+      filters.organizationId ||
+      filters.module ||
+      filters.search
+        ? {
+            loadRecords: () =>
+              db.youngEvent.findMany({
+                where,
+                orderBy: dateOrderBy,
+                select: calendarSelect,
+              }),
+            countUnknown: () => db.youngEvent.count({ where: unknownWhere }),
+          }
+        : scalarCalendarReads(query);
 
-  const [records, unknownDateCount] = await Promise.all([
-    loadRecords(),
-    cachedUnknownDateCount(unknownWhere, countUnknown),
-  ]);
-  return { data: records.map(toCalendarEvent), unknownDateCount };
+    const [records, unknownDateCount] = await Promise.all([
+      loadRecords(),
+      query.searching
+        ? countUnknown()
+        : cachedUnknownDateCount(unknownWhere, countUnknown),
+    ]);
+    return { data: records.map(toCalendarEvent), unknownDateCount };
+  });
 }
 
 /** Keep the source timestamp cached separately from its moving freshness state. */

@@ -122,7 +122,15 @@ export const publicationsQuerySchema = z.strictObject({
       description: `Comma-separated source organization levels (${PUBLICATION_SOURCE_ORGANIZATION_LEVELS.join(", ")}). A repeated organizationLevel parameter is accepted as the same list.`,
     },
   ).optional(),
-  query: z.string().trim().min(1).max(200).optional(),
+  query: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe(
+      "Search public titles, summaries or a source URL. Space-separated terms must all match. Full phrases rank before campus abbreviations and synonyms.",
+    ),
   page: z.coerce.number().int().min(1).max(100_000).optional(),
   pageSize: z.coerce.number().int().min(1).max(50).optional(),
   fold: z

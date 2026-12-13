@@ -4,6 +4,7 @@ import type { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { filterEntries } from "@/lib/table-filters";
 import ActiveFilters, { type ActiveFilter } from "./ActiveFilters.svelte";
 import FilterDialog from "./FilterDialog.svelte";
+import FilterSubmit from "./FilterSubmit.svelte";
 import SearchField from "./SearchField.svelte";
 import { Button } from "./ui/button/index.js";
 
@@ -13,6 +14,7 @@ let {
   draft,
   activeFilters,
   filterTitle,
+  shortApplyLabel,
   searchLabel,
   searchPlaceholder,
   commonLabels,
@@ -24,6 +26,7 @@ let {
   draft: ReturnType<typeof createFilterDraft>;
   activeFilters: ActiveFilter[];
   filterTitle: string;
+  shortApplyLabel?: string;
   searchLabel: string;
   searchPlaceholder: string;
   commonLabels: { applyFilters: string; clear: string };
@@ -59,7 +62,7 @@ function submit(event: SubmitEvent) {
       {#each entries ?? filterEntries(draft.values) as [name, value] (`${name}:${value}`)}
         {#if name !== "search"}<input type="hidden" {name} {value} />{/if}
       {/each}
-      <Button type="submit">{commonLabels.applyFilters}</Button>
+      <FilterSubmit label={commonLabels.applyFilters} shortLabel={shortApplyLabel} />
     </form>
     <FilterDialog title={filterTitle} bind:open count={activeFilters.length}>
       {@render children()}

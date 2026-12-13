@@ -32,6 +32,21 @@ requirements:
     then:
     - Only nondeleted news and notice appear in lists and return200 detail.
     - Other, deleted, and nonexistent detail IDs return404.
+- id: publications.public-search
+  category: behavior
+  rule: News search uses the visible current title, summary and canonical URL. A full phrase in the
+    title ranks first, followed by a phrase in another field, all terms in the title, and all terms
+    across the title and summary. Source URLs only match the original query. Within each tier use
+    publication date descending with undated items last, last observation descending and stable ID.
+    Folding ranks each group by its best match and retains its usual representative.
+  acceptance:
+    given: Public news, notices, reprints and private source metadata mention campus topics.
+    when: A visitor searches for 2027 保研, applies a source filter, changes pages and opens a result.
+    then:
+    - The title match precedes 推免 or 推荐免试 for 2027. All words must match. The web list shows the included synonyms.
+    - Only whole terms expand. More than six distinct terms, URLs or SQL patterns use the existing phrase behavior.
+    - Source, organization and type constraints apply before grouping. Pages beyond the end keep the exact total.
+    - The next uncached read reflects committed edits or withdrawals. No second index needs synchronization.
 - id: publications.reprint-folding
   category: presentation
   rule: Publication lists default to unfolded rows. Explicit fold=1 groups matching normalized titles
@@ -615,7 +630,7 @@ requirements:
     - Reset/history follow their target URL; incremental loading does not clear drafts.
 - id: publications.public-empty-state
   category: presentation
-  rule: An empty News result distinguishes no public publications from no matches within an existing public collection. A bounded existence read reuses the complete public visibility predicate, excluding deleted, tombstoned, missing-current and nonpublic publication/revision records. Ordinary lists describe publication-date descending order with undated records last; folded lists retain their existing representative and order semantics.
+  rule: An empty News result distinguishes no public publications from no matches within an existing public collection. A bounded existence read reuses the complete public visibility predicate, excluding deleted, tombstoned, missing-current and nonpublic publication/revision records. Without a search, publication dates descend with undated records last. Folded lists keep the same representative rules.
   acceptance:
     given: Isolated databases contain no rows, only hidden rows, or public news/notices filtered to an unknown source or unmatched query.
     when: The public page reads each empty result and users recover through its retained controls.

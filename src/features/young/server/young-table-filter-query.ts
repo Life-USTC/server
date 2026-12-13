@@ -32,8 +32,6 @@ export function buildYoungTableWhere(
   statusLabels?: { statusOpen: string; statusClosed: string },
 ): Prisma.YoungEventWhereInput {
   const where: Prisma.YoungEventWhereInput = {};
-  if (values.search)
-    where.name = { contains: values.search, mode: "insensitive" };
   if (values.location)
     where.location = { contains: values.location, mode: "insensitive" };
   if (values.status) {

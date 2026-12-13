@@ -31,7 +31,7 @@ function parsePage(value: string | null) {
 
 async function readNewsPage(filters: PublicationReadFilters, page: number) {
   const pageSize = 20;
-  if (filters.fold) {
+  if (filters.fold || filters.query) {
     const result = await listPublications({
       filters,
       pagination: { page, pageSize },
@@ -58,10 +58,8 @@ async function readNewsPage(filters: PublicationReadFilters, page: number) {
 
   const skip = (page - 1) * pageSize;
   const pageEnd = skip + pageSize;
-  const { publication, revision, source } = publicPublicationSqlPredicates(
-    filters,
-    "pattern",
-  );
+  const { publication, revision, source } =
+    publicPublicationSqlPredicates(filters);
 
   type Row = {
     visibleCount: bigint;

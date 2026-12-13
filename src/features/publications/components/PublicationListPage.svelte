@@ -11,7 +11,6 @@ import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
-import * as Field from "#lib/components/ui/field/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
 import {
@@ -27,6 +26,7 @@ import {
   publicationListSummary,
   publicationListSummaryIsUrlHeavy,
 } from "@/features/publications/lib/publication-summary";
+import { publicSearchAliases } from "@/features/search/lib/public-search";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { goto } from "$app/navigation";
@@ -51,6 +51,7 @@ onMount(() => {
   ready = true;
 });
 const appliedFilters = $derived(data.filters);
+const aliases = $derived(publicSearchAliases(appliedFilters.query));
 const draft = createFilterDraft(() => publicationFilterValues(appliedFilters));
 const advancedCount = $derived(
   publicationFilterIds(draft.values.source).length +
@@ -172,42 +173,65 @@ function removeFilter(event: MouseEvent, href: string) {
     <div class="grid min-w-0 gap-3">
       <form id="publication-filters" method="get" action="/news" onsubmit={apply}>
         {#if draft.values.type}<input type="hidden" name="type" value={draft.values.type} />{/if}
-        {#each publicationFilterIds(draft.values.source) as source}<input type="hidden" name="source" value={source} />{/each}
-        {#each publicationFilterLevels(draft.values.organizationLevel) as level}<input type="hidden" name="organizationLevel" value={level} />{/each}
+        {#each publicationFilterIds(draft.values.source) as source (source)}<input type="hidden" name="source" value={source} />{/each}
+        {#each publicationFilterLevels(draft.values.organizationLevel) as level (level)}<input type="hidden" name="organizationLevel" value={level} />{/each}
         {#if draft.values.fold === "1"}<input type="hidden" name="fold" value="1" />{/if}
-        <FilterToolbar filterTitle={copy.advancedFilters} activeCount={advancedCount} bind:open={filtersOpen} disabled={!ready} showFilterLabel advancedBeforeActions>
+        <FilterToolbar filterTitle={copy.advancedFilters} activeCount={advancedCount} bind:open={filtersOpen} disabled={!ready} advancedBeforeActions>
           {#snippet primary()}
-            <div class="w-full min-w-0 md:w-auto md:min-w-64 md:flex-1">
-              <SearchField id="publication-query" name="query" label={copy.search} value={draft.values.query ?? ""} oninput={event=>change({query:event.currentTarget.value})} placeholder={copy.searchPlaceholder} maxlength={200} disabled={!ready} />
+            <div class="flex min-w-0 flex-1 max-md:basis-[calc(100%-7rem)] md:min-w-52">
+              <SearchField
+                id="publication-query"
+                name="query"
+                label={copy.search}
+                value={draft.values.query ?? ""}
+                oninput={(event) => change({ query: event.currentTarget.value })}
+                placeholder={copy.searchPlaceholder}
+                maxlength={200}
+                disabled={!ready}
+              />
             </div>
-            <Field.Field class="w-full min-w-0 gap-1.5 sm:w-auto">
-              <Field.Title>{copy.publicationType}</Field.Title>
-              <ToggleGroup.Root required variant="outline" disabled={!ready} bind:value={() => draft.values.type || "all", changeType} aria-label={copy.publicationType}>
-                <ToggleGroup.Item value="all" class={toolbarControlClass}>{copy.all}</ToggleGroup.Item>
-                <ToggleGroup.Item value="news" class={toolbarControlClass}>{copy.news}</ToggleGroup.Item>
-                <ToggleGroup.Item value="notice" class={toolbarControlClass}>{copy.notice}</ToggleGroup.Item>
-              </ToggleGroup.Root>
-            </Field.Field>
+            <ToggleGroup.Root
+              required
+              variant="outline"
+              disabled={!ready}
+              bind:value={() => draft.values.type || "all", changeType}
+              aria-label={copy.publicationType}
+              class="max-md:order-1 max-md:basis-40 max-md:grow max-md:[&>button]:flex-1 max-sm:[&>button]:px-1.5"
+            >
+              <ToggleGroup.Item value="all" class={toolbarControlClass}>{copy.all}</ToggleGroup.Item>
+              <ToggleGroup.Item value="news" class={toolbarControlClass}>{copy.news}</ToggleGroup.Item>
+              <ToggleGroup.Item value="notice" class={toolbarControlClass}>{copy.notice}</ToggleGroup.Item>
+            </ToggleGroup.Root>
           {/snippet}
           {#snippet advanced()}
             {#await import("./PublicationAdvancedFilters.svelte")}
               <div class="h-6 animate-pulse rounded bg-muted" role="progressbar" aria-label={copy.sourceFilter}></div>
             {:then {default:PublicationAdvancedFilters}}
-              <PublicationAdvancedFilters {copy} sourceOptions={data.sourceOptions} values={draft.values} onchange={change} onreset={reset} disabled={!ready} formId="publication-filters" />
+              <PublicationAdvancedFilters {copy} sourceOptions={data.sourceOptions} values={draft.values} onchange={change} disabled={!ready} />
             {/await}
+          {/snippet}
+          {#snippet advancedFooter()}
+            <FilterActions form="publication-filters" applyLabel={copy.applyFilters} resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
           {/snippet}
           {#snippet actions()}
             {#if !filtersOpen}
-              <FilterActions applyLabel={copy.applyFilters} resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
+              <FilterActions applyLabel={copy.applyFilters} shortApplyLabel={copy.applyShort} resetLabel={copy.clearFilters} onreset={reset} disabled={!ready} />
             {/if}
           {/snippet}
         </FilterToolbar>
       </form>
       {#if dirty}<p class="text-sm text-muted-foreground" role="status">{copy.pendingFilters}</p>{/if}
-      {#if activeFilters.length}
-        <div class="grid min-w-0 gap-2"><p class="text-sm font-medium">{copy.activeFilters}</p>
-          <ActiveFilters items={activeFilters.map(filter=>({...filter,removeLabel:copy.removeFilter.replace("{filter}",()=>filter.label)}))} ariaLabel={copy.activeFilters} clearLabel={copy.clearFilters} disabled={!ready} onremove={removeFilter} />
-        </div>
+      <ActiveFilters
+        items={activeFilters.map((filter) => ({
+          ...filter, removeLabel: copy.removeFilter.replace("{filter}", () => filter.label),
+        }))}
+        ariaLabel={copy.activeFilters}
+        clearLabel={copy.clearFilters}
+        disabled={!ready}
+        onremove={removeFilter}
+      />
+      {#if aliases.length}
+        <p class="text-sm text-muted-foreground">{copy.alsoSearch} {aliases.join(" · ")}</p>
       {/if}
     </div>
   {/snippet}

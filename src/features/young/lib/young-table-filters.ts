@@ -28,7 +28,7 @@ export function youngEventTableFields(
   const choices = (values: string[]) =>
     values.map((value) => ({ value, label: value }));
   return [
-    { name: "search", label: c.eventName },
+    { name: "search", label: copy.common.search },
     { name: "startAt", label: c.eventTime, type: "date" },
     { name: "location", label: c.location },
     { name: "capacity", label: c.capacity, type: "number", min: 0, step: 1 },

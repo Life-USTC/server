@@ -76,5 +76,9 @@ onMount(() => {
       </Sheet.Content>
     </Sheet.Root>
   {/if}
-  {#if actions}<div class="flex flex-wrap items-center gap-2">{@render actions()}</div>{/if}
+  {#if actions}
+    <div class={cn("flex flex-wrap items-center gap-2", advancedBeforeActions && "order-last")}>
+      {@render actions()}
+    </div>
+  {/if}
 </div>
