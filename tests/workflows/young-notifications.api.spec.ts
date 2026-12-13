@@ -5,6 +5,7 @@ import { Client } from "pg";
 type Notice = {
   id: string;
   kind: string;
+  organizerId: string | null;
   youngId: string | null;
   readAt: string | null;
 };
@@ -19,7 +20,10 @@ test("Young reminders, read history and organizer follows stay with their owner"
   const db = new Client({ connectionString });
   const youngId = randomUUID();
   const organizerId = randomUUID();
-  const digestId = randomUUID();
+  const singleId = randomUUID();
+  const choir = randomUUID();
+  const orchestra = randomUUID();
+  const single = `/api/workspace/young-organizer-subscriptions/${singleId}`;
   const event = `/api/workspace/young-event-subscriptions/${youngId}`;
   const organizer = `/api/workspace/young-organizer-subscriptions/${organizerId}`;
   const notices = "/api/workspace/young-notifications";
@@ -54,8 +58,8 @@ test("Young reminders, read history and organizer follows stay with their owner"
     // Registration is already open. Both the deadline and start are still ahead.
     await db.query(
       `INSERT INTO "YoungOrganizer" (id, name, "normalizedName")
-       VALUES ($1, 'Campus choir', $1)`,
-      [organizerId],
+       VALUES ($1, 'Campus choir, Chamber orchestra', $1), ($2, 'Campus choir', $2)`,
+      [organizerId, singleId],
     );
     await db.query(
       `INSERT INTO "YoungEvent" ("youngId", "organizerId", name, "isActive", "rawJson",
@@ -77,12 +81,96 @@ test("Young reminders, read history and organizer follows stay with their owner"
       await expect(page).toBeOK();
       expect((await page.json()).data).not.toContainEqual(activity);
     });
-    // Existing digests belong to a follow, independently of individual reminders.
-    await db.query(
-      `INSERT INTO "YoungNotification" (id, "userId", "organizerId", kind, title, body, "dedupeKey")
-       VALUES ($1, $2, $3, 'organizer_digest', 'Campus choir', 'Upcoming rehearsals', $1)`,
-      [digestId, user.id, organizerId],
-    );
+    const { digestId, singleDigest } =
+      await test.step("generate separate Shanghai-day digests for a joint organizer and a member", async () => {
+        expect(await (await request.get(single)).json()).toMatchObject({
+          subscribed: false,
+        });
+        await expect(await request.put(single, subscribe)).toBeOK();
+
+        // Shanghai midnight is stored as a UTC timestamp in discovery and follow records.
+        const bounds = await db.query(
+          `SELECT ((now() AT TIME ZONE 'Asia/Shanghai')::date - 1)::timestamp
+                  AT TIME ZONE 'Asia/Shanghai' AS midnight`,
+        );
+        const yesterday = bounds.rows[0].midnight.toISOString();
+        await db.query(
+          `UPDATE "UserYoungOrganizerSubscription"
+           SET "createdAt" = $1::timestamp + CASE WHEN "organizerId" = $2
+             THEN interval '1 hour' ELSE interval '-1 hour' END
+           WHERE "userId" = $3 AND "organizerId" IN ($2, $4)`,
+          [yesterday, organizerId, user.id, singleId],
+        );
+        await db.query(
+          `UPDATE "YoungEvent" SET "createdAt" = $1::timestamp + interval '2 hours'
+           WHERE "youngId" = $2`,
+          [yesterday, youngId],
+        );
+        await db.query(
+          `INSERT INTO "YoungEvent" ("youngId", "organizerId", name, "isActive", "rawJson",
+                                     "createdAt", "sourceMissing", "startAt")
+           SELECT $1 || '-' || name, organizer, name, true, '{}',
+                  $2::timestamp + discovery, missing, now() + starts
+           FROM (VALUES
+             ('PriorDay', $3, interval '-30 minutes', false, interval '1 day'),
+             ('Audition', $3, interval '0 hours', false, interval '1 day'),
+             ('BeforeFollow', $4, interval '0 hours', false, interval '1 day'),
+             ('AtFollow', $4, interval '1 hour', false, interval '1 day'),
+             ('Started', $4, interval '2 hours', false, interval '-1 hour'),
+             ('Missing', $4, interval '2 hours', true, interval '1 day'),
+             ('Today', $4, interval '1 day', false, interval '1 day')
+           ) AS samples(name, organizer, discovery, missing, starts)`,
+          [youngId, yesterday, singleId, organizerId],
+        );
+        // The same school organization appears in both activities, even in several roles.
+        await db.query(
+          'INSERT INTO "YoungOrganization" ("sourceId") VALUES ($1), ($2)',
+          [choir, orchestra],
+        );
+        const members = await db.query(
+          `INSERT INTO "YoungEventOrganizationMember" ("eventId", role, "organizationSourceId")
+           SELECT e.id, member.role, member.source
+           FROM "YoungEvent" e JOIN (VALUES
+             ($1, 'organizer', $2), ($1, 'organizer', $3),
+             ($1, 'sponsor', $2), ($1 || '-Audition', 'organizer', $2)
+           ) AS member(activity, role, source) ON e."youngId" = member.activity`,
+          [youngId, choir, orchestra],
+        );
+        expect(members.rowCount).toBe(4);
+        const first = await request.get(notices);
+        await expect(first).toBeOK();
+        const { data }: { data: Notice[] } = await first.json();
+        expect(data).toHaveLength(2);
+        const joint = data.find((row) => row.organizerId === organizerId);
+        const solo = data.find((row) => row.organizerId === singleId);
+        if (!joint || !solo) throw new Error("Missing organizer digest");
+        expect(joint).toMatchObject({
+          kind: "organizer_digest",
+          title: "Campus choir, Chamber orchestra",
+          body: "1 个新活动 / new events: Choir rehearsal",
+          youngId: null,
+          readAt: null,
+        });
+        expect(solo).toMatchObject({
+          kind: "organizer_digest",
+          title: "Campus choir",
+          body: "1 个新活动 / new events: Audition",
+          youngId: null,
+          readAt: null,
+        });
+        const again = await request.get(notices);
+        await expect(again).toBeOK();
+        expect((await again.json()).data).toEqual(data);
+        const subscriptions = await db.query(
+          `SELECT 1 FROM "UserYoungEventSubscription" s JOIN "YoungEvent" e USING ("youngId")
+           WHERE e."organizerId" IN ($1, $2)`,
+          [organizerId, singleId],
+        );
+        expect(subscriptions.rowCount).toBe(0);
+        await expect(await request.post(`${notices}/${solo.id}/read`)).toBeOK();
+        await expect(await request.put(single, unsubscribe)).toBeOK();
+        return { digestId: joint.id, singleDigest: solo };
+      });
 
     for (const actor of [request, other]) {
       await expect(await actor.put(event, subscribe)).toBeOK();
@@ -90,7 +178,7 @@ test("Young reminders, read history and organizer follows stay with their owner"
       await expect(page).toBeOK();
       expect((await page.json()).data).toContainEqual(activity);
     }
-    const mine = await request.get(notices);
+    const mine = await request.get(notices, unreadOnly);
     await expect(mine).toBeOK();
     expect(mine.headers()["cache-control"]).toBe("private, no-store");
     const { data }: { data: Notice[] } = await mine.json();
@@ -107,7 +195,7 @@ test("Young reminders, read history and organizer follows stay with their owner"
           'UPDATE "YoungEvent" SET location = $1 WHERE "youngId" = $2',
           ["Auditorium", youngId],
         );
-        const refresh = await request.get(notices);
+        const refresh = await request.get(notices, unreadOnly);
         await expect(refresh).toBeOK();
         const updated: Notice[] = (await refresh.json()).data;
         expect(updated).toHaveLength(data.length + 1);
@@ -207,6 +295,7 @@ test("Young reminders, read history and organizer follows stay with their owner"
       const history = await request.get(notices);
       expect((await history.json()).data).toEqual([
         { ...deadline, readAt: expect.any(String) },
+        { ...singleDigest, readAt: expect.any(String) },
       ]);
       expect((await (await other.get(notices)).json()).data).toEqual(theirs);
       const saved = await db.query(
@@ -218,23 +307,30 @@ test("Young reminders, read history and organizer follows stay with their owner"
   } finally {
     try {
       await db.query(
-        'DELETE FROM "YoungNotification" WHERE "youngId" = $1 OR "organizerId" = $2',
-        [youngId, organizerId],
+        'DELETE FROM "YoungNotification" WHERE "youngId" = $1 OR "organizerId" IN ($2, $3)',
+        [youngId, organizerId, singleId],
       );
       await db.query(
-        'DELETE FROM "UserYoungEventSubscription" WHERE "youngId" = $1',
-        [youngId],
+        `DELETE FROM "UserYoungEventSubscription" WHERE "youngId" IN
+         (SELECT "youngId" FROM "YoungEvent" WHERE "organizerId" IN ($1, $2))`,
+        [organizerId, singleId],
       );
       await db.query(
-        'DELETE FROM "UserYoungOrganizerSubscription" WHERE "organizerId" = $1',
-        [organizerId],
+        'DELETE FROM "UserYoungOrganizerSubscription" WHERE "organizerId" IN ($1, $2)',
+        [organizerId, singleId],
       );
-      await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = $1', [
-        youngId,
-      ]);
-      await db.query('DELETE FROM "YoungOrganizer" WHERE id = $1', [
+      await db.query(
+        'DELETE FROM "YoungEvent" WHERE "organizerId" IN ($1, $2)',
+        [organizerId, singleId],
+      );
+      await db.query('DELETE FROM "YoungOrganizer" WHERE id IN ($1, $2)', [
         organizerId,
+        singleId,
       ]);
+      await db.query(
+        'DELETE FROM "YoungOrganization" WHERE "sourceId" IN ($1, $2)',
+        [choir, orchestra],
+      );
     } finally {
       await Promise.all([db.end(), other.dispose()]);
     }
