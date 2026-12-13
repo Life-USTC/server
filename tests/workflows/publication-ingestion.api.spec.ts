@@ -1,0 +1,257 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+test("publication retries and repairs preserve the winning revision and its history", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const batches = "/api/ingestion/publications/batches";
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const clientRunId = randomUUID();
+  const host = "ingestion-workflow.example";
+  const sourceId = `news-${clientRunId}`;
+  const run = {
+    protocolVersion: "1",
+    producerVersion: "playwright",
+    clientRunId,
+    sources: [{ id: sourceId, name: "Workflow news", allowedHosts: [host] }],
+  };
+  const article = {
+    sourceId,
+    canonicalUrl: `https://${host}/notice`,
+    title: "Course registration",
+    reporter: "Registrar",
+    publicationType: "notice",
+    revisionHash: "a".repeat(64),
+    observedAt: "2026-09-01",
+  };
+  const withdrawal = {
+    sourceId,
+    canonicalUrl: `https://${host}/withdrawn`,
+    observedAt: "2026-09-02",
+    revisionHash: "f".repeat(64),
+    tombstone: true,
+  };
+  const first = {
+    ...run,
+    batchId: randomUUID(),
+    observedAt: article.observedAt,
+    items: [
+      article,
+      { ...article, canonicalUrl: "https://outside.example/notice" },
+      withdrawal,
+    ],
+  };
+
+  await db.connect();
+  try {
+    const initial =
+      await test.step("register one notice and replay its receipt", async () => {
+        expect((await request.post(batches, { data: first })).status()).toBe(
+          401,
+        );
+        const created = await request.post(batches, { headers, data: first });
+        expect(created.status()).toBe(200);
+        const receipt = await created.json();
+        expect(receipt.results).toMatchObject([
+          {
+            status: "created",
+            publicationId: expect.any(String),
+            revisionId: expect.any(String),
+          },
+          { status: "rejected", publicationId: null, revisionId: null },
+          { status: "unchanged", publicationId: null, revisionId: null },
+        ]);
+        const replay = await request.post(batches, { headers, data: first });
+        expect(replay.status()).toBe(200);
+        expect(await replay.json()).toEqual(receipt);
+        const conflict = await request.post(batches, {
+          headers,
+          data: {
+            ...first,
+            items: [
+              { ...article, title: "Different notice" },
+              ...first.items.slice(1),
+            ],
+          },
+        });
+        expect(conflict.status()).toBe(409);
+        const stored = await db.query(
+          `SELECT b.result FROM "IngestionRun" r
+           LEFT JOIN "IngestionBatch" b ON b."runId" = r.id
+           WHERE r."clientRunId" = $1`,
+          [clientRunId],
+        );
+        expect(stored.rows).toEqual([{ result: receipt }]);
+        return receipt.results[0];
+      });
+
+    const { publicationId, revisionId } = initial;
+    const missing = { ...article, canonicalUrl: `https://${host}/missing` };
+    await test.step("reject a changed attribution under an immutable hash and roll back the preceding insert", async () => {
+      const invalid = await request.post(batches, {
+        headers,
+        data: {
+          ...run,
+          batchId: randomUUID(),
+          observedAt: "2026-09-02",
+          items: [missing, { ...article, reporter: "Different office" }],
+        },
+      });
+      expect(invalid.status()).toBe(400);
+      const saved = await db.query(
+        `SELECT id, "currentRevisionId" FROM "Publication" WHERE "sourceId" = $1`,
+        [sourceId],
+      );
+      expect(saved.rows).toEqual([
+        { id: publicationId, currentRevisionId: revisionId },
+      ]);
+    });
+
+    const correction = {
+      ...article,
+      revisionHash: "b".repeat(64),
+      observedAt: "2026-09-02T10:00:00",
+      title: "Registration opens",
+    };
+    const winner = {
+      ...correction,
+      title: "Registration extended",
+      revisionHash: "d".repeat(64),
+    };
+    const corrected = await request.post(batches, {
+      headers,
+      data: {
+        ...run,
+        batchId: randomUUID(),
+        observedAt: correction.observedAt,
+        items: [
+          correction,
+          winner,
+          { ...correction, revisionHash: "c".repeat(64) },
+          { ...article, revisionHash: "f".repeat(64) },
+          { ...article, canonicalUrl: withdrawal.canonicalUrl },
+          withdrawal,
+        ],
+      },
+    });
+    await expect(corrected).toBeOK();
+    const { results } = await corrected.json();
+    const [opening, latest, , , draft, deleted] = results;
+    const current = { publicationId, revisionId: latest.revisionId };
+    expect(results).toMatchObject([
+      { status: "updated", publicationId },
+      { status: "updated", publicationId, revisionId: expect.any(String) },
+      { status: "unchanged", ...current },
+      { status: "unchanged", ...current },
+      { status: "created", publicationId: expect.any(String) },
+      {
+        status: "updated",
+        publicationId: draft.publicationId,
+        revisionId: expect.any(String),
+      },
+    ]);
+    const removed = await request.get(
+      `/api/publications/${draft.publicationId}`,
+    );
+    expect(removed.status()).toBe(404);
+    // A newly created record has a deferred pointer write. The later tombstone must win.
+    const tombstone = await db.query(
+      `SELECT r.id, r."isTombstone" FROM "Publication" p
+       JOIN "PublicationRevision" r ON r.id = p."currentRevisionId"
+       WHERE p.id = $1 AND p."deletedAt" IS NOT NULL`,
+      [draft.publicationId],
+    );
+    expect(tombstone.rows).toEqual([
+      { id: deleted.revisionId, isTombstone: true },
+    ]);
+
+    await test.step("repair a missing notice without moving the current pointer or observation times", async () => {
+      const observedAt = "2026-09-03";
+      const repair = await request.post(batches, {
+        headers,
+        data: {
+          ...run,
+          batchId: randomUUID(),
+          observedAt,
+          revisionPolicy: "missingOnly",
+          items: [
+            { ...article, observedAt, revisionHash: "e".repeat(64) },
+            missing,
+          ],
+        },
+      });
+      await expect(repair).toBeOK();
+      const repaired = await repair.json();
+      expect(repaired.results).toMatchObject([
+        { status: "unchanged", ...current },
+        { status: "created", canonicalUrl: missing.canonicalUrl },
+      ]);
+      const recovered = await request.get(
+        `/api/publications/${repaired.results[1].publicationId}`,
+      );
+      await expect(recovered).toBeOK();
+      expect(await recovered.json()).toMatchObject({
+        canonicalUrl: missing.canonicalUrl,
+      });
+      const detail = await request.get(`/api/publications/${publicationId}`);
+      await expect(detail).toBeOK();
+      expect(await detail.json()).toMatchObject({
+        revision: {
+          id: current.revisionId,
+          title: winner.title,
+          revisionHash: winner.revisionHash,
+          reporter: article.reporter,
+          observedAt: "2026-09-02T10:00:00+08:00",
+        },
+      });
+      const history = await db.query(
+        `SELECT p."firstSeenAt" AT TIME ZONE 'UTC' AS first,
+                p."lastSeenAt" AT TIME ZONE 'UTC' AS last,
+                p."currentRevisionId", array_agg(r.id ORDER BY r."revisionHash") AS revisions
+         FROM "Publication" p JOIN "PublicationRevision" r ON r."publicationId" = p.id
+         WHERE p.id = $1 GROUP BY p.id`,
+        [publicationId],
+      );
+      expect(history.rows).toEqual([
+        {
+          first: new Date("2026-08-31T16:00:00Z"),
+          last: new Date("2026-09-02T02:00:00Z"),
+          currentRevisionId: current.revisionId,
+          revisions: [revisionId, opening.revisionId, current.revisionId],
+        },
+      ]);
+      const events = await db.query(
+        `SELECT payload->>'revisionId' AS id FROM "PublicationEventOutbox"
+         WHERE "aggregateId" = $1 ORDER BY payload->>'revisionHash'`,
+        [publicationId],
+      );
+      expect(events.rows).toEqual([
+        { id: revisionId },
+        { id: opening.revisionId },
+        { id: current.revisionId },
+      ]);
+    });
+  } finally {
+    try {
+      await db.query(
+        `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN
+       (SELECT id FROM "Publication" WHERE "sourceId" = $1)`,
+        [sourceId],
+      );
+      await db.query('DELETE FROM "PublicationSource" WHERE id = $1', [
+        sourceId,
+      ]);
+      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
+        clientRunId,
+      ]);
+    } finally {
+      await db.end();
+    }
+  }
+});
