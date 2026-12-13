@@ -471,16 +471,18 @@ requirements:
     under a new batchId can plan uploads. When a claimed object has no verified bytes (status other than
     verified or linked), the item result carries objectsNeedingUpload entries ({ kind, sha256 }) and the
     client must plan and upload those objects against the new batchId; the field is absent when every
-    claimed object is already verified.
+    claimed object is already verified. A plan that observed missing bytes must preserve any upload
+    verified before the plan finishes.
   acceptance:
-    given: A publication revision with a pending object claim and no bytes in local workerd R2.
-    when: Redeliver the same revision under a new batch ID, plan and upload through that batch, then redeliver
-      again.
+    given: A publication revision with pending object claims and no bytes in local workerd R2.
+    when: Redeliver the same revision under a new batch ID, let an upload finish while the plan checks
+      another file, then redeliver again.
     then:
     - Unchanged redelivery creates a new batch claim and reports objectsNeedingUpload while bytes are
       unverified.
-    - The new batch can upload the bytes; verified redelivery omits objectsNeedingUpload without duplicating
-      the revision.
+    - The new batch can upload the bytes. When the overlapping plan finishes, readers still see the
+      verified content.
+    - After all uploads finish, redelivery omits objectsNeedingUpload and preserves the revision identity.
 - id: publications.outbox
   category: consistency
   rule: Accepted revisions write a durable PublicationEventOutbox row in the same transaction. A future
