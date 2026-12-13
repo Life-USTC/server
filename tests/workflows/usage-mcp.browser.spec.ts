@@ -1,0 +1,88 @@
+import { expect, test } from "@playwright/test";
+
+for (const { locale, verify, copied, steps, privacy } of [
+  {
+    locale: "en-US",
+    verify: "same section codes and IDs",
+    copied: "Copied",
+    steps: [
+      ["Connection or protocol error", "Streamable HTTP"],
+      ["Sign-in expired", "Reconnect Life@USTC"],
+      ["Connected, but no tools appear", "catalog_section_search"],
+      ["Cloudflare verification appears", "cloudflare_challenge"],
+      ["The tool ran, but the answer did not load", "check what was saved"],
+    ],
+    privacy: "Leave out tokens, account details and private chat links",
+  },
+  {
+    locale: "zh-CN",
+    verify: "核对回答中的班号和教学班编号",
+    copied: "已复制",
+    steps: [
+      ["连接失败或协议不兼容", "Streamable HTTP"],
+      ["授权已过期", "重新连接 Life@USTC"],
+      ["已连接，但看不到工具", "catalog_section_search"],
+      ["出现 Cloudflare 验证", "cloudflare_challenge"],
+      ["工具已运行，但回答加载失败", "先核对保存结果"],
+    ],
+    privacy: "不要提供令牌、账号信息或私人对话链接",
+  },
+] as const) {
+  test.describe(locale, () => {
+    test.use({ locale, permissions: ["clipboard-read", "clipboard-write"] });
+
+    test("copy one public section search and recover at each step", async ({
+      page,
+    }, testInfo) => {
+      const mobile = testInfo.project.name === "mobile";
+      await page.setViewportSize({ width: mobile ? 360 : 1280, height: 860 });
+      await page.goto("/usage/mcp?client=claude");
+      const main = page.getByRole("main");
+      const query = main.getByRole("button", {
+        name: /catalog_section_search/,
+      });
+      await expect(
+        main.getByRole("tab", { name: /Claude.ai/ }),
+      ).toHaveAttribute("aria-selected", "true");
+      await query.click();
+      await expect(query).toContainText(copied);
+      const prompt = await page.evaluate(() => navigator.clipboard.readText());
+      expect(prompt).toMatch(
+        /catalog_section_search.*search=计算机视觉.*limit=3/,
+      );
+      expect(prompt).toContain("jwId");
+      await expect(main.getByText(verify)).toBeVisible();
+
+      await main.getByRole("tab", { name: /ChatGPT/ }).click();
+      await expect(page).toHaveURL(/client=chatgpt/);
+      await expect(query).toContainText(prompt);
+      await expect(main.getByText(privacy)).toBeVisible();
+      for (const [name, advice] of steps) {
+        const trigger = main.getByRole("button", { name });
+        if (mobile) await trigger.tap();
+        else await trigger.press("Enter");
+        const panel = main.getByRole("region", { name });
+        await expect(panel).toContainText(advice);
+        await expect(trigger).toHaveAttribute("aria-expanded", "true");
+        await expect
+          .poll(() =>
+            panel.evaluate(
+              (element) =>
+                element.clientHeight > 0 &&
+                element.scrollHeight <= element.clientHeight &&
+                element.scrollWidth <= element.clientWidth,
+            ),
+          )
+          .toBe(true);
+        await trigger.press("Space");
+        await expect(panel).toBeHidden();
+      }
+
+      await page.goBack();
+      await expect(
+        main.getByRole("tab", { name: /Claude.ai/ }),
+      ).toHaveAttribute("aria-selected", "true");
+      await expect(query).toContainText(prompt);
+    });
+  });
+}

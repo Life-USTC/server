@@ -6,6 +6,7 @@ import DownloadIcon from "@lucide/svelte/icons/download";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 import { onDestroy } from "svelte";
 import { writeClipboardText } from "#lib/browser/clipboard.js";
+import * as Accordion from "#lib/components/ui/accordion/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
@@ -31,7 +32,8 @@ import {
 } from "@/features/usage/lib/usage-marketing-layout.js";
 import { goto } from "$app/navigation";
 import type { PageData } from "./$types";
-export let data: PageData;
+
+let { data }: { data: PageData } = $props();
 
 const MCP_ENDPOINT = "https://life-ustc.tiankaima.dev/api/mcp";
 const CHATGPT_DOCS_URL =
@@ -42,7 +44,7 @@ const CHATGPT_DESCRIPTION = "Modern, unified MCP entrypoint of USTC";
 const CODEX_COMMAND = `codex mcp add life-ustc --url ${MCP_ENDPOINT}\ncodex mcp login life-ustc`;
 const CLAUDE_CODE_COMMAND = `claude mcp add --scope user --transport http life-ustc ${MCP_ENDPOINT}`;
 
-let copiedKey: string | null = null;
+let copiedKey = $state<string | null>(null);
 let copyFeedbackTimer: ReturnType<typeof setTimeout> | undefined;
 let copyAttempt = 0;
 let destroyed = false;
@@ -51,7 +53,7 @@ onDestroy(() => {
   copyAttempt += 1;
   clearTimeout(copyFeedbackTimer);
 });
-$: activeClient = data.client;
+const activeClient = $derived(data.client);
 
 // TODO(#962): add dark-mode variants of the tutorial screenshots once assets are available.
 // For now, images are wrapped in a rounded bordered container so they remain visible in dark mode.
@@ -364,13 +366,33 @@ function selectClient(value: string) {
         </article>
       </Tabs.Content>
     </Tabs.Root>
-    <section class="grid gap-3" data-usage-marketing="public-verification">
-      {@render commandField("public-query", data.copy.verifyTitle, data.copy.verifyPrompt)}
-      <p class="text-sm text-muted-foreground leading-6">{data.copy.verifyDescription}</p>
+    <section class="grid min-w-0 gap-3" data-usage-marketing="public-verification">
+      <h2 class={usageMarketingSectionTitleClass}>{data.copy.verifyTitle}</h2>
+      <Button
+        size="block"
+        variant="outline"
+        onclick={() => copyValue("public-query", data.copy.verifyPrompt)}
+      >
+        <span class="min-w-0 whitespace-pre-line text-pretty leading-6 wrap-anywhere">{data.copy.verifyPrompt}</span>
+        <CopyFeedback copied={copiedKey === "public-query"} label={data.copy.copyValueAction} copiedLabel={data.copy.copiedValueAction} />
+      </Button>
+      <p class="max-w-prose text-sm text-muted-foreground leading-6">{data.copy.verifyDescription}</p>
     </section>
     <section class="grid gap-3">
-      <h3 class="font-semibold text-xl">{data.copy.recoveryTitle}</h3>
-      <p class="text-sm text-muted-foreground leading-6">{data.copy.recoveryDescription}</p>
+      <h2 class={usageMarketingSectionTitleClass}>{data.copy.recoveryTitle}</h2>
+      <Accordion.Root aria-label={data.copy.recoveryTitle} class="divide-y divide-border">
+        {#each data.copy.recoverySteps as step (step.title)}
+          <Accordion.Item value={step.title}>
+            <Accordion.Trigger class="min-h-11 items-center gap-3">
+              {step.title}
+            </Accordion.Trigger>
+            <Accordion.Content class="max-w-prose pb-4 leading-6">
+              {step.description}
+            </Accordion.Content>
+          </Accordion.Item>
+        {/each}
+      </Accordion.Root>
+      <p class="max-w-prose text-sm text-muted-foreground leading-6">{data.copy.recoveryDescription}</p>
     </section>
   </div>
 </section>

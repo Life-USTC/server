@@ -98,6 +98,21 @@ requirements:
     then:
     - Claude completion and hero contain no ChatGPT result image, and expose the public query and official guidance.
     - ChatGPT retains its own imagery and current plugin setup instructions; browser restoration returns the correct content.
+- id: usage.mcp-public-query-recovery
+  category: behavior
+  rule: The MCP guide gives both web clients one copyable public section search. Completion requires a
+    Life@USTC tool result and a readable answer with matching section codes and IDs. A connection label
+    or an empty client tool directory alone cannot establish whether the server returned results.
+  acceptance:
+    given: English and Chinese visitors on the ChatGPT and Claude.ai tabs, on mobile and desktop.
+    when: Copy the prompt and open the recovery advice for the step where the query stopped.
+    then:
+    - The prompt uses catalog_section_search with search=计算机视觉 and limit=3 and requests course names,
+      section codes, semesters and section jwIds without reading personal schedules.
+    - Keyboard and touch users can inspect connection and protocol errors, expired authorization, missing
+      tools, browser challenges and answer display failures separately.
+    - Advice distinguishes retrying a public read from checking a previous write and excludes credentials,
+      account details and private chat links from feedback.
 - id: usage.mcp-sidebar-content-bounds
   category: presentation
   rule: At laptop breakpoint widths, the MCP hero figure and image stay inside the padded content box
