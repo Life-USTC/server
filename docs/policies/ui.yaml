@@ -721,6 +721,7 @@ requirements:
     - Local navigation keeps an open mobile drawer open and moves focus to a visible local control or current destination; actual destination anchors navigate normally and close the drawer.
     - Global Menu, Drawer Close and desktop Rail remain available; the desktop collapse control is also directly visible. Root Back and a Home brand subtitle are absent. Owner changes retire local preview; same-owner count updates do not.
     - Each view renders only its current and immediate next directory levels; leaf destinations retain their parent directory. Sidebar collapse and expansion respect reduced-motion preferences.
+    - The first paint reserves the saved sidebar width, or a compact rail on tablets and a full sidebar on desktop when the preference is absent or inaccessible. An early Menu press takes effect once the shell is ready.
 - id: ui.shell-layout-4
   category: presentation
   topic: shell-layout

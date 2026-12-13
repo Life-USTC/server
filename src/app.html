@@ -14,6 +14,14 @@
           document.removeEventListener("click", rememberMenuClick, true);
         }, { once: true });
 
+        // Reserve the rail before the page renders. AppShell takes over on mount.
+        let sidebarOpen = !window.matchMedia("(max-width: 1023px)").matches;
+        try {
+          const saved = JSON.parse(localStorage.getItem("life-ustc.sidebar.v1") ?? "null");
+          if (typeof saved?.open === "boolean") sidebarOpen = saved.open;
+        } catch {}
+        if (!sidebarOpen) document.documentElement.setAttribute("data-initial-rail", "");
+
         let themeMode = "system";
         try {
           const storedTheme = localStorage.getItem("life-ustc-theme");
@@ -42,5 +50,10 @@
     data-sveltekit-preload-data="tap"
   >
     <div style="display: contents">%sveltekit.body%</div>
+    <script>
+      if (document.documentElement.hasAttribute("data-initial-rail")) {
+        document.querySelector('[data-slot="sidebar"]')?.setAttribute("data-collapsible", "icon");
+      }
+    </script>
   </body>
 </html>

@@ -543,6 +543,10 @@ html {
 }
 
 @layer components {
+  :root[data-initial-rail] [data-slot="sidebar"] {
+    --sidebar-width: var(--sidebar-width-icon);
+  }
+
   [data-sidebar="header"],
   [data-sidebar="footer"] {
     @apply gap-2 p-2 flex flex-col;
