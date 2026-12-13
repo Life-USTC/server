@@ -173,6 +173,17 @@ test("publication retries and repairs preserve the winning revision and its hist
 
     await test.step("serve the Home fallback before notice reads recover", async () => {
       const path = "/_internal/home/notices";
+      // Home lists only the latest headlines. Other sources can outrank our undated notice.
+      const before = await request.get(path);
+      await expect(before).toBeOK();
+      const healthy = await before.json();
+      expect(healthy.notices).toContainEqual(
+        expect.objectContaining({
+          href: expect.stringMatching(/^\/news\/.+/),
+          title: expect.any(String),
+        }),
+      );
+
       await db.query("BEGIN");
       try {
         await db.query("SET LOCAL lock_timeout = '5s'");
@@ -203,12 +214,7 @@ test("publication retries and repairs preserve the winning revision and its hist
       }
       const recovered = await request.get(path);
       await expect(recovered).toBeOK();
-      expect((await recovered.json()).notices).toContainEqual(
-        expect.objectContaining({
-          href: `/news/${publicationId}`,
-          title: winner.title,
-        }),
-      );
+      expect(await recovered.json()).toEqual(healthy);
     });
 
     await test.step("repair a missing notice without moving the current pointer or observation times", async () => {

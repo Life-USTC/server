@@ -1,9 +1,12 @@
 import { createHash, randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 
 test("news search ranks public matches and follows revisions and withdrawals", async ({
   request,
 }) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
   const id = randomUUID();
   const host = "search-workflow.example";
   const source = {
@@ -44,71 +47,92 @@ test("news search ranks public matches and follows revisions and withdrawals", a
       .digest("hex"),
     observedAt,
   }));
-  await expect(
-    await request.post(batches, {
-      headers,
-      data: { ...batch, batchId: id, observedAt, items },
-    }),
-  ).toBeOK();
+  try {
+    await expect(
+      await request.post(batches, {
+        headers,
+        data: { ...batch, batchId: id, observedAt, items },
+      }),
+    ).toBeOK();
 
-  const params = { query: "2027 保研", source: source.id, pageSize: "1" };
-  for (const fold of [false, true]) {
-    for (const page of [1, 2, 3, 4]) {
-      const result = await request.get("/api/publications", {
-        params: { ...params, page: String(page), ...(fold && { fold: "1" }) },
-      });
-      await expect(result).toBeOK();
-      expect(await result.json()).toMatchObject({
-        pagination: { total: 3, page, totalPages: 3 },
-        data: page > 3 ? [] : [{ canonicalUrl: items[page - 1].canonicalUrl }],
-      });
+    const params = { query: "2027 保研", source: source.id, pageSize: "1" };
+    for (const fold of [false, true]) {
+      for (const page of [1, 2, 3, 4]) {
+        const result = await request.get("/api/publications", {
+          params: { ...params, page: String(page), ...(fold && { fold: "1" }) },
+        });
+        await expect(result).toBeOK();
+        expect(await result.json()).toMatchObject({
+          pagination: { total: 3, page, totalPages: 3 },
+          data:
+            page > 3 ? [] : [{ canonicalUrl: items[page - 1].canonicalUrl }],
+        });
+      }
+    }
+
+    const acronym = await request.get("/api/publications", {
+      params: { ...params, query: "人工智能" },
+    });
+    await expect(acronym).toBeOK();
+    expect(await acronym.json()).toMatchObject({
+      pagination: { total: 1 },
+      data: [{ canonicalUrl: items[5].canonicalUrl }],
+    });
+
+    const later = "2026-11-02T12:00:00Z";
+    const revision = await request.post(batches, {
+      headers,
+      data: {
+        ...batch,
+        batchId: randomUUID(),
+        observedAt: later,
+        items: [
+          {
+            ...items[0],
+            title: "2027 其他事项",
+            observedAt: later,
+            revisionHash: createHash("sha256")
+              .update(`${id}updated`)
+              .digest("hex"),
+          },
+          {
+            sourceId: source.id,
+            canonicalUrl: items[1].canonicalUrl,
+            observedAt: later,
+            tombstone: true,
+            revisionHash: createHash("sha256")
+              .update(`${id}deleted`)
+              .digest("hex"),
+          },
+        ],
+      },
+    });
+    await expect(revision).toBeOK();
+    const remaining = await request.get("/api/publications", { params });
+    await expect(remaining).toBeOK();
+    expect(await remaining.json()).toMatchObject({
+      pagination: { total: 1 },
+      data: [{ canonicalUrl: items[2].canonicalUrl }],
+    });
+  } finally {
+    const db = new Client({ connectionString });
+    await db.connect();
+    try {
+      await db.query(
+        `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN
+         (SELECT id FROM "Publication" WHERE "sourceId" = $1)`,
+        [source.id],
+      );
+      await db.query('DELETE FROM "PublicationSource" WHERE id = $1', [
+        source.id,
+      ]);
+      await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
+        id,
+      ]);
+    } finally {
+      await db.end();
     }
   }
-
-  const acronym = await request.get("/api/publications", {
-    params: { ...params, query: "人工智能" },
-  });
-  await expect(acronym).toBeOK();
-  expect(await acronym.json()).toMatchObject({
-    pagination: { total: 1 },
-    data: [{ canonicalUrl: items[5].canonicalUrl }],
-  });
-
-  const later = "2026-11-02T12:00:00Z";
-  const revision = await request.post(batches, {
-    headers,
-    data: {
-      ...batch,
-      batchId: randomUUID(),
-      observedAt: later,
-      items: [
-        {
-          ...items[0],
-          title: "2027 其他事项",
-          observedAt: later,
-          revisionHash: createHash("sha256")
-            .update(`${id}updated`)
-            .digest("hex"),
-        },
-        {
-          sourceId: source.id,
-          canonicalUrl: items[1].canonicalUrl,
-          observedAt: later,
-          tombstone: true,
-          revisionHash: createHash("sha256")
-            .update(`${id}deleted`)
-            .digest("hex"),
-        },
-      ],
-    },
-  });
-  await expect(revision).toBeOK();
-  const remaining = await request.get("/api/publications", { params });
-  await expect(remaining).toBeOK();
-  expect(await remaining.json()).toMatchObject({
-    pagination: { total: 1 },
-    data: [{ canonicalUrl: items[2].canonicalUrl }],
-  });
 });
 
 test("activity search combines words with place, date and module on REST and GraphQL", async ({
