@@ -171,6 +171,46 @@ test("publication retries and repairs preserve the winning revision and its hist
       { id: deleted.revisionId, isTombstone: true },
     ]);
 
+    await test.step("serve the Home fallback before notice reads recover", async () => {
+      const path = "/_internal/home/notices";
+      await db.query("BEGIN");
+      try {
+        await db.query("SET LOCAL lock_timeout = '5s'");
+        await db.query('LOCK TABLE "Publication" IN ACCESS EXCLUSIVE MODE');
+        const responses = await Promise.allSettled(
+          ["/", path].map((url) => request.get(url, { timeout: 8_000 })),
+        );
+        const [home, retry] = responses.map((response) => {
+          if (response.status === "rejected") throw response.reason;
+          return response.value;
+        });
+        await expect(home).toBeOK();
+        expect(home.headers()["cache-control"]).toContain("no-store");
+        expect(await home.body()).not.toHaveLength(0);
+        await expect(retry).toBeOK();
+        expect(retry.headers()["cache-control"]).toContain("no-store");
+        expect(await retry.json()).toEqual({ notices: null });
+
+        // Both responses finished while this transaction still blocked the reads.
+        const pending = await db.query(
+          `SELECT DISTINCT pid FROM pg_locks
+           WHERE relation = '"Publication"'::regclass AND NOT granted
+             AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`,
+        );
+        expect(pending.rows).toHaveLength(2);
+      } finally {
+        await db.query("ROLLBACK");
+      }
+      const recovered = await request.get(path);
+      await expect(recovered).toBeOK();
+      expect((await recovered.json()).notices).toContainEqual(
+        expect.objectContaining({
+          href: `/news/${publicationId}`,
+          title: winner.title,
+        }),
+      );
+    });
+
     await test.step("repair a missing notice without moving the current pointer or observation times", async () => {
       const observedAt = "2026-09-03";
       const repair = await request.post(batches, {

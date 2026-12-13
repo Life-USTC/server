@@ -65,6 +65,7 @@ requirements:
     when: A real table lock exhausts the homepage notice budget, then read permissions fail and recover.
     then:
     - The rest of the homepage stays usable, timeout and exception are observed, and degraded HTML is not retained by the shared SSR cache admission boundary.
+    - The homepage and its individual retries finish sending their fallback while the read remains blocked beyond its 1.5-second budget. The Worker releases the database client when the late read settles.
     - Module retries recover the actual notice, activity and bus read after the failure is removed, without application business writes.
     - Chinese and English desktop and mobile visitors retain the working archive and article links.
 - id: overview.home-activity-recovery
