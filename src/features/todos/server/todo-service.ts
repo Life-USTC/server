@@ -1,5 +1,6 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
 import { TODO_LIST_DEFAULT_LIMIT } from "@/features/todos/lib/todo-list-limits";
+import { DEFAULT_TODO_PRIORITY } from "@/features/todos/lib/todo-priority";
 import type { Prisma, TodoPriority } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
@@ -46,12 +47,11 @@ export type TodoDueSample = Prisma.TodoGetPayload<{
   select: typeof todoDueSampleSelect;
 }>;
 
-type TodoMutationDataInput = {
+// Omitted fields are unchanged. Null clears the description or deadline.
+export type TodoMutationDataInput = {
   completed?: boolean;
   content?: string | null;
-  dueAt: Date | null | undefined;
-  hasContent?: boolean;
-  hasDueAt: boolean;
+  dueAt?: Date | null;
   priority?: TodoPriority;
   title?: string;
 };
@@ -71,14 +71,14 @@ export type TodoListFilters = {
   priority?: TodoPriority;
 };
 
-export function buildTodoMutationData(input: TodoMutationDataInput) {
+function buildTodoMutationData(input: TodoMutationDataInput) {
   const updates: Prisma.TodoUpdateInput = {};
   if (input.title !== undefined) updates.title = input.title;
-  if (input.hasContent ?? input.content !== undefined) {
+  if (input.content !== undefined) {
     updates.content = input.content?.trim() || null;
   }
   if (input.priority !== undefined) updates.priority = input.priority;
-  if (input.hasDueAt) updates.dueAt = input.dueAt;
+  if (input.dueAt !== undefined) updates.dueAt = input.dueAt;
   if (input.completed !== undefined) updates.completed = input.completed;
   return updates;
 }
@@ -105,7 +105,7 @@ export async function createTodo(input: TodoCreateInput) {
         userId,
         title: input.title,
         content: input.content?.trim() || null,
-        priority: input.priority ?? "medium",
+        priority: input.priority ?? DEFAULT_TODO_PRIORITY,
         ...(input.dueAt !== undefined && { dueAt: input.dueAt }),
       },
     }),

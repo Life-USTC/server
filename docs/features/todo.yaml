@@ -578,6 +578,19 @@ requirements:
     - A marker on each original document survives its mutation and filter changes, proving that no full reload occurred.
     - Each case observes its own persisted result and calendar rebuild; completion additionally checks the native
       calendar export excludes completed and undated tasks while retaining the other dated incomplete task.
+- id: todo.partial-edits
+  category: consistency
+  applies_to:
+  - todo-edit
+  rule: A todo update changes only the supplied fields. The web editor compares the draft with the
+    displayed values when it opened. Saving is disabled until a field changes.
+  acceptance:
+    given: A user edits a personal todo with a deadline that includes seconds.
+    when: A second client edits its priority, description or deadline before the user saves a new title.
+    then:
+    - The new title and the other client's changes persist, including the exact deadline.
+    - Reverting a changed field removes it from the edit. Clearing a description or deadline is explicit.
+    - An empty update, invalid field or inaccessible record leaves the saved todo untouched.
 - id: todo.web-confirmed-writes
   category: presentation
   applies_to:
@@ -846,12 +859,12 @@ capabilities:
           secondary: []
           tertiary: []
       items:
-      - Save button
-      - Delete button (edit mode)
+      - Save button (disabled while an existing todo has no changes)
       - Cancel button
     requirement_refs:
     - todo.rest-batch-patch-bounds
     - todo.rest-batch-delete-bounds
+    - todo.partial-edits
     - todo.web-confirmed-writes
     - todo.rest-patch-ownership
     - todo.rest-delete-ownership

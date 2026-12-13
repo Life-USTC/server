@@ -122,6 +122,72 @@ test("todo create, update and delete persist only for the authenticated owner", 
         ).status(),
       ).toBe(404);
     }
+    await test.step("keep omitted fields and clear only explicit nulls", async () => {
+      const url = "/workspace/todos?/updateTodo";
+      const options = {
+        headers: { accept: "application/json" },
+        maxRedirects: 0,
+      };
+      for (const [client, form] of [
+        [other, { id, content: "foreign overwrite" }],
+        [request, { id }],
+        [request, { id, title: " " }],
+        [request, { id, priority: "" }],
+        [request, { id, priority: "", title: "discard" }],
+        [request, { id, priority: "invalid" }],
+        [request, { id, content: "discard", dueAt: "2026-02-30T12:00" }],
+      ] as const) {
+        const result = await client.post(url, { ...options, form });
+        expect(await result.json()).toMatchObject({
+          type: "failure",
+          status: 400,
+        });
+      }
+      const unchanged = await request.get("/api/workspace/todos");
+      await expect(unchanged).toBeOK();
+      expect((await unchanged.json()).todos).toContainEqual(original);
+      const edited = await request.post(url, {
+        ...options,
+        form: { id, priority: "low" },
+      });
+      const fields = {
+        id,
+        priority: "low",
+        content: "original",
+        dueAt: original.dueAt,
+      };
+      expect(await edited.json()).toMatchObject({
+        type: "redirect",
+        status: 303,
+        location: "/workspace/todos",
+      });
+      expect(
+        (await (await request.get("/api/workspace/todos")).json()).todos,
+      ).toContainEqual(expect.objectContaining({ ...fields, title }));
+
+      const renamed = `${title} renamed`;
+      for (const input of [
+        { title: renamed },
+        { content: null, dueAt: null },
+      ]) {
+        const response = await request.post("/api/graphql", {
+          data: {
+            query:
+              "mutation ($id: ID!, $input: UpdateTodoInput!) { todoUpdate(id: $id, input: $input) { id } }",
+            variables: { id, input },
+          },
+        });
+        await expect(response).toBeOK();
+        expect(await response.json()).toMatchObject({
+          data: { todoUpdate: { id } },
+        });
+        expect(
+          (await (await request.get("/api/workspace/todos")).json()).todos,
+        ).toContainEqual(
+          expect.objectContaining({ ...fields, title: renamed, ...input }),
+        );
+      }
+    });
     await expect(
       await request.patch(`/api/workspace/todos/${id}`, {
         data: { title: `${title} edited`, content: "saved", completed: true },

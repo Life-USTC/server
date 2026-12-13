@@ -5,6 +5,7 @@ import {
   listPaginatedTodoSummary,
   listTodoSummary,
   type TodoListFilters,
+  type TodoMutationDataInput,
   updateOwnedTodo,
 } from "@/features/todos/server/todo-service";
 import {
@@ -59,28 +60,9 @@ export async function createTodoAction(
 export async function updateTodoAction(
   id: string,
   userId: string,
-  parsedBody: {
-    completed?: boolean;
-    content?: string | null;
-    priority?: TodoPriorityValue;
-    title?: string;
-  },
-  dueAt: Date | null | undefined,
-  hasDueAt: boolean,
+  data: TodoMutationDataInput,
 ) {
-  const result = await updateOwnedTodo({
-    id,
-    userId,
-    data: {
-      completed: parsedBody.completed,
-      content: parsedBody.content,
-      dueAt,
-      hasContent: Object.hasOwn(parsedBody, "content"),
-      hasDueAt,
-      priority: parsedBody.priority,
-      title: parsedBody.title,
-    },
-  });
+  const result = await updateOwnedTodo({ id, userId, data });
 
   if (!result.ok) {
     if (result.error === "not_found") return notFound();
