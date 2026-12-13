@@ -63,14 +63,15 @@ jobs:
         id: matrix
         run: |
           bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
-          # Keep the browser projects first. Balance each project's groups so a
-          # nearly empty last runner doesn't repeat setup for a single case.
+          # Share the eight slots across desktop, mobile and API (3 + 3 + 2).
+          # Add another group only when a job would exceed 32 isolated cases.
           shards=$(jq -ce '
             [.suites[] | recurse(.suites[]?) | .specs[]?.tests[].projectName]
             | group_by(.)
             | sort_by(.[0] == "api")
             | [.[] | .[0] as $project | length as $count
-              | ($count / 22 | ceil) as $jobs
+              | (if $project == "api" then 2 else 3 end) as $slots
+              | ([$slots, ($count / 32 | ceil)] | max) as $jobs
               | ($count / $jobs | ceil) as $batch
               | range(1; $count + 1; $batch)
               | {project: $project, first: ., last: ([. + $batch - 1, $count] | min), count: $count}]
