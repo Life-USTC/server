@@ -94,6 +94,21 @@ export type WeatherSnapshot = {
   };
 };
 
-export type ProviderResult<T> =
-  | { ok: true; data: T; raw: unknown }
+export function percentage(value: unknown) {
+  return typeof value === "number" && value >= 0 && value <= 100
+    ? value
+    : undefined;
+}
+
+export type WeatherReadings = {
+  current?: WeatherCurrent & {
+    source: WeatherProviderName;
+    temperature: number;
+  };
+  daily: WeatherDaily[];
+  hourly?: WeatherHourly[];
+};
+
+export type ProviderResult =
+  | { ok: true; data: WeatherReadings; raw: unknown }
   | { ok: false; error: Error };

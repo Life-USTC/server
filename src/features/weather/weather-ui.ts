@@ -1,14 +1,9 @@
-/**
- * Presentation helpers for the weather page: condition → Lucide icon mapping
- * and iOS-style daily temperature range bar positions.
- */
-
 import { formatShanghaiTime } from "@/lib/time/shanghai-format";
-
-export type WeatherConditionInput = {
-  text: string;
-  icon: string;
-};
+import type {
+  WeatherCondition,
+  WeatherDaily,
+  WeatherHourly,
+} from "./server/weather-types";
 
 /** Lucide icon names used by the weather page. */
 export type WeatherIconName =
@@ -54,102 +49,38 @@ function textIcon(text: string): WeatherIconName | undefined {
 }
 
 export function weatherConditionIcon(
-  condition: WeatherConditionInput,
+  condition: WeatherCondition,
 ): WeatherIconName {
   return (
     wmoIcon(condition.icon) ?? textIcon(condition.text) ?? ("cloud" as const)
   );
 }
 
-export type TemperatureRangePosition = {
-  /** Left offset within the overall range, in percent. */
-  left: number;
-  /** Width within the overall range, in percent. */
-  width: number;
-};
-
-/**
- * Positions each day's low–high range inside the overall weekly range,
- * iOS Weather style. Percent values, rounded to one decimal.
- */
-export function temperatureRangePositions(
-  days: Array<{ low: number; high: number }>,
-): TemperatureRangePosition[] {
-  if (days.length === 0) return [];
-  const min = Math.min(...days.map((d) => d.low));
-  const max = Math.max(...days.map((d) => d.high));
-  const span = max - min;
-  if (span === 0) return days.map(() => ({ left: 0, width: 100 }));
-  return days.map((d) => ({
-    left: Math.round(((d.low - min) / span) * 1000) / 10,
-    width: Math.round(((d.high - d.low) / span) * 1000) / 10,
+export function temperatureRangePositions(days: WeatherDaily[]) {
+  const low = Math.min(...days.map((day) => day.temperatureLow));
+  const high = Math.max(...days.map((day) => day.temperatureHigh));
+  const span = high - low;
+  if (!span) return days.map(() => ({ left: 0, width: 100 }));
+  return days.map((day) => ({
+    left: round1(((day.temperatureLow - low) / span) * 100),
+    width: round1(((day.temperatureHigh - day.temperatureLow) / span) * 100),
   }));
 }
 
-export type HourlyChartDatum = {
-  at: string;
-  temperature: number;
-  precipitationProbability?: number;
-};
-
-export type HourlyChartPoint = {
+type HourlyChartPoint = {
   x: number;
   y: number;
   temperature: number;
 };
 
-export type HourlyChartBar = {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  probability: number;
-};
+const HOUR = 3_600_000;
+const PLOT_TOP = 24;
+const PLOT_HEIGHT = 94;
+const BASELINE = PLOT_TOP + PLOT_HEIGHT + 21;
+const LABEL_SPACING = 64;
 
-export type HourlyChartLabel = {
-  x: number;
-  label: string;
-};
-
-export type HourlyChartGeometry = {
-  width: number;
-  height: number;
-  /** Y of the shared baseline for the temperature curve and precipitation bars. */
-  tempBaselineY: number;
-  points: HourlyChartPoint[];
-  tempPath: string;
-  areaPath: string;
-  bars: HourlyChartBar[];
-  xLabels: HourlyChartLabel[];
-};
-
-const CHART_PAD_TOP = 16;
-const CHART_PLOT_HEIGHT = 128;
-const CHART_LABEL_H = 20;
-const CHART_PAD_BOTTOM = 4;
-const CHART_HEIGHT =
-  CHART_PAD_TOP + CHART_PLOT_HEIGHT + CHART_LABEL_H + CHART_PAD_BOTTOM;
-const CHART_LABEL_SPACING = 70;
-
-function round1(value: number): number {
+function round1(value: number) {
   return Math.round(value * 10) / 10;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.max(min, Math.min(max, value));
-}
-
-function labelIndices(dataLength: number, width: number): number[] {
-  if (dataLength === 0) return [];
-  if (dataLength === 1) return [0];
-
-  const labelCount = Math.min(
-    dataLength,
-    Math.max(2, Math.floor(width / CHART_LABEL_SPACING) + 1),
-  );
-  return Array.from({ length: labelCount }, (_, index) =>
-    Math.round((index * (dataLength - 1)) / (labelCount - 1)),
-  );
 }
 
 /** Catmull-Rom spline converted to cubic Bézier segments. */
@@ -175,87 +106,105 @@ function smoothPath(points: HourlyChartPoint[]): string {
   return path;
 }
 
-/**
- * Geometry for the hourly temperature curve + precipitation bar chart.
- * Pure SVG-space math so the component stays declarative.
- */
+// Use elapsed time for the horizontal scale. A missing hour is a break in
+// the line, not an invitation to interpolate a temperature or a rain chance.
 export function buildHourlyChartGeometry(
-  data: HourlyChartDatum[],
-  { width }: { width: number },
-): HourlyChartGeometry {
-  const chartWidth = Number.isFinite(width) ? Math.max(0, width) : 0;
-  const tempBaselineY = CHART_PAD_TOP + CHART_PLOT_HEIGHT;
-  const empty: HourlyChartGeometry = {
-    width: chartWidth,
-    height: CHART_HEIGHT,
-    tempBaselineY,
-    points: [],
-    tempPath: "",
-    areaPath: "",
-    bars: [],
-    xLabels: [],
-  };
-  if (data.length === 0) return empty;
-
-  const temps = data.map((d) => d.temperature);
-  const lo = Math.min(...temps) - 1;
-  const hi = Math.max(...temps) + 1;
-  const span = hi - lo || 1;
-  const stepX = data.length > 1 ? chartWidth / (data.length - 1) : 0;
-  const xAt = (i: number) => (data.length > 1 ? i * stepX : chartWidth / 2);
-
-  const points = data.map((d, i) => ({
-    x: round1(xAt(i)),
+  hours: WeatherHourly[],
+  width: number,
+) {
+  const temperatures = hours.map((hour) => hour.temperature);
+  const low = Math.min(...temperatures);
+  const high = Math.max(...temperatures);
+  const times = hours.map((hour) => Date.parse(hour.at));
+  const start = times[0] ?? 0;
+  const span = (times.at(-1) ?? start) - start;
+  const xAt = (offset: number) =>
+    round1(span ? 4 + (offset / span) * (width - 8) : width / 2);
+  const points = hours.map(({ temperature }, i) => ({
+    x: xAt(times[i] - start),
     y: round1(
-      CHART_PAD_TOP + (1 - (d.temperature - lo) / span) * CHART_PLOT_HEIGHT,
+      PLOT_TOP +
+        PLOT_HEIGHT *
+          (high === low ? 0.5 : (high - temperature) / (high - low)),
     ),
-    temperature: d.temperature,
+    temperature,
   }));
 
-  const tempPath = smoothPath(points);
-  const areaPath = tempPath
-    ? `${tempPath}L${round1(points[points.length - 1].x)},${tempBaselineY}` +
-      `L${round1(points[0].x)},${tempBaselineY}Z`
-    : "";
+  const isolated: HourlyChartPoint[] = [];
+  const lines: string[] = [];
+  const fills: string[] = [];
+  let first = 0;
+  for (let i = 0; i < points.length; i++) {
+    if (i + 1 < points.length && times[i + 1] - times[i] <= HOUR) continue;
+    if (i === first) isolated.push(points[i]);
+    else {
+      const path = smoothPath(points.slice(first, i + 1));
+      lines.push(path);
+      fills.push(
+        `${path}L${points[i].x},${BASELINE}L${points[first].x},${BASELINE}Z`,
+      );
+    }
+    first = i + 1;
+  }
 
-  const barWidth = round1(Math.min(24, (chartWidth / data.length) * 0.5));
-  const bars = data.map((d, i) => {
-    const probability = clamp(
-      Number.isFinite(d.precipitationProbability ?? 0)
-        ? (d.precipitationProbability ?? 0)
-        : 0,
-      0,
-      100,
-    );
-    const height = round1((probability / 100) * CHART_PLOT_HEIGHT);
-    const x = clamp(
-      xAt(i) - barWidth / 2,
-      0,
-      Math.max(0, chartWidth - barWidth),
-    );
-    return {
-      x: round1(x),
-      y: round1(tempBaselineY - height),
-      width: barWidth,
-      height,
-      probability,
-    };
+  const barWidth = round1(Math.min(20, (width / (1 + span / HOUR)) * 0.5));
+  const bars = hours.flatMap(({ precipitationProbability: probability }, i) => {
+    if (probability == null || probability <= 0) return [];
+    const height = round1((Math.min(probability, 100) * PLOT_HEIGHT) / 100);
+    return [
+      {
+        x: round1(
+          Math.max(0, Math.min(points[i].x - barWidth / 2, width - barWidth)),
+        ),
+        y: round1(BASELINE - height),
+        width: barWidth,
+        height,
+      },
+    ];
   });
 
-  const indices = labelIndices(data.length, chartWidth);
-  const xLabels = indices.map((i) => ({
-    x: round1(xAt(i)),
-    label: formatShanghaiTime(data[i].at),
-  }));
-
+  // Axis labels describe time even between disconnected groups of readings.
+  const intervals = Math.min(
+    span ? Math.max(1, Math.floor(span / HOUR)) : 0,
+    Math.max(1, Math.floor((width - 8) / LABEL_SPACING)),
+  );
+  const labels = Array.from(
+    { length: points.length ? intervals + 1 : 0 },
+    (_, i) => {
+      const offset =
+        i === intervals
+          ? span
+          : Math.round((i * span) / intervals / HOUR) * HOUR;
+      return {
+        x: xAt(offset),
+        text: formatShanghaiTime(new Date(start + offset)),
+        anchor:
+          span && i === 0
+            ? "start"
+            : span && i === intervals
+              ? "end"
+              : "middle",
+      };
+    },
+  );
+  const extremes = !points.length
+    ? []
+    : high === low
+      ? [points[Math.floor(points.length / 2)]]
+      : [points[temperatures.indexOf(high)], points[temperatures.indexOf(low)]];
   return {
-    width: chartWidth,
-    height: CHART_HEIGHT,
-    tempBaselineY,
+    height: BASELINE + 22,
+    baseline: BASELINE,
     points,
-    tempPath,
-    areaPath,
+    isolated,
     bars,
-    xLabels,
+    labels,
+    temperatures: extremes.map((point, i) => ({
+      x: Math.min(width - 17, Math.max(17, point.x)),
+      y: point.y + (i === 0 ? -8 : 14),
+      text: `${Math.round(point.temperature)}°`,
+    })),
+    line: lines.join(""),
+    area: fills.join(""),
   };
 }

@@ -98,6 +98,8 @@ requirements:
     when: The existing fixture warms its real WEATHER KV and the visitor clicks the weather retry control.
     then:
     - Both actual campus snapshots appear and the browser requests only the weather module.
+    - A missing Shanghai date leaves the current range blank. The first few hours use the same rolling
+      24-hour window as the campus weather page, including a reading exactly on the hour.
     - Original fetchedAt and snapshot facts remain identical in KV, and observation history remains unchanged.
 - id: overview.deadline-state-labels
   category: presentation

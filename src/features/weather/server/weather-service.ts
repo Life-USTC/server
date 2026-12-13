@@ -1,5 +1,6 @@
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { fetchAmapWeather } from "./amap-adapter";
+import { nextWeatherHours } from "./forecast-window";
 import { fetchOpenMeteoWeather } from "./open-meteo-adapter";
 import { readWeatherCache, writeWeatherCache } from "./weather-cache";
 import { writeWeatherHistory } from "./weather-history";
@@ -19,17 +20,7 @@ export async function getWeatherSnapshot(
       : await refreshWeatherSnapshot(locationKey);
   if (!snapshot) return null;
 
-  // Select on every read: the cached provider series also covers tomorrow
-  // when the request crosses an hour or midnight after the last refresh.
-  const now = Date.now();
-  const end = now + 24 * 60 * 60 * 1000;
-  return {
-    ...snapshot,
-    hourly: snapshot.hourly.filter((hour) => {
-      const at = Date.parse(hour.at);
-      return at >= now && at < end;
-    }),
-  };
+  return { ...snapshot, hourly: nextWeatherHours(snapshot.hourly, Date.now()) };
 }
 
 export async function refreshWeatherSnapshot(
@@ -43,16 +34,11 @@ export async function refreshWeatherSnapshot(
     fetchOpenMeteoWeather(location),
   ]);
 
-  if (!amap.ok && !openMeteo.ok) {
-    return null;
-  }
-
   const snapshot = mergeWeatherSnapshots(location, amap, openMeteo);
+  if (!snapshot) return null;
+
   await writeWeatherCache(locationKey, snapshot);
-  await writeWeatherHistory(snapshot, {
-    amap: amap.ok ? amap.raw : undefined,
-    openMeteo: openMeteo.ok ? openMeteo.raw : undefined,
-  });
+  await writeWeatherHistory(snapshot);
 
   return snapshot;
 }

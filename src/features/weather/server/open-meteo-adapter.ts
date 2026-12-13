@@ -1,29 +1,16 @@
-import type { ProviderResult, WeatherLocation } from "./weather-types";
+import { isRecord } from "@/lib/is-record";
+import { isCampusDateKey } from "@/lib/time/campus-date";
+import { parseDateInput } from "@/lib/time/parse-date-input";
+import {
+  type ProviderResult,
+  percentage,
+  type WeatherDaily,
+  type WeatherHourly,
+  type WeatherLocation,
+  type WeatherReadings,
+} from "./weather-types";
 
-export type OpenMeteoWeatherData = {
-  hourly?: {
-    time: string[];
-    temperature_2m: number[];
-    weather_code: number[];
-    precipitation_probability?: number[];
-    precipitation?: number[];
-  };
-  daily?: {
-    time: string[];
-    temperature_2m_max: number[];
-    temperature_2m_min: number[];
-    weather_code: number[];
-  };
-  current?: {
-    temperature_2m: number;
-    relative_humidity_2m?: number;
-    weather_code: number;
-    wind_speed_10m?: number;
-    wind_direction_10m?: number;
-    surface_pressure?: number;
-  };
-};
-
+// https://open-meteo.com/en/docs#weathervariables
 const WMO_CODE_TO_TEXT: Record<number, string> = {
   0: "晴",
   1: "主要晴朗",
@@ -34,36 +21,121 @@ const WMO_CODE_TO_TEXT: Record<number, string> = {
   51: "小雨",
   53: "中雨",
   55: "大雨",
+  56: "冻毛毛雨",
+  57: "强冻毛毛雨",
   61: "小雨",
   63: "中雨",
   65: "大雨",
+  66: "冻雨",
+  67: "强冻雨",
   71: "小雪",
   73: "中雪",
   75: "大雪",
+  77: "米雪",
+  80: "小阵雨",
+  81: "阵雨",
+  82: "强阵雨",
+  85: "小阵雪",
+  86: "强阵雪",
   95: "雷雨",
   96: "雷雨伴冰雹",
+  97: "强雷雨",
   99: "雷雨伴冰雹",
 };
 
-export function normalizeOpenMeteoCondition(code: number): {
-  text: string;
-  icon: string;
-} {
+function condition(code: unknown) {
+  if (typeof code !== "number" || !Number.isInteger(code) || code < 0) {
+    return { text: "未知", icon: "unknown" };
+  }
+  return { text: WMO_CODE_TO_TEXT[code] ?? "未知", icon: `wmo-${code}` };
+}
+
+function reading(value: unknown) {
+  return typeof value === "number" && Number.isFinite(value)
+    ? value
+    : undefined;
+}
+
+function series(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : [];
+}
+
+function current(data: unknown): WeatherReadings["current"] {
+  if (!isRecord(data)) return;
+  const temperature = reading(data.temperature_2m);
+  if (temperature === undefined) return;
   return {
-    text: WMO_CODE_TO_TEXT[code] ?? "未知",
-    icon: `wmo-${code}`,
+    source: "open-meteo",
+    temperature,
+    humidity: percentage(data.relative_humidity_2m),
+    condition: condition(data.weather_code),
   };
 }
 
-// Open-Meteo returns Asia/Shanghai local times without an offset; downstream
-// DateTime contracts require an explicit timezone.
-function toZonedIsoTime(time: string): string {
-  return time.length === 16 ? `${time}:00+08:00` : time;
+// Open-Meteo reports Shanghai local hours without a UTC offset.
+function hourlyTime(time: unknown) {
+  if (typeof time !== "string") return;
+  const match =
+    /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2})(:\d{2})?(Z|[+-]\d{2}:\d{2})?$/.exec(time);
+  if (!match) return;
+  const timestamp = match[1] + (match[2] ?? ":00") + (match[3] ?? "+08:00");
+  return parseDateInput(timestamp) ? timestamp : undefined;
+}
+
+function hourly(data: unknown): WeatherHourly[] {
+  if (!isRecord(data)) return [];
+  const temperatures = series(data.temperature_2m);
+  const codes = series(data.weather_code);
+  const probabilities = series(data.precipitation_probability);
+  const amounts = series(data.precipitation);
+  const hours = new Map<number, WeatherHourly>();
+  for (const [i, time] of series(data.time).entries()) {
+    const at = hourlyTime(time);
+    const temperature = reading(temperatures[i]);
+    if (!at || temperature === undefined) continue;
+    const amount = reading(amounts[i]);
+    hours.set(Date.parse(at), {
+      at,
+      temperature,
+      condition: condition(codes[i]),
+      precipitationProbability: percentage(probabilities[i]),
+      precipitationAmount:
+        amount !== undefined && amount >= 0 ? amount : undefined,
+    });
+  }
+  return [...hours].sort(([a], [b]) => a - b).map(([, hour]) => hour);
+}
+
+function daily(data: unknown): WeatherDaily[] {
+  if (!isRecord(data)) return [];
+  const highs = series(data.temperature_2m_max);
+  const lows = series(data.temperature_2m_min);
+  const codes = series(data.weather_code);
+  const days: WeatherDaily[] = [];
+  for (const [i, date] of series(data.time).entries()) {
+    const temperatureHigh = reading(highs[i]);
+    const temperatureLow = reading(lows[i]);
+    if (
+      typeof date !== "string" ||
+      !isCampusDateKey(date) ||
+      temperatureHigh === undefined ||
+      temperatureLow === undefined ||
+      temperatureLow > temperatureHigh
+    )
+      continue;
+    days.push({
+      date,
+      temperatureHigh,
+      temperatureLow,
+      condition: condition(codes[i]),
+    });
+  }
+  return days;
 }
 
 export async function fetchOpenMeteoWeather(
   location: WeatherLocation,
-): Promise<ProviderResult<OpenMeteoWeatherData>> {
+): Promise<ProviderResult> {
   const url = new URL("https://api.open-meteo.com/v1/forecast");
   url.searchParams.set("latitude", String(location.openMeteoLat));
   url.searchParams.set("longitude", String(location.openMeteoLon));
@@ -92,15 +164,14 @@ export async function fetchOpenMeteoWeather(
         error: new Error(`Open-Meteo HTTP ${response.status}`),
       };
     }
-    const raw = (await response.json()) as unknown;
-    const data = raw as OpenMeteoWeatherData;
+    const raw: unknown = await response.json();
+    const data = isRecord(raw) && !raw.error ? raw : {};
     return {
       ok: true,
       data: {
-        ...data,
-        hourly: data.hourly
-          ? { ...data.hourly, time: data.hourly.time.map(toZonedIsoTime) }
-          : undefined,
+        current: current(data.current),
+        hourly: hourly(data.hourly),
+        daily: daily(data.daily),
       },
       raw,
     };

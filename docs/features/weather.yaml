@@ -80,6 +80,19 @@ requirements:
     - Amap current takes precedence when present.
     - Missing Amap current falls back to actual Open-Meteo current; missing observations from both yield
       null temperature and unknown condition.
+- id: weather.usable-measurements
+  category: behavior
+  rule: A reading requires a finite temperature. A daily range needs a valid date and both bounds.
+    Normalize each hourly measurement at its original index before omitting incomplete points.
+    Empty refreshes never replace an existing cache entry or create a history row.
+  acceptance:
+    given: Providers return blank observations, malformed times, null entries and real zeroes.
+    when: A scheduled refresh or an expired cache entry triggers the provider adapters.
+    then:
+    - A missing observation can fall back to the other provider or leave a forecast without a current reading.
+    - Zero temperatures and reported zero precipitation survive. Missing precipitation stays absent.
+    - Hourly points stay aligned with their conditions and precipitation, in chronological order.
+    - An empty refresh has the same unavailability behavior and request budget as a failed refresh.
 - id: weather.rolling-hourly-forecast
   category: behavior
   rule: The shared weather service returns available hourly points in [request time, request time + 24
@@ -188,13 +201,13 @@ requirements:
     - Every timestamp remains aligned with its temperature, condition, precipitation probability and amount.
 - id: weather.daily-provider-fallback
   category: behavior
-  rule: Daily forecasts prefer nonempty Amap casts; if Amap has no casts, available Open-Meteo daily forecasts
+  rule: Daily forecasts prefer complete Amap casts; if none are usable, available Open-Meteo daily forecasts
     are used.
   acceptance:
     given: Amap current exists with and without daily casts; Open-Meteo also supplies daily data.
     when: The real merge selects daily forecasts.
     then:
-    - Nonempty Amap daily data wins; absent Amap casts fall back to Open-Meteo daily values.
+    - Complete Amap days win. Absent or incomplete casts fall back to Open-Meteo daily values.
 - id: weather.provider-attribution
   category: behavior
   rule: The snapshot providers list includes only providers contributing selected current, hourly or daily
@@ -204,6 +217,18 @@ requirements:
     when: The real merge computes source attribution.
     then:
     - Only providers supplying selected current, hourly or daily values appear.
+- id: weather.campus-day-display
+  category: presentation
+  rule: Show each campus’s own update time, distinguish reported and modeled conditions and use the
+    Shanghai calendar day for the current range and Today label. Send only display data to the browser.
+  acceptance:
+    given: One location has only a future daily forecast and the other has yesterday, today and tomorrow.
+    when: A visitor outside Shanghai opens the public page just after Shanghai midnight.
+    then:
+    - Yesterday is hidden. Only the exact local date can supply today’s range or be labeled Today.
+    - Keyboard, touch and pointer users can inspect the reported hours. Gaps break the temperature line.
+    - A single available hour is readable without operating a slider.
+    - Raw provider extensions remain available through REST and full MCP reads and stay out of the page.
 - id: weather.missing-current-display
   category: presentation
   rule: The weather page displays an em dash for unknown current temperature rather than a numeric zero.
@@ -258,7 +283,9 @@ capabilities:
           - daily.low
           - alerts.title
           tertiary:
-          - provider.rawResponse
+          - fetchedAt
+          - providers
+          - current.observedAt
         mcp-catalog-weather-get:
           primary:
           - location.key

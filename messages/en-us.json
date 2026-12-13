@@ -1243,7 +1243,7 @@
   },
   "weather": {
     "title": "Campus Weather",
-    "description": "Live conditions, hourly precipitation forecast, and alerts for the main campuses and the Gaoxin campus.",
+    "description": "Forecasts and alerts for both campuses.",
     "campusTabsLabel": "Campus",
     "locationNames": {
       "ustc-main": "Main campus",
@@ -1258,10 +1258,10 @@
     "humidity": "Humidity {value}%",
     "wind": "{direction} wind, force {value}",
     "temperatureLegend": "Temperature (°C)",
-    "precipitationLegend": "Rain chance (%)",
-    "hourlyChartHint": "Use arrow keys to choose an hour; Escape closes details",
+    "precipitationLegend": "Precipitation chance (%)",
+    "hourlyChartHint": "Use the arrow keys to choose an hour. Press Escape to close.",
     "hourlyForecast": "Next 24 hours",
-    "precipitationProbability": "Precipitation {value}%",
+    "precipitationProbability": "Precip. {value}%",
     "dailyForecast": "Daily forecast",
     "alerts": "Weather alerts",
     "noAlerts": "No active alerts",
@@ -1269,9 +1269,15 @@
     "dataProviders": "Data providers",
     "unavailable": "Weather data is temporarily unavailable. Please try again later.",
     "today": "Today",
-    "feelsLikeLabel": "Feels like",
-    "humidityLabel": "Humidity",
-    "windLabel": "Wind"
+    "noReading": "No current reading",
+    "observedAt": "Observed {value}",
+    "observed": "Observation",
+    "modeled": "Modeled estimate",
+    "todayRange": "High {high}° · Low {low}°",
+    "low": "Low",
+    "high": "High",
+    "amap": "Amap",
+    "openMeteo": "Open-Meteo"
   },
   "youngEvents": {
     "title": "Second Classroom",
