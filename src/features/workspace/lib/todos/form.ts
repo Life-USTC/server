@@ -2,11 +2,15 @@ import {
   TODO_CONTENT_MAX_LENGTH,
   TODO_TITLE_MAX_LENGTH,
 } from "@/features/todos/lib/todo-limits";
-import { parseTodoPriorityInput } from "@/features/todos/lib/todo-priority";
+import { isTodoPriorityValue } from "@/features/todos/lib/todo-priority";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import type { WorkspaceTodosCopy } from "../workspace-controller-types";
 
-export function parseTodoForm(form: FormData, copy: WorkspaceTodosCopy) {
+export function parseTodoForm(
+  form: FormData,
+  copy: WorkspaceTodosCopy,
+  mode: "create" | "update",
+) {
   const rawTitle = form.get("title");
   const rawContent = form.get("content");
   if (
@@ -27,15 +31,22 @@ export function parseTodoForm(form: FormData, copy: WorkspaceTodosCopy) {
   }
   const dueAt = parseDateInput(form.get("dueAt"));
   if (dueAt === undefined) return { error: copy.errorInvalidDueAt };
-  const priority = parseTodoPriorityInput(form.get("priority"));
-  if (!priority.ok) return { error: copy.errorInvalidPriority };
+  let priority = form.get("priority") ?? undefined;
+  // Older create forms use a blank selection to request the default.
+  if (mode === "create" && priority === "") priority = undefined;
+  if (
+    priority !== undefined &&
+    (typeof priority !== "string" || !isTodoPriorityValue(priority))
+  ) {
+    return { error: copy.errorInvalidPriority };
+  }
 
   return {
     todo: {
       title,
       content,
       dueAt: form.has("dueAt") ? dueAt : undefined,
-      priority: form.has("priority") ? priority.value : undefined,
+      priority,
     },
   };
 }

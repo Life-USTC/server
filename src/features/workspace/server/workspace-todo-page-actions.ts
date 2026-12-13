@@ -18,7 +18,11 @@ export async function createTodoWorkspaceAction({
   const userId = await getWorkspaceUserId(request);
   if (!userId) return fail(401, { error: copy.saveFailed });
 
-  const { todo, error } = parseTodoForm(await request.formData(), copy);
+  const { todo, error } = parseTodoForm(
+    await request.formData(),
+    copy,
+    "create",
+  );
   if (!todo?.title)
     return fail(400, { error: error ?? copy.errorTitleRequired });
 
@@ -35,7 +39,7 @@ export async function updateTodoWorkspaceAction({
   if (!userId) return fail(401, { error: copy.saveFailed });
 
   const form = await request.formData();
-  const { todo, error } = parseTodoForm(form, copy);
+  const { todo, error } = parseTodoForm(form, copy, "update");
   if (!todo) return fail(400, { error });
 
   const id = String(form.get("id") ?? "").trim();

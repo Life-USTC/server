@@ -58,7 +58,8 @@ const contentLabelId = $derived(`${idPrefix}-content-label`);
 const { feedback, submit } = editorSubmission((data) => {
   for (const field of unchanged) data.delete(field);
   return {
-    validationError: parseTodoForm(data, todosCopy).error ?? "",
+    validationError:
+      parseTodoForm(data, todosCopy, todo ? "update" : "create").error ?? "",
     successPath: "/workspace/todos",
     timeoutMs: TODO_WRITE_TIMEOUT_MS,
     failed: todosCopy.saveFailed,

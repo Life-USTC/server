@@ -132,6 +132,8 @@ test("todo create, update and delete persist only for the authenticated owner", 
         [other, { id, content: "foreign overwrite" }],
         [request, { id }],
         [request, { id, title: " " }],
+        [request, { id, priority: "" }],
+        [request, { id, priority: "", title: "discard" }],
         [request, { id, priority: "invalid" }],
         [request, { id, content: "discard", dueAt: "2026-02-30T12:00" }],
       ] as const) {
@@ -141,6 +143,9 @@ test("todo create, update and delete persist only for the authenticated owner", 
           status: 400,
         });
       }
+      const unchanged = await request.get("/api/workspace/todos");
+      await expect(unchanged).toBeOK();
+      expect((await unchanged.json()).todos).toContainEqual(original);
       const edited = await request.post(url, {
         ...options,
         form: { id, priority: "low" },

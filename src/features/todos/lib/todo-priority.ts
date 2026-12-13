@@ -15,16 +15,3 @@ export const TODO_PRIORITIES = new Set<TodoPriorityValue>(TODO_PRIORITY_VALUES);
 export function isTodoPriorityValue(value: string): value is TodoPriorityValue {
   return TODO_PRIORITIES.has(value as TodoPriorityValue);
 }
-
-export function parseTodoPriorityInput(
-  value: unknown,
-): { ok: true; value: TodoPriorityValue } | { ok: false } {
-  if (value === null || value === undefined || value === "") {
-    return { ok: true, value: DEFAULT_TODO_PRIORITY };
-  }
-
-  const priority = String(value);
-  return isTodoPriorityValue(priority)
-    ? { ok: true, value: priority }
-    : { ok: false };
-}
