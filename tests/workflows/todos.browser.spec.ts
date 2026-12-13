@@ -73,20 +73,30 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     name: "Save Changes",
     exact: true,
   });
+  await page.setViewportSize({ width: 640, height: 320 });
   await page.context().setOffline(true);
   try {
     await save.click();
-    await expect(dialog.getByRole("alert")).toHaveText("Failed to save");
-    await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
-      `${title} edited`,
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Couldn’t confirm the save. Check your list before trying again.",
     );
+    const draft = dialog.getByLabel("Title", { exact: true });
+    await expect(draft).toHaveValue(`${title} edited`);
+    await draft.focus();
+    await expect(draft).toBeInViewport({ ratio: 1 });
+    await draft.press("Tab");
+    const priority = dialog.getByRole("combobox", { name: "Priority" });
+    await expect(priority).toBeFocused();
+    await expect(priority).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
   } finally {
     await page.context().setOffline(false);
   }
   await save.click();
   await expect(
     page.getByRole("button", { name: `${title} edited`, exact: true }),
-  ).toBeVisible();
+  ).toBeFocused();
   await page.reload();
   await expect(
     page.getByRole("button", { name: `${title} edited`, exact: true }),
@@ -97,9 +107,25 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     expect.objectContaining({ id: todo.id, content, title: `${title} edited` }),
   );
 
+  const search = page.getByRole("searchbox", { name: "Search titles" });
+  await search.fill("edited");
+  await search.press("Enter");
   await page
     .getByRole("button", { name: `${title} edited`, exact: true })
     .press("Enter");
+  await dialog
+    .getByRole("button", { name: "Edit Todo", exact: true })
+    .press("Enter");
+  await dialog.getByLabel("Title", { exact: true }).fill(title);
+  await save.press("Enter");
+  await expect(search).toBeFocused();
+  await expect(search).toHaveValue("edited");
+  await expect(
+    page.getByRole("button", { name: title, exact: true }),
+  ).toHaveCount(0);
+  await search.fill("");
+  await search.press("Enter");
+  await page.getByRole("button", { name: title, exact: true }).press("Enter");
   await page
     .getByRole("dialog")
     .getByRole("button", { name: "Delete todo", exact: true })
@@ -115,7 +141,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     await expect(confirmation.getByRole("alert")).toContainText(
       "Couldn’t confirm deletion",
     );
-    await expect(confirmation).toContainText(`${title} edited`);
+    await expect(confirmation).toContainText(title);
   } finally {
     await page.context().setOffline(false);
   }
@@ -133,7 +159,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   await expect(confirmation).toBeHidden();
   await expect(dialog).toBeHidden();
   await expect(
-    page.getByRole("button", { name: `${title} edited`, exact: true }),
+    page.getByRole("button", { name: title, exact: true }),
   ).toHaveCount(0);
   expect(
     (await (await page.request.get("/api/workspace/todos")).json()).todos,
@@ -142,7 +168,7 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   await page.reload();
   await expect(page.getByRole("button", { name: "Add Todo" })).toBeEnabled();
   await expect(
-    page.getByRole("button", { name: `${title} edited`, exact: true }),
+    page.getByRole("button", { name: title, exact: true }),
   ).toHaveCount(0);
 });
 

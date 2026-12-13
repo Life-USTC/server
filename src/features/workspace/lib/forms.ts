@@ -14,7 +14,6 @@ type TodoFormCopy = {
   errorTitleTooLong: string;
   errorContentTooLong: string;
   errorInvalidDueAt: string;
-  saveFailed: string;
 };
 
 type HomeworkFormCopy = {
@@ -24,15 +23,6 @@ type HomeworkFormCopy = {
   errorSectionNotFound: string;
   errorInvalidSubmissionDue: string;
 };
-
-export function actionResultError(
-  result: { data?: { error?: unknown } },
-  fallback: string,
-) {
-  return typeof result.data?.error === "string" && result.data.error.trim()
-    ? result.data.error
-    : fallback;
-}
 
 export function validateTodoForm(formData: FormData, copy: TodoFormCopy) {
   const title = String(formData.get("title") ?? "").trim();

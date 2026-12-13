@@ -19,6 +19,18 @@ requirements:
     then:
     - The deadline field preserves 14:30 across date selection and clears completely.
     - Calendar dates and controls use the selected locale; cancelling creates no Todo.
+- id: todo.web-editor-recovery
+  category: consistency
+  rule: Keep the personal draft open until the matching save is confirmed. Rejected edits and uncertain outcomes need different recovery guidance.
+  acceptance:
+    given: A signed-in owner creates or edits a todo, including on a phone in landscape.
+    when: Validation fails, the request is rejected or its response is lost or delayed beyond 15 seconds.
+    then:
+    - Keep the title, description, priority and date editable. Show the error beside the actions while the fields scroll.
+    - Display the rejection reason or advise checking the list before retrying an unconfirmed save.
+    - Prevent repeated submission and dismissal while saving. A late response cannot dismiss a later draft.
+    - Only the expected save redirect confirms success. When the subsequent refresh fails, explain that the change is saved and suggest reloading.
+    - Restore keyboard focus to the renamed task or the search field if the filter hides it. Cancel remains available after failure.
 - id: todo.web-table-filters
   category: presentation
   rule: Todo filters apply to the full owner list. Title, priority, deadline, completion and content
