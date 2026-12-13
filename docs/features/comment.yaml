@@ -205,6 +205,17 @@ requirements:
     - Permitted missing-comment and absent-own-reaction requests return 200 with success=true.
     - Existing comments and reactions remain exactly unchanged, missing comments stay absent, and no business audit is added.
     - Anonymous requests return 401 and suspended requests return 403, including for missing comments; existing deleted or softbanned comments return 403 without changes.
+- id: comment.attachment-filename
+  category: presentation
+  rule: In a new comment, reply or edit, completed uploads replace only the temporary attachment
+    marker. The preview and success feedback show the literal filename. Long links wrap inside
+    the editor on narrow screens.
+  acceptance:
+    given: An owner selects a file whose name contains dollar signs and Markdown punctuation.
+    when: The upload completes and the author previews the draft.
+    then:
+    - The displayed name matches the file and the link opens its bytes without posting the comment.
+    - No temporary upload marker remains in the link.
 - id: comment.web-markdown-hydration
   category: presentation
   rule: Web comment surfaces consume the server-provided renderedBody and do not rerun Markdown rendering

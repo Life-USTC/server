@@ -1,4 +1,5 @@
 import { redirect } from "@sveltejs/kit";
+import { uploadListUrl } from "@/features/uploads/lib/upload-actions";
 import { listUploads } from "@/features/uploads/server/upload-list";
 import { getUploadPageCopy } from "@/features/uploads/server/upload-page-copy";
 import { uploadTableFilterKeys } from "@/features/uploads/server/upload-table-filters";
@@ -10,9 +11,15 @@ import {
 } from "@/lib/table-filter-query";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
+export const load: PageServerLoad = async ({
+  locals,
+  url,
+  setHeaders,
+  depends,
+}) => {
   const userId = locals.authUser?.id;
   if (!userId) redirect(303, buildSignInPageUrl(url.pathname + url.search));
+  depends(uploadListUrl);
   setHeaders({ "Cache-Control": "private, no-store" });
   const page = parsePositivePage(url.searchParams.get("page"));
   const pageSize = 20;

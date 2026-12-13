@@ -34,6 +34,7 @@ import {
 import { getCommentsCopy } from "@/features/comments/lib/comments-copy";
 import type { AppLocale } from "@/i18n/config";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
+import { formatMessage } from "@/shared/lib/format-message";
 import { page as routePage } from "$app/state";
 import CommentDeleteDialog from "./CommentDeleteDialog.svelte";
 import CommentReactionControls from "./CommentReactionControls.svelte";
@@ -232,7 +233,9 @@ const { uploadFile: _uploadFile } = createCommentPanelUploadActions({
   insertMarkdown: _insertMarkdown,
   onSuccess: (filename) => {
     toast.success(
-      _uploadCopy.toastUploadSuccessDescription.replace("{name}", filename),
+      formatMessage(_uploadCopy.toastUploadSuccessDescription, {
+        name: filename,
+      }),
     );
   },
   replaceMarkdownToken: _replaceMarkdownToken,

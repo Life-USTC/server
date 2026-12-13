@@ -22,7 +22,7 @@ export function createCommentPanelDraftActions(
     mode: CommentEditorMode = "new",
   ) {
     const key = draftKeys[mode];
-    panel[key] = panel[key].replace(token, replacement);
+    panel[key] = panel[key].replace(token, () => replacement);
   }
 
   function insertMarkdown(value: string, mode: CommentEditorMode = "new") {

@@ -1,11 +1,11 @@
 import type { AppLocale } from "@/i18n/config";
 import {
   comments as enComments,
-  uploads as enUploads,
+  commentAttachments as enUploads,
 } from "../../../../messages/en-us.json";
 import {
   comments as zhComments,
-  uploads as zhUploads,
+  commentAttachments as zhUploads,
 } from "../../../../messages/zh-cn.json";
 
 const copy = {
