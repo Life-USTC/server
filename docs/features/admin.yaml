@@ -49,6 +49,13 @@ requirements:
     - Each successful high-risk action shows its own specific feedback and changes only the record it targets.
     - Deletion confirmation names the target, cancellation leaves the homework row unchanged, and confirmation
       marks the already-open row deleted and withdraws its delete control.
+    - Homework and OAuth client deletion, timetable activation and deletion, suspension replacement
+      and lifting, and role changes keep their confirmation open while pending. Escape cannot hide
+      the request and a second Enter sends no extra change.
+    - Rejections appear in the active prompt. After a lost reply or a 15 second timeout the user can
+      reload to check the current state without repeating the change.
+    - Confirming or cancelling a suspension change leaves an unsaved nickname and role intact.
+      A role change names the selected account and updates the filtered list only after confirmation.
 - id: admin.admin-self-protection
   category: authorization
   rule: Admin user management must reject self-suspension, self-demotion, and removing the final remaining

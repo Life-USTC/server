@@ -1,12 +1,14 @@
 <script lang="ts">
+import CheckCircle from "@lucide/svelte/icons/check-circle";
 import Download from "@lucide/svelte/icons/download";
+import TrashIcon from "@lucide/svelte/icons/trash-2";
 import { toast } from "@ui-sdk/svelte/toast";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import AdminBusImportDialog from "@/features/admin/components/AdminBusImportDialog.svelte";
 import AdminBusVersions from "@/features/admin/components/AdminBusVersions.svelte";
-import AdminDeleteDialog from "@/features/admin/components/AdminDeleteDialog.svelte";
 import AdminWorkspace from "@/features/admin/components/AdminWorkspace.svelte";
 import type { AdminBusVersion } from "@/features/admin/components/admin-bus-types";
 import {
@@ -19,7 +21,10 @@ import type { ActionData, PageData } from "./$types";
 let { data, form }: { data: PageData; form: ActionData } = $props();
 let isImportDialogOpen = $state(false);
 let pendingAction = $state<string | null>(null);
-let pendingDeleteVersion = $state<AdminBusVersion | null>(null);
+let selected = $state<{
+  version: AdminBusVersion;
+  action: "activate" | "delete";
+} | null>(null);
 
 let copy = $derived(data.copy.adminBus);
 
@@ -32,16 +37,7 @@ const baseEnhancedAction = createPendingEnhancedAction({
 function enhancedAction(actionKey: string, onSuccess?: () => void) {
   return baseEnhancedAction(actionKey, (data) => {
     onSuccess?.();
-    // The import outcome names the campuses, routes and trips that landed; only
-    // fall back to the generic phrase when the action reported no message.
-    toast.success(
-      serverOutcomeMessage(data) ??
-        (actionKey === "import"
-          ? copy.importSuccess
-          : actionKey.startsWith("activate-")
-            ? copy.activated
-            : copy.deleted),
-    );
+    toast.success(serverOutcomeMessage(data) ?? copy.importSuccess);
   });
 }
 </script>
@@ -66,9 +62,8 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
   <AdminBusVersions
     common={data.copy.common}
     {copy}
-    {enhancedAction}
     locale={data.locale}
-    onDelete={(version) => (pendingDeleteVersion = version)}
+    onAction={(version, action) => { selected = { version, action }; }}
     {pendingAction}
     versions={data.versions}
   />
@@ -83,25 +78,25 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
   />
 {/if}
 
-{#if pendingDeleteVersion}
-  {@const version = pendingDeleteVersion}
-  {@const close = () => { pendingDeleteVersion = null; }}
-  <AdminDeleteDialog
-    titleId="bus-delete-title"
-    title={copy.deleteTitle}
-    description={formatMessage(copy.deleteDescription, { title: version.title })}
+{#if selected}
+  {@const version = selected.version}
+  {@const deleting = selected.action === "delete"}
+  <ConfirmationDialog
+    labels={data.copy.confirmation}
+    titleId={deleting ? "bus-delete-title" : "bus-activate-title"}
+    title={deleting ? copy.deleteTitle : copy.activateTitle}
+    description={formatMessage(deleting ? copy.deleteDescription : copy.activateDescription, { title: version.title })}
     cancelLabel={copy.cancelAction}
-    confirmLabel={copy.confirmDeleteAction}
-    {close}
-    action="?/deleteVersion"
-    submit={enhancedAction(`delete-${version.id}`, close)}
-    busy={Boolean(pendingAction)}
-    deleting={pendingAction === `delete-${version.id}`}
-    wide
+    confirmLabel={deleting ? copy.confirmDeleteAction : copy.confirmActivateAction}
+    icon={deleting ? TrashIcon : CheckCircle}
+    pendingLabel={deleting ? data.copy.confirmation.deleting : undefined}
+    destructive={deleting}
+    action={deleting ? "?/deleteVersion" : "?/activateVersion"}
+    close={() => { selected = null; }}
   >
     <input type="hidden" name="id" value={version.id} />
-    <p class="text-muted-foreground wrap-anywhere">
+    <p class="text-sm text-muted-foreground wrap-anywhere">
       {copy.colKey}: <code>{version.key}</code>
     </p>
-  </AdminDeleteDialog>
+  </ConfirmationDialog>
 {/if}

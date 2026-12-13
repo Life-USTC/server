@@ -1,7 +1,14 @@
 <script lang="ts">
 import type { Passkey } from "@better-auth/passkey";
 import { passkeyAuthClient } from "#lib/auth/passkey-client.js";
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
+import {
+  type ConfirmationResult,
+  rejected,
+  reloadPage,
+  runConfirmation,
+} from "#lib/browser/confirmation.js";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
+import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -16,18 +23,20 @@ let {
   copy,
   locale,
   passkey,
-  reportError,
+  errorMessage,
   onSuccess,
 }: {
   copy: SettingsCopy;
   locale: AppLocale;
   passkey: Passkey;
-  reportError: (cause?: unknown) => void;
+  errorMessage: (cause: unknown) => string;
   onSuccess: (message: string) => void;
 } = $props();
 
 let deleteOpen = $state(false);
-let pending = $state<"rename" | "delete" | null>(null);
+let renaming = $state(false);
+let renameResult = $state<ConfirmationResult>("confirmed");
+const disabled = $derived(renaming || renameResult === "unconfirmed");
 const displayName = $derived(
   passkey.name?.trim() || copy.settings.passkeys.unnamed,
 );
@@ -40,36 +49,38 @@ const createdAtLabel = $derived(
   campusTimestampFormatter(locale).format(createdAt),
 );
 
-async function changePasskey(action: "rename" | "delete") {
-  if (pending || (action === "rename" && !hasNameChange)) return;
+async function rename() {
+  if (disabled || deleteOpen || !hasNameChange) return;
+  const next = name.trim();
+  renaming = true;
+  renameResult = await runConfirmation(async (signal) => {
+    const result = await passkeyAuthClient.passkey.updatePasskey({
+      id: passkey.id,
+      name: next,
+      fetchOptions: { signal },
+    });
+    if (result.error)
+      return rejected(result.error.status, errorMessage(result.error));
+    return result.data?.passkey?.id === passkey.id &&
+      result.data.passkey.name === next
+      ? "confirmed"
+      : "unconfirmed";
+  });
+  renaming = false;
+  if (renameResult === "confirmed") onSuccess(copy.settings.passkeys.renamed);
+}
 
-  pending = action;
-  try {
-    const result =
-      action === "rename"
-        ? await passkeyAuthClient.passkey.updatePasskey({
-            id: passkey.id,
-            name: name.trim(),
-          })
-        : await passkeyAuthClient.passkey.deletePasskey({ id: passkey.id });
-    if (result.error) {
-      deleteOpen = false;
-      reportError(result.error);
-      return;
-    }
-    if (action === "delete") deleteOpen = false;
-    onSuccess(
-      action === "rename"
-        ? copy.settings.passkeys.renamed
-        : copy.settings.passkeys.deleted,
-    );
-    if (action === "delete") await invalidateAll();
-  } catch {
-    if (action === "delete") deleteOpen = false;
-    reportError();
-  } finally {
-    pending = null;
-  }
+async function remove(signal: AbortSignal): Promise<ConfirmationResult> {
+  const result = await passkeyAuthClient.passkey.deletePasskey({
+    id: passkey.id,
+    fetchOptions: { signal },
+  });
+  if (result.error)
+    return rejected(result.error.status, errorMessage(result.error));
+  if (!result.data?.status) return "unconfirmed";
+  onSuccess(copy.settings.passkeys.deleted);
+  await invalidateAll();
+  return "confirmed";
 }
 </script>
 
@@ -79,7 +90,7 @@ async function changePasskey(action: "rename" | "delete") {
     class="flex min-w-0 w-full flex-wrap items-start gap-2"
     onsubmit={(event) => {
       event.preventDefault();
-      void changePasskey("rename");
+      void rename();
     }}
   >
     <Item.Content class="min-w-0 basis-48 max-sm:basis-full">
@@ -88,7 +99,7 @@ async function changePasskey(action: "rename" | "delete") {
       </label>
       <Input
         autocomplete="off"
-        disabled={Boolean(pending)}
+        {disabled}
         id={`passkey-name-${passkey.id}`}
         maxlength={64}
         bind:value={name}
@@ -100,11 +111,11 @@ async function changePasskey(action: "rename" | "delete") {
     </Item.Content>
     <Item.Actions class="ml-auto max-sm:w-full max-sm:*:flex-1">
       <Button
-        disabled={!hasNameChange || Boolean(pending)}
+        disabled={!hasNameChange || disabled}
         type="submit"
         variant="secondary"
       >
-        {#if pending === "rename"}
+        {#if renaming}
           <Spinner data-icon="inline-start" />
           {copy.settings.passkeys.saving}
         {:else}
@@ -112,7 +123,7 @@ async function changePasskey(action: "rename" | "delete") {
         {/if}
       </Button>
       <Button
-        disabled={Boolean(pending)}
+        {disabled}
         onclick={() => { deleteOpen = true; }}
         type="button"
         variant="outline"
@@ -120,21 +131,30 @@ async function changePasskey(action: "rename" | "delete") {
         {copy.settings.passkeys.delete}
       </Button>
     </Item.Actions>
+    {#if renameResult !== "confirmed"}
+      <Item.Footer>
+        <Alert.Message variant="destructive">
+          {#if renameResult === "unconfirmed"}
+            {copy.confirmation.unconfirmed}
+            <Button variant="outline" type="button" onclick={reloadPage}>{copy.confirmation.reload}</Button>
+          {:else}
+            {renameResult.error}
+          {/if}
+        </Alert.Message>
+      </Item.Footer>
+    {/if}
   </form>
 </Item.Root>
 
-<AlertDialog.Root
-  bind:open={deleteOpen}
-  onOpenChange={(open) => {
-    if (open || pending !== "delete") deleteOpen = open;
-  }}
->
-  <AlertDialog.Confirmation
+{#if deleteOpen}
+  <ConfirmationDialog
+    labels={copy.confirmation}
     title={copy.settings.passkeys.deleteConfirmTitle}
     description={formatMessage(copy.settings.passkeys.deleteConfirmDescription, { name: displayName })}
     cancelLabel={copy.settings.passkeys.cancel}
-    confirmLabel={pending === "delete" ? copy.settings.passkeys.deleting : copy.settings.passkeys.delete}
-    pending={pending === "delete"}
-    onclick={() => changePasskey("delete")}
+    confirmLabel={copy.settings.passkeys.delete}
+    pendingLabel={copy.settings.passkeys.deleting}
+    action={remove}
+    close={() => { deleteOpen = false; }}
   />
-</AlertDialog.Root>
+{/if}

@@ -14,47 +14,8 @@ export type AdminUserRow = {
   username?: string | null;
 };
 
-export type AdminUsersCopy = {
-  adminToggleLabel: string;
-  adminRole: string;
-  allUsers: string;
-  clearStatus: string;
-  createdAt: string;
-  currentFilter: string;
-  editTitle: string;
-  email: string;
-  findAccounts: string;
-  findAccountsDescription: string;
-  liftSuspensionAction: string;
-  lifting: string;
-  name: string;
-  nameLabel: string;
-  noUsername: string;
-  noVerifiedEmail: string;
-  profileRoleDescription: string;
-  profileRoleTitle: string;
-  confirmRoleChange: string;
-  grantAdminConfirmDescription: string;
-  revokeAdminConfirmDescription: string;
-  roleChangeConfirmTitle: string;
-  role: string;
-  saveAction: string;
-  saving: string;
-  searchPlaceholder: string;
-  subtitle: string;
-  suspendDescription: string;
-  suspendTitle: string;
-  updateSuspensionAction: string;
-  updateSuspensionConfirmDescription: string;
-  updateSuspensionConfirmTitle: string;
-  suspending: string;
-  suspendedStatus: string;
-  suspension: string;
-  title: string;
-  userRole: string;
-  username: string;
-  usernameLabel: string;
-};
+export type AdminUsersCopy =
+  typeof import("../../../../messages/en-us.json").adminUsers;
 
 export type AdminUserFormatter = (user: AdminUserRow) => string;
 
@@ -69,19 +30,5 @@ export type AdminUsersCommonCopy = {
   search: string;
 };
 
-export type AdminUsersModerationCopy = {
-  cancelButton: string;
-  calendarButtonLabel: string;
-  duration1Day: string;
-  duration3Days: string;
-  duration1Month: string;
-  duration1Week: string;
-  durationPermanent: string;
-  durationLabel: string;
-  reason: string;
-  durationCustom: string;
-  permanent: string;
-  suspendAction: string;
-  suspendExpires: string;
-  suspendReason: string;
-};
+export type AdminUsersModerationCopy =
+  typeof import("../../../../messages/en-us.json").moderation;

@@ -163,7 +163,7 @@ async function addPasskey() {
             {copy}
             {locale}
             {passkey}
-            reportError={(cause) => { error = errorMessage(cause, true); }}
+            errorMessage={(cause) => errorMessage(cause, true)}
             onSuccess={(message) => toast.success(message)}
           />
         {/each}

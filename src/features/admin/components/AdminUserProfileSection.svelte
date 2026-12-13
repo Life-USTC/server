@@ -6,11 +6,12 @@ import type { AdminUsersCopy } from "./admin-user-types";
 
 export let copy: AdminUsersCopy;
 export let editIsAdmin: boolean;
+export let disabled: boolean;
 export let editName: string;
 export let editUsername: string;
 </script>
 
-<Field.Set class="bg-subtle p-3">
+<Field.Set class="min-w-0 bg-subtle p-3" {disabled}>
   <Field.Legend>{copy.profileRoleTitle}</Field.Legend>
   <Field.Description>{copy.profileRoleDescription}</Field.Description>
   <Field.Group class="grid gap-3 sm:grid-cols-2">

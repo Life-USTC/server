@@ -37,6 +37,14 @@
       "workspace": "工作区"
     }
   },
+  "confirmation": {
+    "close": "关闭",
+    "deleting": "正在删除…",
+    "pending": "正在处理…",
+    "unconfirmed": "未能确认操作结果。请先刷新页面查看最新状态，再决定是否重试。",
+    "reload": "刷新页面",
+    "refreshFailed": "已保存更改，请刷新页面查看。"
+  },
   "common": {
     "collectionView": {
       "label": "显示方式",
@@ -1868,11 +1876,11 @@
     "ustcIdentityUnknown": "未知",
     "signOut": "登出",
     "deleteAccountTitle": "删除账户",
-    "deleteAccountDescription": "永久删除您的账户及所有相关数据。此操作无法撤销。",
+    "deleteAccountDescription": "删除账户后，个人资料和班级订阅将被移除，已关联的登录方式也会解除绑定。",
     "deleteAccount": "删除账户",
     "deletingAccount": "删除中...",
-    "deleteAccountConfirmTitle": "您确定要删除吗？",
-    "deleteAccountConfirmDescription": "此操作无法撤销。这将永久删除您的账户、所有关联账户、班级订阅，并从我们的服务器中删除您的所有数据。",
+    "deleteAccountConfirmTitle": "删除您的 Life@USTC 账户？",
+    "deleteAccountConfirmDescription": "此操作无法撤销。登录方式将解除绑定，班级订阅将被删除。审计和封禁记录会保留，但会移除您的账户标识。",
     "deleteAccountConfirmPrompt": "输入 {phrase} 以确认：",
     "deleteAccountFinalAdmin": "删除此账户前必须至少保留一名管理员。",
     "deleteAccountSuccess": "账户已删除",
@@ -2754,6 +2762,7 @@
     "noClientsDescription": "创建客户端以注册可信服务、CLI 或原生应用。",
     "createdAtLabel": "创建时间",
     "deleteClient": "删除",
+    "deleteClientTitle": "删除 OAuth 客户端？",
     "deleteClientDescription": "这会移除“{name}”，并阻止后续 token 使用。",
     "deleteError": "删除客户端失败",
     "deleteClientFailed": "删除客户端失败",

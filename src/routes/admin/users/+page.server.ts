@@ -15,6 +15,7 @@ function getCopy(locale: AppLocale) {
     admin: copy.admin,
     adminUsers: copy.adminUsers,
     common: copy.common,
+    confirmation: copy.confirmation,
     moderation: copy.moderation,
   };
 }

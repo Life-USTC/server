@@ -20,29 +20,21 @@ import AdminBusVersionActions from "./AdminBusVersionActions.svelte";
 import AdminBusVersionStatusBadge from "./AdminBusVersionStatusBadge.svelte";
 import type {
   AdminBusCopy,
-  AdminBusEnhancedAction,
   AdminBusVersion,
+  AdminBusVersionAction,
 } from "./admin-bus-types";
 
 interface Props {
   copy: AdminBusCopy;
   common: TableFilterCopy;
-  enhancedAction: AdminBusEnhancedAction;
   locale: string;
-  onDelete: (version: AdminBusVersion) => void;
+  onAction: AdminBusVersionAction;
   pendingAction: string | null;
   versions: AdminBusVersion[];
 }
 
-let {
-  copy,
-  common,
-  enhancedAction,
-  locale,
-  onDelete,
-  pendingAction,
-  versions,
-}: Props = $props();
+let { copy, common, locale, onAction, pendingAction, versions }: Props =
+  $props();
 let draft = $state<Record<string, string>>({});
 let applied = $state<Record<string, string>>({});
 const formatDate = $derived(createCampusTimestampFormatter(locale));
@@ -105,7 +97,7 @@ function apply(event: SubmitEvent) {
 </script>
 
 {#snippet actions(version: AdminBusVersion, compact = false)}
-  <AdminBusVersionActions {copy} {enhancedAction} {onDelete} {pendingAction} {version} {compact} />
+  <AdminBusVersionActions {copy} {onAction} {pendingAction} {version} {compact} />
 {/snippet}
 
 {#snippet column(index: number, view: "desktop" | "mobile" = "desktop")}

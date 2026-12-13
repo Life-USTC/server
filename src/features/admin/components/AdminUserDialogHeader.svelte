@@ -8,12 +8,12 @@ export let user: AdminUserRow;
 </script>
 
 <Dialog.Header class="pr-10">
-  <div class="flex min-w-0 flex-wrap items-start justify-between gap-3">
-    <div class="min-w-0 flex-1">
+  <div class="flex min-w-0 flex-col items-start justify-between gap-2 sm:flex-row sm:gap-3">
+    <div class="min-w-0 max-w-full sm:flex-1">
       <Dialog.Title id="admin-user-dialog-title">
         {copy.editTitle}
       </Dialog.Title>
-      <Dialog.Description class="break-all">
+      <Dialog.Description class="wrap-anywhere">
         {user.id}
       </Dialog.Description>
     </div>

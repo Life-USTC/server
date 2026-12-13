@@ -7,9 +7,14 @@ import {
   buildSignInPageUrl,
 } from "#lib/auth/auth-routing.js";
 import { passkeyAuthClient as authClient } from "#lib/auth/passkey-client.js";
+import {
+  CONFIRMATION_TIMEOUT_MS,
+  type ConfirmationResult,
+  rejected,
+} from "#lib/browser/confirmation.js";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
@@ -33,16 +38,12 @@ let sessions: Session[] = [];
 let currentSessionID: string | null = null;
 let loading = true;
 let loaded = false;
-let revoking = false;
 let loadError = false;
 let needsReauthentication = false;
-let mutationError = false;
 let pending: RevokeAction | null = null;
-let failedAction: RevokeAction | null = null;
-let dialogOpen = false;
 
 $: labels = copy.settings.security.sessions;
-$: canRevoke = loaded && !loading && !revoking;
+$: canRevoke = loaded && !loading && !pending;
 $: hasOtherSessions = sessions.some(
   (session) => session.id !== currentSessionID,
 );
@@ -66,9 +67,12 @@ async function loadSessions() {
   loadError = false;
   needsReauthentication = false;
   try {
+    const options = {
+      fetchOptions: { signal: AbortSignal.timeout(CONFIRMATION_TIMEOUT_MS) },
+    };
     const [list, current] = await Promise.all([
-      authClient.listSessions(),
-      authClient.getSession(),
+      authClient.listSessions(options),
+      authClient.getSession(options),
     ]);
     if (list.error?.code === "SESSION_NOT_FRESH") {
       needsReauthentication = true;
@@ -88,44 +92,33 @@ async function loadSessions() {
   }
 }
 
-function confirm(action: RevokeAction) {
-  pending = action;
-  dialogOpen = true;
-}
+async function revoke(
+  action: RevokeAction,
+  signal: AbortSignal,
+): Promise<ConfirmationResult> {
+  const fetchOptions = { signal };
+  const result =
+    action.kind === "single"
+      ? await authClient.revokeSession({
+          token: action.session.token,
+          fetchOptions,
+        })
+      : action.kind === "others"
+        ? await authClient.revokeOtherSessions({ fetchOptions })
+        : await authClient.revokeSessions({ fetchOptions });
+  if (result.error) return rejected(result.error.status, labels.revokeError);
+  if (!result.data?.status) return "unconfirmed";
 
-async function revoke(action: RevokeAction) {
-  if (!canRevoke) return;
-  dialogOpen = false;
-  revoking = true;
-  mutationError = false;
-  failedAction = null;
-  try {
-    const result =
-      action.kind === "single"
-        ? await authClient.revokeSession({ token: action.session.token })
-        : action.kind === "others"
-          ? await authClient.revokeOtherSessions()
-          : await authClient.revokeSessions();
-    if (result.error) {
-      mutationError = true;
-      failedAction = action;
-      return;
-    }
-    if (
-      action.kind === "all" ||
-      (action.kind === "single" && action.session.id === currentSessionID)
-    ) {
-      window.location.assign(buildSignInPageUrl("/account/settings/security"));
-      return;
-    }
+  if (
+    action.kind === "all" ||
+    (action.kind === "single" && action.session.id === currentSessionID)
+  ) {
+    window.location.assign(buildSignInPageUrl("/account/settings/security"));
+  } else {
     toast.success(labels.revoked);
-    await loadSessions();
-  } catch {
-    mutationError = true;
-    failedAction = action;
-  } finally {
-    revoking = false;
+    void loadSessions();
   }
+  return "confirmed";
 }
 </script>
 
@@ -157,15 +150,6 @@ async function revoke(action: RevokeAction) {
       </Alert.Description>
     </Alert.Root>
   {/if}
-  {#if mutationError}
-    <Alert.Root variant="destructive">
-      <Alert.Title>{labels.revokeError}</Alert.Title>
-      <Alert.Description>
-        <Button variant="outline" disabled={!canRevoke} onclick={() => { if (failedAction) void revoke(failedAction); }}>{labels.retry}</Button>
-      </Alert.Description>
-    </Alert.Root>
-  {/if}
-
   {#if loaded && sessions.length === 0}
     <EmptyState icon={LaptopIcon} title={labels.empty} />
   {:else if loaded && sessions.length > 0}
@@ -184,7 +168,7 @@ async function revoke(action: RevokeAction) {
             </Item.Description>
           </Item.Content>
           <Item.Actions class="self-end sm:self-auto">
-            <Button variant="outline" disabled={!canRevoke} onclick={() => confirm({ kind: "single", session })}>
+            <Button variant="outline" disabled={!canRevoke} onclick={() => { pending = { kind: "single", session }; }}>
               {labels.revokeOne}
             </Button>
           </Item.Actions>
@@ -194,22 +178,31 @@ async function revoke(action: RevokeAction) {
   {/if}
 
   <div class="flex flex-col gap-2 sm:flex-row">
-    <Button loading={revoking} variant="outline" disabled={!canRevoke || !hasOtherSessions} onclick={() => confirm({ kind: "others" })}>
+    <Button variant="outline" disabled={!canRevoke || !hasOtherSessions} onclick={() => { pending = { kind: "others" }; }}>
       {labels.revokeOthers}
     </Button>
-    <Button variant="destructive" disabled={!canRevoke || sessions.length === 0} onclick={() => confirm({ kind: "all" })}>
+    <Button variant="destructive" disabled={!canRevoke || sessions.length === 0} onclick={() => { pending = { kind: "all" }; }}>
       {labels.revokeAll}
     </Button>
   </div>
 </section>
 
-<AlertDialog.Root bind:open={dialogOpen}>
-  <AlertDialog.Confirmation
+{#if pending}
+  {@const selection = pending}
+  <ConfirmationDialog
+    labels={copy.confirmation}
     title={labels.confirmTitle}
     description={confirmation}
     cancelLabel={copy.profile.cancel}
     confirmLabel={labels.confirm}
-    onclick={() => { if (pending) void revoke(pending); }}
-    compact
-  />
-</AlertDialog.Root>
+    action={(signal) => revoke(selection, signal)}
+    close={() => { pending = null; }}
+  >
+    {#if selection.kind === "single"}
+      <p class="wrap-anywhere text-sm text-muted-foreground">
+        {summarizeAuditUserAgent(selection.session.userAgent ?? null) ?? labels.unknownDevice}
+        · {labels.createdAt.replace("{time}", formatDate(selection.session.createdAt))}
+      </p>
+    {/if}
+  </ConfirmationDialog>
+{/if}

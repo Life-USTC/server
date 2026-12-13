@@ -4,11 +4,7 @@ import {
   suspendModerationCommentAuthorRequest,
 } from "@/features/admin/lib/moderation-controller";
 import type { ModerationCommentLike } from "./moderation-display-types";
-import {
-  createAdminActionEnhancer,
-  createModerationQueueRefresh,
-  type PendingModerationServerAction,
-} from "./moderation-page-client-actions";
+import { createModerationQueueRefresh } from "./moderation-page-client-actions";
 
 export function createModerationPageActions<
   CommentShape extends ModerationCommentLike,
@@ -37,15 +33,11 @@ export function createModerationPageActions<
   setIsSavingComment: (value: boolean) => void;
   setIsSuspendingUser: (value: boolean) => void;
   setModerationNote: (value: string) => void;
-  setPendingServerAction: (value: PendingModerationServerAction | null) => void;
   setRefreshError: (value: string) => void;
   setSelectedComment: (value: CommentShape | null) => void;
   setSuspensionDuration: (value: string) => void;
   setSuspensionReason: (value: string) => void;
 }) {
-  const enhanceAdminAction = createAdminActionEnhancer({
-    setPendingServerAction: input.setPendingServerAction,
-  });
   const refreshQueue = createModerationQueueRefresh({
     getUpdateFailedCopy: () => input.getCopy().updateFailed,
     invalidateAll: input.invalidateAll,
@@ -126,7 +118,6 @@ export function createModerationPageActions<
   }
 
   return {
-    enhanceAdminAction,
     openCommentDialog,
     refreshQueue,
     saveCommentModeration,

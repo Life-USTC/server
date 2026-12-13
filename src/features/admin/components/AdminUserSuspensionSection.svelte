@@ -1,7 +1,6 @@
 <script lang="ts">
 import CheckCircleIcon from "@lucide/svelte/icons/check-circle";
 import ShieldAlertIcon from "@lucide/svelte/icons/shield-alert";
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
@@ -14,34 +13,20 @@ import type {
 } from "./admin-user-types";
 
 export let copy: AdminUsersCopy;
-export let isLiftingSuspension: boolean;
-export let isSuspending: boolean;
-export let liftSelectedSuspension: () => void | Promise<void>;
 export let moderationCopy: AdminUsersModerationCopy;
 export let selectedUser: AdminUserRow;
 export let suspendDuration: string;
 export let suspendDurationOptions: Array<{ label: string; value: string }>;
 export let suspendExpiresAt: string;
 export let suspendReason: string;
-export let suspendSelectedUser: () => boolean | Promise<boolean>;
 export let suspensionLabel: AdminUserFormatter;
 
-let updateSuspensionDialogOpen = false;
-
-function requestSuspension() {
-  if (selectedUser.activeSuspension) {
-    updateSuspensionDialogOpen = true;
-    return;
-  }
-  void suspendSelectedUser();
-}
-
-async function confirmSuspensionUpdate() {
-  if (await suspendSelectedUser()) updateSuspensionDialogOpen = false;
-}
+export let pending: "update" | "suspend" | "lift" | null;
+export let disabled: boolean;
+export let onAction: (action: "suspend" | "lift") => void;
 </script>
 
-<Field.Set class="bg-subtle p-3">
+<Field.Set class="min-w-0 bg-subtle p-3" {disabled}>
   <Field.Legend class="flex flex-wrap items-center gap-2">
     <span>{copy.suspendTitle}</span>
     {#if selectedUser.activeSuspension}
@@ -67,13 +52,13 @@ async function confirmSuspensionUpdate() {
   />
   <div class="flex flex-wrap gap-3">
     <Button
-      loading={isSuspending} icon={ShieldAlertIcon}
-      disabled={isSuspending}
+      loading={pending === "suspend"} icon={ShieldAlertIcon}
+      {disabled}
       variant="destructive"
-      onclick={requestSuspension}
+      onclick={() => onAction("suspend")}
     >
       <span>
-        {isSuspending
+        {pending === "suspend"
           ? copy.suspending
           : selectedUser.activeSuspension
             ? copy.updateSuspensionAction
@@ -82,31 +67,15 @@ async function confirmSuspensionUpdate() {
     </Button>
     {#if selectedUser.activeSuspension}
       <Button
-        loading={isLiftingSuspension} icon={CheckCircleIcon}
-        disabled={isLiftingSuspension}
+        loading={pending === "lift"} icon={CheckCircleIcon}
+        {disabled}
         variant="outline"
-        onclick={liftSelectedSuspension}
+        onclick={() => onAction("lift")}
       >
         <span>
-          {isLiftingSuspension ? copy.lifting : copy.liftSuspensionAction}
+          {pending === "lift" ? copy.lifting : copy.liftSuspensionAction}
         </span>
       </Button>
     {/if}
   </div>
 </Field.Set>
-
-<AlertDialog.Root
-  open={updateSuspensionDialogOpen}
-  onOpenChange={(open) => {
-    if (!isSuspending) updateSuspensionDialogOpen = open;
-  }}
->
-  <AlertDialog.Confirmation
-    title={copy.updateSuspensionConfirmTitle}
-    description={copy.updateSuspensionConfirmDescription}
-    cancelLabel={moderationCopy.cancelButton}
-    confirmLabel={copy.updateSuspensionAction}
-    pending={isSuspending}
-    onclick={confirmSuspensionUpdate}
-  />
-</AlertDialog.Root>

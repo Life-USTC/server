@@ -74,13 +74,36 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
     }
 
     await page.goto("/account/settings/security");
-    await page
-      .getByRole("button", { name: /rotate.*(calendar|link)/i })
-      .click();
-    await page
-      .getByRole("alertdialog")
-      .getByRole("button", { name: /rotate/i })
-      .click();
+    const rotate = page.getByRole("button", {
+      name: /rotate.*(calendar|link)/i,
+    });
+    const dialog = page.getByRole("alertdialog");
+    const confirm = dialog.getByRole("button", { name: /rotate/i });
+    await rotate.click();
+    let attempts = 0;
+    page.on("request", (request) => {
+      if (
+        request.method() === "POST" &&
+        request.url().includes("?/rotateCalendarToken")
+      )
+        attempts++;
+    });
+    await page.context().setOffline(true);
+    try {
+      await confirm.click();
+      await expect(dialog.getByRole("alert")).toContainText("couldn’t confirm");
+      await expect(confirm).toHaveCount(0);
+    } finally {
+      await page.context().setOffline(false);
+    }
+    await dialog.getByRole("button", { name: "Reload page" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(rotate).toBeEnabled();
+    expect(attempts).toBe(1);
+    await expect(await subscriber.get(url)).toBeOK();
+
+    await rotate.click();
+    await confirm.click();
     await expect(
       page.getByRole("status").filter({ hasText: "Calendar link rotated" }),
     ).toBeVisible();

@@ -12,6 +12,7 @@ export function getAdminModerationPageCopy(locale: AppLocale) {
   return {
     admin: copy.admin,
     common: copy.common,
+    confirmation: copy.confirmation,
     moderation: copy.moderation,
   };
 }

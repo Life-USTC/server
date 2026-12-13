@@ -339,6 +339,8 @@ requirements:
     then:
     - The user is deleted; audit and suspension records remain with the deleted account's relations anonymized.
     - Exactly one successful deletion event is stored and contains no deleted user ID.
+    - The deletion prompt explains that audit and suspension records remain without the account ID.
+      Cancelling clears the typed confirmation. A new prompt requires the exact word DELETE again.
 - id: user.account-deletion-session-authority
   category: authorization
   rule: The database account-deletion boundary accepts only a live session owned by the subject with a creation age of at least zero and strictly less than 15 minutes. Stale, future-dated, expired, revoked and other-user sessions cannot delete the subject.
@@ -527,7 +529,9 @@ requirements:
     - Cancel changes no sessions; confirming removes only the selected owned sessions.
     - Single-other and revoke-other keep the current session and refresh the visible list.
     - Revoke-current and revoke-all return to sign-in and preserve the unrelated user's session.
-    - Failed revocation keeps the selected session visible and an explicit retry can complete it.
+    - The single-session prompt identifies the device and sign-in time without showing its token.
+    - A rejected revocation keeps the selected session visible and an explicit retry can complete it.
+      If the response is lost, reloading the list never submits another revocation.
 - id: user.session-revocation-valid-session
   category: authorization
   rule: Session revocation requires a valid authoritative session and does not require a recent sign-in.
@@ -632,13 +636,20 @@ requirements:
       unsaved edit. A long name wraps inside the prompt and cancelling preserves the edit.
 - id: user.account-confirmation-readiness
   category: behavior
-  rule: OAuth authorization revocation and calendar link rotation become actionable when account settings is interactive.
+  rule: Account confirmations become actionable after hydration and keep the selected operation visible
+    until it settles. This covers sign-in links, passkeys, sessions, application access, calendar link
+    rotation and account deletion.
   acceptance:
-    given: A signed-in user has an OAuth authorization and opens account settings.
-    when: The browser loads the authorization and security tabs before and after hydration.
+    given: A signed-in user opens account settings with a linked provider, passkey and application grant.
+    when: The user opens a confirmation, cancels or submits it, then encounters a delay, rejection or lost response.
     then:
     - The server-rendered confirmation triggers are disabled.
     - The first click on each enabled trigger opens its confirmation dialog.
+    - Before submission, Cancel and Escape leave the selection unchanged. During submission neither
+      dismisses the prompt. Pressing Enter again sends no additional request.
+    - A rejection is explained in the open prompt. A lost reply or a request that has not completed
+      within 15 seconds offers a page reload to check the result without repeating the operation.
+    - Confirmed changes retain the existing redirects and feedback. A missing reply never shows success.
 - id: user.shell-navigation-failure
   category: behavior
   rule: "A shell navigation-summary failure preserves the authenticated viewer and returns null navigation without serializing the internal error."

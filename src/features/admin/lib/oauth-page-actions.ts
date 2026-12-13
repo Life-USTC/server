@@ -2,23 +2,18 @@ import { writeClipboardText } from "@/lib/browser/clipboard";
 import type { SubmitFunction } from "$app/forms";
 import { toggleOAuthScope } from "./oauth-controller";
 
-export function createOAuthPageActions<
-  ClientShape extends { clientId?: string | null },
->(input: {
+export function createOAuthPageActions(input: {
   getAuthMethods: () => string[];
   getCopy: () => Record<string, string>;
-  getPendingDeleteClient: () => ClientShape | null;
   getSelectedAuthMethod: () => string;
   getSelectedScopes: () => string[];
   onCopySuccess?: (message: string) => void;
-  onSuccess?: (action: "create" | "delete") => void;
+  onSuccess?: () => void;
   setCopyMessage: (value: string) => void;
   setCopyMessageVariant: (value: "destructive" | "default") => void;
-  setDeletingClientId: (value: string | null) => void;
   setIsCreateDialogOpen: (value: boolean) => void;
   setIsCreatingClient: (value: boolean) => void;
   setIsCredentialsDialogOpen: (value: boolean) => void;
-  setPendingDeleteClient: (value: ClientShape | null) => void;
   setSelectedAuthMethod: (value: string) => void;
   setSelectedScopes: (value: string[]) => void;
 }) {
@@ -60,22 +55,9 @@ export function createOAuthPageActions<
     return async ({ result, update }) => {
       try {
         await update({ navigate: false });
-        if (result.type === "success") input.onSuccess?.("create");
+        if (result.type === "success") input.onSuccess?.();
       } finally {
         input.setIsCreatingClient(false);
-      }
-    };
-  };
-
-  const deleteClientAction: SubmitFunction = () => {
-    input.setDeletingClientId(input.getPendingDeleteClient()?.clientId ?? null);
-    return async ({ result, update }) => {
-      try {
-        await update({ navigate: false });
-        if (result.type === "success") input.onSuccess?.("delete");
-        input.setPendingDeleteClient(null);
-      } finally {
-        input.setDeletingClientId(null);
       }
     };
   };
@@ -85,7 +67,6 @@ export function createOAuthPageActions<
     closeCredentialsDialog: () => input.setIsCredentialsDialogOpen(false),
     copyText,
     createClientAction,
-    deleteClientAction,
     openCreateDialog,
     toggleScope,
   };

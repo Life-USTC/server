@@ -4,7 +4,6 @@ import type {
   AccountActivityPage,
   OwnAccountSecurityActivity,
 } from "@/features/settings/server/account-activity";
-import type { SubmitFunction } from "$app/forms";
 
 export type SettingsCopy = ReturnType<typeof getSettingsCopy>;
 
@@ -41,15 +40,3 @@ export type SettingsAccount = {
   providerAccountId?: string | null;
   ustcIdentities?: UserUstcIdentitySummary | null;
 };
-
-export type SettingsPendingAccountAction = {
-  providerId: string;
-  type: "connect" | "disconnect";
-} | null;
-
-export type SettingsAccountAction = (
-  providerId: string,
-  type: Exclude<SettingsPendingAccountAction, null>["type"],
-) => SubmitFunction;
-
-export type SettingsDeleteAccountAction = SubmitFunction;

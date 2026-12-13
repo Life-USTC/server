@@ -12,6 +12,7 @@ export function getAdminOAuthCopy(locale: AppLocale) {
   return {
     admin: copy.admin,
     common: copy.common,
+    confirmation: copy.confirmation,
     oauth: copy.oauth,
   };
 }

@@ -3,22 +3,17 @@ import CheckCircle from "@lucide/svelte/icons/check-circle";
 import Trash2 from "@lucide/svelte/icons/trash-2";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import TableRowActions from "#lib/components/TableRowActions.svelte";
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import { Spinner } from "#lib/components/ui/spinner/index.js";
-import { formatMessage } from "@/shared/lib/format-message";
-import { enhance } from "$app/forms";
 import type {
   AdminBusCopy,
-  AdminBusEnhancedAction,
   AdminBusVersion,
+  AdminBusVersionAction,
 } from "./admin-bus-types";
 
 interface Props {
   copy: AdminBusCopy;
   compact?: boolean;
-  enhancedAction: AdminBusEnhancedAction;
-  onDelete: (version: AdminBusVersion) => void;
+  onAction: AdminBusVersionAction;
   pendingAction: string | null;
   version: AdminBusVersion;
 }
@@ -26,13 +21,10 @@ interface Props {
 let {
   copy,
   compact = false,
-  enhancedAction,
-  onDelete,
+  onAction,
   pendingAction,
   version,
 }: Props = $props();
-
-let activateDialogOpen = $state(false);
 </script>
 
 {#if !version.isEnabled}
@@ -40,17 +32,17 @@ let activateDialogOpen = $state(false);
     <div class="flex flex-wrap justify-end gap-2">
       <Button
         disabled={Boolean(pendingAction)}
-        onclick={() => (activateDialogOpen = true)}
+        onclick={() => onAction(version, "activate")}
         size="sm"
         variant="outline"
       >
-        {#if pendingAction === `activate-${version.id}`}<Spinner data-icon="inline-start" />{:else}<CheckCircle data-icon="inline-start" />{/if}
+        <CheckCircle data-icon="inline-start" />
         {copy.activateAction}
       </Button>
       <Button
         icon={Trash2}
         disabled={Boolean(pendingAction)}
-        onclick={() => onDelete(version)}
+        onclick={() => onAction(version, "delete")}
         size="sm"
         variant="destructive"
       >
@@ -62,53 +54,18 @@ let activateDialogOpen = $state(false);
       <TableIconButton
         disabled={Boolean(pendingAction)}
         label={copy.activateAction}
-        onclick={() => (activateDialogOpen = true)}
+        onclick={() => onAction(version, "activate")}
       >
-        {#if pendingAction === `activate-${version.id}`}<Spinner />{:else}<CheckCircle />{/if}
+        <CheckCircle />
       </TableIconButton>
       <TableIconButton
         disabled={Boolean(pendingAction)}
         label={copy.deleteAction}
         variant="destructive"
-        onclick={() => onDelete(version)}
+        onclick={() => onAction(version, "delete")}
       >
         <Trash2 />
       </TableIconButton>
     </TableRowActions>
   {/if}
-
-  <AlertDialog.Root
-    open={activateDialogOpen}
-    onOpenChange={(open) => {
-      if (!pendingAction) activateDialogOpen = open;
-    }}
-  >
-    <AlertDialog.Content class="max-w-md sm:max-w-md">
-      <AlertDialog.Heading
-        title={copy.activateTitle}
-        description={formatMessage(copy.activateDescription, { title: version.title })}
-      />
-      <p class="text-sm text-muted-foreground wrap-anywhere">
-        {copy.colKey}: <code>{version.key}</code>
-      </p>
-      <form
-        method="POST"
-        action="?/activateVersion"
-        use:enhance={enhancedAction(
-          `activate-${version.id}`,
-          () => (activateDialogOpen = false),
-        )}
-      >
-        <input type="hidden" name="id" value={version.id} />
-        <AlertDialog.Actions
-          cancelLabel={copy.cancelAction}
-          confirmLabel={copy.confirmActivateAction}
-          pending={pendingAction === `activate-${version.id}`}
-          busy={Boolean(pendingAction)}
-          destructive={false}
-          icon={CheckCircle}
-        />
-      </form>
-    </AlertDialog.Content>
-  </AlertDialog.Root>
 {/if}

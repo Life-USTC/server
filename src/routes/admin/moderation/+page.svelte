@@ -1,9 +1,9 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import AdminDeleteDialog from "@/features/admin/components/AdminDeleteDialog.svelte";
 import AdminModerationCommentDialog from "@/features/admin/components/AdminModerationCommentDialog.svelte";
 import AdminModerationComments from "@/features/admin/components/AdminModerationComments.svelte";
 import AdminModerationDescriptionDialog from "@/features/admin/components/AdminModerationDescriptionDialog.svelte";
@@ -21,6 +21,7 @@ import type {
   AdminModerationHomework,
   AdminModerationTab,
 } from "@/features/admin/components/admin-moderation-page-types";
+import { createPendingEnhancedAction } from "@/features/admin/lib/admin-enhanced-action";
 import { moderationTableFields } from "@/features/admin/lib/admin-moderation-table-fields";
 import {
   moderationCommentAuthorLabel,
@@ -31,7 +32,6 @@ import {
   moderationTargetLabel,
 } from "@/features/admin/lib/moderation-display";
 import { createModerationPageActions } from "@/features/admin/lib/moderation-page-actions";
-import type { PendingModerationServerAction } from "@/features/admin/lib/moderation-page-client-actions";
 import {
   buildCommentStatusOptions,
   buildSuspensionDurationOptions,
@@ -56,7 +56,7 @@ let _isSavingComment = false;
 let _isSuspendingUser = false;
 let _moderationNote = "";
 let _pendingDeleteHomework: AdminModerationHomework | null = null;
-let _pendingServerAction: PendingModerationServerAction | null = null;
+let savingDescription = false;
 let _refreshError = "";
 let _selectedComment: AdminModerationComment | null = null;
 let _selectedDescription: AdminModerationDescription | null = null;
@@ -108,7 +108,6 @@ function _closeDescriptionDialog() {
 }
 
 const {
-  enhanceAdminAction,
   openCommentDialog: _openCommentDialog,
   refreshQueue: _refreshQueue,
   saveCommentModeration: _saveCommentModeration,
@@ -154,9 +153,6 @@ const {
   setModerationNote: (value) => {
     _moderationNote = value;
   },
-  setPendingServerAction: (value) => {
-    _pendingServerAction = value;
-  },
   setRefreshError: (value) => {
     _refreshError = value;
   },
@@ -171,13 +167,11 @@ const {
   },
 });
 
-function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
-  return enhanceAdminAction(action, () => {
-    if (action.startsWith("liftSuspension:")) {
-      toast.success(_copy.liftSuspensionSuccess);
-    }
-  });
-}
+const enhanceDescription = createPendingEnhancedAction({
+  setPendingAction: (action) => {
+    savingDescription = Boolean(action);
+  },
+});
 </script>
 
 <svelte:head><title>{_copy[`${data.tab}Tab`]} - Life@USTC</title></svelte:head>
@@ -234,9 +228,8 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
     <AdminModerationSuspensions
       {filterControls}
       copy={_copy}
-      enhanceLiftSuspension={(id) => _enhanceAdminAction(`liftSuspension:${id}`)}
+      labels={data.copy.confirmation}
       formatDate={_formatDate}
-      liftingSuspensionId={_pendingServerAction?.startsWith("liftSuspension:") ? _pendingServerAction.slice("liftSuspension:".length) : null}
       suspensions={data.suspensions}
     />
   {:else}
@@ -278,25 +271,20 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
 />
 
 {#if _pendingDeleteHomework}
-  {@const deleting = _pendingServerAction === "deleteHomework"}
-  <AdminDeleteDialog
+  <ConfirmationDialog
+    labels={data.copy.confirmation}
     titleId="moderation-delete-homework-title"
     title={_copy.deleteHomeworkTitle}
     description={formatMessage(_copy.deleteHomeworkDescription, { title: _pendingDeleteHomework.title })}
     cancelLabel={_copy.cancelButton}
-    confirmLabel={deleting ? _copy.saving : _copy.deleteHomeworkAction}
-    busy={deleting}
-    trashIcon={false}
+    confirmLabel={_copy.deleteHomeworkAction}
+    pendingLabel={data.copy.confirmation.deleting}
     close={() => { _pendingDeleteHomework = null; }}
     action="?/deleteHomework"
-    submit={enhanceAdminAction("deleteHomework", () => {
-      _pendingDeleteHomework = null;
-      toast.success(_copy.deleteHomeworkSuccess);
-    })}
   >
     <input type="hidden" name="id" value={_pendingDeleteHomework.id} />
-    <p class="text-muted-foreground">{_copy.deleteHomeworkAuditDescription}</p>
-  </AdminDeleteDialog>
+    <p class="text-sm text-muted-foreground">{_copy.deleteHomeworkAuditDescription}</p>
+  </ConfirmationDialog>
 {/if}
 
 <AdminModerationDescriptionDialog
@@ -306,11 +294,11 @@ function _enhanceAdminAction(action: Parameters<typeof enhanceAdminAction>[0]) {
   description={_selectedDescription}
   descriptionEditedAt={moderationDescriptionEditedAt}
   descriptionTargetHref={moderationDescriptionTargetHref}
-  enhanceAction={enhanceAdminAction("description", () => {
+  enhanceAction={enhanceDescription("description", () => {
     _closeDescriptionDialog();
     toast.success(_copy.descriptionUpdateSuccess);
   })}
   formatDate={_formatDate}
-  isSaving={_pendingServerAction === "description"}
+  isSaving={savingDescription}
   targetLabel={(item) => moderationTargetLabel(item, _copy)}
 />

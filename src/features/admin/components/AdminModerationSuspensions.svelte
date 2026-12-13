@@ -1,15 +1,14 @@
 <script lang="ts">
 import Unlock from "@lucide/svelte/icons/unlock";
+import type { ConfirmationLabels } from "#lib/browser/confirmation.js";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import TableRowActions from "#lib/components/TableRowActions.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
-import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
-import { Spinner } from "#lib/components/ui/spinner/index.js";
 import { formatMessage } from "@/shared/lib/format-message";
-import { enhance, type SubmitFunction } from "$app/forms";
 import type { AdminModerationFilterControls } from "./admin-moderation-page-types";
 import ModerationCollection from "./ModerationCollection.svelte";
 
@@ -43,9 +42,8 @@ type SuspensionsCopy = {
 
 export let filterControls: AdminModerationFilterControls;
 export let copy: SuspensionsCopy;
-export let enhanceLiftSuspension: (id: string) => SubmitFunction;
+export let labels: ConfirmationLabels;
 export let formatDate: (value: string | Date) => string;
-export let liftingSuspensionId: string | null;
 export let suspensions: ModerationSuspension[];
 
 let pendingLiftSuspension: ModerationSuspension | null = null;
@@ -60,16 +58,6 @@ function expiresLabel(suspension: ModerationSuspension) {
         date: formatDate(suspension.expiresAt),
       })
     : copy.permanent;
-}
-
-function confirmedLiftAction(suspension: ModerationSuspension): SubmitFunction {
-  return async (input) => {
-    const callback = await enhanceLiftSuspension(suspension.id)(input);
-    return async (result) => {
-      await callback?.(result);
-      if (result.result.type === "success") pendingLiftSuspension = null;
-    };
-  };
 }
 </script>
 
@@ -108,14 +96,12 @@ function confirmedLiftAction(suspension: ModerationSuspension): SubmitFunction {
         {:else}
           <Badge variant="destructive">{copy.active}</Badge>
           <Button
-            loading={liftingSuspensionId === suspension.id} icon={Unlock}
-            disabled={Boolean(liftingSuspensionId)}
-            aria-label={liftingSuspensionId === suspension.id ? copy.saving : copy.liftSuspensionAction}
+            icon={Unlock}
             onclick={() => pendingLiftSuspension = suspension}
             size="sm"
             variant="ghost"
           >
-            {liftingSuspensionId === suspension.id ? copy.saving : copy.liftSuspensionAction}
+            {copy.liftSuspensionAction}
           </Button>
         {/if}
       </Item.Actions>
@@ -153,11 +139,10 @@ function confirmedLiftAction(suspension: ModerationSuspension): SubmitFunction {
         {#if !suspension.liftedAt}
           <TableRowActions>
             <TableIconButton
-              disabled={Boolean(liftingSuspensionId)}
-              label={liftingSuspensionId === suspension.id ? copy.saving : copy.liftSuspensionAction}
+              label={copy.liftSuspensionAction}
               onclick={() => pendingLiftSuspension = suspension}
             >
-              {#if liftingSuspensionId === suspension.id}<Spinner />{:else}<Unlock />{/if}
+              <Unlock />
             </TableIconButton>
           </TableRowActions>
         {/if}
@@ -167,31 +152,17 @@ function confirmedLiftAction(suspension: ModerationSuspension): SubmitFunction {
 </section>
 
 {#if pendingLiftSuspension}
-  <AlertDialog.Root
-    open={true}
-    onOpenChange={(open) => {
-      if (!open && !liftingSuspensionId) pendingLiftSuspension = null;
-    }}
+  <ConfirmationDialog
+    {labels}
+    title={copy.liftSuspensionConfirmTitle}
+    description={formatMessage(copy.liftSuspensionConfirmDescription, { user: userLabel(pendingLiftSuspension) })}
+    cancelLabel={copy.cancelButton}
+    confirmLabel={copy.liftSuspensionConfirmAction}
+    pendingLabel={copy.saving}
+    action="?/liftSuspension"
+    icon={Unlock}
+    close={() => { pendingLiftSuspension = null; }}
   >
-    <AlertDialog.Content class="max-w-md sm:max-w-md">
-      <AlertDialog.Heading
-        title={copy.liftSuspensionConfirmTitle}
-        description={formatMessage(copy.liftSuspensionConfirmDescription, { user: userLabel(pendingLiftSuspension) })}
-      />
-      <form
-        method="POST"
-        action="?/liftSuspension"
-        use:enhance={confirmedLiftAction(pendingLiftSuspension)}
-      >
-        <input type="hidden" name="id" value={pendingLiftSuspension.id} />
-        <AlertDialog.Actions
-          cancelLabel={copy.cancelButton}
-          confirmLabel={copy.liftSuspensionConfirmAction}
-          pending={liftingSuspensionId === pendingLiftSuspension.id}
-          busy={Boolean(liftingSuspensionId)}
-          icon={Unlock}
-        />
-      </form>
-    </AlertDialog.Content>
-  </AlertDialog.Root>
+    <input type="hidden" name="id" value={pendingLiftSuspension.id} />
+  </ConfirmationDialog>
 {/if}

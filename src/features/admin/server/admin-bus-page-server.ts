@@ -34,6 +34,7 @@ function getCopy(locale: AppLocale) {
     admin: copy.admin,
     adminBus: copy.adminBus,
     common: copy.common,
+    confirmation: copy.confirmation,
   };
 }
 
