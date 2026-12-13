@@ -948,6 +948,7 @@
     "calendarSemesterNext": "Next semester",
     "calendarAgendaLabel": "Calendar agenda",
     "calendarAgendaEmpty": "No events",
+    "calendarLoadFailed": "Some events may be missing.",
     "calendarMoreActions": "More calendar actions",
     "calendarWeek": {
       "prev": "Previous week",

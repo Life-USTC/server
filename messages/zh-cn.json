@@ -948,6 +948,7 @@
     "calendarSemesterNext": "下一学期",
     "calendarAgendaLabel": "日历议程",
     "calendarAgendaEmpty": "暂无安排",
+    "calendarLoadFailed": "日程加载不完整，部分安排可能缺失。",
     "calendarMoreActions": "更多日历操作",
     "calendarWeek": {
       "prev": "上一周",

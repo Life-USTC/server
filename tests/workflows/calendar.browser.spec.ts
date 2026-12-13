@@ -175,3 +175,106 @@ test("Young lists and calendars keep the school organization scope", async ({
     await expect(event).toHaveCount(0);
   }
 });
+
+test("select a calendar day by keyboard and return to its agenda", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto(
+    "/workspace/calendar?calendarSemester=1&calendarView=day&calendarDay=2026-04-30",
+  );
+  const april = page.getByRole("button", { name: /Apr 30 Thursday/ });
+  const may = page.getByRole("button", { name: /May 1 Friday/ });
+  await expect(april).toHaveAttribute("aria-pressed", "true");
+  await april.press("ArrowRight");
+  await expect(may).toBeFocused();
+  await expect(may).toHaveAttribute("aria-pressed", "true");
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get("calendarDay") === "2026-05-01" &&
+      url.searchParams.get("calendarSemester") === "1",
+  );
+  const course = page.getByRole("link", { name: /Environmental Microbiology/ });
+  await page.keyboard.press("Tab");
+  await expect(course).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(may).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("button", { name: /May 8 Friday/ }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowUp");
+  await expect(may).toBeFocused();
+  await page.keyboard.press("Home");
+  await expect(
+    page.getByRole("button", { name: /Apr 26 Sunday/ }),
+  ).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(
+    page.getByRole("button", { name: /May 2 Saturday/ }),
+  ).toBeFocused();
+  await page.keyboard.press("ArrowLeft");
+  await expect(may).toBeFocused();
+  await course.click();
+  await expect(page).toHaveURL(/\/catalog\/sections\/9902003#schedule$/);
+  await page.goBack();
+  await expect(may).toHaveAttribute("aria-pressed", "true");
+  await expect(course).toBeVisible();
+  await page.reload();
+  await expect(may).toHaveAttribute("aria-pressed", "true");
+  await expect(course).toBeVisible();
+});
+
+test("retry an incomplete calendar before reporting that a day is empty", async ({
+  page,
+  context,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto(
+    "/workspace/calendar?calendarView=month&calendarMonth=2026-05&calendarDay=2026-04-30",
+  );
+  const may = page.getByRole("button", { name: /May 1 Friday/ });
+  await expect(may).toHaveAttribute("aria-pressed", "true");
+  await expect(may).toHaveAccessibleName(/\d+ events?/);
+  const alert = page
+    .getByRole("alert")
+    .filter({ hasText: /events may be missing/i });
+  const empty = page.getByText("No events", { exact: true });
+  await context.setOffline(true);
+  try {
+    await page.getByRole("button", { name: "Next month" }).click();
+    await expect(
+      page.getByRole("button", { name: /Jun 1 Monday/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(alert).toBeVisible();
+    await expect(empty).toHaveCount(0);
+  } finally {
+    await context.setOffline(false);
+  }
+  await alert.getByRole("button", { name: "Retry" }).click();
+  await expect(alert).toHaveCount(0);
+  await expect(empty).toBeVisible();
+  await page.getByRole("button", { name: "Previous month" }).click();
+  await expect(may).toHaveAttribute("aria-pressed", "true");
+  await expect(
+    page.getByRole("link", { name: /Environmental Microbiology/ }),
+  ).toBeVisible();
+});

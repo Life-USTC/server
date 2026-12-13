@@ -5,10 +5,8 @@ import AgendaDate from "#lib/components/calendar/AgendaDate.svelte";
 import DayTimeline from "#lib/components/calendar/DayTimeline.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
-import {
-  addDays,
-  calendarEventsForDay,
-} from "@/features/workspace/lib/calendar";
+import { calendarTimelineItemsForDay } from "@/features/workspace/lib/calendar-display-timeline";
+import { calendarEventsForDay } from "@/features/workspace/lib/calendar-event-groups";
 import {
   homeworksOverdueForOverview,
   pendingTodosForOverview,
@@ -34,6 +32,7 @@ import type {
   WorkspaceOverviewLinkItem,
   WorkspaceSubscriptionsCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
+import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import {
   fetchPersonalCalendar,
@@ -41,19 +40,15 @@ import {
   personalItemsForDay,
 } from "@/features/young/lib/personal-calendar-client";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
-import { toCampusDateKey } from "@/lib/time/campus-date";
+import { addCampusDays, toCampusDateKey } from "@/lib/time/campus-date";
 import { browser } from "$app/env";
 import HomeSection from "./HomeSection.svelte";
 import OverviewFocusCard from "./OverviewFocusCard.svelte";
 import OverviewLinksGrid from "./OverviewLinksGrid.svelte";
 import OverviewTermSelectionCard from "./OverviewTermSelectionCard.svelte";
 import OverviewTimelineSection from "./OverviewTimelineSection.svelte";
-import type {
-  OverviewCalendarTimelineItemsForDay,
-  OverviewSignedData,
-} from "./overview-tab-types";
+import type { OverviewSignedData } from "./overview-tab-types";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
-import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
 export let daily = false;
 
 export let workspaceCopy: WorkspaceCopy;
@@ -61,9 +56,7 @@ export let subscriptionsCopy: WorkspaceSubscriptionsCopy;
 export let signedData: OverviewSignedData;
 export let locale: string;
 
-export let workspaceTabHref: WorkspaceCalendarTabHref;
 export let submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
-export let calendarTimelineItemsForDay: OverviewCalendarTimelineItemsForDay;
 
 export let overviewLinkItems: WorkspaceOverviewLinkItem[];
 export let updatingCatalogLinkSlug: string | null;
@@ -79,7 +72,7 @@ $: visibleYoungItems = youngOwnerId === ownerId ? youngItems : [];
 $: activityCopy = getWorkspacePageCopy(locale === "en-us" ? "en-us" : "zh-cn");
 $: overviewStart = signedData.overview?.calendar?.todayDate ?? "";
 $: rangeStart = overviewStart;
-$: rangeEnd = overviewStart ? addDays(overviewStart, 6) : "";
+$: rangeEnd = overviewStart ? addCampusDays(overviewStart, 6) : "";
 $: if (
   browser &&
   rangeStart &&
@@ -129,7 +122,8 @@ function overviewAgendaDays(
     eventsForDay: calendarEventsForDay,
     locale,
     startKey: overviewCalendar.todayDate,
-    timelineItemsForDay: calendarTimelineItemsForDay,
+    timelineItemsForDay: (events) =>
+      calendarTimelineItemsForDay(events, signedData.copy),
   }).map((day) => ({
     ...day,
     events: [...day.events, ...personalItemsForDay(activities, day.key)].sort(
@@ -225,12 +219,15 @@ function overviewStack(
     pendingTodosForOverview(signedData),
     signedData,
   );
-  const overdueItems = calendarTimelineItemsForDay({
-    sessions: [],
-    exams: [],
-    homeworks,
-    todos,
-  });
+  const overdueItems = calendarTimelineItemsForDay(
+    {
+      sessions: [],
+      exams: [],
+      homeworks,
+      todos,
+    },
+    signedData.copy,
+  );
   const dueDates = new Map<string, Date | string | null | undefined>([
     ...homeworks.map(
       (item) => [`homework-${item.id}`, item.submissionDueAt] as const,
@@ -345,7 +342,6 @@ function overviewStack(
 
         class={OVERVIEW_FULL_WIDTH_CLASS}
         workspaceCopy={workspaceCopy}
-        workspaceTabHref={workspaceTabHref}
         links={overviewLinkItems}
         submitWorkspaceLinkPin={submitWorkspaceLinkPin}
         updatingCatalogLinkSlug={updatingCatalogLinkSlug}
@@ -369,7 +365,6 @@ function overviewStack(
         <OverviewTermSelectionCard
           class={OVERVIEW_FULL_WIDTH_CLASS}
           workspaceCopy={workspaceCopy}
-          workspaceTabHref={workspaceTabHref}
           description={signedData.overview.currentTermName
             ? workspaceCopy.termSelection.noCurrentTerm
             : workspaceCopy.termSelection.noCurrentSemester}

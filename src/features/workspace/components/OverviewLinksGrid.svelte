@@ -7,17 +7,16 @@ import type {
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
+import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import CatalogLinkIcon from "./CatalogLinkIcon.svelte";
 import HomeSection from "./HomeSection.svelte";
 import LinksTabPinButton from "./LinksTabPinButton.svelte";
 import OverviewSection from "./OverviewSection.svelte";
-import type { WorkspaceCalendarTabHref } from "./workspace-calendar-component-types";
 
 let {
   title,
   class: className,
   workspaceCopy,
-  workspaceTabHref,
   links,
   submitWorkspaceLinkPin,
   updatingCatalogLinkSlug,
@@ -25,7 +24,6 @@ let {
   title?: string;
   class?: string;
   workspaceCopy: WorkspaceCopy;
-  workspaceTabHref: WorkspaceCalendarTabHref;
   links: WorkspaceOverviewLinkItem[];
   submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
   updatingCatalogLinkSlug: string | null;

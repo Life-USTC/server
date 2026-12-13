@@ -1,4 +1,4 @@
-import { overviewUpcomingExams } from "@/features/workspace/lib/calendar-display";
+import { examTiming } from "@/features/calendar/lib/exam-time";
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import {
@@ -95,10 +95,19 @@ export function buildPreviewCalendarPayload({
       !date.isBefore(windowStart, "day") && !date.isAfter(windowEnd, "day")
     );
   };
-  const allExams = overviewUpcomingExams(
-    { allExams: buildExams(sections) },
-    referenceNow.toDate(),
-  ).slice(0, WORKSPACE_OVERVIEW_PREVIEW_LIMIT + 1);
+  const now = referenceNow.toDate();
+  const allExams = buildExams(sections)
+    .filter((exam) => {
+      const timing = examTiming(exam.date, exam);
+      return timing !== null && timing.completedAt > now;
+    })
+    .sort(
+      (left, right) =>
+        (left.date?.getTime() ?? Number.MAX_SAFE_INTEGER) -
+          (right.date?.getTime() ?? Number.MAX_SAFE_INTEGER) ||
+        (left.startTime ?? 2400) - (right.startTime ?? 2400),
+    )
+    .slice(0, WORKSPACE_OVERVIEW_PREVIEW_LIMIT + 1);
 
   return {
     allExams,

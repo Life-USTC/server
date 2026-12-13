@@ -3,13 +3,8 @@ import type {
   SignedWorkspaceData,
   WorkspaceCalendarPreviewData,
 } from "@/features/workspace/lib/workspace-controller-types";
-import type { WorkspaceCalendarEvents } from "./workspace-calendar-component-types";
 
 export type OverviewTimelineItem = WorkspaceTimelineItem;
-
-export type OverviewCalendarTimelineItemsForDay = (
-  events: WorkspaceCalendarEvents,
-) => OverviewTimelineItem[];
 
 export type OverviewSignedData = SignedWorkspaceData & {
   overviewWeek?: string | null;

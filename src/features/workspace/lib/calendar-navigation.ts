@@ -1,113 +1,51 @@
 import {
-  type CalendarView,
-  isCalendarView,
-  isDateKey,
-  isMonthKey,
-  toDateKey,
-  weekStartFor,
-} from "@/features/workspace/lib/calendar";
-import { toCampusDateKey } from "@/lib/time/campus-date";
+  campusWeekStartKey,
+  isCampusDateKey,
+  isCampusMonthKey,
+} from "@/lib/time/campus-date";
+import type { WorkspaceCalendarData } from "./workspace-controller-types";
 
-export type WorkspaceCalendarNavData = {
-  activeCalendarSemesterId?: number | null;
-  referenceDate?: string | null;
-};
-
-export type WorkspaceCalendarState = {
-  day: string;
-  month: string;
-  semesterId: number | null;
-  view: CalendarView;
-  weekStart: string;
-};
-
-export type WorkspaceCalendarStatePatch = {
-  day?: string;
-  month?: string;
-  semesterId?: number | null;
-  view?: CalendarView;
-  week?: string;
-};
-
-export function workspaceCalendarStateFromUrl(
-  url: URL,
-  calendar: WorkspaceCalendarNavData | null,
-): WorkspaceCalendarState {
-  const requestedView = url.searchParams.get("calendarView");
-  const view = isCalendarView(requestedView) ? requestedView : "semester";
-
-  const referenceDate =
-    toCampusDateKey(calendar?.referenceDate) ?? toDateKey(new Date());
-  const requestedDay = url.searchParams.get("calendarDay");
-  const day = isDateKey(requestedDay) ? requestedDay : referenceDate;
-  const requestedMonth = url.searchParams.get("calendarMonth");
-  const month = isMonthKey(requestedMonth)
-    ? requestedMonth
-    : referenceDate.slice(0, 7);
-
-  const requestedWeek = url.searchParams.get("calendarWeek");
-  const week = isDateKey(requestedWeek) ? requestedWeek : referenceDate;
-
-  return {
-    day,
-    month,
-    semesterId: calendar?.activeCalendarSemesterId ?? null,
-    view,
-    weekStart: weekStartFor(week),
-  };
+function semesterStart(calendar: WorkspaceCalendarData, today: string) {
+  const days = new Set(calendar.semesterWeeks?.flat());
+  if (!days.size || days.has(today)) return calendar.referenceDate ?? today;
+  // A past term opens on the first class, exam or homework in that term.
+  let first: string | undefined;
+  for (const events of [
+    calendar.allSessions,
+    calendar.allExams,
+    calendar.semesterHomeworks,
+  ]) {
+    for (const { dateKey } of events) {
+      if (dateKey && days.has(dateKey) && (!first || dateKey < first))
+        first = dateKey;
+    }
+  }
+  return first ?? calendar.semesterWeeks?.[0]?.[0] ?? today;
 }
 
-export function workspaceCalendarStateFromPatch(
-  current: WorkspaceCalendarState,
-  patch: WorkspaceCalendarStatePatch,
-): WorkspaceCalendarState {
-  return {
-    day: patch.day ?? current.day,
-    month: patch.month ?? current.month,
-    semesterId: patch.semesterId ?? current.semesterId,
-    view: patch.view ?? current.view,
-    weekStart: patch.week ?? current.weekStart,
-  };
-}
+export function selectedCalendarDay(
+  params: Pick<URLSearchParams, "get">,
+  calendar: WorkspaceCalendarData | null | undefined,
+  today: string,
+) {
+  const view = params.get("calendarView");
+  const requested = params.get("calendarDay");
+  const reference =
+    calendar?.activeCalendarSemesterId != null &&
+    params.get("calendarSemester") === String(calendar.activeCalendarSemesterId)
+      ? semesterStart(calendar, today)
+      : (calendar?.referenceDate ?? today);
 
-export function workspaceCalendarParams(
-  state: WorkspaceCalendarState,
-): Record<string, string | number | null | undefined> {
-  const params: Record<string, string | number | null | undefined> = {};
-  if (state.view === "day") params.calendarDay = state.day;
-  if (state.view !== "semester") params.calendarView = state.view;
-  if (state.view === "month" && state.month) params.calendarMonth = state.month;
-  if (state.view === "week" && state.weekStart)
-    params.calendarWeek = state.weekStart;
-  if (state.semesterId) params.calendarSemester = state.semesterId;
-  return params;
-}
-
-export function workspaceCalendarViewPatch(
-  nextView: CalendarView,
-  calendar: WorkspaceCalendarNavData | null,
-): WorkspaceCalendarStatePatch {
-  const referenceKey =
-    toCampusDateKey(calendar?.referenceDate) ?? toDateKey(new Date());
-  if (nextView === "day") {
-    return { day: referenceKey, semesterId: null, view: "day" };
+  // Existing bookmarks can specify a month or a week instead of a date.
+  if (view === "week") {
+    const week = params.get("calendarWeek");
+    return campusWeekStartKey(isCampusDateKey(week) ? week : reference);
   }
-  if (nextView === "month") {
-    return {
-      month: referenceKey.slice(0, 7),
-      semesterId: null,
-      view: "month",
-    };
+  const day = isCampusDateKey(requested) ? requested : reference;
+  if (view === "month") {
+    const month = params.get("calendarMonth");
+    const target = isCampusMonthKey(month) ? month : reference.slice(0, 7);
+    if (!day.startsWith(target)) return `${target}-01`;
   }
-  if (nextView === "week") {
-    return {
-      semesterId: null,
-      view: "week",
-      week: weekStartFor(referenceKey),
-    };
-  }
-  return {
-    semesterId: calendar?.activeCalendarSemesterId ?? null,
-    view: "semester",
-  };
+  return day;
 }

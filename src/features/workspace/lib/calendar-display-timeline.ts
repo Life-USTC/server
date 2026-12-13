@@ -1,53 +1,55 @@
-import { timeSortValue } from "@/features/workspace/lib/calendar";
-import type {
-  CalendarEvents,
-  CalendarExamEvent,
-  CalendarHomeworkEvent,
-  CalendarSessionEvent,
-  CalendarTodoEvent,
-} from "@/features/workspace/lib/calendar-display-types";
+import { examTimeLabel } from "@/features/calendar/lib/exam-time";
+import {
+  sectionDetailHomeworkPath,
+  sectionDetailPagePath,
+} from "@/features/section-detail/lib/section-detail-tab";
+import { formatShanghaiTime } from "@/lib/time/shanghai-format";
 import { formatExamTypeLabel } from "@/shared/lib/exam-utils";
 import {
-  type CalendarEventChipFields,
-  calendarExamRoomsLabel,
-} from "./calendar-display-details";
+  calendarEventParts,
+  calendarTimeRange,
+  compactDetail,
+  timeSortValue,
+} from "./calendar-display-helpers";
+import type { calendarEventsForDay } from "./calendar-event-groups";
+import type {
+  WorkspaceOverviewExamItem,
+  WorkspaceRootCopy,
+} from "./workspace-controller-types";
+import { workspaceTabHref } from "./workspace-nav";
 
-type TimelineOptions<
-  Session extends CalendarSessionEvent,
-  Exam extends CalendarExamEvent,
-  Homework extends CalendarHomeworkEvent,
-  Todo extends CalendarTodoEvent,
-> = {
-  courseLabel: string;
-  examLabel: string;
-  examTypeLabels: { examTypeMidterm: string; examTypeFinal: string };
-  homeworkLabel: string;
-  todoLabel: string;
-  examsHref: string;
-  todosHref: string;
-  sessionHref: (session: Session) => string;
-  homeworkHref: (homework: Homework) => string;
-  examFields: (exam: Exam) => CalendarEventChipFields;
-  homeworkFields: (homework: Homework) => CalendarEventChipFields;
-  sessionFields: (session: Session) => CalendarEventChipFields;
-  todoFields: (todo: Todo) => CalendarEventChipFields;
-};
-
-export function buildCalendarTimelineItemsForDay<
-  Session extends CalendarSessionEvent,
-  Exam extends CalendarExamEvent,
-  Homework extends CalendarHomeworkEvent,
-  Todo extends CalendarTodoEvent,
->(
-  events: CalendarEvents<Session, Exam, Homework, Todo>,
-  options: TimelineOptions<Session, Exam, Homework, Todo>,
+function examRoomsLabel(
+  rooms: WorkspaceOverviewExamItem["rooms"],
+  includeCounts = true,
 ) {
+  if (!Array.isArray(rooms)) return compactDetail(rooms);
+  return compactDetail(
+    rooms
+      .map(({ room, count }) =>
+        includeCounts && count > 0 ? `${room}(${count})` : room,
+      )
+      .join("、"),
+  );
+}
+
+export function calendarTimelineItemsForDay(
+  events: ReturnType<typeof calendarEventsForDay>,
+  copy: WorkspaceRootCopy,
+) {
+  const { CalendarEventCard: labels } = copy;
   return [
     ...events.sessions.map((session) => ({
       key: `session-${session.id}`,
-      href: options.sessionHref(session),
-      label: options.courseLabel,
-      ...options.sessionFields(session),
+      href: session.sectionJwId
+        ? sectionDetailPagePath(session.sectionJwId, "calendar")
+        : workspaceTabHref("subscriptions"),
+      label: copy.common.courses,
+      meta: calendarTimeRange(session.startTime, session.endTime),
+      detail: calendarEventParts([
+        session.sectionCode,
+        session.location,
+        session.teacherDisplay,
+      ]),
       place: session.location || "",
       sort: session.startTime ?? 2400,
       title: session.courseName,
@@ -56,25 +58,24 @@ export function buildCalendarTimelineItemsForDay<
     })),
     ...events.exams.map((exam) => ({
       key: `exam-${exam.id}`,
-      href: options.examsHref,
-      label: options.examLabel,
-      ...options.examFields(exam),
-      place: calendarExamRoomsLabel(exam, false),
+      href: workspaceTabHref("exams"),
+      label: labels.exam,
+      meta: examTimeLabel(exam),
+      detail: calendarEventParts([exam.examMode, examRoomsLabel(exam.rooms)]),
+      place: examRoomsLabel(exam.rooms, false),
       sort: exam.startTime ?? 2400,
       title:
         exam.examType === 1 || exam.examType === 2
           ? [
               exam.courseName,
               formatExamTypeLabel(exam.examType, (key) =>
-                key === "examEvent"
-                  ? options.examLabel
-                  : options.examTypeLabels[key],
+                key === "examEvent" ? labels.exam : copy.sectionDetail[key],
               ),
             ]
               .filter(Boolean)
               .join(" · ")
           : exam.courseName,
-      typeLabel: options.examLabel,
+      typeLabel: labels.exam,
       tone: "error" as const,
     })),
     ...events.homeworks.map((homework) => ({
@@ -82,20 +83,36 @@ export function buildCalendarTimelineItemsForDay<
         homework.completionRequired !== false &&
         Boolean(homework.completed ?? homework.completion),
       key: `homework-${homework.id}`,
-      href: options.homeworkHref(homework),
-      label: options.homeworkLabel,
-      ...options.homeworkFields(homework),
+      href: homework.section?.jwId
+        ? sectionDetailHomeworkPath(homework.section.jwId, {
+            homeworkId: homework.id,
+          })
+        : workspaceTabHref("homeworks"),
+      label: labels.homework,
+      meta: homework.submissionDueAt
+        ? formatShanghaiTime(homework.submissionDueAt)
+        : "",
+      detail: calendarEventParts([
+        homework.completionRequired === false
+          ? copy.homeworks.noCompletionRequired
+          : null,
+        compactDetail(homework.description),
+      ]),
       sort: timeSortValue(homework.submissionDueAt),
       title: homework.title,
-      typeLabel: options.homeworkLabel,
+      typeLabel: labels.homework,
       tone: "warning" as const,
     })),
     ...events.todos.map((todo) => ({
       done: Boolean(todo.completed),
       key: `todo-${todo.id}`,
-      href: options.todosHref,
-      label: options.todoLabel,
-      ...options.todoFields(todo),
+      href: workspaceTabHref("todos"),
+      label: labels.todo,
+      meta: todo.dueAt ? formatShanghaiTime(todo.dueAt) : "",
+      detail: calendarEventParts([
+        copy.todos.priority[todo.priority],
+        compactDetail(todo.content),
+      ]),
       sort: timeSortValue(todo.dueAt),
       title: todo.title,
       tone: "success" as const,
