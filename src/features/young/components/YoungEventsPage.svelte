@@ -10,6 +10,7 @@ import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
+import { publicSearchAliases } from "@/features/search/lib/public-search";
 import type {
   YoungEventSummary,
   YoungOrganizerSummary,
@@ -64,6 +65,7 @@ let {
 }: Props = $props();
 
 const now = createYoungEventClock(() => data);
+const aliases = $derived(publicSearchAliases(tableFilters.search));
 const draft = createFilterDraft(() => tableFilters);
 function filtersFor(values: Record<string, string>) {
   return youngEventTableFields(
@@ -158,7 +160,7 @@ function eventTime(event: YoungEventSummary) {
 
 {#snippet empty()}
   <CollectionEmpty
-    description={organizerScope ? youngCopy.organizerEmptyDescription : youngCopy.description}
+    description={activeFilters.length ? youngCopy.noMatches : organizerScope ? youngCopy.organizerEmptyDescription : youngCopy.description}
     title={youngCopy.noEventsFound}
   />
 {/snippet}
@@ -225,7 +227,8 @@ function eventTime(event: YoungEventSummary) {
       {commonLabels}
       entries={youngFilterEntries(draft.values)}
       filterTitle={youngCopy.moreFilters}
-      searchLabel={commonLabels.search}
+      shortApplyLabel={commonLabels.applyShort}
+      searchLabel={youngCopy.searchLabel}
       searchPlaceholder={youngCopy.searchPlaceholder}
     >
       <TableFilterFields
@@ -237,6 +240,9 @@ function eventTime(event: YoungEventSummary) {
         formId="young-event-filters"
       />
     </BrowseFilters>
+    {#if aliases.length}
+      <p class="text-sm text-muted-foreground">{youngCopy.alsoSearch} {aliases.join(" · ")}</p>
+    {/if}
   {/snippet}
   <ResponsiveCollection desktop={eventTable}>
     {#snippet mobile()}

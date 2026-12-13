@@ -199,7 +199,9 @@ export function registerYoungEventTools(server: McpServer) {
           .min(1)
           .max(100)
           .optional()
-          .describe("Case-insensitive substring match on the event name."),
+          .describe(
+            "Search public event names, locations and organizing units. Separate terms with spaces to require all of them. Campus abbreviations and synonyms are included.",
+          ),
         organizerId: z
           .string()
           .trim()

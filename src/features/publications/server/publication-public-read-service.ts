@@ -4,8 +4,10 @@ import {
   PUBLICATION_SOURCE_UNIVERSITY_LEVEL,
   type PublicationSourceOrganizationLevel,
 } from "@/features/publications/lib/publication-source-levels";
+import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import { renderPublicationBody } from "./publication-body-render";
@@ -293,15 +295,6 @@ export function publicPublicationWhere(
     };
   }
 
-  if (filters.query) {
-    const contains = { contains: filters.query, mode: "insensitive" as const };
-    where.OR = [
-      { canonicalUrl: contains },
-      { title: contains },
-      { summary: contains },
-    ];
-  }
-
   return where;
 }
 
@@ -311,25 +304,16 @@ function escapeLikePattern(value: string) {
 
 export function publicPublicationSqlPredicates(
   filters: PublicationReadFilters = {},
-  searchMode: "literal" | "pattern" = "literal",
 ) {
   const typeCondition = filters.type
     ? Prisma.sql` = ${filters.type}::"PublicationType"`
-    : Prisma.sql`::text = ANY(${[...PUBLIC_PUBLICATION_TYPES]})`;
+    : Prisma.sql` = ANY(${[...PUBLIC_PUBLICATION_TYPES]}::"PublicationType"[])`;
   const publication = [
     Prisma.sql`p."deletedAt" IS NULL`,
     Prisma.sql`p."publicationType"${typeCondition}`,
   ];
   if (filters.source && filters.source.length > 0) {
     publication.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
-  }
-  if (filters.query) {
-    const pattern = `%${searchMode === "literal" ? escapeLikePattern(filters.query) : filters.query}%`;
-    publication.push(Prisma.sql`(
-      p."canonicalUrl" ILIKE ${pattern}
-      OR p."title" ILIKE ${pattern}
-      OR p."summary" ILIKE ${pattern}
-    )`);
   }
 
   return {
@@ -348,77 +332,116 @@ function publicPublicationWhereSql(filters: PublicationReadFilters) {
   return Prisma.sql`${publication} AND ${revision} AND ${source}`;
 }
 
-/**
- * Folded (issue #1068) representative-row query. Partitions non-deleted,
- * public-type publications by (normalizedTitle, publishedDateShanghai) and
- * keeps one row per group: prefer a `university` organizationLevel source,
- * then the most recently seen copy, then the lowest id as a deterministic
- * tie-breaker. Returns representative ids in final list order plus each
- * group's total member count, so pagination and total counts operate on
- * groups rather than raw rows.
- */
-async function queryFoldedPublicationPage(
+// Chinese terms and digits have no case variants. LIKE can skip the
+// locale-dependent case conversion on every summary for these searches.
+function matchOperator(word: string) {
+  return word.toLowerCase() !== word.toUpperCase()
+    ? Prisma.sql`ILIKE`
+    : Prisma.sql`LIKE`;
+}
+
+function publicationSearch({ query, fold }: PublicationReadFilters) {
+  if (!query) return { condition: Prisma.sql`true`, score: Prisma.sql`0` };
+  const pattern = `%${fold ? escapeLikePattern(query) : query}%`;
+  const op = matchOperator(query);
+  const title = Prisma.sql`p."title" ${op} ${pattern}`;
+  const url = Prisma.sql`p."canonicalUrl" ${op} ${pattern}`;
+  const other = Prisma.sql`(p."summary" ${op} ${pattern} OR ${url})`;
+  const groups = publicSearchTerms(query);
+  if (!groups.length || (groups.length === 1 && !groups[0].aliases.length)) {
+    return {
+      condition: Prisma.sql`(${title} OR ${other})`,
+      score: Prisma.sql`CASE WHEN ${title} THEN 1 ELSE 0 END`,
+    };
+  }
+
+  // Keep URL matches literal. An expanded query must cover every term in
+  // a title or summary. A full phrase still wins over a scattered match.
+  const matches = groups.map(({ word, aliases }) => {
+    // Expanded acronyms keep their case so 人工智能 does not find “Air”.
+    const patterns = [word, ...aliases].map((term) => `%${term}%`);
+    const test = Prisma.sql`${matchOperator(word)} ANY(${patterns}::text[])`;
+    const inTitle = Prisma.sql`p."title" ${test}`;
+    return { inTitle, either: Prisma.sql`(${inTitle} OR p."summary" ${test})` };
+  });
+  return {
+    condition: Prisma.sql`(${url} OR (${Prisma.join(
+      matches.map((m) => m.either),
+      " AND ",
+    )}))`,
+    score: Prisma.sql`CASE
+      WHEN ${title} THEN 3
+      WHEN ${other} THEN 2
+      WHEN ${Prisma.join(
+        matches.map((m) => m.inTitle),
+        " AND ",
+      )} THEN 1
+      ELSE 0 END`,
+  };
+}
+
+// Rank a reprint group by its best match, keeping the university copy as
+// its representative. Apply the offset after both visibility and folding.
+async function queryPublicationPage(
+  tx: Prisma.TransactionClient,
   filters: PublicationReadFilters,
-  pagination: { skip: number; pageSize: number },
+  pagination: PublicationReadPagination,
 ) {
-  const whereSql = publicPublicationWhereSql(filters);
-  const rows = await prisma.$queryRaw<
-    { id: string; groupSize: bigint; total: bigint }[]
+  const search = publicationSearch(filters);
+  const matches = filters.fold
+    ? Prisma.sql`
+      SELECT id, "publishedAt", "lastSeenAt", "groupSize", relevance
+      FROM (
+        SELECT filtered.*,
+          row_number() OVER (copies ORDER BY "isUniversity" DESC, "lastSeenAt" DESC, id ASC) AS choice,
+          count(*) OVER copies AS "groupSize",
+          max(score) OVER copies AS relevance
+        FROM filtered
+        WINDOW copies AS (PARTITION BY "normalizedTitle", "publishedDateShanghai")
+      ) ranked
+      WHERE choice = 1`
+    : Prisma.sql`SELECT id, "publishedAt", "lastSeenAt", 1::bigint AS "groupSize", score AS relevance FROM filtered`;
+  const order = Prisma.sql`relevance DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC`;
+  const rows = await tx.$queryRaw<
+    { id: string | null; groupSize: bigint | null; total: bigint }[]
   >(Prisma.sql`
     WITH filtered AS (
-      SELECT
-        p.id,
-        p."normalizedTitle",
-        p."publishedDateShanghai",
-        p."publishedAt",
-        p."lastSeenAt",
-        (s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL}) AS "isUniversity"
+      SELECT p.id, p."normalizedTitle", p."publishedDateShanghai", p."publishedAt", p."lastSeenAt",
+        (s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL}) AS "isUniversity",
+        ${search.score} AS score
       FROM "Publication" p
       JOIN "PublicationSource" s ON s.id = p."sourceId"
       JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-      WHERE ${whereSql}
-    ),
-    ranked AS (
-      SELECT
-        filtered.*,
-        ROW_NUMBER() OVER (
-          PARTITION BY "normalizedTitle", "publishedDateShanghai"
-          ORDER BY "isUniversity" DESC, "lastSeenAt" DESC, id ASC
-        ) AS "rowNumber",
-        count(*) OVER (
-          PARTITION BY "normalizedTitle", "publishedDateShanghai"
-        ) AS "groupSize"
-      FROM filtered
+      WHERE ${publicPublicationWhereSql(filters)} AND ${search.condition}
+    ), matches AS (${matches}),
+    page AS (
+      SELECT * FROM matches ORDER BY ${order}
+      LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}
     )
-    SELECT id, "groupSize", count(*) OVER () AS total
-    FROM ranked
-    WHERE "rowNumber" = 1
-    ORDER BY "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC
-    LIMIT ${pagination.pageSize}
-    OFFSET ${pagination.skip}
+    SELECT page.id, page."groupSize", bounds.total
+    FROM (SELECT count(*) AS total FROM matches) bounds
+    LEFT JOIN page ON true
+    ORDER BY ${order}
   `);
-
-  let total = rows[0]?.total ?? 0n;
-  // An offset beyond the last group leaves no row carrying the window count.
-  if (rows.length === 0 && pagination.skip > 0) {
-    const [count] = await prisma.$queryRaw<{ total: bigint }[]>(Prisma.sql`
-      SELECT count(*) AS total
-      FROM (
-        SELECT DISTINCT p."normalizedTitle", p."publishedDateShanghai"
-        FROM "Publication" p
-        JOIN "PublicationSource" s ON s.id = p."sourceId"
-        JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-        WHERE ${whereSql}
-      ) groups
-    `);
-    total = count.total;
-  }
-
-  return {
-    ids: rows.map((row) => row.id),
-    groupSizeById: new Map(rows.map((row) => [row.id, Number(row.groupSize)])),
-    total: Number(total),
-  };
+  const ids = rows.flatMap(({ id }) => (id === null ? [] : [id]));
+  const records = ids.length
+    ? await tx.publication.findMany({
+        where: { id: { in: ids } },
+        select: PUBLICATION_LIST_SELECT,
+      })
+    : [];
+  const recordById = new Map(records.map((record) => [record.id, record]));
+  const data = rows.flatMap(({ id, groupSize }) => {
+    const record = id === null ? undefined : recordById.get(id);
+    const mapped = record && mapPublication(record);
+    if (!mapped) return [];
+    return [
+      groupSize && groupSize > 1n
+        ? { ...mapped, foldGroup: { siblingCount: Number(groupSize) - 1 } }
+        : mapped,
+    ];
+  });
+  return { data, total: Number(rows[0].total) };
 }
 
 function objectReadUrl(kind: string, sha256: string) {
@@ -605,42 +628,13 @@ export async function listPublications(
 ): Promise<PublicPublicationList> {
   const pagination = normalizePublicationPagination(input.pagination);
 
-  if (input.filters?.fold) {
-    const folded = await queryFoldedPublicationPage(input.filters, pagination);
-    const records =
-      folded.ids.length === 0
-        ? []
-        : await prisma.publication.findMany({
-            where: { id: { in: folded.ids } },
-            select: PUBLICATION_LIST_SELECT,
-          });
-    const recordById = new Map(records.map((record) => [record.id, record]));
-    const data = folded.ids.flatMap((id) => {
-      const record = recordById.get(id);
-      const mapped = record ? mapPublication(record) : null;
-      if (!mapped) return [];
-      const groupSize = folded.groupSizeById.get(id) ?? 1;
-      return [
-        groupSize > 1
-          ? { ...mapped, foldGroup: { siblingCount: groupSize - 1 } }
-          : mapped,
-      ];
-    });
-
-    return {
-      data,
-      pagination: {
-        page: pagination.page,
-        pageSize: pagination.pageSize,
-        total: folded.total,
-        totalPages: Math.max(1, Math.ceil(folded.total / pagination.pageSize)),
-      },
-    };
-  }
-
-  const where = publicPublicationWhere(input.filters);
-  const { records, total } = await prisma.$transaction(
+  const filters = input.filters ?? {};
+  const { data, total } = await prisma.$transaction(
     async (tx) => {
+      if (filters.fold || filters.query) {
+        return queryPublicationPage(tx, filters, pagination);
+      }
+      const where = publicPublicationWhere(filters);
       const records = await tx.publication.findMany({
         where,
         select: PUBLICATION_LIST_SELECT,
@@ -661,15 +655,21 @@ export async function listPublications(
       const total = reachesEnd
         ? pagination.skip + records.length
         : await tx.publication.count({ where });
-      return { records, total };
+      const data = records.flatMap((record) => {
+        const mapped = mapPublication(record);
+        return mapped ? [mapped] : [];
+      });
+      return { data, total };
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      // Preserve the driver's connection budget for newly transactional reads.
+      maxWait:
+        filters.query || filters.fold
+          ? RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS
+          : undefined,
+    },
   );
-
-  const data = records.flatMap((record) => {
-    const mapped = mapPublication(record);
-    return mapped ? [mapped] : [];
-  });
 
   return {
     data,

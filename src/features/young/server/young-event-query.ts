@@ -1,4 +1,8 @@
-import type { Prisma } from "@/generated/prisma/client";
+import { publicSearchTerms } from "@/features/search/lib/public-search";
+import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/db/prisma";
+import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
+import { ilike } from "@/lib/query-filter-helpers";
 import { tableFilterValues } from "@/lib/table-filters";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import {
@@ -114,8 +118,6 @@ function buildEventWhere(input: NormalizedYoungEventFilters) {
   if (category) where.category = category;
   const activityLevel = input.activityLevel;
   if (activityLevel) where.activityLevel = activityLevel;
-  const search = input.search;
-  if (search) where.name = { contains: search, mode: "insensitive" };
   if (input.organizerIds.length)
     Object.assign(where, youngOrganizerWhere(input.organizerIds));
   return where;
@@ -156,12 +158,66 @@ function youngModuleWhere(values: string[]): Prisma.YoungEventWhereInput {
   return { OR: matches };
 }
 
+function youngEventSearch(query: string) {
+  const groups = publicSearchTerms(query);
+  const phrase = { name: ilike(query) };
+  if (!groups.length) return { matches: phrase };
+
+  const terms = groups.map(({ word, aliases }): Prisma.YoungEventWhereInput => {
+    const contains = [
+      ilike(word),
+      ...aliases.map((term) => ({ contains: term })),
+    ];
+    const unit = { OR: contains.map((name) => ({ name })) };
+    return {
+      OR: [
+        ...contains.flatMap((text) => [{ name: text }, { location: text }]),
+        {
+          organizationMembers: {
+            some: { role: "organizing_unit", organization: unit },
+          },
+        },
+        // Use the same legacy fallback as the public event summary.
+        {
+          departmentId: { not: null },
+          organizationMembers: { none: { role: "organizing_unit" } },
+          OR: contains.map((department) => ({ department })),
+        },
+      ],
+    };
+  });
+  return { matches: { AND: terms }, preferred: phrase };
+}
+
+// Keep the phrase and fallback pages on one snapshot. The correlated unit
+// predicates can cost more to JIT-compile than to run on the entire catalog.
+// The setting lasts only for this transaction, never for the pooled connection.
+export function readYoungSearch<T>(
+  searching: boolean,
+  read: (db: Prisma.TransactionClient) => Promise<T>,
+): Promise<T> {
+  if (!searching) return read(prisma);
+  return prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SET LOCAL jit = off`;
+      return read(tx);
+    },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      // Allow the same connection startup time as a plain catalog query.
+      maxWait: RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS,
+    },
+  );
+}
+
 export function buildYoungEventListQuery(input: YoungEventListInput) {
   const filters = normalizeYoungEventFilters(input);
   const eventWhere = input.tableFilters
     ? buildYoungTableWhere(input.tableFilters, input.tableStatusLabels)
     : buildEventWhere(filters);
   const constraints = [eventWhere];
+  const query = input.tableFilters?.search?.trim() || filters.search;
+  const search = query ? youngEventSearch(query) : undefined;
   if (filters.organizationId)
     constraints.push(schoolOrganizationWhere([filters.organizationId]));
   const modules = input.tableFilters
@@ -182,15 +238,16 @@ export function buildYoungEventListQuery(input: YoungEventListInput) {
   const known: Prisma.YoungEventWhereInput = bothTimeBases
     ? { OR: [{ startAt: { not: null } }, { applyStartAt: { not: null } }] }
     : { NOT: dateRange.unknown };
-  const where: Prisma.YoungEventWhereInput = input.dateUnknown
+  const scoped: Prisma.YoungEventWhereInput = input.dateUnknown
     ? { AND: [baseWhere, unknown] }
     : dateRange.hasRange
       ? { AND: [baseWhere, dateRange.known] }
       : input.dateUnknown === false
         ? { AND: [baseWhere, known] }
         : baseWhere;
+  const where = search ? { AND: [scoped, search.matches] } : scoped;
   const unknownWhere: Prisma.YoungEventWhereInput = {
-    AND: [baseWhere, unknown],
+    AND: search ? [baseWhere, unknown, search.matches] : [baseWhere, unknown],
   };
   const dateOrderBy: Prisma.YoungEventOrderByWithRelationInput[] =
     dateRange.hasRange
@@ -212,6 +269,11 @@ export function buildYoungEventListQuery(input: YoungEventListInput) {
     where,
     unknownWhere,
     dateOrderBy,
+    searching: Boolean(search?.preferred),
+    preferred:
+      !dateRange.hasRange && search?.preferred
+        ? { AND: [scoped, search.preferred] }
+        : undefined,
     hasRange: dateRange.hasRange,
     filters,
     dateRange,

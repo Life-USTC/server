@@ -503,6 +503,26 @@ requirements:
     - The agenda shows the selected date.
     - Selecting another date updates the agenda and the current date indicator.
     - The month title remains visible without redundant view controls.
+- id: young-event.public-search
+  category: behavior
+  rule: Each space-separated term matches the event name, location or published organizing unit.
+    Include common campus synonyms only for whole terms. Use the legacy department only in the
+    absence of an organizing unit. Dates, modules, source list and organization filters keep their
+    existing scope. Keywords carry no eligibility, signup or date assumptions.
+  surfaces:
+  - web
+  - rest
+  - graphql
+  - mcp
+  acceptance:
+    given: Activities have overlapping names, different locations and distinct organizing units.
+    when: A visitor searches for 摄影 图书馆 or 义工 and changes the module, date or page.
+    then:
+    - A photography activity at a library matches both terms. 义工 includes 志愿服务 and 志愿者.
+    - An exact phrase in the name precedes other matches within the unrestricted date list.
+      Explicit ranges keep chronological order. Pagination returns each activity once.
+    - URLs, SQL patterns and queries over six distinct terms retain the original event name search.
+    - Descriptions, participant fields, sponsor names and raw source data cannot create a match.
 - id: young-event.module-identity
   category: behavior
   rule: A known Young module code determines its display label. The equivalent filters are d/德/德育, z/智/智育,

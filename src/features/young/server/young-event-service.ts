@@ -19,7 +19,7 @@ import {
   readYoungSyncedAt,
 } from "./young-calendar-query";
 import { youngEventImageUrl } from "./young-event-image-service";
-import { buildYoungEventListQuery } from "./young-event-query";
+import { buildYoungEventListQuery, readYoungSearch } from "./young-event-query";
 import { cachedYoungMetadata } from "./young-metadata-cache";
 import { readYoungDepartmentNames } from "./young-organizer-service";
 
@@ -475,6 +475,56 @@ export async function getYoungSourceFreshness(): Promise<YoungSourceFreshness> {
   };
 }
 
+async function readYoungEventRows(
+  db: Prisma.TransactionClient,
+  {
+    where,
+    preferred,
+    dateOrderBy,
+  }: ReturnType<typeof buildYoungEventListQuery>,
+  webList: boolean,
+  skip: number,
+  take: number,
+) {
+  const select = {
+    ...YOUNG_EVENT_SELECT,
+    organizationMembers: webList
+      ? {
+          ...selectOrganization,
+          where: { role: { in: ["organizing_unit", "organizer"] } },
+        }
+      : selectOrganizingUnit,
+  };
+  const read = (
+    filter: Prisma.YoungEventWhereInput,
+    offset: number,
+    limit: number,
+  ) =>
+    db.youngEvent.findMany({
+      where: filter,
+      select,
+      orderBy: dateOrderBy,
+      skip: offset,
+      take: limit,
+    });
+
+  if (!preferred) return read(where, skip, take);
+  // The page may straddle the end of the exact-name group. We only need
+  // its size when the page starts entirely inside the second group.
+  const first = await read(preferred, skip, take);
+  if (first.length === take) return first;
+  const remainingSkip =
+    skip && !first.length
+      ? skip - (await db.youngEvent.count({ where: preferred }))
+      : 0;
+  const rest = await read(
+    { AND: [where, { NOT: preferred }] },
+    remainingSkip,
+    take - first.length,
+  );
+  return [...first, ...rest];
+}
+
 export function listYoungEvents(
   input?: YoungEventListInput,
 ): Promise<YoungEventPage>;
@@ -487,8 +537,9 @@ export async function listYoungEvents(
   mode?: "window",
 ): Promise<YoungEventPage | YoungEventWindow> {
   const { page, pageSize, skip } = normalizePagination(input);
-  const { where, unknownWhere, dateOrderBy, hasRange } =
-    buildYoungEventListQuery(input);
+  const query = buildYoungEventListQuery(input);
+  const { where, unknownWhere, dateOrderBy, hasRange, preferred, searching } =
+    query;
   const webList = mode === "window" && input.tableFilters != null;
 
   const [result, source] = await Promise.all([
@@ -497,6 +548,7 @@ export async function listYoungEvents(
       JSON.stringify({
         shape: mode === "window" ? "summary-window-v5" : "summary-v4",
         webList,
+        preferred,
         where,
         unknownWhere,
         dateOrderBy,
@@ -504,68 +556,61 @@ export async function listYoungEvents(
         pageSize,
       }),
       getCanonicalOrigin(),
-      async () => {
-        if (mode === "window") {
-          const records = await prisma.youngEvent.findMany({
-            where,
-            select: {
-              ...YOUNG_EVENT_SELECT,
-              organizationMembers: webList
-                ? {
-                    ...selectOrganization,
-                    where: { role: { in: ["organizing_unit", "organizer"] } },
-                  }
-                : selectOrganizingUnit,
-            },
-            orderBy: dateOrderBy,
-            skip,
-            take: pageSize + 1,
-          });
+      () =>
+        readYoungSearch(searching, async (db) => {
+          if (mode === "window") {
+            const records = await readYoungEventRows(
+              db,
+              query,
+              webList,
+              skip,
+              pageSize + 1,
+            );
+            return {
+              data: records.slice(0, pageSize).map((record) => {
+                const members = record.organizationMembers ?? [];
+                return webList
+                  ? {
+                      ...toYoungWebEventSummary(record, members),
+                      organizers: organizationsInRole(members, "organizer"),
+                    }
+                  : withYoungOrganizingUnit(record, members);
+              }),
+              pagination: {
+                page,
+                pageSize,
+                hasNextPage: records.length > pageSize,
+              },
+            };
+          }
+          const [records, totalIfKnown, unknownDateCount] = await Promise.all([
+            readYoungEventRows(db, query, false, skip, pageSize),
+            searching ? undefined : db.youngEvent.count({ where }),
+            hasRange ? db.youngEvent.count({ where: unknownWhere }) : 0,
+          ]);
+          // Avoid running the same search a second time on a short page.
+          const reachesEnd =
+            records.length < pageSize && (skip === 0 || records.length > 0);
+          const total =
+            totalIfKnown ??
+            (reachesEnd
+              ? skip + records.length
+              : await db.youngEvent.count({ where }));
           return {
-            data: records.slice(0, pageSize).map((record) => {
-              const members = record.organizationMembers ?? [];
-              return webList
-                ? {
-                    ...toYoungWebEventSummary(record, members),
-                    organizers: organizationsInRole(members, "organizer"),
-                  }
-                : withYoungOrganizingUnit(record, members);
-            }),
-            pagination: {
+            ...buildPaginatedResponse(
+              records.map((record) =>
+                withYoungOrganizingUnit(
+                  record,
+                  record.organizationMembers ?? [],
+                ),
+              ),
               page,
               pageSize,
-              hasNextPage: records.length > pageSize,
-            },
-          };
-        }
-        const [total, records, unknownDateCount] = await Promise.all([
-          prisma.youngEvent.count({ where }),
-          prisma.youngEvent.findMany({
-            where,
-            select: {
-              ...YOUNG_EVENT_SELECT,
-              organizationMembers: selectOrganizingUnit,
-            },
-            orderBy: dateOrderBy,
-            skip,
-            take: pageSize,
-          }),
-          hasRange
-            ? prisma.youngEvent.count({ where: unknownWhere })
-            : Promise.resolve(0),
-        ]);
-        return {
-          ...buildPaginatedResponse(
-            records.map((record) =>
-              withYoungOrganizingUnit(record, record.organizationMembers ?? []),
+              total,
             ),
-            page,
-            pageSize,
-            total,
-          ),
-          unknownDateCount,
-        };
-      },
+            unknownDateCount,
+          };
+        }),
     ),
     getYoungSourceFreshness(),
   ]);
