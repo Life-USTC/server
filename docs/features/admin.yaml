@@ -160,6 +160,18 @@ requirements:
     then:
     - Qualifying observations of the same verified account use the same accounting identity.
     - Rejected credentials cannot contribute activity under a different session identity.
+- id: admin.catalog-request-attribution
+  category: privacy
+  rule: Catalog observations use the same bounded page labels for HTML documents and SvelteKit
+    navigation data. The separate cache metric for section documents continues to exclude data requests.
+  acceptance:
+    given: Requests for course, teacher and section lists, details and supported tabs.
+    when: The Worker records success or failure, including a failed connection without a socket code.
+    then:
+    - List navigation retains its collection label. Valid details and tabs share a detail label
+      without a raw identifier. Unrecognized paths cannot introduce new labels.
+    - A recognized connection failure exposes only a fixed hint in production. Request identifiers
+      correlate layers without recording the error text, credentials or query parameters.
 - id: admin.feature-analytics-pilot
   category: behavior
   rule: The shared collector publishes feature_operation_v1 to Analytics Engine. Feature, operation,

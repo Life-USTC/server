@@ -67,7 +67,11 @@ function knownName(value: object): string | undefined {
 
 /** Bounded, content-free hints; a missing hint does not identify the failure layer. */
 export function getSafeErrorCauseDetails(error: unknown) {
-  const details: { causeName?: string; transportCode?: string } = {};
+  const details: {
+    causeName?: string;
+    transportCode?: string;
+    transportFailure?: "connection_attempt_failed";
+  } = {};
   const seen = new WeakSet<object>();
   let remaining = 16;
   const visit = (value: unknown, depth: number) => {
@@ -84,6 +88,14 @@ export function getSafeErrorCauseDetails(error: unknown) {
     const code = ownValue(value, "code");
     if (typeof code === "string" && TRANSPORT_ERROR_CODES.has(code))
       details.transportCode ??= code;
+    // workerd can drop the socket code. The exact phrase indicates a failed
+    // attempt without identifying the destination, driver or underlying cause.
+    if (
+      value instanceof Error &&
+      ownValue(value, "message") === "connection attempt failed"
+    ) {
+      details.transportFailure = "connection_attempt_failed";
+    }
     if (depth > 0) details.causeName ??= knownName(value);
     visit(ownValue(value, "cause"), depth + 1);
     const errors = ownValue(value, "errors");

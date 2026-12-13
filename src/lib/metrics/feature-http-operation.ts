@@ -1,4 +1,3 @@
-import { academicEntityPath } from "@/features/catalog/lib/academic-detail-path";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import {
   type ApiRouteFamily,
@@ -14,24 +13,24 @@ import {
   observeFeatureOperation,
   recordFeatureOperation,
 } from "./feature-operation";
+import {
+  observedCatalogPage,
+  observedPagePath,
+  PAGE_DATA_SUFFIX,
+} from "./page-request-attribution";
 
 const CATALOG = {
   courses: "catalog.course",
   sections: "catalog.section",
   teachers: "catalog.teacher",
 } as const;
-const PAGE_DATA_SUFFIX = "/__data.json";
 
 /** Match only the explicitly instrumented operation inventory, never arbitrary path IDs. */
 export function resolveHttpFeatureOperation(
   url: URL,
   method: string,
 ): FeatureOperation | null {
-  const { pathname } = url;
-  const path =
-    !pathname.startsWith("/api/") && pathname.endsWith(PAGE_DATA_SUFFIX)
-      ? pathname.slice(0, -PAGE_DATA_SUFFIX.length) || "/"
-      : pathname;
+  const path = observedPagePath(url.pathname);
   const read = method === "GET";
   if (read && path === "/api/search")
     return { feature: "catalog.search", operation: "search" };
@@ -114,12 +113,8 @@ export function resolveHttpFeatureOperation(
   // Page view is deliberately distinct from an API read and includes SSR cache hits.
   if (read && path === "/search")
     return { feature: "catalog.search", operation: "view" };
-  const page = /^\/catalog\/(courses|sections|teachers)(\/|$)/.exec(path);
-  if (read && page && (!page[2] || academicEntityPath(path)))
-    return {
-      feature: CATALOG[page[1] as keyof typeof CATALOG],
-      operation: "view",
-    };
+  const page = read && observedCatalogPage(path);
+  if (page) return { feature: CATALOG[page.collection], operation: "view" };
   if (read && path === "/")
     return { feature: "workspace.overview", operation: "view" };
   if (read && /^\/workspace\/subscriptions(?:\/sections)?$/.test(path))
