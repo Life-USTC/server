@@ -1,14 +1,14 @@
 import type { AppLocale } from "@/i18n/config";
-import enUsMessages from "../../../../messages/en-us.json";
-import zhCnMessages from "../../../../messages/zh-cn.json";
+import { oauth as enUsOAuth } from "../../../../messages/en-us.json";
+import { oauth as zhCnOAuth } from "../../../../messages/zh-cn.json";
 
-const localeMessages = {
-  "en-us": enUsMessages,
-  "zh-cn": zhCnMessages,
-} satisfies Record<AppLocale, typeof enUsMessages>;
+const oauth = {
+  "en-us": enUsOAuth,
+  "zh-cn": zhCnOAuth,
+} satisfies Record<AppLocale, typeof enUsOAuth>;
 
 export function getOAuthCopy(locale: AppLocale) {
-  return localeMessages[locale].oauth;
+  return oauth[locale];
 }
 
 export function formatOAuthMessage(
@@ -27,7 +27,7 @@ function scopeLabelFromMessages(
 }
 
 export function oauthScopeLabel(locale: AppLocale, scope: string) {
-  const oauth = localeMessages[locale].oauth as Record<string, unknown>;
+  const oauth = getOAuthCopy(locale) as Record<string, unknown>;
   const scopeKeys = [scope, `workspace.${scope}`];
 
   for (const scopeKey of scopeKeys) {
@@ -39,7 +39,7 @@ export function oauthScopeLabel(locale: AppLocale, scope: string) {
 }
 
 export function oauthFeatureLabel(locale: AppLocale, feature: string) {
-  const oauth = localeMessages[locale].oauth as Record<string, unknown>;
+  const oauth = getOAuthCopy(locale) as Record<string, unknown>;
   const value = oauth[`scopeFeature_${feature}`];
   return typeof value === "string" ? value : feature;
 }

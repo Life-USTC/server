@@ -142,6 +142,7 @@ onMount(() => {
     {/if}
   {/snippet}
   <AdminOAuthClients
+    common={data.copy.common}
     clientTypeLabel={_clientTypeLabel}
     clients={data.clients}
     copy={_copy}

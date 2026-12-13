@@ -17,10 +17,10 @@ export async function getCourseListPage(
     "/catalog/courses",
     url.searchParams,
   );
-  const [result, filterOptions, messages] = await Promise.all([
+  const messages = getMessages(locale);
+  const [result, filterOptions] = await Promise.all([
     getCourseTablePage(searchParams, locale),
     getCourseListFilterOptions(locale, url.origin),
-    getMessages(locale),
   ]);
   return {
     ...result,

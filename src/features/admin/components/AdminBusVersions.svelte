@@ -7,8 +7,11 @@ import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { formatBusVersionEffectiveRange } from "@/features/admin/lib/admin-bus-formatters";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
-import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
+import {
+  matchTableFilter,
+  type TableFilterCopy,
+  type TableFilterField,
+} from "@/lib/table-filters";
 import {
   createCampusTimestampFormatter,
   formatShanghaiDate,
@@ -23,6 +26,7 @@ import type {
 
 interface Props {
   copy: AdminBusCopy;
+  common: TableFilterCopy;
   enhancedAction: AdminBusEnhancedAction;
   locale: string;
   onDelete: (version: AdminBusVersion) => void;
@@ -30,13 +34,17 @@ interface Props {
   versions: AdminBusVersion[];
 }
 
-let { copy, enhancedAction, locale, onDelete, pendingAction, versions }: Props =
-  $props();
+let {
+  copy,
+  common,
+  enhancedAction,
+  locale,
+  onDelete,
+  pendingAction,
+  versions,
+}: Props = $props();
 let draft = $state<Record<string, string>>({});
 let applied = $state<Record<string, string>>({});
-const common = $derived(
-  getWorkspacePageCopy(locale === "en-us" ? "en-us" : "zh-cn").common,
-);
 const formatDate = $derived(createCampusTimestampFormatter(locale));
 const columns = $derived<TableFilterField[][]>([
   [

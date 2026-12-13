@@ -121,6 +121,7 @@ const days = $derived(
       </Alert.Message>
     {/if}
     <MonthCalendar
+      weekLabels={copy.sectionDetail.timelineWeekLabels}
       {days} {month} {today} {locale}
       picked={selected} pick={selectDay}
       status={personal.status}

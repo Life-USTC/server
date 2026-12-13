@@ -15,10 +15,12 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
-import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
+import {
+  matchTableFilter,
+  type TableFilterCopy,
+  type TableFilterField,
+} from "@/lib/table-filters";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
-import { page } from "$app/state";
 import type {
   AdminOAuthClient,
   AdminOAuthCopy,
@@ -27,14 +29,12 @@ import type {
 export let clientTypeLabel: (method: string) => string;
 export let clients: AdminOAuthClient[];
 export let copy: AdminOAuthCopy;
+export let common: TableFilterCopy;
 export let formatCreatedAt: (value: string | Date) => string;
 export let onDelete: (client: AdminOAuthClient) => void;
 export let scopeLabel: (scope: string) => string;
 let draft: Record<string, string> = {};
 let applied: Record<string, string> = {};
-$: common = getWorkspacePageCopy(
-  page.data.locale === "en-us" ? "en-us" : "zh-cn",
-).common;
 $: columns = [
   [
     { name: "name", label: copy.tableColumnClient },
@@ -112,14 +112,22 @@ function apply(event: SubmitEvent) {
   <TableFieldFilter label={index === 1 ? copy.tableColumnType : columns[index][0].label} fields={columns[index]} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`oauth-${suffix}-${index}`} formId="oauth-filters" />
 {/snippet}
 
+{#snippet columnFilters(suffix: string)}
+  <div class="flex flex-wrap gap-3" data-slot="collection-header">
+    {#each columns as fields, index (fields[0].name)}
+      {@render column(index, suffix)}
+    {/each}
+  </div>
+{/snippet}
+
 <section class="flex min-w-0 flex-col gap-3">
   <form id="oauth-filters" onsubmit={apply} class="flex flex-wrap items-center gap-3">
     <ResponsiveCollection>
       {#snippet mobile()}
-        <div class="flex flex-wrap gap-3" data-slot="collection-header">{#each columns as _, index}{@render column(index, "mobile")}{/each}</div>
+        {@render columnFilters("mobile")}
       {/snippet}
       {#snippet desktop()}
-        {#if visibleClients.length === 0}<div class="flex flex-wrap gap-3" data-slot="collection-header">{#each columns as _, index}{@render column(index, "empty")}{/each}</div>{/if}
+        {#if visibleClients.length === 0}{@render columnFilters("empty")}{/if}
       {/snippet}
     </ResponsiveCollection>
     <Button type="submit">{common.applyFilters}</Button>
@@ -235,7 +243,7 @@ function apply(event: SubmitEvent) {
                     </Badge>
                   </div>
                   <div class="flex flex-wrap gap-1.5">
-                    {#each client.scopes.slice(0, 2) as scope}
+                    {#each client.scopes.slice(0, 2) as scope, position (position)}
                       <Badge variant="outline" title={scopeLabel(scope)}>
                         {scope}
                       </Badge>

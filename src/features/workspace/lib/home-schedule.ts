@@ -20,12 +20,12 @@ import {
   workspaceReferenceTime,
 } from "./workspace-agenda";
 import type {
-  SignedWorkspaceData,
+  HomeViewerData,
   WorkspaceCalendarPreviewData,
 } from "./workspace-controller-types";
 
 export function homeSchedule(
-  data: SignedWorkspaceData,
+  data: HomeViewerData,
   calendar: WorkspaceCalendarPreviewData,
   activities: PersonalCalendarItem[],
 ) {
@@ -102,7 +102,7 @@ export function homeSchedule(
 }
 
 export function homeWeek(
-  data: SignedWorkspaceData,
+  data: HomeViewerData,
   schedule: ReturnType<typeof homeSchedule>,
 ) {
   const homeworks = homeworksOverdueForOverview(data);

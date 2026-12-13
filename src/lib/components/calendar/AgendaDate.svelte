@@ -1,5 +1,8 @@
+<script lang="ts" module>
+export type TimelineWeekLabels = { current: string; next: string };
+</script>
+
 <script lang="ts">
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import {
   addCampusDays,
   campusWeekStartKey,
@@ -7,8 +10,12 @@ import {
   isCampusDateKey,
 } from "@/lib/time/campus-date";
 
-let { date, today, locale }: { date: string; today: string; locale: string } =
-  $props();
+let { date, today, locale, weekLabels }: {
+  date: string;
+  today: string;
+  locale: string;
+  weekLabels: TimelineWeekLabels;
+} = $props();
 
 const nextWeek = $derived(
   isCampusDateKey(today) ? addCampusDays(campusWeekStartKey(today), 7) : "",
@@ -19,10 +26,6 @@ const relative = $derived(
 );
 const weekday = $derived(
   formatCampusDate(date, "", locale, { weekday: "long" }),
-);
-const weekLabels = $derived(
-  getWorkspacePageCopy(locale === "en-us" ? "en-us" : "zh-cn").sectionDetail
-    .timelineWeekLabels,
 );
 const label = $derived(
   relative

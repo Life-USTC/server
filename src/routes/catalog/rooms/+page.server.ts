@@ -4,12 +4,11 @@ import { updateSocialMetadata } from "@/lib/social-metadata";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, parent, url }) => {
-  const [layoutData, messages, buildings] = await Promise.all([
+  const [layoutData, buildings] = await Promise.all([
     parent(),
-    getMessages(locals.locale),
     listRoomMapDirectory(locals.locale),
   ]);
-  const copy = messages.roomMap;
+  const copy = getMessages(locals.locale).roomMap;
   const initialRoom = url.searchParams.get("room")?.trim() ?? "";
 
   return {

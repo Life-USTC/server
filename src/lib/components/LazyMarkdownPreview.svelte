@@ -1,15 +1,12 @@
 <script lang="ts">
 import type { ComponentProps } from "svelte";
-import { getSectionFeatureCopy } from "@/i18n/section-copy";
-import { page } from "$app/state";
+import { getContentStatus } from "#lib/components/shell/app-shell-actions.js";
 import LazyModuleStatus from "./LazyModuleStatus.svelte";
 import type MarkdownPreview from "./MarkdownPreview.svelte";
 import RenderedMarkdown from "./RenderedMarkdown.svelte";
 
 let props: ComponentProps<typeof MarkdownPreview> = $props();
-const copy = $derived(
-  getSectionFeatureCopy(page.data.locale ?? "zh-cn").comments,
-);
+const status = getContentStatus();
 const load = () => import("./MarkdownPreview.svelte");
 let retry = $state.raw<ReturnType<typeof load>>();
 </script>
@@ -25,9 +22,9 @@ let retry = $state.raw<ReturnType<typeof load>>();
     <p class="whitespace-pre-wrap text-sm wrap-anywhere">{props.content}</p>
     <LazyModuleStatus
       failed
-      heading={copy.previewLabel}
-      loadFailed={copy.previewFailed}
-      retry={copy.retry}
+      heading={status().previewLabel}
+      loadFailed={status().previewFailed}
+      retry={status().retry}
       onRetry={() => { retry = load(); }}
     />
   {/await}

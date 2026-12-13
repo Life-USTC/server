@@ -10,7 +10,7 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   if (!parsed.success) error(400);
   const map = await getRoomMapForValidatedCode(parsed.data);
   if (!map) error(404);
-  const copy = (await getMessages(locals.locale)).roomMap;
+  const copy = getMessages(locals.locale).roomMap;
   return {
     map,
     copy,

@@ -5,7 +5,7 @@ import type { HomeworkCapabilities } from "@/features/homeworks/lib/homework-cap
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { AppPageCopy, getHomeViewerCopy } from "@/lib/shell/page-copy";
 import type { WorkspaceExamRow, WorkspaceExamSection } from "./exam-types";
 
 type WorkspaceRecord = Record<string, unknown>;
@@ -219,6 +219,21 @@ export type WorkspaceActionData =
   | (WorkspaceRecord & { error?: string })
   | null
   | undefined;
+
+export type HomeViewerData = Pick<
+  SignedWorkspaceData,
+  | "signedIn"
+  | "navStats"
+  | "subscribedSectionCount"
+  | "locale"
+  | "overview"
+  | "referenceNow"
+  | "todos"
+> & {
+  copy: ReturnType<typeof getHomeViewerCopy>;
+};
+export type HomeLayoutLabels =
+  WorkspaceHomepageCopy["publicWorkspace"]["layout"];
 
 export type SignedWorkspaceData = WorkspacePageData & {
   mainContentLabel: string;

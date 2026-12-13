@@ -10,15 +10,18 @@ import {
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import CalendarSubscriptionDialog from "@/features/calendar/components/CalendarSubscriptionDialog.svelte";
-import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-types";
+import type {
+  WorkspaceSectionCopy,
+  WorkspaceSubscriptionsCopy,
+} from "@/features/workspace/lib/workspace-controller-types";
 import { buildReauthenticationPageUrl } from "@/lib/auth/auth-routing";
 import { writeClipboardText } from "@/lib/browser/clipboard";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { refreshAll } from "$app/navigation";
 import { page } from "$app/state";
 
 let {
   calendarLinkState,
+  recoveryCopy,
   buttonLabel,
   compactLabel,
   className = "",
@@ -32,6 +35,7 @@ let {
   variant = "outline",
 }: {
   calendarLinkState?: "ready" | "reauthenticate" | "unavailable";
+  recoveryCopy: WorkspaceSubscriptionsCopy["calendarRecovery"];
   buttonLabel: string;
   compactLabel?: string;
   className?: string;
@@ -58,10 +62,6 @@ const absoluteSubscriptionUrl = $derived.by(() => {
   return `${window.location.origin}${subscriptionCalendarUrl}`;
 });
 
-const recoveryCopy = $derived(
-  getWorkspacePageCopy(page.data.locale === "en-us" ? "en-us" : "zh-cn")
-    .subscriptions.calendarRecovery,
-);
 const returnTo = $derived(page.url.pathname + page.url.search);
 let retrying = $state(false);
 let retryFailed = $state(false);

@@ -9,22 +9,26 @@ import {
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
 import type { OverviewStackItem } from "@/features/workspace/lib/overview-stack";
 import type { WorkspaceFocusItem } from "@/features/workspace/lib/workspace-agenda";
-import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import type {
+  HomeLayoutLabels,
+  HomeViewerData,
+} from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { formatCampusDate } from "@/lib/time/campus-date";
 
 let {
   signedData,
+  labels,
   schedule,
   ready,
 }: {
-  signedData: SignedWorkspaceData;
+  signedData: HomeViewerData;
+  labels: HomeLayoutLabels;
   schedule: ReturnType<typeof homeSchedule>;
   ready: boolean;
 } = $props();
 
 const copy = $derived(signedData.copy);
-const labels = $derived(copy.homepage.publicWorkspace.layout);
 const focus = $derived(schedule.focus);
 const stack = $derived(homeWeek(signedData, schedule));
 const hasItems = $derived(

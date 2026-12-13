@@ -9,7 +9,9 @@ import type {
 } from "@/features/workspace/lib/workspace-controller-types";
 export let link: WorkspaceOverviewLinkItem;
 export let linkReturnTo: string;
-export let workspaceCopy: Pick<WorkspaceCopy, "linkHub">;
+export let workspaceCopy: {
+  linkHub: Pick<WorkspaceCopy["linkHub"], "pin" | "unpin">;
+};
 export let submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
 export let updatingCatalogLinkSlug: string | null;
 let action: WorkspaceLinkPinAction;

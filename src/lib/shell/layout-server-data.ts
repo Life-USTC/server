@@ -1,47 +1,5 @@
-import enUsMessages from "../../../messages/en-us.json";
-import zhCnMessages from "../../../messages/zh-cn.json";
-
-const layoutMessages = {
-  "en-us": {
-    accessibility: enUsMessages.accessibility,
-    admin: enUsMessages.admin,
-    common: enUsMessages.common,
-    globalSearch: enUsMessages.globalSearch,
-    homepage: enUsMessages.homepage,
-    language: enUsMessages.language,
-    workspace: enUsMessages.workspace,
-
-    metadata: enUsMessages.metadata,
-    notFound: enUsMessages.notFound,
-    publications: enUsMessages.publications,
-    profile: enUsMessages.profile,
-    theme: enUsMessages.theme,
-    weather: enUsMessages.weather,
-    youngEvents: enUsMessages.youngEvents,
-    settingsNav: enUsMessages.settings.nav,
-    shell: enUsMessages.shell,
-  },
-  "zh-cn": {
-    accessibility: zhCnMessages.accessibility,
-    admin: zhCnMessages.admin,
-    common: zhCnMessages.common,
-    globalSearch: zhCnMessages.globalSearch,
-    homepage: zhCnMessages.homepage,
-    language: zhCnMessages.language,
-    workspace: zhCnMessages.workspace,
-    metadata: zhCnMessages.metadata,
-    notFound: zhCnMessages.notFound,
-    publications: zhCnMessages.publications,
-    profile: zhCnMessages.profile,
-    theme: zhCnMessages.theme,
-    weather: zhCnMessages.weather,
-    youngEvents: zhCnMessages.youngEvents,
-    settingsNav: zhCnMessages.settings.nav,
-    shell: zhCnMessages.shell,
-  },
-};
-
-type LayoutLocale = keyof typeof layoutMessages;
+import type { AppLocale } from "@/i18n/config";
+import { getMessages } from "@/i18n/messages.server";
 
 export type LayoutUserInput = {
   id: string;
@@ -51,8 +9,8 @@ export type LayoutUserInput = {
   username?: unknown;
 } | null;
 
-function createLayoutCopy(locale: LayoutLocale) {
-  const messages = layoutMessages[locale];
+function createLayoutCopy(locale: AppLocale) {
+  const messages = getMessages(locale);
   return {
     description: messages.metadata.description,
     metadata: {
@@ -91,12 +49,12 @@ function createLayoutCopy(locale: LayoutLocale) {
       groups: messages.shell.groups,
       hub: messages.shell.hub,
       settingsSections: {
-        accounts: messages.settingsNav.accounts.title,
-        authorizations: messages.settingsNav.authorizations.title,
-        danger: messages.settingsNav.danger.title,
-        preferences: messages.settingsNav.preferences.title,
-        profile: messages.settingsNav.profile.title,
-        security: messages.settingsNav.security.title,
+        accounts: messages.settings.nav.accounts.title,
+        authorizations: messages.settings.nav.authorizations.title,
+        danger: messages.settings.nav.danger.title,
+        preferences: messages.settings.nav.preferences.title,
+        profile: messages.settings.nav.profile.title,
+        security: messages.settings.nav.security.title,
       },
       admin: {
         title: messages.admin.title,
@@ -155,6 +113,13 @@ function createLayoutCopy(locale: LayoutLocale) {
       somethingWentWrong: messages.common.errorPageTitle,
       tryAgain: messages.common.tryAgain,
     },
+    // These must remain available if the optional renderer cannot load.
+    contentStatus: {
+      previewLabel: messages.comments.previewLabel,
+      previewFailed: messages.comments.previewFailed,
+      loadFailed: messages.comments.loadFailed,
+      retry: messages.comments.retry,
+    },
     language: messages.language,
     theme: messages.theme,
     globalSearch: messages.globalSearch,
@@ -165,7 +130,7 @@ const copyByLocale = {
   "en-us": createLayoutCopy("en-us"),
   "zh-cn": createLayoutCopy("zh-cn"),
 };
-export function buildLayoutCopy(locale: LayoutLocale) {
+export function buildLayoutCopy(locale: AppLocale) {
   return copyByLocale[locale];
 }
 

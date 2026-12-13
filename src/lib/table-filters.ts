@@ -29,6 +29,11 @@ export type TableFilterLabels = {
   operators: Record<NumericFilterOperator, string>;
 };
 
+export type TableFilterCopy = {
+  applyFilters: string;
+  tableFilters: TableFilterLabels;
+};
+
 export function tableFilterValues(value: string | null | undefined) {
   return [
     ...new Set(

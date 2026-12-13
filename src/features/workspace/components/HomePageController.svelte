@@ -337,7 +337,7 @@ const destinations = $derived([
       <Skeleton class="h-48 w-full" aria-hidden="true" />
     {:then { default: HomePersonalOverview }}
       {#key viewer}
-        <HomePersonalOverview {...viewer} children={board} />
+        <HomePersonalOverview {...viewer} {home} children={board} />
       {/key}
     {/await}
   {:else}

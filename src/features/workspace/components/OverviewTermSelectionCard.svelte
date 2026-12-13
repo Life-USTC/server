@@ -2,11 +2,11 @@
 import History from "@lucide/svelte/icons/history";
 import Search from "@lucide/svelte/icons/search";
 import { Button } from "#lib/components/ui/button/index.js";
-import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import type { HomeViewerData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 
-let { signedData }: { signedData: SignedWorkspaceData } = $props();
+let { signedData }: { signedData: HomeViewerData } = $props();
 const hasHistory = $derived(hasWorkspaceSubscriptions(signedData));
 const { termSelection: labels, nav } = $derived(signedData.copy.workspace);
 const semester = $derived(

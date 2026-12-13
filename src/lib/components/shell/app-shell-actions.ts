@@ -7,6 +7,10 @@ import {
   applyShellTheme,
   type ThemeMode,
 } from "@/lib/components/shell/layout-shell";
+import type { LayoutCopy } from "@/lib/shell/layout-server-data";
+
+export const [getContentStatus, provideContentStatus] =
+  createContext<() => LayoutCopy["contentStatus"]>();
 
 export const [getShellTheme, provideShellTheme] = createContext<{
   readonly mode: ThemeMode;

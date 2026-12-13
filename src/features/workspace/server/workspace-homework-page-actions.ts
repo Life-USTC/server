@@ -11,13 +11,13 @@ import { homeworkDateError } from "@/features/homeworks/server/homework-dates";
 import { parseOptionalLocalDateTime } from "@/features/workspace/server/workspace-form-dates";
 import { getWorkspaceUserId } from "@/features/workspace/server/workspace-page-server";
 import type { AppLocale } from "@/i18n/config";
+import { getMessages } from "@/i18n/messages.server";
 import {
   classifyFeatureError,
   classifyFeatureStatus,
   type FeatureOperationContext,
   observeFeatureOperation,
 } from "@/lib/metrics/feature-operation";
-import { getWorkspaceActionCopy } from "./workspace-action-copy";
 
 type WorkspaceActionEvent = {
   locals: { locale: AppLocale };
@@ -28,7 +28,7 @@ async function runCreateHomeworkWorkspaceAction(
   { locals, request }: WorkspaceActionEvent,
   userId: string | null,
 ) {
-  const copy = getWorkspaceActionCopy(locals.locale).homeworks;
+  const copy = getMessages(locals.locale).homeworks;
   if (!userId) return fail(401, { error: copy.errorUnauthorized });
   const form = await request.formData();
   const title = String(form.get("title") ?? "").trim();

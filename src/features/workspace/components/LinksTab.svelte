@@ -21,6 +21,7 @@ import {
 } from "@/features/workspace/lib/link-table-layout";
 import type {
   CatalogLinkGroupEntry,
+  WorkspaceCommonCopy,
   WorkspaceCopy,
   WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
@@ -29,8 +30,6 @@ import {
   getLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
-import { page } from "$app/state";
 import { filterLinkGroups, linkTableFields } from "../lib/link-table-filters";
 import CatalogLinkVisitAction from "./CatalogLinkVisitAction.svelte";
 import LinksTabList from "./LinksTabList.svelte";
@@ -38,7 +37,11 @@ import LinksTabPinButton from "./LinksTabPinButton.svelte";
 export let personal = true;
 export let revealRequest = 0;
 
-export let workspaceCopy: WorkspaceCopy;
+export let workspaceCopy: Pick<WorkspaceCopy, "linkHub">;
+export let common: Pick<
+  WorkspaceCommonCopy,
+  "tableFilters" | "applyFilters" | "filterTitle" | "clear"
+>;
 export let submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
 
 export let linkSearchQuery: string;
@@ -59,9 +62,6 @@ $: if (revealRequest) {
   applied = {};
   linkSearchQuery = "";
 }
-$: common = getWorkspacePageCopy(
-  page.data.locale === "en-us" ? "en-us" : "zh-cn",
-).common;
 $: filterFields = linkTableFields(
   workspaceCopy.linkHub,
   common.tableFilters,

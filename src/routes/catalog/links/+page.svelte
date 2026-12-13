@@ -134,6 +134,7 @@ $: personal = Boolean(signedIn && !viewerLoading && !viewerFailed);
   {/if}
   {#key personal}
     <LinksTab
+      common={data.copy.common}
       {personal}
 
       {workspaceCopy}
