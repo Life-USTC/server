@@ -4,6 +4,9 @@ const repository = "https://api.github.com/repos/Life-USTC/server/";
 const branch = "main";
 const maxWaitMs = 12 * 60_000;
 const pollIntervalMs = 30_000;
+const maxRetries = 2;
+
+type Release = { sha: string; deadline: number };
 
 const shaSchema = z.string().regex(/^[0-9a-f]{40}$/);
 const refSchema = z.object({ object: z.object({ sha: shaSchema }) });
@@ -34,7 +37,43 @@ const seedFiles = new Set([
   "prisma/seed-credentials.ts",
 ]);
 
-async function readGitHub(path: string): Promise<unknown> {
+function remainingMs({ deadline, sha }: Release) {
+  const remaining = deadline - Date.now();
+  if (remaining <= 0)
+    throw new Error(`Worker release checks timed out for ${sha}`);
+  return remaining;
+}
+
+function retryDelayMs(response: Response | undefined, retry: number) {
+  const backoff = 1_000 * 2 ** retry;
+  if (!response) return backoff;
+  const { headers, status } = response;
+  // A 403 alone does not identify the cause. Use GitHub's conservative
+  // fallback for a possible secondary limit when no wait is specified.
+  const possibleLimit = status === 403 || status === 429;
+  if (!possibleLimit && ![408, 500, 502, 503, 504].includes(status))
+    return null;
+
+  const after = headers.get("retry-after");
+  const reset = headers.get("x-ratelimit-reset");
+  let delay = 0;
+  if (after) {
+    delay = /^\d+$/.test(after)
+      ? Number(after) * 1_000
+      : Date.parse(after) - Date.now() || 0;
+  }
+  if (
+    headers.get("x-ratelimit-remaining") === "0" &&
+    reset &&
+    /^\d+$/.test(reset)
+  ) {
+    delay = Math.max(delay, Number(reset) * 1_000 - Date.now());
+  }
+  if (possibleLimit && delay <= 0) return 60_000 * 2 ** retry;
+  return Math.max(backoff, delay);
+}
+
+async function readGitHub(release: Release, path: string): Promise<unknown> {
   const headers = new Headers({
     Accept: "application/vnd.github+json",
     "User-Agent": "Life-USTC-Worker-Release",
@@ -42,28 +81,54 @@ async function readGitHub(path: string): Promise<unknown> {
   const token = process.env.RELEASE_GITHUB_TOKEN;
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const response = await fetch(new URL(path, repository), {
-    headers,
-    redirect: "error",
-    signal: AbortSignal.timeout(10_000),
-  });
-  if (!response.ok)
-    throw new Error(`GitHub returned HTTP ${response.status} for ${path}`);
-  return response.json();
+  const url = new URL(path, repository);
+  for (let retry = 0; ; retry++) {
+    const signal = AbortSignal.timeout(Math.min(10_000, remainingMs(release)));
+    let response: Response | undefined;
+    try {
+      response = await fetch(url, { headers, redirect: "error", signal });
+      if (response.ok) return await response.json();
+    } catch (error) {
+      if (error instanceof SyntaxError)
+        throw new Error(`Invalid GitHub JSON for ${path}`);
+      // Fetch can also fail while reading the body. Never log its contents,
+      // request headers or the underlying transport error.
+      response = undefined;
+    }
+    await response?.body?.cancel();
+    const reason = response ? `HTTP ${response.status}` : "request failure";
+    const delay = retryDelayMs(response, retry);
+    if (delay === null || retry >= maxRetries)
+      throw new Error(`GitHub ${reason} for ${path}`);
+    if (delay >= remainingMs(release)) {
+      const wait = Number.isSafeInteger(delay) ? ` (${delay} ms)` : "";
+      throw new Error(
+        `GitHub ${reason} for ${path}. Retry delay${wait} would reach the release deadline`,
+      );
+    }
+    console.warn(`GitHub ${reason} for ${path}. Retrying in ${delay} ms`);
+    await Bun.sleep(delay);
+  }
 }
 
-async function requireCurrentHead(sha: string) {
-  const ref = refSchema.parse(await readGitHub(`git/ref/heads/${branch}`));
+async function requireCurrentHead(release: Release) {
+  const { sha } = release;
+  const ref = refSchema.parse(
+    await readGitHub(release, `git/ref/heads/${branch}`),
+  );
   if (ref.object.sha !== sha) {
     throw new Error(`Worker build ${sha} was superseded by ${ref.object.sha}`);
   }
 }
 
-async function requiresMigration(sha: string) {
+async function requiresMigration(release: Release) {
   const pageSize = 100;
   for (let page = 1; ; page += 1) {
     const commit = commitSchema.parse(
-      await readGitHub(`commits/${sha}?per_page=${pageSize}&page=${page}`),
+      await readGitHub(
+        release,
+        `commits/${release.sha}?per_page=${pageSize}&page=${page}`,
+      ),
     );
     if (
       commit.files.some(({ filename, previous_filename }) =>
@@ -78,14 +143,14 @@ async function requiresMigration(sha: string) {
   }
 }
 
-async function latestRun(workflow: string, sha?: string) {
+async function latestRun(release: Release, workflow: string, exact = true) {
   const query = new URLSearchParams({ branch, event: "push", per_page: "1" });
-  if (sha) query.set("head_sha", sha);
+  if (exact) query.set("head_sha", release.sha);
   const { workflow_runs } = runsSchema.parse(
-    await readGitHub(`actions/workflows/${workflow}/runs?${query}`),
+    await readGitHub(release, `actions/workflows/${workflow}/runs?${query}`),
   );
   const run = workflow_runs[0];
-  return !sha || run?.head_sha === sha ? run : undefined;
+  return !exact || run?.head_sha === release.sha ? run : undefined;
 }
 
 function passed(workflow: string, run?: WorkflowRun) {
@@ -112,33 +177,33 @@ async function main() {
   if (buildBranch !== branch) return;
 
   const sha = shaSchema.parse(process.env.WORKERS_CI_COMMIT_SHA);
-  const deadline = Date.now() + maxWaitMs;
-  await requireCurrentHead(sha);
-  const migrationRequired = await requiresMigration(sha);
+  const release = { sha, deadline: Date.now() + maxWaitMs };
+  await requireCurrentHead(release);
+  const migrationRequired = await requiresMigration(release);
   let ciPassed = false;
-  while (Date.now() < deadline) {
-    ciPassed ||= passed("CI", await latestRun("ci.yml", sha));
+  for (;;) {
+    ciPassed ||= passed("CI", await latestRun(release, "ci.yml"));
     if (ciPassed) {
       const migration = await latestRun(
+        release,
         "db-migrate-deploy.yml",
-        migrationRequired ? sha : undefined,
+        migrationRequired,
       );
       if (
         (!migration && !migrationRequired) ||
         passed("DB Migrate Deploy", migration)
       ) {
-        await requireCurrentHead(sha);
+        await requireCurrentHead(release);
+        // A slow final ref read must not approve an expired build.
+        remainingMs(release);
         console.log(`Worker release checks passed for ${sha}`);
         return;
       }
     }
 
     console.log(`Waiting for Worker release checks for ${sha}`);
-    await Bun.sleep(
-      Math.min(pollIntervalMs, Math.max(0, deadline - Date.now())),
-    );
+    await Bun.sleep(Math.min(pollIntervalMs, remainingMs(release)));
   }
-  throw new Error(`Worker release checks timed out for ${sha}`);
 }
 
 await main();
