@@ -209,18 +209,19 @@ export function examTableFields(
       label: copy.common.semesters,
       options: options(rows.map((row) => namePrimary(row.section.semester))),
     },
-    { name: "examDate", label: c.examDate, type: "date" },
     {
       name: "completion",
-      label: c.examDate,
+      label: copy.workspace.nav.exams.status,
       options: [
         {
           value: "incomplete",
           label: copy.workspace.nav.exams.filterIncomplete,
         },
+        { value: "undated", label: c.examDateTBD },
         { value: "completed", label: copy.workspace.nav.exams.filterCompleted },
       ],
     },
+    { name: "examDate", label: c.examDate, type: "date" },
     { name: "startTime", label: String(c.examStartTime), type: "time" },
     { name: "endTime", label: String(c.examEndTime), type: "time" },
     {
@@ -278,7 +279,11 @@ export function filterExamTable(
           value = dateValue(row.examDate);
           break;
         case "completion":
-          value = row.completed ? "completed" : "incomplete";
+          value = !row.dateKey
+            ? "undated"
+            : row.completed
+              ? "completed"
+              : "incomplete";
           break;
         case "startTime":
           value = timeValue(row.startTime);

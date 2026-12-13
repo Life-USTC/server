@@ -941,6 +941,8 @@
         "empty": "No exam schedule available yet.",
         "emptyDescription": "Your subscribed sections do not have any published exams yet.",
         "filterEmptyDescription": "Try another filter, or check back later for exam updates.",
+        "status": "Status",
+        "filters": "Filters",
         "filterIncomplete": "Upcoming",
         "filterCompleted": "Ended",
         "filterAll": "All",

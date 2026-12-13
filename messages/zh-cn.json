@@ -941,6 +941,8 @@
         "empty": "暂时没有可用的考试安排。",
         "emptyDescription": "你订阅的班级尚未发布考试安排。",
         "filterEmptyDescription": "切换筛选条件，或稍后再查看考试安排。",
+        "status": "状态",
+        "filters": "筛选",
         "filterIncomplete": "未结束",
         "filterCompleted": "已结束",
         "filterAll": "全部",
