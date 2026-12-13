@@ -113,7 +113,10 @@ provideShellTheme({
   },
   setMode: setThemeMode,
 });
-let sidebarOpen = $state(true);
+let sidebarOpen = $state(
+  typeof document === "undefined" ||
+    !document.documentElement.hasAttribute("data-initial-rail"),
+);
 let globalSearchOpen = $state(false);
 let GlobalSearchDialog:
   | typeof import("@/features/search/components/GlobalSearchDialog.svelte").default
@@ -354,9 +357,7 @@ function refreshVisibleShell() {
 
 onMount(() => {
   shellMounted = true;
-  sidebarOpen =
-    loadSidebarPreferences().open ??
-    !window.matchMedia("(max-width: 1023px)").matches;
+  document.documentElement.removeAttribute("data-initial-rail");
   void resolveClientShell();
   themeMode = loadStoredThemeMode(themeMode);
   applyShellTheme(themeMode);

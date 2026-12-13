@@ -55,3 +55,51 @@ test("search, account and workspace navigation remain reachable at double text s
     await expect(page.getByRole("searchbox")).toBeFocused();
   }
 });
+
+test("the tablet rail reserves its space before an early menu press and remembers the next choice", async ({
+  page,
+  isMobile,
+}) => {
+  const tablet = isMobile ? 768 : 1023;
+  await page.setViewportSize({ width: tablet, height: 960 });
+  const main = page.getByRole("main");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+
+  // Hold the real application modules until the visitor opens the menu.
+  const modules = Promise.withResolvers<void>();
+  await page.route("**/_app/immutable/**/*.js", async (route) => {
+    await modules.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto("/catalog/courses", { waitUntil: "commit" });
+    await expect(
+      main.getByRole("heading", { name: "Courses", exact: true }),
+    ).toBeVisible();
+    expect(
+      await main.evaluate((element) => element.clientWidth),
+    ).toBeGreaterThan(tablet * 0.8);
+    await menu.click();
+  } finally {
+    modules.resolve();
+  }
+
+  await expect(menu).toHaveAttribute("aria-expanded", "true");
+  await page.keyboard.press("Control+b");
+  await expect(menu).toHaveAttribute("aria-expanded", "false");
+  await page.setViewportSize({ width: 1280, height: 960 });
+  await page.reload();
+  const toggle = page
+    .getByRole("button", { name: "Toggle sidebar", exact: true })
+    .first();
+  await expect(toggle).toBeVisible();
+  expect(
+    await main.evaluate((element) => element.getBoundingClientRect().left),
+  ).toBeLessThan(80);
+  await toggle.click();
+  await expect
+    .poll(() =>
+      main.evaluate((element) => element.getBoundingClientRect().left),
+    )
+    .toBeGreaterThan(200);
+});
