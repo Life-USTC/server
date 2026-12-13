@@ -1,5 +1,5 @@
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
-import { getWorkspacePageCopy } from "@/features/workspace/server/workspace-page-copy";
+import { workspaceTabLabels } from "@/features/workspace/server/workspace-page-copy";
 import { loadSignedWorkspacePageData } from "@/features/workspace/server/workspace-page-load-signed";
 import type { WorkspacePageLoadEvent } from "@/features/workspace/server/workspace-page-load-types";
 import { parsePositiveCalendarSemester } from "@/features/workspace/server/workspace-page-server";
@@ -8,6 +8,7 @@ import {
   createWorkspaceStageCounter,
   observeWorkspaceStage,
 } from "@/features/workspace/server/workspace-stage-analytics";
+import { getMessages } from "@/i18n/messages.server";
 import { logAppEvent } from "@/lib/log/app-logger";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
@@ -40,7 +41,7 @@ export async function loadSignedWorkspacePage({
 }: WorkspacePageLoadEvent & { tab: WorkspaceNavTabId; userId: string }) {
   const startMs = monotonicNowMs();
   const locale = locals.locale;
-  const pageCopy = getWorkspacePageCopy(locale);
+  const pageCopy = getMessages(locale);
   const calendarSemesterId =
     tab === "calendar"
       ? parsePositiveCalendarSemester(url.searchParams.get("calendarSemester"))
@@ -78,7 +79,6 @@ export async function loadSignedWorkspacePage({
     calendarSemesterId,
     locale,
     overviewWeek: url.searchParams.get("overviewWeek"),
-    pageCopy,
     requestId: locals.requestId,
     revealCalendarFeed: recent.ok,
     tab,
@@ -97,6 +97,7 @@ export async function loadSignedWorkspacePage({
 
   return {
     ...signedData,
+    ...workspaceTabLabels(tab, pageCopy),
     ...(shouldRevealCalendarFeed
       ? {
           calendarLinkState: !recent.ok

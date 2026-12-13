@@ -6,7 +6,7 @@ import type {
   YoungSourceFreshness,
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import YoungEventsPage from "./YoungEventsPage.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
@@ -17,7 +17,7 @@ type Props = {
     remindDeadline?: boolean;
     remindStart?: boolean;
   };
-  copy: AppPageCopy;
+  copy: YoungListPageCopy;
   organizer: YoungOrganizerSummary;
   source: YoungSourceFreshness;
   categories: string[];

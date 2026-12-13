@@ -8,7 +8,7 @@ import { sortTodosByDeadline } from "./todos/state";
 import type {
   ExamRow,
   WorkspaceHomeworkItem,
-  WorkspaceRootCopy,
+  WorkspaceTabCopy,
   WorkspaceTodoItem,
 } from "./workspace-controller-types";
 
@@ -33,7 +33,7 @@ function timeValue(value: number | null) {
 }
 
 export function todoTableFields(
-  copy: Pick<WorkspaceRootCopy, "todos">,
+  copy: Pick<WorkspaceTabCopy<"todos">, "todos">,
 ): TableFilterField[] {
   const c = copy.todos;
   return [
@@ -86,7 +86,7 @@ export function filterTodoTable(
 }
 
 export function homeworkTableFields(
-  copy: Pick<WorkspaceRootCopy, "homeworks" | "common">,
+  copy: Pick<WorkspaceTabCopy<"homeworks">, "homeworks" | "common">,
   rows: WorkspaceHomeworkItem[],
 ): TableFilterField[] {
   const c = copy.homeworks;
@@ -186,10 +186,7 @@ export function filterHomeworkTable(
 }
 
 export function examTableFields(
-  copy: Pick<
-    WorkspaceRootCopy,
-    "workspace" | "sectionDetail" | "subscriptions" | "common"
-  >,
+  copy: WorkspaceTabCopy<"exams">,
   rows: ExamRow[],
 ): TableFilterField[] {
   const c = copy.sectionDetail;

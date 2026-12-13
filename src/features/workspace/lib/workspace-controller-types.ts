@@ -5,12 +5,16 @@ import type { HomeworkCapabilities } from "@/features/homeworks/lib/homework-cap
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
+import type { WorkspaceTabLabels } from "@/features/workspace/server/workspace-page-copy";
 import type { AppPageCopy, getHomeViewerCopy } from "@/lib/shell/page-copy";
 import type { WorkspaceExamRow, WorkspaceExamSection } from "./exam-types";
 
 type WorkspaceRecord = Record<string, unknown>;
 
-export type WorkspaceRootCopy = AppPageCopy;
+export type WorkspaceTabCopy<Tab extends WorkspaceNavTabId> = Extract<
+  WorkspaceTabLabels,
+  { tab: Tab }
+>["copy"];
 export type WorkspaceCommonCopy = AppPageCopy["common"];
 export type WorkspaceHomepageCopy = AppPageCopy["homepage"];
 export type WorkspaceCopy = AppPageCopy["workspace"];
@@ -196,24 +200,23 @@ export type WorkspaceNavStats = WorkspaceRecord & {
   pendingTodosCount: number;
 };
 
-export type WorkspacePageData = WorkspaceRecord & {
-  homeworkCapabilities?: HomeworkCapabilities;
-  calendarSubscriptionUrl?: string | null;
-  calendarLinkState?: "ready" | "reauthenticate" | "unavailable";
-  copy: WorkspaceRootCopy;
-  homeworks?: WorkspaceHomeworksData | null;
-  locale: string;
-  mainContentLabel?: string | null;
-  navStats?: WorkspaceNavStats | null;
-  overview?: WorkspaceOverviewData | null;
-  referenceNow?: Date | string | null;
-  signedIn: boolean;
-  subscribedSectionCount?: number | null;
-  subscriptions?: WorkspaceSubscriptionsData | null;
-  tab?: WorkspaceNavTabId | null;
-  todos?: WorkspaceTodoItem[] | null;
-  userMissing?: boolean;
-};
+export type WorkspacePageData = WorkspaceRecord &
+  WorkspaceTabLabels & {
+    homeworkCapabilities?: HomeworkCapabilities;
+    calendarSubscriptionUrl?: string | null;
+    calendarLinkState?: "ready" | "reauthenticate" | "unavailable";
+    homeworks?: WorkspaceHomeworksData | null;
+    locale: string;
+    mainContentLabel: string;
+    navStats?: WorkspaceNavStats | null;
+    overview?: WorkspaceOverviewData | null;
+    referenceNow?: Date | string | null;
+    signedIn: boolean;
+    subscribedSectionCount?: number | null;
+    subscriptions?: WorkspaceSubscriptionsData | null;
+    todos?: WorkspaceTodoItem[] | null;
+    userMissing?: boolean;
+  };
 
 export type WorkspaceActionData =
   | (WorkspaceRecord & { error?: string })
@@ -235,8 +238,10 @@ export type HomeViewerData = Pick<
 export type HomeLayoutLabels =
   WorkspaceHomepageCopy["publicWorkspace"]["layout"];
 
-export type SignedWorkspaceData = WorkspacePageData & {
-  mainContentLabel: string;
+export type SignedWorkspaceData<
+  Tab extends WorkspaceNavTabId = WorkspaceNavTabId,
+> = WorkspacePageData & {
+  tab: Tab;
   signedIn: true;
   userMissing?: false;
   navStats: NonNullable<WorkspacePageData["navStats"]>;

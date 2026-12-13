@@ -13,7 +13,7 @@ let {
   openBulkImportDialog,
   openQuickAddDialog,
 }: {
-  signedData: SignedWorkspaceData;
+  signedData: SignedWorkspaceData<"subscriptions">;
   hasSections: boolean;
   openBulkImportDialog: () => void;
   openQuickAddDialog: () => void;

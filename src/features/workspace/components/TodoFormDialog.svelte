@@ -10,12 +10,12 @@ import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
-import type { CommentsCopy } from "@/features/comments/components/comment-component-types";
 import {
   TODO_CONTENT_MAX_LENGTH,
   TODO_TITLE_MAX_LENGTH,
 } from "@/features/todos/lib/todo-limits";
 import type {
+  WorkspaceTabCopy,
   WorkspaceTodoItem,
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
@@ -31,7 +31,7 @@ let {
   todo,
   todosCopy,
 }: {
-  commentsCopy: CommentsCopy;
+  commentsCopy: WorkspaceTabCopy<"todos">["comments"];
   onClose: () => void;
   todo: WorkspaceTodoItem | null;
   todosCopy: WorkspaceTodosCopy;

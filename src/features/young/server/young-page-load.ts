@@ -18,10 +18,11 @@ import {
   listYoungEvents,
   type YoungEventTimeBasis,
 } from "@/features/young/server/young-event-service";
+import { getMessages } from "@/i18n/messages.server";
 import { optionalValue, parsePositivePage } from "@/lib/load-data-utils";
 import {
-  getWorkspacePageCopy,
   getYoungCalendarPageCopy,
+  getYoungListPageCopy,
 } from "@/lib/shell/page-copy";
 import type { AppPageLoadEvent } from "@/lib/shell/page-load-types";
 import { tableFilterValues } from "@/lib/table-filters";
@@ -75,7 +76,7 @@ function parseActiveParam(value: string | null): boolean | undefined {
 
 export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
   const tableFilters = tableFiltersFromUrl(url, "events");
-  const copy = getWorkspacePageCopy(locals.locale);
+  const copy = getYoungListPageCopy(locals.locale);
   const filters = {
     ...eventPageFilters(url.searchParams),
     dateUnknown: parseActiveParam(url.searchParams.get("dateUnknown")),
@@ -175,7 +176,7 @@ export async function loadYoungOrganizersPage({
     getYoungSourceFreshness(),
   ]);
   return {
-    copy: getWorkspacePageCopy(locals.locale),
+    copy: getYoungListPageCopy(locals.locale),
     locale: locals.locale,
     data: result.data,
     pagination: result.pagination,
@@ -193,7 +194,7 @@ export async function loadYoungOrganizerDetailPage({
   const scopedUrl = new URL(url);
   scopedUrl.searchParams.delete("organizerId");
   const tableFilters = tableFiltersFromUrl(scopedUrl, "events");
-  const copy = getWorkspacePageCopy(locals.locale);
+  const copy = getYoungListPageCopy(locals.locale);
   const organizerResult = getYoungOrganizer(organizerId);
   const sourceId = youngOrganizationSourceId(organizerId);
   // Only a canonical school ID already matches the scope returned by lookup.
@@ -244,7 +245,7 @@ export async function loadYoungEventDetailPage({
     getYoungSourceFreshness(),
   ]);
 
-  const { comments, youngEvents } = getWorkspacePageCopy(locals.locale);
+  const { comments, youngEvents } = getMessages(locals.locale);
   return {
     copy: {
       comments: {

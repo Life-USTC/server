@@ -13,14 +13,14 @@ import type {
 } from "@/features/young/server/young-event-service";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
-import type { AppPageCopy } from "@/lib/shell/page-copy";
+import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import { activeTableFilters } from "@/lib/table-filters";
 import { youngOrganizerHref } from "../lib/young-organization-filter";
 import { youngOrganizerTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
 
 type Props = {
-  copy: AppPageCopy;
+  copy: YoungListPageCopy;
   data: YoungOrganizerSummary[];
   endless: EndlessScrollState;
   tableFilters: Record<string, string>;

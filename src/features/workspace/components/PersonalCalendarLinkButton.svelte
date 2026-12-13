@@ -10,10 +10,8 @@ import {
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
 import CalendarSubscriptionDialog from "@/features/calendar/components/CalendarSubscriptionDialog.svelte";
-import type {
-  WorkspaceSectionCopy,
-  WorkspaceSubscriptionsCopy,
-} from "@/features/workspace/lib/workspace-controller-types";
+import type { WorkspaceSubscriptionsCopy } from "@/features/workspace/lib/workspace-controller-types";
+import type { CalendarLinkLabels } from "@/features/workspace/server/workspace-page-copy";
 import { buildReauthenticationPageUrl } from "@/lib/auth/auth-routing";
 import { writeClipboardText } from "@/lib/browser/clipboard";
 import { refreshAll } from "$app/navigation";
@@ -42,7 +40,7 @@ let {
   failureMessage: string;
   /** Call open() from the parent control when the trigger is hidden. */
   renderTrigger?: boolean;
-  sectionCopy: WorkspaceSectionCopy;
+  sectionCopy: CalendarLinkLabels;
   showIcon?: boolean;
   showSubscriptionsLink?: boolean;
   size?: ButtonSize;

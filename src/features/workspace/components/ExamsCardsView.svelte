@@ -5,7 +5,7 @@ import type { Snippet } from "svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
-import type { WorkspaceSectionCopy } from "@/features/workspace/lib/workspace-controller-types";
+import type { WorkspaceTabCopy } from "@/features/workspace/lib/workspace-controller-types";
 import type { ExamDisplayRow } from "../lib/exam-display";
 
 let {
@@ -17,7 +17,7 @@ let {
   exams: ExamDisplayRow[];
   roomLinks: Snippet<[ExamDisplayRow["rooms"]]>;
   empty: Snippet;
-  sectionCopy: WorkspaceSectionCopy;
+  sectionCopy: WorkspaceTabCopy<"exams">["sectionDetail"];
 } = $props();
 </script>
 

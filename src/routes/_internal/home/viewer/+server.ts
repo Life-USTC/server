@@ -4,7 +4,6 @@ import {
   rejectBearerOnSessionRoute,
 } from "@/lib/api/internal-session-response";
 import { logRouteFailure } from "@/lib/log/app-logger";
-import { getHomeViewerCopy } from "@/lib/shell/page-copy";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = async (event) => {
@@ -22,10 +21,7 @@ export const GET: RequestHandler = async (event) => {
     if ("userMissing" in overview) {
       return privateSessionJson({ signedIn: false }, { status: 404 });
     }
-    return privateSessionJson({
-      ...overview,
-      copy: getHomeViewerCopy(overview.copy),
-    });
+    return privateSessionJson(overview);
   } catch (error) {
     logRouteFailure("Failed to load home overview", 500, error, {
       source: "home-viewer",
