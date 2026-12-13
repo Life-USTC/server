@@ -7,6 +7,7 @@ import {
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import { renderPublicationBody } from "./publication-body-render";
@@ -660,7 +661,14 @@ export async function listPublications(
       });
       return { data, total };
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      // Preserve the driver's connection budget for newly transactional reads.
+      maxWait:
+        filters.query || filters.fold
+          ? RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS
+          : undefined,
+    },
   );
 
   return {

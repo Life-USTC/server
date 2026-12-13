@@ -515,10 +515,12 @@
             "in": "query",
             "name": "query",
             "schema": {
+              "description": "Search public titles, summaries or a source URL. Space-separated terms must all match. Full phrases rank before campus abbreviations and synonyms.",
               "type": "string",
               "minLength": 1,
               "maxLength": 200
-            }
+            },
+            "description": "Search public titles, summaries or a source URL. Space-separated terms must all match. Full phrases rank before campus abbreviations and synonyms."
           },
           {
             "in": "query",
@@ -2613,12 +2615,12 @@
             "in": "query",
             "name": "search",
             "schema": {
-              "description": "Case-insensitive substring match on the event name.",
+              "description": "Search public event names, locations and organizing units. Separate terms with spaces to require all of them. Campus abbreviations and synonyms are included.",
               "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
-            "description": "Case-insensitive substring match on the event name."
+            "description": "Search public event names, locations and organizing units. Separate terms with spaces to require all of them. Campus abbreviations and synonyms are included."
           },
           {
             "in": "query",

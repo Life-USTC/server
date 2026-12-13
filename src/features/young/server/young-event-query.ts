@@ -1,6 +1,7 @@
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
+import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
 import { ilike } from "@/lib/query-filter-helpers";
 import { tableFilterValues } from "@/lib/table-filters";
 import { parseDateInput } from "@/lib/time/parse-date-input";
@@ -201,7 +202,11 @@ export function readYoungSearch<T>(
       await tx.$executeRaw`SET LOCAL jit = off`;
       return read(tx);
     },
-    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead },
+    {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+      // Allow the same connection startup time as a plain catalog query.
+      maxWait: RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS,
+    },
   );
 }
 
