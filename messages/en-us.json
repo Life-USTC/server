@@ -571,30 +571,30 @@
     }
   },
   "mobileAppPage": {
-    "eyebrow": "iPhone campus companion",
     "title": "Life@USTC",
-    "subtitle": "Schedules, shuttles, courses, and homework — campus life in your pocket.",
-    "availability": "Available on the App Store",
-    "galleryTitle": "App screenshots",
-    "gallerySubtitle": "From the Life@USTC iOS client.",
-    "openWeb": "Open web app",
-    "repoCredit": "Screenshots from",
+    "subtitle": "Check your timetable, exam rooms and grades on iPhone.",
+    "galleryTitle": "App previews",
+    "fullSize": "View full size",
     "screenshots": {
-      "schedule": {
-        "title": "Schedule",
-        "alt": "Life@USTC schedule screenshot"
+      "home": {
+        "title": "Home",
+        "description": "See which class is next and where to go.",
+        "alt": "The home screen lists today’s and tomorrow’s classes below the campus shortcuts."
       },
-      "bus": {
-        "title": "Shuttle",
-        "alt": "Life@USTC shuttle bus screenshot"
+      "timetable": {
+        "title": "Timetable",
+        "description": "Plan your week around classes and labs.",
+        "alt": "A week of classes arranged by day and time, with rooms shown in each block."
       },
-      "catalog": {
-        "title": "Courses",
-        "alt": "Life@USTC course discovery screenshot"
+      "exams": {
+        "title": "Exams",
+        "description": "Find the time and room for each exam.",
+        "alt": "Upcoming and completed exams with dates, locations and a countdown."
       },
-      "workspace": {
-        "title": "Workspace",
-        "alt": "Life@USTC personal workspace screenshot"
+      "grades": {
+        "title": "Grades",
+        "description": "Review course marks and your GPA.",
+        "alt": "A transcript with the overall GPA and course marks grouped by term."
       }
     }
   },

@@ -571,30 +571,30 @@
     }
   },
   "mobileAppPage": {
-    "eyebrow": "iPhone 校园工具",
     "title": "Life@USTC",
-    "subtitle": "课表、校车、课程与作业——装进口袋里的科大日常。",
-    "availability": "已上架 App Store",
-    "galleryTitle": "应用截图",
-    "gallerySubtitle": "来自 Life@USTC iOS 客户端。",
-    "openWeb": "打开网页版",
-    "repoCredit": "截图来自",
+    "subtitle": "在 iPhone 上查看课表、考场和成绩。",
+    "galleryTitle": "应用预览",
+    "fullSize": "查看原图",
     "screenshots": {
-      "schedule": {
+      "home": {
+        "title": "首页",
+        "description": "查看下一节课的时间和教室。",
+        "alt": "首页的常用功能入口下方列出今天和明天的课程。"
+      },
+      "timetable": {
         "title": "课表",
-        "alt": "Life@USTC 课表界面截图"
+        "description": "按周查看课程和实验安排。",
+        "alt": "一周课表按星期和节次排列，每节课都标有教室。"
       },
-      "bus": {
-        "title": "校车",
-        "alt": "Life@USTC 校车查询截图"
+      "exams": {
+        "title": "考试",
+        "description": "核对每场考试的时间和地点。",
+        "alt": "考试列表分为待考和已完成，显示时间、考场和倒计时。"
       },
-      "catalog": {
-        "title": "课程",
-        "alt": "Life@USTC 课程发现截图"
-      },
-      "workspace": {
-        "title": "工作台",
-        "alt": "Life@USTC 个人工作台截图"
+      "grades": {
+        "title": "成绩",
+        "description": "查看各科分数和平均学分绩点。",
+        "alt": "成绩单顶部显示 GPA，下方按学期列出各科分数。"
       }
     }
   },

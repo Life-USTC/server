@@ -11,10 +11,8 @@ const messages = {
 export const load: PageServerLoad = ({ locals }) => {
   const copy = messages[locals.locale];
   return {
-    copy: {
-      homepage: copy.homepage,
-      metadata: copy.metadata.pages,
-      mobileAppPage: copy.mobileAppPage,
-    },
+    copy: copy.mobileAppPage,
+    downloadBadgeAlt: copy.homepage.downloadBadgeAlt,
+    metadataTitle: copy.metadata.pages.mobileApp,
   };
 };
