@@ -1,4 +1,3 @@
-import { isWorkspaceTab } from "@/features/workspace/lib/workspace-nav";
 import { hasRequestAuthSignal } from "@/lib/auth/request-auth-signal";
 import { parseInteger } from "@/lib/integers";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
@@ -7,12 +6,6 @@ export async function getWorkspaceUserId(request: Request) {
   if (!hasRequestAuthSignal(request.headers)) return null;
   const { getSessionFromHeaders } = await import("@/lib/auth/core");
   return (await getSessionFromHeaders(request.headers))?.user?.id ?? null;
-}
-
-export function normalizeWorkspaceTab(tab: string | null, signedIn: boolean) {
-  if (signedIn && isWorkspaceTab(tab)) return tab;
-  if (signedIn) return "overview";
-  return tab === "links" ? "links" : "bus";
 }
 
 export function workspaceHomeworkItem(homework: {

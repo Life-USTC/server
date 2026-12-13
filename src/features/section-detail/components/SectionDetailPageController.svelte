@@ -536,7 +536,6 @@ const pageContent = $derived({
     classSectionJwId={data.section.jwId}
     {classStarts}
 
-    CommentsPanel={homeworkDialogs.CommentsPanel}
     {_canManageSelectedHomework}
     _canWriteHomework={personalReady && _canWriteHomework}
     _completionSaving={model.completionSaving}

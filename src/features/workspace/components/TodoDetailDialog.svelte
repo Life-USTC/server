@@ -1,7 +1,7 @@
 <script lang="ts">
 import Pencil from "@lucide/svelte/icons/pencil";
 import Trash2 from "@lucide/svelte/icons/trash-2";
-import MarkdownPreview from "#lib/components/MarkdownPreview.svelte";
+import LazyMarkdownPreview from "#lib/components/LazyMarkdownPreview.svelte";
 import TaskCompletionButton from "#lib/components/TaskCompletionButton.svelte";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -15,17 +15,29 @@ import type {
   WorkspaceTodosCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import type { TodoDisplay } from "../lib/todos/tab-display";
-export let display: TodoDisplay;
-export let deleteTodo: (todo: WorkspaceTodoItem) => void | Promise<void>;
-export let onClose: () => void;
-export let openTodoEditor: (todo: WorkspaceTodoItem) => void;
-export let todo: WorkspaceTodoItem | null;
-export let todoSavingById: Record<string, boolean>;
-export let todosCopy: WorkspaceTodosCopy;
-export let toggleTodoCompletion: (todo: WorkspaceTodoItem) => void;
 
-let deleteConfirmOpen = false;
-let deletePending = false;
+let {
+  display,
+  deleteTodo,
+  onClose,
+  openTodoEditor,
+  todo,
+  todoSavingById,
+  todosCopy,
+  toggleTodoCompletion,
+}: {
+  display: TodoDisplay;
+  deleteTodo: (todo: WorkspaceTodoItem) => void | Promise<void>;
+  onClose: () => void;
+  openTodoEditor: (todo: WorkspaceTodoItem) => void;
+  todo: WorkspaceTodoItem | null;
+  todoSavingById: Record<string, boolean>;
+  todosCopy: WorkspaceTodosCopy;
+  toggleTodoCompletion: (todo: WorkspaceTodoItem) => void;
+} = $props();
+
+let deleteConfirmOpen = $state(false);
+let deletePending = $state(false);
 
 function deleteDescription(todo: WorkspaceTodoItem) {
   return todosCopy.deleteConfirmDescription.replace(
@@ -69,8 +81,7 @@ async function confirmDelete(event: MouseEvent) {
       </Dialog.Header>
       <ScrollArea class="h-0 min-h-0 flex-1">
         <div class="grid min-w-0 gap-4 px-5 py-4">
-
-          <div class="min-w-0" >
+          <div class="min-w-0">
             <p class="text-muted-foreground text-sm">{todosCopy.dueAtLabel}</p>
             <p class="mt-1 text-xl font-semibold tracking-tight">
               {display.fmtDate(todo.dueAt)}
@@ -97,8 +108,6 @@ async function confirmDelete(event: MouseEvent) {
                     {todosCopy.priorityLabel}
                   </th>
                   <td class="h-auto px-0 py-2">
-                    <!-- Keep #1027's severity encoding; it just lives in the
-                         facts table now instead of the dialog description. -->
                     <Badge
                       variant={todo.priority === "high"
                         ? "destructive"
@@ -125,7 +134,7 @@ async function confirmDelete(event: MouseEvent) {
             </Table>
           </div>
           {#if todo.content}
-            <MarkdownPreview class="min-w-0 break-words text-sm" content={todo.content} />
+            <LazyMarkdownPreview class="min-w-0 break-words text-sm" content={todo.content} />
           {:else}
             <p class="text-muted-foreground text-sm">{todosCopy.contentEmpty}</p>
           {/if}
@@ -160,7 +169,6 @@ async function confirmDelete(event: MouseEvent) {
           </AlertDialog.Root>
           <TaskCompletionButton
             class="w-full sm:w-auto"
-
             completed={todo.completed}
             saving={todoSavingById[todo.id]}
             savingLabel={todosCopy.saving}

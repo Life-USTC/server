@@ -4,8 +4,6 @@ import { removeWorkspaceSubscribedSection } from "./workspace-controller-subscri
 export function createWorkspaceSubscriptionRemovalActions(
   input: WorkspaceSubscriptionActionInput,
 ) {
-  function clearPendingRemoveSection() {}
-
   async function removeSubscribedSection(sectionId: number) {
     input.setSubscriptionActionError("");
 
@@ -29,8 +27,5 @@ export function createWorkspaceSubscriptionRemovalActions(
     }
   }
 
-  return {
-    clearPendingRemoveSection,
-    removeSubscribedSection,
-  };
+  return { removeSubscribedSection };
 }

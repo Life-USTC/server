@@ -1,7 +1,6 @@
 <script lang="ts">
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import type CommentsPanelComponent from "@/features/comments/components/CommentsPanel.svelte";
 import type { CommentsCopy } from "@/features/comments/components/comment-component-types";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
 import HomeworkCreateDialog from "@/features/homeworks/components/HomeworkCreateDialog.svelte";
@@ -46,7 +45,6 @@ type HomeworksCopy = WorkspaceHomeworksCopy;
 
 export let view: "cards" | "list";
 export let canWriteShared = false;
-export let CommentsPanel: typeof CommentsPanelComponent;
 
 export let commonCopy: WorkspaceCommonCopy;
 export let workspaceCopy: WorkspaceCopy;
@@ -227,7 +225,6 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
     <HomeworkDetailDialog
       eventLabel={signedData.copy.CalendarEventCard.homework}
       showPersonalStatus={true}
-      {CommentsPanel}
       completionSaving={selectedHomework ? homeworkSavingById[selectedHomework.id] : false}
       contextHref={selectedHomeworkDetail?.contextHref}
       contextLabel={selectedHomeworkDetail?.contextLabel}

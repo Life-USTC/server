@@ -5,6 +5,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as InputGroup from "#lib/components/ui/input-group/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
+import LazyMarkdownPreview from "./LazyMarkdownPreview.svelte";
 
 type MarkdownEditorProps = Omit<
   ComponentProps<typeof InputGroup.Textarea>,
@@ -92,10 +93,7 @@ function setActiveTab(value: string) {
   {/snippet}
 
   {#snippet markdownPreview()}
-    {#await import("#lib/components/MarkdownPreview.svelte") then previewModule}
-      {@const Preview = previewModule.default}
-      <Preview content={value} emptyLabel={copy.previewEmpty} {remarkPlugins} />
-    {/await}
+    <LazyMarkdownPreview content={value} emptyLabel={copy.previewEmpty} {remarkPlugins} />
   {/snippet}
 
   {#if previewLayout === "split"}

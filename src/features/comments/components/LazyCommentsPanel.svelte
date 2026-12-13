@@ -7,8 +7,8 @@ type PanelProps = ComponentProps<typeof CommentsPanelComponent>;
 
 export let targetType: PanelProps["targetType"];
 export let targetId: number | string;
-export let initialData: PanelProps["initialData"];
-export let permalinkBaseHref: string;
+export let initialData: PanelProps["initialData"] = null;
+export let permalinkBaseHref: PanelProps["permalinkBaseHref"] = null;
 export let heading: string;
 export let copy: { loadFailed: string; retry: string };
 
@@ -47,7 +47,6 @@ onMount(() => {
     {targetType}
     {targetId}
     {heading}
-
   />
 {:else}
   <h2 class="mb-3 section-heading">{heading}</h2>

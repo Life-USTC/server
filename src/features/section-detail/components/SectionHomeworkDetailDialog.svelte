@@ -1,7 +1,6 @@
 <script lang="ts">
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
 import HomeworkDetailDialog from "@/features/homeworks/components/HomeworkDetailDialog.svelte";
-import type { HomeworkDetailCommentsPanel } from "@/features/homeworks/components/homework-detail-types";
 import { canCompletePersonalHomework } from "@/features/homeworks/lib/homework-capabilities";
 import {
   formatHomeworkDetailDateTime,
@@ -24,7 +23,6 @@ export let showPersonalStatus = false;
 export let referenceDate: string | undefined = undefined;
 export let classSectionJwId: number | string | null | undefined = undefined;
 export let classStarts: string[] = [];
-export let CommentsPanel: HomeworkDetailCommentsPanel;
 export let _canManageSelectedHomework: boolean;
 export let _canWriteHomework: boolean;
 export let _cancelEditHomework: () => void;
@@ -70,7 +68,6 @@ $: permalinkBaseHref = _selectedHomework
   {showPersonalStatus}
 
   {referenceDate}
-  {CommentsPanel}
   completionSaving={_completionSaving}
   copy={_homeworkCopy}
   dateFallback={_sectionCopy.notAvailable}

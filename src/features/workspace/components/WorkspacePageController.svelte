@@ -1,9 +1,8 @@
 <script lang="ts">
-import { onMount, untrack } from "svelte";
+import { untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import CommentsPanel from "@/features/comments/components/CommentsPanel.svelte";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
 import {
   namePrimary,
@@ -25,7 +24,6 @@ import {
 } from "@/features/workspace/lib/workspace-controller-derived-state";
 import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
-  type CatalogLinkItem,
   type TodoItem,
   type WorkspaceActionData,
   type WorkspacePageData,
@@ -33,35 +31,25 @@ import {
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { page as routePage } from "$app/state";
-import BusTab from "./BusTab.svelte";
-import CalendarTab from "./CalendarTab.svelte";
-import ExamsTab from "./ExamsTab.svelte";
-import HomeworksTab from "./HomeworksTab.svelte";
-import LinksTab from "./LinksTab.svelte";
-import SubscriptionsTab from "./SubscriptionsTab.svelte";
 import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
-import TodosTab from "./TodosTab.svelte";
 import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
+import type { WorkspaceTabView } from "./workspace-tab-view";
 
 type CollectionView = "cards" | "list";
-type PageData = WorkspacePageData;
-type ActionData = WorkspaceActionData;
 
 interface Props {
-  data: PageData;
-  form?: ActionData | undefined;
+  data: WorkspacePageData & { panel: WorkspaceTabView };
+  form?: WorkspaceActionData;
 }
 
 let { data, form = undefined }: Props = $props();
+const panel = $derived(data.panel);
 
 const state = $state({
   ...createWorkspaceControllerDefaultState(),
   homeworkView: "cards" as CollectionView,
   examView: "cards" as CollectionView,
 });
-let catalogLinkSourceItems: CatalogLinkItem[] = $derived(
-  isSignedWorkspaceData(data) ? (data.links?.catalogLinks ?? []) : [],
-);
 let todoSourceItems: TodoItem[] = $derived(
   isSignedWorkspaceData(data) ? (data.todos ?? []) : [],
 );
@@ -69,7 +57,6 @@ let copy = $derived(data.copy);
 let actionError = $derived(form?.error ?? "");
 let commonCopy = $derived(copy.common);
 let workspaceCopy = $derived(copy.workspace);
-let busCopy = $derived(copy.bus);
 let homeworksCopy = $derived(copy.homeworks);
 let homeworkCopy = $derived(copy.myHomeworks);
 let sectionCopy = $derived(copy.sectionDetail);
@@ -85,8 +72,6 @@ let todoPriorityOptions = $derived(
   buildTodoPriorityOptions(todoPriorityOrder, todosCopy),
 );
 
-let catalogLinkGroupLabels = $derived(workspaceCopy.linkHub.groups);
-
 const {
   calendarTimelineItemsForDay,
   confirmImportSections,
@@ -94,7 +79,6 @@ const {
   createTodoAction,
   deleteTodo,
   matchImportSections,
-  mount,
   openBulkImportDialog,
   openCreateHomeworkDialog,
   openTodoEditor,
@@ -102,7 +86,6 @@ const {
   resetBulkImport,
   searchQuickAddSections,
   setCalendarDay,
-  submitWorkspaceLinkPin,
   subscribeQuickAddSections,
   syncCalendarStateFromUrl,
   toggleHomeworkCompletion,
@@ -112,15 +95,11 @@ const {
 } = createWorkspacePageControllerActions({
   state,
   getCalendarData: () => calendarData,
-  getCatalogLinkSourceItems: () => catalogLinkSourceItems,
   getCopy: () => copy,
   getData: () => data,
   getHomeworkItems: () => homeworkItems,
   getSignedData: () => signedData,
   getTodoSourceItems: () => todoSourceItems,
-  setCatalogLinkSourceItems: (v) => {
-    catalogLinkSourceItems = v;
-  },
   setHomeworkItems: (v) => {
     homeworkItems = v;
   },
@@ -131,10 +110,7 @@ const {
 
 let derivedState = $derived(
   buildWorkspaceControllerDerivedState({
-    catalogLinkGroupLabels,
     data,
-    linkSearchQuery: state.linkSearchQuery,
-    currentCatalogLinkItems: catalogLinkSourceItems,
     currentTodoItems: todoSourceItems,
   }),
 );
@@ -155,8 +131,6 @@ const showExamActions = $derived(
 );
 const showCollectionActions = $derived(showHomeworkActions || showExamActions);
 let homeworkReferenceDate = $derived(referenceDate(signedData?.referenceNow));
-let catalogLinkItems = $derived(derivedState.catalogLinkItems);
-let signedLinkGroups = $derived(derivedState.signedLinkGroups);
 let calendarData = $derived(derivedState.calendarData);
 untrack(() =>
   syncCalendarStateFromUrl(new URL(routePage.url.href), calendarData),
@@ -172,8 +146,6 @@ let canMatchImportSections = $derived(
     state.bulkImportText.trim().length > 0 &&
     !state.isMatchingSections,
 );
-
-onMount(mount);
 </script>
 
 <svelte:head><title>{pageTitle} - Life@USTC</title></svelte:head>
@@ -213,9 +185,8 @@ onMount(mount);
   {/if}
 
   {#if signedData}
-    {#if signedData.tab === "todos"}
-      <TodosTab
-
+    {#if panel?.tab === "todos"}
+      <panel.Component
         hasTodoItems={(signedData.todos?.length ?? 0) > 0}
         {todosCopy}
         {workspaceCopy}
@@ -241,12 +212,11 @@ onMount(mount);
         bind:createTodoError={state.createTodoError}
         bind:editTodoError={state.editTodoError}
       />
-    {:else if signedData.tab === "homeworks" && signedData.homeworks}
-      <HomeworksTab
+    {:else if panel?.tab === "homeworks" && signedData.homeworks}
+      <panel.Component
         view={state.homeworkView}
         canWriteShared={signedData.homeworkCapabilities?.canWriteShared === true}
 
-        {CommentsPanel}
         {commonCopy}
         {workspaceCopy}
         {sectionCopy}
@@ -271,10 +241,10 @@ onMount(mount);
         bind:createHomeworkError={state.createHomeworkError}
         bind:isCreatingHomework={state.isCreatingHomework}
       />
-    {:else if signedData.tab === "exams" && signedData.subscriptions}
-      <ExamsTab {signedData} view={state.examView} />
-    {:else if signedData.tab === "subscriptions" && signedData.subscriptions}
-      <SubscriptionsTab
+    {:else if panel?.tab === "exams" && signedData.subscriptions}
+      <panel.Component {signedData} view={state.examView} />
+    {:else if panel?.tab === "subscriptions" && signedData.subscriptions}
+      <panel.Component
         {workspaceCopy}
         {sectionCopy}
         {subscriptionsCopy}
@@ -305,24 +275,8 @@ onMount(mount);
         bind:bulkImportSemesterId={state.bulkImportSemesterId}
         bind:bulkImportText={state.bulkImportText}
       />
-    {:else if signedData.tab === "links"}
-      <LinksTab
-        {workspaceCopy}
-        {submitWorkspaceLinkPin}
-        linkReturnTo={state.linkReturnTo}
-        linkActionError={state.linkActionError}
-        updatingCatalogLinkSlug={state.updatingCatalogLinkSlug}
-        groups={signedLinkGroups}
-        bind:linkSearchQuery={state.linkSearchQuery}
-      />
-    {:else if signedData.tab === "bus"}
-      <BusTab
-        {busCopy}
-        bus={signedData.bus ?? null}
-        savePreferences={true}
-      />
-    {:else if signedData.tab === "calendar"}
-      <CalendarTab explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
+    {:else if panel?.tab === "calendar"}
+      <panel.Component explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
         locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}
         academic={hasWorkspaceSubscriptions(signedData)}
         calendarLinkState={signedData.calendarLinkState} calendarSubscriptionUrl={signedData.calendarSubscriptionUrl}
