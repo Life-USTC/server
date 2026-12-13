@@ -47,6 +47,8 @@ import BusTabTimetable from "./BusTabTimetable.svelte";
 
 const RECENT_BUS_ROUTE_KEY = "life-ustc:recent-bus-route:v1";
 const formId = "bus-table-filters";
+const scrollClearance =
+  "scroll-mb-[calc(4.25rem+env(safe-area-inset-bottom))] max-[20rem]:scroll-mb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:scroll-mb-3";
 
 let {
   bus,
@@ -194,6 +196,7 @@ function reverseBusStops() {
 }
 
 let applyButton = $state<HTMLButtonElement | null>(null);
+let departureSummary = $state<HTMLElement>();
 
 function retrySave() {
   applyButton?.focus({ preventScroll: true });
@@ -201,8 +204,18 @@ function retrySave() {
 }
 
 function showSaveError(element: HTMLElement) {
-  if (document.activeElement === applyButton)
-    element.scrollIntoView({ block: "nearest" });
+  const active = document.activeElement;
+  if (active !== applyButton && active !== departureSummary) return;
+  element.focus({ preventScroll: true });
+  // The separate departure request can finish after the save fails and
+  // push Retry below the navigation. Respect focus moving elsewhere.
+  const observer = new ResizeObserver(() => {
+    if (element.matches(":focus-within"))
+      element.scrollIntoView({ block: "nearest" });
+  });
+  observer.observe(element);
+  if (departureSummary) observer.observe(departureSummary);
+  return () => observer.disconnect();
 }
 
 function revealPlannerControl(event: FocusEvent) {
@@ -235,10 +248,19 @@ function applyFilters(event: SubmitEvent) {
   event.preventDefault();
   if (!busPlannerReady) return;
   const next = plannerDraft;
+  const journeyChanged =
+    next.startCampusId !== originCampusId ||
+    next.endCampusId !== destinationCampusId;
   applied = next;
   draft = undefined;
   tableFilters = tableDraft;
   plannerControlsOpen = false;
+  // Return to the live departure only for a new journey. Timetable filters
+  // and background updates should leave the reader in place.
+  if (journeyChanged) {
+    departureSummary?.focus({ preventScroll: true });
+    departureSummary?.scrollIntoView({ block: "nearest" });
+  }
   const { startCampusId, endCampusId, showDepartedTrips } = next;
   if (savedPreference) {
     preferences.save({
@@ -265,9 +287,9 @@ function clearFilters() {
 <div class="grid min-w-0 gap-3">
   {#if loadedBus}
     {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
-      <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
+      <BusTabNextDepartures bind:ref={departureSummary} {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
     {/if}
-    <form class="grid min-w-0 scroll-mt-16 scroll-mb-[calc(4.25rem+env(safe-area-inset-bottom))] gap-2 max-[20rem]:scroll-mb-[calc(7.5rem+env(safe-area-inset-bottom))] lg:scroll-mb-3" id={formId} onsubmit={applyFilters} data-slot="collection-header">
+    <form class="grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
       <Popover.Root
         bind:open={plannerControlsOpen}
         onOpenChange={(_, { reason, event, cancel }) => {
@@ -337,7 +359,7 @@ function clearFilters() {
     </form>
 
     {#if preferences.status === "failed" || preferences.status === "session-changed"}
-      <Alert.Root variant="destructive" class="flex scroll-mb-3 flex-wrap items-center gap-x-4 gap-y-2" {@attach showSaveError}>
+      <Alert.Root variant="destructive" tabindex={-1} class="flex flex-wrap items-center gap-x-4 gap-y-2 {scrollClearance}" {@attach showSaveError}>
         {#if preferences.status === "session-changed"}
           <Alert.Description>{busCopy.preferences.sessionChanged}</Alert.Description>
           <Button class="min-h-11" variant="outline" onclick={() => window.location.reload()}>{busCopy.retry}</Button>

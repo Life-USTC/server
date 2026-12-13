@@ -12,11 +12,13 @@ import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 let {
+  ref = $bindable(),
   busCopy,
   originCampusId,
   destinationCampusId,
   reverseBusStops,
 }: {
+  ref?: HTMLElement;
   busCopy: WorkspaceBusCopy;
   originCampusId: number;
   destinationCampusId: number;
@@ -96,7 +98,7 @@ const following = $derived(
 );
 </script>
 
-<section aria-label={busCopy.nextDeparture} aria-busy={pending} class="grid min-w-0 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+<section bind:this={ref} tabindex="-1" aria-label={busCopy.nextDeparture} aria-busy={pending} class="grid min-w-0 scroll-mt-16 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
   <p class="text-muted-foreground text-sm sm:col-span-full">{busCopy.nextDeparture}</p>
   {#if nextDeparture && nextDeparture.departureAtMs !== null}
     <div class="flex min-w-0 flex-wrap items-center gap-x-9 gap-y-3">

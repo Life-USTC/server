@@ -481,6 +481,8 @@ test.describe("guest shuttle journeys", () => {
     else await apply.click();
     await expect(summary).toContainText("太湖路园区 → 东区");
     await expect(departure).toHaveText("21:30");
+    await expect(departure).toBeInViewport({ ratio: 1 });
+    await expect(summary).toBeFocused();
   });
 });
 
