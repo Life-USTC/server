@@ -1,7 +1,6 @@
 <script lang="ts">
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import type { CommentsCopy } from "@/features/comments/components/comment-component-types";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
 import HomeworkCreateDialog from "@/features/homeworks/components/HomeworkCreateDialog.svelte";
 import HomeworkDetailDialog from "@/features/homeworks/components/HomeworkDetailDialog.svelte";
@@ -14,140 +13,112 @@ import {
 import { createHomeworkTabDisplayActions } from "@/features/workspace/lib/homeworks-tab-display";
 import type {
   SignedWorkspaceData,
-  WorkspaceCommonCopy,
-  WorkspaceCopy,
   WorkspaceHomeworkItem,
-  WorkspaceHomeworksCopy,
-  WorkspaceMyHomeworksCopy,
-  WorkspaceSectionCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import type { SubmitFunction } from "$app/forms";
+import { referenceDate as workspaceReferenceDate } from "../lib/overview-dates";
 import {
   filterHomeworkTable,
   homeworkTableFields,
 } from "../lib/workspace-task-table-filters";
 import HomeworkCreateFormFields from "./HomeworkCreateFormFields.svelte";
 import HomeworksCollection from "./HomeworksCollection.svelte";
+import WorkspaceFilteredList from "./WorkspaceFilteredList.svelte";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
-import WorkspaceTaskFilterToolbar from "./WorkspaceTaskFilterToolbar.svelte";
-import type { WorkspaceHomeworkCreateSection } from "./workspace-homework-create-types";
 
-type HomeworkDateFormatter = (
-  value: Date | string | null | undefined,
-) => string;
-type HomeworkOverduePredicate = (
-  value: Date | string | null | undefined,
-) => boolean;
-type HomeworkAction = (homework: WorkspaceHomeworkItem) => string;
-type HomeworkCopy = WorkspaceMyHomeworksCopy;
-type HomeworksCopy = WorkspaceHomeworksCopy;
+let {
+  view,
+  signedData,
+  homeworkActionError,
+  toggleHomeworkCompletion,
+  createHomeworkAction,
+  showCreateHomework = $bindable(),
+  createHomeworkAdvancedOpen = $bindable(),
+  createHomeworkPublishedAt = $bindable(),
+  createHomeworkSectionId = $bindable(),
+  createHomeworkSubmissionDueAt = $bindable(),
+  createHomeworkSubmissionStartAt = $bindable(),
+  selectedHomework = $bindable(),
+  homeworkSavingById,
+  createHomeworkError = $bindable(),
+  isCreatingHomework,
+}: {
+  view: "cards" | "list";
+  signedData: SignedWorkspaceData;
+  homeworkActionError: string;
+  toggleHomeworkCompletion: (
+    homework: WorkspaceHomeworkItem,
+  ) => void | Promise<void>;
+  createHomeworkAction: SubmitFunction;
+  showCreateHomework: boolean;
+  createHomeworkAdvancedOpen: boolean;
+  createHomeworkPublishedAt: string;
+  createHomeworkSectionId: string;
+  createHomeworkSubmissionDueAt: string;
+  createHomeworkSubmissionStartAt: string;
+  selectedHomework: WorkspaceHomeworkItem | null;
+  homeworkSavingById: Record<string, boolean>;
+  createHomeworkError: string;
+  isCreatingHomework: boolean;
+} = $props();
 
-export let view: "cards" | "list";
-export let canWriteShared = false;
-
-export let commonCopy: WorkspaceCommonCopy;
-export let workspaceCopy: WorkspaceCopy;
-export let sectionCopy: WorkspaceSectionCopy;
-export let homeworksCopy: HomeworksCopy;
-export let homeworkCopy: HomeworkCopy;
-export let commentsCopy: CommentsCopy;
-export let signedData: SignedWorkspaceData;
-export let homeworkActionError: string;
-
-export let locale: string;
-export let referenceDate: Date | string;
-export let toggleHomeworkCompletion: (
-  homework: WorkspaceHomeworkItem,
-) => void | Promise<void>;
-export let createHomeworkAction: SubmitFunction;
-
-export let showCreateHomework: boolean;
-export let createHomeworkAdvancedOpen: boolean;
-export let createHomeworkPublishedAt: string;
-export let createHomeworkSectionId: string;
-export let createHomeworkSubmissionDueAt: string;
-export let createHomeworkSubmissionStartAt: string;
-export let selectedHomework: WorkspaceHomeworkItem | null;
-export let homeworkItems: WorkspaceHomeworkItem[];
-export let homeworkSavingById: Record<string, boolean>;
-export let createHomeworkError: string;
-export let isCreatingHomework: boolean;
-let fmtDate: HomeworkDateFormatter;
-let homeworkCompletionActionLabel: HomeworkAction;
-let homeworkCourseLabel: HomeworkAction;
-let homeworkEtaLabel: HomeworkDateFormatter;
-let homeworkIsOverdue: HomeworkOverduePredicate;
-let homeworkSectionHref: HomeworkAction;
-let homeworkSectionLabel: (section: WorkspaceHomeworkCreateSection) => string;
-let homeworkStatus: HomeworkAction;
-
-let applied: Record<string, string> = { completion: "incomplete" };
-let draft = { ...applied };
-$: fields = homeworkTableFields(
-  { homeworks: homeworksCopy, common: commonCopy },
-  homeworkItems,
-).map((field) => ({
-  ...field,
-  label:
-    field.name === "completion"
-      ? commonCopy.taskFilters.myStatus
-      : field.name === "flags"
-        ? commonCopy.taskFilters.attributes
-        : field.label,
-}));
-$: filteredHomeworkItems = filterHomeworkTable(
-  homeworkItems,
-  fields,
-  applied,
-  new Date(referenceDate),
+const { locale, copy } = $derived(signedData);
+const {
+  common: commonCopy,
+  workspace: workspaceCopy,
+  sectionDetail: sectionCopy,
+  homeworks: homeworksCopy,
+  myHomeworks: homeworkCopy,
+  comments: commentsCopy,
+} = $derived(copy);
+const canWriteShared = $derived(
+  signedData.homeworkCapabilities?.canWriteShared === true,
 );
-$: hasHomeworkItems = homeworkItems.length > 0;
+const referenceDate = $derived(workspaceReferenceDate(signedData.referenceNow));
+const homeworkItems = $derived(signedData.homeworks?.homeworkSummaries ?? []);
+let applied = $state<Record<string, string>>({ completion: "incomplete" });
+const fields = $derived(homeworkTableFields(copy, homeworkItems));
+const filteredHomeworkItems = $derived(
+  filterHomeworkTable(homeworkItems, fields, applied, referenceDate),
+);
+const hasHomeworkItems = $derived(homeworkItems.length > 0);
+const showClearHomeworkFilter = $derived(
+  hasHomeworkItems &&
+    (applied.completion !== "incomplete" ||
+      fields.some(
+        ({ name }) => name !== "completion" && applied[name]?.trim(),
+      )),
+);
 
-function clearHomeworkFilter() {
-  draft = {};
-  applied = {};
-}
-
-$: showClearHomeworkFilter =
-  (applied.completion !== "incomplete" ||
-    Object.keys(applied).some(
-      (name) => name !== "completion" && Boolean(applied[name]),
-    )) &&
-  homeworkItems.length > 0;
-
-$: ({
-  fmtDate,
-  homeworkCompletionActionLabel,
-  homeworkCourseLabel,
-  homeworkEtaLabel,
-  homeworkIsOverdue,
-  homeworkSectionHref,
-  homeworkSectionLabel,
-  homeworkStatus,
-} = createHomeworkTabDisplayActions({
-  workspaceCopy,
-  homeworkCopy,
-  homeworksCopy,
-  locale,
-  referenceDate,
-  sectionCopy,
-}));
-$: selectedHomeworkDetail = selectedHomework
-  ? normalizeHomeworkDetail(selectedHomework, {
-      contextHref: homeworkSectionHref(selectedHomework),
-      contextLabel: homeworkCourseLabel(selectedHomework),
-    })
-  : null;
-$: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
-  ? commentTargetPermalinkBaseHref({
-      homeworkId: selectedHomework.id,
-      sectionJwId: selectedHomework.section.jwId,
-      type: "homework",
-    })
-  : null;
+const display = $derived(
+  createHomeworkTabDisplayActions({
+    workspaceCopy,
+    homeworkCopy,
+    homeworksCopy,
+    locale,
+    referenceDate,
+    sectionCopy,
+  }),
+);
+const selectedHomeworkDetail = $derived(
+  selectedHomework
+    ? normalizeHomeworkDetail(selectedHomework, {
+        contextHref: display.homeworkSectionHref(selectedHomework),
+        contextLabel: display.homeworkCourseLabel(selectedHomework),
+      })
+    : null,
+);
+const selectedHomeworkPermalinkBaseHref = $derived(
+  selectedHomework?.section?.jwId
+    ? commentTargetPermalinkBaseHref({
+        homeworkId: selectedHomework.id,
+        sectionJwId: selectedHomework.section.jwId,
+        type: "homework",
+      })
+    : null,
+);
 </script>
-
 
 <section class="grid gap-4">
   {#if !signedData.homeworks || !hasWorkspaceSubscriptions(signedData)}
@@ -160,7 +131,6 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
       ]}
     />
   {:else}
-
     {#if signedData.homeworkCapabilities?.canComplete && !canWriteShared}
       <Alert.Message>{homeworksCopy.suspended}</Alert.Message>
     {/if}
@@ -169,29 +139,23 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
       <Alert.Message variant="destructive">{homeworkActionError}</Alert.Message>
     {/if}
 
-    <WorkspaceTaskFilterToolbar id="homework-table-filters" {fields} commonNames={["completion", "course", "semester", "submissionDueAt"]} bind:draft bind:applied copy={commonCopy} onreset={clearHomeworkFilter} />
-    <HomeworksCollection
-      eventLabel={signedData.copy.CalendarEventCard.homework}
-      {view}
-      showPersonalStatus={true}
-
-      {locale}
-      unknownSemesterLabel={commonCopy.unknown}
-      {filteredHomeworkItems}
-      {hasHomeworkItems}
-      showClearFilter={showClearHomeworkFilter}
-      onClearFilter={clearHomeworkFilter}
-      {fmtDate}
-      {homeworkCompletionActionLabel}
-      {homeworkCopy}
-      {homeworkEtaLabel}
-      {homeworkIsOverdue}
-      {homeworkSectionHref}
-      {homeworksCopy}
-      {homeworkSavingById}
-      bind:selectedHomework
-      {toggleHomeworkCompletion}
-    />
+    <WorkspaceFilteredList id="homework-table-filters" {fields} copy={commonCopy} bind:applied>
+      {#snippet results(reset)}
+        <HomeworksCollection
+          {view}
+          {copy}
+          {locale}
+          {display}
+          {filteredHomeworkItems}
+          {hasHomeworkItems}
+          showClearFilter={showClearHomeworkFilter}
+          onClearFilter={reset}
+          {homeworkSavingById}
+          bind:selectedHomework
+          {toggleHomeworkCompletion}
+        />
+      {/snippet}
+    </WorkspaceFilteredList>
 
     {#if canWriteShared}
       <HomeworkCreateDialog
@@ -199,7 +163,6 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
         copy={homeworksCopy}
         submitAction={createHomeworkAction}
         saving={isCreatingHomework}
-
         onClose={() => {
           showCreateHomework = false;
           createHomeworkError = "";
@@ -214,7 +177,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
           bind:createHomeworkSectionId
           bind:createHomeworkSubmissionDueAt
           bind:createHomeworkSubmissionStartAt
-          {homeworkSectionLabel}
+          homeworkSectionLabel={display.homeworkSectionLabel}
           {homeworksCopy}
           {isCreatingHomework}
           sections={signedData.homeworks.sections}
@@ -224,7 +187,7 @@ $: selectedHomeworkPermalinkBaseHref = selectedHomework?.section?.jwId
 
     <HomeworkDetailDialog
       eventLabel={signedData.copy.CalendarEventCard.homework}
-      showPersonalStatus={true}
+      showPersonalStatus
       completionSaving={selectedHomework ? homeworkSavingById[selectedHomework.id] : false}
       contextHref={selectedHomeworkDetail?.contextHref}
       contextLabel={selectedHomeworkDetail?.contextLabel}

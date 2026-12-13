@@ -18,14 +18,13 @@ import XIcon from "@lucide/svelte/icons/x";
 import { Button } from "#lib/components/ui/button/index.js";
 
 let {
-  items, ariaLabel, clearHref, clearLabel, showLabel = false,
+  items, ariaLabel, clearHref, clearLabel,
   disabled = false, onremove,
 }: {
   items: (ActiveFilter | LocalFilter)[];
   ariaLabel: string;
   clearHref?: string;
   clearLabel: string;
-  showLabel?: boolean;
   disabled?: boolean;
   onremove?: (event: MouseEvent, href: string) => void;
 } = $props();
@@ -33,7 +32,6 @@ let {
 
 {#if items.length}
   <div class="compact-toolbar flex min-w-0 flex-wrap items-center gap-2" role="group" aria-label={ariaLabel} data-slot="active-filters">
-    {#if showLabel}<span class="text-sm text-muted-foreground">{ariaLabel}</span>{/if}
     {#each items as item ("href" in item ? item.href : item.key)}
       <Button
         href={"href" in item ? item.href : undefined}

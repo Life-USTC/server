@@ -4,7 +4,6 @@ import {
   homeworkCourseLabel as buildHomeworkCourseLabel,
   homeworkSectionHref as buildHomeworkSectionHref,
   homeworkSectionOptionLabel,
-  homeworkStatusLabel,
 } from "./homeworks";
 import type {
   WorkspaceCopy,
@@ -20,7 +19,6 @@ type HomeworkCopy = Record<string, unknown> & {
 type HomeworksCopy = Record<string, unknown> & {
   markComplete: string;
   markIncomplete: string;
-  noCompletionRequired: string;
 };
 
 type HomeworkSectionOption = {
@@ -70,11 +68,5 @@ export function createHomeworkTabDisplayActions({
       buildHomeworkSectionHref(homework, returnTo),
     homeworkSectionLabel: (section: HomeworkSectionOption) =>
       homeworkSectionOptionLabel(section, workspaceCopy.notAvailable),
-    homeworkStatus: (homework: WorkspaceHomeworkItem) =>
-      homeworkStatusLabel(homework, {
-        completed: workspaceCopy.completedStatus,
-        noCompletionRequired: homeworksCopy.noCompletionRequired,
-        pending: workspaceCopy.pendingStatus,
-      }),
   };
 }

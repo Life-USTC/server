@@ -21,13 +21,17 @@ requirements:
     - Calendar dates and controls use the selected locale; cancelling creates no Todo.
 - id: todo.web-table-filters
   category: presentation
-  rule: Todo title, priority, deadline, completion and content filters apply to the full loaded owner list. Priority and completion support multiple selections with OR within a field and AND across fields; deadlines compare Shanghai calendar dates. Search, common and more-condition controls share one toolbar draft committed by one Apply action.
+  rule: Todo filters apply to the full owner list. Title, priority, deadline, completion and content
+    must match together. Multiple priority or completion choices match any of the selected values.
+    Compare dates in Shanghai time. Apply commits the entire draft, including the search field.
   acceptance:
     given: Completed and incomplete todos have different priorities and dated or unknown deadlines.
     when: Filters combine title, priority alternatives, completion and date comparisons.
     then:
     - Matching uses the complete list and preserves deadline ordering.
-    - An empty selection means unrestricted; unknown dates match only unrestricted date filters.
+    - An empty selection allows all records. Unknown dates match only unrestricted date filters.
+    - A missing or reversed range bound keeps the previous results, explains the error and focuses the field to correct.
+    - Both endpoints are inclusive. Removing a deadline also clears its operator and upper bound, preserving unrelated edits.
 - id: todo.single-delete-replay
   category: consistency
   applies_to:
@@ -88,7 +92,11 @@ requirements:
     - The other owner’s complete stored record remains unchanged after every transport.
 - id: todo.web-list-state
   category: presentation
-  rule: The Web todo list exposes title search, common completion/priority/deadline conditions, more content conditions and applied-condition chips in one toolbar shared by table and card views. All controls edit one retained draft and one Apply action updates the list; adjacent Reset clears draft and applied values. Filters remain reachable when no rows match, and an empty owner collection has a distinct no-todos message.
+  rule: Title search and the conditions panel edit one draft shared by the table and cards.
+    The panel opens with completion, followed by priority, deadline and content. Closing the panel keeps
+    the draft. Apply updates the results, and Reset next to Apply in the panel clears all edits and
+    applied conditions. Conditions stay removable from an empty result. An owner without any todos
+    sees a distinct empty state.
   acceptance:
     given: An isolated temporary owner and signed session have one incomplete todo and no completed rows.
     when: Desktop and mobile views repeatedly select the empty completed filter, switch to populated filters
@@ -176,13 +184,16 @@ requirements:
     - Each returned list obeys its limit and selected completion filter.
 - id: todo.mobile-toolbar-priority
   category: presentation
-  rule: At mobile widths, todos use cards and desktop uses a table. Title search, common completion/priority/deadline conditions, more content conditions and applied-condition chips share one toolbar at every width; table headings are plain labels and cards do not duplicate header controls. One Apply action commits all draft fields, adjacent Reset clears them, and the actual deadline ordering is visible; there is no display-mode menu.
+  rule: Mobile shows cards and desktop shows a table. Search, the conditions trigger and Apply
+    fit in a single row above removable conditions. Show the first matching record without scrolling
+    past the controls. Display deadlines in the actual sort order and keep table headings as labels.
   acceptance:
     given: The authenticated owner has personal todos.
     when: The actual workspace is viewed at desktop and mobile widths and each completion filter is selected.
     then:
     - Desktop displays a table and mobile displays cards.
-    - The common-condition toolbar opens every completion filter, and each choice remains selectable; the mobile trigger and choices have at least 44px targets within the viewport.
+    - The conditions panel opens with completion choices. The mobile trigger and each choice have at least 44px targets.
+    - Escape restores focus and keeps edits for the next opening. Removing a chip returns focus to search.
     - No view-mode menu or list/card selector is shown, and the page does not overflow horizontally.
 - id: todo.rest-list-limit
   category: validation

@@ -73,7 +73,9 @@ requirements:
     - The stored tombstone belongs to the winning actor and exactly one deletion audit event remains.
 - id: homework.web-table-filters
   category: presentation
-  rule: Workspace homework search, common and more-condition controls share one toolbar draft and Apply action. Course, semester, section, personal completion and assignment attributes allow multiple alternatives; title, description and Shanghai date comparisons combine across fields. Filtering preserves the viewer-specific advisory and pending semantics.
+  rule: Title search and the conditions panel share a draft. Course, semester, section, personal
+    completion and assignment attributes allow multiple alternatives. Combine fields with description
+    and Shanghai date comparisons. Filtering preserves the viewer-specific advisory and pending rules.
   acceptance:
     given: Homework rows include overdue required work and advisory work before and after its deadline.
     when: The viewer combines course, semester, completion and badge filters.
@@ -245,6 +247,8 @@ requirements:
     when: The actual workspace renders desktop lists and mobile cards.
     then:
     - Both summaries show the title, course context, due datetime, relative deadline and completion action.
+    - The heading and first assignment fit the initial 320px view. Narrow cards let course names and dates use the space below the actions.
+    - Wide cards align deadlines and personal status in a separate column. Shared assignment attributes stay with course information.
     - Major/team badges appear only for the corresponding non-default flags.
     - Default records have no redundant standard/default badge and compact summaries omit the full description.
 - id: homework.homework-style-guide-advisory
@@ -515,13 +519,19 @@ requirements:
       the in-memory tool harness is not used to prove scope enforcement.
 - id: homework.responsive-workspace-view
   category: presentation
-  rule: Workspace homework starts in cards and provides a table at any width. One toolbar exposes title search, common personal-status/course/semester/deadline conditions, more section/assignment-attribute/description/timestamp conditions and applied-condition chips, including when no records match. Personal status and assignment attributes use distinct labels. All controls edit one retained draft, one Apply action commits the filters, and adjacent Reset clears draft and applied values; actual deadline ordering is visible. Table headings are plain labels. Both views share the same toolbar and keep applied filters when switching.
+  rule: Homework starts in cards with an optional table at every width. Search, the conditions trigger
+    and Apply share a single row. The panel opens with personal status, followed by courses, semesters,
+    submission deadline, assignment attributes, sections, remaining dates and description. Keep edited
+    values until Apply or Reset. Both views share the same applied conditions and pending edits.
+    Keep table headings as labels and preserve the actual deadline order.
   acceptance:
     given: An authenticated owner subscribes to a section with actual homework records.
     when: The workspace renders at desktop and mobile widths and the viewer selects and applies every completion filter.
     then:
     - Cards are selected initially. Selecting the table shows the same filtered records.
-    - The common personal-status toolbar control opens completion filters and selection works, including recovery from empty results.
+    - Personal status and assignment attributes have distinct labels. Both stay available offline and when no records match.
+    - Applying an incomplete or reversed date range identifies the field and preserves the previous list.
+    - Removing one applied condition leaves other drafts intact. The panel footer keeps Apply and Reset in reach.
     - View buttons expose their selected state and the page has no horizontal overflow.
 - id: homework.detail-secondary-content
   category: presentation

@@ -481,6 +481,11 @@ html {
     }
   }
 
+  /* Let the native search input cover the transparent border of its group. */
+  & [data-slot="search-field"] input[type="search"] {
+    height: calc(100% + 2 * var(--toolbar-face-inset));
+  }
+
   & [data-slot="native-select-icon"] {
     right: calc(0.375rem + var(--toolbar-face-inset));
   }

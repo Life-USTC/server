@@ -39,6 +39,14 @@ export function todoTableFields(
   return [
     { name: "title", label: c.titleLabel },
     {
+      name: "completion",
+      label: c.statusLabel,
+      options: [
+        { value: "incomplete", label: String(c.filterIncomplete) },
+        { value: "completed", label: String(c.filterCompleted) },
+      ],
+    },
+    {
       name: "priority",
       label: c.priorityLabel,
       options: Object.entries(c.priority).map(([value, label]) => ({
@@ -47,14 +55,6 @@ export function todoTableFields(
       })),
     },
     { name: "dueAt", label: c.dueAtLabel, type: "date" },
-    {
-      name: "completion",
-      label: c.statusLabel,
-      options: [
-        { value: "incomplete", label: String(c.filterIncomplete) },
-        { value: "completed", label: String(c.filterCompleted) },
-      ],
-    },
     { name: "content", label: c.contentLabel },
   ];
 }
@@ -92,8 +92,18 @@ export function homeworkTableFields(
   const c = copy.homeworks;
   return [
     {
+      name: "completion",
+      label: copy.common.taskFilters.myStatus,
+      options: [
+        { value: "incomplete", label: c.filterIncomplete },
+        { value: "completed", label: c.filterCompleted },
+        { value: "advisory", label: c.noCompletionRequired },
+        { value: "overdue", label: c.overdueLabel },
+      ],
+    },
+    {
       name: "course",
-      label: c.sectionLabel,
+      label: copy.common.courses,
       options: options(rows.map((row) => row.section?.courseName)),
     },
     {
@@ -104,18 +114,8 @@ export function homeworkTableFields(
     { name: "title", label: c.titleLabel },
     { name: "submissionDueAt", label: c.submissionDue, type: "date" },
     {
-      name: "completion",
-      label: c.statusLabel,
-      options: [
-        { value: "incomplete", label: c.filterIncomplete },
-        { value: "completed", label: c.filterCompleted },
-        { value: "advisory", label: c.noCompletionRequired },
-        { value: "overdue", label: c.overdueLabel },
-      ],
-    },
-    {
       name: "flags",
-      label: c.statusLabel,
+      label: copy.common.taskFilters.attributes,
       options: [
         { value: "major", label: c.tagMajor },
         { value: "team", label: c.tagTeam },

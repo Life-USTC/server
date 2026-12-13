@@ -1,7 +1,6 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
-import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
@@ -12,217 +11,173 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
-import { homeworkSummaryBadges } from "@/features/homeworks/lib/homework-presentation";
+import { formatSemesterName } from "@/lib/text/format-semester-name";
+import type { createHomeworkTabDisplayActions } from "../lib/homeworks-tab-display";
 import type {
   WorkspaceHomeworkItem,
-  WorkspaceHomeworksCopy,
-} from "@/features/workspace/lib/workspace-controller-types";
-import { formatSemesterName } from "@/lib/text/format-semester-name";
+  WorkspaceRootCopy,
+} from "../lib/workspace-controller-types";
 
-type HomeworkDateFormatter = (
-  value: Date | string | null | undefined,
-) => string;
-type HomeworkOverduePredicate = (
-  value: Date | string | null | undefined,
-) => boolean;
-type HomeworkAction = (homework: WorkspaceHomeworkItem) => string;
+let {
+  view,
+  locale,
+  copy,
+  display,
+  filteredHomeworkItems,
+  hasHomeworkItems,
+  showClearFilter,
+  onClearFilter,
+  homeworkSavingById,
+  selectedHomework = $bindable(),
+  toggleHomeworkCompletion,
+}: {
+  view: "cards" | "list";
+  locale: string;
+  copy: WorkspaceRootCopy;
+  display: ReturnType<typeof createHomeworkTabDisplayActions>;
+  filteredHomeworkItems: WorkspaceHomeworkItem[];
+  hasHomeworkItems: boolean;
+  showClearFilter: boolean;
+  onClearFilter: () => void;
+  homeworkSavingById: Record<string, boolean>;
+  selectedHomework: WorkspaceHomeworkItem | null;
+  toggleHomeworkCompletion: (
+    homework: WorkspaceHomeworkItem,
+  ) => void | Promise<void>;
+} = $props();
 
-export let eventLabel: string;
-export let view: "cards" | "list";
-
-export let showPersonalStatus = false;
-export let locale: string;
-export let unknownSemesterLabel: string;
-export let filteredHomeworkItems: WorkspaceHomeworkItem[];
-export let hasHomeworkItems: boolean;
-export let showClearFilter = false;
-export let onClearFilter: () => void;
-export let fmtDate: HomeworkDateFormatter;
-export let homeworkCompletionActionLabel: HomeworkAction;
-export let homeworkCopy: Record<string, string>;
-export let homeworkEtaLabel: HomeworkDateFormatter;
-export let homeworkIsOverdue: HomeworkOverduePredicate;
-export let homeworkSectionHref: HomeworkAction;
-export let homeworksCopy: WorkspaceHomeworksCopy;
-export let homeworkSavingById: Record<string, boolean>;
-export let selectedHomework: WorkspaceHomeworkItem | null;
-export let toggleHomeworkCompletion: (
-  homework: WorkspaceHomeworkItem,
-) => void | Promise<void>;
-
-function propertyBadges(homework: WorkspaceHomeworkItem) {
-  return homeworkSummaryBadges(
-    {
-      completed: false,
-      completionRequired: homework.completionRequired,
-      isMajor: homework.isMajor === true,
-      requiresTeam: homework.requiresTeam === true,
-    },
-    {
-      completed: homeworksCopy.completedLabel,
-      major: homeworksCopy.tagMajor,
-      team: homeworksCopy.tagTeam,
-    },
-  );
-}
+const { homeworks: labels, myHomeworks: homeworkCopy } = $derived(copy);
 </script>
 
 {#snippet actions(homework: WorkspaceHomeworkItem)}
   {#if homework.completionRequired !== false}
     <TaskCompletionButton
       iconOnly
-
       completed={Boolean(homework.completion)}
       saving={homeworkSavingById[homework.id]}
-      savingLabel={homeworksCopy.saving}
-      label={homeworkCompletionActionLabel(homework)}
+      savingLabel={labels.saving}
+      label={display.homeworkCompletionActionLabel(homework)}
       onclick={() => void toggleHomeworkCompletion(homework)}
     />
   {/if}
   <TableIconButton
-    label={homeworksCopy.viewDetails}
+    label={labels.viewDetails}
     variant="outline"
-    onclick={() => {
-      selectedHomework = homework;
-    }}
+    onclick={() => { selectedHomework = homework; }}
     icon={ArrowUpRight}
   />
 {/snippet}
 
 {#snippet emptyState()}
-  <CollectionEmpty variant="filter-clear"
-    title={hasHomeworkItems ? homeworksCopy.filterEmptyTitle : homeworksCopy.emptyTitle}
-    description={hasHomeworkItems
-      ? homeworksCopy.filterEmptyDescription
-      : homeworksCopy.emptyDescription}
-    clearFilterLabel={homeworksCopy.clearFilter}
+  <CollectionEmpty
+    variant="filter-clear"
+    title={hasHomeworkItems ? labels.filterEmptyTitle : labels.emptyTitle}
+    description={hasHomeworkItems ? labels.filterEmptyDescription : labels.emptyDescription}
+    clearFilterLabel={labels.clearFilter}
     onClearFilter={showClearFilter ? onClearFilter : undefined}
   />
 {/snippet}
 
+{#snippet attributes(homework: WorkspaceHomeworkItem)}
+  {#if homework.isMajor || homework.requiresTeam}
+    <div class="flex min-w-0 flex-wrap items-center gap-1.5" role="group" aria-label={copy.common.taskFilters.attributes}>
+      {#if homework.isMajor}<Badge variant="outline">{labels.tagMajor}</Badge>{/if}
+      {#if homework.requiresTeam}<Badge variant="outline">{labels.tagTeam}</Badge>{/if}
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet personalStatus(homework: WorkspaceHomeworkItem)}
-  <HomeworkPersonalStatus completed={Boolean(homework.completion)} completionRequired={homework.completionRequired !== false} copy={homeworksCopy} relativeLabel={homework.submissionDueAt ? homeworkEtaLabel(homework.submissionDueAt) : ""} overdue={homeworkIsOverdue(homework.submissionDueAt)} />
+  <div role="group" aria-label={labels.myStatus}>
+    <HomeworkPersonalStatus
+      completed={Boolean(homework.completion)}
+      completionRequired={homework.completionRequired !== false}
+      copy={labels}
+      relativeLabel={homework.submissionDueAt ? display.homeworkEtaLabel(homework.submissionDueAt) : ""}
+      overdue={display.homeworkIsOverdue(homework.submissionDueAt)}
+    />
+  </div>
+{/snippet}
+
+{#snippet title(homework: WorkspaceHomeworkItem)}
+  <button
+    class="flex min-h-11 min-w-0 max-w-full items-center text-left text-base font-semibold underline-offset-4 hover:underline md:pointer-fine:min-h-8"
+    type="button"
+    onclick={() => { selectedHomework = homework; }}
+  >
+    {#if view === "cards"}
+      <span class="min-w-0 [overflow-wrap:anywhere]">{homework.title}</span>
+    {:else}
+      <TruncatedText text={homework.title} lines={2} />
+    {/if}
+  </button>
+{/snippet}
+
+{#snippet section(homework: WorkspaceHomeworkItem)}
+  <a class="text-foreground/80 underline-offset-4 hover:underline [overflow-wrap:anywhere]" href={display.homeworkSectionHref(homework)}>
+    {homework.section?.courseName ?? homeworkCopy.section}
+  </a>
+  <span class="text-sm text-muted-foreground">{formatSemesterName(locale, homework.section?.semesterName ?? copy.common.unknown)}</span>
 {/snippet}
 
 <ResponsiveCollection workspace {view}>
   {#snippet mobile()}
-    <div class="min-w-0" >
-      {#if filteredHomeworkItems.length > 0}
-        <Item.Group>
-          {#each filteredHomeworkItems as homework (homework.id)}
-            <MobileListCard variant="outline"
-
-              id={`homework-${homework.id}`}
-            >
-              <Item.Content class="min-w-0 gap-1">
-                <Item.Title class="line-clamp-none w-full min-w-0">
-                  <button
-                    class="flex min-h-11 w-full min-w-0 max-w-full items-center text-left underline-offset-4 hover:underline"
-                    type="button"
-                    onclick={() => {
-                      selectedHomework = homework;
-                    }}
-                  >
-                    <span class="line-clamp-2 min-w-0 max-w-full break-words">
-                      <AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix />
-                    </span>
-                  </button>
-                </Item.Title>
-                <Item.Description
-                  class="line-clamp-none grid min-w-0 gap-1 break-words"
-                >
-                  <a
-                    class="max-w-full break-words hover:underline"
-                    href={homeworkSectionHref(homework)}
-                  >
-                    {homework.section?.courseName ?? homeworkCopy.section}
-                  </a>
-                  <span class="max-w-full break-words">{formatSemesterName(locale, homework.section?.semesterName ?? unknownSemesterLabel)}</span>
-                  <span class="max-w-full break-words tabular-nums"
-                    >{homeworkCopy.due}: {fmtDate(homework.submissionDueAt)}</span
-                  >
-                  {#if homework.isMajor || homework.requiresTeam}<span class="flex min-w-0 flex-wrap gap-2">
-                    {#each propertyBadges(homework) as badge (badge.key)}<Badge variant={badge.variant}>{badge.label}</Badge>{/each}
-                  </span>{/if}
-                </Item.Description>
-                {#if showPersonalStatus}
-                <div class="grid min-w-0 gap-1" role="group" aria-label={homeworksCopy.myStatus}>
-                  <span class="text-sm text-muted-foreground">{homeworksCopy.myStatus}</span>
-                  {@render personalStatus(homework)}
-                </div>
-                {/if}
-              </Item.Content>
-              <Item.Actions class="shrink-0 self-start">
-                {@render actions(homework)}
-              </Item.Actions>
-            </MobileListCard>
-          {/each}
-        </Item.Group>
-      {:else}
-        {@render emptyState()}
-      {/if}
-    </div>
+    {#if filteredHomeworkItems.length > 0}
+      <Item.Group class="@container">
+        {#each filteredHomeworkItems as homework (homework.id)}
+          <MobileListCard
+            id={`homework-${homework.id}`}
+            variant="outline"
+            class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 @xl:grid-cols-[minmax(0,1fr)_minmax(15rem,auto)_auto] @xl:gap-x-5 @xl:px-4 @xl:py-3"
+          >
+            {@render title(homework)}
+            <Item.Actions class="gap-1 @xl:col-start-3 @xl:row-span-2">
+              {@render actions(homework)}
+            </Item.Actions>
+            <div class="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm @xl:col-span-1 @xl:row-start-2">
+              {@render section(homework)}
+              {@render attributes(homework)}
+            </div>
+            <div class="col-span-full grid min-w-0 gap-2 pt-1 @xl:col-span-1 @xl:col-start-2 @xl:row-span-2 @xl:row-start-1 @xl:pt-0">
+              <span class="tabular-nums">{homeworkCopy.due}: {display.fmtDate(homework.submissionDueAt)}</span>
+              {@render personalStatus(homework)}
+            </div>
+          </MobileListCard>
+        {/each}
+      </Item.Group>
+    {:else}
+      {@render emptyState()}
+    {/if}
   {/snippet}
+
   {#snippet desktop()}
-    <Table class="min-w-0 w-full" >
+    <Table class="w-full min-w-0">
       <thead>
         <tr>
-          <th>{homeworksCopy.sectionLabel}</th>
-          <th>{homeworksCopy.titleLabel}</th>
-          <th>{homeworksCopy.submissionDue}</th>
-          <th>{homeworksCopy.statusLabel}</th>
-          <th>
-            <span class="sr-only">{homeworksCopy.markComplete}</span>
-          </th>
+          <th>{labels.sectionLabel}</th>
+          <th>{labels.titleLabel}</th>
+          <th>{labels.submissionDue}</th>
+          <th>{labels.statusLabel}</th>
+          <th><span class="sr-only">{labels.markComplete}</span></th>
         </tr>
       </thead>
       <tbody>
-        {#each filteredHomeworkItems as homework}
+        {#each filteredHomeworkItems as homework (homework.id)}
           <tr class="group">
-            <td>
-              <a
-                class="hover:underline"
-                href={homeworkSectionHref(homework)}
-              >
-                {homework.section?.courseName ?? homeworkCopy.section}
-              </a>
-              <span class="block text-muted-foreground text-sm">{formatSemesterName(locale, homework.section?.semesterName ?? unknownSemesterLabel)}</span>
-            </td>
-            <td>
-              <button
-                class="block min-h-11 min-w-0 max-w-full text-left font-medium hover:underline"
-                type="button"
-                onclick={() => {
-                  selectedHomework = homework;
-                }}
-              >
-                <TruncatedText text={homework.title} lines={2}><AgendaEventTitle prefix={eventLabel} title={homework.title} decorativePrefix /></TruncatedText>
-              </button>
-            </td>
-            <td>
-              {fmtDate(homework.submissionDueAt)}
-            </td>
+            <td><div class="grid gap-1">{@render section(homework)}</div></td>
+            <td>{@render title(homework)}</td>
+            <td>{display.fmtDate(homework.submissionDueAt)}</td>
             <td>
               <div class="grid min-w-0 gap-1">
-                {#if showPersonalStatus}<div role="group" aria-label={homeworksCopy.myStatus}>{@render personalStatus(homework)}</div>{/if}
-              {#if homework.isMajor || homework.requiresTeam}<div class="flex min-w-0 flex-wrap items-center gap-1.5">
-                {#each propertyBadges(homework) as badge (badge.key)}
-                  <Badge variant={badge.variant}>{badge.label}</Badge>
-                {/each}
-              </div>{/if}
+                {@render personalStatus(homework)}
+                {@render attributes(homework)}
               </div>
             </td>
-            <td>
-              <TableRowActions>
-                {@render actions(homework)}
-              </TableRowActions>
-            </td>
+            <td><TableRowActions>{@render actions(homework)}</TableRowActions></td>
           </tr>
         {:else}
           <tr class="hover:bg-transparent">
-            <td class="p-0" colspan={5}>
-              {@render emptyState()}
-            </td>
+            <td class="p-0" colspan={5}>{@render emptyState()}</td>
           </tr>
         {/each}
       </tbody>

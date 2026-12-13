@@ -61,3 +61,17 @@ export function workspaceFilterChips(
     ];
   });
 }
+
+export function invalidWorkspaceRange(
+  fields: TableFilterField[],
+  values: Record<string, string>,
+) {
+  return fields.find(({ name, type }) => {
+    if (values[`${name}Op`] !== "between") return false;
+    const from = values[name];
+    const to = values[`${name}Max`];
+    if (!from && !to) return false;
+    if (!from || !to) return true;
+    return type === "number" ? Number(from) > Number(to) : from > to;
+  });
+}

@@ -67,19 +67,6 @@ export type HomeworkSummaryItem = Pick<
   | "title"
 >;
 
-export type HomeworkSummaryBadgeVariant =
-  | "default"
-  | "destructive"
-  | "ghost"
-  | "outline"
-  | "secondary";
-
-export type HomeworkSummaryBadge = {
-  key: "completed" | "major" | "team";
-  label: string;
-  variant: HomeworkSummaryBadgeVariant;
-};
-
 export type HomeworkDeadlineState = "overdue" | "upcoming" | "unset";
 
 export function normalizeHomeworkDetail(
@@ -126,50 +113,6 @@ export function homeworkSummaryItem(
     submissionDueAt: detail.submissionDueAt,
     title: detail.title,
   };
-}
-
-export function homeworkSummaryBadges(
-  homework: Pick<
-    HomeworkSummaryItem,
-    "completed" | "isMajor" | "requiresTeam"
-  > & {
-    completionRequired?: boolean;
-  },
-  labels: {
-    completed: string;
-    major: string;
-    team: string;
-  },
-): HomeworkSummaryBadge[] {
-  return [
-    ...(homework.completed && homework.completionRequired !== false
-      ? [
-          {
-            key: "completed" as const,
-            label: labels.completed,
-            variant: "secondary" as const,
-          },
-        ]
-      : []),
-    ...(homework.isMajor
-      ? [
-          {
-            key: "major" as const,
-            label: labels.major,
-            variant: "outline" as const,
-          },
-        ]
-      : []),
-    ...(homework.requiresTeam
-      ? [
-          {
-            key: "team" as const,
-            label: labels.team,
-            variant: "outline" as const,
-          },
-        ]
-      : []),
-  ];
 }
 
 export function homeworkDeadlineState(
