@@ -34,9 +34,6 @@ export function createWorkspaceControllerDefaultState() {
     isImportingSections: false,
     isMatchingSections: false,
     isUpdatingTodo: false,
-    linkActionError: "",
-    linkReturnTo: "/catalog/links",
-    linkSearchQuery: "",
     matchedSections: [] as MatchedSection[],
     removingSectionId: null as number | null,
     selectedHomework: null as HomeworkItem | null,
@@ -48,7 +45,6 @@ export function createWorkspaceControllerDefaultState() {
     todoActionError: "",
     todoSavingById: {} as Record<string, boolean>,
     unmatchedSectionCodes: [] as string[],
-    updatingCatalogLinkSlug: null as string | null,
   };
 }
 

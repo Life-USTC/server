@@ -1,4 +1,4 @@
-import type { Component, Snippet } from "svelte";
+import type { Snippet } from "svelte";
 import type {
   HomeworkDateValue,
   HomeworkDeadlineState,
@@ -25,13 +25,6 @@ export type HomeworkDetailCopy = {
   tagTeam: string;
 };
 
-export type HomeworkDetailCommentsPanel = Component<{
-  heading?: string | null;
-  permalinkBaseHref?: string | null;
-  targetId: string;
-  targetType: "homework";
-}>;
-
 export type HomeworkDetailDateFormatter = (value: HomeworkDateValue) => string;
 
 export type HomeworkDetailRelativeFormatter = (
@@ -44,7 +37,6 @@ export type HomeworkDetailToggle = () => void | Promise<void>;
 export type HomeworkDetailActionsSnippet = Snippet;
 
 export type HomeworkDetailProps = {
-  CommentsPanel: HomeworkDetailCommentsPanel;
   completionSaving?: boolean;
   contextActions?: HomeworkDetailActionsSnippet;
   additionalContent?: HomeworkDetailActionsSnippet;

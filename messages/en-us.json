@@ -2567,6 +2567,7 @@
     "selectTeacherPrompt": "Select a teacher to view comments in this thread.",
     "editorPlaceholder": "Share your experience, tips, or notes...",
     "previewLabel": "Preview",
+    "previewFailed": "Couldn’t load the formatted preview. Your text is still available.",
     "previewEmpty": "Live preview will appear here.",
     "markdownModeLabel": "Markdown editor mode",
     "markdownCommentLabel": "Comment body",

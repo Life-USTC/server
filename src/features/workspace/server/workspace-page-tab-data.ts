@@ -1,3 +1,4 @@
+import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import type { WorkspaceUserContext } from "@/features/workspace/server/workspace-user-context";
 import type { AppLocale } from "@/i18n/config";
 import { logAppEvent } from "@/lib/log/app-logger";
@@ -78,13 +79,12 @@ export async function loadSignedWorkspaceTabData(input: {
   referenceNow?: Date;
   revealCalendarFeed?: boolean;
   requestId: string | undefined;
-  tab: string;
+  tab: WorkspaceNavTabId;
   userId: string;
 }) {
-  const [workspaceApi, workspaceTabs, catalogLinks] = await Promise.all([
+  const [workspaceApi, workspaceTabs] = await Promise.all([
     import("@/features/workspace/server/workspace-overview-data"),
     import("@/features/workspace/server/workspace-tab-data"),
-    import("@/features/catalog-links/server/catalog-link-data"),
   ]);
   const stageContext = {
     requestId: input.requestId,
@@ -164,12 +164,6 @@ export async function loadSignedWorkspaceTabData(input: {
           });
         })
       : inactiveStage(null);
-  const linksPromise =
-    input.tab === "links"
-      ? timeWorkspaceStage("links", stageContext, () =>
-          catalogLinks.getLinksTabData(input.userId, input.locale),
-        )
-      : inactiveStage(null);
   const homeworksPromise =
     input.tab === "homeworks"
       ? timeWorkspaceStage("homeworks", stageContext, () =>
@@ -203,38 +197,26 @@ export async function loadSignedWorkspaceTabData(input: {
           ),
         )
       : inactiveStage(null);
-  const busPromise =
-    input.tab === "bus"
-      ? timeWorkspaceStage("bus", stageContext, () =>
-          workspaceTabs.getBusTabData(input.userId, input.locale),
-        )
-      : inactiveStage(null);
 
   const [
     navStats,
     todos,
     overview,
-    links,
     homeworks,
     subscriptions,
     calendarSubscriptionUrl,
-    bus,
   ] = await Promise.all([
     navStatsPromise,
     todosPromise,
     overviewPromise,
-    linksPromise,
     homeworksPromise,
     subscriptionsPromise,
     calendarSubscriptionUrlPromise,
-    busPromise,
   ]);
 
   return {
-    bus,
     calendarSubscriptionUrl,
     homeworks,
-    links,
     navStats,
     overview,
     subscriptions,

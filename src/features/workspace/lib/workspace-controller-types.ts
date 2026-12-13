@@ -4,9 +4,9 @@ import type { CatalogLinkIcon } from "@/features/catalog-links/lib/catalog-links
 import type { HomeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
-import type { WorkspaceBusData } from "@/features/workspace/lib/bus-tab-types";
 import type { CalendarView } from "@/features/workspace/lib/calendar";
 import type { MatchedSubscriptionSection } from "@/features/workspace/lib/subscriptions";
+import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import type { WorkspaceExamRow, WorkspaceExamSection } from "./exam-types";
 
@@ -190,10 +190,6 @@ export type WorkspaceSubscriptionsData = WorkspaceRecord & {
   >;
 };
 
-export type CatalogLinksData = WorkspaceRecord & {
-  catalogLinks: CatalogLinkItem[];
-};
-
 export type WorkspaceNavStats = WorkspaceRecord & {
   user: { id: string };
   calendarItemsCount: number;
@@ -204,22 +200,19 @@ export type WorkspaceNavStats = WorkspaceRecord & {
 
 export type WorkspacePageData = WorkspaceRecord & {
   homeworkCapabilities?: HomeworkCapabilities;
-  bus?: WorkspaceBusData | null;
   calendarSubscriptionUrl?: string | null;
   calendarLinkState?: "ready" | "reauthenticate" | "unavailable";
   copy: WorkspaceRootCopy;
   homeworks?: WorkspaceHomeworksData | null;
-  links?: CatalogLinksData | null;
   locale: string;
   mainContentLabel?: string | null;
   navStats?: WorkspaceNavStats | null;
   overview?: WorkspaceOverviewData | null;
-  publicLinks?: CatalogLinkItem[] | null;
   referenceNow?: Date | string | null;
   signedIn: boolean;
   subscribedSectionCount?: number | null;
   subscriptions?: WorkspaceSubscriptionsData | null;
-  tab?: string | null;
+  tab?: WorkspaceNavTabId | null;
   todos?: WorkspaceTodoItem[] | null;
   userMissing?: boolean;
 };
@@ -237,9 +230,7 @@ export type SignedWorkspaceData = WorkspacePageData & {
   overview: WorkspacePageData["overview"];
   homeworks: WorkspacePageData["homeworks"];
   subscriptions: WorkspacePageData["subscriptions"];
-  links: WorkspacePageData["links"];
   todos: WorkspacePageData["todos"];
-  bus: WorkspacePageData["bus"];
   calendarSubscriptionUrl: WorkspacePageData["calendarSubscriptionUrl"];
   subscribedSectionCount: NonNullable<
     WorkspacePageData["subscribedSectionCount"]

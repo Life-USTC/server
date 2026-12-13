@@ -235,3 +235,53 @@ test("workspace homework switches views at every width", async ({ page }) => {
     page.locator('[data-slot="workspace-collection-desktop"] table'),
   ).toHaveCount(0);
 });
+
+test("a homework discussion is available from the workspace and the section", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto("/workspace/homeworks");
+  await page.getByRole("button", { name: "历史学期复盘作业" }).first().click();
+  const dialog = page.getByRole("dialog");
+  const submit = dialog.getByRole("button", {
+    name: "Post comment",
+    exact: true,
+  });
+  await submit.click();
+  const message = `Review question ${crypto.randomUUID()}`;
+  await dialog
+    .getByRole("textbox", { name: "Comment body" })
+    .fill(`**${message}**`);
+  await dialog.getByRole("tab", { name: "Preview" }).click();
+  await expect(
+    dialog.getByRole("strong").filter({ hasText: message }),
+  ).toBeVisible();
+  const posted = page.waitForResponse(
+    (response) =>
+      response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/api/community/comments",
+  );
+  await submit.click();
+  const response = await posted;
+  expect(response.ok()).toBe(true);
+  const { id } = await response.json();
+  try {
+    await expect(dialog.getByText(message, { exact: true })).toBeVisible();
+    await dialog.getByRole("link", { name: "Open full details" }).click();
+    await expect(page).toHaveURL(/\/catalog\/sections\/9902004\?homeworkId=/);
+    await expect(dialog.getByText(message, { exact: true })).toBeVisible();
+  } finally {
+    await expect(
+      await page.request.delete(`/api/community/comments/${id}`),
+    ).toBeOK();
+  }
+});

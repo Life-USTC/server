@@ -1,4 +1,5 @@
 import { homeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
+import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import { serializeWorkspaceOverview } from "@/features/workspace/server/workspace-overview-serialization";
 import type { WorkspacePageCopy } from "@/features/workspace/server/workspace-page-load-types";
 import {
@@ -21,7 +22,7 @@ export async function loadSignedWorkspacePageData(input: {
   pageCopy: WorkspacePageCopy;
   revealCalendarFeed?: boolean;
   requestId: string | undefined;
-  tab: string;
+  tab: WorkspaceNavTabId;
   userId: string;
 }) {
   // Read the shell identity and subscription scope in its own short RLS
@@ -79,10 +80,8 @@ export async function loadSignedWorkspacePageData(input: {
   });
   markWorkspaceStageCountsUnknown(tabCounter);
   const {
-    bus,
     calendarSubscriptionUrl,
     homeworks,
-    links,
     navStats,
     overview,
     subscriptions,
@@ -119,12 +118,10 @@ export async function loadSignedWorkspacePageData(input: {
     navStats,
     subscribedSectionCount: context.sectionIds.length,
     overview: overview ? serializeWorkspaceOverview(overview) : null,
-    links,
     homeworks,
     subscriptions,
     calendarSubscriptionUrl:
       subscriptions?.calendarSubscriptionUrl ?? calendarSubscriptionUrl ?? null,
     todos,
-    bus: bus?.data ?? null,
   };
 }

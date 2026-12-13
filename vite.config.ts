@@ -26,6 +26,13 @@ export default defineConfig(({ command }) => ({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  build: {
+    // The font policy allows same-origin files. Even small KaTeX faces
+    // must keep their own URLs instead of becoming inline data URIs.
+    assetsInlineLimit(file) {
+      if (/\.(?:woff2?|ttf|otf)$/i.test(file)) return false;
+    },
+  },
   environments: {
     client: {
       build: {

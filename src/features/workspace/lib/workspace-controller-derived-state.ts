@@ -1,16 +1,13 @@
-import type { CatalogLinkDirectoryGroup } from "@/features/catalog-links/lib/catalog-link-directory";
 import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
 import { referenceDate } from "./overview-dates";
 import { isSignedWorkspaceData } from "./workspace-controller-type-guards";
 import type {
   CalendarData,
-  CatalogLinkItem,
   HomeworkItem,
   SignedWorkspaceData,
   TodoItem,
   WorkspacePageData,
 } from "./workspace-controller-types";
-import { groupCatalogLinks } from "./workspace-link-ui";
 
 export function applyLocalHomeworkItemsToSignedData(
   signedData: SignedWorkspaceData | null,
@@ -53,10 +50,7 @@ export function applyLocalTodoItemsToSignedData(
 }
 
 export function buildWorkspaceControllerDerivedState(input: {
-  catalogLinkGroupLabels: Record<CatalogLinkDirectoryGroup, string>;
   data: WorkspacePageData;
-  linkSearchQuery: string;
-  currentCatalogLinkItems: CatalogLinkItem[];
   currentTodoItems: TodoItem[];
 }) {
   const signedData = isSignedWorkspaceData(input.data) ? input.data : null;
@@ -64,23 +58,11 @@ export function buildWorkspaceControllerDerivedState(input: {
     ? signedData.homeworks.homeworkSummaries
     : [];
   const todoItems: TodoItem[] = signedData?.todos ? input.currentTodoItems : [];
-  const catalogLinkItems = signedData?.links
-    ? input.currentCatalogLinkItems
-    : [];
-
   return {
     calendarData: (signedData?.overview?.calendar ??
       null) as CalendarData | null,
-    catalogLinkItems,
     homeworkItems,
     signedData,
-    signedLinkGroups: signedData?.links
-      ? groupCatalogLinks(
-          catalogLinkItems,
-          input.linkSearchQuery,
-          input.catalogLinkGroupLabels,
-        )
-      : [],
     todoItems,
   };
 }

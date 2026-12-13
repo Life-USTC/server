@@ -112,6 +112,17 @@ requirements:
     - Equal deadlines retain their specified initial order across filter changes.
     - Independently editing the oldest deadline moves the task to its new chronological position without
       a page reload while retaining completion state and all unrelated records.
+- id: todo.description-preview
+  category: behavior
+  rule: On the Web, task lists and plain editing are usable before the Markdown formatter loads. Formatted
+    previews and saved descriptions support Markdown and math. A failed formatter request leaves the source
+    readable as plain text and offers a retry without losing the current draft.
+  acceptance:
+    given: An owner writes a task description with emphasis and math.
+    when: The first preview cannot load and the owner retries after reconnecting.
+    then:
+    - The draft stays readable and embedded HTML cannot execute.
+    - The preview renders the formatting and the saved task retains the original text.
 - id: todo.web-detail
   category: presentation
   rule: Todo detail and list views display the same priority value and localized badge semantics.

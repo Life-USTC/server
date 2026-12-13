@@ -85,10 +85,3 @@ export async function getSignedInCatalogLinksData(
     };
   });
 }
-
-export async function getLinksTabData(
-  userId: string,
-  locale: AppLocale = DEFAULT_LOCALE,
-) {
-  return getSignedInCatalogLinksData(userId, locale);
-}

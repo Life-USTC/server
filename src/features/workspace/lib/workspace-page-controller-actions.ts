@@ -5,12 +5,9 @@ import { createWorkspaceTodoActions } from "@/features/workspace/lib/todos/actio
 import { createWorkspaceCalendarActions } from "@/features/workspace/lib/workspace-controller-calendar-actions";
 import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
 import { createWorkspaceHomeworkStateActions } from "@/features/workspace/lib/workspace-controller-homework-state-actions";
-import { createWorkspaceLinkStateActions } from "@/features/workspace/lib/workspace-controller-link-state-actions";
-import { mountWorkspaceController } from "@/features/workspace/lib/workspace-controller-mount";
 import { createWorkspaceSubscriptionActions } from "@/features/workspace/lib/workspace-controller-subscription-actions";
 import type {
   CalendarData,
-  CatalogLinkItem,
   HomeworkItem,
   SignedWorkspaceData,
   TodoItem,
@@ -27,13 +24,11 @@ type Setter<T> = (value: T) => void;
 export function createWorkspacePageControllerActions(input: {
   state: WorkspaceControllerState;
   getCalendarData: () => CalendarData | null;
-  getCatalogLinkSourceItems: () => CatalogLinkItem[];
   getData: () => WorkspacePageData;
   getHomeworkItems: () => HomeworkItem[];
   getSignedData: () => SignedWorkspaceData | null;
   getTodoSourceItems: () => TodoItem[];
   getCopy: () => WorkspaceRootCopy;
-  setCatalogLinkSourceItems: Setter<CatalogLinkItem[]>;
   setHomeworkItems: Setter<HomeworkItem[]>;
   setTodoSourceItems: Setter<TodoItem[]>;
 }) {
@@ -46,7 +41,6 @@ export function createWorkspacePageControllerActions(input: {
   const getTodosCopy = () => input.getCopy().todos;
   const getHomeworksCopy = () => input.getCopy().homeworks;
   const getSectionCopy = () => input.getCopy().sectionDetail;
-  const getWorkspaceCopy = () => input.getCopy().workspace;
   const getSubscriptionsCopy = () => input.getCopy().subscriptions;
   const getCommonCopy = () => input.getCopy().common;
 
@@ -149,24 +143,6 @@ export function createWorkspacePageControllerActions(input: {
     setSelectedHomework: set("selectedHomework"),
   });
 
-  const link = createWorkspaceLinkStateActions({
-    getWorkspaceCopy,
-    getCatalogLinkItems: input.getCatalogLinkSourceItems,
-    getLinkReturnTo: () => state.linkReturnTo,
-    getUpdatingCatalogLinkSlug: () => state.updatingCatalogLinkSlug,
-    onSuccess: (action) => {
-      const workspaceCopy = getWorkspaceCopy();
-      toast.success(
-        action === "pin"
-          ? workspaceCopy.linkHub.pin
-          : workspaceCopy.linkHub.unpin,
-      );
-    },
-    setCatalogLinkItems: input.setCatalogLinkSourceItems,
-    setLinkActionError: set("linkActionError"),
-    setUpdatingCatalogLinkSlug: set("updatingCatalogLinkSlug"),
-  });
-
   const calendarDisplay = createWorkspaceCalendarDisplayActions({
     getCommonCourseLabel: () => getCommonCopy().courses,
     getExamTypeLabels: getSectionCopy,
@@ -209,30 +185,14 @@ export function createWorkspacePageControllerActions(input: {
     tabHref: workspaceTabHref,
   });
 
-  function mount() {
-    return mountWorkspaceController({
-      clearPendingRemoveSection: subscription.clearPendingRemoveSection,
-      copy: {
-        workspace: getWorkspaceCopy(),
-      },
-      replaceState: (href) => {
-        goto(href, { shallow: true, replace: true });
-      },
-      setLinkActionError: set("linkActionError"),
-      setLinkReturnTo: set("linkReturnTo"),
-    });
-  }
-
   return {
     openCreateHomeworkDialog,
     ...todo,
     ...form,
     ...subscription,
     ...homework,
-    ...link,
     ...calendarDisplay,
     ...calendar,
-    mount,
     openTodoEditor,
   };
 }

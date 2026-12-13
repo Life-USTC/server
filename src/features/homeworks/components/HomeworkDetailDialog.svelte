@@ -1,67 +1,58 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
-import { onMount } from "svelte";
 import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import TaskCompletionButton from "#lib/components/TaskCompletionButton.svelte";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
-import {
-  type HomeworkDateValue,
-  type HomeworkDeadlineState,
-  type HomeworkDetailModel,
-  homeworkDeadlineState,
-} from "@/features/homeworks/lib/homework-presentation";
+import { homeworkDeadlineState } from "@/features/homeworks/lib/homework-presentation";
 import HomeworkDeadlineSummary from "./HomeworkDeadlineSummary.svelte";
 import HomeworkDetailDescription from "./HomeworkDetailDescription.svelte";
 import HomeworkDetailDiscussion from "./HomeworkDetailDiscussion.svelte";
 import HomeworkDetailSecondaryDetails from "./HomeworkDetailSecondaryDetails.svelte";
-import type {
-  HomeworkDetailCommentsPanel,
-  HomeworkDetailCopy,
-  HomeworkDetailDateFormatter,
-  HomeworkDetailRelativeFormatter,
-  HomeworkDetailToggle,
-} from "./homework-detail-types";
-export let CommentsPanel: HomeworkDetailCommentsPanel;
-export let additionalContent: Snippet | undefined = undefined;
-export let completionSaving = false;
-export let contextActions: Snippet | undefined = undefined;
-export let contextHref: string | null = null;
-export let contextLabel: string | null = null;
-export let copy: HomeworkDetailCopy;
-export let dateFallback: string;
-export let deadlineState:
-  | ((value: HomeworkDateValue) => HomeworkDeadlineState)
-  | undefined = undefined;
-export let eventLabel: string;
-export let editing = false;
-export let editingContent: Snippet | undefined = undefined;
-export let fmtDate: HomeworkDetailDateFormatter;
-export let homework: HomeworkDetailModel | null;
-export let onClose: () => void;
-export let onToggleCompletion: HomeworkDetailToggle | undefined = undefined;
-export let permalinkBaseHref: string | null = null;
-export let relativeEtaLabel: HomeworkDetailRelativeFormatter;
-export let showContextActions = true;
-export let showCompletion = false;
-export let showPersonalStatus = false;
-export let referenceDate: HomeworkDateValue = null;
+import type { HomeworkDetailProps } from "./homework-detail-types";
 
-let liveReferenceDate = referenceDate ? new Date(referenceDate) : new Date();
-let resolvedDeadlineState: HomeworkDeadlineState = "unset";
+let {
+  additionalContent,
+  completionSaving = false,
+  contextActions,
+  contextHref,
+  contextLabel,
+  copy,
+  dateFallback,
+  deadlineState,
+  eventLabel,
+  editing = false,
+  editingContent,
+  fmtDate,
+  homework,
+  onClose,
+  onToggleCompletion,
+  permalinkBaseHref,
+  relativeEtaLabel,
+  showContextActions = true,
+  showCompletion = false,
+  showPersonalStatus = false,
+  referenceDate,
+}: HomeworkDetailProps = $props();
 
-$: if (homework) {
-  resolvedDeadlineState = deadlineState
-    ? deadlineState(homework.submissionDueAt)
-    : homeworkDeadlineState(
-        homework.submissionDueAt,
-        referenceDate ?? liveReferenceDate,
-      );
-}
+let clock = $state<Date>();
+const liveReferenceDate = $derived(
+  clock ?? (referenceDate ? new Date(referenceDate) : new Date()),
+);
+const resolvedDeadlineState = $derived(
+  !homework
+    ? "unset"
+    : deadlineState
+      ? deadlineState(homework.submissionDueAt)
+      : homeworkDeadlineState(
+          homework.submissionDueAt,
+          referenceDate ?? liveReferenceDate,
+        ),
+);
 
-onMount(() => {
+$effect(() => {
+  if (!homework) return;
   const timer = window.setInterval(() => {
-    liveReferenceDate = new Date();
+    clock = new Date();
   }, 60_000);
   return () => window.clearInterval(timer);
 });
@@ -115,11 +106,9 @@ onMount(() => {
           {/if}
 
           <HomeworkDetailDiscussion
-            {CommentsPanel}
             {copy}
             {homework}
             {permalinkBaseHref}
-
           />
 
           {#if additionalContent}
@@ -134,7 +123,6 @@ onMount(() => {
             {#if showCompletion && homework.completionRequired && onToggleCompletion}
               <TaskCompletionButton
                 class="order-1 min-w-0 w-full flex-1 whitespace-normal text-center sm:order-2 sm:w-auto sm:flex-none"
-
                 completed={Boolean(homework.completed)}
                 saving={completionSaving}
                 savingLabel={copy.saving}
