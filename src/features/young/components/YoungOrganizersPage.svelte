@@ -63,7 +63,7 @@ function eventsHref(id: string) {
       {activeFilters}
       {commonLabels}
       filterTitle={commonLabels.filterTitle}
-      searchLabel={commonLabels.search}
+      searchLabel={youngCopy.organizerSearchLabel}
       searchPlaceholder={youngCopy.organizerSearchPlaceholder}
     >
       <TableFilterFields

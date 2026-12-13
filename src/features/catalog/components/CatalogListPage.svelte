@@ -34,6 +34,7 @@ let {
     clear: string;
     sortLabel: string;
     applyFilters: string;
+    applyShort: string;
     endlessScroll: EndlessScrollLabels;
   };
   draft: ReturnType<typeof createFilterDraft>;

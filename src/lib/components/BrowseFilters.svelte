@@ -14,7 +14,6 @@ let {
   draft,
   activeFilters,
   filterTitle,
-  shortApplyLabel,
   searchLabel,
   searchPlaceholder,
   commonLabels,
@@ -26,10 +25,9 @@ let {
   draft: ReturnType<typeof createFilterDraft>;
   activeFilters: ActiveFilter[];
   filterTitle: string;
-  shortApplyLabel?: string;
   searchLabel: string;
   searchPlaceholder: string;
-  commonLabels: { applyFilters: string; clear: string };
+  commonLabels: { applyFilters: string; applyShort: string; clear: string };
   entries?: [string, string][];
   children: Snippet;
 } = $props();
@@ -43,13 +41,13 @@ function submit(event: SubmitEvent) {
 </script>
 
 <div class="grid w-full min-w-0 gap-3" data-slot="table-filter-toolbar">
-  <div class="flex min-w-0 items-center gap-2">
+  <div class="flex min-w-0 items-center gap-1.5 sm:gap-2">
     <form
       id={formId}
       action={clearHref}
       method="get"
       onsubmit={submit}
-      class="flex min-w-0 flex-1 items-center gap-2"
+      class="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"
       data-slot="table-filter-apply"
     >
       <SearchField
@@ -62,7 +60,7 @@ function submit(event: SubmitEvent) {
       {#each entries ?? filterEntries(draft.values) as [name, value] (`${name}:${value}`)}
         {#if name !== "search"}<input type="hidden" {name} {value} />{/if}
       {/each}
-      <FilterSubmit label={commonLabels.applyFilters} shortLabel={shortApplyLabel} />
+      <FilterSubmit label={commonLabels.applyFilters} shortLabel={commonLabels.applyShort} />
     </form>
     <FilterDialog title={filterTitle} bind:open count={activeFilters.length}>
       {@render children()}

@@ -108,6 +108,9 @@ requirements:
     then:
     - The shared page frame contains its heading and panel; header controls precede records and the endless-scroll control follows them in the panel footer. Page numbers and shown-of-total summaries are absent.
     - Whole-page search and the single Apply filters action precede the table or compact collection; column controls remain in the applicable header.
+    - On a 320-pixel phone, course, teacher, section and Young directories show the short Apply label and a
+      readable search hint. A teacher code fits beside the active filter count. The full localized action
+      name remains available to assistive technology, in the filter dialog and on desktop.
 - id: ui.other-collection-order
   category: presentation
   topic: list-table

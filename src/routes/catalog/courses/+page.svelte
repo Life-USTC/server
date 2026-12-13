@@ -63,7 +63,7 @@ const description = $derived(
   title={courseLabels.title}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/courses" filterTitle={courseLabels.summary.filters}
-  searchLabel={commonLabels.search} searchPlaceholder={courseLabels.searchPlaceholder}
+  searchLabel={courseLabels.searchLabel} searchPlaceholder={courseLabels.searchPlaceholder}
   {draft} {formId} {columnFilters}
 >
   <CoursesResults {columnFilters} {description} {courseLabels} rows={endless.items} />

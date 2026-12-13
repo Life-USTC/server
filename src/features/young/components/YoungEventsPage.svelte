@@ -227,7 +227,6 @@ function eventTime(event: YoungEventSummary) {
       {commonLabels}
       entries={youngFilterEntries(draft.values)}
       filterTitle={youngCopy.moreFilters}
-      shortApplyLabel={commonLabels.applyShort}
       searchLabel={youngCopy.searchLabel}
       searchPlaceholder={youngCopy.searchPlaceholder}
     >
