@@ -432,6 +432,15 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
             submissionDueAtMs: Date.parse(originalDue),
           });
           if (!assignment) throw new Error("Assignment was not listed");
+          const inverted = await client.callTool({
+            name: "community_section_homework_update",
+            arguments: { homeworkId, submissionStartAt: extendedDue },
+          });
+          expect(inverted.structuredContent).toMatchObject({
+            success: false,
+            error: "date",
+            message: "Submission start must be before due",
+          });
           try {
             const changed = await client.callTool({
               name: "community_section_homework_update",

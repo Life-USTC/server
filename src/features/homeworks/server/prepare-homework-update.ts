@@ -1,9 +1,21 @@
 import { homeworkDateError } from "@/features/homeworks/server/homework-dates";
-import {
-  buildHomeworkUpdateIntent,
-  type HomeworkUpdateIntent,
-  hasHomeworkUpdateIntentChanges,
-} from "@/features/homeworks/server/homework-update-intent";
+import type { Homework } from "@/generated/prisma/client";
+
+type HomeworkFields = Partial<
+  Pick<
+    Homework,
+    | "title"
+    | "isMajor"
+    | "requiresTeam"
+    | "publishedAt"
+    | "submissionStartAt"
+    | "submissionDueAt"
+  >
+>;
+export type HomeworkUpdate = {
+  fields: HomeworkFields;
+  description?: string | null;
+};
 
 type HomeworkUpdateDates = {
   hasPublishedAt: boolean;
@@ -21,11 +33,10 @@ export type PrepareHomeworkUpdateInput = {
   isMajor?: boolean | null;
   requiresTeam?: boolean | null;
   title?: string;
-  userId: string;
 };
 
 export type PrepareHomeworkUpdateResult =
-  | { ok: true; update: HomeworkUpdateIntent }
+  | { ok: true; update: HomeworkUpdate }
   | { ok: false; error: "date"; message: string }
   | { ok: false; error: "no_changes" };
 
@@ -44,19 +55,27 @@ export function prepareHomeworkUpdate(
     return { ok: false, error: "date", message: dateError };
   }
 
-  const update = buildHomeworkUpdateIntent({
-    dates: input.dates,
-    description: input.description,
-    hasDescription: input.hasDescription,
-    isMajor: input.isMajor,
-    requiresTeam: input.requiresTeam,
-    title: input.title,
-    userId: input.userId,
-  });
+  const fields: HomeworkFields = {};
+  if (input.title !== undefined) fields.title = input.title;
+  if (input.isMajor !== undefined) fields.isMajor = input.isMajor === true;
+  if (input.requiresTeam !== undefined)
+    fields.requiresTeam = input.requiresTeam === true;
+  const { dates } = input;
+  if (dates.hasPublishedAt) fields.publishedAt = dates.publishedAt;
+  if (dates.hasSubmissionStartAt)
+    fields.submissionStartAt = dates.submissionStartAt;
+  if (dates.hasSubmissionDueAt) fields.submissionDueAt = dates.submissionDueAt;
 
-  if (!hasHomeworkUpdateIntentChanges(update)) {
+  if (!input.hasDescription && Object.keys(fields).length === 0) {
     return { ok: false, error: "no_changes" };
   }
-
-  return { ok: true, update };
+  return {
+    ok: true,
+    update: {
+      fields,
+      description: input.hasDescription
+        ? (input.description ?? null)
+        : undefined,
+    },
+  };
 }
