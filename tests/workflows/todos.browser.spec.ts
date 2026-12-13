@@ -73,13 +73,23 @@ test("create, edit and delete a todo through the workspace and verify saved stat
     name: "Save Changes",
     exact: true,
   });
+  await page.setViewportSize({ width: 640, height: 320 });
   await page.context().setOffline(true);
   try {
     await save.click();
-    await expect(dialog.getByRole("alert")).toHaveText("Failed to save");
-    await expect(dialog.getByLabel("Title", { exact: true })).toHaveValue(
-      `${title} edited`,
+    await expect(dialog.getByRole("alert")).toHaveText(
+      "Couldn’t confirm the save. Check your list before trying again.",
     );
+    const draft = dialog.getByLabel("Title", { exact: true });
+    await expect(draft).toHaveValue(`${title} edited`);
+    await draft.focus();
+    await expect(draft).toBeInViewport({ ratio: 1 });
+    await draft.press("Tab");
+    const priority = dialog.getByRole("combobox", { name: "Priority" });
+    await expect(priority).toBeFocused();
+    await expect(priority).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(save).toBeInViewport({ ratio: 1 });
   } finally {
     await page.context().setOffline(false);
   }

@@ -583,6 +583,7 @@ requirements:
     when: Validation fails, the connection is interrupted, or the save takes more than 15 seconds.
     then:
     - Keep the complete draft editable on the same page. Place the error within view beside the form actions, even when the editor is scrolled.
+    - On a 640 by 320 phone in landscape, the focused title, error and both actions fit at the same time.
     - A rejected submission explains the error. An unconfirmed save advises checking the list before retrying. Neither shows success or automatically repeats the write.
     - A pending save blocks repeated submissions, Escape and outside dismissal. A late response cannot close a new draft.
     - Confirmed creation refreshes the relevant list. Reopening the editor starts a new draft with Shanghai time defaults.

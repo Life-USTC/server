@@ -1,14 +1,14 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
-import { onDestroy, untrack } from "svelte";
+import { untrack } from "svelte";
+import EditorDialog from "#lib/components/EditorDialog.svelte";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
-import HomeworkEditorDialog from "@/features/homeworks/components/HomeworkEditorDialog.svelte";
 import HomeworkEditorFields from "@/features/homeworks/components/HomeworkEditorFields.svelte";
 import { HOMEWORK_WRITE_TIMEOUT_MS } from "@/features/homeworks/lib/homework-limits";
 import { initialHomeworkTimestampDraft } from "@/features/homeworks/lib/homework-timestamp-defaults";
-import type { SubmitFunction } from "$app/forms";
-import { actionResultError, validateCreateHomeworkForm } from "../lib/forms";
+import { editorSubmission } from "../lib/editor-submission.svelte";
+import { validateCreateHomeworkForm } from "../lib/forms";
 import type {
   WorkspaceHomeworkSectionOption,
   WorkspaceHomeworksCopy,
@@ -36,59 +36,29 @@ let sectionId = $state(untrack(() => String(sections[0]?.id ?? "")));
 const selected = $derived(
   sections.find((section) => String(section.id) === sectionId),
 );
-let error = $state("");
-let saving = $state(false);
-let cancelSave: (() => void) | undefined;
-onDestroy(() => cancelSave?.());
 
-const submit: SubmitFunction = ({ cancel, controller, formData }) => {
-  if (saving) return cancel();
-  error = validateCreateHomeworkForm(formData, copy);
-  if (error) return cancel();
-
-  saving = true;
-  const timer = setTimeout(() => {
-    controller.abort();
-    saving = false;
-    error = copy.createUnconfirmed;
-  }, HOMEWORK_WRITE_TIMEOUT_MS);
-  cancelSave = () => {
-    clearTimeout(timer);
-    controller.abort();
-  };
-  return async ({ result, update }) => {
-    clearTimeout(timer);
-    if (controller.signal.aborted) return;
-    cancelSave = undefined;
-    if (result.type === "failure") {
-      error = actionResultError(result, copy.createFailed);
-      saving = false;
-      return;
-    }
-    if (
-      result.type !== "redirect" ||
-      result.status !== 303 ||
-      result.location !== "/workspace/homeworks"
-    ) {
-      error = copy.createUnconfirmed;
-      saving = false;
-      return;
-    }
+const { feedback, submit } = editorSubmission((data) => ({
+  validationError: validateCreateHomeworkForm(data, copy),
+  successPath: "/workspace/homeworks",
+  timeoutMs: HOMEWORK_WRITE_TIMEOUT_MS,
+  failed: copy.createFailed,
+  unconfirmed: copy.createUnconfirmed,
+  onSaved() {
     onClose();
     toast.success(copy.createSuccess);
-    await update({ navigate: false });
-  };
-};
+  },
+}));
+const saving = $derived(feedback.saving);
 </script>
 
-<HomeworkEditorDialog
+<EditorDialog
   title={copy.createTitle}
   submitLabel={copy.createAction}
   {copy}
   {onClose}
   {saving}
-  {error}
-  submitAction={submit}
+  error={feedback.error}
+  submission={{ action: "?/createHomework", submit }}
 >
   <Field.Field data-disabled={saving ? "true" : undefined}>
     <Field.Label for="workspace-homework-section">{copy.sectionLabel}</Field.Label>
@@ -129,4 +99,4 @@ const submit: SubmitFunction = ({ cancel, controller, formData }) => {
     bind:submissionDueAt={dates.submissionDueAt}
     bind:submissionStartAt={dates.submissionStartAt}
   />
-</HomeworkEditorDialog>
+</EditorDialog>

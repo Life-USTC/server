@@ -49,13 +49,22 @@ for (const [surface, path, action] of [
     await dialog
       .getByRole("button", { name: "Other optional settings" })
       .click();
+    await page.setViewportSize({ width: 640, height: 320 });
     await page.context().setOffline(true);
     try {
       await submit.click();
       const error = dialog
         .getByRole("alert")
         .filter({ hasText: "Check the homework list" });
-      await expect(error).toBeInViewport();
+      await expect(error).toBeInViewport({ ratio: 1 });
+      await title.focus();
+      await expect(title).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByText("Title", { exact: true })).toBeInViewport();
+      await expect(error).toBeInViewport({ ratio: 1 });
+      await expect(submit).toBeInViewport({ ratio: 1 });
+      await expect(
+        dialog.getByRole("button", { name: "Cancel", exact: true }),
+      ).toBeInViewport({ ratio: 1 });
       await expect(
         page.getByText("Homework created", { exact: true }),
       ).toHaveCount(0);

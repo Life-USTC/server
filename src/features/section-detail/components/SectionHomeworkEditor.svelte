@@ -1,8 +1,8 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy, untrack } from "svelte";
+import EditorDialog from "#lib/components/EditorDialog.svelte";
 import * as Field from "#lib/components/ui/field/index.js";
-import HomeworkEditorDialog from "@/features/homeworks/components/HomeworkEditorDialog.svelte";
 import HomeworkEditorFields from "@/features/homeworks/components/HomeworkEditorFields.svelte";
 import { HOMEWORK_WRITE_TIMEOUT_MS } from "@/features/homeworks/lib/homework-limits";
 import {
@@ -114,7 +114,7 @@ async function submit(event: SubmitEvent) {
 }
 </script>
 
-<HomeworkEditorDialog
+<EditorDialog
   title={homework ? labels.editAction : labels.createTitle}
   submitLabel={homework ? labels.saveChanges : labels.createAction}
   copy={labels}
@@ -143,4 +143,4 @@ async function submit(event: SubmitEvent) {
     bind:submissionDueAt={dates.submissionDueAt}
     bind:submissionStartAt={dates.submissionStartAt}
   />
-</HomeworkEditorDialog>
+</EditorDialog>
