@@ -1,150 +1,163 @@
 <script lang="ts">
-import { onDestroy } from "svelte";
 import MonthCalendar from "#lib/components/calendar/MonthCalendar.svelte";
+import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import {
-  addMonths,
-  monthWeeks,
-} from "@/features/workspace/lib/calendar-date-keys";
+import { calendarTimelineItemsForDay } from "@/features/workspace/lib/calendar-display-timeline";
+import { calendarEventsForDay } from "@/features/workspace/lib/calendar-event-groups";
+import { selectedCalendarDay } from "@/features/workspace/lib/calendar-navigation";
+import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
+import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import {
   fetchPersonalCalendar,
   type PersonalCalendarItem,
   personalItemsForDay,
 } from "@/features/young/lib/personal-calendar-client";
-import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
-import { formatCampusDate, toCampusDateKey } from "@/lib/time/campus-date";
-import { browser } from "$app/env";
+import {
+  campusMonthGridKeys,
+  formatCampusDate,
+  toCampusDateKey,
+} from "@/lib/time/campus-date";
+import { goto } from "$app/navigation";
+import { page } from "$app/state";
 import CalendarTabToolbar from "./CalendarTabToolbar.svelte";
-import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
-export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
-export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
-export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
-export let locale: WorkspaceCalendarTabProps["locale"];
-export let loadedForUserId: string;
-export let academic: boolean;
-export let calendarLinkState: WorkspaceCalendarTabProps["calendarLinkState"];
-export let calendarSubscriptionUrl: WorkspaceCalendarTabProps["calendarSubscriptionUrl"];
-export let setCalendarDay: WorkspaceCalendarTabProps["setCalendarDay"];
-export let explicitSemester = false;
-export let calendarView: WorkspaceCalendarTabProps["calendarView"];
-export let calendarDay: WorkspaceCalendarTabProps["calendarDay"];
-export let calendarMonth: WorkspaceCalendarTabProps["calendarMonth"];
-export let calendarWeekStart: WorkspaceCalendarTabProps["calendarWeekStart"];
-export let calendarData: WorkspaceCalendarTabProps["calendarData"];
-export let calendarEventsForDay: WorkspaceCalendarTabProps["calendarEventsForDay"];
-export let calendarTimelineItemsForDay: WorkspaceCalendarTabProps["calendarTimelineItemsForDay"];
-$: today =
-  calendarData?.todayDate || toCampusDateKey(new Date()) || calendarDay;
-$: selected =
-  calendarView === "week"
-    ? calendarWeekStart
-    : calendarView === "month" && !calendarDay.startsWith(calendarMonth)
-      ? `${calendarMonth}-01`
-      : calendarDay || today;
-$: month = selected.slice(0, 7);
-$: rangeKeys = monthWeeks(month)
-  .filter((week) => week.some((day) => day.startsWith(month)))
-  .flat();
-const shellViewer = getShellViewer();
-let youngItems: PersonalCalendarItem[] = [];
-let youngFailed = false;
-let youngLoading = true;
-let youngOwnerId = "";
-let youngController: AbortController | undefined;
-let requestedRange = "";
-$: ownerId = $shellViewer.viewer?.id ?? "";
-$: visibleYoungItems = youngOwnerId === ownerId ? youngItems : [];
-$: activityCopy = getWorkspacePageCopy(locale === "en-us" ? "en-us" : "zh-cn");
-$: requestKey =
-  loadedForUserId === ownerId && rangeKeys.length
-    ? `${ownerId}:${locale}:${rangeKeys[0]}:${rangeKeys[rangeKeys.length - 1]}`
-    : "";
-$: if (browser && requestKey !== requestedRange) {
-  requestedRange = requestKey;
-  youngController?.abort();
-  youngItems = [];
-  youngFailed = false;
-  youngLoading = Boolean(requestKey);
-  if (requestKey)
-    void loadYoung(
-      ownerId,
-      ownerId,
-      rangeKeys[0],
-      rangeKeys[rangeKeys.length - 1],
-    );
-}
-async function loadYoung(
-  requestOwnerId: string,
-  requestEpoch: string,
-  from: string,
-  to: string,
-) {
-  const controller = new AbortController();
-  youngController = controller;
-  youngOwnerId = requestOwnerId;
-  try {
-    const items = await fetchPersonalCalendar(from, to, controller.signal);
-    if (
-      !controller.signal.aborted &&
-      loadedForUserId === requestOwnerId &&
-      ownerId === requestEpoch
-    )
-      youngItems = items;
-  } catch {
-    if (
-      !controller.signal.aborted &&
-      loadedForUserId === requestOwnerId &&
-      ownerId === requestEpoch
-    )
-      youngFailed = true;
-  } finally {
-    if (
-      !controller.signal.aborted &&
-      loadedForUserId === requestOwnerId &&
-      ownerId === requestEpoch
-    )
-      youngLoading = false;
-  }
-}
-onDestroy(() => youngController?.abort());
 
-$: termDays = new Set(academic ? calendarData?.semesterWeeks.flat() : []);
-$: activities = visibleYoungItems.filter((item) => item.type === "young_event");
-$: days = rangeKeys.map((key) => ({
-  key,
-  dateLabel: formatCampusDate(key, key, locale, {
-    month: "short",
-    day: "numeric",
-  }),
-  weekdayLabel: formatCampusDate(key, key, locale, {
-    weekday: "long",
-  }),
-  isToday: key === today,
-  events: [
-    ...(termDays.has(key) && calendarData
-      ? calendarTimelineItemsForDay(calendarEventsForDay(calendarData, key))
-      : []),
-    ...personalItemsForDay(
-      termDays.has(key) ? activities : visibleYoungItems,
+let { signedData }: { signedData: SignedWorkspaceData } = $props();
+const shellViewer = getShellViewer();
+const currentOwner = $derived(
+  $shellViewer.viewer?.id === signedData.navStats.user.id,
+);
+const copy = $derived(signedData.copy);
+const locale = $derived(signedData.locale);
+const calendar = $derived(signedData.overview?.calendar);
+const params = $derived((page.shallow?.url ?? page.url).searchParams);
+const today = $derived(
+  calendar?.todayDate ??
+    toCampusDateKey(signedData.referenceNow ?? new Date()) ??
+    "",
+);
+const selected = $derived(selectedCalendarDay(params, calendar, today));
+const month = $derived(selected.slice(0, 7));
+const dates = $derived(
+  campusMonthGridKeys(month)
+    .filter((week) => week.some((day) => day.startsWith(month)))
+    .flat(),
+);
+
+function selectDay(day: string) {
+  return goto(
+    workspaceTabHref("calendar", {
+      calendarDay: day,
+      calendarView: "day",
+      calendarSemester: params.get("calendarSemester"),
+    }),
+    { shallow: true, replace: true, state: page.state },
+  );
+}
+
+let retry = $state(0);
+const request = $derived(
+  currentOwner
+    ? {
+        from: dates[0],
+        to: dates[dates.length - 1],
+        locale,
+        retry,
+      }
+    : null,
+);
+let response = $state.raw<{
+  request: NonNullable<typeof request>;
+  items: PersonalCalendarItem[];
+  failed: boolean;
+}>();
+// Ignore the previous month's response immediately, even before effect cleanup.
+const result = $derived(response?.request === request ? response : undefined);
+
+$effect(() => {
+  const range = request;
+  if (!range) return;
+  const controller = new AbortController();
+  const { signal } = controller;
+  void fetchPersonalCalendar(range.from, range.to, signal).then(
+    (items) => {
+      if (!signal.aborted) response = { request: range, items, failed: false };
+    },
+    () => {
+      if (!signal.aborted)
+        response = { request: range, items: [], failed: true };
+    },
+  );
+  return () => controller.abort();
+});
+
+// The server already supplied academic entries for term dates. Only add
+// activities there. Outside the term the range endpoint supplies all kinds.
+const termDays = $derived(
+  new Set(
+    hasWorkspaceSubscriptions(signedData)
+      ? calendar?.semesterWeeks?.flat()
+      : [],
+  ),
+);
+const personal = $derived(result?.items ?? []);
+const activities = $derived(
+  personal.filter((item) => item.type === "young_event"),
+);
+const days = $derived(
+  dates.map((key) => {
+    const inTerm = termDays.has(key);
+    return {
       key,
-    ),
-  ].sort((a, b) => a.sort - b.sort),
-}));
+      dateLabel: formatCampusDate(key, key, locale, {
+        month: "short",
+        day: "numeric",
+      }),
+      weekdayLabel: formatCampusDate(key, key, locale, { weekday: "long" }),
+      isToday: key === today,
+      events: [
+        ...(inTerm && calendar
+          ? calendarTimelineItemsForDay(
+              calendarEventsForDay(calendar, key),
+              copy,
+            )
+          : []),
+        ...personalItemsForDay(inTerm ? activities : personal, key),
+      ].sort((a, b) => a.sort - b.sort),
+    };
+  }),
+);
 </script>
 
-<section class="grid gap-4">
-  {#if loadedForUserId !== ownerId}
-    <p role="status">{activityCopy.youngEvents.workspace.loading}</p>
-  {:else}
-    <CalendarTabToolbar {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarLinkState} {calendarSubscriptionUrl}
-      monthLabel={(explicitSemester && calendarData?.activeCalendarSemesterName ? calendarData.activeCalendarSemesterName + " · " : "") + formatCampusDate(month + "-01", month, locale, { year: "numeric", month: "long" })}
-      activitiesManageLabel={activityCopy.youngEvents.workspace.manage}
-      previous={() => setCalendarDay(addMonths(month, -1) + "-01")}
-      next={() => setCalendarDay(addMonths(month, 1) + "-01")}
-      reset={() => setCalendarDay(today)} />
-    {#if youngFailed}<p role="alert">{activityCopy.youngEvents.workspace.failed}</p><Button variant="outline" onclick={() => requestedRange = ""}>{activityCopy.youngEvents.workspace.retry}</Button>{/if}
-    <MonthCalendar {days} {month} {today} picked={selected} pick={setCalendarDay} {locale}
-      emptyLabel={youngLoading ? "" : workspaceCopy.calendarAgendaEmpty} todayLabel={workspaceCopy.todayAction} />
-  {/if}
-</section>
+{#if currentOwner}
+  <section class="grid min-w-0 gap-4">
+    <CalendarTabToolbar
+      {signedData}
+      {month}
+      semester={params.has("calendarSemester") ? calendar?.activeCalendarSemesterName : null}
+      {today}
+      {selectDay}
+    />
+    {#if result?.failed}
+      <Alert.Message variant="destructive">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="min-w-0 flex-1">{copy.workspace.calendarLoadFailed}</span>
+          <Button variant="outline" class="min-h-11 text-foreground md:min-h-8" onclick={() => retry++}>
+            {copy.youngEvents.workspace.retry}
+          </Button>
+        </div>
+      </Alert.Message>
+    {/if}
+    <MonthCalendar
+      {days} {month} {today} {locale}
+      picked={selected} pick={selectDay}
+      status={!result ? "loading" : result.failed ? "failed" : "ready"}
+      loadingLabel={copy.youngEvents.workspace.loading}
+      emptyLabel={copy.workspace.calendarAgendaEmpty}
+      todayLabel={copy.workspace.todayAction}
+    />
+  </section>
+{:else}
+  <p role="status">{copy.youngEvents.workspace.loading}</p>
+{/if}

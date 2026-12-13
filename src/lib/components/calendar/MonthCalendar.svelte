@@ -1,30 +1,87 @@
 <script lang="ts">
 import type { WorkspaceAgendaDay } from "@/features/workspace/lib/workspace-agenda";
+import { formatCampusDate } from "@/lib/time/campus-date";
 import AgendaDate from "./AgendaDate.svelte";
 import { calendarColor } from "./calendar-tone";
 import DayTimeline from "./DayTimeline.svelte";
 import MonthGrid from "./MonthGrid.svelte";
 
-export let days: WorkspaceAgendaDay[];
-export let month: string;
-export let locale: string;
-export let emptyLabel: string;
-export let today: string;
-export let todayLabel: string;
-export let picked: string;
-export let pick: (date: string) => void;
-$: selected = days.find((day) => day.key === picked);
-$: english = locale === "en-us";
+let {
+  days,
+  month,
+  locale,
+  today,
+  todayLabel,
+  emptyLabel,
+  status,
+  loadingLabel,
+  picked,
+  pick,
+}: {
+  days: WorkspaceAgendaDay[];
+  month: string;
+  locale: string;
+  today: string;
+  todayLabel: string;
+  emptyLabel: string;
+  status: "loading" | "failed" | "ready";
+  loadingLabel: string;
+  picked: string;
+  pick: (date: string) => Promise<void>;
+} = $props();
+
+const selected = $derived(days.find((day) => day.key === picked));
+const english = $derived(locale === "en-us");
+const weekdays = $derived(
+  days
+    .slice(0, 7)
+    .map(({ weekdayLabel }) =>
+      english ? weekdayLabel.slice(0, 3) : weekdayLabel.slice(-1),
+    ),
+);
+const cells = $derived(
+  days.map((day) => {
+    const count = day.events.length;
+    const total = english
+      ? `${count} ${count === 1 ? "event" : "events"}`
+      : `${count} 项安排`;
+    return {
+      key: day.key,
+      label: `${day.dateLabel} ${day.weekdayLabel}${status === "ready" ? ` · ${total}` : ""}`,
+      isToday: day.isToday,
+      outside: !day.key.startsWith(month),
+      events: day.events.map((event) => ({
+        title: event.typeLabel
+          ? `${event.typeLabel}｜${event.title}`
+          : event.title,
+        color: calendarColor(event.done ? "neutral" : event.tone),
+      })),
+    };
+  }),
+);
 </script>
 
-<div class="calendar-month-layout" >
-  <MonthGrid selected={picked} onselect={pick}
-    weekdays={days.slice(0, 7).map(day => english ? day.weekdayLabel.slice(0, 3) : day.weekdayLabel.slice(-1))}
-    days={days.map(day => ({ key: day.key, label: `${day.dateLabel} ${day.weekdayLabel} · ${day.events.length} ${english ? "events" : "项安排"}`, isToday: day.isToday, outside: !day.key.startsWith(month), events: day.events.map(event => ({ title: event.typeLabel ? `${event.typeLabel}｜${event.title}` : event.title, color: calendarColor(event.done ? "neutral" : event.tone) })) }))} />
+<div class="calendar-month-layout" aria-busy={status === "loading"}>
+  <MonthGrid selected={picked} onselect={pick} {weekdays} days={cells} />
   {#if selected}
     <section id={`agenda-${selected.key}`} aria-label={selected.dateLabel}>
-      <h2 class="section-heading border-b pb-2"><AgendaDate date={selected.key} {today} {locale} />{#if selected.isToday}<span class="record-meta ml-2">{todayLabel}</span>{/if}</h2>
-      <div class="pt-2"><DayTimeline items={selected.events} {locale} {emptyLabel} /></div>
+      <h2 class="section-heading flex flex-wrap items-baseline gap-x-2 border-b pb-2">
+        {#if selected.isToday}
+          {todayLabel}
+          <time class="record-meta" datetime={today}>
+            {formatCampusDate(today, selected.dateLabel, locale, { weekday: "short", month: "short", day: "numeric" })}
+          </time>
+        {:else}
+          <AgendaDate date={selected.key} {today} {locale} />
+        {/if}
+      </h2>
+      <div class="pt-2">
+        {#if selected.events.length || status === "ready"}
+          <DayTimeline items={selected.events} {locale} {emptyLabel} />
+        {:else if status === "loading"}
+          <p class="record-meta" role="status">{loadingLabel}</p>
+        {/if}
+      </div>
     </section>
   {/if}
 </div>

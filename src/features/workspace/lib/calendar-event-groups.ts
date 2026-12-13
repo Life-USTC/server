@@ -1,12 +1,7 @@
-import type { CalendarEventSource, DateKeyed } from "./calendar-types";
+import type { WorkspaceCalendarPreviewData } from "./workspace-controller-types";
 
-export function calendarEventsForDay<
-  Session extends DateKeyed,
-  Exam extends DateKeyed,
-  Homework extends DateKeyed,
-  Todo extends DateKeyed,
->(
-  calendar: CalendarEventSource<Session, Exam, Homework, Todo>,
+export function calendarEventsForDay(
+  calendar: WorkspaceCalendarPreviewData,
   dayKey: string,
 ) {
   return {
@@ -19,18 +14,4 @@ export function calendarEventsForDay<
     ),
     todos: calendar.semesterTodos.filter((todo) => todo.dateKey === dayKey),
   };
-}
-
-export function calendarEventCount(events: {
-  sessions: unknown[];
-  exams: unknown[];
-  homeworks: unknown[];
-  todos: unknown[];
-}) {
-  return (
-    events.sessions.length +
-    events.exams.length +
-    events.homeworks.length +
-    events.todos.length
-  );
 }

@@ -60,7 +60,10 @@ requirements:
     then:
     - The selected date determines the timeline on both desktop and mobile.
     - Desktop cells preview up to two titles with an overflow count. Compact cells mark dates containing events.
-    - Today returns to the reference date. Older day and month links continue to open their respective dates.
+    - Today returns to the reference date. Older day, week and month links continue to select the corresponding dates.
+    - Tab enters the month at the selected date and moves on to the agenda. Arrow keys move by a day or a week. Home and End select Sunday and Saturday. Focus follows the date across month boundaries.
+    - Returning from a linked course or reloading the page restores the selected date and explicit semester.
+    - While personal events are loading or unavailable, the agenda keeps any known entries and omits empty-day claims and totals. After a failure, Retry loads the current month again.
 - id: calendar.mobile-agenda-first
   category: presentation
   rule: The compact layout places the selected timeline below the month grid. Wide layouts place the expanded month grid and the timeline side by side.

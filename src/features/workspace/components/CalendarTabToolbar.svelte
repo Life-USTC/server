@@ -3,55 +3,81 @@ import CalendarNavigation from "#lib/components/calendar/CalendarNavigation.svel
 import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
+import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
+import { addCampusMonths, formatCampusDate } from "@/lib/time/campus-date";
 import PersonalCalendarLinkButton from "./PersonalCalendarLinkButton.svelte";
-import type { WorkspaceCalendarTabProps } from "./workspace-calendar-component-types";
-export let workspaceCopy: WorkspaceCalendarTabProps["workspaceCopy"];
-export let sectionCopy: WorkspaceCalendarTabProps["sectionCopy"];
-export let subscriptionsCopy: WorkspaceCalendarTabProps["subscriptionsCopy"];
-export let calendarLinkState: WorkspaceCalendarTabProps["calendarLinkState"];
-export let calendarSubscriptionUrl: WorkspaceCalendarTabProps["calendarSubscriptionUrl"];
-export let activitiesManageLabel: string;
-export let monthLabel: string;
-export let previous: () => void;
-export let next: () => void;
-export let reset: () => void;
-const activitiesManageHref = "/workspace/subscriptions/activities";
 
-let personalCalendarLink: PersonalCalendarLinkButton | undefined;
+let {
+  signedData,
+  month,
+  semester,
+  today,
+  selectDay,
+}: {
+  signedData: SignedWorkspaceData;
+  month: string;
+  semester?: string | null;
+  today: string;
+  selectDay: (date: string) => void;
+} = $props();
+
+const activitiesManageHref = "/workspace/subscriptions/activities";
+const copy = $derived(signedData.copy);
+const canOpenFeed = $derived(
+  signedData.calendarLinkState || signedData.calendarSubscriptionUrl,
+);
+const monthLabel = $derived(
+  formatCampusDate(`${month}-01`, month, signedData.locale, {
+    year: "numeric",
+    month: "long",
+  }),
+);
+let personalCalendarLink = $state<PersonalCalendarLinkButton>();
 </script>
 
-<div class="flex flex-wrap items-center gap-2" >
-  <h2 class="calendar-heading mr-auto">{monthLabel}</h2>
-  <CalendarNavigation label={workspaceCopy.calendarNavigationLabel} previousLabel={sectionCopy.previousMonth} nextLabel={sectionCopy.nextMonth} todayLabel={workspaceCopy.todayAction} {previous} {next} {reset} />
-      <div class="xl:hidden">
-      <MoreActionsMenu label={workspaceCopy.calendarMoreActions}>
+<div class="flex flex-wrap items-center gap-2">
+  <div class="mr-auto min-w-0" aria-live="polite" aria-atomic="true">
+    <h2 class="section-heading">{monthLabel}</h2>
+    {#if semester}<p class="record-meta">{semester}</p>{/if}
+  </div>
+  <div class="flex items-center gap-2">
+    <CalendarNavigation
+      label={copy.workspace.calendarNavigationLabel}
+      previousLabel={copy.sectionDetail.previousMonth}
+      nextLabel={copy.sectionDetail.nextMonth}
+      todayLabel={copy.workspace.todayAction}
+      previous={() => selectDay(addCampusMonths(month, -1) + "-01")}
+      next={() => selectDay(addCampusMonths(month, 1) + "-01")}
+      reset={() => selectDay(today)}
+    />
+    <div class="xl:hidden">
+      <MoreActionsMenu label={copy.workspace.calendarMoreActions}>
         <DropdownMenu.Group>
           <DropdownMenu.Item>
             {#snippet render({ props })}
-              <a {...props} href={activitiesManageHref}>{activitiesManageLabel}</a>
+              <a {...props} href={activitiesManageHref}>{copy.youngEvents.workspace.manage}</a>
             {/snippet}
           </DropdownMenu.Item>
-          {#if calendarLinkState || calendarSubscriptionUrl}
+          {#if canOpenFeed}
             <DropdownMenu.Item onSelect={() => personalCalendarLink?.open()}>
-              {subscriptionsCopy.iCalLink}
+              {copy.subscriptions.iCalLink}
             </DropdownMenu.Item>
           {/if}
         </DropdownMenu.Group>
       </MoreActionsMenu>
-      </div>
-  <div class="hidden flex-wrap items-center gap-2 xl:flex xl:justify-end">
-    <Button href={activitiesManageHref} variant="outline">
-      {activitiesManageLabel}
-    </Button>
-    {#if calendarLinkState || calendarSubscriptionUrl}
+    </div>
+  </div>
+  <div class="hidden items-center gap-2 xl:flex">
+    <Button href={activitiesManageHref} variant="outline">{copy.youngEvents.workspace.manage}</Button>
+    {#if canOpenFeed}
       <PersonalCalendarLinkButton
         bind:this={personalCalendarLink}
-        buttonLabel={subscriptionsCopy.iCalLink}
-        failureMessage={subscriptionsCopy.optOutRetry}
-        {sectionCopy}
+        buttonLabel={copy.subscriptions.iCalLink}
+        failureMessage={copy.subscriptions.optOutRetry}
+        sectionCopy={copy.sectionDetail}
         showSubscriptionsLink={true}
-        subscriptionCalendarUrl={calendarSubscriptionUrl ?? ""}
-        {calendarLinkState}
+        subscriptionCalendarUrl={signedData.calendarSubscriptionUrl ?? ""}
+        calendarLinkState={signedData.calendarLinkState}
       />
     {/if}
   </div>

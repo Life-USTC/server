@@ -4,7 +4,6 @@ import type { CatalogLinkIcon } from "@/features/catalog-links/lib/catalog-links
 import type { HomeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
-import type { CalendarView } from "@/features/workspace/lib/calendar";
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import type { WorkspaceExamRow, WorkspaceExamSection } from "./exam-types";
@@ -62,6 +61,7 @@ export type WorkspaceCalendarTodoItem = WorkspaceRecord & {
 };
 
 export type WorkspaceSessionItem = WorkspaceRecord & {
+  badge?: string;
   weekIndex?: number | null;
   courseName: string;
   dateKey?: string | null;
@@ -82,7 +82,7 @@ export type WorkspaceOverviewExamItem = WorkspaceRecord & {
   examMode?: string | null;
   examType?: number | null;
   id: number | string;
-  rooms?: unknown;
+  rooms?: Array<{ room: string; count: number }> | string | null;
   startTime?: number | null;
 };
 
@@ -110,7 +110,7 @@ export type WorkspaceLinkPinSubmit = (
 
 export type WorkspaceOverviewData = WorkspaceRecord & {
   currentTermName: string | null;
-  calendar?: WorkspaceCalendarData | WorkspaceCalendarPreviewData | null;
+  calendar?: WorkspaceCalendarData | null;
   dueToday: WorkspaceHomeworkItem[];
   hasAnySelection?: boolean;
   hasCurrentTermSelection: boolean;
@@ -120,6 +120,7 @@ export type WorkspaceOverviewData = WorkspaceRecord & {
 };
 
 export type WorkspaceCalendarPreviewData = WorkspaceRecord & {
+  referenceDate?: string | null;
   allExams: WorkspaceOverviewExamItem[];
   allSessions: WorkspaceSessionItem[];
   calendarSemesterPicker: Array<{ id: number; name?: string | null }>;
@@ -129,10 +130,10 @@ export type WorkspaceCalendarPreviewData = WorkspaceRecord & {
 };
 
 export type WorkspaceCalendarData = WorkspaceCalendarPreviewData & {
-  activeCalendarSemesterId: number | null;
+  activeCalendarSemesterId?: number | null;
   activeCalendarSemesterName?: string | null;
-  calendarSemesterNavList: Array<{ id: number; name?: string | null }>;
-  semesterWeeks: string[][];
+  calendarSemesterNavList?: Array<{ id: number; name?: string | null }>;
+  semesterWeeks?: string[][];
 };
 
 export type WorkspaceHomeworksData = WorkspaceRecord & {
@@ -238,7 +239,6 @@ export type HomeworkItem = NonNullable<
   SignedWorkspaceData["homeworks"]
 >["homeworkSummaries"][number];
 export type TodoItem = NonNullable<SignedWorkspaceData["todos"]>[number];
-export type CalendarData = WorkspaceCalendarData;
 export type SubscriptionsData = NonNullable<
   SignedWorkspaceData["subscriptions"]
 >;
@@ -249,11 +249,4 @@ export type CatalogLinkGroupEntry = {
   group: CatalogLinkDirectoryGroup;
   label: string;
   links: CatalogLinkItem[];
-};
-
-export type WorkspaceCalendarControllerState = {
-  month: string;
-  semesterId: number | null;
-  view: CalendarView;
-  weekStart: string;
 };

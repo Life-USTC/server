@@ -1,19 +1,13 @@
 <script lang="ts">
-import { untrack } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
-import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
-import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
 import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
-  type CalendarData,
   type WorkspaceActionData,
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
-import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
-import { page as routePage } from "$app/state";
 import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 import type { WorkspaceTabView } from "./workspace-tab-view";
 
@@ -27,34 +21,20 @@ interface Props {
 let { data, form = undefined }: Props = $props();
 const panel = $derived(data.panel);
 
-const state = $state({
-  ...createWorkspaceControllerDefaultState(),
-  showCreateTodo: false,
-  homeworkView: "cards" as CollectionView,
-  examView: "cards" as CollectionView,
-});
+let showCreateHomework = $state(false);
+let showCreateTodo = $state(false);
+let homeworkView = $state<CollectionView>("cards");
+let examView = $state<CollectionView>("cards");
 let copy = $derived(data.copy);
 let actionError = $derived(form?.error ?? "");
 let commonCopy = $derived(copy.common);
-let workspaceCopy = $derived(copy.workspace);
 let homeworksCopy = $derived(copy.homeworks);
-let sectionCopy = $derived(copy.sectionDetail);
-let subscriptionsCopy = $derived(copy.subscriptions);
 let todosCopy = $derived(copy.todos);
 let pageTitle = $derived(
   data.signedIn && data.mainContentLabel
     ? data.mainContentLabel
     : copy.metadata.home,
 );
-const {
-  calendarTimelineItemsForDay,
-  setCalendarDay,
-  syncCalendarStateFromUrl,
-} = createWorkspacePageControllerActions({
-  state,
-  getCalendarData: () => calendarData,
-  getCopy: () => copy,
-});
 
 const signedData = $derived(isSignedWorkspaceData(data) ? data : null);
 const showHomeworkActions = $derived(
@@ -68,15 +48,6 @@ const showExamActions = $derived(
 const showCollectionActions = $derived(
   signedData?.tab === "todos" || showHomeworkActions || showExamActions,
 );
-const calendarData = $derived(
-  (signedData?.overview?.calendar ?? null) as CalendarData | null,
-);
-untrack(() =>
-  syncCalendarStateFromUrl(new URL(routePage.url.href), calendarData),
-);
-$effect.pre(() => {
-  syncCalendarStateFromUrl(new URL(routePage.url.href), calendarData);
-});
 </script>
 
 <svelte:head><title>{pageTitle} - Life@USTC</title></svelte:head>
@@ -85,22 +56,22 @@ $effect.pre(() => {
   {#if signedData?.tab === "todos"}
     <WorkspaceTaskAddButton
       label={todosCopy.addButton}
-      onclick={() => { state.showCreateTodo = true; }}
+      onclick={() => { showCreateTodo = true; }}
     />
   {:else if showHomeworkActions}
     <CollectionViewToggle
-      view={state.homeworkView}
+      view={homeworkView}
       copy={commonCopy.collectionView}
-      onChange={(view) => { state.homeworkView = view; }}
+      onChange={(view) => { homeworkView = view; }}
     />
     <WorkspaceTaskAddButton
       compact
       disabled={signedData?.homeworkCapabilities?.canWriteShared !== true}
       label={homeworksCopy.addButton}
-      onclick={() => { state.showCreateHomework = true; }}
+      onclick={() => { showCreateHomework = true; }}
     />
   {:else if showExamActions}
-    <CollectionViewToggle view={state.examView} copy={commonCopy.collectionView} onChange={(view) => { state.examView = view; }} />
+    <CollectionViewToggle view={examView} copy={commonCopy.collectionView} onChange={(view) => { examView = view; }} />
   {/if}
 {/snippet}
 
@@ -120,29 +91,24 @@ $effect.pre(() => {
   {#if signedData}
     {#if panel?.tab === "todos"}
       {#key signedData.navStats.user.id}
-        <panel.Component {signedData} bind:showCreateTodo={state.showCreateTodo} />
+        <panel.Component {signedData} bind:showCreateTodo />
       {/key}
     {:else if panel?.tab === "homeworks" && signedData.homeworks}
       {#key signedData.navStats.user.id}
         <panel.Component
-          view={state.homeworkView}
+          view={homeworkView}
           {signedData}
-          bind:showCreateHomework={state.showCreateHomework}
+          bind:showCreateHomework
         />
       {/key}
     {:else if panel?.tab === "exams" && signedData.subscriptions}
-      <panel.Component {signedData} view={state.examView} />
+      <panel.Component {signedData} view={examView} />
     {:else if panel?.tab === "subscriptions" && signedData.subscriptions}
       <panel.Component {signedData} />
     {:else if panel?.tab === "calendar"}
-      <panel.Component explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
-        locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}
-        academic={hasWorkspaceSubscriptions(signedData)}
-        calendarLinkState={signedData.calendarLinkState} calendarSubscriptionUrl={signedData.calendarSubscriptionUrl}
-        {setCalendarDay} {calendarEventsForDay} {calendarTimelineItemsForDay}
-        calendarView={state.calendarView} calendarDay={state.calendarDay}
-        calendarMonth={state.calendarMonth} calendarWeekStart={state.calendarWeekStart}
-      />
+      {#key signedData.navStats.user.id}
+        <panel.Component {signedData} />
+      {/key}
     {/if}
   {:else if data.signedIn && data.userMissing}
     <Alert.Message>{commonCopy.userNotFound}</Alert.Message>

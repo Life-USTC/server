@@ -1,10 +1,6 @@
-import type {
-  CalendarAgendaDay,
-  CalendarGridEvent,
-} from "#lib/components/calendar/types.js";
-import { formatCampusDate } from "@/lib/time/campus-date";
+import type { CalendarGridEvent } from "#lib/components/calendar/types.js";
+import { addCampusDays, formatCampusDate } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
-import { addDays } from "./calendar-date-keys";
 
 export type WorkspaceTimelineItem = CalendarGridEvent & {
   place?: string;
@@ -16,7 +12,11 @@ export type WorkspaceTimelineItem = CalendarGridEvent & {
   title: string;
 };
 
-export type WorkspaceAgendaDay = Omit<CalendarAgendaDay, "events"> & {
+export type WorkspaceAgendaDay = {
+  key: string;
+  dateLabel: string;
+  weekdayLabel: string;
+  isToday: boolean;
   events: WorkspaceTimelineItem[];
 };
 
@@ -46,7 +46,7 @@ export function buildWorkspaceAgendaDays<
   timelineItemsForDay: (events: Events) => WorkspaceTimelineItem[];
 }): WorkspaceAgendaDay[] {
   return Array.from({ length: input.dayCount ?? 7 }, (_, index) => {
-    const key = addDays(input.startKey, index);
+    const key = addCampusDays(input.startKey, index);
     return {
       dateLabel: formatCampusDate(key, key, input.locale, {
         day: "numeric",

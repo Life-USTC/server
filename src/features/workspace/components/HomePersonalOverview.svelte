@@ -4,13 +4,11 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
-import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
 import {
   applyCatalogLinkPinnedSlugs,
   currentCatalogLinkReturnTo,
   submitWorkspaceLinkPinRequest,
 } from "@/features/workspace/lib/workspace-link-pin-client";
-import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import type { AppLocale } from "@/i18n/config";
 import { HOME_VIEWER_PATH } from "@/lib/navigation/internal-routes";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
@@ -43,19 +41,6 @@ let retry = $state(0);
 let pinError = $state<string | null>(null);
 let updatingCatalogLinkSlug = $state<string | null>(null);
 const overviewLinkItems = $derived(overview?.overview?.overviewLinks ?? []);
-
-const { calendarTimelineItemsForDay } = createWorkspaceCalendarDisplayActions({
-  getCommonCourseLabel: () => workspacePageCopy.common.courses,
-  getExamTypeLabels: () => workspacePageCopy.sectionDetail,
-  getEventLabels: () => ({
-    ...workspacePageCopy.CalendarEventCard,
-    noCompletionRequired: workspacePageCopy.homeworks.noCompletionRequired,
-  }),
-  getTodoPriorityLabel: (priority) =>
-    workspacePageCopy.todos.priority[priority as "low" | "medium" | "high"],
-  getWeekNumberTemplate: () => workspacePageCopy.sectionDetail.weekNumber,
-  tabHref: workspaceTabHref,
-});
 
 async function load(
   ownerId: string,
@@ -161,7 +146,7 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
       {#if panel === "shortcuts"}
         <OverviewLinksGrid title={workspacePageCopy.homepage.publicWorkspace.layout.shortcuts}
            workspaceCopy={workspacePageCopy.workspace}
-          {workspaceTabHref} links={overviewLinkItems} {submitWorkspaceLinkPin} {updatingCatalogLinkSlug} />
+          links={overviewLinkItems} {submitWorkspaceLinkPin} {updatingCatalogLinkSlug} />
       {:else}
       <OverviewTab daily
 
@@ -169,9 +154,7 @@ async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
         subscriptionsCopy={workspacePageCopy.subscriptions}
         signedData={overview}
         {locale}
-        {workspaceTabHref}
         {submitWorkspaceLinkPin}
-        {calendarTimelineItemsForDay}
         {overviewLinkItems}
         {updatingCatalogLinkSlug}
       />
