@@ -61,7 +61,7 @@ export function registerCourseSearchTools(server: McpServer) {
     "catalog_section_get",
     {
       description:
-        "Fetch one detailed section by USTC JW section ID, including course, teachers, semester, schedules, exams, and homeworks.",
+        "Fetch a section by USTC JW section ID. Full mode includes teachers, semester, exams and schedules with localized rooms or custom venues.",
       inputSchema: {
         jwId: z.number().int().positive(),
         locale: mcpLocaleInputSchema,

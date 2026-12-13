@@ -325,3 +325,85 @@ test("Young module codes, legacy labels and full names select the same activitie
     await client.close();
   }
 });
+
+test("section detail gives the same room and custom venue as its schedule", async ({
+  request,
+  baseURL,
+}) => {
+  const path = "/api/catalog/sections/9902001";
+  const endpoint = new URL("/api/mcp", baseURL);
+  const client = new Client({ name: "section-venues", version: "1.0.0" });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(endpoint, {
+        requestInit: { headers: { origin: endpoint.origin } },
+      }),
+    );
+    for (const locale of ["zh-cn", "en-us"]) {
+      const room = {
+        id: 1,
+        jwId: 9910031,
+        code: "101",
+        nameCn: "一教101",
+        nameEn: "Room 101",
+        namePrimary: locale === "en-us" ? "Room 101" : "一教101",
+        nameSecondary: locale === "en-us" ? "一教101" : "Room 101",
+      };
+      const times = await request.get(`${path}/schedules`, {
+        params: { locale },
+      });
+      await expect(times).toBeOK();
+      const meetings: { id: number; roomId: number | null }[] =
+        await times.json();
+      expect(meetings).toHaveLength(3);
+      expect(meetings).toContainEqual(
+        expect.objectContaining({
+          roomId: room.id,
+          room: expect.objectContaining(room),
+        }),
+      );
+      const detail = await request.get(path, { params: { locale } });
+      await expect(detail).toBeOK();
+      const { schedules } = await detail.json();
+      expect(schedules).toHaveLength(meetings.length);
+      const venues = meetings.map(({ id, roomId }) =>
+        expect.objectContaining({
+          id,
+          roomId,
+          ...(roomId === null
+            ? { room: null, customPlace: "东校区体育场" }
+            : { room, customPlace: null }),
+        }),
+      );
+      expect(schedules).toEqual(expect.arrayContaining(venues));
+      const subset = await request.get(path, {
+        params: { locale, includeSchedules: true },
+      });
+      await expect(subset).toBeOK();
+      expect(await subset.json()).toMatchObject({
+        schedules,
+        exams: [],
+        teacherAssignments: [],
+      });
+      const exams = await request.get(path, {
+        params: { locale, includeExams: true },
+      });
+      await expect(exams).toBeOK();
+      expect(await exams.json()).toMatchObject({
+        schedules: [],
+        scheduleGroups: [],
+      });
+      const full = await client.callTool({
+        name: "catalog_section_get",
+        arguments: { jwId: 9902001, mode: "full", locale },
+      });
+      expect(full.isError).not.toBe(true);
+      expect(full.structuredContent).toMatchObject({
+        found: true,
+        section: { schedules: expect.arrayContaining(venues) },
+      });
+    }
+  } finally {
+    await client.close();
+  }
+});
