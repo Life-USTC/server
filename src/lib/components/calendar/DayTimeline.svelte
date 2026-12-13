@@ -26,12 +26,14 @@ let {
   locale,
   emptyLabel,
   itemContent,
+  annotation,
   showMissingTime = true,
 }: {
   items: Item[];
   locale: string;
   emptyLabel: string;
   itemContent?: Snippet<[Item]>;
+  annotation?: Snippet<[Item]>;
   showMissingTime?: boolean;
 } = $props();
 </script>
@@ -52,7 +54,10 @@ let {
             {#if itemContent}
               {@render itemContent(item)}
             {:else}
-              <span class="record-title"><AgendaEventTitle prefix={item.typeLabel} title={item.title} done={item.done} /></span>
+              <span class="record-title">
+                <AgendaEventTitle prefix={item.typeLabel} title={item.title} done={item.done} />
+                {@render annotation?.(item)}
+              </span>
               {#if item.place && item.place !== "—"}
                 <span class="place record-meta"><MapPin aria-hidden="true" />{item.place}</span>
               {/if}

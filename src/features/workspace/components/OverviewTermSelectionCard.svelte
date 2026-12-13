@@ -1,60 +1,42 @@
 <script lang="ts">
-import BookOpen from "@lucide/svelte/icons/book-open";
 import History from "@lucide/svelte/icons/history";
 import Search from "@lucide/svelte/icons/search";
-import SoftEmptyMessage from "#lib/components/SoftEmptyMessage.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
-import type { WorkspaceCopy } from "@/features/workspace/lib/workspace-controller-types";
+import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
-import OverviewSection from "./OverviewSection.svelte";
-export let workspaceCopy: WorkspaceCopy;
-export let description: string;
-export let historyCalendarSemesterId: number | null = null;
-export let showHistoryActions = false;
-let className = "";
+import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 
-export { className as class };
+let { signedData }: { signedData: SignedWorkspaceData } = $props();
+const hasHistory = $derived(hasWorkspaceSubscriptions(signedData));
+const { termSelection: labels, nav } = $derived(signedData.copy.workspace);
+const semester = $derived(
+  signedData.overview?.calendar?.calendarSemesterPicker.at(-1)?.id,
+);
 </script>
 
-<OverviewSection class={className}  title={workspaceCopy.termSelection.title}>
-  <SoftEmptyMessage message={description} />
-  <div class="mt-1 flex flex-wrap gap-2">
-    <Button icon={Search} href={workspaceTabHref("subscriptions")}>
-      {workspaceCopy.termSelection.matchByCode}
+<section class="grid min-w-0 gap-2 px-1">
+  <h3 class="section-heading">{hasHistory ? labels.title : signedData.copy.subscriptions.noSubscriptions}</h3>
+  <p class="record-meta">
+    {hasHistory
+      ? signedData.overview?.currentTermName ? labels.noCurrentTerm : labels.noCurrentSemester
+      : labels.noAnySelection}
+  </p>
+  <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+    <Button icon={Search} size="sm" href={workspaceTabHref("subscriptions")} class="min-h-11 md:min-h-9">
+      {labels.matchByCode}
     </Button>
-    <Button icon={BookOpen} href="/catalog/sections" variant="outline">
-      {workspaceCopy.termSelection.browseSections}
-    </Button>
-    <Button href="/catalog/courses" variant="outline">
-      {workspaceCopy.termSelection.browseCourses}
-    </Button>
+    <Button href="/catalog/sections" variant="link" size="sm" class="min-h-11 px-0 md:min-h-9">{signedData.copy.common.sections}</Button>
+    <Button href="/catalog/courses" variant="link" size="sm" class="min-h-11 px-0 md:min-h-9">{signedData.copy.common.courses}</Button>
   </div>
-
-  {#if showHistoryActions}
-    <div class="mt-4 grid gap-3 border-t border-border/60 pt-4">
-      <div class="flex min-w-0 items-start gap-2 text-muted-foreground text-sm">
-        <History class="mt-0.5 size-4 shrink-0" />
-        <span>{workspaceCopy.termSelection.historyAvailable}</span>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <Button href={workspaceTabHref("homeworks")} variant="outline">
-          {workspaceCopy.termSelection.viewPastHomeworks}
-        </Button>
-        <Button
-          href={workspaceTabHref("calendar", {
-            calendarSemester: historyCalendarSemesterId,
-          })}
-          variant="outline"
-        >
-          {workspaceCopy.termSelection.viewPastSchedule}
-        </Button>
-        <Button href={workspaceTabHref("subscriptions")} variant="outline">
-          {workspaceCopy.termSelection.viewPastSections}
-        </Button>
-        <Button href={workspaceTabHref("exams")} variant="outline">
-          {workspaceCopy.nav.exams.title}
-        </Button>
-      </div>
-    </div>
+  {#if hasHistory}
+    <nav aria-label={labels.pastTerms} class="flex min-w-0 flex-wrap items-center gap-x-4 border-t pt-1">
+      <span class="record-meta flex items-center gap-1.5">
+        <History class="size-4" aria-hidden="true" />{labels.pastTerms}
+      </span>
+      <Button variant="link" size="sm" class="min-h-11 px-0 md:min-h-8" href={workspaceTabHref("homeworks")}>{nav.homeworks.title}</Button>
+      <Button variant="link" size="sm" class="min-h-11 px-0 md:min-h-8" href={workspaceTabHref("calendar", { calendarSemester: semester })}>{nav.calendar.title}</Button>
+      <Button variant="link" size="sm" class="min-h-11 px-0 md:min-h-8" href={workspaceTabHref("subscriptions")}>{nav.subscriptions.title}</Button>
+      <Button variant="link" size="sm" class="min-h-11 px-0 md:min-h-8" href={workspaceTabHref("exams")}>{nav.exams.title}</Button>
+    </nav>
   {/if}
-</OverviewSection>
+</section>

@@ -5,14 +5,11 @@ import { Button } from "#lib/components/ui/button/index.js";
 import { calendarTimelineItemsForDay } from "@/features/workspace/lib/calendar-display-timeline";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar-event-groups";
 import { selectedCalendarDay } from "@/features/workspace/lib/calendar-navigation";
+import { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
-import {
-  fetchPersonalCalendar,
-  type PersonalCalendarItem,
-  personalItemsForDay,
-} from "@/features/young/lib/personal-calendar-client";
+import { personalItemsForDay } from "@/features/young/lib/personal-calendar-client";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import {
   campusMonthGridKeys,
@@ -56,41 +53,16 @@ function selectDay(day: string) {
   );
 }
 
-let retry = $state(0);
-const request = $derived(
+const personal = personalCalendar(() =>
   currentOwner
     ? {
+        ownerId: signedData.navStats.user.id,
+        locale,
         from: dates[0],
         to: dates[dates.length - 1],
-        locale,
-        retry,
       }
     : null,
 );
-let response = $state.raw<{
-  request: NonNullable<typeof request>;
-  items: PersonalCalendarItem[];
-  failed: boolean;
-}>();
-// Ignore the previous month's response immediately, even before effect cleanup.
-const result = $derived(response?.request === request ? response : undefined);
-
-$effect(() => {
-  const range = request;
-  if (!range) return;
-  const controller = new AbortController();
-  const { signal } = controller;
-  void fetchPersonalCalendar(range.from, range.to, signal).then(
-    (items) => {
-      if (!signal.aborted) response = { request: range, items, failed: false };
-    },
-    () => {
-      if (!signal.aborted)
-        response = { request: range, items: [], failed: true };
-    },
-  );
-  return () => controller.abort();
-});
 
 // The server already supplied academic entries for term dates. Only add
 // activities there. Outside the term the range endpoint supplies all kinds.
@@ -100,10 +72,6 @@ const termDays = $derived(
       ? calendar?.semesterWeeks?.flat()
       : [],
   ),
-);
-const personal = $derived(result?.items ?? []);
-const activities = $derived(
-  personal.filter((item) => item.type === "young_event"),
 );
 const days = $derived(
   dates.map((key) => {
@@ -123,7 +91,10 @@ const days = $derived(
               copy,
             )
           : []),
-        ...personalItemsForDay(inTerm ? activities : personal, key),
+        ...personalItemsForDay(
+          inTerm ? personal.activities : personal.items,
+          key,
+        ),
       ].sort((a, b) => a.sort - b.sort),
     };
   }),
@@ -139,11 +110,11 @@ const days = $derived(
       {today}
       {selectDay}
     />
-    {#if result?.failed}
+    {#if personal.status === "failed"}
       <Alert.Message variant="destructive">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <span class="min-w-0 flex-1">{copy.workspace.calendarLoadFailed}</span>
-          <Button variant="outline" class="min-h-11 text-foreground md:min-h-8" onclick={() => retry++}>
+          <Button variant="outline" class="min-h-11 text-foreground md:min-h-8" onclick={personal.retry}>
             {copy.youngEvents.workspace.retry}
           </Button>
         </div>
@@ -152,7 +123,7 @@ const days = $derived(
     <MonthCalendar
       {days} {month} {today} {locale}
       picked={selected} pick={selectDay}
-      status={!result ? "loading" : result.failed ? "failed" : "ready"}
+      status={personal.status}
       loadingLabel={copy.youngEvents.workspace.loading}
       emptyLabel={copy.workspace.calendarAgendaEmpty}
       todayLabel={copy.workspace.todayAction}
