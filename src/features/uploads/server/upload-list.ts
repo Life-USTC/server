@@ -25,12 +25,14 @@ export async function listUploads(
       take: pagination.pageSize,
       select: managedUploadSelect,
     });
-    const total = await tx.upload.count({ where });
     const usage = await tx.upload.aggregate({
       where: { userId },
       _sum: { size: true },
       _count: { _all: true },
     });
+    const total = Object.values(filters).some(Boolean)
+      ? await tx.upload.count({ where })
+      : usage._count._all;
     const pendingUsage = await tx.uploadPending.aggregate({
       where: { userId, expiresAt: { gt: now } },
       _sum: { size: true },

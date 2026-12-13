@@ -81,7 +81,7 @@ function setActiveTab(value: string) {
         <InputGroup.Textarea
           aria-label={labelledBy ? undefined : label}
           aria-labelledby={labelledBy}
-          class="min-h-32 resize-y"
+          class="min-h-32 resize-y [overflow-wrap:anywhere]"
           bind:value
           {disabled}
           {placeholder}
