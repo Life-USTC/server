@@ -41,6 +41,8 @@ requirements:
       its own owners and initial pin state.
     then:
     - Each owner's successful response matches their exact ordered persisted pins and leaves foreign rows unchanged.
+    - A REST form with only a valid slug pins it. An explicit pin or unpin works without returnTo.
+      Invalid actions and unreadable forms fail without changing either owner's pins.
     - Anonymous and insufficient-scope writes are rejected; suspended owners may still pin and unpin.
     - Unknown slugs return REST 400 invalid_slug, GraphQL BAD_USER_INPUT or native MCP invalid_slug,
       preserve both owners' exact rows and retain the current ordered pins in REST and native MCP errors.
@@ -270,7 +272,8 @@ capabilities:
         notes:
         - 'JSON mode returns { pinnedSlugs: String[], maxPinnedLinks: Int, error: String? } for success
           and 400/401/500 failures.'
-        - Redirect mode returns to returnTo, adding workspaceLinkPinError=1 on failed writes.
+        - Only slug is required. Omitted action defaults to pin.
+        - Redirect mode returns to the local returnTo path or /, adding workspaceLinkPinError=1 on failed writes.
       - path: /api/workspace/link-pins/batch
         method: POST
         notes:
