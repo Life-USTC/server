@@ -133,18 +133,14 @@ export async function patchTodoRoute(request: Request, params: TodoIdParams) {
     return parsedBody;
   }
 
-  const hasDueAt = Object.hasOwn(parsedBody, "dueAt");
-  const parsedDueAt = parseTodoDueAt(hasDueAt ? parsedBody.dueAt : undefined);
+  const parsedDueAt = parseTodoDueAt(parsedBody.dueAt);
   if (!parsedDueAt.ok) return parsedDueAt.response;
 
   try {
-    return await updateTodoAction(
-      id,
-      userId,
-      parsedBody,
-      parsedDueAt.dueAt,
-      hasDueAt,
-    );
+    return await updateTodoAction(id, userId, {
+      ...parsedBody,
+      dueAt: parsedDueAt.dueAt,
+    });
   } catch (error) {
     return handleRouteError("Failed to update todo", error);
   }

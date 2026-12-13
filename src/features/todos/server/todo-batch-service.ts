@@ -9,11 +9,7 @@ export function setTodoCompletionsBatch(
     const result = await updateOwnedTodo({
       id: item.todoId,
       userId,
-      data: {
-        completed: item.completed,
-        dueAt: undefined,
-        hasDueAt: false,
-      },
+      data: { completed: item.completed },
     });
     if (!result.ok) {
       return {

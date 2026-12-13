@@ -32,8 +32,11 @@ export async function updateMyTodoAction(
   extra: ToolExtra,
 ) {
   const userId = getUserId(extra.http?.authInfo);
-  const hasDueAt = dueAt !== undefined;
-  const parsedDueAt = parseOptionalFieldDate("dueAt", dueAt, hasDueAt);
+  const parsedDueAt = parseOptionalFieldDate(
+    "dueAt",
+    dueAt,
+    dueAt !== undefined,
+  );
   if (!parsedDueAt.ok) {
     return parsedDueAt.result;
   }
@@ -45,8 +48,6 @@ export async function updateMyTodoAction(
       completed,
       content,
       dueAt: parsedDueAt.value,
-      hasContent: content !== undefined,
-      hasDueAt,
       priority,
       title,
     },

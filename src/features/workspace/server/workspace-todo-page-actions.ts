@@ -5,8 +5,8 @@ import {
 } from "@/features/todos/server/todo-service";
 import { getWorkspaceUserId } from "@/features/workspace/server/workspace-page-server";
 import { getMessages } from "@/i18n/messages.server";
+import { parseTodoForm } from "../lib/todos/form";
 import type { WorkspacePageLoadEvent } from "./workspace-page-load-types";
-import { readTodoForm } from "./workspace-todo-form";
 
 type WorkspaceActionEvent = Pick<WorkspacePageLoadEvent, "locals" | "request">;
 
@@ -18,10 +18,11 @@ export async function createTodoWorkspaceAction({
   const userId = await getWorkspaceUserId(request);
   if (!userId) return fail(401, { error: copy.saveFailed });
 
-  const parsed = await readTodoForm(request, copy);
-  if ("error" in parsed) return parsed.error;
+  const { todo, error } = parseTodoForm(await request.formData(), copy);
+  if (!todo?.title)
+    return fail(400, { error: error ?? copy.errorTitleRequired });
 
-  await createTodo({ userId, ...parsed.todo });
+  await createTodo({ userId, ...todo, title: todo.title });
   throw redirect(303, "/workspace/todos");
 }
 
@@ -33,21 +34,14 @@ export async function updateTodoWorkspaceAction({
   const userId = await getWorkspaceUserId(request);
   if (!userId) return fail(401, { error: copy.saveFailed });
 
-  const parsed = await readTodoForm(request, copy);
-  if ("error" in parsed) return parsed.error;
+  const form = await request.formData();
+  const { todo, error } = parseTodoForm(form, copy);
+  if (!todo) return fail(400, { error });
 
-  const id = String(parsed.form.get("id") ?? "").trim();
+  const id = String(form.get("id") ?? "").trim();
   if (!id) return fail(400, { error: copy.saveFailed });
 
-  const result = await updateOwnedTodo({
-    id,
-    userId,
-    data: {
-      ...parsed.todo,
-      hasContent: true,
-      hasDueAt: true,
-    },
-  });
+  const result = await updateOwnedTodo({ id, userId, data: todo });
   if (!result.ok) return fail(400, { error: copy.saveFailed });
   throw redirect(303, "/workspace/todos");
 }

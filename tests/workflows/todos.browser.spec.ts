@@ -172,6 +172,67 @@ test("create, edit and delete a todo through the workspace and verify saved stat
   ).toHaveCount(0);
 });
 
+test("renaming a todo preserves another client's edits and exact deadline", async ({
+  page,
+}) => {
+  const title = `Follow up ${crypto.randomUUID()}`;
+  const api = "/api/workspace/todos";
+  const created = await page.request.post(api, {
+    data: {
+      title,
+      priority: "low",
+      content: "Original notes",
+      dueAt: "2027-03-08T17:12:59+08:00",
+    },
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+  try {
+    await page.goto(`/workspace/todos#todo=${id}`);
+    const dialog = page.getByRole("dialog");
+    const edit = dialog.getByRole("button", { name: "Edit Todo", exact: true });
+    const save = dialog.getByRole("button", { name: "Save Changes" });
+    const name = dialog.getByLabel("Title", { exact: true });
+    await edit.click();
+    await expect(save).toBeDisabled();
+    await name.fill("Temporary");
+    await expect(save).toBeEnabled();
+    await name.fill(` ${title} `);
+    await expect(save).toBeDisabled();
+    await name.fill(title);
+    await expect(save).toBeDisabled();
+
+    const latest = {
+      priority: "high",
+      content: "Revised notes",
+      dueAt: "2027-03-09T15:35:53+08:00",
+    };
+    await expect(
+      await page.request.patch(`${api}/${id}`, { data: latest }),
+    ).toBeOK();
+    const renamed = `${title} tomorrow`;
+    await name.fill(renamed);
+    await save.click();
+    await expect(dialog).toBeHidden();
+    expect((await (await page.request.get(api)).json()).todos).toContainEqual(
+      expect.objectContaining({ id, title: renamed, ...latest }),
+    );
+
+    await page.getByRole("button", { name: renamed, exact: true }).click();
+    await edit.click();
+    const notes = dialog.getByRole("textbox", { name: "Description" });
+    await expect(notes).toHaveValue(latest.content);
+    await notes.clear();
+    await save.click();
+    await expect(dialog).toBeHidden();
+    expect((await (await page.request.get(api)).json()).todos).toContainEqual(
+      expect.objectContaining({ id, title: renamed, ...latest, content: null }),
+    );
+  } finally {
+    await expect(await page.request.delete(`${api}/${id}`)).toBeOK();
+  }
+});
+
 test("a todo can preview prose before math and retry the first formula offline", async ({
   page,
 }) => {

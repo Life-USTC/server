@@ -185,6 +185,26 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
     });
     expect(result.isError).not.toBe(true);
     expect(JSON.stringify(result)).toContain(todo.id);
+    await test.step("preserve or clear the selected todo fields", async () => {
+      const details = {
+        content: "Session notes",
+        dueAt: "2027-03-09T15:35:53+08:00",
+      };
+      for (const patch of [
+        details,
+        { priority: "high" },
+        { content: null, dueAt: null },
+      ]) {
+        const update = await client.callTool({
+          name: "workspace_todo_update",
+          arguments: { id: todo.id, mode: "full", ...patch },
+        });
+        expect(update.structuredContent).toMatchObject({
+          success: true,
+          todo: { id: todo.id, ...details, ...patch },
+        });
+      }
+    });
     await test.step("page through personal deadlines with a stable window", async () => {
       const todoIds: string[] = [];
       try {

@@ -63,19 +63,13 @@ export const todoMutationResolvers = {
   ) {
     const principal = await requireGraphqlMutation(context, "workspace.todo");
     rejectExplicitNullFields(args.input, ["title", "priority", "completed"]);
-    const hasContent = Object.hasOwn(args.input, "content");
-    const hasDueAt = Object.hasOwn(args.input, "dueAt");
     const result = await updateOwnedTodo({
       id: requireMutationId(args.id, "id"),
       userId: principal.userId,
       data: {
         completed: args.input.completed ?? undefined,
-        content: hasContent
-          ? normalizeTodoContent(args.input.content)
-          : undefined,
-        dueAt: hasDueAt ? dateTimeInput(args.input.dueAt) : undefined,
-        hasContent,
-        hasDueAt,
+        content: normalizeTodoContent(args.input.content),
+        dueAt: dateTimeInput(args.input.dueAt),
         priority: args.input.priority ?? undefined,
         title:
           args.input.title == null

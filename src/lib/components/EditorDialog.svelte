@@ -13,6 +13,7 @@ let {
   copy,
   title,
   submitLabel,
+  submitDisabled = false,
   children,
   submission,
   size = "lg",
@@ -24,6 +25,7 @@ let {
   copy: { cancel: string; saving: string };
   title: string;
   submitLabel: string;
+  submitDisabled?: boolean;
   children: Snippet;
   submission?: { action: string; submit: SubmitFunction };
   size?: "sm" | "lg";
@@ -87,7 +89,7 @@ function enhanceSubmission(form: HTMLFormElement) {
         onCancel={onClose}
         cancelDisabled={saving}
       >
-        <Button class="max-sm:flex-1" loading={saving} aria-label={saving ? copy.saving : undefined} disabled={saving} type="submit">
+        <Button class="max-sm:flex-1" loading={saving} aria-label={saving ? copy.saving : undefined} disabled={saving || submitDisabled} type="submit">
           {saving ? copy.saving : submitLabel}
         </Button>
       </Dialog.Actions>
