@@ -1,9 +1,10 @@
 <script lang="ts">
-import type { Snippet } from "svelte";
+import { onMount, type Snippet } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { getShellViewer } from "#lib/shell/shell-viewer.js";
+import { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
+import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import {
   applyCatalogLinkPinnedSlugs,
   currentCatalogLinkReturnTo,
@@ -12,163 +13,126 @@ import {
 import type { AppLocale } from "@/i18n/config";
 import { HOME_VIEWER_PATH } from "@/lib/navigation/internal-routes";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
-import { browser } from "$app/env";
+import { addCampusDays } from "@/lib/time/campus-date";
 import OverviewLinksGrid from "./OverviewLinksGrid.svelte";
 import OverviewTab from "./OverviewTab.svelte";
-import type { OverviewSignedData } from "./overview-tab-types";
 
 let {
-  copy,
   children,
+  ownerId,
   locale,
-  overviewWeek = null,
+  overviewWeek,
 }: {
   children: Snippet<[Snippet<["schedule" | "shortcuts"]>]>;
-  copy: { failed: string; retry: string; title: string };
+  ownerId: string;
   locale: AppLocale;
-  overviewWeek?: string | null;
+  overviewWeek: string | null;
 } = $props();
 
-const shellViewer = getShellViewer();
-const viewer = $derived($shellViewer.viewer);
-const ownerId = $derived(viewer?.id ?? "");
-const ownerEpoch = $derived(ownerId);
-const workspacePageCopy = $derived(getWorkspacePageCopy(locale));
-let overview = $state<OverviewSignedData | null>(null);
-let overviewEpoch = $state("");
-let failed = $state(false);
-let retry = $state(0);
-let pinError = $state<string | null>(null);
-let updatingCatalogLinkSlug = $state<string | null>(null);
-const overviewLinkItems = $derived(overview?.overview?.overviewLinks ?? []);
+// The parent keys this component by account, locale and requested preview week.
+const controller = new AbortController();
+const { signal } = controller;
+const pageCopy = $derived(getWorkspacePageCopy(locale));
+const copy = $derived(pageCopy.homepage.personal);
+let data = $state.raw<SignedWorkspaceData | null>();
+let pinnedSlugs = $state.raw<string[]>();
+const links = $derived(data?.overview?.overviewLinks ?? []);
+const today = $derived(data?.overview?.calendar?.todayDate);
+const calendar = personalCalendar(() =>
+  today ? { ownerId, locale, from: today, to: addCampusDays(today, 6) } : null,
+);
 
-async function load(
-  ownerId: string,
-  ownerEpoch: string,
-  previewWeek: string | null,
-  requestLocale: AppLocale,
-  controller: AbortController,
-) {
+let view = $state("today");
+let updatingCatalogLinkSlug = $state<string | null>(null);
+let pinError = $state<string | null>(null);
+
+async function load() {
+  data = undefined;
+  const query = overviewWeek ? `?${new URLSearchParams({ overviewWeek })}` : "";
   try {
-    const query = new URLSearchParams();
-    if (previewWeek) query.set("overviewWeek", previewWeek);
-    const search = query.toString();
-    const response = await fetch(
-      `${HOME_VIEWER_PATH}${search ? `?${search}` : ""}`,
-      {
-        cache: "no-store",
-        headers: { accept: "application/json" },
-        signal: controller.signal,
-      },
-    );
-    if (!response.ok) throw new Error(`overview ${response.status}`);
-    const body = (await response.json()) as OverviewSignedData;
-    if (controller.signal.aborted || (viewer?.id ?? "") !== ownerEpoch) return;
-    if (!body.signedIn || body.navStats?.user.id !== ownerId) {
-      failed = true;
-      return;
+    const res = await fetch(`${HOME_VIEWER_PATH}${query}`, {
+      cache: "no-store",
+      headers: { accept: "application/json" },
+      signal,
+    });
+    if (res.ok) {
+      const body: SignedWorkspaceData = await res.json();
+      if (
+        body.signedIn &&
+        body.navStats?.user.id === ownerId &&
+        body.overview?.calendar
+      ) {
+        if (!signal.aborted) data = { ...body, locale, copy: pageCopy };
+        return;
+      }
     }
-    overview = { ...body, copy: getWorkspacePageCopy(requestLocale) };
-    overviewEpoch = ownerEpoch;
   } catch {
-    if (!controller.signal.aborted && (viewer?.id ?? "") === ownerEpoch) {
-      failed = true;
-    }
+    // The schedule owns the retry action for both private panels.
   }
+  if (!signal.aborted) data = null;
 }
 
-$effect(() => {
-  const previewWeek = overviewWeek;
-  const requestLocale = locale;
-  void retry;
-  overview = null;
-  overviewEpoch = "";
-  failed = false;
-  pinError = null;
-  updatingCatalogLinkSlug = null;
-  if (!browser || !ownerId) return;
-  const controller = new AbortController();
-  void load(ownerId, ownerEpoch, previewWeek, requestLocale, controller);
+onMount(() => {
+  void load();
   return () => controller.abort();
 });
 
 async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
-  const ownerId = viewer?.id;
-  if (!ownerId || updatingCatalogLinkSlug) return;
+  if (!data?.overview || updatingCatalogLinkSlug) return;
   updatingCatalogLinkSlug = slug;
   pinError = null;
   try {
-    const pinnedSlugs = await submitWorkspaceLinkPinRequest({
+    const pinned = await submitWorkspaceLinkPinRequest({
       action,
-      fallbackMessage: workspacePageCopy.workspace.linkHub.pinFailedDescription,
+      fallbackMessage: data.copy.workspace.linkHub.pinFailedDescription,
       returnTo: currentCatalogLinkReturnTo(),
       slug,
     });
-    if ($shellViewer.viewer?.id !== ownerId || !overview?.overview) return;
-    overview = {
-      ...overview,
-      overview: {
-        ...overview.overview,
-        overviewLinks: applyCatalogLinkPinnedSlugs(
-          overviewLinkItems,
-          pinnedSlugs,
-        ),
-      },
-    };
+    if (!signal.aborted) pinnedSlugs = pinned;
   } catch (error) {
-    if ($shellViewer.viewer?.id === ownerId) {
+    if (!signal.aborted)
       pinError = error instanceof Error ? error.message : copy.failed;
-    }
   } finally {
-    if ($shellViewer.viewer?.id === ownerId) updatingCatalogLinkSlug = null;
+    if (!signal.aborted) updatingCatalogLinkSlug = null;
   }
 }
 </script>
 
 {#snippet personal(panel: "schedule" | "shortcuts")}
-  <section
-    aria-label={copy.title}
-    aria-busy={(!overview || overviewEpoch !== (viewer?.id ?? "")) && !failed}
-    class="grid min-w-0 content-start gap-4"
-
-  >
-    {#if failed}
-      <Alert.Root>
-        <Alert.Description>{copy.failed}</Alert.Description>
-        <Button variant="outline" size="sm" onclick={() => { retry += 1; }}>
-          {copy.retry}
-        </Button>
-      </Alert.Root>
-    {:else if overview && overviewEpoch === (viewer?.id ?? "") && overview.navStats.user.id === ownerId}
-      {#if panel === "shortcuts" && pinError}
-        <Alert.Message variant="destructive">{pinError}</Alert.Message>
-      {/if}
-      {#if panel === "shortcuts"}
-        <OverviewLinksGrid title={workspacePageCopy.homepage.publicWorkspace.layout.shortcuts}
-           workspaceCopy={workspacePageCopy.workspace}
-          links={overviewLinkItems} {submitWorkspaceLinkPin} {updatingCatalogLinkSlug} />
-      {:else}
-      <OverviewTab daily
-
-        workspaceCopy={workspacePageCopy.workspace}
-        subscriptionsCopy={workspacePageCopy.subscriptions}
-        signedData={overview}
-        {locale}
-        {submitWorkspaceLinkPin}
-        {overviewLinkItems}
-        {updatingCatalogLinkSlug}
-      />
-      {/if}
-    {:else}
-      <div aria-hidden="true" class="grid gap-4" >
-        <Skeleton class="h-6 w-24" />
-        <Skeleton class="h-20 w-full" />
-        <div class="grid gap-4 lg:grid-cols-2">
-          <Skeleton class="h-32 w-full" />
-          <Skeleton class="h-32 w-full" />
+  {#if data === undefined}
+    <div aria-busy="true" aria-label={copy.title} role="status" class="grid min-w-0 gap-3">
+      <Skeleton class="h-6 w-32" />
+      <Skeleton class="h-32 w-full" />
+    </div>
+  {:else if data === null}
+    {#if panel === "schedule"}
+      <Alert.Message variant="destructive">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span>{copy.failed}</span>
+          <Button variant="outline" class="min-h-11 text-foreground md:min-h-8" onclick={load}>
+            {copy.retry}
+          </Button>
         </div>
-      </div>
+      </Alert.Message>
+    {:else}
+      <Button class="justify-self-start" href="/catalog/links" variant="outline">
+        {pageCopy.workspace.linkHub.title}
+      </Button>
     {/if}
-  </section>
+  {:else if panel === "schedule"}
+    <OverviewTab signedData={data} {calendar} bind:view />
+  {:else}
+    {#if pinError}
+      <Alert.Message variant="destructive">{pinError}</Alert.Message>
+    {/if}
+    <OverviewLinksGrid
+      title={data.copy.homepage.publicWorkspace.layout.shortcuts}
+      workspaceCopy={data.copy.workspace}
+      links={pinnedSlugs ? applyCatalogLinkPinnedSlugs(links, pinnedSlugs) : links}
+      {submitWorkspaceLinkPin}
+      {updatingCatalogLinkSlug}
+    />
+  {/if}
 {/snippet}
+
 {@render children(personal)}

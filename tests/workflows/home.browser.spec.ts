@@ -1,0 +1,188 @@
+import { expect, test } from "@playwright/test";
+
+test.beforeEach(async ({ page }) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+});
+
+test("today and the next seven days share one schedule across layout changes", async ({
+  page,
+}) => {
+  const title = `Meet the adviser ${Date.now()}`;
+  const created = await page.request.post("/api/workspace/todos", {
+    data: { title, dueAt: new Date(Date.now() + 86_400_000).toISOString() },
+  });
+  await expect(created).toBeOK();
+  const { id } = await created.json();
+
+  try {
+    const reads: string[] = [];
+    page.on("request", (request) => {
+      const { pathname, searchParams } = new URL(request.url());
+      if (pathname === "/_internal/home/campus-now") {
+        reads.push(searchParams.get("section") ?? "all");
+      } else if (pathname === "/api/workspace/calendar/events") {
+        reads.push("events");
+      } else if (pathname === "/_internal/home/viewer") {
+        reads.push("viewer");
+      }
+    });
+    await page.goto("/");
+    const schedule = page.getByRole("region", { name: "My schedule" });
+    const today = schedule.getByRole("tab", { name: "Today" });
+    const week = schedule.getByRole("tab", { name: "Next 7 days" });
+    const task = schedule.getByRole("link", { name: new RegExp(title) });
+
+    await expect(schedule).toHaveAttribute("aria-busy", "false");
+    await expect(today).toHaveAttribute("aria-selected", "true");
+    await expect(task).toHaveCount(0);
+    await today.press("ArrowRight");
+    await expect(week).toBeFocused();
+    await expect(week).toHaveAttribute("aria-selected", "true");
+    await expect(task).toHaveCount(1);
+    await expect(task).toBeVisible();
+    await expect(task).not.toContainText("Overdue");
+
+    await page.getByRole("button", { name: "Edit layout" }).click();
+    await page.getByRole("button", { name: "My day", exact: true }).click();
+    const down = page.getByRole("button", { name: "Move down · My schedule" });
+    await down.press("Enter");
+    await expect(down).toBeFocused();
+    await expect(page.locator("[data-layout-row]").nth(1)).toHaveAttribute(
+      "data-layout-row",
+      "schedule",
+    );
+    await page
+      .getByRole("button", { name: "Move up · My schedule" })
+      .press("Enter");
+    await expect(down).toBeFocused();
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(week).toHaveAttribute("aria-selected", "true");
+    await expect(task).toBeVisible();
+    await expect(page.locator("[data-home-panel]")).toHaveCount(6);
+    await expect(page.locator("[data-home-panel=schedule]")).toHaveAttribute(
+      "data-full",
+      "true",
+    );
+    await expect
+      .poll(() => [...reads].sort())
+      .toEqual(["bus", "events", "viewer", "weather"]);
+
+    await page.reload();
+    await expect(schedule).toHaveAttribute("aria-busy", "false");
+    await expect(today).toHaveAttribute("aria-selected", "true");
+    await expect(page.locator("[data-home-panel=schedule]")).toHaveAttribute(
+      "data-full",
+      "true",
+    );
+    await week.click();
+    await expect(task).toHaveCount(1);
+    expect(reads.sort()).toEqual([
+      "bus",
+      "bus",
+      "events",
+      "events",
+      "viewer",
+      "viewer",
+      "weather",
+      "weather",
+    ]);
+    await task.click();
+    await expect(page).toHaveURL(/\/workspace\/todos/);
+    await expect(
+      page.getByRole("button", { name: title, exact: true }),
+    ).toBeVisible();
+  } finally {
+    await expect(
+      await page.request.delete(`/api/workspace/todos/${id}`),
+    ).toBeOK();
+  }
+});
+
+test("pinning a shortcut keeps the open week and never follows the website", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  const week = page.getByRole("tab", { name: "Next 7 days" });
+  await week.click();
+  const shortcuts = page.locator("[data-home-panel=shortcuts]");
+  const button = shortcuts.getByRole("button").first();
+  await expect(button).toHaveAccessibleName("Pin");
+  await context.setOffline(true);
+  try {
+    await button.click();
+    await expect(shortcuts.getByRole("alert")).toBeVisible();
+    await expect(button).toHaveAccessibleName("Pin");
+  } finally {
+    await context.setOffline(false);
+  }
+  await button.click();
+  await expect(button).toHaveAccessibleName("Unpin");
+  await expect(shortcuts.getByRole("alert")).toHaveCount(0);
+  await button.press("Enter");
+  await expect(button).toHaveAccessibleName("Pin");
+  await expect(week).toHaveAttribute("aria-selected", "true");
+  expect(context.pages()).toHaveLength(1);
+});
+
+test("a past deadline keeps its date until completion and a later week stays out of view", async ({
+  page,
+}) => {
+  const now = Date.now();
+  const day = 86_400_000;
+  const past = `Check last report ${now}`;
+  const later = `Plan next review ${now}`;
+  const dueAt = new Date(now - day);
+  const date = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(dueAt);
+  const ids: string[] = [];
+  const path = "/api/workspace/todos";
+  try {
+    for (const task of [
+      { title: past, dueAt: dueAt.toISOString() },
+      { title: later, dueAt: new Date(now + 8 * day).toISOString() },
+    ]) {
+      const res = await page.request.post(path, { data: task });
+      await expect(res).toBeOK();
+      ids.push((await res.json()).id);
+    }
+    await page.goto("/");
+    const schedule = page.getByRole("region", { name: "My schedule" });
+    const week = schedule.getByRole("tab", { name: "Next 7 days" });
+    const overdue = schedule.getByRole("link", { name: new RegExp(past) });
+    await expect(schedule).toHaveAttribute("aria-busy", "false");
+    await expect(overdue).toHaveCount(0);
+    await week.click();
+    await expect(overdue).toContainText("Overdue");
+    await expect(overdue.locator("time")).toHaveAttribute("datetime", date);
+    await expect(schedule).not.toContainText(later);
+
+    await expect(
+      await page.request.patch(`${path}/${ids[0]}`, {
+        data: { completed: true },
+      }),
+    ).toBeOK();
+    await page.reload();
+    await expect(schedule).toHaveAttribute("aria-busy", "false");
+    await week.click();
+    await expect(week).toHaveAttribute("aria-selected", "true");
+    await expect(overdue).toHaveCount(0);
+    await expect(schedule).not.toContainText(later);
+  } finally {
+    for (const id of ids)
+      await expect(await page.request.delete(`${path}/${id}`)).toBeOK();
+  }
+});

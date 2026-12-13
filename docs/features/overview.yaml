@@ -37,9 +37,15 @@ requirements:
     - A missing GA measurement ID starts no third-party tag.
 - id: overview.decision-page
   category: presentation
-  rule: The home page offers day, campus updates and campus services presets in reading and keyboard order,
-    lets visitors reorder the six cards and choose full or half desktop width per card, remembers their layout on this browser, and stacks cards in order on phones. Desktop half-width cards follow the shorter column after size changes; full-width cards start below both columns. Signed-in visitors without a saved custom layout get a daily agenda, shortcuts and shuttle departures in the left column, with public notices, activities and campus weather in the right. On phones these columns stack in that order. The daily agenda includes subscribed calendar activities, shows time, title and location in chronological order, and links to the same date in the calendar day timeline. The heading retains the teaching-section
-    search. The services preset promotes the existing campus tools and guest catalog navigation, with the product directory available in the sidebar. Activity summaries classify actual Shanghai dates
+  rule: The home page offers day, campus updates and campus services presets. Visitors can reorder
+    six cards, choose full or half desktop widths and keep that layout in the browser. Card order is
+    shared by keyboard navigation and the phone layout. Half-width desktop cards follow the shorter
+    column after a size change. Full-width cards start below both columns. By default signed-in
+    visitors see their schedule, shortcuts and shuttle departures in the left column, with notices,
+    activities and weather on the right. Phones stack those columns in that order.
+    The heading keeps the teaching-section search. The services preset promotes campus tools and
+    guest catalog navigation, with the complete directory available in the sidebar.
+    Activity summaries classify actual Shanghai dates
     before pagination. Same-day activities and known
     starts without an end on the current day or later appear separately from ongoing or future cross-day
     ranges. Each group independently selects up to five records ordered by activity start then youngId,
@@ -53,6 +59,9 @@ requirements:
     then:
     - The home content ends after the cards, and the search still opens the teaching-section catalog.
     - The chosen preset controls panel order and survives reload. The campus website directory remains accessible.
+    - Moving a card keeps keyboard focus on its move control, switching direction at either end.
+    - Resolving the viewer and rearranging panels preserve each public board read for the current visit.
+    - Pin controls are separate from website links. A failed pin keeps its previous state and the open schedule tab.
 - id: overview.home-section-recovery
   category: behavior
   rule: Homepage sections isolate bounded reads and distinguish timeout from exception in sanitized
@@ -238,13 +247,18 @@ requirements:
     - Anonymous homepage HTML and page-data expose neither owner's identity or task titles and contain no personal navigation projection.
 - id: overview.personal-next-action-page
   category: presentation
-  rule: The authenticated overview on / defaults to the next personal learning action above campus information
-    and the complete catalog directory.
+  rule: The default signed-in layout starts with Today's schedule in Shanghai time. The date heading
+    links to the corresponding calendar day. The next seven days are available in the same card
+    with the same underlying event range.
   acceptance:
-    given: An isolated subscriber has an ongoing class and personal learning tasks.
-    when: The signed overview renders on desktop and mobile.
+    given: A subscriber has an ongoing class, a subscribed activity, homework and personal tasks.
+    when: The subscriber switches between Today and Next 7 days by keyboard or touch.
     then:
-    - The current class focus precedes the merged urgency list, unified upcoming list and frequent links; a full catalog directory does not replace the personal action.
+    - Today shows times, titles and available locations in chronological order, with ongoing and overdue items marked.
+    - Next 7 days covers today and the next six Shanghai dates. The current focus precedes outstanding
+      deadlines and upcoming events. Completed tasks are absent from both views.
+    - Switching views or moving the schedule card keeps its loaded events. A reload restores the
+      layout and starts on Today.
 - id: overview.workspace-card-disambiguation
   category: presentation
   rule: Course, section, campus and relevant priority context remain available to distinguish similarly
@@ -278,7 +292,8 @@ requirements:
     then:
     - The second owner triggers a fresh read and displays only their own activity; a DOM observer detects
       no frame combining the second owner’s workspace with the first owner’s activity.
-    - Pending activity reads display loading and suppress the empty-agenda claim; removing the session clears personal content.
+    - A pending or failed activity read keeps known classes and tasks visible and suppresses empty
+      schedule messages. Retry repeats only the failed read. Removing the session clears personal content.
 - id: overview.card-order
   category: presentation
   applies_to:
@@ -290,27 +305,30 @@ requirements:
       by: css
       value: '[data-overview-sections]'
     items:
-    - workspace-overview-focus
-    - workspace-overview-urgency
-    - workspace-overview-upcoming
-    - workspace-overview-links
+    - focus
+    - urgency
+    - upcoming
   acceptance:
-    given: An authenticated viewer opens the overview on desktop or mobile.
-    when: The real overview renders its focus, urgency, upcoming and links sections.
+    given: A signed-in visitor has an ongoing event, upcoming items, due tasks and older overdue work.
+    when: The visitor opens Next 7 days in the schedule card.
     then:
-    - The rendered document order follows the declared section order at 390 and 1280 pixels in both locales without horizontal page overflow.
-    - Mobile stacks every section as one full-width column in that order.
-    - Desktop keeps focus at full content width above the lists, pairs urgency and upcoming as the left and right halves of one row with the first row of each visible without scrolling, and places the full-width shortcuts below both.
-    - A focus item is omitted from urgency and upcoming; each remaining task appears only once, and full calendar, homework, todo and exam destinations remain linked.
+    - Both languages follow this order at 390 and 1280 pixels without horizontal page overflow.
+    - The focus spans the full card. The two lists sit side by side when both fit and stack in a narrow card.
+    - Today's deadlines precede the backlog. Earlier deadlines keep their original dates, most recent first.
+      A control reveals all remaining overdue tasks when the preview is full.
+    - Each item appears once. Calendar, homework, todo and exam destinations remain reachable.
+      The separate shortcuts card keeps the position chosen in the layout editor.
 - id: overview.omit-empty-bands
   category: presentation
-  rule: Empty urgency and upcoming bands are omitted. Focus retains a quiet one-line empty state after activity loading finishes; optional term context and compact shortcuts follow decisions.
+  rule: The weekly view omits empty urgency and upcoming lists. When the selected view is empty,
+    one short message appears once the activity read succeeds. Term context follows the schedule.
   acceptance:
     given: An authenticated owner has no actionable dated items.
     when: The overview completes its real activity read at desktop and mobile widths in both locales.
     then:
-    - Focus displays its empty sentence without a large empty panel, and no urgency, upcoming or week placeholders appear.
-    - Any website shortcuts follow focus without horizontal page overflow.
+    - Today and Next 7 days each show an empty message specific to the selected range.
+    - Someone with historical subscriptions still has links to earlier sections, homework,
+      calendars and exams. A new visitor has actions for finding sections.
 - id: overview.native-actionable-projection
   category: privacy
   applies_to:
