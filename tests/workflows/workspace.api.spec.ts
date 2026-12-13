@@ -3,6 +3,7 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
+import { Client as PgClient } from "pg";
 
 test.beforeEach(async ({ request }) => {
   await expect(
@@ -608,6 +609,125 @@ test("follow an organizer and event, change reminder settings and unfollow", asy
       data: { subscribed: originalOrganizer.subscribed },
     }),
   ).toBeOK();
+
+  await test.step("expire restricted source records without changing public facts or subscriptions", async () => {
+    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+    if (!connectionString)
+      throw new Error("Missing isolated workflow database");
+    const owner = new PgClient({ connectionString });
+    const youngId = crypto.randomUUID();
+    const marker = crypto.randomUUID();
+    const subscription = `/api/workspace/young-event-subscriptions/${youngId}`;
+    const purge =
+      "SELECT public.purge_expired_young_event_observations()::int AS deleted";
+    const anonymous = await playwright.request.newContext({ baseURL });
+    let created = false;
+    try {
+      await owner.connect();
+      const {
+        rows: [record],
+      } = await owner.query(
+        `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "rawJson")
+         VALUES ($1, 'Campus concert', true, '{"published": true}') RETURNING id`,
+        [youngId],
+      );
+      created = true;
+      await owner.query(
+        `INSERT INTO "YoungEventObservation" ("eventId", source, "sourceEndpoint", "observedAt", payload)
+         SELECT $1, source, 'https://young.ustc.edu.cn/' || source,
+                now() - age, jsonb_build_object('restricted', $2::text)
+         FROM (VALUES ('active', interval '719 hours'), ('ended', interval '721 hours'),
+                      ('series', interval '722 hours')) AS observations(source, age)`,
+        [record.id, marker],
+      );
+      await expect(
+        await request.put(subscription, { data: { subscribed: true } }),
+      ).toBeOK();
+      const path = "/api/catalog/young-events";
+      const legacy = await anonymous.get(`${path}/${youngId}`);
+      const structured = await anonymous.get(`${path}/by-id/${youngId}`);
+      await expect(legacy).toBeOK();
+      await expect(structured).toBeOK();
+      const { rawJson: published, ...detail } = await legacy.json();
+      expect(published).toEqual({ published: true });
+      expect(await legacy.text()).not.toContain(marker);
+      expect(await structured.json()).toEqual(detail);
+
+      for (const [role, url] of [
+        ["life_ustc_runtime", process.env.DATABASE_URL],
+        ["life_ustc_auth_runtime", process.env.AUTH_DATABASE_URL],
+        ["life_ustc_maintenance_runtime", process.env.MAINTENANCE_DATABASE_URL],
+      ] as const) {
+        if (!url) throw new Error(`Missing database connection for ${role}`);
+        const runtime = new PgClient({ connectionString: url });
+        await runtime.connect();
+        try {
+          expect((await runtime.query("SELECT current_user")).rows).toEqual([
+            { current_user: role },
+          ]);
+          await expect(
+            runtime.query(
+              'SELECT payload FROM "YoungEventObservation" LIMIT 1',
+            ),
+          ).rejects.toMatchObject({ code: "42501" });
+          // Never commit maintenance writes, even if a role unexpectedly has access.
+          await runtime.query("BEGIN");
+          await runtime.query("SET LOCAL statement_timeout = '3s'");
+          if (role !== "life_ustc_maintenance_runtime") {
+            await expect(runtime.query(purge)).rejects.toMatchObject({
+              code: "42501",
+            });
+            continue;
+          }
+          await owner.query("BEGIN");
+          const locked = await owner.query(
+            `SELECT source FROM "YoungEventObservation"
+             WHERE "eventId" = $1 AND source = 'ended' FOR UPDATE`,
+            [record.id],
+          );
+          expect(locked.rowCount).toBe(1);
+          expect((await runtime.query(purge)).rows).toEqual([{ deleted: 1 }]);
+          expect((await runtime.query(purge)).rows).toEqual([{ deleted: 0 }]);
+          await owner.query("ROLLBACK");
+          expect((await runtime.query(purge)).rows).toEqual([{ deleted: 1 }]);
+          expect((await runtime.query(purge)).rows).toEqual([{ deleted: 0 }]);
+          // An ordinary read would still see rows pending deletion. Skip those locks on all three tables.
+          const remaining = await owner.query(
+            `SELECT o.source, e."rawJson", s."youngId"
+             FROM "YoungEventObservation" o
+             JOIN "YoungEvent" e ON e.id = o."eventId"
+             JOIN "UserYoungEventSubscription" s ON s."youngId" = e."youngId"
+             WHERE e.id = $1 FOR UPDATE SKIP LOCKED`,
+            [record.id],
+          );
+          expect(remaining.rows).toEqual([
+            { source: "active", rawJson: published, youngId },
+          ]);
+        } finally {
+          try {
+            await runtime.query("ROLLBACK");
+          } finally {
+            await runtime.end();
+          }
+        }
+      }
+    } finally {
+      try {
+        if (created) {
+          await owner.query("ROLLBACK");
+          await owner.query(
+            'DELETE FROM "UserYoungEventSubscription" WHERE "youngId" = $1',
+            [youngId],
+          );
+          await owner.query('DELETE FROM "YoungEvent" WHERE "youngId" = $1', [
+            youngId,
+          ]);
+        }
+      } finally {
+        await Promise.all([owner.end(), anonymous.dispose()]);
+      }
+    }
+  });
 });
 
 test("profile edits survive a new session and sign-out revokes private access", async ({
