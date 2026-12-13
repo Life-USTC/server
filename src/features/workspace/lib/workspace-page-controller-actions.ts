@@ -5,7 +5,6 @@ import { createWorkspaceTodoActions } from "@/features/workspace/lib/todos/actio
 import { createWorkspaceCalendarActions } from "@/features/workspace/lib/workspace-controller-calendar-actions";
 import { createWorkspaceCalendarDisplayActions } from "@/features/workspace/lib/workspace-controller-calendar-display-actions";
 import { createWorkspaceHomeworkStateActions } from "@/features/workspace/lib/workspace-controller-homework-state-actions";
-import { createWorkspaceSubscriptionActions } from "@/features/workspace/lib/workspace-controller-subscription-actions";
 import type {
   CalendarData,
   HomeworkItem,
@@ -15,7 +14,7 @@ import type {
   WorkspaceRootCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
-import { goto, invalidateAll } from "$app/navigation";
+import { goto } from "$app/navigation";
 
 import type { WorkspaceControllerState } from "./workspace-controller-default-state";
 
@@ -41,7 +40,6 @@ export function createWorkspacePageControllerActions(input: {
   const getTodosCopy = () => input.getCopy().todos;
   const getHomeworksCopy = () => input.getCopy().homeworks;
   const getSectionCopy = () => input.getCopy().sectionDetail;
-  const getSubscriptionsCopy = () => input.getCopy().subscriptions;
   const getCommonCopy = () => input.getCopy().common;
 
   function openTodoEditor(todo: TodoItem) {
@@ -96,32 +94,6 @@ export function createWorkspacePageControllerActions(input: {
         ),
       );
     },
-  });
-
-  const subscription = createWorkspaceSubscriptionActions({
-    getBulkImportSemesterId: () => state.bulkImportSemesterId,
-    getBulkImportText: () => state.bulkImportText,
-    getCurrentSemesterId: () =>
-      input.getSignedData()?.subscriptions?.currentSemesterId ?? null,
-    getSelectedImportSectionIds: () => state.selectedImportSectionIds,
-    getSubscriptionsCopy,
-    invalidateAll,
-    onSuccess: (message) => {
-      toast.success(message);
-    },
-    setBulkImportError: set("bulkImportError"),
-    setBulkImportMessage: set("bulkImportMessage"),
-    setBulkImportOpen: set("isBulkImportOpen"),
-    setBulkImportSemesterId: set("bulkImportSemesterId"),
-    setBulkImportText: set("bulkImportText"),
-    setConfirmImportOpen: set("isConfirmImportOpen"),
-    setImportingSections: set("isImportingSections"),
-    setMatchedSections: set("matchedSections"),
-    setMatchingSections: set("isMatchingSections"),
-    setRemovingSectionId: set("removingSectionId"),
-    setSelectedImportSectionIds: set("selectedImportSectionIds"),
-    setSubscriptionActionError: set("subscriptionActionError"),
-    setUnmatchedSectionCodes: set("unmatchedSectionCodes"),
   });
 
   const homework = createWorkspaceHomeworkStateActions({
@@ -189,7 +161,6 @@ export function createWorkspacePageControllerActions(input: {
     openCreateHomeworkDialog,
     ...todo,
     ...form,
-    ...subscription,
     ...homework,
     ...calendarDisplay,
     ...calendar,

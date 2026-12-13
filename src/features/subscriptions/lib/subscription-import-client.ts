@@ -27,12 +27,15 @@ export async function matchSubscriptionSectionCodes({
   codes,
   fetchFailedMessage,
   semesterId,
+  signal,
 }: {
   codes: string[];
   fetchFailedMessage: string;
   semesterId?: number;
+  signal?: AbortSignal;
 }) {
   const result = await apiClient.POST("/api/workspace/subscriptions/query", {
+    signal,
     body: {
       codes,
       semesterId,
@@ -51,15 +54,18 @@ export async function matchSubscriptionSectionCodes({
 export async function appendSubscribedSectionIds({
   importFailedMessage,
   selectedSectionIds,
+  signal,
 }: {
   importFailedMessage: string;
   selectedSectionIds: number[];
+  signal?: AbortSignal;
 }) {
   if (selectedSectionIds.length === 0) {
     return 0;
   }
 
   const result = await apiClient.POST("/api/workspace/subscriptions/batch", {
+    signal,
     body: { action: "add", sectionIds: selectedSectionIds },
   });
   if (!result.response.ok) {
@@ -86,6 +92,7 @@ export async function removeSubscribedSectionIds({
   }
 
   const result = await apiClient.POST("/api/workspace/subscriptions/batch", {
+    signal: AbortSignal.timeout(15_000),
     body: { action: "remove", sectionIds },
   });
   if (!result.response.ok) {

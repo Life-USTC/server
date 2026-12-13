@@ -183,3 +183,199 @@ test("a section role stays selected and a failed save can be retried without los
     ).toBeOK();
   }
 });
+
+test("dismissed imports stay closed and an obsolete match cannot replace a new search", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto("/workspace/subscriptions");
+  const main = page.getByRole("main");
+  const bulk = main.getByRole("button", {
+    name: "Import subscriptions",
+    exact: true,
+  });
+  const dialog = page.getByRole("dialog");
+  const codes = dialog.getByRole("textbox");
+  for (const close of ["Escape", "Close", "Cancel"]) {
+    await bulk.click();
+    await expect(codes).toHaveValue("");
+    await codes.fill("IS3003.01");
+    if (close === "Escape") await codes.press("Escape");
+    else await dialog.getByRole("button", { name: close, exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(bulk).toBeFocused();
+  }
+
+  await bulk.click();
+  await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
+  await codes.fill("IS3003.01");
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    // Keep the lookup pending while the owner closes it and starts another action.
+    await db.query("BEGIN");
+    await db.query('LOCK TABLE "Section" IN ACCESS EXCLUSIVE MODE');
+    const pending = page.waitForRequest(
+      "**/api/workspace/subscriptions/query",
+      { timeout: 5_000 },
+    );
+    await dialog.getByRole("button", { name: "Match sections" }).click();
+    const lookup = await pending;
+    const aborted = page.waitForEvent("requestfailed", {
+      predicate: (request) => request === lookup,
+      timeout: 5_000,
+    });
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await main
+      .getByRole("button", { name: "Subscribe to sections", exact: true })
+      .click();
+    await aborted;
+  } finally {
+    await db.query("ROLLBACK");
+    await db.end();
+  }
+  await expect(dialog).toHaveAccessibleName("Subscribe to sections");
+  await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
+  await dialog.getByRole("textbox").fill("IS3003");
+  await dialog.getByRole("textbox").press("Enter");
+  const owned = dialog.getByRole("checkbox", { name: /IS3003\.01/ });
+  await expect(
+    dialog.getByRole("group", { name: "1 section found" }),
+  ).toBeVisible();
+  await expect(owned).toBeDisabled();
+  await expect(owned).toBeChecked();
+  await expect(dialog).toContainText("You’re subscribed to every match.");
+  await expect(
+    dialog.getByRole("button", { name: "Subscribe (0 selected)" }),
+  ).toBeDisabled();
+  const query = dialog.getByRole("textbox");
+  await query.fill("UNKNOWN999999");
+  await expect(owned).toHaveCount(0);
+  await query.press("Enter");
+  await expect(dialog).toContainText("No sections found");
+  await query.fill("IS3003");
+  await dialog.getByRole("combobox").selectOption({ label: "Fall 2025" });
+  await expect(owned).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(
+    dialog.getByRole("checkbox", { name: /IS3003\.02/ }),
+  ).toBeDisabled();
+});
+
+test("a bulk review keeps corrections and saves only newly selected sections", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  type Membership = {
+    userId: string;
+    sectionId: number;
+    kind: string;
+    createdAt: Date;
+  };
+  let original: Membership | undefined;
+  try {
+    const removed = await db.query<Membership>(
+      `DELETE FROM "UserSectionSubscription" m USING "User" u, "Section" s
+     WHERE m."userId" = u.id AND m."sectionId" = s.id AND u.email = $1 AND s."jwId" = 9902001
+     RETURNING m.*`,
+      [owner],
+    );
+    original = removed.rows[0];
+    if (!original) throw new Error("Missing seeded subscription");
+    await page.goto("/workspace/subscriptions");
+    const main = page.getByRole("main");
+    const dialog = page.getByRole("dialog");
+    await main.getByRole("button", { name: "Import subscriptions" }).click();
+    const match = dialog.getByRole("button", { name: "Match sections" });
+    const text = "IS3003.09\nENVS3002.01";
+    await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
+    await dialog.getByRole("textbox").fill(text);
+    await match.click();
+    await expect(dialog).toContainText("IS3003.09");
+    await expect(
+      dialog.getByRole("checkbox", { name: /ENVS3002\.01/ }),
+    ).toBeDisabled();
+    await dialog.getByRole("button", { name: "Edit codes" }).click();
+    const field = dialog.getByRole("textbox");
+    await expect(field).toHaveValue(text);
+    await expect(field).toBeFocused();
+    await field.fill(text.replace(".09", ".01"));
+    await match.click();
+    const choice = dialog.getByRole("checkbox", { name: /IS3003\.01/ });
+    await expect(choice).toBeChecked();
+    await expect(dialog).toHaveAccessibleName("1 section selected");
+    await expect(
+      dialog.getByRole("group", { name: "1 section selected" }),
+    ).toBeVisible();
+    await choice.press("Space");
+    await expect(dialog).toHaveAccessibleName("0 sections selected");
+    await expect(
+      dialog.getByRole("button", { name: "Subscribe (0 selected)" }),
+    ).toBeDisabled();
+    await choice.press("Space");
+    const save = dialog.getByRole("button", { name: "Subscribe to 1 section" });
+    await page.context().setOffline(true);
+    try {
+      await save.click();
+      await expect(dialog.getByRole("alert")).toContainText("couldn’t confirm");
+      await expect(choice).toBeChecked();
+    } finally {
+      await page.context().setOffline(false);
+    }
+    expect((await db.query(membership, [owner])).rows).toHaveLength(0);
+
+    await db.query("BEGIN");
+    try {
+      await db.query('LOCK TABLE "UserSectionSubscription" IN SHARE MODE');
+      const posting = page.waitForRequest(
+        "**/api/workspace/subscriptions/batch",
+        { timeout: 5_000 },
+      );
+      await save.click();
+      expect((await posting).postDataJSON()).toEqual({
+        action: "add",
+        sectionIds: [original.sectionId],
+      });
+      await page.keyboard.press("Escape");
+      await expect(choice).toBeDisabled();
+      await expect(
+        dialog.getByRole("button", { name: "Cancel" }),
+      ).toBeDisabled();
+    } finally {
+      await db.query("ROLLBACK");
+    }
+    await expect(dialog).toBeHidden();
+    await expect(
+      main.locator('a[href="/catalog/sections/9902001"]:visible').first(),
+    ).toBeVisible();
+    expect((await db.query(membership, [owner])).rows).toEqual([
+      { kind: "regular" },
+    ]);
+  } finally {
+    if (original) {
+      const { userId, sectionId, kind, createdAt } = original;
+      await db.query(
+        `INSERT INTO "UserSectionSubscription" ("userId", "sectionId", kind, "createdAt")
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT ("userId", "sectionId") DO UPDATE
+         SET kind = EXCLUDED.kind, "createdAt" = EXCLUDED."createdAt"`,
+        [userId, sectionId, kind, createdAt],
+      );
+    }
+    await db.end();
+  }
+});

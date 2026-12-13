@@ -4,14 +4,7 @@ import CollectionPage from "#lib/components/CollectionPage.svelte";
 import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
-import {
-  namePrimary,
-  nameSecondary,
-} from "@/features/workspace/lib/localized-names";
-import {
-  formatMessage,
-  referenceDate,
-} from "@/features/workspace/lib/overview";
+import { referenceDate } from "@/features/workspace/lib/overview";
 import {
   todoPriorityOptions as buildTodoPriorityOptions,
   todoPriorityOrder,
@@ -31,7 +24,6 @@ import {
 import { createWorkspacePageControllerActions } from "@/features/workspace/lib/workspace-page-controller-actions";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
 import { page as routePage } from "$app/state";
-import type { WorkspaceSubscriptionsTabProps } from "./subscription-tab-types";
 import WorkspaceTaskAddButton from "./WorkspaceTaskAddButton.svelte";
 import type { WorkspaceTabView } from "./workspace-tab-view";
 
@@ -74,22 +66,14 @@ let todoPriorityOptions = $derived(
 
 const {
   calendarTimelineItemsForDay,
-  confirmImportSections,
   createHomeworkAction,
   createTodoAction,
   deleteTodo,
-  matchImportSections,
-  openBulkImportDialog,
   openCreateHomeworkDialog,
   openTodoEditor,
-  removeSubscribedSection,
-  resetBulkImport,
-  searchQuickAddSections,
   setCalendarDay,
-  subscribeQuickAddSections,
   syncCalendarStateFromUrl,
   toggleHomeworkCompletion,
-  toggleImportSectionSelection,
   toggleTodoCompletion,
   updateTodoAction,
 } = createWorkspacePageControllerActions({
@@ -138,14 +122,6 @@ untrack(() =>
 $effect.pre(() => {
   syncCalendarStateFromUrl(new URL(routePage.url.href), calendarData);
 });
-let selectedImportSectionIdSet = $derived(
-  new Set(state.selectedImportSectionIds),
-);
-let canMatchImportSections = $derived(
-  state.bulkImportSemesterId !== "" &&
-    state.bulkImportText.trim().length > 0 &&
-    !state.isMatchingSections,
-);
 </script>
 
 <svelte:head><title>{pageTitle} - Life@USTC</title></svelte:head>
@@ -244,37 +220,7 @@ let canMatchImportSections = $derived(
     {:else if panel?.tab === "exams" && signedData.subscriptions}
       <panel.Component {signedData} view={state.examView} />
     {:else if panel?.tab === "subscriptions" && signedData.subscriptions}
-      <panel.Component
-        {workspaceCopy}
-        {sectionCopy}
-        {subscriptionsCopy}
-        signedData={signedData as WorkspaceSubscriptionsTabProps["signedData"]}
-        {selectedImportSectionIdSet}
-        {canMatchImportSections}
-        {formatMessage}
-        {namePrimary}
-        nameSecondary={(item) => nameSecondary(item, data.locale)}
-        {resetBulkImport}
-        {searchQuickAddSections}
-        {openBulkImportDialog}
-        {toggleImportSectionSelection}
-        {matchImportSections}
-        {confirmImportSections}
-        {removeSubscribedSection}
-        bulkImportMessage={state.bulkImportMessage}
-        bulkImportError={state.bulkImportError}
-        isMatchingSections={state.isMatchingSections}
-        isImportingSections={state.isImportingSections}
-        removingSectionId={state.removingSectionId}
-        {subscribeQuickAddSections}
-        subscriptionActionError={state.subscriptionActionError}
-        matchedSections={state.matchedSections}
-        unmatchedSectionCodes={state.unmatchedSectionCodes}
-        bind:isBulkImportOpen={state.isBulkImportOpen}
-        bind:isConfirmImportOpen={state.isConfirmImportOpen}
-        bind:bulkImportSemesterId={state.bulkImportSemesterId}
-        bind:bulkImportText={state.bulkImportText}
-      />
+      <panel.Component {signedData} />
     {:else if panel?.tab === "calendar"}
       <panel.Component explicitSemester={routePage.url.searchParams.has("calendarSemester")} {workspaceCopy} {sectionCopy} {subscriptionsCopy} {calendarData}
         locale={signedData.locale} loadedForUserId={signedData.navStats.user.id}

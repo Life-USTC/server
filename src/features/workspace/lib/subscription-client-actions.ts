@@ -1,91 +1,59 @@
+import type {
+  SectionCompactDto,
+  SectionSummaryDto,
+} from "@/features/catalog/lib/academic-section-list-response-schemas";
 import {
-  appendSubscribedSectionIds,
   extractSubscriptionSectionCodes,
   matchSubscriptionSectionCodes,
-  removeSubscribedSectionIds,
 } from "@/features/subscriptions/lib/subscription-import-client";
-import { apiClient, apiErrorMessage } from "@/lib/api/client";
+import { apiClient } from "@/lib/api/client";
 import { paginatedSectionResponseSchema } from "@/lib/api/schemas/academic-paginated-response-schemas";
-import type {
-  BulkImportCopy,
-  MatchedSubscriptionSection,
-  MatchSectionsResult,
-} from "./subscription-types";
+import type { WorkspaceSubscriptionsCopy } from "./workspace-controller-types";
 
-export async function matchSubscriptionSections(input: {
-  copy: Pick<
-    BulkImportCopy,
-    "checkFormat" | "fetchFailed" | "noMatches" | "noValidCodes"
-  >;
+export const QUICK_SEARCH_LIMIT = 20;
+
+export type SubscriptionMatches = {
+  sections: (SectionCompactDto | SectionSummaryDto)[];
+  unmatchedCodes: string[];
+  suggestions: Record<string, string[]>;
+};
+
+export async function findSubscriptionSections(input: {
+  mode: "quick" | "bulk";
   semesterId: string;
   text: string;
-}): Promise<MatchSectionsResult> {
-  const codes = extractSubscriptionSectionCodes(input.text);
-  if (codes.length === 0) {
-    throw new Error(`${input.copy.noValidCodes}. ${input.copy.checkFormat}.`);
+  locale: string;
+  signal: AbortSignal;
+  copy: WorkspaceSubscriptionsCopy["bulkImport"];
+}): Promise<SubscriptionMatches | null> {
+  const { mode, text, signal, semesterId, copy } = input;
+  if (mode === "bulk") {
+    const codes = extractSubscriptionSectionCodes(text);
+    if (!codes.length) return null;
+    return matchSubscriptionSectionCodes({
+      codes,
+      semesterId: Number(semesterId),
+      fetchFailedMessage: copy.fetchFailed,
+      signal,
+    });
   }
 
-  const payload = await matchSubscriptionSectionCodes({
-    codes,
-    fetchFailedMessage: input.copy.fetchFailed,
-    semesterId: input.semesterId ? Number(input.semesterId) : undefined,
-  });
-  const sections = (payload.sections ?? []) as MatchedSubscriptionSection[];
-  const unmatchedCodes = (payload.unmatchedCodes ?? []) as string[];
-  return {
-    sections,
-    unmatchedCodes,
-    message:
-      sections.length === 0 && unmatchedCodes.length === 0
-        ? input.copy.noMatches
-        : "",
-  };
-}
-
-export async function importSubscriptionSections(input: {
-  copy: Pick<BulkImportCopy, "importFailed">;
-  selectedSectionIds: number[];
-}) {
-  return appendSubscribedSectionIds({
-    importFailedMessage: input.copy.importFailed,
-    selectedSectionIds: input.selectedSectionIds,
-  });
-}
-
-export async function searchSubscriptionSections(input: {
-  errorMessage: string;
-  semesterId: string;
-  text: string;
-}) {
   const result = await apiClient.GET<unknown>("/api/catalog/sections", {
     params: {
       query: {
-        locale: document.documentElement.lang || undefined,
-        pageSize: 20,
-        search: input.text.trim(),
-        semesterId: input.semesterId,
+        locale: input.locale,
+        pageSize: QUICK_SEARCH_LIMIT,
+        search: text.trim(),
+        semesterId,
       },
     },
+    signal,
   });
-
-  if (result.error) {
-    throw new Error(apiErrorMessage(result.error, input.errorMessage));
-  }
-
-  const parsed = paginatedSectionResponseSchema.safeParse(result.data);
-  if (!parsed.success) {
-    throw new Error(input.errorMessage);
-  }
-
-  return parsed.data.data;
-}
-
-export async function removeSubscriptionSection(input: {
-  errorMessage: string;
-  sectionId: number;
-}) {
-  await removeSubscribedSectionIds({
-    errorMessage: input.errorMessage,
-    sectionIds: [input.sectionId],
-  });
+  if (!result.response.ok) throw new Error(copy.fetchFailed);
+  const { data } = paginatedSectionResponseSchema.parse(result.data);
+  return {
+    sections: data,
+    unmatchedCodes: [],
+    suggestions: {},
+  };
 }
