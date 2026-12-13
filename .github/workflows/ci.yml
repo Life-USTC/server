@@ -138,6 +138,11 @@ jobs:
           LAST_SHARD: ${{ matrix.last }}
           SHARD_COUNT: ${{ matrix.count }}
         run: |
+          # Never seed or run tests against the migration template.
+          admin="postgresql://postgres:postgres@$POSTGRES_ENDPOINT"
+          createdb --maintenance-db="$admin/life_ustc_test" life_ustc_schema
+          DATABASE_URL="$admin/life_ustc_schema" bun run db:migrate:deploy
+
           failed=0
           for ((shard = FIRST_SHARD; shard <= LAST_SHARD; shard++)); do
             echo "::group::$PLAYWRIGHT_PROJECT $shard/$SHARD_COUNT"
@@ -147,15 +152,14 @@ jobs:
               set -e
               database="life_ustc_test_$shard"
               endpoint="$POSTGRES_ENDPOINT/$database"
-              createdb --maintenance-db="postgresql://postgres:postgres@$POSTGRES_ENDPOINT/life_ustc_test" "$database"
-              export FUNCTION_OWNER_DATABASE_URL="postgresql://postgres:postgres@$endpoint"
+              createdb --maintenance-db="$admin/life_ustc_test" --template=life_ustc_schema "$database"
+              export FUNCTION_OWNER_DATABASE_URL="$admin/$database"
               export DATABASE_URL="postgresql://life_ustc_runtime:runtime-test-password@$endpoint"
               export AUTH_DATABASE_URL="postgresql://life_ustc_auth_runtime:auth-runtime-test-password@$endpoint"
               export MAINTENANCE_DATABASE_URL="postgresql://life_ustc_maintenance_runtime:maintenance-runtime-test-password@$endpoint"
               export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE="$DATABASE_URL"
               export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_AUTH="$AUTH_DATABASE_URL"
               export CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE_MAINTENANCE="$MAINTENANCE_DATABASE_URL"
-              DATABASE_URL="$FUNCTION_OWNER_DATABASE_URL" bun run db:migrate:deploy
               psql "$FUNCTION_OWNER_DATABASE_URL" -X --set=ON_ERROR_STOP=1 \
                 --set=database_name="$database" \
                 --set=app_password=runtime-test-password \

@@ -19,8 +19,10 @@ job shares dependency installation, a PostgreSQL service and a preview build
 across up to four consecutive native shards of one project. A failed download
 triggers one local build. Only browser jobs install Chromium.
 
-Each shard runs one case with a fresh migrated and seeded database, restricted
-roles, a new Worker and separate local binding storage. Failed shards leave
+Each job runs Prisma migrations once on an empty PostgreSQL database. Each
+shard clones that untouched schema with `createdb --template`, applies the
+restricted role grants to its own database and seeds fresh records. Its one
+case runs with a new Worker and separate local binding storage. Failed shards leave
 their reports and traces in numbered directories in the job artifact. Later
 shards still run, and any failed shard fails the job. The CI gate checks the
 static job, discovery and the full matrix on a GitHub-hosted runner.
