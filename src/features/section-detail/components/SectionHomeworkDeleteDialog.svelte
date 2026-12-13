@@ -2,7 +2,7 @@
 import { onDestroy } from "svelte";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
 import { HOMEWORK_WRITE_TIMEOUT_MS } from "@/features/homeworks/lib/homework-limits";
-import { formatMessage } from "../lib/display";
+import { formatMessage } from "@/shared/lib/format-message";
 import { deleteSectionHomework } from "../lib/homeworks";
 import type {
   SectionDetailCopy,

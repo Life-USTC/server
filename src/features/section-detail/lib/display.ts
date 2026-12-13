@@ -18,16 +18,6 @@ export function secondaryName(item?: SecondaryName | null) {
   return item?.nameSecondary ?? item?.nameEn ?? "";
 }
 
-export function formatMessage(
-  template: string,
-  values: Record<string, string | number>,
-) {
-  return Object.entries(values).reduce(
-    (message, [key, value]) => message.replace(`{${key}}`, String(value)),
-    template,
-  );
-}
-
 export function teacherName(teacher: TeacherName) {
   const primary = primaryName(teacher);
   const secondary = secondaryName(teacher);

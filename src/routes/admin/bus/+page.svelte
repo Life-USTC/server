@@ -13,6 +13,7 @@ import {
   createPendingEnhancedAction,
   serverOutcomeMessage,
 } from "@/features/admin/lib/admin-enhanced-action";
+import { formatMessage } from "@/shared/lib/format-message";
 import type { ActionData, PageData } from "./$types";
 
 let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -88,7 +89,7 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
   <AdminDeleteDialog
     titleId="bus-delete-title"
     title={copy.deleteTitle}
-    description={copy.deleteDescription.replace("{title}", version.title)}
+    description={formatMessage(copy.deleteDescription, { title: version.title })}
     cancelLabel={copy.cancelAction}
     confirmLabel={copy.confirmDeleteAction}
     {close}
@@ -99,7 +100,8 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
     wide
   >
     <input type="hidden" name="id" value={version.id} />
-    <div class="font-medium">{version.title}</div>
-    <div class="break-all font-mono text-muted-foreground text-xs">{version.key}</div>
+    <p class="text-muted-foreground wrap-anywhere">
+      {copy.colKey}: <code>{version.key}</code>
+    </p>
   </AdminDeleteDialog>
 {/if}

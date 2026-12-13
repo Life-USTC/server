@@ -115,10 +115,10 @@ export type SectionDetailRelatedSection = {
   teachers?: SectionDetailTeacher[];
 };
 
-type PageCopy = ReturnType<typeof getSectionDetailPageCopy>;
-export type SectionDetailCopy = Omit<PageCopy, "metadata"> & {
-  metadata: { pages: Pick<PageCopy["metadata"]["pages"], "sectionDetail"> };
-};
+export type SectionDetailCopy = Omit<
+  ReturnType<typeof getSectionDetailPageCopy>,
+  "metadata"
+>;
 
 export type HomeworkViewer = {
   isAdmin: boolean;
@@ -156,7 +156,6 @@ export type SectionDetailPageData = {
   locale: AppLocale;
   section: SectionDetailSection;
   showSubscribeDialog: boolean;
-  structuredDataJson: string;
   viewer: {
     loading?: boolean;
     failed?: boolean;

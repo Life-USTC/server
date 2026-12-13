@@ -1,13 +1,4 @@
-export function formatAdminUserMessage(
-  template: string,
-  values: Record<string, string>,
-) {
-  return Object.entries(values).reduce(
-    (message, [key, value]) => message.replace(`{${key}}`, value),
-    template,
-  );
-}
-
+import { formatMessage } from "@/shared/lib/format-message";
 export function adminUsersPageHref(
   page: number,
   search: string | null | undefined,
@@ -36,7 +27,7 @@ export function adminUserSuspensionLabel(
 ) {
   if (!user.activeSuspension) return copy.clearStatus;
   return user.activeSuspension.expiresAt
-    ? formatAdminUserMessage(copy.until, {
+    ? formatMessage(copy.until, {
         date: formatDate(user.activeSuspension.expiresAt),
       })
     : moderationCopy.permanent;

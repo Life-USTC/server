@@ -8,6 +8,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
+import { formatMessage } from "@/shared/lib/format-message";
 import { enhance, type SubmitFunction } from "$app/forms";
 import type { AdminModerationFilterControls } from "./admin-moderation-page-types";
 import ModerationCollection from "./ModerationCollection.svelte";
@@ -44,10 +45,6 @@ export let filterControls: AdminModerationFilterControls;
 export let copy: SuspensionsCopy;
 export let enhanceLiftSuspension: (id: string) => SubmitFunction;
 export let formatDate: (value: string | Date) => string;
-export let formatMessage: (
-  template: string,
-  values: Record<string, string>,
-) => string;
 export let liftingSuspensionId: string | null;
 export let suspensions: ModerationSuspension[];
 

@@ -8,8 +8,8 @@ import WelcomeSubscriptionsStep from "@/features/welcome/components/WelcomeSubsc
 import { createWelcomeBulkImportActions } from "@/features/welcome/lib/welcome-bulk-import-actions";
 import { createWelcomeControllerDefaultState } from "@/features/welcome/lib/welcome-controller-default-state";
 import { createCompleteProfileAction } from "@/features/welcome/lib/welcome-controller-state";
-import { formatWelcomeCopy as formatCopy } from "@/features/welcome/lib/welcome-display";
 import { welcomeStepNumber } from "@/features/welcome/lib/welcome-steps";
+import { formatMessage } from "@/shared/lib/format-message";
 import type { PageProps } from "./$types";
 
 let { data, form }: PageProps = $props();
@@ -23,7 +23,7 @@ const state = $state(
 );
 const welcomeCopy = $derived(data.copy.welcome);
 const progressLabel = $derived(
-  formatCopy(welcomeCopy.stepProgress, {
+  formatMessage(welcomeCopy.stepProgress, {
     current: welcomeStepNumber(data.step),
     total: data.stepIndicators.length,
   }),

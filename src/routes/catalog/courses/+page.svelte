@@ -5,6 +5,7 @@ import { catalogColumnFilters } from "@/features/catalog/components/catalog-colu
 import { buildCourseFilterOptions } from "@/features/catalog/lib/courses-page-view-model";
 import { createCatalogList } from "@/features/catalog/lib/create-catalog-list";
 import { activeTableFilters, type TableFilterField } from "@/lib/table-filters";
+import { formatMessage } from "@/shared/lib/format-message";
 import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
@@ -53,7 +54,7 @@ const activeFilters = $derived(
 );
 const description = $derived(
   data.filters.search
-    ? courseLabels.searchFor.replace("{query}", data.filters.search)
+    ? formatMessage(courseLabels.searchFor, { query: data.filters.search })
     : courseLabels.subtitle,
 );
 </script>

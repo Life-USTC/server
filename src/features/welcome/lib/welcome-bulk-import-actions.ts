@@ -3,9 +3,9 @@ import {
   extractSubscriptionSectionCodes,
   matchSubscriptionSectionCodes,
 } from "@/features/subscriptions/lib/subscription-import-client";
+import { formatMessage } from "@/shared/lib/format-message";
 import { setSelectedSectionId } from "./welcome-bulk-import-selection";
 import type { createWelcomeControllerDefaultState } from "./welcome-controller-default-state";
-import { formatWelcomeCopy } from "./welcome-display";
 
 export interface WelcomeBulkImportActionInput {
   state: ReturnType<typeof createWelcomeControllerDefaultState>;
@@ -93,7 +93,7 @@ export function createWelcomeBulkImportActions(
         selectedSectionIds,
       });
       resetBulkImport();
-      state.importMessage = formatWelcomeCopy(
+      state.importMessage = formatMessage(
         input.getWelcomeCopy().importedSummary,
         {
           count: importedCount,
@@ -104,7 +104,7 @@ export function createWelcomeBulkImportActions(
       // The same summary the subscriptions list shows, so welcome reports what
       // the import included rather than only that it succeeded.
       const subscriptionsCopy = input.getSubscriptionsCopy();
-      state.importIncludedSummary = formatWelcomeCopy(
+      state.importIncludedSummary = formatMessage(
         importedCount === 1
           ? subscriptionsCopy.sectionIncluded
           : subscriptionsCopy.sectionsIncluded,

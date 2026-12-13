@@ -12,7 +12,6 @@ import {
   formatHomeworkDueRelativeTime,
   homeworkDeadlineState,
 } from "@/features/homeworks/lib/homework-presentation";
-import { formatMessage } from "@/features/section-detail/lib/display";
 import type {
   SectionDetailCopy,
   SectionHomework,
@@ -27,6 +26,7 @@ import {
   toCampusDateKey,
 } from "@/lib/time/campus-date";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
+import { formatMessage } from "@/shared/lib/format-message";
 
 let {
   fmtDateTime,

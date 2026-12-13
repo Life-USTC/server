@@ -10,6 +10,7 @@ import { createCatalogList } from "@/features/catalog/lib/create-catalog-list";
 import { tableFilterPageHref } from "@/lib/table-filter-query";
 import { activeTableFilters, type TableFilterField } from "@/lib/table-filters";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
+import { formatMessage } from "@/shared/lib/format-message";
 import { page } from "$app/state";
 import type { PageData } from "./$types";
 
@@ -171,7 +172,7 @@ const activeFilters = $derived([
 ]);
 const description = $derived(
   data.filters.search
-    ? sectionLabels.searchFor.replace("{query}", data.filters.search)
+    ? formatMessage(sectionLabels.searchFor, { query: data.filters.search })
     : sectionLabels.subtitle,
 );
 </script>
@@ -188,7 +189,7 @@ const description = $derived(
     <details class="text-sm"><summary class="cursor-pointer py-2">{sectionLabels.searchHelpTitle}</summary>
       <p class="mb-3 text-sm text-muted-foreground">{sectionLabels.searchHelpDescription}</p>
       <Item.Group>
-        {#each sectionLabels.searchHelpExamples as example}
+        {#each sectionLabels.searchHelpExamples as example (example.syntax)}
           <Item.Root size="sm"><Item.Content><Item.Title class="line-clamp-none break-all"><code>{example.syntax}</code></Item.Title><Item.Description class="line-clamp-none">{example.description}</Item.Description><Item.Description class="line-clamp-none break-all"><code>{example.example}</code></Item.Description></Item.Content></Item.Root>
         {/each}
       </Item.Group>

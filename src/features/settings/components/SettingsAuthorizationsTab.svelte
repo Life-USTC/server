@@ -12,6 +12,7 @@ import {
 } from "@/features/oauth/lib/oauth-copy";
 import type { AppLocale } from "@/i18n/config";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
+import { formatMessage } from "@/shared/lib/format-message";
 import { enhance, type SubmitFunction } from "$app/forms";
 import type {
   SettingsCopy,
@@ -60,7 +61,7 @@ function revokeAction(consentId: string): SubmitFunction {
     <EmptyState icon={KeyRoundIcon} title={copy.settings.authorizations.emptyTitle} description={copy.settings.authorizations.emptyDescription} />
   {:else}
     <Item.Group rows role="list">
-      {#each authorizations as authorization}
+      {#each authorizations as authorization (authorization.consentId)}
         <Item.Root role="listitem">
           <Item.Content class="min-w-0">
             <Item.Title>
@@ -95,7 +96,7 @@ function revokeAction(consentId: string): SubmitFunction {
                 {copy.settings.authorizations.permissions}
               </span>
               <div class="flex flex-wrap gap-1.5">
-                {#each authorization.scopes as scope}
+                {#each authorization.scopes as scope (scope)}
                   <Badge variant="outline">
                     {oauthScopeLabel(locale, scope)}
                   </Badge>
@@ -144,7 +145,7 @@ function revokeAction(consentId: string): SubmitFunction {
     <AlertDialog.Content class="max-w-md sm:max-w-md">
       <AlertDialog.Heading
         title={copy.settings.authorizations.revokeTitle}
-        description={copy.settings.authorizations.revokeDescription.replace("{name}", clientName(pendingAuthorization))}
+        description={formatMessage(copy.settings.authorizations.revokeDescription, { name: clientName(pendingAuthorization) })}
       />
       <form
         method="POST"

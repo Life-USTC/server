@@ -1,5 +1,8 @@
-export function formatMessage(value: string, params: Record<string, string>) {
-  return value.replace(/\{(\w+)\}/g, (match, key) =>
-    params[key] === undefined ? match : params[key],
+export function formatMessage(
+  template: string,
+  values: Record<string, string | number>,
+) {
+  return template.replace(/\{(\w+)\}/g, (token, key: string) =>
+    Object.hasOwn(values, key) ? String(values[key]) : token,
   );
 }

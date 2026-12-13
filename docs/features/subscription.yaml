@@ -344,6 +344,8 @@ requirements:
     when: The user opens and cancels the section confirmation on desktop and mobile, then a controlled attempt fails and is explicitly retried.
     then:
     - Opening and choosing Keep Subscription produce no writes and preserve membership.
+    - The prompt displays the literal course name, including dollar signs and braces.
+      A long name and both choices fit without horizontal scrolling on a phone.
     - Pending confirmation disables repeated actions and cannot be dismissed with Escape.
     - A failed result retains the confirmation with a retryable error and unchanged membership.
 - id: subscription.section-viewer-kind

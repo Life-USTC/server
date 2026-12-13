@@ -264,9 +264,9 @@
     "openCourse": "Go to Course",
     "unsubscribe": "Unsubscribe from section",
     "unsubscribeTitle": "Unsubscribe from this section?",
-    "unsubscribeDescription": "After unsubscribing from “{name}”, its schedule, exams, and homework will no longer appear on your workspace.",
+    "unsubscribeDescription": "You’ll no longer see the schedule, exams, or homework for “{name}” in your workspace.",
     "cancelUnsubscribe": "Keep Subscription",
-    "confirmUnsubscribe": "Confirm Unsubscribe",
+    "confirmUnsubscribe": "Unsubscribe",
     "calendarTitle": "Calendar ({count})",
     "calendarEmpty": "No schedule or exam events in this selection",
     "quickAdd": {

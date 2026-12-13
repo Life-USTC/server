@@ -13,13 +13,11 @@ import {
   GRADUATE_ACADEMIC_PORTAL_URL,
   UNDERGRADUATE_ACADEMIC_PORTAL_URL,
 } from "@/features/welcome/lib/welcome-academic-portals";
+import { formatMessage } from "@/shared/lib/format-message";
 import type { createWelcomeBulkImportActions } from "../lib/welcome-bulk-import-actions";
 import type { createWelcomeControllerDefaultState } from "../lib/welcome-controller-default-state";
 import { buildWelcomeSemesterOptions } from "../lib/welcome-controller-state";
-import {
-  displayWelcomeName,
-  formatWelcomeCopy as formatCopy,
-} from "../lib/welcome-display";
+import { displayWelcomeName } from "../lib/welcome-display";
 import type { WelcomePageData } from "./welcome-component-types";
 export let data: WelcomePageData;
 export let state: ReturnType<typeof createWelcomeControllerDefaultState>;
@@ -99,7 +97,7 @@ $: canMatch = importText.trim().length > 0 && !state.isMatching;
         <div class="grid gap-0.5">
           <p class="font-medium text-sm">{welcomeCopy.confirmImportTitle}</p>
           <p class="text-muted-foreground text-xs leading-5">
-            {formatCopy(welcomeCopy.matchedSummary, {
+            {formatMessage(welcomeCopy.matchedSummary, {
               matched: state.matchedSections.length,
               unmatched: state.unmatchedCodes.length,
             })}
@@ -125,7 +123,7 @@ $: canMatch = importText.trim().length > 0 && !state.isMatching;
                     <SectionCardIdentity course={section.course} teachers={section.teachers} code={section.code} semester={{ nameCn: section.semester?.nameCn ?? section.semester?.namePrimary }} locale={data.locale}>
                       {#snippet title(summary)}
                         <Field.Label class="block w-full cursor-pointer break-words [overflow-wrap:anywhere]" for={checkboxId}>
-                          <span class="sr-only">{formatCopy(welcomeCopy.selectSection, { code: section.code })} · </span>
+                          <span class="sr-only">{formatMessage(welcomeCopy.selectSection, { code: section.code })} · </span>
                           {summary}
                         </Field.Label>
                       {/snippet}
@@ -143,13 +141,13 @@ $: canMatch = importText.trim().length > 0 && !state.isMatching;
           >
             {state.isImporting
               ? welcomeCopy.importing
-              : formatCopy(welcomeCopy.subscribeSelected, { count: selectedCount })}
+              : formatMessage(welcomeCopy.subscribeSelected, { count: selectedCount })}
           </Button>
         {:else}
           <CollectionEmpty variant="compact" description={welcomeCopy.noMatchingSections} />
         {/if}
         {#if state.unmatchedCodes.length > 0}
-          <Alert.Message heading={formatCopy(bulkCopy.unmatchedCodes, { count: state.unmatchedCodes.length })}>
+          <Alert.Message heading={formatMessage(bulkCopy.unmatchedCodes, { count: state.unmatchedCodes.length })}>
             {state.unmatchedCodes.join(", ")}
           </Alert.Message>
         {/if}

@@ -3,18 +3,13 @@ import {
   buildSectionStructuredData,
   serializeStructuredData,
 } from "@/features/catalog/lib/catalog-structured-data";
-import {
-  formatMessage,
-  primaryName,
-} from "@/features/section-detail/lib/display";
+import { primaryName } from "@/features/section-detail/lib/display";
 import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { getSectionPage } from "@/features/section-detail/server/section-page-data";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
-import {
-  buildSocialMetadata,
-  formatSocialMetadataMessage,
-} from "@/lib/social-metadata";
+import { buildSocialMetadata } from "@/lib/social-metadata";
+import { formatMessage } from "@/shared/lib/format-message";
 import { getSectionDetailPageCopy } from "./section-detail-page-copy";
 import { parseSectionJwId } from "./section-detail-params";
 
@@ -63,7 +58,7 @@ async function loadSectionDetailPageData({
   ]);
   if (!pageData) error(404, "Section not found");
   const { description, section } = pageData;
-  const copy = getSectionDetailPageCopy(locals.locale);
+  const { metadata, ...copy } = getSectionDetailPageCopy(locals.locale);
   const courseName = primaryName(section.course) || section.code;
   const homeworkData = {
     auditLogs: [],
@@ -76,31 +71,20 @@ async function loadSectionDetailPageData({
     },
   };
   const descriptionData = { description, history: [], viewer };
+  const names = { code: section.code, name: courseName };
+  const sectionName = formatMessage(metadata.pages.sectionDetail, names);
   const socialMetadata = buildSocialMetadata({
     canonicalPath: `/catalog/sections/${section.jwId}`,
-    description: formatSocialMetadataMessage(
-      copy.metadata.social.sectionDescription,
-      { code: section.code, name: courseName },
-    ),
-    imageAlt: copy.metadata.social.imageAlt,
+    description: formatMessage(metadata.social.sectionDescription, names),
+    imageAlt: metadata.social.imageAlt,
     locale: locals.locale,
     origin: url.origin,
-    title: `${formatMessage(copy.metadata.pages.sectionDetail, {
-      code: section.code,
-      name: courseName,
-    })} - Life@USTC`,
-  });
-  const sectionName = formatMessage(copy.metadata.pages.sectionDetail, {
-    code: section.code,
-    name: courseName,
+    title: `${sectionName} - Life@USTC`,
   });
   return {
     section,
     locale: locals.locale,
-    copy: {
-      ...copy,
-      metadata: { pages: { sectionDetail: copy.metadata.pages.sectionDetail } },
-    },
+    copy,
     officialProfile: pageData.officialProfile,
     descriptionData,
     commentsData: null,

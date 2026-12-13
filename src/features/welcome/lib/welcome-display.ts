@@ -5,15 +5,6 @@ type LocalizedName = {
   nameSecondary?: string | null;
 };
 
-export function formatWelcomeCopy(
-  value: string,
-  params: Record<string, number | string>,
-) {
-  return value.replace(/\{(\w+)\}/g, (match, key) =>
-    params[key] === undefined ? match : String(params[key]),
-  );
-}
-
 function primaryWelcomeName(
   item: LocalizedName | null | undefined,
   locale: string,

@@ -54,3 +54,19 @@ test("filter teaching sections by campus and open a course section", async ({
   await expect(page).toHaveURL(/\/catalog\/sections\/9902003$/);
   await expect(main.getByText("Gaoxin Campus", { exact: true })).toBeVisible();
 });
+
+test("empty catalog results quote the exact query", async ({ page }) => {
+  const query = "Lab $& {query} $$ $' 2026";
+  for (const collection of ["courses", "sections"]) {
+    await page.goto(
+      `/catalog/${collection}?search=${encodeURIComponent(query)}`,
+    );
+    const main = page.getByRole("main");
+    await expect(main.getByRole("searchbox")).toHaveValue(query);
+    await expect(
+      main
+        .getByText(`for "${query}"`, { exact: true })
+        .filter({ visible: true }),
+    ).toBeVisible();
+  }
+});

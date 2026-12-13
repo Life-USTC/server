@@ -266,7 +266,7 @@
     "unsubscribeTitle": "确认取消班级订阅？",
     "unsubscribeDescription": "取消订阅「{name}」后，其课程表、考试与作业将不再出现在你的工作区中。",
     "cancelUnsubscribe": "保留订阅",
-    "confirmUnsubscribe": "确认取消订阅",
+    "confirmUnsubscribe": "取消订阅",
     "calendarTitle": "日历（{count}）",
     "calendarEmpty": "当前订阅的班级里暂无课程或考试安排",
     "quickAdd": {

@@ -6,6 +6,7 @@ import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
 import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
+import { formatMessage } from "@/shared/lib/format-message";
 
 type HomeworkAuditLog = {
   action: string;
@@ -19,10 +20,6 @@ type HomeworkAuditLog = {
 export let actionLabel: (action: string) => string;
 export let actorName: (log: HomeworkAuditLog) => string;
 export let fmtDateTime: (value: string | Date | null | undefined) => string;
-export let formatMessage: (
-  template: string,
-  values: Record<string, string>,
-) => string;
 export let homeworkCopy: SectionDetailCopy["homeworks"];
 export let logs: HomeworkAuditLog[];
 export let sectionCopy: SectionDetailCopy["sectionDetail"];
@@ -43,7 +40,7 @@ export let setOpen: (open: boolean) => void;
           <EmptyState description={homeworkCopy.auditEmpty} />
         {:else}
           <Item.Group>
-            {#each logs as log}
+            {#each logs as log (log.id)}
               <Item.Root variant="outline">
                 <Item.Content class="min-w-0">
                   <Item.Title class="line-clamp-none flex-wrap">

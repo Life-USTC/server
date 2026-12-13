@@ -2,6 +2,7 @@
 import type { Snippet } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import type { buildCatalogDetailHeader } from "../lib/course-detail-display";
+import CatalogDetailHead from "./CatalogDetailHead.svelte";
 
 let {
   header,
@@ -18,11 +19,7 @@ let {
   <p class="font-mono text-sm text-muted-foreground" >{header.courseCode}</p>
 {/snippet}
 
-<svelte:head>
-  <title>{header.documentTitle}</title>
-  {@html `<script type="application/ld+json">${header.structuredDataJson}</script>`}
-</svelte:head>
-
+<CatalogDetailHead title={header.documentTitle} structuredDataJson={header.structuredDataJson} />
 
 <CollectionPage
   eyebrow={header.eyebrow}

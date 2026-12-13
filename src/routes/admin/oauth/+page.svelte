@@ -27,6 +27,7 @@ import {
   selectedOAuthAuthPattern,
 } from "@/features/admin/lib/oauth-page-options";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
+import { formatMessage } from "@/shared/lib/format-message";
 import type { ActionData, PageData } from "./$types";
 
 export let data: PageData;
@@ -196,7 +197,7 @@ onMount(() => {
   <AdminDeleteDialog
     titleId="oauth-delete-title"
     title={_copy.deleteClient}
-    description={_copy.deleteClientDescription.replace("{name}", client.name ?? _copy.unnamedClient)}
+    description={formatMessage(_copy.deleteClientDescription, { name: client.name ?? _copy.unnamedClient })}
     cancelLabel={_copy.cancel}
     confirmLabel={_copy.deleteClient}
     close={() => { state.pendingDeleteClient = null; }}

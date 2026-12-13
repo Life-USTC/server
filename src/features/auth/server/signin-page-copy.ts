@@ -5,6 +5,7 @@ import {
   type getSignInProviderIds,
   OIDC_PROVIDER_ID,
 } from "@/lib/auth/provider-ids";
+import { formatMessage } from "@/shared/lib/format-message";
 import enUsMessages from "../../../../messages/en-us.json";
 import zhCnMessages from "../../../../messages/zh-cn.json";
 
@@ -25,7 +26,7 @@ export function providerNames(locale: AppLocale) {
 }
 
 export function signInWith(template: string, provider: string) {
-  return template.replace("{provider}", provider);
+  return formatMessage(template, { provider });
 }
 
 export function parseTermsNotice(value: string) {

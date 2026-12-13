@@ -633,7 +633,7 @@ html {
   }
 
   [data-slot="alert-dialog-description"] {
-    @apply text-muted-foreground *:[a]:hover:text-foreground text-sm text-balance md:text-pretty *:[a]:underline *:[a]:underline-offset-3;
+    @apply wrap-anywhere text-muted-foreground *:[a]:hover:text-foreground text-sm text-balance md:text-pretty *:[a]:underline *:[a]:underline-offset-3;
   }
 
   [data-slot="alert-dialog-header"] {

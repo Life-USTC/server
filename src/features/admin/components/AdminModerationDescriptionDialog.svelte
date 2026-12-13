@@ -5,6 +5,7 @@ import * as Field from "#lib/components/ui/field/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
 import { Textarea } from "#lib/components/ui/textarea/index.js";
 import { DESCRIPTION_CONTENT_MAX_LENGTH } from "@/features/descriptions/lib/description-limits";
+import { formatMessage } from "@/shared/lib/format-message";
 import { enhance, type SubmitFunction } from "$app/forms";
 import AdminModerationDescriptionMeta from "./AdminModerationDescriptionMeta.svelte";
 import type { AdminModerationDescription } from "./admin-moderation-description-types";
@@ -22,10 +23,6 @@ export let descriptionTargetHref: (
 ) => string;
 export let enhanceAction: SubmitFunction;
 export let formatDate: (value: string | Date) => string;
-export let formatMessage: (
-  template: string,
-  values: Record<string, string>,
-) => string;
 export let isSaving: boolean;
 export let targetLabel: (description: AdminModerationDescription) => string;
 </script>
@@ -61,7 +58,6 @@ export let targetLabel: (description: AdminModerationDescription) => string;
                 copy={copy}
                 description={description}
                 descriptionTargetHref={descriptionTargetHref}
-                formatMessage={formatMessage}
               />
 
               <Field.Field for="admin-description-content" label={copy.descriptionContent}>

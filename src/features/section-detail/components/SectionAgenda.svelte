@@ -10,7 +10,6 @@ import {
 } from "@/features/homeworks/lib/homework-presentation";
 import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type { RoomMapCopy } from "@/features/rooms/lib/room-map-types";
-import { formatMessage } from "@/features/section-detail/lib/display";
 import { buildSectionAgenda } from "@/features/section-detail/lib/section-agenda";
 import { sectionLectures } from "@/features/section-detail/lib/section-calendar-display";
 import type { SectionCalendarEvent } from "@/features/section-detail/lib/section-detail-calendar-events";
@@ -18,6 +17,7 @@ import type {
   SectionDetailCopy,
   SectionHomework,
 } from "@/features/section-detail/lib/section-detail-controller-types";
+import { formatMessage } from "@/shared/lib/format-message";
 import SectionDatedTimeline from "./SectionDatedTimeline.svelte";
 
 let {

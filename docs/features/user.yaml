@@ -627,6 +627,9 @@ requirements:
     when: "The browser inspects the passkey form."
     then:
     - "The input and Add control are visible, the target meets the minimum size and the page has no horizontal overflow."
+    - At 320 pixels the existing key name has its own row above Save name and Delete.
+    - The rename label and deletion prompt identify the saved name literally, even after an
+      unsaved edit. A long name wraps inside the prompt and cancelling preserves the edit.
 - id: user.account-confirmation-readiness
   category: behavior
   rule: OAuth authorization revocation and calendar link rotation become actionable when account settings is interactive.

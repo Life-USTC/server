@@ -1,8 +1,6 @@
 import { apiClient, apiErrorMessage } from "@/lib/api/client";
-import {
-  moderationFormatMessage,
-  moderationTargetHref,
-} from "./moderation-display";
+import { formatMessage } from "@/shared/lib/format-message";
+import { moderationTargetHref } from "./moderation-display";
 import type { ModerationCommentLike } from "./moderation-display-types";
 import { suspensionExpiresAt } from "./suspension-expiration";
 
@@ -22,7 +20,7 @@ export function moderationCommentDialogState(input: {
     dialogMessageVariant: "default" as const,
     moderationNote: input.comment.moderationNote ?? "",
     suspensionDuration: "7d",
-    suspensionReason: moderationFormatMessage(input.copy.defaultBanReason, {
+    suspensionReason: formatMessage(input.copy.defaultBanReason, {
       date: input.formatDate(input.comment.createdAt),
       url: input.origin ? input.origin + href : href,
       content:
