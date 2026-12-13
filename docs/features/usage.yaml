@@ -44,6 +44,18 @@ requirements:
     - Mobile exposes an App Store or download handoff.
     - Bot exposes the Presto contact handoff and illustrative response images without leaking private command
       paths.
+- id: usage.mobile-previews
+  category: presentation
+  rule: The iPhone guide shows one labeled screenshot at a time. Home, timetable, exams and grades
+    match the published images in both languages. The App Store badge stays above the preview controls.
+  acceptance:
+    given: An anonymous visitor opens /usage/mobile in English or Chinese on a phone or desktop.
+    when: Select each screen by touch or keyboard, go back, or open a shared screen with JavaScript off.
+    then:
+    - The first view shows the complete App Store link and requests only the selected screenshot.
+    - Each preview has a descriptive alternative, a link to the full image and one current navigation link.
+    - The screen query preserves the selected preview across reloads and browser history. Missing or
+      unsupported values show the home screen.
 - id: usage.marketing-composition
   category: presentation
   rule: Bot, MCP, and CLI marketing pages share one composition recipe — icon container, title, one-line blurb,
