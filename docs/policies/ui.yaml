@@ -1571,7 +1571,7 @@ topics:
   - homework.responsive-workspace-view
   - todo.mobile-toolbar-priority
   - exam.mobile-toolbar-priority
-  - exam.mobile-display-overflow
+  - exam.mobile-display-mode
   - exam.mobile-toolbar-targets
 - id: social-sharing-metadata
   title: Social Sharing Metadata

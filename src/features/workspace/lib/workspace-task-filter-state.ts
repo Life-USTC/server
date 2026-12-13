@@ -3,6 +3,7 @@ import {
   type TableFilterLabels,
   tableFilterValues,
 } from "@/lib/table-filters";
+import type { WorkspaceCommonCopy } from "./workspace-controller-types";
 
 /** Removing one applied condition must not discard other unsubmitted drafts. */
 export function withoutTaskFilter(
@@ -16,7 +17,7 @@ export function withoutTaskFilter(
   );
 }
 
-export function taskFilterSummary(
+function taskFilterSummary(
   field: TableFilterField,
   values: Record<string, string>,
   labels: TableFilterLabels,
@@ -38,4 +39,25 @@ export function taskFilterSummary(
     labels.operators[operator as keyof TableFilterLabels["operators"]] ??
     operator;
   return `${label} ${value}${operator === "between" ? ` – ${values[`${field.name}Max`] || labels.maximum}` : ""}`;
+}
+
+export function taskFilterChips(
+  fields: TableFilterField[],
+  applied: Record<string, string>,
+  copy: WorkspaceCommonCopy,
+  removeFilter: (name: string) => void,
+) {
+  return fields.flatMap((field) => {
+    const summary = taskFilterSummary(field, applied, copy.tableFilters);
+    if (!summary) return [];
+    const label = `${field.label}: ${summary}`;
+    return [
+      {
+        key: field.name,
+        label,
+        removeLabel: `${copy.taskFilters.remove}: ${label}`,
+        remove: () => removeFilter(field.name),
+      },
+    ];
+  });
 }

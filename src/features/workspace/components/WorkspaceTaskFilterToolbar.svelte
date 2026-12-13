@@ -12,7 +12,7 @@ import * as Popover from "#lib/components/ui/popover/index.js";
 import type { TableFilterField } from "@/lib/table-filters";
 import type { WorkspaceCommonCopy } from "../lib/workspace-controller-types";
 import {
-  taskFilterSummary,
+  taskFilterChips,
   withoutTaskFilter,
 } from "../lib/workspace-task-filter-state";
 
@@ -56,21 +56,7 @@ const more = $derived(
     (field) => field.name !== "title" && !commonNames.includes(field.name),
   ),
 );
-const active = $derived(
-  fields.flatMap((field) => {
-    const summary = taskFilterSummary(field, applied, copy.tableFilters);
-    if (!summary) return [];
-    const label = `${field.label}: ${summary}`;
-    return [
-      {
-        key: field.name,
-        label,
-        removeLabel: `${copy.taskFilters.remove}: ${label}`,
-        remove: () => removeFilter(field.name),
-      },
-    ];
-  }),
-);
+const active = $derived(taskFilterChips(fields, applied, copy, removeFilter));
 </script>
 
 {#snippet filterMenu(label: string, trigger: string, menuFields: TableFilterField[], isMore: boolean)}

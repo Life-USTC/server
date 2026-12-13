@@ -1,26 +1,57 @@
-import type {
-  ExamLabels,
-  WorkspaceExamRow,
-  WorkspaceExamSection,
-} from "./exam-types";
+import { examTimeLabel } from "@/features/calendar/lib/exam-time";
+import { sectionSummary } from "@/features/catalog/lib/catalog-list-display";
+import { formatSemesterName } from "@/lib/text/format-semester-name";
+import { formatExamTypeLabel } from "@/shared/lib/exam-utils";
 import { namePrimary } from "./localized-names";
+import type {
+  ExamRow,
+  SignedWorkspaceData,
+} from "./workspace-controller-types";
+import { workspaceTabHref } from "./workspace-nav";
 
-export function examTypeLabel(
-  value: number | null | undefined,
-  labels: ExamLabels,
-) {
-  if (value === 1) return labels.midterm;
-  if (value === 2) return labels.final;
-  return "";
-}
+export type ExamDisplayRow = ReturnType<typeof examDisplayRow>;
 
-export function examMetadataLabels<Section extends WorkspaceExamSection>(
-  exam: WorkspaceExamRow<Section>,
-  labels: ExamLabels,
+export function examDisplayRow(
+  exam: ExamRow,
+  { copy, locale }: Pick<SignedWorkspaceData, "copy" | "locale">,
 ) {
-  return [
-    examTypeLabel(exam.examType, labels),
+  const { sectionDetail, subscriptions, workspace } = copy;
+  const { section } = exam;
+  const metadata = [
+    formatExamTypeLabel(exam.examType, (key) =>
+      key === "examEvent" ? "" : sectionDetail[key],
+    ),
     namePrimary(exam.examBatch),
-    exam.examTakeCount ? `${labels.count}: ${exam.examTakeCount}` : "",
+    exam.examTakeCount != null
+      ? `${sectionDetail.examCount}: ${exam.examTakeCount}`
+      : "",
   ].filter(Boolean);
+
+  return {
+    id: exam.id,
+    href: section.jwId
+      ? `/catalog/sections/${section.jwId}#exams`
+      : workspaceTabHref("subscriptions"),
+    course: exam.courseName,
+    summary: sectionSummary(section, locale),
+    teachers: section.teachers
+      .map(namePrimary)
+      .filter(Boolean)
+      .join(locale === "en-us" ? ", " : "、"),
+    section: section.code ?? subscriptions.section,
+    semester: formatSemesterName(
+      locale,
+      namePrimary(section.semester) || copy.common.unknown,
+    ),
+    date: exam.dateKey,
+    time: examTimeLabel(exam),
+    status: !exam.dateKey
+      ? null
+      : exam.completed
+        ? workspace.nav.exams.filterCompleted
+        : workspace.nav.exams.filterIncomplete,
+    mode: exam.examMode,
+    metadata,
+    rooms: exam.rooms,
+  };
 }
