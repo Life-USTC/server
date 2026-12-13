@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 
 test.use({ locale: "en-US" });
 
-test("search teachers, clear an empty result and open the matching section history", async ({
+test("search teachers and read the matching history, introduction and comments", async ({
   page,
 }, testInfo) => {
   const compact = testInfo.project.name === "mobile";
@@ -41,13 +41,79 @@ test("search teachers, clear an empty result and open the matching section histo
   await expect(history).toHaveAttribute("href", "/catalog/teachers/1/sections");
   await history.click();
   await expect(page).toHaveURL(/\/catalog\/teachers\/1\/sections$/);
-  await expect(main).toContainText("Lin Jingqiang");
+  const teacher = main.getByRole("heading", {
+    level: 1,
+    name: /Lin Jingqiang/,
+  });
+  await expect(teacher).toBeVisible();
+  const cryptography = main.getByRole("link", {
+    name: /^Cryptographic Engineering/,
+  });
+  await expect(cryptography).toHaveAttribute(
+    "href",
+    "/catalog/sections/9902001",
+  );
+  await expect(
+    main.getByRole("link", { name: /^Advanced Linear Algebra/ }),
+  ).toHaveAttribute("href", "/catalog/sections/9902004");
   await page.goBack();
   await expect(search).toHaveValue("T2401001");
   await results
     .getByRole("link", { name: /Lin Jingqiang \(林璟锵\)$/ })
     .click();
   await expect(page).toHaveURL(/\/catalog\/teachers\/1$/);
+  await expect(teacher).toBeVisible();
+  await expect(
+    main.getByRole("link", { name: "Sign in to edit" }),
+  ).toHaveAttribute(
+    "href",
+    "/account/sign-in?callbackUrl=%2Fcatalog%2Fteachers%2F1",
+  );
+
+  await test.step(
+    "A fresh comments page resolves both the guest shell and the discussion",
+    async () => {
+      const [shell, comments] = await Promise.all([
+        page.waitForResponse("**/_internal/shell-bootstrap"),
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            url.pathname === "/api/community/comments" &&
+            url.searchParams.get("targetType") === "teacher" &&
+            url.searchParams.get("targetId") === "1"
+          );
+        }),
+        page.goto("/catalog/teachers/1/comments", {
+          waitUntil: "domcontentloaded",
+        }),
+      ]);
+      expect(shell.status()).toBe(200);
+      expect(await shell.json()).toEqual({ viewer: null, navigation: null });
+      expect(comments.status()).toBe(200);
+      expect(await comments.json()).toMatchObject({
+        data: [],
+        meta: { viewer: { userId: null } },
+      });
+      await expect(teacher).toBeVisible();
+      await expect(
+        main.getByRole("link", { name: "Sign In", exact: true }),
+      ).toBeVisible();
+      await expect(
+        main.getByText("No comments yet", { exact: true }),
+      ).toBeVisible();
+      await expect(
+        main.getByRole("link", { name: "Log in to comment" }),
+      ).toHaveAttribute(
+        "href",
+        "/account/sign-in?callbackUrl=%2Fcatalog%2Fteachers%2F1%2Fcomments",
+      );
+    },
+    { timeout: 10_000 },
+  );
+
+  await page.goto("/catalog/teachers/1?sectionsPage=1#sections");
+  await expect(page).toHaveURL("/catalog/teachers/1/sections?sectionsPage=1");
+  await expect(cryptography).toBeVisible();
 });
 
 test("Young search keeps independent organization scopes and repeated categories", async ({
