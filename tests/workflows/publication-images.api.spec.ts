@@ -62,7 +62,7 @@ test("retry an image import after a conflicting URL without leaking the rejected
             ...item,
             imageSources: {
               ...item.imageSources,
-              [id]: url.replace("%2B", "+"),
+              [id]: url.replaceAll("%2B", "+"),
             },
           },
         ],
