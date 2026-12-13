@@ -1185,7 +1185,7 @@ requirements:
   rationale: The linked count=1 case is representative; count=0 and count=2 cases complete the matrix, each in both languages.
   acceptance:
     given: Independent fixtures provide zero, one and two sections matching a semester and course code.
-    when: English and Chinese users open Add Section Subscription, select the semester, search by code and cancel.
+    when: English and Chinese users open Subscribe to sections, select the semester, search by code and cancel.
     then:
     - Nonempty search legends use actual counts and natural localized grammar; zero results show the localized no-sections-found state.
 - id: ui.subscription-bulk-count-copy

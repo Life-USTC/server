@@ -5,7 +5,6 @@ import type { HomeworkCapabilities } from "@/features/homeworks/lib/homework-cap
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import type { TodoPriorityValue } from "@/features/todos/lib/todo-priority";
 import type { CalendarView } from "@/features/workspace/lib/calendar";
-import type { MatchedSubscriptionSection } from "@/features/workspace/lib/subscriptions";
 import type { WorkspaceNavTabId } from "@/features/workspace/lib/workspace-nav";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import type { WorkspaceExamRow, WorkspaceExamSection } from "./exam-types";
@@ -182,6 +181,7 @@ export type WorkspaceSubscribedSection = WorkspaceRecord &
   };
 
 export type WorkspaceSubscriptionsData = WorkspaceRecord & {
+  semesters: Array<{ id: number; nameCn: string }>;
   currentSemesterId?: number | null;
   subscriptions: Array<
     WorkspaceRecord & {
@@ -248,7 +248,6 @@ export type SubscriptionsData = NonNullable<
 export type SubscribedSection =
   SubscriptionsData["subscriptions"][number]["sections"][number];
 export type ExamRow = WorkspaceExamRow<SubscribedSection>;
-export type MatchedSection = MatchedSubscriptionSection;
 export type CatalogLinkGroupEntry = {
   group: CatalogLinkDirectoryGroup;
   label: string;

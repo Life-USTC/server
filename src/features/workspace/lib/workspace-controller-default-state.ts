@@ -1,16 +1,11 @@
 import type { CalendarView } from "@/features/workspace/lib/calendar";
 import type {
   HomeworkItem,
-  MatchedSection,
   TodoItem,
 } from "@/features/workspace/lib/workspace-controller-types";
 
 export function createWorkspaceControllerDefaultState() {
   return {
-    bulkImportError: "",
-    bulkImportMessage: "",
-    bulkImportSemesterId: "",
-    bulkImportText: "",
     calendarDay: "",
     calendarMonth: "",
     calendarSemesterId: null as number | null,
@@ -27,24 +22,15 @@ export function createWorkspaceControllerDefaultState() {
     editingTodo: null as TodoItem | null,
     homeworkActionError: "",
     homeworkSavingById: {} as Record<string, boolean>,
-    isBulkImportOpen: false,
-    isConfirmImportOpen: false,
     isCreatingHomework: false,
     isCreatingTodo: false,
-    isImportingSections: false,
-    isMatchingSections: false,
     isUpdatingTodo: false,
-    matchedSections: [] as MatchedSection[],
-    removingSectionId: null as number | null,
     selectedHomework: null as HomeworkItem | null,
-    selectedImportSectionIds: [] as number[],
     selectedTodo: null as TodoItem | null,
     showCreateHomework: false,
     showCreateTodo: false,
-    subscriptionActionError: "",
     todoActionError: "",
     todoSavingById: {} as Record<string, boolean>,
-    unmatchedSectionCodes: [] as string[],
   };
 }
 

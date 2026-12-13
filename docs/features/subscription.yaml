@@ -69,6 +69,20 @@ requirements:
     - Already subscribed results remain checked and disabled, including within multiple matches, and cannot
       enable submission by themselves.
     - Changing the search clears earlier manual selection.
+- id: subscription.import-review
+  category: presentation
+  rule: Each add dialog owns a fresh draft. Closing the dialog or changing the query cancels pending
+    searches. An import keeps the pasted codes and semester available for correction during review.
+  acceptance:
+    given: A signed-in owner pastes codes for existing, new and unrecognized sections.
+    when: The owner reviews matches, edits the codes, changes the selection or closes and reopens either dialog.
+    then:
+    - The active dialog alone receives its search results. Dismissal restores focus to its trigger.
+    - Review identifies unmatched codes and suggested corrections when available. Only new sections
+      start selected for submission. Existing subscriptions stay visibly checked and disabled.
+    - The heading, legend and confirmation action count only new selections. A zero selection cannot submit.
+    - While a save is pending the dialog stays open and prevents duplicate submissions. An unconfirmed
+      save leaves the selection available to retry. A failed refresh after success offers a reload.
 - id: subscription.user-scoped
   category: authorization
   rule: Only the authenticated owner may read or change their section subscriptions. Personal academic

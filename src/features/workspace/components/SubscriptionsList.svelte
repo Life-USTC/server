@@ -3,6 +3,7 @@ import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import Pencil from "@lucide/svelte/icons/pencil";
 import UserMinus from "@lucide/svelte/icons/user-minus";
+import { toast } from "@ui-sdk/svelte/toast";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
@@ -13,8 +14,10 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import SubscriptionCancelDialog from "@/features/subscriptions/components/SubscriptionCancelDialog.svelte";
+import { removeSubscribedSectionIds } from "@/features/subscriptions/lib/subscription-import-client";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
-import { groupSubscribedSectionsBySemester } from "@/features/workspace/lib/subscriptions";
+import { formatMessage } from "@/features/workspace/lib/overview-formatters";
+import { groupSubscribedSectionsBySemester } from "@/features/workspace/lib/subscription-section-utils";
 import type {
   SubscriptionsData,
   WorkspaceCopy,
@@ -23,10 +26,10 @@ import type {
 } from "@/features/workspace/lib/workspace-controller-types";
 import { getWorkspacePageCopy } from "@/lib/shell/page-copy";
 import { matchTableFilter, type TableFilterField } from "@/lib/table-filters";
+import { invalidateAll } from "$app/navigation";
 import { page as routePage } from "$app/state";
 import SubscriptionKindDialog from "./SubscriptionKindDialog.svelte";
 import SubscriptionsCardsView from "./SubscriptionsCardsView.svelte";
-import type { FormatMessage } from "./subscription-tab-types";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 
 type SubscriptionListData = SubscriptionsData["subscriptions"];
@@ -34,11 +37,6 @@ type SubscriptionSection = SubscriptionListData[number]["sections"][number];
 
 interface Props {
   workspaceCopy: WorkspaceCopy;
-  formatMessage: FormatMessage;
-  removeSubscribedSection: (
-    sectionId: SubscriptionSection["id"],
-  ) => boolean | Promise<boolean>;
-  removingSectionId: SubscriptionSection["id"] | null;
   sectionCopy: WorkspaceSectionCopy;
   subscriptions: SubscriptionListData;
   subscriptionsCopy: WorkspaceSubscriptionsCopy;
@@ -48,9 +46,6 @@ interface Props {
 
 let {
   workspaceCopy,
-  formatMessage,
-  removeSubscribedSection,
-  removingSectionId,
   sectionCopy,
   subscriptions,
   subscriptionsCopy,
@@ -64,6 +59,7 @@ function requestEditKind(section: SubscriptionSection) {
   editingSection = section;
 }
 
+let removingSectionId = $state<number | null>(null);
 let pendingRemoveSection: SubscriptionSection | null = $state(null);
 let removeDialogOpen = $state(false);
 
@@ -174,8 +170,26 @@ function requestRemoveSection(section: SubscriptionSection) {
 }
 
 async function confirmRemoveSection() {
-  if (!pendingRemoveSection) return false;
-  return removeSubscribedSection(pendingRemoveSection.id);
+  if (!pendingRemoveSection || removingSectionId !== null) return false;
+  removingSectionId = pendingRemoveSection.id;
+  try {
+    await removeSubscribedSectionIds({
+      sectionIds: [removingSectionId],
+      errorMessage: subscriptionsCopy.optOutError,
+    });
+  } catch {
+    removingSectionId = null;
+    return false;
+  }
+  try {
+    await invalidateAll();
+    toast.success(subscriptionsCopy.optOutSuccessDescription);
+  } catch {
+    toast.error(subscriptionsCopy.bulkImport.refreshFailed);
+  } finally {
+    removingSectionId = null;
+  }
+  return true;
 }
 
 function handleRemoveDialogOpenChange(open: boolean) {
@@ -209,7 +223,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
 {#if subscriptions.length > 0}
   <form id="subscriptions-filters" onsubmit={apply} class="flex flex-wrap items-end gap-3 [&_[data-slot=table-column-header]_button]:mx-0">
     <TableFieldFilter label={semesterField.label} fields={[semesterField]} values={draft} onchange={change} labels={common.tableFilters} idPrefix="subscriptions-extra" formId="subscriptions-filters" />
-    {#each columns as fields, index}
+    {#each columns as fields, index (fields[0].name)}
       <TableFieldFilter label={fields[0].label} {fields} values={draft} onchange={change} labels={common.tableFilters} idPrefix={`subscriptions-column-${index}`} formId="subscriptions-filters" />
     {/each}
     <Button type="submit">{common.applyFilters}</Button>
@@ -219,7 +233,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
     class="subscription-semester-groups grid min-w-0 gap-6"
 
   >
-    {#each sectionGroups as group}
+    {#each sectionGroups as group (group.key)}
       <section class="grid min-w-0 gap-3">
         <div class="flex flex-wrap items-center justify-between gap-2 text-sm">
           <h3 class="font-medium text-muted-foreground">
@@ -264,7 +278,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
               </tr>
             </thead>
             <tbody>
-              {#each group.sections as section}
+              {#each group.sections as section (section.id)}
                 <tr class="group">
                   <td>
                     <div class="flex min-w-0 flex-wrap items-center gap-1.5">
