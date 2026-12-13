@@ -106,8 +106,15 @@ async function revoke(
       : action.kind === "others"
         ? await authClient.revokeOtherSessions({ fetchOptions })
         : await authClient.revokeSessions({ fetchOptions });
-  if (result.error) return rejected(result.error.status, labels.revokeError);
-  if (!result.data?.status) return "unconfirmed";
+  if (result.error) {
+    return rejected(
+      result.error.status,
+      result.error.code === "SESSION_NOT_FRESH"
+        ? labels.reauthenticateDescription
+        : labels.revokeError,
+    );
+  }
+  if (result.data?.status !== true) return "unconfirmed";
 
   if (
     action.kind === "all" ||

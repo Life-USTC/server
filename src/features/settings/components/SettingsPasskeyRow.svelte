@@ -16,7 +16,6 @@ import { Spinner } from "#lib/components/ui/spinner/index.js";
 import type { AppLocale } from "@/i18n/config";
 import { campusTimestampFormatter } from "@/lib/time/shanghai-format";
 import { formatMessage } from "@/shared/lib/format-message";
-import { invalidateAll } from "$app/navigation";
 import type { SettingsCopy } from "./settings-component-types";
 
 let {
@@ -25,12 +24,14 @@ let {
   passkey,
   errorMessage,
   onSuccess,
+  onDeleted,
 }: {
   copy: SettingsCopy;
   locale: AppLocale;
   passkey: Passkey;
   errorMessage: (cause: unknown) => string;
   onSuccess: (message: string) => void;
+  onDeleted: (id: string) => void;
 } = $props();
 
 let deleteOpen = $state(false);
@@ -77,9 +78,8 @@ async function remove(signal: AbortSignal): Promise<ConfirmationResult> {
   });
   if (result.error)
     return rejected(result.error.status, errorMessage(result.error));
-  if (!result.data?.status) return "unconfirmed";
-  onSuccess(copy.settings.passkeys.deleted);
-  await invalidateAll();
+  if (result.data?.status !== true) return "unconfirmed";
+  onDeleted(passkey.id);
   return "confirmed";
 }
 </script>

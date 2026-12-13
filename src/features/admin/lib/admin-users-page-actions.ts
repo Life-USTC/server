@@ -8,8 +8,29 @@ import type {
   AdminUsersCopy,
 } from "../components/admin-user-types";
 
+type ProfilePatch = {
+  name?: string;
+  username?: string | null;
+  isAdmin?: boolean;
+};
+
+export function profileChanges(
+  initial: AdminUserRow,
+  name: string,
+  username: string,
+  isAdmin: boolean,
+) {
+  // Another session may have changed any field this editor left untouched.
+  const fields: ProfilePatch = {};
+  if (name.trim() !== (initial.name ?? "").trim()) fields.name = name.trim();
+  if (username.trim() !== (initial.username ?? "").trim())
+    fields.username = username.trim() || null;
+  if (isAdmin !== initial.isAdmin) fields.isAdmin = isAdmin;
+  return fields;
+}
+
 export type UserChange =
-  | { kind: "update"; name: string; username: string; isAdmin: boolean }
+  | { kind: "update"; fields: ProfilePatch }
   | { kind: "suspend"; expiresAt?: string; reason: string }
   | { kind: "lift" };
 
@@ -28,11 +49,7 @@ export async function changeAdminUser(
     const result = await apiClient.PATCH<{ user: AdminUserRow }>(
       `/api/admin/users/${encodeURIComponent(user.id)}`,
       {
-        body: {
-          name: change.name.trim() || null,
-          username: change.username.trim() || null,
-          isAdmin: change.isAdmin,
-        },
+        body: change.fields,
         signal,
       },
     );
@@ -43,8 +60,16 @@ export async function changeAdminUser(
       );
     }
     const saved = result.data?.user;
-    if (saved?.id !== user.id || saved.isAdmin !== change.isAdmin)
+    const { isAdmin, name, username } = change.fields;
+    if (
+      saved?.id !== user.id ||
+      typeof saved.isAdmin !== "boolean" ||
+      (isAdmin !== undefined && saved.isAdmin !== isAdmin) ||
+      (name !== undefined && saved.name !== name) ||
+      (username !== undefined && saved.username !== username)
+    ) {
       return "unconfirmed";
+    }
     return { user: { ...user, ...saved } };
   }
 

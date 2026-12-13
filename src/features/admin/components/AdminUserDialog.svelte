@@ -16,6 +16,7 @@ import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
 import { adminUserDisplayName } from "../lib/admin-users-display";
 import {
   changeAdminUser,
+  profileChanges,
   type UserChange,
 } from "../lib/admin-users-page-actions";
 import { suspensionExpiresAt } from "../lib/suspension-expiration";
@@ -64,6 +65,10 @@ let pending = $state<Action | null>(null);
 let outcome = $state<ConfirmationResult>("confirmed");
 const busy = $derived(pending !== null);
 const disabled = $derived(busy || outcome === "unconfirmed");
+const fields = $derived(
+  profileChanges(initial, editName, editUsername, editIsAdmin),
+);
+const changed = $derived(Object.keys(fields).length > 0);
 
 async function submit(
   action: Action,
@@ -71,12 +76,7 @@ async function submit(
 ): Promise<ConfirmationResult> {
   const change: UserChange =
     action === "update"
-      ? {
-          kind: action,
-          name: editName,
-          username: editUsername,
-          isAdmin: editIsAdmin,
-        }
+      ? { kind: action, fields }
       : action === "suspend"
         ? {
             kind: action,
@@ -104,7 +104,7 @@ async function request(action: Action) {
   if (disabled || confirmation) return;
   outcome = "confirmed";
   if (
-    (action === "update" && editIsAdmin !== selectedUser.isAdmin) ||
+    (action === "update" && fields.isAdmin !== undefined) ||
     (action === "suspend" && selectedUser.activeSuspension)
   ) {
     confirmation = action;
@@ -148,7 +148,7 @@ async function request(action: Action) {
         {#if outcome === "unconfirmed"}
           <Button onclick={reloadPage}>{labels.reload}</Button>
         {:else}
-          <Button loading={pending === "update"} icon={CheckCircleIcon} {disabled} onclick={() => request("update")}>
+          <Button loading={pending === "update"} icon={CheckCircleIcon} disabled={disabled || !changed} onclick={() => request("update")}>
             <span>{pending === "update" ? copy.saving : copy.saveAction}</span>
           </Button>
         {/if}

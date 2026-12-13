@@ -173,3 +173,75 @@ test("a rejected self-demotion explains the reason in the active confirmation", 
     editor.getByRole("checkbox", { name: "Grant admin access" }),
   ).toBeChecked();
 });
+
+test("a profile edit preserves a role change made in another session and vice versa", async ({
+  page,
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const login = "/api/auth/sign-in/email";
+  const credentials = {
+    data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+  };
+  await expect(await page.request.post(login, credentials)).toBeOK();
+  await expect(await request.post(login, credentials)).toBeOK();
+
+  const id = crypto.randomUUID();
+  const username = `viewer${id.slice(0, 8)}`;
+  const path = `/api/admin/users/${id}`;
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "User" (id, name, email, username, "updatedAt")
+       VALUES ($1, 'Reviewer', $2, $3, NOW())`,
+      [id, `${username}@example.invalid`, username],
+    );
+    await page.goto(`/admin/users?search=${username}`);
+    const open = page.getByRole("button", { name: "Manage User" });
+    const editor = page.getByRole("dialog", { name: "Manage User" });
+    const nickname = editor.getByRole("textbox", { name: "Nickname" });
+    const role = editor.getByRole("checkbox", { name: "Grant admin access" });
+    const save = editor.getByRole("button", { name: "Save changes" });
+    await open.click();
+    await expect(role).not.toBeChecked();
+    await nickname.fill("Editor");
+    await expect(
+      await request.patch(path, {
+        data: { isAdmin: true, username: `${username}b` },
+      }),
+    ).toBeOK();
+    await save.click();
+    await expect(editor).toBeHidden();
+    await open.click();
+    await expect(role).toBeChecked();
+    await expect(
+      editor.getByRole("textbox", { name: "ID", exact: true }),
+    ).toHaveValue(`${username}b`);
+
+    await role.click();
+    await save.click();
+    await expect(
+      await request.patch(path, { data: { name: "Newest name" } }),
+    ).toBeOK();
+    await page
+      .getByRole("alertdialog")
+      .getByRole("button", { name: "Confirm role change" })
+      .click();
+    await expect(editor).toBeHidden();
+    expect(
+      (
+        await db.query(
+          'SELECT name, username, "isAdmin" FROM "User" WHERE id = $1',
+          [id],
+        )
+      ).rows,
+    ).toEqual([
+      { name: "Newest name", username: `${username}b`, isAdmin: false },
+    ]);
+  } finally {
+    await db.query('DELETE FROM "User" WHERE id = $1', [id]);
+    await db.end();
+  }
+});

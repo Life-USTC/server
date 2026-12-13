@@ -650,6 +650,8 @@ requirements:
     - A rejection is explained in the open prompt. A lost reply or a request that has not completed
       within 15 seconds offers a page reload to check the result without repeating the operation.
     - Confirmed changes retain the existing redirects and feedback. A missing reply never shows success.
+      A confirmed passkey deletion closes the dialog even if the list refresh is delayed.
+      A slow or failed settings refresh offers a reload separately from the saved change.
 - id: user.shell-navigation-failure
   category: behavior
   rule: "A shell navigation-summary failure preserves the authenticated viewer and returns null navigation without serializing the internal error."

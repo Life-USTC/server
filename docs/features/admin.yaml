@@ -56,6 +56,8 @@ requirements:
       reload to check the current state without repeating the change.
     - Confirming or cancelling a suspension change leaves an unsaved nickname and role intact.
       A role change names the selected account and updates the filtered list only after confirmation.
+    - Saving sends only the edited fields. Changing a nickname preserves a role or username changed
+      in another session. Confirming a role change preserves a concurrently edited nickname.
 - id: admin.admin-self-protection
   category: authorization
   rule: Admin user management must reject self-suspension, self-demotion, and removing the final remaining
