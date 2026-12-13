@@ -16,16 +16,20 @@ lives in `.agent-work/playwright/`. Native `--project` and `--grep` filters work
 [CI](../.github/workflows/ci.yml) discovers the project executions while the
 static job builds the shared preview. Up to eight jobs run concurrently. Each
 job shares dependency installation, a PostgreSQL service and a preview build
-across up to four consecutive native shards of one project. A failed download
-triggers one local build. Only browser jobs install Chromium.
+across a group of up to 22 consecutive native shards of one project. Discovery
+splits each project into similarly sized groups. For example, 62 browser cases
+use groups of 21, 21 and 20. A failed download triggers one local build. Only
+browser jobs install Chromium.
 
 Each job runs Prisma migrations once on an empty PostgreSQL database. Each
 shard clones that untouched schema with `createdb --template`, applies the
 restricted role grants to its own database and seeds fresh records. Its one
-case runs with a new Worker and separate local binding storage. Failed shards leave
-their reports and traces in numbered directories in the job artifact. Later
-shards still run, and any failed shard fails the job. The CI gate checks the
-static job, discovery and the full matrix on a GitHub-hosted runner.
+case runs with a new Worker and separate local binding storage. The shard drops
+its own database on exit, including on failure, to keep database files within the
+tmpfs budget. Failed shards leave their reports and traces in numbered directories
+in the job artifact. Later shards still run, and any failed shard fails the job.
+The CI gate checks the static job, discovery and the full matrix on a
+GitHub-hosted runner.
 
 ## Local setup
 

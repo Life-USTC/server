@@ -63,13 +63,15 @@ jobs:
         id: matrix
         run: |
           bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
-          # Queue the browser projects first so their calendar revalidation waits overlap.
+          # Keep the browser projects first. Balance each project's groups so a
+          # nearly empty last runner doesn't repeat setup for a single case.
           shards=$(jq -ce '
             [.suites[] | recurse(.suites[]?) | .specs[]?.tests[].projectName]
             | group_by(.)
             | sort_by(.[0] == "api")
-            | 4 as $batch
             | [.[] | .[0] as $project | length as $count
+              | ($count / 22 | ceil) as $jobs
+              | ($count / $jobs | ceil) as $batch
               | range(1; $count + 1; $batch)
               | {project: $project, first: ., last: ([. + $batch - 1, $count] | min), count: $count}]
             | if length > 0 then . else error("No Playwright workflows discovered") end
@@ -153,6 +155,8 @@ jobs:
               database="life_ustc_test_$shard"
               endpoint="$POSTGRES_ENDPOINT/$database"
               createdb --maintenance-db="$admin/life_ustc_test" --template=life_ustc_schema "$database"
+              # Bound tmpfs use to the template and one case, including on test failure.
+              trap 'dropdb --maintenance-db="$admin/life_ustc_test" "$database" || exit 1' EXIT
               export FUNCTION_OWNER_DATABASE_URL="$admin/$database"
               export DATABASE_URL="postgresql://life_ustc_runtime:runtime-test-password@$endpoint"
               export AUTH_DATABASE_URL="postgresql://life_ustc_auth_runtime:auth-runtime-test-password@$endpoint"
