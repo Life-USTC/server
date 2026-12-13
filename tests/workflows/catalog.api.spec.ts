@@ -55,6 +55,29 @@ test("filter and page the same public catalog across REST, GraphQL and MCP", asy
       ids: [],
     },
     { kind: "section", filter: sections, ids: [2, 4, 1] },
+    { kind: "section", filter: { search: "campus:gaoxin" }, ids: [4] },
+    {
+      kind: "section",
+      filter: { search: 'campus:"Gaoxin Campus"', teacherCount: 1 },
+      ids: [4],
+    },
+    {
+      kind: "section",
+      filter: { search: "campus:Gaoxin", teacherCount: 2 },
+      ids: [],
+    },
+    { kind: "section", filter: { search: 'campus:"Gaoxin Campus"' }, ids: [4] },
+    { kind: "section", filter: { search: "campus:高新区" }, ids: [4] },
+    {
+      kind: "section",
+      filter: { search: 'campus:"high and new  campus"' },
+      ids: [4],
+    },
+    {
+      kind: "section",
+      filter: { search: "campus:Gaoxin", campusId: 1 },
+      ids: [],
+    },
     {
       kind: "section",
       filter: {
@@ -132,6 +155,24 @@ test("filter and page the same public catalog across REST, GraphQL and MCP", asy
         });
       }
     }
+
+    await test.step("show the campus label alongside the original registrar names", async () => {
+      for (const locale of ["zh-cn", "en-us"]) {
+        const detail = await request.get("/api/catalog/sections/9902003", {
+          params: { locale },
+        });
+        await expect(detail).toBeOK();
+        expect((await detail.json()).campus).toEqual({
+          id: 2,
+          jwId: 63,
+          code: "9",
+          nameCn: "高新区",
+          nameEn: "high and new  campus",
+          namePrimary: locale === "en-us" ? "Gaoxin Campus" : "高新区",
+          nameSecondary: locale === "en-us" ? "高新区" : "Gaoxin Campus",
+        });
+      }
+    });
 
     await test.step("search localized campus links and page their matches", async () => {
       for (const [locale, query] of [

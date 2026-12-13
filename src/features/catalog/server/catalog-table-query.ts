@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { campusAliasMatch } from "@/lib/academic-campus";
 import { searchTerms } from "@/lib/query-filter-helpers";
 import { parseSectionSearchQuery } from "./section-search-parser";
 
@@ -144,8 +145,20 @@ function sectionQuery(filters: CatalogTableFilters) {
   ) {
     conditions.push(Prisma.sql`"s"."credits" = ${Number(parsed.credits)}`);
   }
+  if (parsed.campus) {
+    const names = nameContains("p", parsed.campus);
+    const alias = campusAliasMatch(parsed.campus);
+    conditions.push(
+      alias
+        ? Prisma.sql`(${names} OR (
+            "p"."jwId" = ${alias.jwId}
+            AND "p"."nameCn" = ${alias.nameCn}
+            AND "p"."nameEn" = ${alias.nameEn}
+          ))`
+        : names,
+    );
+  }
   for (const [key, alias] of [
-    ["campus", "p"],
     ["department", "d"],
     ["category", "g"],
     ["level", "e"],

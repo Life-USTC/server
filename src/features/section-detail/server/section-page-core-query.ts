@@ -1,5 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
+import { type CampusName, toLocalizedCampusName } from "@/lib/academic-campus";
 import type { RuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import {
@@ -49,7 +50,7 @@ type CoreRow = Omit<
   semesterName: string | null;
   semesterStart: string | null;
   semesterEnd: string | null;
-  campus: Name | null;
+  campus: CampusName | null;
   examMode: Name | null;
   openDepartment: Name | null;
   roomType: Name | null;
@@ -146,7 +147,7 @@ export async function loadSectionPageCoreRecord(
         ) ORDER BY assignments.position)
         FROM assignments LEFT JOIN "TeacherLessonType" lesson ON lesson.id = assignments."teacherLessonTypeId"
       ), '[]'::json) AS "teacherAssignments",
-      CASE WHEN campus.id IS NOT NULL THEN json_build_object('nameCn', campus."nameCn", 'nameEn', campus."nameEn") END AS campus,
+      CASE WHEN campus.id IS NOT NULL THEN json_build_object('jwId', campus."jwId", 'nameCn', campus."nameCn", 'nameEn', campus."nameEn") END AS campus,
       CASE WHEN roomType.id IS NOT NULL THEN json_build_object('nameCn', roomType."nameCn", 'nameEn', roomType."nameEn") END AS "roomType",
       CASE WHEN teachLanguage.id IS NOT NULL THEN json_build_object('nameCn', teachLanguage."nameCn", 'nameEn', teachLanguage."nameEn") END AS "teachLanguage",
       CASE WHEN examMode.id IS NOT NULL THEN json_build_object('nameCn', examMode."nameCn", 'nameEn', examMode."nameEn") END AS "examMode",
@@ -190,7 +191,7 @@ export async function loadSectionPageCoreRecord(
     name && toLocalizedNameDto(name, locale);
   return {
     ...section,
-    campus: localized(campus),
+    campus: campus && toLocalizedCampusName(campus, locale),
     roomType: localized(roomType),
     teachLanguage: localized(teachLanguage),
     examMode: localized(examMode),

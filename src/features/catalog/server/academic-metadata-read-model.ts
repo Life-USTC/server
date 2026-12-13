@@ -10,6 +10,7 @@ import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runt
 import type { Prisma, PrismaClient, Semester } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
+import { toLocalizedCampusName } from "@/lib/academic-campus";
 import { prisma } from "@/lib/db/prisma";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { paginatedQuery } from "@/lib/query-pagination";
@@ -145,7 +146,7 @@ export async function getAcademicMetadata(
       id: campus.id,
       jwId: campus.jwId,
       code: campus.code,
-      ...toLocalizedNameDto(campus, locale),
+      ...toLocalizedCampusName(campus, locale),
       buildings: campus.buildings.map((building) => ({
         id: building.id,
         jwId: building.jwId,

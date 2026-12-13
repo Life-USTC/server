@@ -1,4 +1,5 @@
 import type { AppLocale } from "@/i18n/config";
+import { type CampusName, toLocalizedCampusName } from "@/lib/academic-campus";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 
 type Label = { nameCn: string; nameEn: string | null };
@@ -17,7 +18,7 @@ type ScheduleRow = {
   room:
     | (Label & {
         code: string;
-        building: (Label & { campus: Label | null }) | null;
+        building: (Label & { campus: CampusName | null }) | null;
       })
     | null;
 };
@@ -41,7 +42,7 @@ export const SECTION_PAGE_SCHEDULES_SQL = `
         'building', CASE WHEN b.id IS NOT NULL THEN json_build_object(
           'nameCn', b."nameCn", 'nameEn', b."nameEn",
           'campus', CASE WHEN c.id IS NOT NULL THEN json_build_object(
-            'nameCn', c."nameCn", 'nameEn', c."nameEn"
+            'jwId', c."jwId", 'nameCn', c."nameCn", 'nameEn', c."nameEn"
           ) END
         ) END
       ) END AS room
@@ -111,7 +112,7 @@ export function toSectionPageSchedules(
         ...toLocalizedNameDto(room.building, locale),
         campus:
           room.building.campus &&
-          toLocalizedNameDto(room.building.campus, locale),
+          toLocalizedCampusName(room.building.campus, locale),
       },
     },
     teacherParticipations: teachersBySchedule.get(schedule.id) ?? [],

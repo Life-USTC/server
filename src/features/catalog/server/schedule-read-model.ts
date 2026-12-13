@@ -26,7 +26,10 @@ import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { paginatedQuery } from "@/lib/query-pagination";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import { serializeScheduleGroupTimeFields } from "@/shared/lib/schedule-serialization";
-import { toSectionPublicContextDto } from "./academic-summary-dto-mappers";
+import {
+  toCampusDto,
+  toSectionPublicContextDto,
+} from "./academic-summary-dto-mappers";
 import { cachedCatalogListRead } from "./catalog-list-cache";
 
 export const publicScheduleInclude = {
@@ -137,14 +140,7 @@ function toScheduleRoomDto(
           ...toLocalizedNameDto(input.building, locale),
           code: input.building.code,
           campusId: input.building.campusId,
-          campus: input.building.campus
-            ? {
-                id: input.building.campus.id,
-                jwId: input.building.campus.jwId,
-                ...toLocalizedNameDto(input.building.campus, locale),
-                code: input.building.campus.code,
-              }
-            : null,
+          campus: toCampusDto(input.building.campus, locale),
         }
       : null,
     roomType: input.roomType

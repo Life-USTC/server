@@ -21,6 +21,7 @@ import { toLocalizedNameDto } from "@/lib/localized-name";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import { formatTime } from "@/shared/lib/time-utils";
 import {
+  toCampusDto,
   toCourseDetailDto,
   toCourseDto,
   toSectionCompactDto,
@@ -147,14 +148,7 @@ function toSectionDetailDto(
             : null,
         }
       : null,
-    campus: input.campus
-      ? {
-          id: input.campus.id,
-          jwId: input.campus.jwId,
-          code: input.campus.code,
-          ...toLocalizedNameDto(input.campus, locale),
-        }
-      : null,
+    campus: toCampusDto(input.campus, locale),
     openDepartment: input.openDepartment
       ? {
           id: input.openDepartment.id,

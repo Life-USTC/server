@@ -1,4 +1,5 @@
 import type { AppLocale } from "@/i18n/config";
+import { type CampusName, toLocalizedCampusName } from "@/lib/academic-campus";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { toOfficialAcademicProfile } from "./official-academic-profile";
@@ -21,7 +22,7 @@ type CourseCoreRow = Name & {
     stdCount: number | null;
     limitCount: number | null;
     semester: { nameCn: string } | null;
-    campus: Name | null;
+    campus: CampusName | null;
     teachers: Name[];
   }[];
 };
@@ -60,7 +61,7 @@ export function queryCoursePageCore(
                   json_build_object('nameCn', page."semesterName")
                 END,
                 'campus', CASE WHEN campus.id IS NOT NULL THEN
-                  json_build_object('nameCn', campus."nameCn", 'nameEn', campus."nameEn")
+                  json_build_object('jwId', campus."jwId", 'nameCn', campus."nameCn", 'nameEn', campus."nameEn")
                 END,
                 'teachers', COALESCE((
                   SELECT json_agg(
@@ -134,7 +135,7 @@ export function toCoursePageCore(
     _count: { sections: sectionCount },
     sections: sections.map(({ campus, teachers, ...section }) => ({
       ...section,
-      campus: localized(campus),
+      campus: campus && toLocalizedCampusName(campus, locale),
       teachers: teachers.map((teacher) => toLocalizedNameDto(teacher, locale)),
     })),
   };

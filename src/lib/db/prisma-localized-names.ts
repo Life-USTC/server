@@ -1,4 +1,5 @@
 import { Prisma } from "@/generated/prisma/client";
+import { toLocalizedCampusName } from "@/lib/academic-campus";
 import {
   localizedNamePrimary,
   localizedNameSecondary,
@@ -25,7 +26,18 @@ export const localizedNamesExtension = (locale: string) =>
       busCampus: localizedNameResult(locale),
       busRoute: localizedNameResult(locale),
       building: localizedNameResult(locale),
-      campus: localizedNameResult(locale),
+      campus: {
+        namePrimary: {
+          needs: { jwId: true, nameCn: true, nameEn: true },
+          compute: (campus) =>
+            toLocalizedCampusName(campus, locale).namePrimary,
+        },
+        nameSecondary: {
+          needs: { jwId: true, nameCn: true, nameEn: true },
+          compute: (campus) =>
+            toLocalizedCampusName(campus, locale).nameSecondary,
+        },
+      },
       classType: localizedNameResult(locale),
       course: localizedNameResult(locale),
       courseCategory: localizedNameResult(locale),

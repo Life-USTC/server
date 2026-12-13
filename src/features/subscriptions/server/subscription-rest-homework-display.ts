@@ -1,4 +1,5 @@
 import type { sectionCatalogInclude } from "@/features/catalog/server/academic-query-includes";
+import { toCampusDto } from "@/features/catalog/server/academic-summary-dto-mappers";
 import type { Description, Prisma, User } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { prisma } from "@/lib/db/prisma";
@@ -60,7 +61,7 @@ function restoreSection(raw: RawSection, locale: AppLocale) {
       startDate: semester.startDate ? new Date(semester.startDate) : null,
       endDate: semester.endDate ? new Date(semester.endDate) : null,
     },
-    campus: named(section.campus),
+    campus: toCampusDto(section.campus, locale),
     openDepartment: named(section.openDepartment),
     examMode: named(section.examMode),
     teachLanguage: named(section.teachLanguage),

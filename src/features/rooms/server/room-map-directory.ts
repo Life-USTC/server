@@ -18,7 +18,7 @@ export async function listRoomMapDirectory(locale: AppLocale) {
         nameCn: true,
         building: {
           select: {
-            campus: { select: { id: true, nameCn: true, nameEn: true } },
+            campus: { select: { id: true, namePrimary: true } },
           },
         },
       },
@@ -51,11 +51,7 @@ export async function listRoomMapDirectory(locale: AppLocale) {
         : null;
     return {
       ...building,
-      campus: campus
-        ? locale === "en-us"
-          ? campus.nameEn || campus.nameCn
-          : campus.nameCn
-        : null,
+      campus: campus?.namePrimary ?? null,
     };
   });
 }

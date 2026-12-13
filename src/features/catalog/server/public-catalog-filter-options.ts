@@ -1,6 +1,7 @@
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
+import { toLocalizedCampusName } from "@/lib/academic-campus";
 import { getPrisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
@@ -97,7 +98,7 @@ export function getSectionListFilterOptions(locale: AppLocale, origin: string) {
           orderBy: { jwId: "desc" },
         }),
         prisma.campus.findMany({
-          select: optionSelect,
+          select: { ...optionSelect, jwId: true },
           where: { sections: { some: { retiredAt: null } } },
           orderBy: { nameCn: "asc" },
         }),
@@ -130,7 +131,10 @@ export function getSectionListFilterOptions(locale: AppLocale, origin: string) {
       ]);
       const localize = (row: NamedOption) => localizedOption(row, locale);
       return {
-        campuses: campuses.map(localize),
+        campuses: campuses.map((campus) => ({
+          id: campus.id,
+          ...toLocalizedCampusName(campus, locale),
+        })),
         categories: categories.map(localize),
         classTypes: classTypes.map(localize),
         departments: departments.map(localize),

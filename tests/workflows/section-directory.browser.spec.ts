@@ -22,6 +22,9 @@ test("filter teaching sections by campus and open a course section", async ({
   await search.fill("ASTRON1501");
   await main.getByRole("button", { name: "Filters", exact: true }).click();
   const dialog = page.getByRole("dialog");
+  await expect(
+    dialog.getByRole("checkbox", { name: "Gaoxin Campus", exact: true }),
+  ).toBeVisible();
   await dialog.getByRole("checkbox", { name: "East Campus" }).click();
   await dialog.getByRole("button", { name: "Apply filters" }).click();
   await expect(page).toHaveURL(
@@ -44,4 +47,10 @@ test("filter teaching sections by campus and open a course section", async ({
   await expect(page).toHaveURL(/\/catalog\/sections\/9902002$/);
   await expect(main).toContainText("ASTRON1501.01");
   await expect(main).not.toContainText("9902002");
+
+  await page.goto("/catalog/sections?search=campus%3AGaoxin");
+  await expect(main).toContainText("Gaoxin Campus");
+  await main.getByRole("link", { name: /Environmental Microbiology/ }).click();
+  await expect(page).toHaveURL(/\/catalog\/sections\/9902003$/);
+  await expect(main.getByText("Gaoxin Campus", { exact: true })).toBeVisible();
 });
