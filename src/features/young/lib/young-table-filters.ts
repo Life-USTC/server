@@ -1,11 +1,12 @@
 import type { AppPageCopy } from "@/lib/shell/page-copy";
 import { type TableFilterField, tableFilterValues } from "@/lib/table-filters";
 
+import { youngModules } from "./young-module";
+
 export const youngEventNumberFields = ["capacity", "appliedCount"] as const;
 export const youngEventDateFields = ["startAt"] as const;
 export const youngEventChoiceFields = [
   "category",
-  "module",
   "activityLevel",
   "organizerId",
   "active",
@@ -52,7 +53,7 @@ export function youngEventTableFields(
     {
       name: "module",
       label: c.module,
-      options: choices(["德", "智", "体", "美", "劳"]),
+      options: youngModules.map(({ code, label }) => ({ value: code, label })),
     },
     {
       name: "activityLevel",

@@ -42,7 +42,9 @@ export const youngEventsQuerySchema = z.object({
     .min(1)
     .max(100)
     .optional()
-    .describe("Exact second-classroom module filter, e.g. 德/智/体/美/劳."),
+    .describe(
+      "Second-classroom module code (d/z/t/m/l), short label (德/智/体/美/劳), or full label (德育/智育/体育/美育/劳育).",
+    ),
   activityLevel: z
     .string()
     .trim()

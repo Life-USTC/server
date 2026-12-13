@@ -11,6 +11,7 @@ import {
   formatShanghaiTimestamp,
 } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
+import { youngModuleLabel } from "../lib/young-module";
 import type { buildYoungEventListQuery } from "./young-event-query";
 import type { YoungCalendarEvent } from "./young-event-service";
 
@@ -28,6 +29,7 @@ type CalendarRow = [
   string | null,
   string | null,
   string | null,
+  string | null,
 ];
 
 const calendarSelect = {
@@ -39,6 +41,7 @@ const calendarSelect = {
   applyEndAt: true,
   location: true,
   sourceMissing: true,
+  moduleCode: true,
   module: true,
   categoryCode: true,
   formCode: true,
@@ -81,7 +84,7 @@ function toCalendarEvent(record: CalendarFacts): YoungCalendarEvent {
     applyEndAt: calendarDate(record.applyEndAt),
     location: record.location,
     sourceMissing: record.sourceMissing,
-    module: record.module,
+    module: youngModuleLabel(record.moduleCode, record.module),
     conflictIntervals: youngEventConflictIntervals(
       {
         startAt,
@@ -104,6 +107,7 @@ function unmarshalCalendarRow([
   applyEndAt,
   location,
   sourceMissing,
+  moduleCode,
   module,
   categoryCode,
   formCode,
@@ -118,6 +122,7 @@ function unmarshalCalendarRow([
     applyEndAt: applyEndAt == null ? null : timestamp(applyEndAt),
     location,
     sourceMissing,
+    moduleCode,
     module,
     categoryCode,
     formCode,
@@ -139,7 +144,7 @@ function scalarCalendarReads({ filters, dateRange }: EventQuery) {
   }
   const base: string[] = [];
   if (filters.active != null) base.push(`"isActive" = ${bind(filters.active)}`);
-  for (const field of ["category", "module", "activityLevel"] as const) {
+  for (const field of ["category", "activityLevel"] as const) {
     const value = filters[field];
     if (value) base.push(`"${field}" = ${bind(value)}`);
   }
@@ -166,7 +171,7 @@ function scalarCalendarReads({ filters, dateRange }: EventQuery) {
     ? `${start} ASC, "youngId" ASC`
     : '"isActive" DESC, "startAt" DESC NULLS LAST, "youngId" ASC';
   const events = {
-    sql: `SELECT "youngId", "name", "startAt", "endAt", "applyStartAt", "applyEndAt", "location", "sourceMissing", "module", "categoryCode", "formCode", "places" FROM "YoungEvent"${known.length ? ` WHERE ${known.join(" AND ")}` : ""} ORDER BY ${order}`,
+    sql: `SELECT "youngId", "name", "startAt", "endAt", "applyStartAt", "applyEndAt", "location", "sourceMissing", "moduleCode", "module", "categoryCode", "formCode", "places" FROM "YoungEvent"${known.length ? ` WHERE ${known.join(" AND ")}` : ""} ORDER BY ${order}`,
     args,
     argTypes,
   };
@@ -211,10 +216,10 @@ async function cachedUnknownDateCount(
 /** Public snapshot facts only; private calendar data retains its RLS use-cases. */
 export async function readYoungCalendarFacts(query: EventQuery) {
   const { filters, where, unknownWhere, dateOrderBy } = query;
-  // All organizer choices share the list's membership and department fallback.
+  // Module aliases and organizer membership share the list predicates.
   // Scalar ranges retain their compact driver projection.
   const { loadRecords, countUnknown } =
-    filters.organizerIds.length || filters.organizationId
+    filters.organizerIds.length || filters.organizationId || filters.module
       ? {
           loadRecords: () =>
             prisma.youngEvent.findMany({

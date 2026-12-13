@@ -503,9 +503,26 @@ requirements:
     - The agenda shows the selected date.
     - Selecting another date updates the agenda and the current date indicator.
     - The month title remains visible without redundant view controls.
+- id: young-event.module-identity
+  category: behavior
+  rule: A known Young module code determines its display label. The equivalent filters are d/德/德育, z/智/智育,
+    t/体/体育, m/美/美育 and l/劳/劳育. A record without a code may use its legacy label. Unknown codes and labels
+    remain source facts. The category filter independently describes the kind of project.
+  surfaces:
+  - web
+  - rest
+  - graphql
+  - mcp
+  acceptance:
+    given: Young activities have native codes, older label-only data or unfamiliar source values.
+    when: A visitor searches with a code, a short label or the full name of a module.
+    then:
+    - All three inputs return the same activities and counts, with the full module name on lists, calendars and details.
+    - A conflicting label cannot override a known code. Unknown labels remain available as exact filters.
+    - Applying a category narrows the module results independently.
 - id: young-event.fixed-browse-filter-options
   category: presentation
-  rule: Selectable Web module filters use the fixed choices 德, 智, 体, 美 and 劳. Activity-level filters use 班级, 院级,
+  rule: Selectable Web module filters show 德育, 智育, 体育, 美育 and 劳育 and submit the corresponding native codes. Activity-level filters use 班级, 院级,
     校级, 省级 and 国家级. Other upstream values remain visible in results without becoming selectable taxonomy choices.
     An unknown value already present in the URL remains visible as the current filter, survives unchanged submissions,
     and can be explicitly cleared or replaced with a standard value.

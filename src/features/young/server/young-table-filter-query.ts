@@ -1,20 +1,10 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { tableFilterValues } from "@/lib/table-filters";
 import {
   youngEventChoiceFields,
   youngEventNumberFields,
 } from "../lib/young-table-filters";
 import { youngOrganizerWhere } from "./young-organization-query";
-
-function selected(value: string | undefined) {
-  return [
-    ...new Set(
-      (value ?? "")
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
 
 export function youngNumberWhere(values: Record<string, string>, name: string) {
   if (!values[name]) return undefined;
@@ -64,7 +54,7 @@ export function buildYoungTableWhere(
     where.OR = statuses;
   }
   for (const name of youngEventChoiceFields) {
-    const options = selected(values[name]).map((value) =>
+    const options = tableFilterValues(values[name]).map((value) =>
       name === "category" ? decodeURIComponent(value) : value,
     );
     if (name === "active") {

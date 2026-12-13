@@ -25,13 +25,13 @@ let {
   conflictIds: Set<string>;
   conflictLabel: string;
 } = $props();
-const palette: Record<string, string> = {
-  德: "#7953a7",
-  智: "#396cb4",
-  体: "#25805e",
-  美: "#b04d78",
-  劳: "#a46518",
-};
+const palette = new Map([
+  ["德育", "#7953a7"],
+  ["智育", "#396cb4"],
+  ["体育", "#25805e"],
+  ["美育", "#b04d78"],
+  ["劳育", "#a46518"],
+]);
 const en = $derived(locale === "en-us");
 const anchor = $derived(parseDate(anchorDate).toDate(APP_TIME_ZONE));
 const monthDays = $derived(
@@ -87,7 +87,10 @@ const ongoing = $derived(
 </script>
 
 {#snippet eventInfo(event: YoungCalendarEvent, showDetails = false)}
-    <span class="tag" class:circle={Object.hasOwn(palette, event.module ?? "")} style:--tag-color={palette[event.module ?? ""] || "var(--muted-foreground)"}>{event.module || other}</span>
+    {@const color = palette.get(event.module ?? "")}
+    <span class="tag" class:standard={!!color} style:--tag-color={color}>
+      {event.module || other}
+    </span>
     <span class="event-copy">
       <span class="title" title={event.name}>{event.name}</span>
       {#if showDetails && event.location}<small>{event.location}</small>{/if}
@@ -106,7 +109,7 @@ const ongoing = $derived(
         isToday: day.isToday,
         events: day.isMuted ? [] : events.filter(event => times(event, day.date).length).map(event => ({
           title: event.name,
-          color: palette[event.module ?? ""] || "var(--muted-foreground)",
+          color: palette.get(event.module ?? "") ?? "var(--muted-foreground)",
         })),
       }))} />
   </section>
@@ -116,7 +119,7 @@ const ongoing = $derived(
         {dayLabel.format(anchor)}
       </h3>
     </header>
-    {#each sessions as { event, slot }}
+    {#each sessions as { event, slot } (slot)}
       <a class="row" href={eventHref(event)}>
         <span class="time"><time datetime={slot.startAt}>{clock.format(new Date(slot.startAt))}</time>{slot.endAt ? "–" + clock.format(new Date(slot.endAt)) : ""}</span>
         <span class="event-info">
@@ -130,7 +133,7 @@ const ongoing = $derived(
     {#if ongoing.length}<details>
         <summary>
           {en ? "Ongoing" : "持续进行中"} · {ongoing.length}
-        </summary>{#each ongoing as e}<a class="row" href={eventHref(e)}>
+        </summary>{#each ongoing as e (e.youngId)}<a class="row" href={eventHref(e)}>
             <span class="time">
               {e.startAt?.slice(5, 10)}–{e.endAt?.slice(5, 10)}
             </span><span class="event-info">{@render eventInfo(e)}</span>
@@ -155,17 +158,16 @@ const ongoing = $derived(
   }
   .tag {
     justify-self: start;
+    max-width: 5rem;
+    overflow-wrap: anywhere;
     font-size: 0.75rem;
     color: var(--muted-foreground);
   }
-  .tag.circle {
-    display: inline-grid;
-    place-items: center;
-    box-sizing: border-box;
-    width: 1.25rem;
-    height: 1.25rem;
-    line-height: 1;
-    border-radius: 50%;
+  .tag.standard {
+    padding: 0.125rem 0.375rem;
+    line-height: 1.25;
+    white-space: nowrap;
+    border-radius: 999px;
     border: 1px solid color-mix(in srgb, var(--tag-color) 45%, transparent);
     background: color-mix(in srgb, var(--tag-color) 12%, transparent);
     color: inherit;

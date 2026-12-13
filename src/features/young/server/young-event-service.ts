@@ -13,6 +13,7 @@ import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { getCanonicalOrigin } from "@/lib/site-url";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
+import { youngModuleLabel } from "../lib/young-module";
 import {
   readYoungCalendarFacts,
   readYoungSyncedAt,
@@ -439,7 +440,7 @@ export function toYoungEventSummary(record: YoungEventRecord) {
     lastSeenAt: toShanghaiIso(record.lastSeenAt),
     createdAt: toShanghaiIso(record.createdAt),
     activityLevel: record.activityLevel,
-    module: record.module,
+    module: youngModuleLabel(record.moduleCode, record.module),
     form: record.form,
     grades: record.grades,
     sponsor: record.sponsor,
@@ -494,7 +495,7 @@ export async function listYoungEvents(
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: mode === "window" ? "summary-window-v4" : "summary-v3",
+        shape: mode === "window" ? "summary-window-v5" : "summary-v4",
         webList,
         where,
         unknownWhere,
@@ -600,7 +601,7 @@ export async function listYoungCalendarEvents(
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: "calendar-v3",
+        shape: "calendar-v4",
         where,
         unknownWhere,
         dateOrderBy,
@@ -630,10 +631,10 @@ export async function getYoungEvent(
     JSON.stringify({
       shape:
         projection === "web"
-          ? "web-v4"
+          ? "web-v5"
           : includeRawJson
-            ? "summary-v4"
-            : "page-v3",
+            ? "summary-v5"
+            : "page-v4",
       youngId,
     }),
     getCanonicalOrigin(),

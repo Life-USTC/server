@@ -1,9 +1,11 @@
 import type { Prisma } from "@/generated/prisma/client";
+import { tableFilterValues } from "@/lib/table-filters";
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import {
   endOfShanghaiDay,
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
+import { matchYoungModule, youngModules } from "../lib/young-module";
 import type {
   YoungEventListInput,
   YoungEventTimeBasis,
@@ -110,8 +112,6 @@ function buildEventWhere(input: NormalizedYoungEventFilters) {
   if (input.active != null) where.isActive = input.active;
   const category = input.category;
   if (category) where.category = category;
-  const moduleFilter = input.module;
-  if (moduleFilter) where.module = moduleFilter;
   const activityLevel = input.activityLevel;
   if (activityLevel) where.activityLevel = activityLevel;
   const search = input.search;
@@ -121,14 +121,56 @@ function buildEventWhere(input: NormalizedYoungEventFilters) {
   return where;
 }
 
+function youngModuleWhere(values: string[]): Prisma.YoungEventWhereInput {
+  const codes: string[] = [];
+  const legacy: string[] = [];
+  const other: string[] = [];
+  for (const value of values) {
+    const item = matchYoungModule(value);
+    if (item) {
+      codes.push(item.code);
+      legacy.push(item.code, item.short, item.label);
+    } else {
+      other.push(value);
+    }
+  }
+  const matches: Prisma.YoungEventWhereInput[] = [];
+  if (codes.length) {
+    matches.push(
+      { moduleCode: { in: codes } },
+      {
+        OR: [{ moduleCode: null }, { moduleCode: "" }],
+        module: { in: legacy },
+      },
+    );
+  }
+  if (other.length) {
+    matches.push({
+      OR: [
+        { moduleCode: null },
+        { moduleCode: { notIn: youngModules.map((item) => item.code) } },
+      ],
+      module: { in: other },
+    });
+  }
+  return { OR: matches };
+}
+
 export function buildYoungEventListQuery(input: YoungEventListInput) {
   const filters = normalizeYoungEventFilters(input);
   const eventWhere = input.tableFilters
     ? buildYoungTableWhere(input.tableFilters, input.tableStatusLabels)
     : buildEventWhere(filters);
-  const baseWhere = filters.organizationId
-    ? { AND: [eventWhere, schoolOrganizationWhere([filters.organizationId])] }
-    : eventWhere;
+  const constraints = [eventWhere];
+  if (filters.organizationId)
+    constraints.push(schoolOrganizationWhere([filters.organizationId]));
+  const modules = input.tableFilters
+    ? tableFilterValues(input.tableFilters.module)
+    : filters.module
+      ? [filters.module]
+      : [];
+  if (modules.length) constraints.push(youngModuleWhere(modules));
+  const baseWhere = constraints.length > 1 ? { AND: constraints } : eventWhere;
   const dateRange = buildDateRangeWhere(input);
   const bothTimeBases =
     input.tableFilters != null &&

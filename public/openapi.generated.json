@@ -2591,12 +2591,12 @@
             "in": "query",
             "name": "module",
             "schema": {
-              "description": "Exact second-classroom module filter, e.g. 德/智/体/美/劳.",
+              "description": "Second-classroom module code (d/z/t/m/l), short label (德/智/体/美/劳), or full label (德育/智育/体育/美育/劳育).",
               "type": "string",
               "minLength": 1,
               "maxLength": 100
             },
-            "description": "Exact second-classroom module filter, e.g. 德/智/体/美/劳."
+            "description": "Second-classroom module code (d/z/t/m/l), short label (德/智/体/美/劳), or full label (德育/智育/体育/美育/劳育)."
           },
           {
             "in": "query",

@@ -1,4 +1,6 @@
 import * as z from "zod";
+import { tableFilterValues } from "@/lib/table-filters";
+import { matchYoungModule } from "../lib/young-module";
 import {
   youngEventChoiceFields,
   youngEventDateFields,
@@ -58,6 +60,12 @@ const eventShape = {
   location: text,
   status: text,
   ...Object.fromEntries(youngEventChoiceFields.map((name) => [name, choices])),
+  module: choices.transform((input) => {
+    const values = tableFilterValues(input).map(
+      (value) => matchYoungModule(value)?.code ?? value,
+    );
+    return [...new Set(values)].join(",");
+  }),
   category: z
     .array(z.string().trim().max(100))
     .max(50)
