@@ -2530,6 +2530,7 @@
     "createAction": "Create homework",
     "createSuccess": "Homework created",
     "createFailed": "Failed to create homework",
+    "createUnconfirmed": "We couldn’t confirm the save. Check the homework list before trying again.",
     "completionFailed": "Couldn't update completion",
     "retry": "Retry",
     "loadFailed": "Unable to load homework.",

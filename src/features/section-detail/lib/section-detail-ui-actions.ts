@@ -1,7 +1,4 @@
-import {
-  dateTimeInputValue,
-  initialHomeworkTimestampDraft,
-} from "@/features/homeworks/lib/homework-timestamp-defaults";
+import { dateTimeInputValue } from "@/features/homeworks/lib/homework-timestamp-defaults";
 import type { SubmitFunction } from "$app/forms";
 import type {
   SectionDetailPageData,
@@ -11,36 +8,17 @@ import type {
 export function createSectionDetailUiActions(input: {
   getSection: () => SectionDetailPageData["section"];
   getSelectedHomework: () => SectionHomework | null;
-  setCreateHomeworkPublishedAt: (value: string) => void;
-  setCreateHomeworkSubmissionDueAt: (value: string) => void;
-  setCreateHomeworkSubmissionStartAt: (value: string) => void;
   setEditHomeworkMessage: (value: string) => void;
   setEditHomeworkPublishedAt: (value: string) => void;
   setEditHomeworkSubmissionDueAt: (value: string) => void;
   setEditHomeworkSubmissionStartAt: (value: string) => void;
   setEditingHomework: (value: boolean) => void;
-  setHomeworkMessage: (value: string) => void;
-  setShowCreateHomework: (value: boolean) => void;
   setShowSubscribeDialog: (value: boolean) => void;
   onSuccess?: (action: "subscribe" | "unsubscribe") => void;
   setSubscriptionPendingAction: (
     value: "subscribe" | "unsubscribe" | null,
   ) => void;
 }) {
-  function openCreateHomeworkDialog() {
-    const draft = initialHomeworkTimestampDraft();
-    input.setCreateHomeworkPublishedAt(draft.publishedAt);
-    input.setCreateHomeworkSubmissionStartAt(draft.submissionStartAt);
-    input.setCreateHomeworkSubmissionDueAt(draft.submissionDueAt);
-    input.setHomeworkMessage("");
-    input.setShowCreateHomework(true);
-  }
-
-  function closeCreateHomeworkDialog() {
-    input.setShowCreateHomework(false);
-    input.setHomeworkMessage("");
-  }
-
   function startEditHomework() {
     const selectedHomework = input.getSelectedHomework();
     if (!selectedHomework) return;
@@ -89,9 +67,7 @@ export function createSectionDetailUiActions(input: {
 
   return {
     cancelEditHomework,
-    closeCreateHomeworkDialog,
     closeSubscribeDialog: () => input.setShowSubscribeDialog(false),
-    openCreateHomeworkDialog,
     openSubscribeDialog: () => input.setShowSubscribeDialog(true),
     semesterDate,
     startEditHomework,

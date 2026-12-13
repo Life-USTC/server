@@ -5,11 +5,9 @@ import CollectionViewToggle from "#lib/components/CollectionViewToggle.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar";
 import { createWorkspaceControllerDefaultState } from "@/features/workspace/lib/workspace-controller-default-state";
+import { isSignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-type-guards";
 import {
-  applyLocalHomeworkItemsToSignedData,
-  buildWorkspaceControllerDerivedState,
-} from "@/features/workspace/lib/workspace-controller-derived-state";
-import {
+  type CalendarData,
   type WorkspaceActionData,
   type WorkspacePageData,
 } from "@/features/workspace/lib/workspace-controller-types";
@@ -50,28 +48,15 @@ let pageTitle = $derived(
 );
 const {
   calendarTimelineItemsForDay,
-  createHomeworkAction,
-  openCreateHomeworkDialog,
   setCalendarDay,
   syncCalendarStateFromUrl,
-  toggleHomeworkCompletion,
 } = createWorkspacePageControllerActions({
   state,
   getCalendarData: () => calendarData,
   getCopy: () => copy,
-  getData: () => data,
-  getHomeworkItems: () => homeworkItems,
-  getSignedData: () => signedData,
-  setHomeworkItems: (v) => {
-    homeworkItems = v;
-  },
 });
 
-const derivedState = $derived(buildWorkspaceControllerDerivedState(data));
-let homeworkItems = $derived(derivedState.homeworkItems);
-let signedData = $derived(
-  applyLocalHomeworkItemsToSignedData(derivedState.signedData, homeworkItems),
-);
+const signedData = $derived(isSignedWorkspaceData(data) ? data : null);
 const showHomeworkActions = $derived(
   signedData?.tab === "homeworks" &&
     Boolean(signedData.homeworks) &&
@@ -83,7 +68,9 @@ const showExamActions = $derived(
 const showCollectionActions = $derived(
   signedData?.tab === "todos" || showHomeworkActions || showExamActions,
 );
-let calendarData = $derived(derivedState.calendarData);
+const calendarData = $derived(
+  (signedData?.overview?.calendar ?? null) as CalendarData | null,
+);
 untrack(() =>
   syncCalendarStateFromUrl(new URL(routePage.url.href), calendarData),
 );
@@ -110,7 +97,7 @@ $effect.pre(() => {
       compact
       disabled={signedData?.homeworkCapabilities?.canWriteShared !== true}
       label={homeworksCopy.addButton}
-      onclick={openCreateHomeworkDialog}
+      onclick={() => { state.showCreateHomework = true; }}
     />
   {:else if showExamActions}
     <CollectionViewToggle view={state.examView} copy={commonCopy.collectionView} onChange={(view) => { state.examView = view; }} />
@@ -136,23 +123,13 @@ $effect.pre(() => {
         <panel.Component {signedData} bind:showCreateTodo={state.showCreateTodo} />
       {/key}
     {:else if panel?.tab === "homeworks" && signedData.homeworks}
-      <panel.Component
-        view={state.homeworkView}
-        {signedData}
-        homeworkActionError={state.homeworkActionError}
-        {toggleHomeworkCompletion}
-        {createHomeworkAction}
-        bind:showCreateHomework={state.showCreateHomework}
-        bind:createHomeworkAdvancedOpen={state.createHomeworkAdvancedOpen}
-        bind:createHomeworkPublishedAt={state.createHomeworkPublishedAt}
-        bind:createHomeworkSectionId={state.createHomeworkSectionId}
-        bind:createHomeworkSubmissionDueAt={state.createHomeworkSubmissionDueAt}
-        bind:createHomeworkSubmissionStartAt={state.createHomeworkSubmissionStartAt}
-        bind:selectedHomework={state.selectedHomework}
-        homeworkSavingById={state.homeworkSavingById}
-        bind:createHomeworkError={state.createHomeworkError}
-        isCreatingHomework={state.isCreatingHomework}
-      />
+      {#key signedData.navStats.user.id}
+        <panel.Component
+          view={state.homeworkView}
+          {signedData}
+          bind:showCreateHomework={state.showCreateHomework}
+        />
+      {/key}
     {:else if panel?.tab === "exams" && signedData.subscriptions}
       <panel.Component {signedData} view={state.examView} />
     {:else if panel?.tab === "subscriptions" && signedData.subscriptions}

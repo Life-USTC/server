@@ -1,3 +1,5 @@
+import { formatSemesterName } from "@/lib/text/format-semester-name";
+
 type HomeworkCompletionState = {
   completion?: unknown | null;
 };
@@ -21,9 +23,14 @@ type HomeworkWithSection = {
 export function homeworkSectionOptionLabel(
   section: HomeworkSectionLabel,
   fallback: string,
+  locale: string,
 ) {
   return (
-    [section.courseName ?? fallback, section.teacherName, section.semesterName]
+    [
+      section.courseName ?? fallback,
+      section.teacherName,
+      section.semesterName && formatSemesterName(locale, section.semesterName),
+    ]
       .filter(Boolean)
       .join(" · ") || fallback
   );

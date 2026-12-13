@@ -1,10 +1,15 @@
 <script lang="ts">
+import { toast } from "@ui-sdk/svelte/toast";
+import { onDestroy } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
-import HomeworkCreateDialog from "@/features/homeworks/components/HomeworkCreateDialog.svelte";
 import HomeworkDetailDialog from "@/features/homeworks/components/HomeworkDetailDialog.svelte";
 import { canCompletePersonalHomework } from "@/features/homeworks/lib/homework-capabilities";
+import {
+  applyHomeworkCompletionResult,
+  updateHomeworkCompletion,
+} from "@/features/homeworks/lib/homework-completion-client";
 import {
   formatHomeworkDetailDateTime,
   formatHomeworkDueRelativeTime,
@@ -16,52 +21,34 @@ import type {
   WorkspaceHomeworkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
-import type { SubmitFunction } from "$app/forms";
 import { referenceDate as workspaceReferenceDate } from "../lib/overview-dates";
 import {
   filterHomeworkTable,
   homeworkTableFields,
 } from "../lib/workspace-task-table-filters";
-import HomeworkCreateFormFields from "./HomeworkCreateFormFields.svelte";
 import HomeworksCollection from "./HomeworksCollection.svelte";
+import WorkspaceCreateHomeworkDialog from "./WorkspaceCreateHomeworkDialog.svelte";
 import WorkspaceFilteredList from "./WorkspaceFilteredList.svelte";
 import WorkspaceNoSubscriptionsState from "./WorkspaceNoSubscriptionsState.svelte";
 
 let {
   view,
   signedData,
-  homeworkActionError,
-  toggleHomeworkCompletion,
-  createHomeworkAction,
   showCreateHomework = $bindable(),
-  createHomeworkAdvancedOpen = $bindable(),
-  createHomeworkPublishedAt = $bindable(),
-  createHomeworkSectionId = $bindable(),
-  createHomeworkSubmissionDueAt = $bindable(),
-  createHomeworkSubmissionStartAt = $bindable(),
-  selectedHomework = $bindable(),
-  homeworkSavingById,
-  createHomeworkError = $bindable(),
-  isCreatingHomework,
 }: {
   view: "cards" | "list";
   signedData: SignedWorkspaceData;
-  homeworkActionError: string;
-  toggleHomeworkCompletion: (
-    homework: WorkspaceHomeworkItem,
-  ) => void | Promise<void>;
-  createHomeworkAction: SubmitFunction;
   showCreateHomework: boolean;
-  createHomeworkAdvancedOpen: boolean;
-  createHomeworkPublishedAt: string;
-  createHomeworkSectionId: string;
-  createHomeworkSubmissionDueAt: string;
-  createHomeworkSubmissionStartAt: string;
-  selectedHomework: WorkspaceHomeworkItem | null;
-  homeworkSavingById: Record<string, boolean>;
-  createHomeworkError: string;
-  isCreatingHomework: boolean;
 } = $props();
+
+let selectedHomework = $state<WorkspaceHomeworkItem | null>(null);
+let homeworkActionError = $state("");
+const homeworkSavingById = $state<Record<string, boolean>>({});
+const lifetime = new AbortController();
+onDestroy(() => {
+  lifetime.abort();
+  showCreateHomework = false;
+});
 
 const { locale, copy } = $derived(signedData);
 const {
@@ -76,7 +63,7 @@ const canWriteShared = $derived(
   signedData.homeworkCapabilities?.canWriteShared === true,
 );
 const referenceDate = $derived(workspaceReferenceDate(signedData.referenceNow));
-const homeworkItems = $derived(signedData.homeworks?.homeworkSummaries ?? []);
+let homeworkItems = $derived(signedData.homeworks?.homeworkSummaries ?? []);
 let applied = $state<Record<string, string>>({ completion: "incomplete" });
 const fields = $derived(homeworkTableFields(copy, homeworkItems));
 const filteredHomeworkItems = $derived(
@@ -118,6 +105,42 @@ const selectedHomeworkPermalinkBaseHref = $derived(
       })
     : null,
 );
+
+async function toggleHomeworkCompletion(homework: WorkspaceHomeworkItem) {
+  const { id } = homework;
+  if (homeworkSavingById[id] || homework.completionRequired === false) return;
+  homeworkActionError = "";
+  homeworkSavingById[id] = true;
+  try {
+    const result = await updateHomeworkCompletion({
+      homeworkId: id,
+      completed: !homework.completion,
+      fallbackMessage: homeworksCopy.completionFailed,
+      signal: lifetime.signal,
+    });
+    if (lifetime.signal.aborted) return;
+    homeworkItems = homeworkItems.map((item) =>
+      item.id === id ? applyHomeworkCompletionResult(item, result) : item,
+    );
+    if (selectedHomework?.id === id) {
+      selectedHomework = applyHomeworkCompletionResult(
+        selectedHomework,
+        result,
+      );
+    }
+    toast.success(
+      result.completed
+        ? homeworksCopy.markComplete
+        : homeworksCopy.markIncomplete,
+    );
+  } catch {
+    if (!lifetime.signal.aborted) {
+      homeworkActionError = homeworksCopy.completionFailed;
+    }
+  } finally {
+    delete homeworkSavingById[id];
+  }
+}
 </script>
 
 <section class="grid gap-4">
@@ -157,32 +180,15 @@ const selectedHomeworkPermalinkBaseHref = $derived(
       {/snippet}
     </WorkspaceFilteredList>
 
-    {#if canWriteShared}
-      <HomeworkCreateDialog
-        open={showCreateHomework}
+    {#if canWriteShared && showCreateHomework}
+      <WorkspaceCreateHomeworkDialog
+        {locale}
+        {commentsCopy}
         copy={homeworksCopy}
-        submitAction={createHomeworkAction}
-        saving={isCreatingHomework}
-        onClose={() => {
-          showCreateHomework = false;
-          createHomeworkError = "";
-        }}
-      >
-        <HomeworkCreateFormFields
-          {locale}
-          {commentsCopy}
-          {createHomeworkError}
-          bind:createHomeworkAdvancedOpen
-          bind:createHomeworkPublishedAt
-          bind:createHomeworkSectionId
-          bind:createHomeworkSubmissionDueAt
-          bind:createHomeworkSubmissionStartAt
-          homeworkSectionLabel={display.homeworkSectionLabel}
-          {homeworksCopy}
-          {isCreatingHomework}
-          sections={signedData.homeworks.sections}
-        />
-      </HomeworkCreateDialog>
+        sectionLabel={display.homeworkSectionLabel}
+        sections={signedData.homeworks.sections}
+        onClose={() => { showCreateHomework = false; }}
+      />
     {/if}
 
     <HomeworkDetailDialog

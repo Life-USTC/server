@@ -49,6 +49,7 @@ import {
   legacyDetailDestination,
 } from "@/lib/components/shell/detail-navigation";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
 import { page } from "$app/state";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
@@ -148,10 +149,9 @@ async function selectHomework(homework: SectionHomework) {
     const { section: _section, ...scopedHomework } = detail.homework;
     model.homeworkAuditLogs = detail.auditLogs;
     model.selectedHomework = scopedHomework;
-  } catch (error) {
+  } catch {
     if (requestId !== homeworkDetailRequest) return;
-    model.homeworkMessage =
-      error instanceof Error ? error.message : _sectionCopy.operationFailed;
+    toast.error(_sectionCopy.operationFailed);
   }
 }
 
@@ -165,11 +165,10 @@ async function loadHomeworkAuditLogs() {
     if (requestId !== homeworkAuditRequest || !model.isHomeworkAuditDialogOpen)
       return;
     model.homeworkAuditLogs = auditLogs;
-  } catch (error) {
+  } catch {
     if (requestId !== homeworkAuditRequest || !model.isHomeworkAuditDialogOpen)
       return;
-    model.homeworkMessage =
-      error instanceof Error ? error.message : _sectionCopy.operationFailed;
+    toast.error(_sectionCopy.operationFailed);
   }
 }
 
@@ -217,7 +216,12 @@ const _courseName = $derived(
 );
 const _courseSecondaryName = $derived(secondaryName(data.section.course));
 const _sectionHomeworkLabel = $derived(
-  [_courseName, data.section.code, data.section.semester?.nameCn]
+  [
+    _courseName,
+    data.section.code,
+    data.section.semester?.nameCn &&
+      formatSemesterName(data.locale, data.section.semester.nameCn),
+  ]
     .filter(Boolean)
     .join(" · "),
 );
@@ -250,9 +254,7 @@ const sectionCalendarEvents = $derived(
 
 const {
   cancelEditHomework: _cancelEditHomework,
-  closeCreateHomeworkDialog: _closeCreateHomeworkDialog,
   closeSubscribeDialog: _closeSubscribeDialog,
-  openCreateHomeworkDialog: _openCreateHomeworkDialog,
   openSubscribeDialog: _openSubscribeDialog,
   semesterDate: _semesterDate,
   startEditHomework: _startEditHomework,
@@ -260,16 +262,11 @@ const {
 } = createSectionDetailUiActions({
   getSection: () => data.section,
   getSelectedHomework: () => model.selectedHomework,
-  setCreateHomeworkPublishedAt: set("createHomeworkPublishedAt"),
-  setCreateHomeworkSubmissionDueAt: set("createHomeworkSubmissionDueAt"),
-  setCreateHomeworkSubmissionStartAt: set("createHomeworkSubmissionStartAt"),
   setEditHomeworkMessage: set("editHomeworkMessage"),
   setEditHomeworkPublishedAt: set("editHomeworkPublishedAt"),
   setEditHomeworkSubmissionDueAt: set("editHomeworkSubmissionDueAt"),
   setEditHomeworkSubmissionStartAt: set("editHomeworkSubmissionStartAt"),
   setEditingHomework: set("editingHomework"),
-  setHomeworkMessage: set("homeworkMessage"),
-  setShowCreateHomework: set("showCreateHomework"),
   setShowSubscribeDialog: set("showSubscribeDialog"),
   onSuccess: (action) => {
     void loadPersonalData();
@@ -302,17 +299,12 @@ const {
 });
 
 const {
-  createHomework: _createHomework,
+  loadHomeworks,
   deleteHomework: _deleteHomework,
   toggleHomeworkCompletion: _toggleHomeworkCompletion,
   updateHomework: _updateHomework,
 } = createSectionDetailHomeworkActions({
   cancelEditHomework: _cancelEditHomework,
-  closeCreateHomeworkDialog: _closeCreateHomeworkDialog,
-  getCreateHomeworkPublishedAt: () => model.createHomeworkPublishedAt,
-  getCreateHomeworkSubmissionDueAt: () => model.createHomeworkSubmissionDueAt,
-  getCreateHomeworkSubmissionStartAt: () =>
-    model.createHomeworkSubmissionStartAt,
   getDeleteHomeworkTarget: () => model.deleteHomeworkTarget,
   getEditHomeworkPublishedAt: () => model.editHomeworkPublishedAt,
   getEditHomeworkSubmissionDueAt: () => model.editHomeworkSubmissionDueAt,
@@ -324,15 +316,13 @@ const {
   getSectionJwId: () => data.section.jwId,
   onSuccess: (action) => {
     const message =
-      action === "create"
-        ? _homeworkCopy.createSuccess
-        : action === "update"
-          ? _homeworkCopy.updateSuccess
-          : action === "delete"
-            ? _homeworkCopy.deleteSuccess
-            : action === "complete"
-              ? _homeworkCopy.markComplete
-              : _homeworkCopy.markIncomplete;
+      action === "update"
+        ? _homeworkCopy.updateSuccess
+        : action === "delete"
+          ? _homeworkCopy.deleteSuccess
+          : action === "complete"
+            ? _homeworkCopy.markComplete
+            : _homeworkCopy.markIncomplete;
     toast.success(message);
   },
   getSelectedHomework: () => model.selectedHomework,
@@ -340,7 +330,7 @@ const {
   setDeleteHomeworkTarget: set("deleteHomeworkTarget"),
   setEditHomeworkMessage: set("editHomeworkMessage"),
   setHomeworkAuditLogs: set("homeworkAuditLogs"),
-  setHomeworkMessage: set("homeworkMessage"),
+  onError: (message) => toast.error(message),
   setHomeworkViewer: set("homeworkViewer"),
   setHomeworks: set("homeworks"),
   setSelectedHomework: set("selectedHomework"),
@@ -425,7 +415,9 @@ const pageContent = $derived({
   showPersonalStatus,
   showHomeworkSignIn: personalReady && !showPersonalStatus,
   openHomeworkAuditDialog: () => setAuditOpen(true),
-  openCreateHomeworkDialog: _openCreateHomeworkDialog,
+  openCreateHomeworkDialog: () => {
+    model.showCreateHomework = true;
+  },
   setSelectedHomework: selectHomework,
 });
 </script>
@@ -514,22 +506,22 @@ const pageContent = $derived({
 </section>
 
 {#if homeworkDialogs}
-  <homeworkDialogs.CreateHomeworkDialog
-    classSectionJwId={data.section.jwId}
-    {classStarts}
-    locale={data.locale}
-    semester={model.showCreateHomework ? { start: _semesterDate("start"), end: _semesterDate("end") } : {}}
-    close={_closeCreateHomeworkDialog}
-    commentsCopy={_commentsCopy}
-    createHomework={_createHomework}
-    homeworkCopy={_homeworkCopy}
-    homeworkMessage={model.homeworkMessage}
-    bind:publishedAt={model.createHomeworkPublishedAt}
-    sectionLabel={_sectionHomeworkLabel}
-    show={model.showCreateHomework}
-    bind:submissionDueAt={model.createHomeworkSubmissionDueAt}
-    bind:submissionStartAt={model.createHomeworkSubmissionStartAt}
-  />
+  {#if model.showCreateHomework && personalReady && _canWriteHomework}
+    {#key data.section.id}
+      <homeworkDialogs.CreateHomeworkDialog
+        sectionId={data.section.id}
+        classSectionJwId={data.section.jwId}
+        {classStarts}
+        locale={data.locale}
+        semester={{ start: _semesterDate("start"), end: _semesterDate("end") }}
+        onClose={() => { model.showCreateHomework = false; }}
+        onCreated={loadHomeworks}
+        commentsCopy={_commentsCopy}
+        homeworkCopy={_homeworkCopy}
+        sectionLabel={_sectionHomeworkLabel}
+      />
+    {/key}
+  {/if}
 
   <homeworkDialogs.HomeworkDetailDialog
     {showPersonalStatus}

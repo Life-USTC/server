@@ -564,6 +564,18 @@ requirements:
     - Useful title/details placeholders remain visible.
     - The naming guide starts collapsed and can be opened without hiding the major/team controls.
     - The redundant dialog description is absent.
+    - A long selected section name wraps with the teacher and localized semester. The native picker remains keyboard and touch accessible.
+- id: homework.create-recovery
+  category: consistency
+  rule: A workspace or section editor confirms creation only after its own request succeeds. A lost response can follow a committed write.
+  acceptance:
+    given: A signed-in contributor has chosen a section and entered a title, details, flags and dates.
+    when: Validation fails, the connection is interrupted, or the save takes more than 15 seconds.
+    then:
+    - Keep the complete draft editable on the same page. Place the error within view beside the form actions, even when the editor is scrolled.
+    - A rejected submission explains the error. An unconfirmed save advises checking the list before retrying. Neither shows success or automatically repeats the write.
+    - A pending save blocks repeated submissions, Escape and outside dismissal. A late response cannot close a new draft.
+    - Confirmed creation refreshes the relevant list. Reopening the editor starts a new draft with Shanghai time defaults.
 - id: homework.transport-creator-delete
   category: authorization
   rule: Ordinary homework deletion retains creator-only authority on REST, GraphQL and MCP; administrator

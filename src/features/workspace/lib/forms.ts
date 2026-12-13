@@ -23,7 +23,6 @@ type HomeworkFormCopy = {
   errorDescriptionTooLong: string;
   errorSectionNotFound: string;
   errorInvalidSubmissionDue: string;
-  createFailed: string;
 };
 
 export function actionResultError(

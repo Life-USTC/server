@@ -2151,6 +2151,7 @@
     "createAction": "创建作业",
     "createSuccess": "作业已创建",
     "createFailed": "作业创建失败",
+    "createUnconfirmed": "未能确认是否已创建，重试前请先查看作业列表，避免重复添加。",
     "completionFailed": "更新完成状态失败",
     "retry": "重试",
     "loadFailed": "作业加载失败。",

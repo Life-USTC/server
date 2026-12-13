@@ -45,20 +45,24 @@ export async function loadSectionHomeworkAuditLogs<AuditLog>(
 export async function createSectionHomework(
   sectionId: number | string,
   input: SectionHomeworkRequest,
+  signal: AbortSignal,
 ) {
-  const result = await apiClient.POST("/api/community/section-homeworks", {
-    body: {
-      sectionId,
-      title: input.title,
-      description: input.description,
-      publishedAt: input.publishedAt || null,
-      submissionStartAt: input.submissionStartAt || null,
-      submissionDueAt: input.submissionDueAt || null,
-      isMajor: input.isMajor,
-      requiresTeam: input.requiresTeam,
-    },
-  });
-  return result.response.ok;
+  const { data, response } = await apiClient.POST<{ id: string }>(
+    "/api/community/section-homeworks",
+    { body: { sectionId, ...input }, signal },
+  );
+  if (
+    response.status === 201 &&
+    !response.redirected &&
+    typeof data?.id === "string" &&
+    data.id.trim()
+  ) {
+    return "created";
+  }
+  if (response.status === 401) return "unauthorized";
+  return response.status >= 400 && response.status < 500
+    ? "rejected"
+    : "unconfirmed";
 }
 
 export async function updateSectionHomework(
