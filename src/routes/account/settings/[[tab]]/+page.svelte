@@ -1,7 +1,9 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
+import { reloadPage } from "#lib/browser/confirmation.js";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
+import { Button } from "#lib/components/ui/button/index.js";
 import SettingsAccountsTab from "@/features/settings/components/SettingsAccountsTab.svelte";
 import SettingsAuthorizationsTab from "@/features/settings/components/SettingsAuthorizationsTab.svelte";
 import SettingsDangerTab from "@/features/settings/components/SettingsDangerTab.svelte";
@@ -16,10 +18,8 @@ import type { PageProps } from "./$types";
 let { data, form }: PageProps = $props();
 
 let isMounted = $state(false);
-let selectedImage = $derived(data.user.image ?? undefined);
-let currentImage = $derived(data.user.image ?? "");
-let previewImage = $derived(
-  selectedImage || currentImage || "/images/icon.png",
+const staleProfile = $derived(
+  data.tab === "profile" && form?.kind === "staleProfile",
 );
 let statusMessage = $derived(form?.message ?? data.message);
 let copy = $derived(data.copy);
@@ -48,15 +48,9 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
 
 {#snippet settingsGroup(tab: SettingsTab)}
   {#if tab === "profile"}
-    <SettingsProfileTab
-      avatarOptions={data.user.profilePictures}
-      {copy}
-      {currentImage}
-      {isMounted}
-      {previewImage}
-      bind:selectedImage
-      user={data.user}
-    />
+    {#key data.user.id}
+      <SettingsProfileTab {copy} {isMounted} user={data.user} />
+    {/key}
   {:else if tab === "preferences"}
     <SettingsPreferencesTab copy={copy} locale={data.locale} />
   {:else if tab === "accounts"}
@@ -86,7 +80,7 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
 {/snippet}
 
 <CollectionPage
-  description={pageHeading.description}
+  description={staleProfile ? undefined : pageHeading.description}
   panel={false}
   title={pageHeading.title}
   width="content"
@@ -96,15 +90,30 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
     data-settings-active-panel
   >
 
-    {#if statusMessage && !successMessages.has(statusMessage)}
+    {#if staleProfile}
+      <Alert.Message variant="destructive" heading={copy.profile.notSaved}>
+        <div class="grid justify-items-start gap-3">
+          <span id="profile-reload-reason">{copy.profile.staleDraft}</span>
+          <Button
+            variant="outline"
+            type="button"
+            aria-describedby="profile-reload-reason"
+            onclick={reloadPage}
+            {@attach (button: HTMLElement) => button.focus()}
+          >{copy.confirmation.reload}</Button>
+        </div>
+      </Alert.Message>
+    {:else if statusMessage && !successMessages.has(statusMessage)}
       <Alert.Root variant="destructive">
         <Alert.Title role="heading" aria-level={2}>{copy.profile.updateError}</Alert.Title>
         <Alert.Description>{statusMessage}</Alert.Description>
       </Alert.Root>
     {/if}
 
-    <div class="grid min-w-0 gap-4" data-settings-active-group>
-      {@render settingsGroup(data.tab)}
-    </div>
+    {#if !staleProfile}
+      <div class="grid min-w-0 gap-4" data-settings-active-group>
+        {@render settingsGroup(data.tab)}
+      </div>
+    {/if}
   </div>
 </CollectionPage>

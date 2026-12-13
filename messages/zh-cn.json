@@ -1850,6 +1850,8 @@
     "saving": "保存中...",
     "updateSuccess": "成功",
     "updateSuccessDescription": "个人资料已更新",
+    "notSaved": "个人资料未保存",
+    "staleDraft": "编辑期间登录状态发生变化。请刷新页面，确认当前账户后再修改资料。",
     "updateError": "错误",
     "linkedAccounts": "关联账户",
     "linkedAccountsDescription": "管理您关联的账户以便更轻松地登录。",

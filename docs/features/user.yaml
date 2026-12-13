@@ -175,6 +175,10 @@ requirements:
     - Forbidden fields and invalid usernames are rejected without partial changes.
     - Valid edits succeed for the session owner, including when unused id and userId fields name the other user.
     - The other user's profile remains unchanged.
+    - The Settings profile form ties the draft to the account that opened it. If that account
+      cannot be confirmed on submission, no nickname, ID or avatar is saved. The page offers
+      to reload the current account instead of resubmitting the draft.
+    - While a profile save is pending, the avatar, nickname, ID and Save controls are disabled.
 - id: user.profile-field-labels
   category: presentation
   rule: Welcome and profile settings label the user-controlled name field 昵称 in Chinese and Nickname in English, and the username field ID in both languages. Required-field indicators may follow these labels; neither field is presented as a legal name.
