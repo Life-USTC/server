@@ -38,7 +38,7 @@ function credits(value: SubscribedSection["credits"]) {
     <MobileListCard class="gap-y-1">
       <Item.Content class="min-w-0 basis-full">
         <Item.Title class="block w-full line-clamp-none text-sm">
-          <a class="flex min-h-11 min-w-0 items-center gap-1.5 break-words [overflow-wrap:anywhere]" href={`/catalog/sections/${section.jwId}`}>
+          <a class="flex min-h-11 min-w-0 items-center gap-1.5 wrap-anywhere" href={`/catalog/sections/${section.jwId}`}>
             <ClassIcon aria-hidden="true" class="size-4 shrink-0" />
             {courseName(section)}
           </a>
