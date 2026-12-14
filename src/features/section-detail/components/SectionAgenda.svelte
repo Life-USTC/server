@@ -104,7 +104,7 @@ onMount(() => {
           <p class="record-title"><AgendaEventTitle prefix={sectionCopy.examEvent} title={examName} /></p>
         {/if}
         {#if showExamMode || item.event.roomCodes?.length || location}
-        <div class="record-meta flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <div class="record-meta flex min-w-0 max-w-full flex-wrap items-baseline gap-x-2">
           {#if showExamMode}
             <span>{item.title}</span>
           {/if}

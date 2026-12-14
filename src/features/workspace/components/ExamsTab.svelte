@@ -111,7 +111,7 @@ const exams = $derived(
 
 {#snippet roomLinks(value: ExamDisplayRow["rooms"])}
   {#if value}
-    <span class="inline-flex flex-wrap items-center gap-x-1 gap-y-0.5 align-middle">
+    <span class="inline-flex min-w-0 max-w-full flex-wrap items-center gap-x-1 gap-y-0.5 align-middle">
       {#each splitRoomLabels(value) as room (room)}
         <RoomMapPreview
           {locale}

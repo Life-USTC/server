@@ -128,3 +128,37 @@ test("a sample room opens the published map and returns focus to the chosen cont
   await dialog.getByRole("button", { name: "Close", exact: true }).click();
   await expect(open).toBeFocused();
 });
+
+test("classroom codes link to maps and named venues retain the building", async ({
+  page,
+}) => {
+  await page.goto("/catalog/sections/9902001?view=table");
+  const main = page.getByRole("main");
+  const exam = main.locator("#exams");
+  await expect(exam.getByText("一教101", { exact: true })).toBeVisible();
+  await expect(exam.locator('a[href^="/catalog/rooms/"]')).toHaveCount(0);
+
+  const rooms = main.getByRole("link", {
+    name: "View the location map for Room 101",
+  });
+  await expect(rooms).toHaveCount(1);
+  await expect(rooms).toHaveAttribute("href", "/catalog/rooms/101");
+  const lab = "西区电三楼计院机房516 519";
+  const timetable = main.locator("#arrangements");
+  await expect(timetable.getByText(lab, { exact: true })).toBeVisible();
+  await expect(timetable.locator('a[href^="/catalog/rooms/"]')).toHaveCount(1);
+  await expect(main.getByText("东校区体育场", { exact: true })).toBeVisible();
+
+  const feed = await page.request.get(
+    "/api/catalog/sections/9902001/calendar.ics",
+  );
+  await expect(feed).toBeOK();
+  const events = (await feed.text()).split("BEGIN:VEVENT");
+  for (const location of [lab, "一教101"]) {
+    const event = events.find((block) =>
+      block.includes(`LOCATION:${location}\r\n`),
+    );
+    expect(event).toBeDefined();
+    expect(event).not.toContain("ATTACH");
+  }
+});
