@@ -1,40 +1,65 @@
 <script lang="ts">
 import Pin from "@lucide/svelte/icons/pin";
+import { tick } from "svelte";
 import TableIconButton from "#lib/components/TableIconButton.svelte";
+import type { LinkPins } from "@/features/workspace/lib/link-pins.svelte";
 import type {
   WorkspaceCopy,
-  WorkspaceLinkPinAction,
-  WorkspaceLinkPinSubmit,
   WorkspaceOverviewLinkItem,
 } from "@/features/workspace/lib/workspace-controller-types";
-export let link: WorkspaceOverviewLinkItem;
-export let linkReturnTo: string;
-export let workspaceCopy: {
-  linkHub: Pick<WorkspaceCopy["linkHub"], "pin" | "unpin">;
-};
-export let submitWorkspaceLinkPin: WorkspaceLinkPinSubmit;
-export let updatingCatalogLinkSlug: string | null;
-let action: WorkspaceLinkPinAction;
-$: action = link.isPinned ? "unpin" : "pin";
+import { page } from "$app/state";
+
+let {
+  link,
+  pins,
+  workspaceCopy,
+}: {
+  link: WorkspaceOverviewLinkItem;
+  pins: LinkPins;
+  workspaceCopy: {
+    linkHub: Pick<WorkspaceCopy["linkHub"], "pin" | "unpin">;
+  };
+} = $props();
+const action = $derived(link.isPinned ? "unpin" : "pin");
+
+async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
+  event.preventDefault();
+  if (pins.pending || pins.stale) return;
+  const { currentTarget, submitter } = event;
+  const focused = submitter === document.activeElement;
+  await pins.submit(link, new FormData(currentTarget));
+  await tick();
+
+  // A temporarily disabled button loses focus. Leave a new focus target alone.
+  if (!submitter?.isConnected || document.activeElement !== document.body)
+    return;
+  const row = currentTarget.closest("[data-catalog-link-slug]");
+  if (focused) {
+    const retry = row?.querySelector<HTMLButtonElement>(
+      '[role="alert"] button',
+    );
+    (retry ?? submitter).focus({ preventScroll: true });
+  }
+  if (pins.failed === link.slug) {
+    row?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+      behavior: "instant",
+    });
+  }
+}
 </script>
 
-<form
-  action="/api/workspace/link-pins"
-  method="POST"
-  onsubmit={(event) => {
-    event.preventDefault();
-
-    void submitWorkspaceLinkPin(link.slug, action);
-  }}
->
+<form action="/api/workspace/link-pins" method="POST" onsubmit={submit}>
   <input name="slug" type="hidden" value={link.slug} />
-  <input name="returnTo" type="hidden" value={linkReturnTo} />
+  <input name="returnTo" type="hidden" value={page.url.pathname + page.url.search} />
   <input name="action" type="hidden" value={action} />
   <TableIconButton
-    label={workspaceCopy.linkHub[action]}
-    disabled={updatingCatalogLinkSlug === link.slug}
+    label={`${workspaceCopy.linkHub[action]} ${link.title}`}
+    disabled={pins.pending !== null || pins.stale}
+    loading={pins.pending === link.slug}
     type="submit"
-    variant={link.isPinned ? "secondary" : "outline"}
+    variant={link.isPinned ? "default" : "outline"}
     icon={Pin}
   />
 </form>

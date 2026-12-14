@@ -13,11 +13,11 @@ import {
   workspaceLinkPinRequestSchema,
 } from "@/lib/api/schemas/request-schemas";
 import { workspaceLinkPinResponseSchema } from "@/lib/api/schemas/response-schemas";
-import { requireAuth } from "@/lib/auth/api-auth";
+import { requireExpectedViewer } from "@/lib/auth/api-auth";
 import { jsonOrRedirectForPinnedLinks } from "./workspace-link-pin-response";
 
 export async function getWorkspaceLinkPinsRoute(request: Request) {
-  const auth = await requireAuth(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.link-pin", action: "read" },
   });
   if (auth instanceof Response) return auth;
@@ -34,7 +34,7 @@ export async function getWorkspaceLinkPinsRoute(request: Request) {
 export async function postWorkspaceLinkPinRoute(request: Request) {
   const wantsJson =
     request.headers.get("accept")?.includes("application/json") ?? false;
-  const auth = await requireAuth(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.link-pin", action: "write" },
     rateLimit: { action: "workspace.link-pin:write" },
   });
@@ -111,7 +111,7 @@ export async function postWorkspaceLinkPinRoute(request: Request) {
 }
 
 export async function postWorkspaceLinkPinBatchRoute(request: Request) {
-  const auth = await requireAuth(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.link-pin", action: "write" },
     rateLimit: { action: "workspace.link-pin:batch-write", tier: "batch" },
   });

@@ -106,12 +106,6 @@ export type CatalogLinkItem = WorkspaceRecord &
 
 export type WorkspaceOverviewLinkItem = CatalogLinkItem;
 
-export type WorkspaceLinkPinAction = "pin" | "unpin";
-export type WorkspaceLinkPinSubmit = (
-  slug: string,
-  action: WorkspaceLinkPinAction,
-) => void;
-
 export type WorkspaceOverviewData = WorkspaceRecord & {
   currentTermName: string | null;
   calendar?: WorkspaceCalendarData | null;

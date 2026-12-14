@@ -1,4 +1,8 @@
-import { CATALOG_LINK_GROUPS } from "@/features/catalog-links/lib/catalog-links";
+import {
+  CATALOG_LINK_GROUPS,
+  type CatalogLinkPreferences,
+  USTC_CATALOG_LINKS,
+} from "@/features/catalog-links/lib/catalog-links";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
 import {
@@ -37,10 +41,11 @@ export function getPublicCatalogLinksData(locale: AppLocale = DEFAULT_LOCALE): {
   };
 }
 
-export async function getSignedInCatalogLinksData(
+const linkSlugs = new Set(USTC_CATALOG_LINKS.map(({ slug }) => slug));
+
+export async function getCatalogLinkPreferences(
   userId: string,
-  locale: AppLocale = DEFAULT_LOCALE,
-): Promise<CatalogLinksData> {
+): Promise<CatalogLinkPreferences> {
   const normalizedUserId = userId.trim();
   if (!normalizedUserId) throw new Error("Catalog link user ID is required");
   return withUserDbContext(normalizedUserId, async (tx) => {
@@ -53,35 +58,45 @@ export async function getSignedInCatalogLinksData(
       select: { slug: true },
       orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
     });
-    const clickStats: Record<string, number> = Object.fromEntries(
-      clickRows.map((row) => [row.slug, row.count]),
-    );
-    const pinnedSlugSet = new Set(pinRows.map((row) => row.slug));
-
-    const { catalogLinks, catalogLinkBySlug } = buildCatalogLinkSummaries(
-      clickStats,
-      pinnedSlugSet,
-      locale,
-    );
-    const pinnedLinks = catalogLinksForSlugs(
-      pinRows.map((row) => row.slug),
-      catalogLinkBySlug,
-    );
-    const recommendedLinks = recommendedCatalogLinkSummaries(
-      clickStats,
-      pinnedSlugSet,
-      locale,
-    );
-    const overviewLinks = [...pinnedLinks, ...recommendedLinks].slice(
-      0,
-      MAX_OVERVIEW_LINKS,
-    );
-
     return {
-      catalogLinks,
-      recommendedLinks,
-      pinnedLinks,
-      overviewLinks,
+      clickStats: Object.fromEntries(
+        clickRows
+          .filter(({ slug }) => linkSlugs.has(slug))
+          .map(({ slug, count }) => [slug, count]),
+      ),
+      pinnedSlugs: pinRows
+        .map(({ slug }) => slug)
+        .filter((slug) => linkSlugs.has(slug)),
     };
   });
+}
+
+export async function getSignedInCatalogLinksData(
+  userId: string,
+  locale: AppLocale = DEFAULT_LOCALE,
+): Promise<CatalogLinksData> {
+  const { clickStats, pinnedSlugs } = await getCatalogLinkPreferences(userId);
+  const pinnedSlugSet = new Set(pinnedSlugs);
+  const { catalogLinks, catalogLinkBySlug } = buildCatalogLinkSummaries(
+    clickStats,
+    pinnedSlugSet,
+    locale,
+  );
+  const pinnedLinks = catalogLinksForSlugs(pinnedSlugs, catalogLinkBySlug);
+  const recommendedLinks = recommendedCatalogLinkSummaries(
+    clickStats,
+    pinnedSlugSet,
+    locale,
+  );
+  const overviewLinks = [...pinnedLinks, ...recommendedLinks].slice(
+    0,
+    MAX_OVERVIEW_LINKS,
+  );
+
+  return {
+    catalogLinks,
+    recommendedLinks,
+    pinnedLinks,
+    overviewLinks,
+  };
 }

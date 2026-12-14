@@ -4,7 +4,6 @@ import EmptyState from "#lib/components/EmptyState.svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
-import { cn } from "#lib/utils.js";
 import {
   LINK_TABLE_ACTIONS_COL,
   LINK_TABLE_CLASS,
@@ -17,17 +16,32 @@ import type {
 import type { TableFilterField, TableFilterLabels } from "@/lib/table-filters";
 import CatalogLinkIcon from "./CatalogLinkIcon.svelte";
 import CatalogLinkTableCell from "./CatalogLinkTableCell.svelte";
-export let colActions: string = "";
-export let colDescription: string;
-export let colName: string;
-export let emptyLabel: string;
-export let groups: CatalogLinkGroupEntry[];
-export let fields: TableFilterField[];
-export let values: Record<string, string>;
-export let onchange: (patch: Record<string, string>) => void;
-export let filterLabels: TableFilterLabels;
-export let actions: Snippet<[WorkspaceOverviewLinkItem]> | undefined =
-  undefined;
+
+let {
+  colName,
+  colDescription,
+  colActions,
+  emptyLabel,
+  groups,
+  fields,
+  values,
+  onchange,
+  filterLabels,
+  feedback,
+  actions,
+}: {
+  colName: string;
+  colDescription: string;
+  colActions: string;
+  emptyLabel: string;
+  groups: CatalogLinkGroupEntry[];
+  fields: TableFilterField[];
+  values: Record<string, string>;
+  onchange: (patch: Record<string, string>) => void;
+  filterLabels: TableFilterLabels;
+  feedback: Snippet<[WorkspaceOverviewLinkItem]>;
+  actions?: Snippet<[WorkspaceOverviewLinkItem]>;
+} = $props();
 </script>
 
 <div class="relative w-full overflow-x-auto" data-slot="catalog-link-table">
@@ -48,9 +62,9 @@ export let actions: Snippet<[WorkspaceOverviewLinkItem]> | undefined =
     <tbody>
       <tr><th scope="rowgroup" colspan={actions ? 3 : 2}>{entry.label}</th></tr>
       {#each entry.links as link (link.slug)}
-        <tr class="group" data-catalog-link-slug={link.slug} tabindex={-1}>
+        <tr class="scroll-my-24" data-catalog-link-slug={link.slug} tabindex={-1}>
           <td class="p-0">
-            <CatalogLinkTableCell  {link}>
+            <CatalogLinkTableCell {link}>
               <span class="flex min-w-0 items-center gap-2">
                 <span
                   aria-hidden="true"
@@ -69,16 +83,16 @@ export let actions: Snippet<[WorkspaceOverviewLinkItem]> | undefined =
             </CatalogLinkTableCell>
           </td>
           <td class="p-0">
-            <CatalogLinkTableCell  {link}>
+            <CatalogLinkTableCell {link}>
               <TruncatedText class="text-muted-foreground" text={link.description} />
             </CatalogLinkTableCell>
+            {@render feedback(link)}
           </td>
           {#if actions}
             <td class="p-0">
-              <div class={cn(
-                "flex h-full min-h-12 items-center justify-start px-(--table-cell-inset)",
-                !link.isPinned && "md:opacity-0 md:transition-opacity md:group-focus-within:opacity-100 md:group-hover:opacity-100",
-              )}>{@render actions(link)}</div>
+              <div class="flex h-full min-h-12 items-center px-(--table-cell-inset)">
+                {@render actions(link)}
+              </div>
             </td>
           {/if}
         </tr>

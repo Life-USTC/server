@@ -1,4 +1,5 @@
 <script lang="ts">
+import type { Snippet } from "svelte";
 import {
   Button,
   type ButtonProps,
@@ -6,15 +7,29 @@ import {
 } from "#lib/components/ui/button/index.js";
 import * as Tooltip from "#lib/components/ui/tooltip/index.js";
 
-export let label: string;
-export let icon: ButtonProps["icon"] = undefined;
-export let loading = false;
-export let disabled = false;
-export let href: string | undefined = undefined;
-export let title: string | null | undefined = undefined;
-export let type: "button" | "submit" | "reset" | undefined = undefined;
-export let variant: ButtonVariant = "outline";
-export let onclick: ((event: MouseEvent) => void) | undefined = undefined;
+let {
+  label,
+  icon,
+  loading = false,
+  disabled = false,
+  href,
+  title,
+  type = "button",
+  variant = "outline",
+  onclick,
+  children,
+}: {
+  label: string;
+  icon?: ButtonProps["icon"];
+  loading?: boolean;
+  disabled?: boolean;
+  href?: string;
+  title?: string | null;
+  type?: "button" | "submit" | "reset";
+  variant?: ButtonVariant;
+  onclick?: (event: MouseEvent) => void;
+  children?: Snippet;
+} = $props();
 </script>
 
 <Tooltip.Root>
@@ -23,6 +38,7 @@ export let onclick: ((event: MouseEvent) => void) | undefined = undefined;
       <Button
         {...props}
         aria-label={label}
+        aria-busy={loading || undefined}
         class="icon-action"
         {title}
         {disabled}
@@ -30,11 +46,11 @@ export let onclick: ((event: MouseEvent) => void) | undefined = undefined;
         {loading}
         {href}
         size="icon"
-        type={href ? undefined : (type ?? "button")}
+        type={href ? undefined : type}
         {variant}
         {onclick}
       >
-        <slot />
+        {@render children?.()}
       </Button>
     {/snippet}
   </Tooltip.Trigger>

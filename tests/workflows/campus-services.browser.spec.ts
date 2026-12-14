@@ -210,8 +210,77 @@ test("website cards and list share categories, icons, and filters", async ({
 });
 
 test("a website pinned in cards can be unpinned in the list", async ({
+  context,
   page,
 }) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+
+  const title = "West Campus Study Room Booking";
+  const preferences = Promise.withResolvers<void>();
+  const requested = page.waitForRequest("**/_internal/catalog/links/viewer*");
+  await page.route("**/_internal/catalog/links/viewer*", async (route) => {
+    await preferences.promise;
+    await route.continue();
+  });
+  const main = page.getByRole("main");
+  const search = main.getByRole("searchbox");
+  try {
+    await page.goto("/catalog/links", { waitUntil: "domcontentloaded" });
+    await requested;
+    await search.fill(title);
+  } finally {
+    preferences.resolve();
+  }
+  const pin = main.getByRole("button", { name: `Pin ${title}`, exact: true });
+  const unpin = main.getByRole("button", {
+    name: `Unpin ${title}`,
+    exact: true,
+  });
+  await expect(
+    main.locator('form[action="/api/workspace/link-pins"]').first(),
+  ).toBeAttached();
+  await expect(search).toHaveValue(title);
+  await expect(search).toBeFocused();
+
+  await context.setOffline(true);
+  try {
+    await pin.click();
+    const alert = main.getByRole("alert");
+    await expect(alert).toHaveText("Couldn’t save this shortcut. Try again.");
+    await expect(alert).toBeInViewport({ ratio: 1 });
+    await expect(pin).toBeEnabled();
+  } finally {
+    await context.setOffline(false);
+  }
+
+  await pin.press("Enter");
+  await expect(unpin).toBeFocused();
+  await expect(main.getByRole("alert")).toHaveCount(0);
+  await main
+    .getByRole("button", { name: "Apply filters", exact: true })
+    .click();
+  await main.getByRole("radio", { name: "List", exact: true }).click();
+  await expect(unpin).toBeVisible();
+  await unpin.click();
+  await expect(pin).toBeVisible();
+  expect(context.pages()).toHaveLength(1);
+});
+
+test("an open website directory cannot pin a shortcut for a different account", async ({
+  context,
+  page,
+}) => {
+  const pins = "/api/workspace/link-pins";
+  const preferences = "/_internal/catalog/links/viewer";
   await expect(
     await page.request.post("/api/auth/sign-in/email", {
       data: { email: "dev-user@debug.local", password: "dev-debug-password" },
@@ -222,24 +291,57 @@ test("a website pinned in cards can be unpinned in the list", async ({
       data: { locale: "en-us" },
     }),
   ).toBeOK();
+  const loaded = page.waitForResponse(`**${preferences}*`);
   await page.goto("/catalog/links");
-  const main = page.getByRole("main");
-  await expect(
-    main.getByRole("button", { name: "Pin", exact: true }).first(),
-  ).toBeAttached();
-  await main.getByRole("searchbox").fill("West Campus Study Room Booking");
-  await main
-    .getByRole("button", { name: "Apply filters", exact: true })
-    .click();
-  const pin = main.getByRole("button", { name: "Pin", exact: true });
-  const unpin = main.getByRole("button", { name: "Unpin", exact: true });
+  const response = await loaded;
+  const viewer = response.request().headers()["x-life-expected-viewer"];
+  const projection = await response.json();
+  expect(projection).toEqual({
+    signedIn: true,
+    pinnedSlugs: (await (await page.request.get(pins)).json()).pinnedSlugs,
+    clickStats: expect.any(Object),
+  });
+  const action = page.getByRole("button", {
+    name: "Pin West Campus Study Room Booking",
+    exact: true,
+  });
+  await expect(action).toBeVisible();
 
-  await pin.press("Enter");
-  await expect(unpin).toBeVisible();
-  await main.getByRole("radio", { name: "List", exact: true }).click();
-  await expect(unpin).toBeVisible();
-  await unpin.click();
-  await expect(pin).toBeVisible();
+  await context.clearCookies();
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  const before = await page.request.get(pins);
+  await expect(before).toBeOK();
+  const save = page.waitForResponse(`**${pins}`);
+  await action.press("Enter");
+  expect((await save).status()).toBe(409);
+  expect(await (await page.request.get(pins)).json()).toEqual(
+    await before.json(),
+  );
+  await expect(action).toBeDisabled();
+  const reload = page
+    .getByRole("alert")
+    .getByRole("button", { name: "Reload page" });
+  await expect(reload).toBeFocused();
+  await expect(reload).toBeInViewport();
+
+  // The recovery action must survive filtering out the affected row.
+  const main = page.getByRole("main");
+  await main.getByRole("searchbox").fill("Blackboard");
+  await main.getByRole("button", { name: "Apply filters" }).click();
+  await expect(action).toHaveCount(0);
+  await expect(reload).toBeInViewport();
+  expect(viewer).toBeTruthy();
+  const stale = await page.request.get(response.url(), {
+    headers: { "x-life-expected-viewer": viewer },
+  });
+  expect(stale.status()).toBe(409);
+  expect(await stale.json()).toEqual({ signedIn: false, links: null });
+  await reload.press("Enter");
+  await expect(action).toBeEnabled();
 });
 
 test("room and shuttle directories link to school services", async ({

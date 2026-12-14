@@ -1,150 +1,73 @@
 <script lang="ts">
-import { onMount } from "svelte";
+import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import { groupCatalogLinks } from "@/features/catalog-links/lib/catalog-link-search";
+import type { CatalogLinkPreferences } from "@/features/catalog-links/lib/catalog-links";
+import LinkPinFeedback from "@/features/workspace/components/LinkPinFeedback.svelte";
 import LinksTab from "@/features/workspace/components/LinksTab.svelte";
-import {
-  applyCatalogLinkPinnedSlugs,
-  currentCatalogLinkReturnTo,
-  submitWorkspaceLinkPinRequest,
-} from "@/features/workspace/lib/workspace-link-pin-client";
+import { LinkPins } from "@/features/workspace/lib/link-pins.svelte";
+import { sessionChanged, viewerHeaders } from "@/lib/api/expected-viewer";
 import { CATALOG_LINKS_VIEWER_PATH } from "@/lib/navigation/internal-routes";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import type { PageData } from "./$types";
-export let data: PageData;
 
+let { data }: { data: PageData } = $props();
 const shellViewer = getShellViewer();
-let mounted = false;
-let viewerGeneration = 0;
-$: viewerIdentity = `${$shellViewer.status}:${$shellViewer.viewer?.id ?? ""}:${"ordinary"}:${data.locale}:${true}`;
-$: if (mounted) resetViewer(viewerIdentity);
-function resetViewer(_identity: string) {
-  viewerGeneration += 1;
-  viewerController?.abort();
-  signedIn = false;
-  linkItems = data.links;
-  linkActionError = "";
-  updatingCatalogLinkSlug = null;
-  viewerLoading = $shellViewer.status === "loading";
-  viewerFailed = $shellViewer.status === "error";
-  if ($shellViewer.status === "ready" && $shellViewer.viewer)
-    void loadLinkPreferences();
-}
-async function retryViewer() {
-  if ($shellViewer.status === "error") await shellViewer.retry();
-  else void loadLinkPreferences();
-}
-let signedIn = false;
-let viewerLoading = true;
-let viewerFailed = false;
-let viewerController: AbortController | null = null;
-async function loadLinkPreferences() {
-  if (!$shellViewer.viewer) return;
-  viewerController?.abort();
-  const controller = new AbortController();
-  viewerController = controller;
-  viewerLoading = true;
-  viewerFailed = false;
-  try {
-    const response = await fetch(CATALOG_LINKS_VIEWER_PATH, {
-      cache: "no-store",
-      credentials: "same-origin",
-      signal: controller.signal,
-    });
-    if (!response.ok) throw new Error("Failed to load link preferences");
-    const result = (await response.json()) as {
-      signedIn: boolean;
-      links: typeof data.links | null;
-    };
-    if (controller.signal.aborted) return;
-    signedIn = result.signedIn;
-    linkItems = result.links ?? data.links;
-  } catch {
-    if (!controller.signal.aborted) viewerFailed = true;
-  } finally {
-    if (!controller.signal.aborted) viewerLoading = false;
-  }
-}
-let linkSearchQuery = "";
-let linkActionError = "";
-let linkItems = data.links;
-let linkReturnTo = "/catalog/links";
-let updatingCatalogLinkSlug: string | null = null;
-
-$: workspaceCopy = data.copy.workspace;
-$: linkGroups = groupCatalogLinks(
-  linkItems,
-  linkSearchQuery,
-  workspaceCopy.linkHub.groups,
+const copy = $derived(data.copy.workspace);
+const ownerId = $derived(
+  $shellViewer.status === "ready" ? $shellViewer.viewer?.id : undefined,
+);
+let attempt = $state(0);
+const preferences = latestRead(
+  () => (ownerId ? { ownerId, locale: data.locale, attempt } : null),
+  async ({ ownerId }, signal) => {
+    const response = await fetch(
+      `${CATALOG_LINKS_VIEWER_PATH}?view=preferences`,
+      {
+        cache: "no-store",
+        credentials: "same-origin",
+        headers: viewerHeaders(ownerId),
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      },
+    );
+    if (sessionChanged(response)) return "stale" as const;
+    if (!response.ok) return null;
+    const result: CatalogLinkPreferences & { signedIn: boolean } =
+      await response.json();
+    if (!result.signedIn) return "stale" as const;
+    if (!Array.isArray(result.pinnedSlugs) || !result.clickStats) return null;
+    return new LinkPins(ownerId, result);
+  },
 );
 
-async function submitWorkspaceLinkPin(slug: string, action: "pin" | "unpin") {
-  if (updatingCatalogLinkSlug || !signedIn || viewerLoading || viewerFailed)
-    return;
-  const generation = viewerGeneration;
-  updatingCatalogLinkSlug = slug;
-  linkActionError = "";
-  try {
-    const pinnedSlugs = await submitWorkspaceLinkPinRequest({
-      action,
-      fallbackMessage: workspaceCopy.linkHub.pinFailedDescription,
-      returnTo: linkReturnTo,
-      slug,
-    });
-    if (generation !== viewerGeneration) return;
-    linkItems = applyCatalogLinkPinnedSlugs(linkItems, pinnedSlugs);
-  } catch (error) {
-    if (generation !== viewerGeneration) return;
-    linkActionError = error instanceof Error ? error.message : "";
-  } finally {
-    if (generation === viewerGeneration) updatingCatalogLinkSlug = null;
-  }
+function retry() {
+  if ($shellViewer.status === "error") void shellViewer.retry();
+  else attempt += 1;
 }
-
-onMount(() => {
-  linkReturnTo = currentCatalogLinkReturnTo();
-  mounted = true;
-  return () => {
-    mounted = false;
-    viewerGeneration += 1;
-    viewerController?.abort();
-  };
-});
-$: personal = Boolean(signedIn && !viewerLoading && !viewerFailed);
 </script>
 
 <svelte:head>
-  <title>{data.copy.workspace.nav.links.title} - Life@USTC</title>
+  <title>{copy.nav.links.title} - Life@USTC</title>
 </svelte:head>
 
-<CollectionPage description={data.copy.workspace.nav.links.description} panel={false} title={data.copy.workspace.nav.links.title}>
-
-
-
-  {#if viewerLoading}
-    <Skeleton class="h-9 w-32" />
-  {:else if viewerFailed}
+<CollectionPage
+  description={copy.nav.links.description}
+  panel={false}
+  title={copy.nav.links.title}
+>
+  {#if preferences.value === "stale"}
+    <LinkPinFeedback copy={copy.linkHub} stale />
+  {:else if $shellViewer.status === "error" || preferences.value === null}
     <Alert.Root variant="destructive">
-      <Alert.Description>{workspaceCopy.linkHub.loadFailed}</Alert.Description>
-      <Button variant="outline" onclick={() => void retryViewer()}>{workspaceCopy.linkHub.retry}</Button>
+      <Alert.Description>{copy.linkHub.loadFailed}</Alert.Description>
+      <Button variant="outline" onclick={retry}>{copy.linkHub.retry}</Button>
     </Alert.Root>
   {/if}
-  {#key personal}
-    <LinksTab
-      common={data.copy.common}
-      {personal}
-
-      {workspaceCopy}
-      {linkActionError}
-      {linkReturnTo}
-      groups={linkGroups}
-      submitWorkspaceLinkPin={submitWorkspaceLinkPin}
-      {updatingCatalogLinkSlug}
-      bind:linkSearchQuery
-    />
-  {/key}
-
+  <LinksTab
+    common={data.copy.common}
+    workspaceCopy={copy}
+    links={data.links}
+    pins={preferences.value === "stale" ? undefined : preferences.value ?? undefined}
+  />
 </CollectionPage>
