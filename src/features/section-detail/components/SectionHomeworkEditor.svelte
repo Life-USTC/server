@@ -26,6 +26,7 @@ let {
   locale,
   copy,
   homework,
+  viewerId,
   onClose,
   onSaved,
 }: {
@@ -34,11 +35,13 @@ let {
   locale: string;
   copy: SectionDetailCopy;
   homework?: SectionHomework;
+  viewerId: string;
   onClose: () => void;
   onSaved: (saved: SectionHomework) => void;
 } = $props();
 
 const labels = $derived(copy.homeworks);
+const ownerId = untrack(() => viewerId);
 const dates = $state(
   untrack(() =>
     homework
@@ -86,6 +89,7 @@ async function submit(event: SubmitEvent) {
     const response = await saveSectionHomework({
       ...input,
       sectionId: section.id,
+      viewerId: ownerId,
       signal: AbortSignal.any([
         lifetime.signal,
         AbortSignal.timeout(HOMEWORK_WRITE_TIMEOUT_MS),
@@ -93,7 +97,9 @@ async function submit(event: SubmitEvent) {
     });
     if (lifetime.signal.aborted) return;
     if (typeof response === "string") {
-      if (response === "unauthorized") error = labels.errorUnauthorized;
+      if (response === "unauthorized") error = copy.editor.draftSignedOut;
+      else if (response === "account-changed")
+        error = copy.editor.draftAccountChanged;
       else if (response === "rejected")
         error = homework ? labels.updateFailed : labels.createFailed;
       else error = unconfirmed;

@@ -1,4 +1,5 @@
 import { apiClient } from "@/lib/api/client";
+import { viewerHeaders } from "@/lib/api/expected-viewer";
 import {
   homeworkCreateResponseSchema,
   homeworkUpdateResponseSchema,
@@ -38,11 +39,16 @@ export async function loadSectionHomeworkAuditLogs(
   return data.auditLogs;
 }
 
-type WriteFailure = "unauthorized" | "rejected" | "unconfirmed";
+type WriteFailure =
+  | "unauthorized"
+  | "account-changed"
+  | "rejected"
+  | "unconfirmed";
 
 function failure(response: Response): WriteFailure {
   if (response.redirected) return "unconfirmed";
   if (response.status === 401) return "unauthorized";
+  if (response.status === 409) return "account-changed";
   return response.status >= 400 && response.status < 500
     ? "rejected"
     : "unconfirmed";
@@ -53,19 +59,23 @@ export async function saveSectionHomework({
   sectionId,
   payload,
   signal,
+  viewerId,
 }: {
   sectionId: number;
   signal: AbortSignal;
+  viewerId: string;
 } & (
   | { homeworkId?: undefined; payload: SectionHomeworkMutationPayload }
   | { homeworkId: string; payload: Partial<SectionHomeworkMutationPayload> }
 )): Promise<SectionHomework | WriteFailure> {
   const { data, response } = homeworkId
     ? await apiClient.PATCH(`${homeworksPath}/${homeworkId}`, {
+        headers: viewerHeaders(viewerId),
         body: payload,
         signal,
       })
     : await apiClient.POST(homeworksPath, {
+        headers: viewerHeaders(viewerId),
         body: { sectionId, ...payload },
         signal,
       });
@@ -89,11 +99,12 @@ export async function saveSectionHomework({
 
 export async function deleteSectionHomework(
   homeworkId: string,
+  viewerId: string,
   signal: AbortSignal,
 ): Promise<WriteFailure | null> {
   const { data, response } = await apiClient.DELETE<{ success: boolean }>(
     `${homeworksPath}/${homeworkId}`,
-    { signal },
+    { headers: viewerHeaders(viewerId), signal },
   );
   if (signal.aborted) return "unconfirmed";
   if (response.status === 200 && !response.redirected && data?.success === true)
