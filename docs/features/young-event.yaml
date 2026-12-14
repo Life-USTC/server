@@ -44,6 +44,19 @@ requirements:
     then:
     - A warm generation reuses public facts; invalidating the generation refreshes every fact surface and sanitizes the new detail.
     - Source freshness and upcoming/history counts advance with the current clock while underlying facts remain cached.
+- id: young-event.web-stale-source
+  category: presentation
+  rule: Young activity browse and detail show the last successful catalog sync in Shanghai time
+    when the existing Young source status is stale. The detail places it beside the official
+    registration action. The views reuse the loaded source receipt.
+  surfaces:
+  - web
+  acceptance:
+    given: Two guest views receive the same activity with fresh and stale Young source receipts.
+    when: The guest browses the activity list or opens the detail page.
+    then:
+    - Only the stale view shows the catalog sync time and points to Second Classroom for current registration details.
+    - The detail retains the official link in both views.
 - id: young-event.subscription-write-gate
   category: authorization
   rule: Public event subscription and organizer-follow controls cannot write until their private state

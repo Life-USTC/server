@@ -3038,6 +3038,8 @@
     "organizerDetailDescription": "查看该主办方发布的活动与历史记录。",
     "description": "查看第二课堂平台的活动安排和报名时间。",
     "platformName": "第二课堂平台",
+    "sourceStaleNotice": "活动信息可能已过时，报名请以第二课堂为准。",
+    "sourceLastSync": "上次同步（北京时间）",
     "searchPlaceholder": "活动或地点",
     "searchLabel": "名称、地点或组织方",
     "alsoSearch": "同时搜索",

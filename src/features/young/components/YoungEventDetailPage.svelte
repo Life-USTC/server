@@ -34,6 +34,7 @@ import {
   youngOrganizerHref,
 } from "../lib/young-organization-filter";
 import YoungEventStatus from "./YoungEventStatus.svelte";
+import YoungSourceNotice from "./YoungSourceNotice.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
@@ -202,6 +203,7 @@ const showTicketing = $derived(
           <dt>{youngCopy.hours}</dt><dd>{event.hours}</dd>
         {/if}
       </dl>
+      <YoungSourceNotice {source} labels={youngCopy} />
       <div class="flex flex-wrap items-center gap-2 [&>.subscription-facts]:basis-full">
         <Button
           variant="primary"

@@ -1275,6 +1275,8 @@
     "organizerDetailDescription": "Browse activities and history from this organizer.",
     "description": "Activities and registration dates from the USTC second classroom platform.",
     "platformName": "USTC second classroom platform",
+    "sourceStaleNotice": "Activity data may be out of date. Check Second Classroom for current registration details.",
+    "sourceLastSync": "Last synced (Shanghai time)",
     "searchPlaceholder": "Name or place",
     "searchLabel": "Name, place or organizing unit",
     "alsoSearch": "Also searched for",
