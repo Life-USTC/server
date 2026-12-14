@@ -896,6 +896,11 @@
     "published": "Published",
     "tags": "Tags"
   },
+  "editor": {
+    "draftSignedOut": "Signed out. Sign in to the original account in another tab, then retry.",
+    "draftAccountChanged": "Account changed. Switch back to the original account in another tab, then retry.",
+    "draftOutdated": "This page is out of date. Copy your draft before reloading."
+  },
   "workspace": {
     "stack": {
       "urgency": "Needs attention",

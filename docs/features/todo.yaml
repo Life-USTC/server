@@ -27,6 +27,10 @@ requirements:
     when: Validation fails, the request is rejected or its response is lost or delayed beyond 15 seconds.
     then:
     - Keep the title, description, priority and date editable. Show the error beside the actions while the fields scroll.
+    - A create or edit form must identify the account that opened it exactly once. If the session ends or
+      the account changes in another tab, keep the draft, explain how to restore the account and leave both
+      accounts unchanged. Save only on a new submission from the original account.
+    - Keep the close control, title, error and actions legible at 200% text size on a phone.
     - Display the rejection reason or advise checking the list before retrying an unconfirmed save.
     - Prevent repeated submission and dismissal while saving. A late response cannot dismiss a later draft.
     - Only the expected save redirect confirms success. When the subsequent refresh fails, explain that the change is saved and suggest reloading.

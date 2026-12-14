@@ -15,6 +15,7 @@ import type {
 } from "../lib/workspace-controller-types";
 
 let {
+  viewerId,
   copy,
   commentsCopy,
   sections,
@@ -22,6 +23,7 @@ let {
   locale,
   onClose,
 }: {
+  viewerId: string;
   copy: WorkspaceHomeworksCopy;
   commentsCopy: WorkspaceTabCopy<"homeworks">["comments"];
   sections: WorkspaceHomeworkSectionOption[];
@@ -30,6 +32,7 @@ let {
   onClose: () => void;
 } = $props();
 
+const ownerId = untrack(() => viewerId);
 const dates = $state(initialHomeworkTimestampDraft());
 let sectionId = $state(untrack(() => String(sections[0]?.id ?? "")));
 const selected = $derived(
@@ -58,6 +61,7 @@ const saving = $derived(feedback.saving);
   error={feedback.error}
   submission={{ action: "?/createHomework", submit }}
 >
+  <input name="expectedUserId" type="hidden" value={ownerId} />
   <Field.Field data-disabled={saving ? "true" : undefined}>
     <Field.Label for="workspace-homework-section">{copy.sectionLabel}</Field.Label>
     <div class="grid min-w-0">

@@ -896,6 +896,11 @@
     "published": "发布时间",
     "tags": "标签"
   },
+  "editor": {
+    "draftSignedOut": "登录已失效。请在其他标签页登录原账号后重试。",
+    "draftAccountChanged": "账号已切换。请在其他标签页切回原账号后重试。",
+    "draftOutdated": "页面已过期。请先复制草稿，再刷新页面。"
+  },
   "workspace": {
     "stack": {
       "urgency": "需要关注",

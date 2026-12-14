@@ -182,6 +182,7 @@ async function toggleHomeworkCompletion(homework: WorkspaceHomeworkItem) {
 
     {#if canWriteShared && showCreateHomework}
       <WorkspaceCreateHomeworkDialog
+        viewerId={signedData.navStats.user.id}
         {locale}
         {commentsCopy}
         copy={homeworksCopy}

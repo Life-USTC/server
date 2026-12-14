@@ -23,17 +23,20 @@ import { todoPriorityOptions, todoPriorityOrder } from "../lib/todos/display";
 import { parseTodoForm } from "../lib/todos/form";
 
 let {
+  viewerId,
   commentsCopy,
   onClose,
   todo,
   todosCopy,
 }: {
+  viewerId: string;
   commentsCopy: WorkspaceTabCopy<"todos">["comments"];
   onClose: () => void;
   todo: WorkspaceTodoItem | null;
   todosCopy: WorkspaceTodosCopy;
 } = $props();
 
+const ownerId = untrack(() => viewerId);
 const fields = ["title", "content", "priority", "dueAt"] as const;
 // Match browser newline handling and the minute precision shown by the picker.
 const original = untrack(() => ({
@@ -83,6 +86,7 @@ const saving = $derived(feedback.saving);
   error={feedback.error}
   submission={{ action: todo ? "?/updateTodo" : "?/createTodo", submit }}
 >
+  <input name="expectedUserId" type="hidden" value={ownerId} />
   {#if todo}<input name="id" type="hidden" value={todo.id} />{/if}
   <Field.Field data-disabled={saving ? "true" : undefined} for={titleId} label={todosCopy.titleLabel}>
     <Input

@@ -64,7 +64,7 @@ function setActiveTab(value: string) {
 <div
   aria-label={labelledBy ? undefined : label}
   aria-labelledby={labelledBy}
-  class={`grid gap-3 ${className}`}
+  class={`grid grid-cols-1 gap-3 ${className}`}
   data-slot="markdown-editor"
   role={labelledBy || label ? "group" : undefined}
 >
@@ -140,7 +140,7 @@ function setActiveTab(value: string) {
 
   {#if copy.markdownGuide}
     <div class="flex justify-end">
-      <Button href={guideHref} variant="ghost">{copy.markdownGuide}</Button>
+      <Button href={guideHref} variant="ghost" class="max-w-full whitespace-normal wrap-anywhere">{copy.markdownGuide}</Button>
     </div>
   {/if}
 </div>

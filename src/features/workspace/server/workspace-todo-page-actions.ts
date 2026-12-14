@@ -3,26 +3,18 @@ import {
   createTodo,
   updateOwnedTodo,
 } from "@/features/todos/server/todo-service";
-import { getWorkspaceUserId } from "@/features/workspace/server/workspace-page-server";
-import { getMessages } from "@/i18n/messages.server";
 import { parseTodoForm } from "../lib/todos/form";
-import type { WorkspacePageLoadEvent } from "./workspace-page-load-types";
+import {
+  readWorkspaceDraft,
+  type WorkspaceActionEvent,
+} from "./workspace-page-server";
 
-type WorkspaceActionEvent = Pick<WorkspacePageLoadEvent, "locals" | "request">;
-
-export async function createTodoWorkspaceAction({
-  locals,
-  request,
-}: WorkspaceActionEvent) {
-  const copy = getMessages(locals.locale).todos;
-  const userId = await getWorkspaceUserId(request);
-  if (!userId) return fail(401, { error: copy.saveFailed });
-
-  const { todo, error } = parseTodoForm(
-    await request.formData(),
-    copy,
-    "create",
-  );
+export async function createTodoWorkspaceAction(event: WorkspaceActionEvent) {
+  const draft = await readWorkspaceDraft(event);
+  if ("status" in draft) return draft;
+  const { form, userId } = draft;
+  const copy = draft.messages.todos;
+  const { todo, error } = parseTodoForm(form, copy, "create");
   if (!todo?.title)
     return fail(400, { error: error ?? copy.errorTitleRequired });
 
@@ -30,15 +22,11 @@ export async function createTodoWorkspaceAction({
   throw redirect(303, "/workspace/todos");
 }
 
-export async function updateTodoWorkspaceAction({
-  locals,
-  request,
-}: WorkspaceActionEvent) {
-  const copy = getMessages(locals.locale).todos;
-  const userId = await getWorkspaceUserId(request);
-  if (!userId) return fail(401, { error: copy.saveFailed });
-
-  const form = await request.formData();
+export async function updateTodoWorkspaceAction(event: WorkspaceActionEvent) {
+  const draft = await readWorkspaceDraft(event);
+  if ("status" in draft) return draft;
+  const { form, userId } = draft;
+  const copy = draft.messages.todos;
   const { todo, error } = parseTodoForm(form, copy, "update");
   if (!todo) return fail(400, { error });
 

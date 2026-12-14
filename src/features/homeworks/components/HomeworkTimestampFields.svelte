@@ -19,23 +19,38 @@ import type {
   HomeworkTimestampCopy,
 } from "./homework-form-types";
 
-export let semester: HomeworkSemesterDates;
-export let advancedOpen = false;
-export let copy: HomeworkTimestampCopy;
-export let disabled = false;
-export let dueShortcuts: HomeworkDueShortcut[] = [];
-export let details: Snippet | undefined = undefined;
-export let idPrefix = "homework";
-export let publishedAt = "";
-export let submissionDueAt = "";
-export let submissionStartAt = "";
+let {
+  semester,
+  copy,
+  advancedOpen = $bindable(false),
+  disabled = false,
+  dueShortcuts = [],
+  details,
+  idPrefix = "homework",
+  publishedAt = $bindable(""),
+  submissionDueAt = $bindable(""),
+  submissionStartAt = $bindable(""),
+}: {
+  semester: HomeworkSemesterDates;
+  copy: HomeworkTimestampCopy;
+  advancedOpen?: boolean;
+  disabled?: boolean;
+  dueShortcuts?: HomeworkDueShortcut[];
+  details?: Snippet;
+  idPrefix?: string;
+  publishedAt?: string;
+  submissionDueAt?: string;
+  submissionStartAt?: string;
+} = $props();
 
 const referenceNow = new Date();
-$: capabilities = homeworkSemesterShortcutCapabilities({
-  semesterStart: semester.start,
-  semesterEnd: semester.end,
-  now: referenceNow,
-});
+const capabilities = $derived(
+  homeworkSemesterShortcutCapabilities({
+    semesterStart: semester.start,
+    semesterEnd: semester.end,
+    now: referenceNow,
+  }),
+);
 </script>
 
 {#snippet shortcutMenu(options: Snippet, label: string, fieldLabel?: string)}
@@ -43,7 +58,7 @@ $: capabilities = homeworkSemesterShortcutCapabilities({
     <DropdownMenu.ButtonTrigger
       icon={CalendarClock}
       aria-label={fieldLabel ? `${fieldLabel} · ${label}` : undefined}
-      class={fieldLabel ? undefined : "shrink-0"}
+      class="max-w-full whitespace-normal wrap-anywhere"
       {disabled}
       type="button"
       variant="outline"
@@ -66,12 +81,12 @@ $: capabilities = homeworkSemesterShortcutCapabilities({
         aria-labelledby={`${idPrefix}-submission-due-label`}
         bind:value={submissionDueAt}
         calendarButtonLabel={copy.calendarButtonLabel}
-        class="min-w-48 flex-1"
+        class="basis-48 grow"
         {disabled}
         name="submissionDueAt"
       />
       {#snippet dueOptions()}
-        {#each dueShortcuts as shortcut}
+        {#each dueShortcuts as shortcut (shortcut.value)}
           <DropdownMenu.Item
             {disabled}
             onSelect={() => {
@@ -103,7 +118,7 @@ $: capabilities = homeworkSemesterShortcutCapabilities({
   {/if}
 
   <Accordion.Root
-      value={advancedOpen ? ["advanced"] : []}
+    value={advancedOpen ? ["advanced"] : []}
     onValueChange={(value) => {
       advancedOpen = value.includes("advanced");
     }}
@@ -121,7 +136,7 @@ $: capabilities = homeworkSemesterShortcutCapabilities({
                 aria-labelledby={`${idPrefix}-published-at-label`}
                 bind:value={publishedAt}
                 calendarButtonLabel={copy.calendarButtonLabel}
-                class="min-w-48 flex-1"
+                class="basis-48 grow"
                 defaultTime="00:00"
                 {disabled}
                 name={advancedOpen ? "publishedAt" : undefined}
@@ -144,7 +159,7 @@ $: capabilities = homeworkSemesterShortcutCapabilities({
                 aria-labelledby={`${idPrefix}-submission-start-label`}
                 bind:value={submissionStartAt}
                 calendarButtonLabel={copy.calendarButtonLabel}
-                class="min-w-48 flex-1"
+                class="basis-48 grow"
                 defaultTime="00:00"
                 {disabled}
                 name={advancedOpen ? "submissionStartAt" : undefined}
