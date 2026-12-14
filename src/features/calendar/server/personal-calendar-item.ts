@@ -1,5 +1,9 @@
-import { sectionDetailPagePath } from "@/features/section-detail/lib/section-detail-tab";
+import {
+  sectionDetailHomeworkPath,
+  sectionDetailPagePath,
+} from "@/features/section-detail/lib/section-detail-tab";
 import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
+import { todoDetailHref } from "@/features/workspace/lib/workspace-nav";
 import type { TodoPriority } from "@/generated/prisma/client";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { localizedNamePrimary } from "@/lib/localized-name";
@@ -77,7 +81,11 @@ export function homeworkCalendarItem(
       : null,
     endsAt: null,
     location: null,
-    url: "/workspace/homeworks",
+    url: homework.section?.jwId
+      ? sectionDetailHomeworkPath(homework.section.jwId, {
+          homeworkId: homework.id,
+        })
+      : "/workspace/homeworks",
     target: { kind: "homework", id: homework.id },
     sectionJwId: homework.section?.jwId ?? null,
     sectionCode: homework.section?.code ?? null,
@@ -103,7 +111,7 @@ export function todoCalendarItem(todo: {
     at: todo.dueAt ? toShanghaiIsoString(todo.dueAt) : null,
     endsAt: null,
     location: null,
-    url: "/workspace/todos",
+    url: todoDetailHref(todo.id),
     target: { kind: "todo", id: todo.id },
     content: todo.content,
     priority: todo.priority,
