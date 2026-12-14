@@ -72,7 +72,8 @@ requirements:
     then:
     - Every event contains the exact UTC DTSTAMP with Z suffix.
     - Timed events retain Asia/Shanghai TZID. An overnight exam ends on the following campus date.
-    - A start-only exam omits DTEND. An exam without a start is a transparent date-only event.
+    - A start-only exam or one with equal published clocks keeps its timed DTSTART and omits
+      DTEND and DURATION. An exam without a start is a transparent date-only event.
 - id: ical.bounded-multi-section-export
   category: validation
   rule: A multi-section iCalendar export accepts at most 50 unique positive Section IDs and rejects malformed

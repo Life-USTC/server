@@ -46,11 +46,13 @@ requirements:
   rule: An overlap query includes an overnight exam that starts on the previous campus date
     until its published end. A start-only query still checks the original start.
   acceptance:
-    given: A subscribed exam spans 23:00 to 01:00 and another has no published end.
+    given: Subscribed exams include an overnight interval, a start without an end and two equal clocks.
     when: The owner requests a range starting after midnight or at the exact end.
     then:
     - The overnight exam overlaps a 00:30 window and is absent at 01:00.
     - Only a published end is returned. A missing bound does not create a conflict interval.
+    - Equal clocks give an instant. A window starting at that instant includes the exam with
+      both published bounds and no conflict interval. A window starting later excludes it.
 - id: calendar.views
   category: presentation
   rule: The workspace calendar opens on a month with one selected date. A selected day URL restores the same timeline. Academic and activity-only accounts use the same calendar.

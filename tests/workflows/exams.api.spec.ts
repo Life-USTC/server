@@ -332,7 +332,8 @@ test("exam overviews, calendar overlaps and feeds respect published Shanghai tim
              (9904983, 1, '2032-01-31', 1500, NULL),
              (9904984, 1, '2032-01-31', NULL, NULL),
              (9904985, 1, '2032-01-31', NULL, 1630),
-             (9904986, 1, '2032-01-31', 1600, 1600)
+             (9904986, 1, '2032-01-31', 1600, 1600),
+             (9904987, 1, '2032-01-31', 0, 0)
       RETURNING id
     `);
     try {
@@ -378,12 +379,39 @@ test("exam overviews, calendar overlaps and feeds respect published Shanghai tim
       });
       await expect(ended).toBeOK();
       expect(await ended.json()).toMatchObject({ data: [] });
+      // A point at the inclusive lower bound is visible without occupying time.
+      const at = "2032-01-31T16:00:00+08:00";
+      const point = await request.get(calendar, {
+        params: { dateFrom: at, dateTo: at },
+      });
+      await expect(point).toBeOK();
+      expect((await point.json()).data).toContainEqual(
+        expect.objectContaining({
+          type: "exam",
+          at,
+          endsAt: at,
+          conflictIntervals: [],
+        }),
+      );
+      const later = await request.get(calendar, {
+        params: { dateFrom: "2032-01-31T16:00:00.001+08:00", dateTo },
+      });
+      await expect(later).toBeOK();
+      expect((await later.json()).data).not.toContainEqual(
+        expect.objectContaining({ at }),
+      );
       const partial = await request.get(calendar, {
         params: { dateFrom: "2032-01-31", dateTo: "2032-01-31" },
       });
       await expect(partial).toBeOK();
       expect((await partial.json()).data).toEqual(
         expect.arrayContaining([
+          expect.objectContaining({
+            at: "2032-01-31T00:00:00+08:00",
+            endsAt: "2032-01-31T00:00:00+08:00",
+            hasTime: true,
+            conflictIntervals: [],
+          }),
           expect.objectContaining({
             at: "2032-01-31T15:00:00+08:00",
             endsAt: null,
@@ -408,8 +436,14 @@ test("exam overviews, calendar overlaps and feeds respect published Shanghai tim
       const startOnly = events.find((event) =>
         event.includes("DTSTART;TZID=Asia/Shanghai:20320131T150000"),
       );
-      expect(startOnly).toBeDefined();
-      expect(startOnly).not.toContain("DTEND");
+      const equalClocks = events.find((event) =>
+        event.includes("DTSTART;TZID=Asia/Shanghai:20320131T160000"),
+      );
+      for (const instant of [startOnly, equalClocks]) {
+        expect(instant).toBeDefined();
+        expect(instant).not.toContain("DTEND");
+        expect(instant).not.toContain("DURATION");
+      }
     } finally {
       await db.query('DELETE FROM "Exam" WHERE id = ANY($1::int[])', [
         rows.map(({ id }) => id),

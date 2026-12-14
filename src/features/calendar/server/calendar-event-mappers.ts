@@ -72,12 +72,14 @@ export function mapExamCalendarEvent<Exam extends ExamCalendarSource>(
   const at = timing?.start ?? null;
   const dayStart =
     !at && exam.examDate ? startOfShanghaiDay(exam.examDate) : null;
-  const filterEnd =
-    timing?.end ?? (dayStart ? addShanghaiTime(dayStart, 1, "day") : null);
+  const filterEnd = dayStart
+    ? (timing?.end ?? addShanghaiTime(dayStart, 1, "day"))
+    : (timing?.intervalEnd ?? null);
   const filterStart = at ?? dayStart;
   return {
     type: "exam" as const,
     at: at ? toShanghaiIsoString(at) : null,
+    endsAt: timing?.end ? toShanghaiIsoString(timing.end) : null,
     filterStart,
     filterEnd,
     sortKey: filterStart?.getTime() ?? Number.MAX_SAFE_INTEGER,

@@ -31,5 +31,11 @@ export function examTiming(
   const endDay = crossesMidnight(exam) ? addShanghaiTime(day, 1, "day") : day;
   const start = startTime == null ? null : toDateTimeFromHHmm(day, startTime);
   const end = endTime == null ? null : toDateTimeFromHHmm(endDay, endTime);
-  return { start, end, completedAt: end ?? endOfShanghaiDay(day) };
+  return {
+    start,
+    end,
+    // Preserve both published clocks even when the exam occupies no time.
+    intervalEnd: start && end && end > start ? end : null,
+    completedAt: end ?? endOfShanghaiDay(day),
+  };
 }
