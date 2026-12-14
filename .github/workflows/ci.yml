@@ -63,12 +63,19 @@ jobs:
         id: matrix
         run: |
           bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
-          # Fill up to eight slots per wave, with at most 32 cases per job.
+          # A native test-list entry restricts each shard to one project and file.
           shards=$(jq -ce '
-            [.suites[] | recurse(.suites[]?) | .specs[]?.tests[]] | length as $count
+            [.suites[] | recurse(.suites[]?) | .specs[]? | .file as $file
+              | .tests[] | "[\(.projectName)] › \($file)"]
+            | group_by(.)
+            | [.[] | length as $n | .[0] as $file | range(1; $n + 1) | "\(.)/\($n) \($file)"]
+            | length as $count
             | ($count / (8 * 32) | ceil) as $waves
             | ([$count, 8 * $waves] | min) as $groups
-            | [range(1; $groups + 1) | {group: ., groups: $groups, count: $count}]
+            | [range(0; $groups) as $i | {
+                group: ($i + 1), groups: $groups,
+                shards: ([range($i; $count; $groups) as $j | "\($j + 1) \(.[$j])"] | join("\n"))
+              }]
             | if length > 0 then . else error("No Playwright workflows discovered") end
           ' "$RUNNER_TEMP/workflows.json")
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
@@ -129,9 +136,7 @@ jobs:
       - name: Run isolated Playwright shards
         env:
           PLAYWRIGHT_PREBUILT: "1"
-          FIRST_SHARD: ${{ matrix.group }}
-          SHARD_STRIDE: ${{ matrix.groups }}
-          SHARD_COUNT: ${{ matrix.count }}
+          SHARDS: ${{ matrix.shards }}
         run: |
           # Never seed or run tests against the migration template.
           admin="postgresql://postgres:postgres@$POSTGRES_ENDPOINT"
@@ -139,9 +144,9 @@ jobs:
           DATABASE_URL="$admin/life_ustc_schema" bun run db:migrate:deploy
 
           failed=0
-          # Interleave projects without duplicating Playwright's test selection.
-          for ((shard = FIRST_SHARD; shard <= SHARD_COUNT; shard += SHARD_STRIDE)); do
-            echo "::group::Playwright shard $shard/$SHARD_COUNT"
+          # Read from a separate descriptor so child processes cannot consume later shards.
+          while read -r -u 3 shard part entry; do
+            echo "::group::Shard $shard $part $entry"
             # Stop a failed shard immediately, but still execute its siblings.
             set +e
             (
@@ -170,7 +175,8 @@ jobs:
               mkdir -p "$reports"
               export PLAYWRIGHT_HTML_OUTPUT_DIR="$reports/playwright-report"
               export PLAYWRIGHT_JSON_OUTPUT_FILE="$reports/result.json"
-              bun run test --fully-parallel --shard="$shard/$SHARD_COUNT" \
+              printf '%s\n' "$entry" > "$reports/test-list.txt"
+              bun run test --fully-parallel --test-list="$reports/test-list.txt" --shard="$part" \
                 --output="$reports/test-results" --add-reporter=json
               jq -ce '
                 if .stats.expected == 1 and .stats.skipped == 0 and .stats.flaky == 0 then
@@ -186,7 +192,7 @@ jobs:
               mv .agent-work/playwright "$RUNNER_TEMP/worker-state-$shard"
             fi
             echo "::endgroup::"
-          done
+          done 3<<< "$SHARDS"
           exit "$failed"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
