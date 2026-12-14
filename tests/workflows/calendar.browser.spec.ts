@@ -1,4 +1,97 @@
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+test("check the account before rotating a calendar link after signing in again", async ({
+  page,
+  isMobile,
+  playwright,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const signIn = async (email: string, password: string) => {
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: { email, password },
+      }),
+    ).toBeOK();
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: isMobile ? "zh-cn" : "en-us" },
+      }),
+    ).toBeOK();
+  };
+  const calendarLink = async () => {
+    const tab = await page.context().newPage();
+    try {
+      await tab.goto("/workspace/subscriptions?calendarLink=1");
+      const link = tab.getByRole("dialog").getByRole("textbox");
+      await expect(link).toHaveValue(/\/api\/calendar-feeds\/.*\.ics/);
+      return await link.inputValue();
+    } finally {
+      await tab.close();
+    }
+  };
+
+  await signIn("dev-user@debug.local", "dev-debug-password");
+  const original = await calendarLink();
+  const session = await page.request.get("/api/auth/get-session");
+  await expect(session).toBeOK();
+  const { id } = (await session.json()).session;
+  await page.goto("/account/settings/security");
+  const rotate = page.getByRole("button", {
+    name: isMobile ? "轮换私人日历链接" : "Rotate private calendar link",
+  });
+  const dialog = page.getByRole("alertdialog");
+  const confirm = dialog.getByRole("button", {
+    name: isMobile ? "确认轮换" : "Rotate link",
+  });
+  await rotate.click();
+  const db = new Client({ connectionString });
+  await db.connect();
+  const subscriber = await playwright.request.newContext();
+  try {
+    // The page stays open while the recent sign-in window elapses.
+    const aged = await db.query(
+      `UPDATE "Session" SET "createdAt" = NOW() - INTERVAL '16 minutes' WHERE id = $1`,
+      [id],
+    );
+    expect(aged.rowCount).toBe(1);
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      isMobile ? "退出并重新登录" : "sign out and sign in again",
+    );
+    expect((await subscriber.get(original)).status()).toBe(200);
+
+    // Signing in from a second tab can select a different account.
+    await expect(
+      await page.request.post("/api/auth/sign-out", { data: {} }),
+    ).toBeOK();
+    await signIn("dev-admin@debug.local", "dev-admin-password");
+    const current = await calendarLink();
+    expect(current !== original).toBe(true);
+    await confirm.click();
+    await expect(dialog.getByRole("alert")).toContainText(
+      isMobile ? "日历链接未更改" : "Calendar link unchanged",
+    );
+    await expect(confirm).toHaveCount(0);
+    expect((await subscriber.get(original)).status()).toBe(200);
+    expect((await subscriber.get(current)).status()).toBe(200);
+    const reload = dialog.getByRole("button", {
+      name: isMobile ? "刷新页面" : "Reload page",
+    });
+    await expect(reload).toBeFocused();
+    await reload.press("Enter");
+    await expect(dialog).toBeHidden();
+    await rotate.click();
+    await confirm.click();
+    await expect(dialog).toBeHidden();
+    expect((await subscriber.get(current)).status()).toBe(410);
+    expect((await subscriber.get(original)).status()).toBe(200);
+  } finally {
+    await subscriber.dispose();
+    await db.end();
+  }
+});
 
 test("calendar feed includes a saved task and rotating its link revokes the old credential", async ({
   page,
@@ -96,7 +189,9 @@ test("calendar feed includes a saved task and rotating its link revokes the old 
     } finally {
       await page.context().setOffline(false);
     }
-    await dialog.getByRole("button", { name: "Reload page" }).click();
+    const reload = dialog.getByRole("button", { name: "Reload page" });
+    await expect(reload).toBeFocused();
+    await reload.click();
     await expect(dialog).toBeHidden();
     await expect(rotate).toBeEnabled();
     expect(attempts).toBe(1);

@@ -1323,6 +1323,7 @@
       "calendarTokenRotated": "日历链接已轮换",
       "calendarTokenRotatedDescription": "旧的私人日历链接已失效，请前往班级订阅页面复制新链接。",
       "calendarTokenError": "无法轮换私人日历链接。",
+      "calendarTokenStale": "日历链接未更改。请刷新页面，核对当前账户后再轮换。",
       "emptyTitle": "暂无安全活动",
       "emptyDescription": "新的登录、凭据和授权操作会显示在这里。",
       "network": "网络",

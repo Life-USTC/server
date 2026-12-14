@@ -1709,6 +1709,7 @@
       "calendarTokenRotated": "Calendar link rotated",
       "calendarTokenRotatedDescription": "The previous private calendar link no longer works. Copy the new link from your section subscriptions page.",
       "calendarTokenError": "The private calendar link could not be rotated.",
+      "calendarTokenStale": "Calendar link unchanged. Reload to check the current account before rotating the link.",
       "emptyTitle": "No security activity yet",
       "emptyDescription": "New sign-in, credential, and authorization actions will appear here.",
       "network": "Network",

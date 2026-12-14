@@ -4,6 +4,7 @@ import { getSettingsCopy } from "@/features/settings/lib/settings-copy";
 import { parseSettingsProfileForm } from "@/features/settings/lib/settings-profile-form";
 import type { SettingsActionInput } from "@/features/settings/server/settings-page-common";
 import { requireSettingsUser } from "@/features/settings/server/settings-page-data";
+import { matchesFormViewer } from "@/lib/auth/form-viewer";
 import { applyAuthResponseCookies } from "@/lib/auth/svelte-auth-actions";
 
 export async function updateSettingsProfileAction({
@@ -15,8 +16,7 @@ export async function updateSettingsProfileAction({
   const copy = getSettingsCopy(locale);
   const user = await requireSettingsUser(request, url);
   const form = await request.formData();
-  const owners = form.getAll("expectedUserId");
-  if (owners.length !== 1 || owners[0] !== user.id) {
+  if (!matchesFormViewer(form, user.id)) {
     return fail(409, {
       kind: "staleProfile",
       message: copy.profile.staleDraft,

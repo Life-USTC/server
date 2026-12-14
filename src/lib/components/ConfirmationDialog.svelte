@@ -17,7 +17,7 @@ import { enhance, type SubmitFunction } from "$app/forms";
 type Props = ComponentProps<typeof AlertDialog.Heading> &
   Omit<
     ComponentProps<typeof AlertDialog.Actions>,
-    "onclick" | "pending" | "busy"
+    "onclick" | "pending" | "busy" | "focusConfirm"
   > & {
     action: string | ConfirmAction;
     labels: ConfirmationLabels;
@@ -94,7 +94,11 @@ const submit: SubmitFunction = ({ controller, cancel }) => {
         result.type === "failure" &&
         typeof result.data?.message === "string"
       ) {
-        finish(rejected(result.status, result.data.message));
+        if (result.status === 409 && result.data.reloadRequired === true) {
+          promptReload(result.data.message);
+        } else {
+          finish(rejected(result.status, result.data.message));
+        }
         return;
       }
       if (
@@ -128,7 +132,13 @@ const submit: SubmitFunction = ({ controller, cancel }) => {
     <Alert.Message variant="destructive">{error}</Alert.Message>
   {/if}
   {#if reload}
-    <AlertDialog.Actions cancelLabel={labels.close} confirmLabel={labels.reload} destructive={false} onclick={reloadPage} />
+    <AlertDialog.Actions
+      cancelLabel={labels.close}
+      confirmLabel={labels.reload}
+      destructive={false}
+      focusConfirm
+      onclick={reloadPage}
+    />
   {:else}
     <AlertDialog.Actions {...buttons} {cancelLabel} {pending} pendingLabel={pendingLabel ?? labels.pending}
       onclick={typeof action === "function" ? confirm : undefined} />

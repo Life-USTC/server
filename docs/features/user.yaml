@@ -387,15 +387,18 @@ requirements:
 - id: user.calendar-rotation-recent-auth
   category: authorization
   rule: Rotating a calendar feed credential requires the owning user's valid authoritative session created
-    at least zero and strictly less than 15 minutes ago. Rejected attempts leave the feed credential unchanged;
-    the settings page explains that the user must sign in again for a stale session.
+    at least zero and strictly less than 15 minutes ago. The confirmation must still refer to the current
+    account. Rejected attempts leave the feed credential unchanged.
   acceptance:
     given: An isolated owner has an existing calendar feed token and persisted sessions with different validity and ages.
     when: The settings action receives stale, future, expired, revoked and missing sessions, followed by stale and recent browser submissions.
     then:
     - Invalid authority leaves the existing token unchanged and cannot rotate it.
     - A stale browser submission visibly asks the user to sign out and sign in again.
-    - A recent session rotates the token, the previous feed returns410, and the new feed returns valid iCalendar data.
+    - A confirmation from another account, or one with a missing or ambiguous owner, leaves both links
+      working. The dialog offers a reload so the user can review the current account before confirming again.
+    - A recent session rotates only the confirmed account's token. The previous feed returns 410 and the
+      new feed returns valid iCalendar data.
 - id: user.sign-in-identities-separate
   category: presentation
   rule: Settings separates linked sign-in identities on the Accounts page from delegated OAuth grants on
