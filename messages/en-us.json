@@ -2236,6 +2236,8 @@
     "saving": "Saving...",
     "updateSuccess": "Success",
     "updateSuccessDescription": "Profile updated successfully",
+    "notSaved": "Profile not saved",
+    "staleDraft": "Your session may have changed. Reload to check the current account before editing again.",
     "updateError": "Error",
     "linkedAccounts": "Linked Accounts",
     "linkedAccountsDescription": "Manage your connected accounts for easier login.",

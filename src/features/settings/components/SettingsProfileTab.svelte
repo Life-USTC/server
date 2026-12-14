@@ -5,17 +5,27 @@ import ProfileAvatarPicker from "@/features/profile/components/ProfileAvatarPick
 import ProfileIdentityFields from "@/features/profile/components/ProfileIdentityFields.svelte";
 import { enhance, type SubmitFunction } from "$app/forms";
 import type { SettingsCopy, SettingsUser } from "./settings-component-types";
-export let avatarOptions: string[];
-export let copy: SettingsCopy;
-export let currentImage: string;
-export let isMounted: boolean;
-export let previewImage: string;
-export let selectedImage: string | undefined;
-export let user: SettingsUser;
 
-let saving = false;
+let {
+  copy,
+  isMounted,
+  user,
+}: {
+  copy: SettingsCopy;
+  isMounted: boolean;
+  user: SettingsUser;
+} = $props();
 
-const updateProfile: SubmitFunction = () => {
+let selectedImage = $derived(user.image ?? undefined);
+const currentImage = $derived(user.image ?? "");
+const previewImage = $derived(
+  selectedImage || currentImage || "/images/icon.png",
+);
+let saving = $state(false);
+const disabled = $derived(!isMounted || saving);
+
+const updateProfile: SubmitFunction = ({ cancel }) => {
+  if (disabled) return cancel();
   saving = true;
   return async ({ update }) => {
     try {
@@ -33,28 +43,28 @@ const updateProfile: SubmitFunction = () => {
   action="?/updateProfile"
   use:enhance={updateProfile}
 >
+  <input type="hidden" name="expectedUserId" value={user.id} />
   <ProfileAvatarPicker
-    avatarOptions={avatarOptions}
+    avatarOptions={user.profilePictures}
     label={copy.profile.profilePicture}
     avatarOptionLabel={copy.accessibility.avatarOption}
-
-    currentImage={currentImage}
-    disabled={!isMounted}
-    previewImage={previewImage}
+    {currentImage}
+    {disabled}
+    {previewImage}
     bind:selectedImage
-    user={user}
+    {user}
   />
 
   <Field.Group class="grid gap-4 md:grid-cols-2">
     <ProfileIdentityFields
       copy={copy.profile}
-      user={user}
-      disabled={!isMounted || saving}
+      {user}
+      {disabled}
       showUsernameRequiredIndicator={false}
     />
   </Field.Group>
 
-  <Button loading={saving} class="w-fit" type="submit" disabled={!isMounted || saving}>
+  <Button loading={saving} class="w-fit" type="submit" {disabled}>
     {saving ? copy.profile.pleaseWait : copy.profile.save}
   </Button>
 </form>

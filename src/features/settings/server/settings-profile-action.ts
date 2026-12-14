@@ -15,6 +15,13 @@ export async function updateSettingsProfileAction({
   const copy = getSettingsCopy(locale);
   const user = await requireSettingsUser(request, url);
   const form = await request.formData();
+  const owners = form.getAll("expectedUserId");
+  if (owners.length !== 1 || owners[0] !== user.id) {
+    return fail(409, {
+      kind: "staleProfile",
+      message: copy.profile.staleDraft,
+    });
+  }
   const { image, name, username } = parseSettingsProfileForm(form);
   const result = await updateOwnProfile({
     headers: request.headers,

@@ -28,6 +28,9 @@ export type SettingsOAuthAuthorization = {
 };
 
 export type SettingsUser = {
+  id: string;
+  image: string | null;
+  profilePictures: string[];
   name?: string | null;
   username?: string | null;
 };
