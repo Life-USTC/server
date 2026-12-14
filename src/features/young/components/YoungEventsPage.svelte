@@ -39,6 +39,7 @@ import {
 import { youngEventTableFields } from "../lib/young-table-filters";
 import YoungEventFilters from "./YoungEventFilters.svelte";
 import YoungEventStatus from "./YoungEventStatus.svelte";
+import YoungSourceNotice from "./YoungSourceNotice.svelte";
 
 type Props = {
   header?: Snippet;
@@ -239,6 +240,7 @@ function eventTime(event: YoungEventSummary) {
         formId="young-event-filters"
       />
     </BrowseFilters>
+    <YoungSourceNotice {source} labels={youngCopy} />
     {#if aliases.length}
       <p class="text-sm text-muted-foreground">{youngCopy.alsoSearch} {aliases.join(" · ")}</p>
     {/if}
