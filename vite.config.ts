@@ -41,10 +41,20 @@ export default defineConfig(({ command }) => ({
             codeSplitting: {
               groups: [
                 {
-                  // Small shell/read helpers otherwise become separate requests.
-                  // Keep Svelte runtime and feature UI outside this plain utility group.
+                  // Both start imports must stay out of the UI chunk. Evaluating the
+                  // client before kit.init() sets the version makes every build look stale.
                   name: "shell-primitives",
-                  test: /[\\/]src[\\/]lib[\\/](?:browser[\\/]local-storage|navigation[\\/]internal-routes)\.ts$/,
+                  test: (id) => {
+                    const path = id.replaceAll("\\", "/");
+                    return (
+                      path.endsWith("/src/lib/browser/local-storage.ts") ||
+                      path.endsWith("/src/lib/navigation/internal-routes.ts") ||
+                      path.endsWith(
+                        "/@sveltejs/kit/src/runtime/client/payload.js",
+                      ) ||
+                      path.endsWith("vite/preload-helper.js")
+                    );
+                  },
                 },
                 {
                   // Collection pages share these layout and filter wrappers;

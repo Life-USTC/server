@@ -5,7 +5,7 @@ import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import AppShell from "#lib/components/shell/AppShell.svelte";
 import Toaster from "#lib/components/ui/toast/Toaster.svelte";
 import { trackGoogleAnalyticsNavigation } from "@/lib/metrics/google-analytics";
-import { page as routePage } from "$app/state";
+import { navigating, page as routePage, updated } from "$app/state";
 import "./svelte.css";
 import type { LayoutProps } from "./$types";
 
@@ -29,6 +29,26 @@ $effect(() => {
     if (data === undefined) delete dataset.sveltekitPreloadData;
     else dataset.sveltekitPreloadData = data;
   };
+});
+
+// History traversal has already put the destination in the address bar.
+// After a deployment, assigning the same URL with a fragment only jumps to
+// the anchor. Reload the document so it belongs to the selected history entry.
+$effect(() => {
+  if (
+    !updated.current ||
+    navigating.type !== "popstate" ||
+    online.current === false
+  )
+    return;
+  const target = navigating.to?.url;
+  if (
+    target?.hash &&
+    target.pathname !== navigating.from?.url.pathname &&
+    target.href === window.location.href
+  ) {
+    window.location.reload();
+  }
 });
 
 trackGoogleAnalyticsNavigation(

@@ -595,6 +595,19 @@ requirements:
     - The offline hover makes no route code or page data request and raises no navigation error.
     - A fresh hover after reconnect can fetch route code without fetching page data. Keyboard activation opens the destination.
     - The section schedule shortcut checks connectivity again when its delayed preview is due.
+- id: rendering-and-cache.client-history
+  category: consistency
+  topic: cacheable-public-pages
+  rule: Browser history restores the page at the selected URL, including a handled error with a fragment.
+    A response from the same build must not trigger an application update or a full document reload.
+  acceptance:
+    given: A visitor follows the directory link from a missing course bookmark with a fragment.
+    when: The visitor uses Back and then Forward without a deployment.
+    then:
+    - Back restores the missing course page and its recovery link at the original address.
+    - Forward returns to the course directory. Neither action requests a new document.
+    - After a build change, returning across pages to a bookmark with a fragment loads the selected
+      document even when the browser already shows its address. In-page anchors remain in the current document.
 cache_contracts:
 - id: public-html
   representations:

@@ -103,3 +103,37 @@ test("the tablet rail reserves its space before an early menu press and remember
     )
     .toBeGreaterThan(200);
 });
+
+test("Back restores a missing course bookmark without reloading the document", async ({
+  page,
+}) => {
+  const bookmark = "/catalog/courses/99999999#details";
+  const [, response] = await Promise.all([
+    page.waitForResponse("**/_internal/shell-bootstrap"),
+    page.goto(bookmark),
+  ]);
+  expect(response?.status()).toBe(404);
+  const main = page.getByRole("main");
+  const missing = main.getByRole("heading", {
+    level: 1,
+    name: /not found|未找到/i,
+  });
+  await expect(missing).toBeVisible();
+  const browse = main.getByRole("link", { name: /courses|课程/i });
+  await browse.click();
+  await expect(page).toHaveURL("/catalog/courses");
+  await expect(main.getByRole("searchbox")).toBeVisible();
+
+  const documents: string[] = [];
+  page.on("request", (request) => {
+    if (request.resourceType() === "document") documents.push(request.url());
+  });
+  await page.goBack();
+  await expect(page).toHaveURL(bookmark);
+  await expect(missing).toBeVisible();
+  await expect(browse).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL("/catalog/courses");
+  await expect(main.getByRole("searchbox")).toBeVisible();
+  expect(documents).toEqual([]);
+});
