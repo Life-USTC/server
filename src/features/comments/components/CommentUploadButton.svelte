@@ -1,4 +1,5 @@
 <script lang="ts">
+import PaperclipIcon from "@lucide/svelte/icons/paperclip";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
 
@@ -18,9 +19,13 @@ function openFilePicker() {
 <Button
   {disabled}
   variant="outline"
+  aria-label={uploading ? uploadingLabel : uploadLabel}
+  title={uploading ? uploadingLabel : uploadLabel}
+  class="mr-auto shrink-0 px-3"
   onclick={openFilePicker}
 >
-  {uploading ? uploadingLabel : uploadLabel}
+  <PaperclipIcon aria-hidden="true" />
+  <span class="hidden @sm:inline">{uploading ? uploadingLabel : uploadLabel}</span>
 </Button>
 <Input
   bind:ref={inputRef}

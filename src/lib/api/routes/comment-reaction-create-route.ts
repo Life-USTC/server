@@ -8,7 +8,7 @@ import {
   commentReactionRequestSchema,
   resourceIdPathParamsSchema,
 } from "@/lib/api/schemas/request-schemas";
-import { requireAuthPrincipal } from "@/lib/auth/api-auth";
+import { requireExpectedViewer } from "@/lib/auth/api-auth";
 
 type IdParams = { id: string };
 
@@ -16,7 +16,7 @@ export async function postCommentReactionRoute(
   request: Request,
   params: IdParams,
 ) {
-  const auth = await requireAuthPrincipal(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "community.comment", action: "write" },
   });
   if (auth instanceof Response) {

@@ -10,7 +10,6 @@ export {
 } from "@/features/comments/lib/comment-markdown";
 export {
   commentReactionEntry,
-  commentReactionKey,
   commentReactionLabel,
   commentReactionName,
   commentReactionOption,

@@ -1,7 +1,7 @@
 <script lang="ts">
 import CatalogDetailPage from "@/features/catalog/components/CatalogDetailPage.svelte";
 import LazyCommentsPanel from "@/features/comments/components/LazyCommentsPanel.svelte";
-import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
+import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import type { PageData } from "./$types";
 
 let { data }: { data: PageData } = $props();
@@ -11,7 +11,6 @@ let { data }: { data: PageData } = $props();
   <section id="comments" data-detail-tab="comments" class="scroll-mt-4">
     {#key `comments:course:${data.course.id}`}
       <LazyCommentsPanel
-        initialData={data.commentsData}
         permalinkBaseHref={commentTargetPermalinkBaseHref({
           courseJwId: data.course.jwId,
           type: "course",

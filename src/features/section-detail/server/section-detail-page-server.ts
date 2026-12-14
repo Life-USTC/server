@@ -87,7 +87,6 @@ async function loadSectionDetailPageData({
     copy,
     officialProfile: pageData.officialProfile,
     descriptionData,
-    commentsData: null,
     homeworkData,
     focusedHomeworkId,
     homeworkView:

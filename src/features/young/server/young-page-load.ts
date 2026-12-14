@@ -257,7 +257,6 @@ export async function loadYoungEventDetailPage({
     },
     locale: locals.locale,
     event,
-    commentsData: null,
     source,
   };
 }

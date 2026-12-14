@@ -7,7 +7,6 @@ type PanelProps = ComponentProps<typeof CommentsPanelComponent>;
 
 export let targetType: PanelProps["targetType"];
 export let targetId: number | string;
-export let initialData: PanelProps["initialData"] = null;
 export let permalinkBaseHref: PanelProps["permalinkBaseHref"] = null;
 export let heading: string;
 export let copy: { loadFailed: string; retry: string };
@@ -42,7 +41,6 @@ onMount(() => {
 {#if CommentsPanel}
   <svelte:component
     this={CommentsPanel}
-    {initialData}
     {permalinkBaseHref}
     {targetType}
     {targetId}

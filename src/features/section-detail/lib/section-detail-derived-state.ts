@@ -1,4 +1,4 @@
-import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
+import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import type { CommentTargetOption } from "@/features/comments/lib/comment-ui";
 import { homeworkCapabilities } from "@/features/homeworks/lib/homework-capabilities";
 import type {

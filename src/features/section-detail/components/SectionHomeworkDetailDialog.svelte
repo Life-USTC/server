@@ -1,7 +1,7 @@
 <script lang="ts">
 import MoreActionsMenu from "#lib/components/MoreActionsMenu.svelte";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
-import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
+import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import HomeworkDetailDialog from "@/features/homeworks/components/HomeworkDetailDialog.svelte";
 import { canCompletePersonalHomework } from "@/features/homeworks/lib/homework-capabilities";
 import {

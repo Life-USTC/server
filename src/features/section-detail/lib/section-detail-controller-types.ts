@@ -1,5 +1,4 @@
 import type { OfficialAcademicProfile } from "@/features/catalog/lib/official-academic-profile";
-import type { CommentsInitialData } from "@/features/comments/lib/comment-panel-data";
 import type { DescriptionPayload } from "@/features/descriptions/lib/description-payload-types";
 import type { getSectionDetailPageCopy } from "@/features/section-detail/server/section-detail-page-copy";
 import type { AppLocale } from "@/i18n/config";
@@ -143,7 +142,6 @@ export type HomeworkAuditLog = {
 
 export type SectionDetailPageData = {
   officialProfile?: OfficialAcademicProfile | null;
-  commentsData: CommentsInitialData | null;
   copy: SectionDetailCopy;
   descriptionData: DescriptionPayload;
   focusedHomeworkId?: string | null;

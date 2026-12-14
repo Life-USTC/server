@@ -1,8 +1,6 @@
-/**
- * Shared upload helper functions extracted from route files to avoid duplication.
- */
-
 import { isAsciiControlCharacter } from "@/lib/text/ascii-control-characters";
+
+export const MAX_FILE_SIZE_BYTES = 50 * 1024 * 1024;
 
 export function normalizeContentType(value: unknown) {
   if (typeof value !== "string") return "application/octet-stream";

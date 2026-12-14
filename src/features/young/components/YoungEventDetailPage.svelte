@@ -13,7 +13,6 @@ import {
   catalogLinkVisitHref,
   localizeCatalogLink,
 } from "@/features/catalog-links/lib/catalog-links";
-import type { CommentsInitialData } from "@/features/comments/lib/comment-panel-data";
 import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import type {
   YoungEventDetail,
@@ -44,7 +43,6 @@ type Props = {
     remindDeadline?: boolean;
     remindStart?: boolean;
   };
-  commentsData?: CommentsInitialData | null;
   copy: {
     comments: Pick<AppPageCopy["comments"], "title" | "retry" | "loadFailed">;
     youngEvents: AppPageCopy["youngEvents"];
@@ -54,14 +52,7 @@ type Props = {
   source: YoungSourceFreshness;
 };
 
-let {
-  subscriptionState,
-  commentsData = null,
-  copy,
-  event,
-  locale,
-  source,
-}: Props = $props();
+let { subscriptionState, copy, event, locale, source }: Props = $props();
 
 let CommentsPanel = $state<
   | typeof import("@/features/comments/components/CommentsPanel.svelte").default
@@ -295,7 +286,6 @@ const showTicketing = $derived(
           <CommentsPanel
 
             heading={copy.comments.title}
-            initialData={commentsData}
             permalinkBaseHref={commentTargetPermalinkBaseHref({
               type: "young-event",
               youngId: event.youngId,

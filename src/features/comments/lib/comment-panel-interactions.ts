@@ -1,152 +1,176 @@
 import type { CommentNode } from "@/features/comments/server/comment-types";
-import type { ViewerContext } from "@/lib/auth/viewer-context";
 import { writeClipboardText } from "@/lib/browser/clipboard";
+import { type CommentChange, changeComment } from "./comment-panel-actions";
 import {
-  deleteCommentRequest,
-  submitCommentReactionRequest,
-} from "./comment-panel-actions";
-import { absoluteCommentPermalinkHref } from "./comment-panel-controller";
-import { commentReactionKey } from "./comment-ui";
+  type CommentDraft,
+  createCommentDraft,
+} from "./comment-panel-default-state";
+import { absoluteCommentPermalinkHref } from "./comment-panel-links";
+import type {
+  CommentPanelContext,
+  createCommentReader,
+} from "./comment-panel-reader";
+import { selectedCommentTarget } from "./comment-panel-target-data";
+import {
+  type CommentNodeWithContext,
+  nextCommentReactions,
+  updateCommentTree,
+} from "./comment-ui";
 
-type CommentPermalinkContext = CommentNode & {
-  permalinkBaseHref?: string;
-};
+function payload(draft: CommentDraft) {
+  return {
+    body: draft.body.trim(),
+    isAnonymous: draft.isAnonymous,
+    visibility: draft.visibility,
+    attachmentIds: draft.files.map((file) => file.id),
+  };
+}
 
-type CommentInteractionCopy = {
-  linkCopied: string;
-  loginRequiredDescription: string;
-  pleaseRetry: string;
-  reactionFailed: string;
-  submitFailed: string;
-  suspendedMessage: string;
-};
+export function createCommentPanelInteractions(
+  input: CommentPanelContext,
+  reader: ReturnType<typeof createCommentReader>,
+  announce: (message: string) => void,
+) {
+  const { panel, signal } = input;
 
-export function createCommentPanelInteractions(input: {
-  applyReactionUpdate: (
-    commentId: string,
-    type: string,
-    shouldRemove: boolean,
-  ) => void;
-  getCommentCopy: () => CommentInteractionCopy;
-  getCurrentHref: () => string;
-  getDeleteTarget: () => CommentNode | null;
-  getPendingReactionKey: () => string | null;
-  getViewer: () => ViewerContext;
-  loadComments: () => Promise<void>;
-  onCopySuccess?: (message: string) => void;
-  onSuccess?: (action: "reaction" | "delete") => void;
-  setActionMenuId: (value: string | null) => void;
-  setDeleteTarget: (value: CommentNode | null) => void;
-  setDeleting: (value: boolean) => void;
-  setMessage: (value: string) => void;
-  setMessageVariant: (value: "destructive" | "default") => void;
-  setPendingReactionKey: (value: string | null) => void;
-  setReactionMenuId: (value: string | null) => void;
-}) {
-  async function react(comment: CommentNode, type: string) {
-    input.setReactionMenuId(null);
-    const copy = input.getCommentCopy();
-    if (!input.getViewer().isAuthenticated) {
-      input.setMessage(copy.loginRequiredDescription);
-      input.setMessageVariant("destructive");
+  async function commit(
+    change: CommentChange,
+    apply: (id: string) => void | Promise<void>,
+  ) {
+    function setError(text: string) {
+      if (change.kind === "reaction")
+        panel.reactionError = text ? { id: change.id, text } : null;
+      else if (change.kind === "delete") panel.deleteError = text;
+      else panel.drafts[change.kind].error = text;
+    }
+    if (panel.pending || panel.retrying || signal.aborted) return;
+    const { userId, isSuspended } = panel.viewer;
+    if (!userId || isSuspended) {
+      setError(
+        isSuspended
+          ? input.copy.suspendedMessage
+          : input.copy.loginRequiredDescription,
+      );
       return;
     }
-    if (input.getViewer().isSuspended) {
-      input.setMessage(copy.suspendedMessage);
-      input.setMessageVariant("destructive");
-      return;
-    }
-    const pendingKey = commentReactionKey(comment.id, type);
-    if (input.getPendingReactionKey()) return;
-    input.setPendingReactionKey(pendingKey);
-    input.setMessage("");
-    input.setMessageVariant("default");
-    const existingReaction = comment.reactions.find(
-      (reaction) => reaction.type === type,
-    );
-    const shouldRemove = existingReaction?.viewerHasReacted ?? false;
+    panel.pending = change.kind;
+    setError("");
     try {
-      await submitCommentReactionRequest({
-        commentId: comment.id,
-        reactionFailed: copy.reactionFailed,
-        shouldRemove,
-        type,
-      });
-      input.applyReactionUpdate(comment.id, type, shouldRemove);
-      input.onSuccess?.("reaction");
-    } catch (error) {
-      input.setMessageVariant("destructive");
-      input.setMessage(
-        error instanceof Error ? error.message : copy.reactionFailed,
+      const result = await changeComment(change, userId, input.copy, signal);
+      if (signal.aborted) return;
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      reader.cancelPendingReads();
+      await apply(result.id);
+      if (signal.aborted || panel.notice) return;
+      const copy = input.copy;
+      announce(
+        {
+          new: copy.postSuccess,
+          reply: copy.replySuccess,
+          edit: copy.editSuccess,
+          reaction: copy.reactionSuccess,
+          delete: copy.deleteSuccess,
+        }[change.kind],
       );
     } finally {
-      input.setPendingReactionKey(null);
+      panel.pending = null;
     }
   }
 
-  async function copyCommentLink(comment: CommentNode) {
-    input.setActionMenuId(null);
-    const copy = input.getCommentCopy();
-    const currentHref = input.getCurrentHref();
-    const permalinkBaseHref =
-      (comment as CommentPermalinkContext).permalinkBaseHref ?? currentHref;
+  async function submitComment(parent?: CommentNodeWithContext) {
+    const mode = parent ? "reply" : "new";
+    const draft = panel.drafts[mode];
+    if (
+      !draft.body.trim() ||
+      draft.uploading ||
+      (parent && parent.id !== panel.replyingId)
+    )
+      return;
+    const target = parent
+      ? input.targets.find((item) => item.key === parent.contextKey)
+      : selectedCommentTarget(input.targets, panel.postTargetKey);
+    if (!target) {
+      draft.error = input.copy.draftOutdated;
+      return;
+    }
+    await commit(
+      {
+        kind: mode,
+        parentId: parent?.id ?? null,
+        target,
+        draft: payload(draft),
+      },
+      (id) => {
+        panel.drafts[mode] = createCommentDraft();
+        if (parent) panel.replyingId = null;
+        else panel.composing = false;
+        return reader.refreshThread(id, target);
+      },
+    );
+  }
+
+  function saveEdit(comment: CommentNodeWithContext) {
+    const draft = panel.drafts.edit;
+    if (!draft.body.trim() || draft.uploading || panel.editingId !== comment.id)
+      return;
+    const target = input.targets.find((t) => t.key === comment.contextKey);
+    if (!target) {
+      draft.error = input.copy.draftOutdated;
+      return;
+    }
+    return commit(
+      { kind: "edit", id: comment.id, draft: payload(draft) },
+      (id) => {
+        panel.editingId = null;
+        panel.drafts.edit = createCommentDraft();
+        return reader.refreshThread(id, target);
+      },
+    );
+  }
+
+  function deleteComment() {
+    const target = panel.deleteTarget;
+    if (!target) return;
+    return commit({ kind: "delete", id: target.id }, () => {
+      panel.deleteTarget = null;
+      return reader.refreshAfterDelete();
+    });
+  }
+
+  async function react(comment: CommentNode, type: string) {
+    panel.reactionMenuId = null;
+    if (panel.pending || panel.retrying) return;
+    const remove =
+      comment.reactions.find((entry) => entry.type === type)
+        ?.viewerHasReacted ?? false;
+    await commit({ kind: "reaction", id: comment.id, type, remove }, (id) => {
+      for (const state of panel.targetLoadStates) {
+        state.comments = updateCommentTree(state.comments, id, (current) => ({
+          ...current,
+          reactions: nextCommentReactions(current.reactions, type, remove),
+        }));
+      }
+    });
+  }
+
+  async function copyCommentLink(comment: CommentNodeWithContext) {
+    panel.actionMenuId = null;
+    const currentHref = location.href;
     try {
       await writeClipboardText(
         absoluteCommentPermalinkHref({
           commentId: comment.id,
           currentHref,
-          permalinkBaseHref,
+          permalinkBaseHref: comment.permalinkBaseHref ?? currentHref,
         }),
       );
-      input.setMessage("");
-      input.setMessageVariant("default");
-      input.onCopySuccess?.(copy.linkCopied);
+      if (!signal.aborted) announce(input.copy.linkCopied);
     } catch {
-      input.setMessageVariant("destructive");
-      input.setMessage(copy.pleaseRetry);
+      panel.notice = { text: input.copy.pleaseRetry };
     }
   }
-
-  function openDeleteDialog(comment: CommentNode) {
-    input.setMessage("");
-    input.setActionMenuId(null);
-    input.setDeleteTarget(comment);
-  }
-
-  function closeDeleteDialog() {
-    input.setDeleteTarget(null);
-  }
-
-  async function deleteComment() {
-    const deleteTarget = input.getDeleteTarget();
-    if (!deleteTarget) return;
-    const copy = input.getCommentCopy();
-    input.setDeleting(true);
-    input.setMessage("");
-    try {
-      await deleteCommentRequest({
-        commentId: deleteTarget.id,
-        submitFailed: copy.submitFailed,
-      });
-    } catch (error) {
-      input.setMessageVariant("destructive");
-      input.setMessage(
-        error instanceof Error ? error.message : copy.submitFailed,
-      );
-      return;
-    } finally {
-      input.setDeleting(false);
-    }
-    closeDeleteDialog();
-    input.onSuccess?.("delete");
-    await input.loadComments();
-  }
-
-  return {
-    closeDeleteDialog,
-    copyCommentLink,
-    deleteComment,
-    openDeleteDialog,
-    react,
-  };
+  return { copyCommentLink, deleteComment, react, saveEdit, submitComment };
 }

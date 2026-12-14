@@ -43,6 +43,26 @@ requirements:
     - No publication control is enabled before viewer resolution; the failed read exposes a usable retry.
     - Reading and retrying send zero writes. The server rejects the cookie-less write with 401 while the draft and stored comments remain unchanged.
     - A valid submission creates exactly one comment and renders its committed body.
+- id: comment.draft-recovery
+  category: behavior
+  rule: Discussion drafts and their attachments stay with their author and editor. A read retry
+    never resubmits a change.
+  acceptance:
+    given: A reader has opened a comment, reply or edit on a signed-in page.
+    when: Another tab changes the account or an action loses its connection.
+    then:
+    - Reject stale browser posts, edits, deletions and reactions. A browser hint cannot grant
+      access or override a scoped client. Do not mix pages or replies from different viewers.
+    - Keep drafts on a failed or uncertain write, with localized guidance beside the actions.
+      A confirmed reply clears only that reply. A confirmed root post leaves an open reply intact.
+    - Prevent duplicate actions during a save. If only the refresh failed, explain that the
+      change was saved and offer a read-only retry.
+    - Retire old drafts and delayed responses when the page changes accounts or targets.
+    - Check the original browser account for attachment reservation, transfer and completion.
+      Do not fetch a file listing to estimate quota or attach a result to another draft.
+      Let the author stop a stalled transfer without closing the editor or losing text.
+    - Loading the first page of a related discussion keeps a deep-linked reply editor visible
+      even if its thread is on a later page. Subsequent pages show each comment once.
 - id: comment.single-delete-replay
   category: consistency
   applies_to:
