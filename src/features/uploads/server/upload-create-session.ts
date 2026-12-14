@@ -1,50 +1,48 @@
 /** Create pending upload sessions and reserve quota. */
 import { uploadConfig } from "@/features/uploads/lib/upload-config";
-import { UploadError } from "@/features/uploads/server/upload-quota";
+import {
+  readUploadUsage,
+  runOwnedUploadSerializableTransaction,
+  UploadError,
+} from "@/features/uploads/server/upload-quota";
 import { UploadPendingPhase } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
 import { buildUploadKey } from "@/lib/storage/upload-key";
 import {
   deleteExpiredPendingUploads,
-  getUploadUsedBytes,
-  MAX_UPLOAD_EXPIRES_SECONDS,
   requireActiveUploadWriter,
-  runOwnedUploadSerializableTransaction,
-  type UploadCreateInput,
 } from "./upload-service-shared";
 
-export type { UploadCreateInput } from "./upload-service-shared";
+const MAX_UPLOAD_EXPIRES_SECONDS = 300;
 
-export async function createUploadSession(input: {
+type UploadCreateInput = {
+  contentType: string;
+  filename: string;
+  size: number;
+};
+
+async function createUploadSession(input: {
   origin: string;
   upload: UploadCreateInput;
   userId: string;
 }) {
-  const now = new Date();
-  await withUserDbContext(input.userId, (tx) =>
-    deleteExpiredPendingUploads(tx, input.userId, now),
-  );
-
   const key = buildUploadKey(input.userId);
-  const expiresAt = new Date(Date.now() + MAX_UPLOAD_EXPIRES_SECONDS * 1000);
-
   const reservation = await runOwnedUploadSerializableTransaction(
     input.userId,
     async (tx) => {
-      const usedBytes = await getUploadUsedBytes({
-        prisma: tx,
-        userId: input.userId,
-        now,
-      });
-      if (usedBytes + input.upload.size > uploadConfig.totalQuotaBytes) {
-        throw new UploadError("Quota exceeded");
-      }
+      const now = new Date();
+      await deleteExpiredPendingUploads(tx, input.userId, now);
+      const { usedBytes } = await readUploadUsage(tx, input.userId, now);
+      // Even a rejected reservation should commit its bounded cleanup.
+      if (usedBytes + input.upload.size > uploadConfig.totalQuotaBytes)
+        return null;
 
       await tx.uploadPending.create({
         data: {
           attemptId: crypto.randomUUID(),
           contentType: input.upload.contentType,
-          expiresAt,
+          expiresAt: new Date(
+            now.getTime() + MAX_UPLOAD_EXPIRES_SECONDS * 1000,
+          ),
           filename: input.upload.filename,
           key,
           phase: UploadPendingPhase.reserved,
@@ -57,6 +55,8 @@ export async function createUploadSession(input: {
     },
     "Failed to reserve upload quota",
   );
+
+  if (!reservation) throw new UploadError("Quota exceeded");
 
   const uploadUrl = new URL("/api/workspace/uploads/object", input.origin);
   uploadUrl.searchParams.set("key", key);

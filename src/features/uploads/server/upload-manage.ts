@@ -12,29 +12,6 @@ import {
   writeUploadDeleteAuditLog,
 } from "./upload-service-shared";
 
-export async function renameUpload(input: {
-  filename: string;
-  id: string;
-  userId: string;
-}) {
-  return withUserDbContext(input.userId, async (tx) => {
-    const upload = await tx.upload.findFirst({
-      where: { id: input.id, userId: input.userId },
-      select: { id: true },
-    });
-
-    if (!upload) return null;
-
-    const updated = await tx.upload.update({
-      where: { id: upload.id },
-      data: { filename: input.filename },
-      select: managedUploadSelect,
-    });
-
-    return publicUploadPayload(updated);
-  });
-}
-
 export async function renameOwnedUpload(input: {
   filename: string;
   id: string;
@@ -43,9 +20,15 @@ export async function renameOwnedUpload(input: {
   const writer = await requireActiveUploadWriter(input.userId);
   if (!writer.ok) return writer;
 
-  const upload = await renameUpload(input);
+  const [upload] = await withUserDbContext(input.userId, (tx) =>
+    tx.upload.updateManyAndReturn({
+      where: { id: input.id, userId: input.userId },
+      data: { filename: input.filename },
+      select: managedUploadSelect,
+    }),
+  );
   if (!upload) return { ok: false as const, error: "not_found" as const };
-  return { ok: true as const, upload };
+  return { ok: true as const, upload: publicUploadPayload(upload) };
 }
 
 async function findUploadRecordForDeletion(input: {

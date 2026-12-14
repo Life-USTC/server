@@ -1,6 +1,10 @@
 /** Finalize pending uploads into durable upload records. */
 import { uploadConfig } from "@/features/uploads/lib/upload-config";
-import { UploadError } from "@/features/uploads/server/upload-quota";
+import {
+  readUploadUsage,
+  runOwnedUploadSerializableTransaction,
+  UploadError,
+} from "@/features/uploads/server/upload-quota";
 import { UploadPendingPhase } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import {
@@ -10,75 +14,73 @@ import {
 } from "./upload-completion-lease";
 import {
   deleteExpiredPendingUploads,
+  deletePendingUpload,
   findExistingUploadUsagePayload,
-  getUploadUsedBytes,
   requireActiveUploadWriter,
-  runOwnedUploadSerializableTransaction,
-  type UploadCompleteInput,
-  type UploadCompletionResult,
   uploadKeyBelongsToUser,
   uploadUsagePayload,
   validateUploadedObject,
 } from "./upload-service-shared";
 
-export type { UploadCompleteInput } from "./upload-service-shared";
+type UploadCompleteInput = {
+  contentType?: string | null;
+  filename: string;
+  key: string;
+};
 
-export async function completeUploadSession(
+type UploadCompletionResult =
+  | { ok: true; payload: ReturnType<typeof uploadUsagePayload> }
+  | { ok: false; code: "Quota exceeded" | "Upload session expired" };
+
+async function completeUploadSession(
   userId: string,
   input: UploadCompleteInput,
 ) {
-  const now = new Date();
-  await withUserDbContext(userId, (tx) =>
-    deleteExpiredPendingUploads(tx, userId, now, input.key),
-  );
   if (!uploadKeyBelongsToUser(input.key, userId)) {
     throw new UploadError("Upload session expired");
   }
 
-  const existing = await withUserDbContext(userId, (tx) =>
-    findExistingUploadUsagePayload(tx, input.key, userId, now),
-  );
-  if (existing) return existing;
-
-  const attemptId = await claimUploadCompletionLease(userId, input.key);
-  if (!attemptId) {
-    const completed = await withUserDbContext(userId, (tx) =>
-      findExistingUploadUsagePayload(tx, input.key, userId, new Date()),
+  const claim = await withUserDbContext(userId, async (tx) => {
+    const now = new Date();
+    await deleteExpiredPendingUploads(tx, userId, now, input.key);
+    const completed = await findExistingUploadUsagePayload(
+      tx,
+      input.key,
+      userId,
+      now,
     );
-    if (completed) return completed;
-    throw new UploadError("Upload session expired");
-  }
+    if (completed) return { completed };
+
+    const attemptId = await claimUploadCompletionLease(tx, userId, input.key);
+    if (attemptId) return { attemptId };
+
+    // A concurrent completion can commit while the claim waits for its row.
+    return {
+      completed: await findExistingUploadUsagePayload(
+        tx,
+        input.key,
+        userId,
+        new Date(),
+      ),
+    };
+  });
+  if (claim.completed) return claim.completed;
+  const { attemptId } = claim;
+  if (!attemptId) throw new UploadError("Upload session expired");
 
   try {
     const uploadedObject = await validateUploadedObject(input);
 
     const reservation = await runOwnedUploadSerializableTransaction(
       userId,
-      async (tx) => {
-        const completed = await tx.upload.findUnique({
-          where: { key: input.key },
-        });
-        if (completed) {
-          if (completed.userId !== userId) {
-            return {
-              ok: false,
-              code: "Upload session expired",
-            } satisfies UploadCompletionResult;
-          }
-          await tx.uploadPending.deleteMany({
-            where: { key: input.key, userId },
-          });
-          const usedBytes = await getUploadUsedBytes({
-            prisma: tx,
-            userId,
-            now: new Date(),
-          });
-          return {
-            ok: true,
-            upload: completed,
-            usedBytes: usedBytes || completed.size,
-          } satisfies UploadCompletionResult;
-        }
+      async (tx): Promise<UploadCompletionResult> => {
+        const completed = await findExistingUploadUsagePayload(
+          tx,
+          input.key,
+          userId,
+          new Date(),
+        );
+        if (completed) return { ok: true, payload: completed };
 
         const transactionNow = new Date();
         // Lock the exact claim before checking quota. Cleanup or a replacement
@@ -102,15 +104,15 @@ export async function completeUploadSession(
           return {
             ok: false,
             code: "Upload session expired",
-          } satisfies UploadCompletionResult;
+          };
         }
 
-        const usedBytes = await getUploadUsedBytes({
-          excludePendingKey: input.key,
-          prisma: tx,
+        const { usedBytes } = await readUploadUsage(
+          tx,
           userId,
-          now: transactionNow,
-        });
+          transactionNow,
+          input.key,
+        );
         if (usedBytes + uploadedObject.size > uploadConfig.totalQuotaBytes) {
           await tx.uploadPending.updateMany({
             where: {
@@ -123,7 +125,7 @@ export async function completeUploadSession(
           return {
             ok: false,
             code: "Quota exceeded",
-          } satisfies UploadCompletionResult;
+          };
         }
 
         const upload = await tx.upload.create({
@@ -136,15 +138,12 @@ export async function completeUploadSession(
           },
         });
 
-        await tx.uploadPending.deleteMany({
-          where: { key: input.key, userId },
-        });
+        await deletePendingUpload(tx, input.key, userId);
 
         return {
           ok: true,
-          upload,
-          usedBytes: usedBytes + uploadedObject.size,
-        } satisfies UploadCompletionResult;
+          payload: uploadUsagePayload(upload, usedBytes + uploadedObject.size),
+        };
       },
       "Failed to finalize upload quota",
     );
@@ -153,7 +152,7 @@ export async function completeUploadSession(
       throw new UploadError(reservation.code);
     }
 
-    return uploadUsagePayload(reservation.upload, reservation.usedBytes);
+    return reservation.payload;
   } catch (error) {
     // A database outage may also prevent release. The expiring, fenced lease
     // then permits a later completion retry or the storage cleanup worker.
