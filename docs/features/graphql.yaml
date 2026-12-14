@@ -283,6 +283,21 @@ requirements:
     then:
     - All six safe classifications preserve messages, codes and transport status metadata.
     - Unexpected or forged failures become INTERNAL_SERVER_ERROR without private details.
+- id: graphql.variable-errors
+  category: privacy
+  rule: When a supplied GraphQL variable cannot be coerced, the response identifies the variable
+    and expected input without copying the rejected value or adjacent draft fields. A corrected
+    variable uses the same public spelling in all three transports.
+  acceptance:
+    given: A signed-in user submits an invalid date, scalar, enum, or object in an edit.
+    when: HTTP, a registered MCP operation, and an MCP document process the same variables,
+      then the user confirms a corrected priority.
+    then:
+    - Each response names the affected variable and gives a type or format correction. A nested date
+      error identifies the date field and explains the timezone requirement.
+    - The rejected draft stays out of the response and the existing record remains unchanged.
+    - A confirmed registered update accepts the public priority enum and a subsequent read shows
+      the selected priority.
 - id: graphql.semantic-observability
   category: privacy
   rule: Each attempted HTTP or MCP GraphQL operation records one sanitized semantic observation with its
