@@ -1,64 +1,51 @@
 <script lang="ts">
-import { type ComponentProps, onMount } from "svelte";
+import { onMount } from "svelte";
 import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
-import type DescriptionCardComponent from "./DescriptionCard.svelte";
+import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
+import { getShellViewer } from "@/lib/shell/shell-viewer";
+import type DescriptionCard from "./DescriptionCard.svelte";
+import type { DescriptionCardProps } from "./description-component-types";
 
-type CardProps = ComponentProps<typeof DescriptionCardComponent>;
-
-export let targetType: CardProps["targetType"];
-export let targetId: number | string;
-export let initialData: CardProps["initialData"];
-export let locale: CardProps["locale"];
-export let copy: CardProps["copy"] & { retry: string };
-export let heading: string;
-export let resolveViewer = false;
-
-let DescriptionCard: typeof DescriptionCardComponent | null = null;
-let loadError = false;
-let loading = false;
-let destroyed = false;
+let props: DescriptionCardProps = $props();
+const shellViewer = getShellViewer();
+let Card = $state<typeof DescriptionCard>();
+let loading = $state(false);
+let failed = $state(false);
 
 async function loadCard() {
-  if (destroyed || loading) return;
+  if (loading) return;
   loading = true;
-  loadError = false;
+  failed = false;
   try {
-    const result = await import("./DescriptionCard.svelte");
-    if (!destroyed) DescriptionCard = result.default;
+    Card = (await import("./DescriptionCard.svelte")).default;
   } catch {
-    if (!destroyed) loadError = true;
+    failed = true;
   } finally {
-    if (!destroyed) loading = false;
+    loading = false;
   }
 }
 
 onMount(() => {
   void loadCard();
-  return () => {
-    destroyed = true;
-  };
 });
 </script>
 
-{#if DescriptionCard}
-  <svelte:component
-    this={DescriptionCard}
-    {resolveViewer}
-    {targetType}
-    {targetId}
-    {initialData}
-    {locale}
-    {copy}
-    {heading}
-
-    showTitle={false}
-  />
+{#if Card}
+  {#key `${$shellViewer.status}:${$shellViewer.viewer?.id ?? ""}`}
+    <Card {...props} session={$shellViewer} retryViewer={shellViewer.retry} />
+  {/key}
 {:else}
-  <h2 class="mb-3 section-heading">{heading}</h2>
-  {#if initialData.description.renderedHtml}
-    <div class="markdown-preview" data-slot="markdown-preview">{@html initialData.description.renderedHtml}</div>
+  <h2 class="mb-3 section-heading">{props.heading}</h2>
+  {#if props.initialData.description.renderedHtml}
+    <RenderedMarkdown html={props.initialData.description.renderedHtml} />
   {/if}
-  {#if loadError || !initialData.description.renderedHtml}
-  <LazyModuleStatus failed={loadError} {heading} loadFailed={copy.loadFailed} retry={copy.retry} onRetry={() => void loadCard()} />
+  {#if failed || !props.initialData.description.renderedHtml}
+    <LazyModuleStatus
+      {failed}
+      heading={props.heading}
+      loadFailed={props.copy.loadFailed}
+      retry={props.copy.retry}
+      onRetry={() => void loadCard()}
+    />
   {/if}
 {/if}

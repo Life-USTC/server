@@ -2061,6 +2061,8 @@
     "retry": "重试",
     "updateSuccess": "简介已更新",
     "updateError": "简介更新失败",
+    "saveUnconfirmed": "暂时无法确认是否保存成功。请先在其他标签页查看简介，再决定是否重试。",
+    "savedRefreshFailed": "已保存，但未能加载最新简介。",
     "suspendedTitle": "无法编辑",
     "suspendedMessage": "你的账号已被封禁，无法编辑简介。",
     "suspendedReason": "封禁原因：{reason}",

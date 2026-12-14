@@ -213,12 +213,11 @@ function observeComments(sectionId: number) {
           <section class="min-w-0 py-3">
             {#key `description:section:${data.section.id}`}
               <LazyDescriptionCard
-                resolveViewer
                 targetType="section"
                 targetId={data.section.id}
                 initialData={descriptionData}
                 locale={data.locale}
-                copy={{ ...data.copy.descriptions, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
+                copy={{ ...data.copy.descriptions, ...data.copy.editor, emptyTitle: sectionCopy.communityIntroductionEmpty, loginToEdit: sectionCopy.loginToContribute }}
                 heading={sectionCopy.communityIntroduction}
               />
             {/key}

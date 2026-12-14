@@ -181,7 +181,7 @@ requirements:
   rule: The description editor neither opens nor submits until current viewer permissions authorize editing.
   acceptance:
     given: The current permission state is unavailable or the viewer changes while a request is pending.
-    when: The production editor controller handles the action or delayed response.
+    when: The editor handles the action or delayed response.
     then:
     - Neither editor-open state nor a save request is produced.
 - id: description.editor-stale-save
@@ -190,16 +190,32 @@ requirements:
     state or trigger a success callback.
   acceptance:
     given: The current permission state is unavailable or the viewer changes while a request is pending.
-    when: The production editor controller handles the action or delayed response.
+    when: The editor handles the action or delayed response.
     then:
     - A stale save cannot refresh, close the current editor, or invoke success.
+- id: description.editor-recovery
+  category: behavior
+  rule: A catalog introduction stays with the account that opened the editor. Submitting clears
+    the draft only after the server confirms the save. Checking a saved edit never repeats the write.
+  acceptance:
+    given: A signed-in collaborator edits a course, teacher or section introduction.
+    when: Another tab changes the session, a write stalls or loses its response, or the next read fails.
+    then:
+    - If the cookie changed while this editor was open, reject the post and keep the text. Explain how
+      to restore the original account in another tab before retrying. Once the page itself switches
+      accounts, retire the old editor and its requests. Existing API clients keep their permissions.
+    - While saving, block typing, cancellation and duplicate saves. Show an unconfirmed result beside the
+      actions after a lost response or a 15-second timeout. Ask the editor to check before retrying.
+    - If the write succeeded but the next read failed, say that it was saved. Retry only the read before
+      allowing another edit. Never replace public content with permissions from a different account.
+    - Keep the recovery message and controls readable on narrow phones and at enlarged text sizes.
 - id: description.editor-stale-permissions
   category: consistency
   rule: A description permission refresh belonging to an earlier viewer session cannot update the current
     viewer or description state.
   acceptance:
     given: The current permission state is unavailable or the viewer changes while a request is pending.
-    when: The production editor controller handles the action or delayed response.
+    when: The editor handles the action or delayed response.
     then:
     - Neither viewer nor description is updated from the stale result.
 - id: description.web-markdown-hydration
@@ -385,6 +401,10 @@ capabilities:
     - description.platform-maintained
     - description.attached-object-types
     - description.editor-authorization
+    - description.editor-permission-gate
+    - description.editor-stale-permissions
+    - description.editor-stale-save
+    - description.editor-recovery
   description-governance:
     title: Description Governance
     auth: admin

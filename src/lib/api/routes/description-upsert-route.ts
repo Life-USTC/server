@@ -12,10 +12,10 @@ import {
 import { descriptionUpsertRequestSchema } from "@/lib/api/schemas/request-schemas";
 import { attributionFromApiPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { requireAuthPrincipal } from "@/lib/auth/api-auth";
+import { requireExpectedViewer } from "@/lib/auth/api-auth";
 
 export async function postDescriptionRoute(request: Request) {
-  const auth = await requireAuthPrincipal(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "community.description", action: "write" },
   });
   if (auth instanceof Response) {

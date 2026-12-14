@@ -14,14 +14,12 @@ let { data }: { data: PageData } = $props();
     {/if}
     {#key `description:course:${data.course.id}`}
       <LazyDescriptionCard
-        resolveViewer
         targetType="course"
         targetId={data.course.id}
         initialData={data.descriptionData}
         locale={data.locale}
         copy={data.copy.descriptions}
         heading={data.copy.courseDetail.tabs.description}
-
       />
     {/key}
   </section>

@@ -1,16 +1,18 @@
-import type {
-  DescriptionData,
-  DescriptionHistoryItem,
-  DescriptionViewer,
-  EditorSummary,
-} from "@/features/descriptions/lib/description-payload-types";
+import type { AppLocale } from "@/i18n/config";
 import type messages from "../../../../messages/en-us.json";
+import type {
+  DescriptionPayload,
+  DescriptionTargetType,
+} from "../lib/description-payload-types";
 
-export type DescriptionCopy = Omit<
-  typeof messages.descriptions,
-  "editAction" | "historyError" | "updateSuccess"
-> & { updateSuccess?: string };
+export type DescriptionCopy = typeof messages.descriptions &
+  Pick<typeof messages.editor, "draftSignedOut" | "draftAccountChanged">;
 
-export type DescriptionContent = DescriptionData;
-export type DescriptionHistoryEditor = EditorSummary;
-export type { DescriptionHistoryItem, DescriptionViewer };
+export type DescriptionCardProps = {
+  targetType: DescriptionTargetType;
+  targetId: number | string;
+  initialData: DescriptionPayload;
+  locale: AppLocale;
+  heading: string;
+  copy: DescriptionCopy;
+};
