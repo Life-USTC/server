@@ -30,8 +30,20 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
   const resource = `${baseURL}/api/mcp`;
   const redirectURI = `${baseURL}/`;
   const clientName = `Workflow ${crypto.randomUUID()}`;
-  const scope =
-    "openid profile workspace.todo:write workspace.overview:read workspace.calendar:read workspace.subscription:read workspace.upload:write community.section-homework:write community.comment:write";
+  const scope = [
+    "openid",
+    "profile",
+    "workspace.todo:write",
+    "workspace.overview:read",
+    "workspace.calendar:read",
+    "workspace.subscription:write",
+    "workspace.schedule:read",
+    "workspace.exam:read",
+    "workspace.homework:write",
+    "workspace.upload:write",
+    "community.section-homework:write",
+    "community.comment:write",
+  ].join(" ");
   const registration = await page.request.post("/api/auth/oauth2/register", {
     data: {
       application_type: "native",
@@ -179,12 +191,131 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         requestInit: { headers: { authorization: `Bearer ${token}` } },
       }),
     );
-    const result = await client.callTool({
+    const todoList = {
       name: "workspace_todo_list",
       arguments: { mode: "full" },
+    };
+    const tasks = await client.callTool(todoList);
+    expect(tasks.isError).not.toBe(true);
+    expect(JSON.stringify(tasks)).toContain(todo.id);
+    await test.step("recover from missing records and invalid dates without changing the workspace", async () => {
+      const names = new Set(
+        (await client.listTools()).tools.map((tool) => tool.name),
+      );
+      const sectionJwId = 9902001;
+      const homeworkList = {
+        name: "community_section_homework_list",
+        arguments: { sectionJwId, mode: "full" },
+      };
+      const subscriptions = {
+        name: "workspace_subscription_list",
+        arguments: { mode: "full" },
+      };
+      const homework = await client.callTool(homeworkList);
+      const enrolled = await client.callTool(subscriptions);
+      expect(homework.structuredContent).toMatchObject({
+        success: true,
+        found: true,
+      });
+      expect(enrolled.structuredContent).toMatchObject({
+        success: true,
+        sections: expect.arrayContaining([
+          expect.objectContaining({ jwId: sectionJwId }),
+        ]),
+      });
+
+      const id = crypto.randomUUID();
+      const jwId = 2_147_483_647;
+      const marker = "synthetic-date-marker";
+      const invalidDate = `Bearer ${marker}`;
+      const reversed = {
+        submissionStartAt: "2031-05-08",
+        submissionDueAt: "2031-05-06",
+      };
+      const failure = z.object({
+        success: z.literal(false),
+        error: z.string(),
+        message: z.string().trim().min(1),
+        hint: z.string().trim().min(1).optional(),
+      });
+      for (const [name, input, error = "not_found"] of [
+        ["catalog_course_get", { jwId }],
+        ["catalog_teacher_get", { id: jwId }],
+        ["catalog_section_get", { jwId }],
+        ["catalog_section_schedule_list", { sectionJwId: jwId }],
+        ["catalog_section_exam_list", { sectionJwId: jwId }],
+        ["catalog_section_calendar_feed_get", { jwId }],
+        ["catalog_bus_route_get", { routeId: jwId }],
+        ["catalog_young_event_get", { youngId: id }],
+        ["catalog_young_organizer_get", { organizerId: id }],
+        ["workspace_todo_update", { id, title: "Edit" }],
+        ["workspace_todo_delete", { id }],
+        ["workspace_subscription_kind_update", { jwId, kind: "auditor" }],
+        [
+          "workspace_homework_completion_set",
+          { homeworkId: id, completed: true },
+        ],
+        ["community_section_homework_list", { sectionJwId: jwId }],
+        [
+          "community_section_homework_update",
+          { homeworkId: id, title: "Edit" },
+        ],
+        ["community_comment_get", { commentId: id }],
+        [
+          "workspace_todo_create",
+          { title: id, dueAt: invalidDate },
+          "invalid_date",
+        ],
+        ["workspace_schedule_list", { dateFrom: invalidDate }, "invalid_date"],
+        ["workspace_exam_list", { dateTo: invalidDate }, "invalid_date"],
+        [
+          "workspace_calendar_event_list",
+          { dateFrom: "2031-05-08" },
+          "invalid_range",
+        ],
+        [
+          "community_section_homework_create",
+          { sectionJwId, title: id, ...reversed },
+          "invalid_dates",
+        ],
+        [
+          "community_section_homework_update",
+          { homeworkId: id, ...reversed },
+          "date",
+        ],
+      ] as const) {
+        for (const mode of ["default", "full"]) {
+          const label = `${name} (${mode}, ${error})`;
+          const response = await client.callTool({
+            name,
+            arguments: { ...input, mode },
+          });
+          expect(response.isError, label).toBe(true);
+          expect(JSON.stringify(response), label).not.toContain(marker);
+          const issue = failure.parse(response.structuredContent);
+          expect(issue.error, label).toBe(error);
+          expect(response.content, label).toEqual([
+            { type: "text", text: JSON.stringify(response.structuredContent) },
+          ]);
+          const guidance = `${issue.message} ${issue.hint ?? ""}`;
+          for (const tool of guidance.match(
+            /\b[a-z][a-z0-9]*(?:_[a-z0-9]+){2,}\b/g,
+          ) ?? []) {
+            expect(names.has(tool), `${label} refers to ${tool}`).toBe(true);
+          }
+        }
+      }
+      for (const [read, before] of [
+        [todoList, tasks],
+        [homeworkList, homework],
+        [subscriptions, enrolled],
+      ] as const) {
+        const after = await client.callTool(read);
+        expect(after.structuredContent, read.name).toEqual(
+          before.structuredContent,
+        );
+      }
     });
-    expect(result.isError).not.toBe(true);
-    expect(JSON.stringify(result)).toContain(todo.id);
     await test.step("preserve or clear the selected todo fields", async () => {
       const details = {
         content: "Session notes",
