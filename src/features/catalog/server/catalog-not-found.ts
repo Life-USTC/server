@@ -12,8 +12,7 @@ export function catalogNotFound(
 ): never {
   const copy = getMessages(locale);
   const { title, browse } = copy.notFound[kind];
-  error(404, {
-    message: title,
+  error(404, title, {
     catalogSearch: {
       browse,
       label: copy[kind].searchLabel,
