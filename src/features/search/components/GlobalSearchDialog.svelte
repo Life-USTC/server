@@ -43,11 +43,11 @@ function openSearchPage() {
 
 <Dialog.Root bind:open>
   <Dialog.Content
-    class="grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-xl [@media(max-height:30rem)]:max-h-[calc(100dvh-1rem)]"
+    class="w-[calc(100%-24px)] max-w-xl grid-cols-1 grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:max-w-xl [@media(max-height:30rem)]:max-h-[calc(100dvh-1rem)]"
     showCloseButton={false}
   >
     <Dialog.Title class="sr-only">{copy.title}</Dialog.Title>
-    <div class="@container/search-dialog flex min-w-0 items-center gap-2 border-b px-3 py-2 [@media(max-height:30rem)]:py-1">
+    <div class="search-controls @container/search-dialog flex min-w-0 items-center gap-2 border-b px-[min(3vw,0.75rem)] py-2 [@media(max-height:30rem)]:py-1">
       <GlobalSearchField {search} {copy} />
       <Button
         aria-label={copy.viewAllResults}
@@ -75,10 +75,28 @@ function openSearchPage() {
       </div>
     </ScrollArea>
 
-    <div class="border-t px-4 py-2 [@media(max-height:30rem)]:hidden">
-      <Button class="w-full justify-center" onclick={openSearchPage} variant="ghost">
-        {copy.viewAllResults}
+    <div class="@container/results-action border-t px-4 py-2 [@media(max-height:30rem)]:hidden">
+      <Button
+        aria-label={copy.viewAllResults}
+        class="w-full min-w-0 justify-center whitespace-normal px-2 py-2"
+        onclick={openSearchPage}
+        variant="ghost"
+      >
+        <span class="@max-[14rem]/results-action:hidden">{copy.viewAllResults}</span>
+        <span class="@min-[14rem]/results-action:hidden">{copy.allResults}</span>
       </Button>
     </div>
   </Dialog.Content>
 </Dialog.Root>
+
+<style>
+  /* At large text sizes the two icon buttons can crowd out the input. */
+  @container search-dialog (width < 14rem) {
+    .search-controls > :global(button) {
+      min-width: 44px;
+      min-height: 44px;
+      max-width: 56px;
+      max-height: 56px;
+    }
+  }
+</style>

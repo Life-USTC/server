@@ -17,6 +17,13 @@ let {
 const id = $derived(
   search.dialog ? "global-search-dialog-input" : "global-search-page-input",
 );
+const placeholder = $derived(
+  search.dialog
+    ? copy.title
+    : search.signedIn
+      ? copy.placeholderSignedIn
+      : copy.placeholder,
+);
 </script>
 
 <Field.Field class="@container/search-field min-w-0 flex-1 gap-1">
@@ -42,7 +49,8 @@ const id = $derived(
         event instanceof InputEvent && event.isComposing ? "composition" : "input")}
       onfocus={() => search.select()}
       onkeydown={(event) => search.keydown(event)}
-      placeholder={search.signedIn ? copy.placeholderSignedIn : copy.placeholder}
+      aria-describedby={search.signedIn && search.phase === "initial" ? `${search.scopeId}-personal-scope` : undefined}
+      {placeholder}
       maxlength={GLOBAL_SEARCH_MAX_QUERY_LENGTH}
       role="combobox"
       type={search.dialog ? "text" : "search"}

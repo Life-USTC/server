@@ -11,13 +11,11 @@ let {
   onOpen,
   pending,
   shortcutLabel,
-  signedIn,
 }: {
   copy: LayoutCopy["globalSearch"];
   onOpen: () => void;
   shortcutLabel: string;
   pending: boolean;
-  signedIn: boolean;
 } = $props();
 </script>
 
@@ -27,7 +25,7 @@ let {
     aria-haspopup="dialog"
     aria-busy={pending}
     title={copy.openSearch}
-    class="{toolbarFieldClass} w-full max-w-sm justify-start gap-2 px-3 text-muted-foreground lg:max-w-md @min-[10rem]/search:mx-auto @max-[10rem]/search:size-11 @max-[10rem]/search:justify-center @max-[10rem]/search:p-0"
+    class="{toolbarFieldClass} w-full max-w-sm justify-start gap-2 px-3 text-muted-foreground @min-[10rem]/search:mx-auto @max-[10rem]/search:size-11 @max-[10rem]/search:justify-center @max-[10rem]/search:p-0"
     onclick={onOpen}
     variant="outline"
   >
@@ -36,7 +34,7 @@ let {
     {:else}
       <SearchIcon class="shrink-0" aria-hidden="true" />
     {/if}
-    <span class="truncate @max-[10rem]/search:hidden">{signedIn ? copy.placeholderSignedIn : copy.placeholder}</span>
+    <span class="@max-[10rem]/search:hidden">{copy.title}</span>
     <span class="ml-auto hidden items-center @min-[15rem]/search:inline-flex">
       <Kbd.Root>{shortcutLabel}</Kbd.Root>
     </span>
