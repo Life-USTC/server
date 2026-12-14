@@ -1,0 +1,307 @@
+import { expect, test } from "@playwright/test";
+import { Client as PgClient } from "pg";
+
+test.beforeEach(async ({ request }) => {
+  await expect(
+    await request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+});
+
+test("upload bytes to local R2, complete, download, rename and delete", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const filename = `workflow-${crypto.randomUUID()}.txt`;
+  const contents = `File contents ${crypto.randomUUID()}`;
+  const session = await request.post("/api/workspace/uploads", {
+    data: {
+      filename,
+      contentType: "text/plain",
+      size: Buffer.byteLength(contents),
+    },
+  });
+  await expect(session).toBeOK();
+  const { key, url } = await session.json();
+  await expect(
+    await request.put(url, {
+      data: contents,
+      headers: { "content-type": "text/plain" },
+    }),
+  ).toBeOK();
+  const completion = await request.post("/api/workspace/uploads/complete", {
+    data: { key, filename, contentType: "text/plain" },
+  });
+  await expect(completion).toBeOK();
+  const { upload } = await completion.json();
+  const path = `/api/workspace/uploads/${upload.id}`;
+  const downloadPath = `${path}/download`;
+  const other = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  try {
+    await test.step("reject anonymous access to a private upload", async () => {
+      expect((await other.get(downloadPath)).status()).toBe(401);
+      expect(
+        (
+          await other.patch(path, { data: { filename: "denied.txt" } })
+        ).status(),
+      ).toBe(401);
+      expect((await other.delete(path)).status()).toBe(401);
+    });
+    await test.step("reject access from a different signed-in account", async () => {
+      await expect(
+        await other.post("/api/auth/sign-in/email", {
+          data: {
+            email: "dev-admin@debug.local",
+            password: "dev-admin-password",
+          },
+        }),
+      ).toBeOK();
+      const list = await other.get("/api/workspace/uploads");
+      await expect(list).toBeOK();
+      expect((await list.json()).data).not.toContainEqual(
+        expect.objectContaining({ id: upload.id }),
+      );
+      expect((await other.get(downloadPath)).status()).toBe(404);
+      expect(
+        (
+          await other.patch(path, { data: { filename: "denied.txt" } })
+        ).status(),
+      ).toBe(404);
+      expect((await other.delete(path)).status()).toBe(404);
+    });
+  } finally {
+    await other.dispose();
+  }
+  const download = await request.get(downloadPath);
+  await expect(download).toBeOK();
+  expect(download.headers()["content-disposition"]).toContain(filename);
+  expect(await download.text()).toBe(contents);
+  const renamed = `renamed-${filename}`;
+  await expect(
+    await request.patch(path, { data: { filename: renamed } }),
+  ).toBeOK();
+  expect(
+    (await (await request.get("/api/workspace/uploads")).json()).data,
+  ).toContainEqual(
+    expect.objectContaining({ id: upload.id, filename: renamed }),
+  );
+  const renamedDownload = await request.get(downloadPath);
+  await expect(renamedDownload).toBeOK();
+  expect(renamedDownload.headers()["content-disposition"]).toContain(renamed);
+  expect(await renamedDownload.text()).toBe(contents);
+  await expect(await request.delete(path)).toBeOK();
+  expect(
+    (await (await request.get("/api/workspace/uploads")).json()).data,
+  ).not.toContainEqual(expect.objectContaining({ id: upload.id }));
+  expect((await request.get(downloadPath)).status()).toBe(404);
+});
+
+test("recover an interrupted upload once without double-counting other reservations", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new PgClient({ connectionString });
+  const root = "/api/workspace/uploads";
+  const filename = `retry-${crypto.randomUUID()}.txt`;
+  const contentType = "text/plain";
+  const bytes = Buffer.from(`选课 ${crypto.randomUUID()}`);
+  const reserved = bytes.length + 20;
+  const otherSize = 73;
+  const create = await request.post(root, {
+    data: { filename, contentType, size: reserved },
+  });
+  await expect(create).toBeOK();
+  const { key, url, usedBytes } = await create.json();
+  const keys = [key];
+  const finish = `${root}/complete`;
+  const data = { key, filename, contentType };
+  const headers = { "content-type": contentType };
+  await db.connect();
+  const attempt = crypto.randomUUID();
+  try {
+    const pending = await request.post(root, {
+      data: { filename: "later.txt", contentType, size: otherSize },
+    });
+    await expect(pending).toBeOK();
+    const heldSpace = await pending.json();
+    keys.push(heldSpace.key);
+    expect(heldSpace.usedBytes).toBe(usedBytes + reserved);
+    expect((await request.post(finish, { data })).status()).toBe(400);
+    const tooLarge = await request.put(url, {
+      data: Buffer.alloc(reserved + 1),
+      headers,
+    });
+    expect(tooLarge.status()).toBe(413);
+    await expect(await request.put(url, { data: bytes, headers })).toBeOK();
+
+    // Hold the claim after PUT, as if a worker stopped during the storage read.
+    const held = await db.query(
+      `UPDATE "UploadPending" SET phase = 'completing', "attemptId" = $2,
+         "leaseExpiresAt" = now() + interval '1 minute'
+       WHERE key = $1 AND phase = 'uploaded'`,
+      [key, attempt],
+    );
+    expect(held.rowCount).toBe(1);
+    expect((await request.post(finish, { data })).status()).toBe(400);
+    const list = await request.get(root);
+    await expect(list).toBeOK();
+    expect((await list.json()).meta.usedBytes).toBe(
+      usedBytes + reserved + otherSize,
+    );
+
+    const interrupted = await db.query(
+      `UPDATE "UploadPending" SET "leaseExpiresAt" = now() - interval '1 second'
+       WHERE key = $1 AND phase = 'completing' AND "attemptId" = $2`,
+      [key, attempt],
+    );
+    expect(interrupted.rowCount).toBe(1);
+    const attempts = await Promise.all(
+      Array.from({ length: 5 }, () => request.post(finish, { data })),
+    );
+    const successes = attempts.filter((response) => response.ok());
+    expect(successes.length).toBeGreaterThan(0);
+    const receipt = await successes[0].json();
+    for (const response of attempts) {
+      if (response.ok()) expect(await response.json()).toEqual(receipt);
+      else {
+        expect(response.status()).toBe(400);
+        expect(await response.json()).toMatchObject({
+          error: "Upload session expired",
+        });
+      }
+    }
+    expect(receipt).toMatchObject({
+      upload: { key, filename, size: bytes.length },
+      usedBytes: usedBytes + bytes.length + otherSize,
+    });
+    const retry = await request.post(finish, {
+      data: { ...data, filename: "ignored.txt" },
+    });
+    await expect(retry).toBeOK();
+    expect(await retry.json()).toEqual(receipt);
+    const download = await request.get(`${root}/${receipt.upload.id}/download`);
+    await expect(download).toBeOK();
+    expect(await download.body()).toEqual(bytes);
+    expect(
+      (await db.query('SELECT 1 FROM "UploadPending" WHERE key = $1', [key]))
+        .rowCount,
+    ).toBe(0);
+  } finally {
+    try {
+      const completed = await db.query(
+        'SELECT id FROM "Upload" WHERE key = $1',
+        [key],
+      );
+      for (const row of completed.rows)
+        await expect(await request.delete(`${root}/${row.id}`)).toBeOK();
+      await db.query('DELETE FROM "UploadPending" WHERE key = ANY($1)', [keys]);
+    } finally {
+      await db.end();
+    }
+  }
+  const after = await request.get(root);
+  await expect(after).toBeOK();
+  expect((await after.json()).meta.usedBytes).toBe(usedBytes);
+});
+
+test("keep quota reads pure and clean at most 25 expired reservations on a write", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new PgClient({ connectionString });
+  const root = "/api/workspace/uploads";
+  const first = await request.get(root);
+  await expect(first).toBeOK();
+  const { meta } = await first.json();
+  const filename = `quota-${crypto.randomUUID()}.txt`;
+  const contentType = "text/plain";
+  const input = { filename, contentType };
+  const keys: string[] = [];
+  await db.connect();
+  try {
+    // Reserve through the public endpoint without creating large objects.
+    let remaining = meta.quotaBytes - meta.usedBytes - 2;
+    expect(meta.maxFileSizeBytes).toBeGreaterThan(0);
+    expect(remaining).toBeGreaterThan(0);
+    while (remaining > 0) {
+      const size = Math.min(meta.maxFileSizeBytes, remaining);
+      const pending = await request.post(root, { data: { ...input, size } });
+      await expect(pending).toBeOK();
+      keys.push((await pending.json()).key);
+      remaining -= size;
+    }
+    const prefix = `${keys[0]}/expired/`;
+    await db.query(
+      `INSERT INTO "UploadPending" (id, key, filename, "userId", size, phase,
+         "attemptId", "updatedAt", "expiresAt", "leaseExpiresAt")
+       SELECT gen_random_uuid(), $2 || n, n::text, "userId", 1,
+         (CASE WHEN n = 0 THEN 'cleaning' WHEN n % 2 = 0 THEN 'uploaded'
+           ELSE 'reserved' END)::"UploadPendingPhase",
+         gen_random_uuid(), now(), timestamp '2000-01-01' + n * interval '1 second',
+         CASE WHEN n = -1 THEN now() + interval '1 hour' END
+       FROM "UploadPending", generate_series(-1, 60) AS n WHERE key = $1`,
+      [keys[0], prefix],
+    );
+    // -1 has a live lease and 0 belongs to cleanup. Neither can be reclaimed.
+    const expired = async () => {
+      const { rows } = await db.query(
+        'SELECT filename::int AS n FROM "UploadPending" WHERE starts_with(key, $1) ORDER BY "expiresAt"',
+        [prefix],
+      );
+      return rows.map((row) => row.n);
+    };
+    const list = await request.get(root);
+    await expect(list).toBeOK();
+    expect((await list.json()).meta.usedBytes).toBe(meta.quotaBytes - 2);
+    const eligible = Array.from({ length: 60 }, (_, i) => i + 1);
+    expect(await expired()).toEqual([-1, 0, ...eligible]);
+
+    const denied = await request.post(root, { data: { ...input, size: 3 } });
+    expect(denied.status()).toBe(400);
+    expect(await denied.json()).toMatchObject({ error: "Quota exceeded" });
+    expect(await expired()).toEqual([-1, 0, ...eligible.slice(25)]);
+
+    const exact = await request.post(root, { data: { ...input, size: 2 } });
+    await expect(exact).toBeOK();
+    const { key, url } = await exact.json();
+    keys.push(key);
+    expect(await expired()).toEqual([-1, 0, ...eligible.slice(50)]);
+    await expect(
+      await request.put(url, {
+        data: "OK",
+        headers: { "content-type": contentType },
+      }),
+    ).toBeOK();
+    const completion = await request.post(`${root}/complete`, {
+      data: { ...input, key },
+    });
+    await expect(completion).toBeOK();
+    const { upload, usedBytes } = await completion.json();
+    expect(usedBytes).toBe(meta.quotaBytes);
+    expect(await expired()).toEqual([-1, 0]);
+    const file = `${root}/${upload.id}`;
+    const download = await request.get(`${file}/download`);
+    await expect(download).toBeOK();
+    expect(await download.text()).toBe("OK");
+    await expect(await request.delete(file)).toBeOK();
+  } finally {
+    try {
+      await db.query(
+        'DELETE FROM "UploadPending" WHERE key = ANY($1) OR starts_with(key, $2)',
+        [keys, `${keys[0]}/expired/`],
+      );
+    } finally {
+      await db.end();
+    }
+  }
+  const after = await request.get(root);
+  await expect(after).toBeOK();
+  expect((await after.json()).meta.usedBytes).toBe(meta.usedBytes);
+});

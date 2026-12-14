@@ -3,7 +3,8 @@ import { normalizeContentType } from "@/features/uploads/lib/upload-utils";
 import { UploadError } from "@/features/uploads/server/upload-quota";
 import { UploadPendingPhase } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
-import { UPLOAD_PUT_LEASE_SECONDS } from "./upload-service-shared";
+
+const UPLOAD_PUT_LEASE_SECONDS = 120;
 
 export async function claimUploadPutLease(input: {
   key: string;
@@ -16,7 +17,7 @@ export async function claimUploadPutLease(input: {
     now.getTime() + UPLOAD_PUT_LEASE_SECONDS * 1000,
   );
   const claimed = await withUserDbContext(input.userId, async (tx) => {
-    const updated = await tx.uploadPending.updateMany({
+    const [pending] = await tx.uploadPending.updateManyAndReturn({
       where: {
         key: input.key,
         userId: input.userId,
@@ -30,13 +31,6 @@ export async function claimUploadPutLease(input: {
         leaseExpiresAt,
         phase: UploadPendingPhase.uploading,
       },
-    });
-    if (updated.count === 0) {
-      return null;
-    }
-
-    const pending = await tx.uploadPending.findUnique({
-      where: { key: input.key },
       select: {
         attemptId: true,
         contentType: true,
@@ -83,13 +77,4 @@ export async function markUploadPutCompleted(input: {
   if (updated.count === 0) {
     throw new UploadError("Upload session expired");
   }
-}
-
-export async function validatePendingUploadObject(input: {
-  key: string;
-  requestContentLength: number;
-  requestContentType: string | null;
-  userId: string;
-}) {
-  return claimUploadPutLease(input);
 }
