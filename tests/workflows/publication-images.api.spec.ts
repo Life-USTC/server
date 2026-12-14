@@ -159,6 +159,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const markdown = Buffer.from(
     `Verified article body.\n\n![Campus photo](${imagePath})`,
   );
+  const firstAsset = Buffer.from(`first ${runId}`);
   const files = [
     { kind: "body_markdown", contentType: "text/markdown", bytes: markdown },
     {
@@ -171,7 +172,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
     {
       kind: "asset",
       contentType: "text/plain",
-      bytes: Buffer.from(`first ${runId}`),
+      bytes: firstAsset,
       sortOrder: 1,
       filename: "first.txt",
     },
@@ -181,6 +182,9 @@ test("archive a publication image, revalidate it and remove it in a new revision
     sha256: sha256(bytes),
     size: bytes.length,
   }));
+  const assets = manifest.filter(({ kind }) => kind === "asset");
+  const assetDigest = sha256(firstAsset);
+  const assetPath = `/api/publications/objects/asset/${assetDigest}`;
   const batch = {
     protocolVersion: "1",
     producerVersion: "playwright",
@@ -228,7 +232,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
           canonicalUrl: siblingUrl,
           revisionHash: sha256(`${runId}-sibling`),
           observedAt: firstDate,
-          objects: manifest.filter(({ kind }) => kind === "asset"),
+          objects: assets,
         },
         {
           ...publication,
@@ -236,6 +240,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
           publicationType: "other",
           revisionHash: sha256(`${runId}-hidden`),
           observedAt: firstDate,
+          objects: assets,
         },
       ],
     },
@@ -250,6 +255,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const [article, sibling, hidden] = results;
   const detailPath = `/api/publications/${article.publicationId}`;
   await test.step("read only verified article content and authorized reprints", async () => {
+    expect((await request.get(assetPath)).status()).toBe(404);
     const pending = await request.get(detailPath);
     await expect(pending).toBeOK();
     expect(await pending.json()).toMatchObject({
@@ -419,6 +425,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
         ({ filename }: { filename: string | null }) => filename,
       ),
     ).toEqual(["first.txt", "second.txt", null]);
+    expect(detail.revision.objects[0].url).toBe(assetPath);
     const web = await request.get(`/news/${article.publicationId}`);
     await expect(web).toBeOK();
     const html = await web.text();
@@ -428,6 +435,21 @@ test("archive a publication image, revalidate it and remove it in a new revision
       (await request.get(`/api/publications/${hidden.publicationId}`)).status(),
     ).toBe(404);
   });
+
+  const cachePolicy = {
+    "cache-control": "public, no-cache, no-transform",
+    "cloudflare-cdn-cache-control": "no-store",
+  };
+  const attachment = await request.get(assetPath);
+  expect(attachment.status()).toBe(200);
+  expect(attachment.headers()).toMatchObject({
+    ...cachePolicy,
+    "content-disposition": `attachment; filename="publication-asset-${assetDigest.slice(0, 16)}.txt"`,
+    "content-type": "text/plain",
+    "x-content-type-options": "nosniff",
+    etag: expect.any(String),
+  });
+  expect(await attachment.body()).toEqual(firstAsset);
 
   const upload = {
     headers: {
@@ -516,4 +538,42 @@ test("archive a publication image, revalidate it and remove it in a new revision
   const removedConditional = await request.get(imagePath, conditional);
   expect(removedConditional.status()).toBe(404);
   expect(removedConditional.headers()["cache-control"]).toBe("no-store");
+
+  await test.step("a shared attachment needs a current public article even with a matching ETag", async () => {
+    const etag = attachment.headers().etag;
+    const recheck = { headers: { "If-None-Match": etag } };
+    const shared = await request.get(assetPath, recheck);
+    expect(shared.status()).toBe(304);
+    expect(shared.headers()).toMatchObject({ ...cachePolicy, etag });
+    expect(await shared.body()).toHaveLength(0);
+
+    const observedAt = "2025-01-03T12:00:00Z";
+    const withdrawn = await request.post(batches, {
+      headers: ingestionHeaders,
+      data: {
+        ...batch,
+        batchId: `${runId}-withdrawn`,
+        observedAt,
+        items: [
+          {
+            sourceId,
+            canonicalUrl: siblingUrl,
+            observedAt,
+            revisionHash: sha256(`${runId}-withdrawn`),
+            tombstone: true,
+          },
+        ],
+      },
+    });
+    await expect(withdrawn).toBeOK();
+    expect(await withdrawn.json()).toMatchObject({
+      results: [{ status: "updated", publicationId: sibling.publicationId }],
+    });
+    for (const options of [undefined, recheck]) {
+      const denied = await request.get(assetPath, options);
+      expect(denied.status()).toBe(404);
+      expect(denied.headers()["cache-control"]).toContain("no-store");
+      expect(denied.headers().etag).toBeUndefined();
+    }
+  });
 });

@@ -307,11 +307,13 @@ requirements:
   rationale: Immutable bytes do not imply immutable public access. A year-long immutable HTTP response
     would bypass the current-public-revision check after withdrawal; R2 still reuses the content-addressed bytes.
   acceptance:
-    given: Real R2 bytes are linked to a public current revision and the first response supplies an ETag.
-    when: The client conditionally reads before and after publication withdrawal.
+    given: Two public articles and one hidden article share an attachment in R2, and the first response
+      supplies an ETag.
+    when: The client revalidates after one public article drops the attachment and after the other is withdrawn.
     then:
-    - The first200 and conditional304 require browser revalidation and disable CDN storage.
-    - Withdrawal causes404/no-store instead of304 or cached bytes.
+    - The first 200 and conditional 304 require browser revalidation and disable CDN storage.
+    - The second public reference keeps the attachment readable after the first is removed.
+    - Once only hidden and historical links remain, both ordinary and conditional reads return 404 with no-store.
 - id: publications.object-content-disposition
   category: privacy
   rule: Verified image/audio/video media objects may render inline. All other kinds and HTML media download
