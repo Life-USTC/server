@@ -59,28 +59,22 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
         with:
           skip-project-prepare: "true"
-      - name: Group native shards by project
+      - name: Distribute native Playwright shards
         id: matrix
         run: |
           bun run test --list --fully-parallel --reporter=json > "$RUNNER_TEMP/workflows.json"
-          # Share the eight slots across desktop, mobile and API (3 + 3 + 2).
-          # Add another group only when a job would exceed 32 isolated cases.
+          # Fill up to eight slots per wave, with at most 32 cases per job.
           shards=$(jq -ce '
-            [.suites[] | recurse(.suites[]?) | .specs[]?.tests[].projectName]
-            | group_by(.)
-            | sort_by(.[0] == "api")
-            | [.[] | .[0] as $project | length as $count
-              | (if $project == "api" then 2 else 3 end) as $slots
-              | ([$slots, ($count / 32 | ceil)] | max) as $jobs
-              | ($count / $jobs | ceil) as $batch
-              | range(1; $count + 1; $batch)
-              | {project: $project, first: ., last: ([. + $batch - 1, $count] | min), count: $count}]
+            [.suites[] | recurse(.suites[]?) | .specs[]?.tests[]] | length as $count
+            | ($count / (8 * 32) | ceil) as $waves
+            | ([$count, 8 * $waves] | min) as $groups
+            | [range(1; $groups + 1) | {group: ., groups: $groups, count: $count}]
             | if length > 0 then . else error("No Playwright workflows discovered") end
           ' "$RUNNER_TEMP/workflows.json")
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
 
   workflows:
-    name: Business workflows / ${{ matrix.project }} ${{ matrix.first }}–${{ matrix.last }} of ${{ matrix.count }}
+    name: Business workflows / group ${{ matrix.group }} of ${{ matrix.groups }}
     needs: discover-workflows
     runs-on: linux-cpu
     timeout-minutes: 20
@@ -114,8 +108,7 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
         with:
           skip-project-prepare: "true"
-      - name: Install Chromium for browser workflows
-        if: ${{ matrix.project != 'api' }}
+      - name: Install Chromium
         run: bunx playwright install --only-shell chromium
       - name: Download Playwright preview
         id: download-preview
@@ -136,9 +129,8 @@ jobs:
       - name: Run isolated Playwright shards
         env:
           PLAYWRIGHT_PREBUILT: "1"
-          PLAYWRIGHT_PROJECT: ${{ matrix.project }}
-          FIRST_SHARD: ${{ matrix.first }}
-          LAST_SHARD: ${{ matrix.last }}
+          FIRST_SHARD: ${{ matrix.group }}
+          SHARD_STRIDE: ${{ matrix.groups }}
           SHARD_COUNT: ${{ matrix.count }}
         run: |
           # Never seed or run tests against the migration template.
@@ -147,8 +139,9 @@ jobs:
           DATABASE_URL="$admin/life_ustc_schema" bun run db:migrate:deploy
 
           failed=0
-          for ((shard = FIRST_SHARD; shard <= LAST_SHARD; shard++)); do
-            echo "::group::$PLAYWRIGHT_PROJECT $shard/$SHARD_COUNT"
+          # Interleave projects without duplicating Playwright's test selection.
+          for ((shard = FIRST_SHARD; shard <= SHARD_COUNT; shard += SHARD_STRIDE)); do
+            echo "::group::Playwright shard $shard/$SHARD_COUNT"
             # Stop a failed shard immediately, but still execute its siblings.
             set +e
             (
@@ -177,11 +170,11 @@ jobs:
               mkdir -p "$reports"
               export PLAYWRIGHT_HTML_OUTPUT_DIR="$reports/playwright-report"
               export PLAYWRIGHT_JSON_OUTPUT_FILE="$reports/result.json"
-              bun run test --fully-parallel --project="$PLAYWRIGHT_PROJECT" --shard="$shard/$SHARD_COUNT" \
+              bun run test --fully-parallel --shard="$shard/$SHARD_COUNT" \
                 --output="$reports/test-results" --add-reporter=json
               jq -ce '
                 if .stats.expected == 1 and .stats.skipped == 0 and .stats.flaky == 0 then
-                  .suites[] | recurse(.suites[]?) | .specs[]? | {file, title}
+                  .suites[] | recurse(.suites[]?) | .specs[]? | {project: .tests[].projectName, file, title}
                 else error("Expected one passing Playwright case per shard") end
               ' "$PLAYWRIGHT_JSON_OUTPUT_FILE"
             )
@@ -198,7 +191,7 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
-          name: playwright-report-${{ matrix.project }}-${{ matrix.first }}-${{ matrix.last }}
+          name: playwright-report-${{ matrix.group }}
           path: ${{ runner.temp }}/playwright-reports
           if-no-files-found: ignore
           retention-days: 7

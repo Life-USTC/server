@@ -20,15 +20,18 @@ run. Select an unused port in the second worktree with
 health check and request origin on the same port. Two runs in one worktree
 can still overwrite each other’s build, local bindings and Playwright traces.
 
-[CI](../.github/workflows/ci.yml) discovers the project executions while the
-static job builds the shared preview. Up to eight jobs run concurrently. Each
-job shares dependency installation, a PostgreSQL service and a preview build
-across consecutive native shards of one project. Discovery targets three jobs
-each for desktop and mobile and two for API so all three can start together.
-For example, 69 desktop cases use three groups of 23. A project gets additional
-groups if any job would exceed 32 cases. The eight-job concurrency limit still
-applies. A failed download triggers one local build. Only browser jobs install
-Chromium.
+[CI](../.github/workflows/ci.yml) counts all Playwright executions while the
+static job builds the shared preview. Up to eight jobs run at once. Playwright
+assigns one case per native shard across desktop, API and mobile. Each job
+takes every Nth shard, where N is the number of jobs. For example, with
+235 cases, job 1 runs shards 1, 9, 17 and so on through 233. The eight jobs
+run 29 or 30 cases each. Above 256 cases, discovery adds another set of
+eight jobs per 256 cases to keep each job at or below 32 cases.
+
+Each job installs Chromium once and shares its dependencies, PostgreSQL
+service and preview across its shards. If the preview download fails, the
+job builds it locally. To list a shard locally, use its number and the total
+from the log, for example `bun run test --list --fully-parallel --shard=9/235`.
 
 Each job runs Prisma migrations once on an empty PostgreSQL database. Each
 shard clones that untouched schema with `createdb --template`, applies the
