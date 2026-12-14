@@ -336,6 +336,80 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         });
       }
     });
+    await test.step("correct invalid GraphQL variables without copying submitted values", async () => {
+      const document = `mutation TodoUpdate($id: ID!, $input: UpdateTodoInput!) {
+        todoUpdate(id: $id, input: $input) { id }
+      }`;
+      const operationId = "workspace.todo.update.v1";
+      const target = `/api/workspace/todos/${todo.id}`;
+      const before = await page.request.get(target);
+      await expect(before).toBeOK();
+      const marker = `private-draft-${crypto.randomUUID()}`;
+      for (const [input, hint] of [
+        [{ dueAt: marker }, /\$input\.dueAt.*ISO 8601.*timezone/],
+        [{ title: { draft: marker } }, /\$input\.title.*String/],
+        [{ priority: marker }, /\$input\.priority.*TodoPriority/],
+        [{ title: marker, extra: true }, /\$input.*UpdateTodoInput/],
+      ] as const) {
+        const variables = { id: todo.id, input };
+        const response = await page.request.post("/api/graphql", {
+          data: { query: document, variables },
+        });
+        expect(response.status()).toBe(400);
+        const body = await response.json();
+        expect(JSON.stringify(body)).not.toContain(marker);
+        expect(body.errors).toMatchObject([
+          { message: expect.stringMatching(hint) },
+        ]);
+        const message = body.errors[0].message;
+        for (const source of [{ document }, { operationId }]) {
+          const result = await client.callTool({
+            name: "graphql_operation_run",
+            arguments: { ...source, variables, confirmed: true },
+          });
+          expect(result.isError).toBe(true);
+          expect(JSON.stringify(result)).not.toContain(marker);
+          expect(result.structuredContent).toMatchObject(
+            "operationId" in source
+              ? { success: false, error: "BAD_USER_INPUT", message }
+              : { success: false, errors: [{ message }] },
+          );
+        }
+      }
+      const batch = await client.callTool({
+        name: "graphql_operation_run",
+        arguments: {
+          operationId: "workspace.todo.completions.set.v1",
+          confirmed: true,
+          variables: { items: [{ todoId: todo.id, completed: marker }] },
+        },
+      });
+      expect(batch.structuredContent).toMatchObject({
+        success: false,
+        error: "BAD_USER_INPUT",
+        message: expect.stringMatching(/\$items\[0\]\.completed.*Boolean/),
+      });
+      expect(JSON.stringify(batch)).not.toContain(marker);
+      const after = await page.request.get(target);
+      await expect(after).toBeOK();
+      expect(await after.json()).toEqual(await before.json());
+
+      const corrected = await client.callTool({
+        name: "graphql_operation_run",
+        arguments: {
+          operationId,
+          confirmed: true,
+          variables: { id: todo.id, input: { priority: "LOW" } },
+        },
+      });
+      expect(corrected.structuredContent).toMatchObject({
+        success: true,
+        data: { todoUpdate: { id: todo.id } },
+      });
+      const saved = await page.request.get(target);
+      await expect(saved).toBeOK();
+      expect(await saved.json()).toMatchObject({ priority: "low" });
+    });
     await test.step("page through personal deadlines with a stable window", async () => {
       const todoIds: string[] = [];
       try {

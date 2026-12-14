@@ -12,7 +12,7 @@ import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import type { GraphqlPrincipal } from "./auth";
 import { GRAPHQL_LIMITS } from "./constants";
 import type { GraphqlContext } from "./context";
-import { formatMaskedGraphqlError } from "./error-masking";
+import { formatMaskedGraphqlError, safeVariableError } from "./error-masking";
 import { createGraphqlLoaders } from "./loaders";
 import {
   countInternalGraphqlErrors,
@@ -127,11 +127,13 @@ function validateVariables(
   if (coerced.errors) {
     throw new RegisteredGraphqlOperationError(
       "BAD_USER_INPUT",
-      coerced.errors.map((error) => error.message).join(" "),
+      coerced.errors.map((error) => safeVariableError(error).message).join(" "),
     );
   }
 
-  return coerced.coerced;
+  // Analysis and execution both take wire values. Passing the internal enum
+  // value (for example, "low" instead of "LOW") makes execution reject it.
+  return variables;
 }
 
 function requiredScopeRequirement(scope: string) {
