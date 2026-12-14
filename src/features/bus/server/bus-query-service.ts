@@ -5,6 +5,7 @@ import { buildNextBusDeparturesFromData } from "../lib/bus-departures";
 import {
   BUS_LOOKAHEAD_DAYS,
   buildNoBusDepartureMessage,
+  missingBusStopMessage,
 } from "../lib/bus-next-departure-guidance";
 import { selectNextBusDeparture } from "../lib/bus-next-departures";
 import { searchBusRoutesFromData } from "../lib/bus-route-search";
@@ -94,7 +95,15 @@ export async function getNextBusDepartures(input: {
       includeNextAvailableGuidance: Boolean(input.versionKey),
     },
   );
-  if (input.versionKey || selectNextBusDeparture(result)) return result;
+  if (selectNextBusDeparture(result)) return result;
+  // A subsequent timetable can introduce a stop that is absent today.
+  if (!result.originCampus || !result.destinationCampus) {
+    const missing = [];
+    if (!result.originCampus) missing.push(input.originCampusId);
+    if (!result.destinationCampus) missing.push(input.destinationCampusId);
+    result.message = missingBusStopMessage(data, missing);
+  }
+  if (input.versionKey) return result;
 
   const timetables = new Map<string, BusTimetableData | null>();
   if (data.version) timetables.set(data.version.key, data);
@@ -134,16 +143,16 @@ export async function getNextBusDepartures(input: {
           (trip.departureAtMs - now.valueOf()) / 60_000,
         ),
       };
+      result.message = buildNoBusDepartureMessage({
+        applicableRouteCount: result.totalRoutes,
+        dayType: result.dayType,
+        departureCount: 0,
+        nextAvailableDeparture: result.nextAvailableDeparture,
+      });
       break;
     }
   }
 
-  result.message = buildNoBusDepartureMessage({
-    applicableRouteCount: result.totalRoutes,
-    dayType: result.dayType,
-    departureCount: 0,
-    nextAvailableDeparture: result.nextAvailableDeparture,
-  });
   return result;
 }
 

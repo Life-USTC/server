@@ -21,12 +21,14 @@ import { queryBusTimetableTool } from "./bus-timetable-tool-handler";
 const busDayTypeSchema = z
   .enum(["auto", "weekday", "saturday", "sunday"])
   .default("auto");
-const busPreferenceCampusIdSchema = z
-  .number()
-  .int()
-  .positive()
+const stopIdHelp =
+  "Shuttle stop ID from catalog_bus_route_list. Match stops by name. Academic campus IDs are separate.";
+const stopId = z.number().int().positive();
+const shuttleStopId = stopId.describe(stopIdHelp);
+const busPreferenceCampusIdSchema = stopId
   .nullable()
-  .default(null);
+  .default(null)
+  .describe(stopIdHelp);
 
 export function registerBusTools(server: McpServer) {
   server.registerTool(
@@ -47,7 +49,7 @@ export function registerBusTools(server: McpServer) {
     "catalog_bus_route_list",
     {
       description:
-        "Route and campus discovery for the active shuttle timetable. Use returned route IDs with catalog_bus_route_get.",
+        "List current shuttle stops and routes. Use campuses[].id for departure, route search and preference tools. Use route IDs with catalog_bus_route_get.",
       inputSchema: {
         locale: mcpLocaleInputSchema,
       },
@@ -101,10 +103,10 @@ export function registerBusTools(server: McpServer) {
     "catalog_bus_route_search",
     {
       description:
-        "Find shuttle routes by optional origin/destination campus IDs. Use catalog_bus_departure_next when the user asks when to leave.",
+        "Find shuttle routes by optional origin and destination stop IDs. Use catalog_bus_departure_next when the user asks when to leave.",
       inputSchema: {
-        originCampusId: z.number().int().positive().optional(),
-        destinationCampusId: z.number().int().positive().optional(),
+        originCampusId: shuttleStopId.optional(),
+        destinationCampusId: shuttleStopId.optional(),
         versionKey: busVersionKeySchema.optional(),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
@@ -117,10 +119,10 @@ export function registerBusTools(server: McpServer) {
     "catalog_bus_departure_next",
     {
       description:
-        "Next shuttle departures between two campuses. Best tool for 'when is the next bus?' questions.",
+        "Next shuttle departures between stops. For class travel, compare the absolute arrivalAtMs plus the stated walking time with class start. Flag estimates. A missing arrival time cannot confirm a connection.",
       inputSchema: {
-        originCampusId: z.number().int().positive(),
-        destinationCampusId: z.number().int().positive(),
+        originCampusId: shuttleStopId,
+        destinationCampusId: shuttleStopId,
         atTime: anchorTimeInputSchema
           .optional()
           .describe(

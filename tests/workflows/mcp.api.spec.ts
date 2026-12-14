@@ -56,6 +56,28 @@ for (const mode of ["legacy", "auto"] as const) {
         expect(Buffer.byteLength(JSON.stringify(listing))).toBeLessThan(
           750_000,
         );
+        expect(client.getInstructions()).toContain("catalog_bus_route_list");
+        for (const [name, origin, destination] of [
+          ["catalog_bus_route_search", "originCampusId", "destinationCampusId"],
+          [
+            "catalog_bus_departure_next",
+            "originCampusId",
+            "destinationCampusId",
+          ],
+          [
+            "workspace_bus_preferences_set",
+            "preferredOriginCampusId",
+            "preferredDestinationCampusId",
+          ],
+        ] as const) {
+          const stop = {
+            description: expect.stringContaining("catalog_bus_route_list"),
+          };
+          expect(
+            listing.tools.find((tool) => tool.name === name)?.inputSchema
+              .properties,
+          ).toMatchObject({ [origin]: stop, [destination]: stop });
+        }
       });
       await test.step("return one usable, compact section and keep full details available", async () => {
         const args = { search: "ASTRON1501", limit: 1, locale: "en-us" };
@@ -231,6 +253,92 @@ for (const mode of ["legacy", "auto"] as const) {
   });
 }
 
+test("recover from a course campus ID without mistaking it for a missing shuttle route", async ({
+  baseURL,
+  request,
+}) => {
+  const client = new Client({ name: "native-workflow", version: "1.0.0" });
+  try {
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("/api/mcp", baseURL)),
+    );
+    const trip = {
+      originCampusId: 1,
+      destinationCampusId: 33,
+      atTime: "2026-12-13",
+      locale: "en-us",
+    };
+    const invalid = await request.get("/api/catalog/bus/next", {
+      params: trip,
+    });
+    await expect(invalid).toBeOK();
+    const answer = await invalid.json();
+    expect(answer).toMatchObject({
+      destinationCampus: null,
+      nextDeparture: null,
+      message: expect.stringContaining("shuttle stop ID (33)"),
+    });
+    expect(answer.message).toContain("2 西区");
+    const wrong = await client.callTool({
+      name: "catalog_bus_departure_next",
+      arguments: trip,
+    });
+    expect(wrong.structuredContent).toMatchObject({
+      message: answer.message,
+      hint: expect.stringContaining("catalog_bus_route_list"),
+    });
+    const directory = await client.callTool({
+      name: "catalog_bus_route_list",
+      arguments: {},
+    });
+    const { campuses: stops } = z
+      .object({
+        campuses: z.array(z.object({ nameCn: z.string(), id: z.number() })),
+      })
+      .parse(directory.structuredContent);
+    const west = stops.find((stop) => stop.nameCn === "西区");
+    expect(west).toBeDefined();
+    const corrected = await client.callTool({
+      name: "catalog_bus_departure_next",
+      arguments: { ...trip, destinationCampusId: west?.id, limit: 1 },
+    });
+    expect(corrected.structuredContent).toMatchObject({
+      destinationCampus: { nameCn: "西区" },
+      departures: [
+        {
+          serviceDate: "2026-12-13",
+          arrivalAtMs: Date.parse("2026-12-13T07:10:00+08:00"),
+        },
+      ],
+    });
+    const historical = await client.callTool({
+      name: "catalog_bus_route_search",
+      arguments: {
+        originCampusId: 33,
+        versionKey: "static-bus-structured",
+        locale: "zh-cn",
+        mode: "full",
+      },
+    });
+    expect(historical.structuredContent).toMatchObject({
+      total: 0,
+      hint: expect.stringContaining("catalog_bus_timetable_get"),
+    });
+    const disconnected = await client.callTool({
+      name: "catalog_bus_departure_next",
+      arguments: { ...trip, originCampusId: 4, destinationCampusId: 7 },
+    });
+    expect(disconnected.structuredContent).toMatchObject({
+      originCampus: { id: 4 },
+      destinationCampus: { id: 7 },
+      departures: [],
+      hint: expect.stringContaining("atTime"),
+    });
+  } finally {
+    await client.close();
+  }
+});
+
 test("plan a shuttle after the last Friday bus with a dated Sunday departure", async ({
   baseURL,
   request,
@@ -378,6 +486,7 @@ test("plan a shuttle after the last Friday bus with a dated Sunday departure", a
 });
 
 test("use the published timetable effective on the next service day", async ({
+  baseURL,
   request,
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
@@ -385,15 +494,21 @@ test("use the published timetable effective on the next service day", async ({
     throw new Error("The bus workflow needs its isolated database URL");
   const database = new PostgresClient({ connectionString });
   const versionKey = `next-service-${crypto.randomUUID()}`;
+  const client = new Client({ name: "native-workflow", version: "1.0.0" });
   await database.connect();
   try {
+    const campuses = [
+      { id: 1, name: "东区", latitude: 31.84, longitude: 117.27 },
+      { id: 2, name: "西区", latitude: 31.84, longitude: 117.26 },
+      { id: 5, name: "先研院", latitude: 31.83, longitude: 117.13 },
+      { id: 433, name: "新园区", latitude: 31.82, longitude: 117.12 },
+    ];
     const version = await database.query<{ id: number }>(
       `INSERT INTO "BusScheduleVersion"
         (key, title, checksum, "rawJson", "effectiveFrom", "effectiveUntil", "updatedAt")
-      SELECT $1, 'Sunday timetable', $1, "rawJson", '2036-10-12', '2036-10-12', CURRENT_TIMESTAMP
-      FROM "BusScheduleVersion" WHERE key = 'static-bus-structured'
+      VALUES ($1, 'Sunday timetable', $1, $2, '2036-10-12', '2036-10-12', CURRENT_TIMESTAMP)
       RETURNING id`,
-      [versionKey],
+      [versionKey, { campuses, routes: [{ id: 8, campuses }] }],
     );
     expect(version.rows).toHaveLength(1);
     await database.query(
@@ -417,6 +532,28 @@ test("use the published timetable effective on the next service day", async ({
       },
     });
 
+    // Friday's directory cannot supply a campus introduced on Sunday.
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL("/api/mcp", baseURL)),
+    );
+    const future = await client.callTool({
+      name: "catalog_bus_departure_next",
+      arguments: {
+        originCampusId: 1,
+        destinationCampusId: 433,
+        atTime: params.atTime,
+      },
+    });
+    expect(future.structuredContent).toMatchObject({
+      destinationCampus: null,
+      nextAvailableDeparture: {
+        serviceDate: "2036-10-12",
+        destinationCampus: { id: 433, nameCn: "新园区" },
+        arrivalAtMs: Date.parse("2036-10-12T09:55:00+08:00"),
+      },
+      hint: expect.stringContaining("atTime"),
+    });
+
     const pinned = await request.get("/api/catalog/bus/next", {
       params: { ...params, versionKey: "static-bus-structured" },
     });
@@ -433,7 +570,7 @@ test("use the published timetable effective on the next service day", async ({
         versionKey,
       ]);
     } finally {
-      await database.end();
+      await Promise.all([database.end(), client.close()]);
     }
   }
 });

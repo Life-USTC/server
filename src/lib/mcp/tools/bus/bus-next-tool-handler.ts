@@ -54,7 +54,7 @@ export async function getNextBusesTool({
 
   return jsonToolResult(
     result
-      ? formatNextBusDepartures(result, locale, resolvedMode)
+      ? formatNextBusDepartures(result, locale, resolvedMode, versionKey)
       : { hasData: false, message: "No bus schedule data available" },
     { mode: resolvedMode },
   );
