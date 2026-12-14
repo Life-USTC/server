@@ -15,6 +15,7 @@ import { monotonicNowMs } from "@/lib/log/observability-clock";
 import { shouldLogSampledSuccess } from "@/lib/log/request-log-sampling";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 import type { McpReplyOutcome } from "@/lib/mcp/observability-types";
+import { readMcpJsonBodyWithinLimit } from "@/lib/mcp/request-body";
 import { getRegisteredMcpToolCount } from "@/lib/mcp/tool-descriptors";
 import {
   extractMcpToolCallNames,
@@ -100,9 +101,6 @@ export async function handleMcpRequest(request: Request) {
       return originError;
     }
 
-    const { readMcpJsonBodyWithinLimit } = await import(
-      "@/lib/mcp/request-body"
-    );
     const bodyResult = await runCloudflareTraceSpan("mcp.parse_body", {}, () =>
       readMcpJsonBodyWithinLimit(request),
     );

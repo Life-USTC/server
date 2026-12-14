@@ -14,6 +14,10 @@ on loopback port 3100 by default and terminates it with SIGTERM. An occupied
 port fails the run. Local state lives in `.agent-work/playwright/`. Native
 `--project` and `--grep` filters work.
 
+The Playwright preview uses a fixed value for `AUTH_SECRET` so that a second
+run can read the same disposable database. Start with a fresh test database
+if that value changes.
+
 For concurrent runs, use a separate worktree and disposable database for each
 run. Select an unused port in the second worktree with
 `PLAYWRIGHT_PORT=3146 bun run test --project=api`. This keeps the preview,

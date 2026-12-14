@@ -9,7 +9,7 @@ const baseURL = `http://127.0.0.1:${port}`;
 const previewCommand = [
   `bun run preview --port ${port}`,
   `--var APP_PUBLIC_ORIGIN:${baseURL}`,
-  "--var AUTH_SECRET:local-development-only",
+  "--var AUTH_SECRET:life-ustc-local-playwright-tests-only",
   "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",
   "--persist-to .agent-work/playwright",
 ].join(" ");
