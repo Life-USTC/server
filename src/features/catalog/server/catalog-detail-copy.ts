@@ -14,7 +14,7 @@ export function getCourseDetailCopy(locale: AppLocale) {
     common: copy.common,
     course: copy.course,
     courseDetail: copy.courseDetail,
-    descriptions: copy.descriptions,
+    descriptions: { ...copy.descriptions, ...copy.editor },
     metadata: copy.metadata,
     notFound: copy.notFound,
   };
@@ -25,7 +25,7 @@ export function getTeacherDetailCopy(locale: AppLocale) {
   return {
     common: copy.common,
     comments: copy.comments,
-    descriptions: copy.descriptions,
+    descriptions: { ...copy.descriptions, ...copy.editor },
     metadata: copy.metadata,
     notFound: copy.notFound,
     teacherDetail: copy.teacherDetail,

@@ -1,207 +1,141 @@
 <script lang="ts">
 import { toast } from "@ui-sdk/svelte/toast";
-import { onMount } from "svelte";
+import { onDestroy, onMount, tick, untrack } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import SignInButton from "#lib/components/SignInButton.svelte";
 import SuspensionAlert from "#lib/components/SuspensionAlert.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import {
-  createDescriptionCardActions,
-  type DescriptionData,
-  type DescriptionPayload,
-  type DescriptionTargetType,
-  type DescriptionViewer,
-} from "@/features/descriptions/lib/description-card-actions";
-import { fetchDescriptionPayload } from "@/features/descriptions/lib/description-card-client";
-import type { AppLocale } from "@/i18n/config";
-import { getShellViewer } from "@/lib/shell/shell-viewer";
+import type { ShellViewerState } from "@/lib/shell/shell-viewer";
 import { createCampusTimestampFormatter } from "@/lib/time/shanghai-format";
-import DescriptionCardHeader from "./DescriptionCardHeader.svelte";
+import { fetchDescriptionPayload } from "../lib/description-card-client";
 import DescriptionEditPanel from "./DescriptionEditPanel.svelte";
 import DescriptionReadPanel from "./DescriptionReadPanel.svelte";
-import type { DescriptionCopy } from "./description-component-types";
-export let targetType: DescriptionTargetType;
-export let targetId: number | string;
-export let initialData: DescriptionPayload;
-export let resolveViewer = false;
-/** When set, renders a page-style h2 + primary action row above the body. */
-export let heading: string | null = null;
-export let showTitle = true;
-export let locale: AppLocale = "zh-cn";
-export let copy: DescriptionCopy;
+import type { DescriptionCardProps } from "./description-component-types";
 
-let description = initialData.description;
-let viewer = initialData.viewer;
-let viewerLoading = resolveViewer;
-let viewerFailed = false;
-let destroyed = false;
-const shellViewer = getShellViewer();
-$: shellViewerId = $shellViewer.viewer?.id ?? null;
-$: shellViewerStatus = $shellViewer.status;
-let mounted = false;
-let viewerGeneration = 0;
-$: viewerIdentity = `${shellViewerStatus}:${shellViewerId ?? ""}`;
-$: if (resolveViewer && mounted) resetViewer(viewerIdentity);
-function resetViewer(_identity: string) {
-  viewerGeneration += 1;
-  viewer = initialData.viewer;
-  isEditing = false;
-  draft = "";
-  message = "";
-  isSaving = false;
-  viewerLoading = shellViewerStatus === "loading";
-  viewerFailed = shellViewerStatus === "error";
-  if (shellViewerStatus === "ready" && shellViewerId) void loadViewer();
-}
-async function loadViewer() {
-  const generation = ++viewerGeneration;
-  viewerLoading = true;
-  viewerFailed = false;
-  try {
-    const result = await fetchDescriptionPayload({ targetId, targetType });
-    if (!result.ok || !result.payload) throw new Error(copy.loadFailed);
-    if (destroyed || generation !== viewerGeneration) return;
-    viewer = result.payload.viewer;
-    description = result.payload.description;
-  } catch {
-    if (!destroyed && generation === viewerGeneration) viewerFailed = true;
-  } finally {
-    if (!destroyed && generation === viewerGeneration) viewerLoading = false;
-  }
-}
-async function retryViewer() {
-  if (shellViewerStatus === "error") {
-    await shellViewer.retry();
+let {
+  targetType,
+  targetId,
+  initialData,
+  locale,
+  copy,
+  heading,
+  session,
+  retryViewer,
+}: DescriptionCardProps & {
+  session: ShellViewerState;
+  retryViewer: () => Promise<void>;
+} = $props();
+
+// The parent keys this card by target and shell account. Leaving either
+// behind also retires every request started by this instance.
+const actionId = $props.id();
+const lifetime = new AbortController();
+onDestroy(() => lifetime.abort());
+
+let payload = $state.raw(untrack(() => initialData));
+let editing = $state(false);
+let reading = $state(false);
+let readFailure = $state<"load" | "saved" | null>(null);
+const formatDate = $derived(createCampusTimestampFormatter(locale));
+const account = $derived(session.viewer?.id);
+const viewer = $derived(payload.viewer);
+const loading = $derived(session.status === "loading" || reading);
+const failed = $derived(session.status === "error" || readFailure !== null);
+const canEdit = $derived(
+  !loading &&
+    !failed &&
+    account &&
+    viewer.userId === account &&
+    viewer.isAuthenticated &&
+    !viewer.isSuspended,
+);
+
+async function read(afterSave = false) {
+  if (reading || !account) return;
+  reading = true;
+  readFailure = null;
+  const data = await fetchDescriptionPayload(
+    { targetType, targetId },
+    lifetime.signal,
+  ).catch(() => undefined);
+  if (lifetime.signal.aborted) return;
+  reading = false;
+  if (!data?.description || data.viewer?.userId !== account) {
+    readFailure = afterSave ? "saved" : "load";
     return;
   }
-  if (shellViewerStatus === "ready" && shellViewerId) void loadViewer();
+  payload = data;
+  if (afterSave) toast.success(copy.updateSuccess);
 }
+
+async function finishEdit(saved: boolean) {
+  editing = false;
+  if (saved) await read(true);
+  await tick();
+  if (!lifetime.signal.aborted && document.activeElement === document.body) {
+    document.getElementById(actionId)?.focus();
+  }
+}
+
+function revealSavedMessage(element: HTMLElement) {
+  element.scrollIntoView({ block: "center" });
+}
+
 onMount(() => {
-  mounted = true;
-  return () => {
-    destroyed = true;
-    viewerGeneration += 1;
-  };
+  if (session.status === "ready") void read();
 });
-let isEditing = false;
-let draft = "";
-let isSaving = false;
-let message = "";
 
-$: formatDate = createCampusTimestampFormatter(locale);
-
-$: softEmpty = !description.content && !message;
-
-$: usePageHeading = Boolean(heading);
-$: showInlineTitle = showTitle && !usePageHeading;
-/** Page heading owns the primary edit/login action when present. */
-$: showInlineAction = !usePageHeading;
-
-const { cancelEdit, editorName, saveDescription, startEdit } =
-  createDescriptionCardActions({
-    getGeneration: () => viewerGeneration,
-    canEdit: () =>
-      !destroyed &&
-      !viewerLoading &&
-      !viewerFailed &&
-      viewer.isAuthenticated &&
-      !viewer.isSuspended,
-    getCopy: () => copy,
-    getDescription: () => description,
-    getDraft: () => draft,
-    getTargetId: () => targetId,
-    getTargetType: () => targetType,
-    setDescription: (value: DescriptionData) => {
-      description = value;
-    },
-    setDraft: (value: string) => {
-      draft = value;
-    },
-    setEditing: (value: boolean) => {
-      isEditing = value;
-    },
-    setMessage: (value: string) => {
-      message = value;
-    },
-    setSaving: (value: boolean) => {
-      isSaving = value;
-    },
-    setViewer: (value: DescriptionViewer) => {
-      viewer = value;
-    },
-    onSuccess: () => toast.success(copy.updateSuccess ?? copy.updatedLabel),
-  });
+function retry() {
+  if (session.status === "error") void retryViewer();
+  else void read(readFailure === "saved");
+}
 </script>
 
-{#if usePageHeading}
-  <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-    <h2 class="section-heading">{heading}</h2>
-    {#if viewerLoading}
+<div class="grid min-w-0 grid-cols-1 gap-3">
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <h2 class="section-heading min-w-0 wrap-anywhere">{heading}</h2>
+    {#if loading}
       <Skeleton class="h-9 w-24" />
-    {:else if !viewerFailed && viewer.isAuthenticated && !viewer.isSuspended && !isEditing}
-      <Button
-
-        variant="outline"
-        onclick={startEdit}
-      >
-        {copy.edit}
-      </Button>
-    {:else if !viewerFailed && !viewer.isAuthenticated}
-      <SignInButton
-
-        variant="secondary"
-      >
-        {copy.loginToEdit}
-      </SignInButton>
+    {:else if canEdit && !editing}
+      <Button id={actionId} variant="outline" onclick={() => { editing = true; }}>{copy.edit}</Button>
+    {:else if !failed && !account}
+      <SignInButton variant="secondary">{copy.loginToEdit}</SignInButton>
     {/if}
   </div>
-{/if}
 
-<div class="grid w-full gap-4">
-  {#if viewerFailed}
-    <Alert.Root variant="destructive">
-      <Alert.Description>{copy.loadFailed}</Alert.Description>
-      <Button size="sm" variant="outline" onclick={() => void retryViewer()}>{copy.retry}</Button>
-    </Alert.Root>
+  {#if failed}
+    <div
+      class={targetType === "section" ? "max-md:scroll-mb-20" : undefined}
+      {@attach readFailure === "saved" ? revealSavedMessage : undefined}
+    >
+      <Alert.Root variant={readFailure === "saved" ? "default" : "destructive"}>
+        <Alert.Description class="flex flex-wrap items-center gap-2">
+          <span class="min-w-0 grow basis-44 wrap-anywhere">{readFailure === "saved" ? copy.savedRefreshFailed : copy.loadFailed}</span>
+          <Button id={actionId} size="sm" class="ml-auto" variant="outline" onclick={retry}>{copy.retry}</Button>
+        </Alert.Description>
+      </Alert.Root>
+    </div>
   {/if}
-  <DescriptionCardHeader
-    {copy}
-    showTitle={showInlineTitle}
-    showAction={showInlineAction && !viewerLoading && !viewerFailed}
-    editing={isEditing}
-    onStartEdit={startEdit}
-    viewer={viewer}
-  />
 
-  <div class="grid gap-5">
-    {#if viewer.isSuspended}
-      <SuspensionAlert {copy} {formatDate} {viewer} />
-    {/if}
+  {#if viewer.isSuspended}
+    <SuspensionAlert {copy} {formatDate} {viewer} />
+  {/if}
 
-    {#if message}
-      <Alert.Message variant="destructive">{message}</Alert.Message>
-    {/if}
-
-    {#if isEditing}
-      <DescriptionEditPanel
-        {cancelEdit}
-        {copy}
-        bind:draft
-        isDisabled={viewerLoading || viewerFailed || !viewer.isAuthenticated || viewer.isSuspended}
-        {isSaving}
-        {saveDescription}
-      />
-    {:else if softEmpty}
-      <CollectionEmpty variant="quiet" description={`${copy.emptyTitle} · ${copy.empty}`} />
-    {:else}
-      <DescriptionReadPanel
-        {editorName}
-        {copy}
-        {description}
-        formatDate={formatDate}
-      />
-    {/if}
-  </div>
+  {#if editing && canEdit && account}
+    <DescriptionEditPanel
+      {copy}
+      {targetType}
+      {targetId}
+      viewerId={account}
+      content={payload.description.content}
+      onCancel={() => void finishEdit(false)}
+      onSaved={() => void finishEdit(true)}
+    />
+  {:else if payload.description.content || payload.description.lastEditedAt}
+    <DescriptionReadPanel {copy} description={payload.description} {formatDate} />
+  {:else if readFailure !== "saved"}
+    <CollectionEmpty variant="quiet" description={`${copy.emptyTitle} · ${copy.empty}`} />
+  {/if}
 </div>

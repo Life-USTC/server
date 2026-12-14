@@ -2447,6 +2447,8 @@
     "retry": "Retry",
     "updateSuccess": "Description updated",
     "updateError": "Couldn't update description",
+    "saveUnconfirmed": "Couldn’t confirm the save. Check the description in another tab before retrying.",
+    "savedRefreshFailed": "Saved. Couldn’t load the latest description.",
     "suspendedTitle": "Editing disabled",
     "suspendedMessage": "Your account is suspended and cannot edit descriptions.",
     "suspendedReason": "Reason: {reason}",

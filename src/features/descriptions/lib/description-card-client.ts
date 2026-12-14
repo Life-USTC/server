@@ -1,38 +1,63 @@
 import { apiClient } from "@/lib/api/client";
+import { viewerHeaders } from "@/lib/api/expected-viewer";
+import {
+  CONFIRMATION_TIMEOUT_MS,
+  rejected,
+  runConfirmation,
+} from "@/lib/browser/confirmation";
 import type {
   DescriptionPayload,
   DescriptionTargetType,
-} from "./description-card-types";
+} from "./description-payload-types";
 
-export async function fetchDescriptionPayload(input: {
-  targetId: number | string;
+const path = "/api/community/descriptions";
+
+type Target = {
   targetType: DescriptionTargetType;
-}) {
-  const result = await apiClient.GET<DescriptionPayload>(
-    "/api/community/descriptions",
-    {
-      params: {
-        query: {
-          includeHistory: "false",
-          targetId: String(input.targetId),
-          targetType: input.targetType,
-        },
-      },
-    },
-  );
-  return {
-    ok: result.response.ok,
-    payload: result.data ?? null,
-  };
+  targetId: number | string;
+};
+
+export async function fetchDescriptionPayload(
+  target: Target,
+  signal: AbortSignal,
+) {
+  const { data } = await apiClient.GET<DescriptionPayload>(path, {
+    params: { query: { ...target, includeHistory: false } },
+    signal: AbortSignal.any([
+      signal,
+      AbortSignal.timeout(CONFIRMATION_TIMEOUT_MS),
+    ]),
+  });
+  return data;
 }
 
-export async function saveDescriptionPayload(input: {
-  content: string;
-  targetId: number | string;
-  targetType: DescriptionTargetType;
-}) {
-  const result = await apiClient.POST("/api/community/descriptions", {
-    body: input,
+export function saveDescriptionPayload(
+  body: Target & { content: string },
+  viewerId: string,
+  lifetime: AbortSignal,
+  copy: {
+    draftSignedOut: string;
+    draftAccountChanged: string;
+    updateError: string;
+  },
+) {
+  return runConfirmation(async (timeout) => {
+    const { data, response } = await apiClient.POST<{
+      id: string;
+      updated: boolean;
+    }>(path, {
+      body,
+      headers: viewerHeaders(viewerId),
+      signal: AbortSignal.any([lifetime, timeout]),
+    });
+    if (response.redirected) return "unconfirmed";
+    if (response.status === 401) return { error: copy.draftSignedOut };
+    if (response.status === 409) return { error: copy.draftAccountChanged };
+    if (!response.ok) return rejected(response.status, copy.updateError);
+    return typeof data?.id === "string" &&
+      data.id.length > 0 &&
+      typeof data.updated === "boolean"
+      ? "confirmed"
+      : "unconfirmed";
   });
-  return result.response;
 }

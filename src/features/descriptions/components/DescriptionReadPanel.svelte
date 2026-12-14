@@ -1,22 +1,20 @@
 <script lang="ts">
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
-import { formatDescriptionCopy } from "@/features/descriptions/lib/description-card-actions";
-import type {
-  DescriptionContent,
-  DescriptionCopy,
-} from "./description-component-types";
+import { formatMessage } from "@/shared/lib/format-message";
+import type { DescriptionData } from "../lib/description-payload-types";
+import type { DescriptionCopy } from "./description-component-types";
 
 let {
   copy,
   description,
-  editorName,
   formatDate,
 }: {
   copy: DescriptionCopy;
-  description: DescriptionContent;
-  editorName: (value: DescriptionContent["lastEditedBy"]) => string;
-  formatDate: (value: string | null | undefined) => string;
+  description: DescriptionData;
+  formatDate: (value: string) => string;
 } = $props();
+
+const editor = $derived(description.lastEditedBy);
 </script>
 
 {#if description.content}
@@ -24,10 +22,8 @@ let {
 {/if}
 
 {#if description.lastEditedAt}
-  <footer class="grid gap-2 border-t pt-3 text-sm text-muted-foreground">
-      <p>
-        {formatDescriptionCopy(copy.lastEdited, { date: formatDate(description.lastEditedAt) })}
-        · {formatDescriptionCopy(copy.editedBy, { name: editorName(description.lastEditedBy) })}
-      </p>
+  <footer class="border-t pt-3 text-sm wrap-anywhere text-muted-foreground">
+    {formatMessage(copy.lastEdited, { date: formatDate(description.lastEditedAt) })}
+    · {formatMessage(copy.editedBy, { name: editor?.name ?? editor?.username ?? copy.editorUnknown })}
   </footer>
 {/if}
