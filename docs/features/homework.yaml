@@ -584,6 +584,10 @@ requirements:
     then:
     - Keep the complete draft editable on the same page. Place the error within view beside the form actions, even when the editor is scrolled.
     - On a 640 by 320 phone in landscape, the focused title, error and both actions fit at the same time.
+    - The workspace form must identify the account that opened it exactly once. A signed-out or switched
+      account leaves the draft open and unpublished. Explain how to restore the original account before retrying.
+    - In both editors the title, close control, deadline fields, error and actions stay reachable at 200%
+      text size. Long action labels wrap inside their buttons.
     - A rejected submission explains the error. An unconfirmed save advises checking the list before retrying. Neither shows success or automatically repeats the write.
     - A pending save blocks repeated submissions, Escape and outside dismissal. A late response cannot close a new draft.
     - Confirmed creation refreshes the relevant list. Reopening the editor starts a new draft with Shanghai time defaults.

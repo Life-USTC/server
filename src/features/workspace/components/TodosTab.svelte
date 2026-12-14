@@ -170,6 +170,7 @@ async function deleteFromDetail(todo: TodoItem) {
 
   {#if showCreateTodo || editingTodo}
     <TodoFormDialog
+      viewerId={signedData.navStats.user.id}
       commentsCopy={signedData.copy.comments}
       {todosCopy}
       todo={editingTodo}

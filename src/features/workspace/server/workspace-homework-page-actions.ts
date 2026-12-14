@@ -9,28 +9,25 @@ import {
 } from "@/features/homeworks/server/homework-create";
 import { homeworkDateError } from "@/features/homeworks/server/homework-dates";
 import { parseOptionalLocalDateTime } from "@/features/workspace/server/workspace-form-dates";
-import { getWorkspaceUserId } from "@/features/workspace/server/workspace-page-server";
-import type { AppLocale } from "@/i18n/config";
-import { getMessages } from "@/i18n/messages.server";
 import {
   classifyFeatureError,
   classifyFeatureStatus,
   type FeatureOperationContext,
   observeFeatureOperation,
 } from "@/lib/metrics/feature-operation";
-
-type WorkspaceActionEvent = {
-  locals: { locale: AppLocale };
-  request: Request;
-};
+import {
+  readWorkspaceDraft,
+  type WorkspaceActionEvent,
+} from "./workspace-page-server";
 
 async function runCreateHomeworkWorkspaceAction(
-  { locals, request }: WorkspaceActionEvent,
-  userId: string | null,
+  event: WorkspaceActionEvent,
+  observation: FeatureOperationContext,
 ) {
-  const copy = getMessages(locals.locale).homeworks;
-  if (!userId) return fail(401, { error: copy.errorUnauthorized });
-  const form = await request.formData();
+  const draft = await readWorkspaceDraft(event, observation);
+  if ("status" in draft) return draft;
+  const { form, userId } = draft;
+  const copy = draft.messages.homeworks;
   const title = String(form.get("title") ?? "").trim();
   const titleError = getHomeworkTitleValidationError(title);
   if (titleError === "required") {
@@ -101,12 +98,7 @@ export function createHomeworkWorkspaceAction(event: WorkspaceActionEvent) {
   };
   return observeFeatureOperation(
     observation,
-    async () => {
-      const userId = await getWorkspaceUserId(event.request);
-      observation.authMode = userId ? "session" : "anonymous";
-      observation.userId = userId;
-      return runCreateHomeworkWorkspaceAction(event, userId);
-    },
+    () => runCreateHomeworkWorkspaceAction(event, observation),
     (failure) => classifyFeatureStatus(failure.status),
     (error) =>
       isRedirect(error) &&

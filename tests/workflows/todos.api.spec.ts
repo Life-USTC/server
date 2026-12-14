@@ -171,7 +171,7 @@ test.describe("personal todos", () => {
       const denied = await other.post("/workspace/todos?/updateTodo", {
         headers: { accept: "application/json" },
         maxRedirects: 0,
-        form: { id, content: "foreign overwrite" },
+        form: { expectedUserId: adminId, id, content: "foreign overwrite" },
       });
       expect(await denied.json()).toMatchObject({
         type: "failure",
@@ -310,6 +310,39 @@ test.describe("personal todos", () => {
       ]);
     });
 
+    test("a stale edit cannot change even a task owned by the current session", async ({
+      request,
+    }) => {
+      const edit = { id, title: "Unexpected replacement" };
+      const url = "/workspace/todos?/updateTodo";
+      for (const viewers of [
+        [],
+        [adminId],
+        [ownerId, adminId],
+        [ownerId, ownerId],
+      ]) {
+        const form = new URLSearchParams(edit);
+        for (const viewer of viewers) form.append("expectedUserId", viewer);
+        const response = await request.post(url, {
+          headers: {
+            accept: "application/json",
+            "content-type": "application/x-www-form-urlencoded",
+          },
+          data: form.toString(),
+          maxRedirects: 0,
+        });
+        expect(await response.json()).toMatchObject({
+          type: "failure",
+          status: 409,
+        });
+      }
+      const result = await db.query(
+        'SELECT title FROM "Todo" WHERE id=$1 AND "userId"=$2',
+        [id, ownerId],
+      );
+      expect(result.rows).toEqual([{ title }]);
+    });
+
     test("web and GraphQL edits preserve omitted fields and clear only explicit nulls", async ({
       request,
     }) => {
@@ -337,7 +370,10 @@ test.describe("personal todos", () => {
         { id, content: "discard", dueAt: "2026-02-30T12:00" },
       ];
       for (const form of invalidEdits) {
-        const result = await request.post(url, { ...options, form });
+        const result = await request.post(url, {
+          ...options,
+          form: { expectedUserId: ownerId, ...form },
+        });
         expect(await result.json()).toMatchObject({
           type: "failure",
           status: 400,
@@ -348,7 +384,7 @@ test.describe("personal todos", () => {
       expect((await unchanged.json()).todos).toContainEqual(original);
       const edited = await request.post(url, {
         ...options,
-        form: { id, priority: "low" },
+        form: { expectedUserId: ownerId, id, priority: "low" },
       });
       const fields = {
         id,
