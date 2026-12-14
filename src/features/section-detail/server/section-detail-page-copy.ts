@@ -29,6 +29,10 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
       tabWrite: copy.comments.tabWrite,
     },
     descriptions: copy.descriptions,
+    editor: {
+      draftSignedOut: copy.editor.draftSignedOut,
+      draftAccountChanged: copy.editor.draftAccountChanged,
+    },
     homeworks: copy.homeworks,
     metadata: copy.metadata,
     roomMap: copy.roomMap,

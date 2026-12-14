@@ -499,11 +499,12 @@ const pageContent = $derived({
 </section>
 
 {#if homeworkDialogs}
-  {#if model.showCreateHomework && personalReady && canWriteHomework}
+  {#if model.showCreateHomework && personalReady && canWriteHomework && model.homeworkViewer.userId}
     <homeworkDialogs.HomeworkEditor
       section={data.section}
       sectionLabel={sectionHomeworkLabel}
       locale={data.locale}
+      viewerId={model.homeworkViewer.userId}
       {copy}
       onClose={() => { model.showCreateHomework = false; }}
       onSaved={homeworkSaved}
@@ -519,6 +520,7 @@ const pageContent = $derived({
         locale={data.locale}
         {copy}
         {showPersonalStatus}
+        viewerId={model.homeworkViewer.userId ?? null}
         canWrite={personalReady && canWriteHomework}
         canDelete={personalReady && canManageSelectedHomework}
         completionSaving={model.completionSaving}

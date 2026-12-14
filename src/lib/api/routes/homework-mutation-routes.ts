@@ -20,12 +20,12 @@ import {
 } from "@/lib/api/schemas/request-schemas";
 import { attributionFromApiPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { requireAuthPrincipal } from "@/lib/auth/api-auth";
+import { requireExpectedViewer } from "@/lib/auth/api-auth";
 
 type IdParams = { id: string };
 
 export async function postHomeworkRoute(request: Request) {
-  const auth = await requireAuthPrincipal(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "community.section-homework", action: "write" },
   });
   if (auth instanceof Response) {
@@ -79,7 +79,7 @@ export async function patchHomeworkRoute(request: Request, params: IdParams) {
   const id = parseHomeworkId(params);
   if (id instanceof Response) return id;
 
-  const auth = await requireAuthPrincipal(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "community.section-homework", action: "write" },
   });
   if (auth instanceof Response) {
@@ -116,7 +116,7 @@ export async function patchHomeworkRoute(request: Request, params: IdParams) {
 export async function deleteHomeworkRoute(request: Request, params: IdParams) {
   const id = parseHomeworkId(params);
   if (id instanceof Response) return id;
-  const auth = await requireAuthPrincipal(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "community.section-homework", action: "write" },
   });
   if (auth instanceof Response) {

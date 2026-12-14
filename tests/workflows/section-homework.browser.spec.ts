@@ -507,3 +507,189 @@ test("a collaborator can rename homework without overwriting a newer description
     await expect(await request.delete(resource)).toBeOK();
   }
 });
+
+test("section homework confirmations can be retried only by the account that opened them", async ({
+  page,
+  request,
+}) => {
+  const owner = {
+    email: "dev-user@debug.local",
+    password: "dev-debug-password",
+  };
+  const other = {
+    email: "dev-admin@debug.local",
+    password: "dev-admin-password",
+  };
+  const authTab = await page.context().newPage();
+  const signOut = async () => {
+    await expect(
+      await authTab.request.post("/api/auth/sign-out", { data: {} }),
+    ).toBeOK();
+  };
+  const signIn = async (account: typeof owner) => {
+    await expect(
+      await authTab.request.post("/api/auth/sign-in/email", { data: account }),
+    ).toBeOK();
+  };
+  const switchAccount = async (account: typeof owner) => {
+    await signOut();
+    await signIn(account);
+  };
+
+  const title = `Practice set ${crypto.randomUUID()}`;
+  const changedTitle = `Revised ${title}`;
+  const description = "Compare both approaches.";
+  const coursePath = "/catalog/sections/9902002";
+  const restPath = "/api/community/section-homeworks";
+  const listPath = `${restPath}?sectionJwId=9902002&pageSize=50`;
+  const auditPath = `${restPath}/audit?sectionJwId=9902002`;
+  const search = async () => {
+    const list = await request.get(listPath);
+    await expect(list).toBeOK();
+    return (await list.json()).data.filter(
+      (row: { title: string }) =>
+        row.title === title || row.title === changedTitle,
+    ) as Array<{ id: string; title: string }>;
+  };
+  const activity = async (homeworkId?: string) => {
+    const audit = await request.get(auditPath);
+    await expect(audit).toBeOK();
+    return (await audit.json()).auditLogs.filter(
+      (row: { homeworkId: string | null }) =>
+        !homeworkId || row.homeworkId === homeworkId,
+    );
+  };
+
+  await signIn(owner);
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  const profile = await page.request.get("/api/account/profile");
+  await expect(profile).toBeOK();
+  const { id: ownerId } = await profile.json();
+  const beforeCreate = await activity();
+
+  try {
+    await page.goto(coursePath);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    const create = page.getByRole("dialog", { name: "New Homework" });
+    const draftTitle = create.getByRole("textbox", {
+      name: "Title",
+      exact: true,
+    });
+    const draftDescription = create.getByRole("textbox", { name: "Details" });
+    const publish = create.getByRole("button", { name: "Create homework" });
+    await draftTitle.fill(title);
+    await draftDescription.fill(description);
+    await signOut();
+    await publish.click();
+    await expect(create.getByRole("alert")).toContainText("Signed out.");
+
+    await signIn(other);
+    await publish.click();
+    await expect(create.getByRole("alert")).toContainText("Account changed.");
+    await expect(draftTitle).toHaveValue(title);
+    await expect(draftDescription).toHaveValue(description);
+    expect(await search()).toHaveLength(0);
+    expect(await activity()).toEqual(beforeCreate);
+
+    await switchAccount(owner);
+    await publish.press("Enter");
+    await expect(create).toBeHidden();
+    const created = await search();
+    expect(created).toHaveLength(1);
+    const [{ id: homeworkId }] = created;
+    const resource = `${restPath}/${homeworkId}`;
+    const afterCreate = await activity(homeworkId);
+    expect(afterCreate).toMatchObject([
+      {
+        action: "created",
+        actorId: ownerId,
+        homeworkId,
+      },
+    ]);
+
+    await page
+      .getByRole("button", { name: title, exact: true })
+      .first()
+      .click();
+    const detail = page.getByRole("dialog", { name: title, exact: true });
+    await detail.getByRole("button", { name: "More details" }).click();
+    await page.getByRole("menuitem", { name: "Edit details" }).click();
+    const edit = page.getByRole("dialog", { name: "Edit details" });
+    const revised = edit.getByRole("textbox", { name: "Title", exact: true });
+    const save = edit.getByRole("button", { name: "Save changes" });
+    await revised.fill(changedTitle);
+    await switchAccount(other);
+    await save.click();
+    await expect(edit.getByRole("alert")).toContainText("Account changed.");
+    await expect(revised).toHaveValue(changedTitle);
+    expect(await search()).toEqual(created);
+    expect(await activity(homeworkId)).toEqual(afterCreate);
+
+    await switchAccount(owner);
+    await save.press("Enter");
+    await expect(edit).toBeHidden();
+    const afterEdit = await activity(homeworkId);
+    expect(afterEdit).toMatchObject([
+      {
+        action: "updated",
+        actorId: ownerId,
+        homeworkId,
+      },
+      {
+        action: "created",
+        actorId: ownerId,
+        homeworkId,
+      },
+    ]);
+
+    const updated = page.getByRole("dialog", {
+      name: changedTitle,
+      exact: true,
+    });
+    await updated.getByRole("button", { name: "More details" }).click();
+    await page.getByRole("menuitem", { name: "Delete" }).click();
+    const confirm = page.getByRole("alertdialog", { name: "Delete homework" });
+    const remove = confirm.getByRole("button", { name: "Delete" });
+    await switchAccount(other);
+    await remove.click();
+    await expect(confirm.getByRole("alert")).toContainText("Account changed.");
+    await expect(confirm).toContainText(changedTitle);
+    await expect(await request.get(resource)).toBeOK();
+    expect(await activity(homeworkId)).toEqual(afterEdit);
+
+    await switchAccount(owner);
+    await remove.press("Enter");
+    await expect(confirm).toBeHidden();
+    expect((await request.get(resource)).status()).toBe(404);
+    expect(await activity(homeworkId)).toMatchObject([
+      {
+        action: "deleted",
+        actorId: ownerId,
+        homeworkId,
+      },
+      {
+        action: "updated",
+        actorId: ownerId,
+        homeworkId,
+      },
+      {
+        action: "created",
+        actorId: ownerId,
+        homeworkId,
+      },
+    ]);
+  } finally {
+    const remaining = await search();
+    if (remaining.length) {
+      await switchAccount(owner);
+      for (const { id } of remaining) {
+        await expect(await page.request.delete(`${restPath}/${id}`)).toBeOK();
+      }
+    }
+    await authTab.close();
+  }
+});

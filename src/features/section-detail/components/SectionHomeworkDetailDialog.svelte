@@ -23,6 +23,7 @@ let {
   locale,
   section,
   sectionLabel,
+  viewerId,
   canWrite,
   canDelete,
   showPersonalStatus,
@@ -37,6 +38,7 @@ let {
   locale: string;
   section: SectionDetailSection;
   sectionLabel: string;
+  viewerId: string | null;
   canWrite: boolean;
   canDelete: boolean;
   showPersonalStatus: boolean;
@@ -75,7 +77,7 @@ const permalinkBaseHref = $derived(
   {permalinkBaseHref}
   relativeEtaLabel={(value, reference) => formatHomeworkDueRelativeTime(value, reference, locale, fallback)}
   contextLabel={sectionLabel}
-  showContextActions={canWrite}
+  showContextActions={canWrite && !!viewerId}
   showCompletion={canCompletePersonalHomework({ isAuthenticated: showPersonalStatus })}
 >
   {#snippet contextActions()}
@@ -99,20 +101,23 @@ const permalinkBaseHref = $derived(
   {/snippet}
 </HomeworkDetailDialog>
 
-{#if action === "edit" && canWrite}
+{#if action === "edit" && canWrite && viewerId}
   <SectionHomeworkEditor
     {section}
     {sectionLabel}
     {locale}
     {copy}
     {homework}
+    {viewerId}
     onClose={() => { action = null; }}
     onSaved={onUpdated}
   />
-{:else if action === "delete" && canDelete}
+{:else if action === "delete" && canDelete && viewerId}
   <SectionHomeworkDeleteDialog
     {homework}
     copy={labels}
+    editorCopy={copy.editor}
+    {viewerId}
     onCancel={() => { action = null; }}
     onDeleted={() => onDeleted(homework.id)}
   />
