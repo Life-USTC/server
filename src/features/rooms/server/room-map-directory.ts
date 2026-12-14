@@ -1,11 +1,22 @@
 import type { AppLocale } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { logAppEvent } from "@/lib/log/app-logger";
-import { listRoomMapBuildings } from "./room-map-service";
+import type { RoomMapBuilding } from "../lib/room-map-types";
+import { loadRoomMapDirectory } from "./room-map-service";
+
+export async function getRoomMapDirectory(locale: AppLocale, rawRoom: string) {
+  const { buildings, initialMap } = await loadRoomMapDirectory(rawRoom);
+  return {
+    buildings: await withCatalogCampuses(locale, buildings),
+    initialMap,
+  };
+}
 
 /** Resolve campus from catalog room identities; do not infer it from room prefixes. */
-export async function listRoomMapDirectory(locale: AppLocale) {
-  const buildings = await listRoomMapBuildings();
+async function withCatalogCampuses(
+  locale: AppLocale,
+  buildings: RoomMapBuilding[],
+) {
   const codes = buildings.flatMap((building) =>
     building.floors.flatMap((floor) => floor.codes),
   );

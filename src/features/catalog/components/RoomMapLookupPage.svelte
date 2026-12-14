@@ -1,10 +1,10 @@
 <script lang="ts">
 import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
-import { untrack } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import * as Accordion from "#lib/components/ui/accordion/index.js";
+import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
@@ -20,6 +20,7 @@ import RoomMapPreview from "@/features/rooms/components/RoomMapPreview.svelte";
 import type {
   RoomMapBuilding,
   RoomMapCopy,
+  RoomMapResult,
 } from "@/features/rooms/lib/room-map-types";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { goto } from "$app/navigation";
@@ -28,56 +29,56 @@ let {
   copy,
   buildings = [],
   initialRoom = "",
-
+  initialMap,
   locale = DEFAULT_LOCALE,
 }: {
   copy: RoomMapCopy;
   buildings?: RoomMapBuilding[];
   initialRoom?: string;
+  initialMap: RoomMapResult | null;
   locale?: AppLocale;
 } = $props();
 const roomShortcuts = [CLASSROOM_AVAILABILITY_LINK, CAMPUS_MAP_LINK];
-let input = $state(untrack(() => initialRoom));
-let rawRoom = $derived(initialRoom.trim());
-let selectedRoom = $derived(rawRoom.normalize("NFKC").toUpperCase());
-let searchRevision = $state(0);
-let openedCampus = $state<string[]>([]);
-let openedBuilding = $state<string[]>([]);
-let openedFloor = $state<string[]>([]);
-let campuses = $derived([
+const rawRoom = $derived(initialRoom.trim());
+const selectedRoom = $derived(initialMap?.code ?? "");
+const invalid = $derived(Boolean(rawRoom && !initialMap));
+const campuses = $derived([
   ...new Set(
     buildings.map((building) => building.campus ?? copy.unknownCampus),
   ),
 ]);
 
-$effect(() => {
-  input = rawRoom;
-});
-$effect(() => {
-  const matching = buildings.find((building) =>
-    building.floors.some((floor) => floor.codes.includes(selectedRoom)),
+const selection = $derived.by(() => {
+  const building = buildings.find((entry) =>
+    entry.floors.some((floor) => floor.codes.includes(selectedRoom)),
   );
-  if (matching) {
-    openedCampus = [matching.campus ?? copy.unknownCampus];
-    openedBuilding = [matching.building];
-    openedFloor = matching.floors
-      .filter((floor) => floor.codes.includes(selectedRoom))
-      .map((floor) => `${matching.building}:${floor.floor}`);
-  } else {
-    openedCampus = [];
-    openedBuilding = [];
-    openedFloor = [];
-  }
+  const floors = building?.floors
+    .filter((floor) => floor.codes.includes(selectedRoom))
+    .map((floor) => `${building.building}:${floor.floor}`);
+  return { building, floors };
 });
+
+let openedCampus = $derived(
+  selection.building ? [selection.building.campus ?? copy.unknownCampus] : [],
+);
+let openedBuilding = $derived(
+  selection.building ? [selection.building.building] : [],
+);
+let openedFloor = $derived(selection.floors ?? []);
+
 function roomHref(code: string) {
   return `/catalog/rooms/${encodeURIComponent(code.trim())}`;
 }
-function submit(event: SubmitEvent) {
+function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
   event.preventDefault();
-  const room = input.trim();
+  const fields = new FormData(event.currentTarget);
+  const room = String(fields.get("room") ?? "").trim();
   if (room === rawRoom) {
-    searchRevision += 1;
-    void goto(window.location.href, { invalidateAll: true, reset: false });
+    void goto(window.location.href, {
+      invalidateAll: true,
+      replaceState: true,
+      reset: false,
+    });
     return;
   }
   void goto(
@@ -106,6 +107,7 @@ function floorLabel(floor: string) {
     {#each roomShortcuts as link (link.slug)}
       <Button
         href={catalogLinkVisitHref(link.slug)}
+        size="sm"
         rel="noopener noreferrer"
         target="_blank"
         variant="outline"
@@ -119,76 +121,65 @@ function floorLabel(floor: string) {
       method="GET"
       action="/catalog/rooms"
       aria-label={copy.searchLabel}
-      class="flex items-end gap-2"
+      class="flex flex-wrap items-end gap-2"
       onsubmit={submit}
     >
-      <Field.Field class="min-w-0 flex-1">
+      <Field.Field class="min-w-0 flex-1 basis-40">
         <Field.FieldLabel for="room-map-code">{copy.searchLabel}</Field.FieldLabel>
-        <Input
-          id="room-map-code"
-          name="room"
-          bind:value={input}
-          placeholder={copy.placeholder}
-          maxlength={64}
-          autocomplete="off"
-          spellcheck="false"
-        />
+        {#key rawRoom}
+          <Input
+            id="room-map-code"
+            name="room"
+            type="search"
+            value={rawRoom}
+            placeholder={copy.placeholder}
+            maxlength={64}
+            aria-invalid={invalid || undefined}
+            aria-describedby={invalid ? "room-map-error" : undefined}
+            autocomplete="off"
+            spellcheck="false"
+          />
+        {/key}
       </Field.Field>
-      <Button
-        type="submit"
-        class={toolbarControlClass}
-        variant="default"
-      >
-        <MapPinnedIcon data-icon="inline-start" aria-hidden="true" />
+      <Button type="submit" class={toolbarControlClass} icon={MapPinnedIcon}>
         {copy.submit}
       </Button>
     </form>
   {/snippet}
 
-
-
-  {#if selectedRoom}
+  {#if initialMap}
     {#key rawRoom}
       <RoomMapPreview
-
         {locale}
         code={rawRoom}
         {copy}
+        {initialMap}
         className="w-full"
-        refreshRevision={searchRevision}
-        loadOnMount={true}
-        inline={true}
+        inline
       />
     {/key}
-  {:else}
-    <CollectionEmpty
-      description={copy.empty}
-      title={copy.emptyTitle}
-      variant="setup"
-    >
-      {#if copy.sampleRooms.length > 0}
-        <div class="grid gap-2" >
-          <p class="text-muted-foreground text-sm">{copy.sampleGuidance}</p>
-          <div class="flex flex-wrap gap-2">
-            {#each copy.sampleRooms as code (code)}
-              <Button
-                href={roomHref(code)}
-                variant="outline"
-                size="sm"
-                class="font-mono"
-
-              >
-                <MapPinnedIcon aria-hidden="true" />{code}
-              </Button>
-            {/each}
-          </div>
-        </div>
-      {/if}
+  {:else if invalid}
+    <Alert.Message id="room-map-error" variant="destructive">{copy.invalidCode}</Alert.Message>
+  {:else if copy.sampleRooms.length}
+    <CollectionEmpty class="py-0" title={copy.sampleGuidance} variant="setup">
+      <div class="flex flex-wrap gap-2">
+        {#each copy.sampleRooms as code (code)}
+          <Button
+            href={roomHref(code)}
+            variant="outline"
+            size="sm"
+            class="font-mono"
+            icon={MapPinnedIcon}
+          >
+            {code}
+          </Button>
+        {/each}
+      </div>
     </CollectionEmpty>
-
   {/if}
+
   {#if buildings.length > 0}
-    <section class="grid gap-3" >
+    <section class="grid gap-3">
       <div class="grid gap-1">
         <h2 class="section-heading">{copy.browseTitle}</h2>
         <p class="text-muted-foreground text-sm">{copy.browseGuidance}</p>
@@ -200,7 +191,7 @@ function floorLabel(floor: string) {
             <Accordion.Content>
               <Accordion.Root multiple bind:value={openedBuilding}>
                 {#each buildings.filter((building) => (building.campus ?? copy.unknownCampus) === campus) as entry (entry.building)}
-                  <Accordion.Item value={entry.building} >
+                  <Accordion.Item value={entry.building}>
                     <Accordion.Trigger level={4}>{entry.building} · {roomCountLabel(entry.roomCount)}</Accordion.Trigger>
                     <Accordion.Content>
                       <Accordion.Root multiple bind:value={openedFloor}>
@@ -210,7 +201,15 @@ function floorLabel(floor: string) {
                             <Accordion.Content>
                               <div class="flex flex-wrap gap-2">
                                 {#each floor.codes as code (code)}
-                                  <Button href={roomHref(code)} variant={code === selectedRoom ? "secondary" : "outline"} size="sm" aria-current={code === selectedRoom ? "location" : undefined} ><MapPinnedIcon aria-hidden="true" />{code}</Button>
+                                  <Button
+                                    href={roomHref(code)}
+                                    variant={code === selectedRoom ? "secondary" : "outline"}
+                                    size="sm"
+                                    aria-current={code === selectedRoom ? "location" : undefined}
+                                    icon={MapPinnedIcon}
+                                  >
+                                    {code}
+                                  </Button>
                                 {/each}
                               </div>
                             </Accordion.Content>

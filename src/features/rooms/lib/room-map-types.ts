@@ -25,18 +25,16 @@ export type RoomMapCopy = {
   browseGuidance: string;
   browseTitle: string;
   unknownCampus: string;
-  building: string;
   close: string;
   dialogDescription: string;
   dialogTitle: string;
-  empty: string;
-  emptyTitle: string;
   fetchError: string;
-  floor: string;
   floorName: string;
   highlighted: string;
+  invalidCode: string;
   loading: string;
   mapAlt: string;
+  openImage: string;
   openMap: string;
   overview: string;
   placeholder: string;
@@ -51,7 +49,6 @@ export type RoomMapCopy = {
   submit: string;
   title: string;
   triggerLabel: string;
-  unavailable: string;
   unavailableDescription: string;
   zoomIn: string;
   zoomOut: string;

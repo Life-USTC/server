@@ -97,12 +97,20 @@ const compareFloors = (left: RoomMapFloor, right: RoomMapFloor) =>
   Number(left.floor) - Number(right.floor) ||
   left.floor.localeCompare(right.floor);
 
-/**
- * Buildings and floors covered by the room-map manifest, so the lookup page can
- * be browsed before a code is known. Reuses the manifest the lookup itself reads.
- */
-export async function listRoomMapBuildings(): Promise<RoomMapBuilding[]> {
-  const manifest = await loadRoomMapManifest();
+/** Resolve the result and floor directory from the same manifest. */
+export async function loadRoomMapDirectory(rawRoom: string) {
+  const room = roomCodeSchema.safeParse(rawRoom);
+  const assets = room.success
+    ? await loadRoomMapAssets()
+    : { manifest: await loadRoomMapManifest(), rules: [] };
+
+  return {
+    buildings: listRoomMapBuildings(assets.manifest),
+    initialMap: room.success ? lookupCanonicalRoomMap(room.data, assets) : null,
+  };
+}
+
+function listRoomMapBuildings(manifest: RoomMapManifest): RoomMapBuilding[] {
   const buildings = new Map<string, Map<string, string[]>>();
   for (const room of manifest.rooms) {
     const floors = buildings.get(room.building) ?? new Map<string, string[]>();

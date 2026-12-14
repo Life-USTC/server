@@ -92,6 +92,8 @@ requirements:
       and submits a lowercase room code on desktop and mobile.
     then:
     - URL and detail heading identify the chosen room, including after reload and history navigation.
+    - The initial HTML for a shared directory query includes the map or availability message. Invalid codes have separate guidance.
+    - An edit made while scripts load survives startup and can be submitted. History navigation restores the submitted room code.
     - Legacy directory queries expand the selected campus, building and floor; an initial directory keeps room lists collapsed.
     - A building without an authoritative campus remains available under an unknown-campus label.
 - id: room-map.exam-map-attachments
@@ -127,16 +129,18 @@ requirements:
     given: A room map is displayed on desktop and mobile.
     when: The viewer opens and zooms the map.
     then:
-    - An expanded image is visible, zoom works and the original image link is available.
+    - An expanded image fits the viewport before zooming, including in landscape and with enlarged text.
+    - The viewer can pan, zoom, reset to the whole floor and open the full-size image.
 - id: room-map.keyboard-map-access
   category: presentation
   rule: Room preview and expanded-view actions are operable by keyboard.
   acceptance:
-    given: A public section calendar contains a room preview control.
-    when: The viewer focuses it, presses Enter and then Escape.
+    given: A public section calendar contains a room link and the room has a map.
+    when: The viewer focuses the link, follows it with Enter, opens the map and closes it with Escape.
     then:
-    - Preview and expansion are keyboard accessible.
-    - Closing the dialog returns focus to the room control.
+    - Focusing the room link previews the map. Enter on the link opens the dedicated room page.
+    - On that page the floor image and the open button both support keyboard expansion.
+    - Closing the dialog returns focus to the control that opened it. For a dismissed preview this is the room link.
 capabilities:
   room-map:
     title: Room map lookup
