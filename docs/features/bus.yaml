@@ -315,6 +315,23 @@ requirements:
     - Departure waits and availability reflect each request instant while the static data remains cached.
     - After the last trip, the next available departure uses the actual service date and its wait is
       measured from the original request, including any intervening days without service.
+- id: bus.shuttle-stop-ids
+  category: behavior
+  rule: Match a class location to a shuttle stop by name. Academic campus IDs and timetable stop IDs
+    are separate identifiers, even when a number appears in both.
+  acceptance:
+    given: A visitor knows a classroom location but has used an academic campus ID outside the selected timetable.
+    when: They look up a shuttle departure or search for routes through an assistant.
+    then:
+    - REST and MCP departure responses distinguish a missing stop from an unserved route. When available,
+      identify alternatives by name and ID from the selected timetable. Never guess the intended stop.
+    - MCP route, departure and preference inputs explain stop discovery. An unknown ID points to
+      catalog_bus_route_list for the current service or catalog_bus_timetable_get with the requested
+      versionKey. An omitted optional route filter is valid.
+    - Keep checking later timetable versions for actual service. A valid trip takes priority over
+      missing-stop guidance. A timetable pinned by versionKey never substitutes a different version.
+    - For a class trip, compare a dated arrival with class start using the stated transfer time.
+      Preserve estimated times and leave the connection uncertain if arrival time is unknown.
 - id: bus.dated-next-departure
   category: consistency
   rule: The planner, REST, GraphQL and MCP find the next scheduled service for the selected direction.
@@ -618,8 +635,8 @@ capabilities:
           item when they already appear at the top level.
         - A date-only atTime means midnight in Asia/Shanghai. Each departure exposes its serviceDate
           and departureAtMs and arrivalAtMs in Unix milliseconds when known.
-        - The hint tells callers to query again for another date because service days and timetable
-          versions can differ.
+        - The hint explains how to resolve an unknown stop. With recognized stops it tells callers
+          to query again for another date because service days and timetable versions can differ.
     presentation:
       kind: fields
       views:

@@ -12,6 +12,20 @@ import { buildVisibleBusDepartures } from "./bus-visible-departures";
 
 export const BUS_LOOKAHEAD_DAYS = 7;
 
+export function missingBusStopMessage(
+  { campuses, locale }: BusTimetableData,
+  requestedIds: number[],
+) {
+  const missing = [...new Set(requestedIds)].join(", ");
+  const choices = campuses
+    .map(({ id, namePrimary }) => `${id} ${namePrimary}`)
+    .join(" · ");
+  if (locale === "zh-cn") {
+    return `本时刻表中没有校车站点编号 ${missing}。校车站点和教务校区分别编号。${choices ? `请按站名选择（${choices}）。` : ""}`;
+  }
+  return `Unrecognized shuttle stop ID (${missing}). Shuttle stops and academic campuses use separate IDs.${choices ? ` Choose a stop by name (${choices}).` : ""}`;
+}
+
 export function buildNoBusDepartureMessage({
   applicableRouteCount,
   dayType,

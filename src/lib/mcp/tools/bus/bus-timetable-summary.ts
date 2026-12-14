@@ -7,6 +7,20 @@ type BusTimetableResult = NonNullable<
   Awaited<ReturnType<typeof getBusTimetableData>>
 >;
 
+export function shuttleStopHint(
+  locale: BusTimetableResult["locale"],
+  versionKey?: string,
+) {
+  if (locale === "zh-cn") {
+    return versionKey
+      ? "请用相同的 versionKey 调用 catalog_bus_timetable_get，按站名查找该版时刻表的校车站点编号。"
+      : "请调用 catalog_bus_route_list，按站名查找校车站点编号。教务校区编号不能代替校车站点编号。";
+  }
+  return versionKey
+    ? "Use catalog_bus_timetable_get with the same versionKey to find shuttle stops by name in that timetable."
+    : "Use catalog_bus_route_list to find shuttle stops by name. Academic campus IDs are separate.";
+}
+
 export function summarizeBusTimetable(result: BusTimetableResult) {
   const weekdayTrips = result.trips.filter(
     (trip) => trip.dayType === "weekday",

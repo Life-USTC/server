@@ -7,6 +7,7 @@ import {
   jsonToolResult,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
+import { shuttleStopHint } from "./bus-timetable-summary";
 import type { BusLocale, McpModeInput } from "./bus-tool-types";
 
 export async function listBusRoutesTool({ locale }: { locale: BusLocale }) {
@@ -64,11 +65,20 @@ export async function searchBusRoutesTool({
     versionKey,
   });
 
-  return jsonToolResult(
-    result ?? {
-      hasData: false,
-      message: "No bus schedule data available",
-    },
-    { mode: resolveMcpMode(mode) },
-  );
+  const options = { mode: resolveMcpMode(mode) };
+  if (!result)
+    return jsonToolResult(
+      { hasData: false, message: "No bus schedule data available" },
+      options,
+    );
+  if (
+    (originCampusId !== undefined && !result.originCampus) ||
+    (destinationCampusId !== undefined && !result.destinationCampus)
+  ) {
+    return jsonToolResult(
+      { ...result, hint: shuttleStopHint(locale, versionKey) },
+      options,
+    );
+  }
+  return jsonToolResult(result, options);
 }
