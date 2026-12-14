@@ -62,7 +62,7 @@ export function getSafeErrorCauseDetails(error: unknown) {
   const details: {
     causeName?: string;
     transportCode?: string;
-    transportFailure?: "connection_attempt_failed";
+    transportFailure?: "connection_attempt_failed" | "query_read_timeout";
   } = {};
   const seen = new WeakSet<object>();
   let remaining = 16;
@@ -80,13 +80,14 @@ export function getSafeErrorCauseDetails(error: unknown) {
     const code = ownData(value, "code");
     if (typeof code === "string" && TRANSPORT_ERROR_CODES.has(code))
       details.transportCode ??= code;
-    // workerd can drop the socket code. The exact phrase indicates a failed
-    // attempt without identifying the destination, driver or underlying cause.
-    if (
-      value instanceof Error &&
-      ownData(value, "message") === "connection attempt failed"
-    ) {
-      details.transportFailure = "connection_attempt_failed";
+    // workerd and pg can omit the code. The exact messages identify a failed
+    // operation without revealing the target or guessing why it failed.
+    if (value instanceof Error) {
+      const message = ownData(value, "message");
+      if (message === "connection attempt failed")
+        details.transportFailure = "connection_attempt_failed";
+      else if (message === "Query read timeout")
+        details.transportFailure ??= "query_read_timeout";
     }
     if (depth > 0) details.causeName ??= knownName(value);
     visit(ownData(value, "cause"), depth + 1);
