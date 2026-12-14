@@ -117,7 +117,7 @@ const exams = $derived(
           {locale}
           code={room}
           copy={workspaceCopy.roomMap}
-          className="[&>a]:button-touch-target [&>a]:items-center"
+          className="button-touch-target items-center"
         />
       {/each}
     </span>

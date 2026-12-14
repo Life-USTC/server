@@ -9,12 +9,11 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   const parsed = roomCodeSchema.safeParse(params.code);
   if (!parsed.success) error(400);
   const map = await getRoomMapForValidatedCode(parsed.data);
-  if (!map) error(404);
   const copy = getMessages(locals.locale).roomMap;
   return {
     map,
+    rawRoom: params.code.trim(),
     copy,
-
     socialMetadata: updateSocialMetadata((await parent()).socialMetadata, {
       title: `${map.code} - Life@USTC`,
     }),

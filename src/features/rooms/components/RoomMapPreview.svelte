@@ -1,14 +1,10 @@
 <script lang="ts">
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
-import RotateCcwIcon from "@lucide/svelte/icons/rotate-ccw";
 import ZoomInIcon from "@lucide/svelte/icons/zoom-in";
-import ZoomOutIcon from "@lucide/svelte/icons/zoom-out";
-import { onDestroy, onMount } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { cn } from "#lib/utils.js";
@@ -18,93 +14,108 @@ import {
   type RoomMapCopy,
   type RoomMapResult,
 } from "../lib/room-map-types";
-export let code = "";
-export let initialMap: RoomMapResult | null = null;
-export let locale = "";
-export let label: string | undefined = undefined;
-export let copy: RoomMapCopy;
-export let loadOnMount = false;
-export let inline = false;
-export let showHeading = true;
-export let showTriggerIcon = true;
-export let className = "";
-export let tableCell = false;
-export let refreshRevision = 0;
+import RoomMapDialog from "./RoomMapDialog.svelte";
 
-let mounted = false;
-let settledOwner = "";
-let mapEpoch = "";
-let map: RoomMapResult | null = null;
-let loading = false;
-let failed = false;
-let previewOpen = false;
-let dialogOpen = false;
-let zoom = 1;
-let requestCode = "";
-let trigger: HTMLAnchorElement | null = null;
-let openButton: HTMLButtonElement | null = null;
-let previewContent: HTMLDivElement | null = null;
-let closeTimer: ReturnType<typeof setTimeout> | undefined;
-let suppressPreview = false;
-let requestController: AbortController | null = null;
+let {
+  code,
+  copy,
+  locale,
+  initialMap = null,
+  label,
+  inline = false,
+  showHeading = true,
+  showTriggerIcon = true,
+  className,
+  tableCell = false,
+}: {
+  code: string;
+  copy: RoomMapCopy;
+  locale: string;
+  initialMap?: RoomMapResult | null;
+  label?: string;
+  inline?: boolean;
+  showHeading?: boolean;
+  showTriggerIcon?: boolean;
+  className?: string;
+  tableCell?: boolean;
+} = $props();
 
-$: normalizedCode = code.trim().normalize("NFKC").toUpperCase();
-$: ownerEpoch = `${locale}:${refreshRevision}`;
-$: visibleMap =
-  ownerEpoch && mapEpoch === ownerEpoch && map?.code === normalizedCode
-    ? map
-    : initialMap?.code === normalizedCode
-      ? initialMap
-      : null;
-$: imageUrl = visibleMap?.imageUrl ?? visibleMap?.sourceImageUrl ?? null;
-$: sourceImageUrl = visibleMap?.sourceImageUrl ?? null;
-$: statusLabel = visibleMap ? statusCopy(visibleMap.status) : "";
-$: if (mounted) synchronizeOwner(ownerEpoch, normalizedCode, loadOnMount);
-
-function synchronizeOwner(
-  epoch: string,
-  currentCode: string,
-  automatic: boolean,
-) {
-  retireOwner(epoch);
-  if (automatic && epoch && currentCode) void loadMap();
-}
-$: triggerLabel = formatRoomMapCopy(copy.triggerLabel, label ?? normalizedCode);
-$: mapAlt = formatRoomMapCopy(copy.mapAlt, normalizedCode);
-$: dialogTitle = formatRoomMapCopy(copy.dialogTitle, normalizedCode);
-$: dialogDescription = formatRoomMapCopy(
-  copy.dialogDescription,
-  normalizedCode,
+const raw = $derived(code.trim());
+const normalizedCode = $derived(raw.normalize("NFKC").toUpperCase());
+const owner = $derived(`${locale}:${raw}`);
+const triggerLabel = $derived(
+  formatRoomMapCopy(copy.triggerLabel, label ?? normalizedCode),
+);
+const mapAlt = $derived(formatRoomMapCopy(copy.mapAlt, normalizedCode));
+const dialogTitle = $derived(
+  formatRoomMapCopy(copy.dialogTitle, normalizedCode),
 );
 
-onMount(() => {
-  mounted = true;
-});
+let fetched = $state.raw<{ owner: string; map: RoomMapResult } | null>(null);
+let failed = $state(false);
+let previewOpen = $state(false);
+let dialogOpen = $state(false);
+let trigger = $state<HTMLAnchorElement | null>(null);
+let previewContent = $state<HTMLDivElement | null>(null);
+let opener: HTMLElement | null = null;
+let closeTimer: ReturnType<typeof setTimeout> | undefined;
+let suppressPreview = false;
+let activeRoom: string | undefined;
 
-function retireOwner(epoch: string) {
-  if (epoch === settledOwner) return;
-  settledOwner = epoch;
-  requestController?.abort();
-  clearTimeout(closeTimer);
-  map = null;
-  mapEpoch = "";
-  requestCode = "";
-  loading = false;
-  failed = false;
+const map = $derived(
+  initialMap ?? (fetched?.owner === owner ? fetched.map : null),
+);
+const imageUrl = $derived(
+  map?.status === "unavailable" ? null : (map?.imageUrl ?? map?.sourceImageUrl),
+);
+const location = $derived(
+  [map?.building, map?.floor && copy.floorName.replace("{floor}", map.floor)]
+    .filter(Boolean)
+    .join(" · "),
+);
+
+// Close the old overlay before SvelteKit reuses this component for another room.
+$effect.pre(() => {
+  if (activeRoom === owner) return;
+  activeRoom = owner;
+  opener = null;
   previewOpen = false;
   dialogOpen = false;
-  zoom = 1;
-}
-
-onDestroy(() => {
-  requestController?.abort();
-  clearTimeout(closeTimer);
+  failed = false;
+  return () => clearTimeout(closeTimer);
 });
 
-function statusCopy(status: RoomMapResult["status"]) {
-  if (status === "highlighted") return copy.highlighted;
-  if (status === "overview") return copy.overview;
-  return copy.unavailable;
+$effect(() => {
+  if (!previewOpen || map || !raw) return;
+  const controller = new AbortController();
+  void loadMap(raw, owner, controller.signal);
+  return () => controller.abort();
+});
+
+async function loadMap(
+  room: string,
+  requestedOwner: string,
+  signal: AbortSignal,
+) {
+  failed = false;
+  try {
+    // The API checks length before normalizing full-width and compatibility characters.
+    const response = await fetch(
+      `/api/catalog/rooms/${encodeURIComponent(room)}/map`,
+      {
+        headers: { accept: "application/json" },
+        signal,
+      },
+    );
+    if (!response.ok)
+      throw new Error(`Room map request failed: ${response.status}`);
+    const body: unknown = await response.json();
+    if (!isRoomMapResult(body) || body.code !== normalizedCode)
+      throw new Error("Invalid room map response");
+    if (!signal.aborted) fetched = { owner: requestedOwner, map: body };
+  } catch {
+    if (!signal.aborted) failed = true;
+  }
 }
 
 function keepPreviewOpen() {
@@ -114,14 +125,12 @@ function keepPreviewOpen() {
 function dismissPreview() {
   clearTimeout(closeTimer);
   closeTimer = setTimeout(() => {
-    if (previewContent?.contains(document.activeElement)) return;
-    previewOpen = false;
+    if (!previewContent?.contains(document.activeElement)) previewOpen = false;
   }, 150);
 }
 
-function handlePreviewIntent(event?: PointerEvent | FocusEvent) {
+function handlePreviewIntent(event: PointerEvent | FocusEvent) {
   if (
-    inline ||
     dialogOpen ||
     suppressPreview ||
     (event instanceof PointerEvent && event.pointerType === "touch")
@@ -129,186 +138,130 @@ function handlePreviewIntent(event?: PointerEvent | FocusEvent) {
     return;
   keepPreviewOpen();
   previewOpen = true;
-  void loadMap();
 }
 
-async function loadMap() {
-  const requestedCode = normalizedCode;
-  const epoch = ownerEpoch;
-  if (!epoch || !requestedCode || (loading && requestCode === requestedCode))
-    return;
+function openMap(event: MouseEvent & { currentTarget: HTMLElement }) {
   if (
-    initialMap?.code === requestedCode ||
-    (map?.code === requestedCode && mapEpoch === epoch)
+    event.button !== 0 ||
+    event.metaKey ||
+    event.ctrlKey ||
+    event.shiftKey ||
+    event.altKey
   )
     return;
-
-  requestController?.abort();
-  const controller = new AbortController();
-  requestController = controller;
-  requestCode = requestedCode;
-  loading = true;
-  failed = false;
-  map = null;
-
-  try {
-    const response = await fetch(
-      `/api/catalog/rooms/${encodeURIComponent(code.trim())}/map`,
-      {
-        headers: { accept: "application/json" },
-        cache: "default",
-        signal: controller.signal,
-      },
-    );
-    if (!response.ok)
-      throw new Error(`Room map request failed: ${response.status}`);
-    const body: unknown = await response.json();
-    if (!isRoomMapResult(body)) throw new Error("Invalid room map response");
-    if (
-      !controller.signal.aborted &&
-      requestController === controller &&
-      ownerEpoch === epoch &&
-      requestCode === requestedCode
-    ) {
-      map = body;
-      mapEpoch = epoch;
-    }
-  } catch {
-    if (
-      !controller.signal.aborted &&
-      requestController === controller &&
-      ownerEpoch === epoch &&
-      requestCode === requestedCode
-    )
-      failed = true;
-  } finally {
-    if (
-      !controller.signal.aborted &&
-      requestController === controller &&
-      ownerEpoch === epoch &&
-      requestCode === requestedCode
-    )
-      loading = false;
-  }
-}
-
-function openMap() {
+  event.preventDefault();
+  // The popover unmounts when the dialog opens. Its room link stays in the page.
+  opener = inline ? event.currentTarget : trigger;
   keepPreviewOpen();
   previewOpen = false;
   dialogOpen = true;
-  zoom = 1;
-  void loadMap();
 }
 
 function restoreTriggerFocus() {
   suppressPreview = true;
-  (inline ? openButton : trigger)?.focus({ preventScroll: true });
+  opener?.focus({ preventScroll: true });
   suppressPreview = false;
   return null;
-}
-
-function closeDialog() {
-  dialogOpen = false;
-  zoom = 1;
-}
-
-function handleWheel(event: WheelEvent) {
-  if (!event.ctrlKey && !event.metaKey) return;
-  event.preventDefault();
-  zoom = Math.min(3, Math.max(0.75, zoom + (event.deltaY < 0 ? 0.1 : -0.1)));
 }
 </script>
 
 {#snippet mapDetails()}
-      <div class="grid gap-3">
-        <div class="flex flex-wrap items-start justify-between gap-2">
-          <div class="min-w-0">
-            {#if showHeading}<p class="truncate font-medium">{normalizedCode}</p>{/if}
-            {#if visibleMap?.building || visibleMap?.floor}
-              <p class="text-muted-foreground text-xs">
-                {[visibleMap?.building, visibleMap?.floor].filter(Boolean).join(" · ")}
-              </p>
-            {/if}
-          </div>
-          {#if statusLabel}<Badge class="h-auto max-w-full whitespace-normal text-left" variant="secondary">{statusLabel}</Badge>{/if}
+  <div class="grid min-w-0 gap-3">
+    {#if showHeading || location || map?.status === "highlighted"}
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="min-w-0 [overflow-wrap:anywhere]">
+          {#if showHeading}<p class="font-medium">{normalizedCode}</p>{/if}
+          {#if location}<p class="text-muted-foreground text-xs">{location}</p>{/if}
         </div>
-
-        {#if loading}
-          <Skeleton class="aspect-video w-full rounded-xl" />
-          <p class="text-muted-foreground text-xs">{copy.loading}</p>
-        {:else if failed}
-          <Alert.Message variant="destructive">{copy.fetchError}</Alert.Message>
-        {:else if visibleMap?.status === "unavailable" || !imageUrl}
-          <Alert.Message>{copy.unavailableDescription}</Alert.Message>
-        {:else}
-          <img
-            alt={mapAlt}
-            class={cn("w-full rounded-xl border border-border object-contain", !inline && "max-h-64")}
-            decoding="async"
-            loading="lazy"
-            src={imageUrl}
-          />
-          {#if visibleMap?.status === "overview"}
-            <p class="text-muted-foreground text-xs">{copy.overview}</p>
-          {/if}
+        {#if map?.status === "highlighted"}
+          <Badge class="h-auto max-w-full whitespace-normal text-left" variant="secondary">{copy.highlighted}</Badge>
         {/if}
-
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap gap-2">
-            <Button
-              icon={ZoomInIcon}
-              disabled={!imageUrl}
-              size="sm"
-              variant="outline"
-              bind:ref={openButton}
-              onclick={openMap}
-            >
-              {copy.openMap}
-            </Button>
-            {#if sourceImageUrl}
-              <Button
-                icon={ExternalLinkIcon}
-                href={sourceImageUrl}
-                rel="noopener noreferrer"
-                size="sm"
-                target="_blank"
-                variant="ghost"
-              >
-                {copy.sourceImage}
-              </Button>
-            {/if}
-          </div>
-        </div>
       </div>
+    {/if}
+
+    {#if !map && !failed}
+      <Skeleton class="aspect-video w-full rounded-xl" />
+      <p role="status" class="text-muted-foreground text-xs">{copy.loading}</p>
+    {:else if failed}
+      <Alert.Message variant="destructive">{copy.fetchError}</Alert.Message>
+    {:else if imageUrl}
+      {#if map?.status === "overview"}
+        <p class="text-muted-foreground text-sm">{copy.overview}</p>
+      {/if}
+      <Button
+        href={imageUrl}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={triggerLabel}
+        aria-haspopup="dialog"
+        class="block w-full cursor-zoom-in overflow-hidden rounded-xl border-border p-0 hover:border-ring md:p-0"
+        variant="ghost"
+        onclick={openMap}
+      >
+        <img
+          alt={mapAlt}
+          class={cn("w-full object-contain", !inline && "max-h-64")}
+          decoding="async"
+          loading="lazy"
+          src={imageUrl}
+        />
+      </Button>
+      <div class="flex flex-wrap items-center gap-2">
+        <Button
+          icon={ZoomInIcon}
+          class="[@media(scripting:none)]:hidden"
+          size="sm"
+          variant="outline"
+          aria-haspopup="dialog"
+          onclick={openMap}
+        >
+          {copy.openMap}
+        </Button>
+        {#if map?.sourceImageUrl}
+          <Button
+            icon={ExternalLinkIcon}
+            href={map.sourceImageUrl}
+            rel="noopener noreferrer"
+            size="sm"
+            target="_blank"
+            variant="ghost"
+            class="max-w-full whitespace-normal text-left"
+          >
+            {copy.sourceImage}
+          </Button>
+        {/if}
+      </div>
+    {:else if map}
+      <Alert.Message>{copy.unavailableDescription}</Alert.Message>
+    {/if}
+  </div>
 {/snippet}
 
-<span class={cn("inline-flex max-w-full", tableCell && "align-middle", className)} >
-  {#if inline}
-    <div class="w-full">{@render mapDetails()}</div>
-  {:else}
+{#if inline}
+  <div class={className}>{@render mapDetails()}</div>
+{:else}
   <Popover.Root bind:open={previewOpen}>
-        <a
-          aria-haspopup="dialog"
-          aria-expanded={previewOpen}
-          bind:this={trigger}
-          href={`/catalog/rooms/${encodeURIComponent(code.trim())}`}
-          aria-label={triggerLabel}
-          class={cn("inline-flex max-w-full items-baseline gap-1 text-foreground no-underline", tableCell && "align-baseline")}
-          onfocus={handlePreviewIntent}
-          onpointerenter={handlePreviewIntent}
-          onpointerleave={dismissPreview}
-          onblur={dismissPreview}
-        >
-          {#if showTriggerIcon}
-            <MapPinnedIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
-          {/if}
-          <span class={tableCell ? "whitespace-normal" : "truncate"}>{label ?? normalizedCode}</span>
-        </a>
+    <a
+      aria-haspopup="dialog"
+      aria-expanded={previewOpen}
+      bind:this={trigger}
+      href={`/catalog/rooms/${encodeURIComponent(raw)}`}
+      aria-label={triggerLabel}
+      class={cn("inline-flex max-w-full items-baseline gap-1 text-foreground no-underline", tableCell && "align-middle", className)}
+      onfocus={handlePreviewIntent}
+      onpointerenter={handlePreviewIntent}
+      onpointerleave={dismissPreview}
+      onblur={dismissPreview}
+    >
+      {#if showTriggerIcon}
+        <MapPinnedIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
+      {/if}
+      <span class={tableCell ? "whitespace-normal" : "truncate"}>{label ?? normalizedCode}</span>
+    </a>
     <Popover.Content
       anchor={trigger}
       align="start"
-      class="w-[min(24rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]"
-
+      class="max-h-[calc(100dvh-2rem)] w-[min(24rem,calc(100vw-2rem))] overflow-y-auto"
       sideOffset={8}
       bind:ref={previewContent}
       initialFocus="none"
@@ -322,72 +275,16 @@ function handleWheel(event: WheelEvent) {
       {@render mapDetails()}
     </Popover.Content>
   </Popover.Root>
-  {/if}
+{/if}
 
-  <Dialog.Root bind:open={dialogOpen} onOpenChange={(open) => (dialogOpen = open)}>
-    <Dialog.Content
-      class="flex max-h-[calc(100dvh-2rem)] max-w-6xl flex-col gap-3 overflow-hidden sm:max-w-6xl"
-
+{#if imageUrl}
+  {#key owner}
+    <RoomMapDialog
+      bind:open={dialogOpen}
+      code={normalizedCode}
+      {copy}
+      {imageUrl}
       finalFocus={restoreTriggerFocus}
-    >
-      <Dialog.Header heading={dialogTitle} description={dialogDescription} />
-
-      {#if loading}
-        <Skeleton class="aspect-video w-full" />
-        <p>{copy.loading}</p>
-      {:else if failed}
-        <Alert.Message variant="destructive">{copy.fetchError}</Alert.Message>
-      {:else if imageUrl}
-        <div
-          class="max-h-[calc(100dvh-14rem)] min-h-0 w-full flex-1 overflow-auto rounded-xl border border-border bg-muted/20"
-
-          onwheel={handleWheel}
-        >
-          <div style={`width: ${zoom * 100}%`}>
-            <img
-              alt={mapAlt}
-              class="block h-auto w-full max-w-none"
-              decoding="async"
-              src={imageUrl}
-            />
-          </div>
-        </div>
-      {:else}
-        <Alert.Message>{copy.unavailableDescription}</Alert.Message>
-      {/if}
-
-      <div data-slot="dialog-footer" class="flex-wrap justify-between gap-2">
-        <div class="flex gap-2">
-          <Button
-            icon={ZoomOutIcon}
-            aria-label={copy.zoomOut}
-            disabled={!imageUrl || zoom <= 0.75}
-            class="icon-action" size="icon"
-            variant="outline"
-            onclick={() => (zoom = Math.max(0.75, zoom - 0.25))}
-          />
-          <Button
-            icon={ZoomInIcon}
-            aria-label={copy.zoomIn}
-            disabled={!imageUrl || zoom >= 3}
-            class="icon-action" size="icon"
-            variant="outline"
-            onclick={() => (zoom = Math.min(3, zoom + 0.25))}
-          />
-          <Button
-            icon={RotateCcwIcon}
-            aria-label={copy.resetZoom}
-            disabled={!imageUrl || zoom === 1}
-            class="icon-action" size="icon"
-            variant="ghost"
-            onclick={() => (zoom = 1)}
-          />
-        </div>
-        {#if imageUrl}
-          <Button icon={ExternalLinkIcon} href={imageUrl} target="_blank" rel="noopener noreferrer" variant="outline">{copy.openMap}</Button>
-        {/if}
-        <Button variant="outline" onclick={closeDialog}>{copy.close}</Button>
-      </div>
-    </Dialog.Content>
-  </Dialog.Root>
-</span>
+    />
+  {/key}
+{/if}
