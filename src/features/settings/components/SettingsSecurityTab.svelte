@@ -16,16 +16,23 @@ import type {
   SettingsSecurityActivity,
 } from "./settings-component-types";
 
-export let activity: SettingsSecurityActivity;
-export let copy: SettingsCopy;
-export let isMounted: boolean;
-export let locale: "en-us" | "zh-cn";
+let {
+  activity,
+  copy,
+  isMounted,
+  locale,
+  userId,
+}: {
+  activity: SettingsSecurityActivity;
+  copy: SettingsCopy;
+  isMounted: boolean;
+  locale: "en-us" | "zh-cn";
+  userId: string;
+} = $props();
 
-let rotateDialogOpen = false;
-
-$: formatDate = createCampusTimestampFormatter(locale);
-
-$: groupedActivity = groupSecurityActivity(activity.items);
+let rotateDialogOpen = $state(false);
+const formatDate = $derived(createCampusTimestampFormatter(locale));
+const groupedActivity = $derived(groupSecurityActivity(activity.items));
 
 function label(
   labels: Record<string, string>,
@@ -138,5 +145,7 @@ function activityTimeLabel(group: (typeof groupedActivity)[number]) {
     confirmLabel={copy.settings.security.calendarTokenConfirm}
     action="?/rotateCalendarToken"
     close={() => { rotateDialogOpen = false; }}
-  />
+  >
+    <input type="hidden" name="expectedUserId" value={userId} />
+  </ConfirmationDialog>
 {/if}

@@ -3,6 +3,7 @@ import { getSettingsCopy } from "@/features/settings/lib/settings-copy";
 import type { SettingsActionInput } from "@/features/settings/server/settings-page-common";
 import { requireSettingsUser } from "@/features/settings/server/settings-page-data";
 import { rotateUserCalendarFeedToken } from "@/features/subscriptions/server/calendar-feed-token";
+import { matchesFormViewer } from "@/lib/auth/form-viewer";
 import { logServerActionError } from "@/lib/log/app-logger";
 
 export async function rotateSettingsCalendarTokenAction({
@@ -13,6 +14,13 @@ export async function rotateSettingsCalendarTokenAction({
 }: SettingsActionInput & { requestId: string }) {
   const copy = getSettingsCopy(locale);
   const user = await requireSettingsUser(request, url);
+  if (!matchesFormViewer(await request.formData(), user.id)) {
+    return fail(409, {
+      kind: "security",
+      reloadRequired: true,
+      message: copy.settings.security.calendarTokenStale,
+    });
+  }
   try {
     const result = await rotateUserCalendarFeedToken(user.id, request.headers);
     if (!result.ok) {
