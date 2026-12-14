@@ -336,3 +336,105 @@ test("Young reminders, read history and organizer follows stay with their owner"
     }
   }
 });
+
+test("overlapping reads keep each activity's reminders and revisions separate", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const moved = randomUUID();
+  const missing = randomUUID();
+  const ids = [moved, missing];
+  const read = async () => {
+    const response = await request.get("/api/workspace/young-notifications");
+    await expect(response).toBeOK();
+    const { data }: { data: Notice[] } = await response.json();
+    return data.filter(
+      (row) => row.youngId === moved || row.youngId === missing,
+    );
+  };
+  const login = await request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(login).toBeOK();
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "rawJson", "startAt")
+       SELECT id, 'Rehearsal', true, '{}', now() + interval '40 minutes'
+       FROM unnest($1::text[]) id`,
+      [ids],
+    );
+    for (const id of ids) {
+      const response = await request.put(
+        `/api/workspace/young-event-subscriptions/${id}`,
+        { data: { subscribed: true } },
+      );
+      await expect(response).toBeOK();
+    }
+    const initial = await read();
+    expect(initial.map((row) => row.kind)).toEqual([
+      "event_start",
+      "event_start",
+    ]);
+    const retained = initial.find((row) => row.youngId === moved);
+    await db.query(
+      `UPDATE "YoungEvent" SET location = CASE WHEN "youngId" = $1 THEN 'Main hall' END,
+              "sourceMissing" = ("youngId" = $2) WHERE "youngId" IN ($1, $2)`,
+      ids,
+    );
+    const [first, second] = await Promise.all([read(), read()]);
+    expect(second).toEqual(first);
+    expect(first).toHaveLength(3);
+    expect(first).toContainEqual(retained);
+    for (const youngId of ids) {
+      expect(first).toContainEqual(
+        expect.objectContaining({ youngId, kind: "event_changed" }),
+      );
+    }
+
+    // Restoring the exact original state is a new transition for both activities.
+    await db.query(
+      'UPDATE "YoungEvent" SET location = NULL, "sourceMissing" = false WHERE "youngId" = ANY($1)',
+      [ids],
+    );
+    const restored = await read();
+    expect(await read()).toEqual(restored);
+    expect(restored).toEqual(expect.arrayContaining(first));
+    for (const id of ids) {
+      const kinds = restored
+        .filter((row) => row.youngId === id)
+        .map((row) => row.kind);
+      expect(kinds.sort()).toEqual([
+        "event_changed",
+        "event_changed",
+        "event_start",
+      ]);
+    }
+    const revisions = await db.query(
+      'SELECT "observedRevision" FROM "UserYoungEventSubscription" WHERE "youngId" = ANY($1)',
+      [ids],
+    );
+    expect(revisions.rows).toEqual([
+      { observedRevision: 2 },
+      { observedRevision: 2 },
+    ]);
+  } finally {
+    try {
+      await db.query(
+        'DELETE FROM "YoungNotification" WHERE "youngId" = ANY($1)',
+        [ids],
+      );
+      await db.query(
+        'DELETE FROM "UserYoungEventSubscription" WHERE "youngId" = ANY($1)',
+        [ids],
+      );
+      await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = ANY($1)', [
+        ids,
+      ]);
+    } finally {
+      await db.end();
+    }
+  }
+});
