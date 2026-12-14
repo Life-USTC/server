@@ -1,4 +1,5 @@
 <script lang="ts">
+import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
 import { cn } from "#lib/utils.js";
 import { catalogLinkVisitHref } from "@/features/catalog-links/lib/catalog-links";
 import type { WorkspaceOverviewLinkItem } from "@/features/workspace/lib/workspace-controller-types";
@@ -7,11 +8,11 @@ import CatalogLinkIcon from "./CatalogLinkIcon.svelte";
 let {
   link,
   compact = false,
-  reserveActionSpace = false,
+  pinnable = false,
 }: {
   link: WorkspaceOverviewLinkItem;
   compact?: boolean;
-  reserveActionSpace?: boolean;
+  pinnable?: boolean;
 } = $props();
 
 const hostname = $derived(new URL(link.url).hostname);
@@ -22,11 +23,10 @@ const detailsId = $derived(
 
 <a
   class={cn(
-    "grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start bg-card text-left text-card-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    "relative grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start bg-card text-left text-card-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
     compact
-      ? "gap-2.5 px-3 py-2.5"
-      : "min-h-32 gap-3 rounded-xl border border-border p-4 hover:border-primary-text/40",
-    reserveActionSpace && "pe-14",
+      ? "gap-x-2.5 gap-y-1 px-3 py-2.5 pe-14"
+      : "min-h-32 grid-rows-[auto_1fr] gap-x-3 gap-y-2.5 rounded-xl border border-border p-4 hover:border-primary-text/40",
   )}
   data-slot={compact ? "catalog-link-row" : "catalog-link-card"}
   aria-label={link.title}
@@ -38,20 +38,34 @@ const detailsId = $derived(
   <span
     class={cn(
       "grid shrink-0 place-items-center bg-primary/10 text-primary-text",
-      compact ? "size-9 rounded-lg" : "size-11 rounded-xl",
+      "size-9 rounded-lg",
+      compact && "row-span-2",
     )}
     data-slot="catalog-link-icon"
     aria-hidden="true"
   >
     <CatalogLinkIcon slug={link.slug} class={compact ? "size-4" : "size-5"} />
   </span>
-  <span class="grid min-w-0 gap-1">
-    <span class={cn("font-semibold leading-snug [overflow-wrap:anywhere]", compact ? "text-sm" : "text-base")}>
-      {link.title}
-    </span>
-    <span class="grid min-w-0 gap-1 text-muted-foreground" id={detailsId}>
-      <span class="text-sm leading-snug [overflow-wrap:anywhere]">{link.description}</span>
-      <span class="text-xs leading-snug [overflow-wrap:anywhere]">{hostname}</span>
-    </span>
+  <span class={cn(
+    "min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]",
+    compact ? "text-sm" : "self-center pe-9 text-base",
+  )}>
+    {link.title}
   </span>
+  <span
+    class={cn(
+      "grid min-w-0 gap-1 text-muted-foreground",
+      !compact && "col-span-full h-full content-between gap-2",
+    )}
+    id={detailsId}
+  >
+    <span class="text-sm leading-snug [overflow-wrap:anywhere]">{link.description}</span>
+    <span class="text-xs leading-snug [overflow-wrap:anywhere]">{hostname}</span>
+  </span>
+  {#if !pinnable}
+    <ArrowUpRight
+      class="absolute end-4 top-4 size-4 text-muted-foreground"
+      aria-hidden="true"
+    />
+  {/if}
 </a>

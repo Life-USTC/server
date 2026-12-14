@@ -33,6 +33,10 @@ export function getCatalogLinkGroup(slug: string): CatalogLinkGroup {
 }
 
 export type LinkClickStats = Record<string, number>;
+export type CatalogLinkPreferences = {
+  clickStats: LinkClickStats;
+  pinnedSlugs: string[];
+};
 
 /** Tracking redirect that records an authenticated visit then 307s to the target. */
 export function catalogLinkVisitHref(slug: string) {

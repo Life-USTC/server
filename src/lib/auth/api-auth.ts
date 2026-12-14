@@ -1,4 +1,6 @@
+import { matchesExpectedViewer } from "@/lib/api/expected-viewer";
 import {
+  errorResponse,
   rateLimitResponse,
   suspensionForbidden,
   unauthorized,
@@ -163,6 +165,18 @@ export async function requireAuth(
   const principal = await requireAuthPrincipal(request, options);
   if (principal instanceof Response) return principal;
   return { userId: principal.userId };
+}
+
+export async function requireExpectedViewer(
+  request: Request,
+  options: RestAuthOptions,
+) {
+  const auth = await requireAuthPrincipal(request, options);
+  if (auth instanceof Response) return auth;
+  if (auth.kind === "session" && !matchesExpectedViewer(request, auth.userId)) {
+    return errorResponse("The signed-in account has changed", 409);
+  }
+  return auth;
 }
 
 export async function requireAuthPrincipal(

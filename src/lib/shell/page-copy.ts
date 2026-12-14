@@ -47,6 +47,8 @@ export function getHomeViewerCopy(copy: AppPageCopy) {
         pin: linkHub.pin,
         unpin: linkHub.unpin,
         pinFailedDescription: linkHub.pinFailedDescription,
+        sessionChanged: linkHub.sessionChanged,
+        reload: copy.confirmation.reload,
       },
     },
     youngEvents: {
@@ -153,11 +155,12 @@ export function getPublicLinksPageCopy(locale: AppLocale) {
     common: {
       tableFilters: copy.common.tableFilters,
       applyFilters: copy.common.applyFilters,
+      applyShort: copy.common.applyShort,
       filterTitle: copy.common.filterTitle,
       clear: copy.common.clear,
     },
     workspace: {
-      linkHub: copy.workspace.linkHub,
+      linkHub: { ...copy.workspace.linkHub, reload: copy.confirmation.reload },
       nav: { links: copy.workspace.nav.links },
     },
   };

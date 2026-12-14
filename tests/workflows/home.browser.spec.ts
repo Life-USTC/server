@@ -176,21 +176,41 @@ test("pinning a shortcut keeps the open week and never follows the website", asy
   const week = page.getByRole("tab", { name: "Next 7 days" });
   await week.click();
   const shortcuts = page.locator("[data-home-panel=shortcuts]");
-  const button = shortcuts.getByRole("button").first();
-  await expect(button).toHaveAccessibleName("Pin");
+  const first = shortcuts.getByRole("group").first();
+  const title = await first.getAttribute("aria-label");
+  const button = first.getByRole("button");
+  await expect(button).toHaveAccessibleName(`Pin ${title}`);
   await context.setOffline(true);
   try {
     await button.click();
-    await expect(shortcuts.getByRole("alert")).toBeVisible();
-    await expect(button).toHaveAccessibleName("Pin");
+    await expect(shortcuts.getByRole("alert")).toHaveText(
+      "Couldn’t save this shortcut. Try again.",
+    );
+    await expect(button).toHaveAccessibleName(`Pin ${title}`);
   } finally {
     await context.setOffline(false);
   }
-  await button.click();
-  await expect(button).toHaveAccessibleName("Unpin");
+
+  const saving = Promise.withResolvers<void>();
+  await page.route(
+    "**/api/workspace/link-pins",
+    async (route) => {
+      await saving.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await button.click();
+    await expect(button).toHaveAttribute("aria-busy", "true");
+    await expect(shortcuts.getByRole("button").nth(1)).toBeDisabled();
+  } finally {
+    saving.resolve();
+  }
+  await expect(button).toHaveAccessibleName(`Unpin ${title}`);
   await expect(shortcuts.getByRole("alert")).toHaveCount(0);
   await button.press("Enter");
-  await expect(button).toHaveAccessibleName("Pin");
+  await expect(button).toHaveAccessibleName(`Pin ${title}`);
   await expect(week).toHaveAttribute("aria-selected", "true");
   expect(context.pages()).toHaveLength(1);
 });

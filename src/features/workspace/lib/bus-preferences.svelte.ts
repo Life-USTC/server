@@ -2,18 +2,11 @@ import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy } from "svelte";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
 import { apiClient } from "@/lib/api/client";
+import { sessionChanged, viewerHeaders } from "@/lib/api/expected-viewer";
 
 const preferenceToast = "bus-preferences-saved";
 const preferencePath = "/api/workspace/bus-preferences";
 const timeoutMs = 15_000;
-
-function viewerHeaders(viewer: string) {
-  return { "x-life-expected-viewer": encodeURIComponent(viewer) };
-}
-
-function sessionChanged(response: Response) {
-  return response.status === 401 || response.status === 409;
-}
 
 export async function readBusPreference(viewer: string, signal: AbortSignal) {
   const response = await fetch(preferencePath, {
