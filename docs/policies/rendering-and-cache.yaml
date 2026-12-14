@@ -606,6 +606,8 @@ requirements:
     then:
     - Back restores the missing course page and its recovery link at the original address.
     - Forward returns to the course directory. Neither action requests a new document.
+    - After a build change, returning across pages to a bookmark with a fragment loads the selected
+      document even when the browser already shows its address. In-page anchors remain in the current document.
 cache_contracts:
 - id: public-html
   representations:
