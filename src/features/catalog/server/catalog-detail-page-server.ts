@@ -14,13 +14,16 @@ import { buildCatalogDetailHeader } from "@/features/catalog/lib/course-detail-d
 import { PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT } from "@/features/catalog/server/academic-query-includes";
 import { getCoursePage } from "@/features/catalog/server/course-page-data";
 import { getTeacherPage } from "@/features/catalog/server/teacher-page-data";
-import { readPublicCourseDescriptionByJwId } from "@/features/descriptions/server/descriptions-server";
+import { emptyDescriptionPayload } from "@/features/descriptions/server/description-payload";
+import {
+  getDescriptionPayload,
+  readPublicCourseDescriptionByJwId,
+} from "@/features/descriptions/server/descriptions-server";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { buildSocialMetadata } from "@/lib/social-metadata";
 import { formatMessage } from "@/shared/lib/format-message";
-import { loadCatalogDetailCommentsData } from "./catalog-detail-comments";
 import {
   getCourseDetailCopy,
   getTeacherDetailCopy,
@@ -109,28 +112,19 @@ async function loadCourseDetailPageData({
   const live = descriptionRead?.value;
   const displayName = catalogPrimaryName(course) || course.code;
   // A live lookup can see an imported Course ID before the cached core does.
-  const { commentsData, descriptionData } =
+  const descriptionData =
     course.id > 0 && live?.courseId === course.id
-      ? {
-          commentsData: null,
-          descriptionData: {
-            description: live.description,
-            history: [],
-            viewer,
-          },
-        }
-      : await runCloudflareTraceSpan(
-          "catalog.detail.comments",
-          { "catalog.detail.kind": "course" },
-          () =>
-            loadCatalogDetailCommentsData({
-              includeDescription: detailSection === "introduction",
-              includeDescriptionHistory: false,
-              targetId: course.id,
-              type: "course",
-              viewer,
-            }),
-        );
+      ? { description: live.description, history: [], viewer }
+      : detailSection === "introduction"
+        ? await runCloudflareTraceSpan(
+            "catalog.detail.description",
+            { "catalog.detail.kind": "course" },
+            () =>
+              getDescriptionPayload("course", course.id, viewer, {
+                includeHistory: false,
+              }),
+          )
+        : emptyDescriptionPayload(viewer);
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
     description: formatMessage(copy.metadata.social.courseDescription, {
@@ -148,7 +142,6 @@ async function loadCourseDetailPageData({
     copy,
     officialProfile: detailSection === "introduction" ? officialProfile : null,
     descriptionData,
-    commentsData,
     detailSection,
     sectionsPagination: buildPaginatedResponse(
       course.sections,
@@ -227,18 +220,17 @@ async function loadTeacherDetailPageData({
   ]);
   if (!teacher) error(404, copy.notFound.description);
   const displayName = catalogPrimaryName(teacher);
-  const { commentsData, descriptionData } = await runCloudflareTraceSpan(
-    "catalog.detail.comments",
-    { "catalog.detail.kind": "teacher" },
-    () =>
-      loadCatalogDetailCommentsData({
-        includeDescription: detailSection === "introduction",
-        includeDescriptionHistory: false,
-        targetId: teacher.id,
-        type: "teacher",
-        viewer,
-      }),
-  );
+  const descriptionData =
+    detailSection === "introduction"
+      ? await runCloudflareTraceSpan(
+          "catalog.detail.description",
+          { "catalog.detail.kind": "teacher" },
+          () =>
+            getDescriptionPayload("teacher", teacher.id, viewer, {
+              includeHistory: false,
+            }),
+        )
+      : emptyDescriptionPayload(viewer);
   const socialMetadata = buildSocialMetadata({
     canonicalPath: url.pathname,
     description: formatMessage(copy.metadata.social.teacherDescription, {
@@ -256,7 +248,6 @@ async function loadTeacherDetailPageData({
     locale: locals.locale,
     copy,
     descriptionData,
-    commentsData,
     detailSection,
     sectionsPagination: buildPaginatedResponse(
       teacher.sections,

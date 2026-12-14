@@ -386,6 +386,7 @@
   },
   "commentAttachments": {
     "uploadAction": "Upload file",
+    "stopUpload": "Stop upload",
     "uploading": "Uploading...",
     "toastFileTooLargeDescription": "Files must be {size} or smaller.",
     "toastQuotaExceededDescription": "You've reached your storage quota.",
@@ -2648,6 +2649,9 @@
     "reactionSuccess": "Reaction updated",
     "pleaseRetry": "Please try again.",
     "loadFailed": "Unable to load comments.",
+    "changeUnconfirmed": "Couldn’t confirm the change. Check the discussion in another tab before retrying.",
+    "savedRefreshFailed": "Saved. Couldn’t load the updated discussion.",
+    "changeFailed": "Change rejected. Review the comment and try again.",
     "loadMoreComments": "Load more comments",
     "loadMoreReplies": "Load more replies",
     "loadTarget": "Load comments",

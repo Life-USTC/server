@@ -16,24 +16,34 @@ test("upload bytes to local R2, complete, download, rename and delete", async ({
 }) => {
   const filename = `workflow-${crypto.randomUUID()}.txt`;
   const contents = `File contents ${crypto.randomUUID()}`;
-  const session = await request.post("/api/workspace/uploads", {
-    data: {
-      filename,
-      contentType: "text/plain",
-      size: Buffer.byteLength(contents),
-    },
-  });
+  const stale = { "x-life-expected-viewer": "previous-account" };
+  const root = "/api/workspace/uploads";
+  const input = {
+    filename,
+    contentType: "text/plain",
+    size: Buffer.byteLength(contents),
+  };
+  expect(
+    (await request.post(root, { headers: stale, data: input })).status(),
+  ).toBe(409);
+  const session = await request.post(root, { data: input });
   await expect(session).toBeOK();
   const { key, url } = await session.json();
-  await expect(
-    await request.put(url, {
-      data: contents,
-      headers: { "content-type": "text/plain" },
-    }),
-  ).toBeOK();
-  const completion = await request.post("/api/workspace/uploads/complete", {
-    data: { key, filename, contentType: "text/plain" },
-  });
+  const headers = { "content-type": input.contentType };
+  expect(
+    (
+      await request.put(url, {
+        headers: { ...headers, ...stale },
+        data: contents,
+      })
+    ).status(),
+  ).toBe(409);
+  await expect(await request.put(url, { data: contents, headers })).toBeOK();
+  const data = { key, filename, contentType: input.contentType };
+  expect(
+    (await request.post(`${root}/complete`, { headers: stale, data })).status(),
+  ).toBe(409);
+  const completion = await request.post(`${root}/complete`, { data });
   await expect(completion).toBeOK();
   const { upload } = await completion.json();
   const path = `/api/workspace/uploads/${upload.id}`;

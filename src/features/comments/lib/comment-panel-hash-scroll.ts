@@ -3,6 +3,7 @@ export function createCommentHashScroller(input: {
   setHighlightedId: (value: string | null) => void;
   waitForDom: () => Promise<void>;
 }) {
+  let active = true;
   let highlightTimer: ReturnType<typeof setTimeout> | null = null;
   const attemptedHydrations = new Set<string>();
   const hydrationPromises = new Map<string, Promise<void>>();
@@ -44,12 +45,13 @@ export function createCommentHashScroller(input: {
         element = document.getElementById(`comment-${commentId}`);
       }
     }
-    if (!element) return;
+    if (!element || !active) return;
     element.scrollIntoView({ behavior: "smooth", block: "center" });
     flashHighlightedComment(commentId);
   }
 
   function clear() {
+    active = false;
     if (highlightTimer) {
       clearTimeout(highlightTimer);
       highlightTimer = null;

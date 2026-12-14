@@ -1,43 +1,59 @@
-import { createDefaultCommentViewer } from "@/features/comments/lib/comment-panel-defaults";
-import type { CommentNodeWithContext } from "@/features/comments/lib/comment-ui";
-import type { CommentUploadOption as UploadOption } from "@/features/comments/lib/comment-upload-client";
-import type { CommentNode } from "@/features/comments/server/comment-types";
-import type { ViewerContext } from "@/lib/auth/viewer-context";
+import type { CommentNode } from "../server/comment-types";
+import type { CommentChange } from "./comment-panel-actions";
+import { createDefaultCommentViewer } from "./comment-panel-defaults";
 import type { CommentTargetLoadState } from "./comment-panel-load-data";
-import {
-  createCommentEditDraft,
-  createCommentReplyDraft,
-} from "./comment-panel-state";
-import { createCommentUploadPendingState } from "./comment-panel-upload-state";
+import type { CommentUploadOption } from "./comment-upload-types";
+
+export type CommentEditorMode = "new" | "edit" | "reply";
+
+export function createCommentDraft(comment?: CommentNode) {
+  const files: CommentUploadOption[] =
+    comment?.attachments.map(({ uploadId, filename, size }) => ({
+      id: uploadId,
+      filename,
+      size,
+    })) ?? [];
+  return {
+    body: comment?.body ?? "",
+    visibility:
+      comment?.visibility === "logged_in_only" ? "logged_in_only" : "public",
+    isAnonymous: comment?.isAnonymous ?? false,
+    files,
+    uploading: null as { controller: AbortController; count: number } | null,
+    error: "",
+  };
+}
+
+export type CommentDraft = ReturnType<typeof createCommentDraft>;
 
 export function createCommentPanelDefaultState() {
   return {
     actionMenuId: null as string | null,
-    appliedInitialData: false,
-    body: "",
-    comments: [] as CommentNodeWithContext[],
+    composing: false,
     deleteTarget: null as CommentNode | null,
-    deleting: false,
-    ...createCommentEditDraft(),
-    hiddenCount: 0,
+    deleteError: "",
+    drafts: {
+      new: createCommentDraft(),
+      reply: createCommentDraft(),
+      edit: createCommentDraft(),
+    },
+    editingId: null as string | null,
+    replyingId: null as string | null,
     highlightedId: null as string | null,
-    isAnonymous: false,
-    isDragActive: false,
     loading: true,
     loadingReplyRootId: null as string | null,
     loadingTargetKey: null as string | null,
-    message: "",
-    messageVariant: "default" as "destructive" | "default",
-    pendingReactionKey: null as string | null,
+    reactionError: null as { id: string; text: string } | null,
+    notice: null as { text: string; retry?: () => Promise<void> } | null,
+    retrying: false,
+    pending: null as CommentChange["kind"] | null,
     postTargetKey: "",
     reactionMenuId: null as string | null,
-    ...createCommentReplyDraft(),
-    selectedAttachments: [] as string[],
-    submitting: false,
     targetLoadStates: [] as CommentTargetLoadState[],
-    uploadedFiles: [] as UploadOption[],
-    uploadPending: createCommentUploadPendingState(),
-    viewer: createDefaultCommentViewer() as ViewerContext,
-    visibility: "public",
+    viewer: createDefaultCommentViewer(),
   };
 }
+
+export type CommentPanelState = ReturnType<
+  typeof createCommentPanelDefaultState
+>;

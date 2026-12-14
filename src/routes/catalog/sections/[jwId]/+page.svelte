@@ -114,7 +114,7 @@ function observeComments(sectionId: number) {
       [sectionCopy.gradingScheme, facts.grading],
       [sectionCopy.summaryCapacityMeta, facts.enrollment],
     ].filter(([, value]) => value != null && value !== "")}
-    <section id="introduction" data-detail-tab="introduction" class="grid scroll-mt-4 gap-6">
+    <section id="introduction" data-detail-tab="introduction" class="relative grid scroll-mt-4 gap-6">
       <div class="grid min-w-0 items-start gap-6 @min-[60rem]/detail:grid-cols-[minmax(0,1fr)_minmax(18rem,32%)]">
         <div class="grid min-w-0 gap-6">
           {#if summary.length}
@@ -226,7 +226,6 @@ function observeComments(sectionId: number) {
             {#key `comments:section:${data.section.id}`}
               {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
                 <CommentsPanel
-                  initialData={data.commentsData}
                   targetType="section"
                   targetId={data.section.id}
                   targets={commentTargets}

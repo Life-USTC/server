@@ -47,11 +47,39 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
   });
   await expect(comment).toBeOK();
   const { id: commentId } = await comment.json();
+  await test.step("reject an older browser account before changing a discussion", async () => {
+    const headers = { "x-life-expected-viewer": "previous-account" };
+    const path = `/api/community/comments/${commentId}`;
+    const reactions = `${path}/reactions`;
+    expect(
+      (
+        await request.patch(path, {
+          headers,
+          data: { body: "From another tab" },
+        })
+      ).status(),
+    ).toBe(409);
+    expect(
+      (
+        await request.post(reactions, { headers, data: { type: "heart" } })
+      ).status(),
+    ).toBe(409);
+    expect(
+      (await request.delete(`${reactions}?type=heart`, { headers })).status(),
+    ).toBe(409);
+    expect((await request.delete(path, { headers })).status()).toBe(409);
+  });
   const thread = `/api/community/comments?targetType=homework&homeworkId=${id}`;
   const threadResponse = await request.get(thread);
   await expect(threadResponse).toBeOK();
   const { data: comments } = await threadResponse.json();
-  expect(comments).toContainEqual(expect.objectContaining({ id: commentId }));
+  expect(comments).toContainEqual(
+    expect.objectContaining({
+      id: commentId,
+      body: `Question about ${title}`,
+      reactions: [],
+    }),
+  );
   await test.step("read a discussion as its author and a signed-out visitor", async () => {
     const visitor = await playwright.request.newContext({ baseURL });
     const createdComments: string[] = [];

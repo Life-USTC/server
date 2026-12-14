@@ -3,13 +3,16 @@ import type { Snippet } from "svelte";
 import CompactEmpty from "#lib/components/CompactEmpty.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
-import type { CommentTargetLoadState } from "@/features/comments/lib/comment-panel-data";
+import type { CommentTargetLoadState } from "@/features/comments/lib/comment-panel-load-data";
 import type { CommentNodeWithContext } from "@/features/comments/lib/comment-ui";
+import { commentTargetCanLoad } from "../lib/comment-panel-target-loading";
 import type { CommentsCopy } from "./comment-component-types";
 export let commentCopy: CommentsCopy;
 export let comments: CommentNodeWithContext[];
 export let highlightedId: string | null;
 export let loading: boolean;
+export let busy: boolean;
+export let showEmpty: boolean;
 export let loadingReplyRootId: string | null;
 export let loadingTargetKey: string | null;
 export let loadMoreComments: (targetKey: string) => void;
@@ -19,15 +22,9 @@ export let targetLoadStates: CommentTargetLoadState[];
 
 export let renderItem: Snippet<[CommentNodeWithContext]>;
 
-function canLoadTarget(state: CommentTargetLoadState) {
-  return Boolean(
-    state.target.type !== "section-teacher" || state.target.teacherId,
-  );
-}
-
 function hasTargetContinuation(state: CommentTargetLoadState) {
   return (
-    canLoadTarget(state) &&
+    commentTargetCanLoad(state.target) &&
     ((!state.loaded && state.page === 0) ||
       (state.loaded && state.page < state.totalPages))
   );
@@ -40,7 +37,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
       highlightedId === comment.id ? "rounded-lg ring-2 ring-primary-text/40" : ""
     }`}
     id={`comment-${comment.id}`}
-    style={`padding-left: ${Math.min(depth, 3) * 1.25}rem`}
+    style:padding-left={`min(${Math.min(depth, 3) * 1.25}rem, ${Math.min(depth, 3) * 2}vw)`}
   >
     {#if comment.isAncestryPlaceholder}
       <p class="text-muted-foreground text-sm">{commentCopy.ancestryPlaceholder}</p>
@@ -49,14 +46,14 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
     {/if}
   </article>
 
-  {#each comment.replies as reply}
+  {#each comment.replies as reply (reply.id)}
     {@render commentItem(reply, depth + 1)}
   {/each}
 
   {#if comment.repliesNextCursor && comment.parentId === null}
     <Button
       class="ml-2"
-      disabled={loadingReplyRootId === comment.id}
+      disabled={busy || loadingReplyRootId !== null}
       size="sm"
       variant="ghost"
       onclick={() => loadMoreReplies(comment.id)}
@@ -73,15 +70,12 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
   </div>
 {:else}
   {#if targetLoadStates.some(hasTargetContinuation)}
-    <div
-      class="mb-4 flex min-w-0 flex-wrap gap-2"
-
-    >
-      {#each targetLoadStates as state}
-        {#if !state.loaded && canLoadTarget(state)}
+    <div class="mb-4 flex min-w-0 flex-wrap gap-2">
+      {#each targetLoadStates as state (state.target.key)}
+        {#if !state.loaded && commentTargetCanLoad(state.target)}
           <Button
             class="min-w-0 max-w-full whitespace-normal break-words"
-            disabled={loadingTargetKey !== null}
+            disabled={busy || loadingTargetKey !== null}
             size="sm"
             variant="outline"
             onclick={() => loadTarget(state.target.key)}
@@ -91,7 +85,7 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
         {:else if state.loaded && state.page < state.totalPages}
           <Button
             class="min-w-0 max-w-full whitespace-normal break-words"
-            disabled={loadingTargetKey !== null}
+            disabled={busy || loadingTargetKey !== null}
             size="sm"
             variant="outline"
             onclick={() => loadMoreComments(state.target.key)}
@@ -103,14 +97,11 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
     </div>
   {/if}
 
-  {#if comments.length === 0 && targetLoadStates.some((state) => state.loaded)}
-    <CompactEmpty
-      title={commentCopy.emptyTitle}
-      description={commentCopy.emptyDescription}
-    />
+  {#if showEmpty && comments.length === 0 && targetLoadStates.some((state) => state.loaded)}
+    <CompactEmpty title={commentCopy.emptyTitle} description={commentCopy.emptyDescription} />
   {:else}
     <div class="grid min-w-0 gap-4">
-      {#each comments as comment}
+      {#each comments as comment (comment.id)}
         {@render commentItem(comment)}
       {/each}
     </div>

@@ -11,10 +11,10 @@ import {
 import { commentCreateRequestSchema } from "@/lib/api/schemas/request-schemas";
 import { attributionFromApiPrincipal } from "@/lib/audit/principal-attribution";
 import { getAuditRequestMetadata } from "@/lib/audit/write-audit-log";
-import { requireAuthPrincipal } from "@/lib/auth/api-auth";
+import { requireExpectedViewer } from "@/lib/auth/api-auth";
 
 export async function postCommentRoute(request: Request) {
-  const auth = await requireAuthPrincipal(request, {
+  const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "community.comment", action: "write" },
   });
   if (auth instanceof Response) {

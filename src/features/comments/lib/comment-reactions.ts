@@ -23,10 +23,6 @@ export function commentReactionEntry(comment: CommentNode, type: string) {
   return comment.reactions.find((reaction) => reaction.type === type);
 }
 
-export function commentReactionKey(commentId: string, type: string) {
-  return `${commentId}:${type}`;
-}
-
 export function nextCommentReactions(
   reactions: CommentReaction[],
   type: string,

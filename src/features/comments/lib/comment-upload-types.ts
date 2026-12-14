@@ -3,9 +3,3 @@ export type CommentUploadOption = {
   filename: string;
   size?: number;
 };
-
-export type CommentUploadSummary = {
-  maxFileSizeBytes: number;
-  quotaBytes: number;
-  usedBytes: number;
-};

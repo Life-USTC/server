@@ -172,11 +172,17 @@ export async function requireExpectedViewer(
   options: RestAuthOptions,
 ) {
   const auth = await requireAuthPrincipal(request, options);
-  if (auth instanceof Response) return auth;
-  if (auth.kind === "session" && !matchesExpectedViewer(request, auth.userId)) {
+  return auth instanceof Response ? auth : checkExpectedViewer(request, auth);
+}
+
+function checkExpectedViewer(request: Request, principal: ApiPrincipal) {
+  if (
+    principal.kind === "session" &&
+    !matchesExpectedViewer(request, principal.userId)
+  ) {
     return errorResponse("The signed-in account has changed", 409);
   }
-  return auth;
+  return principal;
 }
 
 export async function requireAuthPrincipal(
@@ -231,6 +237,8 @@ export async function requireWriteAuthPrincipal(
     bearerScope: { feature, action: "write" },
   });
   if (!principal) return unauthorized();
+  const checked = checkExpectedViewer(request, principal);
+  if (checked instanceof Response) return checked;
   const { userId } = principal;
   const { getViewerAuthDataForUserId } = await import("./viewer-context");
   const data = await getViewerAuthDataForUserId(userId);

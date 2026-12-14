@@ -1,11 +1,9 @@
 <script lang="ts">
 import { Button } from "#lib/components/ui/button/index.js";
 import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
-import { cn } from "#lib/utils.js";
 import {
   COMMENT_REACTION_OPTIONS,
   commentReactionEntry,
-  commentReactionKey,
   commentReactionLabel,
   commentReactionName,
 } from "@/features/comments/lib/comment-ui";
@@ -15,7 +13,7 @@ import type { CommentsCopy } from "./comment-component-types";
 
 export let comment: CommentNode;
 export let commentCopy: CommentsCopy;
-export let pendingReactionKey: string | null;
+export let pending: boolean;
 export let react: (comment: CommentNode, type: string) => void;
 export let reactionMenuId: string | null;
 export let viewer: ViewerContext;
@@ -38,21 +36,19 @@ $: if (
     >
       <DropdownMenu.ButtonTrigger
         aria-label={commentCopy.reactionMenu}
-        disabled={!comment.canReact}
+        disabled={!comment.canReact || pending}
         variant="outline"
       >
         {commentCopy.reactionMenu}
       </DropdownMenu.ButtonTrigger>
       <DropdownMenu.Content class="w-56">
         <DropdownMenu.Group>
-          {#each COMMENT_REACTION_OPTIONS as option}
+          {#each COMMENT_REACTION_OPTIONS as option (option.type)}
             {@const entry = commentReactionEntry(comment, option.type)}
-            <DropdownMenu.CheckboxItem value={option.type}
+            <DropdownMenu.CheckboxItem
+              value={option.type}
               checked={entry?.viewerHasReacted ?? false}
-              class={cn(
-                pendingReactionKey && "opacity-70",
-              )}
-              disabled={!comment.canReact || Boolean(pendingReactionKey)}
+              disabled={!comment.canReact || pending}
               onCheckedChange={() => react(comment, option.type)}
             >
               <span>{option.emoji}</span>
@@ -68,15 +64,16 @@ $: if (
       </DropdownMenu.Content>
     </DropdownMenu.Root>
   </div>
-  {#each comment.reactions as reaction}
+  {#each comment.reactions as reaction (reaction.type)}
     <Button
       size="sm"
       aria-label={`${commentReactionLabel(reaction.type)} ${reaction.count}`}
-      disabled={!comment.canReact || pendingReactionKey === commentReactionKey(comment.id, reaction.type)}
+      disabled={!comment.canReact || pending}
       variant={reaction.viewerHasReacted ? "default" : "outline"}
       onclick={() => react(comment, reaction.type)}
     >
-      {commentReactionLabel(reaction.type)} {reaction.count}
+      {commentReactionLabel(reaction.type)}
+      {reaction.count}
     </Button>
   {/each}
 </div>

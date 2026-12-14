@@ -3,7 +3,7 @@ import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy } from "svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
-import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-controller";
+import { commentTargetPermalinkBaseHref } from "@/features/comments/lib/comment-panel-links";
 import HomeworkDetailDialog from "@/features/homeworks/components/HomeworkDetailDialog.svelte";
 import { canCompletePersonalHomework } from "@/features/homeworks/lib/homework-capabilities";
 import {
