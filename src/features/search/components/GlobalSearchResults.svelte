@@ -47,25 +47,40 @@ const scopeId = $derived(search.scopeId);
     <Spinner class="size-4 shrink-0" />
     <span>{copy.searching}</span>
   </div>
-{:else if search.phase === "initial" && !search.dialog}
-  <div class="grid grid-cols-1 gap-2">
-    <p class="text-sm font-medium text-muted-foreground" id="global-search-examples">{copy.examplesLabel}</p>
-    <div class="flex flex-wrap gap-2" aria-labelledby="global-search-examples" role="group">
+{:else if search.phase === "initial"}
+  <div class="@container/examples grid min-w-0 gap-2" class:p-2={search.dialog}>
+    <p class="text-sm font-medium text-muted-foreground" id={`${scopeId}-examples`}>{copy.examplesLabel}</p>
+    <div
+      class="grid min-w-0 grid-cols-1 gap-1 @min-[24rem]/examples:grid-cols-2 @min-[46rem]/examples:grid-cols-4"
+      aria-labelledby={`${scopeId}-examples`}
+      role="group"
+    >
       {#each exampleTypes as type (type)}
         {@const query = copy.examples[type]}
+        {@const Icon = groupIcons[type]}
         <Button
-          icon={groupIcons[type]}
-          size="sm"
-          title={copy.groups[type]}
-          variant="secondary"
+          aria-label={query}
+          aria-describedby={`${scopeId}-example-${type}`}
+          class="justify-start gap-3 p-2"
+          size="block"
+          variant="ghost"
           onclick={() => applyQuery(query)}
         >
-          {query}
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-text/10 text-primary-text">
+            <Icon aria-hidden="true" class="size-4" />
+          </span>
+          <span class="grid min-w-0 [overflow-wrap:anywhere]">
+            <span>{query}</span>
+            <span class="text-xs font-normal text-muted-foreground" id={`${scopeId}-example-${type}`}>{copy.groups[type]}</span>
+          </span>
         </Button>
       {/each}
     </div>
+    {#if search.signedIn}
+      <p class="text-sm text-muted-foreground" id={`${scopeId}-personal-scope`}>{copy.personalScope}</p>
+    {/if}
   </div>
-{:else if search.phase === "initial" || search.phase === "hint"}
+{:else if search.phase === "hint"}
   <p class="px-2 py-6 text-center text-muted-foreground text-sm">
     {copy.hint}
   </p>
@@ -78,7 +93,7 @@ const scopeId = $derived(search.scopeId);
   <div role="status">
     <CollectionEmpty
       title={copy.noResults}
-      variant={search.dialog ? "compact" : "filter-clear"}
+      variant="filter-clear"
       clearFilterLabel={copy.clearSearch}
       onClearFilter={() => applyQuery("")}
     />

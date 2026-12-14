@@ -37,7 +37,6 @@ interface Props {
   themeMode: ThemeMode;
   user: LayoutUserSummary;
   viewerLoading?: boolean;
-  signedIn?: boolean;
   /** Hide the Sign in control when the visitor is already on the sign-in route. */
   hideSignIn?: boolean;
   homeHref?: string;
@@ -68,7 +67,6 @@ let {
   themeMode,
   user,
   viewerLoading = false,
-  signedIn = false,
   hideSignIn = false,
   homeHref = "/",
   homeLabel = copy.shell.discovery.home,
@@ -131,7 +129,6 @@ onMount(() => {
         onOpen={onOpenGlobalSearch}
         pending={searchPending}
         shortcutLabel={globalSearchShortcutLabel}
-        {signedIn}
       />
     {/if}
 

@@ -548,7 +548,6 @@ let globalSearchShortcutLabel = $derived(
     {setThemeMode}
     {themeMenuOpen}
     {themeMode}
-    signedIn={Boolean(viewerUser)}
     user={viewerUser}
     {avatarFallback}
     {profileHref}

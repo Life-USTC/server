@@ -82,14 +82,18 @@ requirements:
     - Keyboard navigation can focus and follow a result link.
 - id: search.empty-guidance
   category: presentation
-  rule: The /search page keeps one search field with a scope-aware placeholder and a shared input-group
-    focus ring. Offer localized examples for courses, sections, teachers and links while the query is empty.
+  rule: The top bar shows a short search action. Keep the field and View all action legible at phone
+    widths and enlarged text sizes. The /search page keeps one scope-aware field. Both the page and
+    dialog offer localized examples for courses, sections, teachers and links while the query is empty.
+    Signed-in viewers also see that their homework and todos are searchable.
   acceptance:
-    given: An anonymous browser opens /search with no query.
+    given: A visitor opens /search or the search dialog with no query.
     when: The visitor activates an example and then clears the query.
     then:
     - Each example identifies a result type, fills the search field and opens matching results.
     - Clearing the query removes the results and restores the examples without adding history entries.
+    - Choosing an example or clearing a search with no matches keeps the dialog open and focuses the
+      input. View all opens /search with the current search term.
 - id: search.recovery
   category: consistency
   rule: Only successful searches with no matches show an empty state. On failure or timeout, keep the
