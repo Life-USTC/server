@@ -503,15 +503,21 @@ test("section detail gives the same room and custom venue as its schedule", asyn
       }),
     );
     for (const locale of ["zh-cn", "en-us"]) {
-      const room = {
-        id: 1,
-        jwId: 9910031,
-        code: "101",
-        nameCn: "一教101",
-        nameEn: "Room 101",
-        namePrimary: locale === "en-us" ? "Room 101" : "一教101",
-        nameSecondary: locale === "en-us" ? "一教101" : "Room 101",
-      };
+      const lab = "西区电三楼计院机房516 519";
+      const rooms = [
+        {
+          id: 1,
+          jwId: 9910031,
+          code: "101",
+          nameCn: "一教101",
+          nameEn: "Room 101",
+        },
+        { id: 2, jwId: 9910032, code: lab, nameCn: lab, nameEn: "516 519" },
+      ].map((room) => ({
+        ...room,
+        namePrimary: locale === "en-us" ? room.nameEn : room.nameCn,
+        nameSecondary: locale === "en-us" ? room.nameCn : room.nameEn,
+      }));
       const times = await request.get(`${path}/schedules`, {
         params: { locale },
       });
@@ -519,10 +525,19 @@ test("section detail gives the same room and custom venue as its schedule", asyn
       const meetings: { id: number; roomId: number | null }[] =
         await times.json();
       expect(meetings).toHaveLength(3);
+      for (const room of rooms) {
+        expect(meetings).toContainEqual(
+          expect.objectContaining({
+            roomId: room.id,
+            room: expect.objectContaining(room),
+          }),
+        );
+      }
       expect(meetings).toContainEqual(
         expect.objectContaining({
-          roomId: room.id,
-          room: expect.objectContaining(room),
+          roomId: null,
+          room: null,
+          customPlace: "东校区体育场",
         }),
       );
       const detail = await request.get(path, { params: { locale } });
@@ -535,7 +550,10 @@ test("section detail gives the same room and custom venue as its schedule", asyn
           roomId,
           ...(roomId === null
             ? { room: null, customPlace: "东校区体育场" }
-            : { room, customPlace: null }),
+            : {
+                room: rooms.find((item) => item.id === roomId),
+                customPlace: null,
+              }),
         }),
       );
       expect(schedules).toEqual(expect.arrayContaining(venues));

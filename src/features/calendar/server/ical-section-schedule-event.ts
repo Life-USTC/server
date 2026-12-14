@@ -8,7 +8,6 @@ import {
   toCategories,
 } from "@/features/calendar/server/ical-event-utils";
 import { getIcalLabels } from "@/features/calendar/server/ical-labels";
-import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
@@ -46,11 +45,7 @@ export function createScheduleEvent(
           .join(", ")
       : "";
 
-  const rawCode = schedule.room?.code;
-  const roomMap =
-    typeof rawCode === "string" && roomCodeSchema.safeParse(rawCode).success
-      ? lookupRoomMap(rawCode, roomMaps)
-      : null;
+  const roomMap = lookupRoomMap(schedule.room?.code, roomMaps);
   const imageUrl = roomMap?.imageUrl;
 
   const description = [

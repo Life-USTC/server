@@ -1,3 +1,4 @@
+import { roomCodeFromLocation } from "@/features/rooms/lib/room-code";
 import type {
   RoomMapBuilding,
   RoomMapFloor,
@@ -49,8 +50,12 @@ export async function loadRoomMapAssets(): Promise<RoomMapAssets> {
   return { manifest, rules };
 }
 
-export function lookupRoomMap(input: string, assets: RoomMapAssets): RoomMap {
-  return lookupCanonicalRoomMap(roomCodeSchema.parse(input), assets);
+export function lookupRoomMap(
+  location: string | null | undefined,
+  assets: RoomMapAssets,
+): RoomMap | null {
+  const code = roomCodeFromLocation(location);
+  return code ? lookupCanonicalRoomMap(code, assets) : null;
 }
 
 type ManifestRoom = RoomMapManifest["rooms"][number];

@@ -15,7 +15,6 @@ import {
   examTypeLabel,
   getIcalLabels,
 } from "@/features/calendar/server/ical-labels";
-import { roomCodeSchema } from "@/features/rooms/server/room-map-schema";
 import { lookupRoomMap } from "@/features/rooms/server/room-map-service";
 import type { AppLocale } from "@/i18n/config";
 import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
@@ -44,10 +43,8 @@ export function createExamEvent(
   const typeLabel = examTypeLabel(exam.examType, locale);
 
   const maps = exam.examRooms.flatMap(({ room }) => {
-    const code = roomCodeSchema.safeParse(room);
-    if (!code.success) return [];
     const map = lookupRoomMap(room, roomMaps);
-    return map.imageUrl ? [map] : [];
+    return map?.imageUrl ? [map] : [];
   });
   const imageUrls = [
     ...new Set(maps.flatMap((map) => (map.imageUrl ? [map.imageUrl] : []))),

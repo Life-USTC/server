@@ -60,12 +60,22 @@ requirements:
     - Both event attachments select the verified highlight.
 - id: room-map.web
   category: presentation
-  rule: Room labels link to their dedicated room page and support a lazily loaded preview on pointer hover and keyboard focus.
+  rule: Valid room codes link to their dedicated room page and support a lazily loaded preview on pointer hover and keyboard focus.
   acceptance:
     given: A public section calendar contains a room label and no preview request has run.
     when: The viewer hovers the label and then focuses it by keyboard.
     then:
     - The map is loaded lazily and shown on both interactions.
+- id: room-map.venue-labels
+  category: presentation
+  rule: Link only locations with a valid room code. Keep other venue names readable.
+  acceptance:
+    given: A schedule mixes a room with a localized name and a named venue. An exam lists both types of location.
+    when: The viewer opens the section agenda, class table, exam details or personal exam list.
+    then:
+    - Map actions use the supplied room code, independent of the display label.
+    - A venue outside the room-code format is plain text. Its name wraps and retains the building when a localized label contains only the trailing room numbers.
+    - Valid codes remain links even when the map is unavailable or the same exam also lists a named venue.
 - id: room-map.empty-samples
   category: presentation
   rule: The classroom map browse empty state offers sample room chips that start a lookup without requiring

@@ -8,6 +8,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { cn } from "#lib/utils.js";
+import { roomCodeFromLocation, venueLabel } from "../lib/room-code";
 import {
   formatRoomMapCopy,
   isRoomMapResult,
@@ -41,7 +42,9 @@ let {
 } = $props();
 
 const raw = $derived(code.trim());
-const normalizedCode = $derived(raw.normalize("NFKC").toUpperCase());
+const normalizedCode = $derived(
+  initialMap?.code ?? roomCodeFromLocation(raw) ?? "",
+);
 const owner = $derived(`${locale}:${raw}`);
 const triggerLabel = $derived(
   formatRoomMapCopy(copy.triggerLabel, label ?? normalizedCode),
@@ -239,6 +242,8 @@ function restoreTriggerFocus() {
 
 {#if inline}
   <div class={className}>{@render mapDetails()}</div>
+{:else if !normalizedCode}
+  <span class="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere]">{venueLabel(raw, label)}</span>
 {:else}
   <Popover.Root bind:open={previewOpen}>
     <a
@@ -256,7 +261,7 @@ function restoreTriggerFocus() {
       {#if showTriggerIcon}
         <MapPinnedIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
       {/if}
-      <span class={tableCell ? "whitespace-normal" : "truncate"}>{label ?? normalizedCode}</span>
+      <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{label ?? normalizedCode}</span>
     </a>
     <Popover.Content
       anchor={trigger}

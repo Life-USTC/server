@@ -70,6 +70,8 @@ test("signed exams keep section and semester context when filtering and followin
   const undated = rows.filter({ hasText: unknownDate });
   await expect(undated).toHaveCount(1);
   await expect(undated).toContainText("Date TBD");
+  await expect(undated.getByText("一教101", { exact: true })).toBeVisible();
+  await expect(undated.locator('a[href^="/catalog/rooms/"]')).toHaveCount(0);
   await expect(undated).not.toContainText("Upcoming");
   const tableButton = view.getByRole("button", { name: "Table" });
   await tableButton.press("Enter");
@@ -78,6 +80,8 @@ test("signed exams keep section and semester context when filtering and followin
   await expect(table).toBeVisible();
   const unknownRow = table.getByRole("row").filter({ hasText: unknownDate });
   await expect(unknownRow).toContainText("Date TBD");
+  await expect(unknownRow.getByText("一教101", { exact: true })).toBeVisible();
+  await expect(unknownRow.locator('a[href^="/catalog/rooms/"]')).toHaveCount(0);
   await expect(unknownRow).not.toContainText("Upcoming");
   const cardsButton = view.getByRole("button", { name: "Cards" });
   await cardsButton.press("Space");

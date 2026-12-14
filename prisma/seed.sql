@@ -553,6 +553,7 @@ INSERT INTO public."Session" ("sessionToken", "userId", expires, "createdAt", "u
 --
 
 INSERT INTO public."Room" (id, "jwId", "nameCn", "nameEn", code, floor, virtual, "seatsForSection", remark, seats, "buildingId", "roomTypeId") VALUES (1, 9910031, '一教101', 'Room 101', '101', 1, false, 60, NULL, 60, 1, 1) ON CONFLICT DO NOTHING;
+INSERT INTO public."Room" (id, "jwId", "nameCn", "nameEn", code, virtual, "seatsForSection", seats) VALUES (2, 9910032, '西区电三楼计院机房516 519', '516 519', '西区电三楼计院机房516 519', false, 55, 55) ON CONFLICT DO NOTHING;
 
 
 --
@@ -579,7 +580,7 @@ INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime
 INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime", experiment, "customPlace", "lessonType", "weekIndex", "exerciseClass", "startUnit", "endUnit", "roomId", "sectionId", "scheduleGroupId") VALUES (4, 2, '2026-03-29', 7, 1400, 1535, NULL, NULL, NULL, 2, NULL, 6, 7, 1, 3, 5) ON CONFLICT DO NOTHING;
 INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime", experiment, "customPlace", "lessonType", "weekIndex", "exerciseClass", "startUnit", "endUnit", "roomId", "sectionId", "scheduleGroupId") VALUES (5, 2, '2026-05-01', 5, 750, 925, NULL, NULL, NULL, 2, NULL, 1, 2, 1, 4, 6) ON CONFLICT DO NOTHING;
 INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime", experiment, "customPlace", "lessonType", "weekIndex", "exerciseClass", "startUnit", "endUnit", "roomId", "sectionId", "scheduleGroupId") VALUES (6, 2, '2026-05-02', 6, 1400, 1535, NULL, NULL, NULL, 2, NULL, 6, 7, 1, 4, 7) ON CONFLICT DO NOTHING;
-INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime", experiment, "customPlace", "lessonType", "weekIndex", "exerciseClass", "startUnit", "endUnit", "roomId", "sectionId", "scheduleGroupId") VALUES (7, 2, '2026-04-29', 3, 840, 1030, NULL, NULL, NULL, 2, NULL, 2, 3, 1, 2, 4) ON CONFLICT DO NOTHING;
+INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime", experiment, "customPlace", "lessonType", "weekIndex", "exerciseClass", "startUnit", "endUnit", "roomId", "sectionId", "scheduleGroupId") VALUES (7, 2, '2026-04-29', 3, 840, 1030, NULL, NULL, NULL, 2, NULL, 2, 3, 2, 2, 4) ON CONFLICT DO NOTHING;
 INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime", experiment, "customPlace", "lessonType", "weekIndex", "exerciseClass", "startUnit", "endUnit", "roomId", "sectionId", "scheduleGroupId") VALUES (8, 2, '2026-03-28', 6, 750, 925, NULL, NULL, NULL, 2, NULL, 1, 2, 1, 3, 3) ON CONFLICT DO NOTHING;
 INSERT INTO public."Schedule" (id, periods, date, weekday, "startTime", "endTime", experiment, "customPlace", "lessonType", "weekIndex", "exerciseClass", "startUnit", "endUnit", "roomId", "sectionId", "scheduleGroupId") VALUES (9, 2, '2026-04-30', 4, 750, 925, NULL, NULL, NULL, 2, NULL, 1, 2, 1, 1, 2) ON CONFLICT DO NOTHING;
 
@@ -949,7 +950,7 @@ SELECT pg_catalog.setval('public."RoomType_id_seq"', 1, true);
 -- Name: Room_id_seq; Type: SEQUENCE SET; Schema: public; Owner: -
 --
 
-SELECT pg_catalog.setval('public."Room_id_seq"', 1, true);
+SELECT pg_catalog.setval('public."Room_id_seq"', 2, true);
 
 
 --
