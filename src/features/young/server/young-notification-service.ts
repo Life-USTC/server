@@ -16,6 +16,65 @@ import {
 } from "./young-notification-state";
 import { lockYoungSubscriptionUser } from "./young-subscription-service";
 
+type EventChange = {
+  youngId: string;
+  state: string;
+  reminderKeys: string[];
+  name: string;
+  sourceMissing: boolean;
+};
+
+async function recordEventChanges(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  changes: EventChange[],
+  now: Date,
+) {
+  // The caller holds the owner's lock. Keep each event's valid keys together
+  // and use the revision the database assigned to this subscription.
+  const updated = await tx.$queryRaw<
+    {
+      id: string;
+      youngId: string;
+      revision: number;
+      name: string;
+      sourceMissing: boolean;
+    }[]
+  >`
+    WITH changes AS (
+      SELECT * FROM jsonb_to_recordset(${JSON.stringify(changes)}::jsonb)
+        AS c("youngId" text, state text, "reminderKeys" text[], name text, "sourceMissing" boolean)
+    ), obsolete AS (
+      DELETE FROM "YoungNotification" n USING changes c
+      WHERE n."userId" = ${userId} AND n."youngId" = c."youngId"
+        AND n."readAt" IS NULL AND n.kind IN ('signup_open', 'signup_deadline', 'event_start')
+        AND n."dedupeKey" <> ALL(c."reminderKeys")
+    )
+    UPDATE "UserYoungEventSubscription" s
+    SET "observedState" = c.state, "observedRevision" = s."observedRevision" + 1
+    FROM changes c
+    WHERE s."userId" = ${userId} AND s."youngId" = c."youngId"
+    RETURNING s.id, s."youngId", s."observedRevision" AS revision, c.name, c."sourceMissing"
+  `;
+  if (updated.length !== changes.length)
+    throw new Error("Missing Young subscription during notification refresh");
+
+  // Unlike periodic reminders, a duplicate revision must fail the transaction.
+  await tx.youngNotification.createMany({
+    data: updated.map((event) => ({
+      userId,
+      youngId: event.youngId,
+      kind: "event_changed",
+      title: event.name,
+      body: event.sourceMissing
+        ? "来源暂缺，请核实校方信息 / Source unavailable; check the official event page."
+        : "活动信息有更新，请查看最新时间、地点和报名状态 / Event details changed; check the latest time, venue and registration status.",
+      dedupeKey: `${event.id}:change:${event.revision}`,
+      createdAt: now,
+    })),
+  });
+}
+
 export async function refreshYoungNotifications(
   userId: string,
   now = new Date(),
@@ -47,7 +106,7 @@ export async function refreshYoungNotifications(
         },
       },
     });
-    let calendarChanged = false;
+    const changes: EventChange[] = [];
     const notifications: Prisma.YoungNotificationCreateManyInput[] = [];
     for (const subscription of subscriptions) {
       const event = subscription.event;
@@ -56,35 +115,14 @@ export async function refreshYoungNotifications(
       const reminderKey = (kind: string, at: Date | null) =>
         `${subscription.id}:${kind}:${at?.toISOString()}`;
       if (state !== subscription.observedState) {
-        calendarChanged = true;
-        await tx.youngNotification.deleteMany({
-          where: {
-            userId,
-            youngId: event.youngId,
-            readAt: null,
-            kind: { in: ["signup_open", "signup_deadline", "event_start"] },
-            dedupeKey: {
-              notIn: candidates.map((item) => reminderKey(item.kind, item.at)),
-            },
-          },
-        });
-        const updated = await tx.userYoungEventSubscription.update({
-          where: { userId_youngId: { userId, youngId: event.youngId } },
-          data: { observedState: state, observedRevision: { increment: 1 } },
-          select: { observedRevision: true },
-        });
-        await tx.youngNotification.create({
-          data: {
-            userId,
-            youngId: event.youngId,
-            kind: "event_changed",
-            title: event.name,
-            body: event.sourceMissing
-              ? "来源暂缺，请核实校方信息 / Source unavailable; check the official event page."
-              : "活动信息有更新，请查看最新时间、地点和报名状态 / Event details changed; check the latest time, venue and registration status.",
-            dedupeKey: `${subscription.id}:change:${updated.observedRevision}`,
-            createdAt: now,
-          },
+        changes.push({
+          youngId: event.youngId,
+          state,
+          name: event.name,
+          sourceMissing: event.sourceMissing,
+          reminderKeys: candidates.map((item) =>
+            reminderKey(item.kind, item.at),
+          ),
         });
       }
       for (const candidate of candidates) {
@@ -105,6 +143,8 @@ export async function refreshYoungNotifications(
         });
       }
     }
+    if (changes.length) await recordEventChanges(tx, userId, changes, now);
+
     const dayEnd = startOfShanghaiDay(now);
     const dayStart = addShanghaiTime(dayEnd, -1, "day");
     const digests = await tx.$queryRaw<
@@ -144,7 +184,7 @@ export async function refreshYoungNotifications(
         data: notifications,
         skipDuplicates: true,
       });
-    return calendarChanged;
+    return changes.length > 0;
   });
   if (changed) scheduleInvalidateUserCalendarExportCache(userId);
 }
