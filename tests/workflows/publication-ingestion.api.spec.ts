@@ -9,9 +9,8 @@ test("publication retries and repairs preserve the winning revision and its hist
   if (!connectionString) throw new Error("Missing isolated workflow database");
   const db = new Client({ connectionString });
   const batches = "/api/ingestion/publications/batches";
-  const headers = {
-    "X-Publication-Ingestion-Secret": "local-publication-workflow",
-  };
+  const secret = "local-publication-workflow";
+  const headers = { "X-Publication-Ingestion-Secret": secret };
   const clientRunId = randomUUID();
   const host = "ingestion-workflow.example";
   const sourceId = `news-${clientRunId}`;
@@ -50,14 +49,34 @@ test("publication retries and repairs preserve the winning revision and its hist
 
   await db.connect();
   try {
+    await test.step("reject non-crawler requests without recording a run or batch", async () => {
+      const attempts: Record<string, string>[] = [
+        {},
+        { "X-Publication-Ingestion-Secret": "wrong" },
+        { Authorization: `Bearer ${secret}` },
+      ];
+      for (const attempt of attempts) {
+        const denied = await request.post(batches, {
+          headers: attempt,
+          data: first,
+        });
+        expect(denied.status()).toBe(401);
+        expect(await denied.json()).toEqual({ error: "Unauthorized" });
+      }
+      const saved = await db.query(
+        `SELECT 1 FROM "IngestionRun" WHERE "clientRunId" = $1
+         UNION ALL SELECT 1 FROM "IngestionBatch" WHERE "batchId" = $2`,
+        [clientRunId, first.batchId],
+      );
+      expect(saved.rows).toEqual([]);
+    });
+
     const initial =
       await test.step("register one notice and replay its receipt", async () => {
-        expect((await request.post(batches, { data: first })).status()).toBe(
-          401,
-        );
         const created = await request.post(batches, { headers, data: first });
         expect(created.status()).toBe(200);
         const receipt = await created.json();
+        expect(JSON.stringify(receipt)).not.toContain(secret);
         expect(receipt.results).toMatchObject([
           {
             status: "created",

@@ -332,7 +332,7 @@ test("archive a publication image, revalidate it and remove it in a new revision
       uploadUrl: expect.stringContaining(`/${retry.batchId}/`),
     });
 
-    await test.step("an overlapping plan keeps uploads visible", async () => {
+    await test.step("check crawler claims and keep concurrent uploads visible", async () => {
       const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
       if (!connectionString)
         throw new Error("Missing isolated workflow database");
@@ -351,6 +351,32 @@ test("archive a publication image, revalidate it and remove it in a new revision
       };
       await db.connect();
       try {
+        const claims = await db.query(
+          `SELECT b."batchId", b."principalKey" AS "batchKey", b."principalId" AS "batchUser",
+                  r."principalKey" AS "runKey", r."principalId" AS "runUser", u.id AS "serviceUser",
+                  ARRAY(SELECT c."expectedSha256" FROM "IngestionBatchObject" c
+                        WHERE c."batchId" = b.id ORDER BY c."expectedSha256" COLLATE "C") AS hashes
+           FROM "IngestionRun" r
+           JOIN "IngestionBatch" b ON b."runId" = r.id
+           LEFT JOIN "User" u ON u.id = r."principalKey"
+           WHERE r."clientRunId" = $1`,
+          [runId],
+        );
+        const crawler = "service:publication-crawler";
+        const hashes = manifest.map((object) => object.sha256).sort();
+        expect(claims.rows).toHaveLength(2);
+        for (const batchId of [firstBatchId, retry.batchId]) {
+          expect(claims.rows).toContainEqual({
+            batchId,
+            batchKey: crawler,
+            runKey: crawler,
+            batchUser: null,
+            runUser: null,
+            serviceUser: null,
+            hashes,
+          });
+        }
+
         await db.query("BEGIN");
         await db.query(
           `SELECT id FROM "PublicationObject" WHERE kind = 'asset' AND sha256 = $1 FOR UPDATE`,
