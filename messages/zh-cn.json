@@ -1806,6 +1806,18 @@
   },
   "notFound": {
     "title": "页面未找到",
+    "courses": {
+      "title": "未找到课程",
+      "browse": "浏览全部课程"
+    },
+    "sections": {
+      "title": "未找到班级",
+      "browse": "浏览全部班级"
+    },
+    "teachers": {
+      "title": "未找到教师",
+      "browse": "浏览全部教师"
+    },
     "description": "您访问的页面不存在。",
     "backHome": "返回首页"
   },

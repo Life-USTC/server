@@ -27,7 +27,8 @@
 
 {#if type === "file"}
   <input bind:this={ref} data-slot={dataSlot} class={classes} type="file" bind:files {...restProps} />
-{:else if type === "number" || type === "range"}
+{:else if type === "number" || type === "range" || type === "search"}
+  <!-- Svelte's native binding adopts a search typed before the page hydrates. -->
   <input bind:this={ref} data-slot={dataSlot} class={classes} {type} bind:value {...restProps} />
 {:else}
   <SDKInput

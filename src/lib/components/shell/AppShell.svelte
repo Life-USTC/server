@@ -198,10 +198,7 @@ async function handleGlobalSearchKeydown(event: KeyboardEvent) {
     event.preventDefault();
     return;
   }
-  if (
-    shellPresentation(routePage.data.shellTemplate, Boolean(viewerUser)).focused
-  )
-    return;
+  if (focusedShell) return;
   if (!isGlobalSearchShortcut(event)) return;
   event.preventDefault();
   if (routePage.route.id === "/search") {
@@ -486,7 +483,10 @@ let navigationOwnerKey = $derived(
   ]),
 );
 let presentation = $derived(
-  shellPresentation(routePage.data.shellTemplate, Boolean(viewerUser)),
+  shellPresentation(
+    routePage.error?.catalogSearch ? "standard" : routePage.data.shellTemplate,
+    Boolean(viewerUser),
+  ),
 );
 let detailWorkspace = $derived(presentation.detailScroll);
 const detailRedirect = $derived(

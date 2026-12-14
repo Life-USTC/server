@@ -2194,6 +2194,18 @@
   },
   "notFound": {
     "title": "Page Not Found",
+    "courses": {
+      "title": "Course not found",
+      "browse": "Browse all courses"
+    },
+    "sections": {
+      "title": "Section not found",
+      "browse": "Browse all sections"
+    },
+    "teachers": {
+      "title": "Teacher not found",
+      "browse": "Browse all teachers"
+    },
     "description": "The page you are looking for does not exist.",
     "backHome": "Back to Home"
   },

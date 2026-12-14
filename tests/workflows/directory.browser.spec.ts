@@ -330,3 +330,95 @@ test("Young module filters preserve old links and show full names on lists and c
   await expect(page).toHaveURL(/\/dev-young-module-m(?:\?|$)/);
   await expect(main.getByText("美育", { exact: true })).toBeVisible();
 });
+
+test("search the correct directory from a missing catalog bookmark", async ({
+  page,
+}) => {
+  const main = page.getByRole("main");
+  for (const { path, suffix, term, result, href } of [
+    {
+      path: "/catalog/sections",
+      suffix: "/schedule?week=2",
+      term: "ASTRON1501.01",
+      result: /Introduction to Astrophysics/,
+      href: "/catalog/sections/9902002",
+    },
+    {
+      path: "/catalog/courses",
+      suffix: "?search=obsolete#sections",
+      term: "ASTRON1501",
+      result: /Introduction to Astrophysics/,
+      href: "/catalog/courses/9901002",
+    },
+    {
+      path: "/catalog/teachers",
+      suffix: "#comments",
+      term: "王伟",
+      result: /Wang Wei/,
+      href: "/catalog/teachers/2",
+    },
+  ]) {
+    const bookmark = `${path}/99999999${suffix}`;
+    const [, response] = await Promise.all([
+      page.waitForResponse("**/_internal/shell-bootstrap"),
+      page.goto(bookmark),
+    ]);
+    expect(response?.status()).toBe(404);
+    const recovery = main.getByRole("search");
+    const input = recovery.getByRole("searchbox");
+    await expect(recovery.getByRole("link")).toHaveAttribute("href", path);
+    await expect(input).toHaveValue("");
+    await page.keyboard.press("Control+Shift+k");
+    await expect(input).toBeFocused();
+    await input.fill(" x ");
+    await input.press("Enter");
+    expect(await input.evaluate((field) => field.matches(":invalid"))).toBe(
+      true,
+    );
+    await expect(page).toHaveURL(bookmark);
+    await input.fill("𠮷");
+    await expect(input).toHaveJSProperty("validationMessage", "");
+    await input.fill(term);
+    await input.press("Enter");
+    await expect(page).toHaveURL(
+      `${path}?${new URLSearchParams({ search: term })}`,
+    );
+    await expect(
+      main
+        .getByRole("link", { name: result })
+        .filter({ visible: true })
+        .first(),
+    ).toHaveAttribute("href", href);
+  }
+});
+
+test("a teacher search typed while scripts load replaces the previous filter", async ({
+  page,
+}) => {
+  const modules = Promise.withResolvers<void>();
+  await page.route("**/_app/immutable/**/*.js", async (route) => {
+    await modules.promise;
+    await route.continue();
+  });
+  const main = page.getByRole("main");
+  const input = main.getByRole("searchbox");
+  const ready = page.waitForResponse("**/_internal/shell-bootstrap");
+  try {
+    await page.goto("/catalog/teachers?search=T2401001", {
+      waitUntil: "commit",
+    });
+    await expect(input).toHaveValue("T2401001");
+    await input.fill("王伟");
+  } finally {
+    modules.resolve();
+  }
+  await ready;
+  await expect(input).toHaveValue("王伟");
+  await input.press("Enter");
+  await expect(page).toHaveURL(
+    (url) => url.searchParams.get("search") === "王伟",
+  );
+  await expect(
+    main.getByRole("link", { name: /Wang Wei \(王伟\)$/ }),
+  ).toHaveAttribute("href", "/catalog/teachers/2");
+});

@@ -1,4 +1,4 @@
-import { error, redirect } from "@sveltejs/kit";
+import { redirect } from "@sveltejs/kit";
 import {
   type CatalogDetailTab,
   isCatalogDetailTab,
@@ -12,6 +12,7 @@ import {
 } from "@/features/catalog/lib/catalog-structured-data";
 import { buildCatalogDetailHeader } from "@/features/catalog/lib/course-detail-display";
 import { PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT } from "@/features/catalog/server/academic-query-includes";
+import { catalogNotFound } from "@/features/catalog/server/catalog-not-found";
 import { getCoursePage } from "@/features/catalog/server/course-page-data";
 import { getTeacherPage } from "@/features/catalog/server/teacher-page-data";
 import { emptyDescriptionPayload } from "@/features/descriptions/server/description-payload";
@@ -65,7 +66,7 @@ async function loadCourseDetailPageData({
 
   const copy = getCourseDetailCopy(locals.locale);
   const jwId = Number(params.jwId);
-  if (!Number.isInteger(jwId)) error(404, copy.notFound.description);
+  if (!Number.isInteger(jwId)) catalogNotFound(locals.locale, "courses");
   const sectionsPage = parseSectionHistoryPage(
     url.searchParams.get("sectionsPage"),
   );
@@ -94,7 +95,7 @@ async function loadCourseDetailPageData({
         )
       : null,
   ]);
-  if (!core) error(404, copy.notFound.description);
+  if (!core) catalogNotFound(locals.locale, "courses");
   const { course, officialProfile } = core;
   if (course.jwId !== jwId) {
     const redirectUrl = new URL(
@@ -199,7 +200,7 @@ async function loadTeacherDetailPageData({
 
   const copy = getTeacherDetailCopy(locals.locale);
   const id = Number(params.id);
-  if (!Number.isInteger(id)) error(404, copy.notFound.description);
+  if (!Number.isInteger(id)) catalogNotFound(locals.locale, "teachers");
   const sectionsPage = parseSectionHistoryPage(
     url.searchParams.get("sectionsPage"),
   );
@@ -218,7 +219,7 @@ async function loadTeacherDetailPageData({
       () => getViewerContext({ userId: null }),
     ),
   ]);
-  if (!teacher) error(404, copy.notFound.description);
+  if (!teacher) catalogNotFound(locals.locale, "teachers");
   const displayName = catalogPrimaryName(teacher);
   const descriptionData =
     detailSection === "introduction"
