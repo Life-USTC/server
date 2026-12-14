@@ -1,8 +1,13 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = "http://127.0.0.1:3100";
+const port = process.env.PLAYWRIGHT_PORT ?? "3100";
+if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65_535) {
+  throw new Error("PLAYWRIGHT_PORT must be a decimal port from 1 to 65535");
+}
+
+const baseURL = `http://127.0.0.1:${port}`;
 const previewCommand = [
-  "bun run preview --port 3100",
+  `bun run preview --port ${port}`,
   `--var APP_PUBLIC_ORIGIN:${baseURL}`,
   "--var AUTH_SECRET:local-development-only",
   "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",
