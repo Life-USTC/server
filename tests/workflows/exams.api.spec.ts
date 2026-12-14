@@ -332,7 +332,8 @@ test("exam overviews, calendar overlaps and feeds respect published Shanghai tim
              (9904983, 1, '2032-01-31', 1500, NULL),
              (9904984, 1, '2032-01-31', NULL, NULL),
              (9904985, 1, '2032-01-31', NULL, 1630),
-             (9904986, 1, '2032-01-31', 1600, 1600)
+             (9904986, 1, '2032-01-31', 1600, 1600),
+             (9904987, 1, '2032-01-31', 0, 0)
       RETURNING id
     `);
     try {
@@ -392,12 +393,25 @@ test("exam overviews, calendar overlaps and feeds respect published Shanghai tim
           conflictIntervals: [],
         }),
       );
+      const later = await request.get(calendar, {
+        params: { dateFrom: "2032-01-31T16:00:00.001+08:00", dateTo },
+      });
+      await expect(later).toBeOK();
+      expect((await later.json()).data).not.toContainEqual(
+        expect.objectContaining({ at }),
+      );
       const partial = await request.get(calendar, {
         params: { dateFrom: "2032-01-31", dateTo: "2032-01-31" },
       });
       await expect(partial).toBeOK();
       expect((await partial.json()).data).toEqual(
         expect.arrayContaining([
+          expect.objectContaining({
+            at: "2032-01-31T00:00:00+08:00",
+            endsAt: "2032-01-31T00:00:00+08:00",
+            hasTime: true,
+            conflictIntervals: [],
+          }),
           expect.objectContaining({
             at: "2032-01-31T15:00:00+08:00",
             endsAt: null,
