@@ -69,7 +69,7 @@ export function createExamEvent(
     start: timing.start
       ? shanghaiDayjs(timing.start)
       : shanghaiDayjs(exam.examDate).startOf("day"),
-    end: !allDay && timing.end ? shanghaiDayjs(timing.end) : null,
+    end: timing.intervalEnd ? shanghaiDayjs(timing.intervalEnd) : null,
     allDay,
     timezone: APP_TIME_ZONE,
     summary: `${section.course.nameCn} - ${typeLabel}`,

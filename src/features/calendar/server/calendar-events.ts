@@ -107,16 +107,15 @@ export async function listUserCalendarEvents(
     .map(
       ({
         filterStart: _filterStart,
-        filterEnd: _filterEnd,
+        filterEnd,
         sortKey: _sortKey,
         ...event
-      }) => ({
-        ...event,
-        endsAt:
-          _filterEnd &&
-          (event.type !== "exam" || event.payload.endTime !== null)
-            ? toShanghaiIsoString(_filterEnd)
-            : null,
-      }),
+      }) =>
+        event.type === "exam"
+          ? event
+          : {
+              ...event,
+              endsAt: filterEnd ? toShanghaiIsoString(filterEnd) : null,
+            },
     );
 }

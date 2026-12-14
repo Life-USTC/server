@@ -378,6 +378,20 @@ test("exam overviews, calendar overlaps and feeds respect published Shanghai tim
       });
       await expect(ended).toBeOK();
       expect(await ended.json()).toMatchObject({ data: [] });
+      // A point at the inclusive lower bound is visible without occupying time.
+      const at = "2032-01-31T16:00:00+08:00";
+      const point = await request.get(calendar, {
+        params: { dateFrom: at, dateTo: at },
+      });
+      await expect(point).toBeOK();
+      expect((await point.json()).data).toContainEqual(
+        expect.objectContaining({
+          type: "exam",
+          at,
+          endsAt: at,
+          conflictIntervals: [],
+        }),
+      );
       const partial = await request.get(calendar, {
         params: { dateFrom: "2032-01-31", dateTo: "2032-01-31" },
       });
@@ -408,8 +422,14 @@ test("exam overviews, calendar overlaps and feeds respect published Shanghai tim
       const startOnly = events.find((event) =>
         event.includes("DTSTART;TZID=Asia/Shanghai:20320131T150000"),
       );
-      expect(startOnly).toBeDefined();
-      expect(startOnly).not.toContain("DTEND");
+      const equalClocks = events.find((event) =>
+        event.includes("DTSTART;TZID=Asia/Shanghai:20320131T160000"),
+      );
+      for (const instant of [startOnly, equalClocks]) {
+        expect(instant).toBeDefined();
+        expect(instant).not.toContain("DTEND");
+        expect(instant).not.toContain("DURATION");
+      }
     } finally {
       await db.query('DELETE FROM "Exam" WHERE id = ANY($1::int[])', [
         rows.map(({ id }) => id),
