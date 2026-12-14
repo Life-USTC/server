@@ -1,8 +1,9 @@
-import { error, redirect } from "@sveltejs/kit";
+import { redirect } from "@sveltejs/kit";
 import {
   buildSectionStructuredData,
   serializeStructuredData,
 } from "@/features/catalog/lib/catalog-structured-data";
+import { catalogNotFound } from "@/features/catalog/server/catalog-not-found";
 import { primaryName } from "@/features/section-detail/lib/display";
 import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { getSectionPage } from "@/features/section-detail/server/section-page-data";
@@ -37,7 +38,7 @@ async function loadSectionDetailPageData({
   }
 
   const jwId = parseSectionJwId(params.jwId);
-  if (jwId === null) error(404, "Section not found");
+  if (jwId === null) catalogNotFound(locals.locale, "sections");
   const focusedHomeworkId = url.searchParams.get("homeworkId");
 
   const userId = null;
@@ -56,7 +57,7 @@ async function loadSectionDetailPageData({
       () => getViewerContext({ includeAdmin: true, userId }),
     ),
   ]);
-  if (!pageData) error(404, "Section not found");
+  if (!pageData) catalogNotFound(locals.locale, "sections");
   const { description, section } = pageData;
   const { metadata, ...copy } = getSectionDetailPageCopy(locals.locale);
   const courseName = primaryName(section.course) || section.code;

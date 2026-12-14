@@ -34,6 +34,22 @@ requirements:
     - Mobile visitors see the selected page immediately below the header without horizontal document overflow.
     - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in its introduction summary.
     - Desktop keeps the selected page in one content frame. Section introductions may place section context beside the reading column when there is enough space within that frame.
+- id: ui.missing-catalog-details
+  category: consistency
+  topic: layout-principles
+  rule: After any legacy tab query redirect, a missing course, section or teacher page retains
+    the resolved address and HTTP 404 status. It names the missing record type and lets readers
+    search that directory or browse it without filters.
+  acceptance:
+    given: An English or Chinese reader opens a missing catalog bookmark, possibly with an old tab or filter.
+    when: The reader enters a valid directory search from the error page using the keyboard or touch.
+    then:
+    - The directory receives only the new search term. The normal length limits apply with or without JavaScript.
+    - Browse opens the matching directory without a query. The error screen never switches tabs or guesses a replacement.
+    - Valid bookmarks retain their destinations. Other missing pages keep the general recovery action, and
+      temporary server failures still offer a retry.
+    - Search text entered, replaced or cleared while the client scripts load survives initialization and
+      becomes the term submitted by the recovery form or the directory.
 - id: ui.detail-content-width
   category: presentation
   topic: layout-principles

@@ -22,7 +22,11 @@ let {
   placeholder?: string;
   value?: string;
   ref?: HTMLInputElement | null;
+  required?: boolean;
+  minlength?: number;
   maxlength?: number;
+  pattern?: string;
+  title?: string;
   disabled?: boolean;
   oninput?: HTMLInputAttributes["oninput"];
   shortcut?: boolean;
