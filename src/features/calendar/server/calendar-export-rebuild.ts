@@ -119,12 +119,6 @@ export type CalendarExportRebuildProcessingReport = {
   uniqueUserRebuildCount: number;
 };
 
-export async function processCalendarExportRebuildMessage(
-  message: CalendarExportRebuildMessage,
-) {
-  await processCalendarExportRebuildMessages([message]);
-}
-
 export async function processCalendarExportRebuildMessages(
   messages: CalendarExportRebuildMessage[],
   progress?: CalendarExportRebuildProcessingReport,

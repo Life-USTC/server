@@ -77,12 +77,6 @@ export function isWorkspaceTab(
   return Boolean(value && workspaceTabIdSet.has(value));
 }
 
-export function isWorkspaceNavTab(
-  value: string | null | undefined,
-): value is WorkspaceNavTabId {
-  return Boolean(value && workspaceNavTabIdSet.has(value));
-}
-
 export function workspaceTabHref(
   id: WorkspaceNavTabId,
   params: Record<string, string | number | null | undefined> = {},
