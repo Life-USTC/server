@@ -143,6 +143,7 @@ requirements:
   rule: The public Web detail annotates sanitized Markdown with plain-text image captions and revision
     image metadata, preserves the source body order, and displays structured author/reporter/editor/original-publisher
     attribution and attachment names. It never renders bodyText in place of unavailable bodyMarkdown.
+    When a visible registered inline image fails, the article remains readable and offers a reader-initiated retry of failed images.
   acceptance:
     given: Real publication revisions, Markdown and image objects in local R2, attribution fields, an attachment,
       and a revision without Markdown.
@@ -152,6 +153,8 @@ requirements:
     - Schedule table cells retain their complete clock ranges on desktop and mobile.
     - Structured attribution and the attachment name and object URL are visible.
     - Missing Markdown never falls back to bodyText, and rendering raises no page errors.
+    - Inline image failures preserve links, text and captions. Retrying re-requests only visible failed registered
+      images, once per deliberate action. Loaded, hidden and unregistered images do not trigger the retry notice.
 - id: publications.attribution-label-filter
   category: presentation
   rule: Detail attribution omits crawler site/栏目 placeholders, bare punctuation, and URL-only values so
