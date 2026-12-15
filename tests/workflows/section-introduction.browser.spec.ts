@@ -1,3 +1,4 @@
+import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
@@ -64,30 +65,38 @@ test("section materials show the textbook ISBN and reference under the introduct
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
   const db = new Client({ connectionString });
-  const update =
-    'UPDATE "Section" SET "officialProfile" = $1::jsonb WHERE "jwId" = 9902001';
+  const jwId = randomInt(60_000_000, 70_000_000);
+  const introduction = "课程包含密码协议实验。";
+  const textbook = "应用密码学，示例编写组";
+  const reference = "密码协议实验手册";
   await db.connect();
   try {
     const {
       rows: [section],
-    } = await db.query(
-      'SELECT "officialProfile"::text AS profile FROM "Section" WHERE "jwId" = 9902001',
+    } = await db.query<{ id: number }>(
+      `INSERT INTO "Section" ("jwId", code, "courseId", "semesterId", "officialProfile")
+       SELECT $1, $2, "courseId", "semesterId", $3::jsonb FROM "Section" WHERE "jwId" = 9902001
+       RETURNING id`,
+      [
+        jwId,
+        `MATERIALS.${jwId}`,
+        JSON.stringify({
+          desc: { cn: introduction },
+          textbook,
+          textbooks: [
+            {
+              nameZh: "应用密码学",
+              author: "示例编写组",
+              isbn: "9787300000001",
+            },
+          ],
+          ref: reference,
+        }),
+      ],
     );
-    const introduction = "课程包含密码协议实验。";
-    const textbook = "应用密码学，示例编写组";
-    const reference = "密码协议实验手册";
-    await db.query(update, [
-      JSON.stringify({
-        desc: { cn: introduction },
-        textbook,
-        textbooks: [
-          { nameZh: "应用密码学", author: "示例编写组", isbn: "9787300000001" },
-        ],
-        ref: reference,
-      }),
-    ]);
+    expect(section).toBeDefined();
     try {
-      await page.goto("/catalog/sections/9902001");
+      await page.goto(`/catalog/sections/${jwId}`);
       const context = page.getByRole("complementary", { name: "班级信息" });
       await expect(
         context.getByText(introduction, { exact: true }),
@@ -101,7 +110,7 @@ test("section materials show the textbook ISBN and reference under the introduct
         reference,
       ]);
     } finally {
-      await db.query(update, [section.profile]);
+      await db.query('DELETE FROM "Section" WHERE id = $1', [section.id]);
     }
   } finally {
     await db.end();
