@@ -148,7 +148,14 @@ export async function refreshYoungNotifications(
     const dayEnd = startOfShanghaiDay(now);
     const dayStart = addShanghaiTime(dayEnd, -1, "day");
     const digests = await tx.$queryRaw<
-      { organizerId: string; title: string; total: bigint; names: string[] }[]
+      {
+        organizerId: string | null;
+        youngId: string | null;
+        title: string;
+        total: bigint;
+        names: string[];
+        schoolOrganizerSourceIds: string[];
+      }[]
     >`
       WITH ranked AS (
         SELECT f."organizerId", e.name,
@@ -161,21 +168,64 @@ export async function refreshYoungNotifications(
           AND e."createdAt" >= ${dayStart} AND e."createdAt" < ${dayEnd}
           AND e."createdAt" > f."createdAt"
           AND NOT e."sourceMissing" AND e."startAt" >= ${now}
+      ), school_favorites AS (
+        SELECT f."sourceId", f."createdAt", COALESCE(o.name, f.name) AS name
+        FROM "UserYoungSchoolOrganizerFavorite" f
+        LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
+        WHERE f."userId" = ${userId}
+      ), eligible_events AS (
+        SELECT id, "youngId", name, "departmentId", "createdAt"
+        FROM "YoungEvent"
+        WHERE "createdAt" >= ${dayStart} AND "createdAt" < ${dayEnd}
+          AND NOT "sourceMissing" AND "startAt" >= ${now}
+      ), school_matches AS (
+        SELECT e."youngId", e.name, f."sourceId", f.name AS organizer
+        FROM school_favorites f
+        JOIN "YoungEventOrganizationMember" m ON m."organizationSourceId" = f."sourceId"
+        JOIN eligible_events e ON e.id = m."eventId" AND e."createdAt" > f."createdAt"
+        UNION
+        SELECT e."youngId", e.name, f."sourceId", f.name AS organizer
+        FROM school_favorites f
+        JOIN eligible_events e ON e."departmentId" = f."sourceId" AND e."createdAt" > f."createdAt"
+        WHERE NOT EXISTS (
+          SELECT 1 FROM "YoungEventOrganizationMember" m
+          WHERE m."eventId" = e.id AND m.role = 'organizing_unit'
+        )
       )
-      SELECT r."organizerId", o.name AS title, count(*) AS total,
-             array_agg(r.name ORDER BY r.position) FILTER (WHERE r.position <= 10) AS names
+      SELECT r."organizerId", NULL AS "youngId", o.name AS title, count(*) AS total,
+             array_agg(r.name ORDER BY r.position) FILTER (WHERE r.position <= 10) AS names,
+             ARRAY[]::text[] AS "schoolOrganizerSourceIds"
       FROM ranked r
       JOIN "YoungOrganizer" o ON o.id = r."organizerId"
       GROUP BY r."organizerId", o.name
+      UNION ALL
+      SELECT NULL, "youngId", name, count(*),
+             array_agg(DISTINCT organizer ORDER BY organizer),
+             array_agg(DISTINCT "sourceId" ORDER BY "sourceId")
+      FROM school_matches
+      GROUP BY "youngId", name
     `;
-    for (const { organizerId, title, total, names } of digests) {
+    for (const {
+      organizerId,
+      youngId,
+      title,
+      total,
+      names,
+      schoolOrganizerSourceIds,
+    } of digests) {
       notifications.push({
         userId,
         organizerId,
+        youngId,
         kind: "organizer_digest",
         title,
-        body: `${total} 个新活动 / new events: ${names.join(" · ")}${total > names.length ? " …" : ""}`,
-        dedupeKey: `organizer:${organizerId}:${dayStart.toISOString()}`,
+        body: youngId
+          ? names.join(" · ")
+          : `${total} 个新活动 / new events: ${names.join(" · ")}${total > names.length ? " …" : ""}`,
+        dedupeKey: youngId
+          ? `school-organizer:${youngId}`
+          : `organizer:${organizerId}:${dayStart.toISOString()}`,
+        schoolOrganizerSourceIds,
         createdAt: now,
       });
     }

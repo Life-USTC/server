@@ -1,13 +1,18 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import {
   buildPaginatedResponse,
   normalizePagination,
   type PaginationInput,
 } from "@/lib/pagination";
+import {
+  canonicalYoungOrganizationSourceId,
+  youngOrganizationSourceId,
+} from "../lib/young-organization-filter";
 import { toYoungEventSummary, YOUNG_EVENT_SELECT } from "./young-event-service";
 import { youngEventState } from "./young-notification-state";
+import { getYoungOrganizer } from "./young-organizer-service";
 
 export class YoungSubscriptionNotFoundError extends Error {}
 
@@ -39,7 +44,12 @@ export async function setYoungEventSubscription(
         where: { userId, youngId },
       });
       await tx.youngNotification.deleteMany({
-        where: { userId, youngId, readAt: null },
+        where: {
+          userId,
+          youngId,
+          readAt: null,
+          kind: { not: "organizer_digest" },
+        },
       });
       return {
         youngId,
@@ -134,6 +144,17 @@ export async function setYoungOrganizerSubscription(
   organizerId: string,
   subscribed: boolean,
 ) {
+  if (youngOrganizationSourceId(organizerId) != null) {
+    const sourceId = canonicalYoungOrganizationSourceId(organizerId);
+    if (!sourceId)
+      throw new YoungSubscriptionNotFoundError("Unknown Young organizer");
+    return setSchoolOrganizerFavorite(
+      userId,
+      organizerId,
+      sourceId,
+      subscribed,
+    );
+  }
   return withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
     const organizer = await tx.youngOrganizer.findUnique({
@@ -160,26 +181,120 @@ export async function setYoungOrganizerSubscription(
   });
 }
 
+async function setSchoolOrganizerFavorite(
+  userId: string,
+  organizerId: string,
+  sourceId: string,
+  subscribed: boolean,
+) {
+  const organizer = subscribed ? await getYoungOrganizer(organizerId) : null;
+  if (subscribed && organizer?.sourceId !== sourceId)
+    throw new YoungSubscriptionNotFoundError("Unknown Young organizer");
+
+  const changed = await withUserDbContext(userId, async (tx) => {
+    await lockYoungSubscriptionUser(tx, userId);
+    if (organizer) {
+      await tx.userYoungSchoolOrganizerFavorite.upsert({
+        where: { userId_sourceId: { userId, sourceId } },
+        create: { userId, sourceId, organizerId, name: organizer.name },
+        update: { name: organizer.name },
+      });
+      return true;
+    }
+    const removed = await tx.userYoungSchoolOrganizerFavorite.deleteMany({
+      where: { userId, sourceId },
+    });
+    if (removed.count) await removeSchoolOrganizerReason(tx, userId, sourceId);
+    return removed.count > 0;
+  });
+  // A saved organizer stays removable after its public activity disappears.
+  if (!changed && !(await getYoungOrganizer(organizerId)))
+    throw new YoungSubscriptionNotFoundError("Unknown Young organizer");
+  return { organizerId, subscribed };
+}
+
+async function removeSchoolOrganizerReason(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  sourceId: string,
+) {
+  const unreadDigests = await tx.youngNotification.findMany({
+    where: {
+      userId,
+      kind: "organizer_digest",
+      readAt: null,
+      schoolOrganizerSourceIds: { has: sourceId },
+    },
+    select: { id: true, schoolOrganizerSourceIds: true },
+  });
+  if (!unreadDigests.length) return;
+  const remainingIds = [
+    ...new Set(unreadDigests.flatMap((row) => row.schoolOrganizerSourceIds)),
+  ].filter((id) => id !== sourceId);
+  const names = remainingIds.length
+    ? await tx.$queryRaw<{ sourceId: string; name: string }[]>`
+        SELECT f."sourceId", COALESCE(o.name, f.name) AS name
+        FROM "UserYoungSchoolOrganizerFavorite" f
+        LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
+        WHERE f."userId" = ${userId} AND f."sourceId" IN (${Prisma.join(remainingIds)})
+        ORDER BY name, f."sourceId"
+      `
+    : [];
+  for (const digest of unreadDigests) {
+    const remaining = names.filter((row) =>
+      digest.schoolOrganizerSourceIds.includes(row.sourceId),
+    );
+    const where = { id: digest.id, userId, readAt: null };
+    if (remaining.length) {
+      await tx.youngNotification.updateMany({
+        where,
+        data: {
+          schoolOrganizerSourceIds: remaining.map((row) => row.sourceId),
+          body: [...new Set(remaining.map((row) => row.name))].join(" · "),
+        },
+      });
+    } else {
+      await tx.youngNotification.deleteMany({ where });
+    }
+  }
+}
+
 export async function listYoungOrganizerSubscriptions(
   userId: string,
   input: PaginationInput = {},
 ) {
   const { page, pageSize, skip } = normalizePagination(input);
   return withUserDbContext(userId, async (tx) => {
-    const where = { userId };
-    const total = await tx.userYoungOrganizerSubscription.count({ where });
-    const rows = await tx.userYoungOrganizerSubscription.findMany({
-      where,
-      skip,
-      take: pageSize,
-      orderBy: [{ createdAt: "desc" }, { organizerId: "asc" }],
-      select: {
-        organizerId: true,
-        createdAt: true,
-        organizer: { select: { id: true, name: true } },
-      },
-    });
-    return buildPaginatedResponse(rows, page, pageSize, total);
+    const [{ total }] = await tx.$queryRaw<{ total: number }[]>`
+      SELECT (
+        (SELECT count(*) FROM "UserYoungOrganizerSubscription" WHERE "userId" = ${userId}) +
+        (SELECT count(*) FROM "UserYoungSchoolOrganizerFavorite" WHERE "userId" = ${userId})
+      )::int AS total
+    `;
+    const rows = await tx.$queryRaw<
+      { organizerId: string; createdAt: Date; name: string }[]
+    >`
+      SELECT f."organizerId", f."createdAt", o.name
+      FROM "UserYoungOrganizerSubscription" f
+      JOIN "YoungOrganizer" o ON o.id = f."organizerId"
+      WHERE f."userId" = ${userId}
+      UNION ALL
+      SELECT f."organizerId", f."createdAt", COALESCE(o.name, f.name) AS name
+      FROM "UserYoungSchoolOrganizerFavorite" f
+      LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
+      WHERE f."userId" = ${userId}
+      ORDER BY "createdAt" DESC, "organizerId" ASC LIMIT ${pageSize} OFFSET ${skip}
+    `;
+    return buildPaginatedResponse(
+      rows.map(({ organizerId, createdAt, name }) => ({
+        organizerId,
+        createdAt,
+        organizer: { id: organizerId, name },
+      })),
+      page,
+      pageSize,
+      total,
+    );
   });
 }
 
@@ -187,6 +302,16 @@ export async function getYoungOrganizerSubscription(
   userId: string,
   organizerId: string,
 ) {
+  const sourceId = canonicalYoungOrganizationSourceId(organizerId);
+  if (sourceId) {
+    const row = await withUserDbContext(userId, (tx) =>
+      tx.userYoungSchoolOrganizerFavorite.findUnique({
+        where: { userId_sourceId: { userId, sourceId } },
+        select: { organizerId: true },
+      }),
+    );
+    return { organizerId, subscribed: row != null };
+  }
   const row = await withUserDbContext(userId, (tx) =>
     tx.userYoungOrganizerSubscription.findUnique({
       where: { userId_organizerId: { userId, organizerId } },

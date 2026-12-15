@@ -41,6 +41,8 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
     "workspace.exam:read",
     "workspace.homework:write",
     "workspace.upload:write",
+    "workspace.young-subscription:read",
+    "workspace.young-subscription:write",
     "community.section-homework:write",
     "community.comment:write",
   ].join(" ");
@@ -191,6 +193,52 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         requestInit: { headers: { authorization: `Bearer ${token}` } },
       }),
     );
+    await test.step("favorite a school organizer using its canonical MCP identity", async () => {
+      const organizerId = "school:fixture-young-organizer-a";
+      const tool = "workspace_young_organizer_subscription_set";
+      const read = {
+        name: "workspace_young_organizer_subscription_get",
+        arguments: { organizerId, mode: "full" },
+      };
+      const original = z
+        .object({
+          organizerId: z.literal(organizerId),
+          subscribed: z.boolean(),
+        })
+        .parse((await client.callTool(read)).structuredContent);
+      try {
+        const added = await client.callTool({
+          name: tool,
+          arguments: { organizerId, subscribed: true, mode: "full" },
+        });
+        expect(added.structuredContent).toEqual({
+          success: true,
+          organizerId,
+          subscribed: true,
+        });
+        const list = await client.callTool({
+          name: "workspace_young_organizer_subscription_list",
+          arguments: { mode: "full" },
+        });
+        expect(list.structuredContent).toMatchObject({
+          data: expect.arrayContaining([
+            expect.objectContaining({
+              organizerId,
+              organizer: { id: organizerId, name: "Organizer A" },
+            }),
+          ]),
+        });
+      } finally {
+        const restored = await client.callTool({
+          name: tool,
+          arguments: { ...original, mode: "full" },
+        });
+        expect(restored.structuredContent).toEqual({
+          success: true,
+          ...original,
+        });
+      }
+    });
     const todoList = {
       name: "workspace_todo_list",
       arguments: { mode: "full" },

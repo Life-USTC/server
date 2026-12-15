@@ -605,11 +605,13 @@ FROM life_ustc_function_owner;
 GRANT EXECUTE ON FUNCTION public.refresh_prometheus_activity_snapshot()
   TO life_ustc_function_owner;
 
-GRANT SELECT ("userId") ON "UserYoungEventSubscription", "UserYoungOrganizerSubscription" TO life_ustc_function_owner;
+GRANT SELECT ("userId") ON "UserYoungEventSubscription", "UserYoungOrganizerSubscription", "UserYoungSchoolOrganizerFavorite" TO life_ustc_function_owner;
 DROP POLICY IF EXISTS "UserYoungEventSubscription_recipients" ON "UserYoungEventSubscription";
 CREATE POLICY "UserYoungEventSubscription_recipients" ON "UserYoungEventSubscription" FOR SELECT TO life_ustc_function_owner USING (true);
 DROP POLICY IF EXISTS "UserYoungOrganizerSubscription_recipients" ON "UserYoungOrganizerSubscription";
 CREATE POLICY "UserYoungOrganizerSubscription_recipients" ON "UserYoungOrganizerSubscription" FOR SELECT TO life_ustc_function_owner USING (true);
+DROP POLICY IF EXISTS "UserYoungSchoolOrganizerFavorite_recipients" ON "UserYoungSchoolOrganizerFavorite";
+CREATE POLICY "UserYoungSchoolOrganizerFavorite_recipients" ON "UserYoungSchoolOrganizerFavorite" FOR SELECT TO life_ustc_function_owner USING (true);
 ALTER FUNCTION public.list_young_notification_recipients(text, integer) OWNER TO life_ustc_function_owner;
 GRANT EXECUTE ON FUNCTION public.list_young_notification_recipients(text, integer) TO life_ustc_maintenance_runtime;
 

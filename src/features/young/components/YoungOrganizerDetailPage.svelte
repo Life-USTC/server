@@ -11,12 +11,6 @@ import YoungEventsPage from "./YoungEventsPage.svelte";
 import YoungSubscriptionControl from "./YoungSubscriptionControl.svelte";
 
 type Props = {
-  subscriptionState?: {
-    subscribed: boolean;
-    remindSignup?: boolean;
-    remindDeadline?: boolean;
-    remindStart?: boolean;
-  };
   copy: YoungListPageCopy;
   organizer: YoungOrganizerSummary;
   source: YoungSourceFreshness;
@@ -27,7 +21,6 @@ type Props = {
 };
 
 let {
-  subscriptionState,
   copy,
   organizer,
   source,
@@ -44,11 +37,8 @@ const youngCopy = $derived(copy.youngEvents);
   {#snippet header()}
     <PageHeader title={organizer.name} eyebrow={youngCopy.organizer} actionsClass="justify-start sm:justify-end">
       {#snippet actions()}
-        {#if !organizer.sourceId}
-          <YoungSubscriptionControl compact    initialState={subscriptionState} id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
-        {/if}
+        <YoungSubscriptionControl compact id={organizer.id} kind="organizers" copy={youngCopy.workspace} />
       {/snippet}
-
     </PageHeader>
   {/snippet}
 </YoungEventsPage>
