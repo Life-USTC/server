@@ -171,39 +171,53 @@ function recordInitialRevision(
   return result(item, "created", publicationId, revisionId);
 }
 
-export async function ingestFreshPublications(
-  tx: TransactionClient,
-  batchId: string,
-  items: PublicationIngestionItem[],
+export function planFreshPublicationGroups(
+  items: readonly PublicationIngestionItem[],
   sources: ReadonlyMap<string, RegisteredSource>,
   state: IngestionBatchState,
-  links: PendingPublicationLinks[],
-  events: Prisma.PublicationEventOutboxCreateManyInput[],
-  pointers: PendingPublicationPointers,
 ) {
-  if (items.length < 2 || state.publications.size > 0) return null;
+  if (items.length < 2) return null;
 
-  // A repeated or ineligible item still needs the ordered decision path.
-  const fresh = new Map<string, ActivePublicationItem>();
-  for (const item of items) {
+  const groups = new Map<number, ActivePublicationItem[]>();
+  const seen = new Set<string>();
+  let fresh: ActivePublicationItem[] = [];
+  for (const [index, item] of items.entries()) {
     const source = sources.get(item.sourceId);
     const key = publicationIdentity(item);
+    // Preserve the ordered path for duplicate identities and ineligible items.
     if (
       item.tombstone ||
       !source?.enabled ||
       source.discoveryOnly ||
       !sourceAllowsUrl(source, item.canonicalUrl) ||
-      fresh.has(key)
+      seen.has(key)
     ) {
       return null;
     }
-    fresh.set(key, item);
+    seen.add(key);
+    if (!state.publications.has(key)) {
+      fresh.push(item);
+      continue;
+    }
+    if (fresh.length > 1) groups.set(index - fresh.length, fresh);
+    fresh = [];
   }
+  if (fresh.length > 1) groups.set(items.length - fresh.length, fresh);
+  return groups;
+}
 
-  const prepared = Array.from(fresh, ([key, item]) => {
+export async function ingestFreshPublications(
+  tx: TransactionClient,
+  batchId: string,
+  items: readonly ActivePublicationItem[],
+  links: PendingPublicationLinks[],
+  events: Prisma.PublicationEventOutboxCreateManyInput[],
+  pointers: PendingPublicationPointers,
+) {
+  const prepared = items.map((item) => {
     validatePublicationImageSources(item.imageSources);
     return {
-      key,
+      key: publicationIdentity(item),
       item,
       ...initialData(item, parsePublicationDate(item.observedAt)),
     };

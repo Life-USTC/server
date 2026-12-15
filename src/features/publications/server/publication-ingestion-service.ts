@@ -15,6 +15,7 @@ import {
 import {
   ingestFreshPublications,
   ingestItem,
+  planFreshPublicationGroups,
   type RegisteredSource,
   result,
   validateSourceDescriptors,
@@ -208,52 +209,60 @@ async function ingestWithRetry(
           const links: PendingPublicationLinks[] = [];
           const pointers: PendingPublicationPointers = new Map();
           const events: Prisma.PublicationEventOutboxCreateManyInput[] = [];
-          const fresh = payload.revisionPolicy
+          const freshGroups = payload.revisionPolicy
             ? null
-            : await ingestFreshPublications(
-                tx,
-                batch.id,
+            : planFreshPublicationGroups(
                 payload.items,
                 registeredSources,
                 state,
+              );
+          const results: PublicationIngestionItemResult[] = [];
+          for (let index = 0; index < payload.items.length; index += 1) {
+            const fresh = freshGroups?.get(index);
+            if (fresh) {
+              const created = await ingestFreshPublications(
+                tx,
+                batch.id,
+                fresh,
                 links,
                 events,
                 pointers,
               );
-          const results: PublicationIngestionItemResult[] = fresh ?? [];
-          if (!fresh) {
-            for (const item of payload.items) {
-              const source = registeredSources.get(item.sourceId);
-              if (!source?.enabled || source.discoveryOnly) {
-                results.push(
-                  result(
-                    item,
-                    "rejected",
-                    null,
-                    null,
-                    source && !source.enabled
-                      ? "source is disabled"
-                      : source
-                        ? "discovery-only source cannot ingest publications"
-                        : "source is not registered in this batch",
-                  ),
-                );
-                continue;
-              }
+              results.push(...created);
+              index += fresh.length - 1;
+              continue;
+            }
+            const item = payload.items[index];
+            const source = registeredSources.get(item.sourceId);
+            if (!source?.enabled || source.discoveryOnly) {
               results.push(
-                await ingestItem(
-                  tx,
-                  batch.id,
+                result(
                   item,
-                  source,
-                  state,
-                  links,
-                  events,
-                  pointers,
-                  payload.revisionPolicy,
+                  "rejected",
+                  null,
+                  null,
+                  source && !source.enabled
+                    ? "source is disabled"
+                    : source
+                      ? "discovery-only source cannot ingest publications"
+                      : "source is not registered in this batch",
                 ),
               );
+              continue;
             }
+            results.push(
+              await ingestItem(
+                tx,
+                batch.id,
+                item,
+                source,
+                state,
+                links,
+                events,
+                pointers,
+                payload.revisionPolicy,
+              ),
+            );
           }
           await flushPublicationPointers(tx, pointers);
           await flushPublicationLinks(tx, batch.id, links);

@@ -401,6 +401,96 @@ test("publication retries and repairs preserve the winning revision and its hist
       const replay = await request.post(batches, { headers, data: fresh });
       await expect(replay).toBeOK();
       expect(await replay.json()).toEqual(receipt);
+
+      await test.step("roll back fresh groups and retain ordered decisions in a mixed batch", async () => {
+        const [known, unchanged] = items;
+        const observedAt = "2026-09-05";
+        const changed = {
+          ...known,
+          observedAt,
+          title: "Corrected registration details",
+          revisionHash: "c".repeat(64),
+        };
+        const [newZ, newA, newY, newB] = ["z", "a", "y", "b"].map((suffix) => ({
+          ...known,
+          observedAt,
+          canonicalUrl: `https://${host}/mixed-${suffix}`,
+          title: `New article ${suffix}`,
+        }));
+        const mixed = {
+          ...fresh,
+          batchId: randomUUID(),
+          observedAt,
+          items: [newZ, newA, changed, newY, newB, unchanged],
+        };
+        const persisted = async () =>
+          (
+            await db.query(
+              `SELECT p."canonicalUrl", p."currentRevisionId",
+            (SELECT count(*)::int FROM "PublicationRevision" v WHERE v."publicationId" = p.id) AS revisions,
+            (SELECT count(*)::int FROM "PublicationEventOutbox" e WHERE e."aggregateId" = p.id) AS events
+           FROM "Publication" p WHERE p."sourceId" = $1 ORDER BY p."canonicalUrl"`,
+              [secondSourceId],
+            )
+          ).rows;
+        const original = await persisted();
+        expect(original).toHaveLength(2);
+        const rejected = await request.post(batches, {
+          headers,
+          data: {
+            ...mixed,
+            items: [
+              ...mixed.items.slice(0, -1),
+              { ...unchanged, title: "Different content under the same hash" },
+            ],
+          },
+        });
+        expect(rejected.status()).toBe(400);
+        expect(await rejected.json()).toEqual({
+          error:
+            "A revision hash cannot change its stored publication semantics",
+        });
+        expect(await persisted()).toEqual(original);
+
+        const accepted = await request.post(batches, { headers, data: mixed });
+        await expect(accepted).toBeOK();
+        const mixedReceipt = await accepted.json();
+        expect(mixedReceipt.results).toMatchObject(
+          mixed.items.map(({ canonicalUrl, revisionHash }, index) => ({
+            canonicalUrl,
+            revisionHash,
+            status: [
+              "created",
+              "created",
+              "updated",
+              "created",
+              "created",
+              "unchanged",
+            ][index],
+          })),
+        );
+        expect(mixedReceipt.results[2].publicationId).toBe(
+          receipt.results[0].publicationId,
+        );
+        expect(mixedReceipt.results[2].revisionId).not.toBe(
+          receipt.results[0].revisionId,
+        );
+        expect(mixedReceipt.results[5]).toEqual({
+          ...receipt.results[1],
+          status: "unchanged",
+        });
+        const detail = await request.get(
+          `/api/publications/${mixedReceipt.results[2].publicationId}`,
+        );
+        await expect(detail).toBeOK();
+        expect((await detail.json()).revision).toMatchObject({
+          id: mixedReceipt.results[2].revisionId,
+          title: changed.title,
+        });
+        const replay = await request.post(batches, { headers, data: mixed });
+        await expect(replay).toBeOK();
+        expect(await replay.json()).toEqual(mixedReceipt);
+      });
     });
   } finally {
     try {
