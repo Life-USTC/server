@@ -1,16 +1,11 @@
 <script lang="ts">
-import BookOpenIcon from "@lucide/svelte/icons/book-open";
-import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
-import ClassIcon from "@lucide/svelte/icons/graduation-cap";
-import LinkIcon from "@lucide/svelte/icons/link";
-import ListTodoIcon from "@lucide/svelte/icons/list-todo";
-import TeacherIcon from "@lucide/svelte/icons/user-round";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { cn } from "#lib/utils.js";
 import type { GlobalSearch } from "@/features/search/lib/global-search.svelte";
@@ -29,13 +24,16 @@ function applyQuery(query: string) {
   search.input.element?.focus();
 }
 
-const groupIcons: Record<GlobalSearchResultGroupType, typeof BookOpenIcon> = {
-  courses: BookOpenIcon,
-  homeworks: ClipboardCheckIcon,
-  links: LinkIcon,
-  sections: ClassIcon,
-  teachers: TeacherIcon,
-  todos: ListTodoIcon,
+const groupIcons: Record<
+  GlobalSearchResultGroupType,
+  typeof modelIcons.course
+> = {
+  courses: modelIcons.course,
+  homeworks: modelIcons.homework,
+  links: modelIcons.link,
+  sections: modelIcons.section,
+  teachers: modelIcons.teacher,
+  todos: modelIcons.todo,
 };
 
 const exampleTypes = ["courses", "sections", "teachers", "links"] as const;

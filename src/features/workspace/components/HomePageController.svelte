@@ -2,9 +2,7 @@
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import LayoutGrid from "@lucide/svelte/icons/layout-grid";
 import LinkIcon from "@lucide/svelte/icons/link";
-import NewspaperIcon from "@lucide/svelte/icons/newspaper";
 import SearchIcon from "@lucide/svelte/icons/search";
-import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import type { Snippet } from "svelte";
 import { onMount } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
@@ -12,6 +10,7 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import { getShellViewer } from "#lib/shell/shell-viewer.js";
 import HomeCampusNow from "@/features/workspace/components/HomeCampusNow.svelte";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
@@ -246,7 +245,7 @@ function applyLayout(next: HomeTile[] | null) {
         <HomeCampusNow board={boards[panel]} copy={data.homeCopy} />
       {:else if panel === "news"}
         <HomeSection busy={noticeList.loading}
-          title={info.notices.title} icon={NewspaperIcon} href="/news" linkLabel={info.notices.viewAll}
+          title={info.notices.title} icon={modelIcons.news} href="/news" linkLabel={info.notices.viewAll}
         >
           {#if !notices}
             {@render note(info.notices.unavailable)}
@@ -257,7 +256,7 @@ function applyLayout(next: HomeTile[] | null) {
         </HomeSection>
       {:else}
         <HomeSection busy={activityList.loading}
-          title={info.activities.title} icon={SparklesIcon} href="/catalog/young-events" linkLabel={info.activities.viewAll}
+          title={info.activities.title} icon={modelIcons.activity} href="/catalog/young-events" linkLabel={info.activities.viewAll}
         >
           {#if !activities}
             {@render note(info.activities.unavailable)}

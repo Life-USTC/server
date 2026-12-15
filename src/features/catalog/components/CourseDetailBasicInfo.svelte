@@ -1,5 +1,4 @@
 <script lang="ts">
-import BookIcon from "@lucide/svelte/icons/book-open";
 import {
   detailDefinitionListClass,
   detailDefinitionTermClass,
@@ -16,11 +15,9 @@ export let copy: CourseDetailCopy;
 export let course: CourseDetailCourse;
 </script>
 
-{#snippet fact(label: string, item: CatalogNamed | null | undefined, showBook = false)}
+{#snippet fact(label: string, item: CatalogNamed | null | undefined)}
   {#if item}
-    <dt class={detailDefinitionTermClass}>
-      {#if showBook}<BookIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" />{/if}{label}
-    </dt>
+    <dt class={detailDefinitionTermClass}>{label}</dt>
     <dd class="m-0 min-w-0 font-medium">{primaryName(item)}</dd>
   {/if}
 {/snippet}
@@ -32,6 +29,6 @@ export let course: CourseDetailCourse;
   </dl>
 </div>
 <dl class={detailDefinitionListClass} >
-  {@render fact(copy.courseDetail.classType, course.classType, true)}
-  {@render fact(copy.courseDetail.courseType, course.type, true)}
+  {@render fact(copy.courseDetail.classType, course.classType)}
+  {@render fact(copy.courseDetail.courseType, course.type)}
 </dl>

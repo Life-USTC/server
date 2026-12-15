@@ -1,5 +1,6 @@
 <script lang="ts">
 import MonthGrid from "#lib/components/calendar/MonthGrid.svelte";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import type { YoungCalendarDay } from "@/features/young/lib/young-calendar";
 import type { YoungCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
@@ -121,7 +122,7 @@ function overlaps(id: string, slot: Slot) {
     {event.module || labels.otherModule}
   </span>
   <span class="event-copy">
-    <span class="title">{event.name}</span>
+    <span class="title"><ModelIcon model="activity" />{event.name}</span>
     {#if slot && event.location}<small>{event.location}</small>{/if}
     {#if slot && overlaps(event.youngId, slot)}
       <Badge variant="secondary" class="h-auto max-w-full justify-self-start whitespace-normal">

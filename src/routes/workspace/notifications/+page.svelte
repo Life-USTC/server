@@ -1,5 +1,4 @@
 <script lang="ts">
-import BellIcon from "@lucide/svelte/icons/bell";
 import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy, tick } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
@@ -7,6 +6,7 @@ import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import { youngDateTime } from "@/features/young/lib/young-event-display";
 import { youngNotificationDescription } from "@/features/young/lib/young-notification-display";
 import { youngNotificationReadSchema } from "@/lib/api/schemas/young-workspace-schemas";
@@ -173,7 +173,7 @@ async function markRead(id: string, button: HTMLElement) {
           <li class="grid min-w-0 gap-2 py-4 first:pt-0 last:pb-0 [overflow-wrap:anywhere]" data-record-id={notice.id}>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
               <span class="inline-flex items-center gap-1.5">
-                <BellIcon class="size-4 shrink-0" aria-hidden="true" />
+                <modelIcons.notification class="size-4 shrink-0" aria-hidden="true" />
                 {kindLabel(notice)}
               </span>
               <time datetime={notice.createdAt}>{youngDateTime(notice.createdAt)}</time>

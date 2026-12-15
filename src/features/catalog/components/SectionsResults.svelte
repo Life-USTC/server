@@ -1,6 +1,7 @@
 <script lang="ts">
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
@@ -65,7 +66,7 @@ function sortDirection(key: string) {
     {@const sectionHref = `/catalog/sections/${section.jwId}`}
     <MobileListCard href={sectionHref}>
       <Item.Content class="min-w-0">
-        <Item.Title class="block line-clamp-none">{primaryName(section.course) || section.code}</Item.Title>
+        <Item.Title class="block line-clamp-none"><ModelIcon model="section" />{primaryName(section.course) || section.code}</Item.Title>
         {#if section.teachers.length}
           <Item.Description class="line-clamp-none">{catalogLocalizedNames(section.teachers, locale)}</Item.Description>
         {/if}

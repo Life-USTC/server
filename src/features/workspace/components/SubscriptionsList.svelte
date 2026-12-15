@@ -1,6 +1,5 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
-import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import Pencil from "@lucide/svelte/icons/pencil";
 import UserMinus from "@lucide/svelte/icons/user-minus";
 import { toast } from "@ui-sdk/svelte/toast";
@@ -11,6 +10,7 @@ import TableRowActions from "#lib/components/TableRowActions.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
+import { modelIcons } from "#lib/model-icons.js";
 import SubscriptionCancelDialog from "@/features/subscriptions/components/SubscriptionCancelDialog.svelte";
 import { removeSubscribedSectionIds } from "@/features/subscriptions/lib/subscription-import-client";
 import {
@@ -192,7 +192,7 @@ function handleRemoveDialogOpenChange(open: boolean) {
                       class="inline-flex min-w-0 max-w-full items-center gap-1.5 py-0.5 text-sm font-medium"
                       href={`/catalog/sections/${section.jwId}`}
                     >
-                      <ClassIcon aria-hidden="true" class="size-4 shrink-0" /><TruncatedText text={courseName(section)} />
+                      <modelIcons.section aria-hidden="true" class="size-4 shrink-0" /><TruncatedText text={courseName(section)} />
                     </a>
                     {#if section.kind !== "regular"}
                       <Badge variant="secondary">{subscriptionsCopy.kindEditor[section.kind]}</Badge>

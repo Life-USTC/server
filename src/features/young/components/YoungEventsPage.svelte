@@ -5,6 +5,7 @@ import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
 import TableFilterFields from "#lib/components/TableFilterFields.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -195,7 +196,7 @@ function eventTime(event: YoungEventSummary) {
         <tr>
           <td class="wrap-anywhere">
             <a class="record-title underline-offset-4 hover:underline" href={youngDetailHref(event.youngId)}>
-              {event.name}
+              <ModelIcon model="activity" />{event.name}
             </a>
             {@render metaBadges(event)}
           </td>
@@ -259,7 +260,7 @@ function eventTime(event: YoungEventSummary) {
                   <MobileListCard href={youngDetailHref(event.youngId)}>
                     <Item.Content class="min-w-0 gap-1.5">
                       <div class="flex flex-wrap items-start gap-2">
-                        <Item.Title class="block min-w-32 flex-1 line-clamp-none">{event.name}</Item.Title>
+                        <Item.Title class="block min-w-32 flex-1 line-clamp-none"><ModelIcon model="activity" />{event.name}</Item.Title>
                         {@render statusBadge(event)}
                       </div>
                       <p class="record-meta wrap-anywhere">

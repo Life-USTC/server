@@ -1,5 +1,5 @@
 <script lang="ts">
-import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
+import MapIcon from "@lucide/svelte/icons/map";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
@@ -8,6 +8,7 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Input } from "#lib/components/ui/input/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import {
   CAMPUS_MAP_LINK,
   CLASSROOM_AVAILABILITY_LINK,
@@ -141,7 +142,7 @@ function floorLabel(floor: string) {
           />
         {/key}
       </Field.Field>
-      <Button type="submit" class={toolbarControlClass} icon={MapPinnedIcon}>
+      <Button type="submit" class={toolbarControlClass} icon={MapIcon}>
         {copy.submit}
       </Button>
     </form>
@@ -169,7 +170,7 @@ function floorLabel(floor: string) {
             variant="outline"
             size="sm"
             class="font-mono"
-            icon={MapPinnedIcon}
+            icon={modelIcons.room}
           >
             {code}
           </Button>
@@ -206,7 +207,7 @@ function floorLabel(floor: string) {
                                     variant={code === selectedRoom ? "secondary" : "outline"}
                                     size="sm"
                                     aria-current={code === selectedRoom ? "location" : undefined}
-                                    icon={MapPinnedIcon}
+                                    icon={modelIcons.room}
                                   >
                                     {code}
                                   </Button>

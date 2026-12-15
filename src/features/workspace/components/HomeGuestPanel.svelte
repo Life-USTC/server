@@ -1,25 +1,21 @@
 <script lang="ts">
-import BookOpenIcon from "@lucide/svelte/icons/book-open";
-import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
-import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
-import LinkIcon from "@lucide/svelte/icons/link";
-import PresentationIcon from "@lucide/svelte/icons/presentation";
 import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
 import { Button } from "#lib/components/ui/button/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import type { AnonymousHomePageCopy } from "@/features/workspace/server/workspace-page-load-types";
 import HomeSection from "./HomeSection.svelte";
 
 const destinations = {
   schedule: [
-    { href: "/catalog/sections", key: "sections", icon: PresentationIcon },
-    { href: "/catalog/courses", key: "courses", icon: BookOpenIcon },
-    { href: "/catalog/teachers", key: "teachers", icon: ContactRoundIcon },
+    { href: "/catalog/sections", key: "sections", icon: modelIcons.section },
+    { href: "/catalog/courses", key: "courses", icon: modelIcons.course },
+    { href: "/catalog/teachers", key: "teachers", icon: modelIcons.teacher },
   ],
   shortcuts: [
-    { href: "/catalog/links", key: "links", icon: LinkIcon },
-    { href: "/catalog/bus", key: "bus", icon: BusFrontIcon },
+    { href: "/catalog/links", key: "links", icon: modelIcons.link },
+    { href: "/catalog/bus", key: "bus", icon: modelIcons.bus },
     { href: "/usage/mobile", key: "mobileApp", icon: SmartphoneIcon },
   ],
 } as const;
@@ -36,7 +32,7 @@ const pub = $derived(home.publicWorkspace);
 const schedule = $derived(panel === "schedule");
 </script>
 
-<HomeSection title={pub.layout[panel]} icon={schedule ? CalendarClockIcon : LinkIcon}>
+<HomeSection title={pub.layout[panel]} icon={schedule ? CalendarClockIcon : modelIcons.link}>
   {#if schedule}
     <div class="flex items-center justify-between gap-3 @max-[15rem]/home-card:flex-col @max-[15rem]/home-card:items-start">
       <p class="min-w-0 text-sm text-muted-foreground">{home.information.signInPrompt.description}</p>

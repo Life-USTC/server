@@ -1,6 +1,7 @@
 <script lang="ts">
 import { onMount } from "svelte";
 import DetailPoster from "#lib/components/DetailPoster.svelte";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import Panel from "#lib/components/Panel.svelte";
 import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
@@ -134,7 +135,7 @@ const showTicketing = $derived(
   <ul class="flex flex-wrap gap-x-3 gap-y-1">
     {#each units as unit (unit.sourceId)}
       <li class="min-w-0">
-        <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizerHref(youngOrganizationFilter(unit.sourceId))}>{unit.name ?? `${youngCopy.organizationNamePending} (${unit.sourceId})`}</a>
+        <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={youngOrganizerHref(youngOrganizationFilter(unit.sourceId))}><ModelIcon model="organizer" />{unit.name ?? `${youngCopy.organizationNamePending} (${unit.sourceId})`}</a>
       </li>
     {/each}
   </ul>
@@ -176,13 +177,13 @@ const showTicketing = $derived(
           <dt>{youngCopy.deliveryUnits}</dt>
           <dd>
             {#if event.organizerId}
-              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}>{legacyOrganizer}</a>
+              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}><ModelIcon model="organizer" />{legacyOrganizer}</a>
             {:else}{legacyOrganizer}{/if}
           </dd>
         {/if}
         {#if event.seriesParent}
           <dt>{youngCopy.seriesParent}</dt>
-          <dd><a class="text-primary-text underline underline-offset-4" href={`/catalog/young-events/${encodeURIComponent(event.seriesParent.youngId)}`}>{event.seriesParent.name}</a></dd>
+          <dd><a class="text-primary-text underline underline-offset-4" href={`/catalog/young-events/${encodeURIComponent(event.seriesParent.youngId)}`}><ModelIcon model="activity" />{event.seriesParent.name}</a></dd>
         {/if}
         {#if status.publication}
           <dt>{youngCopy.publicationStatus}</dt><dd>{status.publication}</dd>
@@ -246,7 +247,7 @@ const showTicketing = $derived(
           {#each event.seriesSessions as session (session.youngId)}
             {@const time = youngDateRange(session.startAt, session.endAt, youngCopy)}
             <li class="grid gap-1 py-3 first:pt-0 last:pb-0">
-              <a class="font-medium text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current [overflow-wrap:anywhere]" href={`/catalog/young-events/${encodeURIComponent(session.youngId)}`}>{session.name}</a>
+              <a class="font-medium text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current [overflow-wrap:anywhere]" href={`/catalog/young-events/${encodeURIComponent(session.youngId)}`}><ModelIcon model="activity" />{session.name}</a>
               {#if time || session.location}
                 <div class="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
                   {#if time}<span>{time}</span>{/if}

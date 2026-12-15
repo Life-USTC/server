@@ -82,3 +82,46 @@ test("empty catalog results quote the exact query", async ({ page }) => {
     ).toBeVisible();
   }
 });
+
+test("catalog model icons identify the same destinations in cards and tables", async ({
+  page,
+}) => {
+  const cases = [
+    [
+      "/catalog/sections?search=ASTRON1501",
+      "/catalog/sections/9902002",
+      "graduation-cap",
+    ],
+    [
+      "/catalog/courses?search=ASTRON1501",
+      "/catalog/courses/9901002",
+      "book-open",
+    ],
+    ["/catalog/teachers?search=T2401001", "/catalog/teachers/1", "user-round"],
+    ["/catalog/rooms", "/catalog/rooms/3A204", "map-pinned"],
+    [
+      "/catalog/young-events",
+      "/catalog/young-events/dev-scenario-young-event",
+      "ticket",
+    ],
+    [
+      "/catalog/young-events/organizers",
+      "/catalog/young-events/organizers/school%3Afixture-young-unit",
+      "users",
+    ],
+  ];
+
+  for (const [path, href, icon] of cases) {
+    const response = await page.goto(path);
+    expect(response?.status()).toBe(200);
+    const destination = page
+      .getByRole("main")
+      .locator(`a[href="${href}"]`)
+      .filter({ visible: true })
+      .first();
+    await expect(destination).toHaveAccessibleName(/\S/);
+    const symbol = destination.locator(`svg.lucide-${icon}`);
+    await expect(symbol).toBeVisible();
+    await expect(symbol).toHaveAttribute("aria-hidden", "true");
+  }
+});

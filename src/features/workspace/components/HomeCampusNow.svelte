@@ -1,8 +1,8 @@
 <script lang="ts">
-import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import { HOME_COMPACT_ITEM_COUNT } from "@/features/workspace/lib/anonymous-home-layout";
 import type { homeCard } from "@/features/workspace/lib/home-card.svelte";
 import type { AnonymousHomePageCopy } from "@/features/workspace/server/workspace-page-load-types";
@@ -102,7 +102,7 @@ const campusNow = $derived(copy.homepage.information.campusNow);
 {:else}
   {@const bus = board.items}
   <HomeSection busy={board.loading}
-    title={copy.homepage.publicWorkspace.cards.bus.title} icon={BusFrontIcon} href="/catalog/bus" linkLabel={campusNow.busViewAll}
+    title={copy.homepage.publicWorkspace.cards.bus.title} icon={modelIcons.bus} href="/catalog/bus" linkLabel={campusNow.busViewAll}
   >
     {#if bus === null}
       {@render note(campusNow.busUnavailable)}

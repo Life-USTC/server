@@ -1,7 +1,7 @@
 <script lang="ts">
-import CourseIcon from "@lucide/svelte/icons/book-open";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import TruncatedCode from "#lib/components/TruncatedCode.svelte";
@@ -47,7 +47,7 @@ const locale = $derived(routePage.data.locale ?? "zh-cn");
     <MobileListCard href={courseHref}>
       <Item.Content class="min-w-0">
         <Item.Title class="block line-clamp-none">
-          <CourseIcon aria-hidden="true" class="me-1 inline size-4 align-[-0.125em]" />
+          <ModelIcon model="course" />
           <CatalogEntityName item={course} {locale} />
         </Item.Title>
       </Item.Content>
