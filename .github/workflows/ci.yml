@@ -172,6 +172,7 @@ jobs:
         run: |
           if [[ "$DOWNLOADED" == success ]]; then
             tar --zstd -xf "$RUNNER_TEMP/playwright-preview.tar.zst"
+            bun x --no-install svelte-kit sync
           else
             bun run build
           fi
