@@ -122,7 +122,24 @@ async function markRead(id: string, button: HTMLElement) {
   } catch {
     if (current()) toast.error(copy.readFailed);
   } finally {
-    if (readRequest === request) readRequest = null;
+    if (readRequest === request) {
+      readRequest = null;
+      // A failed read leaves the button in place. Re-enable its keyboard target
+      // if disabling it moved focus away.
+      if (wasFocused && button.isConnected) {
+        await tick();
+        if (
+          !destroyed &&
+          readable &&
+          request.owner === readOwner &&
+          readRequest == null &&
+          button.isConnected &&
+          document.activeElement === document.body
+        ) {
+          button.focus();
+        }
+      }
+    }
   }
 }
 </script>

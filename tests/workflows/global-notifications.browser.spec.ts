@@ -86,7 +86,18 @@ test("the global inbox shows a specific activity change and clears its unread ba
       .getByRole("link", { name: "Unread" })
       .click();
     await expect(page).toHaveURL(/\/workspace\/notifications\?unread=true$/);
-    await notice.getByRole("button", { name: "Mark as read" }).press("Enter");
+    const markRead = notice.getByRole("button", { name: "Mark as read" });
+    await page.route(
+      "**/api/workspace/young-notifications/*/read",
+      (route) => route.abort(),
+      { times: 1 },
+    );
+    await markRead.press("Enter");
+    await expect(
+      page.getByText("Couldn't mark as read. Try again."),
+    ).toBeVisible();
+    await expect(markRead).toBeFocused();
+    await markRead.press("Enter");
     await expect(notice).toHaveCount(0);
     await expect(
       page
