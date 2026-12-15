@@ -73,9 +73,17 @@ test("welcome discards stale matches and adds only new sections before returning
     await expect(existing).toBeDisabled();
     await expect(existing).toBeChecked();
     await expect(section).toBeChecked();
+    const schedule = page.getByRole("link", {
+      name: `Schedule for ${code} (opens in a new tab)`,
+    });
+    await expect(schedule).toHaveAttribute(
+      "href",
+      `/catalog/sections/${id + 2}#schedule`,
+    );
     await expect(page.getByText("Did you mean IS3003.01?")).toBeVisible();
     await term.selectOption({ label: "Fall 2025" });
     await expect(section).toHaveCount(0);
+    await expect(schedule).toHaveCount(0);
     await term.selectOption({ label: "Spring 2026" });
     await match.click();
     await section.press("Space");

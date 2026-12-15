@@ -69,6 +69,18 @@ requirements:
     - Already subscribed results remain checked and disabled, including within multiple matches, and cannot
       enable submission by themselves.
     - Changing the search clears earlier manual selection.
+- id: subscription.schedule-preview
+  category: presentation
+  rule: Each matched section links to its schedule without leaving the subscription draft.
+  acceptance:
+    given: A student reviews matches in Welcome, quick search or bulk import.
+    when: They open the schedule for a new or already subscribed section.
+    then:
+    - The localized link identifies the section code and opens its Schedule in a new tab using the
+      school’s section ID. The link is separate from the checkbox label.
+    - The list keeps its search, codes, semester and selection. It requests no per-row schedules
+      during matching and sends no subscription changes when a schedule opens.
+    - At enlarged text sizes the schedule link and full subscription action remain reachable and legible.
 - id: subscription.import-review
   category: presentation
   rule: The welcome importer and each add dialog own a fresh draft. Leaving the step, closing the dialog
@@ -578,8 +590,8 @@ capabilities:
         draft. The list shows removable conditions even when no section matches.
       - Long table entries retain the full course name and teacher list in tooltips. Each section
         offers actions to change the subscription role, open its details and confirm unsubscription.
-      - Matched quick-add options show course, code, semester, campus, and teachers; already-subscribed sections cannot
-        be selected again
+      - Matches share the semester shown above the list. Each option shows the course, code, campus,
+        teachers and a link to its schedule. Existing subscriptions cannot be selected again.
       - Unmatched codes
   update-kind:
     title: Update personal subscription kind

@@ -327,6 +327,11 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
   ).toBeVisible();
   await expect(owned).toBeDisabled();
   await expect(owned).toBeChecked();
+  await expect(
+    dialog.getByRole("link", {
+      name: "Schedule for IS3003.01 (opens in a new tab)",
+    }),
+  ).toHaveAttribute("href", "/catalog/sections/9902001#schedule");
   await expect(dialog).toContainText("You’re subscribed to every match.");
   await expect(
     dialog.getByRole("button", { name: "Subscribe (0 selected)" }),
@@ -347,6 +352,7 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
 
 test("a bulk review keeps corrections and saves only newly selected sections", async ({
   page,
+  isMobile,
 }) => {
   await expect(
     await page.request.post("/api/account/preferences", {
@@ -394,7 +400,28 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
     await match.click();
     const choice = dialog.getByRole("checkbox", { name: /IS3003\.01/ });
     await expect(choice).toBeChecked();
+    const schedule = dialog.getByRole("link", {
+      name: "Schedule for IS3003.01 (opens in a new tab)",
+    });
+    await choice.press("Tab");
+    await expect(schedule).toBeFocused();
+    const [preview] = await Promise.all([
+      page.context().waitForEvent("page"),
+      schedule.press("Enter"),
+    ]);
+    try {
+      await expect(preview).toHaveURL("/catalog/sections/9902001#schedule");
+      await expect(
+        preview
+          .getByRole("region", { name: "Class schedule" })
+          .getByRole("table"),
+      ).toBeVisible();
+    } finally {
+      await preview.close();
+    }
+    await expect(choice).toBeChecked();
     await expect(dialog).toHaveAccessibleName("1 section selected");
+    expect((await db.query(membership, [owner])).rows).toHaveLength(0);
     await expect(
       dialog.getByRole("group", { name: "1 section selected" }),
     ).toBeVisible();
@@ -405,6 +432,16 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
     ).toBeDisabled();
     await choice.press("Space");
     const save = dialog.getByRole("button", { name: "Subscribe to 1 section" });
+    if (isMobile) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await expect
+        .poll(() =>
+          save.evaluate((button) => button.scrollWidth <= button.clientWidth),
+        )
+        .toBe(true);
+    }
     await page.context().setOffline(true);
     try {
       await save.click();
