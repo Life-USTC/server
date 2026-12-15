@@ -94,6 +94,67 @@ test("retrying the API schema restores a searchable route list without refetchin
   expect(requests).toHaveLength(1);
 });
 
+test("the retired demo image directs readers to the room code lookup", async ({
+  page,
+}) => {
+  const schema = page.waitForResponse("**/api/openapi");
+  await page.goto(
+    "/api/docs/tag/catalog-rooms/GET/api/catalog/rooms/images/%7Bname%7D.svg",
+  );
+  const response = await schema;
+  expect(response.ok()).toBe(true);
+  const { paths } = await response.json();
+  expect(paths["/api/catalog/rooms/images/{name}.svg"].get).toMatchObject({
+    operationId: "get-api-catalog-rooms-images-name.svg",
+    deprecated: true,
+    parameters: [{ name: "name", in: "path", required: true }],
+  });
+
+  const reference = page.locator("#api-reference");
+  const lookup = reference.getByRole("link", {
+    name: "Room map lookup",
+    exact: true,
+  });
+  await expect(lookup).toBeVisible();
+  const tester = reference.getByRole("button", { name: /Test Request/i });
+  await expect(tester).toHaveCount(0);
+  await lookup.press("Enter");
+  await expect(page).toHaveURL(
+    "/api/docs/tag/catalog-rooms/GET/api/catalog/rooms/%7Bcode%7D/map",
+  );
+  await expect(
+    reference.getByRole("heading", {
+      name: "GET /api/catalog/rooms/{code}/map",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(tester).toBeVisible();
+
+  await page.goto("/api/docs/tag/catalog-rooms");
+  await expect(reference).toContainText("/api/catalog/rooms/{code}/map");
+  await expect(reference).not.toContainText(
+    "/api/catalog/rooms/images/{name}.svg",
+  );
+});
+
+test("the deprecated Young event lookup remains testable while it is available", async ({
+  page,
+}) => {
+  await page.goto(
+    "/api/docs/tag/catalog-young-events/GET/api/catalog/young-events/%7ByoungId%7D",
+  );
+  const reference = page.locator("#api-reference");
+  await expect(
+    reference.getByRole("heading", {
+      name: "GET /api/catalog/young-events/{youngId}",
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    reference.getByRole("button", { name: /Test Request/i }),
+  ).toBeVisible();
+});
+
 test("the room map has separate controls for a shareable link and Markdown", async ({
   context,
   page,

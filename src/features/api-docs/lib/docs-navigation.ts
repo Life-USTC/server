@@ -13,6 +13,7 @@ type HttpMethod = (typeof HTTP_METHODS)[number];
 type OpenApiOperation = {
   description?: string;
   operationId?: string;
+  "x-retired"?: boolean;
   summary?: string;
   tags?: string[];
 };
@@ -39,6 +40,7 @@ export type ApiDocsOperation = {
   href: string;
   method: HttpMethod;
   path: string;
+  retired: boolean;
   summary: string;
 };
 
@@ -163,6 +165,7 @@ export function indexApiDocs(document: OpenApiDocument): ApiDocsIndex {
         href: `${tag.href}/${method.toUpperCase()}${encodeApiPath(path)}`,
         method,
         path,
+        retired: operation["x-retired"] === true,
         summary,
       });
     }
@@ -224,7 +227,11 @@ function filterOpenApiDocument(
 
     for (const method of HTTP_METHODS) {
       const candidate = pathItem[method];
-      if (candidate?.tags?.includes(tag.name)) {
+      // Group pages share one tester setting. Keep retired operations on their own read-only pages.
+      if (
+        candidate?.tags?.includes(tag.name) &&
+        candidate["x-retired"] !== true
+      ) {
         filteredPathItem[method] = candidate;
       }
     }

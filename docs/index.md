@@ -1,8 +1,8 @@
 # Documentation index
 
 Start with [product.yaml](product.yaml), then the relevant [feature](features/)
-and its referenced [policies](policies/). These describe intended behavior;
-generated interface contracts describe exposed shapes, and decisions record
+and its referenced [policies](policies/). These describe intended behavior.
+Interface contracts specify request and response shapes. Decisions record
 the reasons for architectural choices.
 
 | Need                                                             | Read                                                                 |
@@ -19,7 +19,7 @@ the reasons for architectural choices.
 | Homework writing guidance                                        | [homework-naming](policies/homework-naming.yaml)                     |
 | Why a retained architectural choice was made                     | [decisions/](decisions/)                                             |
 | GraphQL SDL                                                      | [schema.graphql](graphql/schema.graphql)                             |
-| Generated REST contract                                          | [openapi.generated.json](../public/openapi.generated.json)           |
+| Published REST contract                                          | [openapi.generated.json](../public/openapi.generated.json)           |
 | Models and enums                                                 | [schema.prisma](../prisma/schema.prisma)                             |
 | Young organization IDs, existing follows and manual inspection   | [Organizer migration](young-organizer-migration.md)                  |
 | Editing specifications                                           | [Specification authoring](specification-authoring.md)                |
