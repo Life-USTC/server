@@ -1,351 +1,176 @@
 <script lang="ts">
 import CloudAlertIcon from "@lucide/svelte/icons/cloud-alert";
 import MenuIcon from "@lucide/svelte/icons/menu";
-import type { ApiReferenceConfiguration } from "@scalar/api-reference";
-import { onMount, tick, untrack } from "svelte";
-import { OPENAPI_SPEC_API_PATH } from "#lib/openapi/spec.js";
-import { afterNavigate } from "$app/navigation";
-import "@scalar/api-reference/style.css";
-import "@/features/api-docs/components/api-docs-scalar.css";
+import { onMount } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Empty from "#lib/components/ui/empty/index.js";
 import * as Sheet from "#lib/components/ui/sheet/index.js";
+import { OPENAPI_SPEC_API_PATH } from "#lib/openapi/spec.js";
+import ApiDocsNavigation from "@/features/api-docs/components/ApiDocsNavigation.svelte";
 import {
-  type ApiDocsSelection,
+  type ApiDocsIndex,
   getApiDocsSelection,
+  indexApiDocs,
   type OpenApiDocument,
 } from "@/features/api-docs/lib/docs-navigation";
+import { page } from "$app/state";
+import "@scalar/api-reference/style.css";
+import "@/features/api-docs/components/api-docs-scalar.css";
 import type { PageData } from "./$types";
 
-type ReferenceConfig = Partial<ApiReferenceConfiguration> & {
-  agent?: { disabled: boolean };
-};
-
 let { data }: { data: PageData } = $props();
+const copy = $derived(data.copy.apiDocs);
 
-const specPath = OPENAPI_SPEC_API_PATH;
-let ownerEpoch = "";
-let generation = 0;
-let controller: AbortController | undefined;
-const animationFrames = new Set<number>();
-function currentEpoch() {
-  return data.locale;
-}
-
-function owns(expected: number, epoch: string) {
-  return (
-    mounted &&
-    generation === expected &&
-    Boolean(epoch) &&
-    epoch === currentEpoch()
-  );
-}
-function retireReference() {
-  generation++;
-  controller?.abort();
-  controller = undefined;
-  for (const frame of animationFrames) cancelAnimationFrame(frame);
-  animationFrames.clear();
-  reference?.destroy();
-  reference = undefined;
-  document.getElementById("api-reference")?.replaceChildren();
-  apiDocument = undefined;
-  selectedDocs = undefined;
-  mobileNavigationOpen = false;
-}
-function syncReadOwner() {
-  const epoch = currentEpoch();
-  if (epoch === ownerEpoch) return;
-  retireReference();
-  ownerEpoch = epoch;
-  loading = true;
-  loadError = false;
-  if (!epoch) return;
-
-  void loadSpec();
-}
-
-let currentPath = "";
-let apiDocument = $state.raw<OpenApiDocument | undefined>();
-let selectedDocs = $state.raw<ApiDocsSelection | undefined>();
-let mounted = $state(false);
-let reference: { destroy: () => void } | undefined;
-let sidebarScrollY: number | undefined;
-let mobileNavigationOpen = $state(false);
+let index = $state.raw<ApiDocsIndex>();
+let createReference =
+  $state.raw<typeof import("@scalar/api-reference").createApiReference>();
 let loadError = $state(false);
-let loading = $state(true);
-$effect(() => {
-  if (mounted) {
-    data;
-    untrack(syncReadOwner);
-  }
-});
+let mobileNavigationOpen = $state(false);
+let request: AbortController | undefined;
 
-const referenceConfig = (
-  content: OpenApiDocument,
-  expected: number,
-  epoch: string,
-) =>
-  ({
-    content,
-    layout: "modern",
-    theme: "none",
-    showSidebar: false,
-    showDeveloperTools: "never",
-    hideClientButton: true,
-    hideDarkModeToggle: true,
-    hiddenClients: true,
-    hideModels: true,
-    hideSearch: true,
-    documentDownloadType: "none",
-    withDefaultFonts: false,
-    persistAuth: false,
-    ...{},
-    onLoaded: () => scheduleReferenceRouteRestore(expected, epoch),
-    setPageTitle: ({ title }) => {
-      if (!owns(expected, epoch)) return document.title;
-      scheduleReferenceRouteRestore(expected, epoch);
-      return title;
-    },
-    agent: { disabled: true },
-    mcp: { disabled: true },
-  }) satisfies ReferenceConfig;
-
-afterNavigate(({ to, shallow, type }) => {
-  if (shallow && type === "goto") return;
-
-  currentPath = to?.url.pathname ?? window.location.pathname;
-  if (mounted && apiDocument) void renderReference();
-});
+const selection = $derived(index && getApiDocsSelection(index, page.url));
+const title = $derived(selection?.document.info.title);
 
 onMount(() => {
-  mounted = true;
-  syncReadOwner();
-  return () => {
-    mounted = false;
-    retireReference();
-  };
+  void loadSpec();
+  return () => request?.abort();
 });
 
+function showLoadError(error: unknown) {
+  console.error("Failed to load API documentation", error);
+  index = undefined;
+  createReference = undefined;
+  mobileNavigationOpen = false;
+  loadError = true;
+}
+
 async function loadSpec() {
-  const epoch = currentEpoch();
-  if (!epoch) return;
-  const expected = ++generation;
-  controller?.abort();
-  const request = new AbortController();
-  controller = request;
-  loading = true;
+  // The retry button also references this function in SSR. Keep Scalar out of the Worker bundle.
+  if (import.meta.env.SSR) return;
+  request?.abort();
+  const current = new AbortController();
+  request = current;
   loadError = false;
   try {
-    const response = await fetch(specPath, {
-      signal: request.signal,
-      ...{},
+    const response = await fetch(OPENAPI_SPEC_API_PATH, {
+      signal: current.signal,
     });
     if (!response.ok)
       throw new Error(`OpenAPI request failed: ${response.status}`);
-    const content: OpenApiDocument = await response.json();
-    if (!owns(expected, epoch)) return;
-    apiDocument = content;
-    await renderReference(expected);
+    const document: OpenApiDocument = await response.json();
+    if (current.signal.aborted) return;
+    index = indexApiDocs(document);
+    const { createApiReference } = await import("@scalar/api-reference");
+    if (!current.signal.aborted) createReference = createApiReference;
   } catch (error) {
-    if (request.signal.aborted || !owns(expected, epoch)) return;
-    console.error("Failed to load API documentation", error);
-    apiDocument = undefined;
-    selectedDocs = undefined;
-    loadError = true;
-  } finally {
-    if (owns(expected, epoch)) loading = false;
+    if (!current.signal.aborted) showLoadError(error);
   }
 }
 
-async function renderReference(expected = ++generation) {
-  if (import.meta.env.SSR) return;
-  const content = apiDocument;
-  const epoch = currentEpoch();
-  if (!content || !epoch) return;
-  selectedDocs = getApiDocsSelection(
-    content,
-    currentPath || window.location.pathname,
-  );
-  await tick();
-  if (!owns(expected, epoch)) return;
-  const container = document.getElementById("api-reference");
-  if (!container) return;
-  reference?.destroy();
-  reference = undefined;
-  container.replaceChildren();
-  const { createApiReference } = await import("@scalar/api-reference");
-  if (!owns(expected, epoch) || !selectedDocs) return;
-  reference = createApiReference(
-    container,
-    referenceConfig(selectedDocs.document, expected, epoch),
-  );
-
-  // The render generation supersedes the fetch generation after the real body is read.
-  if (owns(expected, epoch)) loading = false;
-}
-
-function handleNavigationClick(
-  event: MouseEvent,
-  closeMobileNavigation = false,
-) {
-  if (!currentEpoch()) {
-    event.preventDefault();
-    return;
+function mountReference(node: HTMLDivElement) {
+  if (!createReference || !selection) return;
+  try {
+    const reference = createReference(node, {
+      content: selection.document,
+      // SvelteKit owns all route and history entries, including Back and Forward.
+      urlRouting: false,
+      localization: { locale: data.locale === "zh-cn" ? "zh-CN" : "en" },
+      layout: "modern",
+      theme: "none",
+      showSidebar: false,
+      showDeveloperTools: "never",
+      hideClientButton: true,
+      hideDarkModeToggle: true,
+      hiddenClients: true,
+      hideModels: true,
+      hideSearch: true,
+      documentDownloadType: "none",
+      withDefaultFonts: false,
+      persistAuth: false,
+      agent: { disabled: true },
+      mcp: { disabled: true },
+    });
+    return () => reference.destroy();
+  } catch (error) {
+    showLoadError(error);
   }
-  if (
-    event.button !== 0 ||
-    event.metaKey ||
-    event.ctrlKey ||
-    event.shiftKey ||
-    event.altKey
-  ) {
-    return;
-  }
-
-  sidebarScrollY = window.scrollY;
-  if (closeMobileNavigation) mobileNavigationOpen = false;
-}
-
-function scheduleReferenceRouteRestore(expected: number, epoch: string) {
-  if (!owns(expected, epoch)) return;
-  const frame = requestAnimationFrame(() => {
-    animationFrames.delete(frame);
-    if (!owns(expected, epoch)) return;
-    if (window.location.hash) {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        `${window.location.pathname}${window.location.search}`,
-      );
-    }
-
-    if (sidebarScrollY !== undefined) {
-      window.scrollTo({ top: sidebarScrollY });
-      sidebarScrollY = undefined;
-    }
-  });
-  animationFrames.add(frame);
 }
 </script>
 
-{#snippet apiNavigation(closeMobileNavigation = false)}
-  {#if selectedDocs}
-    {#each selectedDocs.groups as group (group.name)}
-      <section class="api-docs-nav-group">
-        <h2>{group.name}</h2>
-        <ul>
-          {#each group.tags as tag (tag.href)}
-            <li>
-              <a
-                aria-current={selectedDocs.activeHref === tag.href ? "page" : undefined}
-                class={["api-docs-nav-tag", { active: selectedDocs.activeHref === tag.href }]}
-                data-sveltekit-reset="false"
-                href={tag.href}
-                onclick={(event) => handleNavigationClick(event, closeMobileNavigation)}
-              >
-                {tag.displayName}
-              </a>
-              <ul class="api-docs-nav-operations">
-                {#each tag.operations as operation (operation.href)}
-                  <li>
-                    <a
-                      aria-current={selectedDocs.activeHref === operation.href ? "page" : undefined}
-                      class={["api-docs-nav-operation", { active: selectedDocs.activeHref === operation.href }]}
-                      data-sveltekit-reset="false"
-                      href={operation.href}
-                      onclick={(event) => handleNavigationClick(event, closeMobileNavigation)}
-                      title={`${operation.method.toUpperCase()} ${operation.path}`}
-                    >
-                      <span class="api-docs-method">{operation.method.toUpperCase()}</span>
-                      <span class="api-docs-operation-label">{operation.summary}</span>
-                    </a>
-                  </li>
-                {/each}
-              </ul>
-            </li>
-          {/each}
-        </ul>
-      </section>
-    {/each}
+<svelte:head>
+  <title>{title ? `${title} · ` : ""}{data.copy.metadata.apiDocs} - Life@USTC</title>
+</svelte:head>
+
+{#snippet navigation(mobile = false)}
+  {#if index && selection}
+    <ApiDocsNavigation
+      groups={index.groups}
+      activeHref={selection.activeHref}
+      labels={copy}
+      clear={data.copy.common.clear}
+      onSelect={mobile ? () => { mobileNavigationOpen = false; } : undefined}
+    />
   {:else}
     <p>{data.copy.common.loading}</p>
   {/if}
 {/snippet}
 
-<svelte:head><title>{data.copy.metadata.apiDocs} - Life@USTC</title></svelte:head>
-
-<CollectionPage description={data.copy.apiDocs.description} panel={false} title={data.copy.apiDocs.title} width="full">
+<CollectionPage panel={false} title={copy.title} width="full">
   {#snippet actions()}
-      <Button class="w-full sm:w-auto" href={specPath} variant="outline">{data.copy.apiDocs.rawSpecLink}</Button>
-  {/snippet}
-
-
-
-  {#if loadError}
-    <Empty.Root role="main" aria-label={data.copy.apiDocs.title} class="border border-border border-solid bg-card" >
-      <Empty.Header>
-        <Empty.Media class="bg-destructive/10 text-destructive" variant="icon">
-          <CloudAlertIcon aria-hidden="true" />
-        </Empty.Media>
-        <Empty.Title>{data.copy.apiDocs.loadErrorTitle}</Empty.Title>
-        <Empty.Description>{data.copy.apiDocs.loadErrorDescription}</Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
-        <Button class="w-full sm:w-auto" onclick={() => void loadSpec()}>
-          {data.copy.common.tryAgain}
-        </Button>
-      </Empty.Content>
-    </Empty.Root>
-  {:else}
-    <div class="api-docs-shell">
-      <div class="api-docs-mobile-navigation">
+    {#if !loadError}
+      <div class="api-docs-mobile-navigation min-w-0 flex-auto sm:flex-initial">
         <Sheet.Root bind:open={mobileNavigationOpen}>
           <Sheet.Trigger>
             {#snippet render({ props })}
-              <Button
-                class="w-full justify-between"
-
-                type="button"
-                variant="outline"
-                {...props}
-                aria-expanded={mobileNavigationOpen}
-              >
-                <span>{data.copy.apiDocs.browseNavigation}</span>
+              <Button class="w-full min-w-0 px-3" type="button" {...props}>
+                <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{copy.browseNavigation}</span>
                 <MenuIcon data-icon="inline-end" aria-hidden="true" />
               </Button>
             {/snippet}
           </Sheet.Trigger>
           <Sheet.Content
-            class="w-[min(22rem,calc(100%-1rem))] overflow-y-auto p-0"
-
+            class="data-[side=left]:w-[min(24rem,calc(100%-1rem))] overflow-hidden p-0"
             side="left"
+            initialFocus="content"
+            closeLabel={data.copy.common.close}
           >
             <div data-slot="sheet-header" class="border-b pr-12">
-              <Sheet.Title>{data.copy.apiDocs.navigationLabel}</Sheet.Title>
-              <Sheet.Description class="sr-only">
-                {data.copy.apiDocs.browseNavigation}
-              </Sheet.Description>
+              <Sheet.Title>{copy.navigationLabel}</Sheet.Title>
+              <Sheet.Description class="sr-only">{copy.browseNavigation}</Sheet.Description>
             </div>
-            <nav class="api-docs-navigation p-4" aria-label={data.copy.apiDocs.navigationLabel}>
-              {@render apiNavigation(true)}
-            </nav>
+            <div class="flex min-h-0 flex-1 px-4 pb-4">
+              {@render navigation(true)}
+            </div>
           </Sheet.Content>
         </Sheet.Root>
       </div>
+    {/if}
+    <Button class="min-w-0 flex-auto whitespace-normal px-3 sm:flex-initial" aria-label={copy.rawSpecLink} href={OPENAPI_SPEC_API_PATH} variant="outline">OpenAPI JSON</Button>
+  {/snippet}
 
-      <aside
-        class="api-docs-navigation api-docs-sidebar"
-        aria-label={data.copy.apiDocs.navigationLabel}
-
-      >
-        {@render apiNavigation()}
+  {#if loadError}
+    <Empty.Root role="main" aria-label={copy.title} class="border border-border border-solid bg-card">
+      <Empty.Header>
+        <Empty.Media class="bg-destructive/10 text-destructive" variant="icon">
+          <CloudAlertIcon aria-hidden="true" />
+        </Empty.Media>
+        <Empty.Title>{copy.loadErrorTitle}</Empty.Title>
+        <Empty.Description>{copy.loadErrorDescription}</Empty.Description>
+      </Empty.Header>
+      <Empty.Content>
+        <Button class="w-full sm:w-auto" onclick={loadSpec}>{data.copy.common.tryAgain}</Button>
+      </Empty.Content>
+    </Empty.Root>
+  {:else}
+    <div class="api-docs-shell">
+      <aside class="api-docs-sidebar" aria-label={copy.navigationLabel}>
+        {@render navigation()}
       </aside>
 
-      <div id="api-reference" class="api-reference min-h-[42rem] overflow-hidden rounded-xl border border-border bg-background">
-        {#if loading}
-          <div class="p-6" role="main" aria-label={data.copy.apiDocs.title}>
+      <div id="api-reference" class="api-reference min-w-0 min-h-[42rem] overflow-hidden rounded-xl border border-border bg-background" {@attach mountReference}>
+        {#if !createReference}
+          <div class="p-6" role="main" aria-label={copy.title}>
             <p class="text-muted-foreground text-sm">{data.copy.common.loading}</p>
           </div>
         {/if}

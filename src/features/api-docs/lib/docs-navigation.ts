@@ -56,41 +56,25 @@ export type ApiDocsGroup = {
   tags: ApiDocsTag[];
 };
 
-export type ApiDocsSelection = {
-  activeHref: string;
-  document: OpenApiDocument;
-  groups: ApiDocsGroup[];
-  operation?: ApiDocsOperation;
-  tag: ApiDocsTag;
-};
-
 const DOCS_BASE_PATH = "/api/docs";
 
+type DocsLocation = Pick<URL, "pathname" | "hash">;
+
+export type ApiDocsIndex = {
+  document: OpenApiDocument;
+  groups: ApiDocsGroup[];
+};
+
 export function getApiDocsSelection(
-  document: OpenApiDocument,
-  pathname: string,
-): ApiDocsSelection {
-  const groups = buildApiDocsGroups(document);
+  { document, groups }: ApiDocsIndex,
+  url: DocsLocation,
+) {
   const tags = groups.flatMap((group) => group.tags);
   const fallbackTag = tags[0];
 
-  if (!fallbackTag) {
-    return {
-      activeHref: DOCS_BASE_PATH,
-      document,
-      groups,
-      tag: {
-        description: "",
-        displayName: "API",
-        href: DOCS_BASE_PATH,
-        name: "API",
-        operations: [],
-        slug: "api",
-      },
-    };
-  }
+  if (!fallbackTag) return { activeHref: DOCS_BASE_PATH, document };
 
-  const route = parseDocsPath(pathname);
+  const route = parseDocsPath(url);
   const tag =
     tags.find((candidate) => candidate.slug === route.tagSlug) ?? fallbackTag;
   const operation = tag.operations.find(
@@ -101,22 +85,30 @@ export function getApiDocsSelection(
   return {
     activeHref: operation?.href ?? tag.href,
     document: filterOpenApiDocument(document, tag, operation),
-    groups,
-    operation,
-    tag,
   };
 }
 
-/** Exact existing navigation targets; unlike the ordinary selector this never falls back. */
-export function isKnownApiDocsPath(
-  document: OpenApiDocument,
-  pathname: string,
-) {
-  const selection = getApiDocsSelection(document, pathname);
-  return selection.activeHref === pathname;
+export function filterApiDocsGroups(groups: ApiDocsGroup[], query: string) {
+  const input = query.trim().toLowerCase();
+  if (!input) return groups;
+
+  const terms = input.split(/\s+/);
+  return groups.flatMap((group) => {
+    const tags = group.tags.flatMap((tag) => {
+      const category = [group.name, tag.name, tag.displayName].join(" ");
+      const operations = tag.operations.filter(({ method, path, summary }) => {
+        const text = [category, path, summary].join(" ").toLowerCase();
+        return terms.every((term) =>
+          isHttpMethod(term) ? method === term : text.includes(term),
+        );
+      });
+      return operations.length ? [{ ...tag, operations }] : [];
+    });
+    return tags.length ? [{ ...group, tags }] : [];
+  });
 }
 
-export function slugifyDocsSegment(value: string) {
+function slugifyDocsSegment(value: string) {
   return value
     .replace(/([a-z0-9])([A-Z])/g, "$1-$2")
     .toLowerCase()
@@ -124,27 +116,47 @@ export function slugifyDocsSegment(value: string) {
     .replace(/^-|-$/g, "");
 }
 
-function buildApiDocsGroups(document: OpenApiDocument): ApiDocsGroup[] {
-  const tags = new Map(
-    (document.tags ?? []).map((tag) => [
-      tag.name,
-      {
-        description: tag.description ?? "",
-        displayName: tag["x-displayName"] ?? tag.name,
-        href: `${DOCS_BASE_PATH}/tag/${slugifyDocsSegment(tag.name)}`,
-        name: tag.name,
-        operations: [] as ApiDocsOperation[],
-        slug: slugifyDocsSegment(tag.name),
-      },
-    ]),
-  );
+function isRecord(value: unknown) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+export function indexApiDocs(document: OpenApiDocument): ApiDocsIndex {
+  if (
+    typeof document?.openapi !== "string" ||
+    !document.openapi.trim() ||
+    !isRecord(document.info) ||
+    !isRecord(document.paths)
+  ) {
+    throw new Error("Incomplete OpenAPI document");
+  }
+
+  const tags = new Map<string, ApiDocsTag>();
+  for (const tag of document.tags ?? []) {
+    const slug = slugifyDocsSegment(tag.name);
+    tags.set(tag.name, {
+      description: tag.description ?? "",
+      displayName: tag["x-displayName"] ?? tag.name,
+      href: `${DOCS_BASE_PATH}/tag/${slug}`,
+      name: tag.name,
+      operations: [],
+      slug,
+    });
+  }
 
   for (const [path, pathItem] of Object.entries(document.paths)) {
+    if (!isRecord(pathItem)) throw new Error("Invalid OpenAPI path item");
     for (const method of HTTP_METHODS) {
       const operation = pathItem[method];
-      const tagName = operation?.tags?.[0];
-      const tag = tagName ? tags.get(tagName) : undefined;
-      if (!operation || !tag) continue;
+      if (!operation) continue;
+      const names = operation.tags ?? [];
+      if (
+        !Array.isArray(names) ||
+        names.some((name) => typeof name !== "string")
+      ) {
+        throw new Error("Invalid OpenAPI operation tags");
+      }
+      const tag = names[0] ? tags.get(names[0]) : undefined;
+      if (!tag) continue;
       const summary = operation.summary ?? operation.operationId ?? path;
       tag.operations.push({
         href: `${tag.href}/${method.toUpperCase()}${encodeApiPath(path)}`,
@@ -170,7 +182,7 @@ function buildApiDocsGroups(document: OpenApiDocument): ApiDocsGroup[] {
   );
   if (ungroupedTags.length) groups.push({ name: "Other", tags: ungroupedTags });
 
-  return groups;
+  return { document, groups };
 }
 
 function filterOpenApiDocument(
@@ -218,20 +230,27 @@ function filterOpenApiDocument(
   };
 }
 
-function parseDocsPath(pathname: string) {
+function parseDocsPath({ pathname, hash }: DocsLocation) {
   const docsPath = pathname.startsWith(`${DOCS_BASE_PATH}/`)
     ? pathname.slice(DOCS_BASE_PATH.length + 1)
     : "";
-  const segments = docsPath.split("/").filter(Boolean).map(decodeSegment);
+  const [kind, tagSlug, ...route] = docsPath
+    .split("/")
+    .filter(Boolean)
+    .map(decodeSegment);
+  if (kind !== "tag") return {};
 
-  if (segments[0] !== "tag") return {};
-
-  const method = segments[2]?.toLowerCase();
+  // Scalar shares operations as #tag/<slug>/<method>/<path> on a group page.
+  // An explicit endpoint in the host route takes precedence.
+  const [verb, ...parts] =
+    !route.length && hash.startsWith("#tag/")
+      ? hash.split("/").slice(2).map(decodeSegment)
+      : route;
+  const method = verb?.toLowerCase();
   return {
-    apiPath:
-      segments.length > 3 ? `/${segments.slice(3).join("/")}` : undefined,
+    apiPath: parts.length ? `/${parts.join("/")}` : undefined,
     method: isHttpMethod(method) ? method : undefined,
-    tagSlug: segments[1],
+    tagSlug,
   };
 }
 
