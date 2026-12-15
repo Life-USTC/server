@@ -577,6 +577,27 @@ requirements:
     - A metadata-only detail uses its single registered cover if available, retains the supplied
       summary and links to the original. It never presents that summary as the article body.
     - A full article uses the standard publication renderer. Withdrawn items remain unavailable.
+- id: publications.wechat-subscriptions
+  category: behavior
+  rule: Expose the public WeChat archive as one RSS 2.0 channel per enabled, non-discovery
+    account and one OPML 2.0 subscription list. The feed describes the limits of the archive.
+    It contains at most the first twenty articles in the ordinary account list order.
+  surfaces:
+  - web
+  acceptance:
+    given: Two WeChat accounts, one registered without articles, plus disabled, discovery-only
+      and non-WeChat sources.
+    when: Discover the subscriptions from the directory and single-account pages, import
+      /news/sources/wechat.opml and read /news/sources/{sourceId}/feed.xml before and after a withdrawal.
+    then:
+    - Only the two enabled public accounts are listed. An empty channel remains readable.
+      Unknown or ineligible channels return 404 with no-store.
+    - Each item keeps its original link and its platform detail URL as a stable GUID.
+      An undated article omits pubDate. Dates from an archived feed keep their provenance.
+    - Text and descriptions remain safe to interpret in XML and HTML readers. The reader
+      receives only public metadata, with no crawler configuration or article body.
+    - A matching ETag permits revalidation. Changed or withdrawn content is reflected on the
+      next origin read, using the same shared-cache lifetime as public publication metadata.
 - id: publications.wechat-campus-report
   category: behavior
   rule: A metadata-only WeChat web detail may link to one separately dated, publicly visible campus

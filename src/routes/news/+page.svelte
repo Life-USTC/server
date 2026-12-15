@@ -18,7 +18,30 @@ const listData = $derived({
   ...data,
   publications: { ...data.publications, data: feed.items },
 });
+const account = $derived(
+  data.filters.source?.length === 1 &&
+    !data.filters.query &&
+    !data.filters.type &&
+    (!data.filters.organizationLevel ||
+      data.filters.organizationLevel.includes("wechat"))
+    ? data.sourceOptions.find(
+        (source) =>
+          source.organizationLevel === "wechat" &&
+          source.id === data.filters.source?.[0],
+      )
+    : undefined,
+);
 </script>
 
+<svelte:head>
+  {#if account}
+    <link
+      rel="alternate"
+      type="application/rss+xml"
+      title={account.name}
+      href={`/news/sources/${encodeURIComponent(account.id)}/feed.xml`}
+    />
+  {/if}
+</svelte:head>
 
 <PublicationListPage data={listData} copy={data.copy} endless={feed} />
