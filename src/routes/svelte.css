@@ -425,6 +425,38 @@ html {
   @apply flex h-full min-h-12 w-full min-w-0 items-center overflow-hidden px-(--table-cell-inset) text-left text-foreground no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/50;
 }
 
+/* Allow text enlargement to reflow the dialog and its actions together. */
+@utility dialog-reflow {
+  container: dialog / inline-size;
+  @apply grid-cols-1 wrap-anywhere;
+
+  &[data-slot] {
+    width: calc(100% - 32px);
+  }
+
+  & [data-slot="dialog-title"] {
+    @apply leading-snug;
+  }
+
+  & :is([data-slot="dialog-footer"], [data-slot="alert-dialog-footer"]) {
+    @apply flex-wrap;
+  }
+
+  & [data-button-variant] {
+    @apply max-w-full text-balance whitespace-normal;
+  }
+
+  @container dialog (width < 15rem) {
+    & [data-slot="dialog-header"] {
+      @apply pt-8 pr-0;
+    }
+
+    & [data-button-variant]:not([aria-label]) {
+      @apply px-2;
+    }
+  }
+}
+
 /* Dense desktop controls keep a finger-sized target on touch displays. */
 @utility button-touch-target {
   @media (width < 48rem), (any-pointer: coarse) {

@@ -278,6 +278,11 @@ requirements:
     then:
     - The bottom action bar stays in the viewport above the signed-in shell navigation.
     - Both actions remain enabled and receive pointer hits without an overlay or navigation obscuring them.
+    - The subscription dialog names the course separately from the heading. The heading reflects
+      whether the user already subscribes. At 200% text, the actions remain reachable by scrolling
+      vertically without needing to scroll sideways.
+    - A connection failure keeps the current dialog open and shows a localized error. The user
+      can retry or cancel without reloading the section. Pending actions cannot be submitted twice.
     - The calendar dialog opens and the subscription actions persist and remove the exact membership.
 - id: section.teacher-assignment-reference
   category: privacy

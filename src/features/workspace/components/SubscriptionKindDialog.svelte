@@ -53,20 +53,20 @@ async function save(event: SubmitEvent) {
     if (!open && !saving) onClose();
   }}
 >
-  <Dialog.Content showCloseButton={!saving}>
+  <Dialog.Content class="dialog-reflow max-w-full" showCloseButton={!saving}>
     <Dialog.Header heading={copy.title}>
       <Dialog.Description class="grid gap-0.5 [overflow-wrap:anywhere]">
         {#if section.course.namePrimary}<span>{section.course.namePrimary}</span>{/if}
         <span class="font-mono text-xs">{section.code}</span>
       </Dialog.Description>
     </Dialog.Header>
-    <form onsubmit={save} aria-busy={saving} class="grid min-w-0 gap-4">
+    <form onsubmit={save} aria-busy={saving} class="grid min-w-0 grid-cols-1 gap-4">
       <RadioGroup
         required
         aria-label={copy.title}
         bind:value={kind}
         disabled={saving}
-        class="grid min-w-0 grid-cols-3 gap-1 rounded-xl bg-muted p-1"
+        class="grid min-w-0 grid-cols-1 gap-1 rounded-xl bg-muted p-1 @min-[16rem]/dialog:grid-cols-3"
       >
         {#each subscriptionKindSchema.options as option (option)}
           <Radio

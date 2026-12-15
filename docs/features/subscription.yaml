@@ -353,8 +353,8 @@ requirements:
     - Each successful save persists the requested role for the owner.
     - Reopening the workspace editor selects the persisted role. Selecting it again leaves it checked.
     - Arrow keys move both focus and selection, without saving until the owner submits.
-    - The editor shows the course and section once. All three choices remain legible and operable at
-      narrow widths in either language.
+    - The editor shows the course and section once. The three choices and both actions fit
+      without horizontal scrolling at 320 pixels and 200% text in either language.
     - Saving locks the choices and dismissal until the request settles. A failure keeps the selection
       and shows a localized error so the owner can retry or cancel.
 - id: subscription.cancel-confirmation
@@ -368,7 +368,8 @@ requirements:
     then:
     - Opening and choosing Keep Subscription produce no writes and preserve membership.
     - The prompt displays the literal course name, including dollar signs and braces.
-      A long name and both choices fit without horizontal scrolling on a phone.
+      A long name and both choices fit without horizontal scrolling at 320 pixels and 200% text.
+      Keeping the subscription returns focus to the button that opened the confirmation.
     - Pending confirmation disables repeated actions and cannot be dismissed with Escape.
     - A failed result retains the confirmation with a retryable error and unchanged membership.
 - id: subscription.section-viewer-kind
