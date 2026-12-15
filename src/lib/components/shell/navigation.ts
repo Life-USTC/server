@@ -1,5 +1,4 @@
 import AppWindowIcon from "@lucide/svelte/icons/app-window";
-import BellIcon from "@lucide/svelte/icons/bell";
 import BookOpenIcon from "@lucide/svelte/icons/book-open";
 import BookmarkCheckIcon from "@lucide/svelte/icons/bookmark-check";
 import BotIcon from "@lucide/svelte/icons/bot";
@@ -78,7 +77,6 @@ type FeatureDefinition = Omit<ShellFeature, "description" | "label"> & {
 const BADGES: Partial<
   Record<ShellFeatureId, keyof Omit<WorkspaceNavigationSummary, "userId">>
 > = {
-  activityNotifications: "unreadActivityNotificationsCount",
   calendar: "calendarItemsCount",
   exams: "examsCount",
   homeworks: "pendingHomeworksCount",
@@ -144,10 +142,10 @@ const GROUPS: ReadonlyArray<{
       },
       {
         audience: "user",
-        href: `${ACTIVITY_ROOT}?view=notifications`,
-        icon: BellIcon,
-        id: "activityNotifications",
-        label: (nav) => nav.activityNotifications,
+        href: ACTIVITY_ROOT,
+        icon: CalendarHeartIcon,
+        id: "activityFavorites",
+        label: (nav) => nav.activityFavorites,
       },
     ],
   },
@@ -411,7 +409,7 @@ function sidebarItems(
       });
       break;
     }
-    case "activityNotifications":
+    case "activityFavorites":
       items.push(
         {
           href: `${ACTIVITY_ROOT}?view=events`,
@@ -422,11 +420,6 @@ function sidebarItems(
           href: `${ACTIVITY_ROOT}?view=organizers`,
           icon: UsersIcon,
           label: copy.nav.activityViews.organizers,
-        },
-        {
-          href: `${ACTIVITY_ROOT}?view=notifications`,
-          icon: BellIcon,
-          label: copy.nav.activityViews.notifications,
         },
       );
       break;
@@ -462,7 +455,6 @@ function toSidebarLink(
   let badgeLabel: string | undefined;
   if (feature.badge != null && feature.badge > 0) {
     switch (feature.id) {
-      case "activityNotifications":
       case "calendar":
       case "exams":
       case "homeworks":

@@ -22,6 +22,7 @@ requirements:
     given: The catalog contains a co-hosted activity and an owner also has a legacy organizer favorite.
     when: The owner saves and removes school organizers through the activity pages and signed transports.
     then:
+    - School organizer messages share the legacy previous-Shanghai-day eligibility window and group by event.
     - School and legacy favorites coexist in the owner's ordered list and link to their individual organizer pages.
     - A signed school organizer state response advertises X-Life-USTC-School-Organizer-Favorites with value 1.
     - The owner receives one notification per new activity from their school favorites, including the activity title,
@@ -85,7 +86,7 @@ requirements:
     - No retroactive signup-opening reminder is generated.
 - id: young-workspace.digest
   category: behavior
-  rule: Organizer digests include available-source events first discovered in the previous Shanghai calendar
+  rule: Legacy organizer digests include available-source events first discovered in the previous Shanghai calendar
     day [00:00, next 00:00), strictly after the follow, whose startAt is at or after refresh time. Digests
     group by organizer, deduplicate by owner/organizer/day, and never create event subscriptions.
   acceptance:
@@ -252,6 +253,17 @@ requirements:
     - MCP returns all seven events in one bounded-window response, retaining the subscribed activity and
       personal item identities.
     - The other owner’s REST calendar contains only their subscribed activity.
+- id: young-workspace.global-inbox
+  category: presentation
+  rule: Signed-in readers open Notifications from the shared Topbar. Activity favorites keep their own views.
+  acceptance:
+    given: A reader favorites an event and its venue and time change.
+    when: The reader opens Notifications from public browsing and marks the new message as read.
+    then:
+    - The message names and links the event, identifies changed fields and gives the current event time and venue when available.
+    - Only the reader sees the message. The unread view removes it and the Topbar badge updates.
+    - The former activity notifications URL redirects while retaining unread and page filters.
+    - The activity favorites pages omit class management and personal calendar shortcuts.
 capabilities:
   workspace-young-event-subscription-list:
     title: youngEventSubscriptions
@@ -354,7 +366,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/subscriptions/activities
+      - /workspace/notifications
       - /workspace/calendar
     rest:
       routes:
@@ -450,7 +462,7 @@ capabilities:
     auth: user
     web:
       pages:
-      - /workspace/subscriptions/activities
+      - /workspace/notifications
       - /workspace/calendar
     rest:
       routes:

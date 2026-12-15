@@ -11,6 +11,7 @@ import {
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
 import {
+  youngEventChangeBody,
   youngEventState,
   youngReminderCandidates,
 } from "./young-notification-state";
@@ -21,7 +22,7 @@ type EventChange = {
   state: string;
   reminderKeys: string[];
   name: string;
-  sourceMissing: boolean;
+  body: string;
 };
 
 async function recordEventChanges(
@@ -38,12 +39,12 @@ async function recordEventChanges(
       youngId: string;
       revision: number;
       name: string;
-      sourceMissing: boolean;
+      body: string;
     }[]
   >`
     WITH changes AS (
       SELECT * FROM jsonb_to_recordset(${JSON.stringify(changes)}::jsonb)
-        AS c("youngId" text, state text, "reminderKeys" text[], name text, "sourceMissing" boolean)
+        AS c("youngId" text, state text, "reminderKeys" text[], name text, body text)
     ), obsolete AS (
       DELETE FROM "YoungNotification" n USING changes c
       WHERE n."userId" = ${userId} AND n."youngId" = c."youngId"
@@ -54,7 +55,7 @@ async function recordEventChanges(
     SET "observedState" = c.state, "observedRevision" = s."observedRevision" + 1
     FROM changes c
     WHERE s."userId" = ${userId} AND s."youngId" = c."youngId"
-    RETURNING s.id, s."youngId", s."observedRevision" AS revision, c.name, c."sourceMissing"
+    RETURNING s.id, s."youngId", s."observedRevision" AS revision, c.name, c.body
   `;
   if (updated.length !== changes.length)
     throw new Error("Missing Young subscription during notification refresh");
@@ -66,9 +67,7 @@ async function recordEventChanges(
       youngId: event.youngId,
       kind: "event_changed",
       title: event.name,
-      body: event.sourceMissing
-        ? "来源暂缺，请核实校方信息 / Source unavailable; check the official event page."
-        : "活动信息有更新，请查看最新时间、地点和报名状态 / Event details changed; check the latest time, venue and registration status.",
+      body: event.body,
       dedupeKey: `${event.id}:change:${event.revision}`,
       createdAt: now,
     })),
@@ -119,7 +118,11 @@ export async function refreshYoungNotifications(
           youngId: event.youngId,
           state,
           name: event.name,
-          sourceMissing: event.sourceMissing,
+          body: youngEventChangeBody(
+            subscription.observedState,
+            state,
+            event.sourceMissing,
+          ),
           reminderKeys: candidates.map((item) =>
             reminderKey(item.kind, item.at),
           ),
@@ -176,7 +179,8 @@ export async function refreshYoungNotifications(
       ), eligible_events AS (
         SELECT id, "youngId", name, "departmentId", "createdAt"
         FROM "YoungEvent"
-        WHERE "createdAt" >= ${dayStart} AND "createdAt" < ${dayEnd}
+        WHERE EXISTS (SELECT 1 FROM school_favorites)
+          AND "createdAt" >= ${dayStart} AND "createdAt" < ${dayEnd}
           AND NOT "sourceMissing" AND "startAt" >= ${now}
       ), school_matches AS (
         SELECT e."youngId", e.name, f."sourceId", f.name AS organizer

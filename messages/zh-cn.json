@@ -22,7 +22,7 @@
       "profile": "个人资料",
       "settings": "设置",
       "userProfile": "{username} 的主页",
-      "subscriptions": "班级订阅",
+      "subscriptions": "班级收藏",
       "uploads": "我的上传",
       "homeworks": "我的作业",
       "apiDocs": "API 文档",
@@ -59,13 +59,13 @@
     "courses": "课程",
     "sections": "班级",
     "teachers": "教师",
-    "subscriptions": "班级订阅",
+    "subscriptions": "班级收藏",
     "me": "我的",
     "terms": "服务条款",
     "privacy": "隐私政策",
     "usageGuide": "使用教程",
     "browseCourses": "浏览课程",
-    "sectionSubscriptions": "班级订阅",
+    "sectionSubscriptions": "班级收藏",
     "viewAll": "查看全部",
     "search": "搜索",
     "clear": "清除",
@@ -224,19 +224,19 @@
       "signIn": "重新登录",
       "retry": "重试"
     },
-    "mySubscription": "我的订阅身份",
-    "manageSubscription": "管理订阅身份",
-    "title": "班级订阅",
-    "description": "管理您在 Life@USTC 中订阅的班级",
+    "mySubscription": "我的班级身份",
+    "manageSubscription": "管理班级身份",
+    "title": "班级收藏",
+    "description": "管理您在 Life@USTC 中收藏的班级",
     "summary": {
       "subscriptions": "订阅日历",
-      "sections": "订阅班级总数",
+      "sections": "收藏班级总数",
       "semesters": "涉及学期"
     },
-    "noSubscriptions": "暂无班级订阅",
-    "noSubscriptionsDescription": "您还没有在 Life@USTC 中订阅任何班级。",
-    "subscribeShort": "订阅班级",
-    "importShort": "批量订阅",
+    "noSubscriptions": "暂无班级收藏",
+    "noSubscriptionsDescription": "您还没有在 Life@USTC 中收藏任何班级。",
+    "subscribeShort": "收藏",
+    "importShort": "批量收藏",
     "calendarShort": "日历链接",
     "search": "课程名称或班级编号",
     "searchHint": "名称或编号",
@@ -245,12 +245,12 @@
     "noMatches": "没有符合条件的班级",
     "filterHint": "请尝试其他名称或编号，或清除筛选条件。",
     "calendarFeed": "日历订阅",
-    "subscribedSections": "已订阅班级",
+    "subscribedSections": "已收藏班级",
     "semesterGroup": "学期：{name}",
     "removing": "移除中...",
     "browseSections": "班级",
     "browseCourses": "浏览课程",
-    "subscriptionTitle": "班级订阅 #{id}",
+    "subscriptionTitle": "班级收藏 #{id}",
     "sectionIncluded": "包含 {count} 个班级",
     "sectionsIncluded": "包含 {count} 个班级",
     "rowActions": "行操作",
@@ -259,8 +259,8 @@
     "linkCopiedDescription": "日历链接已复制到剪贴板",
     "optOut": "移除",
     "optOutConfirm": "确认",
-    "optOutSuccessDescription": "该班级已从订阅列表中移除",
-    "optOutError": "未能确认取消订阅的结果，请重试。",
+    "optOutSuccessDescription": "该班级已从收藏列表中移除",
+    "optOutError": "未能确认取消收藏的结果，请重试。",
     "optOutRetry": "请稍后重试",
     "courseCode": "课程编号",
     "courseName": "课程名称",
@@ -268,18 +268,18 @@
     "semester": "学期",
     "credits": "学分",
     "openDetails": "查看班级 {code} 的详细信息",
-    "detailsDescription": "班级 {code} 的订阅信息与可用操作。",
+    "detailsDescription": "班级 {code} 的收藏信息与可用操作。",
     "closeDetails": "关闭",
     "openCourse": "前往课程主页",
-    "unsubscribe": "取消订阅班级",
-    "unsubscribeTitle": "确认取消班级订阅？",
-    "unsubscribeDescription": "取消订阅「{name}」后，其课程表、考试与作业将不再出现在你的工作区中。",
-    "cancelUnsubscribe": "保留订阅",
-    "confirmUnsubscribe": "取消订阅",
+    "unsubscribe": "取消收藏班级",
+    "unsubscribeTitle": "确认取消班级收藏？",
+    "unsubscribeDescription": "取消收藏「{name}」后，其课程表、考试与作业将不再出现在你的工作区中。",
+    "cancelUnsubscribe": "保留收藏",
+    "confirmUnsubscribe": "取消收藏",
     "calendarTitle": "日历（{count}）",
-    "calendarEmpty": "当前订阅的班级里暂无课程或考试安排",
+    "calendarEmpty": "当前收藏的班级里暂无课程或考试安排",
     "quickAdd": {
-      "title": "订阅班级",
+      "title": "收藏班级",
       "description": "按课程名称、课程或班级编号、教师姓名搜索。",
       "codeLabel": "课程或教师",
       "placeholder": "输入名称或编号",
@@ -291,14 +291,14 @@
       "selectSection": "选择班级 {code}",
       "schedule": "课表",
       "scheduleLabel": "查看 {code} 的课表（在新标签页中打开）",
-      "allSubscribed": "已订阅所有匹配的班级。",
-      "alreadySubscribed": "已订阅",
+      "allSubscribed": "已收藏所有匹配的班级。",
+      "alreadySubscribed": "已收藏",
       "emptyTitle": "没有找到班级",
       "emptyDescription": "请尝试其他课程编号、课程名称、班级编号或教师姓名，或者切换学期。",
-      "subscribing": "订阅中..."
+      "subscribing": "收藏中..."
     },
     "bulkImport": {
-      "title": "批量订阅",
+      "title": "批量收藏",
       "descriptionPrefix": "可从",
       "undergraduateSystem": "本科生教务系统",
       "descriptionConjunction": "或",
@@ -319,31 +319,31 @@
       "confirmTitleOne": "已选 {count} 个班级",
       "unmatchedCodes": "未匹配到的代码（{count}）",
       "cancel": "取消",
-      "subscribeSelected": "订阅 {count} 个班级",
-      "subscribeSelectedOne": "订阅 {count} 个班级",
-      "successDescription": "已新增 {count} 个班级订阅",
-      "importFailed": "班级订阅失败",
-      "instructions": "选择学期，粘贴选课结果。核对匹配的班级后，再确认订阅。",
+      "subscribeSelected": "收藏 {count} 个班级",
+      "subscribeSelectedOne": "收藏 {count} 个班级",
+      "successDescription": "已新增 {count} 个班级收藏",
+      "importFailed": "班级收藏失败",
+      "instructions": "选择学期，粘贴选课结果。核对匹配的班级后，再确认收藏。",
       "editCodes": "修改编号",
       "checkSemester": "请核对学期和编号后重新匹配。",
       "suggestions": "你要找的是 {codes} 吗？",
       "invalidCodes": "请输入课程或班级编号，例如 MATH1001.01。",
       "searchFailed": "未能加载班级，请检查网络后重试。",
-      "saveUnconfirmed": "暂时无法确认订阅结果。可重试或刷新页面核对已订阅的班级。",
-      "refreshFailed": "更改已保存，请刷新页面查看最新订阅。",
-      "partialSave": "部分班级已无法订阅。已保留原始输入，请重新核对匹配结果。",
-      "noneSelected": "订阅（已选 0 个）"
+      "saveUnconfirmed": "暂时无法确认收藏结果。可重试或刷新页面核对已收藏的班级。",
+      "refreshFailed": "更改已保存，请刷新页面查看最新收藏。",
+      "partialSave": "部分班级已无法收藏。已保留原始输入，请重新核对匹配结果。",
+      "noneSelected": "收藏（已选 0 个）"
     },
     "kindBadge": {
       "teaching_assistant": "助教",
       "auditor": "旁听"
     },
     "kindEditor": {
-      "title": "班级订阅身份",
+      "title": "班级身份",
       "save": "保存",
       "cancel": "取消",
       "saving": "正在保存…",
-      "failed": "未能确认订阅身份是否已更新，请重试。",
+      "failed": "未能保存班级身份，请重试。",
       "regular": "普通",
       "auditor": "旁听",
       "teaching_assistant": "助教"
@@ -452,7 +452,7 @@
       "cards": {
         "signIn": {
           "title": "登录进入个人工作区",
-          "description": "解锁个人课表、作业、班级订阅和账户设置。"
+          "description": "解锁个人课表、作业、班级收藏和账户设置。"
         },
         "mobileApp": {
           "title": "App",
@@ -460,7 +460,7 @@
         },
         "sections": {
           "title": "班级",
-          "description": "上课时间、教室与课表订阅"
+          "description": "查看上课时间和教室，收藏班级"
         },
         "courses": {
           "title": "课程",
@@ -540,12 +540,12 @@
         "description": "查看班级时间表、教师和可用性"
       },
       "mySubscriptions": {
-        "title": "班级订阅",
-        "description": "管理您订阅的班级并获取日历链接"
+        "title": "班级收藏",
+        "description": "管理您收藏的班级并获取日历链接"
       },
       "myProfile": {
         "title": "我的",
-        "description": "查看您的个人资料、班级订阅和账户设置"
+        "description": "查看您的个人资料、班级收藏和账户设置"
       },
       "browseTeachers": {
         "title": "浏览教师",
@@ -887,11 +887,11 @@
   },
   "myHomeworks": {
     "title": "我的作业",
-    "description": "查看你订阅的班级的作业信息。",
-    "noSubscriptions": "尚未订阅班级",
-    "noSubscriptionsDescription": "订阅班级后即可在此查看作业。",
+    "description": "查看你收藏的班级的作业信息。",
+    "noSubscriptions": "尚未收藏班级",
+    "noSubscriptionsDescription": "收藏班级后即可在此查看作业。",
     "emptyTitle": "暂无作业",
-    "emptyDescription": "你订阅的班级还没有发布作业。",
+    "emptyDescription": "你收藏的班级还没有发布作业。",
     "filterEmptyDescription": "切换筛选条件，或前往班级页查看其他作业。",
     "listTitle": "作业（{count}）",
     "listDescription": "按截止时间排序。",
@@ -954,8 +954,8 @@
         "description": "按当前时间和常用校区查看下一班校车"
       },
       "subscriptions": {
-        "title": "班级订阅",
-        "description": "批量添加并管理班级订阅"
+        "title": "班级收藏",
+        "description": "批量添加并管理班级收藏"
       },
       "homeworks": {
         "title": "作业",
@@ -963,11 +963,11 @@
       },
       "exams": {
         "title": "考试",
-        "description": "查看你订阅的班级的考试安排",
-        "noSubscriptionsTitle": "尚未订阅班级",
-        "noSubscriptionsDescription": "订阅班级后即可在此查看考试。",
+        "description": "查看你收藏的班级的考试安排",
+        "noSubscriptionsTitle": "尚未收藏班级",
+        "noSubscriptionsDescription": "收藏班级后即可在此查看考试。",
         "empty": "暂时没有可用的考试安排。",
-        "emptyDescription": "你订阅的班级尚未发布考试安排。",
+        "emptyDescription": "你收藏的班级尚未发布考试安排。",
         "filterEmptyDescription": "切换筛选条件，或稍后再查看考试安排。",
         "status": "状态",
         "filters": "筛选",
@@ -988,8 +988,8 @@
         "title": "待办",
         "description": "管理个人待办任务"
       },
-      "activityNotifications": {
-        "title": "活动订阅"
+      "activityFavorites": {
+        "title": "活动收藏"
       }
     },
     "viewAll": "查看全部",
@@ -1054,7 +1054,7 @@
       "openAll": "打开全部作业"
     },
     "links": {
-      "subscriptions": "查看班级订阅",
+      "subscriptions": "查看班级收藏",
       "homeworks": "查看全部作业",
       "settings": "打开设置",
       "publicProfile": "公开主页",
@@ -1072,10 +1072,10 @@
       "empty": "暂无逾期事项。"
     },
     "termSelection": {
-      "title": "当前学期暂无班级订阅",
-      "noAnySelection": "先订阅班级，才能在这里看到当前学期的任务。",
-      "noCurrentSemester": "暂无当前学期信息。待办事项、活动订阅及往期学习记录仍可查看。",
-      "noCurrentTerm": "你目前只订阅了往期班级。近期课程、任务和活动仍会显示在概览中。",
+      "title": "当前学期暂无班级收藏",
+      "noAnySelection": "先收藏班级，才能在这里看到当前学期的任务。",
+      "noCurrentSemester": "暂无当前学期信息。待办事项、活动收藏及往期学习记录仍可查看。",
+      "noCurrentTerm": "你目前只收藏了往期班级。近期课程、任务和活动仍会显示在概览中。",
       "pastTerms": "往期记录",
       "matchByCode": "按代码匹配"
     },
@@ -1336,7 +1336,7 @@
       "calendarTokenDescription": "如果私人日历链接可能已被分享，请轮换它。现有日历订阅将停止更新。",
       "calendarTokenRotate": "轮换私人日历链接",
       "calendarTokenRotated": "日历链接已轮换",
-      "calendarTokenRotatedDescription": "旧的私人日历链接已失效，请前往班级订阅页面复制新链接。",
+      "calendarTokenRotatedDescription": "旧的私人日历链接已失效，请前往班级收藏页面复制新链接。",
       "calendarTokenError": "无法轮换私人日历链接。",
       "calendarTokenStale": "日历链接未更改。请刷新页面，核对当前账户后再轮换。",
       "emptyTitle": "暂无安全活动",
@@ -1647,7 +1647,7 @@
     "sectionCode": "班级编号",
     "teachingSection": "教学班",
     "historicalSectionLabel": "历史班级",
-    "historicalSectionDescription": "该班级已不在最新教务快照中，保留此页面用于查看历史信息；不能新增订阅。",
+    "historicalSectionDescription": "该班级已不在最新教务快照中，保留此页面用于查看历史信息；不能新增收藏。",
     "semester": "学期",
     "campus": "校区",
     "credits": "学分",
@@ -1696,28 +1696,28 @@
     "calendarSheetDescription": "复制下方链接，在日历应用中通过「订阅日历」添加。",
     "calendarUrlLabel": "仅此班级",
     "calendarUrlDescription": "只包含本班级的上课、考试与作业。",
-    "subscriptionUrlLabel": "我的全部订阅",
-    "subscriptionUrlDescription": "包含你在 Life@USTC 中订阅的所有班级，以及待办等个人日程，会自动同步。",
-    "subscriptionMissing": "前往班级订阅页面安全查看你的个人日历订阅链接",
-    "subscriptionHintLabel": "此链接包含您在 Life@USTC 中订阅的所有班级，会自动同步更新，不代表学校官方选课结果。",
+    "subscriptionUrlLabel": "个人日历订阅链接",
+    "subscriptionUrlDescription": "包含你在 Life@USTC 中收藏的所有班级，以及待办等个人日程，会自动同步。",
+    "subscriptionMissing": "前往班级收藏页面安全查看你的个人日历订阅链接",
+    "subscriptionHintLabel": "用于同步收藏班级的课表。",
     "subscriptionPrivacyNote": "此链接相当于你的私人凭证，请勿公开分享。",
-    "subscribeLabel": "订阅",
-    "unsubscribeLabel": "取消订阅班级",
+    "subscribeLabel": "收藏班级",
+    "unsubscribeLabel": "取消收藏班级",
     "copyToClipboard": "复制",
     "close": "关闭",
     "learnMoreAboutICalendar": "如何用链接订阅日历（Apple 支持）",
     "copied": "已复制！",
-    "subscribing": "订阅中...",
+    "subscribing": "收藏中...",
     "unsubscribing": "移除中...",
     "pleaseWait": "请稍候",
-    "subscribeSuccess": "已订阅",
-    "subscribeFailed": "未能确认订阅结果，请重试。",
-    "unsubscribeSuccess": "该班级已从订阅列表中移除",
-    "subscribeSuccessDescription": "该班级已加入你的订阅列表，仅影响 Life@USTC 中的日历与工作区。",
-    "unsubscribeSuccessDescription": "该班级已从你的订阅列表中移除",
+    "subscribeSuccess": "已收藏",
+    "subscribeFailed": "未能确认收藏结果，请重试。",
+    "unsubscribeSuccess": "该班级已从收藏列表中移除",
+    "subscribeSuccessDescription": "已将班级加入收藏。",
+    "unsubscribeSuccessDescription": "该班级已从你的收藏列表中移除",
     "operationFailed": "操作失败",
     "pleaseRetry": "请重试",
-    "viewAllSubscriptions": "查看班级订阅",
+    "viewAllSubscriptions": "查看班级收藏",
     "loginRequired": "需要登录",
     "summaryHomework": "作业",
     "summaryHomeworkMeta": "可见作业",
@@ -1728,7 +1728,7 @@
     "homeworkDescription": "此班级收集的作业。",
     "homeworkHeading": "班级作业",
     "loadingHomework": "正在加载作业…",
-    "personalLoadFailed": "作业和订阅状态加载失败",
+    "personalLoadFailed": "作业和收藏状态加载失败",
     "homeworkDates": {
       "count": "{count} 项",
       "label": "作业截止日期",
@@ -1756,9 +1756,9 @@
       "comments": "评论",
       "calendar": "日历"
     },
-    "loginRequiredDescription": "登录后即可在 Life@USTC 中订阅班级，并在不同设备间同步你的工作区与日历。这不等同于学校官方选课。",
-    "loginToSubscribe": "登录后订阅班级",
-    "subscriptionDisclaimer": "这里的“班级订阅”只会影响 Life@USTC 中的工作区与日历，不代表中国科大官方选课。",
+    "loginRequiredDescription": "登录后可收藏班级，并在各设备同步课表和作业。",
+    "loginToSubscribe": "登录后收藏班级",
+    "subscriptionDisclaimer": "收藏班级会同步课表和作业。",
     "calendar": "日历（{count}）",
     "calendarEmpty": "此班级暂无课程或考试安排",
     "examEmpty": "暂无可用考试安排",
@@ -1793,7 +1793,7 @@
     "examMode": "方式",
     "examCount": "人数",
     "viewAllSections": "查看这门课全部开课班级",
-    "viewMySubscriptions": "查看我的班级订阅",
+    "viewMySubscriptions": "查看我的班级收藏",
     "viewTeacherCourses": "查看 {teacher} 教授的其他课程",
     "weekdays": {
       "sunday": "星期日",
@@ -1849,7 +1849,7 @@
   "accessibility": {
     "viewSourceOnGithub": "在 GitHub 上查看源码",
     "avatarOption": "头像选项",
-    "subscriptionCalendarUrl": "班级订阅日历链接",
+    "subscriptionCalendarUrl": "班级日历订阅链接",
     "singleSectionCalendarUrl": "单个班级日历链接",
     "skipToMainContent": "跳转到主要内容"
   },
@@ -1911,11 +1911,11 @@
     "ustcIdentityUnknown": "未知",
     "signOut": "登出",
     "deleteAccountTitle": "删除账户",
-    "deleteAccountDescription": "删除账户后，个人资料和班级订阅将被移除，已关联的登录方式也会解除绑定。",
+    "deleteAccountDescription": "删除账户后，个人资料和班级收藏将被移除，已关联的登录方式也会解除绑定。",
     "deleteAccount": "删除账户",
     "deletingAccount": "删除中...",
     "deleteAccountConfirmTitle": "删除您的 Life@USTC 账户？",
-    "deleteAccountConfirmDescription": "此操作无法撤销。登录方式将解除绑定，班级订阅将被删除。审计和封禁记录会保留，但会移除您的账户标识。",
+    "deleteAccountConfirmDescription": "此操作无法撤销。登录方式将解除绑定，班级收藏将被删除。审计和封禁记录会保留，但会移除您的账户标识。",
     "deleteAccountConfirmPrompt": "输入 {phrase} 以确认：",
     "deleteAccountFinalAdmin": "删除此账户前必须至少保留一名管理员。",
     "deleteAccountSuccess": "账户已删除",
@@ -2184,7 +2184,7 @@
     "contentHistoryAction": "内容记录",
     "contentHistoryActor": "操作人：{name}",
     "descriptionEmpty": "暂无作业说明",
-    "emptyDescription": "你订阅的班级还没有发布作业。",
+    "emptyDescription": "你收藏的班级还没有发布作业。",
     "errorTitleRequired": "请输入作业标题。",
     "errorTitleTooLong": "作业标题过长（最多 200 字）。",
     "errorDescriptionTooLong": "作业说明过长（最多 4000 字）。",
@@ -2580,7 +2580,7 @@
     "continue": "继续",
     "stepProgress": "第 {current} 步，共 {total} 步",
     "stepProfile": "个人资料",
-    "stepSubscriptions": "班级订阅",
+    "stepSubscriptions": "班级收藏",
     "exitSetup": "退出引导",
     "stepFinish": "开始使用",
     "back": "上一步",
@@ -2589,7 +2589,7 @@
     "finishDescription": "你可以继续前往原页面，也可以先试试这些功能。",
     "nextStepsTitle": "添加课程到课表",
     "subscriptionGuidance": "Life@USTC 无法自动读取选课结果。请从本科生或研究生教务系统复制课表。",
-    "nextStepsPasteHint": "粘贴课表后先核对匹配结果，也可以添加旁听或担任助教的班级。订阅不会影响教务系统中的选课结果。",
+    "nextStepsPasteHint": "粘贴课表后先核对匹配结果，也可以添加旁听或担任助教的班级。收藏不会影响教务系统中的选课结果。",
     "subscriptionsUndergraduatePortal": "本科生教务系统",
     "subscriptionsGraduatePortal": "研究生教务系统",
     "replaceAvatar": "更换图片",
@@ -2603,7 +2603,7 @@
     "oauthRefreshSuccess": "已获取最新的上游资料，请检查头像后继续。",
     "oauthRefreshFailed": "暂时无法从该登录账户更新资料，请稍后重试。",
     "oauthRefreshNotLinked": "该登录账户未与当前用户关联。",
-    "guideWorkspaceTitle": "管理班级订阅",
+    "guideWorkspaceTitle": "管理班级收藏",
     "guideWorkspaceDescription": "在工作区添加或移除班级，设置上课、旁听或助教身份。",
     "guideCalendarTitle": "安排一周日程",
     "guideCalendarDescription": "在日历中查看课程、考试和作业截止时间。",
@@ -2751,8 +2751,8 @@
     "scopeFeature_workspace.link-pin": "置顶网站",
     "scopeFeature_workspace.overview": "总览",
     "scopeFeature_workspace.schedule": "课表",
-    "scopeFeature_workspace.subscription": "班级订阅",
-    "scopeFeature_workspace.young-subscription": "第二课堂订阅",
+    "scopeFeature_workspace.subscription": "班级收藏",
+    "scopeFeature_workspace.young-subscription": "第二课堂收藏",
     "scopeFeature_workspace.young-notification": "第二课堂通知",
     "scopeFeature_workspace.todo": "待办",
     "scopeFeature_workspace.upload": "上传",
@@ -2871,10 +2871,10 @@
     "scope_workspace.overview:write": "管理你的工作区概览",
     "scope_workspace.schedule:read": "读取你的课表",
     "scope_workspace.schedule:write": "管理你的课表",
-    "scope_workspace.subscription:read": "读取你的班级订阅",
-    "scope_workspace.subscription:write": "管理你的班级订阅",
-    "scope_workspace.young-subscription:read": "读取你订阅的第二课堂活动和组织者",
-    "scope_workspace.young-subscription:write": "管理你的第二课堂订阅",
+    "scope_workspace.subscription:read": "读取你的班级收藏",
+    "scope_workspace.subscription:write": "管理你的班级收藏",
+    "scope_workspace.young-subscription:read": "读取你收藏的第二课堂活动和组织者",
+    "scope_workspace.young-subscription:write": "管理你的第二课堂收藏",
     "scope_workspace.young-notification:read": "读取你的第二课堂通知",
     "scope_workspace.young-notification:write": "管理你的第二课堂通知",
     "scope_workspace.todo:read": "读取你的待办事项",
@@ -3048,7 +3048,7 @@
     "conflictSignin": "登录后可查看与个人日程的冲突",
     "conflictUnavailable": "暂时无法核对个人日程。",
     "conflictChecked": "已核对个人日程",
-    "conflictScope": "仅核对已同步的课程、考试和已订阅活动中时间明确的场次。即使没有冲突提示，也请自行确认其他安排和报名条件。",
+    "conflictScope": "仅核对已同步的课程、考试和已收藏活动中时间明确的场次。即使没有冲突提示，也请自行确认其他安排和报名条件。",
     "organizersDescription": "优先展示有当前报名列表活动的主办方，也可按名称查找。",
     "organizerDetailDescription": "查看该主办方发布的活动与历史记录。",
     "description": "查看第二课堂平台的活动安排和报名时间。",
@@ -3156,36 +3156,29 @@
     "historyEventsTitle": "已结束或不在当前报名列表中的活动数；可能与其他列重叠",
     "noOrganizersFound": "未找到主办方",
     "workspace": {
-      "subscribe": "订阅活动",
-      "unsubscribe": "取消订阅活动",
+      "subscribe": "收藏活动",
+      "unsubscribe": "取消收藏活动",
       "follow": "收藏主办方",
       "unfollow": "取消收藏主办方",
-      "manage": "活动订阅",
-      "events": "已订阅活动",
+      "manage": "活动收藏",
+      "events": "已收藏的活动",
       "organizers": "已收藏主办方",
-      "notifications": "活动提醒",
       "signupReminder": "报名开始时提醒",
       "deadlineReminder": "报名截止前 24 小时提醒",
       "startReminder": "活动开始前 1 小时提醒",
       "save": "保存提醒设置",
       "saved": "已保存",
       "failed": "操作失败，请重试",
-      "signin": "登录后订阅活动",
+      "signin": "登录后收藏",
       "loading": "正在加载…",
-      "empty": "暂无内容",
-      "read": "标记已读",
-      "unread": "未读",
-      "hint": "订阅的活动会加入个人日历，不代表已在校方报名。",
-      "back": "返回班级订阅",
       "retry": "重试",
-      "calendar": "个人日历",
       "sourceMissing": "来源暂缺",
       "conflict": "时间冲突",
       "unknown": "时间待定",
       "day": "日",
       "week": "周",
       "month": "月",
-      "subscribed": "已订阅",
+      "subscribed": "已收藏",
       "followed": "已收藏",
       "reminderSettings": "提醒设置",
       "reminderSummary": "提醒：{value}",
@@ -3193,18 +3186,8 @@
       "signupShort": "报名开始",
       "deadlineShort": "截止前 24 小时",
       "startShort": "开始前 1 小时",
-      "allNotifications": "全部提醒",
-      "unreadNotifications": "仅未读",
-      "notificationFilter": "筛选提醒",
-      "notificationsHint": "来自你订阅的活动和关注的主办方的个人提醒。",
-      "noNotifications": "暂无活动提醒",
-      "noUnread": "已读完所有提醒",
-      "viewActivity": "查看活动",
-      "viewOrganizer": "查看主办方",
       "browseActivities": "发现活动",
       "browseOrganizers": "发现主办方",
-      "eventSubscriptionsHint": "订阅的活动会出现在个人日历中；展开提醒设置可选择提醒时间。",
-      "organizerSubscriptionsHint": "收藏主办方可接收新活动提醒。",
       "notificationKinds": {
         "signup_open": "报名开始",
         "signup_deadline": "报名即将截止",
@@ -3217,11 +3200,14 @@
         "signup_deadline": "报名将在 24 小时内截止，请核实截止时间并及时报名。",
         "event_start": "活动将在 1 小时内开始，请确认活动时间和地点。",
         "event_changed": "活动信息或来源状态有变化，请核实最新时间、地点和报名状态。",
-        "organizer_digest": "你关注的主办方发布了新活动，查看其活动列表了解详情。"
+        "organizer_digest": "你收藏的主办方发布了新活动，查看其活动列表了解详情。"
       },
       "digestPrefix": "{count} 个新活动：",
       "digestPrefixOne": "{count} 个新活动：",
-      "sourceUnavailableDescription": "活动来源暂缺，请前往校方活动页面核实信息后再报名或参加。"
+      "sourceUnavailableDescription": "活动来源暂缺，请前往校方活动页面核实信息后再报名或参加。",
+      "emptyOrganizers": "暂无收藏的主办方",
+      "emptyEvents": "暂无收藏的活动",
+      "eventDirectory": "活动"
     },
     "signupRequired": "需要报名",
     "signupNotRequired": "无需报名",
@@ -3446,15 +3432,14 @@
       "searchLabel": "搜索功能",
       "searchPlaceholder": "搜索功能名称或说明",
       "empty": "没有匹配的功能。",
-      "signInPrompt": "登录后可使用日程、作业、待办与班级订阅等个人功能。",
+      "signInPrompt": "登录后可使用日程、作业、待办与班级收藏等个人功能。",
       "descriptions": {
         "overview": "今天的课程、截止事项与本周安排",
         "calendar": "在一个日历中查看课表、作业截止与考试",
-        "homeworks": "订阅班级的作业及你的完成状态",
+        "homeworks": "收藏班级的作业及你的完成状态",
         "todos": "与班级无关的个人待办",
-        "exams": "订阅班级的考试安排",
-        "subscriptions": "添加和管理班级订阅",
-        "activityNotifications": "第二课堂活动与组织者的订阅提醒",
+        "exams": "收藏班级的考试安排",
+        "subscriptions": "添加和管理班级收藏",
         "courses": "按学期、院系与类别查找课程",
         "sections": "查找班级的时间、地点与教师",
         "teachers": "浏览教师及其开设的课程",
@@ -3473,12 +3458,13 @@
         "adminUsers": "搜索账户、调整权限并处理封禁",
         "adminModeration": "处理评论、简介、作业与封禁队列",
         "adminOauth": "管理第三方 OAuth 客户端",
-        "adminBus": "导入与发布校车时刻表版本"
+        "adminBus": "导入与发布校车时刻表版本",
+        "activityFavorites": "查看收藏的活动与主办方"
       },
       "clearSearch": "清除搜索"
     },
     "destinations": {
-      "subscriptions": "班级订阅",
+      "subscriptions": "班级收藏",
       "courses": "课程",
       "sections": "班级"
     },
@@ -3488,31 +3474,47 @@
       "explainDestination": "{destination}：说明",
       "home": "首页",
       "counts": {
-        "activityNotifications": {
-          "unit": "未读",
-          "description": "未读且未过期的活动通知。"
-        },
         "todos": {
           "unit": "未完成",
           "description": "你的未完成待办，包含未定日期和已逾期的待办。"
         },
         "homeworks": {
           "unit": "未完成",
-          "description": "已订阅且未退役班级的未完成作业。助教订阅不计已截止项，未定截止的作业仍计入。"
+          "description": "已收藏且未退役班级的未完成作业。助教收藏不计已截止项，未定截止的作业仍计入。"
         },
         "exams": {
           "unit": "考试",
-          "description": "已订阅且未退役班级的未来考试，以及今日尚未判定结束的考试（含今日时间未知的安排）。"
+          "description": "已收藏且未退役班级的未来考试，以及今日尚未判定结束的考试（含今日时间未知的安排）。"
         },
         "subscriptions": {
-          "unit": "已订阅",
-          "description": "已订阅的班级，包含历史及已退役班级订阅。"
+          "unit": "已收藏",
+          "description": "已收藏的班级，包含历史及已退役班级收藏。"
         },
         "calendar": {
           "unit": "汇总项",
-          "description": "日历汇总，非当前视图条数：本学期订阅课次、考试记录，以及学期内未完成的作业和待办截止项。不含第二课堂；无当前学期时，待办日期取前后六个月。"
+          "description": "日历汇总，非当前视图条数：本学期收藏课次、考试记录，以及学期内未完成的作业和待办截止项。不含第二课堂；无当前学期时，待办日期取前后六个月。"
         }
       }
     }
+  },
+  "inbox": {
+    "title": "消息中心",
+    "unreadNav": "{count} 条未读消息",
+    "filter": "筛选消息",
+    "all": "全部",
+    "unread": "未读",
+    "empty": "暂无消息",
+    "noUnread": "没有未读消息",
+    "activity": "活动",
+    "markRead": "标为已读",
+    "readFailed": "未能标为已读，请重试",
+    "registrationOpens": "报名开始",
+    "registrationEnds": "报名截止",
+    "eventStarts": "活动开始",
+    "location": "地点",
+    "newFromOrganizer": "{organizers} 发布了这项活动。",
+    "newActivity": "主办方发布了新活动",
+    "currentStart": "当前开始时间",
+    "currentLocation": "当前地点"
   }
 }

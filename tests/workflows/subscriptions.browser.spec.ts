@@ -2,7 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import { Client } from "pg";
 
 const owner = "dev-user@debug.local";
-const role = /^(班级订阅身份|Section subscription role)$/;
+const role = /^(班级身份|Role in this class)$/;
 const endpoint = "/api/workspace/subscriptions/9902001";
 const membership = `
   SELECT subscription.kind
@@ -268,6 +268,17 @@ test("a section role stays selected and a failed save can be retried without los
     expect((await db.query(membership, [owner])).rows).toEqual([
       { kind: "auditor" },
     ]);
+    if (isMobile) {
+      await expect
+        .poll(() =>
+          page.evaluate(
+            () =>
+              document.documentElement.scrollWidth -
+              document.documentElement.clientWidth,
+          ),
+        )
+        .toBe(0);
+    }
     await edit.click();
     await expect(auditor).toBeChecked();
     await page.keyboard.press("Escape");
@@ -291,7 +302,7 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
   await page.goto("/workspace/subscriptions");
   const main = page.getByRole("main");
   const bulk = main.getByRole("button", {
-    name: "Import subscriptions",
+    name: "Import class list",
     exact: true,
   });
   const dialog = page.getByRole("dialog");
@@ -329,14 +340,14 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
     });
     await dialog.getByRole("button", { name: "Cancel" }).click();
     await main
-      .getByRole("button", { name: "Subscribe to sections", exact: true })
+      .getByRole("button", { name: "Favorite classes", exact: true })
       .click();
     await aborted;
   } finally {
     await db.query("ROLLBACK");
     await db.end();
   }
-  await expect(dialog).toHaveAccessibleName("Subscribe to sections");
+  await expect(dialog).toHaveAccessibleName("Favorite classes");
   await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
   await dialog.getByRole("textbox").fill("IS3003");
   await dialog.getByRole("textbox").press("Enter");
@@ -351,9 +362,11 @@ test("dismissed imports stay closed and an obsolete match cannot replace a new s
       name: "Schedule for IS3003.01 (opens in a new tab)",
     }),
   ).toHaveAttribute("href", "/catalog/sections/9902001#schedule");
-  await expect(dialog).toContainText("You’re subscribed to every match.");
+  await expect(dialog).toContainText(
+    "All matching classes are already in your favorites.",
+  );
   await expect(
-    dialog.getByRole("button", { name: "Subscribe (0 selected)" }),
+    dialog.getByRole("button", { name: "Favorite (0 selected)" }),
   ).toBeDisabled();
   const query = dialog.getByRole("textbox");
   await query.fill("UNKNOWN999999");
@@ -401,7 +414,7 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
     await page.goto("/workspace/subscriptions");
     const main = page.getByRole("main");
     const dialog = page.getByRole("dialog");
-    await main.getByRole("button", { name: "Import subscriptions" }).click();
+    await main.getByRole("button", { name: "Import class list" }).click();
     const match = dialog.getByRole("button", { name: "Match sections" });
     const text = "IS3003.09\nENVS3002.01";
     await dialog.getByRole("combobox").selectOption({ label: "Spring 2026" });
@@ -447,10 +460,10 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
     await choice.press("Space");
     await expect(dialog).toHaveAccessibleName("0 sections selected");
     await expect(
-      dialog.getByRole("button", { name: "Subscribe (0 selected)" }),
+      dialog.getByRole("button", { name: "Favorite (0 selected)" }),
     ).toBeDisabled();
     await choice.press("Space");
-    const save = dialog.getByRole("button", { name: "Subscribe to 1 section" });
+    const save = dialog.getByRole("button", { name: "Favorite 1 class" });
     if (isMobile) {
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "200%";
@@ -464,7 +477,7 @@ test("a bulk review keeps corrections and saves only newly selected sections", a
     await page.context().setOffline(true);
     try {
       await save.click();
-      await expect(dialog.getByRole("alert")).toContainText("couldn’t confirm");
+      await expect(dialog.getByRole("alert")).toContainText("Couldn't confirm");
       await expect(choice).toBeChecked();
     } finally {
       await page.context().setOffline(false);
@@ -560,7 +573,7 @@ test("an empty subscription filter can be corrected without losing other drafts"
   await query.press("Enter");
   await expect(list).toHaveCount(0);
   await expect(main.getByText("No matching sections")).toBeVisible();
-  await expect(main.getByText("No section subscriptions yet")).toHaveCount(0);
+  await expect(main.getByText("No class favorites yet")).toHaveCount(0);
   const applied = main.getByRole("group", { name: "Applied conditions" });
   await expect(applied.getByRole("button")).toHaveCount(2);
   await query.fill("IS3003.01");
@@ -610,22 +623,30 @@ test("a saved section can be kept after an offline unsubscribe attempt", async (
     }),
   ).toBeOK();
   if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
-  await page.goto("/catalog/sections/9902001?subscribe=1");
+  const [viewer] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname ===
+        "/_internal/catalog/sections/9902001/viewer",
+    ),
+    page.goto("/catalog/sections/9902001?subscribe=1"),
+  ]);
+  expect(viewer.status()).toBe(200);
   const manage = page.getByRole("dialog");
   if (isMobile) await enlargeText(page);
   await expectDialogFits(manage);
-  await expect(manage).toHaveAccessibleName("Subscribed");
+  await expect(manage).toHaveAccessibleName("Favorited");
   await expect(manage).toHaveAccessibleDescription(
     "Cryptographic Engineering: Principles and Practice",
   );
   const remove = manage.getByRole("button", {
-    name: "Unsubscribe from section",
+    name: "Remove from favorites",
   });
   await remove.click();
   const confirm = page.getByRole("alertdialog");
   await expectDialogFits(confirm);
   const unsubscribe = confirm.getByRole("button", {
-    name: "Unsubscribe",
+    name: "Remove from favorites",
     exact: true,
   });
   await page.context().setOffline(true);
@@ -637,13 +658,13 @@ test("a saved section can be kept after an offline unsubscribe attempt", async (
   } finally {
     await page.context().setOffline(false);
   }
-  await confirm.getByRole("button", { name: "Keep Subscription" }).click();
+  await confirm.getByRole("button", { name: "Keep in favorites" }).click();
   await expect(confirm).toBeHidden();
   await expect(remove).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(manage).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "Subscribed", exact: true }),
+    page.getByRole("button", { name: "Favorited", exact: true }),
   ).toBeVisible();
 });
 
@@ -675,12 +696,12 @@ test("a long course name stays inside the subscription list and confirmation", a
       await page.goto("/workspace/subscriptions");
       const actions = page.getByRole("group", { name, exact: true });
       const remove = actions.getByRole("button", {
-        name: "Unsubscribe from section",
+        name: "Remove from favorites",
       });
       await remove.click();
       const dialog = page.getByRole("alertdialog");
       await expect(dialog).toHaveAccessibleDescription(
-        `You’ll no longer see the schedule, exams, or homework for “${name}” in your workspace.`,
+        `Removing ${name} also removes its schedule, exams and homework from your workspace.`,
       );
       expect(
         await dialog.evaluate((node) => {
@@ -695,7 +716,7 @@ test("a long course name stays inside the subscription list and confirmation", a
         await enlargeText(page);
         await expectDialogFits(dialog);
       }
-      await dialog.getByRole("button", { name: "Keep Subscription" }).click();
+      await dialog.getByRole("button", { name: "Keep in favorites" }).click();
       await expect(dialog).toBeHidden();
       await page.reload();
       await expect(remove).toBeVisible();

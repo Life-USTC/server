@@ -99,8 +99,8 @@ export function navigationScopeForLink(
   link: ShellLink,
 ): NavigationScope | undefined {
   const id =
-    link.id === "activityNotifications"
-      ? "activity-workspace"
+    link.id === "activityFavorites"
+      ? "activity-favorites"
       : link.id === "adminModeration"
         ? "admin-queues"
         : link.id;
@@ -247,7 +247,7 @@ export function buildNavigationScopes(
       "todos",
       "exams",
       "subscriptions",
-      "activityNotifications",
+      "activityFavorites",
     ].flatMap((id) => {
       const link = find(id);
       return link ? [{ ...link, items: undefined }] : [];
@@ -318,16 +318,16 @@ export function buildNavigationScopes(
   ]);
   scopes.activities.directoryCurrentHref = context.pathname;
   scopes.activities.previewLinks = directoryRows([calendarView, organizers]);
-  const notifications = find("activityNotifications");
-  if (notifications)
+  const favorites = find("activityFavorites");
+  if (favorites)
     add(
-      "activity-workspace",
-      notifications.label,
+      "activity-favorites",
+      favorites.label,
       "workspace",
-      notifications.items?.map((link) => ({
+      favorites.items?.map((link) => ({
         ...link,
-        icon: link.icon ?? notifications.icon,
-      })) ?? [notifications],
+        icon: link.icon ?? favorites.icon,
+      })) ?? [favorites],
     );
   add(
     "settings",
@@ -376,7 +376,7 @@ export function buildNavigationScopes(
     current = path === "/admin/moderation" ? "admin-queues" : "admin";
   else if (path === "/workspace/calendar") current = "calendar";
   else if (path === "/workspace/subscriptions/activities")
-    current = "activity-workspace";
+    current = "activity-favorites";
   else if (primaryDestination(path) === "workspace")
     current = viewer?.signedIn ? "workspace" : "root";
   else if (primaryDestination(path) === "activities") current = "activities";
@@ -389,7 +389,7 @@ export function buildNavigationScopes(
     [
       "settings",
       "uploads",
-      "activity-workspace",
+      "activity-favorites",
       "workspace",
       "admin",
       "admin-queues",
@@ -402,7 +402,7 @@ export function buildNavigationScopes(
   const rootEntry = primary.find((link) => link.id === primaryId);
   if (
     rootEntry &&
-    current !== "activity-workspace" &&
+    current !== "activity-favorites" &&
     !scopes[current]?.directoryCurrentHref
   ) {
     const visible = [

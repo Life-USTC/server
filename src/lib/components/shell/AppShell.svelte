@@ -374,20 +374,30 @@ $effect.pre(() => {
     workspaceNavigation = pageWorkspaceNavigation;
   }
 });
+const inboxUnreadFromPage = $derived(
+  viewerOwnerId &&
+    routePage.data.userId === viewerOwnerId &&
+    Number.isSafeInteger(routePage.data.unreadActivityNotificationsCount) &&
+    routePage.data.unreadActivityNotificationsCount >= 0
+    ? routePage.data.unreadActivityNotificationsCount
+    : undefined,
+);
+const unreadNoticeCount = $derived(
+  inboxUnreadFromPage ??
+    (workspaceNavigation?.userId === viewerOwnerId
+      ? workspaceNavigation?.unreadActivityNotificationsCount
+      : undefined),
+);
 $effect.pre(() => {
   if (
+    inboxUnreadFromPage != null &&
     workspaceNavigation &&
-    viewerUser?.id &&
-    routePage.data.userId === viewerUser.id &&
-    Number.isSafeInteger(routePage.data.unreadActivityNotificationsCount) &&
-    routePage.data.unreadActivityNotificationsCount >= 0 &&
-    workspaceNavigation.unreadActivityNotificationsCount !==
-      routePage.data.unreadActivityNotificationsCount
+    workspaceNavigation.userId === viewerOwnerId &&
+    workspaceNavigation.unreadActivityNotificationsCount !== inboxUnreadFromPage
   ) {
     workspaceNavigation = {
       ...workspaceNavigation,
-      unreadActivityNotificationsCount:
-        routePage.data.unreadActivityNotificationsCount,
+      unreadActivityNotificationsCount: inboxUnreadFromPage,
     };
   }
 });
@@ -501,6 +511,7 @@ let globalSearchShortcutLabel = $derived(
     {themeMenuOpen}
     {themeMode}
     user={viewerUser}
+    {unreadNoticeCount}
     {avatarFallback}
     {profileHref}
     {userMenuOpen}

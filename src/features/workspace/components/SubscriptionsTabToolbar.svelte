@@ -22,6 +22,8 @@ let {
 const { subscriptions: copy, sectionDetail: sectionCopy } = $derived(
   signedData.copy,
 );
+const actionClass =
+  "h-auto min-h-11 min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] max-sm:grow max-sm:px-2";
 let calendarLink: PersonalCalendarLinkButton;
 onMount(() => {
   if (page.url.searchParams.get("calendarLink") === "1") calendarLink.open();
@@ -30,11 +32,11 @@ onMount(() => {
 
 <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
   {#if hasSections}
-    <Button icon={BookPlus} class="max-sm:flex-1 max-sm:px-2" aria-label={copy.quickAdd.title} onclick={openQuickAddDialog}>
+    <Button icon={BookPlus} class={actionClass} aria-label={copy.quickAdd.title} onclick={openQuickAddDialog}>
       <span class="sm:hidden">{copy.subscribeShort}</span>
       <span class="max-sm:hidden">{copy.quickAdd.title}</span>
     </Button>
-    <Button icon={ClipboardList} class="max-sm:flex-1 max-sm:px-2" variant="outline" aria-label={copy.bulkImport.title} onclick={openBulkImportDialog}>
+    <Button icon={ClipboardList} class={actionClass} variant="outline" aria-label={copy.bulkImport.title} onclick={openBulkImportDialog}>
       <span class="sm:hidden">{copy.importShort}</span>
       <span class="max-sm:hidden">{copy.bulkImport.title}</span>
     </Button>
