@@ -3,6 +3,7 @@ import { CATALOG_MAX_ID } from "@/features/catalog/lib/catalog-list-query";
 import {
   getAcademicMetadata,
   getCachedCurrentSemester,
+  getCatalogSnapshot,
   listSemesters,
 } from "@/features/catalog/server/academic-metadata-read-model";
 import { cachedCatalogRuntimeData } from "@/features/catalog/server/catalog-runtime-cache";
@@ -18,6 +19,7 @@ import { schemaJsonResponse } from "@/lib/api/responses";
 import { resolvePublicCatalogLocale } from "@/lib/api/routes/request-locale";
 import { semestersQuerySchema } from "@/lib/api/schemas/request-schemas";
 import {
+  catalogSnapshotResponseSchema,
   metadataResponseSchema,
   paginatedSemesterResponseSchema,
   semesterSchema,
@@ -27,6 +29,20 @@ import {
   PUBLIC_CATALOG_HEADERS,
 } from "@/lib/public-cache-control";
 import { getCanonicalOrigin } from "@/lib/site-url";
+
+export async function getCatalogSnapshotRoute(request: Request) {
+  if (new URL(request.url).search) {
+    return badRequest("The catalog snapshot takes no query parameters");
+  }
+
+  try {
+    return schemaJsonResponse(catalogSnapshotResponseSchema, {
+      snapshot: await getCatalogSnapshot(),
+    });
+  } catch (error) {
+    return handleRouteError("Failed to fetch the catalog snapshot", error);
+  }
+}
 
 export async function getMetadataRoute(request: Request) {
   const localeResolution = resolvePublicCatalogLocale(request);

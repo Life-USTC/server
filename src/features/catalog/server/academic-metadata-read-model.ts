@@ -48,6 +48,25 @@ export function getCachedCurrentSemester(
   );
 }
 
+export async function getCatalogSnapshot() {
+  const state = await prisma.staticImportState.findUnique({
+    where: { id: "global" },
+    select: {
+      snapshotSha256: true,
+      snapshotGeneratedAt: true,
+      youngSyncedAt: true,
+    },
+  });
+  if (!state) return null;
+
+  // The default REST date formatter drops the milliseconds used to match a manifest.
+  return {
+    sha256: state.snapshotSha256,
+    generatedAt: state.snapshotGeneratedAt.toISOString(),
+    youngSyncedAt: state.youngSyncedAt?.toISOString() ?? null,
+  };
+}
+
 const metadataLabelSelect = {
   id: true,
   nameCn: true,

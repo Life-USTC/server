@@ -13,6 +13,17 @@ import {
   buildingSchema,
   campusSchema,
 } from "@/lib/api/schemas/academic-location-response-schemas";
+import { dateTimeSchema } from "@/lib/api/schemas/response-schema-primitives";
+
+export const catalogSnapshotResponseSchema = z.strictObject({
+  snapshot: z
+    .strictObject({
+      sha256: z.string().regex(/^[0-9a-f]{64}$/),
+      generatedAt: dateTimeSchema,
+      youngSyncedAt: dateTimeSchema.nullable(),
+    })
+    .nullable(),
+});
 
 export const metadataResponseSchema = z.strictObject({
   educationLevels: z.array(educationLevelSchema),
