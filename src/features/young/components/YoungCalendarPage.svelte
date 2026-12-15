@@ -24,7 +24,6 @@ type Props = {
   locale: string;
   range: { start: string; end: string };
   source: YoungSourceFreshness;
-  unknownDateCount: number;
   view: "day" | "week" | "month";
 };
 

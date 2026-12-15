@@ -21,6 +21,5 @@ let { data }: { data: PageData } = $props();
   locale={data.locale}
   range={data.range}
   source={data.source}
-  unknownDateCount={data.unknownDateCount}
   view={data.view}
 />

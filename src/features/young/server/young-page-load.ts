@@ -153,7 +153,6 @@ export async function loadYoungCalendarPage({ locals, url }: AppPageLoadEvent) {
     range,
     filters,
     data: result.data,
-    unknownDateCount: result.unknownDateCount,
     source: result.source,
   };
 }

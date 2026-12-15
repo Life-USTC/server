@@ -417,7 +417,7 @@ requirements:
   rule: Public calendar reads return the complete selected range using only event identity, name, activity
     and registration start/end times, module, location, source-missing status and known conflict intervals. Range reads do not truncate at
     list pagination boundaries or expose unused contact/detail fields. Filters, selected time basis,
-    Shanghai date overlap, stable start-time/identity ordering, unknown-date counts and personal conflict
+    Shanghai date overlap, stable start-time/identity ordering and personal conflict
     calculations retain the same meaning as the public event list, including case-insensitive SQL search
     wildcard and escape behavior.
   acceptance:
@@ -427,7 +427,7 @@ requirements:
       read the full paginated list after the calendar cache is warm.
     then:
     - Every matching event appears in stable order with exactly the nine calendar fields, including late-day and overlapping events.
-    - Unknown-date counts follow the selected filters and time basis; private conflicts are computed separately.
+    - The paginated list reports unknown-date counts for the selected filters and time basis. The Web calendar uses the dated results, and private conflicts are computed separately.
     - A school source identifier in organizationId and its school-prefixed organizerId select the same
       memberships in list and calendar views. Navigation preserves the scope. When both parameters
       are supplied, an event must satisfy both. Multiple organizer selections are alternatives.
