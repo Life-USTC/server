@@ -518,7 +518,12 @@ test.describe("guest shuttle journeys", () => {
     const lateNorthRow = rowForDeparture("21:15");
     const summary = page.getByRole("region", { name: "Next departure" });
     const liveDeparture = summary.locator("time");
-    const apply = page.getByRole("button", { name: "Apply filters" });
+    const plannerActions = page.locator("[data-planner-actions]");
+    const apply = plannerActions.getByRole("button", { name: "Apply filters" });
+    const clear = plannerActions.getByRole("button", {
+      name: "Clear",
+      exact: true,
+    });
     const routes = page.getByRole("button", { name: "Routes", exact: true });
     const routePicker = page.getByRole("dialog", { name: "Routes" });
     const stops = page.getByRole("button", { name: "Stops", exact: true });
@@ -590,6 +595,7 @@ test.describe("guest shuttle journeys", () => {
     await stops.click();
     await northArrival.fill("23:59");
     await page.keyboard.press("Escape");
+    await expect(stopPicker).toBeHidden();
     await applyDraft();
     const filterEmpty = table.getByText(
       "No trips match the timetable filters. Change or clear the filters above.",
@@ -604,7 +610,7 @@ test.describe("guest shuttle journeys", () => {
     await expect(routes).toBeVisible();
     await expect(stops).toBeVisible();
 
-    await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await clear.click();
     await expect(filterEmpty).toBeVisible();
     await applyDraft();
     await expect(gaoxinTrip).toBeVisible();
