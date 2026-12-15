@@ -1,5 +1,4 @@
 import type {
-  HomeworkAuditLog,
   HomeworkViewer,
   SectionDetailPageData,
   SectionHomework,
@@ -19,7 +18,6 @@ export function createSectionDetailControllerDefaultState(
     clipboardMessage: "",
     copiedCalendarTarget: null as "single" | "subscription" | null,
     completionSaving: false,
-    homeworkAuditLogs: data.homeworkData.auditLogs as HomeworkAuditLog[],
     homeworkViewer: data.homeworkData.viewer as HomeworkViewer,
     homeworks: data.homeworkData.homeworks as SectionHomework[],
     isCalendarDialogOpen: false,
