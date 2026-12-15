@@ -141,6 +141,8 @@ requirements:
     then:
     - An expanded image fits the viewport before zooming, including in landscape and with enlarged text.
     - The viewer can pan, zoom, reset to the whole floor and open the full-size image.
+    - The preview and expanded view show progress while the image is loading. A failed download keeps the room identity and image links available. Retry requests the same image without leaving the room page.
+    - Zoom controls become available once the image loads. Retrying a failed download leaves keyboard focus on the map, and closing the dialog returns focus to its opener.
 - id: room-map.keyboard-map-access
   category: presentation
   rule: Room preview and expanded-view actions are operable by keyboard.

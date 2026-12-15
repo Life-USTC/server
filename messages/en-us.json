@@ -199,6 +199,8 @@
     "invalidCode": "Use up to 64 characters. Enter letters and digits separated by single hyphens, such as 3A204 or A-101.",
     "mapAlt": "Floor map for {code}",
     "loading": "Loading map…",
+    "imageError": "The floor map didn’t load.",
+    "retry": "Retry",
     "fetchError": "The map could not be loaded. Please try again later.",
     "highlighted": "Room highlighted",
     "overview": "Floor overview only; the exact room is not marked.",

@@ -31,6 +31,7 @@ export type RoomMapCopy = {
   fetchError: string;
   floorName: string;
   highlighted: string;
+  imageError: string;
   invalidCode: string;
   loading: string;
   mapAlt: string;
@@ -39,6 +40,7 @@ export type RoomMapCopy = {
   overview: string;
   placeholder: string;
   resetZoom: string;
+  retry: string;
   roomCount: string;
   roomCountOne: string;
   sampleGuidance: string;

@@ -64,13 +64,22 @@ test("a sample room opens the published map and returns focus to the chosen cont
   await input.clear();
   await input.press("Enter");
   await expect(page).toHaveURL("/catalog/rooms");
-  await main.getByRole("link", { name: "3A204", exact: true }).click();
-  await expect(page).toHaveURL("/catalog/rooms/3A204");
-  await expect(main.getByRole("heading", { name: "3A204" })).toBeVisible();
   const reference = await page.request.get("/api/catalog/rooms/3A204/map");
   await expect(reference).toBeOK();
   const map = await reference.json();
   expect(map.code).toBe("3A204");
+
+  const interrupt = Promise.withResolvers<void>();
+  const imageRequests = `${map.imageUrl}*`;
+  if (map.imageUrl) {
+    await page.route(imageRequests, async (route) => {
+      await interrupt.promise;
+      await route.abort("failed");
+    });
+  }
+  await main.getByRole("link", { name: "3A204", exact: true }).click();
+  await expect(page).toHaveURL("/catalog/rooms/3A204");
+  await expect(main.getByRole("heading", { name: "3A204" })).toBeVisible();
   const preview = main.getByRole("link", {
     name: "View the location map for 3A204",
   });
@@ -92,15 +101,47 @@ test("a sample room opens the published map and returns focus to the chosen cont
   else await preview.press("Enter");
   const dialog = page.getByRole("dialog", { name: "Location map for 3A204" });
   const image = dialog.getByRole("img", { name: "Floor map for 3A204" });
-  await expect(image).toBeVisible();
+  try {
+    await expect(dialog.getByRole("status")).toHaveText("Loading map…");
+    await expect(
+      dialog.getByRole("button", { name: "Zoom in" }),
+    ).toBeDisabled();
+  } finally {
+    interrupt.resolve();
+  }
+  await expect(dialog.getByRole("status")).toHaveText(
+    "The floor map didn’t load.",
+  );
   await expect(
     dialog.getByRole("link", { name: "Full-size image" }),
   ).toHaveAttribute("href", map.imageUrl);
-  await expect(image).toHaveAttribute("src", map.imageUrl);
+  await page.keyboard.press("Escape");
+  await expect(preview).toBeFocused();
+  const retry = main.getByRole("button", { name: "Retry" });
+  await retry.click();
+  await expect(preview).toBeFocused();
+  await expect(retry).toBeVisible();
+  const failedSrc = await preview.locator("img").getAttribute("src");
+  expect(failedSrc).not.toBe(map.imageUrl);
+
+  await preview.press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText(
+    "The floor map didn’t load.",
+  );
+  await page.unroute(imageRequests);
+  await dialog.getByRole("button", { name: "Retry" }).click();
+  await expect(
+    dialog.getByRole("region", { name: "Floor map for 3A204" }),
+  ).toBeFocused();
+  const recoveredSrc = await image.evaluate((el: HTMLImageElement) => el.src);
+  expect(recoveredSrc).not.toBe(failedSrc);
+  expect(recoveredSrc.split("?")[0]).toBe(map.imageUrl);
   await image.evaluate(async (element: HTMLImageElement) => {
     await element.decode();
     await new Promise(requestAnimationFrame);
   });
+  await expect(image).toBeVisible();
+  await expect(dialog.getByRole("status")).toHaveText("");
   const width = await image.evaluate((element) => element.clientWidth);
   expect(width).toBeGreaterThan(0);
   await dialog.getByRole("button", { name: "Zoom in" }).click();
@@ -112,6 +153,13 @@ test("a sample room opens the published map and returns focus to the chosen cont
   await expect(dialog.getByText("100%")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(preview).toBeFocused();
+  // A successful dialog retry also restores the preview.
+  await expect(retry).toHaveCount(0);
+  await expect(preview.locator("img")).toHaveAttribute("src", recoveredSrc);
+  await preview
+    .locator("img")
+    .evaluate((element: HTMLImageElement) => element.decode());
+  await expect(preview.locator("img")).toBeVisible();
   // Jump directly between the two room pages, as in the browser's Back menu.
   const distance = (await page.evaluate(() => history.length)) - start;
   expect(distance).toBeGreaterThan(0);
