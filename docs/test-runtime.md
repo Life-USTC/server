@@ -36,11 +36,15 @@ printf '%s\n' '[chromium] › directory.browser.spec.ts' > .agent-work/test-list
 bun run test --list --fully-parallel --test-list=.agent-work/test-list.txt --shard=2/7
 ```
 
-Jobs take turns receiving shards. Up to eight jobs run at once, with at most
-32 cases per job. The first 256 executions fit in one wave. With 235 cases
-each job runs 29 or 30 cases. Every job installs Chromium once and shares its
-dependencies, PostgreSQL service and preview across its shards. If the preview
-download fails, the job builds it locally.
+CI distributes shards across up to eight concurrent jobs. Each job runs at
+most 40 cases, so 320 executions fit in one wave. At 321 cases, CI schedules
+two waves of eight jobs.
+
+Every job installs Chromium once and shares its dependencies, PostgreSQL
+service and preview across its shards. If the preview download fails, the job
+builds it locally. Playwright and Wrangler start fresh for every case. They
+reuse compiled Node modules from the runner’s temporary directory for that
+job only.
 
 Each job runs Prisma migrations once on an empty PostgreSQL database. Each
 shard clones that untouched schema with `createdb --template`, applies the
