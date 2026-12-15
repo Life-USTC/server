@@ -3,7 +3,6 @@ import ArrowRightIcon from "@lucide/svelte/icons/arrow-right";
 import XIcon from "@lucide/svelte/icons/x";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
-import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { createGlobalSearch } from "@/features/search/lib/global-search.svelte";
 import type { AppLocale } from "@/i18n/config";
@@ -69,11 +68,13 @@ function openSearchPage() {
       />
     </div>
 
-    <ScrollArea class="min-h-0 max-h-[min(60dvh,28rem)]">
-      <div class="min-h-[min(8rem,32dvh)] p-2 [@media(max-height:30rem)]:py-1">
-        <GlobalSearchResults {search} {copy} />
+    {#key search.phase}
+      <div class="min-h-0 max-h-[min(60dvh,28rem)] overflow-y-auto overscroll-contain">
+        <div class="min-h-[min(8rem,32dvh)] p-2 [@media(max-height:30rem)]:py-1">
+          <GlobalSearchResults {search} {copy} />
+        </div>
       </div>
-    </ScrollArea>
+    {/key}
 
     <div class="@container/results-action border-t px-4 py-2 [@media(max-height:30rem)]:hidden">
       <Button

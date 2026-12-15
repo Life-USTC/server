@@ -236,7 +236,9 @@ test("the search dialog recovers in landscape and opens the full results", async
   isMobile,
 }) => {
   if (isMobile) await page.setViewportSize({ width: 568, height: 280 });
+  const ready = page.waitForResponse("**/_internal/shell-bootstrap");
   await page.goto("/catalog/sections");
+  await ready;
   if (isMobile) {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%";
@@ -245,10 +247,10 @@ test("the search dialog recovers in landscape and opens the full results", async
   const trigger = page.getByRole("button", { name: "Open search" });
   const dialog = page.getByRole("dialog");
   const input = dialog.getByRole("combobox");
-  await trigger.click();
-  await expect(input).toBeFocused();
   await context.setOffline(true);
   try {
+    await trigger.click();
+    await expect(input).toBeFocused();
     await input.fill("密码");
     await expect(dialog.getByRole("alert")).toHaveText(
       "Couldn’t load search results.",
@@ -260,7 +262,17 @@ test("the search dialog recovers in landscape and opens the full results", async
   }
   await dialog.getByRole("button", { name: "Try again" }).click();
   await expect(input).toBeFocused();
-  await expect(dialog.getByRole("option").first()).toContainText("IS3003");
+  const first = dialog.getByRole("option").first();
+  await expect(first).toContainText("IS3003");
+
+  // A short viewport scrolls to reach this example. Starting a new search
+  // must not carry that scroll position over to the results.
+  await input.clear();
+  await dialog.getByRole("button", { name: "IS3003", exact: true }).click();
+  await expect(first).toContainText("IS3003");
+  await expect(dialog.getByText("Sections", { exact: true })).toBeInViewport();
+  await input.fill("密码");
+  await expect(first).toContainText("IS3003");
   const viewAll = dialog.getByRole("button", {
     name: "View all search results",
   });

@@ -118,8 +118,10 @@ requirements:
     - The failure is announced, old options cannot be activated and the query remains editable.
     - Retry repeats the current search, restores input focus and makes the new options reachable by keyboard.
     - Long labels stay within the phone viewport, with room for the title, description and code.
-    - The dialog keeps its close and View all actions reachable in landscape. A failed first open offers
-      feedback and a later open can retry. Escape and navigation cancel an outstanding open.
+    - Once the page is interactive, the dialog opens and accepts input even if the connection drops
+      before the first click. Escape and navigation close the dialog.
+    - The first group is visible when results arrive or the query is cleared. Close and View all
+      remain reachable in landscape.
 capabilities:
   global-search:
     title: Global Search
