@@ -209,6 +209,11 @@
     padding-block: 24px;
   }
 
+  /* Scalar places the link button just beyond the last character. */
+  .operation-title {
+    padding-inline-end: 24px;
+  }
+
   /* There is no document introduction on a single operation. */
   .introduction-section :is(.section-columns, .section-header-wrapper) {
     display: block;

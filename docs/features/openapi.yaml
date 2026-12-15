@@ -368,11 +368,12 @@ requirements:
   rule: Opening one operation keeps its method, path, server and authentication controls together with
     the request tester. The group overview and operation list remain on the group page.
   acceptance:
-    given: A reader follows the semester endpoint at 1280x720 or 390x844 at the default text size.
-    when: They inspect the example, open the request tester and send a GET request.
+    given: A reader follows an endpoint link at 1280x720 or 390x844 at the default text size.
+    when: They share a room map or test the semester lookup.
     then:
-    - Test Request is visible without scrolling or selecting the endpoint again.
-    - The response example includes the start and end dates.
+    - A long title keeps Copy link separate from Copy as Markdown. The link reopens the selected operation.
+    - Test Request is visible without scrolling or selecting the semester endpoint again.
+    - The semester response example includes the start and end dates.
     - Opening the endpoint or tester sends no semester request. Send performs one GET and shows the returned terms.
 - id: openapi.room-maps
   category: validation

@@ -94,6 +94,48 @@ test("retrying the API schema restores a searchable route list without refetchin
   expect(requests).toHaveLength(1);
 });
 
+test("the room map has separate controls for a shareable link and Markdown", async ({
+  context,
+  page,
+  isMobile,
+}) => {
+  if (isMobile) await page.setViewportSize({ width: 390, height: 844 });
+  const path =
+    "/api/docs/tag/catalog-rooms/GET/api/catalog/rooms/%7Bcode%7D/map";
+  await page.goto(path);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin: new URL(page.url()).origin,
+  });
+  const reference = page.locator("#api-reference");
+  const link = reference.getByRole("button", {
+    name: "Copy link",
+    exact: true,
+  });
+  const markdown = reference.getByRole("button", { name: "Copy as Markdown" });
+  await link.focus();
+  await expect(link).toBeInViewport({ ratio: 1 });
+  await expect(markdown).toBeVisible();
+  const linkBox = await link.boundingBox();
+  const markdownBox = await markdown.boundingBox();
+  if (!linkBox || !markdownBox)
+    throw new Error("Missing API reference copy controls");
+  expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(markdownBox.x);
+
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await link.press("Enter");
+  await expect.poll(clipboard).toContain(page.url());
+  const copied = await clipboard();
+  await markdown.press("Enter");
+  await expect.poll(clipboard).toContain("# Look up a room's highlighted map");
+  await page.goto(copied);
+  await expect(
+    reference.getByRole("heading", {
+      name: "GET /api/catalog/rooms/{code}/map",
+      exact: true,
+    }),
+  ).toBeVisible();
+});
+
 test("semester examples include nested fields and the request tester loads real terms", async ({
   page,
 }) => {
