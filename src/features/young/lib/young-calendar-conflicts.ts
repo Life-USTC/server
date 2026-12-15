@@ -1,5 +1,5 @@
 import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
-import type { PersonalCalendarItem } from "./personal-calendar-client";
+import type { PersonalCalendarItem } from "@/features/calendar/lib/personal-calendar-client";
 
 /** Only known occupied intervals can establish a conflict. Deadlines are points. */
 export function youngCalendarConflicts(

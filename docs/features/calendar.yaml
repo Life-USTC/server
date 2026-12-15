@@ -53,6 +53,7 @@ requirements:
     - Only a published end is returned. A missing bound does not create a conflict interval.
     - Equal clocks give an instant. A window starting at that instant includes the exam with
       both published bounds and no conflict interval. A window starting later excludes it.
+    - An exam with only a midnight end is visible at that boundary without a published start or a conflict interval.
 - id: calendar.views
   category: presentation
   rule: The workspace calendar opens on a month with one selected date. A selected day URL restores the same timeline. Academic and activity-only accounts use the same calendar.
@@ -65,6 +66,10 @@ requirements:
     - Desktop cells preview up to two titles with an overflow count. Compact cells mark dates containing events.
     - Today returns to the reference date. Older day, week and month links continue to select the corresponding dates.
     - Tab enters the month at the selected date and moves on to the agenda. Arrow keys move by a day or a week. Home and End select Sunday and Saturday. Focus follows the date across month boundaries.
+    - Outside the selected semester, exam rows keep the published campus times, room and exam link.
+      An unknown start sorts after known starts. A missing bound displays an ellipsis, two missing
+      bounds display a pending time, and an overnight end keeps (+1). On its second date,
+      the exam appears before new starts and marks its previous-day start (−1).
     - Returning from a linked course or reloading the page restores the selected date and explicit semester.
     - While personal events are loading or unavailable, the agenda keeps any known entries and omits empty-day claims and totals. After a failure, Retry loads the current month again.
 - id: calendar.mobile-agenda-first

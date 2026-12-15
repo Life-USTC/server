@@ -1,5 +1,5 @@
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
-import { fetchPersonalCalendar } from "@/features/young/lib/personal-calendar-client";
+import { fetchPersonalCalendar } from "@/features/calendar/lib/personal-calendar-client";
 
 type Range = {
   ownerId: string;

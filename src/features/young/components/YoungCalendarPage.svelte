@@ -1,10 +1,10 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
-import YoungCalendar from "@/features/young/components/YoungCalendar.svelte";
 import {
   fetchPersonalCalendar,
   PersonalCalendarRequestError,
-} from "@/features/young/lib/personal-calendar-client";
+} from "@/features/calendar/lib/personal-calendar-client";
+import YoungCalendar from "@/features/young/components/YoungCalendar.svelte";
 import { youngCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
 import type {
   YoungCalendarEvent,
