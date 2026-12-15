@@ -21,11 +21,11 @@ The compatibility workflow checks it against the base branch with oasdiff.
 
 For GraphQL behavior changes, update affected requirements, including
 [graphql.yaml](docs/features/graphql.yaml) where applicable. When the executable
-schema changes, regenerate the [SDL snapshot](docs/graphql/schema.graphql):
-
-With the local development app running, use the standard GraphQL introspection
-query and GraphQL.js `buildClientSchema` / `printSchema` to regenerate the SDL.
-Review the resulting contract alongside the resolver change.
+schema changes, run `bun run graphql:schema` to regenerate the
+[SDL snapshot](docs/graphql/schema.graphql). This uses the installed
+dependencies and runs without a Worker or database. Review and commit the
+snapshot alongside the schema change. `bun run check` verifies that the
+snapshot matches the executable schema.
 
 The [API compatibility workflow](.github/workflows/api-compatibility.yml) compares both contracts with the base branch. GraphQL uses the breaking and dangerous change categories
 from GraphQL.js, allowing optional argument and input-field additions. Their

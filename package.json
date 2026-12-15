@@ -28,7 +28,8 @@
     "preview": "wrangler dev --local --config wrangler.dev.jsonc",
     "db:migrate:deploy": "prisma migrate deploy",
     "hooks:install": "git config core.hooksPath .githooks",
-    "check": "bun run prepare && biome check && svelte-check --tsconfig ./tsconfig.json",
+    "graphql:schema": "bun --no-env-file scripts/graphql-schema.ts",
+    "check": "bun run prepare && bun run graphql:schema --check && biome check && svelte-check --tsconfig ./tsconfig.json",
     "test": "playwright test"
   },
   "dependencies": {
