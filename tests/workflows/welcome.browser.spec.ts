@@ -89,7 +89,7 @@ test("welcome discards stale matches and adds only new sections before returning
     await section.press("Space");
     await other.press("Space");
     await expect(
-      page.getByRole("button", { name: "Subscribe (0 selected)" }),
+      page.getByRole("button", { name: "Favorite (0 selected)" }),
     ).toBeDisabled();
     await section.press("Space");
     await other.press("Space");
@@ -99,7 +99,7 @@ test("welcome discards stale matches and adds only new sections before returning
       otherId,
     ]);
     const batch = page.waitForRequest("**/api/workspace/subscriptions/batch");
-    await page.getByRole("button", { name: "Subscribe to 2 sections" }).click();
+    await page.getByRole("button", { name: "Favorite 2 classes" }).click();
     expect((await batch).postDataJSON()).toEqual({
       action: "add",
       sectionIds: [id, otherId],
@@ -117,7 +117,7 @@ test("welcome discards stale matches and adds only new sections before returning
     await expect(section).toBeDisabled();
     await expect(other).toBeEnabled();
     const retry = page.waitForRequest("**/api/workspace/subscriptions/batch");
-    await page.getByRole("button", { name: "Subscribe to 1 section" }).click();
+    await page.getByRole("button", { name: "Favorite 1 class" }).click();
     expect((await retry).postDataJSON()).toEqual({
       action: "add",
       sectionIds: [otherId],

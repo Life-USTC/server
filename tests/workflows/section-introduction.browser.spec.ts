@@ -38,7 +38,7 @@ test("section introduction keeps its context readable beside or below the course
       .click();
     await expect.poll(contextIsAlongside).toBe(true);
     const subscribe = await page
-      .getByRole("button", { name: "订阅", exact: true })
+      .getByRole("button", { name: "收藏班级", exact: true })
       .boundingBox();
     expect(subscribe?.x ?? 0).toBeGreaterThan(900);
     const secondary = await context.boundingBox();
