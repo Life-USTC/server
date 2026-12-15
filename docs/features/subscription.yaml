@@ -71,17 +71,24 @@ requirements:
     - Changing the search clears earlier manual selection.
 - id: subscription.import-review
   category: presentation
-  rule: Each add dialog owns a fresh draft. Closing the dialog or changing the query cancels pending
-    searches. An import keeps the pasted codes and semester available for correction during review.
+  rule: The welcome importer and each add dialog own a fresh draft. Leaving the step, closing the dialog
+    or changing the input or semester cancels pending searches and clears obsolete results.
+    An import keeps the pasted codes and semester available for correction during review.
   acceptance:
     given: A signed-in owner pastes codes for existing, new and unrecognized sections.
-    when: The owner reviews matches, edits the codes, changes the selection or closes and reopens either dialog.
+    when: The owner edits the codes or semester, reviews the matches, changes the selection, saves or
+      leaves the welcome step or dialog.
     then:
     - The active dialog alone receives its search results. Dismissal restores focus to its trigger.
     - Review identifies unmatched codes and suggested corrections when available. Only new sections
       start selected for submission. Existing subscriptions stay visibly checked and disabled.
-    - The heading, legend and confirmation action count only new selections. A zero selection cannot submit.
-    - While a save is pending the dialog stays open and prevents duplicate submissions. An unconfirmed
+    - Only the current codes and semester produce matches. Selection counts exclude existing subscriptions,
+      and a zero selection cannot submit.
+    - Both entry points send only selected new IDs and display the number actually added. After saving,
+      welcome keeps unmatched codes editable and marks the saved sections as subscribed on the next preview.
+    - If a selected section becomes unavailable before saving, identify the partial result, preserve the
+      original input and treat only confirmed IDs as subscribed when matching again.
+    - While a save is pending the dialog or welcome step prevents duplicate submissions. An unconfirmed
       save leaves the selection available to retry. A failed refresh after success offers a reload.
 - id: subscription.list-filters
   category: presentation
