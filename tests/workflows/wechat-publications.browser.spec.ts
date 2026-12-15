@@ -187,6 +187,12 @@ test("a missing WeChat body can point to one independent campus report", async (
       organizationLevel: "university",
       allowedHosts: ["news.ustc.edu.cn", "news.ustc.edu.cn.example"],
     },
+    {
+      id: `college-${clientRunId}`,
+      name: "示例学院",
+      organizationLevel: "college",
+      allowedHosts: ["cs.ustc.edu.cn"],
+    },
   ];
   const observedAt = "2026-09-02";
   const title = `开源社举办秋季分享会，讨论开源项目协作方式 ${clientRunId}`;
@@ -224,6 +230,43 @@ test("a missing WeChat body can point to one independent campus report", async (
     observedAt,
     revisionHash: String(index).repeat(64),
   }));
+  const mirror = {
+    ...reports[0],
+    sourceId: sources[2].id,
+    canonicalUrl: `https://cs.ustc.edu.cn/${clientRunId}/copy.htm`,
+    publishedAt: "2025-09-03T16:30:00Z", // Sep 4 in Shanghai
+    observedAt: "2026-09-02T12:00:00Z",
+    revisionHash: "7".repeat(64),
+  };
+  // Equal normalized text or an equal 4096-character prefix is insufficient.
+  const limit = reports[0].bodyText.padEnd(4096, "文");
+  const variants = [
+    { bodies: [reports[0].bodyText, `${reports[0].bodyText}！`], link: false },
+    { bodies: [limit, `${limit}附记`], link: false },
+    { bodies: [`${limit}甲`, `${limit}乙`], link: false },
+    { bodies: [limit, limit], link: true },
+    { bodies: Array<string>(9).fill(limit), link: false },
+  ].map(({ bodies, link }, index) => {
+    const variantTitle = `${title} 第${index}场`;
+    const url = `${original}-${index}`;
+    const sample = {
+      ...wechat,
+      title: variantTitle,
+      canonicalUrl: url,
+      sourcePageUrl: url,
+    };
+    const copies = bodies.map((bodyText, i) => {
+      const copy = i === 0 ? reports[0] : mirror;
+      return {
+        ...copy,
+        title: variantTitle,
+        canonicalUrl: copy.canonicalUrl.replace(".htm", `-${index}-${i}.htm`),
+        bodyText,
+      };
+    });
+    return { sample, copies, link };
+  });
+  reports.push(mirror);
   const data = {
     protocolVersion: "1",
     clientRunId,
@@ -231,7 +274,11 @@ test("a missing WeChat body can point to one independent campus report", async (
     batchId: randomUUID(),
     observedAt,
     sources,
-    items: [wechat, ...reports],
+    items: [
+      wechat,
+      ...reports,
+      ...variants.flatMap(({ sample, copies }) => [sample, ...copies]),
+    ],
   };
 
   await db.connect();
@@ -245,11 +292,26 @@ test("a missing WeChat body can point to one independent campus report", async (
     const id = results[0].publicationId;
     const main = page.getByRole("main");
     const related = main.getByRole("link", { name: /校内同题报道/ });
+    for (const { sample, copies, link } of variants) {
+      const row = results.find(
+        (item: { canonicalUrl: string }) =>
+          item.canonicalUrl === sample.canonicalUrl,
+      );
+      await page.goto(`/news/${row.publicationId}`);
+      await expect(
+        main.getByRole("heading", { name: sample.title }),
+      ).toBeVisible();
+      if (link) {
+        await expect(related).toHaveAttribute("href", copies[0].canonicalUrl);
+      } else {
+        await expect(related).toHaveCount(0);
+      }
+    }
     await page.goto(`/news/${id}`);
     await expect(main.getByRole("heading", { name: title })).toBeVisible();
     await expect(related).toHaveCount(0);
 
-    for (const index of [1, 0]) {
+    for (const index of [1, 0, 7]) {
       const { sourceId, canonicalUrl } = reports[index];
       const withdrawn = await request.post(batches, {
         headers,
@@ -282,6 +344,10 @@ test("a missing WeChat body can point to one independent campus report", async (
       if (index === 1) {
         await expect(related).toHaveAttribute("href", reports[0].canonicalUrl);
         await expect(related).toContainText("校内新闻网");
+        await expect(related).toContainText("2025-09-04");
+      } else if (index === 0) {
+        await expect(related).toHaveAttribute("href", mirror.canonicalUrl);
+        await expect(related).toContainText("示例学院");
         await expect(related).toContainText("2025-09-04");
       } else {
         await expect(related).toHaveCount(0);

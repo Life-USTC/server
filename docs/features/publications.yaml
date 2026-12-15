@@ -590,7 +590,10 @@ requirements:
     - Require a title of at least 12 letters or digits, a report of at least 220, and a contiguous
       match of at least 32 beyond the headline. Compare the first 128 normalized excerpt characters
       with the first 4096 report characters, ignoring case, punctuation and spacing.
-    - Omit suggestions on weak or ambiguous evidence, a withdrawn report, or over eight candidates.
+    - Multiple eligible copies count as one report only when they share a Shanghai date and
+      their complete stored texts fit within 4096 characters and are identical. Prefer the
+      university copy, then the latest observation, then the lowest ID. Reevaluate after withdrawals.
+    - Omit suggestions on weak or ambiguous evidence, no remaining public copy, or over eight candidates.
       No report body replaces the original and the suggestion stays out of the public API.
 - id: publications.object-size-limit
   category: validation
