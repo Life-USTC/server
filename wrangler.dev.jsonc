@@ -15,7 +15,7 @@
     "UPLOAD_TOTAL_QUOTA_MB": "1024"
   },
   "assets": {
-    "directory": ".svelte-kit/cloudflare",
+    "directory": ".cloudflare/output/v1/workers/default/assets",
     "binding": "ASSETS"
   },
   "images": {
@@ -33,7 +33,7 @@
     }
   ],
   "alias": {
-    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js"
+    "life-ustc-sveltekit-worker": "./.cloudflare/output/v1/workers/default/bundle/index.js"
   },
   "hyperdrive": [
     {

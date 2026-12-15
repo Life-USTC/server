@@ -34,6 +34,20 @@ export default defineConfig(({ command }) => ({
     },
   },
   environments: {
+    ssr: {
+      build: {
+        rolldownOptions: {
+          // Let Wrangler bundle the packages shared with src/worker.js once.
+          external: [
+            /^@prisma\//,
+            /^pg(?:\/|$)/,
+            /^zod(?:\/|$)/,
+            /^dayjs(?:\/|$)/,
+            "ical-generator",
+          ],
+        },
+      },
+    },
     client: {
       build: {
         rolldownOptions: {
@@ -94,11 +108,7 @@ export default defineConfig(({ command }) => ({
     sveltekit({
       inlineStyleThreshold: 1024,
       preprocess: vitePreprocess(),
-      adapter: adapterCloudflare({
-        config: "wrangler.adapter.jsonc",
-        platformProxy: { configPath: "wrangler.dev.jsonc" },
-      }),
-
+      adapter: adapterCloudflare({ remoteBindings: false }),
       csrf: {
         // OAuth token and device endpoints accept cross-origin form requests. The
         // production hook in src/hooks.server.ts is the single CSRF gate so it can

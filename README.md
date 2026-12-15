@@ -36,11 +36,17 @@ Database migration and seeding are explicit, separate operations.
 - `bun run check`: Biome and Svelte/TypeScript checks, including the tests.
 - `bun run test`: native [Playwright business workflows](docs/test-runtime.md).
 
-`vite.config.ts` owns SvelteKit and bundling; `wrangler.adapter.jsonc` describes
-the adapter output. `wrangler.jsonc` owns production and `wrangler.dev.jsonc`
-owns local Worker bindings. Both dev and preview use port 3000; stop one first.
-Preview serves the last build. Vite's binding proxy cannot run exported Durable
-Object classes; use preview for those paths ([adapter limits](https://svelte.dev/docs/kit/adapter-cloudflare#Testing-locally)).
+Vite builds the SvelteKit Worker and assets under
+`.cloudflare/output/v1/workers/default`. Both Wrangler configurations load that
+bundle from `src/worker.js`. The application entrypoint still owns API routing,
+scheduled work and queues.
+
+Keep production bindings in `wrangler.jsonc` and local bindings in
+`wrangler.dev.jsonc`. For Vite development, `cloudflare.config.ts` maps the local
+bindings into the SvelteKit platform proxy. If you add a new kind of binding,
+update that mapping. Use the full Worker preview to test exported Durable
+Object classes. Preview serves the last build. Dev and preview both use port
+3000 by default, so stop one before starting the other.
 
 For specifications, API contracts and contribution workflow, read
 [CONTRIBUTING.md](CONTRIBUTING.md).
