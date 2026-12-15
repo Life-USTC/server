@@ -198,6 +198,77 @@
   --scalar-code-number: var(--scalar-color-orange);
 }
 
+.api-reference[data-operation] {
+  /* The app supplies navigation and search. Scalar's empty mobile header
+     would otherwise cover the version. */
+  .t-doc__header:not(:has(a, button)) {
+    display: none;
+  }
+
+  .section {
+    padding-block: 24px;
+  }
+
+  /* Scalar places the link button just beyond the last character. */
+  .operation-title {
+    padding-inline-end: 24px;
+  }
+
+  /* There is no document introduction on a single operation. */
+  .introduction-section :is(.section-columns, .section-header-wrapper) {
+    display: block;
+  }
+
+  .introduction-card {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  }
+
+  /* Scalar switches to a single column at 900px. Keep Copy Markdown with
+     the heading and leave the full width for parameters and examples. */
+  @container references-container (max-width: 900px) {
+    .operation-layout {
+      display: grid;
+      grid-template: "heading aside" / minmax(0, 1fr) fit-content(45%);
+      column-gap: 8px;
+    }
+
+    :is(
+        .operation-request,
+        .operation-description,
+        .examples,
+        .operation-details
+      ) {
+      grid-area: auto / 1 / auto / -1;
+      min-width: 0;
+    }
+  }
+
+  @container references-container (max-width: 30rem) {
+    .section {
+      padding: 16px;
+    }
+
+    :is(.section-header, .operation-title) {
+      font-size: clamp(1rem, 5cqi, 1.25rem);
+      line-height: 1.35;
+      overflow-wrap: anywhere;
+    }
+
+    .operation-layout:has(.operation-auth-label) {
+      grid-template: "heading" "aside" / minmax(0, 1fr);
+    }
+
+    .operation-request-bar {
+      --operation-request-bar-control: 44px;
+    }
+
+    .operation-request-bar-address {
+      flex-basis: 100%;
+    }
+  }
+}
+
 .api-reference .dark-mode,
 .api-reference .light-mode {
   --scalar-font: var(--font-sans);

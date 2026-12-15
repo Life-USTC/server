@@ -168,7 +168,12 @@ function mountReference(node: HTMLDivElement) {
         {@render navigation()}
       </aside>
 
-      <div id="api-reference" class="api-reference min-w-0 min-h-[42rem] overflow-hidden rounded-xl border border-border bg-background" {@attach mountReference}>
+      <div
+        id="api-reference"
+        data-operation={selection?.operation?.method}
+        class="api-reference min-w-0 min-h-[42rem] overflow-hidden rounded-xl border border-border bg-background"
+        {@attach mountReference}
+      >
         {#if !createReference}
           <div class="p-6" role="main" aria-label={copy.title}>
             <p class="text-muted-foreground text-sm">{data.copy.common.loading}</p>
