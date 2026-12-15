@@ -26,6 +26,7 @@ let {
 const publication = $derived(data.publication);
 const revision = $derived(publication.revision);
 const summary = $derived.by(() => {
+  if (publication.wechatMetadata) return revision.summary.trim();
   const characters = Array.from(revision.summary.trim());
   return characters.length > 120
     ? `${characters.slice(0, 119).join("")}…`
@@ -77,18 +78,18 @@ const articleInformation = $derived(
       {/if}
     </div>
     {#if summary}
-      <p class="mt-3 line-clamp-2 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">{copy.summaryPrefix}{summary}</p>
+      <p class="mt-3 text-sm leading-relaxed text-muted-foreground [overflow-wrap:anywhere]" class:line-clamp-2={!publication.wechatMetadata}>{copy.summaryPrefix}{summary}</p>
     {/if}
   {/snippet}
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <RenderedMarkdown class="publication-body min-w-0 text-base [--paragraph-indent:0]" html={data.publication.renderedBodyHtml} emptyLabel={copy.noBody} />
+      <RenderedMarkdown class="publication-body min-w-0 text-base [--paragraph-indent:0]" html={data.publication.renderedBodyHtml} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} />
     {#if revision.sourcePageUrl}
       <footer class="flex flex-wrap items-center gap-x-3 border-t pt-3">
         <Button href={revision.sourcePageUrl}
           variant="link" class="px-0 text-primary-text"
-          target={"_blank"} rel="noreferrer noopener">
-          {copy.sourcePage}<ExternalLinkIcon aria-hidden="true" />
+          target="_blank" rel="noreferrer noopener">
+          {publication.source.organizationLevel === "wechat" ? copy.wechatOriginal : copy.sourcePage}<ExternalLinkIcon aria-hidden="true" />
         </Button>
 
       </footer>

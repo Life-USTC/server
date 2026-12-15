@@ -3281,6 +3281,8 @@
     "attachments": "附件",
     "media": "媒体",
     "openAttachment": "打开附件",
+    "wechatMetadata": "暂未收录正文，可在微信查看原文。",
+    "wechatOriginal": "在微信查看原文",
     "noBody": "暂无正文。",
     "notFoundTitle": "未找到内容",
     "notFoundDescription": "这条新闻或通知不存在，或已不再公开。",
@@ -3319,6 +3321,7 @@
       "society": "学会社团",
       "journal": "期刊",
       "student": "学生组织",
+      "wechat": "微信公众号",
       "unknown": "其他"
     },
     "objectLabels": {

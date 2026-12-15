@@ -23,6 +23,7 @@ export const PUBLICATION_SOURCE_ORGANIZATION_LEVELS = [
   "society",
   "journal",
   "student",
+  "wechat",
   "unknown",
 ] as const;
 

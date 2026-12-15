@@ -550,7 +550,7 @@ requirements:
 - id: publications.source-registry
   category: behavior
   rule: PublicationSource is the registry of who publishes. organizationLevel is a closed enum (university,
-    office, department, college, center, research, service, program, society, journal, student, unknown)
+    office, department, college, center, research, service, program, society, journal, student, wechat, unknown)
     whose declaration order is the directory's display order. The crawler owns the upstream vocabulary,
     so ingestion normalizes an unrecognized or absent level to unknown instead of rejecting the batch.
     The directory lists enabled, non-discovery-only sources, including one that has published nothing
@@ -564,6 +564,19 @@ requirements:
     - Known levels normalize case and whitespace; unknown and absent levels persist as unknown.
     - Only enabled non-discovery sources appear, including empty sources with zero counts and null lastPublishedAt.
     - Groups follow the declared enum order and public projections omit crawler-private fields.
+- id: publications.wechat-sources
+  category: behavior
+  rule: WeChat official accounts share an article host. Each account has its own stable source ID
+    under the WeChat official accounts group. Public visibility and withdrawal rules apply unchanged.
+  acceptance:
+    given: Two WeChat sources, a withdrawn item, a full article and an article with only metadata.
+    when: Browse sources, filter by group or account, and open the articles.
+    then:
+    - The directory groups the accounts under 微信公众号 in Chinese. Each count and account link
+      covers only that account. Both public articles match the group filter.
+    - A metadata-only detail uses its single registered cover if available, retains the supplied
+      summary and links to the original. It never presents that summary as the article body.
+    - A full article uses the standard publication renderer. Withdrawn items remain unavailable.
 - id: publications.object-size-limit
   category: validation
   rule: Each object manifest declares at most 32 MiB of object bytes. The bound is inclusive and is separate
@@ -753,7 +766,7 @@ capabilities:
         - Each source carries its allowed hosts, its publication count, and the newest published date,
           all computed with the public list's visibility filter. Blocked hosts, seed URLs, aliases and
           crawler tuning stay internal.
-        - The registry is bounded (~80 sources), so the directory is returned whole rather than paginated,
+        - The directory is returned whole,
           under the same cache headers as the list read.
         - organizationLevel uses the same documented registry vocabulary in directory, list, and detail
           responses; unknown upstream values normalize to unknown.
