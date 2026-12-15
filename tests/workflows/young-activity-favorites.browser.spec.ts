@@ -196,6 +196,17 @@ test("activity favorites combine direct and organizer reasons and keep empty org
         url.hash === "#favorite-organizers",
     );
     const manager = main.locator("#favorite-organizers");
+    await expect
+      .poll(async () => {
+        const summary = await manager
+          .getByText("Manage favorite organizers", { exact: true })
+          .boundingBox();
+        const topbar = await page.locator("[data-shell-topbar]").boundingBox();
+        return Boolean(
+          summary && topbar && summary.y >= topbar.y + topbar.height,
+        );
+      })
+      .toBe(true);
     await expect(
       manager.getByRole("link", { name: "Campus Orchestra" }),
     ).toHaveAttribute(

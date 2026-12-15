@@ -58,7 +58,7 @@ function organizerPageHref(next: number) {
 
 {#snippet organizerManager()}
   <details
-    class="min-w-0 rounded-lg border px-4 py-3"
+    class="min-w-0 scroll-mt-20 rounded-lg border px-4 py-3"
     id="favorite-organizers"
     open={data.manageOrganizers}
   >
