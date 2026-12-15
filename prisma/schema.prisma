@@ -1154,6 +1154,7 @@ model Publication {
   @@unique([sourceId, canonicalUrl])
   @@index([publicationType, publishedAt])
   @@index([sourceId, lastSeenAt])
+  @@index([sourceId, publishedAt(sort: Desc), publicationType, currentRevisionId], map: "Publication_directory_idx", where: raw("\"deletedAt\" IS NULL"))
   @@index([deletedAt])
   @@index([normalizedTitle, publishedDateShanghai])
   @@index([canonicalUrl(ops: raw("gin_trgm_ops"))], type: Gin, map: "Publication_canonicalUrl_trgm_idx")
@@ -1192,6 +1193,7 @@ model PublicationRevision {
   @@unique([publicationId, revisionHash])
   @@index([publicationId, observedAt])
   @@index([revisionHash])
+  @@index([isTombstone, publicationType, id], map: "PublicationRevision_directory_visibility_idx")
 }
 
 /** Indexed registry for image URL hashes referenced by immutable revisions. */
