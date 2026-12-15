@@ -102,7 +102,7 @@ export async function getStorageObjectResponse(input: {
 }
 
 export async function putStorageObject(input: {
-  body: ReadableStream<Uint8Array> | null;
+  body: ArrayBuffer | ReadableStream<Uint8Array> | null;
   contentType?: string | null;
   key: string;
 }) {

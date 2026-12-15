@@ -37,7 +37,7 @@ const { title, description } = $derived(
 
   {#if data.step === "profile"}
     {#key data.user.id}
-      <WelcomeProfileForm {data} formMessage={form?.message} />
+      <WelcomeProfileForm {data} {form} />
     {/key}
     <WelcomeOAuthProfileCard
       callbackUrl={data.callbackUrl}

@@ -219,6 +219,16 @@ requirements:
     - Both academic-system links and the automatic-import limitation are visible.
     - The pasted-code import control and localized current-semester selection are visible.
     - Skipping opens orientation without subscribing. Exiting setup returns directly to the safe callback.
+- id: user.welcome-avatar-choice
+  category: behavior
+  rule: During profile setup, saved pictures and a local file are alternative choices. The preview, submitted data and saved profile must agree with the most recent valid choice.
+  acceptance:
+    given: A signed-in student is completing their profile with saved picture options and an optional file.
+    when: They switch between pictures, reject an invalid replacement, remove a pending file or correct an ID error before continuing.
+    then:
+    - Choosing a saved picture clears any file. A valid file replaces the saved selection. Removing the file restores the earlier picture and keeps the nickname and ID.
+    - An invalid replacement shows localized feedback and preserves the previous valid choice. The native file control works before the page loads its scripts.
+    - The enhanced form prevents repeat saves while pending and keeps the draft after a rejected save. A successful save returns to subscriptions with the original callback and exposes the chosen picture on the saved profile.
 - id: user.welcome-avatar-upload
   category: validation
   rule: The avatar processing boundary accepts nonempty JPG, PNG, WebP or AVIF files of at most 5 MiB (5242880 bytes). Unsupported types, empty files and oversized files are rejected before image processing or storage.
@@ -230,14 +240,14 @@ requirements:
     - Invalid inputs have a specific failure reason and never reach either dependency.
 - id: user.avatar-transform-request
   category: behavior
-  rule: Valid avatar uploads request Cloudflare Images auto-cropping to 256-by-256 WebP, then store the returned stream as image/webp under an owner-specific private R2 key.
-  rationale: The adapter contract is verified using a controlled Images response and storage sink. Pixel-level correctness of the remote Images service is not established by this test.
+  rule: Request a 256-by-256 cover crop with automatic gravity from Cloudflare Images. Store the transformed WebP at an owner-specific private R2 key even if the transformed stream lacks a known length.
   acceptance:
-    given: A valid image file and controlled successful Images binding response.
-    when: The real processing adapter handles the upload.
+    given: A signed-in student and a valid PNG with the local Images and R2 bindings available.
+    when: The student completes their profile with the file.
     then:
-    - It requests width/height 256, cover fit and auto gravity, followed by WebP encoding.
-    - It sends the returned stream and WebP MIME to the owner-specific object key.
+    - The saved profile points to the new owner-specific avatar and includes it among the reusable pictures.
+    - A subsequent read returns image/webp and the browser decodes a 256-by-256 image.
+    - Removing both references from the profile makes the old public URL unavailable.
 - id: user.avatar-current-reference
   category: authorization
   rule: Public avatar delivery checks the owning profile's current image or available picture references on every request. Removed references, missing/deleted owners, malformed avatar IDs and missing objects return 404; responses must not allow stale cached delivery to bypass that check.
