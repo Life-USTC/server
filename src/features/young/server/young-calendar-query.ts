@@ -1,10 +1,6 @@
 import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
-import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog-detail-cache-revision";
-import { PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS } from "@/features/catalog/server/catalog-runtime-cache";
 import type { Prisma } from "@/generated/prisma/client";
-import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
-import { cachedPublicRuntimeData } from "@/lib/public-runtime-cache";
 import {
   formatModernShanghaiTimestamp,
   formatShanghaiTimestamp,
@@ -132,7 +128,7 @@ function unmarshalCalendarRow([
   };
 }
 
-function scalarCalendarReads({ filters, dateRange }: EventQuery) {
+async function readScalarCalendarRecords({ filters, dateRange }: EventQuery) {
   // Column names and operators are fixed here. Every input value is bound.
   const args: (string | boolean)[] = [];
   const argTypes: { scalarType: "string" | "boolean"; arity: "scalar" }[] = [];
@@ -144,105 +140,57 @@ function scalarCalendarReads({ filters, dateRange }: EventQuery) {
     });
     return `$${args.length}`;
   }
-  const base: string[] = [];
-  if (filters.active != null) base.push(`"isActive" = ${bind(filters.active)}`);
+  const predicates: string[] = [];
+  if (filters.active != null)
+    predicates.push(`"isActive" = ${bind(filters.active)}`);
   for (const field of ["category", "activityLevel"] as const) {
     const value = filters[field];
-    if (value) base.push(`"${field}" = ${bind(value)}`);
+    if (value) predicates.push(`"${field}" = ${bind(value)}`);
   }
-  // Match Prisma's insensitive contains semantics, including SQL wildcards.
   const start =
     dateRange.timeBasis === "registration" ? '"applyStartAt"' : '"startAt"';
   const end =
     dateRange.timeBasis === "registration" ? '"applyEndAt"' : '"endAt"';
-  const unknown = {
-    sql: `SELECT COUNT(*) FROM "YoungEvent" WHERE ${[...base, `${start} IS NULL`].join(" AND ")}`,
-    args: [...args],
-    argTypes: [...argTypes],
-  };
-  const known = [...base];
-  if (dateRange.hasRange) known.push(`${start} IS NOT NULL`);
+  if (dateRange.hasRange) predicates.push(`${start} IS NOT NULL`);
   if (dateRange.to)
-    known.push(`${start} <= ${bind(dateRange.to.toISOString())}::timestamp`);
+    predicates.push(
+      `${start} <= ${bind(dateRange.to.toISOString())}::timestamp`,
+    );
   if (dateRange.from) {
     const from = `${bind(dateRange.from.toISOString())}::timestamp`;
-    known.push(`(${end} > ${from} OR ${start} >= ${from})`);
+    predicates.push(`(${end} > ${from} OR ${start} >= ${from})`);
   }
   const order = dateRange.hasRange
     ? `${start} ASC, "youngId" ASC`
     : '"isActive" DESC, "startAt" DESC NULLS LAST, "youngId" ASC';
-  const events = {
-    sql: `SELECT "youngId", "name", "startAt", "endAt", "applyStartAt", "applyEndAt", "location", "sourceMissing", "moduleCode", "module", "categoryCode", "formCode", "places" FROM "YoungEvent"${known.length ? ` WHERE ${known.join(" AND ")}` : ""} ORDER BY ${order}`,
-    args,
-    argTypes,
-  };
-  return {
-    async loadRecords() {
-      const records = await withRuntimeDatabaseAdapter("app", (adapter) =>
-        adapter.queryRaw(events),
-      );
-      return (records.rows as CalendarRow[]).map(unmarshalCalendarRow);
-    },
-    async countUnknown() {
-      const count = await withRuntimeDatabaseAdapter("app", (adapter) =>
-        adapter.queryRaw(unknown),
-      );
-      const value = Number(count.rows[0]?.[0]);
-      if (!Number.isSafeInteger(value) || value < 0)
-        throw new Error("Invalid Young unknown-date count");
-      return value;
-    },
-  };
-}
-
-async function cachedUnknownDateCount(
-  where: Prisma.YoungEventWhereInput,
-  load: () => Promise<number>,
-) {
-  const [revision, digest] = await Promise.all([
-    getCatalogDetailCacheRevision(),
-    sha256Base64Url(JSON.stringify(where)),
-  ]);
-  if (revision === null) return load();
-  // Range changes reuse the count within an isolate. A cold isolate can query
-  // the count alongside the dated rows without waiting for another cache read.
-  return cachedPublicRuntimeData(
-    "catalog:young-calendar-unknown-count",
-    `${revision}:${digest}`,
-    PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS,
-    load,
+  const records = await withRuntimeDatabaseAdapter("app", (adapter) =>
+    adapter.queryRaw({
+      sql: `SELECT "youngId", "name", "startAt", "endAt", "applyStartAt", "applyEndAt", "location", "sourceMissing", "moduleCode", "module", "categoryCode", "formCode", "places" FROM "YoungEvent"${predicates.length ? ` WHERE ${predicates.join(" AND ")}` : ""} ORDER BY ${order}`,
+      args,
+      argTypes,
+    }),
   );
+  return (records.rows as CalendarRow[]).map(unmarshalCalendarRow);
 }
 
 /** Public snapshot facts only; private calendar data retains its RLS use-cases. */
 export async function readYoungCalendarFacts(query: EventQuery) {
-  const { filters, where, unknownWhere, dateOrderBy } = query;
+  const { filters, where, dateOrderBy } = query;
   return readYoungSearch(query.searching, async (db) => {
     // Module aliases and organizer membership share the list predicates.
     // Scalar ranges retain their compact driver projection.
-    const { loadRecords, countUnknown } =
+    const records =
       filters.organizerIds.length ||
       filters.organizationId ||
       filters.module ||
       filters.search
-        ? {
-            loadRecords: () =>
-              db.youngEvent.findMany({
-                where,
-                orderBy: dateOrderBy,
-                select: calendarSelect,
-              }),
-            countUnknown: () => db.youngEvent.count({ where: unknownWhere }),
-          }
-        : scalarCalendarReads(query);
-
-    const [records, unknownDateCount] = await Promise.all([
-      loadRecords(),
-      query.searching
-        ? countUnknown()
-        : cachedUnknownDateCount(unknownWhere, countUnknown),
-    ]);
-    return { data: records.map(toCalendarEvent), unknownDateCount };
+        ? await db.youngEvent.findMany({
+            where,
+            orderBy: dateOrderBy,
+            select: calendarSelect,
+          })
+        : await readScalarCalendarRecords(query);
+    return records.map(toCalendarEvent);
   });
 }
 

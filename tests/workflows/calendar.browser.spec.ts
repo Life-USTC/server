@@ -294,6 +294,45 @@ test("Young lists and calendars keep the school organization scope", async ({
   }
 });
 
+test("Young calendar honors search and module filters in each time basis", async ({
+  page,
+}) => {
+  const path = "/catalog/young-events/calendar";
+  const activity = page.getByRole("link", { name: /第二课堂示例活动/ }).first();
+  const filtered = new URLSearchParams({
+    view: "day",
+    date: "2026-05-09",
+    search: "第二课堂示例活动",
+    module: "z",
+    timeBasis: "registration",
+  });
+  const openCalendar = async () => {
+    expect((await page.goto(`${path}?${filtered}`))?.ok()).toBe(true);
+    await expect(
+      page.getByRole("group", { name: /^(Calendar view|日历视图)$/ }),
+    ).toBeVisible();
+  };
+  await openCalendar();
+  await expect(activity).toBeVisible();
+
+  filtered.delete("timeBasis");
+  await openCalendar();
+  await expect(activity).toHaveCount(0);
+
+  filtered.set("date", "2026-05-10");
+  await openCalendar();
+  await expect(activity).toBeVisible();
+
+  filtered.set("module", "m");
+  await openCalendar();
+  await expect(activity).toHaveCount(0);
+
+  filtered.set("module", "z");
+  filtered.set("search", "校园园艺");
+  await openCalendar();
+  await expect(activity).toHaveCount(0);
+});
+
 test("select a calendar day by keyboard and return to its agenda", async ({
   page,
 }) => {

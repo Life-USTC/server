@@ -637,18 +637,16 @@ export async function listYoungCalendarEvents(
   input: YoungCalendarInput,
 ): Promise<{
   data: YoungCalendarEvent[];
-  unknownDateCount: number;
   source: YoungSourceFreshness;
 }> {
   const query = buildYoungEventListQuery(input);
-  const { where, unknownWhere, dateOrderBy } = query;
-  const [result, source] = await Promise.all([
+  const { where, dateOrderBy } = query;
+  const [data, source] = await Promise.all([
     cachedCatalogRuntimeData(
       "catalog:young-events-list",
       JSON.stringify({
-        shape: "calendar-v4",
+        shape: "calendar-v5",
         where,
-        unknownWhere,
         dateOrderBy,
       }),
       getCanonicalOrigin(),
@@ -656,7 +654,7 @@ export async function listYoungCalendarEvents(
     ),
     getYoungSourceFreshness(),
   ]);
-  return { ...result, source };
+  return { data, source };
 }
 
 export function getYoungEvent(
