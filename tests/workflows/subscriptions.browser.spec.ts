@@ -713,13 +713,17 @@ test("favoriting a section offers role management and shows the saved role", asy
         .getByRole("button", { name: subscribe, exact: true })
         .click();
 
-      await expect(
-        page.getByText(
-          isMobile ? `已收藏课程「${title}」` : `Added “${title}” to favorites`,
-          { exact: true },
-        ),
-      ).toBeVisible();
       const notifications = page.getByRole("region", { name: "Notifications" });
+      const notificationTitle = notifications.getByText(
+        isMobile ? `已收藏课程「${title}」` : `Added “${title}” to favorites`,
+        { exact: true },
+      );
+      await expect(notificationTitle).toBeVisible();
+      expect(
+        await notificationTitle.evaluate(
+          (node) => node.scrollHeight <= node.clientHeight + 1,
+        ),
+      ).toBe(true);
       const notificationAction = notifications.getByRole("link", {
         name: manageRole,
       });

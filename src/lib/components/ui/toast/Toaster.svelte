@@ -12,17 +12,20 @@
   style={`--shell-toast-without-primary: ${resolveMobileToastBottomOffset(false)}; --shell-toast-with-primary: ${resolveMobileToastBottomOffset(true)}`}
 >
   {#snippet children(notification)}
+    {@const iconClass = ["size-4 shrink-0", notification.action && "mt-0.5 @max-[12rem]/notification:hidden"]}
     <Toast class={[
-      "flex items-center gap-2 rounded-lg border bg-popover p-4 text-sm text-popover-foreground shadow-md",
-      notification.action && "pointer-events-auto",
+      "flex gap-2 rounded-lg border bg-popover text-sm text-popover-foreground shadow-md",
+      notification.action
+        ? "@container/notification pointer-events-auto max-h-[65dvh] items-start overflow-y-auto p-3"
+        : "items-center p-4",
     ]}>
       {#if notification.type === "error"}
-        <OctagonXIcon class="size-4 shrink-0" aria-hidden="true" />
+        <OctagonXIcon class={iconClass} aria-hidden="true" />
       {:else if notification.type === "success"}
-        <CircleCheckIcon class="size-4 shrink-0" aria-hidden="true" />
+        <CircleCheckIcon class={iconClass} aria-hidden="true" />
       {/if}
       <div class="grid min-w-0 gap-1">
-        <ToastTitle class="min-w-0 line-clamp-3 [overflow-wrap:anywhere]" />
+        <ToastTitle class={["min-w-0 [overflow-wrap:anywhere]", !notification.action && "line-clamp-3"]} />
         {#if notification.description != null}
           <ToastDescription class="text-muted-foreground [overflow-wrap:anywhere]" />
         {/if}
