@@ -5,7 +5,7 @@ import {
 } from "./publication-source-levels";
 
 const publicationTypeSchema = z.enum(["news", "notice"]);
-const sourceIdSchema = z
+export const publicationSourceIdSchema = z
   .string()
   .trim()
   .min(1)
@@ -111,7 +111,7 @@ function commaSeparatedList<TValue>(
  */
 export const publicationsQuerySchema = z.strictObject({
   type: publicationTypeSchema.optional(),
-  source: commaSeparatedList(sourceIdSchema, {
+  source: commaSeparatedList(publicationSourceIdSchema, {
     maxEntries: PUBLICATION_LIST_MAX_SOURCE_IDS,
     description: `Comma-separated source ids, at most ${PUBLICATION_LIST_MAX_SOURCE_IDS} entries. A repeated source parameter is accepted as the same list.`,
   }).optional(),

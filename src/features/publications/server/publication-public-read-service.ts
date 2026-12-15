@@ -858,7 +858,7 @@ function normalizeEtag(etag: string) {
   return `"${trimmed.replaceAll('"', "")}"`;
 }
 
-function requestMatchesEtag(request: Request, etag: string) {
+export function requestMatchesEtag(request: Request, etag: string) {
   const value = request.headers.get("If-None-Match");
   if (!value) return false;
   return value.split(",").some((candidate) => {
