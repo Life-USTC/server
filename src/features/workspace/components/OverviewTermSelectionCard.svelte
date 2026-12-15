@@ -14,7 +14,7 @@ const semester = $derived(
 );
 </script>
 
-<section class="grid min-w-0 gap-2 px-1">
+<section class="grid min-w-0 grid-cols-1 gap-2 px-1 [&_a]:max-w-full [&_a]:text-balance [&_a]:whitespace-normal">
   <h3 class="section-heading">{hasHistory ? labels.title : signedData.copy.subscriptions.noSubscriptions}</h3>
   <p class="record-meta">
     {hasHistory
