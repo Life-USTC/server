@@ -573,8 +573,7 @@ requirements:
     - View buttons expose their selected state and the page has no horizontal overflow.
 - id: homework.detail-secondary-content
   category: presentation
-  rule: The full homework description, additional timestamps, discussion and secondary actions are available in
-    the detail dialog rather than crowded into compact cards.
+  rule: The detail dialog presents the full homework description, additional timestamps, discussion and secondary actions.
   acceptance:
     given: A homework has a description, publication and submission-opening timestamps and a future deadline.
     when: The owner opens it from desktop and mobile workspace summaries.
