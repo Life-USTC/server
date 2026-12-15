@@ -38,6 +38,10 @@ export type RegisteredSource = {
 
 type PublicationIngestionItem =
   PublicationIngestionBatchRequest["items"][number];
+type ActivePublicationItem = Extract<
+  PublicationIngestionItem,
+  { tombstone: false }
+>;
 
 function hostMatches(hostname: string, configuredHost: string) {
   const host = hostname.toLowerCase().replace(/\.$/, "");
@@ -107,6 +111,145 @@ export function result(
   };
 }
 
+function initialData(item: ActivePublicationItem, observedAt: Date) {
+  const revision = revisionData(item, observedAt);
+  return {
+    publication: {
+      sourceId: item.sourceId,
+      canonicalUrl: item.canonicalUrl,
+      title: revision.title,
+      publishedAt: revision.publishedAt,
+      summary: revision.summary,
+      publicationType: revision.publicationType,
+      firstSeenAt: observedAt,
+      lastSeenAt: observedAt,
+    },
+    revision,
+  };
+}
+
+function revisionData(item: ActivePublicationItem, observedAt: Date) {
+  return {
+    revisionHash: item.revisionHash,
+    observedAt,
+    title: item.title,
+    author: item.author ?? null,
+    reporter: item.reporter ?? null,
+    editor: item.editor ?? null,
+    originalPublisher: item.originalPublisher ?? null,
+    publishedAt: parseOptionalPublicationDate(item.publishedAt),
+    updatedAtSource: parseOptionalPublicationDate(item.updatedAtSource),
+    category: item.category ?? null,
+    summary: item.summary ?? null,
+    bodyText: item.bodyText ?? null,
+    sourcePageUrl: item.sourcePageUrl ?? null,
+    extractionMethod: item.extractionMethod ?? null,
+    rawMetadata: jsonValue(item.rawMetadata),
+    publicationType: item.publicationType,
+    classifierVersion: item.classifierVersion ?? null,
+  };
+}
+
+function recordInitialRevision(
+  batchId: string,
+  item: ActivePublicationItem,
+  publicationId: string,
+  revisionId: string,
+  links: PendingPublicationLinks[],
+  events: Prisma.PublicationEventOutboxCreateManyInput[],
+  pointers: PendingPublicationPointers,
+) {
+  pointers.set(publicationId, { revisionId, updatedAt: new Date() });
+  links.push({ revisionId, item });
+  writePublicationEvent(
+    events,
+    batchId,
+    publicationId,
+    revisionId,
+    item.revisionHash,
+  );
+  return result(item, "created", publicationId, revisionId);
+}
+
+export async function ingestFreshPublications(
+  tx: TransactionClient,
+  batchId: string,
+  items: PublicationIngestionItem[],
+  sources: ReadonlyMap<string, RegisteredSource>,
+  state: IngestionBatchState,
+  links: PendingPublicationLinks[],
+  events: Prisma.PublicationEventOutboxCreateManyInput[],
+  pointers: PendingPublicationPointers,
+) {
+  if (items.length < 2 || state.publications.size > 0) return null;
+
+  // A repeated or ineligible item still needs the ordered decision path.
+  const fresh = new Map<string, ActivePublicationItem>();
+  for (const item of items) {
+    const source = sources.get(item.sourceId);
+    const key = publicationIdentity(item);
+    if (
+      item.tombstone ||
+      !source?.enabled ||
+      source.discoveryOnly ||
+      !sourceAllowsUrl(source, item.canonicalUrl) ||
+      fresh.has(key)
+    ) {
+      return null;
+    }
+    fresh.set(key, item);
+  }
+
+  const prepared = Array.from(fresh, ([key, item]) => {
+    validatePublicationImageSources(item.imageSources);
+    return {
+      key,
+      item,
+      ...initialData(item, parsePublicationDate(item.observedAt)),
+    };
+  });
+
+  // Keep both write inputs in request order, but correlate returned IDs by identity.
+  const publications = await tx.publication.createManyAndReturn({
+    data: prepared.map(({ publication }) => publication),
+    select: { id: true, sourceId: true, canonicalUrl: true },
+  });
+  const publicationIds = new Map(
+    publications.map((row) => [publicationIdentity(row), row.id]),
+  );
+  const initial = prepared.map(({ item, key, revision }) => {
+    const publicationId = publicationIds.get(key);
+    if (!publicationId) throw new Error("Initial publication was not written");
+    return { item, data: { publicationId, ...revision } };
+  });
+  const revisions = await tx.publicationRevision.createManyAndReturn({
+    data: initial.map(({ data }) => data),
+    select: { id: true, publicationId: true, revisionHash: true },
+  });
+  const revisionIds = new Map(
+    revisions.map(({ id, publicationId, revisionHash }) => [
+      revisionIdentity(publicationId, revisionHash),
+      id,
+    ]),
+  );
+  return initial.map(({ item, data: { publicationId, revisionHash } }) => {
+    const revisionId = revisionIds.get(
+      revisionIdentity(publicationId, revisionHash),
+    );
+    if (!revisionId)
+      throw new Error("Initial publication revision was not written");
+    return recordInitialRevision(
+      batchId,
+      item,
+      publicationId,
+      revisionId,
+      links,
+      events,
+      pointers,
+    );
+  });
+}
+
 export async function ingestItem(
   tx: TransactionClient,
   batchId: string,
@@ -156,47 +299,25 @@ export async function ingestItem(
       incomingHash > currentRevision.revisionHash);
 
   if (!item.tombstone && !publication) {
+    const data = initialData(item, observedAt);
     const created = await tx.publication.create({
       select: { id: true },
-      data: {
-        sourceId: item.sourceId,
-        canonicalUrl: item.canonicalUrl,
-        title: item.title,
-        publishedAt: parseOptionalPublicationDate(item.publishedAt),
-        summary: item.summary ?? null,
-        publicationType: item.publicationType,
-        firstSeenAt: observedAt,
-        lastSeenAt: observedAt,
-      },
+      data: data.publication,
     });
     const revision = await tx.publicationRevision.create({
       select: { id: true },
-      data: {
-        publicationId: created.id,
-        revisionHash: incomingHash,
-        observedAt,
-        title: item.title,
-        author: item.author ?? null,
-        reporter: item.reporter ?? null,
-        editor: item.editor ?? null,
-        originalPublisher: item.originalPublisher ?? null,
-        publishedAt: parseOptionalPublicationDate(item.publishedAt),
-        updatedAtSource: parseOptionalPublicationDate(item.updatedAtSource),
-        category: item.category ?? null,
-        summary: item.summary ?? null,
-        bodyText: item.bodyText ?? null,
-        sourcePageUrl: item.sourcePageUrl ?? null,
-        extractionMethod: item.extractionMethod ?? null,
-        rawMetadata: jsonValue(item.rawMetadata),
-        publicationType: item.publicationType,
-        classifierVersion: item.classifierVersion ?? null,
-      },
+      data: { publicationId: created.id, ...data.revision },
     });
     // Preserve the initial pointer's update time while batching its write.
-    pointers.set(created.id, {
-      revisionId: revision.id,
-      updatedAt: new Date(),
-    });
+    const createdResult = recordInitialRevision(
+      batchId,
+      item,
+      created.id,
+      revision.id,
+      links,
+      events,
+      pointers,
+    );
     const remembered = rememberRevision(
       state,
       created.id,
@@ -209,15 +330,7 @@ export async function ingestItem(
       lastSeenAt: observedAt,
       currentRevision: remembered,
     });
-    links.push({ revisionId: revision.id, item });
-    writePublicationEvent(
-      events,
-      batchId,
-      created.id,
-      revision.id,
-      incomingHash,
-    );
-    return result(item, "created", created.id, revision.id);
+    return createdResult;
   }
 
   if (!publication) {
@@ -270,23 +383,7 @@ export async function ingestItem(
           select: { id: true },
           data: {
             publicationId: publication.id,
-            revisionHash: incomingHash,
-            observedAt,
-            title: item.title,
-            author: item.author ?? null,
-            reporter: item.reporter ?? null,
-            editor: item.editor ?? null,
-            originalPublisher: item.originalPublisher ?? null,
-            publishedAt: parseOptionalPublicationDate(item.publishedAt),
-            updatedAtSource: parseOptionalPublicationDate(item.updatedAtSource),
-            category: item.category ?? null,
-            summary: item.summary ?? null,
-            bodyText: item.bodyText ?? null,
-            sourcePageUrl: item.sourcePageUrl ?? null,
-            extractionMethod: item.extractionMethod ?? null,
-            rawMetadata: jsonValue(item.rawMetadata),
-            publicationType: item.publicationType,
-            classifierVersion: item.classifierVersion ?? null,
+            ...revisionData(item, observedAt),
           },
         }));
 

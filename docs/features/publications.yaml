@@ -577,6 +577,24 @@ requirements:
     - A metadata-only detail uses its single registered cover if available, retains the supplied
       summary and links to the original. It never presents that summary as the article body.
     - A full article uses the standard publication renderer. Withdrawn items remain unavailable.
+- id: publications.wechat-campus-report
+  category: behavior
+  rule: A metadata-only WeChat web detail may link to one separately dated, publicly visible campus
+    report. Keep the original source, WeChat link, API representation and same-day reprint groups intact.
+  acceptance:
+    given: A dated WeChat excerpt and reports from enabled, non-discovery campus sources.
+    when: Read the web detail and the corresponding public API response.
+    then:
+    - The web link identifies the campus publisher and date. It uses an HTTPS USTC campus URL,
+      the same stored title key, and a different Shanghai date within seven days.
+    - Require a title of at least 12 letters or digits, a report of at least 220, and a contiguous
+      match of at least 32 beyond the headline. Compare the first 128 normalized excerpt characters
+      with the first 4096 report characters, ignoring case, punctuation and spacing.
+    - Multiple eligible copies count as one report only when they share a Shanghai date and
+      their complete stored texts fit within 4096 characters and are identical. Prefer the
+      university copy, then the latest observation, then the lowest ID. Reevaluate after withdrawals.
+    - Omit suggestions on weak or ambiguous evidence, no remaining public copy, or over eight candidates.
+      No report body replaces the original and the suggestion stays out of the public API.
 - id: publications.object-size-limit
   category: validation
   rule: Each object manifest declares at most 32 MiB of object bytes. The bound is inclusive and is separate

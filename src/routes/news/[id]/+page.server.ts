@@ -1,5 +1,6 @@
 import { error } from "@sveltejs/kit";
 import { publicationPoster } from "@/features/publications/lib/publication-image-metadata";
+import { findCampusReport } from "@/features/publications/server/publication-campus-report";
 import { getPublicationPageCopy } from "@/features/publications/server/publication-page-copy";
 import { getPublicPublicationById } from "@/features/publications/server/publication-public-read-service";
 import { publicationDetailSummary } from "@/features/publications/server/publication-summary";
@@ -36,6 +37,10 @@ export const load: PageServerLoad = async (event) => {
       source: publication.source,
       ...poster,
       wechatMetadata,
+      campusReport:
+        wechatMetadata && revision.sourcePageUrl
+          ? await findCampusReport(publication, summary)
+          : null,
       alsoPublishedIn: publication.alsoPublishedIn,
       revision: {
         title: revision.title,
