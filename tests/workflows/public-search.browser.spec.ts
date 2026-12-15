@@ -1,6 +1,104 @@
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 
 test.use({ locale: "en-US" });
+
+test("global search opens the newest active exact section code before partial matches", async ({
+  page,
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const marker = crypto.randomUUID().slice(0, 7);
+  const courseCode = `EE${marker.toUpperCase()}`;
+  const courseName = `Electrical Systems Seminar ${marker}`;
+  const code = `${courseCode}.01`;
+  const jwId = Number.parseInt(marker, 16) + 100_000_000;
+  const retired = jwId + 1;
+  const prefixIds = Array.from({ length: 6 }, (_, index) => jwId + 2 + index);
+  const older = jwId + 8;
+  const exact = jwId + 9;
+  let courseId: number | undefined;
+  await db.connect();
+  try {
+    const course = await db.query(
+      'INSERT INTO "Course" ("jwId", code, "nameCn", "nameEn") VALUES ($1, $2, $3, $4) RETURNING id',
+      [jwId, courseCode, "电气设备研讨", courseName],
+    );
+    courseId = course.rows[0].id;
+    await db.query(
+      `INSERT INTO "Section" ("courseId", "jwId", code, "semesterId", "retiredAt")
+       SELECT $1, "jwId", code, "semesterId",
+              CASE WHEN "jwId" = $2 THEN TIMESTAMP '2026-05-12' END
+       FROM unnest($3::int[], $4::text[], $5::int[]) AS section("jwId", code, "semesterId")`,
+      [
+        courseId,
+        retired,
+        [retired, ...prefixIds, older, exact],
+        [code, ...prefixIds.map(() => `IN${code}`), code, code],
+        [1, ...prefixIds.map(() => 1), 2, 1],
+      ],
+    );
+
+    const query = code.toLowerCase();
+    for (const [limit, ids] of [
+      [5, [exact, ...prefixIds.slice(0, 4)]],
+      [20, [exact, ...prefixIds, older]],
+    ] as const) {
+      const result = await request.get("/api/search", {
+        params: { q: query, scope: "catalog", locale: "en-us", limit },
+      });
+      await expect(result).toBeOK();
+      const { groups } = await result.json();
+      const sections = groups.find(
+        (group: { type: string }) => group.type === "sections",
+      );
+      expect(sections.items.map((item: { href: string }) => item.href)).toEqual(
+        ids.map((id) => `/catalog/sections/${id}`),
+      );
+    }
+    const byName = await request.get("/api/search", {
+      params: { q: courseName, scope: "catalog", locale: "en-us", limit: 5 },
+    });
+    await expect(byName).toBeOK();
+    const byNameData = await byName.json();
+    const sectionGroup = byNameData.groups.find(
+      (group: { type: string }) => group.type === "sections",
+    );
+    expect(
+      sectionGroup.items.map((item: { href: string }) => item.href),
+    ).toEqual(prefixIds.slice(0, 5).map((id) => `/catalog/sections/${id}`));
+
+    await page.goto("/catalog/courses");
+    await page.getByRole("button", { name: "Open search" }).click();
+    const dialog = page.getByRole("dialog");
+    const field = dialog.getByRole("combobox", { name: "Search" });
+    const options = dialog
+      .getByRole("group", { name: "Sections" })
+      .getByRole("option");
+    await field.fill(query);
+    await expect(options).toHaveCount(5);
+    await expect(
+      options.first().getByText(code, { exact: true }),
+    ).toBeVisible();
+    await field.press("ArrowDown");
+    await expect(options.first()).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(`/catalog/sections/${exact}`);
+  } finally {
+    try {
+      if (courseId !== undefined) {
+        await db.query('DELETE FROM "Section" WHERE "courseId" = $1', [
+          courseId,
+        ]);
+        await db.query('DELETE FROM "Course" WHERE id = $1', [courseId]);
+      }
+    } finally {
+      await db.end();
+    }
+  }
+});
 
 test("search keeps the query offline and replaces results without reloading the page", async ({
   page,

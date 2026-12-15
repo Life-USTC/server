@@ -131,7 +131,7 @@ export type PublicRuntimeCacheAnalyticsNamespace =
   | "catalog:young-organizer-options"
   | "sitemap"
   | `page:section-detail:overview:${AppLocale}`
-  | `search:catalog:v5:${AppLocale}`
+  | `search:catalog:v${5 | 6}:${AppLocale}`
   | `bus:timetable:${AppLocale}`
   | `catalog:${
       | "courses"
@@ -578,6 +578,7 @@ const CACHE_LOCALE_NAMESPACE_PREFIXES = [
   "page:teacher-list",
   "page:teachers-list",
   "search:catalog:v5",
+  "search:catalog:v6",
 ];
 const CACHE_NAMESPACES = new Set<string>([
   ...CACHE_FIXED_NAMESPACES,

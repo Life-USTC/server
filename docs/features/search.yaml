@@ -80,6 +80,18 @@ requirements:
     then:
     - Catalog and link groups appear with working destinations.
     - Keyboard navigation can focus and follow a result link.
+- id: search.exact-section-code
+  category: presentation
+  rule: When global search recognizes a complete section code, its newest active literal match leads
+    the section results. Matching ignores case. Remaining hits follow the usual semester and section order
+    within the result limit.
+  acceptance:
+    given: Several newer sections have codes that contain the query, and older and newer active sections use
+      the exact code alongside a retired section.
+    when: An anonymous visitor searches for the code in lowercase through REST and the search dialog.
+    then:
+    - The newest active exact section comes first even when partial matches would fill the dialog.
+    - Keyboard selection opens that section.
 - id: search.empty-guidance
   category: presentation
   rule: The top bar shows a short search action. Keep the field and View all action legible at phone

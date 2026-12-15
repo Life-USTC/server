@@ -1,3 +1,11 @@
+import {
+  extractSectionCodeTokens,
+  sectionCodeSchema,
+} from "@/features/catalog/lib/section-code-schema";
+import {
+  catalogCodeFilter,
+  catalogCodeKey,
+} from "@/features/catalog/server/section-code-filter";
 import { SECTION_SUMMARY_DEFAULT_ORDER_BY } from "@/features/catalog/server/section-summary-read-model";
 import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
@@ -94,8 +102,8 @@ export async function searchSectionsForGlobal(
   locale: AppLocale,
   limit: number,
 ) {
-  return getPrisma(locale).section.findMany({
-    where: buildGlobalSectionSearchWhere(query),
+  const sections = getPrisma(locale).section;
+  const options = {
     orderBy: SECTION_SUMMARY_DEFAULT_ORDER_BY,
     select: {
       code: true,
@@ -128,7 +136,33 @@ export async function searchSectionsForGlobal(
       },
     },
     take: limit,
+  } as const;
+  const matches = await sections.findMany({
+    ...options,
+    where: buildGlobalSectionSearchWhere(query),
   });
+
+  const code = sectionCodeSchema.safeParse(query);
+  if (!code.success) return matches;
+  const key = catalogCodeKey(code.data);
+  if (!extractSectionCodeTokens(key).includes(key)) return matches;
+
+  const exact = matches.find((section) => catalogCodeKey(section.code) === key);
+  if (exact === matches[0]) return matches;
+  if (exact) {
+    return [exact, ...matches.filter((section) => section.jwId !== exact.jwId)];
+  }
+  if (matches.length < limit) return matches;
+
+  // A full page of partial matches can hide an older exact section.
+  const [exactSection] = await sections.findMany({
+    ...options,
+    where: { code: catalogCodeFilter([code.data]), retiredAt: null },
+    take: 1,
+  });
+  return exactSection
+    ? [exactSection, ...matches.slice(0, limit - 1)]
+    : matches;
 }
 
 export async function searchTeachersForGlobal(
