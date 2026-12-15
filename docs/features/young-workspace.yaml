@@ -23,7 +23,7 @@ requirements:
     when: The owner saves and removes school organizers through the activity pages and signed transports.
     then:
     - School organizer messages share the legacy previous-Shanghai-day eligibility window and group by event.
-    - School and legacy favorites coexist in the owner's ordered list and link to their individual organizer pages.
+    - School and legacy favorites coexist in the owner's ordered list and link to their individual organizer pages when available.
     - A signed school organizer state response advertises X-Life-USTC-School-Organizer-Favorites with value 1.
     - The owner receives one notification per new activity from their school favorites, including the activity title,
       activity link and contributing organizers. Removing one reason updates an unread notification, and removing its
@@ -255,7 +255,7 @@ requirements:
     - The other owner’s REST calendar contains only their subscribed activity.
 - id: young-workspace.global-inbox
   category: presentation
-  rule: Signed-in readers open Notifications from the shared Topbar. Activity favorites keep their own views.
+  rule: Signed-in readers open Notifications from the shared Topbar. Activity favorites have a separate page.
   acceptance:
     given: A reader favorites an event and its venue and time change.
     when: The reader opens Notifications from public browsing and marks the new message as read.
@@ -263,7 +263,19 @@ requirements:
     - The message names and links the event, identifies changed fields and gives the current event time and venue when available.
     - Only the reader sees the message. The unread view removes it and the Topbar badge updates.
     - The former activity notifications URL redirects while retaining unread and page filters.
-    - The activity favorites pages omit class management and personal calendar shortcuts.
+    - The activity favorites page omits class management and personal calendar shortcuts.
+- id: young-workspace.web-activity-favorites
+  category: presentation
+  rule: Web lists individually favorited activities and activities from favorited organizers in one private collection.
+  acceptance:
+    given: A reader favorites activities and school or legacy organizers, including a host with no current activities.
+    when: The reader opens Activity favorites and removes one favorite.
+    then:
+    - Each matched activity appears once, with the names of the favorited organizers that qualify it.
+    - The collection includes historical and undated activities. It uses the catalog's active, start time and stable identity ordering before pagination.
+    - Individually favorited rows keep their reminder settings. Removing one favorite leaves any independently qualifying reason in place.
+    - Organizers can be removed on the same page even if there is no longer a corresponding catalog detail.
+    - Former organizer-list bookmarks open organizer management on the same page. The direct activity and organizer APIs retain their separate contracts.
 capabilities:
   workspace-young-event-subscription-list:
     title: youngEventSubscriptions

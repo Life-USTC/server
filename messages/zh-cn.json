@@ -3188,6 +3188,9 @@
       "startShort": "开始前 1 小时",
       "browseActivities": "发现活动",
       "browseOrganizers": "发现主办方",
+      "manageOrganizers": "管理收藏的主办方",
+      "organizerFavoriteReason": "来自收藏的主办方：{names}",
+      "directFavoriteReason": "也已单独收藏",
       "notificationKinds": {
         "signup_open": "报名开始",
         "signup_deadline": "报名即将截止",

@@ -50,7 +50,12 @@ test("find a school organizer, save it and remove it from favorites", async ({
     await page.goto("/workspace/subscriptions/activities?view=organizers");
     const saved = main.getByRole("link", { name: "Organizer A", exact: true });
     await expect(saved).toHaveAttribute("href", detail);
-    await remove.click();
+    const row = main.getByRole("listitem").filter({
+      has: page.getByRole("link", { name: "Organizer A", exact: true }),
+    });
+    await row
+      .getByRole("button", { name: "Remove organizer from favorites" })
+      .click();
     await expect(saved).toHaveCount(0);
     await page.goto(detail);
     await expect(favorite).toBeEnabled();

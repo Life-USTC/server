@@ -271,20 +271,10 @@ export async function listYoungOrganizerSubscriptions(
         (SELECT count(*) FROM "UserYoungSchoolOrganizerFavorite" WHERE "userId" = ${userId})
       )::int AS total
     `;
-    const rows = await tx.$queryRaw<
-      { organizerId: string; createdAt: Date; name: string }[]
-    >`
-      SELECT f."organizerId", f."createdAt", o.name
-      FROM "UserYoungOrganizerSubscription" f
-      JOIN "YoungOrganizer" o ON o.id = f."organizerId"
-      WHERE f."userId" = ${userId}
-      UNION ALL
-      SELECT f."organizerId", f."createdAt", COALESCE(o.name, f.name) AS name
-      FROM "UserYoungSchoolOrganizerFavorite" f
-      LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
-      WHERE f."userId" = ${userId}
-      ORDER BY "createdAt" DESC, "organizerId" ASC LIMIT ${pageSize} OFFSET ${skip}
-    `;
+    const rows = await readYoungOrganizerFavorites(tx, userId, {
+      pageSize,
+      skip,
+    });
     return buildPaginatedResponse(
       rows.map(({ organizerId, createdAt, name }) => ({
         organizerId,
@@ -296,6 +286,33 @@ export async function listYoungOrganizerSubscriptions(
       total,
     );
   });
+}
+
+export async function readYoungOrganizerFavorites(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  pagination?: { pageSize: number; skip: number },
+) {
+  return tx.$queryRaw<
+    {
+      organizerId: string;
+      sourceId: string | null;
+      createdAt: Date;
+      name: string;
+    }[]
+  >`
+    SELECT f."organizerId", NULL::text AS "sourceId", f."createdAt", o.name
+    FROM "UserYoungOrganizerSubscription" f
+    JOIN "YoungOrganizer" o ON o.id = f."organizerId"
+    WHERE f."userId" = ${userId}
+    UNION ALL
+    SELECT f."organizerId", f."sourceId", f."createdAt", COALESCE(o.name, f.name) AS name
+    FROM "UserYoungSchoolOrganizerFavorite" f
+    LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
+    WHERE f."userId" = ${userId}
+    ORDER BY "createdAt" DESC, "organizerId" ASC
+    ${pagination ? Prisma.sql`LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}` : Prisma.empty}
+  `;
 }
 
 export async function getYoungOrganizerSubscription(
