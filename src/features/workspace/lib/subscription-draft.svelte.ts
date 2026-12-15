@@ -15,11 +15,18 @@ type SubscriptionOptions = {
   subscribed: ReadonlySet<number>;
 };
 
+export type SubscriptionSave = {
+  matchedSectionIds: number[];
+  summary: string;
+  partial: boolean;
+};
+
 // The welcome step and each add dialog own a separate draft and request.
 export class SubscriptionDraft {
   text = $state("");
   matches = $state.raw<SubscriptionMatches | null>(null);
   selected = $state<number[]>([]);
+  result = $state.raw<SubscriptionSave | null>(null);
   error = $state("");
   saving = $state(false);
   #search = $state<AbortController | null>(null);
@@ -69,9 +76,18 @@ export class SubscriptionDraft {
     this.#search?.abort();
     this.#search = null;
     this.matches = null;
+    this.result = null;
     this.selected = [];
     this.error = "";
   };
+
+  showResult(save: SubscriptionSave) {
+    // One course code may cover several sections, including a skipped one.
+    if (!save.partial)
+      this.text = this.matches?.unmatchedCodes.join("\n") ?? "";
+    this.clear();
+    this.result = save;
+  }
 
   async find() {
     if (!this.canSearch) return false;
@@ -109,28 +125,31 @@ export class SubscriptionDraft {
     }
   }
 
-  async subscribe(
-    onSaved: (count: number, ids: number[]) => void | Promise<void>,
-  ) {
+  async subscribe(onSaved: (result: SubscriptionSave) => void | Promise<void>) {
     const ids = this.selection;
     if (this.saving || !ids.length) return;
     this.saving = true;
     this.error = "";
     const { bulkImport: copy } = this.options().copy;
-    let count: number;
     try {
-      count = await appendSubscribedSectionIds({
+      const result = await appendSubscribedSectionIds({
         importFailedMessage: copy.importFailed,
         selectedSectionIds: ids,
         signal: AbortSignal.timeout(15_000),
+      }).catch(() => null);
+      if (!result) {
+        this.error = copy.saveUnconfirmed;
+        return;
+      }
+      const { addedCount, matchedSectionIds, unmatchedSectionIds } = result;
+      await onSaved({
+        matchedSectionIds,
+        summary: formatMessage(copy.successDescription, {
+          count: addedCount,
+          plural: addedCount === 1 ? "" : "s",
+        }),
+        partial: unmatchedSectionIds.length > 0,
       });
-    } catch {
-      this.error = copy.saveUnconfirmed;
-      this.saving = false;
-      return;
-    }
-    try {
-      await onSaved(count, ids);
     } finally {
       this.saving = false;
     }

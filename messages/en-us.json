@@ -326,6 +326,7 @@
       "searchFailed": "Couldn’t load sections. Check your connection and try again.",
       "saveUnconfirmed": "We couldn’t confirm the changes. Retry your selection or reload to check your subscriptions.",
       "refreshFailed": "Changes saved. Reload the page to see your subscriptions.",
+      "partialSave": "Some sections are no longer available. Your input is still here so you can check the matches again.",
       "noneSelected": "Subscribe (0 selected)"
     },
     "kindBadge": {

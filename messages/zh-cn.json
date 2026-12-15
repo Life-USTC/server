@@ -326,6 +326,7 @@
       "searchFailed": "未能加载班级，请检查网络后重试。",
       "saveUnconfirmed": "暂时无法确认订阅结果。可重试或刷新页面核对已订阅的班级。",
       "refreshFailed": "更改已保存，请刷新页面查看最新订阅。",
+      "partialSave": "部分班级已无法订阅。已保留原始输入，请重新核对匹配结果。",
       "noneSelected": "订阅（已选 0 个）"
     },
     "kindBadge": {

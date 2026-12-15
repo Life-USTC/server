@@ -2,6 +2,7 @@
 import ArrowLeft from "@lucide/svelte/icons/arrow-left";
 import ArrowRight from "@lucide/svelte/icons/arrow-right";
 import ExternalLink from "@lucide/svelte/icons/external-link";
+import { untrack } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
@@ -11,7 +12,11 @@ import {
   UNDERGRADUATE_ACADEMIC_PORTAL_URL,
 } from "@/features/subscriptions/lib/academic-portals";
 import SubscriptionReview from "@/features/workspace/components/SubscriptionReview.svelte";
-import { SubscriptionDraft } from "@/features/workspace/lib/subscription-draft.svelte";
+import SubscriptionSaveNotice from "@/features/workspace/components/SubscriptionSaveNotice.svelte";
+import {
+  SubscriptionDraft,
+  type SubscriptionSave,
+} from "@/features/workspace/lib/subscription-draft.svelte";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { formatMessage } from "@/shared/lib/format-message";
 import type { WelcomePageData } from "./welcome-component-types";
@@ -27,7 +32,7 @@ const semesters = $derived(
     label: formatSemesterName(data.locale, nameCn),
   })),
 );
-let semesterId = $derived(String(data.defaultSemesterId ?? ""));
+let semesterId = $state(untrack(() => String(data.defaultSemesterId ?? "")));
 let subscribed = $derived(new Set(data.subscribedSectionIds));
 const draft = new SubscriptionDraft(() => ({
   mode: "bulk",
@@ -36,7 +41,6 @@ const draft = new SubscriptionDraft(() => ({
   semesterId,
   subscribed,
 }));
-let added = $state<number | null>(null);
 
 function focusResult(element: HTMLElement) {
   element.focus();
@@ -45,15 +49,12 @@ function focusResult(element: HTMLElement) {
 function find(event: SubmitEvent) {
   event.preventDefault();
   if (draft.matches || !draft.canSearch) return;
-  added = null;
   void draft.find();
 }
 
-function saved(count: number, ids: number[]) {
-  subscribed = new Set([...subscribed, ...ids]);
-  draft.text = draft.matches?.unmatchedCodes.join("\n") ?? "";
-  draft.clear();
-  added = count;
+function saved(save: SubscriptionSave) {
+  subscribed = new Set([...subscribed, ...save.matchedSectionIds]);
+  draft.showResult(save);
 }
 </script>
 
@@ -75,16 +76,7 @@ function saved(count: number, ids: number[]) {
     {/each}
   </div>
 
-  {#if added !== null}
-    <p
-      role="status"
-      tabindex="-1"
-      {@attach focusResult}
-      class="scroll-mt-20 rounded-lg bg-primary/10 px-4 py-3 text-sm font-medium text-primary-text"
-    >
-      {formatMessage(bulk.successDescription, { count: added, plural: added === 1 ? "" : "s" })}
-    </p>
-  {/if}
+  <SubscriptionSaveNotice {draft} />
 
   <form class="grid min-w-0 gap-4" onsubmit={find}>
     <Field.Group class="gap-4">
@@ -148,7 +140,7 @@ function saved(count: number, ids: number[]) {
   <footer class="flex flex-wrap items-center justify-between gap-2">
     <Button icon={ArrowLeft} href={data.callbackUrl} variant="ghost" disabled={draft.saving}>{welcome.exitSetup}</Button>
     <Button class="ms-auto" href={data.nextUrl} variant="secondary" disabled={draft.saving}>
-      {added !== null ? welcome.continue : welcome.skipForNow}
+      {draft.result ? welcome.continue : welcome.skipForNow}
       <ArrowRight data-icon="inline-end" />
     </Button>
   </footer>

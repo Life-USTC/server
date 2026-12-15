@@ -19,26 +19,29 @@ test("welcome discards stale matches and adds only new sections before returning
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
   const db = new Client({ connectionString });
-  const jwId = randomInt(60_000_000, 70_000_000);
-  const code = `WL${jwId}.01`;
+  const id = randomInt(60_000_000, 70_000_000);
+  const otherId = id + 1;
+  const code = `WL${id}.01`;
+  const otherCode = `WL${id}.02`;
+  const pasted = `ENVS3002.01\n${code}\n${otherCode}\nIS3003.09`;
   const target = "/catalog/sections/9902001?view=table#schedule";
   const term = page.getByRole("combobox", { name: "Semester" });
   const codes = page.getByRole("textbox", { name: "Section or course codes" });
   const match = page.getByRole("button", { name: "Match sections" });
   const existing = page.getByRole("checkbox", { name: /ENVS3002\.01/ });
   const section = page.getByRole("checkbox", { name: code });
+  const other = page.getByRole("checkbox", { name: otherCode });
   const next = page.getByRole("link", { name: "Continue", exact: true });
 
+  let inserted = false;
   await db.connect();
   try {
-    const {
-      rows: [added],
-    } = await db.query<{ id: number }>(
-      `INSERT INTO "Section" ("jwId", code, "courseId", "semesterId")
-       SELECT $1, $2, "courseId", "semesterId" FROM "Section" WHERE "jwId" = 9902003
-       RETURNING id`,
-      [jwId, code],
+    await db.query(
+      `INSERT INTO "Section" (id, "jwId", code, "courseId", "semesterId")
+       VALUES ($1, $1 + 2, $3, 1, 1), ($2, $2 + 2, $4, 1, 1)`,
+      [id, otherId, code, otherCode],
     );
+    inserted = true;
     await page.goto(
       `/account/welcome?step=subscriptions&callbackUrl=${encodeURIComponent(target)}`,
     );
@@ -59,7 +62,7 @@ test("welcome discards stale matches and adds only new sections before returning
         predicate: (request) => request === lookup,
         timeout: 5_000,
       });
-      await codes.fill(`ENVS3002.01\n${code}\nIS3003.09`);
+      await codes.fill(pasted);
       await cancelled;
     } finally {
       await db.query("ROLLBACK");
@@ -75,37 +78,66 @@ test("welcome discards stale matches and adds only new sections before returning
     await term.selectOption({ label: "Spring 2026" });
     await match.click();
     await section.press("Space");
+    await other.press("Space");
     await expect(
       page.getByRole("button", { name: "Subscribe (0 selected)" }),
     ).toBeDisabled();
     await section.press("Space");
+    await other.press("Space");
+
+    // The catalog can change between review and save, even when the POST succeeds.
+    await db.query('UPDATE "Section" SET "retiredAt" = now() WHERE id = $1', [
+      otherId,
+    ]);
     const batch = page.waitForRequest("**/api/workspace/subscriptions/batch");
-    await page.getByRole("button", { name: "Subscribe to 1 section" }).click();
+    await page.getByRole("button", { name: "Subscribe to 2 sections" }).click();
     expect((await batch).postDataJSON()).toEqual({
       action: "add",
-      sectionIds: [added.id],
+      sectionIds: [id, otherId],
     });
     await expect(
       page.getByText("Added 1 new section to Life@USTC"),
     ).toBeVisible();
+    await expect(page.getByText(/no longer available/)).toBeVisible();
+    await expect(codes).toHaveValue(pasted);
+
+    await db.query('UPDATE "Section" SET "retiredAt" = NULL WHERE id = $1', [
+      otherId,
+    ]);
+    await match.click();
+    await expect(section).toBeDisabled();
+    await expect(other).toBeEnabled();
+    const retry = page.waitForRequest("**/api/workspace/subscriptions/batch");
+    await page.getByRole("button", { name: "Subscribe to 1 section" }).click();
+    expect((await retry).postDataJSON()).toEqual({
+      action: "add",
+      sectionIds: [otherId],
+    });
     await expect(codes).toHaveValue("IS3003.09");
 
     await next.click();
     await page.getByRole("link", { name: "Back", exact: true }).click();
     await term.selectOption({ label: "Spring 2026" });
-    await codes.fill(code);
+    await codes.fill(pasted);
     await match.click();
     await expect(section).toBeChecked();
     await expect(section).toBeDisabled();
+    await expect(other).toBeChecked();
+    await expect(other).toBeDisabled();
     await page.getByRole("link", { name: "Skip for now" }).click();
     await expect(next).toHaveAttribute("href", target);
     await next.click();
     await expect(page).toHaveURL(target);
   } finally {
-    await db.query('DELETE FROM "Section" WHERE "jwId" = $1 AND code = $2', [
-      jwId,
-      code,
-    ]);
+    if (inserted) {
+      await db.query(
+        'DELETE FROM "Section" WHERE id = ANY($1::int[]) AND code = ANY($2::text[])',
+        [
+          [id, otherId],
+          [code, otherCode],
+        ],
+      );
+    }
     await db.end();
   }
 });

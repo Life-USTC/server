@@ -1,7 +1,7 @@
 <script lang="ts">
 import Search from "@lucide/svelte/icons/search";
 import { toast } from "@ui-sdk/svelte/toast";
-import { tick } from "svelte";
+import { tick, untrack } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
@@ -13,7 +13,10 @@ import {
   UNDERGRADUATE_ACADEMIC_PORTAL_URL,
 } from "@/features/subscriptions/lib/academic-portals";
 import { formatMessage } from "@/features/workspace/lib/overview-formatters";
-import { SubscriptionDraft } from "@/features/workspace/lib/subscription-draft.svelte";
+import {
+  SubscriptionDraft,
+  type SubscriptionSave,
+} from "@/features/workspace/lib/subscription-draft.svelte";
 import type {
   SubscriptionsData,
   WorkspaceSubscriptionsCopy,
@@ -21,6 +24,7 @@ import type {
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { invalidateAll } from "$app/navigation";
 import SubscriptionReview from "./SubscriptionReview.svelte";
+import SubscriptionSaveNotice from "./SubscriptionSaveNotice.svelte";
 
 let {
   mode,
@@ -45,7 +49,7 @@ const semesters = $derived(
     label: formatSemesterName(locale, semester.nameCn),
   })),
 );
-const subscribed = $derived(
+let subscribed = $derived(
   new Set(
     subscriptions.subscriptions.flatMap((item) =>
       item.sections.map((section) => section.id),
@@ -53,11 +57,13 @@ const subscribed = $derived(
   ),
 );
 
-let semesterId = $derived(
-  String(
-    subscriptions.currentSemesterId ??
-      (isQuick ? semesters[0]?.value : "") ??
-      "",
+let semesterId = $state(
+  untrack(() =>
+    String(
+      subscriptions.currentSemesterId ??
+        (isQuick ? semesters[0]?.value : "") ??
+        "",
+    ),
   ),
 );
 const draft = new SubscriptionDraft(() => ({
@@ -75,7 +81,6 @@ const resultCount = $derived(matches?.sections.length ?? 0);
 const saving = $derived(draft.saving);
 
 async function editCodes() {
-  if (saving) return;
   draft.clear();
   await tick();
   input?.focus();
@@ -88,19 +93,19 @@ async function find(event: SubmitEvent) {
   if (draft.matches) heading?.focus();
 }
 
-async function saved(count: number) {
+async function saved(save: SubscriptionSave) {
   try {
     await invalidateAll();
-    toast.success(
-      formatMessage(bulk.successDescription, {
-        count,
-        plural: count === 1 ? "" : "s",
-      }),
-    );
+    if (!save.partial) toast.success(save.summary);
   } catch {
     toast.error(bulk.refreshFailed);
   }
-  onClose();
+  if (save.partial) {
+    subscribed = new Set([...subscribed, ...save.matchedSectionIds]);
+    draft.showResult(save);
+  } else {
+    onClose();
+  }
 }
 </script>
 
@@ -133,6 +138,7 @@ async function saved(count: number) {
 
     <form class="flex min-h-0 flex-col" onsubmit={find}>
       <div class="grid min-h-0 gap-4 overflow-y-auto px-5 pt-1 pb-5">
+        <SubscriptionSaveNotice {draft} />
         {#if !reviewing}
           <Field.Field for={`${id}-semester`} label={bulk.semesterLabel}>
             <NativeSelect.Root

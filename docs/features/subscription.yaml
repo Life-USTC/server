@@ -86,6 +86,8 @@ requirements:
       and a zero selection cannot submit.
     - Both entry points send only selected new IDs and display the number actually added. After saving,
       welcome keeps unmatched codes editable and marks the saved sections as subscribed on the next preview.
+    - If a selected section becomes unavailable before saving, identify the partial result, preserve the
+      original input and treat only confirmed IDs as subscribed when matching again.
     - While a save is pending the dialog or welcome step prevents duplicate submissions. An unconfirmed
       save leaves the selection available to retry. A failed refresh after success offers a reload.
 - id: subscription.list-filters
