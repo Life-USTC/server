@@ -211,6 +211,11 @@
     "resetZoom": "Reset zoom",
     "close": "Close"
   },
+  "sectionCredits": {
+    "unknownCredits": "Credits unavailable",
+    "oneCredit": "1 credit",
+    "creditCount": "{count} credits"
+  },
   "subscriptions": {
     "calendarRecovery": {
       "reauthenticate": "Sign in again to reveal your private calendar link.",
@@ -260,9 +265,6 @@
     "courseName": "Course Name",
     "section": "Section",
     "semester": "Semester",
-    "unknownCredits": "Credits unavailable",
-    "oneCredit": "1 credit",
-    "creditCount": "{count} credits",
     "credits": "Credits",
     "openDetails": "View details for section {code}",
     "detailsDescription": "Subscription details and available actions for section {code}.",

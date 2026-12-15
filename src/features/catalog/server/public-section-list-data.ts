@@ -27,7 +27,11 @@ export async function getSectionListPage(
     filterOptions,
     labels: {
       common: messages.common,
-      sections: { ...messages.sections, close: messages.sectionDetail.close },
+      sections: {
+        ...messages.sections,
+        ...messages.sectionCredits,
+        close: messages.sectionDetail.close,
+      },
     },
   };
 }

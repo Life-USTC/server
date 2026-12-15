@@ -5,7 +5,7 @@ import MobileListCard from "#lib/components/MobileListCard.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
-import { formatMessage } from "@/features/workspace/lib/overview-formatters";
+import { sectionCreditLabel } from "@/features/catalog/lib/catalog-list-display";
 import type {
   SubscribedSection,
   WorkspaceTabCopy,
@@ -24,13 +24,6 @@ let {
   sectionActions: Snippet<[SubscribedSection]>;
   sections: SubscribedSection[];
 } = $props();
-
-function credits(value: SubscribedSection["credits"]) {
-  const labels = copy.subscriptions;
-  if (value == null) return labels.unknownCredits;
-  if (value === 1) return labels.oneCredit;
-  return formatMessage(labels.creditCount, { count: value });
-}
 </script>
 
 <Item.Group rows>
@@ -52,7 +45,7 @@ function credits(value: SubscribedSection["credits"]) {
               {copy.subscriptions.kindEditor[section.kind]}
             </Badge>
           {/if}
-          <span class="text-sm text-muted-foreground">{credits(section.credits)}</span>
+          <span class="text-sm text-muted-foreground">{sectionCreditLabel(section.credits, copy.subscriptions)}</span>
         </span>
         <Item.Actions role="group" aria-label={courseName(section)} class="ms-auto flex-wrap justify-end gap-1">
           {@render sectionActions(section)}

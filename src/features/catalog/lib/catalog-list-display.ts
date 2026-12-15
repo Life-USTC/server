@@ -1,4 +1,15 @@
 import { formatSemesterName } from "@/lib/text/format-semester-name";
+import { formatMessage } from "@/shared/lib/format-message";
+import type messages from "../../../../messages/en-us.json";
+
+export function sectionCreditLabel(
+  credits: number | string | null | undefined,
+  labels: typeof messages.sectionCredits,
+) {
+  if (credits == null || credits === "") return labels.unknownCredits;
+  if (Number(credits) === 1) return labels.oneCredit;
+  return formatMessage(labels.creditCount, { count: credits });
+}
 
 export type CatalogNamed = {
   nameCn?: string | null;

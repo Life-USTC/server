@@ -63,6 +63,11 @@ test("search teachers and read the matching history, introduction and comments",
     "href",
     "/catalog/sections/9902001",
   );
+  if (compact) {
+    await expect(
+      cryptography.getByText("2.5 credits", { exact: true }),
+    ).toBeVisible();
+  }
   await expect(
     main.getByRole("link", { name: /^Advanced Linear Algebra/ }),
   ).toHaveAttribute("href", "/catalog/sections/9902004");

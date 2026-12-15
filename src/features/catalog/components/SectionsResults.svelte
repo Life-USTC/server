@@ -9,6 +9,7 @@ import * as Item from "#lib/components/ui/item/index.js";
 import {
   catalogLocalizedNames,
   catalogPrimaryName as primaryName,
+  sectionCreditLabel,
 } from "@/features/catalog/lib/catalog-list-display";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page as routePage } from "$app/state";
@@ -69,7 +70,7 @@ function sortDirection(key: string) {
           <Item.Description class="line-clamp-none">{catalogLocalizedNames(section.teachers, locale)}</Item.Description>
         {/if}
         <RecordMetadata code={section.code} values={[semesterName(section), primaryName(section.campus)]} />
-        <RecordMetadata values={[`${sectionLabels.credits}: ${section.credits ?? "-"}`, `${sectionLabels.capacity}: ${capacity(section)}`]} />
+        <RecordMetadata values={[sectionCreditLabel(section.credits, sectionLabels), `${sectionLabels.capacity}: ${capacity(section)}`]} />
       </Item.Content>
     </MobileListCard>
   {/snippet}

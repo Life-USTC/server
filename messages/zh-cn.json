@@ -211,6 +211,11 @@
     "resetZoom": "重置缩放",
     "close": "关闭"
   },
+  "sectionCredits": {
+    "unknownCredits": "学分未知",
+    "oneCredit": "1 学分",
+    "creditCount": "{count} 学分"
+  },
   "subscriptions": {
     "calendarRecovery": {
       "reauthenticate": "请重新登录后查看你的私人日历订阅链接。",
@@ -260,9 +265,6 @@
     "courseName": "课程名称",
     "section": "班级",
     "semester": "学期",
-    "unknownCredits": "学分未知",
-    "oneCredit": "1 学分",
-    "creditCount": "{count} 学分",
     "credits": "学分",
     "openDetails": "查看班级 {code} 的详细信息",
     "detailsDescription": "班级 {code} 的订阅信息与可用操作。",
