@@ -25,6 +25,17 @@ requirements:
     - Suspended shared creation is disabled with an explanation; a forged request is rejected with no business writes or queue effects.
     - While Workspace scripts load, assignment detail links can navigate to the exact homework and personal completion stays disabled. After startup, the links can open compact details in the Workspace.
     - Existing personal-state privacy and backend ownership controls remain in force.
+- id: homework.section-edit-records
+  category: presentation
+  rule: The section homework collection loads edit records only when the reader asks for them. Loading, failed and successful empty reads are distinct.
+  acceptance:
+    given: A signed-in reader can see assignments and their section's edit records.
+    when: The reader opens the records, closes and reopens them during a connection failure, then retries.
+    then:
+    - While a read is pending the dialog announces loading. A failed read offers a retry in the dialog. Neither state presents older rows or claims there are no records.
+    - A successful read presents the action, actor and time for each record. Only a successful empty read shows the empty state.
+    - A recorded title takes precedence. If the title is absent, only the matching assignment in the displayed section list can supply a clearly marked current title. No titles are added to audit metadata.
+    - Long titles and controls remain readable on narrow screens and with enlarged text. Closing abandons the read.
 - id: homework.editor-context-parity
   category: presentation
   rule: Workspace creation, section creation and section editing share field semantics, Shanghai defaults and semester shortcut availability. A semester-end suggestion must remain in the future; manually entered historical dates remain editable. Web homework details omit edit history during server rendering and navigation. Section-wide audit history belongs to the homework collection rather than a new object's create dialog. Actual class suggestions refresh for the selected real section when its editor opens, retain at most three distinct future starts, and continue pagination past past or duplicate schedules. Failed or cancelled refreshes preserve the user's entries and cannot replace a newer section's suggestions.

@@ -1,13 +1,11 @@
 import { apiClient } from "@/lib/api/client";
 import { viewerHeaders } from "@/lib/api/expected-viewer";
 import {
+  homeworkAuditListResponseSchema,
   homeworkCreateResponseSchema,
   homeworkUpdateResponseSchema,
 } from "@/lib/api/schemas/homeworks-response-schemas";
-import type {
-  HomeworkAuditLog,
-  SectionHomework,
-} from "./section-detail-controller-types";
+import type { SectionHomework } from "./section-detail-controller-types";
 import type { SectionHomeworkMutationPayload } from "./section-detail-homework-form";
 
 const homeworksPath = "/api/community/section-homeworks";
@@ -28,15 +26,15 @@ export async function loadSectionHomeworkDetail(
 
 export async function loadSectionHomeworkAuditLogs(
   sectionId: number,
-  errorMessage: string,
+  signal: AbortSignal,
 ) {
-  const { data, response } = await apiClient.GET<{
-    auditLogs: HomeworkAuditLog[];
-  }>(`${homeworksPath}/audit`, {
+  const { data, response } = await apiClient.GET(`${homeworksPath}/audit`, {
     params: { query: { sectionId } },
+    signal,
   });
-  if (!response.ok || !data) throw new Error(errorMessage);
-  return data.auditLogs;
+  if (!response.ok || response.redirected)
+    throw new Error("Failed to load section homework records");
+  return homeworkAuditListResponseSchema.parse(data).auditLogs;
 }
 
 type WriteFailure =

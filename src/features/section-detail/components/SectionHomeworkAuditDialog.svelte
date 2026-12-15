@@ -1,73 +1,112 @@
 <script lang="ts">
+import { onDestroy } from "svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
+import * as Alert from "#lib/components/ui/alert/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
-import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
+import { Spinner } from "#lib/components/ui/spinner/index.js";
 import { formatMessage } from "@/shared/lib/format-message";
+import { loadSectionHomeworkAuditLogs } from "../lib/homeworks";
+import type {
+  SectionDetailCopy,
+  SectionDetailSection,
+  SectionHomework,
+} from "../lib/section-detail-controller-types";
 
-type HomeworkAuditLog = {
-  action: string;
-  actor?: { name?: string | null; username?: string | null } | null;
-  createdAt?: string | Date | null;
-  homeworkId: string | null;
-  id: string | number;
-  titleSnapshot?: string | null;
-};
+let {
+  copy,
+  fmtDateTime,
+  homeworks,
+  section,
+  setOpen,
+}: {
+  copy: SectionDetailCopy;
+  fmtDateTime: (value: string) => string;
+  homeworks: SectionHomework[];
+  section: SectionDetailSection;
+  setOpen: (open: boolean) => void;
+} = $props();
 
-export let actionLabel: (action: string) => string;
-export let actorName: (log: HomeworkAuditLog) => string;
-export let fmtDateTime: (value: string | Date | null | undefined) => string;
-export let homeworkCopy: SectionDetailCopy["homeworks"];
-export let logs: HomeworkAuditLog[];
-export let sectionCopy: SectionDetailCopy["sectionDetail"];
-export let setOpen: (open: boolean) => void;
+const labels = $derived(copy.homeworks);
+const actionLabels = $derived({
+  created: labels.auditCreated,
+  updated: labels.auditUpdated,
+  deleted: labels.auditDeleted,
+});
+const titles = $derived(
+  new Map(homeworks.map((item) => [item.id, item.title])),
+);
+
+const lifetime = new AbortController();
+onDestroy(() => lifetime.abort());
+
+function load() {
+  return loadSectionHomeworkAuditLogs(section.id, lifetime.signal);
+}
+let history = $state.raw(load());
+let content = $state<HTMLElement | null>(null);
+
+function retry() {
+  content?.focus({ preventScroll: true });
+  history = load();
+}
 </script>
 
-<Dialog.Root
-  open={true}
-  onOpenChange={setOpen}
->
+<Dialog.Root open={true} onOpenChange={setOpen}>
   <Dialog.Content
-    class="!max-w-2xl sm:!max-w-2xl"
+    bind:ref={content}
+    initialFocus="content"
+    class="dialog-reflow max-w-full grid-rows-[auto_minmax(0,1fr)] gap-3 sm:max-w-xl"
+    closeLabel={copy.sectionDetail.close}
   >
-    <Dialog.Header heading={homeworkCopy.auditTitle} description={sectionCopy.homeworkDescription} />
-    <ScrollArea class="h-[min(72vh,42rem)]">
-      <section class="px-5 py-4">
-        {#if logs.length === 0}
-          <EmptyState description={homeworkCopy.auditEmpty} />
-        {:else}
-          <Item.Group>
+    <Dialog.Header
+      heading={labels.auditTitle}
+      description={[copy.sectionDetail.summaryHomework, section.code].join(" · ")}
+    />
+    {#await history}
+      <p role="status" class="record-meta flex items-center gap-2 self-start py-3">
+        <Spinner aria-hidden="true" />{labels.auditLoading}
+      </p>
+    {:then logs}
+      {#if logs.length}
+        <ScrollArea class="min-h-0 min-w-0" viewportLabel={labels.auditTitle}>
+          <Item.Group rows role="list" class="pe-3">
             {#each logs as log (log.id)}
-              <Item.Root variant="outline">
-                <Item.Content class="min-w-0">
-                  <Item.Title class="line-clamp-none flex-wrap">
+              {@const currentTitle = log.action !== "deleted" && log.homeworkId ? titles.get(log.homeworkId) : undefined}
+              <Item.Root role="listitem" class="min-w-0 px-0">
+                <Item.Content class="min-w-0 wrap-anywhere">
+                  <div class="record-meta flex flex-wrap items-center gap-x-2 gap-y-1">
                     <Badge variant={log.action === "deleted" ? "destructive" : "secondary"}>
-                      {actionLabel(log.action)}
+                      {actionLabels[log.action]}
                     </Badge>
-                    <span class="min-w-0 break-words">
-                      {log.titleSnapshot ?? ""}
-                    </span>
-                  </Item.Title>
+                    <span>{formatMessage(labels.auditMeta, {
+                      name: log.actor?.name ?? log.actor?.username ?? copy.common.unknown,
+                      date: fmtDateTime(log.createdAt),
+                    })}</span>
+                  </div>
+                  {#if log.titleSnapshot}
+                    <Item.Title class="block w-full line-clamp-none">{log.titleSnapshot}</Item.Title>
+                  {:else if currentTitle}
+                    <Item.Title class="block w-full line-clamp-none">
+                      <span class="record-meta me-1 font-normal">{labels.auditCurrentTitle}</span>
+                      <span>{currentTitle}</span>
+                    </Item.Title>
+                  {/if}
                 </Item.Content>
-                <Item.Actions>
-                  {formatMessage(homeworkCopy.auditMeta, {
-                    name: actorName(log),
-                    date: fmtDateTime(log.createdAt),
-                  })}
-                </Item.Actions>
               </Item.Root>
             {/each}
           </Item.Group>
-        {/if}
-      </section>
-    </ScrollArea>
-    <div data-slot="dialog-footer">
-      <Button onclick={() => setOpen(false)}>
-        {sectionCopy.close ?? ""}
-      </Button>
-    </div>
+        </ScrollArea>
+      {:else}
+        <EmptyState description={labels.auditEmpty} />
+      {/if}
+    {:catch}
+      <Alert.Message variant="destructive" class="self-start" heading={labels.auditLoadFailed}>
+        <Button variant="outline" class="mt-2" onclick={retry}>{copy.comments.retry}</Button>
+      </Alert.Message>
+    {/await}
   </Dialog.Content>
 </Dialog.Root>

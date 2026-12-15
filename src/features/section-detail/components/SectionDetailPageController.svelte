@@ -8,22 +8,17 @@ import { Separator } from "#lib/components/ui/separator/index.js";
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import {
-  homeworkAuditActionLabel,
   primaryName,
   secondaryName,
   teacherName,
   yesNoLabel,
 } from "@/features/section-detail/lib/display";
-import {
-  loadSectionHomeworkAuditLogs,
-  loadSectionHomeworkDetail,
-} from "@/features/section-detail/lib/homeworks";
+import { loadSectionHomeworkDetail } from "@/features/section-detail/lib/homeworks";
 import { createSectionCalendarClipboardActions } from "@/features/section-detail/lib/section-detail-calendar-clipboard-actions";
 import { buildSectionDetailCalendarEvents } from "@/features/section-detail/lib/section-detail-calendar-events";
 import { sectionDetailCalendarUrls } from "@/features/section-detail/lib/section-detail-calendar-urls";
 import { createSectionDetailControllerDefaultState } from "@/features/section-detail/lib/section-detail-controller-default-state";
 import {
-  type HomeworkAuditLog,
   type SectionDetailActionData,
   type SectionDetailPageData,
   type SectionHomework,
@@ -116,7 +111,6 @@ async function loadPersonalData() {
     personalViewer = result.viewer;
     model.homeworkViewer = result.homeworkData.viewer;
     model.homeworks = result.homeworkData.homeworks;
-    model.homeworkAuditLogs = result.homeworkData.auditLogs;
     if (initialHomeworkId) {
       model.selectedHomework =
         model.homeworks.find((item) => item.id === initialHomeworkId) ?? null;
@@ -130,7 +124,6 @@ async function loadPersonalData() {
 }
 
 let homeworkDetailRequest = 0;
-let homeworkAuditRequest = 0;
 
 async function selectHomework(homework: SectionHomework) {
   const requestId = ++homeworkDetailRequest;
@@ -147,38 +140,9 @@ async function selectHomework(homework: SectionHomework) {
   }
 }
 
-async function loadHomeworkAuditLogs() {
-  const requestId = ++homeworkAuditRequest;
-  try {
-    const auditLogs = await loadSectionHomeworkAuditLogs(
-      data.section.id,
-      sectionCopy.operationFailed,
-    );
-    if (requestId !== homeworkAuditRequest || !model.isHomeworkAuditDialogOpen)
-      return;
-    model.homeworkAuditLogs = auditLogs;
-  } catch {
-    if (requestId !== homeworkAuditRequest || !model.isHomeworkAuditDialogOpen)
-      return;
-    toast.error(sectionCopy.operationFailed);
-  }
-}
-
 function scrollToFocusedHomework() {
   if (data.focusedHomeworkId == null) return;
   document.getElementById("homework")?.scrollIntoView({ behavior: "smooth" });
-}
-
-function auditActionLabel(action: string) {
-  return homeworkAuditActionLabel(action, {
-    created: homeworkCopy.auditCreated,
-    updated: homeworkCopy.auditUpdated,
-    deleted: homeworkCopy.auditDeleted,
-  });
-}
-
-function auditActorName(log: HomeworkAuditLog) {
-  return log.actor?.name ?? log.actor?.username ?? commonCopy.unknown;
 }
 
 function yesNo(value: boolean | null | undefined) {
@@ -325,11 +289,6 @@ async function toggleHomeworkCompletion(homework: SectionHomework) {
   }
 }
 
-function setAuditOpen(open: boolean) {
-  model.isHomeworkAuditDialogOpen = open;
-  if (open) void loadHomeworkAuditLogs();
-}
-
 onMount(() => {
   if (legacyDetailDestination("section", page.url)) return;
   model.origin = window.location.origin;
@@ -354,7 +313,6 @@ onMount(() => {
     disposed = true;
     personalAbortController?.abort();
     homeworkDetailRequest += 1;
-    homeworkAuditRequest += 1;
     clearClipboardTimer();
   };
 });
@@ -401,7 +359,9 @@ const pageContent = $derived({
   canWriteHomework: personalReady && canWriteHomework,
   showPersonalStatus,
   showHomeworkSignIn: personalReady && !showPersonalStatus,
-  openHomeworkAuditDialog: () => setAuditOpen(true),
+  openHomeworkAuditDialog: () => {
+    model.isHomeworkAuditDialogOpen = true;
+  },
   openCreateHomeworkDialog: () => {
     model.showCreateHomework = true;
   },
@@ -520,13 +480,11 @@ const pageContent = $derived({
 
   {#if model.isHomeworkAuditDialogOpen}
     <homeworkDialogs.HomeworkAuditDialog
-      actionLabel={auditActionLabel}
-      actorName={auditActorName}
+      {copy}
       {fmtDateTime}
-      {homeworkCopy}
-      logs={model.homeworkAuditLogs}
-      {sectionCopy}
-      setOpen={setAuditOpen}
+      homeworks={model.homeworks}
+      section={data.section}
+      setOpen={set("isHomeworkAuditDialogOpen")}
     />
   {/if}
 
