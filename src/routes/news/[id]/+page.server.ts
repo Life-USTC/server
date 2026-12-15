@@ -18,6 +18,14 @@ export const load: PageServerLoad = async (event) => {
   }
 
   const { revision } = publication;
+  const poster = publicationPoster(publication.renderedBodyHtml);
+  const wechatMetadata =
+    publication.source.organizationLevel === "wechat" &&
+    revision.extractionMethod === "wechat-metadata" &&
+    !revision.bodyMarkdown;
+  if (wechatMetadata && revision.images.length === 1) {
+    poster.cover = revision.images[0].url;
+  }
   const { summary, description, category } =
     publicationDetailSummary(publication);
   const type = publication.publicationType === "news" ? copy.news : copy.notice;
@@ -26,7 +34,8 @@ export const load: PageServerLoad = async (event) => {
       id: publication.id,
       publicationType: publication.publicationType,
       source: publication.source,
-      ...publicationPoster(publication.renderedBodyHtml),
+      ...poster,
+      wechatMetadata,
       alsoPublishedIn: publication.alsoPublishedIn,
       revision: {
         title: revision.title,
