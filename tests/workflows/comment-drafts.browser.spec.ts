@@ -178,7 +178,7 @@ test("replying from a restored account keeps a separate comment and its attachme
   }
 });
 
-test("opening a course page keeps the reply draft on a section's linked thread", async ({
+test("section discussions load related pages while preserving the linked reply draft", async ({
   page,
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
@@ -196,39 +196,107 @@ test("opening a course page keeps the reply draft on a section's linked thread",
   const db = new Client({ connectionString });
   const prefix = crypto.randomUUID();
   const question = `${prefix}-25`;
+  const continuation = Promise.withResolvers<void>();
   await db.connect();
   try {
-    // Open a course thread beyond the first twenty roots before loading that
-    // course's separate discussion on the section page.
+    // Focus a course thread beyond its first twenty roots on the section page.
     const seeded = await db.query(
       `INSERT INTO "Comment" (id, "rootId", body, "userId", "createdAt", "updatedAt", "courseId")
        SELECT $1 || '-' || i, $1 || '-' || i, 'Tutorial question ' || i, $2,
               now() - (25 - i) * interval '1 second', now(), s."courseId"
-       FROM "Section" s CROSS JOIN generate_series(1, 25) AS i WHERE s."jwId" = 9902002`,
+       FROM "Section" s CROSS JOIN generate_series(1, 25) AS i WHERE s."jwId" = 9902001`,
       [prefix, user.id],
     );
     expect(seeded.rowCount).toBe(25);
-    await page.goto(`/catalog/sections/9902002#comment-${question}`);
+    const instructors = await db.query<{ teacherId: number; nameEn: string }>(
+      `WITH instructors AS (
+         SELECT st.id, st."teacherId", t."nameEn" FROM "SectionTeacher" st
+         JOIN "Section" s ON s.id = st."sectionId" JOIN "Teacher" t ON t.id = st."teacherId"
+         WHERE s."jwId" = 9902001 AND st."retiredAt" IS NULL
+       ), inserted AS (
+         INSERT INTO "Comment" (id, "rootId", body, "userId", "createdAt", "updatedAt", "sectionTeacherId")
+         SELECT $1 || '-class-' || "teacherId", $1 || '-class-' || "teacherId",
+                'Question about this class for ' || "nameEn", $2, now(), now(), id
+         FROM instructors RETURNING "sectionTeacherId"
+       ) SELECT "teacherId", "nameEn" FROM instructors JOIN inserted ON id = "sectionTeacherId"`,
+      [prefix, user.id],
+    );
+    expect(instructors.rows).toHaveLength(2);
+    await db.query(
+      `INSERT INTO "Comment" (id, "rootId", body, "userId", "createdAt", "updatedAt", "teacherId")
+       VALUES ($1, $1, 'Teacher directory discussion only', $2, now(), now(), $3)`,
+      [`${prefix}-directory`, user.id, instructors.rows[0].teacherId],
+    );
+    const matchesPage = (url: URL, target: string, page: string) =>
+      url.pathname === "/api/community/comments" &&
+      url.searchParams.get("targetType") === target &&
+      url.searchParams.get("page") === page;
+    await page.route(
+      (url) => matchesPage(url, "course", "2"),
+      async (route) => {
+        await continuation.promise;
+        await route.continue();
+      },
+    );
+    const firstPages = Promise.all(
+      ["section", "course", "section-teacher"].map((target) =>
+        page.waitForResponse((response) =>
+          matchesPage(new URL(response.url()), target, "1"),
+        ),
+      ),
+    );
+    const instructorPages = Promise.all(
+      instructors.rows.map(({ teacherId }) =>
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return (
+            matchesPage(url, "section-teacher", "1") &&
+            url.searchParams.get("teacherId") === String(teacherId)
+          );
+        }),
+      ),
+    );
+    const laterPage = page.waitForRequest((request) =>
+      matchesPage(new URL(request.url()), "course", "2"),
+    );
+    await page.goto(`/catalog/sections/9902001#comment-${question}`);
+    expect((await firstPages).map((response) => response.status())).toEqual([
+      200, 200, 200,
+    ]);
     const discussion = page.locator("#comments");
     const thread = discussion.locator(`#comment-${question}`);
     await thread.getByRole("button", { name: "Reply", exact: true }).click();
     const reply = thread.getByRole("textbox", { name: "Reply body" });
     const text = "Can we meet on Tuesday?";
     await reply.fill(text);
+    await discussion.evaluate((node) => node.scrollIntoView({ block: "end" }));
+    expect(
+      (await instructorPages).map((response) => response.status()),
+    ).toEqual([200, 200]);
+    for (const { teacherId, nameEn } of instructors.rows) {
+      const instructor = discussion.locator(
+        `#comment-${prefix}-class-${teacherId}`,
+      );
+      await expect(instructor).toContainText(`Class with ${nameEn}`);
+      await expect(instructor).toContainText(
+        `Question about this class for ${nameEn}`,
+      );
+    }
+    await expect(
+      discussion.getByText("Teacher directory discussion only"),
+    ).toHaveCount(0);
     const more = discussion.getByRole("button", {
       name: "Course: Load more comments",
     });
-    await discussion
-      .getByRole("button", { name: "Course: Load comments", exact: true })
-      .click();
-    await expect(more).toBeVisible();
-    await expect(reply).toBeVisible();
-    await expect(reply).toHaveValue(text);
-    await more.click();
+    await more.scrollIntoViewIfNeeded();
+    await laterPage;
+    await expect(discussion.locator(`#comment-${prefix}-24`)).toHaveCount(0);
+    continuation.resolve();
     await expect(discussion.locator(`#comment-${prefix}-24`)).toBeVisible();
     await expect(thread).toHaveCount(1);
     await expect(reply).toHaveValue(text);
   } finally {
+    continuation.resolve();
     try {
       await db.query('DELETE FROM "Comment" WHERE "userId"=$1 AND id LIKE $2', [
         user.id,

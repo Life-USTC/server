@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
 
@@ -24,6 +25,9 @@ test("section introduction keeps its context readable beside or below the course
   await expect(agenda).toBeVisible();
   await expect(
     context.getByRole("heading", { name: "简介", exact: true }),
+  ).toBeVisible();
+  await expect(
+    context.getByRole("heading", { name: "班级信息", level: 2 }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
   await expect(
@@ -52,6 +56,56 @@ test("section introduction keeps its context readable beside or below the course
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+});
+
+test("section materials show the textbook ISBN and reference under the introduction", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const update =
+    'UPDATE "Section" SET "officialProfile" = $1::jsonb WHERE "jwId" = 9902001';
+  await db.connect();
+  try {
+    const {
+      rows: [section],
+    } = await db.query(
+      'SELECT "officialProfile"::text AS profile FROM "Section" WHERE "jwId" = 9902001',
+    );
+    const introduction = "课程包含密码协议实验。";
+    const textbook = "应用密码学，示例编写组";
+    const reference = "密码协议实验手册";
+    await db.query(update, [
+      JSON.stringify({
+        desc: { cn: introduction },
+        textbook,
+        textbooks: [
+          { nameZh: "应用密码学", author: "示例编写组", isbn: "9787300000001" },
+        ],
+        ref: reference,
+      }),
+    ]);
+    try {
+      await page.goto("/catalog/sections/9902001");
+      const context = page.getByRole("complementary", { name: "班级信息" });
+      await expect(
+        context.getByText(introduction, { exact: true }),
+      ).toBeVisible();
+      const materials = context
+        .locator("dl")
+        .filter({ has: page.getByText("教材", { exact: true }) });
+      await expect(materials.locator("dt")).toHaveText(["教材", "参考书"]);
+      await expect(materials.locator("dd")).toHaveText([
+        `${textbook}（ISBN：9787300000001）`,
+        reference,
+      ]);
+    } finally {
+      await db.query(update, [section.profile]);
+    }
+  } finally {
+    await db.end();
+  }
 });
 
 test("section switches from the timeline to all tables and preserves exam links", async ({

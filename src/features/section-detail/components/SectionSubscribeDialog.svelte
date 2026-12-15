@@ -7,11 +7,19 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import type { SectionDetailCopy } from "@/features/section-detail/lib/section-detail-controller-types";
 import SectionCancelSubscription from "@/features/subscriptions/components/SectionCancelSubscription.svelte";
+import SubscriptionKindOptions from "@/features/subscriptions/components/SubscriptionKindOptions.svelte";
+import {
+  type SubscriptionKind,
+  subscriptionKindSchema,
+} from "@/features/subscriptions/lib/subscription-kind";
+import { saveSubscriptionKind } from "@/features/subscriptions/lib/subscription-kind-client";
 import { enhance, type SubmitFunction } from "$app/forms";
 
 let {
   courseName,
   isSubscribed,
+  subscriptionKind,
+  jwId,
   openCalendar,
   close,
   commonCopy,
@@ -22,17 +30,44 @@ let {
 }: {
   courseName: string;
   isSubscribed: boolean;
+  subscriptionKind?: SubscriptionKind;
+  jwId: number;
   openCalendar: () => void;
   close: () => void;
   commonCopy: SectionDetailCopy["common"];
   homeworkCopy: SectionDetailCopy["homeworks"];
   sectionCopy: SectionDetailCopy["sectionDetail"];
   signedIn: boolean;
-  onSuccess: (action: "subscribe" | "unsubscribe") => void;
+  onSuccess: (action: "subscribe" | "unsubscribe" | "role") => void;
 } = $props();
 
 let pending = $state(false);
 let subscribeError = $state("");
+let roleError = $state(false);
+let kind = $derived<string | null>(subscriptionKind ?? null);
+const roleCopy = $derived(sectionCopy.subscriptions.kindEditor);
+
+async function saveRole(event: SubmitEvent) {
+  event.preventDefault();
+  const parsed = subscriptionKindSchema.safeParse(kind);
+  if (
+    pending ||
+    !subscriptionKind ||
+    !parsed.success ||
+    parsed.data === subscriptionKind
+  )
+    return;
+  pending = true;
+  roleError = false;
+  try {
+    if (await saveSubscriptionKind(jwId, parsed.data)) onSuccess("role");
+    else roleError = true;
+  } catch {
+    roleError = true;
+  } finally {
+    pending = false;
+  }
+}
 const submit: SubmitFunction = ({ cancel }) => {
   if (pending) {
     cancel();
@@ -88,6 +123,18 @@ const submit: SubmitFunction = ({ cancel }) => {
     >
       {sectionCopy.addToCalendar}
     </Button>
+    {#if subscriptionKind}
+      <form onsubmit={saveRole} aria-busy={pending} class="grid min-w-0 gap-3">
+        <h3 class="text-sm font-semibold">{roleCopy.title}</h3>
+        <SubscriptionKindOptions copy={roleCopy} bind:value={kind} disabled={pending} />
+        {#if roleError}
+          <Alert.Message variant="destructive">{roleCopy.failed}</Alert.Message>
+        {/if}
+        <Button type="submit" class="justify-self-start" disabled={pending || kind === subscriptionKind}>
+          {roleCopy.save}
+        </Button>
+      </form>
+    {/if}
     {#if subscribeError}
       <Alert.Message variant="destructive">{subscribeError}</Alert.Message>
     {/if}

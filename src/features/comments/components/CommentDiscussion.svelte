@@ -22,6 +22,7 @@ import {
   commentPostTargetOptions,
   resolveCommentTargets,
 } from "../lib/comment-panel-target-data";
+import { commentTargetCanLoad } from "../lib/comment-panel-target-loading";
 import type { CommentTargetOption, CommentTargetType } from "../lib/comment-ui";
 import { uploadCommentFile } from "../lib/comment-upload-client";
 import { getCommentsCopy } from "../lib/comments-copy";
@@ -108,6 +109,33 @@ const context = {
   },
 };
 const reader = createCommentReader(context);
+const nextRootPage = $derived(
+  states.find((state) => !state.loaded && commentTargetCanLoad(state.target)) ??
+    states.find((state) => state.page < state.totalPages),
+);
+const canContinue = $derived(
+  showAllTargets &&
+    nextRootPage &&
+    !busy &&
+    !panel.loading &&
+    !panel.loadingTargetKey &&
+    !panel.notice?.retry,
+);
+function observeContinuation(element: HTMLElement) {
+  if (typeof IntersectionObserver === "undefined") return;
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry?.isIntersecting || !canContinue || !nextRootPage) return;
+      observer.disconnect();
+      if (nextRootPage.loaded)
+        void reader.loadMoreComments(nextRootPage.target.key);
+      else void reader.loadTarget(nextRootPage.target.key);
+    },
+    { rootMargin: "200px" },
+  );
+  observer.observe(element);
+  return () => observer.disconnect();
+}
 const { submitComment, saveEdit, deleteComment, copyCommentLink, react } =
   createCommentPanelInteractions(context, reader, (message) =>
     toast.success(message),
@@ -258,7 +286,7 @@ function reveal(element: HTMLElement) {
   {/if}
 
   <CommentsThreadSection
-    showEmpty={!panel.notice && !panel.pending}
+    showEmpty={viewerResolved && !panel.notice && !panel.pending && (!showAllTargets || !nextRootPage)}
     {busy}
     highlightedId={panel.highlightedId}
     commentCopy={{
@@ -273,10 +301,12 @@ function reveal(element: HTMLElement) {
     loading={panel.loading}
     loadingReplyRootId={panel.loadingReplyRootId}
     loadingTargetKey={panel.loadingTargetKey}
+    continuationBelow={showAllTargets}
+    observeContinuation={canContinue ? observeContinuation : undefined}
     loadMoreComments={reader.loadMoreComments}
     loadMoreReplies={reader.loadMoreReplies}
     loadTarget={reader.loadTarget}
-    targetLoadStates={states}
+    targetLoadStates={showAllTargets && nextRootPage ? [nextRootPage] : states}
   >
     {#snippet renderItem(comment)}
       <CommentThreadHeader

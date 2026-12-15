@@ -15,6 +15,10 @@ export let busy: boolean;
 export let showEmpty: boolean;
 export let loadingReplyRootId: string | null;
 export let loadingTargetKey: string | null;
+export let continuationBelow = false;
+export let observeContinuation:
+  | ((element: HTMLElement) => (() => void) | undefined)
+  | undefined = undefined;
 export let loadMoreComments: (targetKey: string) => void;
 export let loadMoreReplies: (rootId: string) => void;
 export let loadTarget: (targetKey: string) => void;
@@ -63,14 +67,14 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
   {/if}
 {/snippet}
 
-{#if loading}
-  <div class="grid gap-3">
-    <Skeleton class="h-24 w-full" />
-    <Skeleton class="h-24 w-full" />
-  </div>
-{:else}
+{#snippet continuation()}
   {#if targetLoadStates.some(hasTargetContinuation)}
-    <div class="mb-4 flex min-w-0 flex-wrap gap-2">
+    <div
+      class="flex min-w-0 flex-wrap gap-2"
+      class:mb-4={!continuationBelow}
+      aria-busy={loadingTargetKey !== null}
+      {@attach observeContinuation}
+    >
       {#each targetLoadStates as state (state.target.key)}
         {#if !state.loaded && commentTargetCanLoad(state.target)}
           <Button
@@ -96,8 +100,18 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
       {/each}
     </div>
   {/if}
+{/snippet}
 
-  {#if showEmpty && comments.length === 0 && targetLoadStates.some((state) => state.loaded)}
+{#if loading}
+  <div class="grid gap-3">
+    <Skeleton class="h-24 w-full" />
+    <Skeleton class="h-24 w-full" />
+  </div>
+{:else}
+  {#if !continuationBelow}
+    {@render continuation()}
+  {/if}
+  {#if showEmpty && comments.length === 0}
     <CompactEmpty title={commentCopy.emptyTitle} description={commentCopy.emptyDescription} />
   {:else}
     <div class="grid min-w-0 gap-4">
@@ -105,5 +119,8 @@ function hasTargetContinuation(state: CommentTargetLoadState) {
         {@render commentItem(comment)}
       {/each}
     </div>
+  {/if}
+  {#if continuationBelow}
+    {@render continuation()}
   {/if}
 {/if}

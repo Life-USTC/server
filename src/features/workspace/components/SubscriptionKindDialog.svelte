@@ -1,8 +1,8 @@
 <script lang="ts">
-import { Radio, RadioGroup } from "@ui-sdk/svelte/radio";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { FieldError } from "#lib/components/ui/field/index.js";
+import SubscriptionKindOptions from "@/features/subscriptions/components/SubscriptionKindOptions.svelte";
 import { subscriptionKindSchema } from "@/features/subscriptions/lib/subscription-kind";
 import { saveSubscriptionKind } from "@/features/subscriptions/lib/subscription-kind-client";
 import type {
@@ -21,7 +21,7 @@ let {
   onClose: () => void;
 } = $props();
 
-let kind = $derived<string>(section.kind);
+let kind = $derived<string | null>(section.kind);
 let saving = $state(false);
 let failed = $state(false);
 
@@ -61,22 +61,7 @@ async function save(event: SubmitEvent) {
       </Dialog.Description>
     </Dialog.Header>
     <form onsubmit={save} aria-busy={saving} class="grid min-w-0 grid-cols-1 gap-4">
-      <RadioGroup
-        required
-        aria-label={copy.title}
-        bind:value={kind}
-        disabled={saving}
-        class="grid min-w-0 grid-cols-1 gap-1 rounded-xl bg-muted p-1 @min-[16rem]/dialog:grid-cols-3"
-      >
-        {#each subscriptionKindSchema.options as option (option)}
-          <Radio
-            value={option}
-            class="min-h-11 min-w-0 rounded-lg px-1 text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none data-checked:bg-background data-checked:font-semibold data-checked:text-foreground data-checked:shadow-sm data-checked:ring-1 data-checked:ring-border dark:data-checked:bg-accent"
-          >
-            {copy[option]}
-          </Radio>
-        {/each}
-      </RadioGroup>
+      <SubscriptionKindOptions {copy} bind:value={kind} disabled={saving} />
       {#if failed}<FieldError>{copy.failed}</FieldError>{/if}
       <Dialog.Actions cancelLabel={copy.cancel} onCancel={onClose} cancelDisabled={saving}>
         <Button type="submit" disabled={saving} aria-live="polite">

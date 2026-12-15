@@ -136,6 +136,7 @@ requirements:
     - The exams, homework and schedule anchors open the corresponding tables. The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The secondary content flows below the schedule when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
+    - Textbooks and references follow the official introduction with an inline ISBN when available. Teachers, administrative classes, more details and links to other sections share one Section Information group, in that order.
 - id: section.detail-canonical-url
   category: behavior
   rule: The section detail entry point is /catalog/sections/[jwId]. The sidebar lists Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
@@ -284,6 +285,25 @@ requirements:
     - A connection failure keeps the current dialog open and shows a localized error. The user
       can retry or cancel without reloading the section. Pending actions cannot be submitted twice.
     - The calendar dialog opens and the subscription actions persist and remove the exact membership.
+- id: section.favorite-role-action
+  category: behavior
+  rule: A saved section's Favorite button names the current role and opens the favorite dialog with role options. After a new favorite succeeds, a localized notification names the course and links to role management.
+  acceptance:
+    given: A signed-in student opens an unfavorited section.
+    when: The student favorites it, follows the notification action and saves a teaching assistant or auditor role.
+    then:
+    - The favorite remains saved and its button shows the confirmed role.
+    - Reopening the favorite dialog selects the confirmed role and exposes the existing calendar and removal actions.
+- id: section.related-discussion-pages
+  category: behavior
+  rule: Section discussions load on approach or a direct comment link. The section, course and each instructor's discussion for this class load in bounded pages. Further targets and root pages load one at a time as the reader approaches the end.
+  acceptance:
+    given: A course discussion has more than one page and a section exposes that discussion alongside its own.
+    when: The reader opens a linked thread and scrolls through the section discussion.
+    then:
+    - Related root pages arrive without selecting a load button. A failed request can be retried.
+    - The linked thread appears once and its open reply draft is preserved while more roots load.
+    - Instructor discussions identify the instructor and contain only comments about this class. The editor offers these same class-specific targets.
 - id: section.teacher-assignment-reference
   category: privacy
   applies_to:

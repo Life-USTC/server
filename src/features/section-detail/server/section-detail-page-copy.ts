@@ -25,7 +25,6 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
       previewEmpty: copy.comments.previewEmpty,
       retry: copy.comments.retry,
       tabPreview: copy.comments.tabPreview,
-      tabSectionTeacher: copy.comments.tabSectionTeacher,
       tabWrite: copy.comments.tabWrite,
     },
     descriptions: copy.descriptions,
@@ -45,13 +44,8 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
         homework: copy.shell.detailNavigation.homework,
       },
       subscriptions: {
-        mySubscription: copy.subscriptions.mySubscription,
         manageSubscription: copy.subscriptions.manageSubscription,
-        kindEditor: {
-          regular: copy.subscriptions.kindEditor.regular,
-          auditor: copy.subscriptions.kindEditor.auditor,
-          teaching_assistant: copy.subscriptions.kindEditor.teaching_assistant,
-        },
+        kindEditor: copy.subscriptions.kindEditor,
         unsubscribeTitle: copy.subscriptions.unsubscribeTitle,
         unsubscribeDescription: copy.subscriptions.unsubscribeDescription,
         cancelUnsubscribe: copy.subscriptions.cancelUnsubscribe,

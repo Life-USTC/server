@@ -46,6 +46,7 @@ import {
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
+import { formatMessage } from "@/shared/lib/format-message";
 import { page } from "$app/state";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
@@ -181,7 +182,7 @@ const sectionHomeworkLabel = $derived(
     .join(" · "),
 );
 const commentTargets = $derived(
-  buildSectionDetailCommentTargets(copy, data.section),
+  buildSectionDetailCommentTargets(copy, data.section, data.locale),
 );
 const calendarUrls = $derived(
   sectionDetailCalendarUrls({
@@ -215,15 +216,39 @@ function closeSubscribeDialog() {
   model.showSubscribeDialog = false;
 }
 
-function subscriptionChanged(action: "subscribe" | "unsubscribe") {
+function subscriptionChanged(action: "subscribe" | "unsubscribe" | "role") {
   closeSubscribeDialog();
   void loadPersonalData();
   void shellViewer.retry();
-  toast.success(
-    action === "subscribe"
-      ? sectionCopy.subscribeSuccess
-      : sectionCopy.unsubscribeSuccess,
-  );
+  if (action === "subscribe") {
+    const href = `/catalog/sections/${data.section.jwId}?subscribe=1`;
+    toast.success(
+      formatMessage(sectionCopy.favoriteAddedTitle, { name: courseName }),
+      {
+        description: sectionCopy.favoriteRolePrompt,
+        action: {
+          label: sectionCopy.subscriptions.manageSubscription,
+          href,
+          onAction: (event) => {
+            // The identical deep link can already be in the address bar.
+            if (
+              page.url.pathname + page.url.search === href &&
+              event instanceof MouseEvent &&
+              !event.altKey &&
+              !event.ctrlKey &&
+              !event.metaKey &&
+              !event.shiftKey
+            ) {
+              event.preventDefault();
+              window.location.assign(href);
+            }
+          },
+        },
+      },
+    );
+  } else if (action === "unsubscribe") {
+    toast.success(sectionCopy.unsubscribeSuccess);
+  }
 }
 
 function closeCalendarDialog() {
@@ -516,6 +541,8 @@ const pageContent = $derived({
     close={closeSubscribeDialog}
     {courseName}
     isSubscribed={Boolean(viewer.isSubscribed)}
+    subscriptionKind={viewer.subscriptionKind}
+    jwId={Number(data.section.jwId)}
     openCalendar={() => { closeSubscribeDialog(); model.isCalendarDialogOpen = true; }}
     {commonCopy}
     {homeworkCopy}

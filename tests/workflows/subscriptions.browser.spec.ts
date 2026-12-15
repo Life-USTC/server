@@ -664,8 +664,134 @@ test("a saved section can be kept after an offline unsubscribe attempt", async (
   await page.keyboard.press("Escape");
   await expect(manage).toBeHidden();
   await expect(
-    page.getByRole("button", { name: "Favorited", exact: true }),
+    page.getByRole("button", { name: "Favorited · Regular", exact: true }),
   ).toBeVisible();
+});
+
+test("favoriting a section offers role management and shows the saved role", async ({
+  page,
+  isMobile,
+}) => {
+  const section = "/catalog/sections/9902001";
+  const locale = isMobile ? "zh-cn" : "en-us";
+  const title = isMobile
+    ? "密码工程原理与实践"
+    : "Cryptographic Engineering: Principles and Practice";
+  const subscribe = isMobile ? "收藏班级" : "Favorite class";
+  const favorited = isMobile ? "已收藏" : "Favorited";
+  const roleText = isMobile ? "助教" : "Teaching assistant";
+  const manageRole = isMobile ? "管理班级身份" : "Manage role";
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const deleteMembership = `DELETE FROM "UserSectionSubscription" subscription
+    USING "User" u, "Section" s
+    WHERE subscription."userId" = u.id AND subscription."sectionId" = s.id
+      AND u.email = $1 AND s."jwId" = 9902001`;
+  try {
+    await expect(
+      await page.request.post("/api/account/preferences", { data: { locale } }),
+    ).toBeOK();
+    const {
+      rows: [original],
+    } = await db.query(
+      `${deleteMembership}
+       RETURNING subscription."userId", subscription."sectionId", subscription.kind, subscription."createdAt"`,
+      [owner],
+    );
+    try {
+      if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
+      await page.goto(isMobile ? `${section}?subscribe=1` : section);
+      if (isMobile) await enlargeText(page);
+      if (!isMobile)
+        await page
+          .getByRole("button", { name: subscribe, exact: true })
+          .click();
+      const dialog = page.getByRole("dialog");
+      await dialog
+        .getByRole("button", { name: subscribe, exact: true })
+        .click();
+
+      await expect(
+        page.getByText(
+          isMobile ? `已收藏课程「${title}」` : `Added “${title}” to favorites`,
+          { exact: true },
+        ),
+      ).toBeVisible();
+      const notifications = page.getByRole("region", { name: "Notifications" });
+      const notificationAction = notifications.getByRole("link", {
+        name: manageRole,
+      });
+      await expect(
+        notifications.getByText(
+          isMobile
+            ? "你是这门课的助教或旁听学生吗？"
+            : "Teaching or auditing this class?",
+          { exact: true },
+        ),
+      ).toBeVisible();
+      await expect(notificationAction).toHaveAttribute(
+        "href",
+        `${section}?subscribe=1`,
+      );
+      if (isMobile) {
+        await notificationAction.tap();
+      } else {
+        await page
+          .getByRole("complementary", { name: "Section Information" })
+          .getByRole("link", { name: /Fall 2025 IS3003\.02/ })
+          .click();
+        await expect(page).toHaveURL("/catalog/sections/9902005");
+        await expect(notificationAction).toHaveAttribute(
+          "href",
+          `${section}?subscribe=1`,
+        );
+        await page.keyboard.press("F6");
+        await page.keyboard.press("Tab");
+        await expect(notificationAction).toBeFocused();
+        await page.keyboard.press("Enter");
+      }
+      await expect(page).toHaveURL(`${section}?subscribe=1`);
+      await expect(dialog).toHaveAccessibleName(favorited);
+      const teachingAssistant = dialog.getByRole("radio", { name: roleText });
+      await teachingAssistant.click();
+      await dialog
+        .getByRole("button", { name: isMobile ? "保存" : "Save", exact: true })
+        .click();
+      await expect(dialog).toBeHidden();
+      expect((await db.query(membership, [owner])).rows).toEqual([
+        { kind: "teaching_assistant" },
+      ]);
+      const favorite = page.getByRole("button", {
+        name: `${favorited} · ${roleText}`,
+        exact: true,
+      });
+      await favorite.click();
+      await expect(teachingAssistant).toBeChecked();
+      await page.keyboard.press("Escape");
+      await expect(favorite).toBeVisible();
+    } finally {
+      if (original) {
+        await db.query(
+          `INSERT INTO "UserSectionSubscription" ("userId", "sectionId", kind, "createdAt")
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT ("userId", "sectionId") DO UPDATE
+           SET kind = EXCLUDED.kind, "createdAt" = EXCLUDED."createdAt"`,
+          [
+            original.userId,
+            original.sectionId,
+            original.kind,
+            original.createdAt,
+          ],
+        );
+      } else {
+        await db.query(deleteMembership, [owner]);
+      }
+    }
+  } finally {
+    await db.end();
+  }
 });
 
 test("a long course name stays inside the subscription list and confirmation", async ({

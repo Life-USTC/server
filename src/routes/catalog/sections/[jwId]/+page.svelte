@@ -181,7 +181,7 @@ function observeComments(sectionId: number) {
             {/if}
           </section>
         </div>
-        <aside class="grid min-w-0 border-t pt-5 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*:not(#overview)]:border-t" aria-label={sectionCopy.basicInfo}>
+        <aside class="grid min-w-0 gap-4 border-t pt-4 @min-[60rem]/detail:border-s @min-[60rem]/detail:border-t-0 @min-[60rem]/detail:ps-6 @min-[60rem]/detail:pt-0 [&>*+*]:border-t [&>*+*]:pt-4" aria-label={sectionCopy.basicInfo}>
           {#if data.officialProfile}
             <OfficialAcademicProfile
               profile={data.officialProfile}
@@ -191,26 +191,21 @@ function observeComments(sectionId: number) {
               hiddenFacts={facts.repeatedOfficialFacts}
             />
           {/if}
-          {#if displaySection.teachers.length || displaySection.adminClasses.length}
-            <div class="@container/section-context grid min-w-0 gap-3 py-3 first:pt-0">
-              {#if displaySection.teachers.length}
-                <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
-              {/if}
-              <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
-            </div>
-          {/if}
-          <details id="overview" class="@container/section-context scroll-mt-4">
-            <summary class="min-h-11 cursor-pointer py-3 text-sm leading-5 font-medium hover:text-primary-text md:min-h-0 md:py-2">{sectionCopy.moreSectionFacts}</summary>
-            <div class="pb-3">
+          <section class="@container/section-context grid min-w-0 gap-3">
+            <h2 class="section-heading">{sectionCopy.basicInfo}</h2>
+            {#if displaySection.teachers.length}
+              <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
+            {/if}
+            <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
+            <details id="overview" class="scroll-mt-4">
+              <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold leading-5 hover:text-primary-text md:min-h-0">{sectionCopy.moreSectionFacts}</summary>
               <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
-            </div>
-          </details>
-          {#if displaySection.otherCourseSections.length}
-            <div class="@container/related min-w-0 py-3">
+            </details>
+            {#if displaySection.otherCourseSections.length}
               <SectionBasicInfoRelatedSections {primaryName} section={displaySection} {sectionCopy} />
-            </div>
-          {/if}
-          <section class="min-w-0 py-3">
+            {/if}
+          </section>
+          <section class="min-w-0">
             {#key `description:section:${data.section.id}`}
               <LazyDescriptionCard
                 targetType="section"
@@ -222,9 +217,9 @@ function observeComments(sectionId: number) {
               />
             {/key}
           </section>
-          <section id="comments" class="scroll-mt-4 min-w-0 pt-3" {@attach observeComments(data.section.id)}>
+          <section id="comments" class="grid min-w-0 scroll-mt-4 gap-3" {@attach observeComments(data.section.id)}>
             {#key `comments:section:${data.section.id}`}
-              {#if CommentsPanel && ($shellViewer.status !== "loading" || page.url.hash === "#comments")}
+              {#if CommentsPanel}
                 <CommentsPanel
                   targetType="section"
                   targetId={data.section.id}
@@ -233,7 +228,7 @@ function observeComments(sectionId: number) {
                   heading={sectionCopy.tabs.comments}
                 />
               {:else}
-                <h2 class="mb-3 section-heading">{sectionCopy.tabs.comments}</h2>
+                <h2 class="section-heading">{sectionCopy.tabs.comments}</h2>
                 {#if visibleCommentsSection === data.section.id}
                   <LazyModuleStatus failed={commentsModule.failed} heading={sectionCopy.tabs.comments} loadFailed={data.copy.comments.loadFailed} retry={data.copy.comments.retry} onRetry={commentsModule.retry} />
                 {/if}
