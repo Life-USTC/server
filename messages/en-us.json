@@ -286,6 +286,8 @@
       "resultsLabelOne": "{count} section found",
       "resultsDescription": "Showing up to 20 sections. Narrow your search to see fewer results.",
       "selectSection": "Select section {code}",
+      "schedule": "Schedule",
+      "scheduleLabel": "Schedule for {code} (opens in a new tab)",
       "allSubscribed": "You’re subscribed to every match.",
       "alreadySubscribed": "Subscribed",
       "emptyTitle": "No sections found",

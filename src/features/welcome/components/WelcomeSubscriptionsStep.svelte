@@ -58,7 +58,7 @@ function saved(save: SubscriptionSave) {
 }
 </script>
 
-<section class="grid min-w-0 gap-5">
+<section class="grid min-w-0 grid-cols-1 gap-5">
   <div class="flex flex-wrap items-center gap-x-5 gap-y-1">
     {#each [
       [UNDERGRADUATE_ACADEMIC_PORTAL_URL, welcome.subscriptionsUndergraduatePortal],
@@ -66,7 +66,7 @@ function saved(save: SubscriptionSave) {
     ] as [href, label] (href)}
       <a
         {href}
-        class="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary-text underline-offset-4 hover:underline md:min-h-8"
+        class="inline-flex min-h-11 min-w-0 items-center gap-1.5 text-sm font-medium wrap-anywhere text-primary-text underline-offset-4 hover:underline md:min-h-8"
         target="_blank"
         rel="noreferrer"
       >
@@ -78,7 +78,7 @@ function saved(save: SubscriptionSave) {
 
   <SubscriptionSaveNotice {draft} />
 
-  <form class="grid min-w-0 gap-4" onsubmit={find}>
+  <form class="grid min-w-0 grid-cols-1 gap-4" onsubmit={find}>
     <Field.Group class="gap-4">
       <Field.Field for="welcome-semester" label={bulk.semesterLabel}>
         <NativeSelect.Root
@@ -124,6 +124,7 @@ function saved(save: SubscriptionSave) {
         <Button
           type="button"
           loading={draft.saving}
+          class="text-balance whitespace-normal"
           disabled={draft.saving || !draft.selection.length}
           onclick={() => draft.subscribe(saved)}
         >
@@ -131,15 +132,15 @@ function saved(save: SubscriptionSave) {
         </Button>
       {/if}
     {:else}
-      <Button type="submit" loading={draft.searching} disabled={!draft.canSearch}>
+      <Button type="submit" class="text-balance whitespace-normal" loading={draft.searching} disabled={!draft.canSearch}>
         {draft.searching ? bulk.matching : bulk.matchButton}
       </Button>
     {/if}
   </form>
 
   <footer class="flex flex-wrap items-center justify-between gap-2">
-    <Button icon={ArrowLeft} href={data.callbackUrl} variant="ghost" disabled={draft.saving}>{welcome.exitSetup}</Button>
-    <Button class="ms-auto" href={data.nextUrl} variant="secondary" disabled={draft.saving}>
+    <Button class="max-w-full text-balance whitespace-normal" icon={ArrowLeft} href={data.callbackUrl} variant="ghost" disabled={draft.saving}>{welcome.exitSetup}</Button>
+    <Button class="ms-auto max-w-full text-balance whitespace-normal" href={data.nextUrl} variant="secondary" disabled={draft.saving}>
       {draft.result ? welcome.continue : welcome.skipForNow}
       <ArrowRight data-icon="inline-end" />
     </Button>

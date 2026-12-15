@@ -117,12 +117,12 @@ async function saved(save: SubscriptionSave) {
   <Dialog.Content
     showCloseButton={!saving}
     closeLabel={copy.closeDetails}
-    class="flex max-w-lg flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
+    class="@container/add flex max-w-lg flex-col gap-0 p-0 sm:max-w-lg"
   >
     <Dialog.Header
       bind:ref={heading}
       tabindex={-1}
-      class="shrink-0 px-5 pt-5 pb-3 outline-none [&_[data-slot=dialog-title]]:leading-snug"
+      class="shrink-0 px-5 pt-5 pb-3 wrap-anywhere outline-none @max-[16rem]/add:ps-3 [&_[data-slot=dialog-title]]:leading-snug"
       heading={isQuick ? quick.title : reviewing ? draft.selectionTitle : bulk.title}
     >
       {#if isQuick}
@@ -136,8 +136,9 @@ async function saved(save: SubscriptionSave) {
       {/if}
     </Dialog.Header>
 
-    <form class="flex min-h-0 flex-col" onsubmit={find}>
-      <div class="grid min-h-0 gap-4 overflow-y-auto px-5 pt-1 pb-5">
+    <!-- When the header and actions would crowd out the results, scroll the entire dialog. -->
+    <form class="flex min-h-0 flex-col @max-[16rem]/add:shrink-0 [@media(max-height:30rem)]:shrink-0" onsubmit={find}>
+      <div class="grid min-h-0 grid-cols-1 gap-4 overflow-y-auto px-5 pt-1 pb-5 @max-[16rem]/add:px-3">
         <SubscriptionSaveNotice {draft} />
         {#if !reviewing}
           <Field.Field for={`${id}-semester`} label={bulk.semesterLabel}>
@@ -184,7 +185,7 @@ async function saved(save: SubscriptionSave) {
 
         {#if matches}
           {#if reviewing}
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="text-sm font-medium">{semesters.find((semester) => semester.value === semesterId)?.label}</span>
               <Button variant="outline" size="sm" disabled={saving} onclick={editCodes}>{bulk.editCodes}</Button>
             </div>
@@ -200,6 +201,7 @@ async function saved(save: SubscriptionSave) {
         {#if reviewing || resultCount}
           <Button
             type="button"
+            class="text-balance whitespace-normal"
             disabled={saving || draft.selection.length === 0}
             loading={saving}
             onclick={() => draft.subscribe(saved)}
@@ -207,7 +209,7 @@ async function saved(save: SubscriptionSave) {
             {saving ? quick.subscribing : draft.actionLabel}
           </Button>
         {:else}
-          <Button type="submit" loading={draft.searching} disabled={!draft.canSearch}>
+          <Button type="submit" class="text-balance whitespace-normal" loading={draft.searching} disabled={!draft.canSearch}>
             {#if isQuick}
               {draft.searching ? quick.searching : quick.searchButton}
             {:else}

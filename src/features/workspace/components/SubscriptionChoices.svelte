@@ -1,11 +1,14 @@
 <script lang="ts">
+import ExternalLink from "@lucide/svelte/icons/external-link";
 import { Badge } from "#lib/components/ui/badge/index.js";
+import { Button } from "#lib/components/ui/button/index.js";
 import { Checkbox } from "#lib/components/ui/checkbox/index.js";
 import { sectionSummaryParts } from "@/features/catalog/lib/catalog-list-display";
+import { sectionDetailPagePath } from "@/features/section-detail/lib/section-detail-tab";
 import { namePrimary } from "@/features/workspace/lib/localized-names";
-import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import type { SubscriptionMatches } from "@/features/workspace/lib/subscription-client-actions";
 import type { WorkspaceSubscriptionsCopy } from "@/features/workspace/lib/workspace-controller-types";
+import { formatMessage } from "@/shared/lib/format-message";
 
 let {
   matches,
@@ -45,14 +48,21 @@ function toggle(sectionId: number, checked: boolean) {
     {@const chosen = selectedIds.has(section.id)}
     {@const checkboxId = `${id}-${section.id}`}
     {@const campus = namePrimary(section.campus)}
-    {@const [course, context] = sectionSummaryParts(section, locale)}
-    <li class="min-w-0">
+    {@const [course, context] = sectionSummaryParts(
+      { code: section.code, course: section.course, teachers: section.teachers },
+      locale,
+    )}
+    <li
+      class={[
+        "flex min-w-0 flex-wrap rounded-lg border",
+        chosen && "border-primary/40 bg-primary/5",
+      ]}
+    >
       <label
         for={checkboxId}
         class={[
-          "flex min-h-11 items-start gap-3 rounded-lg border p-3 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+          "flex min-h-11 min-w-0 grow basis-44 flex-wrap items-start gap-2 rounded-lg py-3 ps-3 pe-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
           !owned && !disabled && "cursor-pointer hover:bg-muted/60",
-          chosen && "border-primary/40 bg-primary/5",
         ]}
       >
         <Checkbox
@@ -62,7 +72,7 @@ function toggle(sectionId: number, checked: boolean) {
           disabled={owned || disabled}
           onCheckedChange={(checked) => toggle(section.id, checked)}
         />
-        <span class="grid min-w-0 flex-1 gap-1 [overflow-wrap:anywhere]">
+        <span class="grid min-w-0 grow basis-24 grid-cols-1 gap-1 wrap-anywhere">
           <span class="font-medium leading-snug">
             <span class="sr-only">{formatMessage(copy.quickAdd.selectSection, { code: section.code })} · </span>
             {course}{#if context}<span class="font-normal text-muted-foreground">{context}</span>{/if}
@@ -70,10 +80,23 @@ function toggle(sectionId: number, checked: boolean) {
           <span class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
             <span aria-hidden="true" class="font-mono">{section.code}</span>
             {#if campus}<span>{campus}</span>{/if}
-            {#if owned}<Badge variant="secondary">{copy.quickAdd.alreadySubscribed}</Badge>{/if}
+            {#if owned}<Badge variant="secondary" class="h-auto min-h-5 max-w-full py-0 whitespace-normal">{copy.quickAdd.alreadySubscribed}</Badge>{/if}
           </span>
         </span>
       </label>
+      <Button
+        href={sectionDetailPagePath(section.jwId, "schedule")}
+        target="_blank"
+        rel="noopener noreferrer"
+        data-sveltekit-preload-data={false}
+        variant="link"
+        size="sm"
+        class="ms-auto me-1 self-center px-2"
+        aria-label={formatMessage(copy.quickAdd.scheduleLabel, { code: section.code })}
+      >
+        {copy.quickAdd.schedule}
+        <ExternalLink aria-hidden="true" />
+      </Button>
     </li>
   {/each}
 </ul>

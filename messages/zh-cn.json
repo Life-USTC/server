@@ -286,6 +286,8 @@
       "resultsLabelOne": "找到 {count} 个班级",
       "resultsDescription": "最多显示 20 个班级，可补充关键词缩小范围。",
       "selectSection": "选择班级 {code}",
+      "schedule": "课表",
+      "scheduleLabel": "查看 {code} 的课表（在新标签页中打开）",
       "allSubscribed": "已订阅所有匹配的班级。",
       "alreadySubscribed": "已订阅",
       "emptyTitle": "没有找到班级",
