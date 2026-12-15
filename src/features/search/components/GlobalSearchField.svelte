@@ -1,6 +1,5 @@
 <script lang="ts">
 import SearchIcon from "@lucide/svelte/icons/search";
-import * as Field from "#lib/components/ui/field/index.js";
 import * as InputGroup from "#lib/components/ui/input-group/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import type { GlobalSearch } from "@/features/search/lib/global-search.svelte";
@@ -26,10 +25,10 @@ const placeholder = $derived(
 );
 </script>
 
-<Field.Field class="@container/search-field min-w-0 flex-1 gap-1">
-  <Field.Label class="sr-only" for={id}>
+<div class="@container/search-field min-w-0 flex-1">
+  <label class="sr-only" for={id}>
     {search.dialog ? copy.title : copy.pageTitle}
-  </Field.Label>
+  </label>
   <InputGroup.Root class="min-w-0">
     <InputGroup.Addon class="@max-[10rem]/search-field:hidden">
       <SearchIcon aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
@@ -56,4 +55,4 @@ const placeholder = $derived(
       type={search.dialog ? "text" : "search"}
     />
   </InputGroup.Root>
-</Field.Field>
+</div>

@@ -151,7 +151,6 @@
     "hint": "输入至少 2 个字符开始搜索",
     "loadFailed": "搜索结果加载失败。",
     "retry": "重试",
-    "openFailed": "无法打开搜索，请检查网络后重试。",
     "openSearch": "打开搜索",
     "close": "关闭",
     "allResults": "查看全部",

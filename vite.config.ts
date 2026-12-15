@@ -79,6 +79,12 @@ export default defineConfig(({ command }) => ({
                   name: "collection-primitives",
                   test: /[\\/]src[\\/]lib[\\/]components[\\/](?:CollectionEmpty\.svelte|MobileListCard\.svelte|ResponsiveCollection\.svelte|collection-responsive-breakpoint\.ts|PageLayout\.svelte|SearchField\.svelte|FilterToolbar\.svelte)$/,
                 },
+                {
+                  // All routes render the shell. Keep its shared controls and
+                  // icons together instead of fetching each one separately.
+                  name: "app-shell",
+                  test: /[\\/]src[\\/]routes[\\/]\+layout\.svelte$/,
+                },
               ],
             },
           },
