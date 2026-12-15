@@ -511,6 +511,11 @@ test.describe("guest shuttle journeys", () => {
       name: "21:15",
       exact: true,
     });
+    const rowForDeparture = (departure: string) =>
+      table.getByRole("row").filter({
+        has: page.getByRole("cell", { name: departure, exact: true }),
+      });
+    const lateNorthRow = rowForDeparture("21:15");
     const summary = page.getByRole("region", { name: "Next departure" });
     const liveDeparture = summary.locator("time");
     const apply = page.getByRole("button", { name: "Apply filters" });
@@ -529,6 +534,13 @@ test.describe("guest shuttle journeys", () => {
     );
     await expect(gaoxinTrip).toBeVisible();
     await expect(northTrip).toBeVisible();
+    const ordinaryBackground = await lateNorthRow.evaluate(
+      (row) => getComputedStyle(row).backgroundColor,
+    );
+    await expect(rowForDeparture("12:50")).not.toHaveCSS(
+      "background-color",
+      ordinaryBackground,
+    );
 
     await routes.click();
     await routePicker.getByRole("checkbox", { name: /北区/ }).check();
@@ -563,6 +575,10 @@ test.describe("guest shuttle journeys", () => {
     await expect(northTrip).toHaveCount(0);
     await expect(lateNorthTrip).toBeVisible();
     await expect(table.getByRole("cell", { name: "~21:20" })).toBeVisible();
+    await expect(lateNorthRow).not.toHaveCSS(
+      "background-color",
+      ordinaryBackground,
+    );
 
     await stops.click();
     await northArrival.clear();
