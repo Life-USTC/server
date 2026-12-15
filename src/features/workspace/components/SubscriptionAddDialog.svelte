@@ -12,7 +12,6 @@ import {
   GRADUATE_ACADEMIC_PORTAL_URL,
   UNDERGRADUATE_ACADEMIC_PORTAL_URL,
 } from "@/features/subscriptions/lib/academic-portals";
-import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import {
   SubscriptionDraft,
   type SubscriptionSave,
@@ -22,6 +21,7 @@ import type {
   WorkspaceSubscriptionsCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
+import { formatMessage } from "@/shared/lib/format-message";
 import { invalidateAll } from "$app/navigation";
 import SubscriptionReview from "./SubscriptionReview.svelte";
 import SubscriptionSaveNotice from "./SubscriptionSaveNotice.svelte";

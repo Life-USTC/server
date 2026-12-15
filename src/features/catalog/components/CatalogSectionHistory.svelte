@@ -51,7 +51,7 @@ const href = (section: Row) => `/catalog/sections/${section.jwId}`;
       <ResponsiveCollection>
         {#snippet mobile()}
           <Item.Group rows>
-            {#each state.items as section}
+            {#each state.items as section (section.jwId)}
               <MobileListCard class="rounded-none border-0 px-0 py-3" href={href(section)}>{@render card(section)}</MobileListCard>
             {/each}
           </Item.Group>

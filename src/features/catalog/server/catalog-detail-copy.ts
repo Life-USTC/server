@@ -20,6 +20,6 @@ export function getTeacherDetailCopy(locale: AppLocale) {
     comments: copy.comments,
     descriptions: { ...copy.descriptions, ...copy.editor },
     metadata: copy.metadata,
-    teacherDetail: copy.teacherDetail,
+    teacherDetail: { ...copy.teacherDetail, ...copy.sectionCredits },
   };
 }

@@ -1,5 +1,5 @@
-import { fmtTime } from "@/features/workspace/lib/overview";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
+import { formatTime } from "@/shared/lib/clock-time-format";
 
 export function timeSortValue(value: Date | string | null | undefined) {
   if (!value) return 2400;
@@ -32,8 +32,8 @@ export function calendarTimeRange(
   startTime: number | null | undefined,
   endTime: number | null | undefined,
 ) {
-  const start = fmtTime(startTime);
-  const end = fmtTime(endTime);
+  const start = formatTime(startTime, "");
+  const end = formatTime(endTime, "");
   if (start && end) return `${start}-${end}`;
   return start || end;
 }

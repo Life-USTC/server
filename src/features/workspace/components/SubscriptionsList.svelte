@@ -13,7 +13,6 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import SubscriptionCancelDialog from "@/features/subscriptions/components/SubscriptionCancelDialog.svelte";
 import { removeSubscribedSectionIds } from "@/features/subscriptions/lib/subscription-import-client";
-import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import {
   filterSubscriptionGroups,
   groupSubscribedSectionsBySemester,
@@ -23,6 +22,7 @@ import type {
   SubscribedSection,
   WorkspaceTabCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
+import { formatMessage } from "@/shared/lib/format-message";
 import { invalidateAll } from "$app/navigation";
 import SubscriptionKindDialog from "./SubscriptionKindDialog.svelte";
 import SubscriptionsCardsView from "./SubscriptionsCardsView.svelte";
