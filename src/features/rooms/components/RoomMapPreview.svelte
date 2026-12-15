@@ -1,6 +1,5 @@
 <script lang="ts">
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
-import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
 import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
 import ZoomInIcon from "@lucide/svelte/icons/zoom-in";
 import * as Alert from "#lib/components/ui/alert/index.js";
@@ -8,6 +7,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import { cn } from "#lib/utils.js";
 import { roomCodeFromLocation, venueLabel } from "../lib/room-code";
 import { createRoomMapImage } from "../lib/room-map-image.svelte";
@@ -302,7 +302,7 @@ function restoreTriggerFocus() {
       onblur={dismissPreview}
     >
       {#if showTriggerIcon}
-        <MapPinnedIcon class="size-4 shrink-0 self-center" aria-hidden="true" />
+        <modelIcons.room class="size-4 shrink-0 self-center" aria-hidden="true" />
       {/if}
       <span class="min-w-0 whitespace-normal [overflow-wrap:anywhere]">{label ?? normalizedCode}</span>
     </a>

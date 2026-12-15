@@ -3,6 +3,7 @@ import BrowseFilters from "#lib/components/BrowseFilters.svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordLinkCard from "#lib/components/RecordLinkCard.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
@@ -89,9 +90,11 @@ function eventsHref(id: string) {
       <RecordLinkCard
         href={youngOrganizerHref(organizer.id)}
         name={organizer.name}
+        model="organizer"
         count={organizer.activeCount}
         countLabel={youngCopy.activeEvents}
         countHref={eventsHref(organizer.id)}
+        countModel="activity"
       >
         <RecordMetadata values={[
           `${youngCopy.upcomingEvents} ${organizer.upcomingCount}`,
@@ -111,7 +114,7 @@ function eventsHref(id: string) {
     {#snippet cells(organizer)}
       <td class="p-0">
         <a class="block px-4 py-3 font-medium underline-offset-4 hover:underline" href={youngOrganizerHref(organizer.id)}>
-          {organizer.name}
+          <ModelIcon model="organizer" />{organizer.name}
         </a>
       </td>
       <td class="p-0 tabular-nums">
@@ -120,7 +123,7 @@ function eventsHref(id: string) {
           href={eventsHref(organizer.id)}
         >
           <span class="sr-only">{organizer.name} {youngCopy.activeEvents}</span>
-          {organizer.activeCount}
+          <ModelIcon model="activity" />{organizer.activeCount}
         </a>
       </td>
       <td class="tabular-nums">{organizer.upcomingCount}</td>

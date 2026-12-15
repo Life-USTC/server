@@ -1,5 +1,4 @@
 <script lang="ts">
-import TeacherIcon from "@lucide/svelte/icons/user-round";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import RecordCollection from "#lib/components/RecordCollection.svelte";
 import RecordLinkCard from "#lib/components/RecordLinkCard.svelte";
@@ -51,12 +50,13 @@ function teacherSectionsHref(teacher: TeacherListRow) {
     <RecordLinkCard
       href={`/catalog/teachers/${teacher.id}`}
       name={catalogLocalizedDisplayName(teacher, locale)}
+      model="teacher"
       count={teacher._count.sections}
       countLabel={teacherLabels.sections}
       countHref={teacher._count.sections ? teacherSectionsHref(teacher) : undefined}
+      countModel="section"
     >
       {#snippet title()}
-        <TeacherIcon aria-hidden="true" class="me-1 inline size-4 align-[-0.125em]" />
         <CatalogEntityName item={teacher} {locale} />
       {/snippet}
       <RecordMetadata code={teacher.code} values={[
@@ -104,7 +104,7 @@ function teacherSectionsHref(teacher: TeacherListRow) {
     {/if}
     <td class="p-0 whitespace-nowrap tabular-nums">
       {#if sectionCount > 0}
-        <CatalogTableLink href={teacherSectionsHref(teacher)} numeric>
+        <CatalogTableLink href={teacherSectionsHref(teacher)} model="section" numeric>
           <span class="sr-only">{name} {teacherLabels.sections}</span>
           {sectionCount}
         </CatalogTableLink>

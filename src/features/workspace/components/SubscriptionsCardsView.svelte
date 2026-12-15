@@ -1,10 +1,10 @@
 <script lang="ts">
-import ClassIcon from "@lucide/svelte/icons/graduation-cap";
 import type { Snippet } from "svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import { sectionCreditLabel } from "@/features/catalog/lib/catalog-list-display";
 import type {
   SubscribedSection,
@@ -32,7 +32,7 @@ let {
       <Item.Content class="min-w-0 basis-full">
         <Item.Title class="block w-full line-clamp-none text-sm">
           <a class="flex min-h-11 min-w-0 items-center gap-1.5 wrap-anywhere" href={`/catalog/sections/${section.jwId}`}>
-            <ClassIcon aria-hidden="true" class="size-4 shrink-0" />
+            <modelIcons.section aria-hidden="true" class="size-4 shrink-0" />
             {courseName(section)}
           </a>
         </Item.Title>

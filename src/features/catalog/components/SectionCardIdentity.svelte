@@ -1,5 +1,5 @@
 <script lang="ts">
-import ClassIcon from "@lucide/svelte/icons/graduation-cap";
+import ModelIcon from "#lib/components/ModelIcon.svelte";
 import RecordMetadata from "#lib/components/RecordMetadata.svelte";
 import * as Item from "#lib/components/ui/item/index.js";
 import {
@@ -29,7 +29,7 @@ const summary = $derived(sectionSummary({ course, semester, code }, locale));
 
 <Item.Content class="min-w-0 basis-full gap-1">
   <Item.Title class="block w-full line-clamp-none wrap-anywhere">
-    <ClassIcon aria-hidden="true" class="me-1 inline size-4 shrink-0 align-[-0.125em]" />{summary}
+    <ModelIcon model="section" />{summary}
   </Item.Title>
   {#if teachers.length}
     <span class="text-sm text-muted-foreground group-hover/item:text-foreground wrap-anywhere">
