@@ -1,4 +1,5 @@
 <script lang="ts">
+import { modelIcons } from "#lib/model-icons.js";
 import type {
   SectionPrimaryName,
   SectionTeacherCopy,
@@ -10,19 +11,20 @@ export let primaryName: SectionPrimaryName;
 export let sectionCopy: SectionTeacherCopy;
 export let teacherName: SectionTeacherName;
 export let teachers: SectionTeacherSummary[];
+const TeacherIcon = modelIcons.teacher;
 </script>
 
-<section id="teachers" class="grid scroll-mt-4 gap-1">
-  <h2 class="text-sm font-semibold">{sectionCopy.teachers}</h2>
+<section id="teachers" class="grid scroll-mt-4 gap-1.5">
+  <h3 class="text-sm font-semibold">{sectionCopy.teachers}</h3>
   {#if teachers.length > 0}
     <ul class="grid gap-1.5 text-sm [overflow-wrap:anywhere]">
       {#each teachers as teacher (teacher.id)}
         {@const details = [primaryName(teacher.teacherTitle), primaryName(teacher.department)].filter(Boolean).join(' · ')}
         <li class="flex min-w-0 flex-wrap items-baseline gap-x-2 @max-[18rem]/section-context:grid">
           <a
-            class="inline-flex min-h-6 items-center font-medium text-primary-text underline-offset-4 hover:underline"
+            class="inline-flex min-h-6 items-baseline gap-1 font-medium text-primary-text underline-offset-4 hover:underline"
             href={`/catalog/teachers/${teacher.id}`}
-          >{teacherName(teacher)}</a>
+          ><TeacherIcon class="size-4 shrink-0 self-center" aria-hidden="true" /><span>{teacherName(teacher)}</span></a>
           {#if details}<span class="text-xs text-muted-foreground">{details}</span>{/if}
         </li>
       {/each}

@@ -15,6 +15,7 @@ import type { CommentTargetOption, CommentTargetType } from "./comment-ui";
 import type { CommentsCopy } from "./comments-copy";
 
 type Read = () => Promise<void>;
+const MAX_CONCURRENT_TARGETS = 3;
 
 export type CommentPanelContext = {
   panel: CommentPanelState;
@@ -106,12 +107,24 @@ export function createCommentReader(input: CommentPanelContext) {
   async function firstPages() {
     const states = currentStates();
     const loaded = states.filter((state) => state.loaded);
+    const loadable = states.filter((state) =>
+      commentTargetCanLoad(state.target),
+    );
     const requested = loaded.length
       ? loaded
-      : states
-          .filter((state) => commentTargetCanLoad(state.target))
-          .slice(0, 1);
-    await pages(requested.map((state) => state.target.key));
+      : loadable.slice(0, input.showAllTargets ? MAX_CONCURRENT_TARGETS : 1);
+    if (!requested.length) throw new Error("No discussion target");
+    for (
+      let start = 0;
+      start < requested.length;
+      start += MAX_CONCURRENT_TARGETS
+    ) {
+      await pages(
+        requested
+          .slice(start, start + MAX_CONCURRENT_TARGETS)
+          .map((state) => state.target.key),
+      );
+    }
   }
 
   // Keep the failed read itself, including a focused reply or a later page.

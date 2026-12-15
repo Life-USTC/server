@@ -1,7 +1,7 @@
 <script lang="ts">
-import TeacherIcon from "@lucide/svelte/icons/user-round";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
+import { modelIcons } from "#lib/model-icons.js";
 import {
   type CatalogNamed,
   catalogLocalizedDisplayName,
@@ -59,7 +59,7 @@ let {
 } = $props();
 const locale = $derived(page.data.locale === "en-us" ? "en-us" : "zh-cn");
 const hasCourseName = $derived(courseName !== section.code);
-const subscriptionsCopy = $derived(sectionCopy.subscriptions);
+const TeacherIcon = modelIcons.teacher;
 </script>
 
 <PageHeader
@@ -96,12 +96,6 @@ const subscriptionsCopy = $derived(sectionCopy.subscriptions);
     />
   {/snippet}
   {#snippet after()}
-    {#if viewer.isSubscribed && viewer.subscriptionKind}
-      <section class="flex flex-wrap items-center gap-2 text-sm" aria-label={subscriptionsCopy.mySubscription}>
-        <span>{subscriptionsCopy.mySubscription}: {subscriptionsCopy.kindEditor[viewer.subscriptionKind]}</span>
-        <a class="underline underline-offset-4" href="/workspace/subscriptions">{subscriptionsCopy.manageSubscription}</a>
-      </section>
-    {/if}
     {#if section.retiredAt != null || formError}
       <div class="grid gap-4">
         {#if section.retiredAt != null}

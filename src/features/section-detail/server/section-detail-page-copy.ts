@@ -45,13 +45,8 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
         homework: copy.shell.detailNavigation.homework,
       },
       subscriptions: {
-        mySubscription: copy.subscriptions.mySubscription,
         manageSubscription: copy.subscriptions.manageSubscription,
-        kindEditor: {
-          regular: copy.subscriptions.kindEditor.regular,
-          auditor: copy.subscriptions.kindEditor.auditor,
-          teaching_assistant: copy.subscriptions.kindEditor.teaching_assistant,
-        },
+        kindEditor: copy.subscriptions.kindEditor,
         unsubscribeTitle: copy.subscriptions.unsubscribeTitle,
         unsubscribeDescription: copy.subscriptions.unsubscribeDescription,
         cancelUnsubscribe: copy.subscriptions.cancelUnsubscribe,

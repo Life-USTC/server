@@ -79,6 +79,10 @@ function comparableText(value: string | null) {
   );
 }
 
+function citationIsbn(isbn: string) {
+  return lang === "zh" ? `（ISBN：${isbn}）` : ` (ISBN: ${isbn})`;
+}
+
 const repeatedBook = $derived.by(() => {
   const [book] = profile.textbooks;
   if (
@@ -100,45 +104,37 @@ const repeatedBook = $derived.by(() => {
 </script>
 
 {#snippet textbookContents()}
-  {#if profile.textbook}<p class="whitespace-pre-wrap">{profile.textbook}</p>{/if}
-  {#if repeatedBook}
-    {#if repeatedBook.isbn && !comparableText(profile.textbook).includes(comparableText(repeatedBook.isbn))}
-      <p class="mt-1 text-muted-foreground">ISBN {repeatedBook.isbn}</p>
-    {/if}
-  {:else if profile.textbooks.length}
+  {#if profile.textbook}<p class="whitespace-pre-wrap">{profile.textbook}{#if repeatedBook?.isbn && !comparableText(profile.textbook).includes(comparableText(repeatedBook.isbn))}{citationIsbn(repeatedBook.isbn)}{/if}</p>{/if}
+  {#if !repeatedBook && profile.textbooks.length}
     <ul class="grid gap-1">
-      {#each profile.textbooks as book, index (index)}
-        <li>{[lang === "zh" ? book.nameZh ?? book.nameEn : book.nameEn ?? book.nameZh, book.author, book.isbn].filter(Boolean).join(" · ")}</li>
+      {#each profile.textbooks as book (book)}
+        <li>{[lang === "zh" ? book.nameZh ?? book.nameEn : book.nameEn ?? book.nameZh, book.author, kind === "course" ? book.isbn : null].filter(Boolean).join(" · ")}{#if kind === "section" && book.isbn}{citationIsbn(book.isbn)}{/if}</li>
       {/each}
     </ul>
   {/if}
 {/snippet}
 
 {#if description || visibleFacts.length || hasTextbooks || profile.references || paragraphs.length || profile.syllabus.topics.length}
-  <section class={["@container/profile grid min-w-0 gap-3 text-sm [overflow-wrap:anywhere]", kind === "section" && "pb-3"]}>
+  <section class="@container/profile grid min-w-0 gap-3 text-sm leading-relaxed [overflow-wrap:anywhere]">
     {#if kind === "course"}
       <h2 class="section-heading">{copy.course}</h2>
-    {:else if description && sectionHeading}
+    {:else if sectionHeading}
       <h2 class="section-heading">{sectionHeading}</h2>
     {/if}
     {#if description}
       <p class={kind === "section" ? "max-w-[44rem] whitespace-pre-wrap text-[0.9375rem] leading-relaxed" : "max-w-[80ch] whitespace-pre-wrap leading-relaxed"}>{description}</p>
     {/if}
     {#if kind === "section" && (hasTextbooks || profile.references)}
-      <section class={["grid gap-2", description && "border-t pt-3"]}>
+      <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 gap-y-1.5">
         {#if hasTextbooks}
-          <div class="grid gap-1">
-            <h2 class="section-heading">{copy.textbook}</h2>
-            {@render textbookContents()}
-          </div>
+          <dt class="text-muted-foreground">{copy.textbook}</dt>
+          <dd class="grid min-w-0 gap-1">{@render textbookContents()}</dd>
         {/if}
         {#if profile.references}
-          <dl class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-3 text-muted-foreground">
-            <dt>{copy.references}</dt>
-            <dd class="whitespace-pre-wrap">{profile.references}</dd>
-          </dl>
+          <dt class="text-muted-foreground">{copy.references}</dt>
+          <dd class="whitespace-pre-wrap">{profile.references}</dd>
         {/if}
-      </section>
+      </dl>
     {/if}
     {#if visibleFacts.length || (kind === "course" && (hasTextbooks || profile.references))}
       <dl class={['grid gap-x-8 border-t', kind === 'section' ? '@min-[40rem]/profile:grid-cols-2' : '@2xl/detail:grid-cols-2']}>

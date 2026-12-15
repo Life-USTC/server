@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { Toast, ToastRegion, ToastTitle } from "@ui-sdk/svelte/toast";
+  import { Toast, ToastAction, ToastDescription, ToastRegion, ToastTitle } from "@ui-sdk/svelte/toast";
   import CircleCheckIcon from "@lucide/svelte/icons/circle-check";
   import OctagonXIcon from "@lucide/svelte/icons/octagon-x";
   import { resolveMobileToastBottomOffset } from "#lib/components/shell/layout-shell.js";
@@ -12,13 +12,27 @@
   style={`--shell-toast-without-primary: ${resolveMobileToastBottomOffset(false)}; --shell-toast-with-primary: ${resolveMobileToastBottomOffset(true)}`}
 >
   {#snippet children(notification)}
-    <Toast class="flex items-center gap-2 rounded-lg border bg-popover p-4 text-sm text-popover-foreground shadow-md">
+    {@const iconClass = ["size-4 shrink-0", notification.action && "mt-0.5 @max-[12rem]/notification:hidden"]}
+    <Toast class={[
+      "flex gap-2 rounded-lg border bg-popover text-sm text-popover-foreground shadow-md",
+      notification.action
+        ? "@container/notification pointer-events-auto max-h-[65dvh] items-start overflow-y-auto p-3"
+        : "items-center p-4",
+    ]}>
       {#if notification.type === "error"}
-        <OctagonXIcon class="size-4 shrink-0" aria-hidden="true" />
+        <OctagonXIcon class={iconClass} aria-hidden="true" />
       {:else if notification.type === "success"}
-        <CircleCheckIcon class="size-4 shrink-0" aria-hidden="true" />
+        <CircleCheckIcon class={iconClass} aria-hidden="true" />
       {/if}
-      <ToastTitle class="min-w-0 line-clamp-3 [overflow-wrap:anywhere]" />
+      <div class="grid min-w-0 gap-1">
+        <ToastTitle class={["min-w-0 [overflow-wrap:anywhere]", !notification.action && "line-clamp-3"]} />
+        {#if notification.description != null}
+          <ToastDescription class="text-muted-foreground [overflow-wrap:anywhere]" />
+        {/if}
+        {#if notification.action}
+          <ToastAction class="inline-flex min-h-11 w-fit max-w-full items-center rounded text-start font-medium text-primary-text underline underline-offset-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring" />
+        {/if}
+      </div>
     </Toast>
   {/snippet}
 </ToastRegion>
