@@ -13,16 +13,16 @@ import CatalogTableLink from "./CatalogTableLink.svelte";
 import type { CoursePage } from "./catalog-detail-component-types";
 import SectionCardIdentity from "./SectionCardIdentity.svelte";
 
-export let data: CoursePage;
-$: ({ course, copy, locale } = data);
-$: notAvailable = copy.courseDetail.notAvailable;
+let { data }: { data: CoursePage } = $props();
+const { course, copy, locale } = $derived(data);
+const notAvailable = $derived(copy.courseDetail.notAvailable);
 </script>
 
 <CatalogSectionHistory {data} rows={(value) => value.course.sections}
   title={copy.courseDetail.teachingSections}
   labels={copy.common.endlessScroll} emptyTitle={copy.courseDetail.noSections} emptyDescription={copy.courseDetail.emptySectionsDescription}>
   {#snippet card(section)}
-    <SectionCardIdentity separateTeachers {course} teachers={section.teachers} code={section.code} semester={section.semester} {locale} />
+    <SectionCardIdentity {course} teachers={section.teachers} code={section.code} semester={section.semester} {locale} />
     <Item.Footer class="flex-wrap justify-start">
       <span>{copy.courseDetail.campus}: {primaryName(section.campus) || notAvailable}</span>
       <span>{copy.courseDetail.capacity}: {section.stdCount ?? notAvailable} / {section.limitCount ?? notAvailable}</span>
@@ -41,7 +41,7 @@ $: notAvailable = copy.courseDetail.notAvailable;
         <th>{copy.courseDetail.teachers}</th>
       </tr></thead>
       <tbody>
-        {#each sections as section}
+        {#each sections as section (section.jwId)}
           <tr>
             <td class="p-0">
               <CatalogTableLink class="font-medium" href={href(section)}>

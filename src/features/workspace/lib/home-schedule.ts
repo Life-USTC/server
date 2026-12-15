@@ -5,13 +5,13 @@ import {
 import { toCampusDateKey } from "@/lib/time/campus-date";
 import { calendarTimelineItemsForDay } from "./calendar-display-timeline";
 import { calendarEventsForDay } from "./calendar-event-groups";
+import { referenceDate } from "./overview-dates";
+import { overviewDeadlineOverdue } from "./overview-deadline";
 import {
   homeworksOverdueForOverview,
   pendingTodosForOverview,
-  referenceDate,
   todosOverdueForOverview,
-} from "./overview";
-import { overviewDeadlineOverdue } from "./overview-deadline";
+} from "./overview-filters";
 import { buildOverviewStack } from "./overview-stack";
 import {
   buildWorkspaceAgendaDays,

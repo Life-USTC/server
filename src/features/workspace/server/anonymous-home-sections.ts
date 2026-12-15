@@ -12,7 +12,6 @@ import {
   HOME_LIST_LIMIT,
   HOME_WEATHER_HOURLY_LIMIT,
 } from "@/features/workspace/lib/anonymous-home-layout";
-import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import { youngDateRange } from "@/features/young/lib/young-event-display";
 import { readYoungHomeActivities } from "@/features/young/server/young-home-activities";
 import type { AppLocale } from "@/i18n/config";
@@ -26,6 +25,7 @@ import {
   formatShanghaiDate,
   formatShanghaiTime,
 } from "@/lib/time/shanghai-format";
+import { formatMessage } from "@/shared/lib/format-message";
 
 /**
  * `/` is the one home for every visitor and is admitted to shared HTML caching

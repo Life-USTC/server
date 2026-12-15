@@ -85,7 +85,7 @@ export function workspaceTabLabels(
         tab,
         copy: {
           common,
-          subscriptions,
+          subscriptions: { ...subscriptions, ...labels.sectionCredits },
           workspace: { notAvailable },
           sectionDetail: {
             ...calendarLinkLabels(section),

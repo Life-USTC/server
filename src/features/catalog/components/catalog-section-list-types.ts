@@ -1,7 +1,8 @@
 import type { CatalogNamed } from "@/features/catalog/lib/catalog-list-display";
 import type messages from "../../../../messages/en-us.json";
 
-export type SectionListLabels = typeof messages.sections;
+export type SectionListLabels = typeof messages.sections &
+  typeof messages.sectionCredits;
 
 export type SectionListFilters = {
   courseName?: string | null;

@@ -5,6 +5,7 @@ test.use({ locale: "en-US" });
 test("filter teaching sections by campus and open a course section", async ({
   page,
   request,
+  isMobile,
 }) => {
   const chinese = await request.get("/catalog/sections", {
     headers: { "Accept-Language": "zh-CN" },
@@ -18,6 +19,14 @@ test("filter teaching sections by campus and open a course section", async ({
   await expect(
     main.getByRole("heading", { name: "Sections", exact: true }),
   ).toBeVisible();
+  if (isMobile) {
+    const unreported = main.locator(
+      'a[href="/catalog/sections/9902005"]:visible',
+    );
+    await expect(
+      unreported.getByText("Credits unavailable", { exact: true }),
+    ).toBeVisible();
+  }
   const search = main.getByRole("searchbox");
   await search.fill("ASTRON1501");
   await main.getByRole("button", { name: "Filters", exact: true }).click();
@@ -36,6 +45,9 @@ test("filter teaching sections by campus and open a course section", async ({
     name: /Introduction to Astrophysics/,
   });
   await expect(section).toHaveAttribute("href", "/catalog/sections/9902002");
+  if (isMobile) {
+    await expect(section.getByText("2 credits", { exact: true })).toBeVisible();
+  }
   await expect(
     main.getByText("ASTRON1501.01", { exact: true }).filter({ visible: true }),
   ).toBeVisible();
