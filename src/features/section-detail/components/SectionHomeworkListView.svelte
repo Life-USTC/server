@@ -7,6 +7,7 @@ import AgendaEventTitle from "#lib/components/calendar/AgendaEventTitle.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
+import HomeworkDescriptionPreview from "@/features/homeworks/components/HomeworkDescriptionPreview.svelte";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
 import {
   formatHomeworkDueRelativeTime,
@@ -184,7 +185,7 @@ onMount(() => {
       <tbody>
         {#each shownHomework as homework (homework.id)}
           {@const deadline = homeworkDeadlineState(homework.submissionDueAt, referenceDate)}
-          <tr>
+          <tr class={homework.descriptionPreview ? "max-md:border-b-0" : undefined}>
             <td>
               <button
                 class="min-h-11 max-w-full whitespace-normal text-left [overflow-wrap:anywhere] hover:underline"
@@ -193,6 +194,7 @@ onMount(() => {
               >
                 <AgendaEventTitle prefix={sectionCopy.routeTabs.homework} title={homework.title} decorativePrefix />
               </button>
+              <HomeworkDescriptionPreview text={homework.descriptionPreview} class="max-md:hidden" />
               <div class="md:hidden">{@render homeworkFlags(homework)}</div>
             </td>
             <td>
@@ -206,6 +208,14 @@ onMount(() => {
               <td><div role="group" aria-label={homeworkCopy.myStatus}>{@render personalStatus(homework)}</div></td>
             {/if}
           </tr>
+          {#if homework.descriptionPreview}
+            <tr class="md:hidden">
+              <td colspan={showPersonalStatus ? 3 : 2} class="h-auto pb-3 pt-0">
+                <span class="sr-only">{homework.title}</span>
+                <HomeworkDescriptionPreview text={homework.descriptionPreview} />
+              </td>
+            </tr>
+          {/if}
         {/each}
       </tbody>
     </Table>

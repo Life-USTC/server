@@ -110,6 +110,33 @@ for (const [surface, path, action] of [
         createdBy: { username: "dev-user" },
       });
       await expect(page.getByText(name, { exact: true }).first()).toBeVisible();
+      if (surface === "workspace") {
+        const preview = "Submit one report per team.";
+        const card = page.locator(`[id="homework-${saved[0].id}"]`);
+        await expect(card.getByText(preview, { exact: true })).toBeVisible();
+        await page.getByRole("button", { name: "Table", exact: true }).click();
+        const row = page.getByRole("row").filter({
+          has: page.getByRole("link", { name, exact: true }),
+        });
+        await expect(row.getByText(preview, { exact: true })).toBeVisible();
+        await page.setViewportSize({ width: 320, height: 660 });
+        const table = page.getByRole("region", {
+          name: "Homework",
+          exact: true,
+        });
+        await table.focus();
+        await expect(table).toBeFocused();
+        await page.keyboard.press("ArrowRight");
+        await expect
+          .poll(() => table.evaluate((element) => element.scrollLeft))
+          .toBeGreaterThan(0);
+        expect(
+          await page.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        ).toBe(true);
+        await page.setViewportSize({ width: 640, height: 320 });
+      }
       await open.click();
       await expect(title).toBeEmpty();
       await expect(details).toBeEmpty();

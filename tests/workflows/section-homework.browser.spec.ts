@@ -36,7 +36,7 @@ test("switch section homework views and follow same-page navigation", async ({
   const later = `Following week ${key}`;
   const undated = `No deadline ${key}`;
   const detailOnly = `Full requirements end ${key}`;
-  const description = `## Submission requirements\n\n- Compare the **filtered images**.\n- ${"Explain your observations. ".repeat(12)}\n\n${detailOnly}`;
+  const description = `## Submission requirements\n\n- Compare the **filtered images**.\n- Read the [rubric](https://guide.fixture.invalid/) and save \`report.pdf\`.\n- ${"Explain your observations. ".repeat(12)}\n\n${detailOnly}`;
   const created: string[] = [];
   try {
     for (const [title, dueAt] of [
@@ -104,6 +104,18 @@ test("switch section homework views and follow same-page navigation", async ({
     );
     await expect(assignment(first)).toBeVisible();
     await expect(assignment(sameDay)).toBeVisible();
+    const listPreview = homeworkTable.locator("p:visible").filter({
+      hasText:
+        /^Submission requirements Compare the filtered images\. Read the rubric and save report\.pdf\./,
+    });
+    await expect(listPreview).toHaveText(/…$/);
+    await expect(
+      homeworkTable.getByRole("link", { name: "rubric", exact: true }),
+    ).toHaveCount(0);
+    await expect(homeworkTable.getByText(detailOnly)).toHaveCount(0);
+    await expect(homeworkTable.getByRole("row")).toHaveCount(
+      testInfo.project.name === "mobile" ? 4 : 3,
+    );
     await expect(assignment(second)).toHaveCount(0);
     await expect(assignment(undated)).toHaveCount(0);
     await dayButton(secondDay, 1).click();
