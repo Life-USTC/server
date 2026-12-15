@@ -7,6 +7,7 @@ import { Spinner } from "./ui/spinner/index.js";
 
 let {
   completed,
+  disabled = false,
   saving,
   savingLabel,
   label,
@@ -16,6 +17,7 @@ let {
   class: className,
 }: {
   completed: boolean;
+  disabled?: boolean;
   saving?: boolean;
   savingLabel: string;
   label: string;
@@ -25,15 +27,15 @@ let {
 } = $props();
 const Icon = $derived(saving ? Spinner : completed ? RefreshCw : CheckCircle);
 const text = $derived(saving ? savingLabel : label);
-const disabled = $derived(Boolean(saving));
+const unavailable = $derived(disabled || Boolean(saving));
 </script>
 
 {#if iconOnly}
-  <TableIconButton label={text} {disabled} variant={completed ? "secondary" : "default"} {onclick}>
+  <TableIconButton label={text} disabled={unavailable} variant={completed ? "secondary" : "default"} {onclick}>
     <Icon data-icon="inline-start" />
   </TableIconButton>
 {:else}
-  <Button class={className} {disabled} title={undefined} type="button" {onclick}>
+  <Button class={className} disabled={unavailable} title={undefined} type="button" {onclick}>
     <Icon data-icon="inline-start" />
     {text}
   </Button>

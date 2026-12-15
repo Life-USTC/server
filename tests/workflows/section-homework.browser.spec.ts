@@ -236,6 +236,132 @@ test("workspace homework switches views at every width", async ({ page }) => {
   ).toHaveCount(0);
 });
 
+test("workspace homework offers exact detail links before personal completion is ready", async ({
+  page,
+  isMobile,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  const jwId = 9902004;
+  const section = await page.request.get(`/api/catalog/sections/${jwId}`);
+  await expect(section).toBeOK();
+  const { id: sectionId } = await section.json();
+  const workspacePath = "/workspace/homeworks";
+  const title = `Startup lab report ${crypto.randomUUID()}`;
+  const created = await page.request.post("/api/community/section-homeworks", {
+    data: { sectionId, title },
+  });
+  await expect(created).toBeOK();
+  const { id: homeworkId } = await created.json();
+  try {
+    const sectionPath = `/catalog/sections/${jwId}`;
+    const detailPath = `${sectionPath}?homeworkId=${homeworkId}`;
+    const card = page.locator(`[id="homework-${homeworkId}"]`);
+    const titleLink = page.getByRole("link", { name: title, exact: true });
+    const detailsLink = card.getByRole("link", { name: "View details" });
+    const completeCard = card.getByRole("button", { name: "Mark as complete" });
+    const dialog = page.getByRole("dialog", { name: title, exact: true });
+    const modules = Promise.withResolvers<void>();
+    const startupModule = "**/_app/immutable/entry/start.*.js";
+    await page.route(
+      startupModule,
+      async (route) => {
+        await modules.promise;
+        await route.continue();
+      },
+      { times: 1 },
+    );
+    try {
+      await Promise.all([
+        page.waitForRequest(startupModule),
+        page.goto(workspacePath, { waitUntil: "commit" }),
+      ]);
+      await expect(completeCard).toBeDisabled();
+      await expect(titleLink).toHaveAttribute("href", detailPath);
+      await expect(detailsLink).toHaveAttribute("href", detailPath);
+      await Promise.all([
+        page.waitForURL(detailPath, { waitUntil: "commit" }),
+        detailsLink.click(),
+      ]);
+    } finally {
+      modules.resolve();
+    }
+    await expect(dialog).toBeVisible();
+
+    await page.goto(workspacePath);
+    await expect(completeCard).toBeEnabled();
+    const sectionDataRequests: string[] = [];
+    page.on("request", (request) => {
+      const url = new URL(request.url());
+      if (url.pathname === `${sectionPath}/__data.json`) {
+        sectionDataRequests.push(url.pathname);
+      }
+    });
+    await detailsLink.click();
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(workspacePath);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(detailsLink).toBeFocused();
+
+    if (!isMobile) {
+      const [tab] = await Promise.all([
+        page.context().waitForEvent("page"),
+        titleLink.click({ modifiers: ["ControlOrMeta"] }),
+      ]);
+      try {
+        await expect(tab).toHaveURL(detailPath);
+        await expect(dialog).toHaveCount(0);
+      } finally {
+        await tab.close();
+      }
+    }
+    await page
+      .getByRole("group", { name: "Display mode" })
+      .getByRole("button", { name: "Table", exact: true })
+      .click();
+    const row = page.getByRole("row").filter({ has: titleLink });
+    const complete = row.getByRole("button", { name: "Mark as complete" });
+    await expect(complete).toBeEnabled();
+    await titleLink.press("Enter");
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(workspacePath);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(titleLink).toBeFocused();
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname ===
+            `/api/workspace/homeworks/${homeworkId}/completion` &&
+          response.request().method() === "PUT",
+      ),
+      complete.click(),
+    ]);
+    expect(saved.ok()).toBe(true);
+    expect(await saved.json()).toMatchObject({
+      completed: true,
+      completedAt: expect.any(String),
+    });
+    await expect(row).toHaveCount(0);
+    expect(sectionDataRequests).toEqual([]);
+  } finally {
+    await expect(
+      await page.request.delete(
+        `/api/community/section-homeworks/${homeworkId}`,
+      ),
+    ).toBeOK();
+  }
+});
+
 test("a homework discussion is available from the workspace and the section", async ({
   page,
 }) => {
@@ -250,8 +376,13 @@ test("a homework discussion is available from the workspace and the section", as
     }),
   ).toBeOK();
   await page.goto("/workspace/homeworks");
-  const task = page.getByRole("button", { name: "历史学期复盘作业" }).first();
-  await expect(task).toBeVisible();
+  const task = page.getByRole("link", { name: "历史学期复盘作业" }).first();
+  await expect(
+    page
+      .locator('[data-slot="item"]')
+      .filter({ has: task })
+      .getByRole("button", { name: "Mark as complete" }),
+  ).toBeEnabled();
   const dialog = page.getByRole("dialog");
   const comments = dialog
     .getByRole("alert")

@@ -1,5 +1,6 @@
 <script lang="ts">
 import ArrowUpRight from "@lucide/svelte/icons/arrow-up-right";
+import { onMount } from "svelte";
 import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
 import MobileListCard from "#lib/components/MobileListCard.svelte";
 import ResponsiveCollection from "#lib/components/ResponsiveCollection.svelte";
@@ -11,6 +12,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
+import { sectionDetailHomeworkPath } from "@/features/section-detail/lib/section-detail-tab";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import type { createHomeworkTabDisplayActions } from "../lib/homeworks-tab-display";
 import type {
@@ -50,12 +52,39 @@ let {
 } = $props();
 
 const { homeworks: labels, myHomeworks: homeworkCopy } = $derived(copy);
+const titleClass =
+  "flex min-h-11 min-w-0 max-w-full items-center text-left text-base font-semibold underline-offset-4 hover:underline md:pointer-fine:min-h-8";
+let mounted = $state(false);
+onMount(() => {
+  mounted = true;
+});
+
+function detailsHref(homework: WorkspaceHomeworkItem) {
+  const jwId = homework.section?.jwId;
+  return jwId
+    ? sectionDetailHomeworkPath(jwId, { homeworkId: homework.id })
+    : undefined;
+}
+
+function openDetails(event: MouseEvent, homework: WorkspaceHomeworkItem) {
+  if (
+    event.button !== 0 ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  event.preventDefault();
+  selectedHomework = homework;
+}
 </script>
 
-{#snippet actions(homework: WorkspaceHomeworkItem)}
+{#snippet actions(homework: WorkspaceHomeworkItem, href: string | undefined)}
   {#if homework.completionRequired !== false}
     <TaskCompletionButton
       iconOnly
+      disabled={!mounted}
       completed={Boolean(homework.completion)}
       saving={homeworkSavingById[homework.id]}
       savingLabel={labels.saving}
@@ -66,7 +95,10 @@ const { homeworks: labels, myHomeworks: homeworkCopy } = $derived(copy);
   <TableIconButton
     label={labels.viewDetails}
     variant="outline"
-    onclick={() => { selectedHomework = homework; }}
+    {href}
+    disabled={!href && !mounted}
+    data-sveltekit-preload-data={false}
+    onclick={(event) => openDetails(event, homework)}
     icon={ArrowUpRight}
   />
 {/snippet}
@@ -102,18 +134,23 @@ const { homeworks: labels, myHomeworks: homeworkCopy } = $derived(copy);
   </div>
 {/snippet}
 
-{#snippet title(homework: WorkspaceHomeworkItem)}
-  <button
-    class="flex min-h-11 min-w-0 max-w-full items-center text-left text-base font-semibold underline-offset-4 hover:underline md:pointer-fine:min-h-8"
-    type="button"
-    onclick={() => { selectedHomework = homework; }}
-  >
+{#snippet title(homework: WorkspaceHomeworkItem, href: string | undefined)}
+  {#snippet label()}
     {#if view === "cards"}
       <span class="min-w-0 [overflow-wrap:anywhere]">{homework.title}</span>
     {:else}
       <TruncatedText text={homework.title} lines={2} />
     {/if}
-  </button>
+  {/snippet}
+  {#if href}
+    <a class={titleClass} {href} data-sveltekit-preload-data={false} onclick={(event) => openDetails(event, homework)}>
+      {@render label()}
+    </a>
+  {:else}
+    <button class={titleClass} type="button" disabled={!mounted} onclick={(event) => openDetails(event, homework)}>
+      {@render label()}
+    </button>
+  {/if}
 {/snippet}
 
 {#snippet section(homework: WorkspaceHomeworkItem)}
@@ -128,14 +165,15 @@ const { homeworks: labels, myHomeworks: homeworkCopy } = $derived(copy);
     {#if filteredHomeworkItems.length > 0}
       <Item.Group class="@container">
         {#each filteredHomeworkItems as homework (homework.id)}
+          {@const href = detailsHref(homework)}
           <MobileListCard
             id={`homework-${homework.id}`}
             variant="outline"
             class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5 @xl:grid-cols-[minmax(0,1fr)_minmax(15rem,auto)_auto] @xl:gap-x-5 @xl:px-4 @xl:py-3"
           >
-            {@render title(homework)}
+            {@render title(homework, href)}
             <Item.Actions class="gap-1 @xl:col-start-3 @xl:row-span-2">
-              {@render actions(homework)}
+              {@render actions(homework, href)}
             </Item.Actions>
             <div class="col-span-full flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-sm @xl:col-span-1 @xl:row-start-2">
               {@render section(homework)}
@@ -166,9 +204,10 @@ const { homeworks: labels, myHomeworks: homeworkCopy } = $derived(copy);
       </thead>
       <tbody>
         {#each filteredHomeworkItems as homework (homework.id)}
+          {@const href = detailsHref(homework)}
           <tr class="group">
             <td><div class="grid gap-1">{@render section(homework)}</div></td>
-            <td>{@render title(homework)}</td>
+            <td>{@render title(homework, href)}</td>
             <td>{display.fmtDate(homework.submissionDueAt)}</td>
             <td>
               <div class="grid min-w-0 gap-1">
@@ -176,7 +215,7 @@ const { homeworks: labels, myHomeworks: homeworkCopy } = $derived(copy);
                 {@render attributes(homework)}
               </div>
             </td>
-            <td><TableRowActions>{@render actions(homework)}</TableRowActions></td>
+            <td><TableRowActions>{@render actions(homework, href)}</TableRowActions></td>
           </tr>
         {:else}
           <tr class="hover:bg-transparent">

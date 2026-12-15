@@ -101,8 +101,8 @@ test("homework cards and the table share one filter draft and recover from empty
   const search = main.getByRole("searchbox", { name: "Search titles" });
   const cards = main.getByRole("button", { name: "Cards", exact: true });
   const table = main.getByRole("button", { name: "Table", exact: true });
-  const first = main.getByRole("button", { name: "历史学期复盘作业" });
-  const major = main.getByRole("button", { name: "逾期实验数据补交" });
+  const first = main.getByRole("link", { name: "历史学期复盘作业" });
+  const major = main.getByRole("link", { name: "逾期实验数据补交" });
   const more = main.getByRole("button", { name: "More conditions" });
   const sheet = page.getByRole("dialog", { name: "More conditions" });
   await expect(cards).toHaveAttribute("aria-pressed", "true");
@@ -127,7 +127,7 @@ test("homework cards and the table share one filter draft and recover from empty
     await table.click();
     await expect(table).toHaveAttribute("aria-pressed", "true");
     await expect(
-      main.getByRole("table").getByRole("button", { name: "历史学期复盘作业" }),
+      main.getByRole("table").getByRole("link", { name: "历史学期复盘作业" }),
     ).toBeVisible();
     await more.click();
     await expect(flag).toBeChecked();

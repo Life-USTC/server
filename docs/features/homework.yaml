@@ -23,6 +23,7 @@ requirements:
     then:
     - Both entrances preserve the owner's personal capability; successful completion changes only their own record and queues their calendar rebuild.
     - Suspended shared creation is disabled with an explanation; a forged request is rejected with no business writes or queue effects.
+    - While Workspace scripts load, assignment detail links can navigate to the exact homework and personal completion stays disabled. After startup, the links can open compact details in the Workspace.
     - Existing personal-state privacy and backend ownership controls remain in force.
 - id: homework.editor-context-parity
   category: presentation
