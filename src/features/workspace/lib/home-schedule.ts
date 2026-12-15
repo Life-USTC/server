@@ -1,8 +1,5 @@
-import {
-  type PersonalCalendarItem,
-  personalItemsForDay,
-} from "@/features/young/lib/personal-calendar-client";
-import { toCampusDateKey } from "@/lib/time/campus-date";
+import type { PersonalCalendarItem } from "@/features/calendar/lib/personal-calendar-client";
+import { addCampusDays, toCampusDateKey } from "@/lib/time/campus-date";
 import { calendarTimelineItemsForDay } from "./calendar-display-timeline";
 import { calendarEventsForDay } from "./calendar-event-groups";
 import { referenceDate } from "./overview-dates";
@@ -13,6 +10,7 @@ import {
   todosOverdueForOverview,
 } from "./overview-filters";
 import { buildOverviewStack } from "./overview-stack";
+import { personalTimelineByDay } from "./personal-calendar-timeline";
 import {
   buildWorkspaceAgendaDays,
   currentWorkspaceTimedEventKey,
@@ -33,6 +31,11 @@ export function homeSchedule(
   const todayKey = calendar.todayDate;
   const reference = referenceDate(data.referenceNow ?? calendar.referenceDate);
   const currentTime = workspaceReferenceTime(reference);
+  const activityDays = personalTimelineByDay(
+    activities,
+    todayKey,
+    addCampusDays(todayKey, 6),
+  );
   const days = buildWorkspaceAgendaDays(todayKey, (key) => {
     const events = calendarEventsForDay(calendar, key);
     const items: WorkspaceTimelineItem[] = calendarTimelineItemsForDay(
@@ -47,7 +50,7 @@ export function homeSchedule(
             ? { ...item, label: data.copy.sectionDetail.classEvent }
             : item,
         ),
-      ...personalItemsForDay(activities, key).map((event) => ({
+      ...(activityDays.get(key) ?? []).map((event) => ({
         ...event,
         label: data.copy.youngEvents.eventName,
       })),

@@ -46,7 +46,7 @@ let {
         <svelte:element this={item.href ? "a" : "div"} id={item.id} class="row" href={item.href} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
           <span class="when tabular-nums" aria-label={item.meta || undefined}>
             {#if start || showMissingTime}
-              <span>{start || (locale === "en-us" ? "Unscheduled" : "时间待定")}</span>
+              <span>{start || (locale === "en-us" ? "Time TBD" : "时间待定")}</span>
             {/if}
             {#if end}<span class="record-meta">{end}</span>{/if}
           </span>

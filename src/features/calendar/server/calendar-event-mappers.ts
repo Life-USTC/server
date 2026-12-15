@@ -72,9 +72,13 @@ export function mapExamCalendarEvent<Exam extends ExamCalendarSource>(
   const at = timing?.start ?? null;
   const dayStart =
     !at && exam.examDate ? startOfShanghaiDay(exam.examDate) : null;
-  const filterEnd = dayStart
-    ? (timing?.end ?? addShanghaiTime(dayStart, 1, "day"))
-    : (timing?.intervalEnd ?? null);
+  // An end-only midnight is a point at the date anchor. Treating it as
+  // an interval would drop it from a range starting on that very day.
+  let filterEnd = timing?.intervalEnd ?? null;
+  if (dayStart) {
+    const end = timing?.end ?? addShanghaiTime(dayStart, 1, "day");
+    if (end > dayStart) filterEnd = end;
+  }
   const filterStart = at ?? dayStart;
   return {
     type: "exam" as const,

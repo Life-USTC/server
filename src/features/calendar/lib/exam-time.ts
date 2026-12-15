@@ -12,11 +12,17 @@ function crossesMidnight({ startTime, endTime }: ExamClock) {
   return startTime != null && endTime != null && endTime < startTime;
 }
 
-export function examTimeLabel(exam: ExamClock, fallback = "") {
+export function examTimeLabel(
+  exam: ExamClock & { continuesFromPreviousDay?: boolean },
+  fallback = "",
+) {
   if (exam.startTime == null && exam.endTime == null) return fallback;
   const start = formatTime(exam.startTime, "…");
   const end = formatTime(exam.endTime, "…");
-  return `${start}–${end}${crossesMidnight(exam) ? " (+1)" : ""}`;
+  if (!crossesMidnight(exam)) return `${start}–${end}`;
+  return exam.continuesFromPreviousDay
+    ? `${start} (−1)–${end}`
+    : `${start}–${end} (+1)`;
 }
 
 /** A missing clock time stays unknown. Only the completion filter uses a fallback. */

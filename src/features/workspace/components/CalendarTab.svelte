@@ -6,10 +6,10 @@ import { calendarTimelineItemsForDay } from "@/features/workspace/lib/calendar-d
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar-event-groups";
 import { selectedCalendarDay } from "@/features/workspace/lib/calendar-navigation";
 import { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
+import { personalTimelineByDay } from "@/features/workspace/lib/personal-calendar-timeline";
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
 import { hasWorkspaceSubscriptions } from "@/features/workspace/lib/workspace-subscription-state";
-import { personalItemsForDay } from "@/features/young/lib/personal-calendar-client";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import {
   campusMonthGridKeys,
@@ -64,14 +64,19 @@ const personal = personalCalendar(() =>
     : null,
 );
 
-// The server already supplied academic entries for term dates. Only add
-// activities there. Outside the term the range endpoint supplies all kinds.
 const termDays = $derived(
   new Set(
     hasWorkspaceSubscriptions(signedData)
       ? calendar?.semesterWeeks?.flat()
       : [],
   ),
+);
+const personalDays = $derived(
+  personalTimelineByDay(personal.items, dates[0], dates[dates.length - 1], {
+    termDays,
+    badges: copy.subscriptions.kindBadge,
+    examLabel: copy.CalendarEventCard.exam,
+  }),
 );
 const days = $derived(
   dates.map((key) => {
@@ -91,11 +96,7 @@ const days = $derived(
               copy,
             )
           : []),
-        ...personalItemsForDay(
-          inTerm ? personal.activities : personal.items,
-          key,
-          copy.subscriptions.kindBadge,
-        ),
+        ...(personalDays.get(key) ?? []),
       ].sort((a, b) => a.sort - b.sort),
     };
   }),
