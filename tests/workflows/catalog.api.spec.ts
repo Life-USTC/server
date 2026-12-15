@@ -3,6 +3,82 @@ import {
   StreamableHTTPClientTransport,
 } from "@modelcontextprotocol/client";
 import { expect, test } from "@playwright/test";
+import {
+  SHELL_BOOTSTRAP_PATH,
+  sectionViewerPath,
+} from "@/lib/navigation/internal-routes";
+
+test("public catalog details keep their anonymous state for signed-in visitors", async ({
+  baseURL,
+  playwright,
+  request,
+}) => {
+  if (!baseURL) throw new Error("Missing workflow origin");
+  const headers = { "Accept-Language": "en-US" };
+  const signedIn = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL, ...headers },
+  });
+  try {
+    await expect(
+      await signedIn.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    const bootstrap = await signedIn.get(SHELL_BOOTSTRAP_PATH);
+    await expect(bootstrap).toBeOK();
+    expect(bootstrap.headers()["cache-control"]).toContain("no-store");
+    const { viewer } = await bootstrap.json();
+    expect(viewer).toMatchObject({
+      id: expect.any(String),
+      username: "dev-admin",
+      isAdmin: true,
+    });
+
+    for (const [path, name] of [
+      ["/catalog/courses/9901002", "Introduction to Astrophysics"],
+      ["/catalog/teachers/1", "Lin Jingqiang"],
+      ["/catalog/sections/9902002", "ASTRON1501.01"],
+    ]) {
+      const navigation = `${path}/__data.json`;
+      const [guestPage, signedPage, guestData, signedData] = await Promise.all([
+        request.get(path, { headers }),
+        signedIn.get(path),
+        request.get(navigation, { headers }),
+        signedIn.get(navigation),
+      ]);
+      for (const response of [guestPage, signedPage, guestData, signedData]) {
+        await expect(response).toBeOK();
+      }
+      for (const page of [guestPage, signedPage]) {
+        expect(page.headers()["content-type"]).toContain("text/html");
+        const html = await page.text();
+        expect(html).toContain(name);
+        expect(html).not.toContain(viewer.id);
+      }
+      const publicData = await guestData.json();
+      expect(publicData).toMatchObject({ type: "data" });
+      expect(JSON.stringify(publicData)).toContain("isAuthenticated");
+      expect(JSON.stringify(publicData)).not.toContain(viewer.id);
+      expect(await signedData.json()).toEqual(publicData);
+    }
+
+    const section = await signedIn.get(sectionViewerPath(9902002));
+    await expect(section).toBeOK();
+    expect(section.headers()["cache-control"]).toContain("no-store");
+    expect(await section.json()).toMatchObject({
+      viewer: { signedIn: true },
+      homeworkData: {
+        viewer: { userId: viewer.id, isAuthenticated: true, isAdmin: true },
+      },
+    });
+  } finally {
+    await signedIn.dispose();
+  }
+});
 
 test("public metadata advertises the languages used by its filter dictionaries", async ({
   request,

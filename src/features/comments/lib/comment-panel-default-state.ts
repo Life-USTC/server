@@ -1,6 +1,6 @@
+import { createAnonymousViewerContext } from "@/lib/auth/viewer-context-data";
 import type { CommentNode } from "../server/comment-types";
 import type { CommentChange } from "./comment-panel-actions";
-import { createDefaultCommentViewer } from "./comment-panel-defaults";
 import type { CommentTargetLoadState } from "./comment-panel-load-data";
 import type { CommentUploadOption } from "./comment-upload-types";
 
@@ -50,7 +50,7 @@ export function createCommentPanelDefaultState() {
     postTargetKey: "",
     reactionMenuId: null as string | null,
     targetLoadStates: [] as CommentTargetLoadState[],
-    viewer: createDefaultCommentViewer(),
+    viewer: createAnonymousViewerContext(),
   };
 }
 

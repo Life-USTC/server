@@ -7,7 +7,7 @@ import { catalogNotFound } from "@/features/catalog/server/catalog-not-found";
 import { primaryName } from "@/features/section-detail/lib/display";
 import { resolveSectionDetailTabQueryRedirect } from "@/features/section-detail/lib/section-detail-tab";
 import { getSectionPage } from "@/features/section-detail/server/section-page-data";
-import { getViewerContext } from "@/lib/auth/viewer-context";
+import { createAnonymousViewerContext } from "@/lib/auth/viewer-context-data";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { buildSocialMetadata } from "@/lib/social-metadata";
 import { formatMessage } from "@/shared/lib/format-message";
@@ -41,22 +41,11 @@ async function loadSectionDetailPageData({
   if (jwId === null) catalogNotFound(locals.locale, "sections");
   const focusedHomeworkId = url.searchParams.get("homeworkId");
 
-  const userId = null;
-  const [pageData, viewer] = await Promise.all([
-    runCloudflareTraceSpan(
-      "catalog.detail.core",
-      { "catalog.detail.kind": "section" },
-      () => getSectionPage(jwId, locals.locale),
-    ),
-    runCloudflareTraceSpan(
-      "catalog.detail.viewer",
-      {
-        "catalog.detail.kind": "section",
-        "user.authenticated": Boolean(userId),
-      },
-      () => getViewerContext({ includeAdmin: true, userId }),
-    ),
-  ]);
+  const pageData = await runCloudflareTraceSpan(
+    "catalog.detail.core",
+    { "catalog.detail.kind": "section" },
+    () => getSectionPage(jwId, locals.locale),
+  );
   if (!pageData) catalogNotFound(locals.locale, "sections");
   const { description, section } = pageData;
   const { metadata, ...copy } = getSectionDetailPageCopy(locals.locale);
@@ -71,7 +60,11 @@ async function loadSectionDetailPageData({
       userId: null,
     },
   };
-  const descriptionData = { description, history: [], viewer };
+  const descriptionData = {
+    description,
+    history: [],
+    viewer: createAnonymousViewerContext(),
+  };
   const names = { code: section.code, name: courseName };
   const sectionName = formatMessage(metadata.pages.sectionDetail, names);
   const socialMetadata = buildSocialMetadata({
@@ -115,7 +108,7 @@ async function loadSectionDetailPageData({
       }),
     ),
     viewer: {
-      signedIn: Boolean(userId),
+      signedIn: false,
       isSubscribed: false,
     },
   };

@@ -1,17 +1,12 @@
 import { getCloudflareRuntimeContext } from "@/lib/adapters/cloudflare-runtime";
 import { prisma } from "@/lib/db/prisma";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
+import {
+  createAnonymousViewerContext,
+  type ViewerContext,
+} from "./viewer-context-data";
 
-export type ViewerContext = {
-  userId: string | null;
-  name: string | null;
-  image: string | null;
-  isAdmin: boolean;
-  isAuthenticated: boolean;
-  isSuspended: boolean;
-  suspensionReason: string | null;
-  suspensionExpiresAt: string | null;
-};
+export type { ViewerContext } from "./viewer-context-data";
 
 export interface ViewerContextInstrumentation {
   onQuery?: () => void;
@@ -110,18 +105,7 @@ async function loadViewerContext(
         )
       : null;
 
-  if (!data) {
-    return {
-      userId: null,
-      name: null,
-      image: null,
-      isAdmin: false,
-      isAuthenticated: false,
-      isSuspended: false,
-      suspensionReason: null,
-      suspensionExpiresAt: null,
-    };
-  }
+  if (!data) return createAnonymousViewerContext();
 
   const { user, suspension } = data;
   const shouldExposeAdmin = options.includeAdmin === true;

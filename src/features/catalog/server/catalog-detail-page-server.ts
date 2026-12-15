@@ -20,7 +20,7 @@ import {
   getDescriptionPayload,
   readPublicCourseDescriptionByJwId,
 } from "@/features/descriptions/server/descriptions-server";
-import { getViewerContext } from "@/lib/auth/viewer-context";
+import { createAnonymousViewerContext } from "@/lib/auth/viewer-context-data";
 import { buildPaginatedResponse } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { buildSocialMetadata } from "@/lib/social-metadata";
@@ -70,19 +70,11 @@ async function loadCourseDetailPageData({
   const sectionsPage = parseSectionHistoryPage(
     url.searchParams.get("sectionsPage"),
   );
-  const [core, viewer, descriptionRead] = await Promise.all([
+  const [core, descriptionRead] = await Promise.all([
     runCloudflareTraceSpan(
       "catalog.detail.core",
       { "catalog.detail.kind": "course" },
       () => getCoursePage(jwId, locals.locale, sectionsPage),
-    ),
-    runCloudflareTraceSpan(
-      "catalog.detail.viewer",
-      {
-        "catalog.detail.kind": "course",
-        "user.authenticated": false,
-      },
-      () => getViewerContext({ userId: null }),
     ),
     detailSection === "introduction"
       ? runCloudflareTraceSpan(
@@ -111,6 +103,7 @@ async function loadCourseDetailPageData({
   if (descriptionRead && "error" in descriptionRead)
     throw descriptionRead.error;
   const live = descriptionRead?.value;
+  const viewer = createAnonymousViewerContext();
   const displayName = catalogPrimaryName(course) || course.code;
   // A live lookup can see an imported Course ID before the cached core does.
   const descriptionData =
@@ -204,22 +197,13 @@ async function loadTeacherDetailPageData({
   const sectionsPage = parseSectionHistoryPage(
     url.searchParams.get("sectionsPage"),
   );
-  const [teacher, viewer] = await Promise.all([
-    runCloudflareTraceSpan(
-      "catalog.detail.core",
-      { "catalog.detail.kind": "teacher" },
-      () => getTeacherPage(id, locals.locale, sectionsPage),
-    ),
-    runCloudflareTraceSpan(
-      "catalog.detail.viewer",
-      {
-        "catalog.detail.kind": "teacher",
-        "user.authenticated": false,
-      },
-      () => getViewerContext({ userId: null }),
-    ),
-  ]);
+  const teacher = await runCloudflareTraceSpan(
+    "catalog.detail.core",
+    { "catalog.detail.kind": "teacher" },
+    () => getTeacherPage(id, locals.locale, sectionsPage),
+  );
   if (!teacher) catalogNotFound(locals.locale, "teachers");
+  const viewer = createAnonymousViewerContext();
   const displayName = catalogPrimaryName(teacher);
   const descriptionData =
     detailSection === "introduction"
