@@ -2,12 +2,6 @@ import { expect, test } from "@playwright/test";
 import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
 
-declare global {
-  interface Window {
-    workflowShellReady: Promise<void>;
-  }
-}
-
 test("a suspended student can complete and reopen their own homework across both pages", async ({
   page,
 }) => {
@@ -96,16 +90,7 @@ test("a suspended student can complete and reopen their own homework across both
       }),
     ).toBeOK();
 
-    // The title button is visible in SSR before its click handler is attached.
-    await page.addInitScript(() => {
-      window.workflowShellReady = new Promise<void>((resolve) => {
-        document.addEventListener("life:topbar-ready", () => resolve(), {
-          once: true,
-        });
-      });
-    });
     await page.goto("/workspace/homeworks");
-    await page.evaluate(() => window.workflowShellReady);
     await expect(
       page.getByText(
         "Your account is suspended and cannot create or edit homework.",
@@ -117,7 +102,11 @@ test("a suspended student can complete and reopen their own homework across both
     await expect(
       page.getByRole("button", { name: "Add homework" }),
     ).toBeDisabled();
-    await page.getByRole("button", { name: title, exact: true }).click();
+    const card = page.locator(`[id="homework-${homeworkId}"]`);
+    await expect(
+      card.getByRole("button", { name: "Mark as complete", exact: true }),
+    ).toBeEnabled();
+    await card.getByRole("link", { name: title, exact: true }).click();
     const dialog = page.getByRole("dialog", { name: title, exact: true });
     await expect(dialog).toBeVisible();
     const toggleCompletion = async (name: string) => {

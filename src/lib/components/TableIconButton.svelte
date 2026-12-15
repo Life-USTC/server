@@ -13,6 +13,7 @@ let {
   loading = false,
   disabled = false,
   href,
+  "data-sveltekit-preload-data": preloadData,
   title,
   type = "button",
   variant = "outline",
@@ -24,6 +25,7 @@ let {
   loading?: boolean;
   disabled?: boolean;
   href?: string;
+  "data-sveltekit-preload-data"?: false;
   title?: string | null;
   type?: "button" | "submit" | "reset";
   variant?: ButtonVariant;
@@ -45,6 +47,7 @@ let {
         {icon}
         {loading}
         {href}
+        data-sveltekit-preload-data={preloadData}
         size="icon"
         type={href ? undefined : type}
         {variant}
