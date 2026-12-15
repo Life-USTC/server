@@ -45,6 +45,10 @@ const SAFE_DATABASE_CODE_KEYS = [
 type SafeDatabaseErrorDetails = {
   code?: string;
   prismaCode?: string;
+  allocation?:
+    | "shared_memory_resize"
+    | "temporary_file_write"
+    | "file_extension";
   transaction?:
     | {
         reason: "execution_timeout";
@@ -59,20 +63,62 @@ type SafeDatabaseErrorDetails = {
       };
 };
 
-// Prisma 7 wraps PostgreSQL failures on both raw and model queries. The
-// adapter also carries messages, SQL details and hints. Only take the
-// matching SQLSTATE fields from the postgres variant.
-function readPostgresAdapterCode(meta: unknown): string | undefined {
+// PostgreSQL reports ENOSPC as 53100 for several operations. Match only
+// known English diagnostics. The file name, segment ID and size stay private.
+function recordDatabaseCode(
+  details: SafeDatabaseErrorDetails,
+  code: string,
+  source: unknown,
+) {
+  details.code = code;
+  if (code !== "53100" || ownData(source, "code") !== code) return;
+
+  const message = ownData(source, "message");
+  if (typeof message !== "string" || message.length > 512) return;
+  const kind = ownData(source, "kind");
+  if (kind === "postgres") {
+    if (
+      ownData(source, "originalCode") !== code ||
+      ownData(source, "originalMessage") !== message
+    )
+      return;
+  } else if (kind !== undefined || ownData(source, "name") !== "error") return;
+
+  if (
+    /^could not resize shared memory segment "\/PostgreSQL\.\d+" to \d+ bytes: No space left on device$/.test(
+      message,
+    )
+  ) {
+    details.allocation = "shared_memory_resize";
+  } else if (
+    /^could not write to file "(?:base|pg_tblspc\/[^"\r\n]+)\/pgsql_tmp\/pgsql_tmp\d+\.\d+(?:\.fileset\/[^"\r\n]+)?": No space left on device$/.test(
+      message,
+    )
+  ) {
+    details.allocation = "temporary_file_write";
+  } else if (
+    /^could not extend file "[^"\r\n]+": No space left on device$/.test(message)
+  ) {
+    details.allocation = "file_extension";
+  }
+}
+
+// Prisma 7 wraps PostgreSQL failures on both raw and model queries.
+function collectPostgresAdapterCode(
+  meta: unknown,
+  details: SafeDatabaseErrorDetails,
+) {
   const adapter = ownData(meta, "driverAdapterError");
-  if (ownData(adapter, "name") !== "DriverAdapterError") return undefined;
+  if (ownData(adapter, "name") !== "DriverAdapterError") return;
   const cause = ownData(adapter, "cause");
-  if (ownData(cause, "kind") !== "postgres") return undefined;
+  if (ownData(cause, "kind") !== "postgres") return;
   const code = ownData(cause, "originalCode");
-  return typeof code === "string" &&
+  if (
+    typeof code === "string" &&
     SQLSTATE_CODE_PATTERN.test(code) &&
     code === ownData(cause, "code")
-    ? code
-    : undefined;
+  )
+    recordDatabaseCode(details, code, cause);
 }
 
 function readTransactionReason(
@@ -173,8 +219,8 @@ function collectSafeDatabaseErrorDetails(
         continue;
       if (PRISMA_ERROR_CODE_PATTERN.test(code)) {
         details.prismaCode ??= code;
-      } else {
-        details.code ??= code;
+      } else if (!details.code) {
+        recordDatabaseCode(details, code, error);
       }
     }
 
@@ -186,8 +232,7 @@ function collectSafeDatabaseErrorDetails(
       depth + 1,
     );
     if (!details.code && (outerCode === "P2010" || outerCode === "P2039")) {
-      const sqlState = readPostgresAdapterCode(meta);
-      if (sqlState) details.code = sqlState;
+      collectPostgresAdapterCode(meta, details);
     }
   } finally {
     ancestors.delete(error);
@@ -296,6 +341,7 @@ export function serializeError(error: unknown) {
       name,
       ...(details.code ? { code: details.code } : {}),
       ...(details.prismaCode ? { prismaCode: details.prismaCode } : {}),
+      ...(details.allocation ? { allocation: details.allocation } : {}),
       ...(details.transaction ? { transaction: details.transaction } : {}),
       ...getSafeErrorCauseDetails(error),
     };
