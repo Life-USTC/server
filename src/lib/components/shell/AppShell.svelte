@@ -6,7 +6,6 @@ import {
   isApplePlatform,
   isGlobalSearchShortcut,
 } from "#lib/browser/page-search-shortcut.js";
-import AppFooter from "#lib/components/shell/AppFooter.svelte";
 import AppSidebar from "#lib/components/shell/AppSidebar.svelte";
 import AppTopbar from "#lib/components/shell/AppTopbar.svelte";
 import {
@@ -45,7 +44,6 @@ import { cn } from "#lib/utils.js";
 import GlobalSearchDialog from "@/features/search/components/GlobalSearchDialog.svelte";
 import { afterNavigate, goto } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
-import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
 import { legacyDetailDestination } from "./detail-navigation";
 import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
 import {
@@ -118,12 +116,8 @@ let sidebarOpen = $state(
     !document.documentElement.hasAttribute("data-initial-rail"),
 );
 let globalSearchOpen = $state(false);
-type ShellMenu = "user" | "locale" | "theme";
-let activeMenu = $state<ShellMenu | null>(null);
-let userMenuOpen = $derived(activeMenu === "user");
+let accountMenuOpen = $state(false);
 let completedNavigationGeneration = $state(0);
-let localeMenuOpen = $derived(activeMenu === "locale");
-let themeMenuOpen = $derived(activeMenu === "theme");
 let contentScrollContainer: HTMLElement | undefined = $state();
 let viewerLoading = $state(
   untrack(() => data.resolveViewerOnClient && !data.user),
@@ -182,22 +176,14 @@ function isAncestorLink(link: ShellLink) {
 
 function setThemeMode(nextThemeMode: ThemeMode) {
   themeMode = setStoredThemeMode(nextThemeMode);
-  setThemeMenuOpen(false);
 }
 
-function menuToggle(menu: ShellMenu) {
-  return (open: boolean) => {
-    if (open) activeMenu = menu;
-    else if (activeMenu === menu) activeMenu = null;
-  };
+function setAccountMenuOpen(open: boolean) {
+  accountMenuOpen = open;
 }
-
-const setUserMenuOpen = menuToggle("user");
-const setLocaleMenuOpen = menuToggle("locale");
-const setThemeMenuOpen = menuToggle("theme");
 
 function closeMenus() {
-  activeMenu = null;
+  setAccountMenuOpen(false);
 }
 
 function resetContentScroll() {
@@ -258,6 +244,7 @@ async function resolveClientShell(
       return;
     }
     lastShellRead = Date.now();
+    if (viewerUser?.id !== bootstrap.viewer?.id) closeMenus();
     viewerUser = bootstrap.viewer;
     workspaceNavigation = bootstrap.navigation;
     shellResolved =
@@ -448,7 +435,6 @@ let navigationOwnerKey = $derived(
 let presentation = $derived(
   shellPresentation(
     routePage.error?.catalogSearch ? "standard" : routePage.data.shellTemplate,
-    Boolean(viewerUser),
   ),
 );
 let detailWorkspace = $derived(presentation.detailScroll);
@@ -463,7 +449,6 @@ $effect(() => {
 
 let focusedShell = $derived(presentation.focused);
 let hideSignIn = $derived(isSignInPath(routePage.url.pathname));
-let showFooter = $derived(presentation.footer === "public");
 const homeHref = "/";
 const homeLabel = $derived(data.copy.shell.discovery.home);
 let contentTag = $derived(
@@ -501,21 +486,17 @@ let globalSearchShortcutLabel = $derived(
     {homeLabel}
     {hideSignIn}
     locale={data.locale}
-    {localeMenuOpen}
     searchPage={routePage.route.id === "/search"}
     onOpenGlobalSearch={openGlobalSearch}
     {setLocale}
-    {setLocaleMenuOpen}
-    {setThemeMenuOpen}
     {setThemeMode}
-    {themeMenuOpen}
     {themeMode}
     user={viewerUser}
     {unreadNoticeCount}
     {avatarFallback}
     {profileHref}
-    {userMenuOpen}
-    {setUserMenuOpen}
+    {accountMenuOpen}
+    {setAccountMenuOpen}
     currentPathname={routePage.url.pathname}
 
     {viewerLoading}
@@ -553,22 +534,16 @@ let globalSearchShortcutLabel = $derived(
   >
     <div class="flex min-h-0 w-full flex-1">
       <AppSidebar
-        dockAboveFooter={showFooter}
         copy={data.copy}
         currentPathname={routePage.url.pathname}
-        footerLinks={presentation.footer === "sidebar" ? footerLinks : []}
+        {footerLinks}
         {homeHref}
-        {homeLabel}
         {isActiveLink}
         {isAncestorLink}
         scopes={navigationScopes}
         currentScope={scopedNavigation.current}
         {navigationOwnerKey}
-      >
-        {#snippet mobilePreferences()}
-          <AppPreferencesMenu copy={data.copy} locale={data.locale} {localeMenuOpen} {setLocale} {setLocaleMenuOpen} {setThemeMenuOpen} {setThemeMode} {themeMenuOpen} {themeMode} />
-        {/snippet}
-      </AppSidebar>
+      />
 
       <svelte:element
         this={contentTag}
@@ -608,7 +583,6 @@ let globalSearchShortcutLabel = $derived(
                 : presentation.edgeToEdge
                   ? "p-0"
                   : "page-top-inset px-4 pb-4 sm:px-5 lg:px-6",
-              !showFooter && !detailWorkspace && "pb-4",
             )}
           >
             {@render children?.()}
@@ -616,10 +590,6 @@ let globalSearchShortcutLabel = $derived(
         </div>
       </svelte:element>
     </div>
-
-    {#if showFooter}
-      <AppFooter copy={data.copy} {footerLinks} />
-    {/if}
 
     <MobilePrimaryNavigation
       links={primaryLinks}

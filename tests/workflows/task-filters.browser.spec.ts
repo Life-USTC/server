@@ -169,8 +169,8 @@ test("switching from todos to homework keeps the right filters and editor after 
   ).toBeEnabled();
 
   try {
-    if (isMobile) await menu.tap();
-    await page.getByRole("button", { name: "Language selector" }).click();
+    await page.getByRole("button", { name: "Profile menu" }).click();
+    await page.getByRole("menuitem", { name: "Language selector" }).click();
     await page.getByRole("menuitemradio", { name: "中文" }).click();
     await page.getByRole("button", { name: "添加作业" }).click();
     const editor = page.getByRole("dialog", { name: "新建作业" });

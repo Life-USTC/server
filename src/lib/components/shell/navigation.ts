@@ -395,20 +395,6 @@ function sidebarItems(
       });
       break;
     }
-    case "activityFavorites":
-      items.push(
-        {
-          href: `${ACTIVITY_ROOT}?view=events`,
-          icon: CalendarHeartIcon,
-          label: copy.nav.activityViews.events,
-        },
-        {
-          href: `${ACTIVITY_ROOT}?view=organizers`,
-          icon: UsersIcon,
-          label: copy.nav.activityViews.organizers,
-        },
-      );
-      break;
     case "adminModeration":
       for (const queue of [
         "comments",
@@ -640,14 +626,6 @@ function queryLinkMatches(target: URL, current: NavigationUrl) {
       key === "tab" &&
       value === "comments" &&
       target.pathname === "/admin/moderation"
-    ) {
-      continue;
-    }
-    if (
-      actual == null &&
-      key === "view" &&
-      value === "events" &&
-      target.pathname === "/workspace/subscriptions/activities"
     ) {
       continue;
     }

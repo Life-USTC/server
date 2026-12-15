@@ -1,4 +1,11 @@
+import BookOpenTextIcon from "@lucide/svelte/icons/book-open-text";
+import FileTextIcon from "@lucide/svelte/icons/file-text";
+import GitForkIcon from "@lucide/svelte/icons/git-fork";
+import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
 import type { ShellLink } from "#lib/components/shell/types.js";
+
+export const topbarActionClass =
+  "size-11 shrink-0 rounded-lg text-muted-foreground hover:bg-accent hover:text-accent-foreground";
 
 export type ThemeMode = "system" | "light" | "dark";
 
@@ -53,15 +60,16 @@ export function resolveAvatarFallback(user: ShellUser) {
 
 export function buildFooterLinks(copy: FooterCopy): ShellLink[] {
   return [
-    { href: "/usage", label: copy.usageGuide },
+    { href: "/usage", icon: BookOpenTextIcon, label: copy.usageGuide },
     {
       href: "https://github.com/Life-USTC/server",
+      icon: GitForkIcon,
       label: "GitHub",
       rel: "noreferrer",
       target: "_blank",
     },
-    { href: "/terms", label: copy.terms },
-    { href: "/privacy", label: copy.privacy },
+    { href: "/terms", icon: FileTextIcon, label: copy.terms },
+    { href: "/privacy", icon: ShieldCheckIcon, label: copy.privacy },
   ];
 }
 
