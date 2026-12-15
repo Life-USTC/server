@@ -4,6 +4,7 @@
   "preview_urls": false,
   "workers_dev": false,
   "main": "src/worker.js",
+  "tsconfig": "tsconfig.json",
   "build": {
     "command": "bun scripts/production/wait-for-worker-release.ts"
   },
@@ -37,7 +38,7 @@
     "LEGACY_OBSERVABILITY_RETENTION_UNTIL": "2027-03-11T00:00:00Z"
   },
   "assets": {
-    "directory": ".svelte-kit/cloudflare",
+    "directory": ".svelte-kit/cloudflare/workers/default/assets",
     "binding": "ASSETS",
     "run_worker_first": [
       "/*",
@@ -80,7 +81,7 @@
     "cpu_ms": 30000
   },
   "alias": {
-    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/_sveltekit.js"
+    "life-ustc-sveltekit-worker": "./.svelte-kit/cloudflare/workers/default/bundle/index.js"
   },
   "hyperdrive": [
     {

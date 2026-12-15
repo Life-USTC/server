@@ -34,7 +34,7 @@ jobs:
       - name: Pack Playwright preview
         run: |
           tar -I 'zstd -12 --long=26' -cf "$RUNNER_TEMP/playwright-preview.tar.zst" \
-            .svelte-kit/cloudflare .svelte-kit/cloudflare-tmp .svelte-kit/output/server \
+            .svelte-kit/cloudflare/workers/default \
             src/generated/prisma src/generated/prisma-node
       - name: Publish Playwright preview
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

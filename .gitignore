@@ -10,6 +10,7 @@
 # svelte
 /.svelte-kit
 /.wrangler/
+/.cloudflare/
 /out/
 
 # production

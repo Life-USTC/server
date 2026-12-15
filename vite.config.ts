@@ -1,7 +1,7 @@
 import adapterCloudflare from "@sveltejs/adapter-cloudflare";
 import { vitePreprocess } from "@sveltejs/vite-plugin-svelte";
 import "dotenv/config";
-import { readFileSync } from "node:fs";
+import { readFileSync, renameSync } from "node:fs";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { sveltekit } from "@sveltejs/kit/vite";
 import tailwindcss from "@tailwindcss/vite";
@@ -9,6 +9,7 @@ import { defineConfig, type Plugin } from "vite";
 
 // Expose the deployed commit through SvelteKit’s /_app/version.json.
 const buildCommit = process.env.WORKERS_CI_COMMIT_SHA?.trim();
+const cloudflare = adapterCloudflare({ remoteBindings: false });
 
 export default defineConfig(({ command }) => ({
   json: { stringify: false },
@@ -34,6 +35,22 @@ export default defineConfig(({ command }) => ({
     },
   },
   environments: {
+    ssr: {
+      build: {
+        rolldownOptions: {
+          external: [
+            // Wrangler chooses the development condition for local preview.
+            "esm-env",
+            // Bundle packages shared with src/worker.js only once.
+            /^@prisma\//,
+            /^pg(?:\/|$)/,
+            /^zod(?:\/|$)/,
+            /^dayjs(?:\/|$)/,
+            "ical-generator",
+          ],
+        },
+      },
+    },
     client: {
       build: {
         rolldownOptions: {
@@ -94,11 +111,17 @@ export default defineConfig(({ command }) => ({
     sveltekit({
       inlineStyleThreshold: 1024,
       preprocess: vitePreprocess(),
-      adapter: adapterCloudflare({
-        config: "wrangler.adapter.jsonc",
-        platformProxy: { configPath: "wrangler.dev.jsonc" },
-      }),
-
+      adapter: {
+        ...cloudflare,
+        async adapt(builder) {
+          await cloudflare.adapt(builder);
+          // Only src/worker.js is deployable. Keep the inner Worker with
+          // SvelteKit's intermediates so the two CLIs see one build target.
+          const target = builder.getBuildDirectory("cloudflare");
+          builder.rimraf(target);
+          renameSync(".cloudflare/output/v1", target);
+        },
+      },
       csrf: {
         // OAuth token and device endpoints accept cross-origin form requests. The
         // production hook in src/hooks.server.ts is the single CSRF gate so it can
