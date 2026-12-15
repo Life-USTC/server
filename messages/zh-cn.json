@@ -3512,7 +3512,7 @@
     "registrationEnds": "报名截止",
     "eventStarts": "活动开始",
     "location": "地点",
-    "newFromOrganizer": "由你收藏的主办方发布：{organizers}",
+    "newFromOrganizer": "{organizers} 发布了这项活动。",
     "newActivity": "主办方发布了新活动",
     "currentStart": "当前开始时间",
     "currentLocation": "当前地点"

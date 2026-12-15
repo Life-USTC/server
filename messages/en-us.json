@@ -3512,7 +3512,7 @@
     "registrationEnds": "Registration closes",
     "eventStarts": "Event starts",
     "location": "Location",
-    "newFromOrganizer": "From your favorite organizers: {organizers}",
+    "newFromOrganizer": "Published by {organizers}.",
     "newActivity": "New activity from an organizer",
     "currentStart": "Current start",
     "currentLocation": "Current location"

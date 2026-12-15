@@ -191,7 +191,7 @@ async function markRead(id: string, button: HTMLElement) {
                 {notice.title}
               {/if}
             </h2>
-            <p class="text-sm leading-relaxed text-muted-foreground">{description(notice)}</p>
+            <p class="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{description(notice)}</p>
             {#if eventTime || notice.location}
               <dl class="grid gap-1 text-sm sm:flex sm:flex-wrap sm:gap-x-5">
                 {#if eventTime && notice.eventTime}

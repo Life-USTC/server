@@ -145,7 +145,7 @@ export function youngEventChangeBody(
             ? `${label}从「${oldValue}」改为「${newValue}」`
             : `${label} changed from “${oldValue}” to “${newValue}”`;
         })
-        .join(language === "zh" ? "；" : " · "),
+        .join("\n"),
     )
     .join("\n\n");
 }
