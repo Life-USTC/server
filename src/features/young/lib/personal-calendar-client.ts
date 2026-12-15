@@ -1,4 +1,8 @@
 import type { z } from "zod";
+import {
+  type SubscriptionBadges,
+  subscriptionBadge,
+} from "@/features/subscriptions/lib/subscription-kind";
 import type { WorkspaceTimelineItem } from "@/features/workspace/lib/workspace-agenda";
 import { todoDetailHref } from "@/features/workspace/lib/workspace-nav";
 import {
@@ -67,6 +71,7 @@ export async function fetchPersonalCalendar(
 export function personalItemsForDay(
   items: readonly PersonalCalendarItem[],
   day: string,
+  badges?: SubscriptionBadges,
 ): WorkspaceTimelineItem[] {
   const from = shanghaiDayjs(day).startOf("day").valueOf();
   const to = from + 86400000;
@@ -87,6 +92,10 @@ export function personalItemsForDay(
           : item.url,
       title: item.title,
       label: item.title,
+      badge:
+        item.type === "schedule" && badges
+          ? subscriptionBadge(item.subscriptionKind, badges)
+          : undefined,
       meta: [item.at, item.endsAt]
         .filter((value): value is string => Boolean(value))
         .map((value) => shanghaiDayjs(value).format("HH:mm"))

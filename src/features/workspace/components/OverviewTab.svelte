@@ -30,6 +30,8 @@ let {
 } = $props();
 
 const copy = $derived(signedData.copy);
+const scheduleTabClass =
+  "min-h-11 text-balance whitespace-normal text-sm md:min-h-8 @max-[12rem]/calendar:px-0.5";
 const locale = $derived(signedData.locale);
 const preview = $derived(signedData.overview?.calendar);
 const schedule = $derived(
@@ -48,10 +50,10 @@ const loading = $derived(calendar.status === "loading");
       href={workspaceTabHref("calendar", { calendarView: "day", calendarDay: today })}
       linkLabel={labels.calendar}
     >
-      <Tabs.Root bind:value={view} class="min-w-0">
+      <Tabs.Root bind:value={view} class="@container/calendar min-w-0">
         <Tabs.List class="grid h-auto! w-full grid-cols-2" aria-label={labels.schedule}>
-          <Tabs.Trigger value="today" class="min-h-11 text-sm md:min-h-8">{copy.workspace.todayAction}</Tabs.Trigger>
-          <Tabs.Trigger value="week" class="min-h-11 text-sm md:min-h-8">{labels.week}</Tabs.Trigger>
+          <Tabs.Trigger value="today" class={scheduleTabClass}>{copy.workspace.todayAction}</Tabs.Trigger>
+          <Tabs.Trigger value="week" class={scheduleTabClass}>{labels.week}</Tabs.Trigger>
         </Tabs.List>
         <Tabs.Content value="today" class="min-w-0 empty:hidden">
           <DayTimeline

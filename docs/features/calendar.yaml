@@ -93,17 +93,17 @@ requirements:
       it does not present a weekday grid.
 - id: calendar.subscription-badges
   category: presentation
-  rule: Personal Web calendar course cards show a localized teaching-assistant or auditor badge in desktop
-    grids and desktop/mobile day or week agendas. Regular subscriptions show no badge. Web course titles
-    and public calendar content remain unchanged.
+  rule: Show a localized teaching assistant or auditor label beside the subscribed class in the personal
+    month preview, selected day and home agenda. Keep course titles unchanged. Regular subscriptions
+    and public calendars show no personal role.
   acceptance:
-    given: A subscribed course cycles through regular, teaching assistant and auditor in Chinese and English.
-    when: The actual personal calendar is rendered in week and day modes at desktop and mobile widths
-      after each update.
+    given: A subscriber changes a class between regular, teaching assistant and auditor in Chinese and English.
+    when: They open the same date inside and outside the selected semester, on desktop and mobile.
     then:
-    - Only non-regular roles render the correct localized badge on course cards.
-    - Course titles remain identical to regular-role titles and badges stay within card bounds.
-    - No viewport gains page-level horizontal overflow.
+    - The agenda and wide month preview identify the role of the matching class.
+    - Compact dates keep their dots. The accessible date name includes the roles of the previewed classes.
+    - Changing back to regular removes the label without changing the class link, title or order.
+    - The controls, dates and agenda stay within the page at 320 CSS pixels and 200% text size.
 - id: calendar.event-card-types
   category: presentation
   rule: Calendar event cards carry course, exam, homework, todo, and individually subscribed Young activity

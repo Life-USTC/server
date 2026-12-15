@@ -29,7 +29,7 @@ let {
 } = $props();
 </script>
 
-<ButtonGroup.Root aria-label={label}>
+<ButtonGroup.Root class="calendar-controls" aria-label={label}>
   <Button icon={ChevronLeft} variant="outline" size="icon" class="h-11 md:h-8" aria-label={previousLabel} href={previousHref} onclick={previous} />
   <Button variant="outline" class="h-11 py-0 font-normal md:h-8" href={todayHref} onclick={reset}>{todayLabel}</Button>
   <Button icon={ChevronRight} variant="outline" size="icon" class="h-11 md:h-8" aria-label={nextLabel} href={nextHref} onclick={next} />

@@ -143,7 +143,7 @@ const calendarLabels = $derived({
 <CollectionPage
   title={youngCopy.calendarTitle}
 >
-    <div class="grid gap-3">
+  <div class="@container/calendar grid gap-3">
     <YoungCalendar {today}
       {conflictIds}
       conflictLabel={youngCopy.workspace.conflict}
@@ -164,5 +164,5 @@ const calendarLabels = $derived({
         {/if}
       </p>
     {/if}
-    </div>
+  </div>
 </CollectionPage>

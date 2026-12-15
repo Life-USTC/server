@@ -94,6 +94,7 @@ const days = $derived(
         ...personalItemsForDay(
           inTerm ? personal.activities : personal.items,
           key,
+          copy.subscriptions.kindBadge,
         ),
       ].sort((a, b) => a.sort - b.sort),
     };
@@ -102,7 +103,7 @@ const days = $derived(
 </script>
 
 {#if currentOwner}
-  <section class="grid min-w-0 gap-3 sm:gap-4">
+  <section class="@container/calendar grid min-w-0 gap-3 sm:gap-4">
     <CalendarTabToolbar
       {signedData}
       {month}

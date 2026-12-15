@@ -57,6 +57,7 @@ const cells = $derived(
           ? `${event.typeLabel}｜${event.title}`
           : event.title,
         color: calendarColor(event.done ? "neutral" : event.tone),
+        badge: event.badge,
       })),
     };
   }),
