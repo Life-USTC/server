@@ -28,6 +28,5 @@ export function createSectionDetailControllerDefaultState(
     selectedHomework: focusedHomework as SectionHomework | null,
     showCreateHomework: false,
     showSubscribeDialog: data.showSubscribeDialog,
-    subscriptionPendingAction: null as "subscribe" | "unsubscribe" | null,
   };
 }

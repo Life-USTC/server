@@ -1,5 +1,4 @@
 <script lang="ts">
-import CheckCircleIcon from "@lucide/svelte/icons/check-circle";
 import { onDestroy } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
@@ -12,15 +11,12 @@ let {
   name,
   label,
   pending,
-  stretched = false,
-
   action,
 }: {
   copy: SectionSubscriptionCopy;
   name: string;
   label: string;
   pending: boolean;
-  stretched?: boolean;
   action: SubmitFunction;
 } = $props();
 let open = $state(false);
@@ -28,8 +24,15 @@ let form: HTMLFormElement;
 const confirmation = createSubscriptionConfirmationAction(() => action);
 onDestroy(() => confirmation.dispose());
 </script>
-<form bind:this={form} class={stretched ? "w-full" : undefined} method="POST" action="?/unsubscribe" use:enhance={confirmation.submit}>
-  <Button icon={CheckCircleIcon} class={stretched ? "w-full" : undefined} variant="outline" disabled={pending} aria-haspopup="dialog" onclick={() => { open = true; }}>{label}
+<form
+  bind:this={form}
+  class="grid min-w-0"
+  method="POST"
+  action="?/unsubscribe"
+  use:enhance={confirmation.submit}
+>
+  <Button variant="outline" disabled={pending} aria-haspopup="dialog" onclick={() => { open = true; }}>
+    {label}
   </Button>
 </form>
 <SubscriptionCancelDialog bind:open {name} {copy} onconfirm={() => confirmation.confirm(form)} />

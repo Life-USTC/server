@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, type Page, test } from "@playwright/test";
 import { Client } from "pg";
 
 const owner = "dev-user@debug.local";
@@ -11,6 +11,19 @@ const membership = `
   JOIN "Section" s ON s.id = subscription."sectionId"
   WHERE u.email = $1 AND s."jwId" = 9902001
 `;
+
+async function enlargeText(page: Page) {
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+}
+
+async function expectDialogFits(dialog: Locator) {
+  await expect(dialog).toBeVisible();
+  await expect
+    .poll(() => dialog.evaluate((node) => node.scrollWidth - node.clientWidth))
+    .toBe(0);
+}
 
 test.beforeEach(async ({ page }) => {
   await expect(
@@ -175,6 +188,7 @@ test("personal calendar shows the course role inside and outside the selected se
 
 test("a section role stays selected and a failed save can be retried without losing the editor", async ({
   page,
+  isMobile,
 }) => {
   await expect(
     await page.request.post("/api/account/preferences", {
@@ -191,12 +205,17 @@ test("a section role stays selected and a failed save can be retried without los
   const dialog = page.getByRole("dialog", { name: role });
   await edit.click();
   await expect(dialog).toContainText("IS3003.01");
+  if (isMobile) {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await enlargeText(page);
+  }
+  await expectDialogFits(dialog);
   const choices = dialog.getByRole("radiogroup", { name: role });
   const regular = choices.getByRole("radio", { name: "Regular" });
   await regular.click();
   await expect(regular).toBeChecked();
   const auditor = dialog.getByRole("radio", { name: "Auditor" });
-  await regular.press("ArrowRight");
+  await regular.press(isMobile ? "ArrowDown" : "ArrowRight");
   await expect(auditor).toBeFocused();
   await expect(auditor).toBeChecked();
   const save = dialog.getByRole("button", { name: "Save" });
@@ -581,6 +600,53 @@ test("an empty subscription filter can be corrected without losing other drafts"
   await expect(list).toHaveCount(6);
 });
 
+test("a saved section can be kept after an offline unsubscribe attempt", async ({
+  page,
+  isMobile,
+}) => {
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  if (isMobile) await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/catalog/sections/9902001?subscribe=1");
+  const manage = page.getByRole("dialog");
+  if (isMobile) await enlargeText(page);
+  await expectDialogFits(manage);
+  await expect(manage).toHaveAccessibleName("Subscribed");
+  await expect(manage).toHaveAccessibleDescription(
+    "Cryptographic Engineering: Principles and Practice",
+  );
+  const remove = manage.getByRole("button", {
+    name: "Unsubscribe from section",
+  });
+  await remove.click();
+  const confirm = page.getByRole("alertdialog");
+  await expectDialogFits(confirm);
+  const unsubscribe = confirm.getByRole("button", {
+    name: "Unsubscribe",
+    exact: true,
+  });
+  await page.context().setOffline(true);
+  try {
+    await unsubscribe.click();
+    await expect(confirm.getByRole("alert")).toContainText("Try again");
+    await expect(unsubscribe).toBeEnabled();
+    await expectDialogFits(confirm);
+  } finally {
+    await page.context().setOffline(false);
+  }
+  await confirm.getByRole("button", { name: "Keep Subscription" }).click();
+  await expect(confirm).toBeHidden();
+  await expect(remove).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(manage).toBeHidden();
+  await expect(
+    page.getByRole("button", { name: "Subscribed", exact: true }),
+  ).toBeVisible();
+});
+
 test("a long course name stays inside the subscription list and confirmation", async ({
   page,
   isMobile,
@@ -625,14 +691,16 @@ test("a long course name stays inside the subscription list and confirmation", a
           );
         }),
       ).toBe(true);
+      if (isMobile) {
+        await enlargeText(page);
+        await expectDialogFits(dialog);
+      }
       await dialog.getByRole("button", { name: "Keep Subscription" }).click();
       await expect(dialog).toBeHidden();
       await page.reload();
       await expect(remove).toBeVisible();
       if (isMobile) {
-        await page.evaluate(() => {
-          document.documentElement.style.fontSize = "200%";
-        });
+        await enlargeText(page);
         const card = page
           .locator("main [data-slot=item]")
           .filter({ has: actions });

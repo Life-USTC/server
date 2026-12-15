@@ -51,7 +51,6 @@ import {
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
-import type { SubmitFunction } from "$app/forms";
 import { page } from "$app/state";
 import SectionDetailHeader from "./SectionDetailHeader.svelte";
 import SectionDetailPrimaryActions from "./SectionDetailPrimaryActions.svelte";
@@ -252,28 +251,15 @@ function closeSubscribeDialog() {
   model.showSubscribeDialog = false;
 }
 
-function subscriptionAction(
-  action: "subscribe" | "unsubscribe",
-): SubmitFunction {
-  return () => {
-    model.subscriptionPendingAction = action;
-    return async ({ result, update }) => {
-      try {
-        await update({ navigate: false, reset: false });
-        if (result.type !== "success" && result.type !== "redirect") return;
-        closeSubscribeDialog();
-        void loadPersonalData();
-        void shellViewer.retry();
-        toast.success(
-          action === "subscribe"
-            ? sectionCopy.subscribeSuccess
-            : sectionCopy.unsubscribeSuccess,
-        );
-      } finally {
-        model.subscriptionPendingAction = null;
-      }
-    };
-  };
+function subscriptionChanged(action: "subscribe" | "unsubscribe") {
+  closeSubscribeDialog();
+  void loadPersonalData();
+  void shellViewer.retry();
+  toast.success(
+    action === "subscribe"
+      ? sectionCopy.subscribeSuccess
+      : sectionCopy.unsubscribeSuccess,
+  );
 }
 
 function closeCalendarDialog() {
@@ -577,7 +563,6 @@ const pageContent = $derived({
     {homeworkCopy}
     {sectionCopy}
     signedIn={viewer.signedIn === true}
-    {subscriptionAction}
-    subscriptionPendingAction={model.subscriptionPendingAction}
+    onSuccess={subscriptionChanged}
   />
 {/if}

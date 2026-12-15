@@ -1,7 +1,6 @@
 <script lang="ts">
 import * as Alert from "#lib/components/ui/alert/index.js";
 import * as AlertDialog from "#lib/components/ui/alert-dialog/index.js";
-import { Spinner } from "#lib/components/ui/spinner/index.js";
 import { formatMessage } from "@/shared/lib/format-message";
 
 let {
@@ -49,18 +48,17 @@ async function confirm(event: MouseEvent) {
 }
 </script>
 <AlertDialog.Root dismissible={!pending} {open} onOpenChange={change}>
-  <AlertDialog.Content>
+  <AlertDialog.Content class="dialog-reflow">
     <AlertDialog.Heading
       title={copy.unsubscribeTitle}
       description={formatMessage(copy.unsubscribeDescription, { name })}
     />
     {#if failed}<Alert.Message variant="destructive">{copy.optOutError}</Alert.Message>{/if}
-    <div data-slot="alert-dialog-footer">
-      <AlertDialog.Cancel disabled={pending}>{copy.cancelUnsubscribe}</AlertDialog.Cancel>
-      <AlertDialog.Action variant="destructive" disabled={pending} onclick={confirm}>
-        {#if pending}<Spinner data-icon="inline-start" aria-hidden="true" />{/if}
-        {copy.confirmUnsubscribe}
-      </AlertDialog.Action>
-    </div>
+    <AlertDialog.Actions
+      cancelLabel={copy.cancelUnsubscribe}
+      confirmLabel={copy.confirmUnsubscribe}
+      {pending}
+      onclick={confirm}
+    />
   </AlertDialog.Content>
 </AlertDialog.Root>
