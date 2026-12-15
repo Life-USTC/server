@@ -11,6 +11,7 @@ import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Checkbox } from "#lib/components/ui/checkbox/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
+import { viewerHeaders } from "@/lib/api/expected-viewer";
 import {
   youngEventSubscriptionStateSchema,
   youngOrganizerSubscriptionStateSchema,
@@ -57,6 +58,9 @@ const prefix = $props.id();
 const shellViewer = getShellViewer();
 const viewerId = $derived($shellViewer.viewer?.id ?? null);
 const viewerStatus = $derived($shellViewer.status);
+const waitingForOrganizerViewer = $derived(
+  kind === "organizers" && signedIn && !viewerId,
+);
 let destroyed = false;
 onDestroy(() => {
   destroyed = true;
@@ -174,13 +178,18 @@ async function save(next: boolean) {
 
     return;
   }
+  if (waitingForOrganizerViewer) return;
   const owner = actionOwner;
+  const expectedViewer = kind === "organizers" ? viewerId : null;
   const current = () => !destroyed && owner === actionOwner;
   busy = true;
   try {
     const response = await fetch(endpoint, {
       method: "PUT",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(expectedViewer ? viewerHeaders(expectedViewer) : {}),
+      },
       body: JSON.stringify({
         subscribed: next,
         ...(kind === "events"
@@ -189,7 +198,12 @@ async function save(next: boolean) {
       }),
     });
     if (!response.ok) throw new Error(copy.failed);
-    await response.json();
+    const body = await response.json();
+    if (kind === "organizers") {
+      const saved = youngOrganizerSubscriptionStateSchema.parse(body);
+      if (saved.organizerId !== id || saved.subscribed !== next)
+        throw new Error(copy.failed);
+    }
     if (!current()) return;
     subscribed = next;
     toast.success(copy.saved);
@@ -209,7 +223,7 @@ async function save(next: boolean) {
   {:else}
     <Button
       class="disabled:bg-muted disabled:text-muted-foreground disabled:opacity-100"
-      disabled={!loaded || busy}
+      disabled={!loaded || busy || waitingForOrganizerViewer}
       variant="outline"
       onclick={() => save(!subscribed)}
     >
@@ -224,7 +238,7 @@ async function save(next: boolean) {
         <Button size="sm" variant="outline" onclick={retry}>{copy.retry}</Button>
       {:else}
         <Button
-          disabled={!loaded || busy}
+          disabled={!loaded || busy || waitingForOrganizerViewer}
           variant="outline"
           onclick={() => save(!subscribed)}
         >
@@ -239,7 +253,6 @@ async function save(next: boolean) {
       {/if}
     {#if subscribed && loaded && !failed}<Badge variant="secondary">{kind === "events" ? copy.subscribed : copy.followed}</Badge>{/if}
     </div>
-  {#if !initialState && kind !== "events"}<p class="text-muted-foreground text-sm">{copy.followHint}</p>{/if}
     {#if kind === "events" && subscribed && loaded && !failed}
       <div class="text-muted-foreground text-sm">{copy.reminderSummary.replace("{value}", reminderSummary)}</div>
       <Collapsible class="group/reminders">

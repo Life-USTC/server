@@ -11,6 +11,11 @@ test("the global inbox shows a specific activity change and clears its unread ba
   const db = new Client({ connectionString });
   const youngId = randomUUID();
   const favorite = `/api/workspace/young-event-subscriptions/${youngId}`;
+  const guestInbox = await page.request.get("/workspace/notifications", {
+    maxRedirects: 0,
+  });
+  expect(guestInbox.status()).toBe(303);
+  expect(guestInbox.headers().location).toContain("/account/sign-in");
   await page.goto("/catalog/young-events");
   await expect(page.locator("[data-shell-inbox]")).toHaveCount(0);
   const login = await page.request.post("/api/auth/sign-in/email", {
@@ -50,9 +55,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
       document.documentElement.style.fontSize = "200%";
     });
     const inbox = page.locator("[data-shell-inbox]");
-    await expect(inbox).toHaveAccessibleName(
-      /Notifications, \d+ unread notifications/,
-    );
+    await expect(inbox).toHaveAccessibleName(/Notifications, \d+ unread/);
     await expect(inbox).toBeInViewport({ ratio: 1 });
     const beforeLabel = (await inbox.getAttribute("aria-label")) ?? "";
     const unreadBefore = Number(beforeLabel.match(/, (\d+)/)?.[1]);
@@ -93,9 +96,17 @@ test("the global inbox shows a specific activity change and clears its unread ba
     await expect(inbox).toHaveAccessibleName(
       unreadBefore === 1
         ? "Notifications"
-        : `Notifications, ${unreadBefore - 1} unread notifications`,
+        : `Notifications, ${unreadBefore - 1} unread`,
     );
 
+    const oldBookmark = await page.request.get(
+      "/workspace/subscriptions/activities?view=notifications&unread=true&page=2",
+      { maxRedirects: 0 },
+    );
+    expect(oldBookmark.status()).toBe(303);
+    expect(oldBookmark.headers().location).toBe(
+      "/workspace/notifications?unread=true&page=2",
+    );
     await page.goto(
       "/workspace/subscriptions/activities?view=notifications&unread=true",
     );

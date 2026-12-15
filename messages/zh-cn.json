@@ -3158,11 +3158,11 @@
     "workspace": {
       "subscribe": "收藏活动",
       "unsubscribe": "取消收藏活动",
-      "follow": "关注主办方",
-      "unfollow": "取消关注",
+      "follow": "收藏主办方",
+      "unfollow": "取消收藏主办方",
       "manage": "活动收藏",
       "events": "已收藏的活动",
-      "organizers": "已关注主办方",
+      "organizers": "已收藏主办方",
       "signupReminder": "报名开始时提醒",
       "deadlineReminder": "报名截止前 24 小时提醒",
       "startReminder": "活动开始前 1 小时提醒",
@@ -3171,7 +3171,6 @@
       "failed": "操作失败，请重试",
       "signin": "登录后收藏",
       "loading": "正在加载…",
-      "followHint": "关注后按天汇总新活动；不会自动加入个人日历。",
       "retry": "重试",
       "sourceMissing": "来源暂缺",
       "conflict": "时间冲突",
@@ -3180,7 +3179,7 @@
       "week": "周",
       "month": "月",
       "subscribed": "已收藏",
-      "followed": "已关注",
+      "followed": "已收藏",
       "reminderSettings": "提醒设置",
       "reminderSummary": "提醒：{value}",
       "noReminders": "仅活动信息变更",
@@ -3189,7 +3188,6 @@
       "startShort": "开始前 1 小时",
       "browseActivities": "发现活动",
       "browseOrganizers": "发现主办方",
-      "organizerSubscriptionsHint": "关注主办方，接收每日新活动摘要。",
       "notificationKinds": {
         "signup_open": "报名开始",
         "signup_deadline": "报名即将截止",
@@ -3202,7 +3200,7 @@
         "signup_deadline": "报名将在 24 小时内截止，请核实截止时间并及时报名。",
         "event_start": "活动将在 1 小时内开始，请确认活动时间和地点。",
         "event_changed": "活动信息或来源状态有变化，请核实最新时间、地点和报名状态。",
-        "organizer_digest": "你关注的主办方发布了新活动，查看其活动列表了解详情。"
+        "organizer_digest": "你收藏的主办方发布了新活动，查看其活动列表了解详情。"
       },
       "digestPrefix": "{count} 个新活动：",
       "digestPrefixOne": "{count} 个新活动：",

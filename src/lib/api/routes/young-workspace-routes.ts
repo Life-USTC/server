@@ -2,6 +2,7 @@ import {
   InvalidCalendarRangeError,
   listPersonalCalendarPage,
 } from "@/features/calendar/server/personal-calendar-page";
+import { canonicalYoungOrganizationSourceId } from "@/features/young/lib/young-organization-filter";
 import {
   listYoungNotifications,
   readYoungNotification,
@@ -186,7 +187,11 @@ export async function getYoungOrganizerStateRoute(
   try {
     return jsonResponse(
       await getYoungOrganizerSubscription(auth.userId, organizerId),
-      { headers: privateHeaders },
+      {
+        headers: canonicalYoungOrganizationSourceId(organizerId)
+          ? { ...privateHeaders, "X-Life-USTC-School-Organizer-Favorites": "1" }
+          : privateHeaders,
+      },
     );
   } catch (error) {
     return handleRouteError("Unable to load subscription", error);

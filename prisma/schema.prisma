@@ -981,6 +981,7 @@ model User {
 
   youngEventSubscriptions UserYoungEventSubscription[]
   youngOrganizerSubscriptions UserYoungOrganizerSubscription[]
+  youngSchoolOrganizerFavorites UserYoungSchoolOrganizerFavorite[]
   youngNotifications YoungNotification[]
   sectionSubscriptions   UserSectionSubscription[]
   uploads                Upload[]
@@ -2211,12 +2212,25 @@ model UserYoungOrganizerSubscription {
   @@index([organizerId])
 }
 
+// The school directory also resolves historical department IDs without a canonical organization row.
+model UserYoungSchoolOrganizerFavorite {
+  userId String
+  organizerId String
+  sourceId String
+  name String
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+  @@id([userId, sourceId])
+  @@unique([userId, organizerId])
+}
+
 model YoungNotification {
   id String @id @default(cuid())
   userId String
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
   youngId String?
   organizerId String?
+  schoolOrganizerSourceIds String[] @default([])
   kind String
   title String
   body String

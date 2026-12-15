@@ -117,7 +117,7 @@ export function registerYoungWorkspaceTools(server: McpServer) {
   );
   server.registerTool(
     "workspace_young_organizer_subscription_list",
-    { description: "List followed Young organizers.", inputSchema: page },
+    { description: "List favorite Young organizers.", inputSchema: page },
     async (args, extra) =>
       jsonToolResult(
         await listYoungOrganizerSubscriptions(
@@ -131,7 +131,7 @@ export function registerYoungWorkspaceTools(server: McpServer) {
     "workspace_young_organizer_subscription_set",
     {
       description:
-        "Follow/unfollow an organizer for daily new-activity digests. Does not subscribe individual activities or add them to the calendar.",
+        "Favorite or remove a school or legacy Young organizer using its catalog ID. Individual activity favorites control personal calendar entries.",
       inputSchema: {
         organizerId: id,
         subscribed: z.boolean(),
