@@ -1185,6 +1185,7 @@
       "startShort": "起",
       "endShort": "终",
       "empty": "当前方向下没有可用路线。可以尝试反向或重新选择站点。",
+      "emptyFiltered": "没有符合筛选条件的班次。请调整或清除上方的时刻表筛选。",
       "emptyReverseAction": "反向查询",
       "etaUnknown": "到站时间未知",
       "estimatedHint": "~ 表示该时间由同班次相邻站点推算得出。",

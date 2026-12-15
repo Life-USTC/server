@@ -15,6 +15,7 @@ let {
   formId,
   bus,
   busApplicableRoutes,
+  hasUnfilteredRoutes,
   busCopy,
   busNextTripHighlightKey,
   busPlannerReady,
@@ -26,6 +27,7 @@ let {
   formId: string;
   bus: WorkspaceBusData;
   busApplicableRoutes: BusApplicableRoute[];
+  hasUnfilteredRoutes: boolean;
   busCopy: WorkspaceBusCopy;
   busNextTripHighlightKey: string | null;
   busPlannerReady: boolean;
@@ -46,11 +48,15 @@ let {
       {busCopy}
     >
       {#snippet empty()}
-        <EmptyState description={busCopy.planner.empty}>
-          <Button disabled={!busPlannerReady} variant="outline" onclick={reverseBusStops}>
-            {busCopy.planner.emptyReverseAction}
-          </Button>
-        </EmptyState>
+        {#if hasUnfilteredRoutes}
+          <EmptyState description={busCopy.planner.emptyFiltered} />
+        {:else}
+          <EmptyState description={busCopy.planner.empty}>
+            <Button disabled={!busPlannerReady} variant="outline" onclick={reverseBusStops}>
+              {busCopy.planner.emptyReverseAction}
+            </Button>
+          </EmptyState>
+        {/if}
       {/snippet}
     </BusTabRoutesTable>
 

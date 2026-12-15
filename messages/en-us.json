@@ -1185,6 +1185,7 @@
       "startShort": "From",
       "endShort": "To",
       "empty": "No routes serve that stop pair in the selected direction. Try reversing the direction or picking another stop.",
+      "emptyFiltered": "No trips match the timetable filters. Change or clear the filters above.",
       "emptyReverseAction": "Reverse direction",
       "etaUnknown": "ETA unavailable",
       "estimatedHint": "~ marks an estimated time inferred from nearby stops on the same trip.",
