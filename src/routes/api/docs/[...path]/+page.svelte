@@ -81,6 +81,7 @@ function mountReference(node: HTMLDivElement) {
       showSidebar: false,
       showDeveloperTools: "never",
       hideClientButton: true,
+      hideTestRequestButton: selection.operation?.retired ?? false,
       hideDarkModeToggle: true,
       hiddenClients: true,
       hideModels: true,

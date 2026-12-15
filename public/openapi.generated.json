@@ -3,7 +3,7 @@
   "info": {
     "title": "Life@USTC API",
     "version": "1.0.0",
-    "description": "OpenAPI document generated from SvelteKit route handlers"
+    "description": "REST API for the course catalog, campus services and personal workspace."
   },
   "servers": [
     {
@@ -10492,7 +10492,10 @@
     "/api/catalog/rooms/images/{name}.svg": {
       "get": {
         "operationId": "get-api-catalog-rooms-images-name.svg",
-        "summary": "Read a fixed local .svg schematic by basename within a trusted Demo session",
+        "summary": "Retired demo room schematic",
+        "description": "Use [Room map lookup](/api/docs/tag/catalog-rooms/GET/api/catalog/rooms/%7Bcode%7D/map) with a room code such as `3A204`. It returns JSON with the map status and an image URL when available. The demo SVG files are no longer served.",
+        "deprecated": true,
+        "x-retired": true,
         "tags": [
           "catalog.rooms"
         ],
