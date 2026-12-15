@@ -3,7 +3,6 @@ import Download from "@lucide/svelte/icons/download";
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import DetailPoster from "#lib/components/DetailPoster.svelte";
-import RenderedMarkdown from "#lib/components/RenderedMarkdown.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
@@ -14,6 +13,7 @@ import {
 } from "@/features/publications/lib/publication-page-navigation";
 import { page } from "$app/state";
 import type { PageServerData } from "../../../routes/news/[id]/$types";
+import PublicationBody from "./PublicationBody.svelte";
 import type { PublicationPageCopy } from "./publication-component-types";
 
 let {
@@ -83,7 +83,9 @@ const articleInformation = $derived(
   {/snippet}
 
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
-      <RenderedMarkdown class="publication-body min-w-0 text-base [--paragraph-indent:0]" html={data.publication.renderedBodyHtml} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} />
+      {#key publication}
+        <PublicationBody html={publication.renderedBodyHtml} inlineImageUrls={publication.inlineImageUrls} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} {copy} />
+      {/key}
     {#if revision.sourcePageUrl}
       <footer class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-3">
         <Button href={revision.sourcePageUrl}

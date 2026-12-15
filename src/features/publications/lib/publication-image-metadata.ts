@@ -66,10 +66,13 @@ export function annotatePublicationImages(
   );
 }
 
-/** Keep illustrations in context, but move a standalone opening photograph to the header. */
-export function publicationPoster(html: string) {
+/** Move a standalone opening photograph to the header and keep track of registered inline images. */
+export function publicationPoster(
+  html: string,
+  images: readonly Pick<PublicPublicationImage, "url">[],
+) {
   if (!/<(?:img|image)(?:[\s/>]|$)/i.test(html))
-    return { cover: null, renderedBodyHtml: html };
+    return { cover: null, renderedBodyHtml: html, inlineImageUrls: [] };
   const parser = unified()
     .use(rehypeParse, { fragment: true })
     .use(rehypeStringify);
@@ -78,6 +81,7 @@ export function publicationPoster(html: string) {
     (node) => node.type !== "text" || node.value.trim(),
   );
   const lead = body.children[index];
+  let cover: string | null = null;
   if (
     lead?.type === "element" &&
     lead.tagName === "p" &&
@@ -91,11 +95,26 @@ export function publicationPoster(html: string) {
       /^\/api\/publications\/images\/[\w-]+$/.test(image.properties.src)
     ) {
       body.children.splice(index, 1);
-      return {
-        cover: image.properties.src,
-        renderedBodyHtml: parser.stringify(body),
-      };
+      cover = image.properties.src;
     }
   }
-  return { cover: null, renderedBodyHtml: html };
+  const inlineImageUrls = new Set<string>();
+  if (images.length > 0) {
+    const registered = new Set(images.map(({ url }) => url));
+    visit(body, "element", (node) => {
+      const { src } = node.properties;
+      if (
+        node.tagName === "img" &&
+        typeof src === "string" &&
+        registered.has(src)
+      ) {
+        inlineImageUrls.add(src);
+      }
+    });
+  }
+  return {
+    cover,
+    renderedBodyHtml: cover ? parser.stringify(body) : html,
+    inlineImageUrls: [...inlineImageUrls],
+  };
 }
