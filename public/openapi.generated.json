@@ -508,7 +508,7 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "Comma-separated source organization levels (university, office, department, college, center, research, service, program, society, journal, student, unknown). A repeated organizationLevel parameter is accepted as the same list."
+              "description": "Comma-separated source organization levels (university, office, department, college, center, research, service, program, society, journal, student, wechat, unknown). A repeated organizationLevel parameter is accepted as the same list."
             }
           },
           {
@@ -13318,7 +13318,7 @@
                     },
                     "organizationLevel": {
                       "type": "string",
-                      "description": "Source organization level. Currently one of: university, office, department, college, center, research, service, program, society, journal, student, unknown. Treat an unrecognized value as unknown rather than an error."
+                      "description": "Source organization level. Currently one of: university, office, department, college, center, research, service, program, society, journal, student, wechat, unknown. Treat an unrecognized value as unknown rather than an error."
                     }
                   },
                   "required": [
@@ -20302,7 +20302,7 @@
               },
               "organizationLevel": {
                 "type": "string",
-                "description": "Source organization level. Currently one of: university, office, department, college, center, research, service, program, society, journal, student, unknown. Treat an unrecognized value as unknown rather than an error."
+                "description": "Source organization level. Currently one of: university, office, department, college, center, research, service, program, society, journal, student, wechat, unknown. Treat an unrecognized value as unknown rather than an error."
               }
             },
             "required": [
@@ -20548,7 +20548,7 @@
                     },
                     "organizationLevel": {
                       "type": "string",
-                      "description": "Source organization level. Currently one of: university, office, department, college, center, research, service, program, society, journal, student, unknown. Treat an unrecognized value as unknown rather than an error."
+                      "description": "Source organization level. Currently one of: university, office, department, college, center, research, service, program, society, journal, student, wechat, unknown. Treat an unrecognized value as unknown rather than an error."
                     }
                   },
                   "required": [
@@ -20608,6 +20608,7 @@
                     "society",
                     "journal",
                     "student",
+                    "wechat",
                     "unknown"
                   ]
                 },
@@ -20646,6 +20647,7 @@
                           "society",
                           "journal",
                           "student",
+                          "wechat",
                           "unknown"
                         ]
                       },

@@ -1101,6 +1101,7 @@ enum PublicationSourceOrganizationLevel {
   society
   journal
   student
+  wechat
   unknown
 }
 

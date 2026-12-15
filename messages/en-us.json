@@ -1516,6 +1516,8 @@
     "attachments": "Attachments",
     "media": "Media",
     "openAttachment": "Open attachment",
+    "wechatMetadata": "The full article is available through the original WeChat link.",
+    "wechatOriginal": "View original on WeChat",
     "noBody": "No body text is available.",
     "notFoundTitle": "Publication not found",
     "notFoundDescription": "This news item or notice does not exist or is no longer public.",
@@ -1554,6 +1556,7 @@
       "society": "Societies",
       "journal": "Journals",
       "student": "Student organizations",
+      "wechat": "WeChat official accounts",
       "unknown": "Other"
     },
     "objectLabels": {
