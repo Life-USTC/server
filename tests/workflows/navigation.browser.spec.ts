@@ -27,16 +27,28 @@ test("search, account and workspace navigation remain reachable at double text s
     if ((await menu.getAttribute("aria-expanded")) !== "true")
       await menu.click();
     await expect(menu).toHaveAttribute("aria-expanded", "true");
-    for (const name of ["Language selector", "Theme selector"]) {
-      await expect(page.getByRole("button", { name })).toBeInViewport({
-        ratio: 1,
-      });
-    }
   }
   const profile = page.getByRole("button", { name: "Profile menu" });
   const search = page.getByRole("button", { name: "Open search" });
   await expect(profile).toBeInViewport({ ratio: 1 });
   await expect(search).toBeInViewport({ ratio: 1 });
+  await profile.press("Enter");
+  const language = page.getByRole("menuitem", { name: "Language selector" });
+  const theme = page.getByRole("menuitem", { name: "Theme selector" });
+  await page.keyboard.press("End");
+  await page.keyboard.press("ArrowUp");
+  await page.keyboard.press("ArrowUp");
+  await expect(language).toBeFocused();
+  await expect(language).toBeInViewport();
+  await page.keyboard.press("ArrowDown");
+  await expect(theme).toBeFocused();
+  await expect(theme).toBeInViewport();
+  await theme.press("ArrowRight");
+  await expect(page.getByRole("menuitemradio", { name: "Dark" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(theme).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(profile).toBeFocused();
   if (isMobile) await search.tap();
   else await search.press("Enter");
 
@@ -136,4 +148,37 @@ test("Back restores a missing course bookmark without reloading the document", a
   await expect(page).toHaveURL("/catalog/courses");
   await expect(main.getByRole("searchbox")).toBeVisible();
   expect(documents).toEqual([]);
+});
+
+test("activity favorites keep the Workspace directory and its real siblings", async ({
+  page,
+  isMobile,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  await page.goto("/workspace/subscriptions/activities");
+  if (isMobile)
+    await page.getByRole("button", { name: "Menu", exact: true }).tap();
+  const nav = page.locator("[data-shell-navigation]");
+  await expect(nav).toHaveAttribute("data-sidebar-level", "workspace");
+  await expect(
+    nav.locator('a[href="/workspace/subscriptions/activities"]'),
+  ).toHaveAttribute("aria-current", "page");
+  await expect(
+    nav.getByRole("link", { name: "Homework", exact: true }),
+  ).toBeVisible();
+  await expect(nav.locator('a[href*="?view=organizers"]')).toHaveCount(0);
+  await nav.locator('a[href="/workspace/subscriptions"]').click();
+  await expect(page).toHaveURL("/workspace/subscriptions");
+  if (isMobile)
+    await page.getByRole("button", { name: "Menu", exact: true }).tap();
+  await expect(nav).toHaveAttribute("data-sidebar-level", "workspace");
 });

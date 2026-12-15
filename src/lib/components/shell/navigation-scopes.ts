@@ -98,12 +98,7 @@ export function navigationScopeForLink(
   scopeId: string,
   link: ShellLink,
 ): NavigationScope | undefined {
-  const id =
-    link.id === "activityFavorites"
-      ? "activity-favorites"
-      : link.id === "adminModeration"
-        ? "admin-queues"
-        : link.id;
+  const id = link.id === "adminModeration" ? "admin-queues" : link.id;
   const child = id ? scopes[id] : undefined;
   return child?.parent === scopeId ? child : undefined;
 }
@@ -318,17 +313,6 @@ export function buildNavigationScopes(
   ]);
   scopes.activities.directoryCurrentHref = context.pathname;
   scopes.activities.previewLinks = directoryRows([calendarView, organizers]);
-  const favorites = find("activityFavorites");
-  if (favorites)
-    add(
-      "activity-favorites",
-      favorites.label,
-      "workspace",
-      favorites.items?.map((link) => ({
-        ...link,
-        icon: link.icon ?? favorites.icon,
-      })) ?? [favorites],
-    );
   add(
     "settings",
     copy.nav.settings,
@@ -375,8 +359,6 @@ export function buildNavigationScopes(
   else if (path === "/admin" || path.startsWith("/admin/"))
     current = path === "/admin/moderation" ? "admin-queues" : "admin";
   else if (path === "/workspace/calendar") current = "calendar";
-  else if (path === "/workspace/subscriptions/activities")
-    current = "activity-favorites";
   else if (primaryDestination(path) === "workspace")
     current = viewer?.signedIn ? "workspace" : "root";
   else if (primaryDestination(path) === "activities") current = "activities";
@@ -386,23 +368,18 @@ export function buildNavigationScopes(
   else if (path.startsWith("/usage/")) current = "apps";
   if (
     !viewer?.signedIn &&
-    [
-      "settings",
-      "uploads",
-      "activity-favorites",
-      "workspace",
-      "admin",
-      "admin-queues",
-    ].includes(current)
+    ["settings", "uploads", "workspace", "admin", "admin-queues"].includes(
+      current,
+    )
   )
     current = "root";
-  // Both visible levels belong to the same directory. Only destinations
-  // beyond the root rows and their immediate children need a local sidebar.
+  // Personal pages retain their Workspace siblings. The home preview can
+  // still show the four primary destinations and their immediate links.
   const primaryId = primaryDestination(path);
   const rootEntry = primary.find((link) => link.id === primaryId);
   if (
     rootEntry &&
-    current !== "activity-favorites" &&
+    (current !== "workspace" || path === "/") &&
     !scopes[current]?.directoryCurrentHref
   ) {
     const visible = [

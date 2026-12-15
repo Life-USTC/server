@@ -64,10 +64,6 @@ function createLayoutCopy(locale: AppLocale) {
         bus: messages.admin.busTitle,
         queues: messages.admin.queues,
       },
-      activityViews: {
-        events: messages.youngEvents.workspace.eventDirectory,
-        organizers: messages.youngEvents.organizersTitle,
-      },
     },
     menu: {
       home: messages.common.home,

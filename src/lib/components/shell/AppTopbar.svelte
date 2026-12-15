@@ -1,10 +1,15 @@
 <script lang="ts">
 import BellIcon from "@lucide/svelte/icons/bell";
 import LogInIcon from "@lucide/svelte/icons/log-in";
+import SlidersHorizontalIcon from "@lucide/svelte/icons/sliders-horizontal";
 import { onMount } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import SignInButton from "#lib/components/SignInButton.svelte";
-import type { ThemeMode } from "#lib/components/shell/layout-shell.js";
+import {
+  type ThemeMode,
+  topbarActionClass,
+} from "#lib/components/shell/layout-shell.js";
+import * as DropdownMenu from "#lib/components/ui/dropdown-menu/index.js";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import type {
@@ -20,20 +25,16 @@ interface Props {
   currentPathname?: string;
   searchPage?: boolean;
   profileHref?: string;
-  setUserMenuOpen?: (open: boolean) => void;
-  userMenuOpen?: boolean;
+  setAccountMenuOpen: (open: boolean) => void;
+  accountMenuOpen: boolean;
   closeMenus: () => void;
   copy: LayoutCopy;
   focused?: boolean;
   locale: "en-us" | "zh-cn";
-  localeMenuOpen: boolean;
   onOpenGlobalSearch: () => void;
   globalSearchShortcutLabel: string;
   setLocale: (locale: "en-us" | "zh-cn") => void;
-  setLocaleMenuOpen: (open: boolean) => void;
-  setThemeMenuOpen: (open: boolean) => void;
   setThemeMode: (mode: ThemeMode) => void;
-  themeMenuOpen: boolean;
   themeMode: ThemeMode;
   user: LayoutUserSummary;
   viewerLoading?: boolean;
@@ -49,21 +50,17 @@ let {
   currentPathname = "/",
   searchPage = false,
   profileHref = "/",
-  setUserMenuOpen = () => {},
-  userMenuOpen = false,
+  setAccountMenuOpen,
+  accountMenuOpen,
 
   closeMenus,
   copy,
   focused = false,
   locale,
-  localeMenuOpen,
   onOpenGlobalSearch,
   globalSearchShortcutLabel,
   setLocale,
-  setLocaleMenuOpen,
-  setThemeMenuOpen,
   setThemeMode,
-  themeMenuOpen,
   themeMode,
   user,
   viewerLoading = false,
@@ -126,7 +123,7 @@ onMount(() => {
         aria-expanded={mounted && !sidebar.isMobile ? sidebar.open : sidebar.openMobile}
         aria-label={copy.shell.menu}
         title={sidebar.isMobile ? copy.shell.menu : copy.shell.toggleSidebar}
-        class="size-11 lg:hidden"
+        class={`${topbarActionClass} lg:hidden`}
         onclick={closeMenus}
       />
     {/if}
@@ -139,26 +136,11 @@ onMount(() => {
       />
     {/if}
 
-    <!-- Before hydration the server cannot tell which preferences menu fits. -->
-    <div class="actions ml-auto flex shrink-0 items-center gap-0.5 min-[360px]:gap-2 {focused ? '' : 'max-md:[&>[data-shell-preferences]]:hidden'}">
-      {#if focused || !sidebar.isMobile}
-        <AppPreferencesMenu
-          {copy}
-          {locale}
-          {localeMenuOpen}
-          {setLocale}
-          {setLocaleMenuOpen}
-          {setThemeMenuOpen}
-          {setThemeMode}
-          {themeMenuOpen}
-          {themeMode}
-        />
-      {/if}
-
+    <div class="actions ml-auto flex shrink-0 items-center gap-0.5 min-[360px]:gap-2">
       {#if user}
         <a
           href="/workspace/notifications"
-          class="icon-action relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+          class="{topbarActionClass} relative inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
           aria-label={inboxLabel}
           aria-current={onInbox ? "page" : undefined}
           title={inboxLabel}
@@ -182,14 +164,35 @@ onMount(() => {
           {copy}
           {currentPathname}
           {profileHref}
-          {setUserMenuOpen}
+          {setAccountMenuOpen}
+          {accountMenuOpen}
+          {locale}
+          {setLocale}
+          {setThemeMode}
+          {themeMode}
           {user}
-          {userMenuOpen}
         />
-      {:else if !hideSignIn}
-        <SignInButton class="icon-action" size="icon" aria-label={copy.menu.signIn} title={copy.menu.signIn} data-shell-sign-in>
-          <LogInIcon aria-hidden="true" />
-        </SignInButton>
+      {:else}
+        <DropdownMenu.Root open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
+          <DropdownMenu.ButtonTrigger
+            aria-label={copy.nav.settingsSections.preferences}
+            title={copy.nav.settingsSections.preferences}
+            data-shell-preferences
+            class={topbarActionClass}
+            size="icon"
+            variant="ghost"
+          >
+            <SlidersHorizontalIcon class="size-5" aria-hidden="true" />
+          </DropdownMenu.ButtonTrigger>
+          <DropdownMenu.Content align="end" sideOffset={8} class="w-64 max-w-[calc(100vw-1rem)] max-h-[var(--available-height)] p-1.5">
+            <AppPreferencesMenu {copy} {locale} {setLocale} {setThemeMode} {themeMode} />
+          </DropdownMenu.Content>
+        </DropdownMenu.Root>
+        {#if !hideSignIn}
+          <SignInButton class={topbarActionClass} variant="ghost" size="icon" aria-label={copy.menu.signIn} title={copy.menu.signIn} data-shell-sign-in>
+            <LogInIcon class="size-5" aria-hidden="true" />
+          </SignInButton>
+        {/if}
       {/if}
     </div>
   </div>
@@ -204,8 +207,7 @@ onMount(() => {
     }
 
     .topbar-row,
-    .actions,
-    .actions :global([data-shell-preferences]) {
+    .actions {
       gap: 4px;
     }
 

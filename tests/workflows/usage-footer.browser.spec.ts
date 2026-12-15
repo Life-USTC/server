@@ -2,9 +2,10 @@ import { expect, test } from "@playwright/test";
 
 test.use({ locale: "zh-CN" });
 
-test("public pages and usage guides offer the same ordered footer links", async ({
+test("public pages and usage guides pin the same help and policy links inside the sidebar", async ({
   page,
   request,
+  isMobile,
 }) => {
   const entry = await request.get("/usage?from=footer", { maxRedirects: 0 });
   const alternate = await request.head("/usage/?from=footer", {
@@ -22,18 +23,28 @@ test("public pages and usage guides offer the same ordered footer links", async 
     { name: "隐私政策", href: "/privacy" },
   ];
   const footer = page
-    .getByRole("contentinfo")
-    .getByRole("navigation", { name: "页脚导航" });
+    .locator('[data-sidebar="sidebar"]')
+    .getByRole("navigation", { name: "帮助与政策" });
+  const openDrawer = async () => {
+    if (isMobile) await page.locator("[data-topbar-menu]").tap();
+  };
 
   for (const path of [
     "/",
     "/terms",
+    "/privacy",
+    "/catalog/courses",
     "/usage/mobile",
     "/usage/mcp",
     "/usage/cli",
     "/usage/bot",
   ]) {
     expect((await page.goto(path))?.ok()).toBe(true);
+    await openDrawer();
+    await expect(
+      page.getByRole("main").getByRole("navigation", { name: "帮助与政策" }),
+    ).toHaveCount(0);
+    await expect(footer).toBeInViewport({ ratio: 1 });
     await expect(footer.getByRole("link")).toHaveText(
       links.map(({ name }) => name),
     );

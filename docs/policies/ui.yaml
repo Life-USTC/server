@@ -691,7 +691,7 @@ requirements:
   rule: Route-owned shellTemplate metadata declares standard, academic-detail, poster-detail, workspace,
     settings, home or focused presentation capabilities. Academic details retain their necessary nested
     scroll region; other full templates use the shell content region. Every full template exposes the
-    same legal/help links through its public footer or sidebar footer. An open detail retains a collection
+    same legal/help links in its sidebar footer. An open detail retains a collection
     breadcrumb and same-page contents without replacing the global tree. Organizer detail keeps its real
     current name leaf, related activity link and collection return path. Opening and closing a mobile
     drawer preserves clear localized naming, reachable close controls and focus recovery. Current ancestors
@@ -716,7 +716,7 @@ requirements:
 - id: ui.shell-layout-2
   category: presentation
   topic: shell-layout
-  rule: "Desktop and mobile primary navigation use one ordered source: Workspace, Calendar, Campus and Activities. Each sidebar view renders the current directory and its immediate child destinations together, always expanded. It never recursively includes deeper descendants, and a leaf page keeps its parent directory instead of opening an empty or duplicate-only level. Public academic browsing belongs to Campus. Class and activity favorites belong to Workspace. Notifications are reached through the shared Topbar. Settings, uploads and authorized administration are reached through the Topbar avatar, not these primary directories."
+  rule: "Desktop and mobile primary navigation use one ordered source: Workspace, Calendar, Campus and Activities. Each sidebar view renders the current directory and its immediate child destinations together, always expanded. It never recursively includes deeper descendants, and a leaf page keeps its parent directory instead of opening an empty or duplicate-only level. Public academic browsing belongs to Campus. Class and activity favorites keep the Workspace directory and its sibling destinations visible. Notifications are reached through the shared Topbar. Settings, uploads and authorized administration are reached through the Topbar avatar, not these primary directories."
   acceptance:
     given: A signed-in user opens the workspace calendar at a 1440-by-900 viewport.
     when: The browser inspects the visible primary navigation, its expanded hierarchy, and its current-page link.
@@ -747,7 +747,7 @@ requirements:
     when: The user activates schedule and catalog links from the drawer and emulates bottom safe-area insets of zero and 34 pixels.
     then:
     - Mobile primary labels and order match desktop Workspace, Calendar, Campus and Activities; the current primary destination is identified without treating avatar routes as Workspace.
-    - The drawer reaches canonical routes and retains existing query/hash meanings; content and footer final actions remain reachable above the bottom primary bar at zero and 34-pixel safe-area insets.
+    - The drawer reaches canonical routes and retains existing query/hash meanings; content and sidebar help and policy links remain reachable above the bottom primary bar at zero and 34-pixel safe-area insets.
 - id: ui.shell-feature-hub
   category: presentation
   topic: shell-layout
@@ -762,10 +762,10 @@ requirements:
 - id: ui.shell-layout-5
   category: presentation
   topic: shell-layout
-  rule: "The desktop Topbar exposes language and theme controls; mobile places them in the sidebar. Both widths have one account control and a Notifications link for signed-in readers. The link reports unread notices and stays available when the sidebar is closed. No duplicate sidebar or footer avatar is mounted. Current viewer loading or failure does not reveal old account identity or admin links; anonymous sign-in remains discoverable."
+  rule: "The Topbar account menu groups profile links, display preferences, and sign-out at both widths. A single preferences menu exposes language and theme for anonymous visitors. Both widths have one account control and a Notifications link for signed-in readers. The link reports unread notices and stays available when the sidebar is closed. No duplicate sidebar or footer avatar is mounted. Current viewer loading or failure does not reveal old account identity or admin links; anonymous sign-in remains discoverable."
   acceptance:
     given: An isolated signed-in user opens a workspace page at desktop and mobile widths.
-    when: The user opens language, theme, and profile menus with the keyboard and closes them with Escape.
+    when: The user opens the account menu and its language and theme submenus with the keyboard and closes them with Escape.
     then:
     - Language and theme controls expose their existing selectable items and Escape focus restoration.
     - One visible Topbar profile trigger opens personal page, settings, uploads and sign out, with administration only for a current authorized admin.
@@ -798,7 +798,7 @@ requirements:
   - shell-layout
   acceptance:
     given: A signed-in administrator opens workspace todos at the viewport declared by the target-size expectation.
-    when: The browser measures the feature-hub link and menu, language, and theme controls, then opens the
+    when: The browser measures the feature-hub link, menu, notification, and profile controls, then opens the
       navigation drawer.
     then:
     - Rendered mobile topbar hit targets meet the declared width and height at the declared
@@ -819,20 +819,20 @@ requirements:
 - id: ui.workspace-footer-policy-1
   category: presentation
   topic: workspace-footer-policy
-  rule: Public discovery, policy, and marketing pages retain the public footer. Focused catalog detail pages
-    may omit the footer; their legal and help navigation remains required by ui.public-legal-help-navigation.
+  rule: All pages that use the full shell place the help and policy links in the sidebar footer.
+    The page content area never appends a site-wide footer bar.
   acceptance:
     given: Public discovery, policy, and usage pages with no authenticated viewer.
     when: The browser loads representative pages at desktop and mobile widths.
     then:
-    - The shared footer lists Usage Guide, GitHub, Terms of Service, and Privacy Policy in that order.
-    - Usage guides share the footer surface and the shell spacing above it. The /usage entry opens the default guide.
+    - The sidebar footer lists Usage Guide, GitHub, Terms of Service, and Privacy Policy in that order.
+    - Usage guides retain the same sidebar help and policy links. The /usage entry opens the default guide.
 - id: ui.workspace-footer-policy-2
   category: presentation
   topic: workspace-footer-policy
   rule: Workspace, /account/settings/*, /admin/*, and /account/welcome pages do not append the public footer.
   acceptance:
-    given: The public terms page exposes footer navigation and an isolated administrator has a complete profile.
+    given: The public terms page exposes sidebar help and policy navigation and an isolated administrator has a complete profile.
     when: The user opens workspace views, account settings, and administration pages, then opens onboarding with
       their own profile made incomplete.
     then:
@@ -1462,23 +1462,22 @@ requirements:
 - id: ui.footer-navigation-landmark
   category: presentation
   topic: navigation-landmarks
-  rule: Public footer links are contained in a distinct navigation landmark.
+  rule: Sidebar help and policy links are contained in a distinct navigation landmark.
   acceptance:
     given: An anonymous browser opens the course list, Terms, and Privacy pages.
-    when: The browser locates each visible footer and compares its links with those inside its named navigation
-      landmark.
+    when: The browser opens the sidebar and locates its help and policy navigation landmark.
     then:
-    - Public footer links are contained in a distinct navigation landmark.
+    - The landmark stays within the sidebar with all four help and policy links.
 - id: ui.public-legal-help-navigation
   category: presentation
   topic: workspace-footer-policy
   rule: Directly opened course, section, and teacher detail pages provide reachable Terms, Privacy, and usage-help
-    links through the public shell (page footer when present, otherwise the sidebar legal strip), on desktop and
+    links through the sidebar, on desktop and
     mobile without requiring sign-in.
   acceptance:
     given: An anonymous user directly opens each kind of public catalog detail at desktop and mobile widths.
     when: The user expands mobile navigation when necessary and activates each legal or help destination from the
-      public footer or sidebar legal strip.
+      sidebar legal navigation.
     then:
     - Each destination is reachable without sign-in, responds successfully, and has a visible page heading.
 - id: ui.navigation-discovery

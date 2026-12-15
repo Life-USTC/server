@@ -1,6 +1,6 @@
 <script lang="ts">
 import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
-import { type Snippet, tick } from "svelte";
+import { tick } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
@@ -19,28 +19,23 @@ import type { ShellLink } from "./types";
 let {
   copy,
   currentPathname,
-  footerLinks = [],
-  dockAboveFooter = false,
+  footerLinks,
   homeHref = "/",
   isActiveLink,
   isAncestorLink,
   scopes,
   currentScope,
   navigationOwnerKey,
-  mobilePreferences,
 }: {
   copy: LayoutCopy;
   currentPathname: string;
-  footerLinks?: ShellLink[];
-  dockAboveFooter?: boolean;
+  footerLinks: ShellLink[];
   homeHref?: string;
-  homeLabel?: string;
   isActiveLink: (link: ShellLink) => boolean;
   isAncestorLink: (link: ShellLink) => boolean;
   scopes: Record<string, NavigationScope>;
   currentScope: string;
   navigationOwnerKey: string;
-  mobilePreferences?: Snippet;
 } = $props();
 const navigationRow =
   "h-auto min-h-11 rounded-lg py-2 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]";
@@ -347,10 +342,7 @@ function containsCurrent(link: ShellLink): boolean {
 {/snippet}
 
 <Sidebar.Root
-  class={cn(
-    !sidebar.isMobile && "max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]! max-lg:h-auto!",
-    dockAboveFooter && !sidebar.isMobile && "lg:bottom-16! lg:h-auto!"
-  )}
+  class={cn(!sidebar.isMobile && "max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]! max-lg:h-auto!")}
   mobileTitle={scope.label}
   mobileDescription={copy.shell.menu}
   closeLabel={copy.shell.closeNavigation}
@@ -409,31 +401,32 @@ function containsCurrent(link: ShellLink): boolean {
         {/if}
       </div>
       {/key}
-      {#if footerLinks.length}
-        <nav
-          aria-label={copy.shell.footerNavigation}
-          class="mt-auto flex shrink-0 flex-wrap gap-x-3 gap-y-1 border-t p-2 text-xs group-data-[collapsible=icon]:hidden"
-          data-shell-legal-nav
-        >
-          {#each footerLinks as link (link.href)}
-            <a
-              href={link.href}
-              rel={link.rel}
-              target={link.target}
-              onclick={() => sidebar.setOpenMobile(false)}
-              class="py-1.5"
-            >{link.label}</a>
-          {/each}
-        </nav>
-      {/if}
     </div>
   </nav>
+  <div data-slot="sidebar-footer" data-sidebar="footer" class="max-h-[45%] shrink-0 overflow-y-auto border-t border-sidebar-border pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+    <nav
+      aria-label={copy.shell.footerNavigation}
+      class="grid grid-cols-2 gap-x-1 group-data-[collapsible=icon]:grid-cols-1"
+      data-shell-legal-nav
+    >
+      {#each footerLinks as link (link.href)}
+        <a
+          href={link.href}
+          rel={link.rel}
+          target={link.target}
+          title={link.label}
+          aria-label={link.label}
+          aria-current={isActiveLink(link) ? "page" : undefined}
+          onclick={() => sidebar.setOpenMobile(false)}
+          class="flex min-h-11 min-w-0 items-center gap-2 rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground lg:min-h-9 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
+        >
+          {#if link.icon}<link.icon class="size-3.5 shrink-0" aria-hidden="true" />{/if}
+          <span class="[overflow-wrap:anywhere] group-data-[collapsible=icon]:hidden">{link.label}</span>
+        </a>
+      {/each}
+    </nav>
+  </div>
   {#if !sidebar.isMobile}<Sidebar.Rail label={copy.shell.toggleSidebar} />{/if}
-  {#if sidebar.isMobile && mobilePreferences}
-    <div data-slot="sidebar-footer" data-sidebar="footer" class="shrink-0 border-t">
-      {@render mobilePreferences()}
-    </div>
-  {/if}
 </Sidebar.Root>
 
 
