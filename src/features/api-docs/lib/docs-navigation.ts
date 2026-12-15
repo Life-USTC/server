@@ -84,6 +84,7 @@ export function getApiDocsSelection(
 
   return {
     activeHref: operation?.href ?? tag.href,
+    operation,
     document: filterOpenApiDocument(document, tag, operation),
   };
 }
@@ -190,18 +191,42 @@ function filterOpenApiDocument(
   tag: ApiDocsTag,
   operation?: ApiDocsOperation,
 ): OpenApiDocument {
-  const paths: OpenApiDocument["paths"] = {};
+  const { openapi, info, servers } = document;
 
+  if (operation) {
+    const { method, path } = operation;
+    const item = document.paths[path];
+    // Scalar adds a tag overview and an endpoint list even for a single tagged
+    // operation. Keep that context on group pages and in the original schema.
+    const paths: OpenApiDocument["paths"] = {
+      [path]: {
+        parameters: item.parameters,
+        [method]: { ...item[method], tags: [] },
+      },
+    };
+    return {
+      openapi,
+      info: {
+        ...info,
+        title: `${method.toUpperCase()} ${path}`,
+        description: undefined,
+      },
+      servers,
+      paths,
+      components: referencedComponents(document, paths),
+    };
+  }
+
+  const paths: OpenApiDocument["paths"] = {};
   for (const [path, pathItem] of Object.entries(document.paths)) {
     const filteredPathItem: OpenApiPathItem = {};
     if (pathItem.parameters) filteredPathItem.parameters = pathItem.parameters;
 
     for (const method of HTTP_METHODS) {
       const candidate = pathItem[method];
-      const includeOperation = operation
-        ? operation.method === method && operation.path === path
-        : candidate?.tags?.includes(tag.name);
-      if (candidate && includeOperation) filteredPathItem[method] = candidate;
+      if (candidate?.tags?.includes(tag.name)) {
+        filteredPathItem[method] = candidate;
+      }
     }
 
     if (HTTP_METHODS.some((method) => filteredPathItem[method])) {
@@ -210,14 +235,9 @@ function filterOpenApiDocument(
   }
 
   return {
-    openapi: document.openapi,
-    info: {
-      ...document.info,
-      title: operation
-        ? `${operation.method.toUpperCase()} ${operation.path}`
-        : tag.displayName,
-    },
-    servers: document.servers,
+    openapi,
+    info: { ...info, title: tag.displayName },
+    servers,
     paths,
     components: referencedComponents(document, paths),
     tags: [

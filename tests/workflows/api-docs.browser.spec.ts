@@ -24,7 +24,9 @@ test("API reference follows Back and Forward and keeps the current endpoint visi
     /\/api\/docs\/tag\/open-api\/GET\/api\/openapi$/,
   );
   await expect(reference).toContainText("GET /api/openapi");
-  await expect(reference).toBeInViewport();
+  await expect(
+    reference.getByRole("button", { name: /Test Request/i }),
+  ).toBeInViewport({ ratio: 0.9 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
 
   await page.goBack();
@@ -95,18 +97,28 @@ test("retrying the API schema restores a searchable route list without refetchin
 test("semester examples include nested fields and the request tester loads real terms", async ({
   page,
 }) => {
-  await page.goto("/api/docs/tag/catalog-semesters/GET/api/catalog/semesters");
+  const path = "/api/catalog/semesters";
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === path)
+      requests.push(request.method());
+  });
+
+  await page.goto(`/api/docs/tag/catalog-semesters/GET${path}`);
   const reference = page.locator("#api-reference");
-  await reference
-    .getByRole("link", { name: "get /api/catalog/semesters", exact: true })
-    .click();
+  const tester = reference.getByRole("button", { name: /Test Request/i });
+  await expect(tester).toBeInViewport({ ratio: 0.9 });
   await expect(reference).toContainText('"startDate"');
   await expect(reference).toContainText('"endDate"');
 
-  await reference.getByRole("button", { name: /Test Request/i }).click();
-  await reference.getByRole("button", { name: /Send get request/i }).click();
+  await tester.click();
+  const send = reference.getByRole("button", { name: /Send get request/i });
+  await expect(send).toBeVisible();
+  expect(requests).toEqual([]);
+  await send.click();
   await expect(reference.getByRole("link", { name: "200 OK" })).toBeVisible();
   await expect(reference).toContainText("2026年春季学期");
+  expect(requests).toEqual(["GET"]);
 });
 
 test.describe("Chinese API reference", () => {
