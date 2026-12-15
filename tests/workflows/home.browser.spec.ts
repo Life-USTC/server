@@ -16,6 +16,7 @@ test.beforeEach(async ({ page }) => {
 test("today and the next seven days share one schedule across layout changes", async ({
   baseURL,
   browser,
+  isMobile,
   page,
 }) => {
   const title = `Meet the adviser ${Date.now()}`;
@@ -153,6 +154,20 @@ test("today and the next seven days share one schedule across layout changes", a
       "weather",
       "weather",
     ]);
+    if (isMobile) {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await expect(week).toHaveAttribute("aria-selected", "true");
+      expect(
+        await schedule
+          .getByRole("tab")
+          .evaluateAll((tabs) =>
+            tabs.map((tab) => tab.scrollWidth <= tab.clientWidth + 1),
+          ),
+      ).toEqual([true, true]);
+    }
     await task.click();
     await expect(page).toHaveURL(`/workspace/todos#todo=${id}`);
     await expect(page.getByRole("dialog", { name: title })).toBeVisible();

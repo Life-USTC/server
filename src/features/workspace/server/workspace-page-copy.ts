@@ -148,6 +148,7 @@ export function workspaceTabLabels(
           subscriptions: {
             calendarRecovery: subscriptions.calendarRecovery,
             iCalLink: subscriptions.iCalLink,
+            kindBadge: subscriptions.kindBadge,
             optOutRetry: subscriptions.optOutRetry,
           },
           workspace: {

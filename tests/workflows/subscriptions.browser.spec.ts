@@ -96,6 +96,83 @@ test("each section role persists across languages, layouts and reopening the edi
   }
 });
 
+test("personal calendar shows the course role inside and outside the selected semester", async ({
+  page,
+  isMobile,
+}) => {
+  const locale = isMobile ? "zh-cn" : "en-us";
+  const title = isMobile
+    ? "密码工程原理与实践"
+    : "Cryptographic Engineering: Principles and Practice";
+  const ta = isMobile ? "助教" : "TA";
+  const auditor = isMobile ? "旁听" : "Auditor";
+  const setRole = async (
+    kind: "regular" | "auditor" | "teaching_assistant",
+  ) => {
+    await expect(
+      await page.request.patch(endpoint, { data: { kind } }),
+    ).toBeOK();
+  };
+  await expect(
+    await page.request.post("/api/account/preferences", { data: { locale } }),
+  ).toBeOK();
+  const day = page.locator('button[data-date="2026-04-30"]');
+  const course = page.locator(
+    '#agenda-2026-04-30 a[href="/catalog/sections/9902001#schedule"]',
+  );
+  const openCalendar = async (semester: number) => {
+    await page.goto(
+      `/workspace/calendar?calendarDay=2026-04-30&calendarView=day&calendarSemester=${semester}`,
+    );
+    await expect(day).toHaveAttribute("aria-pressed", "true");
+    await expect(day).toHaveAccessibleName(/2 events|2 项安排/);
+    await expect(course.getByText(title, { exact: true })).toBeVisible();
+  };
+
+  await openCalendar(1);
+  const regularDay = await day.getAttribute("aria-label");
+  await expect(course.locator("[data-slot=badge]")).toHaveCount(0);
+  try {
+    await setRole("teaching_assistant");
+    await openCalendar(1);
+    await expect(course.getByText(ta, { exact: true })).toBeVisible();
+    await expect(day).toHaveAccessibleName(new RegExp(ta));
+    await expect(day.getByText(ta, { exact: true })).toBeVisible({
+      visible: !isMobile,
+    });
+    await day.press("ArrowLeft");
+    await expect(page.locator('button[data-date="2026-04-29"]')).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    await expect(day).toBeFocused();
+    await expect(course.getByText(ta, { exact: true })).toBeVisible();
+
+    // The same date comes from the range endpoint with another term selected.
+    await setRole("auditor");
+    await openCalendar(2);
+    await expect(course.getByText(auditor, { exact: true })).toBeVisible();
+    await expect(day).toHaveAccessibleName(new RegExp(auditor));
+    await expect(course.getByText(ta, { exact: true })).toHaveCount(0);
+    if (isMobile) {
+      await page.setViewportSize({ width: 320, height: 740 });
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await expect(course.getByText(auditor, { exact: true })).toBeVisible();
+      expect(
+        await page.evaluate(() => {
+          const root = document.documentElement;
+          return root.scrollWidth <= root.clientWidth;
+        }),
+      ).toBe(true);
+    }
+  } finally {
+    await setRole("regular");
+  }
+  await openCalendar(1);
+  await expect(day).toHaveAccessibleName(regularDay ?? "");
+  await expect(course.locator("[data-slot=badge]")).toHaveCount(0);
+});
+
 test("a section role stays selected and a failed save can be retried without losing the editor", async ({
   page,
 }) => {

@@ -43,7 +43,7 @@ let {
     {#each items as item (item.key)}
       {@const [start, end] = item.meta.split(/\s*[–-]\s*/)}
       <li>
-        <svelte:element this={item.href ? "a" : "div"} id={item.id} class="row" href={item.href} title={item.badge || undefined} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
+        <svelte:element this={item.href ? "a" : "div"} id={item.id} class="row" href={item.href} style:--event-color={calendarColor(item.done ? "neutral" : item.tone)}>
           <span class="when tabular-nums" aria-label={item.meta || undefined}>
             {#if start || showMissingTime}
               <span>{start || (locale === "en-us" ? "Unscheduled" : "时间待定")}</span>
@@ -55,7 +55,7 @@ let {
               {@render itemContent(item)}
             {:else}
               <span class="record-title">
-                <AgendaEventTitle prefix={item.typeLabel} title={item.title} done={item.done} />
+                <AgendaEventTitle prefix={item.typeLabel} title={item.title} done={item.done} badge={item.badge} />
                 {@render annotation?.(item)}
               </span>
               {#if item.place && item.place !== "—"}
@@ -85,4 +85,11 @@ let {
   li:last-child .row::before { bottom: auto; height: 1.375rem; }
   li:only-child .row::before { display: none; }
   .row::after { top: 1.375rem; width: .4375rem; height: .4375rem; border-radius: 50%; background: var(--event-color); transform: translate(-40%,-50%); }
+
+  @container calendar (width < 14rem) {
+    .row { grid-template-columns: minmax(0, 1fr); gap: .125rem; padding-inline-start: .85rem; }
+    .row::before, .row::after { left: .2rem; }
+    .when { display: block; }
+    .when span + span::before { content: " – "; }
+  }
 </style>

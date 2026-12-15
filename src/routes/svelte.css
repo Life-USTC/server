@@ -380,7 +380,29 @@ html {
 }
 
 @utility calendar-month-layout {
-  @apply grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(0,2.45fr)_minmax(15rem,1fr)] xl:gap-6;
+  @apply grid min-w-0 items-start gap-4;
+
+  @container calendar (width >= 54rem) {
+    @apply xl:grid-cols-[minmax(0,2.45fr)_minmax(15rem,1fr)] xl:gap-6;
+  }
+}
+
+/* At large text sizes keep a full touch target without scaling the button padding. */
+@utility calendar-controls {
+  @container calendar (width < 14rem) {
+    & :is(button, a)[data-button-variant] {
+      min-width: 44px;
+      height: max(44px, 1.75rem);
+      min-height: 44px;
+      padding-inline: 0.25rem;
+    }
+
+    & :is(button, a)[aria-label] {
+      --toolbar-face-inset: 0.125rem;
+      width: 44px;
+      padding-inline: 0;
+    }
+  }
 }
 
 @utility calendar-heading {

@@ -1,3 +1,4 @@
+import { subscriptionBadge } from "@/features/subscriptions/lib/subscription-kind";
 import { getUserSubscriptionKinds } from "@/features/subscriptions/server/subscription-kind";
 import { listSubscribedWorkspaceSections } from "@/features/subscriptions/server/subscription-read-model";
 import { getMessages } from "@/i18n/messages.server";
@@ -41,16 +42,13 @@ export async function resolveWorkspaceOverviewSectionScope(input: {
     }),
     getUserSubscriptionKinds(input.userId),
   ]);
-  const allSections = sections.map((section) => {
-    const kind = kinds.get(section.id);
-    return {
-      ...section,
-      badge:
-        kind && kind !== "regular"
-          ? messages.subscriptions.kindBadge[kind]
-          : undefined,
-    };
-  });
+  const allSections = sections.map((section) => ({
+    ...section,
+    badge: subscriptionBadge(
+      kinds.get(section.id),
+      messages.subscriptions.kindBadge,
+    ),
+  }));
 
   const {
     hasAnySelection,

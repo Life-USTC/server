@@ -4,7 +4,7 @@ export type MonthDay = {
   label: string;
   isToday?: boolean;
   outside?: boolean;
-  events: { title: string; color: string }[];
+  events: { title: string; color: string; badge?: string }[];
 };
 </script>
 
@@ -51,7 +51,10 @@ async function moveDay(
 
 function accessibleName(day: MonthDay) {
   if (!day.events.length) return day.label;
-  const summary = day.events.slice(0, 2).map((event) => event.title).join(" · ");
+  const summary = day.events
+    .slice(0, 2)
+    .map(({ title, badge }) => badge ? `${title} (${badge})` : title)
+    .join(" · ");
   const more = day.events.length > 2 ? ` +${day.events.length - 2}` : "";
   return `${Number(day.key.slice(-2))} ${summary}${more} · ${day.label}`;
 }
@@ -61,7 +64,9 @@ function accessibleName(day: MonthDay) {
   <span class="num">{Number(day.key.slice(-2))}</span>
   <span class="summaries" aria-hidden="true">
     {#each day.events.slice(0, 2) as event (event)}
-      <span class="summary" style:--event-color={event.color}>{event.title}</span>
+      <span class="summary" style:--event-color={event.color}>
+        {#if event.badge}<span class="subscription-role">{event.badge}</span>{/if}{event.title}
+      </span>
     {/each}
     {#if day.events.length > 2}<span>+{day.events.length - 2}</span>{/if}
   </span>
@@ -75,7 +80,7 @@ function accessibleName(day: MonthDay) {
 <div class="month-board rounded-lg border" data-slot="month-grid">
   <div class="grid grid-cols-7 text-center">
     {#each weekdays as weekday (weekday)}
-      <span class="weekday record-meta">{weekday}</span>
+      <span class="weekday record-meta">{weekday[0]}{#if weekday.length > 1}<span class="@max-[14rem]/calendar:sr-only">{weekday.slice(1)}</span>{/if}</span>
     {/each}
     {#each days as day (day.key)}
       {#if day.outside}
@@ -134,37 +139,44 @@ function accessibleName(day: MonthDay) {
   .dots i { width: .3rem; height: .3rem; border-radius: 50%; }
   .chosen .dots i { outline: 1px solid var(--background); }
 
-  @media (min-width: 80rem) {
-    .month-board { padding: 0; }
-    .weekday {
-      padding-block: .5rem;
-      background: color-mix(in srgb, var(--muted) 30%, transparent);
-    }
-    .cell, .outside {
-      border-radius: 0;
-      min-height: 6.4rem;
-      border-top: 1px solid var(--border);
-      border-right: 1px solid var(--border);
-    }
-    .cell:nth-child(7n), .outside:nth-child(7n) { border-right: 0; }
-    .cell {
-      display: flex;
-      flex-direction: column;
-      justify-content: flex-start;
-      gap: .3rem;
-      align-items: flex-start;
-      text-align: start;
-      padding: .4rem;
-    }
-    .dots { display: none; }
-    .summaries { display: grid; gap: .1rem; width: 100%; font-size: .75rem; }
-    .summary {
-      border-inline-start: 2px solid var(--event-color);
-      background: color-mix(in srgb, var(--event-color) 10%, transparent);
-      padding-inline: .25rem;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+  @container calendar (width < 14rem) {
+    .month-board { padding-inline: .125rem; }
+  }
+
+  @container calendar (width >= 54rem) {
+    @media (min-width: 80rem) {
+      .month-board { padding: 0; }
+      .weekday {
+        padding-block: .5rem;
+        background: color-mix(in srgb, var(--muted) 30%, transparent);
+      }
+      .cell, .outside {
+        border-radius: 0;
+        min-height: 6.4rem;
+        border-top: 1px solid var(--border);
+        border-right: 1px solid var(--border);
+      }
+      .cell:nth-child(7n), .outside:nth-child(7n) { border-right: 0; }
+      .cell {
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        gap: .3rem;
+        align-items: flex-start;
+        text-align: start;
+        padding: .4rem;
+      }
+      .dots { display: none; }
+      .summaries { display: grid; gap: .1rem; width: 100%; font-size: .75rem; }
+      .subscription-role { display: block; font-weight: 600; color: var(--primary-text); }
+      .summary {
+        border-inline-start: 2px solid var(--event-color);
+        background: color-mix(in srgb, var(--event-color) 10%, transparent);
+        padding-inline: .25rem;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
     }
   }
 </style>

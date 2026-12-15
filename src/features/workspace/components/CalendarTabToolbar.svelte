@@ -35,9 +35,9 @@ const monthLabel = $derived(
 let personalCalendarLink = $state<PersonalCalendarLinkButton>();
 </script>
 
-<div class="flex flex-wrap items-center gap-x-1 gap-y-2 sm:gap-2">
+<div class="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2 sm:gap-2">
   <div class="flex min-w-0 flex-[1_0_min-content] flex-wrap items-baseline gap-x-2" aria-live="polite" aria-atomic="true">
-    <h2 class="section-heading whitespace-nowrap">{monthLabel}</h2>
+    <h2 class="section-heading whitespace-nowrap @max-[12rem]/calendar:whitespace-normal">{monthLabel}</h2>
     {#if semester}<p class="record-meta text-balance break-words">{semester}</p>{/if}
   </div>
   <div class="flex items-center gap-2">
@@ -50,7 +50,7 @@ let personalCalendarLink = $state<PersonalCalendarLinkButton>();
       next={() => selectDay(addCampusMonths(month, 1) + "-01")}
       reset={() => selectDay(today)}
     />
-    <div class="xl:hidden">
+    <div class="calendar-controls xl:hidden">
       <MoreActionsMenu label={copy.workspace.calendarMoreActions}>
         <DropdownMenu.Group>
           <DropdownMenu.Item>
