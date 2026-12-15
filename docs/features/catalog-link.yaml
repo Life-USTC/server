@@ -126,6 +126,8 @@ requirements:
     - The visible directory groups all configured links, and either view offers the same destinations.
     - Switching views keeps the current filters, and reloading restores the chosen view.
     - The viewer keeps the same draft, filters, view and focus as private preferences load or retry.
+    - With enlarged text, directory filters and view controls remain reachable. Website names
+      stay clear of the pin buttons in the directory and on Home.
     - A signed-in viewer can pin or unpin a link in either view. The action names its website.
     - While one pin is saving, only that action shows progress and other pin actions wait.
       A failed save keeps the last confirmed pins and offers localized feedback at the affected
@@ -133,6 +135,8 @@ requirements:
     - Web preference reads and shortcut actions carry the viewer who opened the page. If another
       tab changes the account, the server rejects the stale session request and the page offers
       to reload. The viewer hint never grants access. Bearer clients still use the token owner.
+    - When a keyboard save requires a reload, the visible reload action receives focus and
+      explains why. A response does not take focus from a new field the viewer has entered.
 - id: catalog-link.pin-limit
   category: validation
   rule: Currently a maximum of 4 links can be pinned; exceeding this displaces the earliest pinned link.
