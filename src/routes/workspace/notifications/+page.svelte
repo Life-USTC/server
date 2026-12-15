@@ -1,0 +1,202 @@
+<script lang="ts">
+import BellIcon from "@lucide/svelte/icons/bell";
+import { toast } from "@ui-sdk/svelte/toast";
+import { onDestroy, tick } from "svelte";
+import CollectionPage from "#lib/components/CollectionPage.svelte";
+import EmptyState from "#lib/components/EmptyState.svelte";
+import EndlessScroll from "#lib/components/EndlessScroll.svelte";
+import FilterToolbar from "#lib/components/FilterToolbar.svelte";
+import { Button } from "#lib/components/ui/button/index.js";
+import { youngDateTime } from "@/features/young/lib/young-event-display";
+import { youngNotificationDescription } from "@/features/young/lib/young-notification-display";
+import { youngNotificationReadSchema } from "@/lib/api/schemas/young-workspace-schemas";
+import { createEndlessList } from "@/lib/navigation/endless-list.svelte";
+import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { browser } from "$app/env";
+import { invalidateAll } from "$app/navigation";
+import { page } from "$app/state";
+import type { PageData } from "./$types";
+
+let { data }: { data: PageData } = $props();
+const copy = $derived(data.copy);
+const shellViewer = getShellViewer();
+const viewerId = $derived($shellViewer.viewer?.id);
+const readable = $derived(
+  !browser || (viewerId === data.userId && $shellViewer.status === "ready"),
+);
+type Notice = PageData["notifications"]["data"][number];
+const feed = createEndlessList<PageData, Notice>({
+  source: () => {
+    void readable;
+    return data;
+  },
+  select: ({ notifications }) => ({
+    items: notifications.data,
+    page: notifications.pagination.page,
+    totalPages: notifications.pagination.totalPages,
+  }),
+  key: (row) => row.id,
+  pageHref: (next) => {
+    const query = new URLSearchParams(page.url.search);
+    query.set("page", String(next));
+    return `${page.url.pathname}?${query}`;
+  },
+});
+
+let readRequest = $state.raw<{ id: string; owner: string } | null>(null);
+let destroyed = false;
+onDestroy(() => {
+  destroyed = true;
+});
+const readOwner = $derived(`${data.userId}:${data.locale}`);
+const reading = $derived(readRequest?.owner === readOwner);
+let noticeList = $state<HTMLUListElement>();
+let filterNav = $state<HTMLElement>();
+
+function detailHref(notice: Notice) {
+  if (notice.youngId)
+    return `/catalog/young-events/${encodeURIComponent(notice.youngId)}`;
+  if (notice.organizerId)
+    return `/catalog/young-events/organizers/${encodeURIComponent(notice.organizerId)}`;
+}
+
+function isOrganizerAnnouncement(notice: Notice) {
+  return notice.kind === "organizer_digest" && notice.youngId != null;
+}
+
+function kindLabel(notice: Notice) {
+  if (isOrganizerAnnouncement(notice)) return copy.newActivity;
+  return (
+    data.activityCopy.kinds[
+      notice.kind as keyof typeof data.activityCopy.kinds
+    ] ?? copy.activity
+  );
+}
+
+function description(notice: Notice) {
+  if (isOrganizerAnnouncement(notice)) {
+    return copy.newFromOrganizer.replace("{organizers}", () => notice.body);
+  }
+  return youngNotificationDescription(notice, data.activityCopy, data.locale);
+}
+
+function timeLabel(kind: string) {
+  if (kind === "signup_open") return copy.registrationOpens;
+  if (kind === "signup_deadline") return copy.registrationEnds;
+  if (kind === "event_changed") return copy.currentStart;
+  return copy.eventStarts;
+}
+
+async function markRead(id: string, button: HTMLElement) {
+  if (reading) return;
+  const request = { id, owner: readOwner };
+  const current = () =>
+    !destroyed &&
+    readRequest === request &&
+    request.owner === readOwner &&
+    readable;
+  const wasFocused = document.activeElement === button;
+  readRequest = request;
+  try {
+    const response = await fetch(
+      `/api/workspace/young-notifications/${encodeURIComponent(id)}/read`,
+      { method: "POST" },
+    );
+    if (!response.ok) throw new Error("Could not mark notification as read");
+    const result = youngNotificationReadSchema.parse(await response.json());
+    if (result.id !== id || !result.success)
+      throw new Error("Unexpected read result");
+    if (!current()) return;
+    await invalidateAll();
+    await tick();
+    if (current() && wasFocused && document.activeElement === document.body) {
+      const sameNotice = noticeList?.querySelector<HTMLAnchorElement>(
+        `[data-record-id="${CSS.escape(id)}"] h2 a`,
+      );
+      const nextNotice = noticeList?.querySelector<HTMLAnchorElement>("h2 a");
+      const activeFilter = filterNav?.querySelector<HTMLAnchorElement>(
+        'a[aria-current="page"]',
+      );
+      (sameNotice ?? nextNotice ?? activeFilter)?.focus();
+    }
+  } catch {
+    if (current()) toast.error(copy.readFailed);
+  } finally {
+    if (readRequest === request) readRequest = null;
+  }
+}
+</script>
+
+<svelte:head><title>{copy.title} - Life@USTC</title></svelte:head>
+
+{#snippet paginationFooter()}
+  <EndlessScroll state={feed} labels={data.endlessScroll} />
+{/snippet}
+
+{#snippet filters()}
+  <FilterToolbar>
+    {#snippet primary()}
+      <nav bind:this={filterNav} class="flex flex-wrap gap-2" aria-label={copy.filter}>
+        <Button href="/workspace/notifications" variant={data.unread ? "outline" : "secondary"} aria-current={data.unread ? undefined : "page"}>{copy.all}</Button>
+        <Button href="/workspace/notifications?unread=true" variant={data.unread ? "secondary" : "outline"} aria-current={data.unread ? "page" : undefined}>{copy.unread}</Button>
+      </nav>
+    {/snippet}
+  </FilterToolbar>
+{/snippet}
+
+{#if readable}
+  <CollectionPage title={copy.title} toolbar={filters} width="content" footer={feed.hasMore ? paginationFooter : undefined}>
+    {#if feed.items.length === 0}
+      <EmptyState variant="results" title={data.unread ? copy.noUnread : copy.empty} />
+    {:else}
+      <ul bind:this={noticeList} class="divide-y">
+        {#each feed.items as notice (notice.id)}
+          {@const href = detailHref(notice)}
+          {@const eventTime = youngDateTime(notice.eventTime)}
+          <li class="grid min-w-0 gap-2 py-4 first:pt-0 last:pb-0 [overflow-wrap:anywhere]" data-record-id={notice.id}>
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span class="inline-flex items-center gap-1.5">
+                <BellIcon class="size-4 shrink-0" aria-hidden="true" />
+                {kindLabel(notice)}
+              </span>
+              <time datetime={notice.createdAt}>{youngDateTime(notice.createdAt)}</time>
+              {#if !notice.readAt}
+                <span class="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <span class="size-2 rounded-full bg-primary" aria-hidden="true"></span>
+                  {copy.unread}
+                </span>
+              {/if}
+            </div>
+            <h2 class="text-base font-semibold leading-snug">
+              {#if href}
+                <a {href} class="hover:underline underline-offset-4">{notice.title}</a>
+              {:else}
+                {notice.title}
+              {/if}
+            </h2>
+            <p class="text-sm leading-relaxed text-muted-foreground">{description(notice)}</p>
+            {#if eventTime || notice.location}
+              <dl class="grid gap-1 text-sm sm:flex sm:flex-wrap sm:gap-x-5">
+                {#if eventTime && notice.eventTime}
+                  <div class="flex flex-wrap gap-x-2">
+                    <dt class="text-muted-foreground">{timeLabel(notice.kind)}</dt>
+                    <dd><time datetime={notice.eventTime}>{eventTime}</time></dd>
+                  </div>
+                {/if}
+                {#if notice.location}
+                  <div class="flex flex-wrap gap-x-2">
+                    <dt class="text-muted-foreground">{notice.kind === "event_changed" ? copy.currentLocation : copy.location}</dt>
+                    <dd>{notice.location}</dd>
+                  </div>
+                {/if}
+              </dl>
+            {/if}
+            {#if !notice.readAt}
+              <Button variant="outline" size="sm" class="w-fit" disabled={reading} aria-busy={reading && readRequest?.id === notice.id} onclick={(event) => markRead(notice.id, event.currentTarget)}>{copy.markRead}</Button>
+            {/if}
+          </li>
+        {/each}
+      </ul>
+    {/if}
+  </CollectionPage>
+{/if}

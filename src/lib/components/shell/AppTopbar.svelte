@@ -1,4 +1,5 @@
 <script lang="ts">
+import BellIcon from "@lucide/svelte/icons/bell";
 import LogInIcon from "@lucide/svelte/icons/log-in";
 import { onMount } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
@@ -36,6 +37,7 @@ interface Props {
   themeMode: ThemeMode;
   user: LayoutUserSummary;
   viewerLoading?: boolean;
+  unreadNoticeCount?: number;
   /** Hide the Sign in control when the visitor is already on the sign-in route. */
   hideSignIn?: boolean;
   homeHref?: string;
@@ -65,11 +67,19 @@ let {
   themeMode,
   user,
   viewerLoading = false,
+  unreadNoticeCount = 0,
   hideSignIn = false,
   homeHref = "/",
   homeLabel = copy.shell.discovery.home,
 }: Props = $props();
 const sidebar = Sidebar.useSidebar();
+const onInbox = $derived(currentPathname === "/workspace/notifications");
+const inboxLabel = $derived(
+  unreadNoticeCount
+    ? `${copy.shell.inboxLabel}, ${copy.shell.inboxUnread.replace("{count}", String(unreadNoticeCount))}`
+    : copy.shell.inboxLabel,
+);
+
 let menuButton = $state<HTMLButtonElement | null>(null);
 let mounted = $state(false);
 
@@ -143,6 +153,24 @@ onMount(() => {
           {themeMenuOpen}
           {themeMode}
         />
+      {/if}
+
+      {#if user}
+        <a
+          href="/workspace/notifications"
+          class="icon-action relative inline-flex size-11 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
+          aria-label={inboxLabel}
+          aria-current={onInbox ? "page" : undefined}
+          title={inboxLabel}
+          data-shell-inbox
+          data-sveltekit-preload-data="off"
+          onclick={closeMenus}
+        >
+          <BellIcon class="size-5" aria-hidden="true" />
+          {#if unreadNoticeCount > 0}
+            <span class="absolute end-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground" aria-hidden="true">{unreadNoticeCount > 99 ? "99+" : unreadNoticeCount}</span>
+          {/if}
+        </a>
       {/if}
 
       {#if viewerLoading}

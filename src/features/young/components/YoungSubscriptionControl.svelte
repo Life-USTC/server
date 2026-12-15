@@ -238,7 +238,6 @@ async function save(next: boolean) {
         </Button>
       {/if}
     {#if subscribed && loaded && !failed}<Badge variant="secondary">{kind === "events" ? copy.subscribed : copy.followed}</Badge>{/if}
-    {#if !initialState}<Button href="/workspace/subscriptions/activities" variant="link">{copy.manage}</Button>{/if}
     </div>
   {#if !initialState && kind !== "events"}<p class="text-muted-foreground text-sm">{copy.followHint}</p>{/if}
     {#if kind === "events" && subscribed && loaded && !failed}

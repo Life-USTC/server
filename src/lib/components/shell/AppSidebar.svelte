@@ -55,15 +55,33 @@ const level = $derived(
 );
 const scope = $derived(scopes[level] ?? scopes.root);
 const parentScope = $derived(scope.parent ? scopes[scope.parent] : undefined);
+const scopeGroups = $derived(
+  scope.groups.map((group) => ({
+    ...group,
+    entries: group.links.map((link) => ({
+      link,
+      children: scope.directoryCurrentHref
+        ? (link.items ?? [])
+        : navigationScopeChildren(scopes, level, link),
+    })),
+  })),
+);
 const scopeLinks = $derived(
   scope.directoryCurrentHref
     ? []
-    : scope.groups.flatMap((group) =>
-        group.links.flatMap((link) => [
-          link,
-          ...navigationScopeChildren(scopes, level, link),
-        ]),
+    : scopeGroups.flatMap((group) =>
+        group.entries.flatMap(({ link, children }) => [link, ...children]),
       ),
+);
+// Local directories with only leaf links keep those links under the parent
+// navigation control so an expanded sidebar retains both levels.
+const localDirectory = $derived(
+  Boolean(
+    parentScope &&
+      !scopeGroups.some((group) =>
+        group.entries.some(({ children }) => children.length),
+      ),
+  ),
 );
 let nav: HTMLElement;
 $effect(() => {
@@ -280,6 +298,54 @@ function containsCurrent(link: ShellLink): boolean {
   </span>
 {/snippet}
 
+{#snippet parentEntry()}
+  {#if parentScope}
+    <Sidebar.MenuButton class={navigationRow} tooltipContent={compactTooltips ? (scope.backHref ? copy.nav.backToNews : parentScope.label) : undefined}>
+      {#snippet child({ props })}
+        {#if scope.backHref}
+          <a {...props} href={scope.backHref} onclick={() => sidebar.setOpenMobile(false)} data-local-navigation-back data-navigation-depth={0}>
+            <ArrowLeftIcon /><span>{copy.nav.backToNews}</span>
+          </a>
+        {:else}
+          <button {...props} type="button" data-local-navigation-back data-navigation-depth={0} onclick={() => changeLevel(parentScope.id)}>
+            <ArrowLeftIcon /><span>{parentScope.label}</span>
+          </button>
+        {/if}
+      {/snippet}
+    </Sidebar.MenuButton>
+  {/if}
+{/snippet}
+
+{#snippet localGroups()}
+  {#each scopeGroups as group (group.id ?? group.label)}
+    <div data-slot="sidebar-group" data-sidebar="group">
+      {#if level !== "root" && !group.links.some((link) => link.label === group.label)}
+        <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
+      {/if}
+      <div data-slot="sidebar-group-content" data-sidebar="group-content">
+        <ul data-slot="sidebar-menu" data-sidebar="menu">
+          {#each group.entries as { link, children } (link.href)}
+            {#if scope.directoryCurrentHref}
+              {@render directoryEntry(link, localDirectory ? 1 : 0)}
+            {:else}
+              <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
+                {@render entry(link, localDirectory ? 1 : 0)}
+                {#if children.length}
+                  <ul data-slot="sidebar-menu-sub" data-sidebar="menu-sub">
+                    {#each children as child (child.href)}
+                      <li data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item" class="group/menu-sub-item">{@render entry(child, 1)}</li>
+                    {/each}
+                  </ul>
+                {/if}
+              </li>
+            {/if}
+          {/each}
+        </ul>
+      </div>
+    </div>
+  {/each}
+{/snippet}
+
 <Sidebar.Root
   class={cn(
     !sidebar.isMobile && "max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]! max-lg:h-auto!",
@@ -320,55 +386,27 @@ function containsCurrent(link: ShellLink): boolean {
           />
         {/if}
       </div>
-      {#if parentScope}
-        <ul data-slot="sidebar-menu" data-sidebar="menu"><li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-          <Sidebar.MenuButton class={navigationRow} tooltipContent={compactTooltips ? (scope.backHref ? copy.nav.backToNews : parentScope.label) : undefined}>
-            {#snippet child({ props })}
-              {#if scope.backHref}
-                <a {...props} href={scope.backHref} onclick={() => sidebar.setOpenMobile(false)} data-local-navigation-back>
-                  <ArrowLeftIcon /><span>{copy.nav.backToNews}</span>
-                </a>
-              {:else}
-              <button {...props} type="button" data-local-navigation-back  onclick={() => changeLevel(parentScope.id)}>
-                <ArrowLeftIcon /><span>{parentScope.label}</span>
-              </button>
-              {/if}
-            {/snippet}
-          </Sidebar.MenuButton>
-        </li></ul>
+      {#if parentScope && !localDirectory}
+        <ul data-slot="sidebar-menu" data-sidebar="menu">
+          <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">{@render parentEntry()}</li>
+        </ul>
       {/if}
     </div>
     <div data-slot="sidebar-content" data-sidebar="content">
       {#key level}
       <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow" class:sidebar-level-enter={true}>
-        {#each scope.groups as group (group.id ?? group.label)}
-          <div data-slot="sidebar-group" data-sidebar="group">
-            {#if level !== "root" && !group.links.some((link) => link.label === group.label)}
-              <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
-            {/if}
-            <div data-slot="sidebar-group-content" data-sidebar="group-content">
-              <ul data-slot="sidebar-menu" data-sidebar="menu">
-                {#each group.links as link (link.href)}
-                  {#if scope.directoryCurrentHref}
-                    {@render directoryEntry(link, 0)}
-                  {:else}
-                    {@const children = navigationScopeChildren(scopes, level, link)}
-                    <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-                      {@render entry(link, 0)}
-                      {#if children.length}
-                        <ul data-slot="sidebar-menu-sub" data-sidebar="menu-sub">
-                          {#each children as child (child.href)}
-                            <li data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item" class="group/menu-sub-item">{@render entry(child, 1)}</li>
-                          {/each}
-                        </ul>
-                      {/if}
-                    </li>
-                  {/if}
-                {/each}
-              </ul>
-            </div>
-          </div>
-        {/each}
+        {#if localDirectory}
+          <ul data-slot="sidebar-menu" data-sidebar="menu" class="px-2">
+            <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
+              {@render parentEntry()}
+              <div class="ms-3 border-s border-sidebar-border group-data-[collapsible=icon]:ms-0 group-data-[collapsible=icon]:border-0">
+                {@render localGroups()}
+              </div>
+            </li>
+          </ul>
+        {:else}
+          {@render localGroups()}
+        {/if}
       </div>
       {/key}
       {#if footerLinks.length}

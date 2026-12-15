@@ -716,7 +716,7 @@ requirements:
 - id: ui.shell-layout-2
   category: presentation
   topic: shell-layout
-  rule: "Desktop and mobile primary navigation use one ordered source: Workspace, Calendar, Campus and Activities. Each sidebar view renders the current directory and its immediate child destinations together, always expanded. It never recursively includes deeper descendants, and a leaf page keeps its parent directory instead of opening an empty or duplicate-only level. Public academic browsing belongs to Campus; course subscriptions and activity follows or notifications belong to Workspace. Settings, uploads and authorized administration are reached through the Topbar avatar, not these primary directories."
+  rule: "Desktop and mobile primary navigation use one ordered source: Workspace, Calendar, Campus and Activities. Each sidebar view renders the current directory and its immediate child destinations together, always expanded. It never recursively includes deeper descendants, and a leaf page keeps its parent directory instead of opening an empty or duplicate-only level. Public academic browsing belongs to Campus. Class and activity favorites belong to Workspace. Notifications are reached through the shared Topbar. Settings, uploads and authorized administration are reached through the Topbar avatar, not these primary directories."
   acceptance:
     given: A signed-in user opens the workspace calendar at a 1440-by-900 viewport.
     when: The browser inspects the visible primary navigation, its expanded hierarchy, and its current-page link.
@@ -762,7 +762,7 @@ requirements:
 - id: ui.shell-layout-5
   category: presentation
   topic: shell-layout
-  rule: "The desktop Topbar exposes language and theme controls; mobile places them in the sidebar. Both widths have one portable account control. No duplicate sidebar or footer avatar is mounted. Current viewer loading or failure does not reveal old account identity or admin links; anonymous sign-in remains discoverable."
+  rule: "The desktop Topbar exposes language and theme controls; mobile places them in the sidebar. Both widths have one account control and a Notifications link for signed-in readers. The link reports unread notices and stays available when the sidebar is closed. No duplicate sidebar or footer avatar is mounted. Current viewer loading or failure does not reveal old account identity or admin links; anonymous sign-in remains discoverable."
   acceptance:
     given: An isolated signed-in user opens a workspace page at desktop and mobile widths.
     when: The user opens language, theme, and profile menus with the keyboard and closes them with Escape.
