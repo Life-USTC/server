@@ -590,6 +590,8 @@ capabilities:
         draft. The list shows removable conditions even when no section matches.
       - Long table entries retain the full course name and teacher list in tooltips. Each section
         offers actions to change the subscription role, open its details and confirm unsubscription.
+        On narrow cards the role badge and action buttons wrap as needed, keeping each full touch
+        target inside its card even at 200% text size.
       - Matches share the semester shown above the list. Each option shows the course, code, campus,
         teachers and a link to its schedule. Existing subscriptions cannot be selected again.
       - Unmatched codes

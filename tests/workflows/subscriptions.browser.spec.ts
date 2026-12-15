@@ -629,6 +629,19 @@ test("a long course name stays inside the subscription list and confirmation", a
       await expect(dialog).toBeHidden();
       await page.reload();
       await expect(remove).toBeVisible();
+      if (isMobile) {
+        await page.evaluate(() => {
+          document.documentElement.style.fontSize = "200%";
+        });
+        const card = page
+          .locator("main [data-slot=item]")
+          .filter({ has: actions });
+        await expect
+          .poll(() =>
+            card.evaluate((node) => node.scrollWidth - node.clientWidth),
+          )
+          .toBe(0);
+      }
     } finally {
       await db.query(rename, [original.nameEn, course]);
     }
