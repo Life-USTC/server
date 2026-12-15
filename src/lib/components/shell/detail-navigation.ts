@@ -1,9 +1,8 @@
 import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import ChartNoAxesColumnIcon from "@lucide/svelte/icons/chart-no-axes-column";
-import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
 import FileTextIcon from "@lucide/svelte/icons/file-text";
 import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
-import PresentationIcon from "@lucide/svelte/icons/presentation";
+import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { catalogDetailTabs } from "@/features/catalog/lib/catalog-detail-tab";
 import {
@@ -132,11 +131,11 @@ export function detailNavigation(
           href: detailTabHref(kind, current.href, tab, search),
           icon: {
             introduction: FileTextIcon,
-            exams: ClipboardCheckIcon,
+            exams: modelIcons.exam,
             schedule: CalendarClockIcon,
             timeline: CalendarClockIcon,
-            homework: ClipboardCheckIcon,
-            sections: PresentationIcon,
+            homework: modelIcons.homework,
+            sections: modelIcons.section,
             comments: MessagesSquareIcon,
             overview: ChartNoAxesColumnIcon,
           }[tab],

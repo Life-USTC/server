@@ -1,44 +1,29 @@
 import AppWindowIcon from "@lucide/svelte/icons/app-window";
-import BookOpenIcon from "@lucide/svelte/icons/book-open";
 import BookmarkCheckIcon from "@lucide/svelte/icons/bookmark-check";
 import BotIcon from "@lucide/svelte/icons/bot";
-import BusFrontIcon from "@lucide/svelte/icons/bus-front";
 import CableIcon from "@lucide/svelte/icons/cable";
-import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 import CalendarHeartIcon from "@lucide/svelte/icons/calendar-heart";
-import CalendarRangeIcon from "@lucide/svelte/icons/calendar-range";
 import CircleUserIcon from "@lucide/svelte/icons/circle-user";
-import ClipboardCheckIcon from "@lucide/svelte/icons/clipboard-check";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
-import ContactRoundIcon from "@lucide/svelte/icons/contact-round";
-import FilePenLineIcon from "@lucide/svelte/icons/file-pen-line";
 import FileTextIcon from "@lucide/svelte/icons/file-text";
 import FilesIcon from "@lucide/svelte/icons/files";
 import GavelIcon from "@lucide/svelte/icons/gavel";
 import LandmarkIcon from "@lucide/svelte/icons/landmark";
 import LibraryBigIcon from "@lucide/svelte/icons/library-big";
-import LinkIcon from "@lucide/svelte/icons/link";
-import ListTodoIcon from "@lucide/svelte/icons/list-todo";
 import MapIcon from "@lucide/svelte/icons/map";
-import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
 import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
-import NewspaperIcon from "@lucide/svelte/icons/newspaper";
 import PartyPopperIcon from "@lucide/svelte/icons/party-popper";
-import PresentationIcon from "@lucide/svelte/icons/presentation";
 import RssIcon from "@lucide/svelte/icons/rss";
 import SettingsIcon from "@lucide/svelte/icons/settings";
 import ShieldCheckIcon from "@lucide/svelte/icons/shield-check";
 import SmartphoneIcon from "@lucide/svelte/icons/smartphone";
-import SparklesIcon from "@lucide/svelte/icons/sparkles";
 import SunriseIcon from "@lucide/svelte/icons/sunrise";
 import TerminalIcon from "@lucide/svelte/icons/terminal";
-import TicketIcon from "@lucide/svelte/icons/ticket";
 import UserCogIcon from "@lucide/svelte/icons/user-cog";
-import UserRoundIcon from "@lucide/svelte/icons/user-round";
 import UserRoundXIcon from "@lucide/svelte/icons/user-round-x";
-import UsersIcon from "@lucide/svelte/icons/users";
 import WrenchIcon from "@lucide/svelte/icons/wrench";
 import type { Component } from "svelte";
+import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import type { WorkspaceNavigationSummary } from "#lib/shell/shell-bootstrap.js";
 import { activeDetailTab } from "./detail-navigation";
@@ -85,6 +70,7 @@ const BADGES: Partial<
 };
 
 const ACTIVITY_ROOT = "/workspace/subscriptions/activities";
+const UsersIcon = modelIcons.organizer;
 
 /**
  * First-level groups carry their own icon so the group row reads like the
@@ -111,25 +97,25 @@ const GROUPS: ReadonlyArray<{
     features: [
       {
         href: "/workspace/calendar",
-        icon: CalendarDaysIcon,
+        icon: modelIcons.calendar,
         id: "calendar",
         label: (nav) => nav.calendar,
       },
       {
         href: "/workspace/homeworks",
-        icon: ClipboardCheckIcon,
+        icon: modelIcons.homework,
         id: "homeworks",
         label: (nav) => nav.homeworks,
       },
       {
         href: "/workspace/todos",
-        icon: ListTodoIcon,
+        icon: modelIcons.todo,
         id: "todos",
         label: (nav) => nav.todos,
       },
       {
         href: "/workspace/exams",
-        icon: FilePenLineIcon,
+        icon: modelIcons.exam,
         id: "exams",
         label: (nav) => nav.exams,
       },
@@ -155,19 +141,19 @@ const GROUPS: ReadonlyArray<{
     features: [
       {
         href: "/catalog/sections",
-        icon: PresentationIcon,
+        icon: modelIcons.section,
         id: "sections",
         label: (nav) => nav.sections,
       },
       {
         href: "/catalog/courses",
-        icon: BookOpenIcon,
+        icon: modelIcons.course,
         id: "courses",
         label: (nav) => nav.courses,
       },
       {
         href: "/catalog/teachers",
-        icon: ContactRoundIcon,
+        icon: modelIcons.teacher,
         id: "teachers",
         label: (nav) => nav.teachers,
       },
@@ -179,7 +165,7 @@ const GROUPS: ReadonlyArray<{
     features: [
       {
         href: "/catalog/bus",
-        icon: BusFrontIcon,
+        icon: modelIcons.bus,
         id: "bus",
         label: (nav) => nav.bus,
       },
@@ -191,19 +177,19 @@ const GROUPS: ReadonlyArray<{
       },
       {
         href: "/news",
-        icon: NewspaperIcon,
+        icon: modelIcons.news,
         id: "news",
         label: (nav) => nav.news,
       },
       {
         href: "/catalog/links",
-        icon: LinkIcon,
+        icon: modelIcons.link,
         id: "links",
         label: (nav) => nav.links,
       },
       {
         href: "/catalog/rooms",
-        icon: MapPinnedIcon,
+        icon: modelIcons.room,
         id: "rooms",
         label: (nav) => nav.rooms,
       },
@@ -215,7 +201,7 @@ const GROUPS: ReadonlyArray<{
     features: [
       {
         href: "/catalog/young-events",
-        icon: SparklesIcon,
+        icon: modelIcons.activity,
         id: "youngEvents",
         label: (nav) => nav.youngEvents,
       },
@@ -293,7 +279,7 @@ const GROUPS: ReadonlyArray<{
       },
       {
         href: "/admin/bus",
-        icon: BusFrontIcon,
+        icon: modelIcons.bus,
         id: "adminBus",
         label: (nav) => nav.admin.bus,
       },
@@ -365,15 +351,15 @@ function sidebarItems(
   switch (feature.id) {
     case "courses":
     case "sections":
-    case "teachers":
-      items.push(
-        currentCatalogDetailItem(
-          feature.href as ShellCatalogCollection,
-          pathname,
-          pageData,
-        ),
+    case "teachers": {
+      const item = currentCatalogDetailItem(
+        feature.href as ShellCatalogCollection,
+        pathname,
+        pageData,
       );
+      if (item) items.push({ ...item, icon: feature.icon });
       break;
+    }
     case "rooms": {
       const room = pageData.map;
       if (
@@ -383,7 +369,7 @@ function sidebarItems(
         "code" in room &&
         typeof room.code === "string"
       )
-        items.push({ href: pathname, label: room.code, icon: MapPinnedIcon });
+        items.push({ href: pathname, label: room.code, icon: modelIcons.room });
       break;
     }
     case "bus":
@@ -401,7 +387,7 @@ function sidebarItems(
       break;
     case "news": {
       const article = currentNewsItem(pathname, pageData);
-      if (article) items.push({ ...article, icon: FileTextIcon });
+      if (article) items.push({ ...article, icon: modelIcons.news });
       items.push({
         icon: RssIcon,
         href: "/news/sources",
@@ -435,7 +421,7 @@ function sidebarItems(
           icon: {
             comments: MessagesSquareIcon,
             descriptions: FileTextIcon,
-            homeworks: ClipboardCheckIcon,
+            homeworks: modelIcons.homework,
             suspensions: UserRoundXIcon,
           }[queue],
           label: copy.nav.admin.queues[queue],
@@ -529,7 +515,11 @@ function youngEventSidebarItem(
     encodeURIComponent(record.youngId) !== match[1]
   )
     return null;
-  return { href: pathname, label: record.name.trim(), icon: TicketIcon };
+  return {
+    href: pathname,
+    label: record.name.trim(),
+    icon: modelIcons.activity,
+  };
 }
 
 function youngOrganizerSidebarItem(
@@ -548,7 +538,11 @@ function youngOrganizerSidebarItem(
     encodeURIComponent(record.id) !== match[1]
   )
     return null;
-  return { href: pathname, label: record.name.trim(), icon: UserRoundIcon };
+  return {
+    href: pathname,
+    label: record.name.trim(),
+    icon: modelIcons.organizer,
+  };
 }
 
 export function buildYoungNavGroups(
@@ -567,14 +561,14 @@ export function buildYoungNavGroups(
         {
           href: "/catalog/young-events",
           id: "youngActivities",
-          icon: SparklesIcon,
+          icon: modelIcons.activity,
           items: currentEvent ? [currentEvent] : undefined,
           label: copy.nav.youngActivities,
         },
         {
           href: "/catalog/young-events/calendar",
           id: "youngCalendar",
-          icon: CalendarRangeIcon,
+          icon: modelIcons.calendar,
           label: copy.nav.youngCalendar,
         },
         {

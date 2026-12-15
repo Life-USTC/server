@@ -1,7 +1,6 @@
-import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 import LandmarkIcon from "@lucide/svelte/icons/landmark";
-import PartyPopperIcon from "@lucide/svelte/icons/party-popper";
 import SunriseIcon from "@lucide/svelte/icons/sunrise";
+import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
 import { detailNavigation } from "./detail-navigation";
@@ -78,7 +77,7 @@ export function buildPrimaryDestinations(
       href: viewer?.signedIn
         ? "/workspace/calendar"
         : "/account/sign-in?callbackUrl=%2Fworkspace%2Fcalendar",
-      icon: CalendarDaysIcon,
+      icon: modelIcons.calendar,
       label: labels.calendar,
       ...(loading ? { disabledReason: copy.shell.loading } : {}),
     },
@@ -86,7 +85,7 @@ export function buildPrimaryDestinations(
     {
       id: "activities",
       href: "/catalog/young-events",
-      icon: PartyPopperIcon,
+      icon: modelIcons.activity,
       label: labels.activities,
     },
   ];
