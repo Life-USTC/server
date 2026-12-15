@@ -13,6 +13,7 @@ import {
   type PublicationIngestionItemResult,
 } from "./publication-ingestion-errors";
 import {
+  ingestFreshPublications,
   ingestItem,
   type RegisteredSource,
   result,
@@ -203,42 +204,56 @@ async function ingestWithRetry(
             },
           });
 
-          const results: PublicationIngestionItemResult[] = [];
           const state = await loadIngestionBatchState(tx, payload.items);
           const links: PendingPublicationLinks[] = [];
           const pointers: PendingPublicationPointers = new Map();
           const events: Prisma.PublicationEventOutboxCreateManyInput[] = [];
-          for (const item of payload.items) {
-            const source = registeredSources.get(item.sourceId);
-            if (!source?.enabled || source.discoveryOnly) {
-              results.push(
-                result(
-                  item,
-                  "rejected",
-                  null,
-                  null,
-                  source && !source.enabled
-                    ? "source is disabled"
-                    : source
-                      ? "discovery-only source cannot ingest publications"
-                      : "source is not registered in this batch",
-                ),
-              );
-              continue;
-            }
-            results.push(
-              await ingestItem(
+          const fresh = payload.revisionPolicy
+            ? null
+            : await ingestFreshPublications(
                 tx,
                 batch.id,
-                item,
-                source,
+                payload.items,
+                registeredSources,
                 state,
                 links,
                 events,
                 pointers,
-                payload.revisionPolicy,
-              ),
-            );
+              );
+          const results: PublicationIngestionItemResult[] = fresh ?? [];
+          if (!fresh) {
+            for (const item of payload.items) {
+              const source = registeredSources.get(item.sourceId);
+              if (!source?.enabled || source.discoveryOnly) {
+                results.push(
+                  result(
+                    item,
+                    "rejected",
+                    null,
+                    null,
+                    source && !source.enabled
+                      ? "source is disabled"
+                      : source
+                        ? "discovery-only source cannot ingest publications"
+                        : "source is not registered in this batch",
+                  ),
+                );
+                continue;
+              }
+              results.push(
+                await ingestItem(
+                  tx,
+                  batch.id,
+                  item,
+                  source,
+                  state,
+                  links,
+                  events,
+                  pointers,
+                  payload.revisionPolicy,
+                ),
+              );
+            }
           }
           await flushPublicationPointers(tx, pointers);
           await flushPublicationLinks(tx, batch.id, links);

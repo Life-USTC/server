@@ -302,6 +302,82 @@ test("publication retries and repairs preserve the winning revision and its hist
         { id: current.revisionId },
       ]);
     });
+
+    await test.step("retry a fresh batch and attach each initial revision to its own publication", async () => {
+      const items = [
+        {
+          ...article,
+          canonicalUrl: `https://${host}/fresh-z`,
+          title: "Fresh Z",
+        },
+        {
+          ...article,
+          canonicalUrl: `https://${host}/fresh-a`,
+          title: "Fresh A",
+        },
+      ];
+      const fresh = {
+        ...run,
+        batchId: randomUUID(),
+        observedAt: article.observedAt,
+        items,
+      };
+      const object = {
+        kind: "body_markdown",
+        sha256: article.revisionHash,
+        size: 40,
+        contentType: "text/markdown",
+      };
+      const failed = await request.post(batches, {
+        headers,
+        data: {
+          ...fresh,
+          items: [
+            { ...items[0], objects: [object] },
+            { ...items[1], objects: [{ ...object, size: object.size + 1 }] },
+          ],
+        },
+      });
+      expect(failed.status()).toBe(400);
+      expect(await failed.json()).toMatchObject({
+        error: `Object manifest does not match body_markdown/${object.sha256}`,
+      });
+      const rolledBack = await db.query(
+        `SELECT 1 FROM "Publication" WHERE "sourceId" = $1 AND "canonicalUrl" = ANY($2::text[])
+         UNION ALL SELECT 1 FROM "IngestionBatch" WHERE "batchId" = $3`,
+        [
+          sourceId,
+          items.map(({ canonicalUrl }) => canonicalUrl),
+          fresh.batchId,
+        ],
+      );
+      expect(rolledBack.rows).toEqual([]);
+
+      const retry = await request.post(batches, { headers, data: fresh });
+      await expect(retry).toBeOK();
+      const receipt = await retry.json();
+      expect(receipt.results).toMatchObject(
+        items.map(({ canonicalUrl }) => ({
+          canonicalUrl,
+          status: "created",
+          publicationId: expect.any(String),
+          revisionId: expect.any(String),
+        })),
+      );
+      for (const [index, entry] of receipt.results.entries()) {
+        const detail = await request.get(
+          `/api/publications/${entry.publicationId}`,
+        );
+        await expect(detail).toBeOK();
+        expect(await detail.json()).toMatchObject({
+          canonicalUrl: items[index].canonicalUrl,
+          revision: { id: entry.revisionId, title: items[index].title },
+        });
+      }
+      const replay = await request.post(batches, { headers, data: fresh });
+      await expect(replay).toBeOK();
+      expect(await replay.json()).toEqual(receipt);
+    });
   } finally {
     try {
       await db.query(
