@@ -498,6 +498,130 @@ test.describe("guest shuttle journeys", () => {
     );
   });
 
+  test("filter the shuttle timetable without changing the live departure", async ({
+    page,
+    isMobile,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
+    await page.goto("/catalog/bus");
+    const table = page.getByRole("table", { name: "Campus shuttle" });
+    const gaoxinTrip = table.getByRole("cell", { name: "12:50", exact: true });
+    const northTrip = table.getByRole("cell", { name: "18:40", exact: true });
+    const lateNorthTrip = table.getByRole("cell", {
+      name: "21:15",
+      exact: true,
+    });
+    const summary = page.getByRole("region", { name: "Next departure" });
+    const liveDeparture = summary.locator("time");
+    const apply = page.getByRole("button", { name: "Apply filters" });
+    const routes = page.getByRole("button", { name: "Routes", exact: true });
+    const routePicker = page.getByRole("dialog", { name: "Routes" });
+    const stops = page.getByRole("button", { name: "Stops", exact: true });
+    const stopPicker = page.getByRole("dialog", { name: "Stops" });
+    const northArrival = stopPicker.getByLabel("北区 · Arrive at", {
+      exact: true,
+    });
+    const applyDraft = () => (isMobile ? apply.tap() : apply.press("Enter"));
+
+    await expect(liveDeparture).toHaveAttribute(
+      "datetime",
+      "2026-12-15T04:50:00.000Z",
+    );
+    await expect(gaoxinTrip).toBeVisible();
+    await expect(northTrip).toBeVisible();
+
+    await routes.click();
+    await routePicker.getByRole("checkbox", { name: /北区/ }).check();
+    await page.keyboard.press("Escape");
+    await expect(gaoxinTrip).toBeVisible();
+    await applyDraft();
+    await expect(gaoxinTrip).toHaveCount(0);
+    await expect(northTrip).toBeVisible();
+
+    await routes.click();
+    await routePicker.getByRole("checkbox", { name: /^东区.*高新$/ }).check();
+    await page.keyboard.press("Escape");
+    await expect(gaoxinTrip).toHaveCount(0);
+    await applyDraft();
+    await expect(gaoxinTrip).toBeVisible();
+    await expect(northTrip).toBeVisible();
+
+    await stops.click();
+    await stopPicker
+      .getByRole("group", { name: "北区 · Pass through" })
+      .getByRole("checkbox", { name: "Yes" })
+      .check();
+    await stopPicker
+      .getByRole("combobox", { name: /^北区 · Arrive at/ })
+      .selectOption("gte");
+    await northArrival.fill("19:00");
+    await page.keyboard.press("Escape");
+    await expect(gaoxinTrip).toBeVisible();
+    await expect(northTrip).toBeVisible();
+    await applyDraft();
+    await expect(gaoxinTrip).toHaveCount(0);
+    await expect(northTrip).toHaveCount(0);
+    await expect(lateNorthTrip).toBeVisible();
+    await expect(table.getByRole("cell", { name: "~21:20" })).toBeVisible();
+
+    await stops.click();
+    await northArrival.clear();
+    await page.keyboard.press("Escape");
+    await applyDraft();
+    await expect(northTrip).toBeVisible();
+    await expect(gaoxinTrip).toHaveCount(0);
+
+    await stops.click();
+    await northArrival.fill("23:59");
+    await page.keyboard.press("Escape");
+    await applyDraft();
+    const filterEmpty = table.getByText(
+      "No trips match the timetable filters. Change or clear the filters above.",
+    );
+    const reverse = table.getByRole("button", { name: "Reverse direction" });
+    await expect(filterEmpty).toBeVisible();
+    await expect(reverse).toHaveCount(0);
+    await expect(liveDeparture).toHaveAttribute(
+      "datetime",
+      "2026-12-15T04:50:00.000Z",
+    );
+    await expect(routes).toBeVisible();
+    await expect(stops).toBeVisible();
+
+    await page.getByRole("button", { name: "Clear", exact: true }).click();
+    await expect(filterEmpty).toBeVisible();
+    await applyDraft();
+    await expect(gaoxinTrip).toBeVisible();
+    await expect(northTrip).toBeVisible();
+    await expect(filterEmpty).toHaveCount(0);
+
+    await stops.click();
+    await stopPicker
+      .getByRole("group", { name: "北区 · Pass through" })
+      .getByRole("checkbox", { name: "No" })
+      .check();
+    await page.keyboard.press("Escape");
+    const edit = page.getByRole("button", { name: "Change route" });
+    const journey = page.getByRole("dialog", { name: "Change route" });
+    await edit.click();
+    await journey
+      .getByRole("group", { name: "Start stop" })
+      .getByRole("radio", { name: "北区" })
+      .click();
+    await journey
+      .getByRole("group", { name: "End stop" })
+      .getByRole("radio", { name: "南区" })
+      .click();
+    await applyDraft();
+    await expect(table).toContainText("No routes serve that stop pair");
+    await expect(reverse).toBeVisible();
+    await expect(filterEmpty).toHaveCount(0);
+    await expect(liveDeparture).toHaveCount(0);
+    await expect(summary).toContainText(
+      "No shuttle departures in the next 7 days",
+    );
+  });
+
   test("change a shuttle route on a small screen and retry an offline departure", async ({
     page,
     context,

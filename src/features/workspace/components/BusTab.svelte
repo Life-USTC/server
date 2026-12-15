@@ -384,6 +384,7 @@ function clearFilters() {
           <BusTabTimetable
             bus={loadedBus}
             {busApplicableRoutes}
+            hasUnfilteredRoutes={routes.length > 0}
             {busCopy}
             {busNextTripHighlightKey}
             {busPlannerReady}

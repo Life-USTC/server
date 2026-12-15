@@ -24,9 +24,10 @@ requirements:
     when: Desktop and mobile viewers combine route choices, station presence and arrival-time filters and apply once.
     then:
     - Draft changes leave the timetable and persisted preferences unchanged until Apply.
-    - The timetable and next-departure summary use the same filtered trips.
+    - The timetable highlights the first upcoming trip that matches its filters. The live next-departure card still covers the selected direction across service dates.
     - Route choices combine with OR; station and time conditions intersect across fields.
-    - Empty results retain accessible top controls and Clear can reset the draft.
+    - If timetable filters hide all applicable routes, the table directs the viewer to change or clear the filters. Clear resets the draft and Apply restores the timetable.
+    - When no route serves the selected direction, the timetable still offers reversal or choosing different stops.
 - id: bus.preference-owner-state
   category: authorization
   applies_to:
