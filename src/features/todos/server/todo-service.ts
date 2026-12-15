@@ -189,20 +189,6 @@ export async function listDueTodoSnapshots(input: {
   });
 }
 
-export async function listDueTodoSamples(input: {
-  completed?: boolean;
-  dueAtFrom?: Date;
-  dueAtTo?: Date;
-  includeDueAtTo?: boolean;
-  take?: number;
-  userId: string;
-}) {
-  const userId = normalizeTodoUserId(input.userId);
-  return withUserDbContext(userId, (tx) =>
-    listDueTodoSamplesInTransaction(tx, { ...input, userId }),
-  );
-}
-
 function listDueTodoSamplesInTransaction(
   tx: Prisma.TransactionClient,
   input: {
@@ -524,13 +510,6 @@ async function findOwnedTodo(
     return { ok: false as const, error: "forbidden" as const };
   }
   return { ok: true as const, todo };
-}
-
-export async function requireOwnedTodo(id: string, userId: string) {
-  userId = normalizeTodoUserId(userId);
-  return withUserDbContext(userId, (tx) => {
-    return findOwnedTodo(tx, id, userId);
-  });
 }
 
 export async function updateOwnedTodo(input: {
