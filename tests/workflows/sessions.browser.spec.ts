@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
 
 test.use({ locale: "en-US" });
@@ -117,5 +118,99 @@ test("account deletion clears the typed confirmation on cancel and explains a st
   } finally {
     await db.query('DELETE FROM "Session" WHERE id = $1', [session.id]);
     await db.end();
+  }
+});
+
+test("delete a freshly signed-in account and keep an anonymized success audit", async ({
+  page,
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const userId = crypto.randomUUID();
+  const email = `${userId}@debug.local`;
+  const password = crypto.randomUUID();
+  const sessionPath = "/api/auth/get-session";
+  const sessionIds: string[] = [];
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    const username = `del${userId.replaceAll("-", "").slice(0, 17)}`;
+    await db.query(
+      `WITH actor AS (
+         INSERT INTO "User" (id, name, username, email, "emailVerified", "updatedAt")
+         VALUES ($1, 'Deletion fixture', $2, $3, true, now())
+         RETURNING id
+       )
+       INSERT INTO "Account" (id, "userId", type, provider, issuer, "providerAccountId", "updatedAt", password)
+       SELECT id, id, 'credential', 'credential', 'local:credential', id, now(), $4 FROM actor`,
+      [userId, username, email, await hashPassword(password)],
+    );
+    for (const client of [page.request, request]) {
+      await expect(
+        await client.post("/api/auth/sign-in/email", {
+          data: { email, password },
+        }),
+      ).toBeOK();
+      const response = await client.get(sessionPath);
+      await expect(response).toBeOK();
+      const { session } = await response.json();
+      expect(session.userId).toBe(userId);
+      sessionIds.push(session.id);
+    }
+    const [deletingSession, secondSession] = sessionIds;
+    expect(deletingSession).not.toBe(secondSession);
+
+    await page.goto("/account/settings/danger");
+    await page
+      .getByRole("main")
+      .getByRole("button", { name: "Delete Account" })
+      .click();
+    const dialog = page.getByRole("alertdialog", {
+      name: "Delete your Life@USTC account?",
+    });
+    await dialog.getByRole("textbox", { name: /Type DELETE/ }).fill("DELETE");
+    await dialog.getByRole("button", { name: "Delete Account" }).click();
+    await expect(page).toHaveURL((url) => url.pathname === "/");
+    await expect(page.getByRole("main")).toBeVisible();
+    expect(await (await page.request.get(sessionPath)).json()).toBeNull();
+    expect(await (await request.get(sessionPath)).json()).toBeNull();
+
+    const stored = await db.query(
+      `SELECT EXISTS (SELECT 1 FROM "User" WHERE id = $1) AS "hasUser",
+              EXISTS (SELECT 1 FROM "Account" WHERE "userId" = $1) AS "hasCredential",
+              EXISTS (SELECT 1 FROM "Session" WHERE "userId" = $1) AS "hasSession"`,
+      [userId],
+    );
+    expect(stored.rows).toEqual([
+      { hasUser: false, hasCredential: false, hasSession: false },
+    ]);
+    const audit = await db.query(
+      `SELECT outcome, channel, "userId", "subjectUserId", "targetId", "targetType", metadata
+       FROM "AuditLog" WHERE action = 'account_delete' AND "sessionId" = $1`,
+      [deletingSession],
+    );
+    expect(audit.rows).toEqual([
+      {
+        outcome: "success",
+        channel: "web",
+        userId: null,
+        subjectUserId: null,
+        targetId: null,
+        targetType: "user",
+        metadata: { selfService: true },
+      },
+    ]);
+  } finally {
+    try {
+      await db.query(
+        `DELETE FROM "AuditLog"
+         WHERE "userId" = $1 OR "subjectUserId" = $1 OR "sessionId" = ANY($2::text[])`,
+        [userId, sessionIds],
+      );
+      await db.query('DELETE FROM "User" WHERE id = $1', [userId]);
+    } finally {
+      await db.end();
+    }
   }
 });

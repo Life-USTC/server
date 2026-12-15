@@ -111,6 +111,110 @@ test("upload bytes to local R2, complete, download, rename and delete", async ({
   expect((await request.get(downloadPath)).status()).toBe(404);
 });
 
+test("a posted comment grants attachment access until the comment is removed", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const uploads = "/api/workspace/uploads";
+  const comments = "/api/community/comments";
+  const target = { targetType: "section", sectionJwId: 9902001 };
+  const marker = crypto.randomUUID();
+  const filename = `discussion-${marker}.txt`;
+  const contents = `Discussion notes ${marker}`;
+  const contentType = "text/plain";
+  const owner = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  let uploadId: string | undefined;
+  let commentId: string | undefined;
+  const cleanupErrors: unknown[] = [];
+  try {
+    await expect(
+      await owner.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    const reservation = await owner.post(uploads, {
+      data: { filename, contentType, size: Buffer.byteLength(contents) },
+    });
+    await expect(reservation).toBeOK();
+    const { key, url } = await reservation.json();
+    await expect(
+      await owner.put(url, {
+        headers: { "content-type": contentType },
+        data: contents,
+      }),
+    ).toBeOK();
+    const completed = await owner.post(`${uploads}/complete`, {
+      data: { key, filename, contentType },
+    });
+    await expect(completed).toBeOK();
+    const { upload } = await completed.json();
+    uploadId = upload.id;
+    const download = `${uploads}/${uploadId}/download`;
+    expect((await request.get(download)).status()).toBe(404);
+
+    const posted = await owner.post(comments, {
+      data: {
+        ...target,
+        body: marker,
+        visibility: "public",
+        attachmentIds: [uploadId],
+      },
+    });
+    expect(posted.status()).toBe(201);
+    commentId = (await posted.json()).id;
+    const discussion = await request.get(comments, { params: target });
+    await expect(discussion).toBeOK();
+    expect((await discussion.json()).data).toContainEqual(
+      expect.objectContaining({
+        id: commentId,
+        body: marker,
+        attachments: [
+          expect.objectContaining({ uploadId, filename, url: download }),
+        ],
+      }),
+    );
+    const shared = await request.get(download);
+    await expect(shared).toBeOK();
+    expect(await shared.text()).toBe(contents);
+
+    await expect(await owner.delete(`${comments}/${commentId}`)).toBeOK();
+    commentId = undefined;
+    const removed = await request.get(download);
+    expect(removed.status()).toBe(404);
+    expect(await removed.text()).not.toContain(contents);
+    expect((await request.get(`${download}?preview=1`)).status()).toBe(404);
+    const retained = await owner.get(download);
+    await expect(retained).toBeOK();
+    expect(await retained.text()).toBe(contents);
+  } finally {
+    for (const path of [
+      commentId && `${comments}/${commentId}`,
+      uploadId && `${uploads}/${uploadId}`,
+    ]) {
+      if (!path) continue;
+      try {
+        await expect(await owner.delete(path)).toBeOK();
+      } catch (error) {
+        cleanupErrors.push(error);
+      }
+    }
+    await owner.dispose().catch((error: unknown) => cleanupErrors.push(error));
+  }
+  if (cleanupErrors.length) {
+    throw new AggregateError(
+      cleanupErrors,
+      "Could not remove comment attachment fixtures",
+    );
+  }
+});
+
 test("recover an interrupted upload once without double-counting other reservations", async ({
   request,
 }) => {
