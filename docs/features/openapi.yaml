@@ -220,6 +220,18 @@ requirements:
     then:
     - Omission is accepted; provided strings are trimmed and validated against the structured length bounds.
     - Valid values are preserved after trimming; invalid values are rejected.
+- id: openapi.applied-catalog-snapshot
+  category: consistency
+  rule: A public caller can compare the generation committed to the catalog with a published Static snapshot without consulting a cached catalog response.
+  acceptance:
+    given: A database with no completed import, unrelated cache records and two successive imports.
+    when: An anonymous caller reads the snapshot before, during and after each commit.
+    then:
+    - Before the first commit the snapshot is null. Unrelated records do not identify an import.
+    - The response gives only the committed digest, source generation time and latest known Young sync time. The sync time is null until a successful Young sync is recorded.
+    - The next read after a commit reflects the new generation. Responses cannot be stored by browsers or shared caches.
+    - Callers cannot select other records. Query parameters produce a 400 response.
+    - Cache invalidation and the liveness check remain independent of this receipt.
 - id: openapi.public-catalog-locale
   category: consistency
   rule: Public catalog REST requests use zh-cn by default. An explicit en-us or zh-cn selects that variant regardless of cookies and Accept-Language.
@@ -474,6 +486,11 @@ capabilities:
         - Use locale=en-us for English names. Omitting locale or selecting zh-cn returns Chinese names.
         - courseClassifies may be empty in static-loaded environments because the static snapshot has
           no classification source field.
+      - path: /api/catalog/snapshot
+        method: GET
+        notes:
+        - Identifies the applied Static snapshot at database precision. Takes no query parameters.
+        - A source generation time identifies the published data. It does not record when the import ran.
       - path: /api/account/preferences
         method: POST
         notes:
@@ -487,6 +504,7 @@ capabilities:
       kind: protocol
       items:
       - Metadata endpoint
+      - Applied catalog snapshot
       - Locale endpoint
       - Health endpoint
       - OAuth/provider catch-all endpoints

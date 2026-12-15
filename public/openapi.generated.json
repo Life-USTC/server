@@ -2307,6 +2307,48 @@
         }
       }
     },
+    "/api/catalog/snapshot": {
+      "get": {
+        "operationId": "getCatalogSnapshot",
+        "summary": "Get the applied catalog snapshot",
+        "description": "Compare the global catalog import with the published Static manifest. This uncached read accepts no parameters and does not confirm cache invalidation.",
+        "tags": [
+          "catalog.metadata"
+        ],
+        "responses": {
+          "200": {
+            "description": "The last committed import or a null snapshot if none has been applied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/catalogSnapshotResponseSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Unsupported query parameters",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "The applied snapshot could not be read",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalog/teachers": {
       "get": {
         "operationId": "listTeachers",
@@ -15713,6 +15755,43 @@
         },
         "required": [
           "links"
+        ],
+        "additionalProperties": false
+      },
+      "catalogSnapshotResponseSchema": {
+        "type": "object",
+        "properties": {
+          "snapshot": {
+            "type": "object",
+            "nullable": true,
+            "properties": {
+              "sha256": {
+                "type": "string",
+                "pattern": "^[0-9a-f]{64}$",
+                "description": "SHA-256 of the uncompressed SQLite snapshot."
+              },
+              "generatedAt": {
+                "type": "string",
+                "format": "date-time",
+                "description": "Source generation time in UTC, truncated to milliseconds."
+              },
+              "youngSyncedAt": {
+                "type": "string",
+                "format": "date-time",
+                "nullable": true,
+                "description": "Last known Young source sync in UTC, or null when unknown."
+              }
+            },
+            "required": [
+              "sha256",
+              "generatedAt",
+              "youngSyncedAt"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "snapshot"
         ],
         "additionalProperties": false
       },
