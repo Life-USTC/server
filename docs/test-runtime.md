@@ -41,10 +41,11 @@ most 40 cases, so 320 executions fit in one wave. At 321 cases, CI schedules
 two waves of eight jobs.
 
 Every job installs Chromium once and shares its dependencies, PostgreSQL
-service and preview across its shards. If the preview download fails, the job
-builds it locally. Playwright and Wrangler start fresh for every case. They
-reuse compiled Node modules from the runner’s temporary directory for that
-job only.
+service and preview across its shards. After restoring the preview, the job
+regenerates SvelteKit's TypeScript configuration for its checkout. If the
+preview download fails, the job builds it locally. Playwright and Wrangler
+start fresh for every case. They reuse compiled Node modules from the runner’s
+temporary directory for that job only.
 
 Each job runs Prisma migrations once on an empty PostgreSQL database. Each
 shard clones that untouched schema with `createdb --template`, applies the
