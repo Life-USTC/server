@@ -1,3 +1,4 @@
+import { homeworkDescriptionPreview } from "@/features/homeworks/server/homework-description-preview";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { listSubscribedHomeworks } from "./subscription-homework-list";
 import {
@@ -20,9 +21,13 @@ export async function getHomeworksTabData(
     listSubscribedHomeworks(userId, { locale, sectionIds: options.sectionIds }),
   ]);
 
-  const homeworkSummaries: HomeworkSummaryItem[] = homeworks.map(
-    homeworkSummaryFromRecord,
-  );
+  const homeworkSummaries = homeworks.map((homework) => {
+    const summary = homeworkSummaryFromRecord(homework);
+    return {
+      ...summary,
+      descriptionPreview: homeworkDescriptionPreview(summary.description),
+    };
+  });
 
   return { homeworkSummaries, sections };
 }

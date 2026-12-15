@@ -30,6 +30,7 @@ export type WorkspaceHomeworkItem = WorkspaceRecord & {
   completed?: boolean;
   dateKey?: string | null;
   description?: string | null;
+  descriptionPreview?: string;
   id: string;
   section?: {
     code?: string | null;

@@ -11,6 +11,7 @@ import TruncatedText from "#lib/components/TruncatedText.svelte";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
+import HomeworkDescriptionPreview from "@/features/homeworks/components/HomeworkDescriptionPreview.svelte";
 import HomeworkPersonalStatus from "@/features/homeworks/components/HomeworkPersonalStatus.svelte";
 import { sectionDetailHomeworkPath } from "@/features/section-detail/lib/section-detail-tab";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
@@ -183,6 +184,7 @@ function openDetails(event: MouseEvent, homework: WorkspaceHomeworkItem) {
               <span class="tabular-nums">{homeworkCopy.due}: {display.fmtDate(homework.submissionDueAt)}</span>
               {@render personalStatus(homework)}
             </div>
+            <HomeworkDescriptionPreview text={homework.descriptionPreview} class="col-span-full" />
           </MobileListCard>
         {/each}
       </Item.Group>
@@ -192,11 +194,11 @@ function openDetails(event: MouseEvent, homework: WorkspaceHomeworkItem) {
   {/snippet}
 
   {#snippet desktop()}
-    <Table class="w-full min-w-0">
+    <Table class="w-full min-w-0" containerLabel={labels.title}>
       <thead>
         <tr>
-          <th>{labels.sectionLabel}</th>
-          <th>{labels.titleLabel}</th>
+          <th class="max-md:min-w-28">{labels.sectionLabel}</th>
+          <th class="max-md:min-w-48">{labels.titleLabel}</th>
           <th>{labels.submissionDue}</th>
           <th>{labels.statusLabel}</th>
           <th><span class="sr-only">{labels.markComplete}</span></th>
@@ -207,7 +209,10 @@ function openDetails(event: MouseEvent, homework: WorkspaceHomeworkItem) {
           {@const href = detailsHref(homework)}
           <tr class="group">
             <td><div class="grid gap-1">{@render section(homework)}</div></td>
-            <td>{@render title(homework, href)}</td>
+            <td>
+              {@render title(homework, href)}
+              <HomeworkDescriptionPreview text={homework.descriptionPreview} />
+            </td>
             <td>{display.fmtDate(homework.submissionDueAt)}</td>
             <td>
               <div class="grid min-w-0 gap-1">
