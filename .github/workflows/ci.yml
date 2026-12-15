@@ -70,7 +70,7 @@ jobs:
             | group_by(.)
             | [.[] | length as $n | .[0] as $file | range(1; $n + 1) | "\(.)/\($n) \($file)"]
             | length as $count
-            | ($count / (8 * 32) | ceil) as $waves
+            | ($count / (8 * 40) | ceil) as $waves
             | ([$count, 8 * $waves] | min) as $groups
             | [range(0; $groups) as $i | {
                 group: ($i + 1), groups: $groups,
@@ -137,6 +137,7 @@ jobs:
         env:
           PLAYWRIGHT_PREBUILT: "1"
           SHARDS: ${{ matrix.shards }}
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile-cache
         run: |
           # Never seed or run tests against the migration template.
           admin="postgresql://postgres:postgres@$POSTGRES_ENDPOINT"
