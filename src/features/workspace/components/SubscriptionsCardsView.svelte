@@ -48,11 +48,13 @@ function credits(value: SubscribedSection["credits"]) {
       <Item.Footer class="flex-wrap gap-y-1">
         <span class="flex flex-wrap items-center gap-2">
           {#if section.kind !== "regular"}
-            <Badge variant="secondary">{copy.subscriptions.kindEditor[section.kind]}</Badge>
+            <Badge variant="secondary" class="h-auto min-h-5 max-w-full py-0 text-center whitespace-normal">
+              {copy.subscriptions.kindEditor[section.kind]}
+            </Badge>
           {/if}
           <span class="text-sm text-muted-foreground">{credits(section.credits)}</span>
         </span>
-        <Item.Actions role="group" aria-label={courseName(section)} class="ml-auto shrink-0 gap-1">
+        <Item.Actions role="group" aria-label={courseName(section)} class="ms-auto flex-wrap justify-end gap-1">
           {@render sectionActions(section)}
         </Item.Actions>
       </Item.Footer>
