@@ -92,6 +92,23 @@ test("retrying the API schema restores a searchable route list without refetchin
   expect(requests).toHaveLength(1);
 });
 
+test("semester examples include nested fields and the request tester loads real terms", async ({
+  page,
+}) => {
+  await page.goto("/api/docs/tag/catalog-semesters/GET/api/catalog/semesters");
+  const reference = page.locator("#api-reference");
+  await reference
+    .getByRole("link", { name: "get /api/catalog/semesters", exact: true })
+    .click();
+  await expect(reference).toContainText('"startDate"');
+  await expect(reference).toContainText('"endDate"');
+
+  await reference.getByRole("button", { name: /Test Request/i }).click();
+  await reference.getByRole("button", { name: /Send get request/i }).click();
+  await expect(reference.getByRole("link", { name: "200 OK" })).toBeVisible();
+  await expect(reference).toContainText("2026年春季学期");
+});
+
 test.describe("Chinese API reference", () => {
   test.use({ locale: "zh-CN" });
 

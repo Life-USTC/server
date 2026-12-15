@@ -116,7 +116,7 @@ function slugifyDocsSegment(value: string) {
     .replace(/^-|-$/g, "");
 }
 
-function isRecord(value: unknown) {
+function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
@@ -219,7 +219,7 @@ function filterOpenApiDocument(
     },
     servers: document.servers,
     paths,
-    components: document.components,
+    components: referencedComponents(document, paths),
     tags: [
       {
         name: tag.name,
@@ -227,6 +227,52 @@ function filterOpenApiDocument(
       },
     ],
     "x-tagGroups": [{ name: tag.displayName, tags: [tag.name] }],
+  };
+}
+
+// Scalar processes every schema it receives, even with the models list hidden.
+// Only narrow references we can resolve in the generated OpenAPI 3.0 document.
+function referencedComponents(
+  { components, openapi }: OpenApiDocument,
+  paths: OpenApiDocument["paths"],
+) {
+  const schemas = components?.schemas;
+  if (
+    !components ||
+    !isRecord(schemas) ||
+    !openapi.startsWith("3.0.") ||
+    Object.keys(components).some(
+      (key) => key !== "schemas" && key !== "securitySchemes",
+    )
+  )
+    return components;
+
+  const used = new Set<string>();
+  const pending: unknown[] = [paths, components.securitySchemes];
+  while (pending.length) {
+    const node = pending.pop();
+    if (!node || typeof node !== "object") continue;
+    for (const [key, value] of Object.entries(node)) {
+      if (key === "$ref") {
+        if (typeof value !== "string") return components;
+        const name = /^#\/components\/schemas\/([\w.-]+)$/.exec(value)?.[1];
+        if (!name || !Object.hasOwn(schemas, name)) return components;
+        if (used.has(name)) continue;
+        used.add(name);
+        pending.push(schemas[name]);
+      } else if (key === "discriminator" || key.startsWith("$")) {
+        return components;
+      } else if (value && typeof value === "object") {
+        pending.push(value);
+      }
+    }
+  }
+
+  return {
+    ...components,
+    schemas: Object.fromEntries(
+      Object.entries(schemas).filter(([name]) => used.has(name)),
+    ),
   };
 }
 
