@@ -1,6 +1,7 @@
 <script lang="ts">
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
 import MapPinnedIcon from "@lucide/svelte/icons/map-pinned";
+import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
 import ZoomInIcon from "@lucide/svelte/icons/zoom-in";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
@@ -9,6 +10,7 @@ import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { cn } from "#lib/utils.js";
 import { roomCodeFromLocation, venueLabel } from "../lib/room-code";
+import { createRoomMapImage } from "../lib/room-map-image.svelte";
 import {
   formatRoomMapCopy,
   isRoomMapResult,
@@ -16,6 +18,7 @@ import {
   type RoomMapResult,
 } from "../lib/room-map-types";
 import RoomMapDialog from "./RoomMapDialog.svelte";
+import RoomMapImageStatus from "./RoomMapImageStatus.svelte";
 
 let {
   code,
@@ -54,6 +57,8 @@ const dialogTitle = $derived(
   formatRoomMapCopy(copy.dialogTitle, normalizedCode),
 );
 
+const preview = createRoomMapImage();
+let previewLink = $state<HTMLAnchorElement | null>(null);
 let fetched = $state.raw<{ owner: string; map: RoomMapResult } | null>(null);
 let failed = $state(false);
 let previewOpen = $state(false);
@@ -68,9 +73,14 @@ let activeRoom: string | undefined;
 const map = $derived(
   initialMap ?? (fetched?.owner === owner ? fetched.map : null),
 );
-const imageUrl = $derived(
-  map?.status === "unavailable" ? null : (map?.imageUrl ?? map?.sourceImageUrl),
-);
+let attempts = 0;
+let retried = $state.raw<{ original: string; src: string }>();
+const image = $derived.by(() => {
+  if (!map || map.status === "unavailable") return null;
+  const url = map.imageUrl ?? map.sourceImageUrl;
+  if (!url) return null;
+  return retried?.original === url ? retried : { original: url, src: url };
+});
 const location = $derived(
   [map?.building, map?.floor && copy.floorName.replace("{floor}", map.floor)]
     .filter(Boolean)
@@ -143,6 +153,15 @@ function handlePreviewIntent(event: PointerEvent | FocusEvent) {
   previewOpen = true;
 }
 
+function retryImage(focus: HTMLElement | null) {
+  if (!image) return;
+  focus?.focus({ preventScroll: true });
+  // Share one fresh request across both views, even for a cached HTTP error.
+  const url = new URL(image.original, document.baseURI);
+  url.searchParams.set("retry", `${Date.now()}-${++attempts}`);
+  retried = { original: image.original, src: url.href };
+}
+
 function openMap(event: MouseEvent & { currentTarget: HTMLElement }) {
   if (
     event.button !== 0 ||
@@ -187,29 +206,53 @@ function restoreTriggerFocus() {
       <p role="status" class="text-muted-foreground text-xs">{copy.loading}</p>
     {:else if failed}
       <Alert.Message variant="destructive">{copy.fetchError}</Alert.Message>
-    {:else if imageUrl}
+    {:else if image}
       {#if map?.status === "overview"}
         <p class="text-muted-foreground text-sm">{copy.overview}</p>
       {/if}
-      <Button
-        href={imageUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        aria-label={triggerLabel}
-        aria-haspopup="dialog"
-        class="block w-full cursor-zoom-in overflow-hidden rounded-xl border-border p-0 hover:border-ring md:p-0"
-        variant="ghost"
-        onclick={openMap}
-      >
-        <img
-          alt={mapAlt}
-          class={cn("w-full object-contain", !inline && "max-h-64")}
-          decoding="async"
-          loading="lazy"
-          src={imageUrl}
-        />
-      </Button>
+      <div class="relative rounded-xl">
+        <Button
+          bind:ref={previewLink}
+          href={image.original}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={triggerLabel}
+          aria-haspopup="dialog"
+          class={cn(
+            "block w-full cursor-zoom-in overflow-hidden rounded-xl border-border p-0 hover:border-ring md:p-0",
+            preview.status && "bg-muted/30",
+          )}
+          variant="ghost"
+          onclick={openMap}
+        >
+          {#key image.src}
+            <img
+              {@attach preview.observe}
+              alt={mapAlt}
+              class={cn(
+                "w-full object-contain",
+                !inline && "max-h-64",
+                preview.status && "invisible aspect-[2/1]",
+              )}
+              decoding="async"
+              loading="lazy"
+              src={image.src}
+            />
+          {/key}
+        </Button>
+        <RoomMapImageStatus status={preview.status} {copy} />
+      </div>
       <div class="flex flex-wrap items-center gap-2">
+        {#if preview.status === "failed"}
+          <Button
+            icon={RefreshCwIcon}
+            size="sm"
+            variant="outline"
+            onclick={() => retryImage(previewLink)}
+          >
+            {copy.retry}
+          </Button>
+        {/if}
         <Button
           icon={ZoomInIcon}
           class="[@media(scripting:none)]:hidden"
@@ -282,13 +325,15 @@ function restoreTriggerFocus() {
   </Popover.Root>
 {/if}
 
-{#if imageUrl}
+{#if image}
   {#key owner}
     <RoomMapDialog
       bind:open={dialogOpen}
       code={normalizedCode}
       {copy}
-      {imageUrl}
+      imageUrl={image.original}
+      src={image.src}
+      {retryImage}
       finalFocus={restoreTriggerFocus}
     />
   {/key}

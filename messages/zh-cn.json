@@ -199,6 +199,8 @@
     "invalidCode": "请输入不超过 64 个字符的教室编号。字母或数字之间可用单个短横线连接，如 3A204、A-101。",
     "mapAlt": "{code} 的楼层地图",
     "loading": "正在加载地图…",
+    "imageError": "楼层图加载失败。",
+    "retry": "重试",
     "fetchError": "地图暂时无法加载，请稍后重试。",
     "highlighted": "已标注教室",
     "overview": "仅有楼层概览，未标出具体教室。",

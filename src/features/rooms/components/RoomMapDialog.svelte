@@ -1,31 +1,39 @@
 <script lang="ts">
 import ExternalLinkIcon from "@lucide/svelte/icons/external-link";
+import RefreshCwIcon from "@lucide/svelte/icons/refresh-cw";
 import ZoomInIcon from "@lucide/svelte/icons/zoom-in";
 import ZoomOutIcon from "@lucide/svelte/icons/zoom-out";
 import { tick } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import { ScrollArea } from "#lib/components/ui/scroll-area/index.js";
+import { createRoomMapImage } from "../lib/room-map-image.svelte";
 import { formatRoomMapCopy, type RoomMapCopy } from "../lib/room-map-types";
+import RoomMapImageStatus from "./RoomMapImageStatus.svelte";
 
 let {
   open = $bindable(false),
   code,
   copy,
   imageUrl,
+  src,
+  retryImage,
   finalFocus,
 }: {
   open: boolean;
   code: string;
   copy: RoomMapCopy;
   imageUrl: string;
+  src: string;
+  retryImage: (focus: HTMLElement | null) => void;
   finalFocus: () => null;
 } = $props();
 
+const map = createRoomMapImage();
 const title = $derived(formatRoomMapCopy(copy.dialogTitle, code));
 const alt = $derived(formatRoomMapCopy(copy.mapAlt, code));
 let viewport = $state<HTMLElement | null>(null);
-let image: HTMLImageElement;
+let image = $state<HTMLImageElement>();
 let zoom = $state(100);
 let naturalWidth = $state(0);
 let naturalHeight = $state(0);
@@ -33,7 +41,7 @@ const ratio = $derived(naturalHeight ? naturalWidth / naturalHeight : 2);
 
 async function setZoom(percent: number, pointer?: WheelEvent) {
   const next = Math.max(75, Math.min(300, percent));
-  if (!viewport || !image || next === zoom) return;
+  if (!viewport || !image || map.status || next === zoom) return;
 
   // Keep the point under the pointer (or the middle of the viewport) in place.
   const before = image.getBoundingClientRect();
@@ -79,50 +87,67 @@ function handleWheel(event: WheelEvent) {
       style={`aspect-ratio: ${ratio}`}
       onwheel={handleWheel}
     >
-      <div class="flex h-[100cqh] w-[100cqw]">
-        <img
-          bind:this={image}
-          class="m-auto block h-auto max-w-none shrink-0"
-          style:width={`min(${zoom}cqw, ${zoom * ratio}cqh)`}
-          {alt}
-          src={imageUrl}
-          bind:naturalWidth
-          bind:naturalHeight
-        />
+      <div class="relative flex h-[100cqh] w-[100cqw]">
+        {#key src}
+          <img
+            {@attach map.observe}
+            bind:this={image}
+            class:invisible={!!map.status}
+            class="m-auto block h-auto max-w-none shrink-0"
+            style:width={`min(${zoom}cqw, ${zoom * ratio}cqh)`}
+            {alt}
+            {src}
+            bind:naturalWidth
+            bind:naturalHeight
+          />
+        {/key}
+        <RoomMapImageStatus status={map.status} {copy} />
       </div>
     </ScrollArea>
 
     <div class="controls flex shrink-0 items-center justify-between gap-1">
-      <div class="flex items-center">
+      {#if map.status === "failed"}
         <Button
-          icon={ZoomOutIcon}
-          aria-label={copy.zoomOut}
-          disabled={zoom <= 75}
-          class="icon-action"
-          size="icon"
-          variant="outline"
-          onclick={() => setZoom(zoom - 25)}
-        />
-        <Button
-          aria-label={`${copy.resetZoom} · ${zoom}%`}
-          title={copy.resetZoom}
+          icon={RefreshCwIcon}
           size="sm"
-          variant="ghost"
-          class="min-w-14 tabular-nums"
-          onclick={() => setZoom(100)}
-        >
-          {zoom}%
-        </Button>
-        <Button
-          icon={ZoomInIcon}
-          aria-label={copy.zoomIn}
-          disabled={zoom >= 300}
-          class="icon-action"
-          size="icon"
           variant="outline"
-          onclick={() => setZoom(zoom + 25)}
-        />
-      </div>
+          onclick={() => retryImage(viewport)}
+        >
+          {copy.retry}
+        </Button>
+      {:else}
+        <div class="flex items-center">
+          <Button
+            icon={ZoomOutIcon}
+            aria-label={copy.zoomOut}
+            disabled={!!map.status || zoom <= 75}
+            class="icon-action"
+            size="icon"
+            variant="outline"
+            onclick={() => setZoom(zoom - 25)}
+          />
+          <Button
+            disabled={!!map.status}
+            aria-label={`${copy.resetZoom} · ${zoom}%`}
+            title={copy.resetZoom}
+            size="sm"
+            variant="ghost"
+            class="min-w-14 tabular-nums"
+            onclick={() => setZoom(100)}
+          >
+            {zoom}%
+          </Button>
+          <Button
+            icon={ZoomInIcon}
+            aria-label={copy.zoomIn}
+            disabled={!!map.status || zoom >= 300}
+            class="icon-action"
+            size="icon"
+            variant="outline"
+            onclick={() => setZoom(zoom + 25)}
+          />
+        </div>
+      {/if}
       <Button
         icon={ExternalLinkIcon}
         href={imageUrl}
