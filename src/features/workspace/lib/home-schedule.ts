@@ -16,6 +16,7 @@ import { buildOverviewStack } from "./overview-stack";
 import {
   buildWorkspaceAgendaDays,
   currentWorkspaceTimedEventKey,
+  type WorkspaceTimelineItem,
   workspaceFocusItem,
   workspaceReferenceTime,
 } from "./workspace-agenda";
@@ -32,27 +33,26 @@ export function homeSchedule(
   const todayKey = calendar.todayDate;
   const reference = referenceDate(data.referenceNow ?? calendar.referenceDate);
   const currentTime = workspaceReferenceTime(reference);
-  const days = buildWorkspaceAgendaDays({
-    calendar,
-    eventsForDay: calendarEventsForDay,
-    locale: data.locale,
-    startKey: todayKey,
-    timelineItemsForDay: (events) =>
-      calendarTimelineItemsForDay(events, data.copy).map((item) =>
-        item.key.startsWith("session-")
-          ? { ...item, label: data.copy.sectionDetail.classEvent }
-          : item,
-      ),
-  });
-  for (const day of days) {
-    day.events = [
-      ...day.events.filter((item) => !item.done),
-      ...personalItemsForDay(activities, day.key).map((event) => ({
+  const days = buildWorkspaceAgendaDays(todayKey, (key) => {
+    const events = calendarEventsForDay(calendar, key);
+    const items: WorkspaceTimelineItem[] = calendarTimelineItemsForDay(
+      events,
+      data.copy,
+    );
+    return [
+      ...items
+        .filter((item) => !item.done)
+        .map((item) =>
+          item.key.startsWith("session-")
+            ? { ...item, label: data.copy.sectionDetail.classEvent }
+            : item,
+        ),
+      ...personalItemsForDay(activities, key).map((event) => ({
         ...event,
         label: data.copy.youngEvents.eventName,
       })),
-    ].sort((a, b) => a.sort - b.sort);
-  }
+    ];
+  });
 
   const ongoing = activities
     .filter(
@@ -125,7 +125,6 @@ export function homeWeek(
     focusKey: schedule.focus?.key,
     todayKey: schedule.todayKey,
     currentTime: schedule.currentTime,
-    locale: data.locale,
     overdue: past.map((item) => ({
       ...item,
       dateKey: dates.get(item.key) ?? "",

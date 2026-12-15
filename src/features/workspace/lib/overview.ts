@@ -6,8 +6,6 @@ export {
 export {
   homeworksOverdueForOverview,
   pendingTodosForOverview,
-  todosDueSoonForOverview,
-  todosDueTodayForOverview,
   todosOverdueForOverview,
 } from "./overview-filters";
 export { fmtTime, formatMessage } from "./overview-formatters";

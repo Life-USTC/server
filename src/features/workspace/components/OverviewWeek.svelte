@@ -7,8 +7,7 @@ import {
   homeWeek,
 } from "@/features/workspace/lib/home-schedule";
 import { WORKSPACE_OVERVIEW_PREVIEW_LIMIT } from "@/features/workspace/lib/overview-preview";
-import type { OverviewStackItem } from "@/features/workspace/lib/overview-stack";
-import type { WorkspaceFocusItem } from "@/features/workspace/lib/workspace-agenda";
+import type { WorkspaceDatedItem } from "@/features/workspace/lib/workspace-agenda";
 import type {
   HomeLayoutLabels,
   HomeViewerData,
@@ -50,8 +49,7 @@ function dateLabel(key: string) {
 }
 </script>
 
-{#snippet row(item: OverviewStackItem | WorkspaceFocusItem)}
-  {@const time = "time" in item ? item.time : item.meta}
+{#snippet row(item: WorkspaceDatedItem)}
   {@const overdue = schedule.overdue.has(item.key)}
   <a
     href={item.href}
@@ -66,7 +64,7 @@ function dateLabel(key: string) {
     </span>
     <span class="record-meta flex min-w-0 flex-wrap items-baseline gap-x-2">
       <time datetime={item.dateKey}>{dateLabel(item.dateKey)}</time>
-      {#if time}<span class="font-medium text-foreground tabular-nums">{time}</span>{/if}
+      {#if item.meta}<span class="font-medium text-foreground tabular-nums">{item.meta}</span>{/if}
       {#if item.detail}<span class="min-w-0 wrap-anywhere">{item.detail}</span>{/if}
     </span>
   </a>

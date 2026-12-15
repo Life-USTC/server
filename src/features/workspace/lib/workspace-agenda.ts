@@ -1,5 +1,5 @@
 import type { CalendarGridEvent } from "#lib/components/calendar/types.js";
-import { addCampusDays, formatCampusDate } from "@/lib/time/campus-date";
+import { addCampusDays } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 
 export type WorkspaceTimelineItem = CalendarGridEvent & {
@@ -14,18 +14,15 @@ export type WorkspaceTimelineItem = CalendarGridEvent & {
 
 export type WorkspaceAgendaDay = {
   key: string;
-  dateLabel: string;
-  weekdayLabel: string;
-  isToday: boolean;
   events: WorkspaceTimelineItem[];
 };
 
-export type WorkspaceFocusItem = Omit<WorkspaceTimelineItem, "meta"> & {
-  time: string;
+export type WorkspaceDatedItem = WorkspaceTimelineItem & {
   dateKey: string;
-  dateLabel: string;
+};
+
+type WorkspaceFocusItem = WorkspaceDatedItem & {
   status: "now" | "urgent" | "next";
-  weekdayLabel: string;
 };
 
 type TimedEvent = {
@@ -34,33 +31,13 @@ type TimedEvent = {
   startTime?: number | null;
 };
 
-export function buildWorkspaceAgendaDays<
-  Calendar extends { todayDate: string },
-  Events,
->(input: {
-  calendar: Calendar;
-  dayCount?: number;
-  eventsForDay: (calendar: Calendar, dayKey: string) => Events;
-  locale: string;
-  startKey: string;
-  timelineItemsForDay: (events: Events) => WorkspaceTimelineItem[];
-}): WorkspaceAgendaDay[] {
-  return Array.from({ length: input.dayCount ?? 7 }, (_, index) => {
-    const key = addCampusDays(input.startKey, index);
-    return {
-      dateLabel: formatCampusDate(key, key, input.locale, {
-        day: "numeric",
-        month: "short",
-      }),
-      events: input.timelineItemsForDay(
-        input.eventsForDay(input.calendar, key),
-      ),
-      isToday: key === input.calendar.todayDate,
-      key,
-      weekdayLabel: formatCampusDate(key, key, input.locale, {
-        weekday: "long",
-      }),
-    };
+export function buildWorkspaceAgendaDays(
+  todayKey: string,
+  itemsForDay: (key: string) => WorkspaceTimelineItem[],
+): WorkspaceAgendaDay[] {
+  return Array.from({ length: 7 }, (_, index) => {
+    const key = addCampusDays(todayKey, index);
+    return { key, events: itemsForDay(key).sort((a, b) => a.sort - b.sort) };
   });
 }
 
@@ -145,13 +122,5 @@ function focusItem(
   day: WorkspaceAgendaDay,
   status: WorkspaceFocusItem["status"],
 ): WorkspaceFocusItem {
-  const { meta, ...fields } = item;
-  return {
-    ...fields,
-    time: meta,
-    dateKey: day.key,
-    dateLabel: day.dateLabel,
-    status,
-    weekdayLabel: day.weekdayLabel,
-  };
+  return { ...item, dateKey: day.key, status };
 }

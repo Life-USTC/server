@@ -5,9 +5,9 @@ import {
   todoCalendarItem,
 } from "@/features/calendar/server/personal-calendar-item";
 import { getCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
-import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
-import { getUserCalendarSubscription } from "@/features/subscriptions/server/subscription-calendar-read-model";
-import { listSubscribedHomeworks } from "@/features/subscriptions/server/subscription-homework-list";
+import { attachHomeworkCompletionRequired } from "@/features/homeworks/lib/homework-completion-state";
+import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
+import { listPendingHomeworkDeadlines } from "@/features/subscriptions/server/subscription-homework-list";
 import { listTodoSnapshots } from "@/features/todos/server/todo-service";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
@@ -16,6 +16,7 @@ import {
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
 import { buildActionableOverviewProjection } from "./actionable-overview-projection";
+import { getWorkspaceUserContext } from "./workspace-user-context";
 
 export async function getActionableOverview(
   userId: string,
@@ -26,26 +27,25 @@ export async function getActionableOverview(
 ) {
   const dateFrom = startOfShanghaiDay(atTime);
   const dateTo = addShanghaiTime(dateFrom, 7, "day");
-  const [events, homeworks, todos, subscription, currentSemester] =
+  const [events, homeworks, todos, workspace, currentSemester] =
     await Promise.all([
       listUserCalendarEvents(userId, {
         atTime,
         dateFrom,
         dateTo,
+        // The complete pending lists below already include this week's deadlines.
+        types: ["schedule", "exam", "young_event"],
         sectionContext: "compact",
         locale,
       }),
-      listSubscribedHomeworks(userId, {
-        completed: false,
-        now: atTime,
-        locale,
-      }),
+      listPendingHomeworkDeadlines(userId, atTime),
       listTodoSnapshots({ where: { userId, completed: false } }),
-      getUserCalendarSubscription(userId, locale),
+      getWorkspaceUserContext(userId),
       getCurrentSemester(atTime),
     ]);
-  const sections = subscription?.sections ?? [];
-  const kinds = new Map(sections.map((section) => [section.id, section.kind]));
+  const sections = workspace?.subscribedSections ?? [];
+  const kinds =
+    workspace?.subscriptionKinds?.kinds ?? new Map<number, SubscriptionKind>();
   return {
     anchor: {
       atTime: toShanghaiIsoString(atTime),
@@ -54,16 +54,11 @@ export async function getActionableOverview(
     },
     ...buildActionableOverviewProjection({
       atTime,
-      locale,
-      events: events
-        .filter(
-          (event) => event.type !== "todo_due" && event.type !== "homework_due",
-        )
-        .map((event) => personalCalendarItem(event, kinds, locale)),
+      events: events.map((event) => personalCalendarItem(event, kinds, locale)),
       pendingDeadlines: [
-        ...homeworks
-          .filter((homework) => isHomeworkPendingForViewer(homework, atTime))
-          .map((homework) => homeworkCalendarItem(homework, kinds)),
+        ...attachHomeworkCompletionRequired(homeworks, kinds).map((homework) =>
+          homeworkCalendarItem(homework, kinds),
+        ),
         ...todos.map(todoCalendarItem),
       ],
     }),

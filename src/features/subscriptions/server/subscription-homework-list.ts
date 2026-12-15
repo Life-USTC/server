@@ -5,7 +5,10 @@ import {
 import type { Prisma } from "@/generated/prisma/client";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma, withUserDbContext } from "@/lib/db/prisma";
-import { orderHomeworksById } from "./subscription-homework-query";
+import {
+  buildSubscribedHomeworkPageQuery,
+  orderHomeworksById,
+} from "./subscription-homework-query";
 import {
   buildSubscribedHomeworkInclude,
   buildSubscribedHomeworkQuery,
@@ -110,6 +113,27 @@ async function fetchSubscribedHomeworkWorkspaceItems(
     fetchSubscribedHomeworkIdsAndCompletionsInTransaction(tx, userId, query),
   );
   return localizeSubscribedHomeworkWorkspaceItems(snapshot, locale, userId);
+}
+
+export function listPendingHomeworkDeadlines(userId: string, now: Date) {
+  const query = buildSubscribedHomeworkPageQuery({
+    completed: false,
+    now,
+    userId,
+  });
+  return withUserDbContext(userId, (tx) =>
+    tx.homework.findMany({
+      ...query,
+      select: {
+        id: true,
+        title: true,
+        submissionDueAt: true,
+        description: { select: { content: true } },
+        sectionId: true,
+        section: { select: { jwId: true, code: true } },
+      },
+    }),
+  );
 }
 
 export async function listDueSoonSubscribedHomeworksWithCount(
