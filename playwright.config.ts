@@ -8,6 +8,8 @@ if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65_535) {
 const baseURL = `http://127.0.0.1:${port}`;
 const previewCommand = [
   `bun run preview --port ${port}`,
+  // Let the OS assign the inspector port when concurrent previews bind.
+  "--inspector-port 0",
   `--var APP_PUBLIC_ORIGIN:${baseURL}`,
   "--var AUTH_SECRET:life-ustc-local-playwright-tests-only",
   "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",

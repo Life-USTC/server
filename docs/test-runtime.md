@@ -21,8 +21,10 @@ if that value changes.
 For concurrent runs, use a separate worktree and disposable database for each
 run. Select an unused port in the second worktree with
 `PLAYWRIGHT_PORT=3146 bun run test --project=api`. This keeps the preview,
-health check and request origin on the same port. Two runs in one worktree
-can still overwrite each other’s build, local bindings and Playwright traces.
+health check and request origin on the same port. The operating system assigns
+a separate Wrangler inspector port to each preview, so both can start at once.
+Two runs in one worktree can still overwrite each other’s build, local bindings
+and Playwright traces.
 
 [CI](../.github/workflows/ci.yml) groups native Playwright shards while the
 static job builds the shared preview. It counts the cases in each project and
