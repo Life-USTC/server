@@ -253,7 +253,8 @@ requirements:
 - id: homework.compact-card-list-surface
   category: presentation
   rule: Default homework cards/lists show title, useful course subtitle, non-default major/team badges,
-    due date, relative due label and completion action. Standard/default homework has no redundant badge.
+    due date, relative due label, completion action and a short plain-text preview of saved instructions.
+    Standard/default homework has no redundant badge.
   acceptance:
     given: A subscribed section has default homework and homework marked both major and team-required.
     when: The actual workspace renders desktop lists and mobile cards.
@@ -262,6 +263,9 @@ requirements:
     - The heading and first assignment fit the initial 320px view. Narrow cards let course names and dates use the space below the actions.
     - Wide cards align deadlines and personal status in a separate column. Shared assignment attributes stay with course information.
     - Major/team badges appear only for the corresponding non-default flags.
+    - Workspace cards and rows and the section homework list show readable preview text from Markdown.
+      Blank bodies leave no preview row. Long previews stay bounded on narrow screens and title and action controls keep their existing behavior.
+    - On narrow screens the optional Workspace table scrolls within its own region and keeps the title and preview readable.
     - Default records have no redundant standard/default badge and compact summaries omit the full description.
 - id: homework.homework-style-guide-advisory
   category: presentation
@@ -569,13 +573,13 @@ requirements:
     - View buttons expose their selected state and the page has no horizontal overflow.
 - id: homework.detail-secondary-content
   category: presentation
-  rule: Homework description, additional timestamps, discussion and secondary actions are available in
+  rule: The full homework description, additional timestamps, discussion and secondary actions are available in
     the detail dialog rather than crowded into compact cards.
   acceptance:
     given: A homework has a description, publication and submission-opening timestamps and a future deadline.
     when: The owner opens it from desktop and mobile workspace summaries.
     then:
-    - Compact summaries omit description, extra timestamps and discussion content.
+    - When body text is available, compact summaries show a bounded plain-text preview. Extra timestamps and discussion content remain in details.
     - The detail displays the actual description and both timestamp values, plus the homework discussion.
     - The detail offers the corresponding public section link for further context and actions.
 - id: homework.section-style-guide
