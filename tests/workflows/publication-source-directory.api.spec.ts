@@ -1,0 +1,103 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+test("directory counts and dates follow the current readable revisions", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const id = `directory-${randomUUID()}`;
+  const empty = `${id}-empty`;
+  const disabled = `${id}-disabled`;
+  const discovery = `${id}-discovery`;
+  const ids = [id, empty, disabled, discovery];
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "PublicationSource"
+         (id, name, "allowedHosts", enabled, "discoveryOnly", "updatedAt")
+       SELECT key, key, ARRAY['directory.example'], key <> $2, key = $3, now()
+       FROM unnest($1::text[]) AS key`,
+      [ids, disabled, discovery],
+    );
+    await db.query(
+      `INSERT INTO "Publication"
+         (id, "sourceId", "canonicalUrl", title, "publishedAt", "publicationType", "deletedAt", "updatedAt")
+       SELECT $1 || item, $1, 'https://directory.example/' || item, item,
+              CASE item WHEN 'undated' THEN NULL WHEN 'dated' THEN DATE '2025-05-01'
+                        ELSE DATE '2026-01-01' END,
+              (CASE WHEN item = 'hidden' THEN 'other' ELSE 'notice' END)::"PublicationType",
+              CASE WHEN item = 'deleted' THEN now() END, now()
+       FROM unnest(ARRAY['dated','undated','hidden','deleted','missing','private','withdrawn']) AS item`,
+      [id],
+    );
+    await db.query(
+      `INSERT INTO "PublicationRevision"
+         (id, "publicationId", title, "revisionHash", "observedAt", "publishedAt", "publicationType", "isTombstone")
+       SELECT id, id, title, repeat('b',64), now(), "publishedAt",
+              (CASE WHEN title = 'private' THEN 'other' ELSE 'news' END)::"PublicationType",
+              title = 'withdrawn'
+       FROM "Publication" WHERE "sourceId" = $1 AND title <> 'missing'`,
+      [id],
+    );
+    await db.query(
+      `UPDATE "Publication" SET "currentRevisionId" = id
+       WHERE "sourceId" = $1 AND title <> 'missing'`,
+      [id],
+    );
+    await db.query(
+      `INSERT INTO "PublicationRevision"
+         (id, "publicationId", title, "revisionHash", "observedAt", "publicationType", "isTombstone")
+       VALUES ($1, $2, 'withdrawal', repeat('c',64), now(), 'notice', true)`,
+      [`${id}-removed`, `${id}dated`],
+    );
+
+    for (const withdrawn of [false, true]) {
+      if (withdrawn) {
+        await db.query(
+          'UPDATE "Publication" SET "currentRevisionId" = $1 WHERE id = $2',
+          [`${id}-removed`, `${id}dated`],
+        );
+      }
+      const list = await request.get(`/api/publications?source=${id}`);
+      await expect(list).toBeOK();
+      const { data } = await list.json();
+      expect(data.map((p: { id: string }) => p.id).sort()).toEqual(
+        withdrawn ? [`${id}undated`] : [`${id}dated`, `${id}undated`],
+      );
+      expect(data[0].revision.publishedAt).toBe(
+        withdrawn ? null : "2025-05-01T08:00:00+08:00",
+      );
+      const directory = await request.get("/api/publications/sources");
+      await expect(directory).toBeOK();
+      const { groups } = await directory.json();
+      const sources = groups
+        .flatMap((group: { sources: unknown[] }) => group.sources)
+        .filter((row: { id: string }) => ids.includes(row.id));
+      expect(sources).toEqual([
+        expect.objectContaining({
+          id,
+          hosts: ["directory.example"],
+          publicationCount: data.length,
+          lastPublishedAt: data[0].revision.publishedAt,
+        }),
+        expect.objectContaining({
+          id: empty,
+          publicationCount: 0,
+          lastPublishedAt: null,
+        }),
+      ]);
+    }
+  } finally {
+    try {
+      await db.query(
+        'DELETE FROM "PublicationSource" WHERE id = ANY($1::text[])',
+        [ids],
+      );
+    } finally {
+      await db.end();
+    }
+  }
+});
