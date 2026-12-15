@@ -81,6 +81,9 @@ requirements:
     when: The actual planner initializes from each read time and its day-type action selects each manual option.
     then:
     - The default day type follows Shanghai calendar boundaries, and manual selections update the applicable trip list.
+    - The timetable names the applied schedule. Only today's schedule hides or dims earlier trips and highlights the next departure.
+    - Another schedule lists all matching trips in each route, ordered by boarding time, without changing the dated live departure.
+    - The planner distinguishes a day without service from a day when all matching trips have departed and explains how to view earlier trips.
 - id: bus.shanghai-time-interpretation
   category: consistency
   rule: When calculating 'how long until departure', whether a trip has departed, and route ordering,
@@ -105,7 +108,7 @@ requirements:
     then:
     - All required controls are available and the single Apply updates the selected route and visible timetable together.
     - The day type stays selected when it is chosen again, so the timetable always states which schedule it lists.
-    - On narrow and short screens the picker keeps the campus choices and Apply clear of the navigation. Escape returns focus to Change route and retains the draft.
+    - On narrow and short screens, including with enlarged text, campus buttons stay separate and the schedule and Apply remain reachable. Escape returns focus to Change route and retains the draft.
     - If the next departure cannot be loaded after a route change, the previous route's departure disappears and Reload retries the applied journey.
 - id: bus.visual-priority
   category: presentation
@@ -137,6 +140,7 @@ requirements:
     then:
     - The estimated and known departures sort by the selected stop's boarding time and carry their correct estimate flags and wait minutes.
     - Unknown times never produce next departures; passed boarding times disappear from the next-departure list.
+    - The live summary explains its estimated times even when the timetable is collapsed or filtered to a different schedule.
 - id: bus.merged-table-grouped-by-route
   category: presentation
   rule: The signed-in workspace and the public /catalog/bus default timetable use a single merged large

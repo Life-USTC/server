@@ -91,6 +91,10 @@ function timeLabel(time: string | null, estimated: boolean) {
   return time == null ? "—" : estimated ? `~${time}` : time;
 }
 
+function hasEstimate(trip: BusNextDeparture) {
+  return trip.departureEstimated || trip.arrivalEstimated;
+}
+
 const nextDeparture = $derived(result?.nextDeparture);
 const following = $derived(
   result?.departures.filter((trip) => trip.tripId !== nextDeparture?.tripId) ??
@@ -145,6 +149,11 @@ const following = $derived(
           {/each}
         </Item.Group>
       </div>
+    {/if}
+    {#if hasEstimate(nextDeparture) || following.some(hasEstimate)}
+      <p class="text-muted-foreground text-xs sm:col-span-full {hasEstimate(nextDeparture) ? '' : 'lg:hidden'}">
+        {busCopy.planner.estimatedHint}
+      </p>
     {/if}
   {:else if pending}
     <Skeleton class="h-10 w-40" />

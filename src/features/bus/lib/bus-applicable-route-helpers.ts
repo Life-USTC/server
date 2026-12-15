@@ -51,14 +51,15 @@ export function sortApplicableTrips(trips: BusApplicableTrip[]) {
   });
 }
 
-export function sortApplicableRoutes(routes: BusApplicableRoute[]) {
+export function sortApplicableRoutes(
+  routes: BusApplicableRoute[],
+  orderBy: "upcomingTrips" | "allTrips",
+) {
   return routes.sort((left, right) => {
     const lm =
-      left.upcomingTrips[0]?.startTime.displayMinutes ??
-      Number.MAX_SAFE_INTEGER;
+      left[orderBy][0]?.startTime.displayMinutes ?? Number.MAX_SAFE_INTEGER;
     const rm =
-      right.upcomingTrips[0]?.startTime.displayMinutes ??
-      Number.MAX_SAFE_INTEGER;
+      right[orderBy][0]?.startTime.displayMinutes ?? Number.MAX_SAFE_INTEGER;
     return lm !== rm ? lm - rm : left.route.id - right.route.id;
   });
 }
