@@ -21,15 +21,15 @@ let {
 } = $props();
 </script>
 
-<Card.Root class="@container/home-card grid min-w-0 content-start gap-3 px-4 sm:px-5" aria-busy={busy}>
+<Card.Root class="@container/home-card grid min-w-0 grid-cols-1 content-start gap-3 px-[min(1rem,6%)] wrap-anywhere sm:px-[min(1.25rem,6%)]" aria-busy={busy}>
   <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1" data-home-card-header>
     <h2 class="section-heading flex min-w-0 items-center gap-2">
       <Icon class="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-      <span class="min-w-0 break-words">{title}</span>
+      <span class="min-w-0 text-pretty">{title}</span>
     </h2>
     {#if href && linkLabel}
       <Button
-        class="h-auto min-h-6 gap-0.5 px-0 text-muted-foreground md:min-h-6"
+        class="h-auto min-h-6 max-w-full gap-0.5 px-0 text-start whitespace-normal text-muted-foreground md:min-h-6"
         {href}
         size="sm"
         variant="link"

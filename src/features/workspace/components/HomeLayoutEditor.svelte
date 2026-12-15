@@ -58,9 +58,10 @@ async function move(index: number, offset: -1 | 1) {
 }
 </script>
 
-<section id="home-layout-editor" aria-label={labels.label} class="grid gap-3 border-y py-4">
-  <div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+<section id="home-layout-editor" aria-label={labels.label} class="@container/editor grid min-w-0 grid-cols-1 gap-3 border-y py-4 wrap-anywhere">
+  <div class="grid grid-cols-1 gap-2 @min-[16rem]/editor:grid-cols-2 sm:flex sm:flex-wrap">
     <Button
+      class="max-w-full whitespace-normal"
       variant={!custom ? "secondary" : "outline"}
       size="sm"
       aria-pressed={!custom}
@@ -71,6 +72,7 @@ async function move(index: number, offset: -1 | 1) {
     {#each homePresets as key (key)}
       <Button
         size="sm"
+        class="max-w-full whitespace-normal"
         variant={activePreset === key ? "secondary" : "outline"}
         aria-pressed={activePreset === key}
         data-preset={key}
@@ -85,23 +87,24 @@ async function move(index: number, offset: -1 | 1) {
     <ol class="divide-y" bind:this={editorRows}>
       {#each tiles as tile, i (tile.id)}
         {@const name = panelNames[tile.id]}
-        <li data-layout-row={tile.id} class="flex items-center justify-between gap-2 py-1">
-          <span class="min-w-0 text-sm font-medium wrap-anywhere">{name}</span>
-          <div class="flex shrink-0 items-center gap-1">
+        <li data-layout-row={tile.id} class="flex flex-wrap items-center justify-between gap-2 py-2">
+          <span class="text-sm font-medium">{name}</span>
+          <div class="grid max-w-full grid-cols-[1fr_auto_auto] items-center gap-1 @max-[12rem]/editor:w-full @max-[12rem]/editor:grid-cols-2">
             <Button
               variant="outline" size="sm" data-width-toggle
+              class="whitespace-normal @max-[12rem]/editor:col-span-full"
               aria-label={name + " · " + labels.full} aria-pressed={tile.full}
               onclick={() => toggleWidth(tile.id)}
             >
               {tile.full ? labels.full : labels.half}
             </Button>
             <Button
-              variant="ghost" size="icon" icon={ArrowUp} data-move="-1"
+              variant="ghost" size="icon" class="@max-[12rem]/editor:w-full" icon={ArrowUp} data-move="-1"
               disabled={i === 0} aria-label={labels.up + " · " + name}
               onclick={() => move(i, -1)}
             />
             <Button
-              variant="ghost" size="icon" icon={ArrowDown} data-move="1"
+              variant="ghost" size="icon" class="@max-[12rem]/editor:w-full" icon={ArrowDown} data-move="1"
               disabled={i === tiles.length - 1} aria-label={labels.down + " · " + name}
               onclick={() => move(i, 1)}
             />
