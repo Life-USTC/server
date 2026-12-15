@@ -115,8 +115,50 @@ jobs:
       - uses: ./.github/actions/setup-bun-env
         with:
           skip-project-prepare: "true"
+      - name: Identify Chromium shell cache
+        id: chromium-key
+        env:
+          BROWSER_MANIFEST_HASH: ${{ hashFiles('node_modules/playwright-core/browsers.json') }}
+        run: |
+          if [[ -z "$BROWSER_MANIFEST_HASH" || ! -r /etc/os-release ]]; then
+            exit 0
+          fi
+          platform_hash=$(sha256sum /etc/os-release | cut -d ' ' -f 1)
+          printf 'key=business-chromium-shell-v1-%s-%s-%s-%s\n' \
+            "$RUNNER_OS" "$RUNNER_ARCH" "$platform_hash" "$BROWSER_MANIFEST_HASH" >> "$GITHUB_OUTPUT"
+      - name: Restore Chromium shell
+        id: chromium-restore
+        if: ${{ steps.chromium-key.outputs.key != '' }}
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: |
+            ${{ runner.temp }}/ci-playwright-chromium/chromium_headless_shell-*
+            ${{ runner.temp }}/ci-playwright-chromium/ffmpeg-*
+          key: ${{ steps.chromium-key.outputs.key }}
       - name: Install Chromium
-        run: bunx playwright install --only-shell chromium
+        id: chromium-install
+        env:
+          RESTORED_CHROMIUM: ${{ steps.chromium-restore.outcome == 'success' && steps.chromium-restore.outputs.cache-hit == 'true' }}
+          CAN_SAVE_CHROMIUM: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.group == 1 && steps.chromium-key.outputs.key != '' }}
+        run: |
+          browser_cache="$RUNNER_TEMP/ci-playwright-chromium"
+          seed_cache=false
+          if [[ "$RESTORED_CHROMIUM" == true ]]; then
+            export PLAYWRIGHT_BROWSERS_PATH="$browser_cache"
+          elif [[ "$CAN_SAVE_CHROMIUM" == true ]]; then
+            # A failed restore can leave part of an archive in this directory.
+            rm -rf -- "$browser_cache"
+            export PLAYWRIGHT_BROWSERS_PATH="$browser_cache"
+            seed_cache=true
+          fi
+          bunx playwright install --only-shell chromium
+          if [[ "${PLAYWRIGHT_BROWSERS_PATH:-}" == "$browser_cache" ]]; then
+            printf 'PLAYWRIGHT_BROWSERS_PATH=%s\n' "$browser_cache" >> "$GITHUB_ENV"
+          fi
+          if [[ "$seed_cache" == true ]]; then
+            echo "save=true" >> "$GITHUB_OUTPUT"
+          fi
       - name: Download Playwright preview
         id: download-preview
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -195,6 +237,15 @@ jobs:
             echo "::endgroup::"
           done 3<<< "$SHARDS"
           exit "$failed"
+      - name: Save Chromium shell from main
+        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && matrix.group == 1 && steps.chromium-install.outputs.save == 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        continue-on-error: true
+        with:
+          path: |
+            ${{ runner.temp }}/ci-playwright-chromium/chromium_headless_shell-*
+            ${{ runner.temp }}/ci-playwright-chromium/ffmpeg-*
+          key: ${{ steps.chromium-key.outputs.key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ failure() }}
         with:
