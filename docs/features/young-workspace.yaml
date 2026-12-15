@@ -14,6 +14,20 @@ access:
   admin: Same personal capabilities as users.
   agent: Same capabilities through feature-scoped OAuth.
 requirements:
+- id: young-workspace.school-organizer-favorites
+  category: behavior
+  rule: Signed-in visitors can favorite a school organizer from its catalog detail and remove it there or
+    from their favorite organizers. The exact school identifier is independent of the legacy organizer label.
+  acceptance:
+    given: The catalog contains a co-hosted activity and an owner also has a legacy organizer favorite.
+    when: The owner saves and removes school organizers through the activity pages and signed transports.
+    then:
+    - School and legacy favorites coexist in the owner's ordered list and link to their individual organizer pages.
+    - A signed school organizer state response advertises X-Life-USTC-School-Organizer-Favorites with value 1.
+    - The owner receives one notification per new activity from their school favorites, including the activity title,
+      activity link and contributing organizers. Removing one reason updates an unread notification, and removing its
+      last reason clears it. Read history and the legacy organizer's digest retain their own scope.
+    - School organizer favorites never create individual activity subscriptions or calendar entries.
 - id: young-workspace.subscription
   category: behavior
   rule: Subscribing to an activity does not register attendance with the official activity system.

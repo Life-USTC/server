@@ -10189,7 +10189,7 @@
     "/api/workspace/young-organizer-subscriptions/{organizerId}": {
       "get": {
         "operationId": "get-api-workspace-young-organizer-subscriptions-organizerId",
-        "summary": "Read personal organizer follow state",
+        "summary": "Read a personal organizer favorite",
         "tags": [
           "workspace.young-organizer-subscriptions"
         ],
@@ -10211,15 +10211,21 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "Stable local Young organizer identifier."
+              "description": "Organizer identifier returned by the Young catalog. Accepts a canonical school identifier or an existing local identifier."
             },
             "required": true,
-            "description": "Stable local Young organizer identifier."
+            "description": "Organizer identifier returned by the Young catalog. Accepts a canonical school identifier or an existing local identifier."
           }
         ],
         "responses": {
           "200": {
             "description": "Successful response",
+            "headers": {
+              "X-Life-USTC-School-Organizer-Favorites": {
+                "description": "Set to 1 on successful school organizer state reads when this server supports saving school organizers.",
+                "schema": { "type": "string", "enum": ["1"] }
+              }
+            },
             "content": {
               "application/json": {
                 "schema": {
@@ -10242,7 +10248,7 @@
       },
       "put": {
         "operationId": "put-api-workspace-young-organizer-subscriptions-organizerId",
-        "summary": "Set personal organizers subscription state. This does not register attendance",
+        "summary": "Set a personal organizer favorite",
         "tags": [
           "workspace.young-organizer-subscriptions"
         ],
@@ -10264,10 +10270,10 @@
             "schema": {
               "type": "string",
               "minLength": 1,
-              "description": "Stable local Young organizer identifier."
+              "description": "Organizer identifier returned by the Young catalog. Accepts a canonical school identifier or an existing local identifier."
             },
             "required": true,
-            "description": "Stable local Young organizer identifier."
+            "description": "Organizer identifier returned by the Young catalog. Accepts a canonical school identifier or an existing local identifier."
           }
         ],
         "requestBody": {

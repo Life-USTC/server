@@ -13,6 +13,11 @@ export function youngOrganizationSourceId(filter: string): string | null {
   }
 }
 
+export function canonicalYoungOrganizationSourceId(id: string): string | null {
+  const sourceId = youngOrganizationSourceId(id);
+  return sourceId && youngOrganizationFilter(sourceId) === id ? sourceId : null;
+}
+
 export function youngOrganizerHref(organizerId: string): string {
   return `/catalog/young-events/organizers/${encodeURIComponent(organizerId)}`;
 }
