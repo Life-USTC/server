@@ -16,6 +16,15 @@ access:
   admin: Can maintain bus data.
   agent: Can read bus timetable capabilities and manage own bus preferences.
 requirements:
+- id: bus.journey-links
+  category: presentation
+  rule: The public planner supports /catalog/bus?from=<origin ID>&to=<destination ID>. A valid ordered pair overrides the initial preference for this view. Switching direction or choosing a shortcut updates the current URL without adding history entries or writing a preference.
+  acceptance:
+    given: The timetable serves East and West campuses and Gaoxin.
+    when: A rider selects a frequent journey, checks its return and reloads the link.
+    then:
+    - Shortcuts include the preferred or recent route and available East and West departures to Gaoxin without duplicates.
+    - The live departure and timetable use the linked direction. Unavailable pairs fall back to the usual selection. Apply still commits planner edits.
 - id: bus.table-column-filters
   category: behavior
   rule: The planner supports multiple route selections and every displayed station offers segment-presence and arrival-time comparisons. Filters apply to the complete loaded timetable, including marked estimates; unknown times match no comparison. A single top Apply commits all draft filters and route preferences. Origin, destination and schedule type remain a single journey context.

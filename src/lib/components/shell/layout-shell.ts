@@ -60,7 +60,7 @@ export function resolveAvatarFallback(user: ShellUser) {
 
 export function buildFooterLinks(copy: FooterCopy): ShellLink[] {
   return [
-    { href: "/usage", icon: BookOpenTextIcon, label: copy.usageGuide },
+    { href: "/usage/mobile", icon: BookOpenTextIcon, label: copy.usageGuide },
     {
       href: "https://github.com/Life-USTC/server",
       icon: GitForkIcon,

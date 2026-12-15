@@ -168,7 +168,7 @@ test("activity favorites keep the Workspace directory and its real siblings", as
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
   const nav = page.locator("[data-shell-navigation]");
-  await expect(nav).toHaveAttribute("data-sidebar-level", "workspace");
+  await expect(nav.locator('a[href="/workspace/calendar"]')).toBeVisible();
   await expect(
     nav.locator('a[href="/workspace/subscriptions/activities"]'),
   ).toHaveAttribute("aria-current", "page");
@@ -180,5 +180,106 @@ test("activity favorites keep the Workspace directory and its real siblings", as
   await expect(page).toHaveURL("/workspace/subscriptions");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
-  await expect(nav).toHaveAttribute("data-sidebar-level", "workspace");
+  await expect(nav.locator('a[href="/workspace/calendar"]')).toBeVisible();
+});
+
+test("daily destinations stay one sidebar click away across modules", async ({
+  page,
+  isMobile,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await page.goto("/catalog/sections/9902001");
+  const nav = page.locator("[data-shell-navigation]");
+  const menu = page.locator("[data-topbar-menu]");
+  const destinations = [
+    "/catalog/bus",
+    "/workspace/calendar",
+    "/workspace/homeworks",
+    "/workspace/todos",
+    "/workspace/notifications",
+    "/catalog/young-events",
+    "/catalog/sections",
+  ];
+  const documents: string[] = [];
+  page.on("request", (request) => {
+    if (request.isNavigationRequest()) documents.push(request.url());
+  });
+  for (const href of destinations) {
+    if (isMobile) await menu.click();
+    await expect(
+      nav.locator('a[href="/workspace/notifications"]'),
+    ).toBeVisible();
+    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
+    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(4);
+    await nav.locator(`a[href="${href}"]`).click();
+    await expect(page).toHaveURL(href);
+    if (isMobile) await expect(nav).toBeHidden();
+  }
+  expect(documents).toEqual([]);
+});
+
+test("reselecting a filtered page preserves the journey and history", async ({
+  page,
+  isMobile,
+}) => {
+  const path = "/catalog/bus?from=1&to=6";
+  await page.goto(path);
+  await expect(page.locator("#bus-table-filters")).toBeVisible();
+  const before = await page.evaluate(() => history.length);
+  if (isMobile) await page.locator("[data-topbar-menu]").click();
+  const nav = page.locator("[data-shell-navigation]");
+  await expect(nav.locator('a[href="/workspace/notifications"]')).toHaveCount(
+    0,
+  );
+  await nav.locator('a[href="/catalog/bus"]').press("Enter");
+  if (isMobile) await expect(nav).toBeHidden();
+  await expect(page).toHaveURL(path);
+  expect(await page.evaluate(() => history.length)).toBe(before);
+});
+
+test("settings and administration keep local and daily destinations together", async ({
+  page,
+  isMobile,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  for (const path of [
+    "/account/settings/profile",
+    "/admin/moderation?tab=homeworks",
+  ]) {
+    await page.goto(path);
+    if (isMobile) await page.locator("[data-topbar-menu]").click();
+    const nav = page.locator("[data-shell-navigation]");
+    await expect(nav.locator('[aria-current="page"]')).toHaveAttribute(
+      "href",
+      path,
+    );
+    await nav.locator('a[href="/workspace/todos"]').click();
+    await expect(page).toHaveURL("/workspace/todos");
+  }
+});
+
+test("legacy tabs go straight to the canonical destination with filters", async ({
+  request,
+}) => {
+  for (const root of ["/", "/workspace"]) {
+    for (const [query, expected] of [
+      ["tab=bus&from=1&to=6", "/catalog/bus?from=1&to=6"],
+      ["tab=notifications&unread=true", "/workspace/notifications?unread=true"],
+      ["tab=links", "/catalog/links"],
+    ]) {
+      const response = await request.get(`${root}?${query}`, {
+        maxRedirects: 0,
+      });
+      expect(response.status()).toBe(308);
+      expect(response.headers().location).toBe(expected);
+    }
+  }
 });

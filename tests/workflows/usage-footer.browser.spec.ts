@@ -17,7 +17,7 @@ test("public pages and usage guides pin the same help and policy links inside th
   }
 
   const links = [
-    { name: "使用教程", href: "/usage" },
+    { name: "使用教程", href: "/usage/mobile" },
     { name: "GitHub", href: "https://github.com/Life-USTC/server" },
     { name: "服务条款", href: "/terms" },
     { name: "隐私政策", href: "/privacy" },

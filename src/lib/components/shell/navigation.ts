@@ -298,7 +298,7 @@ function canSee(
 
 /**
  * Complete product inventory for the feature directory and search. The shell
- * projects it into the four primary destinations and flat route-owned scopes.
+ * projects it into the four primary destinations and inline page-specific links.
  */
 export function buildShellFeatureGroups(
   copy: LayoutCopy,

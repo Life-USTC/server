@@ -505,6 +505,26 @@ test.describe("guest shuttle journeys", () => {
     });
   });
 
+  test("quick journeys and return links preserve the usual stops", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
+    await page.goto("/catalog/bus");
+    const choices = page.getByRole("group", { name: "Frequent routes" });
+    const live = page.getByRole("region", { name: "Next departure" });
+    await choices.getByRole("button", { name: "西区 → 高新" }).click();
+    await expect(page).toHaveURL("/catalog/bus?from=2&to=6");
+    await expect(live).toContainText("西区 → 高新");
+    await live.getByRole("button", { name: "Reverse" }).press("Enter");
+    await expect(page).toHaveURL("/catalog/bus?from=6&to=2");
+    await page.reload();
+    await expect(live).toContainText("高新 → 西区");
+    await choices.getByRole("button", { name: "东区 → 高新" }).click();
+    await expect(live).toContainText("东区 → 高新");
+    await page.goto("/catalog/bus?from=99999&to=6");
+    await expect(live).toContainText("东区 → 西区");
+  });
+
   test("find the next shuttle after the last Friday departure", async ({
     page,
     isMobile,

@@ -68,3 +68,50 @@ export function getDefaultBusSelection(
     endCampusId: data.campuses[1]?.id ?? null,
   };
 }
+
+export function busJourney(
+  data: BusSelectionData,
+  from?: number | null,
+  to?: number | null,
+) {
+  if (from == null || to == null) return null;
+  const start = data.campuses.find((c) => c.id === from);
+  const end = data.campuses.find((c) => c.id === to);
+  if (
+    !start ||
+    !end ||
+    !data.routes.some((route) => hasRouteBetweenStops(route, from, to))
+  )
+    return null;
+  return {
+    startCampusId: from,
+    endCampusId: to,
+    label: `${start.namePrimary} → ${end.namePrimary}`,
+  };
+}
+
+export function frequentJourneys(
+  data: BusSelectionData,
+  preference?: BusUserPreferenceSummary | null,
+) {
+  const gaoxin = data.campuses.find((c) => /^高新(区|校区)?$/.test(c.nameCn));
+  const preferred = busJourney(
+    data,
+    preference?.preferredOriginCampusId,
+    preference?.preferredDestinationCampusId,
+  );
+  const journeys = preferred ? [preferred] : [];
+  for (const name of ["东区", "西区"]) {
+    const origin = data.campuses.find((c) => c.nameCn === name);
+    const pair = busJourney(data, origin?.id, gaoxin?.id);
+    if (
+      pair &&
+      !(
+        preferred?.startCampusId === pair.startCampusId &&
+        preferred.endCampusId === pair.endCampusId
+      )
+    )
+      journeys.push(pair);
+  }
+  return journeys;
+}

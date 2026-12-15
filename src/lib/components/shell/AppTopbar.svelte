@@ -16,6 +16,7 @@ import type {
   LayoutCopy,
   LayoutUserSummary,
 } from "#lib/shell/layout-server-data.js";
+import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
 import AppUserMenu from "./AppUserMenu.svelte";
 import GlobalSearchTrigger from "./GlobalSearchTrigger.svelte";
@@ -70,7 +71,7 @@ let {
   homeLabel = copy.shell.discovery.home,
 }: Props = $props();
 const sidebar = Sidebar.useSidebar();
-const onInbox = $derived(currentPathname === "/workspace/notifications");
+const onInbox = $derived(currentPathname === WORKSPACE_NOTIFICATIONS_PATH);
 const inboxLabel = $derived(
   unreadNoticeCount
     ? `${copy.shell.inboxLabel}, ${copy.shell.inboxUnread.replace("{count}", String(unreadNoticeCount))}`
@@ -139,7 +140,7 @@ onMount(() => {
     <div class="actions ml-auto flex shrink-0 items-center gap-0.5 min-[360px]:gap-2">
       {#if user}
         <a
-          href="/workspace/notifications"
+          href={WORKSPACE_NOTIFICATIONS_PATH}
           class="{topbarActionClass} relative inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-ring aria-[current=page]:bg-accent aria-[current=page]:text-accent-foreground"
           aria-label={inboxLabel}
           aria-current={onInbox ? "page" : undefined}

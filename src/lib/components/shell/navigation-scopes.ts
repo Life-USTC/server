@@ -1,8 +1,10 @@
+import BellIcon from "@lucide/svelte/icons/bell";
 import LandmarkIcon from "@lucide/svelte/icons/landmark";
 import SunriseIcon from "@lucide/svelte/icons/sunrise";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
+import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { detailNavigation } from "./detail-navigation";
 import {
   buildSettingsNavGroups,
@@ -18,17 +20,6 @@ export type PrimaryDestination =
   | "calendar"
   | "campus"
   | "activities";
-export type NavigationScope = {
-  id: string;
-  label: string;
-  parent: string | null;
-  groups: ShellNavGroup[];
-  /** Immediate rows shown beneath this directory in its parent sidebar. */
-  previewLinks?: ShellLink[];
-  backHref?: string;
-  directoryCurrentHref?: string;
-};
-
 /** Exact exceptions precede the personal-workspace and public catalog prefixes. */
 export function primaryDestination(
   pathname: string,
@@ -91,67 +82,6 @@ export function buildPrimaryDestinations(
   ];
 }
 
-/** Match only an immediate owned directory; personal and admin aliases stay explicit. */
-export function navigationScopeForLink(
-  scopes: Record<string, NavigationScope>,
-  scopeId: string,
-  link: ShellLink,
-): NavigationScope | undefined {
-  const id = link.id === "adminModeration" ? "admin-queues" : link.id;
-  const child = id ? scopes[id] : undefined;
-  return child?.parent === scopeId ? child : undefined;
-}
-
-/** The next visible level omits the collection already represented by its parent row. */
-export function navigationScopeChildren(
-  scopes: Record<string, NavigationScope>,
-  scopeId: string,
-  link: ShellLink,
-): ShellLink[] {
-  const child = navigationScopeForLink(scopes, scopeId, link);
-  const links =
-    child?.previewLinks ??
-    child?.groups.flatMap((group) => group.links) ??
-    link.items ??
-    [];
-  return directoryRows(links).filter(
-    (candidate) => candidate.href !== link.href,
-  );
-}
-
-/** Leaf pages retain the nearest directory with actual choices, rather than a lone duplicate. */
-export function displayNavigationScope(
-  scopes: Record<string, NavigationScope>,
-  current: string,
-): string {
-  let scope = scopes[current] ?? scopes.root;
-  const visited = new Set<string>();
-  while (scope.parent && !visited.has(scope.id)) {
-    visited.add(scope.id);
-    const parent = scopes[scope.parent];
-    if (!parent) break;
-    const owner = parent.groups
-      .flatMap((group) => group.links)
-      .find(
-        (link) => navigationScopeForLink(scopes, parent.id, link) === scope,
-      );
-    if (owner) {
-      if (navigationScopeChildren(scopes, parent.id, owner).length) break;
-    } else {
-      const links = scope.groups.flatMap((group) => group.links);
-      if (
-        links.length > 1 ||
-        links.some(
-          (link) => navigationScopeChildren(scopes, scope.id, link).length,
-        )
-      )
-        break;
-    }
-    scope = parent;
-  }
-  return scope.id;
-}
-
 /** Collections remain available; a deeper entity or matching query row owns page current. */
 export function isCurrentScopeLink(
   link: ShellLink,
@@ -173,225 +103,93 @@ export function isCurrentScopeLink(
   });
 }
 
-/** Copy at most one child level, without carrying deeper subtrees into the preview. */
-function directoryRows(
-  links: ShellLink[],
-  includeChildren = false,
-): ShellLink[] {
-  const seen = new Set<string>();
-  const result: ShellLink[] = [];
-  function add(link: ShellLink, inheritedIcon?: ShellLink["icon"]) {
-    if (seen.has(link.href)) return;
-    seen.add(link.href);
-    const { items: _items, ...own } = link;
-    const icon = link.glyph ? undefined : (link.icon ?? inheritedIcon);
-    result.push({ ...own, icon });
-  }
-  for (const link of links) {
-    add(link);
-    if (includeChildren)
-      for (const child of link.items ?? []) add(child, link.icon);
-  }
-  return result;
+export function flattenLinks(links: ShellLink[]): ShellLink[] {
+  return links.flatMap((link) => [link, ...flattenLinks(link.items ?? [])]);
 }
 
-/** Complete feature/search trees stay intact; the sidebar exposes adjacent levels only. */
-export function buildNavigationScopes(
+/** Keep the four primary destinations in mobile order and nest local choices in place. */
+export function buildSidebarNavigation(
   copy: LayoutCopy,
   viewer: ShellNavViewer,
   context: Context,
   loading = false,
 ) {
-  const all = buildShellNavGroups(copy, viewer, context);
-  const publicGroups = viewer?.signedIn
-    ? buildShellNavGroups(copy, null, context)
-    : all;
-  const links = all.flatMap((group) => group.links);
-  const find = (id: string) => links.find((link) => link.id === id);
-  const scopes: Record<string, NavigationScope> = {};
-  const add = (
-    id: string,
-    label: string,
-    parent: string | null,
-    links: ShellLink[],
-    includeCollectionChildren = false,
-  ) => {
-    scopes[id] = {
-      id,
-      label,
-      parent,
-      groups: [{ id, label, links }],
-      previewLinks: directoryRows(links, includeCollectionChildren),
-    };
-  };
+  const groups = buildShellNavGroups(copy, viewer, context);
+  const links = (id: string) =>
+    groups.find((group) => group.id === id)?.links ?? [];
   const primary = buildPrimaryDestinations(copy, viewer, loading);
-  const calendar = find("calendar");
-  if (calendar && !loading) {
-    primary[1] = {
-      ...primary[1],
-      badge: calendar.badge,
-      badgeLabel: calendar.badgeLabel,
-    };
+  const [workspace, calendar, campus, activities] = primary;
+  const day = links("day");
+  const personalCalendar = day.find((link) => link.id === "calendar");
+  if (personalCalendar && !loading) {
+    calendar.badge = personalCalendar.badge;
+    calendar.badgeLabel = personalCalendar.badgeLabel;
   }
-  add("root", copy.shell.primaryNavigation, null, primary);
-  add("workspace", copy.shell.primaryDestinations.workspace, "root", [
-    { href: "/", label: copy.nav.overview, icon: SunriseIcon },
-    ...[
-      "homeworks",
-      "todos",
-      "exams",
-      "subscriptions",
-      "activityFavorites",
-    ].flatMap((id) => {
-      const link = find(id);
-      return link ? [{ ...link, items: undefined }] : [];
-    }),
-  ]);
-  add("calendar", copy.shell.primaryDestinations.calendar, "root", [
-    find("calendar") ?? primary[1],
-  ]);
-  add(
-    "campus",
-    copy.shell.primaryDestinations.campus,
-    "root",
-    publicGroups
-      .filter((g) => g.id === "courses" || g.id === "campus")
-      .flatMap((g) => g.links.map((link) => ({ ...link, items: undefined }))),
-  );
-  const detail = detailNavigation(
-    context.pageData,
-    context.pathname,
-    copy,
-    context.search,
-  );
-  for (const feature of publicGroups.flatMap((g) => g.links)) {
-    if (
-      !feature.id ||
-      ![
-        "courses",
-        "sections",
-        "teachers",
-        "bus",
-        "weather",
-        "links",
-        "rooms",
-        "news",
-      ].includes(feature.id)
-    )
-      continue;
-    if (detail && detail.collection.href === feature.href) {
-      add(feature.id, feature.label, "campus", [
-        ...(feature.id === "sections"
-          ? []
-          : [{ ...feature, items: undefined }]),
-        { ...detail.current, icon: feature.icon },
-      ]);
-    } else if (feature.id === "news") {
-      add("news", feature.label, "campus", [feature], true);
-      scopes.news.directoryCurrentHref = context.pathname;
-      if (context.pageData.publication) {
-        const from = publicationReturnHref(
-          new URLSearchParams(context.search).get("from"),
-        );
-        if (from !== feature.href) scopes.news.backHref = from;
-      }
-    } else {
-      add(feature.id, feature.label, "campus", [feature], true);
+  const personal = day.filter((link) => link.id !== "calendar");
+  // A section can have its own Homework and Exams links in the same landmark.
+  if (context.pageData.shellDetail === "section") {
+    for (const link of personal) {
+      if (link.id === "homeworks" || link.id === "exams")
+        link.ariaLabel = `${workspace.label} · ${link.label}`;
     }
   }
-  const [activities, calendarView, organizers] = buildYoungNavGroups(
+  if (viewer?.signedIn) {
+    const badge = context.navigation?.unreadActivityNotificationsCount;
+    personal.push({
+      href: WORKSPACE_NOTIFICATIONS_PATH,
+      label: copy.shell.inboxLabel,
+      icon: BellIcon,
+      badge,
+      badgeLabel: badge
+        ? copy.shell.inboxUnread.replace("{count}", String(badge))
+        : undefined,
+    });
+  }
+  const { pathname, pageData, search } = context;
+  const detail = detailNavigation(pageData, pathname, copy, search);
+  const catalog = [...links("courses"), ...links("campus")].map((link) => {
+    if (detail?.collection.href === link.href)
+      return { ...link, items: [{ ...detail.current, icon: link.icon }] };
+    return link;
+  });
+  const [list, calendarView, organizers] = buildYoungNavGroups(
     copy,
-    context.pathname,
-    context.pageData,
+    pathname,
+    pageData,
   )[0].links;
-  add("activities", copy.shell.primaryDestinations.activities, "root", [
+  if (
+    pathname === "/workspace/uploads" ||
+    pathname.startsWith("/workspace/uploads/")
+  )
+    personal.push(...links("account").filter((link) => link.id === "uploads"));
+
+  const sidebar: ShellNavGroup[] = [
     {
-      ...activities,
-      items: [...(activities.items ?? []), calendarView, organizers],
+      id: "primary",
+      label: copy.shell.primaryNavigation,
+      links: [
+        { ...workspace, items: personal },
+        calendar,
+        { ...campus, items: catalog },
+        {
+          ...activities,
+          items: [...(list.items ?? []), calendarView, organizers],
+        },
+      ],
     },
-  ]);
-  scopes.activities.directoryCurrentHref = context.pathname;
-  scopes.activities.previewLinks = directoryRows([calendarView, organizers]);
-  add(
-    "settings",
-    copy.nav.settings,
-    "root",
-    buildSettingsNavGroups(copy).flatMap((g) => g.links),
-  );
-  const uploads = find("uploads");
-  if (uploads) add("uploads", uploads.label, "root", [uploads]);
-  add(
-    "apps",
-    copy.nav.groups.apps,
-    "root",
-    publicGroups.filter((g) => g.id === "apps").flatMap((g) => g.links),
-  );
-  if (viewer?.isAdmin) {
-    const admin = all.find((group) => group.id === "admin")?.links ?? [];
-    add(
-      "admin",
-      copy.nav.admin.title,
-      "root",
-      admin.map((link) => ({ ...link, items: undefined })),
-    );
-    const moderation = admin.find((link) => link.id === "adminModeration");
-    if (moderation)
-      add(
-        "admin-queues",
-        moderation.label,
-        "admin",
-        moderation.items?.map((link) => ({
-          ...link,
-          icon: link.icon ?? moderation.icon,
-        })) ?? [moderation],
-      );
-  }
-  const path = context.pathname;
-  let current = "root";
-  if (path === "/workspace/uploads" || path.startsWith("/workspace/uploads/"))
-    current = "uploads";
-  else if (
-    path === "/account/settings" ||
-    path.startsWith("/account/settings/")
-  )
-    current = "settings";
-  else if (path === "/admin" || path.startsWith("/admin/"))
-    current = path === "/admin/moderation" ? "admin-queues" : "admin";
-  else if (path === "/workspace/calendar") current = "calendar";
-  else if (primaryDestination(path) === "workspace")
-    current = viewer?.signedIn ? "workspace" : "root";
-  else if (primaryDestination(path) === "activities") current = "activities";
-  else if (path.startsWith("/catalog/")) current = path.split("/")[2];
-  else if (path === "/news" || path.startsWith("/news/")) current = "news";
-  else if (path === "/campus") current = "campus";
-  else if (path.startsWith("/usage/")) current = "apps";
+  ];
   if (
-    !viewer?.signedIn &&
-    ["settings", "uploads", "workspace", "admin", "admin-queues"].includes(
-      current,
-    )
+    viewer?.signedIn &&
+    (pathname === "/account/settings" ||
+      pathname.startsWith("/account/settings/"))
   )
-    current = "root";
-  // Personal pages retain their Workspace siblings. The home preview can
-  // still show the four primary destinations and their immediate links.
-  const primaryId = primaryDestination(path);
-  const rootEntry = primary.find((link) => link.id === primaryId);
-  if (
-    rootEntry &&
-    (current !== "workspace" || path === "/") &&
-    !scopes[current]?.directoryCurrentHref
-  ) {
-    const visible = [
-      rootEntry,
-      ...navigationScopeChildren(scopes, "root", rootEntry),
-    ];
-    if (
-      visible.some(
-        (link) =>
-          new URL(link.href, "https://navigation.invalid").pathname === path,
-      )
-    )
-      current = "root";
-  }
-  return { current: scopes[current] ? current : "root", scopes, primary };
+    sidebar.push(...buildSettingsNavGroups(copy));
+  if (pathname.startsWith("/usage/"))
+    sidebar.push(...groups.filter((group) => group.id === "apps"));
+  if (pathname === "/admin" || pathname.startsWith("/admin/"))
+    sidebar.push(...groups.filter((group) => group.id === "admin"));
+  const from = pageData.publication
+    ? publicationReturnHref(new URLSearchParams(search).get("from"))
+    : undefined;
+  return { primary, sidebar, backHref: from === "/news" ? undefined : from };
 }

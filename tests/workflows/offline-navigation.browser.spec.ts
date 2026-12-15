@@ -2,7 +2,6 @@ import { expect, test } from "@playwright/test";
 
 test("hovering offline keeps the current page usable and reconnect restores navigation", async ({
   page,
-  isMobile,
 }) => {
   await expect(
     await page.request.post("/api/auth/sign-in/email", {
@@ -19,13 +18,9 @@ test("hovering offline keeps the current page usable and reconnect restores navi
   await expect(
     page.getByRole("button", { name: "Add homework" }),
   ).toBeEnabled();
-  const home = isMobile
-    ? page
-        .getByRole("navigation", { name: "Primary navigation" })
-        .getByRole("link", { name: "Workspace", exact: true })
-    : page
-        .getByRole("navigation", { name: "Workspace", exact: true })
-        .getByRole("link", { name: "Overview", exact: true });
+  const home = page
+    .getByRole("navigation", { name: "Primary navigation" })
+    .getByRole("link", { name: "Workspace", exact: true });
   await expect(home).toHaveAttribute("href", "/");
 
   const errors: string[] = [];

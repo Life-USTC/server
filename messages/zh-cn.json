@@ -1205,6 +1205,7 @@
       "unknown": "长期有效"
     },
     "activeVersion": "当前版本",
+    "frequentRoutes": "常用路线",
     "changeRoute": "调整路线",
     "hideRouteControls": "收起路线设置",
     "fullTimetable": "完整时刻表",

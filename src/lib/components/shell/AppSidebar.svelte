@@ -7,14 +7,12 @@ import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { cn } from "#lib/utils.js";
 import { preloadData } from "$app/navigation";
 import {
-  displayNavigationScope,
+  flattenLinks,
   isCurrentScopeLink,
-  type NavigationScope,
-  navigationScopeChildren,
   primaryDestination,
 } from "./navigation-scopes";
 import SettingsGlyph from "./SettingsGlyph.svelte";
-import type { ShellLink } from "./types";
+import type { ShellLink, ShellNavGroup } from "./types";
 
 let {
   copy,
@@ -23,9 +21,8 @@ let {
   homeHref = "/",
   isActiveLink,
   isAncestorLink,
-  scopes,
-  currentScope,
-  navigationOwnerKey,
+  groups,
+  backHref,
 }: {
   copy: LayoutCopy;
   currentPathname: string;
@@ -33,9 +30,8 @@ let {
   homeHref?: string;
   isActiveLink: (link: ShellLink) => boolean;
   isAncestorLink: (link: ShellLink) => boolean;
-  scopes: Record<string, NavigationScope>;
-  currentScope: string;
-  navigationOwnerKey: string;
+  groups: ShellNavGroup[];
+  backHref?: string;
 } = $props();
 const navigationRow =
   "h-auto min-h-11 rounded-lg py-2 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]";
@@ -43,67 +39,10 @@ const sidebar = Sidebar.useSidebar();
 const compactTooltips = $derived(
   !sidebar.isMobile && sidebar.state === "collapsed",
 );
-let preview = $state<{ owner: string; level: string } | null>(null);
-const currentLevel = $derived(displayNavigationScope(scopes, currentScope));
-const level = $derived(
-  preview?.owner === navigationOwnerKey ? preview.level : currentLevel,
-);
-const scope = $derived(scopes[level] ?? scopes.root);
-const parentScope = $derived(scope.parent ? scopes[scope.parent] : undefined);
-const scopeGroups = $derived(
-  scope.groups.map((group) => ({
-    ...group,
-    entries: group.links.map((link) => ({
-      link,
-      children: scope.directoryCurrentHref
-        ? (link.items ?? [])
-        : navigationScopeChildren(scopes, level, link),
-    })),
-  })),
-);
 const scopeLinks = $derived(
-  scope.directoryCurrentHref
-    ? []
-    : scopeGroups.flatMap((group) =>
-        group.entries.flatMap(({ link, children }) => [link, ...children]),
-      ),
+  flattenLinks(groups.flatMap((group) => group.links)),
 );
-// Local directories with only leaf links keep those links under the parent
-// navigation control so an expanded sidebar retains both levels.
-const localDirectory = $derived(
-  Boolean(
-    parentScope &&
-      !scopeGroups.some((group) =>
-        group.entries.some(({ children }) => children.length),
-      ),
-  ),
-);
-let nav: HTMLElement;
-$effect(() => {
-  const owner = navigationOwnerKey;
-  return () => {
-    if (preview?.owner === owner) preview = null;
-  };
-});
-function changeLevel(next: string) {
-  const owner = navigationOwnerKey;
-  preview = { owner, level: next };
-  void tick().then(() => {
-    if (
-      owner !== navigationOwnerKey ||
-      !nav?.isConnected ||
-      (sidebar.isMobile && !sidebar.openMobile)
-    )
-      return;
-    const target =
-      nav.querySelector<HTMLButtonElement>("[data-local-navigation-back]") ??
-      nav.querySelector<HTMLAnchorElement>("[aria-current]") ??
-      nav.querySelector<HTMLAnchorElement>(
-        '[data-sidebar="menu-button"][href]',
-      );
-    target?.focus();
-  });
-}
+
 function revealCurrent(node: HTMLElement, active: boolean) {
   let current = false;
   let cancel = () => {};
@@ -221,19 +160,13 @@ function preloadScheduleOnHover(
   anchor.addEventListener("pointerleave", cancel, { signal: listeners.signal });
   anchor.addEventListener("pointerdown", cancel, { signal: listeners.signal });
 }
-function containsCurrent(link: ShellLink): boolean {
-  return (
-    link.href === scope.directoryCurrentHref ||
-    Boolean(link.items?.some(containsCurrent))
-  );
-}
 </script>
 
 {#snippet directoryEntry(link: ShellLink, depth: number)}
   <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
     {@render entry(link, depth)}
     {#if link.items?.length}
-      <ul class="ms-3 border-s border-sidebar-border ps-2 group-data-[collapsible=icon]:hidden">
+      <ul data-sidebar="menu-sub" class={cn(depth > 0 ? "ms-1! ps-1!" : "group-data-[collapsible=icon]:flex! group-data-[collapsible=icon]:ms-0! group-data-[collapsible=icon]:border-0 group-data-[collapsible=icon]:ps-0!")}>
         {#each link.items as child (child.href)}
           {@render directoryEntry(child, depth + 1)}
         {/each}
@@ -243,8 +176,8 @@ function containsCurrent(link: ShellLink): boolean {
 {/snippet}
 
 {#snippet entry(link: ShellLink, depth: number)}
-  {@const active = scope.directoryCurrentHref ? link.href === scope.directoryCurrentHref : (level !== "root" || new URL(link.href, "https://navigation.invalid").pathname === currentPathname) && isCurrentScopeLink(link, scopeLinks, isActiveLink)}
-  {@const ancestor = !active && ((scope.directoryCurrentHref && containsCurrent(link)) || isActiveLink(link) || isAncestorLink(link) || (depth === 0 && level === "root" && primaryDestination(currentPathname) === link.id))}
+  {@const active = isCurrentScopeLink(link, scopeLinks, isActiveLink)}
+  {@const ancestor = !active && (isActiveLink(link) || isAncestorLink(link) || (depth === 0 && primaryDestination(currentPathname) === link.id))}
   <div class="relative">
     <Sidebar.MenuButton
       isActive={active}
@@ -269,7 +202,14 @@ function containsCurrent(link: ShellLink): boolean {
             aria-label={link.ariaLabel ?? link.labelLines?.join("") ?? link.label}
             aria-current={active ? "page" : ancestor ? "location" : undefined}
             use:revealCurrent={active}
-            onclick={() => sidebar.setOpenMobile(false)}
+            onclick={(event) => {
+              if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+              // Keep the current filters, scroll and drafts when reselecting a page.
+              if (active && !link.detail && event.currentTarget.pathname === currentPathname && !event.currentTarget.search && !event.currentTarget.hash) {
+                event.preventDefault();
+              }
+              sidebar.setOpenMobile(false);
+            }}
           >{@render linkLabel(link, depth)}</a>
         {/if}
       {/snippet}
@@ -293,67 +233,16 @@ function containsCurrent(link: ShellLink): boolean {
   </span>
 {/snippet}
 
-{#snippet parentEntry()}
-  {#if parentScope}
-    <Sidebar.MenuButton class={navigationRow} tooltipContent={compactTooltips ? (scope.backHref ? copy.nav.backToNews : parentScope.label) : undefined}>
-      {#snippet child({ props })}
-        {#if scope.backHref}
-          <a {...props} href={scope.backHref} onclick={() => sidebar.setOpenMobile(false)} data-local-navigation-back data-navigation-depth={0}>
-            <ArrowLeftIcon /><span>{copy.nav.backToNews}</span>
-          </a>
-        {:else}
-          <button {...props} type="button" data-local-navigation-back data-navigation-depth={0} onclick={() => changeLevel(parentScope.id)}>
-            <ArrowLeftIcon /><span>{parentScope.label}</span>
-          </button>
-        {/if}
-      {/snippet}
-    </Sidebar.MenuButton>
-  {/if}
-{/snippet}
-
-{#snippet localGroups()}
-  {#each scopeGroups as group (group.id ?? group.label)}
-    <div data-slot="sidebar-group" data-sidebar="group">
-      {#if level !== "root" && !group.links.some((link) => link.label === group.label)}
-        <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
-      {/if}
-      <div data-slot="sidebar-group-content" data-sidebar="group-content">
-        <ul data-slot="sidebar-menu" data-sidebar="menu">
-          {#each group.entries as { link, children } (link.href)}
-            {#if scope.directoryCurrentHref}
-              {@render directoryEntry(link, localDirectory ? 1 : 0)}
-            {:else}
-              <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-                {@render entry(link, localDirectory ? 1 : 0)}
-                {#if children.length}
-                  <ul data-slot="sidebar-menu-sub" data-sidebar="menu-sub">
-                    {#each children as child (child.href)}
-                      <li data-slot="sidebar-menu-sub-item" data-sidebar="menu-sub-item" class="group/menu-sub-item">{@render entry(child, 1)}</li>
-                    {/each}
-                  </ul>
-                {/if}
-              </li>
-            {/if}
-          {/each}
-        </ul>
-      </div>
-    </div>
-  {/each}
-{/snippet}
-
 <Sidebar.Root
   class={cn(!sidebar.isMobile && "max-lg:bottom-[calc(4rem+env(safe-area-inset-bottom))]! max-lg:h-auto!")}
-  mobileTitle={scope.label}
+  mobileTitle={copy.shell.primaryNavigation}
   mobileDescription={copy.shell.menu}
   closeLabel={copy.shell.closeNavigation}
   collapsible="icon"
 >
   <nav
-    bind:this={nav}
-    aria-label={scope.label}
+    aria-label={copy.shell.primaryNavigation}
     data-shell-navigation={sidebar.isMobile ? "mobile" : "desktop"}
-    data-sidebar-level={level}
-    data-shell-navigation-view={level}
     class="@container/navigation flex min-h-0 flex-1 flex-col"
   >
     <div data-slot="sidebar-header" data-sidebar="header" class={cn("gap-0 pb-0", sidebar.isMobile && "pr-12")}>
@@ -378,29 +267,27 @@ function containsCurrent(link: ShellLink): boolean {
           />
         {/if}
       </div>
-      {#if parentScope && !localDirectory}
-        <ul data-slot="sidebar-menu" data-sidebar="menu">
-          <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">{@render parentEntry()}</li>
-        </ul>
+      {#if backHref}
+        <a class="flex min-h-11 items-center gap-2 px-2 text-sm" href={backHref} aria-label={copy.nav.backToNews} onclick={() => sidebar.setOpenMobile(false)}>
+          <ArrowLeftIcon class="size-4" /><span class="group-data-[collapsible=icon]:hidden">{copy.nav.backToNews}</span>
+        </a>
       {/if}
     </div>
     <div data-slot="sidebar-content" data-sidebar="content">
-      {#key level}
-      <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow" class:sidebar-level-enter={true}>
-        {#if localDirectory}
-          <ul data-slot="sidebar-menu" data-sidebar="menu" class="px-2">
-            <li data-slot="sidebar-menu-item" data-sidebar="menu-item" class="group/menu-item">
-              {@render parentEntry()}
-              <div class="ms-3 border-s border-sidebar-border group-data-[collapsible=icon]:ms-0 group-data-[collapsible=icon]:border-0">
-                {@render localGroups()}
-              </div>
-            </li>
-          </ul>
-        {:else}
-          {@render localGroups()}
-        {/if}
+      <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow">
+        {#each groups as group (group.id)}
+          <div data-slot="sidebar-group" data-sidebar="group">
+            {#if group.id !== "primary"}
+              <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
+            {/if}
+            <ul data-slot="sidebar-menu" data-sidebar="menu">
+              {#each group.links as link (link.href)}
+                {@render directoryEntry(link, 0)}
+              {/each}
+            </ul>
+          </div>
+        {/each}
       </div>
-      {/key}
     </div>
   </nav>
   <div data-slot="sidebar-footer" data-sidebar="footer" class="max-h-[45%] shrink-0 overflow-y-auto border-t border-sidebar-border pb-[max(0.5rem,env(safe-area-inset-bottom))]">
@@ -448,14 +335,4 @@ function containsCurrent(link: ShellLink): boolean {
     }
   }
 
-  .sidebar-level-enter {
-    animation: sidebar-level-enter 180ms ease-out;
-  }
-  @keyframes sidebar-level-enter {
-    from { opacity: 0; transform: translateX(-0.35rem); }
-    to { opacity: 1; transform: translateX(0); }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .sidebar-level-enter { animation: none; }
-  }
 </style>

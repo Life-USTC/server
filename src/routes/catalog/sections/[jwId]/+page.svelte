@@ -197,13 +197,13 @@ function observeComments(sectionId: number) {
               <SectionTeachersCard {primaryName} {sectionCopy} {teacherName} teachers={displaySection.teachers} />
             {/if}
             <SectionBasicInfoAdminClasses {primaryName} section={displaySection} {sectionCopy} />
+            {#if displaySection.otherCourseSections.length}
+              <SectionBasicInfoRelatedSections {primaryName} section={displaySection} {sectionCopy} />
+            {/if}
             <details id="overview" class="scroll-mt-4">
               <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold leading-5 hover:text-primary-text md:min-h-0">{sectionCopy.moreSectionFacts}</summary>
               <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
             </details>
-            {#if displaySection.otherCourseSections.length}
-              <SectionBasicInfoRelatedSections {primaryName} section={displaySection} {sectionCopy} />
-            {/if}
           </section>
           <section class="min-w-0">
             {#key `description:section:${data.section.id}`}

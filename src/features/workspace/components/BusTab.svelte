@@ -22,6 +22,10 @@ import {
   resolveClientBusDayType,
 } from "@/features/bus/lib/bus-client";
 import {
+  busJourney,
+  frequentJourneys,
+} from "@/features/bus/lib/bus-client-selection";
+import {
   busStopFilterFields,
   filterBusTableRoutes,
 } from "@/features/bus/lib/bus-table-filters";
@@ -42,6 +46,8 @@ import {
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
 import { formatMessage } from "@/shared/lib/format-message";
+import { replaceState } from "$app/navigation";
+import { page } from "$app/state";
 import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
 import BusTabSettings from "./BusTabSettings.svelte";
 import BusTabTimetable from "./BusTabTimetable.svelte";
@@ -117,13 +123,23 @@ let applied = $state.raw<BusSelection>();
 let draft = $state.raw<BusSelection>();
 const referenceTime = $derived(now ?? new Date(loadedBus?.fetchedAt ?? 0));
 const today = $derived(resolveClientBusDayType(referenceTime));
+const linked = $derived(
+  loadedBus
+    ? busJourney(
+        loadedBus,
+        Number(page.url.searchParams.get("from")),
+        Number(page.url.searchParams.get("to")),
+      )
+    : null,
+);
 const selection = $derived.by((): BusSelection => {
   if (applied) return applied;
   const preference = savedPreference ?? recent;
   return {
-    ...(loadedBus
-      ? getDefaultBusSelection(loadedBus, preference ?? null)
-      : { startCampusId: null, endCampusId: null }),
+    ...(linked ??
+      (loadedBus
+        ? getDefaultBusSelection(loadedBus, preference ?? null)
+        : { startCampusId: null, endCampusId: null })),
     dayType: today,
     showDepartedTrips: preference?.showDepartedTrips ?? false,
   };
@@ -177,6 +193,15 @@ const stopFields = $derived(
 const preferences = createBusPreferenceSave(
   () => (savedPreference && viewer ? viewer : undefined),
   () => busCopy.preferences.saved,
+);
+
+const shortcuts = $derived(
+  loadedBus
+    ? frequentJourneys(
+        loadedBus,
+        preferences.saved ?? savedPreference ?? recent,
+      )
+    : [],
 );
 
 function beginEdit() {
@@ -262,6 +287,41 @@ function revealPlanner(panel: HTMLElement) {
   };
 }
 
+function setJourneyUrl(from: number | null, to: number | null) {
+  const url = new URL(location.href);
+  if (
+    loadedBus &&
+    from !== null &&
+    to !== null &&
+    busJourney(loadedBus, from, to)
+  ) {
+    url.searchParams.set("from", String(from));
+    url.searchParams.set("to", String(to));
+  } else {
+    url.searchParams.delete("from");
+    url.searchParams.delete("to");
+  }
+  replaceState(url, page.state);
+}
+
+// Looking up a different direction must not save a preference or submit draft filters.
+function previewJourney(startCampusId: number, endCampusId: number) {
+  applied = { ...selection, startCampusId, endCampusId };
+  if (draft) draft = { ...draft, startCampusId, endCampusId };
+  setJourneyUrl(startCampusId, endCampusId);
+}
+
+function previewReturn() {
+  if (
+    loadedBus &&
+    originCampusId !== null &&
+    destinationCampusId !== null &&
+    busJourney(loadedBus, destinationCampusId, originCampusId)
+  )
+    previewJourney(destinationCampusId, originCampusId);
+  else reverseBusStops();
+}
+
 function applyFilters(event: SubmitEvent) {
   event.preventDefault();
   if (!busPlannerReady) return;
@@ -276,6 +336,7 @@ function applyFilters(event: SubmitEvent) {
   // Return to the live departure only for a new journey. Timetable filters
   // and background updates should leave the reader in place.
   if (journeyChanged) {
+    setJourneyUrl(next.startCampusId, next.endCampusId);
     departureSummary?.focus({ preventScroll: true });
     departureSummary?.scrollIntoView({ block: "nearest" });
   }
@@ -287,6 +348,11 @@ function applyFilters(event: SubmitEvent) {
       showDepartedTrips,
     });
   } else if (viewer === null && startCampusId != null && endCampusId != null) {
+    recent = {
+      preferredOriginCampusId: startCampusId,
+      preferredDestinationCampusId: endCampusId,
+      showDepartedTrips: false,
+    };
     setLocalStorageItem(
       RECENT_BUS_ROUTE_KEY,
       JSON.stringify({ startCampusId, endCampusId }),
@@ -305,7 +371,18 @@ function clearFilters() {
 <div class="grid min-w-0 gap-3">
   {#if loadedBus}
     {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
-      <BusTabNextDepartures bind:ref={departureSummary} {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
+      <BusTabNextDepartures bind:ref={departureSummary} {busCopy} {originCampusId} {destinationCampusId} reverseBusStops={previewReturn} />
+      {#if shortcuts.length}
+        <div role="group" aria-label={busCopy.frequentRoutes} class="flex flex-wrap items-center gap-2">
+          <span class="text-sm font-medium text-muted-foreground">{busCopy.frequentRoutes}</span>
+          {#each shortcuts as pair (pair.startCampusId + "-" + pair.endCampusId)}
+            {@const selected = originCampusId === pair.startCampusId && destinationCampusId === pair.endCampusId}
+            <Button class="h-auto min-h-11 max-w-full whitespace-normal" variant={selected ? "secondary" : "outline"} aria-pressed={selected} onclick={() => previewJourney(pair.startCampusId, pair.endCampusId)}>
+              {pair.label}
+            </Button>
+          {/each}
+        </div>
+      {/if}
     {/if}
     <form class="@container/planner grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
       <Popover.Root
