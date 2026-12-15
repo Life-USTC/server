@@ -62,8 +62,16 @@ test("section switches from the timeline to all tables and preserves exam links"
   const homeworks = page.getByRole("heading", { name: "班级作业" });
   const schedule = page.getByRole("heading", { name: "上课安排" });
   const agenda = page.getByRole("region", { name: "课程安排" });
-  await expect(agenda.getByText(/日期待定/)).toBeVisible();
-  await expect(agenda.locator('[data-agenda-view="timeline"]')).toBeVisible();
+  const report = agenda.getByRole("button", {
+    name: "实验报告与误差分析",
+    exact: true,
+  });
+  await expect(agenda.getByRole("heading", { name: "日期待定" })).toBeVisible();
+  await expect(agenda.locator('[data-agenda-view="timeline"]')).toHaveText([
+    /作业｜实验报告与误差分析/,
+    /考试｜期中考试/,
+  ]);
+  await expect(report).toBeVisible();
   await expect(
     agenda.getByText("考试｜期中考试", { exact: true }),
   ).toBeVisible();
@@ -78,6 +86,7 @@ test("section switches from the timeline to all tables and preserves exam links"
   expect(homework?.y ?? Infinity).toBeLessThan(classes?.y ?? 0);
   await agenda.getByRole("link", { name: "时间线" }).click();
   await expect(exams.getByRole("table")).toHaveCount(0);
+  await expect(report).toBeVisible();
 
   await page.goto("/catalog/sections/9902003/schedule#exam-3");
   await expect(page).toHaveURL(/\/catalog\/sections\/9902003#exam-3$/);

@@ -21,8 +21,10 @@ if that value changes.
 For concurrent runs, use a separate worktree and disposable database for each
 run. Select an unused port in the second worktree with
 `PLAYWRIGHT_PORT=3146 bun run test --project=api`. This keeps the preview,
-health check and request origin on the same port. Two runs in one worktree
-can still overwrite each other’s build, local bindings and Playwright traces.
+health check and request origin on the same port. The operating system assigns
+a separate Wrangler inspector port to each preview, so both can start at once.
+Two runs in one worktree can still overwrite each other’s build, local bindings
+and Playwright traces.
 
 [CI](../.github/workflows/ci.yml) groups native Playwright shards while the
 static job builds the shared preview. It counts the cases in each project and
@@ -41,10 +43,11 @@ most 40 cases, so 320 executions fit in one wave. At 321 cases, CI schedules
 two waves of eight jobs.
 
 Every job installs Chromium once and shares its dependencies, PostgreSQL
-service and preview across its shards. If the preview download fails, the job
-builds it locally. Playwright and Wrangler start fresh for every case. They
-reuse compiled Node modules from the runner’s temporary directory for that
-job only.
+service and preview across its shards. After restoring the preview, the job
+regenerates SvelteKit's TypeScript configuration for its checkout. If the
+preview download fails, the job builds it locally. Playwright and Wrangler
+start fresh for every case. They reuse compiled Node modules from the runner’s
+temporary directory for that job only.
 
 Each job runs Prisma migrations once on an empty PostgreSQL database. Each
 shard clones that untouched schema with `createdb --template`, applies the

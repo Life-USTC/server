@@ -61,6 +61,8 @@ requirements:
     - The home content ends after the cards, and the search still opens the teaching-section catalog.
     - The chosen preset controls panel order and survives reload. Guests and signed-in visitors can restore the default columns.
     - Sign-in retains keyboard focus on public notices. A failed personal download leaves the public cards and website directory available. Retry only reloads the private panels.
+    - At 320 CSS pixels with 200% text, headings, links, campus information and layout controls
+      stay inside their own cards and controls for guests and signed-in visitors.
     - Moving a card keeps keyboard focus on its move control, switching direction at either end.
     - Resolving the viewer and rearranging panels preserve each public board read for the current visit.
     - Pin controls are separate from website links. A failed pin keeps its previous state and the open schedule tab.

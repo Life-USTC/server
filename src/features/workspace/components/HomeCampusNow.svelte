@@ -26,7 +26,7 @@ const campusNow = $derived(copy.homepage.information.campusNow);
 {/snippet}
 
 {#snippet weatherPlaceholder()}
-  <div aria-hidden="true" class="grid grid-cols-2 gap-x-4 gap-y-2">
+  <div aria-hidden="true" class="grid grid-cols-1 gap-x-4 gap-y-2 @min-[15rem]/home-card:grid-cols-2">
     {#each [0, 1] as tile (tile)}
       <div aria-hidden="true" class="grid min-w-0 gap-1">
         <Skeleton class="h-5 w-16 rounded" />
@@ -40,7 +40,7 @@ const campusNow = $derived(copy.homepage.information.campusNow);
 
 {#snippet busPlaceholder()}
   <div aria-hidden="true" class="grid gap-1.5">
-    <Skeleton aria-hidden="true" class="h-5 w-28 rounded" />
+    <Skeleton aria-hidden="true" class="h-5 w-28 max-w-full rounded" />
     {#each Array.from({ length: HOME_COMPACT_ITEM_COUNT }, (_, index) => index) as row (row)}
       <Skeleton aria-hidden="true" class="h-6 w-full rounded" />
     {/each}
@@ -54,14 +54,14 @@ const campusNow = $derived(copy.homepage.information.campusNow);
   >
     {#if weather === null || weather?.length === 0}
       {@render note(campusNow.weatherUnavailable)}
-      <Button class="justify-self-start" variant="outline" size="sm" onclick={board.retry}>{campusNow.retryWeather}</Button>
+      <Button class="max-w-full justify-self-start whitespace-normal" variant="outline" size="sm" onclick={board.retry}>{campusNow.retryWeather}</Button>
     {:else if weather === undefined}
       {@render weatherPlaceholder()}
     {:else}
-      <dl class="grid grid-cols-2 gap-x-4 gap-y-2">
+      <dl class="grid grid-cols-1 gap-x-4 gap-y-2 @min-[15rem]/home-card:grid-cols-2">
         {#each weather as tile (tile.locationKey)}
           <div class="min-w-0">
-            <dt class="truncate text-muted-foreground text-sm">
+            <dt class="text-muted-foreground text-sm">
               {copy.weather.locationNames[tile.locationKey] ?? tile.locationKey}
             </dt>
             <dd class="grid min-w-0 gap-1">
@@ -71,7 +71,7 @@ const campusNow = $derived(copy.homepage.information.campusNow);
                     {tile.temperature}
                   </span>
                 {/if}
-                <span class="min-w-0 truncate text-muted-foreground text-sm">
+                <span class="min-w-0 text-muted-foreground text-sm">
                   {tile.condition}
                 </span>
               </span>
@@ -106,7 +106,7 @@ const campusNow = $derived(copy.homepage.information.campusNow);
   >
     {#if bus === null}
       {@render note(campusNow.busUnavailable)}
-      <Button class="justify-self-start" variant="outline" size="sm" onclick={board.retry}>{campusNow.retryBus}</Button>
+      <Button class="max-w-full justify-self-start whitespace-normal" variant="outline" size="sm" onclick={board.retry}>{campusNow.retryBus}</Button>
     {:else if bus === undefined}
       {@render busPlaceholder()}
     {:else if bus.departures.length === 0}
@@ -119,7 +119,7 @@ const campusNow = $derived(copy.homepage.information.campusNow);
             class={["min-w-0 py-3 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5", index < HOME_COMPACT_ITEM_COUNT ? "flex" : "hidden lg:flex"]}
           >
             <span class="record-title min-w-0">{departure.destination}</span>
-            <span class="flex shrink-0 items-baseline gap-2">
+            <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
               <span class="tabular-nums">{departure.departureTime}</span>
               <span class="record-meta">
                 {departure.relativeLabel}

@@ -71,9 +71,10 @@ export async function listPublicationSourceOptions(): Promise<
  * registry, not a leaderboard.
  *
  * Read the registry and counts in one snapshot. The foreign key guarantees
- * that a non-null currentRevisionId points at an existing revision. Excluding
- * the few revisions that fail the public filter lets PostgreSQL join against
- * a much smaller set than all readable revisions.
+ * that a non-null currentRevisionId points at an existing revision. Count
+ * candidates and subtract those with a hidden current revision. The unique
+ * current-revision index supports one publication lookup per hidden revision
+ * and avoids a large parallel hash of the publication candidates.
  */
 export async function listPublicationSourceDirectory(): Promise<PublicPublicationSourceDirectory> {
   type DirectoryRow = Omit<
@@ -84,21 +85,39 @@ export async function listPublicationSourceDirectory(): Promise<PublicPublicatio
   };
   const { publication, revision } = publicPublicationSqlPredicates();
   const sources = await prisma.$queryRaw<DirectoryRow[]>`
-    SELECT s.id, s.name, s."organizationLevel", s."allowedHosts" AS hosts,
-           COALESCE(stats."publicationCount", 0) AS "publicationCount",
-           stats."lastPublishedAt"
-    FROM "PublicationSource" s
-    LEFT JOIN (
+    WITH candidates AS (
       SELECT p."sourceId", COUNT(*) AS "publicationCount",
-             MAX(p."publishedAt") AS "lastPublishedAt"
+             COUNT(p."publishedAt") AS "datedCount"
       FROM "Publication" p
       WHERE ${publication} AND p."currentRevisionId" IS NOT NULL
-        AND NOT EXISTS (
-          SELECT 1 FROM "PublicationRevision" cr
-          WHERE cr.id = p."currentRevisionId" AND (${revision}) IS NOT TRUE
-        )
       GROUP BY p."sourceId"
-    ) stats ON stats."sourceId" = s.id
+    ), hidden AS (
+      SELECT p."sourceId", COUNT(*) AS "publicationCount",
+             COUNT(p."publishedAt") AS "datedCount"
+      FROM "PublicationRevision" cr
+      JOIN LATERAL (
+        SELECT p."sourceId", p."publishedAt"
+        FROM "Publication" p
+        WHERE p."currentRevisionId" = cr.id AND ${publication}
+        LIMIT 1
+      ) p ON true
+      WHERE (${revision}) IS NOT TRUE
+      GROUP BY p."sourceId"
+    )
+    SELECT s.id, s.name, s."organizationLevel", s."allowedHosts" AS hosts,
+           COALESCE(candidates."publicationCount", 0) - COALESCE(hidden."publicationCount", 0) AS "publicationCount",
+           CASE WHEN COALESCE(candidates."datedCount", 0) > COALESCE(hidden."datedCount", 0) THEN (
+             SELECT p."publishedAt"
+             FROM "Publication" p
+             JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+             WHERE p."sourceId" = s.id AND p."publishedAt" IS NOT NULL
+               AND ${publication} AND (${revision})
+             ORDER BY p."publishedAt" DESC
+             LIMIT 1
+           ) END AS "lastPublishedAt"
+    FROM "PublicationSource" s
+    LEFT JOIN candidates ON candidates."sourceId" = s.id
+    LEFT JOIN hidden ON hidden."sourceId" = s.id
     WHERE s.enabled AND NOT s."discoveryOnly"
   `;
 
