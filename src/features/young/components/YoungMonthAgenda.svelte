@@ -1,28 +1,28 @@
 <script lang="ts">
-import { parseDate } from "@internationalized/date";
 import MonthGrid from "#lib/components/calendar/MonthGrid.svelte";
+import { Badge } from "#lib/components/ui/badge/index.js";
 import type { YoungCalendarDay } from "@/features/young/lib/young-calendar";
-import { APP_TIME_ZONE } from "@/lib/time/parse-date-input";
+import type { YoungCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
 import { createShanghaiDateTimeFormatter } from "@/lib/time/shanghai-format";
 import type { YoungCalendarEvent } from "../server/young-event-service";
 
 let {
-  events,
+  labels,
   days,
-  anchorDate,
+  selected,
   locale,
   hrefFor,
   eventHref,
-  conflictIds,
+  conflicts,
   conflictLabel,
 }: {
-  events: YoungCalendarEvent[];
+  labels: { otherModule: string; noSessions: string; ongoing: string };
   days: YoungCalendarDay[];
-  anchorDate: string;
+  selected: YoungCalendarDay;
   locale: string;
   hrefFor: (day: string) => string;
   eventHref: (event: YoungCalendarEvent) => string;
-  conflictIds: Set<string>;
+  conflicts: YoungCalendarConflicts;
   conflictLabel: string;
 } = $props();
 const palette = new Map([
@@ -33,9 +33,9 @@ const palette = new Map([
   ["劳育", "#a46518"],
 ]);
 const en = $derived(locale === "en-us");
-const anchor = $derived(parseDate(anchorDate).toDate(APP_TIME_ZONE));
+
 const monthDays = $derived(
-  days.filter((day) => day.key.slice(0, 7) <= anchorDate.slice(0, 7)),
+  days.filter((day) => day.key.slice(0, 7) <= selected.key.slice(0, 7)),
 );
 const dayLabel = $derived(
   createShanghaiDateTimeFormatter(locale, {
@@ -51,102 +51,138 @@ const clock = $derived(
     hourCycle: "h23",
   }),
 );
-const other = $derived(en ? "Other" : "未分类");
-function times(e: YoungCalendarEvent, day: Date) {
+
+type Slot = { startAt: string; endAt: string | null };
+
+function sessionsOn(event: YoungCalendarEvent, day: Date): Slot[] {
+  const { conflictIntervals, startAt, endAt } = event;
+  if (!conflictIntervals?.length) {
+    // The parent already grouped events by day. A multi-day window alone
+    // cannot tell us when a particular session takes place.
+    return startAt &&
+      (!endAt ||
+        (startAt.slice(0, 10) === endAt.slice(0, 10) &&
+          Date.parse(endAt) > day.getTime()))
+      ? [{ startAt, endAt }]
+      : [];
+  }
   const start = day.getTime();
   const end = start + 86_400_000;
-  const slots = e.conflictIntervals?.length
-    ? e.conflictIntervals
-    : e.startAt && (!e.endAt || e.startAt.slice(0, 10) === e.endAt.slice(0, 10))
-      ? [{ startAt: e.startAt, endAt: e.endAt }]
-      : [];
-  return slots.filter(
-    (slot) =>
-      Date.parse(slot.startAt) < end &&
-      (slot.endAt
-        ? Date.parse(slot.endAt) > start
-        : Date.parse(slot.startAt) >= start),
+  return conflictIntervals.filter(
+    (slot) => Date.parse(slot.startAt) < end && Date.parse(slot.endAt) > start,
   );
 }
+
+const grid = $derived(
+  monthDays.map((day) => ({
+    key: day.key,
+    label: dayLabel.format(day.date),
+    outside: day.isMuted,
+    isToday: day.isToday,
+    events: day.isMuted
+      ? []
+      : day.events
+          .filter((event) => sessionsOn(event, day.date).length)
+          .map((event) => ({
+            title: event.name,
+            color: palette.get(event.module ?? "") ?? "var(--muted-foreground)",
+          })),
+  })),
+);
 const sessions = $derived(
-  events
-    .flatMap((event) => times(event, anchor).map((slot) => ({ event, slot })))
+  selected.events
+    .flatMap((event) =>
+      sessionsOn(event, selected.date).map((slot) => ({ event, slot })),
+    )
     .sort((a, b) => Date.parse(a.slot.startAt) - Date.parse(b.slot.startAt)),
 );
 const ongoing = $derived(
-  events.filter(
-    (e) =>
-      !e.conflictIntervals?.length &&
-      e.startAt &&
-      e.endAt &&
-      e.startAt.slice(0, 10) !== e.endAt.slice(0, 10) &&
-      e.startAt.slice(0, 10) <= anchorDate &&
-      Date.parse(e.endAt) > anchor.getTime(),
+  selected.events.filter(
+    (event) =>
+      !event.conflictIntervals?.length &&
+      event.startAt &&
+      event.endAt &&
+      event.startAt.slice(0, 10) !== event.endAt.slice(0, 10),
   ),
 );
+
+function overlaps(id: string, slot: Slot) {
+  return conflicts
+    .get(id)
+    ?.some(
+      (other) => other.startAt === slot.startAt && other.endAt === slot.endAt,
+    );
+}
 </script>
 
-{#snippet eventInfo(event: YoungCalendarEvent, showDetails = false)}
-    {@const color = palette.get(event.module ?? "")}
-    <span class="tag" class:standard={!!color} style:--tag-color={color}>
-      {event.module || other}
-    </span>
-    <span class="event-copy">
-      <span class="title" title={event.name}>{event.name}</span>
-      {#if showDetails && event.location}<small>{event.location}</small>{/if}
-      {#if showDetails && conflictIds.has(event.youngId)}<small>{conflictLabel}</small>{/if}
-    </span>
+{#snippet eventInfo(event: YoungCalendarEvent, slot?: Slot)}
+  {@const color = palette.get(event.module ?? "")}
+  <span class="tag" class:standard={!!color} style:--tag-color={color}>
+    {event.module || labels.otherModule}
+  </span>
+  <span class="event-copy">
+    <span class="title">{event.name}</span>
+    {#if slot && event.location}<small>{event.location}</small>{/if}
+    {#if slot && overlaps(event.youngId, slot)}
+      <Badge variant="secondary" class="h-auto max-w-full justify-self-start whitespace-normal">
+        {conflictLabel}
+      </Badge>
+    {/if}
+  </span>
 {/snippet}
 
 <div class="agenda calendar-month-layout">
-  <section >
-    <MonthGrid selected={anchorDate} {hrefFor}
+  <section>
+    <MonthGrid
+      selected={selected.key}
+      {hrefFor}
       weekdays={en ? ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] : ["日", "一", "二", "三", "四", "五", "六"]}
-      days={monthDays.map(day => ({
-        key: day.key,
-        label: dayLabel.format(day.date),
-        outside: day.isMuted,
-        isToday: day.isToday,
-        events: day.isMuted ? [] : events.filter(event => times(event, day.date).length).map(event => ({
-          title: event.name,
-          color: palette.get(event.module ?? "") ?? "var(--muted-foreground)",
-        })),
-      }))} />
+      days={grid}
+    />
   </section>
-  <section >
+  <section>
     <header class="border-b pb-2">
-      <h3 class="section-heading" id={"young-agenda-" + anchorDate}>
-        {dayLabel.format(anchor)}
+      <h3 class="section-heading" id={`young-agenda-${selected.key}`}>
+        {dayLabel.format(selected.date)}
       </h3>
     </header>
     {#each sessions as { event, slot } (slot)}
       <a class="row" href={eventHref(event)}>
-        <span class="time"><time datetime={slot.startAt}>{clock.format(new Date(slot.startAt))}</time>{slot.endAt ? "–" + clock.format(new Date(slot.endAt)) : ""}</span>
-        <span class="event-info">
-          {@render eventInfo(event, true)}
+        <span class="time">
+          <time datetime={slot.startAt}>{clock.format(new Date(slot.startAt))}</time>{#if slot.endAt}–<time datetime={slot.endAt}>{clock.format(new Date(slot.endAt))}</time>{/if}
         </span>
+        <span class="event-info">{@render eventInfo(event, slot)}</span>
       </a>
+    {:else}
+      <p class="record-meta py-4">{labels.noSessions}</p>
     {/each}
-    {#if !sessions.length}<p class="record-meta py-4">
-        {en ? "No scheduled sessions" : "当天暂无定时场次"}
-      </p>{/if}
-    {#if ongoing.length}<details>
-        <summary>
-          {en ? "Ongoing" : "持续进行中"} · {ongoing.length}
-        </summary>{#each ongoing as e (e.youngId)}<a class="row" href={eventHref(e)}>
-            <span class="time">
-              {e.startAt?.slice(5, 10)}–{e.endAt?.slice(5, 10)}
-            </span><span class="event-info">{@render eventInfo(e)}</span>
-          </a>{/each}
-      </details>{/if}
+    {#if ongoing.length}
+      <details>
+        <summary>{labels.ongoing} · {ongoing.length}</summary>
+        {#each ongoing as event (event.youngId)}
+          <a class="row" href={eventHref(event)}>
+            <span class="time">{event.startAt?.slice(5, 10)}–{event.endAt?.slice(5, 10)}</span>
+            <span class="event-info">{@render eventInfo(event)}</span>
+          </a>
+        {/each}
+      </details>
+    {/if}
   </section>
 </div>
 
 <style>
-  .agenda section { min-width:0; }
-  .agenda a { color:inherit; text-decoration:none; }
+  .agenda section {
+    min-width: 0;
+    container-type: inline-size;
+  }
+  .agenda a {
+    color: inherit;
+    text-decoration: none;
+  }
   .event-info {
     display: grid;
+    min-width: 0;
+    overflow-wrap: anywhere;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
     column-gap: 0.375rem;
@@ -191,6 +227,7 @@ const ongoing = $derived(
     color: var(--muted-foreground);
   }
   .time {
+    overflow-wrap: anywhere;
     line-height: 1.25rem;
     font-variant-numeric: tabular-nums;
   }
@@ -211,15 +248,10 @@ const ongoing = $derived(
     font-weight: 400;
     font-size: 0.8125rem;
   }
-  @media (max-width: 600px) {
+  @container (width < 19rem) {
     .row {
-      grid-template-columns: 5rem minmax(0, 1fr);
-      gap: 0.5rem;
-    }
-    .row .title {
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.25rem;
     }
   }
 </style>

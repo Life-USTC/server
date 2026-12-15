@@ -1,7 +1,7 @@
 <script lang="ts">
 import { onMount, type Snippet } from "svelte";
+import { personalCalendar } from "@/features/calendar/lib/personal-calendar.svelte";
 import { LinkPins } from "@/features/workspace/lib/link-pins.svelte";
-import { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
 import type { HomeViewerData } from "@/features/workspace/lib/workspace-controller-types";
 import type { AnonymousHomePageCopy } from "@/features/workspace/server/workspace-page-load-types";
 import { addCampusDays } from "@/lib/time/campus-date";

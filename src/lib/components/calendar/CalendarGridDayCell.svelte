@@ -1,17 +1,26 @@
 <script lang="ts">
+import { Badge } from "#lib/components/ui/badge/index.js";
 import { cn } from "#lib/utils.js";
 import CalendarEventChip from "./CalendarEventChip.svelte";
-import type { CalendarGridWeek } from "./types";
+import type { CalendarGridDay } from "./types";
 
-type CalendarGridDay = CalendarGridWeek["days"][number];
-
-export let day: CalendarGridDay;
-export let density: "cards" | "lines" = "cards";
-export let emptyLabel = "";
-export let eventLimit = 5;
-export let isLastDay = false;
-export let moreLabel: (count: number) => string = (count) => `+${count}`;
-export let variant: "week" | "month" = "week";
+let {
+  day,
+  density = "cards",
+  emptyLabel = "",
+  eventLimit = 5,
+  isLastDay = false,
+  moreLabel = (count) => `+${count}`,
+  variant = "week",
+}: {
+  day: CalendarGridDay;
+  density?: "cards" | "lines";
+  emptyLabel?: string;
+  eventLimit?: number;
+  isLastDay?: boolean;
+  moreLabel?: (count: number) => string;
+  variant?: "week" | "month";
+} = $props();
 </script>
 
 <div
@@ -42,14 +51,21 @@ export let variant: "week" | "month" = "week";
     {/if}
   </div>
   <div class={density === "lines" ? "mt-1 grid" : "mt-3 grid gap-1.5"}>
-    {#each day.events.slice(0, eventLimit) as event}
+    {#each day.events.slice(0, eventLimit) as event (event.href ?? event)}
       {#if density === "lines"}
         <a
-          class="block min-h-6 truncate rounded-sm px-1 text-xs leading-6 hover:bg-muted"
+          class="grid min-h-6 min-w-0 gap-0.5 rounded-sm px-1 text-xs leading-6 hover:bg-muted"
           href={event.href}
           title={event.title || event.label}
         >
-          {#if event.meta}<span class="text-muted-foreground">{event.meta}</span>{" "}{/if}{event.label}
+          <span class="truncate">
+            {#if event.meta}<span class="text-muted-foreground">{event.meta}</span> {/if}{event.label}
+          </span>
+          {#if event.badge}
+            <Badge variant="secondary" class="mb-1 h-auto max-w-full whitespace-normal [overflow-wrap:anywhere]">
+              {event.badge}
+            </Badge>
+          {/if}
         </a>
       {:else}
         <CalendarEventChip

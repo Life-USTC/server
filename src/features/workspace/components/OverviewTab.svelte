@@ -5,8 +5,8 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Tabs from "#lib/components/ui/tabs/index.js";
+import type { personalCalendar } from "@/features/calendar/lib/personal-calendar.svelte";
 import { homeSchedule } from "@/features/workspace/lib/home-schedule";
-import type { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
 import type {
   HomeLayoutLabels,
   HomeViewerData,

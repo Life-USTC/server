@@ -1,9 +1,7 @@
 <script lang="ts">
 import CollectionPage from "#lib/components/CollectionPage.svelte";
-import {
-  fetchPersonalCalendar,
-  PersonalCalendarRequestError,
-} from "@/features/calendar/lib/personal-calendar-client";
+import { Button } from "#lib/components/ui/button/index.js";
+import { personalCalendar } from "@/features/calendar/lib/personal-calendar.svelte";
 import YoungCalendar from "@/features/young/components/YoungCalendar.svelte";
 import { youngCalendarConflicts } from "@/features/young/lib/young-calendar-conflicts";
 import type {
@@ -27,63 +25,39 @@ type Props = {
   view: "day" | "week" | "month";
 };
 
-let {
-  today,
-  anchorDate,
-  copy,
-  data,
-  filters,
-  locale,
-  range,
-  source,
-  view,
-}: Props = $props();
+let { today, anchorDate, copy, data, filters, locale, range, view }: Props =
+  $props();
 
 const youngCopy = $derived(copy.youngEvents);
 const shellViewer = getShellViewer();
-const viewerId = $derived($shellViewer.viewer?.id ?? null);
-const viewerStatus = $derived($shellViewer.status);
-let conflictIds = $state<Set<string>>(new Set());
-let conflictStatus = $state<"loading" | "ready" | "signin" | "failed">(
-  "loading",
+const personal = personalCalendar(() =>
+  filters.timeBasis === "activity" &&
+  $shellViewer.status === "ready" &&
+  $shellViewer.viewer
+    ? {
+        ownerId: $shellViewer.viewer.id,
+        locale,
+        from: range.start,
+        to: range.end,
+      }
+    : null,
 );
-$effect(() => {
-  const currentEvents = data;
-  const currentRange = range;
-  const basis = filters.timeBasis;
-  const controller = new AbortController();
-  conflictIds = new Set();
-  if (basis !== "activity") return;
-
-  conflictStatus = "loading";
-  if (viewerStatus === "loading") return;
-  if (viewerStatus === "error") {
-    conflictStatus = "failed";
-    return;
-  }
-  if (!viewerId) {
-    conflictStatus = "signin";
-    return;
-  }
-  void fetchPersonalCalendar(
-    currentRange.start,
-    currentRange.end,
-    controller.signal,
-  )
-    .then((items) => {
-      if (controller.signal.aborted) return;
-      conflictIds = youngCalendarConflicts(currentEvents, items);
-      conflictStatus = "ready";
-    })
-    .catch((error) => {
-      if (controller.signal.aborted) return;
-      conflictStatus =
-        error instanceof PersonalCalendarRequestError && error.status === 401
-          ? "signin"
-          : "failed";
-    });
-  return () => controller.abort();
+const conflicts = $derived(youngCalendarConflicts(data, personal.items));
+const conflictStatus = $derived.by(() => {
+  if ($shellViewer.status === "loading") return "loading";
+  if ($shellViewer.status === "error") return "failed";
+  if (!$shellViewer.viewer || personal.needsSignIn) return "signin";
+  return personal.status;
 });
+
+function retryCheck(event: MouseEvent) {
+  if (event.currentTarget instanceof HTMLElement)
+    event.currentTarget
+      .closest<HTMLElement>('[role="status"]')
+      ?.focus({ preventScroll: true });
+  if ($shellViewer.status === "error") void shellViewer.retry();
+  else personal.retry();
+}
 
 const calendarHref = $derived.by(() => {
   const currentFilters = filters;
@@ -112,10 +86,11 @@ const calendarHref = $derived.by(() => {
 
 const calendarLabels = $derived({
   agenda: youngCopy.agenda,
+  otherModule: youngCopy.otherModule,
+  noSessions: youngCopy.noSessions,
+  ongoing: youngCopy.ongoing,
   viewLabel: copy.workspace.calendarViewLabel,
   earlierDates: youngCopy.earlierDates,
-  day: youngCopy.day,
-  month: youngCopy.month,
   moreEvents: youngCopy.moreEvents,
   next:
     view === "day"
@@ -130,7 +105,6 @@ const calendarLabels = $derived({
         ? copy.workspace.calendarWeek.prev
         : copy.sectionDetail.previousMonth,
   today: youngCopy.today,
-  week: youngCopy.week,
   calendarEmpty: youngCopy.calendarEmpty,
   dayTimes: youngCopy.dayTimes,
   crossDayRanges: youngCopy.crossDayRanges,
@@ -139,13 +113,40 @@ const calendarLabels = $derived({
 });
 </script>
 
-
-<CollectionPage
-  title={youngCopy.calendarTitle}
->
-  <div class="@container/calendar grid gap-3">
-    <YoungCalendar {today}
-      {conflictIds}
+<CollectionPage title={youngCopy.calendarTitle}>
+  {#snippet belowTitle()}
+    {#if filters.timeBasis === "activity"}
+      <div
+        tabindex="-1"
+        role="status"
+        class="mt-1 flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground [overflow-wrap:anywhere] md:min-h-8"
+      >
+        {#if conflictStatus === "loading"}
+          <span>{youngCopy.conflictLoading}</span>
+        {:else if conflictStatus === "signin"}
+          <a
+            class="inline-flex min-h-11 items-center text-primary-text underline underline-offset-4 md:min-h-8"
+            href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}
+          >{youngCopy.conflictSignin}</a>
+        {:else if conflictStatus === "failed"}
+          <span class="text-destructive-text">{youngCopy.conflictUnavailable}</span>
+          <Button variant="outline" class="min-h-11 text-foreground md:min-h-8" onclick={retryCheck}>
+            {youngCopy.workspace.retry}
+          </Button>
+        {:else}
+          <details>
+            <summary class="min-h-11 cursor-pointer py-3 md:min-h-8 md:py-1.5">{youngCopy.conflictChecked}</summary>
+            <p class="max-w-prose pb-2">{youngCopy.conflictScope}</p>
+          </details>
+        {/if}
+      </div>
+    {/if}
+  {/snippet}
+  <div class="@container/calendar min-w-0">
+    <YoungCalendar
+      {today}
+      {conflicts}
+      {range}
       conflictLabel={youngCopy.workspace.conflict}
       {anchorDate}
       eventHref={(event) => youngDetailHref(event.youngId)}
@@ -156,13 +157,5 @@ const calendarLabels = $derived({
       timeBasis={filters.timeBasis}
       {view}
     />
-    {#if filters.timeBasis === "activity" && conflictStatus !== "ready"}
-      <p class="text-right text-xs text-muted-foreground" aria-live="polite" >
-        {#if conflictStatus === "loading"}{youngCopy.conflictLoading}
-        {:else if conflictStatus === "signin"}<a class="underline" href={`/account/sign-in?callbackUrl=${encodeURIComponent(calendarHref(view, anchorDate))}`}>{youngCopy.conflictSignin}</a>
-        {:else if conflictStatus === "failed"}{youngCopy.conflictUnavailable}
-        {/if}
-      </p>
-    {/if}
   </div>
 </CollectionPage>
