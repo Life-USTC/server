@@ -36,10 +36,11 @@ Database migration and seeding are explicit, separate operations.
 - `bun run check`: Biome and Svelte/TypeScript checks, including the tests.
 - `bun run test`: native [Playwright business workflows](docs/test-runtime.md).
 
-Vite builds the SvelteKit Worker and assets under
-`.cloudflare/output/v1/workers/default`. Both Wrangler configurations load that
-bundle from `src/worker.js`. The application entrypoint still owns API routing,
-scheduled work and queues.
+Vite stages the SvelteKit Worker and assets under
+`.svelte-kit/cloudflare/workers/default`. This bundle is an input to both
+Wrangler configurations. Keep it out of the Cloudflare CLI deployment directory
+so Wrangler targets the complete application in `src/worker.js`, including API
+routing, scheduled work and queues.
 
 Keep production bindings in `wrangler.jsonc` and local bindings in
 `wrangler.dev.jsonc`. For Vite development, `cloudflare.config.ts` maps the local
