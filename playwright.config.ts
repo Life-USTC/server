@@ -43,10 +43,11 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command:
-      process.env.PLAYWRIGHT_PREBUILT === "1"
-        ? previewCommand
-        : `bun run build && ${previewCommand}`,
+    command: [
+      "bun scripts/check-playwright-database.ts",
+      ...(process.env.PLAYWRIGHT_PREBUILT === "1" ? [] : ["bun run build"]),
+      previewCommand,
+    ].join(" && "),
     url: `${baseURL}/api/health`,
     reuseExistingServer: false,
     gracefulShutdown: { signal: "SIGTERM", timeout: 5_000 },
