@@ -149,7 +149,7 @@ onMount(() => {
           data-sveltekit-preload-data="off"
           onclick={closeMenus}
         >
-          <BellIcon class="size-5" aria-hidden="true" />
+          <BellIcon class="size-4" aria-hidden="true" />
           {#if unreadNoticeCount > 0}
             <span class="absolute end-0.5 top-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] font-semibold leading-4 text-primary-foreground" aria-hidden="true">{unreadNoticeCount > 99 ? "99+" : unreadNoticeCount}</span>
           {/if}
