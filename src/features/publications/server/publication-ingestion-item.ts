@@ -111,33 +111,25 @@ export function result(
   };
 }
 
-function createPublication(
-  tx: TransactionClient,
-  item: ActivePublicationItem,
-  observedAt: Date,
-) {
-  return tx.publication.create({
-    select: { id: true },
-    data: {
+function initialData(item: ActivePublicationItem, observedAt: Date) {
+  const revision = revisionData(item, observedAt);
+  return {
+    publication: {
       sourceId: item.sourceId,
       canonicalUrl: item.canonicalUrl,
-      title: item.title,
-      publishedAt: parseOptionalPublicationDate(item.publishedAt),
-      summary: item.summary ?? null,
-      publicationType: item.publicationType,
+      title: revision.title,
+      publishedAt: revision.publishedAt,
+      summary: revision.summary,
+      publicationType: revision.publicationType,
       firstSeenAt: observedAt,
       lastSeenAt: observedAt,
     },
-  });
+    revision,
+  };
 }
 
-function revisionData(
-  item: ActivePublicationItem,
-  publicationId: string,
-  observedAt: Date,
-) {
+function revisionData(item: ActivePublicationItem, observedAt: Date) {
   return {
-    publicationId,
     revisionHash: item.revisionHash,
     observedAt,
     title: item.title,
@@ -208,29 +200,42 @@ export async function ingestFreshPublications(
     fresh.set(key, item);
   }
 
-  const prepared: {
-    item: ActivePublicationItem;
-    data: ReturnType<typeof revisionData>;
-  }[] = [];
-  for (const item of fresh.values()) {
+  const prepared = Array.from(fresh, ([key, item]) => {
     validatePublicationImageSources(item.imageSources);
-    const observedAt = parsePublicationDate(item.observedAt);
-    // Publication IDs can break ties in the public lists. Keep creation order.
-    const { id } = await createPublication(tx, item, observedAt);
-    prepared.push({ item, data: revisionData(item, id, observedAt) });
-  }
+    return {
+      key,
+      item,
+      ...initialData(item, parsePublicationDate(item.observedAt)),
+    };
+  });
+
+  // Keep both write inputs in request order, but correlate returned IDs by identity.
+  const publications = await tx.publication.createManyAndReturn({
+    data: prepared.map(({ publication }) => publication),
+    select: { id: true, sourceId: true, canonicalUrl: true },
+  });
+  const publicationIds = new Map(
+    publications.map((row) => [publicationIdentity(row), row.id]),
+  );
+  const initial = prepared.map(({ item, key, revision }) => {
+    const publicationId = publicationIds.get(key);
+    if (!publicationId) throw new Error("Initial publication was not written");
+    return { item, data: { publicationId, ...revision } };
+  });
   const revisions = await tx.publicationRevision.createManyAndReturn({
-    data: prepared.map(({ data }) => data),
+    data: initial.map(({ data }) => data),
     select: { id: true, publicationId: true, revisionHash: true },
   });
-  const ids = new Map(
+  const revisionIds = new Map(
     revisions.map(({ id, publicationId, revisionHash }) => [
       revisionIdentity(publicationId, revisionHash),
       id,
     ]),
   );
-  return prepared.map(({ item, data: { publicationId, revisionHash } }) => {
-    const revisionId = ids.get(revisionIdentity(publicationId, revisionHash));
+  return initial.map(({ item, data: { publicationId, revisionHash } }) => {
+    const revisionId = revisionIds.get(
+      revisionIdentity(publicationId, revisionHash),
+    );
     if (!revisionId)
       throw new Error("Initial publication revision was not written");
     return recordInitialRevision(
@@ -294,10 +299,14 @@ export async function ingestItem(
       incomingHash > currentRevision.revisionHash);
 
   if (!item.tombstone && !publication) {
-    const created = await createPublication(tx, item, observedAt);
+    const data = initialData(item, observedAt);
+    const created = await tx.publication.create({
+      select: { id: true },
+      data: data.publication,
+    });
     const revision = await tx.publicationRevision.create({
       select: { id: true },
-      data: revisionData(item, created.id, observedAt),
+      data: { publicationId: created.id, ...data.revision },
     });
     // Preserve the initial pointer's update time while batching its write.
     const createdResult = recordInitialRevision(
@@ -372,7 +381,10 @@ export async function ingestItem(
         })
       : await tx.publicationRevision.create({
           select: { id: true },
-          data: revisionData(item, publication.id, observedAt),
+          data: {
+            publicationId: publication.id,
+            ...revisionData(item, observedAt),
+          },
         }));
 
   const remembered =

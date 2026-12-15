@@ -14,6 +14,7 @@ test("publication retries and repairs preserve the winning revision and its hist
   const clientRunId = randomUUID();
   const host = "ingestion-workflow.example";
   const sourceId = `news-${clientRunId}`;
+  const secondSourceId = `other-${clientRunId}`;
   const run = {
     protocolVersion: "1",
     producerVersion: "playwright",
@@ -307,17 +308,28 @@ test("publication retries and repairs preserve the winning revision and its hist
       const items = [
         {
           ...article,
+          sourceId: secondSourceId,
           canonicalUrl: `https://${host}/fresh-z`,
           title: "Fresh Z",
         },
         {
           ...article,
+          sourceId: secondSourceId,
           canonicalUrl: `https://${host}/fresh-a`,
           title: "Fresh A",
+        },
+        {
+          ...article,
+          canonicalUrl: `https://${host}/fresh-z`,
+          title: "Another publisher",
         },
       ];
       const fresh = {
         ...run,
+        sources: [
+          ...run.sources,
+          { id: secondSourceId, name: "Other news", allowedHosts: [host] },
+        ],
         batchId: randomUUID(),
         observedAt: article.observedAt,
         items,
@@ -335,6 +347,7 @@ test("publication retries and repairs preserve the winning revision and its hist
           items: [
             { ...items[0], objects: [object] },
             { ...items[1], objects: [{ ...object, size: object.size + 1 }] },
+            items[2],
           ],
         },
       });
@@ -343,10 +356,10 @@ test("publication retries and repairs preserve the winning revision and its hist
         error: `Object manifest does not match body_markdown/${object.sha256}`,
       });
       const rolledBack = await db.query(
-        `SELECT 1 FROM "Publication" WHERE "sourceId" = $1 AND "canonicalUrl" = ANY($2::text[])
+        `SELECT 1 FROM "Publication" WHERE "sourceId" = ANY($1::text[]) AND "canonicalUrl" = ANY($2::text[])
          UNION ALL SELECT 1 FROM "IngestionBatch" WHERE "batchId" = $3`,
         [
-          sourceId,
+          [sourceId, secondSourceId],
           items.map(({ canonicalUrl }) => canonicalUrl),
           fresh.batchId,
         ],
@@ -357,7 +370,8 @@ test("publication retries and repairs preserve the winning revision and its hist
       await expect(retry).toBeOK();
       const receipt = await retry.json();
       expect(receipt.results).toMatchObject(
-        items.map(({ canonicalUrl }) => ({
+        items.map(({ sourceId, canonicalUrl }) => ({
+          sourceId,
           canonicalUrl,
           status: "created",
           publicationId: expect.any(String),
@@ -370,24 +384,36 @@ test("publication retries and repairs preserve the winning revision and its hist
         );
         await expect(detail).toBeOK();
         expect(await detail.json()).toMatchObject({
+          source: { id: items[index].sourceId },
           canonicalUrl: items[index].canonicalUrl,
           revision: { id: entry.revisionId, title: items[index].title },
         });
       }
+      // The same publication date and last-seen time leave the ID as the tie-breaker.
+      const list = await request.get(
+        `/api/publications?source=${secondSourceId}`,
+      );
+      await expect(list).toBeOK();
+      expect((await list.json()).data).toMatchObject([
+        { id: receipt.results[0].publicationId },
+        { id: receipt.results[1].publicationId },
+      ]);
       const replay = await request.post(batches, { headers, data: fresh });
       await expect(replay).toBeOK();
       expect(await replay.json()).toEqual(receipt);
     });
   } finally {
     try {
+      const sources = [sourceId, secondSourceId];
       await db.query(
         `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN
-       (SELECT id FROM "Publication" WHERE "sourceId" = $1)`,
-        [sourceId],
+       (SELECT id FROM "Publication" WHERE "sourceId" = ANY($1::text[]))`,
+        [sources],
       );
-      await db.query('DELETE FROM "PublicationSource" WHERE id = $1', [
-        sourceId,
-      ]);
+      await db.query(
+        'DELETE FROM "PublicationSource" WHERE id = ANY($1::text[])',
+        [sources],
+      );
       await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId" = $1', [
         clientRunId,
       ]);
