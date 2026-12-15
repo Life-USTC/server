@@ -1,3 +1,4 @@
+import { PUBLICATION_SOURCE_UNIVERSITY_LEVEL } from "@/features/publications/lib/publication-source-levels";
 import { prisma } from "@/lib/db/prisma";
 import {
   type PublicPublicationDetail,
@@ -52,23 +53,32 @@ export async function findCampusReport(
       url: string;
       source: string;
       publishedAt: Date;
+      day: string;
       body: string;
+      complete: boolean;
     }[]
   >`
-    SELECT p."canonicalUrl" AS url, s.name AS source, p."publishedAt",
-           left(cr."bodyText", 4096) AS body
-    FROM "Publication" w
-    JOIN "Publication" p ON p."normalizedTitle" = w."normalizedTitle"
-      AND p."publishedDateShanghai" BETWEEN w."publishedDateShanghai" - 7
-                                      AND w."publishedDateShanghai" + 7
-      AND p."publishedDateShanghai" <> w."publishedDateShanghai"
-    JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-    JOIN "PublicationSource" s ON s.id = p."sourceId"
-    WHERE w.id = ${article.id} AND w."currentRevisionId" = ${article.revision.id}
-      AND ${publication} AND ${revision}
-      AND s.enabled AND NOT s."discoveryOnly" AND s."organizationLevel" <> 'wechat'
-      AND p."publishedAt" IS NOT NULL AND cr."bodyText" IS NOT NULL
-    LIMIT ${MAX_CANDIDATES + 1}
+    WITH candidates AS (
+      SELECT p.id, p."canonicalUrl" AS url, s.name AS source, p."publishedAt",
+             p."publishedDateShanghai"::text AS day, p."lastSeenAt",
+             s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL} AS "isUniversity",
+             left(cr."bodyText", 4096) AS body, octet_length(cr."bodyText") AS bytes
+      FROM "Publication" w
+      JOIN "Publication" p ON p."normalizedTitle" = w."normalizedTitle"
+        AND p."publishedDateShanghai" BETWEEN w."publishedDateShanghai" - 7
+                                        AND w."publishedDateShanghai" + 7
+        AND p."publishedDateShanghai" <> w."publishedDateShanghai"
+      JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+      JOIN "PublicationSource" s ON s.id = p."sourceId"
+      WHERE w.id = ${article.id} AND w."currentRevisionId" = ${article.revision.id}
+        AND ${publication} AND ${revision}
+        AND s.enabled AND NOT s."discoveryOnly" AND s."organizationLevel" <> 'wechat'
+        AND p."publishedAt" IS NOT NULL AND cr."bodyText" IS NOT NULL
+      LIMIT ${MAX_CANDIDATES + 1}
+    )
+    SELECT url, source, "publishedAt", day, body, octet_length(body) = bytes AS complete
+    FROM candidates
+    ORDER BY "isUniversity" DESC, "lastSeenAt" DESC, id ASC
   `;
   if (rows.length > MAX_CANDIDATES) return null;
   const matches = rows.filter(({ url, body }) => {
@@ -85,7 +95,19 @@ export async function findCampusReport(
       matchesExcerpt(body, headline, excerpts)
     );
   });
-  if (matches.length !== 1) return null;
-  const { url, source, publishedAt } = matches[0];
+  const first = matches[0];
+  if (!first) return null;
+  // Use the folded-list ordering only for exact same-day copies. A common
+  // prefix or even a punctuation-only difference cannot prove equivalence.
+  if (
+    matches.length > 1 &&
+    matches.some(
+      (copy) =>
+        !copy.complete || copy.day !== first.day || copy.body !== first.body,
+    )
+  ) {
+    return null;
+  }
+  const { url, source, publishedAt } = first;
   return { url, source, publishedAt };
 }
