@@ -46,6 +46,8 @@ function showLoadError(error: unknown) {
 }
 
 async function loadSpec() {
+  // The retry button also references this function in SSR. Keep Scalar out of the Worker bundle.
+  if (import.meta.env.SSR) return;
   request?.abort();
   const current = new AbortController();
   request = current;
