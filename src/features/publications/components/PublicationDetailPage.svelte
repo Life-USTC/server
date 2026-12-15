@@ -85,13 +85,21 @@ const articleInformation = $derived(
     <div class="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <RenderedMarkdown class="publication-body min-w-0 text-base [--paragraph-indent:0]" html={data.publication.renderedBodyHtml} emptyLabel={publication.wechatMetadata && revision.sourcePageUrl ? copy.wechatMetadata : copy.noBody} />
     {#if revision.sourcePageUrl}
-      <footer class="flex flex-wrap items-center gap-x-3 border-t pt-3">
+      <footer class="flex flex-wrap items-center gap-x-5 gap-y-1 border-t pt-3">
         <Button href={revision.sourcePageUrl}
           variant="link" class="px-0 text-primary-text"
           target="_blank" rel="noreferrer noopener">
           {publication.source.organizationLevel === "wechat" ? copy.wechatOriginal : copy.sourcePage}<ExternalLinkIcon aria-hidden="true" />
         </Button>
-
+        {#if publication.campusReport}
+          {@const report = publication.campusReport}
+          <a href={report.url} target="_blank" rel="noreferrer noopener" class="inline-flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm text-primary-text hover:underline">
+            <span class="font-medium">{copy.campusReport}</span>
+            <span class="min-w-0 [overflow-wrap:anywhere]">{report.source}</span>
+            <time datetime={report.publishedAt.toISOString()} class="text-muted-foreground">{formatShanghaiDate(report.publishedAt)}</time>
+            <ExternalLinkIcon class="size-4 shrink-0" aria-hidden="true" />
+          </a>
+        {/if}
       </footer>
     {/if}
     {#if revision.objects.length > 0}
