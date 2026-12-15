@@ -23,7 +23,7 @@ requirements:
     when: The owner saves and removes school organizers through the activity pages and signed transports.
     then:
     - School organizer messages share the legacy previous-Shanghai-day eligibility window and group by event.
-    - School and legacy favorites coexist in the owner's ordered list and link to their individual organizer pages.
+    - School and legacy favorites coexist in the owner's ordered list and link to their individual organizer pages when available.
     - A signed school organizer state response advertises X-Life-USTC-School-Organizer-Favorites with value 1.
     - The owner receives one notification per new activity from their school favorites, including the activity title,
       activity link and contributing organizers. Removing one reason updates an unread notification, and removing its
@@ -265,6 +265,7 @@ requirements:
     - The former activity notifications URL redirects while retaining unread and page filters.
     - The activity favorites page omits class management and personal calendar shortcuts.
 - id: young-workspace.web-activity-favorites
+  category: presentation
   rule: Web lists individually favorited activities and activities from favorited organizers in one private collection.
   acceptance:
     given: A reader favorites activities and school or legacy organizers, including a host with no current activities.
