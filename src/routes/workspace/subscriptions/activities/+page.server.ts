@@ -1,8 +1,5 @@
 import { redirect } from "@sveltejs/kit";
-import {
-  listYoungEventSubscriptions,
-  listYoungOrganizerSubscriptions,
-} from "@/features/young/server/young-subscription-service";
+import { listYoungActivityFavorites } from "@/features/young/server/young-activity-favorites";
 import { getMessages } from "@/i18n/messages.server";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import { parsePositivePage } from "@/lib/load-data-utils";
@@ -20,29 +17,42 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
         : "/workspace/notifications",
     );
   }
+  if (view === "organizers") {
+    const query = new URLSearchParams(url.searchParams);
+    const organizerPage = query.get("page");
+    query.delete("view");
+    query.delete("page");
+    if (organizerPage) query.set("organizerPage", organizerPage);
+    query.set("manage", "organizers");
+    redirect(303, `${url.pathname}?${query}#favorite-organizers`);
+  }
   const userId = locals.authUser?.id;
   if (!userId) redirect(303, buildSignInPageUrl(url.pathname + url.search));
   setHeaders({ "Cache-Control": "private, no-store" });
-  const input = {
-    page: parsePositivePage(url.searchParams.get("page")),
-    pageSize: 20,
-  };
-  const organizers =
-    view === "organizers"
-      ? await listYoungOrganizerSubscriptions(userId, input)
-      : null;
-  const events = organizers
-    ? null
-    : await listYoungEventSubscriptions(userId, input);
-  const lastPage = Math.max(
-    1,
-    (organizers ?? events)?.pagination.totalPages ?? 1,
+
+  const manageOrganizers = url.searchParams.get("manage") === "organizers";
+  const page = parsePositivePage(url.searchParams.get("page"));
+  const organizerPage = parsePositivePage(
+    url.searchParams.get("organizerPage"),
   );
-  if (input.page > lastPage) {
+  const { events, organizers } = await listYoungActivityFavorites(
+    userId,
+    page,
+    organizerPage,
+  );
+  const eventLast = events.pagination.totalPages;
+  const organizerLast = organizers.pagination.totalPages;
+  if (page > eventLast || organizerPage > organizerLast) {
     const query = new URLSearchParams(url.searchParams);
-    query.set("page", String(lastPage));
-    redirect(303, `${url.pathname}?${query}`);
+    if (page > eventLast) query.set("page", String(eventLast));
+    if (organizerPage > organizerLast)
+      query.set("organizerPage", String(organizerLast));
+    redirect(
+      303,
+      `${url.pathname}?${query}${manageOrganizers ? "#favorite-organizers" : ""}`,
+    );
   }
+
   const { common, youngEvents } = getMessages(locals.locale);
   return {
     locale: locals.locale,
@@ -50,23 +60,9 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
     userId,
     copy: youngEvents.workspace,
     endlessScroll: common.endlessScroll,
-    events: events
-      ? {
-          ...events,
-          data: events.data.map((row) => ({
-            ...row,
-            createdAt: row.createdAt.toISOString(),
-          })),
-        }
-      : null,
-    organizers: organizers
-      ? {
-          ...organizers,
-          data: organizers.data.map((row) => ({
-            ...row,
-            createdAt: row.createdAt.toISOString(),
-          })),
-        }
-      : null,
+    paging: { previous: common.previous, next: common.next },
+    manageOrganizers,
+    events,
+    organizers,
   };
 };

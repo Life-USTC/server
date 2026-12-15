@@ -125,7 +125,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
     await page.goto("/workspace/subscriptions/activities");
     const main = page.getByRole("main");
     await expect(
-      main.getByRole("heading", { name: "Favorite events" }),
+      main.getByRole("heading", { name: "Activity favorites" }),
     ).toBeVisible();
     await expect(
       main.getByRole("link", { name: "Student theater performance" }),

@@ -1420,6 +1420,9 @@
       "startShort": "1h before start",
       "browseActivities": "Browse activities",
       "browseOrganizers": "Browse organizers",
+      "manageOrganizers": "Manage favorite organizers",
+      "organizerFavoriteReason": "From organizer favorites: {names}",
+      "directFavoriteReason": "Also saved individually",
       "notificationKinds": {
         "signup_open": "Registration opened",
         "signup_deadline": "Registration deadline",
