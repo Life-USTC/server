@@ -62,6 +62,9 @@ GitHub-hosted runner.
 ## Local setup
 
 Tests need a disposable PostgreSQL 16 database and PostgreSQL client tools.
+Set the Worker database bindings before running tests. The Playwright launch
+checks for an implicit connection to the default development database before
+building its preview. Test discovery with `--list` needs no database.
 Install Chromium once with `bunx playwright install --with-deps chromium`.
 
 Create a private database service; choose a free loopback port and unique
