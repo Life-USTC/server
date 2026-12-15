@@ -1,10 +1,17 @@
 <script lang="ts">
-import type { WorkspaceAgendaDay } from "@/features/workspace/lib/workspace-agenda";
 import { formatCampusDate } from "@/lib/time/campus-date";
 import AgendaDate, { type TimelineWeekLabels } from "./AgendaDate.svelte";
 import { calendarColor } from "./calendar-tone";
-import DayTimeline from "./DayTimeline.svelte";
+import DayTimeline, { type DayTimelineItem } from "./DayTimeline.svelte";
 import MonthGrid from "./MonthGrid.svelte";
+
+type MonthCalendarDay = {
+  key: string;
+  dateLabel: string;
+  weekdayLabel: string;
+  isToday: boolean;
+  events: DayTimelineItem[];
+};
 
 let {
   days,
@@ -19,7 +26,7 @@ let {
   picked,
   pick,
 }: {
-  days: WorkspaceAgendaDay[];
+  days: MonthCalendarDay[];
   month: string;
   locale: string;
   weekLabels: TimelineWeekLabels;

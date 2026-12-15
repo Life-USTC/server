@@ -25,14 +25,22 @@ function modernShanghaiIso(input: Date) {
   return time === null ? null : new Date(time).toISOString();
 }
 
+function modernShanghaiDayStartMs(input: Date) {
+  const localTime = modernShanghaiLocalTimeMs(input);
+  return localTime === null ? null : input.getTime() - (localTime % 86_400_000);
+}
+
+export function startOfShanghaiDayMs(input: Date) {
+  return modernShanghaiDayStartMs(input) ?? startOfShanghaiDay(input).getTime();
+}
+
 /** Expiry boundary for content scoped to a Shanghai calendar day. */
 export function nextShanghaiMidnightMs(input: Date) {
-  const localTime = modernShanghaiLocalTimeMs(input);
-  if (localTime === null) {
+  const start = modernShanghaiDayStartMs(input);
+  if (start === null) {
     return shanghaiDayjs(input).add(1, "day").startOf("day").valueOf();
   }
-  const dayMs = 86_400_000;
-  return input.getTime() + dayMs - (localTime % dayMs);
+  return start + 86_400_000;
 }
 
 export function formatModernShanghaiTimestamp(input: Date) {
