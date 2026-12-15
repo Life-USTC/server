@@ -1,35 +1,54 @@
 import type { CalendarConflictInterval } from "@/features/calendar/lib/calendar-conflict-interval";
 import type { PersonalCalendarItem } from "@/features/calendar/lib/personal-calendar-client";
 
-/** Only known occupied intervals can establish a conflict. Deadlines are points. */
+export type YoungCalendarConflicts = ReadonlyMap<
+  string,
+  readonly CalendarConflictInterval[]
+>;
+
+/** Only the sessions that overlap a known calendar interval get a warning. */
 export function youngCalendarConflicts(
   events: readonly {
     youngId: string;
     conflictIntervals?: readonly CalendarConflictInterval[];
   }[],
   personal: readonly PersonalCalendarItem[],
-): Set<string> {
-  const occupied = personal.filter(
-    (item) =>
-      ["schedule", "exam", "young_event"].includes(item.type) &&
-      item.hasTime !== false &&
-      item.conflictIntervals?.length,
-  );
-  return new Set(
-    events
-      .filter((event) => {
-        return (event.conflictIntervals ?? []).some((interval) =>
-          occupied.some(
-            (item) =>
-              item.youngId !== event.youngId &&
-              item.conflictIntervals?.some(
-                (other) =>
-                  Date.parse(interval.startAt) < Date.parse(other.endAt) &&
-                  Date.parse(interval.endAt) > Date.parse(other.startAt),
-              ),
-          ),
-        );
-      })
-      .map((event) => event.youngId),
-  );
+): YoungCalendarConflicts {
+  const conflicts = new Map<string, CalendarConflictInterval[]>();
+  const occupied: {
+    youngId: PersonalCalendarItem["youngId"];
+    start: number;
+    end: number;
+  }[] = [];
+  for (const item of personal) {
+    if (
+      item.hasTime === false ||
+      !["schedule", "exam", "young_event"].includes(item.type)
+    )
+      continue;
+    for (const interval of item.conflictIntervals ?? []) {
+      const start = Date.parse(interval.startAt);
+      const end = Date.parse(interval.endAt);
+      if (start < end) occupied.push({ youngId: item.youngId, start, end });
+    }
+  }
+  if (!occupied.length) return conflicts;
+
+  for (const event of events) {
+    const matches = event.conflictIntervals?.filter((slot) => {
+      const start = Date.parse(slot.startAt);
+      const end = Date.parse(slot.endAt);
+      return (
+        start < end &&
+        occupied.some(
+          (other) =>
+            event.youngId !== other.youngId &&
+            start < other.end &&
+            end > other.start,
+        )
+      );
+    });
+    if (matches?.length) conflicts.set(event.youngId, matches);
+  }
+  return conflicts;
 }

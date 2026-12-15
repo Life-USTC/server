@@ -447,6 +447,8 @@ requirements:
     when: The real personal calendar API supplies the actual desktop and mobile activity calendar.
     then:
     - Definite class, exam, workshop and overnight-session overlaps render after the private fetch completes.
+    - Week grid and day rows show conflict labels without requiring a pointer hover. Updating a label keeps keyboard focus on the same activity.
+    - In a month agenda, only the particular session that overlaps carries a warning. The session title, venue, times and warning wrap at narrow widths and larger text sizes.
     - Campaign and series windows, touching endpoints, missing end times, self-subscriptions and unknown exam times do not create definite conflicts.
     - Each owner receives only their own calendar; registration view never uses registration windows for conflicts.
     - Public and private calendar projections preserve the same explicit venue slots and reject contradictory slots.
@@ -490,6 +492,7 @@ requirements:
     then:
     - The week starts on Sunday.
     - Events that start that day precede continuing overlaps.
+    - The day view uses one date heading and a single agenda at every width. Multi-day ranges have a separate heading. Only an empty selected day displays its empty message.
 - id: young-event.web-calendar-date-ranges
   category: presentation
   rule: Public day calendars display a continuing cross-month activity as its exact date range, with complete readable title and location; registration mode uses its distinct registration endpoints.
@@ -586,6 +589,8 @@ requirements:
     then:
     - Each surface makes exactly one root shell-bootstrap request and receives the authenticated viewer identity.
     - Personal controls become ready without a second bootstrap request.
+    - Pending and failed activity checks keep the public events visible. Retry reads the same personal range without reloading the page or resetting the date, filters or keyboard position.
+    - A changed owner or range discards earlier results. A day change within the same month reuses the personal range. Registration dates do not trigger a personal read.
 - id: young-event.unknown-date-results
   category: consistency
   rule: Rows lacking the selected start time contribute to unknownDateCount and are available through

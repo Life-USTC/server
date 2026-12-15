@@ -1,5 +1,8 @@
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
-import { fetchPersonalCalendar } from "@/features/calendar/lib/personal-calendar-client";
+import {
+  fetchPersonalCalendar,
+  PersonalCalendarRequestError,
+} from "./personal-calendar-client";
 
 type Range = {
   ownerId: string;
@@ -20,9 +23,20 @@ export function personalCalendar(getRange: () => Range | null) {
       ownerId && locale && from && to
         ? { ownerId, locale, from, to, attempt }
         : null,
-    (range, signal) => fetchPersonalCalendar(range.from, range.to, signal),
+    async (range, signal) => {
+      try {
+        return await fetchPersonalCalendar(range.from, range.to, signal);
+      } catch (error) {
+        if (
+          error instanceof PersonalCalendarRequestError &&
+          error.status === 401
+        )
+          return "signin" as const;
+        throw error;
+      }
+    },
   );
-  const items = $derived(result.value ?? []);
+  const items = $derived(Array.isArray(result.value) ? result.value : []);
   const activities = $derived(
     items.filter((item) => item.type === "young_event"),
   );
@@ -30,7 +44,10 @@ export function personalCalendar(getRange: () => Range | null) {
   return {
     get status(): "loading" | "failed" | "ready" {
       if (result.value === undefined) return "loading";
-      return result.value === null ? "failed" : "ready";
+      return Array.isArray(result.value) ? "ready" : "failed";
+    },
+    get needsSignIn() {
+      return result.value === "signin";
     },
     get items() {
       return items;

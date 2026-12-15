@@ -2,10 +2,10 @@
 import MonthCalendar from "#lib/components/calendar/MonthCalendar.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
+import { personalCalendar } from "@/features/calendar/lib/personal-calendar.svelte";
 import { calendarTimelineItemsForDay } from "@/features/workspace/lib/calendar-display-timeline";
 import { calendarEventsForDay } from "@/features/workspace/lib/calendar-event-groups";
 import { selectedCalendarDay } from "@/features/workspace/lib/calendar-navigation";
-import { personalCalendar } from "@/features/workspace/lib/personal-calendar.svelte";
 import { personalTimelineByDay } from "@/features/workspace/lib/personal-calendar-timeline";
 import type { SignedWorkspaceData } from "@/features/workspace/lib/workspace-controller-types";
 import { workspaceTabHref } from "@/features/workspace/lib/workspace-nav";
