@@ -38,20 +38,22 @@ export function buildSectionDetailCommentTargets(
       targetId: section.course.id,
       type: "course" as const,
     },
-    ...section.teachers.map((teacher) => ({
-      key: `section-teacher:${teacher.id}`,
-      label: formatMessage(copy.sectionDetail.teacherComments, {
-        name:
-          catalogLocalizedDisplayName(teacher, locale) || String(teacher.id),
-      }),
-      permalinkBaseHref: commentTargetPermalinkBaseHref({
-        sectionJwId: section.jwId,
-        type: "section-teacher",
-      }),
-      sectionId: section.id,
-      teacherId: Number(teacher.id),
-      type: "section-teacher" as const,
-    })),
+    ...section.teachers.map((teacher) => {
+      const name = catalogLocalizedDisplayName(teacher, locale);
+      return {
+        key: `section-teacher:${teacher.id}`,
+        label: name
+          ? formatMessage(copy.sectionDetail.teacherComments, { name })
+          : copy.comments.tabSectionTeacher,
+        permalinkBaseHref: commentTargetPermalinkBaseHref({
+          sectionJwId: section.jwId,
+          type: "section-teacher",
+        }),
+        sectionId: section.id,
+        teacherId: Number(teacher.id),
+        type: "section-teacher" as const,
+      };
+    }),
   ];
 }
 

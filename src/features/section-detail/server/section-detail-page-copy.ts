@@ -25,6 +25,7 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
       previewEmpty: copy.comments.previewEmpty,
       retry: copy.comments.retry,
       tabPreview: copy.comments.tabPreview,
+      tabSectionTeacher: copy.comments.tabSectionTeacher,
       tabWrite: copy.comments.tabWrite,
     },
     descriptions: copy.descriptions,
