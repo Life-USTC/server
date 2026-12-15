@@ -1,57 +1,71 @@
 <script lang="ts">
 import ArrowLeft from "@lucide/svelte/icons/arrow-left";
-import CalendarCheck from "@lucide/svelte/icons/calendar-check";
-import Share2 from "@lucide/svelte/icons/share-2";
-import UserRound from "@lucide/svelte/icons/user-round";
+import CalendarDays from "@lucide/svelte/icons/calendar-days";
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
+import Presentation from "@lucide/svelte/icons/presentation";
+import ShieldCheck from "@lucide/svelte/icons/shield-check";
+import Smartphone from "@lucide/svelte/icons/smartphone";
 import { Button } from "#lib/components/ui/button/index.js";
-import WelcomeGuideRow from "@/features/welcome/components/WelcomeGuideRow.svelte";
 import type { WelcomeCopy } from "./welcome-component-types";
 
-export let backUrl: string | null;
-export let finishUrl: string;
-export let welcomeCopy: WelcomeCopy;
+let {
+  backUrl,
+  finishUrl,
+  welcomeCopy,
+}: {
+  backUrl: string;
+  finishUrl: string;
+  welcomeCopy: WelcomeCopy;
+} = $props();
 
-$: guides = [
+const guides = $derived([
   {
-    icon: CalendarCheck,
+    href: "/workspace/subscriptions",
+    icon: Presentation,
     title: welcomeCopy.guideWorkspaceTitle,
     description: welcomeCopy.guideWorkspaceDescription,
   },
   {
-    icon: UserRound,
-    title: welcomeCopy.guideProfileTitle,
-    description: welcomeCopy.guideProfileDescription,
+    href: "/workspace/calendar",
+    icon: CalendarDays,
+    title: welcomeCopy.guideCalendarTitle,
+    description: welcomeCopy.guideCalendarDescription,
   },
   {
-    icon: Share2,
+    href: "/account/settings/security",
+    icon: ShieldCheck,
+    title: welcomeCopy.guideSecurityTitle,
+    description: welcomeCopy.guideSecurityDescription,
+  },
+  {
+    href: "/usage/mobile",
+    icon: Smartphone,
     title: welcomeCopy.guideAppsTitle,
     description: welcomeCopy.guideAppsDescription,
   },
-];
+]);
 </script>
 
-<section class="grid gap-6">
-  <header class="grid gap-1.5">
-    <h2 class="font-semibold leading-none tracking-tight">{welcomeCopy.finishTitle}</h2>
-    <p class="text-muted-foreground text-sm leading-6">{welcomeCopy.finishDescription}</p>
-  </header>
-
-  <div class="grid gap-4">
-    {#each guides as guide (guide.title)}
-      <WelcomeGuideRow
-        description={guide.description}
-        icon={guide.icon}
-        title={guide.title}
-      />
+<section class="grid min-w-0 gap-5">
+  <ul class="divide-y">
+    {#each guides as guide (guide.href)}
+      <li>
+        <a href={guide.href} class="group flex items-center gap-3 py-3">
+          <span class="grid size-9 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary-text">
+            <guide.icon aria-hidden="true" class="size-4" />
+          </span>
+          <span class="grid min-w-0 flex-1 gap-1">
+            <span class="text-sm font-medium group-hover:text-primary-text">{guide.title}</span>
+            <span class="text-sm text-muted-foreground">{guide.description}</span>
+          </span>
+          <ChevronRight aria-hidden="true" class="size-4 shrink-0 text-muted-foreground" />
+        </a>
+      </li>
     {/each}
-  </div>
+  </ul>
 
   <footer class="flex flex-wrap justify-between gap-2">
-    {#if backUrl}
-      <Button icon={ArrowLeft} href={backUrl} variant="ghost">
-        {welcomeCopy.back}
-      </Button>
-    {/if}
-    <Button class="ms-auto" href={finishUrl}>{welcomeCopy.startUsing}</Button>
+    <Button icon={ArrowLeft} href={backUrl} variant="ghost">{welcomeCopy.back}</Button>
+    <Button class="ms-auto" href={finishUrl}>{welcomeCopy.continue}</Button>
   </footer>
 </section>

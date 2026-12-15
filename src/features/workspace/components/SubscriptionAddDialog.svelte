@@ -1,28 +1,26 @@
 <script lang="ts">
 import Search from "@lucide/svelte/icons/search";
 import { toast } from "@ui-sdk/svelte/toast";
-import { onDestroy, tick } from "svelte";
-import CollectionEmpty from "#lib/components/CollectionEmpty.svelte";
+import { tick } from "svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import * as InputGroup from "#lib/components/ui/input-group/index.js";
 import * as NativeSelect from "#lib/components/ui/native-select/index.js";
 import { Textarea } from "#lib/components/ui/textarea/index.js";
-import { appendSubscribedSectionIds } from "@/features/subscriptions/lib/subscription-import-client";
-import { formatMessage } from "@/features/workspace/lib/overview-formatters";
 import {
-  findSubscriptionSections,
-  QUICK_SEARCH_LIMIT,
-  type SubscriptionMatches,
-} from "@/features/workspace/lib/subscription-client-actions";
+  GRADUATE_ACADEMIC_PORTAL_URL,
+  UNDERGRADUATE_ACADEMIC_PORTAL_URL,
+} from "@/features/subscriptions/lib/academic-portals";
+import { formatMessage } from "@/features/workspace/lib/overview-formatters";
+import { SubscriptionDraft } from "@/features/workspace/lib/subscription-draft.svelte";
 import type {
   SubscriptionsData,
   WorkspaceSubscriptionsCopy,
 } from "@/features/workspace/lib/workspace-controller-types";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { invalidateAll } from "$app/navigation";
-import SubscriptionChoices from "./SubscriptionChoices.svelte";
+import SubscriptionReview from "./SubscriptionReview.svelte";
 
 let {
   mode,
@@ -62,115 +60,35 @@ let semesterId = $derived(
       "",
   ),
 );
-let text = $state("");
-let matches = $state.raw<SubscriptionMatches | null>(null);
-let selected = $state<number[]>([]);
-let search = $state<AbortController | null>(null);
-let saving = $state(false);
-let error = $state("");
+const draft = new SubscriptionDraft(() => ({
+  mode,
+  locale,
+  copy,
+  semesterId,
+  subscribed,
+}));
 let heading = $state<HTMLDivElement | null>(null);
 let input = $state<HTMLTextAreaElement | null>(null);
+const matches = $derived(draft.matches);
 const reviewing = $derived(!isQuick && matches !== null);
 const resultCount = $derived(matches?.sections.length ?? 0);
-const canSearch = $derived(
-  semesterId !== "" && text.trim() !== "" && !search && !saving,
-);
-const selection = $derived(
-  selected.filter((sectionId) => !subscribed.has(sectionId)),
-);
-
-function counted(count: number, singular: string, plural: string) {
-  return formatMessage(count === 1 ? singular : plural, { count });
-}
-
-const selectionTitle = $derived(
-  counted(selection.length, bulk.confirmTitleOne, bulk.confirmTitle),
-);
-const actionLabel = $derived(
-  selection.length
-    ? counted(
-        selection.length,
-        bulk.subscribeSelectedOne,
-        bulk.subscribeSelected,
-      )
-    : bulk.noneSelected,
-);
-const resultsLabel = $derived(
-  counted(resultCount, quick.resultsLabelOne, quick.resultsLabel),
-);
-
-function cancelSearch() {
-  search?.abort();
-  search = null;
-}
-
-onDestroy(cancelSearch);
-
-function clearResults() {
-  cancelSearch();
-  matches = null;
-  selected = [];
-  error = "";
-}
+const saving = $derived(draft.saving);
 
 async function editCodes() {
   if (saving) return;
-  clearResults();
+  draft.clear();
   await tick();
   input?.focus();
 }
 
 async function find(event: SubmitEvent) {
   event.preventDefault();
-  if (!canSearch || reviewing || resultCount) return;
-  clearResults();
-  const request = new AbortController();
-  search = request;
-  try {
-    const result = await findSubscriptionSections({
-      mode,
-      text,
-      semesterId,
-      locale,
-      copy: bulk,
-      signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
-    });
-    if (request.signal.aborted) return;
-    if (!result) {
-      error = bulk.invalidCodes;
-      return;
-    }
-    matches = result;
-    if (!isQuick || result.sections.length === 1) {
-      selected = result.sections
-        .map((section) => section.id)
-        .filter((sectionId) => !subscribed.has(sectionId));
-    }
-    await tick();
-    if (!request.signal.aborted) heading?.focus();
-  } catch {
-    if (!request.signal.aborted) error = bulk.searchFailed;
-  } finally {
-    if (search === request) search = null;
-  }
+  if (reviewing || resultCount || !(await draft.find())) return;
+  await tick();
+  if (draft.matches) heading?.focus();
 }
 
-async function subscribe() {
-  if (saving || !selection.length) return;
-  saving = true;
-  error = "";
-  let count: number;
-  try {
-    count = await appendSubscribedSectionIds({
-      importFailedMessage: bulk.importFailed,
-      selectedSectionIds: selection,
-      signal: AbortSignal.timeout(15_000),
-    });
-  } catch {
-    saving = false;
-    error = bulk.saveUnconfirmed;
-    return;
-  }
+async function saved(count: number) {
   try {
     await invalidateAll();
     toast.success(
@@ -200,7 +118,7 @@ async function subscribe() {
       bind:ref={heading}
       tabindex={-1}
       class="shrink-0 px-5 pt-5 pb-3 outline-none [&_[data-slot=dialog-title]]:leading-snug"
-      heading={isQuick ? quick.title : reviewing ? selectionTitle : bulk.title}
+      heading={isQuick ? quick.title : reviewing ? draft.selectionTitle : bulk.title}
     >
       {#if isQuick}
         <Dialog.Description>{quick.description}</Dialog.Description>
@@ -220,7 +138,7 @@ async function subscribe() {
             <NativeSelect.Root
               id={`${id}-semester`}
               bind:value={semesterId}
-              onchange={clearResults}
+              onchange={draft.clear}
               disabled={saving}
               class="w-full"
               options={semesters}
@@ -233,8 +151,8 @@ async function subscribe() {
               <InputGroup.Root>
                 <InputGroup.Input
                   id={`${id}-query`}
-                  bind:value={text}
-                  oninput={clearResults}
+                  bind:value={draft.text}
+                  oninput={draft.clear}
                   disabled={saving}
                   placeholder={quick.placeholder}
                 />
@@ -246,13 +164,13 @@ async function subscribe() {
               <Textarea
                 id={`${id}-codes`}
                 bind:ref={input}
-                bind:value={text}
-                oninput={clearResults}
+                bind:value={draft.text}
+                oninput={draft.clear}
                 placeholder={bulk.placeholder}
                 rows={4}
               />
               <Field.Description>
-                {bulk.descriptionPrefix} <a href="https://jw.ustc.edu.cn" target="_blank" rel="noopener noreferrer">{bulk.undergraduateSystem}</a> {bulk.descriptionConjunction} <a href="https://yjs1.ustc.edu.cn" target="_blank" rel="noopener noreferrer">{bulk.graduateSystem}</a>{bulk.description}
+                {bulk.descriptionPrefix} <a href={UNDERGRADUATE_ACADEMIC_PORTAL_URL} target="_blank" rel="noopener noreferrer">{bulk.undergraduateSystem}</a> {bulk.descriptionConjunction} <a href={GRADUATE_ACADEMIC_PORTAL_URL} target="_blank" rel="noopener noreferrer">{bulk.graduateSystem}</a>{bulk.description}
               </Field.Description>
             </Field.Field>
           {/if}
@@ -265,69 +183,29 @@ async function subscribe() {
               <Button variant="outline" size="sm" disabled={saving} onclick={editCodes}>{bulk.editCodes}</Button>
             </div>
           {/if}
-          {#if resultCount}
-            <fieldset class="grid min-w-0 gap-2">
-              <legend class={isQuick ? "pb-2 text-sm font-medium" : "sr-only"} aria-live="polite">
-                {isQuick ? resultsLabel : selectionTitle}
-              </legend>
-              {#if isQuick && resultCount === QUICK_SEARCH_LIMIT}
-                <p class="text-xs text-muted-foreground">{quick.resultsDescription}</p>
-              {/if}
-              {#if matches.sections.every((section) => subscribed.has(section.id))}
-                <p class="text-sm text-muted-foreground">{quick.allSubscribed}</p>
-              {/if}
-              <SubscriptionChoices
-                {matches}
-                {copy}
-                {locale}
-                {subscribed}
-                bind:selected
-                disabled={saving}
-              />
-            </fieldset>
-          {:else}
-            <CollectionEmpty
-              variant="compact"
-              title={isQuick ? quick.emptyTitle : bulk.noMatches}
-              description={isQuick ? quick.emptyDescription : bulk.checkSemester}
-            />
-          {/if}
-          {#if matches.unmatchedCodes.length}
-            <div class="grid gap-1 rounded-lg bg-muted p-3 text-sm">
-              <span class="font-medium">{formatMessage(bulk.unmatchedCodes, { count: matches.unmatchedCodes.length })}</span>
-              {#each matches.unmatchedCodes as code (code)}
-                {@const suggestions = matches.suggestions[code]}
-                <div class="text-muted-foreground [overflow-wrap:anywhere]">
-                  <span class="font-mono text-xs">{code}</span>
-                  {#if suggestions?.length}
-                    <span>{formatMessage(bulk.suggestions, { codes: suggestions.join(", ") })}</span>
-                  {/if}
-                </div>
-              {/each}
-            </div>
-          {/if}
+          <SubscriptionReview {draft} />
         {/if}
       </div>
 
-      {#if error}
-        <Field.Error class="shrink-0 px-5 pb-3">{error}</Field.Error>
+      {#if draft.error}
+        <Field.Error class="shrink-0 px-5 pb-3">{draft.error}</Field.Error>
       {/if}
       <Dialog.Actions class="mx-0 mb-0 shrink-0" cancelLabel={bulk.cancel} onCancel={onClose} cancelDisabled={saving}>
         {#if reviewing || resultCount}
           <Button
             type="button"
-            disabled={saving || selection.length === 0}
+            disabled={saving || draft.selection.length === 0}
             loading={saving}
-            onclick={subscribe}
+            onclick={() => draft.subscribe(saved)}
           >
-            {saving ? quick.subscribing : actionLabel}
+            {saving ? quick.subscribing : draft.actionLabel}
           </Button>
         {:else}
-          <Button type="submit" loading={!!search} disabled={!canSearch}>
+          <Button type="submit" loading={draft.searching} disabled={!draft.canSearch}>
             {#if isQuick}
-              {search ? quick.searching : quick.searchButton}
+              {draft.searching ? quick.searching : quick.searchButton}
             {:else}
-              {search ? bulk.matching : bulk.matchButton}
+              {draft.searching ? bulk.matching : bulk.matchButton}
             {/if}
           </Button>
         {/if}

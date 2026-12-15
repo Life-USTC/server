@@ -196,6 +196,8 @@ requirements:
     when: The browser completes profile, skips subscriptions and navigates back from orientation.
     then:
     - Only the current step is rendered and the URL tracks each transition.
+    - Progress identifies the current step at phone widths and enlarged text sizes.
+    - Orientation links lead to subscription management, calendar, account security and mobile guidance.
     - Profile fields persist; back navigation restores subscriptions.
     - Revisiting profile after completion returns to the callback.
 - id: user.welcome-shell-isolation
@@ -215,7 +217,8 @@ requirements:
     when: Its import guidance and form render.
     then:
     - Both academic-system links and the automatic-import limitation are visible.
-    - The pasted-code import control and current-semester selection are visible.
+    - The pasted-code import control and localized current-semester selection are visible.
+    - Skipping opens orientation without subscribing. Exiting setup returns directly to the safe callback.
 - id: user.welcome-avatar-upload
   category: validation
   rule: The avatar processing boundary accepts nonempty JPG, PNG, WebP or AVIF files of at most 5 MiB (5242880 bytes). Unsupported types, empty files and oversized files are rejected before image processing or storage.
@@ -746,7 +749,7 @@ capabilities:
       items:
       - Custom avatar upload (server-cropped 256x256 WebP in R2)
       - Linked OAuth providers (reauthorize to refresh upstream profile options)
-      - Step progress indicator with back, skip, and finish controls
+      - Step progress indicator with exit, skip, back, and finish controls
       - semesters[] (Semester dropdown options, subscriptions step)
       - defaultSemesterId (Preselected semester)
       - Platform guidance for subscriptions, workspace, planning, and account security (final step)
