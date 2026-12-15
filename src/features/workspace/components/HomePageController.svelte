@@ -129,9 +129,9 @@ function applyLayout(next: HomeTile[] | null) {
         >
           {#snippet child({ props })}
             <a href={item.href} {...props}>
-              <Item.Content class="grid! min-w-0 grid-cols-[minmax(0,1fr)_fit-content(48%)] items-baseline gap-x-3 gap-y-1">
-                <Item.Title class="block w-full min-w-0 line-clamp-none break-words">{item.title}</Item.Title>
-                {#if item.dateLabel}<span class="record-meta min-w-0 break-words text-end tabular-nums">{item.dateLabel}</span>{/if}
+              <Item.Content class="grid! min-w-0 grid-cols-1 items-baseline gap-x-3 gap-y-1 @min-[16rem]/home-card:grid-cols-[minmax(0,1fr)_fit-content(48%)]">
+                <Item.Title class="block w-full min-w-0 line-clamp-none wrap-anywhere">{item.title}</Item.Title>
+                {#if item.dateLabel}<span class="record-meta min-w-0 tabular-nums @min-[16rem]/home-card:text-end">{item.dateLabel}</span>{/if}
                 {#if item.meta}<Item.Description class="col-span-full line-clamp-none">{item.meta}</Item.Description>{/if}
               </Item.Content>
             </a>
@@ -233,7 +233,7 @@ function applyLayout(next: HomeTile[] | null) {
               </div>
             </Alert.Message>
           {:else}
-            <Button class="justify-self-start" href="/catalog/links" variant="outline">
+            <Button class="max-w-full justify-self-start whitespace-normal" href="/catalog/links" variant="outline">
               {home.personal.linksTitle}
             </Button>
           {/if}
@@ -250,7 +250,7 @@ function applyLayout(next: HomeTile[] | null) {
         >
           {#if !notices}
             {@render note(info.notices.unavailable)}
-            <Button class="justify-self-start" variant="outline" size="sm" disabled={noticeList.loading} onclick={noticeList.retry}>{info.notices.retry}</Button>
+            <Button class="max-w-full justify-self-start whitespace-normal" variant="outline" size="sm" disabled={noticeList.loading} onclick={noticeList.retry}>{info.notices.retry}</Button>
           {:else}
             {@render itemList(compactLists ? notices.slice(0, 3) : notices, info.notices.empty)}
           {/if}
@@ -261,7 +261,7 @@ function applyLayout(next: HomeTile[] | null) {
         >
           {#if !activities}
             {@render note(info.activities.unavailable)}
-            <Button class="justify-self-start" variant="outline" size="sm" disabled={activityList.loading} onclick={activityList.retry}>{info.activities.retry}</Button>
+            <Button class="max-w-full justify-self-start whitespace-normal" variant="outline" size="sm" disabled={activityList.loading} onclick={activityList.retry}>{info.activities.retry}</Button>
           {:else if activities.length === 0}
             {@render note(info.activities.empty)}
           {:else}

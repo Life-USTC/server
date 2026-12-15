@@ -1,4 +1,30 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
+
+async function expectLargeTextToFit(page: Page) {
+  await page.setViewportSize({ width: 320, height: 740 });
+  await page.evaluate(async () => {
+    document.documentElement.style.fontSize = "200%";
+    await document.fonts.ready;
+  });
+  const cards = page.locator('[data-home-panel] [data-slot="card"]');
+  await expect(cards).toHaveCount(6);
+  // Hidden overflow on a card can cut off a link without widening the page.
+  const clipped = await cards
+    .or(page.locator("#home-layout-editor, #home-layout-editor button"))
+    .evaluateAll((items) =>
+      items
+        .filter((item) => item.scrollWidth > item.clientWidth + 1)
+        .map(
+          (item) =>
+            item
+              .closest("[data-home-panel]")
+              ?.getAttribute("data-home-panel") ??
+            item.getAttribute("aria-label") ??
+            item.textContent,
+        ),
+    );
+  expect(clipped).toEqual([]);
+}
 
 test.beforeEach(async ({ page }) => {
   await expect(
@@ -44,6 +70,7 @@ test("today and the next seven days share one schedule across layout changes", a
             ),
           ).toBeVisible();
           await expect(landing.getByText(title)).toHaveCount(0);
+          if (isMobile) await expectLargeTextToFit(landing);
           expect(
             await landing
               .locator("[data-home-panel] nav a")
@@ -112,6 +139,7 @@ test("today and the next seven days share one schedule across layout changes", a
 
     await page.getByRole("button", { name: "Edit layout" }).click();
     await page.getByRole("button", { name: "My day", exact: true }).click();
+    if (isMobile) await expectLargeTextToFit(page);
     const down = page.getByRole("button", { name: "Move down · My schedule" });
     await down.press("Enter");
     await expect(down).toBeFocused();
@@ -155,10 +183,7 @@ test("today and the next seven days share one schedule across layout changes", a
       "weather",
     ]);
     if (isMobile) {
-      await page.setViewportSize({ width: 320, height: 740 });
-      await page.evaluate(() => {
-        document.documentElement.style.fontSize = "200%";
-      });
+      await expectLargeTextToFit(page);
       await expect(week).toHaveAttribute("aria-selected", "true");
       expect(
         await schedule
