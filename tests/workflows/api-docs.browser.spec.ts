@@ -1,0 +1,122 @@
+import { expect, test } from "@playwright/test";
+
+test.use({ locale: "en-US" });
+
+test("API reference follows Back and Forward and keeps the current endpoint visible", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/api/docs");
+  const reference = page.locator("#api-reference");
+  await expect(reference).toContainText("catalog.section");
+  await expect(reference).toBeInViewport();
+
+  const browse = page.getByRole("button", { name: "Browse API endpoints" });
+  if (isMobile) {
+    await browse.click();
+    await page.keyboard.press("Escape");
+    await expect(browse).toBeFocused();
+    await browse.click();
+  }
+  const endpoint = page.getByRole("link", { name: /Get OpenAPI document/ });
+  await endpoint.press("Enter");
+  await expect(page).toHaveURL(
+    /\/api\/docs\/tag\/open-api\/GET\/api\/openapi$/,
+  );
+  await expect(reference).toContainText("GET /api/openapi");
+  await expect(reference).toBeInViewport();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+
+  await page.goBack();
+  await expect(page).toHaveURL(/\/api\/docs\/tag\/catalog-section$/);
+  await expect(reference).toContainText("catalog.section");
+  await expect(page).toHaveTitle(/catalog\.section/);
+  await page.goForward();
+  await expect(reference).toContainText("GET /api/openapi");
+  await expect(page).toHaveTitle(/GET \/api\/openapi/);
+  if (isMobile) await browse.click();
+  await expect(endpoint).toHaveAttribute("aria-current", "page");
+  await expect(endpoint).toBeInViewport({ ratio: 0.9 });
+});
+
+test("retrying the API schema restores a searchable route list without refetching on input", async ({
+  page,
+  context,
+  isMobile,
+}) => {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send("Network.enable");
+  await cdp.send("Network.setBlockedURLs", { urls: ["*/api/openapi"] });
+  await page.goto("/api/docs/tag/catalog-section");
+  const retry = page.getByRole("button", { name: "Try again" });
+  await expect(retry).toBeVisible();
+  await expect(page.locator("#api-reference")).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: /Get OpenAPI document/ }),
+  ).toHaveCount(0);
+  await cdp.detach();
+
+  const requests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname === "/api/openapi")
+      requests.push(request.url());
+  });
+  await retry.click();
+  const reference = page.locator("#api-reference");
+  await expect(reference).toContainText("catalog.section");
+  if (isMobile)
+    await page.getByRole("button", { name: "Browse API endpoints" }).click();
+  const filter = page.getByRole("searchbox", { name: "Filter API endpoints" });
+  const room = page.getByRole("link", {
+    name: /Look up a room's highlighted map/,
+  });
+  await filter.fill("not-a-route");
+  await expect(page.getByText("No matching endpoints")).toBeVisible();
+  await expect(room).toHaveCount(0);
+  await page.getByRole("button", { name: "Clear", exact: true }).click();
+  await expect(filter).toBeFocused();
+  await expect(room).toHaveCount(1);
+  await filter.fill("GET rooms {code}");
+  await expect(room).toBeInViewport();
+  await expect(
+    page.getByRole("link", { name: /Get OpenAPI document/ }),
+  ).toHaveCount(0);
+  await expect(filter).toBeFocused();
+  await expect(page).toHaveURL(/\/api\/docs\/tag\/catalog-section$/);
+  await expect(reference).toContainText("catalog.section");
+  await room.press("Enter");
+  await expect(reference).toContainText("GET /api/catalog/rooms/{code}/map");
+  await expect(page).toHaveURL(
+    /\/catalog-rooms\/GET\/api\/catalog\/rooms\/%7Bcode%7D\/map$/,
+  );
+  expect(requests).toHaveLength(1);
+});
+
+test.describe("Chinese API reference", () => {
+  test.use({ locale: "zh-CN" });
+
+  test("a shared operation fragment opens the matching endpoint in the group", async ({
+    page,
+    isMobile,
+  }) => {
+    const path = "/api/catalog/sections/{jwId}/schedules";
+    await page.goto(
+      `/api/docs/tag/catalog-section#tag/catalogsection/GET${path}`,
+    );
+    const reference = page.locator("#api-reference");
+    await expect(
+      reference.getByRole("heading", { name: `GET ${path}`, exact: true }),
+    ).toBeVisible();
+    await expect(page).toHaveTitle(`GET ${path} · API 文档 - Life@USTC`);
+    await expect(
+      reference.getByRole("button", { name: "身份验证", exact: true }),
+    ).toBeVisible();
+    if (isMobile)
+      await page.getByRole("button", { name: "浏览 API 接口" }).click();
+    const navigation = page.getByRole("navigation", { name: "API 导航" });
+    await expect(navigation.locator('a[aria-current="page"]')).toHaveAttribute(
+      "href",
+      "/api/docs/tag/catalog-section/GET/api/catalog/sections/%7BjwId%7D/schedules",
+    );
+  });
+});

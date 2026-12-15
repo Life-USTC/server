@@ -391,10 +391,12 @@
     "toastUploadErrorDescription": "We couldn't upload the file. Please try again."
   },
   "apiDocs": {
-    "title": "API Documentation",
-    "description": "Interactive API reference generated from the project OpenAPI schema.",
+    "title": "API reference",
     "browseNavigation": "Browse API endpoints",
     "navigationLabel": "API navigation",
+    "filter": "Filter API endpoints",
+    "filterHint": "Method or path",
+    "noMatches": "No matching endpoints",
     "rawSpecLink": "Open raw OpenAPI JSON",
     "loadErrorTitle": "Couldn't load the API documentation",
     "loadErrorDescription": "The OpenAPI schema could not be fetched. Your connection may have dropped, or the service may be temporarily unavailable. Check your network and try again."
