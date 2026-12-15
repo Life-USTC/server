@@ -103,8 +103,9 @@ test("the room map has separate controls for a shareable link and Markdown", asy
   const path =
     "/api/docs/tag/catalog-rooms/GET/api/catalog/rooms/%7Bcode%7D/map";
   await page.goto(path);
+  const { origin } = new URL(page.url());
   await context.grantPermissions(["clipboard-read", "clipboard-write"], {
-    origin: new URL(page.url()).origin,
+    origin,
   });
   const reference = page.locator("#api-reference");
   const link = reference.getByRole("button", {
@@ -124,12 +125,15 @@ test("the room map has separate controls for a shareable link and Markdown", asy
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
   await link.press("Enter");
   await expect.poll(clipboard).toContain(page.url());
-  const copied = await clipboard();
+  const copied = new URL(await clipboard());
+  expect(copied.origin).toBe(origin);
   await markdown.press("Enter");
   await expect.poll(clipboard).toContain("# Look up a room's highlighted map");
-  await page.goto(copied);
+
+  const tab = await context.newPage();
+  await tab.goto(copied.href);
   await expect(
-    reference.getByRole("heading", {
+    tab.getByRole("heading", {
       name: "GET /api/catalog/rooms/{code}/map",
       exact: true,
     }),
