@@ -3,7 +3,7 @@ import {
   type PublicationSourceOrganizationLevel,
 } from "@/features/publications/lib/publication-source-levels";
 import { prisma } from "@/lib/db/prisma";
-import { publicPublicationWhere } from "./publication-public-read-service";
+import { publicPublicationSqlPredicates } from "./publication-public-read-service";
 
 /**
  * A registered source as the public directory shows it (issue #1069).
@@ -70,50 +70,47 @@ export async function listPublicationSourceOptions(): Promise<
  * source with no published article yet is still listed: the directory is the
  * registry, not a leaderboard.
  *
- * Counts come from the same `publicPublicationWhere()` the list and detail
- * reads use, so a source's count always matches what `/news?source=<id>`
- * actually shows.
+ * Read the registry and counts in one snapshot. The foreign key guarantees
+ * that a non-null currentRevisionId points at an existing revision. Excluding
+ * the few revisions that fail the public filter lets PostgreSQL join against
+ * a much smaller set than all readable revisions.
  */
 export async function listPublicationSourceDirectory(): Promise<PublicPublicationSourceDirectory> {
-  const [sources, aggregates] = await Promise.all([
-    prisma.publicationSource.findMany({
-      where: { enabled: true, discoveryOnly: false },
-      select: {
-        id: true,
-        name: true,
-        organizationLevel: true,
-        allowedHosts: true,
-      },
-    }),
-    prisma.publication.groupBy({
-      by: ["sourceId"],
-      where: publicPublicationWhere(),
-      _count: { _all: true },
-      _max: { publishedAt: true },
-    }),
-  ]);
-
-  const aggregateBySourceId = new Map(
-    aggregates.map((aggregate) => [aggregate.sourceId, aggregate]),
-  );
-
-  const summaries = sources.map((source) => {
-    const aggregate = aggregateBySourceId.get(source.id);
-    return {
-      id: source.id,
-      name: source.name,
-      organizationLevel: source.organizationLevel,
-      hosts: source.allowedHosts,
-      publicationCount: aggregate?._count._all ?? 0,
-      lastPublishedAt: aggregate?._max.publishedAt ?? null,
-    } satisfies PublicPublicationSourceSummary;
-  });
+  type DirectoryRow = Omit<
+    PublicPublicationSourceSummary,
+    "publicationCount"
+  > & {
+    publicationCount: bigint;
+  };
+  const { publication, revision } = publicPublicationSqlPredicates();
+  const sources = await prisma.$queryRaw<DirectoryRow[]>`
+    SELECT s.id, s.name, s."organizationLevel", s."allowedHosts" AS hosts,
+           COALESCE(stats."publicationCount", 0) AS "publicationCount",
+           stats."lastPublishedAt"
+    FROM "PublicationSource" s
+    LEFT JOIN (
+      SELECT p."sourceId", COUNT(*) AS "publicationCount",
+             MAX(p."publishedAt") AS "lastPublishedAt"
+      FROM "Publication" p
+      WHERE ${publication} AND p."currentRevisionId" IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM "PublicationRevision" cr
+          WHERE cr.id = p."currentRevisionId" AND (${revision}) IS NOT TRUE
+        )
+      GROUP BY p."sourceId"
+    ) stats ON stats."sourceId" = s.id
+    WHERE s.enabled AND NOT s."discoveryOnly"
+  `;
 
   const byLevel = new Map<
     PublicationSourceOrganizationLevel,
     PublicPublicationSourceSummary[]
   >();
-  for (const summary of summaries) {
+  for (const source of sources) {
+    const summary = {
+      ...source,
+      publicationCount: Number(source.publicationCount),
+    };
     const bucket = byLevel.get(summary.organizationLevel);
     if (bucket) bucket.push(summary);
     else byLevel.set(summary.organizationLevel, [summary]);
@@ -147,7 +144,7 @@ export async function listPublicationSourceDirectory(): Promise<PublicPublicatio
   return {
     groups,
     totals: {
-      sourceCount: summaries.length,
+      sourceCount: sources.length,
       publicationCount: groups.reduce(
         (total, group) => total + group.publicationCount,
         0,
