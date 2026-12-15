@@ -30,18 +30,16 @@ async function submit(event: SubmitEvent & { currentTarget: HTMLFormElement }) {
   await pins.submit(link, new FormData(currentTarget));
   await tick();
 
-  // A temporarily disabled button loses focus. Leave a new focus target alone.
-  if (!submitter?.isConnected || document.activeElement !== document.body)
-    return;
+  // A disabled submitter can hold focus until the next paint.
+  if (!submitter?.isConnected) return;
+  const active = document.activeElement;
+  if (active !== document.body && active !== submitter) return;
+
   const row = currentTarget.closest("[data-catalog-link-slug]");
-  if (focused) {
-    const retry = row?.querySelector<HTMLButtonElement>(
-      '[role="alert"] button',
-    );
-    (retry ?? submitter).focus({ preventScroll: true });
-  }
+  const reload = row?.querySelector<HTMLButtonElement>('[role="alert"] button');
+  if (focused) (reload ?? submitter).focus({ preventScroll: true });
   if (pins.failed === link.slug) {
-    row?.scrollIntoView({
+    (reload ?? row)?.scrollIntoView({
       block: "nearest",
       inline: "nearest",
       behavior: "instant",

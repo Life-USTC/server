@@ -17,10 +17,6 @@ import { Button } from "#lib/components/ui/button/index.js";
 import { cn } from "#lib/utils.js";
 import { groupCatalogLinks } from "@/features/catalog-links/lib/catalog-link-search";
 import type { LinkPins } from "@/features/workspace/lib/link-pins.svelte";
-import {
-  linkGroupColumnsClass,
-  linkGroupSectionClass,
-} from "@/features/workspace/lib/link-table-layout";
 import type {
   WorkspaceCommonCopy,
   WorkspaceCopy,
@@ -53,7 +49,7 @@ let {
 
 const viewStorageKey = "life-ustc-catalog-links-view";
 const viewItemClass =
-  "button-touch-target inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs";
+  "button-touch-target inline-flex min-h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring data-checked:bg-background data-checked:text-foreground data-checked:shadow-xs @max-[13rem]/links:flex-1 @max-[13rem]/links:justify-center @max-[13rem]/links:px-1 @max-[13rem]/links:[&>svg]:hidden";
 let view = $state<"grid" | "list">("grid");
 let draft = $state<Record<string, string>>({});
 let applied = $state<Record<string, string>>({});
@@ -122,7 +118,7 @@ onMount(() => {
 {/snippet}
 
 {#snippet visit(link: WorkspaceOverviewLinkItem, compact = false)}
-  <li class="relative grid min-w-0 scroll-my-24 grid-rows-[1fr_auto]" data-catalog-link-slug={link.slug} tabindex="-1">
+  <li class="@container/site relative grid min-w-0 scroll-my-24 grid-cols-1 grid-rows-[1fr_auto]" data-catalog-link-slug={link.slug} tabindex="-1">
     <CatalogLinkVisitAction {link} {compact} pinnable={personal} />
     {#if personal}
       <div class="absolute end-2 top-2">
@@ -133,10 +129,33 @@ onMount(() => {
   </li>
 {/snippet}
 
-<section class="grid gap-4">
-  <div class="flex min-w-0 flex-col gap-3 lg:flex-row lg:items-center" data-slot="table-filter-toolbar">
-    <div class="flex min-w-0 flex-1 items-center gap-2 max-sm:gap-1.5">
-      <form id="links-filters" onsubmit={apply} class="flex min-w-0 flex-1 items-center gap-2 max-sm:gap-1.5">
+{#snippet directory(compact: boolean)}
+  <div
+    data-slot={compact ? "catalog-link-list" : "catalog-link-grid"}
+    class={cn("grid grid-cols-1", compact ? "gap-4" : "gap-6")}
+  >
+    {#each filteredGroups as entry (entry.group)}
+      <section class="grid grid-cols-1 gap-2">
+        <h2 class="text-base font-semibold [overflow-wrap:anywhere]">{entry.label}</h2>
+        <ul class={compact
+          ? "divide-y divide-border overflow-hidden rounded-xl border border-border"
+          : "grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3"}
+        >
+          {#each entry.links as link (link.slug)}
+            {@render visit(link, compact)}
+          {/each}
+        </ul>
+      </section>
+    {:else}
+      <EmptyState variant="start" title={workspaceCopy.linkHub.empty} />
+    {/each}
+  </div>
+{/snippet}
+
+<section class="@container/links grid min-w-0 grid-cols-1 gap-4">
+  <div class="flex min-w-0 flex-col gap-3 @min-[36rem]/links:flex-row @min-[36rem]/links:items-center" data-slot="table-filter-toolbar">
+    <div class="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 max-sm:gap-1.5 @max-[20rem]/links:grid-cols-[minmax(0,1fr)_auto]">
+      <form id="links-filters" onsubmit={apply} class="min-w-0 @max-[20rem]/links:col-span-full">
         <SearchField
           id="catalog-link-search"
           label={workspaceCopy.linkHub.searchLabel}
@@ -144,8 +163,8 @@ onMount(() => {
           value={draft.search ?? ""}
           oninput={(event) => change({ search: event.currentTarget.value })}
         />
-        <FilterSubmit label={common.applyFilters} shortLabel={common.applyShort} />
       </form>
+      <FilterSubmit form="links-filters" label={common.applyFilters} shortLabel={common.applyShort} />
       <FilterDialog
         title={common.filterTitle}
         bind:open={filterOpen}
@@ -160,7 +179,7 @@ onMount(() => {
     </div>
     <SegmentedControl
       required
-      class="inline-flex w-fit shrink-0 items-center gap-1 rounded-full border border-border bg-muted p-1"
+      class="inline-flex w-fit max-w-full shrink-0 items-center gap-1 rounded-full border border-border bg-muted p-1 @max-[13rem]/links:w-full"
       aria-label={workspaceCopy.linkHub.viewMode}
       value={view}
       onValueChange={changeView}
@@ -179,37 +198,11 @@ onMount(() => {
     <LinkPinFeedback copy={workspaceCopy.linkHub} stale={pins.stale} />
   {/if}
   {#if view === "grid"}
-    <div class={cn(linkGroupColumnsClass, "gap-6")} data-slot="catalog-link-grid">
-      {#each filteredGroups as entry (entry.group)}
-        <section class={linkGroupSectionClass}>
-          <h2 class="text-base font-semibold">{entry.label}</h2>
-          <ul class="grid min-w-0 grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
-            {#each entry.links as link (link.slug)}
-              {@render visit(link)}
-            {/each}
-          </ul>
-        </section>
-      {:else}
-        <EmptyState variant="start" title={workspaceCopy.linkHub.empty} />
-      {/each}
-    </div>
+    {@render directory(false)}
   {:else}
     <ResponsiveCollection workspace={personal}>
       {#snippet mobile()}
-        <div class={linkGroupColumnsClass} data-slot="catalog-link-list">
-          {#each filteredGroups as entry (entry.group)}
-            <section class={linkGroupSectionClass}>
-              <h2 class="text-base font-semibold">{entry.label}</h2>
-              <ul class="divide-y divide-border overflow-hidden rounded-xl border border-border">
-                {#each entry.links as link (link.slug)}
-                  {@render visit(link, true)}
-                {/each}
-              </ul>
-            </section>
-          {:else}
-            <EmptyState variant="start" title={workspaceCopy.linkHub.empty} />
-          {/each}
-        </div>
+        {@render directory(true)}
       {/snippet}
       {#snippet desktop()}
         <LinksTabList
@@ -232,7 +225,7 @@ onMount(() => {
   <p class="text-muted-foreground text-xs">
     {workspaceCopy.linkHub.credit}
     <Button
-      class="h-auto p-0 text-xs md:p-0 md:text-xs"
+      class="h-auto max-w-full whitespace-normal p-0 text-xs [overflow-wrap:anywhere] md:p-0 md:text-xs"
       href="https://github.com/SmartHypercube/ustclife"
       rel="noreferrer"
       target="_blank"

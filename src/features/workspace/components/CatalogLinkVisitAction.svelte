@@ -23,10 +23,10 @@ const detailsId = $derived(
 
 <a
   class={cn(
-    "relative grid h-full min-w-0 grid-cols-[auto_minmax(0,1fr)] items-start bg-card text-left text-card-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+    "relative grid h-full min-w-0 grid-cols-1 @min-[15rem]/site:grid-cols-[auto_minmax(0,1fr)] items-start bg-card text-left text-card-foreground transition-colors hover:bg-accent/50 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
     compact
-      ? "gap-x-2.5 gap-y-1 px-3 py-2.5 pe-14"
-      : "min-h-32 grid-rows-[auto_1fr] gap-x-3 gap-y-2.5 rounded-xl border border-border p-4 hover:border-primary-text/40",
+      ? "gap-x-2.5 gap-y-2 px-3 py-2.5 @min-[15rem]/site:gap-y-1 @min-[15rem]/site:pe-14"
+      : "min-h-32 gap-x-3 gap-y-2.5 rounded-xl border border-border p-3 @min-[15rem]/site:grid-rows-[auto_1fr] @min-[15rem]/site:p-4 hover:border-primary-text/40",
   )}
   data-slot={compact ? "catalog-link-row" : "catalog-link-card"}
   aria-label={link.title}
@@ -39,7 +39,7 @@ const detailsId = $derived(
     class={cn(
       "grid shrink-0 place-items-center bg-primary/10 text-primary-text",
       "size-9 rounded-lg",
-      compact && "row-span-2",
+      compact && "@min-[15rem]/site:row-span-2",
     )}
     data-slot="catalog-link-icon"
     aria-hidden="true"
@@ -48,7 +48,7 @@ const detailsId = $derived(
   </span>
   <span class={cn(
     "min-w-0 font-semibold leading-snug [overflow-wrap:anywhere]",
-    compact ? "text-sm" : "self-center pe-9 text-base",
+    compact ? "text-sm" : "self-center text-base @min-[15rem]/site:pe-9",
   )}>
     {link.title}
   </span>

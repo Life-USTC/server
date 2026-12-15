@@ -207,6 +207,19 @@ test("website cards and list share categories, icons, and filters", async ({
   await expect(cards).toBeFocused();
   await expect(cards).toBeChecked();
   await expect(destinations).toHaveCount(1);
+
+  await page.setViewportSize({ width: 320, height: 900 });
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  await apply.evaluate((button) => button.scrollIntoView({ block: "center" }));
+  const filter = main.getByRole("button", { name: "Filter and sort" });
+  for (const control of [search, apply, filter, cards, list]) {
+    await expect(control).toBeInViewport({ ratio: 1 });
+  }
+  await search.fill("booking");
+  await search.press("Enter");
+  await expect(library).toBeVisible();
 });
 
 test("a website pinned in cards can be unpinned in the list", async ({
@@ -270,8 +283,27 @@ test("a website pinned in cards can be unpinned in the list", async ({
     .click();
   await main.getByRole("radio", { name: "List", exact: true }).click();
   await expect(unpin).toBeVisible();
-  await unpin.click();
+
+  // Finishing a save must not take focus back from a new search.
+  const pending = Promise.withResolvers<void>();
+  const saving = page.waitForRequest("**/api/workspace/link-pins");
+  await page.route(
+    "**/api/workspace/link-pins",
+    async (route) => {
+      await pending.promise;
+      await route.continue();
+    },
+    { times: 1 },
+  );
+  try {
+    await unpin.click();
+    await saving;
+    await search.focus();
+  } finally {
+    pending.resolve();
+  }
   await expect(pin).toBeVisible();
+  await expect(search).toBeFocused();
   expect(context.pages()).toHaveLength(1);
 });
 
@@ -326,7 +358,10 @@ test("an open website directory cannot pin a shortcut for a different account", 
     .getByRole("alert")
     .getByRole("button", { name: "Reload page" });
   await expect(reload).toBeFocused();
-  await expect(reload).toBeInViewport();
+  await expect(reload).toHaveAccessibleDescription(
+    "Your account changed. Reload to see your shortcuts.",
+  );
+  await expect(reload).toBeInViewport({ ratio: 1 });
 
   // The recovery action must survive filtering out the affected row.
   const main = page.getByRole("main");
