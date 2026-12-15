@@ -207,6 +207,27 @@ test("activity favorites combine direct and organizer reasons and keep empty org
       .filter({ hasText: "Zero-event organizer" });
     await expect(zero).toBeVisible();
     await expect(zero.getByRole("link")).toHaveCount(0);
+    if (isMobile) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      const settings = record(ids.direct).getByRole("button", {
+        name: "Reminder settings",
+      });
+      await settings.click();
+      await expect(
+        record(ids.direct).getByRole("checkbox", {
+          name: "Remind when registration opens",
+        }),
+      ).toBeVisible();
+      expect(await main.evaluate((el) => el.scrollWidth)).toBeLessThanOrEqual(
+        await main.evaluate((el) => el.clientWidth),
+      );
+      await page.evaluate(() => {
+        document.documentElement.style.removeProperty("font-size");
+      });
+    }
+
     await zero
       .getByRole("button", { name: "Remove organizer from favorites" })
       .click();

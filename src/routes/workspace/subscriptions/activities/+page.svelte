@@ -81,7 +81,7 @@ function organizerPageHref(next: number) {
                 {:else}
                   <p class="font-medium [overflow-wrap:anywhere]">{row.name}</p>
                 {/if}
-                <div class="min-w-0 self-start [&_button]:h-auto [&_button]:min-h-11 [&_button]:max-w-full [&_button]:whitespace-normal [&_button]:break-words [&_button]:py-2">
+                <div class="min-w-0 self-start">
                   <YoungSubscriptionControl id={row.organizerId} kind="organizers" {copy} initialState={favoriteState} compact />
                 </div>
               </Item.Content>
@@ -113,6 +113,7 @@ function organizerPageHref(next: number) {
 {#if readable}
   <CollectionPage
     title={copy.manage}
+    class="activity-favorites"
     toolbar={organizerManager}
     footer={feed.hasMore ? paginationFooter : undefined}
   >
@@ -121,7 +122,7 @@ function organizerPageHref(next: number) {
         <Button href="/catalog/young-events" variant="outline">{copy.browseActivities}</Button>
       </EmptyState>
     {:else}
-      <Item.Group role="list" class="gap-3">
+      <Item.Group role="list" class="min-w-0 gap-3">
         {#each feed.items as row (row.youngId)}
           <Item.Root role="listitem" variant="outline" data-record-id={row.youngId}>
             <Item.Content class="min-w-0 gap-3">
@@ -148,3 +149,11 @@ function organizerPageHref(next: number) {
     {/if}
   </CollectionPage>
 {/if}
+
+<style>
+  :global(.activity-favorites [data-slot="button"]) {
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+</style>
