@@ -272,14 +272,14 @@ requirements:
     - English requests localize course, teacher and room labels; custom places keep precedence and identifiers and source exam-room text remain unchanged.
 - id: calendar.stored-teaching-week
   category: consistency
-  rule: Academic month, semester and week grids use the existing stored schedule teaching week rather than the grid row ordinal. A row with missing, invalid or conflicting teaching weeks displays the generic week label without inventing a number.
-  rationale: Month boundaries and adjusted class dates do not renumber the teaching week published for a course session.
+  rule: The public Section lecture table displays the stored teaching week for each lecture. Adjacent lectures with the same week share its cell. The personal agenda opens lectures on their published dates.
+  rationale: A month boundary or adjusted class date leaves the course's published teaching week intact.
   acceptance:
-    given: The same November 6 course session has stored teaching week 10, with additional unknown or conflicting adjusted sessions in separate scenarios.
-    when: Build month, semester and week grids containing that date.
+    given: A subscribed section has a first-week lecture, two week-eight lectures across a month boundary, a week-four makeup lecture, different teaching weeks in one calendar row and a lecture with an invalid week.
+    when: The anonymous viewer opens the Section schedule and a signed-in subscriber chooses the published dates in the personal calendar, starting from an older week bookmark.
     then:
-    - All three views retain teaching week 10 for an unambiguous row and the exact section link.
-    - Mixed or unknown rows use the generic week label, while a known first teaching week remains week 1.
+    - The lecture table retains weeks 1, 8 and 4, groups the adjacent week-eight lectures, and shows the date, time and place of each lecture.
+    - The agenda retains the selected date and semester and shows the published time and place with a link to the exact Section schedule, including lectures with conflicting or invalid teaching weeks.
 capabilities:
   personal-calendar-view:
     title: Personal Calendar View
