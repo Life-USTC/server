@@ -1,3 +1,4 @@
+import { validateProfileAvatar } from "@/features/profile/lib/profile-avatar";
 import { getCloudflareImagesBinding } from "@/lib/adapters/cloudflare-runtime";
 import { prisma } from "@/lib/db/prisma";
 import {
@@ -7,15 +8,8 @@ import {
 } from "@/lib/storage/r2-object";
 
 export const PROFILE_AVATAR_DIMENSION = 256;
-export const PROFILE_AVATAR_MAX_BYTES = 5 * 1024 * 1024;
 export const PROFILE_AVATAR_OUTPUT_TYPE = "image/webp";
 
-const PROFILE_AVATAR_INPUT_TYPES = new Set([
-  "image/avif",
-  "image/jpeg",
-  "image/png",
-  "image/webp",
-]);
 const AVATAR_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -44,15 +38,8 @@ export async function processProfileAvatarUpload(input: {
   file: File;
   userId: string;
 }) {
-  if (input.file.size <= 0) {
-    throw new ProfileAvatarUploadError("empty");
-  }
-  if (input.file.size > PROFILE_AVATAR_MAX_BYTES) {
-    throw new ProfileAvatarUploadError("too_large");
-  }
-  if (!PROFILE_AVATAR_INPUT_TYPES.has(input.file.type.toLowerCase())) {
-    throw new ProfileAvatarUploadError("invalid_image");
-  }
+  const error = validateProfileAvatar(input.file);
+  if (error) throw new ProfileAvatarUploadError(error);
 
   const images = getCloudflareImagesBinding();
   if (!images) {
@@ -78,8 +65,12 @@ export async function processProfileAvatarUpload(input: {
     if (!response.ok || !response.body) {
       throw new ProfileAvatarUploadError("invalid_image");
     }
+    // R2 requires a known length. Buffer only the transformed thumbnail.
+    const thumbnail = await response.arrayBuffer();
+    if (!thumbnail.byteLength)
+      throw new ProfileAvatarUploadError("invalid_image");
     await putStorageObject({
-      body: response.body,
+      body: thumbnail,
       contentType: PROFILE_AVATAR_OUTPUT_TYPE,
       key,
     });

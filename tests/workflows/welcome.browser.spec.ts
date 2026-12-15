@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { hashPassword } from "better-auth/crypto";
 import { Client } from "pg";
 
 test("welcome discards stale matches and adds only new sections before returning to the original page", async ({
@@ -140,4 +141,159 @@ test("welcome discards stale matches and adds only new sections before returning
     }
     await db.end();
   }
+});
+
+test.describe("welcome profile", () => {
+  test.use({ locale: "en-US" });
+
+  const pictures = [
+    "/images/mobile-app/app-icon.png",
+    "/images/ustc_favicon.png",
+  ];
+  const callback = encodeURIComponent(
+    "/catalog/sections/9902001?view=table#schedule",
+  );
+  const subscriptions = `/account/welcome?step=subscriptions&callbackUrl=${callback}`;
+  const photo = "public/images/icon.png";
+  let db: Client;
+  let userId: string;
+  let created = false;
+
+  test.beforeEach(async ({ page }) => {
+    created = false;
+    const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+    if (!connectionString)
+      throw new Error("Missing isolated workflow database");
+    userId = crypto.randomUUID();
+    const email = `${userId}@debug.local`;
+    const password = crypto.randomUUID();
+    db = new Client({ connectionString });
+    await db.connect();
+    await db.query(
+      `WITH actor AS (
+         INSERT INTO "User" (id, name, image, "profilePictures", email, "emailVerified", "updatedAt")
+         VALUES ($1, 'New student', $2, $3, $4, true, now())
+         RETURNING id
+       )
+       INSERT INTO "Account" (id, "userId", type, provider, issuer, "providerAccountId", "updatedAt", password)
+       SELECT id, id, 'credential', 'credential', 'local:credential', id, now(), $5 FROM actor`,
+      [userId, pictures[0], pictures, email, await hashPassword(password)],
+    );
+    created = true;
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: { email, password },
+      }),
+    ).toBeOK();
+    await page.goto(`/account/welcome?step=profile&callbackUrl=${callback}`);
+    await expect(
+      page.getByText("Choose a photo", { exact: true }),
+    ).toBeVisible();
+  });
+
+  test.afterEach(async () => {
+    try {
+      if (created) await db.query('DELETE FROM "User" WHERE id = $1', [userId]);
+    } finally {
+      await db?.end();
+    }
+  });
+
+  test("remove a pending file and keep the saved picture through a profile retry", async ({
+    page,
+  }) => {
+    const name = page.getByRole("textbox", { name: "Nickname" });
+    const username = page.getByRole("textbox", { name: /^ID/ });
+    const file = page.getByLabel(/^(Choose a photo|Change photo)$/);
+    const other = page.getByRole("radio", { name: "Avatar option 2" });
+    const next = page.getByRole("button", { name: "Continue", exact: true });
+    const avatar = page.getByRole("img", {
+      name: "Profile Picture",
+      exact: true,
+    });
+    await name.fill("River");
+    await username.fill("id");
+    await other.press("Space");
+    await file.setInputFiles(photo);
+    await expect(other).not.toBeChecked();
+    await expect(avatar).toHaveAttribute("src", /^blob:/);
+    await page.getByRole("button", { name: "Remove file" }).press("Enter");
+    await expect(file).toBeFocused();
+    await expect(file).toHaveValue("");
+    await expect(other).toBeChecked();
+    await expect(avatar).toHaveAttribute("src", pictures[1]);
+
+    await file.setInputFiles(photo);
+    await other.click();
+    await expect(file).toHaveValue("");
+    await expect(avatar).toHaveAttribute("src", pictures[1]);
+    await next.click();
+    await expect(page.getByText(/“id” is reserved/)).toBeVisible();
+    await expect(name).toHaveValue("River");
+    await expect(username).toHaveValue("id");
+    await expect(other).toBeChecked();
+    const validId = `user-${userId.slice(0, 12)}`;
+    await username.fill(validId);
+    await expect(page.getByText(/“id” is reserved/)).toHaveCount(0);
+    await next.click();
+    await expect(page).toHaveURL(subscriptions);
+    const profile = await page.request.get("/api/account/profile");
+    await expect(profile).toBeOK();
+    expect(await profile.json()).toMatchObject({
+      name: "River",
+      username: validId,
+      image: pictures[1],
+    });
+  });
+
+  test("keep a valid photo after a rejected replacement and serve the saved WebP", async ({
+    page,
+    request,
+  }) => {
+    const file = page.getByLabel(/^(Choose a photo|Change photo)$/);
+    await page
+      .getByRole("textbox", { name: /^ID/ })
+      .fill(`photo-${userId.slice(0, 12)}`);
+    await page.getByRole("radio", { name: "Avatar option 2" }).click();
+    await file.setInputFiles(photo);
+    await file.setInputFiles({
+      name: "notes.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Notes"),
+    });
+    await expect(
+      page.getByText("Choose a valid JPG, PNG, WebP, or AVIF image."),
+    ).toBeVisible();
+    await expect(page.getByText("icon.png", { exact: true })).toBeVisible();
+    await page.getByRole("button", { name: "Continue", exact: true }).click();
+    await expect(page).toHaveURL(subscriptions);
+
+    const profile = await page.request.get("/api/account/profile");
+    await expect(profile).toBeOK();
+    const { image } = await profile.json();
+    expect(image).toMatch(
+      new RegExp(`^/media/avatars/${userId}/[0-9a-f-]+\\.webp$`),
+    );
+    const stored = await db.query(
+      'SELECT image, "profilePictures" FROM "User" WHERE id = $1',
+      [userId],
+    );
+    expect(stored.rows).toEqual([
+      { image, profilePictures: [...pictures, image] },
+    ]);
+    const response = await request.get(image);
+    await expect(response).toBeOK();
+    expect(response.headers()["content-type"]).toBe("image/webp");
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    await page.goto(image);
+    await expect(page.getByRole("img")).toHaveJSProperty("naturalWidth", 256);
+    await expect(page.getByRole("img")).toHaveJSProperty("naturalHeight", 256);
+
+    await db.query(
+      'UPDATE "User" SET image = $2, "profilePictures" = $3 WHERE id = $1',
+      [userId, pictures[0], pictures],
+    );
+    expect((await request.get(image)).status()).toBe(404);
+    expect((await page.request.get(image)).status()).toBe(404);
+  });
 });
