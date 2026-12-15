@@ -507,6 +507,7 @@ test.describe("guest shuttle journeys", () => {
 
   test("find the next shuttle after the last Friday departure", async ({
     page,
+    isMobile,
   }) => {
     await page.clock.setFixedTime(new Date("2026-12-11T23:00:00+08:00"));
     await page.goto("/catalog/bus");
@@ -520,17 +521,46 @@ test.describe("guest shuttle journeys", () => {
       "2026-12-12T23:00:00.000Z",
     );
 
-    await page
-      .getByRole("button", { name: "Change route", exact: true })
-      .click();
-    await page.getByText("Saturday", { exact: true }).click();
-    await page
-      .getByRole("button", { name: "Apply filters", exact: true })
-      .click();
-    await expect(departure).toHaveAttribute(
-      "datetime",
-      "2026-12-12T23:00:00.000Z",
+    const table = page.getByRole("table", { name: "Campus shuttle" });
+    const chooseSchedule = async (day: string) => {
+      await page
+        .getByRole("button", { name: "Change route", exact: true })
+        .click();
+      await page.getByRole("radio", { name: day, exact: true }).click();
+      await page
+        .getByRole("button", { name: "Apply filters", exact: true })
+        .click();
+      await expect(departure).toHaveAttribute(
+        "datetime",
+        "2026-12-12T23:00:00.000Z",
+      );
+    };
+
+    await chooseSchedule("Saturday");
+    await expect(table).toContainText("No trips are scheduled");
+    await chooseSchedule("Sunday");
+    await expect(table.getByRole("cell", { name: "07:00" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Sunday timetable" }),
+    ).toBeVisible();
+    const trips = table
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") });
+    await expect(trips).toHaveCount(5);
+    await expect(trips.first()).toContainText("07:00");
+    await expect(trips.first()).toHaveCSS("opacity", "1");
+    await expect(trips.first()).not.toHaveClass(/bg-muted/);
+
+    // With enlarged type a sticky toolbar must leave the schedule reachable.
+    await page.setViewportSize(
+      isMobile ? { width: 320, height: 640 } : { width: 640, height: 320 },
     );
+    await page.evaluate(() => {
+      document.documentElement.style.fontSize = "175%";
+    });
+    await chooseSchedule("Weekday");
+    await expect(table).toContainText("No more departures today");
+    await expect(table.getByRole("cell", { name: "07:00" })).toHaveCount(0);
   });
 
   test("filter the shuttle timetable without changing the live departure", async ({
@@ -750,6 +780,7 @@ test.describe("guest shuttle journeys", () => {
     }
     await summary.getByRole("button", { name: "Reload" }).click();
     await expect(departure).toHaveText("~22:18");
+    await expect(summary).toContainText("~ marks an estimated time");
     await expect(summary).toContainText("西区 → 东区");
     await expect(summary).toHaveAttribute("aria-busy", "false");
     await page.reload();

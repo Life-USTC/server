@@ -34,13 +34,19 @@ let {
   busShowsEstimatedHint: boolean;
   reverseBusStops: () => void;
 } = $props();
+
+const visibleRoutes = $derived(
+  busApplicableRoutes.some((route) => route.visibleTrips.length)
+    ? busApplicableRoutes
+    : [],
+);
 </script>
 
 <div class="min-w-0">
   <div class="grid min-w-0 gap-4">
     <BusTabRoutesTable
       {busNextTripHighlightKey}
-      routes={busApplicableRoutes}
+      routes={visibleRoutes}
       label={busCopy.workspaceTitle}
       {filterValues}
       {onFilterChange}
@@ -48,7 +54,11 @@ let {
       {busCopy}
     >
       {#snippet empty()}
-        {#if hasUnfilteredRoutes}
+        {#if busApplicableRoutes.length}
+          <EmptyState description={busApplicableRoutes.some((route) => route.totalTrips)
+            ? busCopy.planner.emptyDeparted
+            : busCopy.planner.emptySchedule} />
+        {:else if hasUnfilteredRoutes}
           <EmptyState description={busCopy.planner.emptyFiltered} />
         {:else}
           <EmptyState description={busCopy.planner.empty}>

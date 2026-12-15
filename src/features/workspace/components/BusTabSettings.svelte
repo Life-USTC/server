@@ -65,7 +65,7 @@ function selectDayType(value: string) {
       {#each stops as stop (stop)}
         <ToggleGroup.Root
           aria-labelledby={`bus-${stop}`}
-          class="grid w-full min-w-0 grid-cols-2 @min-[26rem]/journey:grid-cols-4 @min-[26rem]/journey:@max-[41rem]/journey:gap-x-0.5"
+          class="grid w-full min-w-0 grid-cols-1 @min-[12.25rem]/journey:grid-cols-2 @min-[26rem]/journey:grid-cols-4 @min-[26rem]/journey:@max-[41rem]/journey:gap-x-0.5"
           required
           spacing={1}
           value={String(selection[stop] ?? "")}
@@ -74,7 +74,7 @@ function selectDayType(value: string) {
         >
           {#each bus.campuses as campus (campus.id)}
             <ToggleGroup.Item
-              class="min-h-11 w-full min-w-0 justify-center whitespace-normal px-0.5 wrap-anywhere last:odd:col-span-2 @min-[26rem]/journey:px-0 @min-[26rem]/journey:@max-[41rem]/journey:text-[0.8125rem]"
+              class="min-h-11 w-full min-w-0 justify-center text-balance whitespace-normal px-0.5 wrap-anywhere @min-[12.25rem]/journey:last:odd:col-span-2 @min-[26rem]/journey:px-0 @min-[26rem]/journey:@max-[41rem]/journey:text-[0.8125rem]"
               disabled={!busPlannerReady}
               value={String(campus.id)}
             >
@@ -92,7 +92,7 @@ function selectDayType(value: string) {
     </Field.Title>
     <ToggleGroup.Root
       aria-labelledby="bus-settings-day-type-label"
-      class="grid w-full grid-cols-3 @max-[13rem]/schedule:grid-cols-[minmax(0,1fr)_2.75rem_2.75rem]"
+      class="grid w-full grid-cols-1 @min-[9rem]/schedule:grid-cols-[minmax(0,1fr)_2.75rem_2.75rem] @min-[13rem]/schedule:grid-cols-3"
       spacing={1}
       required
       value={selection.dayType}
@@ -107,8 +107,8 @@ function selectDayType(value: string) {
           value={day}
         >
           {#if busCopy.compactDayType}
-            <span class="@max-[13rem]/schedule:hidden">{busCopy.dayType[day]}</span>
-            <span class="hidden @max-[13rem]/schedule:inline">{busCopy.compactDayType[day]}</span>
+            <span class="@min-[9rem]/schedule:@max-[13rem]/schedule:hidden">{busCopy.dayType[day]}</span>
+            <span class="hidden @min-[9rem]/schedule:@max-[13rem]/schedule:inline">{busCopy.compactDayType[day]}</span>
           {:else}
             {busCopy.dayType[day]}
           {/if}

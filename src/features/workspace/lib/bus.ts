@@ -4,13 +4,6 @@ import type {
   BusComputedStopTime,
 } from "@/features/bus/lib/bus-client";
 
-type BusDataWithTrips = {
-  trips: Array<{
-    dayType: string;
-    stopTimes: Array<{ time: string | null }>;
-  }>;
-};
-
 export function busStopTimeLabel(stopTime: BusComputedStopTime) {
   if (!stopTime.displayTime) return "—";
   return stopTime.isEstimated
@@ -68,32 +61,15 @@ export function nextBusTripHighlightKey(routes: BusApplicableRoute[]) {
   return bestKey;
 }
 
-export function hasEstimatedBusTimes(
-  data: BusDataWithTrips | null,
-  routes: BusApplicableRoute[],
-  dayType: string,
-) {
-  if (
-    routes.some((route) => {
-      const segmentStopOrders = new Set(
-        busRouteSegmentStopColumns(route).map((stop) => stop.stopOrder),
-      );
-      return route.visibleTrips.some((trip) =>
-        trip.stopTimes.some(
-          (stopTime) =>
-            segmentStopOrders.has(stopTime.stopOrder) && stopTime.isEstimated,
-        ),
-      );
-    })
-  ) {
-    return true;
-  }
-
-  return Boolean(
-    data?.trips.some(
-      (trip) =>
-        trip.dayType === dayType &&
-        trip.stopTimes.some((stopTime) => stopTime.time == null),
-    ),
-  );
+export function hasEstimatedBusTimes(routes: BusApplicableRoute[]) {
+  return routes.some((route) => {
+    const { stopOrder: start } = route.startStop;
+    const { stopOrder: end } = route.endStop;
+    return route.visibleTrips.some((trip) =>
+      trip.stopTimes.some(
+        ({ stopOrder, isEstimated }) =>
+          isEstimated && stopOrder >= start && stopOrder <= end,
+      ),
+    );
+  });
 }

@@ -21,7 +21,7 @@ export type BusApplicableTrip = {
 export function buildApplicableBusTrip(input: {
   endIndex: number;
   endStop: BusRouteStopSummary;
-  elapsedMinutes: number;
+  elapsedMinutes: number | null;
   route: BusRouteSummary;
   startIndex: number;
   startStop: BusRouteStopSummary;
@@ -33,7 +33,7 @@ export function buildApplicableBusTrip(input: {
   const startTime = stopTimes[input.startIndex];
   const endTime = stopTimes[input.endIndex];
   const remaining =
-    startTime.displayMinutes == null
+    startTime.displayMinutes == null || input.elapsedMinutes === null
       ? null
       : startTime.displayMinutes - input.elapsedMinutes;
   const status =

@@ -41,6 +41,7 @@ import {
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
+import { formatMessage } from "@/shared/lib/format-message";
 import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
 import BusTabSettings from "./BusTabSettings.svelte";
 import BusTabTimetable from "./BusTabTimetable.svelte";
@@ -115,6 +116,7 @@ let tableFilters = $state.raw<Record<string, string>>({});
 let applied = $state.raw<BusSelection>();
 let draft = $state.raw<BusSelection>();
 const referenceTime = $derived(now ?? new Date(loadedBus?.fetchedAt ?? 0));
+const today = $derived(resolveClientBusDayType(referenceTime));
 const selection = $derived.by((): BusSelection => {
   if (applied) return applied;
   const preference = savedPreference ?? recent;
@@ -122,13 +124,19 @@ const selection = $derived.by((): BusSelection => {
     ...(loadedBus
       ? getDefaultBusSelection(loadedBus, preference ?? null)
       : { startCampusId: null, endCampusId: null }),
-    dayType: resolveClientBusDayType(referenceTime),
+    dayType: today,
     showDepartedTrips: preference?.showDepartedTrips ?? false,
   };
 });
 const plannerDraft = $derived(draft ?? selection);
 const originCampusId = $derived(selection.startCampusId);
 const destinationCampusId = $derived(selection.endCampusId);
+const currentSchedule = $derived(selection.dayType === today);
+const timetableTitle = $derived(
+  formatMessage(busCopy.dayTimetable, {
+    day: busCopy.dayType[selection.dayType],
+  }),
+);
 const routes = $derived(
   loadedBus
     ? buildApplicableBusRoutes({
@@ -137,22 +145,22 @@ const routes = $derived(
         originCampusId,
         destinationCampusId,
         showDepartedTrips: selection.showDepartedTrips,
-        now: referenceTime,
+        now: currentSchedule ? referenceTime : null,
       })
     : [],
 );
 const busApplicableRoutes = $derived(
-  filterBusTableRoutes(routes, tableFilters),
+  filterBusTableRoutes(
+    routes,
+    tableFilters,
+    currentSchedule ? "upcomingTrips" : "allTrips",
+  ),
 );
 const busNextTripHighlightKey = $derived(
   nextBusTripHighlightKey(busApplicableRoutes),
 );
 const busShowsEstimatedHint = $derived(
-  hasEstimatedBusTimes(
-    loadedBus ?? null,
-    busApplicableRoutes,
-    selection.dayType,
-  ),
+  hasEstimatedBusTimes(busApplicableRoutes),
 );
 const routeOptions = $derived(
   loadedBus?.routes.map((route) => ({
@@ -223,13 +231,22 @@ function revealPlannerControl(event: FocusEvent) {
   if (!(control instanceof HTMLElement) || !control.matches(":focus-visible"))
     return;
 
-  // The sticky Apply row and mobile navigation shrink the usable viewport.
+  const toolbar = applyButton?.closest(".compact-toolbar");
+  const sticky = toolbar && getComputedStyle(toolbar).position === "sticky";
+  revealControl(control, sticky ? toolbar.getBoundingClientRect().bottom : 0);
+}
+
+function revealControl(control: HTMLElement, toolbarBottom = 0) {
   const nav = document.querySelector("[data-mobile-primary-navigation]");
-  const top = (applyButton?.getBoundingClientRect().bottom ?? 0) + 4;
+  const header = document.querySelector("[data-shell-topbar]");
+  // Closing the picker can briefly shift the sticky header offscreen.
+  const top =
+    Math.max(header?.getBoundingClientRect().height ?? 0, toolbarBottom) + 4;
   const bottom = (nav?.getBoundingClientRect().top || window.innerHeight) - 4;
   const bounds = control.getBoundingClientRect();
-  if (bounds.bottom > bottom) window.scrollBy(0, bounds.bottom - bottom);
-  else if (bounds.top < top) window.scrollBy(0, bounds.top - top);
+  if (bounds.top < top || bounds.bottom > bottom) {
+    window.scrollBy(0, (bounds.top + bounds.bottom - top - bottom) / 2);
+  }
 }
 
 function revealPlanner(panel: HTMLElement) {
@@ -238,8 +255,9 @@ function revealPlanner(panel: HTMLElement) {
   return () => {
     // On a short screen, Escape may return focus above the viewport.
     void tick().then(() => {
-      if (form?.matches(":focus-within"))
-        form.scrollIntoView({ block: "nearest" });
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && form?.contains(active))
+        revealControl(active);
     });
   };
 }
@@ -289,7 +307,7 @@ function clearFilters() {
     {#if busPlannerReady && originCampusId !== null && destinationCampusId !== null}
       <BusTabNextDepartures bind:ref={departureSummary} {busCopy} {originCampusId} {destinationCampusId} {reverseBusStops} />
     {/if}
-    <form class="grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
+    <form class="@container/planner grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
       <Popover.Root
         bind:open={plannerControlsOpen}
         onOpenChange={(_, { reason, event, cancel }) => {
@@ -299,8 +317,8 @@ function clearFilters() {
           if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
         }}
       >
-        <div class="compact-toolbar sticky top-[calc(3.75rem+1px)] z-10 flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
-          <div class="flex min-w-0 flex-wrap items-center gap-x-4 max-[20rem]:[&_svg]:hidden">
+        <div class="compact-toolbar top-[calc(3.75rem+1px)] z-10 flex @min-[15rem]/planner:[@media(min-height:28rem)]:sticky min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
+          <div class="flex min-w-0 flex-wrap items-center gap-x-4 @max-[18rem]/planner:[&_svg]:hidden">
             <Popover.Trigger>
               {#snippet render({ props })}
                 <Button {...props} variant="outline" class="group h-11 gap-1 px-2 md:min-h-11 max-[22rem]:[&_svg]:hidden">
@@ -333,8 +351,8 @@ function clearFilters() {
             </TableColumnHeader>
           </div>
           <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
-            <Button class="min-h-11 md:min-h-11 max-[35rem]:flex-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
-            <Button class="min-h-11 md:min-h-11" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
+            <Button class="min-h-11 whitespace-normal md:min-h-11 max-[35rem]:flex-1 @max-[15rem]/planner:px-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
+            <Button class="min-h-11 md:min-h-11 @max-[15rem]/planner:px-2" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
             {#if preferences.status === "saving"}
               <span class="flex items-center gap-2 text-sm text-muted-foreground" role="status">
                 <Spinner class="size-4" />
@@ -371,16 +389,24 @@ function clearFilters() {
     {/if}
 
     <Collapsible bind:open={timetableOpen} class="group/full-timetable">
-      <CollapsibleTrigger>
-        {#snippet render({ props })}
-          <Button {...props} class="h-11 w-full justify-between lg:hidden" variant="outline">
-            {timetableOpen ? busCopy.hideFullTimetable : busCopy.fullTimetable}
-            <ChevronDownIcon data-icon="inline-end" class="transition-transform group-data-open/full-timetable:rotate-180" />
-          </Button>
-        {/snippet}
-      </CollapsibleTrigger>
+      <h2 class="text-base font-medium">
+        <span class="hidden lg:inline">{timetableTitle}</span>
+        <CollapsibleTrigger>
+          {#snippet render({ props })}
+            <Button
+              {...props}
+              class="h-auto min-h-11 w-full justify-between text-left whitespace-normal lg:hidden"
+              variant="outline"
+            >
+              {timetableTitle}
+              <span class="sr-only">{timetableOpen ? busCopy.hideFullTimetable : busCopy.fullTimetable}</span>
+              <ChevronDownIcon data-icon="inline-end" class="transition-transform group-data-open/full-timetable:rotate-180" />
+            </Button>
+          {/snippet}
+        </CollapsibleTrigger>
+      </h2>
       <CollapsiblePanel class="data-closed:hidden lg:!block" keepMounted>
-        <div class="min-w-0 pt-3 lg:pt-0">
+        <div class="min-w-0 pt-3">
           <BusTabTimetable
             bus={loadedBus}
             {busApplicableRoutes}

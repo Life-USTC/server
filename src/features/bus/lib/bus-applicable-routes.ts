@@ -51,7 +51,8 @@ export function buildApplicableBusRoutes(input: {
   originCampusId: number | null;
   destinationCampusId: number | null;
   showDepartedTrips: boolean;
-  now: Date;
+  /** A recurring schedule can be read without a departure clock. */
+  now: Date | null;
 }): BusApplicableRoute[] {
   const {
     data,
@@ -61,7 +62,7 @@ export function buildApplicableBusRoutes(input: {
     showDepartedTrips,
     now,
   } = input;
-  const elapsedMinutes = getShanghaiElapsedMinutes(now);
+  const elapsedMinutes = now === null ? null : getShanghaiElapsedMinutes(now);
   const tripsByRoute = indexTripsByRoute(data.trips, dayType);
 
   return sortApplicableRoutes(
@@ -97,9 +98,10 @@ export function buildApplicableBusRoutes(input: {
           route,
           startStop,
           endStop,
-          visibleTrips: showDepartedTrips
-            ? allTrips
-            : allTrips.filter((trip) => trip.status !== "departed"),
+          visibleTrips:
+            now === null || showDepartedTrips
+              ? allTrips
+              : allTrips.filter((trip) => trip.status !== "departed"),
           upcomingTrips,
           allTrips,
           nextTrip: upcomingTrips[0] ?? null,
@@ -107,5 +109,6 @@ export function buildApplicableBusRoutes(input: {
         },
       ];
     }),
+    now === null ? "allTrips" : "upcomingTrips",
   );
 }
