@@ -3,6 +3,7 @@ import type { getPublicBusPageCopy } from "@/lib/shell/page-copy";
 
 export type WorkspaceBusData = Pick<
   BusTimetableData,
+  | "availableVersions"
   | "campuses"
   | "fetchedAt"
   | "notice"
@@ -17,6 +18,5 @@ export type WorkspaceBusCopy = ReturnType<typeof getPublicBusPageCopy>["bus"];
 export type BusSelection = {
   startCampusId: number | null;
   endCampusId: number | null;
-  dayType: "weekday" | "saturday" | "sunday";
   showDepartedTrips: boolean;
 };

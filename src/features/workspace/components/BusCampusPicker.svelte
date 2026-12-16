@@ -17,6 +17,7 @@ import {
 
 let {
   bus,
+  fallbackCampuses,
   copy,
   origin,
   destination,
@@ -26,6 +27,7 @@ let {
   usual,
 }: {
   bus: WorkspaceBusData;
+  fallbackCampuses?: WorkspaceBusData["campuses"];
   copy: WorkspaceBusCopy;
   origin: number;
   destination: number;
@@ -99,40 +101,41 @@ function select(start: boolean, id: number) {
 }
 </script>
 
-<div class="@container/pair grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-2xl bg-muted/60 p-1.5 sm:gap-3 sm:p-2">
+<div class="@container/pair grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-xl bg-muted/60 p-1 sm:gap-2">
   {#each [true, false] as start (start)}
     {@const label = start ? copy.fromCampus : copy.toCampus}
     {@const current = start ? origin : destination}
+    {@const endpoint = bus.campuses.find(c => c.id === current) ?? fallbackCampuses?.find(c => c.id === current)}
     {#if !start}
       <Button variant="outline" size="icon" class="size-11 text-primary-text"
         aria-label={canReverse ? copy.planner.reverse : copy.noReturn}
         title={canReverse ? copy.planner.reverse : copy.noReturn}
         disabled={!canReverse} onclick={() => choose(destination, origin)}>
-        <ArrowLeftRightIcon class="size-5" />
+        <ArrowLeftRightIcon class="size-4" />
       </Button>
     {/if}
     <Popover.Root onOpenChange={() => edited = undefined}>
       <Popover.Trigger>
         {#snippet render({ props })}
-          <Button {...props} variant="ghost" size="block" class="min-h-16 gap-1 px-2 @max-[13rem]/pair:px-0 hover:bg-background aria-expanded:bg-background sm:gap-3 sm:px-4">
+          <Button {...props} variant="ghost" size="block" class="min-h-11 gap-1 rounded-lg px-2 py-2 text-sm max-md:text-sm @max-[13rem]/pair:px-1 hover:bg-background aria-expanded:bg-background sm:gap-2 sm:px-3">
             {#if start}
-              <CircleDotIcon aria-hidden="true" class="hidden size-5 text-primary-text sm:block" />
+              <CircleDotIcon aria-hidden="true" class="hidden size-4 text-primary-text sm:block" />
             {:else}
-              <MapPinIcon aria-hidden="true" class="hidden size-5 text-primary-text sm:block" />
+              <MapPinIcon aria-hidden="true" class="hidden size-4 text-primary-text sm:block" />
             {/if}
             <span class="grid min-w-0 flex-1 gap-0.5">
               <span class="text-xs font-normal text-muted-foreground">{label}</span>
-              <span class="text-lg leading-snug font-semibold wrap-anywhere sm:text-xl">{bus.campuses.find(c => c.id === current)?.namePrimary}</span>
+              <span class="text-sm font-medium wrap-anywhere">{endpoint?.namePrimary ?? copy.planner[start ? "start" : "end"]}</span>
             </span>
             <ChevronDownIcon aria-hidden="true" class="shrink-0 text-muted-foreground @max-[16rem]/pair:hidden" />
           </Button>
         {/snippet}
       </Popover.Trigger>
-      <Popover.Content role="dialog" aria-label={label} align={start ? "start" : "end"}
-        class="max-h-[min(65dvh,var(--available-height,65dvh))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto">
+      <Popover.Content role="dialog" aria-label={label} align={start ? "start" : "end"} alignOffset={-4} collisionPadding={16} sideOffset={12}
+        class="max-h-[min(65dvh,var(--available-height,65dvh))] w-80 max-w-[min(calc(100%-32px),var(--available-width))] gap-2 overflow-y-auto p-3">
         <div class="flex flex-wrap items-center justify-between gap-x-1">
           <strong>{copy.frequentCampuses}</strong>
-          <Button variant="ghost" class="min-h-11 px-2 text-primary-text md:min-h-11"
+          <Button variant="ghost" class="min-h-11 px-2 text-primary-text max-md:text-sm md:min-h-11"
             disabled={viewer === undefined || (edited !== undefined && edited.length < 2)}
             onclick={() => edited ? finish() : edited = pinned}>
             {edited ? copy.doneCampuses : copy.editCampuses}
@@ -142,7 +145,7 @@ function select(start: boolean, id: number) {
           <div role="group" aria-label={copy.frequentCampuses} class="flex flex-wrap gap-1">
             {#each bus.campuses as campus (campus.id)}
               {@const active = edited.includes(campus.id)}
-              <Button variant={active ? "primary" : "outline"} class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 md:min-h-11" aria-pressed={active} onclick={() => toggleCampus(campus.id)}>{campus.namePrimary}</Button>
+              <Button variant={active ? "primary" : "outline"} class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 max-md:text-sm md:min-h-11" aria-pressed={active} onclick={() => toggleCampus(campus.id)}>{campus.namePrimary}</Button>
             {/each}
           </div>
           <p class="text-xs text-muted-foreground">{copy.campusesHint}</p>
@@ -156,7 +159,7 @@ function select(start: boolean, id: number) {
                   <Popover.Close disabled={!canReverse && campus.id === (start ? destination : origin)}
                     onclick={() => select(start, campus.id)}>
                     {#snippet render({ props })}
-                      <Button {...props} class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 md:min-h-11"
+                      <Button {...props} class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 max-md:text-sm md:min-h-11"
                         variant={campus.id === current ? "primary" : "outline"} aria-pressed={campus.id === current}>
                         {campus.namePrimary}
                       </Button>

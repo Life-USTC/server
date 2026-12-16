@@ -1,5 +1,7 @@
 <script lang="ts">
-import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
+import ChevronLeftIcon from "@lucide/svelte/icons/chevron-left";
+import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 import RouteIcon from "@lucide/svelte/icons/route";
 import StarIcon from "@lucide/svelte/icons/star";
 import { onMount, tick } from "svelte";
@@ -29,6 +31,7 @@ import {
   filterBusTableRoutes,
 } from "@/features/bus/lib/bus-table-filters";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
+import { isBusVersionEffectiveOn } from "@/features/bus/lib/bus-version-date";
 import {
   hasEstimatedBusTimes,
   nextBusTripHighlightKey,
@@ -44,7 +47,7 @@ import {
   removeLocalStorageItem,
   setLocalStorageItem,
 } from "@/lib/browser/local-storage";
-import { formatMessage } from "@/shared/lib/format-message";
+import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import BusCampusPicker from "./BusCampusPicker.svelte";
@@ -82,7 +85,7 @@ const fallback = latestRead(
     return (await response.json()) as WorkspaceBusData;
   },
 );
-const loadedBus = $derived(bus ?? fallback.value);
+const baseBus = $derived(bus ?? fallback.value);
 let now = $state.raw<Date>();
 let recent = $state.raw<BusUserPreferenceSummary>();
 let storageFailed = $state(false);
@@ -128,38 +131,90 @@ let tableDraft = $state.raw<Record<string, string>>({});
 let tableFilters = $state.raw<Record<string, string>>({});
 let applied = $state.raw<BusSelection>();
 let draft = $state.raw<BusSelection>();
-const referenceTime = $derived(now ?? new Date(loadedBus?.fetchedAt ?? 0));
-const today = $derived(resolveClientBusDayType(referenceTime));
+const referenceTime = $derived(now ?? new Date(baseBus?.fetchedAt ?? 0));
+const today = $derived(shanghaiDayjs(referenceTime).format("YYYY-MM-DD"));
+let pickedDate = $state<string>();
+const serviceDate = $derived(timetableOpen ? (pickedDate ?? today) : today);
+const currentSchedule = $derived(serviceDate === today);
+const dayType = $derived(
+  resolveClientBusDayType(shanghaiDayjs(serviceDate).toDate()),
+);
+const timetableTitle = $derived(`${serviceDate} · ${busCopy.dayType[dayType]}`);
+
+// The server returns enabled versions in precedence order. Do not use its
+// general catalog fallback for a date outside all published service periods.
+function versionOn(date: string) {
+  return baseBus?.availableVersions.find((version) =>
+    isBusVersionEffectiveOn(version, date),
+  )?.key;
+}
+const versionKey = $derived(versionOn(serviceDate));
+let versionAttempt = $state(0);
+const dated = latestRead(
+  () =>
+    timetableOpen && versionKey && versionKey !== baseBus?.version?.key
+      ? { versionKey, versionAttempt }
+      : null,
+  async ({ versionKey }, signal) => {
+    const query = new URLSearchParams({ versionKey });
+    const response = await fetch(`/api/catalog/bus?${query}`, {
+      credentials: "omit",
+      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+    });
+    if (!response.ok) throw new Error("Could not load the dated timetable");
+    return (await response.json()) as WorkspaceBusData;
+  },
+);
+const schedule = $derived(
+  !timetableOpen
+    ? baseBus
+    : !versionKey
+      ? null
+      : versionKey === baseBus?.version?.key
+        ? baseBus
+        : dated.value,
+);
+// Keep the date and endpoint controls usable when a schedule is missing.
+const loadedBus = $derived(schedule ?? baseBus);
+function selectDate(date: string) {
+  plannerControlsOpen = false;
+  if (versionOn(date) !== versionKey) {
+    // A route ID can refer to a different service in another version.
+    tableDraft = {};
+    tableFilters = {};
+  }
+  pickedDate = date === today ? undefined : date;
+}
+function shiftDate(days: number) {
+  selectDate(shanghaiDayjs(serviceDate).add(days, "day").format("YYYY-MM-DD"));
+}
+
 const params = $derived(readBusJourney(page.url.searchParams));
 const linked = $derived(
-  loadedBus && params ? busJourney(loadedBus, params.from, params.to) : null,
+  baseBus && params ? busJourney(baseBus, params.from, params.to) : null,
 );
 const selection = $derived.by((): BusSelection => {
   if (applied) return applied;
   const preference = savedPreference ?? recent;
   return {
     ...(linked ??
-      (loadedBus
-        ? getDefaultBusSelection(loadedBus, preference ?? null)
+      (baseBus
+        ? getDefaultBusSelection(baseBus, preference ?? null)
         : { startCampusId: null, endCampusId: null })),
-    dayType: today,
     showDepartedTrips: preference?.showDepartedTrips ?? false,
   };
 });
 const plannerDraft = $derived(draft ?? selection);
 const originCampusId = $derived(selection.startCampusId);
 const destinationCampusId = $derived(selection.endCampusId);
-const currentSchedule = $derived(selection.dayType === today);
-const timetableTitle = $derived(
-  formatMessage(busCopy.dayTimetable, {
-    day: busCopy.dayType[selection.dayType],
-  }),
+const canUseCurrentJourney = $derived(
+  Boolean(baseBus && busJourney(baseBus, originCampusId, destinationCampusId)),
 );
 const routes = $derived(
-  loadedBus
+  schedule
     ? buildApplicableBusRoutes({
-        data: loadedBus,
-        dayType: selection.dayType,
+        data: schedule,
+        dayType,
         originCampusId,
         destinationCampusId,
         showDepartedTrips: selection.showDepartedTrips,
@@ -208,7 +263,7 @@ const usual = $derived(
 );
 const canReverse = $derived(
   Boolean(
-    loadedBus && busJourney(loadedBus, destinationCampusId, originCampusId),
+    schedule && busJourney(schedule, destinationCampusId, originCampusId),
   ),
 );
 const canSave = $derived(viewer === null || Boolean(viewer && savedPreference));
@@ -255,17 +310,14 @@ function revealPlannerControl(event: FocusEvent) {
   if (!(control instanceof HTMLElement) || !control.matches(":focus-visible"))
     return;
 
-  const toolbar = applyButton?.closest(".compact-toolbar");
-  const sticky = toolbar && getComputedStyle(toolbar).position === "sticky";
-  revealControl(control, sticky ? toolbar.getBoundingClientRect().bottom : 0);
+  revealControl(control);
 }
 
-function revealControl(control: HTMLElement, toolbarBottom = 0) {
+function revealControl(control: HTMLElement) {
   const nav = document.querySelector("[data-mobile-primary-navigation]");
   const header = document.querySelector("[data-shell-topbar]");
   // Closing the picker can briefly shift the sticky header offscreen.
-  const top =
-    Math.max(header?.getBoundingClientRect().height ?? 0, toolbarBottom) + 4;
+  const top = (header?.getBoundingClientRect().height ?? 0) + 4;
   const bottom = (nav?.getBoundingClientRect().top || window.innerHeight) - 4;
   const bounds = control.getBoundingClientRect();
   if (bounds.top < top || bounds.bottom > bottom) {
@@ -289,10 +341,10 @@ function revealPlanner(panel: HTMLElement) {
 function setJourneyUrl(from: number | null, to: number | null) {
   const url = new URL(location.href);
   if (
-    loadedBus &&
+    baseBus &&
     from !== null &&
     to !== null &&
-    busJourney(loadedBus, from, to)
+    busJourney(baseBus, from, to)
   ) {
     url.searchParams.set("from", String(from));
     url.searchParams.set("to", String(to));
@@ -334,7 +386,7 @@ function applyFilters(event: SubmitEvent) {
 
 function saveJourney(next: BusSelection) {
   const { startCampusId, endCampusId, showDepartedTrips } = next;
-  if (!loadedBus || !busJourney(loadedBus, startCampusId, endCampusId)) return;
+  if (!baseBus || !busJourney(baseBus, startCampusId, endCampusId)) return;
   if (savedPreference) {
     preferences.save({
       preferredOriginCampusId: startCampusId,
@@ -368,7 +420,7 @@ function clearFilters() {
       <EmptyState title={busCopy.empty} />
     {:else}
       {#key viewer}
-        <BusCampusPicker bus={loadedBus} copy={busCopy} origin={originCampusId} destination={destinationCampusId} {viewer} choose={previewJourney} {canReverse} {usual} />
+        <BusCampusPicker bus={loadedBus} fallbackCampuses={baseBus?.campuses} copy={busCopy} origin={originCampusId} destination={destinationCampusId} {viewer} choose={previewJourney} {canReverse} {usual} />
       {/key}
       <Tabs.Root bind:value={view} class="min-w-0 gap-4">
         <div class="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
@@ -379,7 +431,7 @@ function clearFilters() {
           <div class="ml-auto flex flex-wrap items-center sm:gap-x-1">
             {#if canSave}
               {@const isDefault = usual && usual.startCampusId === originCampusId && usual.endCampusId === destinationCampusId}
-              {#if routes.length}
+              {#if routes.length && canUseCurrentJourney}
                 {@const starLabel = isDefault ? busCopy.defaultJourney : busCopy.saveJourney}
                 <Button class="size-11" size="icon" variant="ghost" bind:ref={defaultButton}
                   disabled={Boolean(isDefault)} aria-label={starLabel} title={starLabel} onclick={() => saveJourney(selection)}>
@@ -387,7 +439,7 @@ function clearFilters() {
                 </Button>
               {/if}
             {/if}
-            <Button icon={RouteIcon} href={routes.length ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
+            <Button icon={RouteIcon} href={canUseCurrentJourney ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
               <span class="max-[23rem]:sr-only">{busCopy.transitMap}</span>
             </Button>
           </div>
@@ -424,70 +476,94 @@ function clearFilters() {
                   if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
                 }}
               >
-                <div class="compact-toolbar top-[calc(3.75rem+1px)] z-10 flex @min-[15rem]/planner:[@media(min-height:28rem)]:sticky min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
-                  <div class="flex min-w-0 flex-wrap items-center gap-x-4 @max-[18rem]/planner:[&_svg]:hidden">
+                <div class="flex min-w-0 flex-wrap items-center gap-1">
+                  <div class="flex min-w-0 max-w-full items-center">
+                    <Button variant="ghost" size="icon" class="size-11" icon={ChevronLeftIcon} aria-label={busCopy.previousDay} onclick={() => shiftDate(-1)} />
                     <Popover.Trigger>
                       {#snippet render({ props })}
-                        <Button {...props} variant="outline" class="group min-h-11 whitespace-normal gap-1 px-2 md:min-h-11 max-[22rem]:[&_svg]:hidden">
-                          {timetableTitle}
-                          <ChevronDownIcon data-icon="inline-end" class="group-aria-expanded:rotate-180" aria-hidden="true" />
+                        <Button {...props} variant="outline" icon={CalendarDaysIcon} title={busCopy.travelDate}
+                          class="min-h-11 min-w-0 shrink whitespace-normal px-2 text-sm tabular-nums max-md:text-sm md:min-h-11 @max-[19rem]/planner:[&_svg]:hidden @max-[16rem]/planner:px-0.5">
+                          <span class="min-w-0 wrap-anywhere">{timetableTitle}</span>
                         </Button>
                       {/snippet}
                     </Popover.Trigger>
-                    <TableFieldFilter
-                      label={busCopy.planner.routes}
-                      fields={[{ name: "routeId", label: busCopy.planner.routes, options: routeOptions }]}
-                      values={tableDraft}
-                      onchange={updateFilters}
-                      labels={busCopy.tableFilters}
-                      idPrefix="bus-routes"
-                      {formId}
-                    />
-                    <TableColumnHeader
-                      label={busCopy.route.stops}
-                      active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}
-                    >
-                      <TableFilterFields
-                        fields={stopFields}
-                        values={tableDraft}
-                        onchange={updateFilters}
-                        labels={busCopy.tableFilters}
-                        idPrefix="bus-stops"
-                        {formId}
-                      />
-                    </TableColumnHeader>
+                    <Button variant="ghost" size="icon" class="size-11" icon={ChevronRightIcon} aria-label={busCopy.nextDay} onclick={() => shiftDate(1)} />
                   </div>
-                  <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
-                    <Button class="min-h-11 whitespace-normal md:min-h-11 max-[35rem]:flex-1 @max-[15rem]/planner:px-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
-                    <Button class="min-h-11 md:min-h-11 @max-[15rem]/planner:px-2" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
-                  </div>
+                  {#if !currentSchedule}
+                    <Button class="min-h-11 px-2 text-sm max-md:text-sm md:min-h-11" variant="ghost" onclick={() => selectDate(today)}>{busCopy.todayAction}</Button>
+                  {/if}
                 </div>
-                <Popover.Content inline role="dialog" aria-label={timetableTitle} class="z-auto w-full min-w-0 bg-background p-2 shadow-none">
+                <Popover.Content inline role="dialog" aria-label={timetableTitle} class="z-auto w-full max-w-[22rem] min-w-0 bg-background p-2 shadow-none">
                   <div class="@container/journey" onfocusin={revealPlannerControl} {@attach revealPlanner}>
                     <BusTabSettings
                       {busCopy}
                       {busPlannerReady}
+                      date={serviceDate} {today} onDate={selectDate}
                       selection={plannerDraft}
                       onchange={updatePlanner}
                     />
                   </div>
                 </Popover.Content>
+                {#if schedule}
+                  <div class="compact-toolbar top-[calc(3.75rem+1px)] z-10 flex @min-[15rem]/planner:[@media(min-height:28rem)]:sticky min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
+                    <div class="flex min-w-0 flex-wrap items-center gap-x-4 @max-[18rem]/planner:[&_svg]:hidden">
+                      <TableFieldFilter
+                        label={busCopy.planner.routes}
+                        fields={[{ name: "routeId", label: busCopy.planner.routes, options: routeOptions }]}
+                        values={tableDraft}
+                        onchange={updateFilters}
+                        labels={busCopy.tableFilters}
+                        idPrefix="bus-routes"
+                        {formId}
+                      />
+                      <TableColumnHeader
+                        label={busCopy.route.stops}
+                        active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}
+                      >
+                        <TableFilterFields
+                          fields={stopFields}
+                          values={tableDraft}
+                          onchange={updateFilters}
+                          labels={busCopy.tableFilters}
+                          idPrefix="bus-stops"
+                          {formId}
+                        />
+                      </TableColumnHeader>
+                    </div>
+                    <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
+                      <Button class="min-h-11 whitespace-normal md:min-h-11 max-[35rem]:flex-1 @max-[15rem]/planner:px-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
+                      <Button class="min-h-11 md:min-h-11 @max-[15rem]/planner:px-2" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
+                    </div>
+                  </div>
+                {/if}
               </Popover.Root>
             </form>
-            <BusTabTimetable
-              {busApplicableRoutes}
-              hasUnfilteredRoutes={routes.length > 0}
-              {busCopy}
-              {busNextTripHighlightKey}
-              filterValues={tableDraft}
-              onFilterChange={updateFilters}
-              {formId}
-            />
+            {#if !versionKey}
+              <EmptyState title={busCopy.noTimetable} />
+            {:else if schedule === undefined}
+              <Skeleton class="h-32 w-full" />
+            {:else if !schedule}
+              <EmptyState title={busCopy.loadFailed}>
+                <Button variant="outline" onclick={() => versionAttempt++}>{busCopy.retry}</Button>
+              </EmptyState>
+            {:else}
+              <BusTabTimetable
+                {busApplicableRoutes}
+                hasUnfilteredRoutes={routes.length > 0}
+                {busCopy}
+                {busNextTripHighlightKey}
+                filterValues={tableDraft}
+                onFilterChange={updateFilters}
+                {formId}
+              />
+            {/if}
           </div>
         </Tabs.Content>
       </Tabs.Root>
     {/if}
-    <BusTabTimetableNotice bus={loadedBus} {busCopy} busShowsEstimatedHint={timetableOpen && busShowsEstimatedHint} />
+    {#if schedule}
+      <BusTabTimetableNotice bus={schedule} {busCopy} busShowsEstimatedHint={timetableOpen && busShowsEstimatedHint} />
+    {/if}
   {:else if loadedBus === null}
     <EmptyState title={busCopy.loadFailed}>
       <Button variant="outline" onclick={() => loadAttempt++}>{busCopy.retry}</Button>

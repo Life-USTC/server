@@ -1,76 +1,97 @@
 <script lang="ts">
+import ChevronLeft from "@lucide/svelte/icons/chevron-left";
+import ChevronRight from "@lucide/svelte/icons/chevron-right";
+import {
+  Calendar,
+  CalendarDay,
+  CalendarGrid,
+  CalendarHeading,
+  CalendarMonthSelect,
+  CalendarNext,
+  CalendarPrevious,
+  CalendarWeekday,
+  CalendarWeekdays,
+  CalendarWeeks,
+  CalendarYearSelect,
+} from "@ui-sdk/svelte/calendar";
+import { dateTimePickerCopy } from "#lib/components/date-time-picker-copy.js";
 import * as Field from "#lib/components/ui/field/index.js";
 import { Switch } from "#lib/components/ui/switch/index.js";
-import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import type {
   BusSelection,
   WorkspaceBusCopy,
 } from "@/features/workspace/lib/bus-tab-types";
+import { page } from "$app/state";
 
 let {
   busCopy,
   busPlannerReady,
+  date,
+  today,
+  onDate,
   selection,
   onchange,
 }: {
   busCopy: WorkspaceBusCopy;
   busPlannerReady: boolean;
+  date: string;
+  today: string;
+  onDate: (date: string) => void;
   selection: BusSelection;
   onchange: (selection: BusSelection) => void;
 } = $props();
 
-const days = ["weekday", "saturday", "sunday"] as const;
-
-function selectDayType(value: string) {
-  const dayType = days.find((day) => day === value);
-  if (dayType) onchange({ ...selection, dayType });
-}
+const locale = $derived(page.data.locale ?? "zh-cn");
+const pickerCopy = $derived(dateTimePickerCopy(locale));
 </script>
 
-<div class="@container/schedule grid min-w-0 content-start gap-1">
-  <Field.Title id="bus-settings-day-type-label">
-    {busCopy.query.dayType}
-  </Field.Title>
-  <ToggleGroup.Root
-    aria-labelledby="bus-settings-day-type-label"
-    class="grid w-full grid-cols-1 @min-[9rem]/schedule:grid-cols-[minmax(0,1fr)_2.75rem_2.75rem] @min-[13rem]/schedule:grid-cols-3"
-    spacing={1}
-    required
-    value={selection.dayType}
-    variant="outline"
-    onValueChange={selectDayType}
-  >
-    {#each days as day (day)}
-      <ToggleGroup.Item
-        aria-label={busCopy.dayType[day]}
-        class="min-h-11 min-w-0 whitespace-normal px-0.5 wrap-anywhere @max-[13rem]/schedule:px-0 @max-[13rem]/schedule:text-[0.8125rem] @max-[13rem]/schedule:tracking-tight"
+<div class="grid min-w-0 gap-2">
+  {#if date === today}
+    <Field.Field
+      class="min-h-11"
+      data-disabled={!busPlannerReady ? "true" : undefined}
+      orientation="horizontal"
+    >
+      <Field.Label for="bus-settings-show-departed-trips" class="min-h-11 flex-1">
+        {busCopy.query.showDepartedTrips}
+      </Field.Label>
+      <Switch
+        id="bus-settings-show-departed-trips"
+        class="after:-inset-y-3.5"
+        checked={selection.showDepartedTrips}
         disabled={!busPlannerReady}
-        value={day}
-      >
-        {#if busCopy.compactDayType}
-          <span class="@min-[9rem]/schedule:@max-[13rem]/schedule:hidden">{busCopy.dayType[day]}</span>
-          <span class="hidden @min-[9rem]/schedule:@max-[13rem]/schedule:inline">{busCopy.compactDayType[day]}</span>
-        {:else}
-          {busCopy.dayType[day]}
-        {/if}
-      </ToggleGroup.Item>
-    {/each}
-  </ToggleGroup.Root>
-
-  <Field.Field
-    class="min-h-11"
-    data-disabled={!busPlannerReady ? "true" : undefined}
-    orientation="horizontal"
+        onCheckedChange={(showDepartedTrips) => onchange({ ...selection, showDepartedTrips })}
+      />
+    </Field.Field>
+  {/if}
+  <Calendar
+    class="w-full min-w-0 p-0"
+    value={date}
+    {today}
+    weekdayFormat={locale === "zh-cn" ? "narrow" : "short"}
+    timeZone="Asia/Shanghai"
+    onValueChange={(value) => { if (typeof value === "string") onDate(value); }}
+    locale={locale === "zh-cn" ? "zh-CN" : "en-US"}
+    aria-label={busCopy.travelDate}
   >
-    <Field.Label for="bus-settings-show-departed-trips" class="min-h-11 flex-1">
-      {busCopy.query.showDepartedTrips}
-    </Field.Label>
-    <Switch
-      id="bus-settings-show-departed-trips"
-      class="after:-inset-y-3.5"
-      checked={selection.showDepartedTrips}
-      disabled={!busPlannerReady}
-      onCheckedChange={(showDepartedTrips) => onchange({ ...selection, showDepartedTrips })}
-    />
-  </Field.Field>
+    <div class="flex flex-wrap items-center justify-between gap-1">
+      <CalendarPrevious aria-label={pickerCopy.previous}><ChevronLeft class="size-4" /></CalendarPrevious>
+      <CalendarHeading class="sr-only" />
+      <CalendarMonthSelect />
+      <CalendarYearSelect />
+      <CalendarNext aria-label={pickerCopy.next}><ChevronRight class="size-4" /></CalendarNext>
+    </div>
+    <CalendarGrid class="w-full table-fixed">
+      <CalendarWeekdays>
+        {#snippet children(index)}<CalendarWeekday {index} />{/snippet}
+      </CalendarWeekdays>
+      <CalendarWeeks>
+        {#snippet children(cell)}
+          <CalendarDay value={cell.date} class="h-10">
+            {#snippet children(state)}{Number(state.date.slice(-2))}{/snippet}
+          </CalendarDay>
+        {/snippet}
+      </CalendarWeeks>
+    </CalendarGrid>
+  </Calendar>
 </div>

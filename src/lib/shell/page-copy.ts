@@ -126,14 +126,6 @@ export function getPublicBusPageCopy(locale: AppLocale) {
   return {
     bus: {
       ...copy.bus,
-      compactDayType:
-        locale === "en-us"
-          ? {
-              weekday: `${copy.sectionDetail.weekdays.shortMonday}–${copy.sectionDetail.weekdays.shortFriday}`,
-              saturday: copy.sectionDetail.weekdays.shortSaturday,
-              sunday: copy.sectionDetail.weekdays.shortSunday,
-            }
-          : null,
       tableFilters: copy.common.tableFilters,
       applyFilters: copy.common.applyFilters,
       clear: copy.common.clear,

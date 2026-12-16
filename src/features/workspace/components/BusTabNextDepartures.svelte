@@ -144,16 +144,16 @@ function intermediateStops(trip: BusNextDeparture) {
       <tbody>
         {#each trips as trip, index (trip.tripId)}
           <tr class={index === 0 ? "bg-accent/40 hover:bg-accent/60" : ""}>
-            <td class={index === 0 ? "h-16" : ""}>
+            <td>
               {#if index === 0}
-                <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-semibold text-primary-text text-lg tracking-tight @min-[20rem]/trips:text-2xl @min-[32rem]/trips:text-3xl">
+                <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-semibold text-primary-text">
                   {timeLabel(trip.departureTime, trip.departureEstimated)}
                 </time>
               {:else}
-                <span class="font-medium text-base">{timeLabel(trip.departureTime, trip.departureEstimated)}</span>
+                {timeLabel(trip.departureTime, trip.departureEstimated)}
               {/if}
             </td>
-            <td class={index ? "text-base" : "text-lg font-medium @min-[20rem]/trips:text-xl"}>
+            <td class:font-medium={index === 0}>
               {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
             </td>
             <td class="text-sm text-muted-foreground wrap-anywhere">{intermediateStops(trip)}</td>
@@ -174,7 +174,7 @@ function intermediateStops(trip: BusNextDeparture) {
   {:else if !routes.length}
     <p role="status">{busCopy.noDirect}</p>
   {:else}
-    <p class="font-medium text-base">{busCopy.noUpcomingService}</p>
+    <p class="font-medium text-sm">{busCopy.noUpcomingService}</p>
   {/if}
 
 </section>
