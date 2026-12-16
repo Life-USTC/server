@@ -11,7 +11,6 @@ import type { BusApplicableRoute } from "@/features/bus/lib/bus-client";
 import { busStopFilterFields } from "@/features/bus/lib/bus-table-filters";
 import {
   busStopTimeLabel,
-  busTimetableColumns,
   groupBusDepartures,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
@@ -28,9 +27,7 @@ let canScrollLeft = false;
 let canScrollRight = false;
 let tableRegion: HTMLDivElement;
 
-$: columns = busTimetableColumns(routes);
 $: trips = sortApplicableTrips(routes.flatMap((route) => route.visibleTrips));
-$: tableMinWidth = `${6.5 + columns.length * 4}rem`;
 
 onMount(() => {
   const scroller = tableRegion.querySelector<HTMLElement>(
@@ -59,22 +56,17 @@ onMount(() => {
 </script>
 
 <section class="min-w-0">
-  <div
-    bind:this={tableRegion}
-    class="@container/trips relative min-w-0"
-
-    style="--table-min-width: {tableMinWidth}"
-  >
-    <Table class="min-w-[var(--table-min-width)] @max-[24rem]/trips:[--table-cell-inset:0.375rem]">
+  <div bind:this={tableRegion} class="@container/trips relative min-w-0">
+    <Table class="min-w-[14.5rem] @max-[24rem]/trips:[--table-cell-inset:0.375rem]">
       <caption class="sr-only">{label}</caption>
       {#if trips.length}
         <thead>
           <tr>
-            <th scope="col" class="w-[38%] @max-[18rem]/trips:w-[6.5rem]">{busCopy.line}</th>
-            {#each columns as campus, i (campus.id)}
+            <th scope="col" class="w-[48%] @max-[18rem]/trips:w-24">{busCopy.line}</th>
+            {#each [trips[0].startStop.campus, trips[0].endStop.campus] as campus, i (campus.id)}
               <th scope="col" class="text-left">
                 <TableFieldFilter
-                  label={i === 0 ? busCopy.leaves : i === 1 ? busCopy.arrives : campus.namePrimary}
+                  label={i === 0 ? busCopy.leaves : busCopy.arrives}
                   fields={busStopFilterFields(campus.id, campus.namePrimary, busCopy)}
                   values={filterValues}
                   onchange={onFilterChange}
@@ -99,14 +91,8 @@ onMount(() => {
                     <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.startStop.campus.namePrimary} destination={trip.endStop.campus.namePrimary} />
                   </th>
                 {/if}
-                {#each columns as campus, i (campus.id)}
-                  {@const stopTime = i === 0 ? trip.startTime : i === 1 ? trip.endTime :
-                    trip.stopTimes.find(stop => stop.campusId === campus.id &&
-                      stop.stopOrder > trip.startStop.stopOrder && stop.stopOrder < trip.endStop.stopOrder)}
-                  <td class="text-left tabular-nums">
-                    {#if stopTime}{busStopTimeLabel(stopTime)}{/if}
-                  </td>
-                {/each}
+                <td class="text-left tabular-nums">{busStopTimeLabel(trip.startTime)}</td>
+                <td class="text-left tabular-nums">{busStopTimeLabel(trip.endTime)}</td>
               </tr>
             {/each}
           </tbody>

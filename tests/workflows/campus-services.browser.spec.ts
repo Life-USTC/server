@@ -790,8 +790,11 @@ test.describe("guest shuttle journeys", () => {
     await showSchedule(page);
     await expect(gaoxinTrip).toBeVisible();
     await expect(northTrip).toBeVisible();
-    await expect(table.getByRole("columnheader")).toHaveCount(4);
-    await expect(table.getByRole("columnheader").first()).toHaveText("Route");
+    await expect(table.getByRole("columnheader")).toHaveText([
+      "Route",
+      "Departs",
+      "Arrives",
+    ]);
     await expect(table.getByRole("rowheader")).toHaveText([
       "东区 → 西区 → 先研院 → 高新",
       "东区 → 北区 → 西区",
@@ -807,7 +810,14 @@ test.describe("guest shuttle journeys", () => {
     await expect(table.getByRole("row").locator("td:first-of-type")).toHaveText(
       ["12:50", "18:40", "21:15", "21:20"],
     );
-    await expect(rowForDeparture("12:50").getByRole("cell").last()).toBeEmpty();
+    await expect(table.locator("td:last-child")).toHaveText([
+      "13:00",
+      "18:50",
+      "21:25",
+      "21:30",
+    ]);
+    const estimateHint = page.getByText("~ marks an estimated time");
+    await expect(estimateHint).toHaveCount(0);
     const ordinaryBackground = await lateNorthRow.evaluate(
       (row) => getComputedStyle(row).backgroundColor,
     );
@@ -848,7 +858,8 @@ test.describe("guest shuttle journeys", () => {
     await expect(gaoxinTrip).toHaveCount(0);
     await expect(northTrip).toHaveCount(0);
     await expect(lateNorthTrip).toBeVisible();
-    await expect(table.getByRole("cell", { name: "~21:20" })).toBeVisible();
+    await expect(lateNorthRow.getByRole("cell")).toHaveText(["21:15", "21:25"]);
+    await expect(estimateHint).toHaveCount(0);
     await expect(table.getByRole("rowheader")).toHaveText([
       "东区 → 北区 → 西区",
     ]);
@@ -899,6 +910,11 @@ test.describe("guest shuttle journeys", () => {
       .check();
     await page.keyboard.press("Escape");
     await chooseCampus(page, "From", "北区");
+    await expect(rowForDeparture("~21:20").getByRole("cell")).toHaveText([
+      "~21:20",
+      "21:25",
+    ]);
+    await expect(estimateHint).toBeVisible();
     await chooseCampus(page, "To", "南区");
     await expect(table).toContainText("No routes serve that stop pair");
     await expect(reverse).toHaveCount(0);
