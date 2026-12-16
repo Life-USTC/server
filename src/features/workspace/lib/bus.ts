@@ -1,6 +1,5 @@
 import type {
   BusApplicableRoute,
-  BusApplicableTrip,
   BusComputedStopTime,
 } from "@/features/bus/lib/bus-client";
 
@@ -11,37 +10,32 @@ export function busStopTimeLabel(stopTime: BusComputedStopTime) {
     : stopTime.displayTime;
 }
 
-function busRouteSegmentStopRange(route: BusApplicableRoute) {
-  const stops = route.route.stops;
-  const startIndex = stops.findIndex(
-    (stop) => stop.stopOrder === route.startStop.stopOrder,
-  );
-  const endIndex = stops.findIndex(
-    (stop) => stop.stopOrder === route.endStop.stopOrder,
-  );
-
-  return { endIndex, startIndex };
-}
-
-export function busRouteSegmentStopColumns(route: BusApplicableRoute) {
-  const stops = route.route.stops;
-  const { endIndex, startIndex } = busRouteSegmentStopRange(route);
-  if (startIndex < 0 || endIndex < 0 || startIndex > endIndex) return [];
-
-  return stops.slice(startIndex, endIndex + 1).map((stop) => ({
-    label: stop.campus.namePrimary,
-    stopOrder: stop.stopOrder,
-  }));
-}
-
-export function busTripStopTimeForOrder(
-  trip: BusApplicableTrip,
-  stopOrder: number,
-) {
-  return (
-    trip.stopTimes.find((stopTime) => stopTime.stopOrder === stopOrder) ??
-    trip.startTime
-  );
+// All journeys share the first two columns. Only add stops between the
+// selected endpoints, in a stable order as the next departure changes.
+export function busTimetableColumns(routes: BusApplicableRoute[]) {
+  const first = routes[0];
+  if (!first) return [];
+  const intermediate = new Map<number, string>();
+  for (const { route, startStop, endStop, visibleTrips } of routes) {
+    if (!visibleTrips.length) continue;
+    for (const { stopOrder, campus } of route.stops) {
+      if (
+        stopOrder > startStop.stopOrder &&
+        stopOrder < endStop.stopOrder &&
+        campus.id !== startStop.campus.id &&
+        campus.id !== endStop.campus.id
+      )
+        intermediate.set(campus.id, campus.namePrimary);
+    }
+  }
+  return [
+    first.startStop.campus,
+    first.endStop.campus,
+    ...Array.from(intermediate, ([id, namePrimary]) => ({
+      id,
+      namePrimary,
+    })).sort((a, b) => a.id - b.id),
+  ];
 }
 
 export function nextBusTripHighlightKey(routes: BusApplicableRoute[]) {

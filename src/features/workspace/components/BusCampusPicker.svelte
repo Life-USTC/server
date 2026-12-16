@@ -1,5 +1,8 @@
 <script lang="ts">
+import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
+import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
 import { Button } from "#lib/components/ui/button/index.js";
+import * as Popover from "#lib/components/ui/popover/index.js";
 import { defaultCampuses } from "@/features/bus/lib/bus-client-selection";
 import type {
   WorkspaceBusCopy,
@@ -18,6 +21,7 @@ let {
   viewer,
   choose,
   canReverse,
+  usual,
 }: {
   bus: WorkspaceBusData;
   copy: WorkspaceBusCopy;
@@ -26,6 +30,7 @@ let {
   viewer: string | null | undefined;
   choose: (from: number, to: number) => void;
   canReverse: boolean;
+  usual?: { startCampusId: number; endCampusId: number; label: string } | null;
 } = $props();
 
 const storageKey = $derived(
@@ -57,11 +62,16 @@ const pinned = $derived(
     (viewer === undefined ? undefined : readCampuses(storageKey)) ??
     defaults,
 );
-const visible = $derived(
-  [...new Set([...pinned, origin, destination])].flatMap((id) =>
-    bus.campuses.filter((c) => c.id === id),
-  ),
-);
+const groups = $derived([
+  {
+    label: copy.frequentCampuses,
+    campuses: bus.campuses.filter((c) => pinned.includes(c.id)),
+  },
+  {
+    label: copy.otherCampuses,
+    campuses: bus.campuses.filter((c) => !pinned.includes(c.id)),
+  },
+]);
 
 function toggleCampus(id: number) {
   if (!edited) return;
@@ -87,41 +97,77 @@ function select(start: boolean, id: number) {
 }
 </script>
 
-<div class="grid min-w-0 content-start gap-1">
-  <div class="flex flex-wrap items-center justify-between gap-x-2">
-    <h2 class="font-medium text-sm">{copy.frequentCampuses}</h2>
-    <div class="flex flex-wrap">
-      {#if edited}
-        <Button variant="ghost" class="min-h-11 px-2 md:min-h-11" onclick={() => edited = defaults}>{copy.resetCampuses}</Button>
-      {/if}
-      <Button variant="ghost" class="min-h-11 px-2 text-primary-text md:min-h-11" aria-expanded={!!edited} disabled={viewer === undefined || (edited !== undefined && edited.length < 2)} onclick={() => edited ? finish() : edited = pinned}>
-        {edited ? copy.doneCampuses : copy.editCampuses}
+<div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+  {#each [true, false] as start (start)}
+    {@const label = start ? copy.fromCampus : copy.toCampus}
+    {@const current = start ? origin : destination}
+    {#if !start}
+      <Button variant="ghost" size="icon" class="size-11 rounded-full text-primary-text"
+        aria-label={canReverse ? copy.planner.reverse : copy.noReturn}
+        title={canReverse ? copy.planner.reverse : copy.noReturn}
+        disabled={!canReverse} onclick={() => choose(destination, origin)}>
+        <ArrowLeftRightIcon class="size-5" />
       </Button>
-    </div>
-  </div>
-  {#if edited}
-    <div role="group" aria-label={copy.frequentCampuses} class="flex flex-wrap gap-1">
-      {#each bus.campuses as campus (campus.id)}
-        {@const active = edited.includes(campus.id)}
-        <Button variant={active ? "primary" : "outline"} class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 md:min-h-11" aria-pressed={active} onclick={() => toggleCampus(campus.id)}>{campus.namePrimary}</Button>
-      {/each}
-    </div>
-    <p class="text-xs text-muted-foreground">{copy.campusesHint}</p>
-  {:else}
-    {#each [true, false] as start (start)}
-      {@const label = start ? copy.fromCampus : copy.toCampus}
-      <div role="group" aria-label={label} class="flex min-w-0 items-baseline gap-2">
-        <span class="shrink-0 text-sm text-muted-foreground">{label}</span>
-        <div class="flex min-w-0 flex-wrap gap-1">
-          {#each visible as campus (campus.id)}
-            {@const active = campus.id === (start ? origin : destination)}
-            <Button class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 md:min-h-11" variant={active ? "primary" : "outline"} aria-pressed={active}
-              disabled={!canReverse && campus.id === (start ? destination : origin)}
-              onclick={() => select(start, campus.id)}>{campus.namePrimary}</Button>
-          {/each}
+    {/if}
+    <Popover.Root onOpenChange={() => edited = undefined}>
+      <Popover.Trigger>
+        {#snippet render({ props })}
+          <Button {...props} variant="outline" class="h-auto min-h-16 min-w-0 justify-between gap-1 rounded-xl px-3 py-2 text-left whitespace-normal">
+            <span class="grid min-w-0 gap-0.5">
+              <span class="text-sm font-normal text-muted-foreground">{label}</span>
+              <span class="text-xl font-semibold wrap-anywhere">{bus.campuses.find(c => c.id === current)?.namePrimary}</span>
+            </span>
+            <ChevronDownIcon aria-hidden="true" class="shrink-0 text-muted-foreground" />
+          </Button>
+        {/snippet}
+      </Popover.Trigger>
+      <Popover.Content role="dialog" aria-label={label} align={start ? "start" : "end"}
+        class="max-h-[min(65dvh,var(--available-height,65dvh))] w-80 max-w-[calc(100vw-2rem)] overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-x-1">
+          <strong>{copy.frequentCampuses}</strong>
+          <Button variant="ghost" class="min-h-11 px-2 text-primary-text md:min-h-11"
+            disabled={viewer === undefined || (edited !== undefined && edited.length < 2)}
+            onclick={() => edited ? finish() : edited = pinned}>
+            {edited ? copy.doneCampuses : copy.editCampuses}
+          </Button>
         </div>
-      </div>
-    {/each}
-  {/if}
-  {#if failed}<p role="status" class="text-sm text-destructive-text">{copy.storageFailed}</p>{/if}
+        {#if edited}
+          <div role="group" aria-label={copy.frequentCampuses} class="flex flex-wrap gap-1">
+            {#each bus.campuses as campus (campus.id)}
+              {@const active = edited.includes(campus.id)}
+              <Button variant={active ? "primary" : "outline"} class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 md:min-h-11" aria-pressed={active} onclick={() => toggleCampus(campus.id)}>{campus.namePrimary}</Button>
+            {/each}
+          </div>
+          <p class="text-xs text-muted-foreground">{copy.campusesHint}</p>
+          <Button variant="ghost" class="min-h-11 md:min-h-11" onclick={() => edited = defaults}>{copy.resetCampuses}</Button>
+        {:else}
+          {#each groups as group, i (group.label)}
+            {#if group.campuses.length}
+              {#if i}<span class="border-t pt-3 text-muted-foreground">{group.label}</span>{/if}
+              <div role="group" aria-label={group.label} class="flex flex-wrap gap-1">
+                {#each group.campuses as campus (campus.id)}
+                  <Popover.Close disabled={!canReverse && campus.id === (start ? destination : origin)}
+                    onclick={() => select(start, campus.id)}>
+                    {#snippet render({ props })}
+                      <Button {...props} class="min-h-11 min-w-11 max-w-full whitespace-normal px-3 md:min-h-11"
+                        variant={campus.id === current ? "primary" : "outline"} aria-pressed={campus.id === current}>
+                        {campus.namePrimary}
+                      </Button>
+                    {/snippet}
+                  </Popover.Close>
+                {/each}
+              </div>
+            {/if}
+          {/each}
+          {#if usual && (usual.startCampusId !== origin || usual.endCampusId !== destination)}
+            <Popover.Close class="min-h-11 border-t pt-2 text-left text-primary-text"
+              onclick={() => usual && choose(usual.startCampusId, usual.endCampusId)}>
+              {copy.defaultJourney} · {usual.label}
+            </Popover.Close>
+          {/if}
+        {/if}
+        {#if failed}<p role="status" class="text-sm text-destructive-text">{copy.storageFailed}</p>{/if}
+      </Popover.Content>
+    </Popover.Root>
+  {/each}
 </div>
