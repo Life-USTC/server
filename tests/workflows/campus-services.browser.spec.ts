@@ -568,6 +568,10 @@ test.describe("guest shuttle journeys", () => {
       "东区 → 西区 → 先研院 → 高新",
       "东区 → 北区 → 西区",
     ]);
+    const highlighted = live.getByRole("rowheader").first().locator("strong");
+    await expect(highlighted).toHaveText(["东区", "西区"]);
+    await expect(highlighted.first()).toHaveCSS("font-weight", "700");
+    await expect(highlighted.first()).toHaveCSS("font-size", ordinarySize);
     const north = live.locator("tbody").filter({ hasText: "北区" });
     await expect(north.getByRole("rowheader")).toHaveAttribute("rowspan", "2");
     await expect(north.locator("td:first-of-type")).toHaveText([
@@ -579,8 +583,18 @@ test.describe("guest shuttle journeys", () => {
     await chooseCampus(page, "From", "西区");
     await expect(page).toHaveURL("/catalog/bus?from=2&to=6");
     await expectJourney(page, "西区", "高新");
+    await expect(highlighted).toHaveText(["西区", "高新"]);
     await page.getByRole("button", { name: "Reverse" }).press("Enter");
     await expect(page).toHaveURL("/catalog/bus?from=6&to=2");
+    await expect(highlighted).toHaveText(["高新", "西区"]);
+    await showSchedule(page);
+    await expect(
+      page
+        .getByRole("table", { name: "Campus shuttle" })
+        .getByRole("rowheader")
+        .first()
+        .locator("strong"),
+    ).toHaveText(["高新", "西区"]);
     await page.reload();
     await expectJourney(page, "高新", "西区");
     await expect(live.locator("time")).toBeVisible();
@@ -783,6 +797,9 @@ test.describe("guest shuttle journeys", () => {
       "东区 → 北区 → 西区",
       "东区 → 西区 → 先研院 → 高新",
     ]);
+    await expect(
+      table.getByRole("rowheader").nth(1).locator("strong"),
+    ).toHaveText(["东区", "西区"]);
     await expect(table.getByRole("rowheader").nth(1)).toHaveAttribute(
       "rowspan",
       "2",

@@ -3,6 +3,7 @@ import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import Table from "#lib/components/ui/table/table.svelte";
+import BusRouteDescription from "@/features/bus/components/BusRouteDescription.svelte";
 import type {
   BusNextDeparture,
   BusNextDeparturesResult,
@@ -130,7 +131,9 @@ const trips = $derived(
             {@const first = trip.tripId === nextDeparture.tripId}
             <tr class={first ? "bg-accent/40 hover:bg-accent/60" : ""}>
               {#if index === 0}
-                <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">{group.label}</th>
+                <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">
+                  <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.originCampus?.namePrimary} destination={trip.destinationCampus?.namePrimary} />
+                </th>
               {/if}
               <td>
                 {#if first}

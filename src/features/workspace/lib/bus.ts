@@ -12,10 +12,10 @@ export function busStopTimeLabel(stopTime: BusComputedStopTime) {
 
 // Keep the boarding-time order. A later appearance of the same line starts
 // a new row group if another line departed in between.
-export function groupBusDepartures<
-  T extends { route: { id: number; descriptionPrimary: string } },
->(trips: T[]) {
-  const groups: { routeId: number; label: string; trips: T[] }[] = [];
+export function groupBusDepartures<T extends { route: { id: number } }>(
+  trips: T[],
+) {
+  const groups: { routeId: number; trips: T[] }[] = [];
   for (const trip of trips) {
     const last = groups.at(-1);
     if (last && last.routeId === trip.route.id) {
@@ -23,7 +23,6 @@ export function groupBusDepartures<
     } else {
       groups.push({
         routeId: trip.route.id,
-        label: trip.route.descriptionPrimary.replaceAll(" -> ", " → "),
         trips: [trip],
       });
     }

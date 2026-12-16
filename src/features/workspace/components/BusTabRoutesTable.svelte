@@ -5,6 +5,7 @@ import { onMount, type Snippet } from "svelte";
 import TableFieldFilter from "#lib/components/TableFieldFilter.svelte";
 import Table from "#lib/components/ui/table/table.svelte";
 import { cn } from "#lib/utils.js";
+import BusRouteDescription from "@/features/bus/components/BusRouteDescription.svelte";
 import { sortApplicableTrips } from "@/features/bus/lib/bus-applicable-route-helpers";
 import type { BusApplicableRoute } from "@/features/bus/lib/bus-client";
 import { busStopFilterFields } from "@/features/bus/lib/bus-table-filters";
@@ -94,7 +95,9 @@ onMount(() => {
                 tripKey === busNextTripHighlightKey && "bg-accent/40 hover:bg-accent/60",
               )}>
                 {#if index === 0}
-                  <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">{group.label}</th>
+                  <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">
+                    <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.startStop.campus.namePrimary} destination={trip.endStop.campus.namePrimary} />
+                  </th>
                 {/if}
                 {#each columns as campus, i (campus.id)}
                   {@const stopTime = i === 0 ? trip.startTime : i === 1 ? trip.endTime :

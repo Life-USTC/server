@@ -159,6 +159,7 @@ requirements:
     when: The viewer opens Full timetable or filters by route or stop.
     then:
     - Each trip appears once. The route comes first, then departure and arrival times and one time column per intermediate campus within the selected segment.
+    - In both views the selected boarding and alighting stops use bold text at the same size as the other stops, including when the rider uses only part of a route.
     - In both views only consecutive trips on the same route share a route cell. Filtering recomputes those groups without changing boarding order.
     - A skipped stop leaves its cell blank. An unknown time at a served stop shows a dash. Never substitute the boarding time for a missing stop.
     - Route and stop filters remain available. Returning to Upcoming hides the timetable and leaves the live departure unfiltered.
