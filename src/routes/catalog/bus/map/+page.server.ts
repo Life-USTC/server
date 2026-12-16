@@ -13,7 +13,7 @@ export const load: PageServerLoad = async ({ locals }) => {
   return {
     copy: {
       busDayType: copy.bus.dayType,
-      busMap: copy.busMap,
+      busMap: { ...copy.busMap, allRoutes: copy.bus.allRoutesLabel },
       metadata: copy.metadata.pages,
     },
 

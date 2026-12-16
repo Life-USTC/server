@@ -32,7 +32,7 @@ let {
   busNextTripHighlightKey: string | null;
   busPlannerReady: boolean;
   busShowsEstimatedHint: boolean;
-  reverseBusStops: () => void;
+  reverseBusStops?: () => void;
 } = $props();
 
 const visibleRoutes = $derived(
@@ -62,9 +62,11 @@ const visibleRoutes = $derived(
           <EmptyState description={busCopy.planner.emptyFiltered} />
         {:else}
           <EmptyState description={busCopy.planner.empty}>
+            {#if reverseBusStops}
             <Button disabled={!busPlannerReady} variant="outline" onclick={reverseBusStops}>
               {busCopy.planner.emptyReverseAction}
             </Button>
+            {/if}
           </EmptyState>
         {/if}
       {/snippet}

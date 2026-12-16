@@ -2,14 +2,21 @@
 import { onMount } from "svelte";
 import BusMapContent from "@/features/bus/components/BusMapContent.svelte";
 import { REFRESH_MS } from "@/features/bus/components/bus-transit-map-layout";
+import {
+  busJourneyHref,
+  readBusJourney,
+} from "@/features/bus/lib/bus-journey-url";
 import { invalidateAll } from "$app/navigation";
+import { page } from "$app/state";
 import type { PageData } from "./$types";
-export let data: PageData;
 
-let refreshing = false;
+let { data }: { data: PageData } = $props();
+
+let refreshing = $state(false);
 let refreshTimer: ReturnType<typeof setTimeout> | null = null;
 
-$: copy = data.copy.busMap;
+const journey = $derived(readBusJourney(page.url.searchParams));
+const copy = $derived(data.copy.busMap);
 
 async function refreshMap() {
   refreshing = true;
@@ -34,12 +41,12 @@ onMount(() => {
 
 <svelte:head><title>{data.copy.metadata.busMap} - Life@USTC</title></svelte:head>
 
-
-
 <BusMapContent
+  backHref={journey ? busJourneyHref(journey.from, journey.to) : "/catalog/bus"}
   {copy}
   dayTypeLabels={data.copy.busDayType}
-  mapData={data.data}
+  network={data.data}
+  {journey}
   {refreshing}
   {refreshMap}
 />

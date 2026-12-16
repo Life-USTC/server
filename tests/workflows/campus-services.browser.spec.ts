@@ -510,19 +510,68 @@ test.describe("guest shuttle journeys", () => {
   }) => {
     await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
     await page.goto("/catalog/bus");
-    const choices = page.getByRole("group", { name: "Frequent routes" });
+    const from = page.getByRole("group", { name: "From", exact: true });
+    const to = page.getByRole("group", { name: "To", exact: true });
     const live = page.getByRole("region", { name: "Next departure" });
-    await choices.getByRole("button", { name: "西区 → 高新" }).click();
+    await to.getByRole("button", { name: "高新" }).click();
+    await expect(page).toHaveURL("/catalog/bus?from=1&to=6");
+    await from.getByRole("button", { name: "西区" }).click();
     await expect(page).toHaveURL("/catalog/bus?from=2&to=6");
     await expect(live).toContainText("西区 → 高新");
     await live.getByRole("button", { name: "Reverse" }).press("Enter");
     await expect(page).toHaveURL("/catalog/bus?from=6&to=2");
     await page.reload();
     await expect(live).toContainText("高新 → 西区");
-    await choices.getByRole("button", { name: "东区 → 高新" }).click();
+    await expect(live.locator("time")).toBeVisible();
+    await live.getByRole("link", { name: "Transit map" }).click();
+    await expect(page).toHaveURL("/catalog/bus/map?from=6&to=2");
+    const direction = page.getByRole("button", { name: "高新 → 西区" });
+    await expect(direction).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "All routes" }).click();
+    await expect(direction).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("link", { name: "Back to timetable" }).click();
+    await expect(page).toHaveURL("/catalog/bus?from=6&to=2");
+    await from.getByRole("button", { name: "西区" }).click();
+    await expect(live).toContainText("西区 → 高新");
+    await from.getByRole("button", { name: "东区" }).click();
     await expect(live).toContainText("东区 → 高新");
     await page.goto("/catalog/bus?from=99999&to=6");
     await expect(live).toContainText("东区 → 西区");
+  });
+
+  test("customize campus shortcuts and keep a default through round trips", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/catalog/bus");
+    const main = page.getByRole("main");
+    const live = page.getByRole("region", { name: "Next departure" });
+    const origin = page.getByRole("group", { name: "From", exact: true });
+    await main.getByRole("button", { name: "Edit", exact: true }).click();
+    const pins = page.getByRole("group", { name: "Frequent campuses" });
+    await pins.getByRole("button", { name: "高新" }).click();
+    await pins.getByRole("button", { name: "西区" }).click();
+    const done = main.getByRole("button", { name: "Done", exact: true });
+    await expect(done).toBeDisabled();
+    await pins.getByRole("button", { name: "太湖路园区" }).click();
+    await done.click();
+    await page.reload();
+    await expect(origin.getByRole("button", { name: "高新" })).toHaveCount(0);
+    await live.getByRole("button", { name: "Reverse" }).click();
+    await origin.getByRole("button", { name: "太湖路园区" }).click();
+    await expect(live).toContainText("太湖路园区 → 东区");
+    await main.getByRole("button", { name: "Set as default" }).click();
+    await live.getByRole("button", { name: "Reverse" }).click();
+    await expect(live).toContainText("东区 → 太湖路园区");
+    await main.getByRole("button", { name: "Apply filters" }).click();
+    await page.goto("/catalog/bus");
+    await expect(live).toContainText("太湖路园区 → 东区");
+    await expect(origin.getByRole("button", { name: "西区" })).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
   });
 
   test("find the next shuttle after the last Friday departure", async ({
@@ -721,12 +770,10 @@ test.describe("guest shuttle journeys", () => {
       .click();
     await applyDraft();
     await expect(table).toContainText("No routes serve that stop pair");
-    await expect(reverse).toBeVisible();
+    await expect(reverse).toHaveCount(0);
     await expect(filterEmpty).toHaveCount(0);
     await expect(liveDeparture).toHaveCount(0);
-    await expect(summary).toContainText(
-      "No shuttle departures in the next 7 days",
-    );
+    await expect(summary).toContainText("No direct shuttle in this direction");
   });
 
   test("change a shuttle route on a small screen and retry an offline departure", async ({
@@ -834,6 +881,42 @@ test.describe("shuttle preferences", () => {
         data: { locale: "en-us" },
       }),
     ).toBeOK();
+  });
+
+  test("only setting a default changes the signed-in commute", async ({
+    page,
+  }) => {
+    const original = await (await page.request.get(api)).json();
+    const initial = {
+      preferredOriginCampusId: 1,
+      preferredDestinationCampusId: 6,
+      showDepartedTrips: false,
+    };
+    try {
+      await expect(await page.request.post(api, { data: initial })).toBeOK();
+      await page.goto("/catalog/bus");
+      const summary = page.getByRole("region", { name: "Next departure" });
+      await expect(summary).toContainText("东区 → 高新");
+      await summary.getByRole("button", { name: "Reverse" }).click();
+      await expect(summary).toContainText("高新 → 东区");
+      await page.getByRole("button", { name: "Apply filters" }).click();
+      expect((await (await page.request.get(api)).json()).preference).toEqual(
+        initial,
+      );
+      const save = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(api) &&
+          response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: "Set as default" }).click();
+      expect((await save).status()).toBe(200);
+      await page.goto("/catalog/bus");
+      await expect(summary).toContainText("高新 → 东区");
+    } finally {
+      await expect(
+        await page.request.post(api, { data: original.preference }),
+      ).toBeOK();
+    }
   });
 
   test("retry saves the applied journey without committing a newer draft", async ({

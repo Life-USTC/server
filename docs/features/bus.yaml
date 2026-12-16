@@ -23,11 +23,14 @@ requirements:
     given: The timetable serves East and West campuses and Gaoxin.
     when: A rider selects a frequent journey, checks its return and reloads the link.
     then:
-    - Shortcuts include the preferred or recent route and available East and West departures to Gaoxin without duplicates.
-    - The live departure and timetable use the linked direction. Unavailable pairs fall back to the usual selection. Apply still commits planner edits.
+    - Frequent campuses initially include East, West and Gaoxin when available. Riders can choose at least two campuses per device and viewer or restore defaults. Current endpoints remain visible.
+    - Selecting an endpoint updates the journey immediately and clears incompatible filters. Selecting the opposite endpoint or Reverse swaps the pair when return service exists.
+    - Home departure links open the displayed journey. The transit map focuses on routes serving the stops in order, allows viewing all routes and preserves the pair on return.
+    - Only Set as default changes the usual journey, stored locally for guests and in account preferences for signed-in riders.
+    - The live departure and timetable use the linked direction. Unavailable pairs fall back to the usual selection. Apply commits planner edits for this view.
 - id: bus.table-column-filters
   category: behavior
-  rule: The planner supports multiple route selections and every displayed station offers segment-presence and arrival-time comparisons. Filters apply to the complete loaded timetable, including marked estimates; unknown times match no comparison. A single top Apply commits all draft filters and route preferences. Origin, destination and schedule type remain a single journey context.
+  rule: The planner supports multiple route selections and every displayed station offers segment-presence and arrival-time comparisons. Filters apply to the complete loaded timetable, including marked estimates; unknown times match no comparison. A single top Apply commits all draft filters and the departed-trip display preference. Origin, destination and schedule type remain a single journey context.
   acceptance:
     given: Public timetable routes share some stops and contain exact, estimated and unknown times.
     when: Desktop and mobile viewers combine route choices, station presence and arrival-time filters and apply once.
@@ -36,7 +39,7 @@ requirements:
     - The timetable highlights the first upcoming trip that matches its filters. The live next-departure card still covers the selected direction across service dates.
     - Route choices combine with OR; station and time conditions intersect across fields.
     - If timetable filters hide all applicable routes, the table directs the viewer to change or clear the filters. Clear resets the draft and Apply restores the timetable.
-    - When no route serves the selected direction, the timetable still offers reversal or choosing different stops.
+    - When no route serves the selected direction, the timetable offers different stops and only offers reversal if a route serves the return.
 - id: bus.preference-owner-state
   category: authorization
   applies_to:
@@ -108,8 +111,8 @@ requirements:
 - id: bus.core-filters-only
   category: presentation
   rule: The bus planner exposes departure campus, arrival campus, direction reversal, day type and show-departed
-    controls in one collection-header popover. All controls edit drafts and the single top Apply commits them together.
-    The mobile next departure remains directly visible before the controls.
+    controls in one collection-header popover. The single top Apply commits popover drafts together.
+    Frequent campuses and return trips are also available directly outside the popover.
   acceptance:
     given: An anonymous viewer opens the planner on desktop and mobile.
     when: The browser changes departure and arrival, reverses direction, selects every day type, selects
@@ -304,7 +307,7 @@ requirements:
     when: The browser edits draft choices before hydration and after errors, then explicitly applies them after successful hydration.
     then:
     - Pending or failed reads produce no preference writes and leave persisted preferences unchanged.
-    - A successful read preserves the in-progress route choice; only a subsequent Apply writes the new preference.
+    - A successful read preserves the in-progress route choice; only Set as default saves the new journey.
 - id: bus.preference-save-recovery
   category: behavior
   rule: Keep the applied timetable usable during a save. Confirm only the latest applied preferences and offer recovery when confirmation fails.
@@ -312,7 +315,7 @@ requirements:
     given: A signed-in viewer has loaded personal shuttle preferences and can edit the route.
     when: The viewer applies choices while another save is pending or the connection drops.
     then:
-    - Saves run in order. A later Apply replaces any waiting choice. A draft is never sent.
+    - Saves run in order. A later save replaces any waiting choice. A draft is never sent.
     - During a save the planner shows progress. Only a matching server receipt confirms the latest choice.
     - A failed save offers Retry save for the applied journey without changing a newer draft.
     - Leaving the page discards unsent choices. A stale preference read or write after a sign-out (401) or an account switch (409) offers to reload the planner for the current viewer.
@@ -367,7 +370,7 @@ requirements:
     when: Actual 280px and 390px planners render the next-departure summary.
     then:
     - The primary departure and exactly two following departures appear with route context; the fourth is omitted from the summary.
-    - The summary appears before route controls.
+    - The summary follows frequent campuses and precedes the detailed timetable controls.
 - id: bus.mobile-full-timetable
   category: presentation
   rule: On mobile, route controls use progressive disclosure and the complete grouped timetable is initially

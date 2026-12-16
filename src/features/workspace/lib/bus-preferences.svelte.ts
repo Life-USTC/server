@@ -103,6 +103,9 @@ export function createBusPreferenceSave(
   }
 
   return {
+    get pending() {
+      return pending;
+    },
     get saved() {
       return saved;
     },

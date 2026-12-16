@@ -116,15 +116,17 @@ const campusNow = $derived(copy.homepage.information.campusNow);
       <ul class="record-list">
         {#each bus.departures as departure, index (departure.key)}
           <li
-            class={["min-w-0 py-3 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5", index < HOME_COMPACT_ITEM_COUNT ? "flex" : "hidden lg:flex"]}
+            class={index < HOME_COMPACT_ITEM_COUNT ? "" : "hidden lg:block"}
           >
-            <span class="record-title min-w-0">{departure.destination}</span>
-            <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
-              <span class="tabular-nums">{departure.departureTime}</span>
-              <span class="record-meta">
-                {departure.relativeLabel}
+            <a href={departure.href} class="flex min-h-11 min-w-0 py-3 flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 hover:text-primary-text hover:underline">
+              <span class="record-title min-w-0">{departure.destination}</span>
+              <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                <span class="tabular-nums">{departure.departureTime}</span>
+                <span class="record-meta">
+                  {departure.relativeLabel}
+                </span>
               </span>
-            </span>
+            </a>
           </li>
         {/each}
       </ul>

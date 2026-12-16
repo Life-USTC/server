@@ -4,6 +4,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import BusRouteDescription from "@/features/bus/components/BusRouteDescription.svelte";
+import { busJourneyHref } from "@/features/bus/lib/bus-journey-url";
 import type {
   BusNextDeparture,
   BusNextDeparturesResult,
@@ -17,12 +18,20 @@ let {
   originCampusId,
   destinationCampusId,
   reverseBusStops,
+  canReverse,
+  direct,
+  origin,
+  destination,
 }: {
   ref?: HTMLElement;
   busCopy: WorkspaceBusCopy;
   originCampusId: number;
   destinationCampusId: number;
   reverseBusStops: () => void;
+  canReverse: boolean;
+  direct: boolean;
+  origin?: string;
+  destination?: string;
 } = $props();
 
 type NextDeparturesResponse = BusNextDeparturesResult & {
@@ -102,13 +111,21 @@ const following = $derived(
 );
 </script>
 
-<section bind:this={ref} tabindex="-1" aria-label={busCopy.nextDeparture} aria-busy={pending} class="grid min-w-0 scroll-mt-16 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-  <p class="text-muted-foreground text-sm sm:col-span-full">{busCopy.nextDeparture}</p>
+<section bind:this={ref} tabindex="-1" aria-label={busCopy.nextDeparture} aria-busy={pending} class="grid min-w-0 content-start scroll-mt-16 gap-2">
+  <div class="flex flex-wrap items-center gap-x-2">
+    <h2 class="min-w-0 text-lg font-semibold">{origin} → {destination}</h2>
+    {#if canReverse}
+      <Button class="min-h-11 px-3 md:min-h-11" icon={ArrowLeftRightIcon} variant="outline" onclick={reverseBusStops}>{busCopy.planner.reverse}</Button>
+    {:else if direct}
+      <span class="text-sm text-muted-foreground">{busCopy.noReturn}</span>
+    {/if}
+    <Button href={direct ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 px-2 md:min-h-11" variant="ghost">{busCopy.transitMap}</Button>
+  </div>
   {#if nextDeparture && nextDeparture.departureAtMs !== null}
     <div class="flex min-w-0 flex-wrap items-center gap-x-9 gap-y-3">
       <div class="grid gap-1">
         <p class="text-muted-foreground text-sm">
-          {nextDeparture.serviceDate} · {busCopy.dayType[nextDeparture.dayType]} · {busCopy.serviceTimeZone}
+          {busCopy.nextDeparture} · {nextDeparture.serviceDate} · {busCopy.dayType[nextDeparture.dayType]} · {busCopy.serviceTimeZone}
         </p>
         <div class="flex flex-wrap items-end justify-start gap-x-8 gap-y-2">
           <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-medium font-mono text-4xl tabular-nums tracking-tight lg:text-3xl">
@@ -126,15 +143,12 @@ const following = $derived(
         <p class="min-w-0 font-medium">
           <BusRouteDescription description={nextDeparture.route.descriptionPrimary} />
         </p>
-        <p class="text-muted-foreground text-sm">
-          {nextDeparture.originCampus?.namePrimary} → {nextDeparture.destinationCampus?.namePrimary}
-        </p>
       </div>
     </div>
     {#if following.length > 0}
-      <div class="grid gap-2 sm:col-span-full sm:row-start-3 lg:hidden">
+      <div class="@container/following grid gap-2">
         <p class="font-medium text-sm">{busCopy.upcomingTrips}</p>
-        <Item.Group class="grid gap-2 sm:grid-cols-2">
+        <Item.Group class="grid gap-2 @min-[20rem]/following:grid-cols-2">
           {#each following as trip (trip.tripId)}
             <Item.Root size="sm" variant="outline">
               <Item.Content>
@@ -151,7 +165,7 @@ const following = $derived(
       </div>
     {/if}
     {#if hasEstimate(nextDeparture) || following.some(hasEstimate)}
-      <p class="text-muted-foreground text-xs sm:col-span-full {hasEstimate(nextDeparture) ? '' : 'lg:hidden'}">
+      <p class="text-muted-foreground text-xs">
         {busCopy.planner.estimatedHint}
       </p>
     {/if}
@@ -162,16 +176,10 @@ const following = $derived(
       <p class="text-muted-foreground text-sm">{busCopy.loadFailed}</p>
       <Button variant="outline" onclick={() => attempt++}>{busCopy.retry}</Button>
     </div>
+  {:else if !direct}
+    <p role="status">{busCopy.noDirect}</p>
   {:else}
     <p class="font-medium text-lg">{busCopy.noUpcomingService}</p>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-2 sm:col-start-2 sm:row-start-2">
-    <Button class="min-h-11 md:min-h-11" icon={ArrowLeftRightIcon} variant="outline" onclick={reverseBusStops}>
-      {busCopy.planner.reverse}
-    </Button>
-    <Button href="/catalog/bus/map" class="min-h-11 md:min-h-11" variant="ghost">
-      {busCopy.transitMap}
-    </Button>
-  </div>
 </section>
