@@ -1,6 +1,8 @@
 <script lang="ts">
 import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
 import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+import CircleDotIcon from "@lucide/svelte/icons/circle-dot";
+import MapPinIcon from "@lucide/svelte/icons/map-pin";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import { defaultCampuses } from "@/features/bus/lib/bus-client-selection";
@@ -97,12 +99,12 @@ function select(start: boolean, id: number) {
 }
 </script>
 
-<div class="grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
+<div class="@container/pair grid min-w-0 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1 rounded-2xl bg-muted/60 p-1.5 sm:gap-3 sm:p-2">
   {#each [true, false] as start (start)}
     {@const label = start ? copy.fromCampus : copy.toCampus}
     {@const current = start ? origin : destination}
     {#if !start}
-      <Button variant="ghost" size="icon" class="size-11 rounded-full text-primary-text"
+      <Button variant="outline" size="icon" class="size-11 text-primary-text"
         aria-label={canReverse ? copy.planner.reverse : copy.noReturn}
         title={canReverse ? copy.planner.reverse : copy.noReturn}
         disabled={!canReverse} onclick={() => choose(destination, origin)}>
@@ -112,12 +114,17 @@ function select(start: boolean, id: number) {
     <Popover.Root onOpenChange={() => edited = undefined}>
       <Popover.Trigger>
         {#snippet render({ props })}
-          <Button {...props} variant="outline" class="h-auto min-h-16 min-w-0 justify-between gap-1 rounded-xl px-3 py-2 text-left whitespace-normal">
-            <span class="grid min-w-0 gap-0.5">
-              <span class="text-sm font-normal text-muted-foreground">{label}</span>
-              <span class="text-xl font-semibold wrap-anywhere">{bus.campuses.find(c => c.id === current)?.namePrimary}</span>
+          <Button {...props} variant="ghost" size="block" class="min-h-16 gap-1 px-2 @max-[13rem]/pair:px-0 hover:bg-background aria-expanded:bg-background sm:gap-3 sm:px-4">
+            {#if start}
+              <CircleDotIcon aria-hidden="true" class="hidden size-5 text-primary-text sm:block" />
+            {:else}
+              <MapPinIcon aria-hidden="true" class="hidden size-5 text-primary-text sm:block" />
+            {/if}
+            <span class="grid min-w-0 flex-1 gap-0.5">
+              <span class="text-xs font-normal text-muted-foreground">{label}</span>
+              <span class="text-lg leading-snug font-semibold wrap-anywhere sm:text-xl">{bus.campuses.find(c => c.id === current)?.namePrimary}</span>
             </span>
-            <ChevronDownIcon aria-hidden="true" class="shrink-0 text-muted-foreground" />
+            <ChevronDownIcon aria-hidden="true" class="shrink-0 text-muted-foreground @max-[16rem]/pair:hidden" />
           </Button>
         {/snippet}
       </Popover.Trigger>

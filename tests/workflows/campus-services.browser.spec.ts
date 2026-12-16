@@ -513,16 +513,14 @@ async function expectJourney(page: Page, start: string, end: string) {
 }
 
 async function showSchedule(page: Page) {
-  await page
-    .getByRole("button", { name: "Full timetable", exact: true })
-    .click();
+  await page.getByRole("tab", { name: "Full timetable", exact: true }).click();
   await expect(
     page.getByRole("region", { name: "Next departure" }),
   ).toHaveCount(0);
 }
 
 async function showUpcoming(page: Page) {
-  await page.getByRole("button", { name: "Upcoming", exact: true }).click();
+  await page.getByRole("tab", { name: "Upcoming", exact: true }).click();
   await expect(page.getByRole("table", { name: "Campus shuttle" })).toHaveCount(
     0,
   );

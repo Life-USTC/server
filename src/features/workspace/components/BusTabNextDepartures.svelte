@@ -1,6 +1,8 @@
 <script lang="ts">
+import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+import Table from "#lib/components/ui/table/table.svelte";
 import type {
   BusNextDeparture,
   BusNextDeparturesResult,
@@ -125,37 +127,40 @@ function intermediateStops(trip: BusNextDeparture) {
 
 <section aria-label={busCopy.nextDeparture} aria-busy={pending} class="@container/trips grid min-w-0 gap-3">
   {#if nextDeparture && nextDeparture.departureAtMs !== null}
-    <p class="text-sm text-muted-foreground">
-      {nextDeparture.serviceDate} · {busCopy.dayType[nextDeparture.dayType]} · {busCopy.serviceTimeZone}
-    </p>
-    <table class="w-full table-fixed text-left tabular-nums">
-      <thead class="text-sm text-muted-foreground">
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+      <CalendarDaysIcon class="size-4" aria-hidden="true" />
+      <span class="tabular-nums">{nextDeparture.serviceDate}</span>
+      <span>{busCopy.dayType[nextDeparture.dayType]}</span>
+      <span class="ml-auto text-xs">{busCopy.serviceTimeZone}</span>
+    </div>
+    <Table containerLabel={busCopy.upcomingView} class="min-w-[14rem] table-fixed text-left tabular-nums @max-[20rem]/trips:[--table-cell-inset:0.375rem]">
+      <thead>
         <tr>
-          <th class="w-[36%] pb-2 font-normal">{busCopy.leaves}</th>
-          <th class="w-[34%] pb-2 font-normal">{busCopy.arrives}</th>
-          <th class="pb-2 font-normal">{busCopy.passThrough}</th>
+          <th scope="col" class="w-[36%]">{busCopy.leaves}</th>
+          <th scope="col" class="w-[34%]">{busCopy.arrives}</th>
+          <th scope="col" class="whitespace-normal wrap-anywhere">{busCopy.passThrough}</th>
         </tr>
       </thead>
-      <tbody class="divide-y">
+      <tbody>
         {#each trips as trip, index (trip.tripId)}
-          <tr>
-            <td class="py-4">
+          <tr class={index === 0 ? "bg-accent/40 hover:bg-accent/60" : ""}>
+            <td class={index === 0 ? "h-16" : ""}>
               {#if index === 0}
-                <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-semibold text-primary-text text-xl tracking-tight @min-[20rem]/trips:text-3xl @min-[32rem]/trips:text-4xl">
+                <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-semibold text-primary-text text-lg tracking-tight @min-[20rem]/trips:text-2xl @min-[32rem]/trips:text-3xl">
                   {timeLabel(trip.departureTime, trip.departureEstimated)}
                 </time>
               {:else}
-                <span class="font-medium text-lg">{timeLabel(trip.departureTime, trip.departureEstimated)}</span>
+                <span class="font-medium text-base">{timeLabel(trip.departureTime, trip.departureEstimated)}</span>
               {/if}
             </td>
-            <td class={index ? "text-lg" : "text-xl font-medium @min-[20rem]/trips:text-2xl"}>
+            <td class={index ? "text-base" : "text-lg font-medium @min-[20rem]/trips:text-xl"}>
               {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
             </td>
             <td class="text-sm text-muted-foreground wrap-anywhere">{intermediateStops(trip)}</td>
           </tr>
         {/each}
       </tbody>
-    </table>
+    </Table>
     {#if trips.some(hasEstimate)}
       <p class="text-muted-foreground text-xs">{busCopy.planner.estimatedHint}</p>
     {/if}
@@ -169,7 +174,7 @@ function intermediateStops(trip: BusNextDeparture) {
   {:else if !routes.length}
     <p role="status">{busCopy.noDirect}</p>
   {:else}
-    <p class="font-medium text-lg">{busCopy.noUpcomingService}</p>
+    <p class="font-medium text-base">{busCopy.noUpcomingService}</p>
   {/if}
 
 </section>

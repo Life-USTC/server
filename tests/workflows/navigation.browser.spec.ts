@@ -228,9 +228,10 @@ test("reselecting a filtered page preserves the journey and history", async ({
 }) => {
   const path = "/catalog/bus?from=1&to=6";
   await page.goto(path);
-  const schedule = page.getByRole("button", { name: "Full timetable" });
+  const schedule = page.getByRole("tab", { name: "Full timetable" });
   await expect(page.locator("#bus-table-filters")).toHaveCount(0);
-  await schedule.click();
+  await page.getByRole("tab", { name: "Upcoming" }).press("ArrowRight");
+  await expect(schedule).toBeFocused();
   await expect(page.locator("#bus-table-filters")).toBeVisible();
   const before = await page.evaluate(() => history.length);
   if (isMobile) await page.locator("[data-topbar-menu]").click();
@@ -241,7 +242,7 @@ test("reselecting a filtered page preserves the journey and history", async ({
   await nav.locator('a[href="/catalog/bus"]').press("Enter");
   if (isMobile) await expect(nav).toBeHidden();
   await expect(page).toHaveURL(path);
-  await expect(schedule).toHaveAttribute("aria-pressed", "true");
+  await expect(schedule).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => history.length)).toBe(before);
 });
 

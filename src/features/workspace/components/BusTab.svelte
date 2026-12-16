@@ -1,5 +1,6 @@
 <script lang="ts">
 import ChevronDownIcon from "@lucide/svelte/icons/chevron-down";
+import RouteIcon from "@lucide/svelte/icons/route";
 import StarIcon from "@lucide/svelte/icons/star";
 import { onMount, tick } from "svelte";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
@@ -12,6 +13,7 @@ import { Button } from "#lib/components/ui/button/index.js";
 import * as Popover from "#lib/components/ui/popover/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
 import { Spinner } from "#lib/components/ui/spinner/index.js";
+import * as Tabs from "#lib/components/ui/tabs/index.js";
 import {
   buildApplicableBusRoutes,
   getDefaultBusSelection,
@@ -119,7 +121,8 @@ $effect(() => {
   if (viewer === null) recent = recentRoute();
 });
 
-let timetableOpen = $state(false);
+let view = $state("upcoming");
+const timetableOpen = $derived(view === "timetable");
 let plannerControlsOpen = $state(false);
 let tableDraft = $state.raw<Record<string, string>>({});
 let tableFilters = $state.raw<Record<string, string>>({});
@@ -364,21 +367,16 @@ function clearFilters() {
     {#if originCampusId === null || destinationCampusId === null}
       <EmptyState title={busCopy.empty} />
     {:else}
-      <div class="grid min-w-0 gap-4">
-        {#key viewer}
-          <BusCampusPicker bus={loadedBus} copy={busCopy} origin={originCampusId} destination={destinationCampusId} {viewer} choose={previewJourney} {canReverse} {usual} />
-        {/key}
-        <div class="flex flex-wrap items-center justify-between gap-x-3 border-b">
-          <div class="flex min-w-0 flex-wrap gap-x-5">
-            {#each [false, true] as full (full)}
-              <button type="button" aria-pressed={timetableOpen === full}
-                class="min-h-11 border-b-2 border-transparent text-sm font-medium text-muted-foreground hover:text-foreground aria-pressed:border-primary-text aria-pressed:text-primary-text"
-                onclick={() => timetableOpen = full}>
-                {full ? busCopy.fullTimetable : busCopy.upcomingView}
-              </button>
-            {/each}
-          </div>
-          <div class="flex flex-wrap items-center gap-x-1">
+      {#key viewer}
+        <BusCampusPicker bus={loadedBus} copy={busCopy} origin={originCampusId} destination={destinationCampusId} {viewer} choose={previewJourney} {canReverse} {usual} />
+      {/key}
+      <Tabs.Root bind:value={view} class="min-w-0 gap-4">
+        <div class="flex flex-wrap items-center justify-between gap-x-1 gap-y-1">
+          <Tabs.List aria-label={busCopy.workspaceTitle} class="max-w-full group-data-horizontal/tabs:h-auto">
+            <Tabs.Trigger value="upcoming" class="min-h-11 flex-auto whitespace-normal px-1.5 max-[19rem]:px-0.5 sm:px-4">{busCopy.upcomingView}</Tabs.Trigger>
+            <Tabs.Trigger value="timetable" class="min-h-11 flex-auto whitespace-normal px-1.5 max-[19rem]:px-0.5 sm:px-4">{busCopy.fullTimetable}</Tabs.Trigger>
+          </Tabs.List>
+          <div class="ml-auto flex flex-wrap items-center sm:gap-x-1">
             {#if canSave}
               {@const isDefault = usual && usual.startCampusId === originCampusId && usual.endCampusId === destinationCampusId}
               {#if routes.length}
@@ -389,7 +387,9 @@ function clearFilters() {
                 </Button>
               {/if}
             {/if}
-            <Button href={routes.length ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 px-2 md:min-h-11" variant="ghost">{busCopy.transitMap}</Button>
+            <Button icon={RouteIcon} href={routes.length ? busJourneyHref(originCampusId, destinationCampusId, true) : "/catalog/bus/map"} class="min-h-11 min-w-11 px-1 md:min-h-11 md:px-2" variant="ghost" title={busCopy.transitMap}>
+              <span class="max-[23rem]:sr-only">{busCopy.transitMap}</span>
+            </Button>
           </div>
         </div>
         {#if storageFailed}<p role="status" class="text-sm text-destructive-text">{busCopy.storageFailed}</p>{/if}
@@ -398,96 +398,94 @@ function clearFilters() {
             <Spinner class="size-4" />{busCopy.preferences.saving}
           </span>
         {/if}
-        {#if !timetableOpen}
+        {#if preferences.status === "failed" || preferences.status === "session-changed"}
+          <Alert.Root variant="destructive" tabindex={-1} class="flex flex-wrap items-center gap-x-4 gap-y-2 {scrollClearance}" {@attach showSaveError}>
+            {#if preferences.status === "session-changed"}
+              <Alert.Description>{busCopy.preferences.sessionChanged}</Alert.Description>
+              <Button class="min-h-11" variant="outline" onclick={() => window.location.reload()}>{busCopy.retry}</Button>
+            {:else}
+              <Alert.Description>{busCopy.preferences.saveFailed}</Alert.Description>
+              <Button class="min-h-11" variant="outline" onclick={retrySave}>{busCopy.preferences.retry}</Button>
+            {/if}
+          </Alert.Root>
+        {/if}
+        <Tabs.Content value="upcoming" class="min-w-0">
           <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} routes={routes.map(route => route.route)} />
-        {/if}
-      </div>
-    {/if}
-    {#if timetableOpen}
-      <form class="@container/planner grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
-        <Popover.Root
-          bind:open={plannerControlsOpen}
-          onOpenChange={(_, { reason, event, cancel }) => {
-            // Keep the toolbar still until the Apply or Clear click has landed.
-            if (reason !== "outside-press" && reason !== "focus-out") return;
-            const target = event?.target;
-            if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
-          }}
-        >
-          <div class="compact-toolbar top-[calc(3.75rem+1px)] z-10 flex @min-[15rem]/planner:[@media(min-height:28rem)]:sticky min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
-            <div class="flex min-w-0 flex-wrap items-center gap-x-4 @max-[18rem]/planner:[&_svg]:hidden">
-              <Popover.Trigger>
-                {#snippet render({ props })}
-                  <Button {...props} variant="outline" class="group min-h-11 whitespace-normal gap-1 px-2 md:min-h-11 max-[22rem]:[&_svg]:hidden">
-                    {timetableTitle}
-                    <ChevronDownIcon data-icon="inline-end" class="group-aria-expanded:rotate-180" aria-hidden="true" />
-                  </Button>
-                {/snippet}
-              </Popover.Trigger>
-              <TableFieldFilter
-                label={busCopy.planner.routes}
-                fields={[{ name: "routeId", label: busCopy.planner.routes, options: routeOptions }]}
-                values={tableDraft}
-                onchange={updateFilters}
-                labels={busCopy.tableFilters}
-                idPrefix="bus-routes"
-                {formId}
-              />
-              <TableColumnHeader
-                label={busCopy.route.stops}
-                active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}
+        </Tabs.Content>
+        <Tabs.Content value="timetable" class="min-w-0">
+          <div class="grid min-w-0 gap-3">
+            <form class="@container/planner grid min-w-0 scroll-mt-16 gap-2 {scrollClearance}" id={formId} onsubmit={applyFilters} data-slot="collection-header">
+              <Popover.Root
+                bind:open={plannerControlsOpen}
+                onOpenChange={(_, { reason, event, cancel }) => {
+                  // Keep the toolbar still until the Apply or Clear click has landed.
+                  if (reason !== "outside-press" && reason !== "focus-out") return;
+                  const target = event?.target;
+                  if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
+                }}
               >
-                <TableFilterFields
-                  fields={stopFields}
-                  values={tableDraft}
-                  onchange={updateFilters}
-                  labels={busCopy.tableFilters}
-                  idPrefix="bus-stops"
-                  {formId}
-                />
-              </TableColumnHeader>
-            </div>
-            <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
-              <Button class="min-h-11 whitespace-normal md:min-h-11 max-[35rem]:flex-1 @max-[15rem]/planner:px-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
-              <Button class="min-h-11 md:min-h-11 @max-[15rem]/planner:px-2" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
-            </div>
+                <div class="compact-toolbar top-[calc(3.75rem+1px)] z-10 flex @min-[15rem]/planner:[@media(min-height:28rem)]:sticky min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
+                  <div class="flex min-w-0 flex-wrap items-center gap-x-4 @max-[18rem]/planner:[&_svg]:hidden">
+                    <Popover.Trigger>
+                      {#snippet render({ props })}
+                        <Button {...props} variant="outline" class="group min-h-11 whitespace-normal gap-1 px-2 md:min-h-11 max-[22rem]:[&_svg]:hidden">
+                          {timetableTitle}
+                          <ChevronDownIcon data-icon="inline-end" class="group-aria-expanded:rotate-180" aria-hidden="true" />
+                        </Button>
+                      {/snippet}
+                    </Popover.Trigger>
+                    <TableFieldFilter
+                      label={busCopy.planner.routes}
+                      fields={[{ name: "routeId", label: busCopy.planner.routes, options: routeOptions }]}
+                      values={tableDraft}
+                      onchange={updateFilters}
+                      labels={busCopy.tableFilters}
+                      idPrefix="bus-routes"
+                      {formId}
+                    />
+                    <TableColumnHeader
+                      label={busCopy.route.stops}
+                      active={Object.entries(tableDraft).some(([key, value]) => /^(stop|time)\d+$/.test(key) && Boolean(value))}
+                    >
+                      <TableFilterFields
+                        fields={stopFields}
+                        values={tableDraft}
+                        onchange={updateFilters}
+                        labels={busCopy.tableFilters}
+                        idPrefix="bus-stops"
+                        {formId}
+                      />
+                    </TableColumnHeader>
+                  </div>
+                  <div data-planner-actions class="flex flex-wrap items-center gap-2 max-[35rem]:w-full">
+                    <Button class="min-h-11 whitespace-normal md:min-h-11 max-[35rem]:flex-1 @max-[15rem]/planner:px-1" bind:ref={applyButton} type="submit" disabled={!busPlannerReady}>{busCopy.applyFilters}</Button>
+                    <Button class="min-h-11 md:min-h-11 @max-[15rem]/planner:px-2" variant="outline" onclick={clearFilters}>{busCopy.clear}</Button>
+                  </div>
+                </div>
+                <Popover.Content inline role="dialog" aria-label={timetableTitle} class="z-auto w-full min-w-0 bg-background p-2 shadow-none">
+                  <div class="@container/journey" onfocusin={revealPlannerControl} {@attach revealPlanner}>
+                    <BusTabSettings
+                      {busCopy}
+                      {busPlannerReady}
+                      selection={plannerDraft}
+                      onchange={updatePlanner}
+                    />
+                  </div>
+                </Popover.Content>
+              </Popover.Root>
+            </form>
+            <BusTabTimetable
+              {busApplicableRoutes}
+              hasUnfilteredRoutes={routes.length > 0}
+              {busCopy}
+              {busNextTripHighlightKey}
+              filterValues={tableDraft}
+              onFilterChange={updateFilters}
+              {formId}
+            />
           </div>
-          <Popover.Content inline role="dialog" aria-label={timetableTitle} class="z-auto w-full min-w-0 bg-background p-2 shadow-none">
-            <div class="@container/journey" onfocusin={revealPlannerControl} {@attach revealPlanner}>
-              <BusTabSettings
-                {busCopy}
-                {busPlannerReady}
-                selection={plannerDraft}
-                onchange={updatePlanner}
-              />
-            </div>
-          </Popover.Content>
-        </Popover.Root>
-      </form>
-    {/if}
-
-    {#if preferences.status === "failed" || preferences.status === "session-changed"}
-      <Alert.Root variant="destructive" tabindex={-1} class="flex flex-wrap items-center gap-x-4 gap-y-2 {scrollClearance}" {@attach showSaveError}>
-        {#if preferences.status === "session-changed"}
-          <Alert.Description>{busCopy.preferences.sessionChanged}</Alert.Description>
-          <Button class="min-h-11" variant="outline" onclick={() => window.location.reload()}>{busCopy.retry}</Button>
-        {:else}
-          <Alert.Description>{busCopy.preferences.saveFailed}</Alert.Description>
-          <Button class="min-h-11" variant="outline" onclick={retrySave}>{busCopy.preferences.retry}</Button>
-        {/if}
-      </Alert.Root>
-    {/if}
-
-    {#if timetableOpen}
-      <BusTabTimetable
-        {busApplicableRoutes}
-        hasUnfilteredRoutes={routes.length > 0}
-        {busCopy}
-        {busNextTripHighlightKey}
-        filterValues={tableDraft}
-        onFilterChange={updateFilters}
-        {formId}
-      />
+        </Tabs.Content>
+      </Tabs.Root>
     {/if}
     <BusTabTimetableNotice bus={loadedBus} {busCopy} busShowsEstimatedHint={timetableOpen && busShowsEstimatedHint} />
   {:else if loadedBus === null}

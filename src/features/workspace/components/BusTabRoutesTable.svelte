@@ -88,7 +88,7 @@ onMount(() => {
             {@const tripKey = `${trip.route.id}:${trip.trip.id}`}
             <tr title={trip.route.descriptionPrimary} class={cn(
               trip.status === "departed" && "opacity-60",
-              tripKey === busNextTripHighlightKey && "bg-muted/70 hover:bg-muted",
+              tripKey === busNextTripHighlightKey && "bg-accent/40 hover:bg-accent/60",
             )}>
               {#each columns as campus, i (campus.id)}
                 {@const stopTime = i === 0 ? trip.startTime : i === 1 ? trip.endTime :
