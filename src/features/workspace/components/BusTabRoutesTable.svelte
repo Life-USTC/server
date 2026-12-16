@@ -11,6 +11,7 @@ import { busStopFilterFields } from "@/features/bus/lib/bus-table-filters";
 import {
   busStopTimeLabel,
   busTimetableColumns,
+  groupBusDepartures,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
 export let busNextTripHighlightKey: string | null;
@@ -28,7 +29,7 @@ let tableRegion: HTMLDivElement;
 
 $: columns = busTimetableColumns(routes);
 $: trips = sortApplicableTrips(routes.flatMap((route) => route.visibleTrips));
-$: tableMinWidth = `${columns.length * 4.5}rem`;
+$: tableMinWidth = `${6.5 + columns.length * 4}rem`;
 
 onMount(() => {
   const scroller = tableRegion.querySelector<HTMLElement>(
@@ -59,15 +60,16 @@ onMount(() => {
 <section class="min-w-0">
   <div
     bind:this={tableRegion}
-    class="relative min-w-0"
+    class="@container/trips relative min-w-0"
 
     style="--table-min-width: {tableMinWidth}"
   >
-    <Table class="min-w-[var(--table-min-width)]">
+    <Table class="min-w-[var(--table-min-width)] @max-[24rem]/trips:[--table-cell-inset:0.375rem]">
       <caption class="sr-only">{label}</caption>
       {#if trips.length}
         <thead>
           <tr>
+            <th scope="col" class="w-[38%] @max-[18rem]/trips:w-[6.5rem]">{busCopy.line}</th>
             {#each columns as campus, i (campus.id)}
               <th scope="col" class="text-left">
                 <TableFieldFilter
@@ -83,24 +85,29 @@ onMount(() => {
             {/each}
           </tr>
         </thead>
-        <tbody>
-          {#each trips as trip (trip.trip.id)}
-            {@const tripKey = `${trip.route.id}:${trip.trip.id}`}
-            <tr title={trip.route.descriptionPrimary} class={cn(
-              trip.status === "departed" && "opacity-60",
-              tripKey === busNextTripHighlightKey && "bg-accent/40 hover:bg-accent/60",
-            )}>
-              {#each columns as campus, i (campus.id)}
-                {@const stopTime = i === 0 ? trip.startTime : i === 1 ? trip.endTime :
-                  trip.stopTimes.find(stop => stop.campusId === campus.id &&
-                    stop.stopOrder > trip.startStop.stopOrder && stop.stopOrder < trip.endStop.stopOrder)}
-                <td class="text-left tabular-nums">
-                  {#if stopTime}{busStopTimeLabel(stopTime)}{/if}
-                </td>
-              {/each}
-            </tr>
-          {/each}
-        </tbody>
+        {#each groupBusDepartures(trips) as group (group.trips[0].trip.id)}
+          <tbody class="border-b last:border-0">
+            {#each group.trips as trip, index (trip.trip.id)}
+              {@const tripKey = `${trip.route.id}:${trip.trip.id}`}
+              <tr class={cn(
+                trip.status === "departed" && "[&>td]:opacity-60",
+                tripKey === busNextTripHighlightKey && "bg-accent/40 hover:bg-accent/60",
+              )}>
+                {#if index === 0}
+                  <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">{group.label}</th>
+                {/if}
+                {#each columns as campus, i (campus.id)}
+                  {@const stopTime = i === 0 ? trip.startTime : i === 1 ? trip.endTime :
+                    trip.stopTimes.find(stop => stop.campusId === campus.id &&
+                      stop.stopOrder > trip.startStop.stopOrder && stop.stopOrder < trip.endStop.stopOrder)}
+                  <td class="text-left tabular-nums">
+                    {#if stopTime}{busStopTimeLabel(stopTime)}{/if}
+                  </td>
+                {/each}
+              </tr>
+            {/each}
+          </tbody>
+        {/each}
       {:else}
         <tbody><tr><td>{@render empty()}</td></tr></tbody>
       {/if}

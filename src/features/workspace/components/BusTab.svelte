@@ -462,7 +462,7 @@ function clearFilters() {
           </Alert.Root>
         {/if}
         <Tabs.Content value="upcoming" class="min-w-0">
-          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} routes={routes.map(route => route.route)} />
+          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={routes.length > 0} />
         </Tabs.Content>
         <Tabs.Content value="timetable" class="min-w-0">
           <div class="grid min-w-0 gap-3">

@@ -128,8 +128,8 @@ requirements:
     given: A fixed weekday reference time has a known next departure on the selected route.
     when: Desktop and mobile planners render their primary departure presentation.
     then:
-    - Upcoming shows one row per trip, using the same text size for all departures and highlighting the first with weight and color, arrival and intermediate stops for the selected segment. Service date, schedule and time zone appear once.
-    - The shared selector is the only visible source of origin and destination names. The active view is either Upcoming or Full timetable.
+    - Upcoming shows the full route in stop order, boarding time and arrival time. The route includes intermediate stops without a separate via column. Service date, schedule and time zone appear once.
+    - The shared selector sets the segment for both time columns. Upcoming uses the same text size for all departures and highlights the first with weight and color.
 - id: bus.public-responsive-planner
   category: presentation
   rule: Desktop bus planning presents all route controls above the complete timetable, including when the selected route has no results.
@@ -158,7 +158,8 @@ requirements:
     given: The default stop pair has multiple applicable routes for anonymous and signed-in viewers.
     when: The viewer opens Full timetable or filters by route or stop.
     then:
-    - Each trip appears once. Use departure and arrival columns followed by one column per intermediate campus within the selected segment.
+    - Each trip appears once. The route comes first, then departure and arrival times and one time column per intermediate campus within the selected segment.
+    - In both views only consecutive trips on the same route share a route cell. Filtering recomputes those groups without changing boarding order.
     - A skipped stop leaves its cell blank. An unknown time at a served stop shows a dash. Never substitute the boarding time for a missing stop.
     - Route and stop filters remain available. Returning to Upcoming hides the timetable and leaves the live departure unfiltered.
 - id: bus.raw-data-returned

@@ -558,10 +558,22 @@ test.describe("guest shuttle journeys", () => {
       "font-size",
       ordinarySize,
     );
-    await expect(live).not.toContainText("东区");
-    await expect(live).not.toContainText("西区");
+    await expect(live.getByRole("columnheader")).toHaveText([
+      "Route",
+      "Departs",
+      "Arrives",
+    ]);
     await expect(live.getByRole("row")).toHaveCount(4);
-    await expect(live.getByText("Direct", { exact: true })).toBeVisible();
+    await expect(live.getByRole("rowheader")).toHaveText([
+      "东区 → 西区 → 先研院 → 高新",
+      "东区 → 北区 → 西区",
+    ]);
+    const north = live.locator("tbody").filter({ hasText: "北区" });
+    await expect(north.getByRole("rowheader")).toHaveAttribute("rowspan", "2");
+    await expect(north.locator("td:first-of-type")).toHaveText([
+      "18:40",
+      "21:15",
+    ]);
     await chooseCampus(page, "To", "高新");
     await expect(page).toHaveURL("/catalog/bus?from=1&to=6");
     await chooseCampus(page, "From", "西区");
@@ -764,13 +776,20 @@ test.describe("guest shuttle journeys", () => {
     await showSchedule(page);
     await expect(gaoxinTrip).toBeVisible();
     await expect(northTrip).toBeVisible();
-    await expect(table.getByRole("columnheader")).toHaveCount(3);
-    await expect(table.getByRole("row").locator("td:first-child")).toHaveText([
-      "12:50",
-      "18:40",
-      "21:15",
-      "21:20",
+    await expect(table.getByRole("columnheader")).toHaveCount(4);
+    await expect(table.getByRole("columnheader").first()).toHaveText("Route");
+    await expect(table.getByRole("rowheader")).toHaveText([
+      "东区 → 西区 → 先研院 → 高新",
+      "东区 → 北区 → 西区",
+      "东区 → 西区 → 先研院 → 高新",
     ]);
+    await expect(table.getByRole("rowheader").nth(1)).toHaveAttribute(
+      "rowspan",
+      "2",
+    );
+    await expect(table.getByRole("row").locator("td:first-of-type")).toHaveText(
+      ["12:50", "18:40", "21:15", "21:20"],
+    );
     await expect(rowForDeparture("12:50").getByRole("cell").last()).toBeEmpty();
     const ordinaryBackground = await lateNorthRow.evaluate(
       (row) => getComputedStyle(row).backgroundColor,
@@ -813,6 +832,10 @@ test.describe("guest shuttle journeys", () => {
     await expect(northTrip).toHaveCount(0);
     await expect(lateNorthTrip).toBeVisible();
     await expect(table.getByRole("cell", { name: "~21:20" })).toBeVisible();
+    await expect(table.getByRole("rowheader")).toHaveText([
+      "东区 → 北区 → 西区",
+    ]);
+    await expect(table.getByRole("rowheader")).toHaveAttribute("rowspan", "1");
     await expect(lateNorthRow).not.toHaveCSS(
       "background-color",
       ordinaryBackground,

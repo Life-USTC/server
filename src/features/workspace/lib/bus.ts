@@ -10,7 +10,28 @@ export function busStopTimeLabel(stopTime: BusComputedStopTime) {
     : stopTime.displayTime;
 }
 
-// All journeys share the first two columns. Only add stops between the
+// Keep the boarding-time order. A later appearance of the same line starts
+// a new row group if another line departed in between.
+export function groupBusDepartures<
+  T extends { route: { id: number; descriptionPrimary: string } },
+>(trips: T[]) {
+  const groups: { routeId: number; label: string; trips: T[] }[] = [];
+  for (const trip of trips) {
+    const last = groups.at(-1);
+    if (last && last.routeId === trip.route.id) {
+      last.trips.push(trip);
+    } else {
+      groups.push({
+        routeId: trip.route.id,
+        label: trip.route.descriptionPrimary.replaceAll(" -> ", " → "),
+        trips: [trip],
+      });
+    }
+  }
+  return groups;
+}
+
+// All journeys share the first two time columns. Only add stops between the
 // selected endpoints, in a stable order as the next departure changes.
 export function busTimetableColumns(routes: BusApplicableRoute[]) {
   const first = routes[0];

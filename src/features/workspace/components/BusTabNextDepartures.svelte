@@ -6,8 +6,8 @@ import Table from "#lib/components/ui/table/table.svelte";
 import type {
   BusNextDeparture,
   BusNextDeparturesResult,
-  BusRouteSummary,
 } from "@/features/bus/lib/bus-types";
+import { groupBusDepartures } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
@@ -15,12 +15,12 @@ let {
   busCopy,
   originCampusId,
   destinationCampusId,
-  routes,
+  hasRoutes,
 }: {
   busCopy: WorkspaceBusCopy;
   originCampusId: number;
   destinationCampusId: number;
-  routes: BusRouteSummary[];
+  hasRoutes: boolean;
 } = $props();
 
 type NextDeparturesResponse = BusNextDeparturesResult & {
@@ -106,23 +106,6 @@ const trips = $derived(
       ]
     : [],
 );
-
-function intermediateStops(trip: BusNextDeparture) {
-  const stops = routes.find((route) => route.id === trip.routeId)?.stops;
-  // A future service date may use a different timetable version.
-  if (!stops) return "—";
-  const from = stops.findIndex((stop) => stop.campus.id === originCampusId);
-  const to = stops.findIndex(
-    (stop, i) => i > from && stop.campus.id === destinationCampusId,
-  );
-  if (from < 0 || to < 0) return "—";
-  return (
-    stops
-      .slice(from + 1, to)
-      .map((stop) => stop.campus.namePrimary)
-      .join(" · ") || busCopy.directTrip
-  );
-}
 </script>
 
 <section aria-label={busCopy.nextDeparture} aria-busy={pending} class="@container/trips grid min-w-0 gap-3">
@@ -136,30 +119,35 @@ function intermediateStops(trip: BusNextDeparture) {
     <Table containerLabel={busCopy.upcomingView} class="min-w-[14rem] table-fixed text-left tabular-nums @max-[20rem]/trips:[--table-cell-inset:0.375rem]">
       <thead>
         <tr>
-          <th scope="col" class="w-[36%]">{busCopy.leaves}</th>
-          <th scope="col" class="w-[34%]">{busCopy.arrives}</th>
-          <th scope="col" class="whitespace-normal wrap-anywhere">{busCopy.passThrough}</th>
+          <th scope="col">{busCopy.line}</th>
+          <th scope="col" class="w-[26%]">{busCopy.leaves}</th>
+          <th scope="col" class="w-[26%]">{busCopy.arrives}</th>
         </tr>
       </thead>
-      <tbody>
-        {#each trips as trip, index (trip.tripId)}
-          <tr class={index === 0 ? "bg-accent/40 hover:bg-accent/60" : ""}>
-            <td>
+      {#each groupBusDepartures(trips) as group (group.trips[0].tripId)}
+        <tbody class="border-b last:border-0">
+          {#each group.trips as trip, index (trip.tripId)}
+            {@const first = trip.tripId === nextDeparture.tripId}
+            <tr class={first ? "bg-accent/40 hover:bg-accent/60" : ""}>
               {#if index === 0}
-                <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-semibold text-primary-text">
-                  {timeLabel(trip.departureTime, trip.departureEstimated)}
-                </time>
-              {:else}
-                {timeLabel(trip.departureTime, trip.departureEstimated)}
+                <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">{group.label}</th>
               {/if}
-            </td>
-            <td class:font-medium={index === 0}>
-              {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
-            </td>
-            <td class="text-sm text-muted-foreground wrap-anywhere">{intermediateStops(trip)}</td>
-          </tr>
-        {/each}
-      </tbody>
+              <td>
+                {#if first}
+                  <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-semibold text-primary-text">
+                    {timeLabel(trip.departureTime, trip.departureEstimated)}
+                  </time>
+                {:else}
+                  {timeLabel(trip.departureTime, trip.departureEstimated)}
+                {/if}
+              </td>
+              <td class:font-medium={first}>
+                {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
+              </td>
+            </tr>
+          {/each}
+        </tbody>
+      {/each}
     </Table>
     {#if trips.some(hasEstimate)}
       <p class="text-muted-foreground text-xs">{busCopy.planner.estimatedHint}</p>
@@ -171,7 +159,7 @@ function intermediateStops(trip: BusNextDeparture) {
       <p class="text-muted-foreground text-sm">{busCopy.loadFailed}</p>
       <Button variant="outline" onclick={() => attempt++}>{busCopy.retry}</Button>
     </div>
-  {:else if !routes.length}
+  {:else if !hasRoutes}
     <p role="status">{busCopy.noDirect}</p>
   {:else}
     <p class="font-medium text-sm">{busCopy.noUpcomingService}</p>
