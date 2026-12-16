@@ -140,10 +140,16 @@ test("the global inbox shows a specific activity change and clears its unread ba
       (await menu.getAttribute("aria-expanded")) !== "true"
     )
       await menu.click();
-    const secondary = navigation.locator('[data-navigation-depth="1"]').first();
-    await expect(secondary).toBeVisible();
-    await navigation.locator("[data-local-navigation-back]").click();
-    await expect(secondary).toBeVisible();
+    const sidebarInbox = navigation.getByRole("link", {
+      name: "Notifications",
+      exact: true,
+    });
+    await expect(sidebarInbox).toHaveAttribute(
+      "href",
+      "/workspace/notifications",
+    );
+    await sidebarInbox.click();
+    await expect(page).toHaveURL("/workspace/notifications");
   } finally {
     await db.query(
       'DELETE FROM "YoungNotification" WHERE "userId" = $1 AND "youngId" = $2',

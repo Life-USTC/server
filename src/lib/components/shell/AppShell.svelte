@@ -46,12 +46,8 @@ import { afterNavigate, goto } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
 import { legacyDetailDestination } from "./detail-navigation";
 import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
-import {
-  buildShellNavGroups,
-  isShellLinkActive,
-  isShellLinkAncestor,
-} from "./navigation";
-import { buildNavigationScopes } from "./navigation-scopes";
+import { isShellLinkActive, isShellLinkAncestor } from "./navigation";
+import { buildSidebarNavigation } from "./navigation-scopes";
 import { shellPresentation } from "./shell-templates";
 import {
   loadSidebarPreferences,
@@ -117,7 +113,6 @@ let sidebarOpen = $state(
 );
 let globalSearchOpen = $state(false);
 let accountMenuOpen = $state(false);
-let completedNavigationGeneration = $state(0);
 let contentScrollContainer: HTMLElement | undefined = $state();
 let viewerLoading = $state(
   untrack(() => data.resolveViewerOnClient && !data.user),
@@ -321,7 +316,6 @@ onMount(() => {
 afterNavigate(({ from, to, type, shallow }) => {
   if (shallow && type === "goto") return;
   if (!from || !to) return;
-  if (!shallow) completedNavigationGeneration += 1;
   globalSearchOpen = false;
   void resolveClientShell(type);
   if (
@@ -403,35 +397,10 @@ let navContext = $derived({
   pageData: routePage.data,
   navigation: workspaceNavigation,
 });
-function projectNavigation(groups: ReturnType<typeof buildShellNavGroups>) {
-  return groups;
-}
-let scopedNavigation = $derived(
-  buildNavigationScopes(data.copy, navViewer, navContext, viewerLoading),
+const navigation = $derived(
+  buildSidebarNavigation(data.copy, navViewer, navContext, viewerLoading),
 );
-let navigationScopes = $derived(scopedNavigation.scopes);
-let primaryLinks = $derived(
-  projectNavigation([
-    {
-      label: data.copy.shell.primaryNavigation,
-      links: scopedNavigation.primary,
-    },
-  ])[0].links,
-);
-let navigationOwnerKey = $derived(
-  JSON.stringify([
-    completedNavigationGeneration,
-    routePage.url.pathname,
-    routePage.url.search,
-    data.locale,
-    viewerLoading,
-    viewerFailed,
-    viewerUser?.id ?? null,
-    viewerUser?.isAdmin ?? false,
-    null,
-    null,
-  ]),
-);
+const primaryLinks = $derived(navigation.primary);
 let presentation = $derived(
   shellPresentation(
     routePage.error?.catalogSearch ? "standard" : routePage.data.shellTemplate,
@@ -540,9 +509,8 @@ let globalSearchShortcutLabel = $derived(
         {homeHref}
         {isActiveLink}
         {isAncestorLink}
-        scopes={navigationScopes}
-        currentScope={scopedNavigation.current}
-        {navigationOwnerKey}
+        groups={navigation.sidebar}
+        backHref={navigation.backHref}
       />
 
       <svelte:element

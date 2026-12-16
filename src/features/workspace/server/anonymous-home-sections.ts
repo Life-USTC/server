@@ -1,3 +1,4 @@
+import { busJourneyHref } from "@/features/bus/lib/bus-journey-url";
 import { getNextDeparturesFromHubCampus } from "@/features/bus/server/bus-service";
 import { listPublicationHeadlines } from "@/features/publications/server/publication-public-read-service";
 import { nextWeatherHours } from "@/features/weather/server/forecast-window";
@@ -84,6 +85,7 @@ export type HomeWeatherTile = {
 };
 
 export type HomeBusDeparture = {
+  href: string;
   key: string;
   destination: string;
   departureTime: string;
@@ -250,12 +252,21 @@ async function readBus(
   return {
     departures: board.departures.flatMap((departure) => {
       const destination = departure.destinationCampus?.namePrimary;
-      if (!destination || !departure.departureTime) return [];
+      if (
+        !departure.destinationCampus ||
+        !destination ||
+        !departure.departureTime
+      )
+        return [];
       const minutes = departure.minutesUntilDeparture;
       const hours = minutes == null ? 0 : Math.floor(minutes / 60);
       const remainder = minutes == null ? 0 : minutes % 60;
       return [
         {
+          href: busJourneyHref(
+            board.originCampus.id,
+            departure.destinationCampus.id,
+          ),
           departureTime: departure.departureTime,
           destination,
           // One trip can be the soonest departure for several campuses it

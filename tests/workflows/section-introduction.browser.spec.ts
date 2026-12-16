@@ -34,6 +34,11 @@ test("section introduction keeps its context readable beside or below the course
   await expect(
     context.getByRole("link", { name: /^2025年秋季学期/ }),
   ).toHaveAttribute("href", "/catalog/sections/9902005");
+  await expect(
+    context
+      .getByRole("heading", { name: "其他班级" })
+      .or(context.getByText("更多班级信息", { exact: true })),
+  ).toHaveText(["其他班级", "更多班级信息"]);
   await expect.poll(contextIsAlongside).toBe(false);
 
   if (!mobile) {

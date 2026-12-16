@@ -26,11 +26,7 @@ export const WORKSPACE_SUBSCRIPTIONS_PATH = "/workspace/subscriptions";
 
 const workspaceTabIdSet = new Set<string>(workspaceTabIds);
 const workspaceNavTabIdSet = new Set<string>(workspaceNavTabIds);
-const legacyHomeTabIdSet = new Set<string>([
-  ...workspaceNavTabIds,
-  "bus",
-  "links",
-]);
+export const WORKSPACE_NOTIFICATIONS_PATH = "/workspace/notifications";
 
 /**
  * Permanent compatibility for bookmarked `?tab=` query URLs from the pre-semantic
@@ -44,13 +40,12 @@ const legacyHomeTabIdSet = new Set<string>([
  * to overview on `/workspace`. There is no sunset date; redirects stay until traffic
  * metrics justify removal.
  */
-function resolveLegacyWorkspaceNavTab(
-  value: string | null,
-): WorkspaceNavTabId | null {
-  if (!value || !workspaceNavTabIdSet.has(value)) {
-    return null;
-  }
-  return value as WorkspaceNavTabId;
+function legacyTabPath(tab: string | null) {
+  if (tab === "bus" || tab === "links") return `/catalog/${tab}`;
+  if (tab === "notifications") return WORKSPACE_NOTIFICATIONS_PATH;
+  return tab && workspaceNavTabIdSet.has(tab)
+    ? workspacePathForNavTab(tab as WorkspaceNavTabId)
+    : null;
 }
 
 function workspacePathForNavTab(tab: WorkspaceNavTabId) {
@@ -112,14 +107,8 @@ export function todoDetailHref(id: string) {
 }
 
 export function homeTabCompatibilityRedirectHref(url: URL) {
-  const tab = url.searchParams.get("tab");
-  if (!tab || !legacyHomeTabIdSet.has(tab)) return null;
-
-  const pathname =
-    tab === "bus" || tab === "links"
-      ? `/catalog/${tab}`
-      : workspacePathForNavTab(tab as WorkspaceNavTabId);
-  return appendSearch(pathname, queryWithoutTab(url));
+  const path = legacyTabPath(url.searchParams.get("tab"));
+  return path ? appendSearch(path, queryWithoutTab(url)) : null;
 }
 
 export function workspaceTabCompatibilityRedirectHref(
@@ -132,7 +121,8 @@ export function workspaceTabCompatibilityRedirectHref(
   ) {
     return null;
   }
-  const tab =
-    resolveLegacyWorkspaceNavTab(url.searchParams.get("tab")) ?? "overview";
-  return appendSearch(workspacePathForNavTab(tab), queryWithoutTab(url));
+  return (
+    homeTabCompatibilityRedirectHref(url) ??
+    appendSearch("/", queryWithoutTab(url))
+  );
 }

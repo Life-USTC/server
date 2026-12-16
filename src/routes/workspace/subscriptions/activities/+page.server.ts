@@ -1,4 +1,5 @@
 import { redirect } from "@sveltejs/kit";
+import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { listYoungActivityFavorites } from "@/features/young/server/young-activity-favorites";
 import { getMessages } from "@/i18n/messages.server";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
@@ -13,8 +14,8 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
     redirect(
       303,
       query.size
-        ? `/workspace/notifications?${query}`
-        : "/workspace/notifications",
+        ? `${WORKSPACE_NOTIFICATIONS_PATH}?${query}`
+        : WORKSPACE_NOTIFICATIONS_PATH,
     );
   }
   if (view === "organizers") {

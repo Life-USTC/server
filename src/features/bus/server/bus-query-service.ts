@@ -17,11 +17,11 @@ import type {
   BusRouteSummary,
   BusTimetableData,
 } from "../lib/bus-types";
+import { isBusVersionEffectiveOn } from "../lib/bus-version-date";
 import {
   getBusTimetableData,
   getStaticBusTimetableData,
 } from "./bus-timetable-data";
-import { isBusVersionEffectiveOn } from "./bus-version";
 
 function isRouteCandidate(
   route: BusRouteSummary,

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 
 test.use({ locale: "en-US" });
 
@@ -493,6 +493,41 @@ test("activity dates and registration stay independent in search results and det
   }
 });
 
+function endpoint(page: Page, side: "From" | "To") {
+  return page
+    .getByRole("main")
+    .getByRole("button", { name: new RegExp(`^${side}\\s`) });
+}
+
+async function chooseCampus(page: Page, side: "From" | "To", campus: string) {
+  await endpoint(page, side).click();
+  await page
+    .getByRole("dialog", { name: new RegExp(`^${side}\\s`) })
+    .getByRole("button", { name: campus, exact: true })
+    .click();
+}
+
+async function expectJourney(page: Page, start: string, end: string) {
+  await expect(endpoint(page, "From")).toContainText(start);
+  await expect(endpoint(page, "To")).toContainText(end);
+}
+
+async function showSchedule(page: Page) {
+  await page.getByRole("tab", { name: "Full timetable", exact: true }).click();
+  await expect(
+    page.getByRole("region", { name: "Next departure" }),
+  ).toHaveCount(0);
+}
+
+async function showUpcoming(page: Page) {
+  await page.getByRole("tab", { name: "Upcoming", exact: true }).click();
+  await expect(page.getByRole("table", { name: "Campus shuttle" })).toHaveCount(
+    0,
+  );
+}
+
+const scheduleTitle = /^\d{4}-\d{2}-\d{2} · (Weekday|Saturday|Sunday)$/;
+
 test.describe("guest shuttle journeys", () => {
   test.beforeEach(async ({ page }) => {
     await page.addInitScript(() => {
@@ -503,6 +538,136 @@ test.describe("guest shuttle journeys", () => {
         JSON.stringify({ startCampusId: 1, endCampusId: 2 }),
       );
     });
+  });
+
+  test("quick journeys and return links preserve the usual stops", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date("2026-12-15T11:00:00+08:00"));
+    await page.goto("/catalog/bus");
+    const live = page.getByRole("region", { name: "Next departure" });
+    await expect(
+      page.getByRole("table", { name: "Campus shuttle" }),
+    ).toHaveCount(0);
+    await expect(live.getByText("12:50")).toHaveCount(1);
+    const ordinarySize = await live
+      .getByRole("table")
+      .evaluate((el) => getComputedStyle(el).fontSize);
+    await expect(live.locator("time")).toHaveCSS("font-size", ordinarySize);
+    await expect(endpoint(page, "From").getByText("东区")).toHaveCSS(
+      "font-size",
+      ordinarySize,
+    );
+    await expect(live.getByRole("columnheader")).toHaveText([
+      "Route",
+      "Departs",
+      "Arrives",
+    ]);
+    await expect(live.getByRole("row")).toHaveCount(4);
+    await expect(live.getByRole("rowheader")).toHaveText([
+      "东区 → 西区 → 先研院 → 高新",
+      "东区 → 北区 → 西区",
+    ]);
+    const highlighted = live.getByRole("rowheader").first().locator("strong");
+    await expect(highlighted).toHaveText(["东区", "西区"]);
+    await expect(highlighted.first()).toHaveCSS("font-weight", "700");
+    await expect(highlighted.first()).toHaveCSS("font-size", ordinarySize);
+    const north = live.locator("tbody").filter({ hasText: "北区" });
+    await expect(north.getByRole("rowheader")).toHaveAttribute("rowspan", "2");
+    await expect(north.locator("td:first-of-type")).toHaveText([
+      "18:40",
+      "21:15",
+    ]);
+    await chooseCampus(page, "To", "高新");
+    await expect(page).toHaveURL("/catalog/bus?from=1&to=6");
+    await chooseCampus(page, "From", "西区");
+    await expect(page).toHaveURL("/catalog/bus?from=2&to=6");
+    await expectJourney(page, "西区", "高新");
+    await expect(highlighted).toHaveText(["西区", "高新"]);
+    await page.getByRole("button", { name: "Reverse" }).press("Enter");
+    await expect(page).toHaveURL("/catalog/bus?from=6&to=2");
+    await expect(highlighted).toHaveText(["高新", "西区"]);
+    await showSchedule(page);
+    await expect(
+      page
+        .getByRole("table", { name: "Campus shuttle" })
+        .getByRole("rowheader")
+        .first()
+        .locator("strong"),
+    ).toHaveText(["高新", "西区"]);
+    await page.reload();
+    await expectJourney(page, "高新", "西区");
+    await expect(live.locator("time")).toBeVisible();
+    await page
+      .getByRole("main")
+      .getByRole("link", { name: "Transit map" })
+      .click();
+    await expect(page).toHaveURL("/catalog/bus/map?from=6&to=2");
+    const direction = page.getByRole("button", { name: "高新 → 西区" });
+    await expect(direction).toHaveAttribute("aria-pressed", "true");
+    await page.getByRole("button", { name: "All routes" }).click();
+    await expect(direction).toHaveAttribute("aria-pressed", "false");
+    await page.getByRole("link", { name: "Back to timetable" }).click();
+    await expect(page).toHaveURL("/catalog/bus?from=6&to=2");
+    await chooseCampus(page, "From", "西区");
+    await expectJourney(page, "西区", "高新");
+    await chooseCampus(page, "From", "东区");
+    await expectJourney(page, "东区", "高新");
+    await page.goto("/catalog/bus?from=99999&to=6");
+    await expectJourney(page, "东区", "西区");
+  });
+
+  test("customize campus shortcuts and keep a default through round trips", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto("/catalog/bus");
+    const main = page.getByRole("main");
+    await endpoint(page, "From").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Edit", exact: true })
+      .click();
+    const pins = page.getByRole("group", { name: "Frequent campuses" });
+    await pins.getByRole("button", { name: "高新" }).click();
+    await pins.getByRole("button", { name: "西区" }).click();
+    const done = page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Done", exact: true });
+    await expect(done).toBeDisabled();
+    await pins.getByRole("button", { name: "太湖路园区" }).click();
+    await done.click();
+    await page.reload();
+    await endpoint(page, "From").click();
+    await expect(pins.getByRole("button", { name: "高新" })).toHaveCount(0);
+    await expect(
+      pins.getByRole("button", { name: "太湖路园区" }),
+    ).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Reverse" }).click();
+    await chooseCampus(page, "From", "太湖路园区");
+    await expectJourney(page, "太湖路园区", "东区");
+    await main.getByRole("button", { name: "Set as default" }).click();
+    await page.getByRole("button", { name: "Reverse" }).click();
+    await expectJourney(page, "东区", "太湖路园区");
+    await endpoint(page, "To").click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: /Default journey/ })
+      .click();
+    await expectJourney(page, "太湖路园区", "东区");
+    await page.getByRole("button", { name: "Reverse" }).click();
+    await showSchedule(page);
+    await main.getByRole("button", { name: "Apply filters" }).click();
+    await page.goto("/catalog/bus");
+    await expectJourney(page, "太湖路园区", "东区");
+    await endpoint(page, "From").click();
+    await expect(pins.getByRole("button", { name: "西区" })).toHaveCount(0);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
   });
 
   test("find the next shuttle after the last Friday departure", async ({
@@ -521,28 +686,21 @@ test.describe("guest shuttle journeys", () => {
       "2026-12-12T23:00:00.000Z",
     );
 
+    await showSchedule(page);
     const table = page.getByRole("table", { name: "Campus shuttle" });
-    const chooseSchedule = async (day: string) => {
-      await page
-        .getByRole("button", { name: "Change route", exact: true })
-        .click();
-      await page.getByRole("radio", { name: day, exact: true }).click();
-      await page
-        .getByRole("button", { name: "Apply filters", exact: true })
-        .click();
-      await expect(departure).toHaveAttribute(
-        "datetime",
-        "2026-12-12T23:00:00.000Z",
-      );
-    };
-
-    await chooseSchedule("Saturday");
+    const date = page.getByRole("button", { name: scheduleTitle });
+    const next = page.getByRole("button", { name: "Next day", exact: true });
+    await expect(date).toHaveText("2026-12-11 · Weekday");
+    await next.click();
+    await expect(date).toHaveText("2026-12-12 · Saturday");
     await expect(table).toContainText("No trips are scheduled");
-    await chooseSchedule("Sunday");
+    await date.click();
+    await page
+      .getByRole("gridcell", { name: "Sunday, December 13, 2026" })
+      .click();
+    await expect(date).toHaveText("2026-12-13 · Sunday");
+    await expect(summary).toHaveCount(0);
     await expect(table.getByRole("cell", { name: "07:00" })).toBeVisible();
-    await expect(
-      page.getByRole("heading", { name: "Sunday timetable" }),
-    ).toBeVisible();
     const trips = table
       .getByRole("row")
       .filter({ has: page.getByRole("cell") });
@@ -558,9 +716,36 @@ test.describe("guest shuttle journeys", () => {
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "175%";
     });
-    await chooseSchedule("Weekday");
+    await next.click();
+    await expect(date).toHaveText("2026-12-14 · Weekday");
+    // Monday is a weekday too, but at 23:00 Friday its morning trips still matter.
+    await expect(table.getByRole("cell", { name: "06:50" })).toBeVisible();
+    await page
+      .getByRole("button", { name: "Previous day", exact: true })
+      .click();
+    await expect(date).toHaveText("2026-12-13 · Sunday");
+    await page.getByRole("button", { name: "Today", exact: true }).click();
+    await expect(date).toHaveText("2026-12-11 · Weekday");
     await expect(table).toContainText("No more departures today");
     await expect(table.getByRole("cell", { name: "07:00" })).toHaveCount(0);
+  });
+
+  test("browse across the first effective shuttle date", async ({ page }) => {
+    await page.clock.setFixedTime(new Date("2026-04-21T23:00:00+08:00"));
+    await page.goto("/catalog/bus");
+    await showSchedule(page);
+    const unavailable = page.getByText(
+      "No shuttle timetable is in effect on this date.",
+    );
+    await expect(unavailable).toBeVisible();
+    await page.getByRole("button", { name: "Next day", exact: true }).click();
+    await expect(unavailable).toHaveCount(0);
+    await expect(page.getByRole("cell", { name: "06:50" })).toBeVisible();
+    await page
+      .getByRole("button", { name: "Previous day", exact: true })
+      .click();
+    await expect(unavailable).toBeVisible();
+    await expect(page.getByRole("cell", { name: "06:50" })).toHaveCount(0);
   });
 
   test("filter the shuttle timetable without changing the live departure", async ({
@@ -602,8 +787,27 @@ test.describe("guest shuttle journeys", () => {
       "datetime",
       "2026-12-15T04:50:00.000Z",
     );
+    await showSchedule(page);
     await expect(gaoxinTrip).toBeVisible();
     await expect(northTrip).toBeVisible();
+    await expect(table.getByRole("columnheader")).toHaveCount(4);
+    await expect(table.getByRole("columnheader").first()).toHaveText("Route");
+    await expect(table.getByRole("rowheader")).toHaveText([
+      "东区 → 西区 → 先研院 → 高新",
+      "东区 → 北区 → 西区",
+      "东区 → 西区 → 先研院 → 高新",
+    ]);
+    await expect(
+      table.getByRole("rowheader").nth(1).locator("strong"),
+    ).toHaveText(["东区", "西区"]);
+    await expect(table.getByRole("rowheader").nth(1)).toHaveAttribute(
+      "rowspan",
+      "2",
+    );
+    await expect(table.getByRole("row").locator("td:first-of-type")).toHaveText(
+      ["12:50", "18:40", "21:15", "21:20"],
+    );
+    await expect(rowForDeparture("12:50").getByRole("cell").last()).toBeEmpty();
     const ordinaryBackground = await lateNorthRow.evaluate(
       (row) => getComputedStyle(row).backgroundColor,
     );
@@ -645,6 +849,10 @@ test.describe("guest shuttle journeys", () => {
     await expect(northTrip).toHaveCount(0);
     await expect(lateNorthTrip).toBeVisible();
     await expect(table.getByRole("cell", { name: "~21:20" })).toBeVisible();
+    await expect(table.getByRole("rowheader")).toHaveText([
+      "东区 → 北区 → 西区",
+    ]);
+    await expect(table.getByRole("rowheader")).toHaveAttribute("rowspan", "1");
     await expect(lateNorthRow).not.toHaveCSS(
       "background-color",
       ordinaryBackground,
@@ -668,10 +876,12 @@ test.describe("guest shuttle journeys", () => {
     const reverse = table.getByRole("button", { name: "Reverse direction" });
     await expect(filterEmpty).toBeVisible();
     await expect(reverse).toHaveCount(0);
+    await showUpcoming(page);
     await expect(liveDeparture).toHaveAttribute(
       "datetime",
       "2026-12-15T04:50:00.000Z",
     );
+    await showSchedule(page);
     await expect(routes).toBeVisible();
     await expect(stops).toBeVisible();
 
@@ -688,25 +898,14 @@ test.describe("guest shuttle journeys", () => {
       .getByRole("checkbox", { name: "No" })
       .check();
     await page.keyboard.press("Escape");
-    const edit = page.getByRole("button", { name: "Change route" });
-    const journey = page.getByRole("dialog", { name: "Change route" });
-    await edit.click();
-    await journey
-      .getByRole("group", { name: "Start stop" })
-      .getByRole("radio", { name: "北区" })
-      .click();
-    await journey
-      .getByRole("group", { name: "End stop" })
-      .getByRole("radio", { name: "南区" })
-      .click();
-    await applyDraft();
+    await chooseCampus(page, "From", "北区");
+    await chooseCampus(page, "To", "南区");
     await expect(table).toContainText("No routes serve that stop pair");
-    await expect(reverse).toBeVisible();
+    await expect(reverse).toHaveCount(0);
     await expect(filterEmpty).toHaveCount(0);
+    await showUpcoming(page);
     await expect(liveDeparture).toHaveCount(0);
-    await expect(summary).toContainText(
-      "No shuttle departures in the next 7 days",
-    );
+    await expect(summary).toContainText("No direct shuttle in this direction");
   });
 
   test("change a shuttle route on a small screen and retry an offline departure", async ({
@@ -722,21 +921,8 @@ test.describe("guest shuttle journeys", () => {
     const summary = page.getByRole("region", { name: "Next departure" });
     const departure = summary.locator("time");
     await expect(departure).toHaveText("21:15");
-    const edit = page.getByRole("button", { name: "Change route" });
-    const apply = page.getByRole("button", { name: "Apply filters" });
-    const dialog = page.getByRole("dialog", { name: "Change route" });
-    const reverse = dialog.getByRole("button", { name: "Reverse" });
-    const departed = dialog.getByRole("switch", {
-      name: "Show departed trips",
-    });
-    await edit.press("Enter");
-    await expect(reverse).toBeFocused();
-
-    await expect(dialog.getByRole("radio", { name: "太湖路园区" })).toHaveCount(
-      2,
-    );
-    // A fixed navigation bar can cover a control inside the viewport.
-    const targets = dialog.getByRole("radio").or(reverse).or(edit).or(apply);
+    const reverse = page.getByRole("button", { name: "Reverse" });
+    const targets = endpoint(page, "From").or(endpoint(page, "To")).or(reverse);
     await expect
       .poll(() =>
         targets.evaluateAll((elements) =>
@@ -759,20 +945,9 @@ test.describe("guest shuttle journeys", () => {
       )
       .toEqual([]);
 
-    await reverse.press("Enter");
-    const start = dialog.getByRole("group", { name: "Start stop" });
-    await expect(start.getByRole("radio", { name: "西区" })).toBeChecked();
-    await departed.click();
-    await expect(departed).toBeChecked();
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(edit).toBeFocused();
-    await expect(apply).toBeInViewport({ ratio: 1 });
-    await expect(departure).toHaveText("21:15");
-
     try {
       await context.setOffline(true);
-      await apply.click();
+      await reverse.press("Enter");
       await expect(summary).toContainText("Shuttle data could not be loaded");
       await expect(departure).toHaveCount(0);
     } finally {
@@ -781,22 +956,45 @@ test.describe("guest shuttle journeys", () => {
     await summary.getByRole("button", { name: "Reload" }).click();
     await expect(departure).toHaveText("~22:18");
     await expect(summary).toContainText("~ marks an estimated time");
-    await expect(summary).toContainText("西区 → 东区");
+    await expectJourney(page, "西区", "东区");
     await expect(summary).toHaveAttribute("aria-busy", "false");
     await page.reload();
     await expect(departure).toHaveText("~22:18");
 
-    await edit.click();
-    const taihu = start.getByRole("radio", { name: "太湖路园区" });
-    await taihu.click();
-    await expect(taihu).toBeChecked();
-    // Apply directly while the inline editor is still open.
-    if (isMobile) await apply.tap();
-    else await apply.click();
-    await expect(summary).toContainText("太湖路园区 → 东区");
+    for (const side of ["From", "To"] as const) {
+      await endpoint(page, side).click();
+      const panel = page.getByRole("dialog", {
+        name: new RegExp(`^${side}\\s`),
+      });
+      await expect(panel).toBeVisible();
+      await expect
+        .poll(() =>
+          panel.evaluate((element) => {
+            const { left, right } = element.getBoundingClientRect();
+            return Math.min(left, document.documentElement.clientWidth - right);
+          }),
+        )
+        .toBeGreaterThanOrEqual(16);
+      await page.keyboard.press("Escape");
+    }
+    await chooseCampus(page, "From", "太湖路园区");
+    await expectJourney(page, "太湖路园区", "东区");
     await expect(departure).toHaveText("21:30");
-    await expect(departure).toBeInViewport({ ratio: 1 });
-    await expect(summary).toBeFocused();
+    await showSchedule(page);
+    const edit = page.getByRole("button", { name: scheduleTitle });
+    await edit.press("Enter");
+    const dialog = page.getByRole("dialog", { name: scheduleTitle });
+    const departed = dialog.getByRole("switch", {
+      name: "Show departed trips",
+    });
+    await departed.click();
+    await expect(departed).toBeChecked();
+    await page.keyboard.press("Escape");
+    await expect(edit).toBeFocused();
+    await edit.click();
+    await expect(departed).toBeChecked();
+    await page.getByRole("button", { name: "Apply filters" }).click();
+    await expect(dialog).toBeHidden();
   });
 });
 
@@ -816,6 +1014,42 @@ test.describe("shuttle preferences", () => {
     ).toBeOK();
   });
 
+  test("only setting a default changes the signed-in commute", async ({
+    page,
+  }) => {
+    const original = await (await page.request.get(api)).json();
+    const initial = {
+      preferredOriginCampusId: 1,
+      preferredDestinationCampusId: 6,
+      showDepartedTrips: false,
+    };
+    try {
+      await expect(await page.request.post(api, { data: initial })).toBeOK();
+      await page.goto("/catalog/bus");
+      await expectJourney(page, "东区", "高新");
+      await page.getByRole("button", { name: "Reverse" }).click();
+      await expectJourney(page, "高新", "东区");
+      await showSchedule(page);
+      await page.getByRole("button", { name: "Apply filters" }).click();
+      expect((await (await page.request.get(api)).json()).preference).toEqual(
+        initial,
+      );
+      const save = page.waitForResponse(
+        (response) =>
+          response.url().endsWith(api) &&
+          response.request().method() === "POST",
+      );
+      await page.getByRole("button", { name: "Set as default" }).click();
+      expect((await save).status()).toBe(200);
+      await page.goto("/catalog/bus");
+      await expectJourney(page, "高新", "东区");
+    } finally {
+      await expect(
+        await page.request.post(api, { data: original.preference }),
+      ).toBeOK();
+    }
+  });
+
   test("retry saves the applied journey without committing a newer draft", async ({
     page,
     context,
@@ -830,7 +1064,8 @@ test.describe("shuttle preferences", () => {
     try {
       await expect(await page.request.post(api, { data: initial })).toBeOK();
       await page.goto("/catalog/bus");
-      const edit = page.getByRole("button", { name: "Change route" });
+      await showSchedule(page);
+      const edit = page.getByRole("button", { name: scheduleTitle });
       const departed = page.getByRole("switch", {
         name: "Show departed trips",
       });
@@ -890,7 +1125,8 @@ test.describe("shuttle preferences", () => {
     expect(loaded.status()).toBe(200);
     const viewer = loaded.request().headers()["x-life-expected-viewer"];
     expect(viewer).toBeTruthy();
-    await page.getByRole("button", { name: "Change route" }).click();
+    await showSchedule(page);
+    await page.getByRole("button", { name: scheduleTitle }).click();
     const departed = page.getByRole("switch", { name: "Show departed trips" });
     await departed.click();
     await page.keyboard.press("Escape");

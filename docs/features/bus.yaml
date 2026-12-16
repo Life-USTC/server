@@ -16,9 +16,21 @@ access:
   admin: Can maintain bus data.
   agent: Can read bus timetable capabilities and manage own bus preferences.
 requirements:
+- id: bus.journey-links
+  category: presentation
+  rule: The public planner supports /catalog/bus?from=<origin ID>&to=<destination ID>. A valid ordered pair overrides the initial preference for this view. Switching direction or choosing a shortcut updates the current URL without adding history entries or writing a preference.
+  acceptance:
+    given: The timetable serves East and West campuses and Gaoxin.
+    when: A rider selects a frequent journey, checks its return and reloads the link.
+    then:
+    - Frequent campuses initially include East, West and Gaoxin when available. Riders can choose at least two campuses per device and viewer or restore defaults. Each endpoint picker lists frequent campuses first and every other campus once.
+    - Selecting an endpoint updates the journey immediately and clears incompatible filters. Selecting the opposite endpoint or Reverse swaps the pair when return service exists.
+    - Home departure links open the displayed journey. The transit map focuses on routes serving the stops in order, allows viewing all routes and preserves the pair on return.
+    - Only Set as default changes the usual journey, stored locally for guests and in account preferences for signed-in riders.
+    - The live departure and timetable use the linked direction. Unavailable pairs fall back to the usual selection. Apply commits planner edits for this view.
 - id: bus.table-column-filters
   category: behavior
-  rule: The planner supports multiple route selections and every displayed station offers segment-presence and arrival-time comparisons. Filters apply to the complete loaded timetable, including marked estimates; unknown times match no comparison. A single top Apply commits all draft filters and route preferences. Origin, destination and schedule type remain a single journey context.
+  rule: The planner supports multiple route selections and every displayed station offers segment-presence and arrival-time comparisons. Filters apply to the complete loaded timetable, including marked estimates; unknown times match no comparison. A single top Apply commits all draft filters and the departed-trip display preference. The service date and endpoints take effect immediately.
   acceptance:
     given: Public timetable routes share some stops and contain exact, estimated and unknown times.
     when: Desktop and mobile viewers combine route choices, station presence and arrival-time filters and apply once.
@@ -27,7 +39,7 @@ requirements:
     - The timetable highlights the first upcoming trip that matches its filters. The live next-departure card still covers the selected direction across service dates.
     - Route choices combine with OR; station and time conditions intersect across fields.
     - If timetable filters hide all applicable routes, the table directs the viewer to change or clear the filters. Clear resets the draft and Apply restores the timetable.
-    - When no route serves the selected direction, the timetable still offers reversal or choosing different stops.
+    - When no route serves the selected direction, the shared journey selector stays available and enables reversal only if the return is served.
 - id: bus.preference-owner-state
   category: authorization
   applies_to:
@@ -74,15 +86,15 @@ requirements:
     - The response is 200 with a visible planner heading and canonical public URL.
 - id: bus.weekday-by-shanghai-time
   category: consistency
-  rule: The workspace bus page determines weekday, Saturday, or Sunday by Shanghai time by default and
-    allows manual switching.
+  rule: The workspace bus page determines weekday, Saturday, or Sunday from the selected Shanghai calendar date.
   acceptance:
     given: A timetable is read immediately before and after Shanghai midnight at weekday, Saturday and Sunday boundaries.
-    when: The actual planner initializes from each read time and its day-type action selects each manual option.
+    when: The viewer uses the calendar, adjacent day buttons and Today in Full timetable.
     then:
-    - The default day type follows Shanghai calendar boundaries, and manual selections update the applicable trip list.
+    - The default date follows Shanghai midnight. Choosing a date immediately applies its weekday, Saturday or Sunday service and the published version in effect that day.
+    - A date outside all published periods shows an unavailable message. Changing versions clears incompatible filters.
     - The timetable names the applied schedule. Only today's schedule hides or dims earlier trips and highlights the next departure.
-    - Another schedule lists all matching trips in each route, ordered by boarding time, without changing the dated live departure.
+    - Any other date, even one with the same day type, lists all matching trips in each route, ordered by boarding time, without changing the dated live departure.
     - The planner distinguishes a day without service from a day when all matching trips have departed and explains how to view earlier trips.
 - id: bus.shanghai-time-interpretation
   category: consistency
@@ -98,17 +110,15 @@ requirements:
       across host zones.
 - id: bus.core-filters-only
   category: presentation
-  rule: The bus planner exposes departure campus, arrival campus, direction reversal, day type and show-departed
-    controls in one collection-header popover. All controls edit drafts and the single top Apply commits them together.
-    The mobile next departure remains directly visible before the controls.
+  rule: One pair of endpoint pickers and a reverse action control both views. The full timetable owns the schedule, route and stop filters. Apply commits their drafts without changing the default journey.
   acceptance:
     given: An anonymous viewer opens the planner on desktop and mobile.
-    when: The browser changes departure and arrival, reverses direction, selects every day type, selects
+    when: The browser changes departure and arrival, reverses direction, selects dates for all three day types, selects
       each one a second time, and toggles departed trips.
     then:
-    - All required controls are available and the single Apply updates the selected route and visible timetable together.
-    - The day type stays selected when it is chosen again, so the timetable always states which schedule it lists.
-    - On narrow and short screens, including with enlarged text, campus buttons stay separate and the schedule and Apply remain reachable. Escape returns focus to Change route and retains the draft.
+    - Changing an endpoint or reversing updates the current view immediately. Apply updates only timetable filters and the departed-trip preference.
+    - The date stays selected across direction changes and switching views. Today restores automatic date selection.
+    - On narrow and short screens, including with enlarged text, campus buttons stay separate and the schedule and Apply remain reachable. Escape returns focus to the schedule button and retains the draft.
     - If the next departure cannot be loaded after a route change, the previous route's departure disappears and Reload retries the applied journey.
 - id: bus.visual-priority
   category: presentation
@@ -118,16 +128,16 @@ requirements:
     given: A fixed weekday reference time has a known next departure on the selected route.
     when: Desktop and mobile planners render their primary departure presentation.
     then:
-    - Mobile leads with a large next-departure time and origin/destination/route before the full timetable.
-    - Desktop highlights the first boardable trip in the first applicable route; the collection header opens the selected stop controls.
+    - Upcoming shows the full route in stop order, boarding time and arrival time. The route includes intermediate stops without a separate via column. Service date, schedule and time zone appear once.
+    - The shared selector sets the segment for both time columns. Upcoming uses the same text size for all departures and highlights the first with weight and color.
 - id: bus.public-responsive-planner
   category: presentation
-  rule: Desktop bus planning presents all route controls above the complete grouped timetable, including when the selected route has no results.
+  rule: Desktop bus planning presents all route controls above the complete timetable, including when the selected route has no results.
   acceptance:
     given: A public timetable has available routes.
     when: The desktop bus planner renders.
     then:
-    - The collection header opens origin/destination and day/departed/reverse controls while preserving the populated timetable.
+    - The journey selector stays in place when switching views. The date button opens a calendar and, for today, the departed-trip switch above the timetable.
 - id: bus.sort-by-next-boardable
   category: presentation
   rule: Routes are sorted by the next known or explicitly estimated boardable time from the selected departure
@@ -140,17 +150,19 @@ requirements:
     then:
     - The estimated and known departures sort by the selected stop's boarding time and carry their correct estimate flags and wait minutes.
     - Unknown times never produce next departures; passed boarding times disappear from the next-departure list.
-    - The live summary explains its estimated times even when the timetable is collapsed or filtered to a different schedule.
-- id: bus.merged-table-grouped-by-route
+    - The live summary explains its estimated times independently of timetable filters.
+- id: bus.chronological-timetable
   category: presentation
-  rule: The signed-in workspace and the public /catalog/bus default timetable use a single merged large
-    table to display all applicable routes, grouped into table sections by route; each section shows the
-    visible trips for that route.
+  rule: The full timetable presents all matching trips in boarding-time order across routes, with one header row.
   acceptance:
-    given: The default stop pair has multiple applicable routes for anonymous and isolated signed-in viewers.
-    when: Actual desktop and mobile planners render the complete timetable.
+    given: The default stop pair has multiple applicable routes for anonymous and signed-in viewers.
+    when: The viewer opens Full timetable or filters by route or stop.
     then:
-    - One visible table contains all applicable route groups, each with its own route heading, stop columns and visible trip rows.
+    - Each trip appears once. The route comes first, then departure and arrival times and one time column per intermediate campus within the selected segment.
+    - In both views the selected boarding and alighting stops use bold text at the same size as the other stops, including when the rider uses only part of a route.
+    - In both views only consecutive trips on the same route share a route cell. Filtering recomputes those groups without changing boarding order.
+    - A skipped stop leaves its cell blank. An unknown time at a served stop shows a dash. Never substitute the boarding time for a missing stop.
+    - Route and stop filters remain available. Returning to Upcoming hides the timetable and leaves the live departure unfiltered.
 - id: bus.raw-data-returned
   category: behavior
   rule: GET /api/catalog/bus and full mode of catalog_bus_timetable_get return the selected version's
@@ -295,7 +307,7 @@ requirements:
     when: The browser edits draft choices before hydration and after errors, then explicitly applies them after successful hydration.
     then:
     - Pending or failed reads produce no preference writes and leave persisted preferences unchanged.
-    - A successful read preserves the in-progress route choice; only a subsequent Apply writes the new preference.
+    - A successful read preserves the in-progress route choice; only Set as default saves the new journey.
 - id: bus.preference-save-recovery
   category: behavior
   rule: Keep the applied timetable usable during a save. Confirm only the latest applied preferences and offer recovery when confirmation fails.
@@ -303,7 +315,7 @@ requirements:
     given: A signed-in viewer has loaded personal shuttle preferences and can edit the route.
     when: The viewer applies choices while another save is pending or the connection drops.
     then:
-    - Saves run in order. A later Apply replaces any waiting choice. A draft is never sent.
+    - Saves run in order. A later save replaces any waiting choice. A draft is never sent.
     - During a save the planner shows progress. Only a matching server receipt confirms the latest choice.
     - A failed save offers Retry save for the applied journey without changing a newer draft.
     - Leaving the page discards unsent choices. A stale preference read or write after a sign-out (401) or an account switch (409) offers to reload the planner for the current viewer.
@@ -358,17 +370,16 @@ requirements:
     when: Actual 280px and 390px planners render the next-departure summary.
     then:
     - The primary departure and exactly two following departures appear with route context; the fourth is omitted from the summary.
-    - The summary appears before route controls.
+    - The summary follows the journey selector. Timetable filters and the full list do not appear in this view.
 - id: bus.mobile-full-timetable
   category: presentation
-  rule: On mobile, route controls use progressive disclosure and the complete grouped timetable is initially
-    visible with a collapse action.
+  rule: Upcoming and Full timetable share a single journey and only the selected view renders.
   acceptance:
     given: A mobile anonymous viewer opens the planner.
-    when: The viewer expands route controls, changes destination, reloads and collapses/expands the timetable.
+    when: The viewer changes destination and switches between the two views.
     then:
-    - The full timetable starts visible with a working collapse action.
-    - Route controls use disclosure and the compact summary reflects the selected route.
+    - Upcoming opens first. Full timetable is one tap away and preserves the selected direction.
+    - The date button names the date and schedule. It does not repeat a separate heading.
 - id: bus.recent-route-precedence
   category: presentation
   rule: A valid recently selected local route is reused when no signed-in route preference is available;
@@ -386,16 +397,17 @@ requirements:
     given: The bus planner renders at 280 and 320 CSS-pixel widths.
     when: The viewer opens route controls and inspects every primary action.
     then:
-    - Change route, full timetable, reverse, map and origin-campus controls are each at least 44 CSS pixels
+    - Date, adjacent day, full timetable, reverse, map and endpoint controls are each at least 44 CSS pixels
       tall.
+    - Both campus pickers keep at least 16 CSS pixels of horizontal clearance from the viewport edges, including when a scrollbar is visible.
 - id: bus.stop-label-wrapping
   category: presentation
-  rule: Route stop sequences wrap only between complete arrow-and-stop tokens.
+  rule: Campus names remain readable on small screens.
   acceptance:
-    given: Actual route descriptions render in narrow 280px and 390px planners.
-    when: The browser examines each visible route token.
+    given: The planner renders at 280px and 390px widths.
+    when: The viewer selects a long campus name or opens a timetable with multiple intermediate stops.
     then:
-    - Every stop after the first shares one non-wrapping token with its arrow, and each token occupies one client rectangle.
+    - Each endpoint wraps within its selector. Only the timetable can scroll horizontally.
 - id: bus.map-label-legibility
   category: presentation
   rule: Campus map labels remain legible where they intersect route strokes.

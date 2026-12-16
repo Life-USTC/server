@@ -1,28 +1,27 @@
 <script lang="ts">
-import ArrowLeftRightIcon from "@lucide/svelte/icons/arrow-left-right";
+import CalendarDaysIcon from "@lucide/svelte/icons/calendar-days";
 import { Button } from "#lib/components/ui/button/index.js";
-import * as Item from "#lib/components/ui/item/index.js";
 import { Skeleton } from "#lib/components/ui/skeleton/index.js";
+import Table from "#lib/components/ui/table/table.svelte";
 import BusRouteDescription from "@/features/bus/components/BusRouteDescription.svelte";
 import type {
   BusNextDeparture,
   BusNextDeparturesResult,
 } from "@/features/bus/lib/bus-types";
+import { groupBusDepartures } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 let {
-  ref = $bindable(),
   busCopy,
   originCampusId,
   destinationCampusId,
-  reverseBusStops,
+  hasRoutes,
 }: {
-  ref?: HTMLElement;
   busCopy: WorkspaceBusCopy;
   originCampusId: number;
   destinationCampusId: number;
-  reverseBusStops: () => void;
+  hasRoutes: boolean;
 } = $props();
 
 type NextDeparturesResponse = BusNextDeparturesResult & {
@@ -96,64 +95,65 @@ function hasEstimate(trip: BusNextDeparture) {
 }
 
 const nextDeparture = $derived(result?.nextDeparture);
-const following = $derived(
-  result?.departures.filter((trip) => trip.tripId !== nextDeparture?.tripId) ??
-    [],
+const trips = $derived(
+  nextDeparture
+    ? [
+        nextDeparture,
+        ...(
+          result?.departures.filter(
+            (trip) => trip.tripId !== nextDeparture.tripId,
+          ) ?? []
+        ).slice(0, 2),
+      ]
+    : [],
 );
 </script>
 
-<section bind:this={ref} tabindex="-1" aria-label={busCopy.nextDeparture} aria-busy={pending} class="grid min-w-0 scroll-mt-16 gap-x-6 gap-y-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
-  <p class="text-muted-foreground text-sm sm:col-span-full">{busCopy.nextDeparture}</p>
+<section aria-label={busCopy.nextDeparture} aria-busy={pending} class="@container/trips grid min-w-0 gap-3">
   {#if nextDeparture && nextDeparture.departureAtMs !== null}
-    <div class="flex min-w-0 flex-wrap items-center gap-x-9 gap-y-3">
-      <div class="grid gap-1">
-        <p class="text-muted-foreground text-sm">
-          {nextDeparture.serviceDate} · {busCopy.dayType[nextDeparture.dayType]} · {busCopy.serviceTimeZone}
-        </p>
-        <div class="flex flex-wrap items-end justify-start gap-x-8 gap-y-2">
-          <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-medium font-mono text-4xl tabular-nums tracking-tight lg:text-3xl">
-            {timeLabel(nextDeparture.departureTime, nextDeparture.departureEstimated)}
-          </time>
-          <div class="grid text-muted-foreground text-xs">
-            <span>{busCopy.arriveAt}</span>
-            <span class="font-mono text-base tabular-nums">
-              {timeLabel(nextDeparture.arrivalTime, nextDeparture.arrivalEstimated)}
-            </span>
-          </div>
-        </div>
-      </div>
-      <div class="grid gap-1">
-        <p class="min-w-0 font-medium">
-          <BusRouteDescription description={nextDeparture.route.descriptionPrimary} />
-        </p>
-        <p class="text-muted-foreground text-sm">
-          {nextDeparture.originCampus?.namePrimary} → {nextDeparture.destinationCampus?.namePrimary}
-        </p>
-      </div>
+    <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+      <CalendarDaysIcon class="size-4" aria-hidden="true" />
+      <span class="tabular-nums">{nextDeparture.serviceDate}</span>
+      <span>{busCopy.dayType[nextDeparture.dayType]}</span>
+      <span class="ml-auto text-xs">{busCopy.serviceTimeZone}</span>
     </div>
-    {#if following.length > 0}
-      <div class="grid gap-2 sm:col-span-full sm:row-start-3 lg:hidden">
-        <p class="font-medium text-sm">{busCopy.upcomingTrips}</p>
-        <Item.Group class="grid gap-2 sm:grid-cols-2">
-          {#each following as trip (trip.tripId)}
-            <Item.Root size="sm" variant="outline">
-              <Item.Content>
-                <Item.Title class="font-mono text-base tabular-nums">
-                  {timeLabel(trip.departureTime, trip.departureEstimated)} → {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
-                </Item.Title>
-                <Item.Description class="min-w-0">
-                  <BusRouteDescription description={trip.route.descriptionPrimary} />
-                </Item.Description>
-              </Item.Content>
-            </Item.Root>
+    <Table containerLabel={busCopy.upcomingView} class="min-w-[14rem] table-fixed text-left tabular-nums @max-[20rem]/trips:[--table-cell-inset:0.375rem]">
+      <thead>
+        <tr>
+          <th scope="col">{busCopy.line}</th>
+          <th scope="col" class="w-[26%]">{busCopy.leaves}</th>
+          <th scope="col" class="w-[26%]">{busCopy.arrives}</th>
+        </tr>
+      </thead>
+      {#each groupBusDepartures(trips) as group (group.trips[0].tripId)}
+        <tbody class="border-b last:border-0">
+          {#each group.trips as trip, index (trip.tripId)}
+            {@const first = trip.tripId === nextDeparture.tripId}
+            <tr class={first ? "bg-accent/40 hover:bg-accent/60" : ""}>
+              {#if index === 0}
+                <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">
+                  <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.originCampus?.namePrimary} destination={trip.destinationCampus?.namePrimary} />
+                </th>
+              {/if}
+              <td>
+                {#if first}
+                  <time datetime={new Date(nextDeparture.departureAtMs).toISOString()} class="font-semibold text-primary-text">
+                    {timeLabel(trip.departureTime, trip.departureEstimated)}
+                  </time>
+                {:else}
+                  {timeLabel(trip.departureTime, trip.departureEstimated)}
+                {/if}
+              </td>
+              <td class:font-medium={first}>
+                {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
+              </td>
+            </tr>
           {/each}
-        </Item.Group>
-      </div>
-    {/if}
-    {#if hasEstimate(nextDeparture) || following.some(hasEstimate)}
-      <p class="text-muted-foreground text-xs sm:col-span-full {hasEstimate(nextDeparture) ? '' : 'lg:hidden'}">
-        {busCopy.planner.estimatedHint}
-      </p>
+        </tbody>
+      {/each}
+    </Table>
+    {#if trips.some(hasEstimate)}
+      <p class="text-muted-foreground text-xs">{busCopy.planner.estimatedHint}</p>
     {/if}
   {:else if pending}
     <Skeleton class="h-10 w-40" />
@@ -162,16 +162,10 @@ const following = $derived(
       <p class="text-muted-foreground text-sm">{busCopy.loadFailed}</p>
       <Button variant="outline" onclick={() => attempt++}>{busCopy.retry}</Button>
     </div>
+  {:else if !hasRoutes}
+    <p role="status">{busCopy.noDirect}</p>
   {:else}
-    <p class="font-medium text-lg">{busCopy.noUpcomingService}</p>
+    <p class="font-medium text-sm">{busCopy.noUpcomingService}</p>
   {/if}
 
-  <div class="flex flex-wrap items-center gap-2 sm:col-start-2 sm:row-start-2">
-    <Button class="min-h-11 md:min-h-11" icon={ArrowLeftRightIcon} variant="outline" onclick={reverseBusStops}>
-      {busCopy.planner.reverse}
-    </Button>
-    <Button href="/catalog/bus/map" class="min-h-11 md:min-h-11" variant="ghost">
-      {busCopy.transitMap}
-    </Button>
-  </div>
 </section>

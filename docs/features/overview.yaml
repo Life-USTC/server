@@ -20,6 +20,14 @@ access:
   agent: Can read overview results with the same semantics as the authenticated workspace; REST and MCP
     should return consistent overview information.
 requirements:
+- id: overview.legacy-tab-links
+  category: behavior
+  rule: Home and workspace tab bookmarks resolve to the same canonical module routes and preserve unrelated query parameters.
+  acceptance:
+    given: An old home or workspace link selects bus, links or notifications by tab.
+    when: A browser requests the bookmark.
+    then:
+    - A single redirect targets /catalog/bus, /catalog/links or /workspace/notifications with the tab parameter removed. The destination enforces its usual access rules.
 - id: overview.public-web-analytics
   category: privacy
   rule: Google Analytics page tracking is available for the public home, search, course and section

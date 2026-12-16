@@ -1,6 +1,7 @@
 <script lang="ts">
 import BackLink from "#lib/components/BackLink.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
+import { Button } from "#lib/components/ui/button/index.js";
 import BusMapPageHeader from "@/features/bus/components/BusMapPageHeader.svelte";
 import BusMapVehicleGlyph from "@/features/bus/components/BusMapVehicleGlyph.svelte";
 import BusTransitSvg from "@/features/bus/components/BusTransitSvg.svelte";
@@ -9,14 +10,22 @@ import type {
   BusMapData,
   BusMapDayTypeLabels,
 } from "@/features/bus/lib/bus-map-types";
-import { buildBusMapViewState } from "@/features/bus/lib/bus-map-view-state";
-export let copy: BusMapCopy;
+import {
+  buildBusMapViewState,
+  focusBusJourney,
+} from "@/features/bus/lib/bus-map-view-state";
+export let backHref: string;
+export let copy: BusMapCopy & { allRoutes: string };
 export let dayTypeLabels: BusMapDayTypeLabels;
-export let mapData: BusMapData | null;
+export let network: BusMapData | null;
+export let journey: { from: number; to: number } | null;
 export let refreshing: boolean;
 export let refreshMap: () => void | Promise<void>;
 
 let hoveredRoute: number | null = null;
+let showAll = false;
+$: focused = network && journey && focusBusJourney(network, journey);
+$: mapData = focused && !showAll ? focused.data : network;
 $: busMapView = buildBusMapViewState(mapData, dayTypeLabels);
 </script>
 
@@ -45,7 +54,13 @@ $: busMapView = buildBusMapViewState(mapData, dayTypeLabels);
 </style>
 
 <section class="bus-map-page grid grid-rows-[auto_auto_auto_minmax(0,1fr)] gap-3">
-  <BackLink href="/catalog/bus" label={copy.backToBus} />
+  <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <BackLink href={backHref} label={copy.backToBus} />
+    {#if focused}
+      <Button class="min-h-11 md:min-h-11" variant={showAll ? "outline" : "primary"} aria-pressed={!showAll} onclick={() => showAll = false}>{focused.label}</Button>
+      <Button class="min-h-11 md:min-h-11" variant={showAll ? "primary" : "outline"} aria-pressed={showAll} onclick={() => showAll = true}>{copy.allRoutes}</Button>
+    {/if}
+  </div>
   <BusMapPageHeader
     {copy}
     {refreshMap}

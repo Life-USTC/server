@@ -1,4 +1,5 @@
 <script lang="ts">
+import MapIcon from "@lucide/svelte/icons/map";
 import { latestRead } from "#lib/browser/latest-read.svelte.js";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
@@ -52,9 +53,11 @@ $effect.pre(() => {
   <title>{data.copy.workspace.nav.bus.title} - Life@USTC</title>
 </svelte:head>
 
-<CollectionPage actionsClass="w-auto self-center" panel={false} title={data.copy.workspace.nav.bus.title}>
+<CollectionPage actionsClass="w-auto self-center" width="reading" title={data.copy.workspace.nav.bus.title}>
   {#snippet actions()}
     <Button
+      icon={MapIcon}
+      class="max-[22rem]:px-3 max-[22rem]:[&_svg]:hidden"
       href={catalogLinkVisitHref(CAMPUS_MAP_LINK.slug)}
       rel="noopener noreferrer"
       target="_blank"

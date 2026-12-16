@@ -7,6 +7,7 @@ import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { modelIcons } from "#lib/model-icons.js";
+import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { youngDateTime } from "@/features/young/lib/young-event-display";
 import { youngNotificationDescription } from "@/features/young/lib/young-notification-display";
 import { youngNotificationReadSchema } from "@/lib/api/schemas/young-workspace-schemas";
@@ -154,8 +155,8 @@ async function markRead(id: string, button: HTMLElement) {
   <FilterToolbar>
     {#snippet primary()}
       <nav bind:this={filterNav} class="flex flex-wrap gap-2" aria-label={copy.filter}>
-        <Button href="/workspace/notifications" variant={data.unread ? "outline" : "secondary"} aria-current={data.unread ? undefined : "page"}>{copy.all}</Button>
-        <Button href="/workspace/notifications?unread=true" variant={data.unread ? "secondary" : "outline"} aria-current={data.unread ? "page" : undefined}>{copy.unread}</Button>
+        <Button href={WORKSPACE_NOTIFICATIONS_PATH} variant={data.unread ? "outline" : "secondary"} aria-current={data.unread ? undefined : "page"}>{copy.all}</Button>
+        <Button href={`${WORKSPACE_NOTIFICATIONS_PATH}?unread=true`} variant={data.unread ? "secondary" : "outline"} aria-current={data.unread ? "page" : undefined}>{copy.unread}</Button>
       </nav>
     {/snippet}
   </FilterToolbar>

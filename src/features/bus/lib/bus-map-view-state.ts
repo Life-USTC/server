@@ -92,3 +92,30 @@ function groupDepartingTripsByCampus(
   }
   return grouped;
 }
+
+export function focusBusJourney(
+  network: BusMapData,
+  { from, to }: { from: number; to: number },
+) {
+  const origin = network.campuses.find((c) => c.id === from);
+  const destination = network.campuses.find((c) => c.id === to);
+  if (!origin || !destination) return null;
+  const routes = network.routes.filter(({ stops }) => {
+    const start = stops.findIndex((s) => s.campusId === from);
+    return (
+      start >= 0 && stops.some((s, index) => index > start && s.campusId === to)
+    );
+  });
+  if (!routes.length) return null;
+  const ids = new Set(routes.map((r) => r.routeId));
+  const stops = new Set(routes.flatMap((r) => r.stops.map((s) => s.campusId)));
+  return {
+    label: `${origin.namePrimary} → ${destination.namePrimary}`,
+    data: {
+      ...network,
+      routes,
+      campuses: network.campuses.filter((c) => stops.has(c.id)),
+      activeTrips: network.activeTrips.filter((t) => ids.has(t.routeId)),
+    },
+  };
+}

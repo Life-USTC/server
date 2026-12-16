@@ -68,3 +68,32 @@ export function getDefaultBusSelection(
     endCampusId: data.campuses[1]?.id ?? null,
   };
 }
+
+export function busJourney(
+  data: BusSelectionData,
+  from?: number | null,
+  to?: number | null,
+) {
+  if (from == null || to == null) return null;
+  const start = data.campuses.find((c) => c.id === from);
+  const end = data.campuses.find((c) => c.id === to);
+  if (
+    !start ||
+    !end ||
+    !data.routes.some((route) => hasRouteBetweenStops(route, from, to))
+  )
+    return null;
+  return {
+    startCampusId: from,
+    endCampusId: to,
+    label: `${start.namePrimary} → ${end.namePrimary}`,
+  };
+}
+
+export function defaultCampuses(data: BusSelectionData) {
+  const names = [/^东区$/, /^西区$/, /^高新(区|校区)?$/];
+  const ids = names.flatMap((name) =>
+    data.campuses.filter((c) => name.test(c.nameCn)).map((c) => c.id),
+  );
+  return ids.length >= 2 ? ids : data.campuses.slice(0, 3).map((c) => c.id);
+}

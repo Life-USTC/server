@@ -51,6 +51,7 @@ export function createBusPreferenceSave(
 ) {
   const lifetime = new AbortController();
   let status = $state<"idle" | "saving" | "failed" | "session-changed">("idle");
+  let saved = $state.raw<BusUserPreferenceSummary>();
   let pending: BusUserPreferenceSummary | undefined;
   onDestroy(() => lifetime.abort());
 
@@ -94,6 +95,7 @@ export function createBusPreferenceSave(
         status = "failed";
         return;
       }
+      saved = sent;
       pending = undefined;
       status = "idle";
       toast.success(savedMessage(), { id: preferenceToast });
@@ -101,6 +103,12 @@ export function createBusPreferenceSave(
   }
 
   return {
+    get pending() {
+      return pending;
+    },
+    get saved() {
+      return saved;
+    },
     get status() {
       return status;
     },
