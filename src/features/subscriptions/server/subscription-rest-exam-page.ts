@@ -16,7 +16,8 @@ type Exam = Prisma.ExamGetPayload<{
   };
 }>;
 
-type RawExam = Omit<Exam, "examDate" | "section"> & {
+type RawExam = Omit<Exam, "examDate" | "section" | "jwId"> & {
+  jwId: number;
   examDate: string | null;
   section: Omit<Exam["section"], "officialProfile" | "semester" | "course"> & {
     course: Omit<

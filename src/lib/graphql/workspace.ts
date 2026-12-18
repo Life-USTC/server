@@ -79,6 +79,8 @@ type ScheduleParent = {
 };
 
 type ExamParent = {
+  id: number;
+  jwId: number;
   examRooms: readonly unknown[];
 };
 
@@ -309,6 +311,9 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
 
   type Exam {
     id: Int!
+    """Original school identifier as a decimal string, including large identifiers."""
+    sourceJwId: ID!
+    """Legacy 32-bit key. For larger school identifiers this is the negative local exam ID."""
     jwId: Int!
     examType: Int
     startTime: Int
@@ -415,6 +420,9 @@ export const graphqlScopeResolvers = {
     },
   },
   Exam: {
+    sourceJwId: (exam: ExamParent) => String(exam.jwId),
+    jwId: (exam: ExamParent) =>
+      exam.jwId <= 2147483647 ? exam.jwId : -exam.id,
     examRooms(exam: ExamParent, args: { page?: GraphqlPageInput | null }) {
       return paginateGraphqlArray(exam.examRooms, args.page);
     },

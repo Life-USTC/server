@@ -261,7 +261,7 @@ function toSectionDetailDto(
     })),
     exams: input.exams.map((exam) => ({
       id: exam.id,
-      jwId: exam.jwId,
+      jwId: Number(exam.jwId),
       examType: exam.examType,
       startTime: exam.startTime,
       endTime: exam.endTime,

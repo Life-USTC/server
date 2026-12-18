@@ -150,6 +150,8 @@ requirements:
     then:
     - The four active owned exams appear exactly once, including past and unknown dates and their semester context.
     - Every page retains total=4; retired and unowned exams are excluded.
+    - An exam with a 15-digit school identifier appears on the same page as in REST.
+      Exam.sourceJwId contains the exact decimal digits returned by REST as jwId.
 capabilities:
   cross-section-exam-list:
     title: Cross-Section Exam List
@@ -171,6 +173,7 @@ capabilities:
           (default 20, maximum 100), and locale.
         - Date-only and datetime bounds normalize to inclusive Asia/Shanghai calendar dates. Invalid or
           reversed bounds return 400. Results use stable examDate/startTime/jwId order.
+        - Exam jwId is a positive, exactly representable JSON integer up to 9007199254740991.
     graphql:
       fields:
       - parent: Workspace

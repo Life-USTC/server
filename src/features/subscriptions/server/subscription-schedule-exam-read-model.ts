@@ -2,6 +2,7 @@ import {
   scheduleTeacherContextSelect,
   sectionCatalogInclude,
 } from "@/features/catalog/server/academic-query-includes";
+import { serializeExamIdentity } from "@/features/catalog/server/exam-identity";
 import { buildScheduleEntryDto } from "@/features/catalog/server/schedule-read-model";
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
@@ -587,7 +588,7 @@ export async function listUpcomingSubscribedExamsWithCount(
             })
           : Promise.resolve([]),
       ]);
-      return { total, items };
+      return { total, items: items.map((exam) => serializeExamIdentity(exam)) };
     },
     sectionIds,
     { total: 0, items: [] },
@@ -625,7 +626,7 @@ export async function listSubscribedExams(
     userId,
     async (ids) => {
       const localizedPrisma = getPrisma(locale);
-      return localizedPrisma.exam.findMany({
+      const exams = await localizedPrisma.exam.findMany({
         where: {
           sectionId: { in: ids },
           section: { retiredAt: null },
@@ -635,6 +636,7 @@ export async function listSubscribedExams(
         orderBy: subscribedExamOrderBy,
         ...(limit ? { take: limit } : {}),
       });
+      return exams.map(serializeExamIdentity);
     },
     resolvedSectionIds,
   );
@@ -678,13 +680,15 @@ export async function listSubscribedExamPage(
 
   return paginatedQuery(
     (skip, take) =>
-      localizedPrisma.exam.findMany({
-        where,
-        include: subscribedExamPageInclude,
-        orderBy: subscribedExamOrderBy,
-        skip,
-        take,
-      }),
+      localizedPrisma.exam
+        .findMany({
+          where,
+          include: subscribedExamPageInclude,
+          orderBy: subscribedExamOrderBy,
+          skip,
+          take,
+        })
+        .then((rows) => rows.map(serializeExamIdentity)),
     () => localizedPrisma.exam.count({ where }),
     pagination.page,
     pagination.pageSize,
