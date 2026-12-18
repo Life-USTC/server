@@ -565,8 +565,8 @@ model StaticImportState {
 }
 
 model Exam {
-  id   Int @id @default(autoincrement())
-  jwId Int @unique
+  id   Int    @id @default(autoincrement())
+  jwId BigInt @unique
 
   examType        Int?
   startTime       Int?

@@ -4,6 +4,7 @@ import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma } from "@/lib/db/prisma";
 import { toSectionPublicContextDto } from "./academic-summary-dto-mappers";
+import { serializeExamIdentity } from "./exam-identity";
 
 const sectionExamInclude = {
   examBatch: true,
@@ -37,5 +38,5 @@ export async function listExamsBySectionJwId(
   const { exams, ...rawSection } = sectionWithExams;
   const section = toSectionPublicContextDto(rawSection, locale);
 
-  return { exams, section };
+  return { exams: exams.map(serializeExamIdentity), section };
 }

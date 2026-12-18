@@ -479,7 +479,7 @@ INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "exam
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (4, 9904004, 1, 900, 1100, '2026-03-20', 1, '闭卷', 1, 3) ON CONFLICT DO NOTHING;
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (2, 9904001, 1, 900, 1100, '2026-05-09', 1, '闭卷', 1, 2) ON CONFLICT DO NOTHING;
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (3, 9904003, 1, 900, 1100, NULL, 1, '闭卷', 1, 4) ON CONFLICT DO NOTHING;
-INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (5, 9904005, 1, 1300, 1400, '2026-02-14', 1, '闭卷', 2, 5) ON CONFLICT DO NOTHING;
+INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (5, 772120261206561, 1, 1300, 1400, '2026-02-14', 1, '闭卷', 2, 5) ON CONFLICT DO NOTHING;
 INSERT INTO public."Exam" (id, "jwId", "examType", "startTime", "endTime", "examDate", "examTakeCount", "examMode", "examBatchId", "sectionId") VALUES (6, 9904006, 1, 1300, 1400, '2026-05-09', 1, '闭卷', 1, 6) ON CONFLICT DO NOTHING;
 
 

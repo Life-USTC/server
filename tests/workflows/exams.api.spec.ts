@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
 type ExamFact = {
+  id: number;
   jwId: number;
   examDate: string | null;
   section: { semester: { id: number; nameCn: string } };
@@ -58,7 +59,7 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
 }) => {
   const exams = "/api/workspace/exams";
   const subscriptions = "/api/workspace/subscriptions";
-  const owned = [9904005, 9904004, 9904001, 9904003];
+  const owned = [772120261206561, 9904004, 9904001, 9904003];
 
   await expect(
     await request.post("/api/auth/sign-in/email", {
@@ -267,7 +268,7 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
               data: {
                 query: `query Exams($page: PageInput!) {
                   workspace { exams(page: $page) {
-                    items { jwId examDate section { semester { id nameCn } } }
+                    items { jwId sourceJwId examDate section { semester { id nameCn } } }
                     pageInfo { page pageSize total totalPages }
                   } }
                 }`,
@@ -279,8 +280,9 @@ test("read the complete owned exam collection through signed REST and GraphQL", 
             expect(body.errors).toBeUndefined();
             const items = facts
               .slice(page - 1, page)
-              .map(({ jwId, examDate, section }) => ({
-                jwId,
+              .map(({ id, jwId, examDate, section }) => ({
+                jwId: jwId === 772120261206561 ? -id : jwId,
+                sourceJwId: String(jwId),
                 examDate: examDate?.slice(0, 10) ?? null,
                 section: {
                   semester: {

@@ -526,9 +526,18 @@ type Exam {
   examType: Int
   grades: String
   id: Int!
+
+  """
+  Legacy 32-bit key. For larger school identifiers this is the negative local exam ID.
+  """
   jwId: Int!
   monitors: [ExamMonitor!]
   section: Section!
+
+  """
+  Original school identifier as a decimal string, including large identifiers.
+  """
+  sourceJwId: ID!
   startTime: Int
 }
 

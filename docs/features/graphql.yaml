@@ -687,6 +687,9 @@ requirements:
     when: An authorized workspace query reads exam metadata.
     then:
     - Grades, class names, school IDs and localized monitor names are preserved.
+    - Exam.sourceJwId returns the original decimal school identifier as an ID. The legacy Exam.jwId
+      returns the same number through 2147483647. For larger values it returns the negative local
+      Exam.id, keeping legacy keys distinct from positive school identifiers.
     - ExamMonitor exposes only jwId/nameCn/nameEn and excludes private account/contact properties.
 capabilities:
   public-query-endpoint:
