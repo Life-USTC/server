@@ -20,7 +20,7 @@ defaults:
 jobs:
   check-static:
     name: Check / Static
-    runs-on: linux-cpu-light
+    runs-on: linux-cpu
     timeout-minutes: 15
     env:
       NODE_OPTIONS: --max-old-space-size=6144
@@ -50,7 +50,7 @@ jobs:
 
   discover-workflows:
     name: Discover Playwright workflows
-    runs-on: linux-cpu-light
+    runs-on: linux-cpu
     timeout-minutes: 5
     outputs:
       shards: ${{ steps.matrix.outputs.shards }}
