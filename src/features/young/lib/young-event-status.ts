@@ -20,7 +20,12 @@ function activityPhase(event: YoungEventSummary, now: number) {
     : null;
 }
 
-function registration(event: YoungEventSummary, now: number, ended: boolean) {
+export function youngSignupRestriction(
+  event: Pick<
+    YoungEventSummary,
+    "requiresSignup" | "signupStatusCode" | "status"
+  >,
+) {
   if (event.requiresSignup === false) return "signupNotRequired";
   if (
     event.signupStatusCode === SIGNUP_CLOSED ||
@@ -28,6 +33,12 @@ function registration(event: YoungEventSummary, now: number, ended: boolean) {
   ) {
     return "signupClosed";
   }
+  return null;
+}
+
+function registration(event: YoungEventSummary, now: number, ended: boolean) {
+  const restriction = youngSignupRestriction(event);
+  if (restriction) return restriction;
   if (
     event.requiresSignup == null &&
     !event.signupStatusCode &&

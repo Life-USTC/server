@@ -1,10 +1,12 @@
 import { toShanghaiDateTimeLocalValue } from "@/lib/time/shanghai-format";
+import { youngSignupRestriction } from "../lib/young-event-status";
 
 type EventState = {
   name: string;
   location: string | null;
   status: string | null;
   signupStatusCode: string | null;
+  requiresSignup: boolean | null;
   sourceMissing: boolean;
   startAt: Date | null;
   endAt: Date | null;
@@ -26,6 +28,24 @@ export function youngEventState(event: EventState) {
   ]);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function youngSignupReminderExpiry(event: EventState) {
+  return (
+    event.applyEndAt ??
+    (event.applyStartAt && new Date(event.applyStartAt.getTime() + DAY_MS))
+  );
+}
+
+export function youngSignupRemindersBlocked(event: EventState, now: Date) {
+  return (
+    youngSignupRestriction(event) !== null ||
+    (event.endAt !== null &&
+      event.endAt <= now &&
+      (!event.startAt || event.startAt <= event.endAt))
+  );
+}
+
 export function youngReminderCandidates(
   event: EventState,
   subscription: {
@@ -37,20 +57,21 @@ export function youngReminderCandidates(
   now: Date,
 ) {
   if (event.sourceMissing) return [];
+  const allowSignup = !youngSignupRemindersBlocked(event, now);
   const candidates = [
     {
       kind: "signup_open",
-      enabled: subscription.remindSignup,
+      enabled: allowSignup && subscription.remindSignup,
       at: event.applyStartAt,
       lead: 0,
-      end: event.applyEndAt,
+      end: youngSignupReminderExpiry(event),
       label: "报名已开始 / Registration opened",
     },
     {
       kind: "signup_deadline",
-      enabled: subscription.remindDeadline,
+      enabled: allowSignup && subscription.remindDeadline,
       at: event.applyEndAt,
-      lead: 24 * 60 * 60 * 1000,
+      lead: DAY_MS,
       end: event.applyEndAt,
       label: "报名即将截止 / Registration closes soon",
     },
@@ -68,9 +89,8 @@ export function youngReminderCandidates(
       item.enabled &&
       item.at &&
       item.at.getTime() - item.lead <= now.getTime() &&
-      (item.end
-        ? item.end > now
-        : now.getTime() - item.at.getTime() < 24 * 60 * 60 * 1000) &&
+      item.end &&
+      item.end > now &&
       (item.kind !== "signup_open" || item.at >= subscription.createdAt),
   );
 }

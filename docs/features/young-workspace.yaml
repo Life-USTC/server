@@ -78,12 +78,20 @@ requirements:
     - Differently formatted transport timestamps preserve the exact millisecond instant.
 - id: young-workspace.reminders
   category: behavior
-  rule: Signup-opening reminders apply only when registration opens after subscription.
+  rule: Signup-opening reminders apply only when registration opens after subscription. Signup-opening
+    and deadline reminders respect explicit registration restrictions and the activity end.
   acceptance:
-    given: The viewer subscribes after registration has opened.
-    when: Signup-opening reminder candidates are evaluated.
+    given: A viewer saves activities before and after registration opens. Published registration
+      times can remain in place when the source changes the registration requirement or closes signup.
+    when: Notifications refresh after a source update or the end of an activity.
     then:
     - No retroactive signup-opening reminder is generated.
+    - An activity that requires no signup, explicitly closes registration by code or label, or has
+      ended generates neither signup reminder. Refresh removes obsolete unread signup reminders even
+      when only the registration requirement changed.
+    - Read history, applicable activity-start reminders and activity change notices are preserved.
+    - An unspecified signup requirement alone does not suppress time-based reminders.
+    - Without a published deadline, a signup-opening reminder expires 24 hours after opening.
 - id: young-workspace.digest
   category: behavior
   rule: Legacy organizer digests include available-source events first discovered in the previous Shanghai calendar
