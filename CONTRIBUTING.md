@@ -42,6 +42,27 @@ the compatibility workflow provide the review checks.
 
 ## Production Worker releases
 
+Keep the production branch on `main` and watch all paths. Use
+`bun install --frozen-lockfile` as the Workers Builds build command and
+`bun run release:worker` as its production deploy command. Keep preview
+commands separate. To inspect the decision locally without publishing,
+run `bun run release:worker --check` from a clean, committed checkout.
+
+The deploy command compares the committed tree with the input fingerprint
+recorded on the single Wrangler deployment serving all traffic. It excludes
+Playwright specs, documentation Markdown, feature and policy YAML, and GitHub
+Markdown and YAML. Tailwind ignores those directories as well. Keep generated
+contracts, migrations, application code and build inputs in the fingerprint.
+If a previously excluded file becomes a build input, change the exclusion in
+the same commit.
+
+When inputs match across different commits, GitHub checks still run and the
+live Worker keeps its version and HTML caches. A failed or superseded build
+cannot hide pending runtime changes behind a later tests-only commit. Missing
+deployment metadata, split traffic and rerunning the deployed commit all
+select a full build. After changing build-time settings outside Git, use the
+full build and deploy commands if the current commit was previously skipped.
+
 The Wrangler build step in Cloudflare Workers Builds waits for successful CI on
 the exact `main` push. It also checks the database migration workflow, requiring
 an exact-head migration run for changes covered by its path filter. A failed
