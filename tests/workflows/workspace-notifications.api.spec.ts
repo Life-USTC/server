@@ -883,3 +883,83 @@ test("a personal calendar rebuild sees one snapshot while a saved section change
     await db.end();
   }
 });
+
+test("the first reminder refresh cannot revive a completed, removed or rescheduled todo", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  const todos = "/api/workspace/todos";
+  const ids: string[] = [];
+  try {
+    await expect(await request.get(inbox)).toBeOK();
+    const before = await request.get("/_internal/shell-bootstrap");
+    const unread = (await before.json()).navigation
+      .unreadActivityNotificationsCount;
+    // Stop the refresh after candidate selection, then let the edit reach
+    // its withdrawal trigger. Both writers now need the notification table.
+    const waiting = async () =>
+      (
+        await db.query(`SELECT count(*)::int AS n FROM pg_locks
+          WHERE relation='"CampusNotification"'::regclass AND NOT granted
+            AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)
+      ).rows[0].n;
+    for (const operation of ["complete", "remove", "clear deadline"]) {
+      const created = await request.post(todos, {
+        data: {
+          title: `Overlap ${operation}`,
+          dueAt: new Date(Date.now() + 3600000).toISOString(),
+        },
+      });
+      await expect(created).toBeOK();
+      const { id } = await created.json();
+      ids.push(id);
+      const path = `${todos}/${id}`;
+      await db.query('BEGIN; LOCK TABLE "CampusNotification" IN SHARE MODE');
+      const refresh = request.get(inbox);
+      await expect.poll(waiting).toBe(1);
+      const change =
+        operation === "remove"
+          ? request.delete(path)
+          : request.patch(path, {
+              data:
+                operation === "complete"
+                  ? { completed: true }
+                  : { dueAt: null },
+            });
+      await expect.poll(waiting).toBe(2);
+      await db.query("COMMIT");
+      await expect(await refresh).toBeOK();
+      await expect(await change).toBeOK();
+
+      // A second list read would reconcile the stale row and hide this race.
+      const shell = await request.get("/_internal/shell-bootstrap");
+      await expect(shell).toBeOK();
+      expect(
+        (await shell.json()).navigation.unreadActivityNotificationsCount,
+      ).toBe(unread);
+      expect(
+        (
+          await db.query(
+            `SELECT id FROM "CampusNotification"
+        WHERE "userId"=$1 AND kind='todo_due' AND "sourceId"=$2 AND "expiresAt">clock_timestamp()`,
+            [user.id, id],
+          )
+        ).rows,
+      ).toEqual([]);
+    }
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(`DELETE FROM "Todo" WHERE id=ANY($1)`, [ids]);
+    await db.query(
+      `DELETE FROM "CampusNotification" WHERE "userId"=$1 AND "sourceId"=ANY($2)`,
+      [user.id, ids],
+    );
+    await db.end();
+  }
+});

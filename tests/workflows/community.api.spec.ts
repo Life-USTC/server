@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 
 test("publish homework, discuss it, mark it completed, edit and remove it", async ({
   baseURL,
@@ -481,5 +482,98 @@ test("keep a valid submission window when contributors edit one boundary at a ti
     });
   } finally {
     await expect(await request.delete(path)).toBeOK();
+  }
+});
+
+test("moderation that commits first prevents queued reactions and their audits", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const other = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  const path = "/api/community/comments";
+  const ids: string[] = [];
+  const heart = { data: { type: "heart" } };
+  try {
+    await expect(
+      await request.post("/api/auth/sign-in/email", {
+        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+      }),
+    ).toBeOK();
+    await expect(
+      await other.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    for (const author of [request, other]) {
+      const created = await author.post(path, {
+        data: {
+          targetType: "section",
+          sectionJwId: 9902001,
+          body: "Reaction target",
+        },
+      });
+      await expect(created).toBeOK();
+      ids.push((await created.json()).id);
+    }
+    const own = `${path}/${ids[0]}/reactions`;
+    const foreign = `${path}/${ids[1]}/reactions`;
+    await expect(await request.post(foreign, heart)).toBeOK();
+    await db.query("BEGIN");
+    await db.query(
+      `UPDATE "Comment" SET status='softbanned' WHERE id=ANY($1)`,
+      [ids],
+    );
+    await db.query('LOCK TABLE "CommentReaction" IN SHARE MODE');
+    const add = request.post(own, heart);
+    const remove = request.delete(`${foreign}?type=heart`);
+    await expect
+      .poll(
+        async () =>
+          (
+            await db.query(`SELECT count(DISTINCT pid)::int AS n FROM pg_locks
+      WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)
+          ).rows[0].n,
+      )
+      .toBe(2);
+    await db.query("COMMIT");
+    expect((await add).status()).toBe(403);
+    // A hidden foreign comment is absent to the caller. Removal is a no-op.
+    await expect(await remove).toBeOK();
+    expect(
+      (
+        await db.query(
+          `SELECT "commentId" FROM "CommentReaction" WHERE "commentId"=ANY($1)`,
+          [ids],
+        )
+      ).rows,
+    ).toEqual([{ commentId: ids[1] }]);
+    expect(
+      (
+        await db.query(
+          `SELECT "targetId" FROM "AuditLog" WHERE action='comment_react' AND "targetId"=ANY($1)`,
+          [ids],
+        )
+      ).rows,
+    ).toEqual([{ targetId: ids[1] }]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(
+      `DELETE FROM "AuditLog" WHERE "targetId"=ANY($1) AND "targetType"='comment'`,
+      [ids],
+    );
+    await db.query(`DELETE FROM "Comment" WHERE id=ANY($1)`, [ids]);
+    await db.end();
+    await other.dispose();
   }
 });

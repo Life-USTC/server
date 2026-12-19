@@ -24,19 +24,13 @@ export async function updateCommentAction(
   const content = parsedBody.body;
   const visibility = parsedBody.visibility;
   const isAnonymous = parsedBody.isAnonymous;
-  const hasAttachmentUpdate = Array.isArray(parsedBody.attachmentIds);
-  const attachmentIds = hasAttachmentUpdate
-    ? (parsedBody.attachmentIds ?? [])
-    : [];
-
   const result = await updateOwnComment({
-    attachmentIds,
+    attachmentIds: parsedBody.attachmentIds,
     auditMetadata: {
       ...getAuditRequestMetadata(request),
       ...attributionFromApiPrincipal(principal),
     },
     body: content,
-    hasAttachmentUpdate,
     id,
     isAnonymous,
     userId,

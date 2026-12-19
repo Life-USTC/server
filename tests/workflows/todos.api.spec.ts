@@ -85,6 +85,45 @@ test.describe("personal todos", () => {
     await db.query('DELETE FROM "User" WHERE id = ANY($1)', [actors]);
   });
 
+  test("an edit that loses to deletion returns the same not-found response as a retry", async ({
+    request,
+  }) => {
+    const created = await request.post(api, {
+      data: { title: "Remove before edit" },
+    });
+    await expect(created).toBeOK();
+    const { id } = await created.json();
+    const path = `${api}/${id}`;
+    const update = { data: { completed: true } };
+    await db.query("BEGIN");
+    try {
+      await db.query(`DELETE FROM "Todo" WHERE id=$1 AND "userId"=$2`, [
+        id,
+        ownerId,
+      ]);
+      const pending = request.patch(path, update);
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.query(`SELECT EXISTS (
+        SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+      ) AS waiting`)
+            ).rows[0].waiting,
+        )
+        .toBe(true);
+      await db.query("COMMIT");
+      const lost = await pending;
+      expect(lost.status()).toBe(404);
+      const retry = await request.patch(path, update);
+      expect(retry.status()).toBe(404);
+      expect(await lost.json()).toEqual(await retry.json());
+      expect((await request.get(path)).status()).toBe(404);
+    } finally {
+      await db.query("ROLLBACK");
+    }
+  });
+
   test("todo create, update and delete persist only for the authenticated owner", async ({
     request,
     playwright,

@@ -2,8 +2,8 @@ import type { CommentVisibility } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import {
+  lockCommentUploads,
   syncCommentAttachments,
-  validateCommentAttachmentIds,
 } from "./comment-attachments";
 import { withCommentDbContext } from "./comment-db-context";
 import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
@@ -20,16 +20,14 @@ export async function updateOwnComment({
   attachmentIds,
   auditMetadata,
   body,
-  hasAttachmentUpdate,
   id,
   isAnonymous,
   userId,
   visibility,
 }: {
-  attachmentIds: string[];
+  attachmentIds?: string[];
   auditMetadata?: CommentMutationAuditMetadata;
   body?: string;
-  hasAttachmentUpdate: boolean;
   id: string;
   isAnonymous?: boolean;
   userId: string;
@@ -38,20 +36,15 @@ export async function updateOwnComment({
   const context = await loadEditableCommentContext({ id, userId });
   if (!context.ok) return context;
 
-  if (hasAttachmentUpdate) {
-    const attachmentsValid = await validateCommentAttachmentIds(
-      userId,
-      attachmentIds,
-      { commentId: id },
-    );
-    if (!attachmentsValid) {
-      return { ok: false as const, error: "invalid_attachments" as const };
-    }
-  }
-
-  let updated = false;
   try {
-    await withUserDbContext(userId, async (tx) => {
+    const saved = await withUserDbContext(userId, async (tx) => {
+      if (
+        attachmentIds !== undefined &&
+        !(await lockCommentUploads(tx, userId, attachmentIds, id))
+      ) {
+        return { ok: false as const, error: "invalid_attachments" as const };
+      }
+
       const result = await tx.comment.updateMany({
         where: { id, status: "active", userId },
         data: {
@@ -60,10 +53,15 @@ export async function updateOwnComment({
           isAnonymous,
         },
       });
-      if (result.count !== 1) return;
-      updated = true;
+      if (result.count !== 1) {
+        return loadOwnActiveCommentFailure({
+          id,
+          userId,
+          viewer: context.viewer,
+        });
+      }
 
-      if (hasAttachmentUpdate) {
+      if (attachmentIds !== undefined) {
         await syncCommentAttachments(tx, id, attachmentIds);
       }
 
@@ -73,13 +71,12 @@ export async function updateOwnComment({
         metadata: auditMetadata,
         userId,
       });
+      return { ok: true as const };
     });
+    if (!saved.ok) return saved;
   } catch (error) {
     if (!isPrismaUniqueConstraintError(error)) throw error;
     return { ok: false as const, error: "invalid_attachments" as const };
-  }
-  if (!updated) {
-    return loadOwnActiveCommentFailure({ id, userId, viewer: context.viewer });
   }
 
   const comment = await loadCommentResponse(id, context.viewer);

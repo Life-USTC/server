@@ -1,4 +1,3 @@
-export { validateCommentAttachmentIds } from "./comment-attachments";
 export { createComment } from "./comment-create";
 export {
   createCommentReaction,

@@ -152,6 +152,18 @@ export async function loadEditableCommentContext({
   return { ok: true, viewer };
 }
 
+// Replies and reactions must observe moderation committed before this lock.
+// Read status and visibility in a fresh statement under the caller's RLS.
+export async function lockCommentForInteraction(
+  tx: Prisma.TransactionClient,
+  commentId: string,
+) {
+  const rows = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT id FROM public.lock_comment_reply_parent(${commentId})
+  `;
+  return rows.length === 1;
+}
+
 export async function loadActiveCommentActor(
   userId: string,
 ): Promise<{ ok: true; viewer: ViewerInfo } | CommentMutationFailure> {

@@ -215,3 +215,52 @@ for (const [actor, email, password, subscribed] of [
     }
   });
 }
+
+test("an importer can move a meeting and its group together but cannot commit different sections", async ({
+  request,
+}) => {
+  if (!db) throw new Error("Missing schedule database");
+  const second = sectionId + 10;
+  try {
+    await db.query("SET ROLE life_ustc_importer");
+    await db.query(
+      `INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
+      VALUES($1,$1,'MOVE',1,1)`,
+      [second],
+    );
+    const moveGroup = `UPDATE "ScheduleGroup" SET "sectionId"=$1 WHERE id=$2`;
+    await expect(db.query(moveGroup, [second, groupId])).rejects.toMatchObject({
+      code: "23503",
+    });
+    // The bridge upserts groups before replaying the corresponding schedules.
+    await db.query("BEGIN");
+    await db.query(moveGroup, [second, groupId]);
+    await db.query(`UPDATE "Schedule" SET "sectionId"=$1 WHERE id=$2`, [
+      second,
+      meetingId,
+    ]);
+    await db.query("COMMIT");
+    const path = `/api/catalog/sections/${second}`;
+    const meetings = await request.get(`${path}/schedules`);
+    const groups = await request.get(`${path}/schedule-groups`);
+    await expect(meetings).toBeOK();
+    await expect(groups).toBeOK();
+    const entry = {
+      id: meetingId,
+      sectionId: second,
+      scheduleGroupId: groupId,
+    };
+    expect(await meetings.json()).toMatchObject([entry]);
+    expect(await groups.json()).toMatchObject([
+      { id: groupId, schedules: [entry] },
+    ]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query("RESET ROLE");
+    await db.query(`BEGIN;
+      UPDATE "ScheduleGroup" SET "sectionId"=${sectionId} WHERE id=${groupId};
+      UPDATE "Schedule" SET "sectionId"=${sectionId} WHERE id=${meetingId};
+      DELETE FROM "Section" WHERE id=${second};
+      COMMIT`);
+  }
+});

@@ -1,12 +1,16 @@
 import type { CommentVisibility, Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
-import { validateCommentAttachmentIds } from "./comment-attachments";
+import {
+  addCommentAttachments,
+  lockCommentUploads,
+} from "./comment-attachments";
 import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
 import {
   type CommentMutationAuditMetadata,
   type CreateCommentError,
   loadActiveCommentActor,
+  lockCommentForInteraction,
   writeCommentAuditLog,
 } from "./comment-mutation-helpers";
 import { lockCommentAssignment } from "./comment-section-teacher";
@@ -61,21 +65,10 @@ export async function createComment(input: {
     };
   }
 
-  const attachmentIds = input.attachmentIds ?? [];
-  if (
-    attachmentIds.length > 0 &&
-    !(await validateCommentAttachmentIds(input.userId, attachmentIds))
-  ) {
-    return {
-      ok: false as const,
-      error: "invalid_attachments" as CreateCommentError,
-    };
-  }
-
   let result: Awaited<ReturnType<typeof createCommentRecord>>;
   try {
     result = await createCommentRecord({
-      attachmentIds,
+      attachmentIds: input.attachmentIds ?? [],
       content: input.content,
       isAnonymous: input.isAnonymous,
       auditMetadata: input.auditMetadata,
@@ -119,6 +112,10 @@ async function createCommentRecord({
   visibility: CommentVisibility;
 }) {
   return withUserDbContext(userId, async (tx) => {
+    if (!(await lockCommentUploads(tx, userId, attachmentIds))) {
+      return { ok: false as const, error: "invalid_attachments" as const };
+    }
+
     const assignment =
       "sectionId" in target
         ? { sectionId: target.sectionId, teacherId: target.teacherId }
@@ -189,14 +186,7 @@ async function createCommentRecord({
       });
     }
 
-    if (attachmentIds.length > 0) {
-      await tx.commentAttachment.createMany({
-        data: attachmentIds.map((uploadId) => ({
-          uploadId,
-          commentId: comment.id,
-        })),
-      });
-    }
+    await addCommentAttachments(tx, comment.id, attachmentIds);
 
     await writeCommentAuditLog(tx, {
       action: "comment_create",
@@ -224,10 +214,7 @@ async function resolveCreateCommentParentForWrite({
     return { ok: true as const, parentId: null, rootId: null };
   }
 
-  const lockedParent = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT "id" FROM public.lock_comment_reply_parent(${parentId})
-  `;
-  if (lockedParent.length === 0) {
+  if (!(await lockCommentForInteraction(tx, parentId))) {
     return { ok: false as const, error: "parent_not_found" as const };
   }
 

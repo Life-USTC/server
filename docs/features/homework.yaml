@@ -354,6 +354,9 @@ requirements:
       A different owner can update the same homework independently.
     - False removes completion; the next true creates a new timestamp that later retries preserve.
     - The final persisted database timestamp matches the returned state.
+    - If deletion commits first, completing or reopening that item preserves its previous state.
+      The item reports deletion under the existing transport contract. Other eligible items in the
+      same batch still succeed. This applies to suspended owners as well.
 - id: homework.moderation-delete
   category: authorization
   rationale: Successful database deletion alone cannot establish calendar freshness;

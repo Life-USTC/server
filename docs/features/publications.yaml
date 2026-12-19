@@ -405,6 +405,15 @@ requirements:
       sort order reject under the old hash without rewriting stored data.
     - New revisions retain separate metadata while reusing the shared object and image identities; another
       source produces another publication.
+- id: publications.revision-ownership
+  category: consistency
+  rule: A publication's current revision must belong to that publication.
+  acceptance:
+    given: Two publications each have revision history.
+    when: A writer sets a current revision or removes one.
+    then:
+    - A pointer to another publication's revision cannot commit.
+    - Removing the current revision clears its pointer and preserves the publication and its identity.
 - id: publications.revision-ordering
   category: consistency
   rule: observedAt is the source observation time. An older observation never overwrites the current revision;

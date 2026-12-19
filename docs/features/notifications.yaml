@@ -41,6 +41,8 @@ requirements:
     - The threshold is inclusive. Expired items, invalid start times and unnecessary submissions never prompt.
     - A changed room still creates a change notice after a countdown. Remaining countdowns keep their
       identity and reflect the latest locations. Completed, removed and rescheduled items lose obsolete prompts.
+    - When completion, deletion or a deadline change overlaps the first task reminder refresh, the
+      first unread count after both commits excludes the obsolete reminder.
     - An announcement or reschedule inside its own window covers the new countdown in the inbox.
     - Exam changes and unambiguous single class changes preserve the new times and places from that revision.
       Withdrawals and parallel class alternatives have no implied room. Only published codes qualify for
