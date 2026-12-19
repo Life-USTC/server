@@ -431,6 +431,9 @@ requirements:
     - A school source identifier in organizationId and its school-prefixed organizerId select the same
       memberships in list and calendar views. Navigation preserves the scope. When both parameters
       are supplied, an event must satisfy both. Multiple organizer selections are alternatives.
+      One or more legacy IDs filter the event's organizer directly. A selection containing a
+      school ID also considers organization memberships and the legacy department fallback.
+      Both forms respect the selected activity or registration dates and return each event once.
     - Full list pagination and contact/detail fields remain intact and cannot reuse the compact calendar shape.
     - Search percent, underscore, backslash, Unicode and quoted values agree with the public list; committed revisions refresh calendar and source facts.
 - id: young-event.known-calendar-conflicts
