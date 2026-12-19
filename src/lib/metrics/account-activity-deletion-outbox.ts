@@ -4,13 +4,28 @@ import {
   storeAccountActivity,
 } from "@/lib/metrics/account-activity-consumer";
 
+const BATCH_SIZE = 100;
+// Preserve the previous hourly capacity of 100 rows per minute. Each batch
+// commits independently so an interruption only repeats unfinished work.
+const MAX_BATCHES_PER_RUN = 10;
+
 export async function replayAccountActivityDeletions(
   database: ActivityDatabase,
 ) {
+  let replayed = 0;
+  for (let i = 0; i < MAX_BATCHES_PER_RUN; i++) {
+    const count = await replayBatch(database);
+    replayed += count;
+    if (count < BATCH_SIZE) break;
+  }
+  return replayed;
+}
+
+async function replayBatch(database: ActivityDatabase) {
   const pending =
     await maintenancePrisma.accountActivityDeletionOutbox.findMany({
       orderBy: [{ occurredAt: "asc" }, { accountKey: "asc" }],
-      take: 100,
+      take: BATCH_SIZE,
     });
   if (!pending.length) return 0;
 

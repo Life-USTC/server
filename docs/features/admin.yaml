@@ -200,8 +200,10 @@ requirements:
     D1 stores stable keyed account digests, timestamps and deletion state. Queue retries and
     out-of-order observations converge to the latest timestamp, and retained deletion markers
     prevent old deliveries from recreating deleted activity. Own-account deletion commits its keyed
-    digest to a private PostgreSQL outbox in the same transaction as the deletion. The scheduled
-    replay removes the outbox entry after D1 commits its tombstone. Observed account create and
+    digest to a private PostgreSQL outbox in the same transaction as the deletion. Immediate delivery
+    remains enabled. Every ten minutes recovery handles up to ten batches of 100, removing each batch
+    only after D1 commits its tombstones. Recovery and workspace notifications share a trigger, finish
+    independently and report failures separately. Observed account create and
     delete events are counted once per account and action.
   acceptance:
     given: A real mounted request with a verified identity, D1, and the configured Cloudflare queue.
@@ -211,12 +213,15 @@ requirements:
     - Queue acknowledgement follows the D1 commit, and failed commits can be retried.
     - After a failed enqueue or interrupted replay, the scheduled replay restores the D1 tombstone
       from the committed outbox entry. Failed account deletions leave no outbox entry.
+    - A notification failure still allows deletion recovery. A failed D1 batch remains in the outbox
+      while notifications finish. A later trigger can resume from the undelivered batch.
     - Neither Analytics Engine feature points nor the monitoring exporter include account identifiers.
 - id: admin.cloudflare-observability-cutover
   category: behavior
   rule: Fixed monitoring queries read Analytics Engine and private D1 aggregates. The server has
     no metrics route, PostgreSQL observation writer, or scheduled PostgreSQL metrics refresh.
-    Cloudflare native traces supply HTTP diagnostics. PostgreSQL audit and authorization usage
+    Cloudflare samples native traces independently of Worker logs and application metrics.
+    PostgreSQL audit and authorization usage
     remain business records. Frozen legacy observations keep their existing 90-day cleanup
     during the configured retirement window, and account deletion still clears their associations.
   acceptance:

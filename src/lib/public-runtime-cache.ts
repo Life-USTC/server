@@ -1,13 +1,12 @@
 /**
- * Public catalog detail cache: isolate memory → colo Cache API → revision-scoped
- * KV. Callers supply keys and optional result validators; analytics write on
- * hit/miss/error outcomes.
+ * Public catalog reads use isolate memory and the colo Cache API. Readers
+ * with cross-region reuse can also opt into KV under the same revision key.
  */
 import type { AppLocale } from "@/i18n/config";
 import {
   type CloudflareCache,
-  getCloudflareCatalogDetailCoreNamespace,
   getCloudflareNamedCache,
+  getCloudflarePublicCacheNamespace,
   getCloudflareRuntimeTaskScheduler,
   runCloudflareTraceSpan,
 } from "@/lib/adapters/cloudflare-runtime";
@@ -33,7 +32,6 @@ type CacheEntry<T> = {
 type PublicRuntimeCacheOptions<T> = {
   cacheInKv?: boolean;
   coloCacheKey?: string;
-  kvCacheKey?: string;
   kvTtlMs?: number;
   shouldCacheResult?: (result: T) => boolean;
   validateColoCacheResult?: (result: unknown) => boolean;
@@ -182,7 +180,7 @@ async function readKvCache<T>(
   storeSize: number,
   validateColoCacheResult?: (result: unknown) => boolean,
 ): Promise<RuntimeCacheRead<T>> {
-  const kv = getCloudflareCatalogDetailCoreNamespace();
+  const kv = getCloudflarePublicCacheNamespace();
   if (!kv) return { hit: false, outcome: "unavailable" };
 
   const start = monotonicNowMs();
@@ -255,7 +253,7 @@ function scheduleKvCacheWrite(
   storeSize: number,
 ) {
   const start = monotonicNowMs();
-  const kv = getCloudflareCatalogDetailCoreNamespace();
+  const kv = getCloudflarePublicCacheNamespace();
   const scheduleTask = getCloudflareRuntimeTaskScheduler();
   const remainingTtlMs = expiresAt - Date.now();
   if (!kv) return;
@@ -503,15 +501,6 @@ function scheduleColoCacheWrite(
   }
 }
 
-export function publicRuntimeCacheKey(
-  prefix: string,
-  searchParams: URLSearchParams,
-) {
-  const normalized = new URLSearchParams(searchParams);
-  normalized.sort();
-  return `${prefix}:${normalized.toString()}`;
-}
-
 export function publicDetailKvCacheKey(
   revision: string,
   kind: PublicDetailColoCacheKind,
@@ -520,32 +509,6 @@ export function publicDetailKvCacheKey(
   shape: string,
 ) {
   return platformCacheKey("catalog", kind, id, locale, shape, revision);
-}
-
-function resolvePublicDetailKvCacheKey(options: {
-  coloCacheKey?: string;
-  kvCacheKey?: string;
-}) {
-  if (options.kvCacheKey) return options.kvCacheKey;
-  if (!options.coloCacheKey) return undefined;
-
-  try {
-    const url = new URL(options.coloCacheKey);
-    const parts = url.pathname.split("/").filter(Boolean);
-    const versionIndex = parts.indexOf("v2");
-    if (versionIndex === -1 || parts.length < versionIndex + 6) {
-      return undefined;
-    }
-    const revision = decodeURIComponent(parts[versionIndex + 1] ?? "");
-    const kind = parts[versionIndex + 2];
-    const shape = decodeURIComponent(parts[versionIndex + 3] ?? "");
-    const locale = parts[versionIndex + 4];
-    const id = decodeURIComponent(parts[versionIndex + 5] ?? "");
-    if (!revision || !kind || !shape || !locale || !id) return undefined;
-    return platformCacheKey("catalog", kind, id, locale, shape, revision);
-  } catch {
-    return undefined;
-  }
 }
 
 export function publicDetailColoCacheKey(
@@ -606,10 +569,7 @@ export function cachedPublicRuntimeData<T>(
   const initialStoreSize = store.size;
   let value: Promise<T> | undefined;
   value = (async () => {
-    const kvCacheKey =
-      options.cacheInKv === false
-        ? undefined
-        : (options.kvCacheKey ?? resolvePublicDetailKvCacheKey(options));
+    const kvCacheKey = options.cacheInKv ? key : undefined;
     const kvTtlMs = options.kvTtlMs ?? ttlMs;
     const coloCacheKey = options.coloCacheKey;
     const coloRead = coloCacheKey
@@ -732,7 +692,6 @@ export function cachedPublicRuntimeData<T>(
       );
       if (resultValid) {
         const encode = cacheEnvelopeEncoder(result);
-        const kvTtlMs = options.kvTtlMs ?? ttlMs;
         if (kvCacheKey) {
           scheduleKvCacheWrite(
             kvCacheKey,

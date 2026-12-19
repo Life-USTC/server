@@ -32,7 +32,6 @@ export function listTeacherSummaries({
   const filters = normalizeTeacherFilters(input);
   if (!filters) return emptyCatalogPage(pagination);
   return cachedCatalogListRead({
-    cacheInKv: !filters.search,
     filters,
     kind: "teachers",
     locale,
@@ -63,6 +62,7 @@ export function listTeacherSummaries({
 
 export function findTeacherDetailById(id: number, locale = DEFAULT_LOCALE) {
   return cachedPublicDetailRuntimeData({
+    cacheInKv: true,
     id,
     kind: "teacher",
     locale,

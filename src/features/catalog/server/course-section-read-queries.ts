@@ -308,6 +308,7 @@ export async function findCourseDetailByJwId(
   locale: AppLocale = DEFAULT_LOCALE,
 ) {
   return cachedPublicDetailRuntimeData({
+    cacheInKv: true,
     id: jwId,
     kind: "course",
     locale,
@@ -369,6 +370,7 @@ export async function findSectionDetailByJwId(
     full || options.includeTeacherDepartments === true;
 
   return cachedPublicDetailRuntimeData({
+    cacheInKv: true,
     id: jwId,
     kind: "section",
     locale,

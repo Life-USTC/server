@@ -57,6 +57,7 @@ export async function getMetadataRoute(request: Request) {
       `api:metadata:${locale}`,
       getCanonicalOrigin(),
       () => getAcademicMetadata(locale),
+      { cacheInKv: true },
     );
 
     return schemaJsonResponse(metadataResponseSchema, metadata, {

@@ -149,7 +149,7 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   ASSETS?: CloudflareAssetsBinding;
   CALENDAR_EXPORT_REBUILD?: CloudflareQueue;
   CALENDAR_EXPORTS?: CloudflareKVNamespace;
-  CATALOG_DETAIL_CORE?: CloudflareKVNamespace;
+  PUBLIC_CACHE?: CloudflareKVNamespace;
   CATALOG_GENERATIONS?: CatalogGenerationNamespace;
   HYPERDRIVE?: {
     connectionString?: unknown;
@@ -168,7 +168,6 @@ type CloudflareRuntimeEnv = Record<string, unknown> & {
   R2_PUBLICATIONS?: CloudflareR2Bucket;
   USER_BATCH_WRITE_RATE_LIMITER?: CloudflareRateLimiter;
   USER_WRITE_RATE_LIMITER?: CloudflareRateLimiter;
-  WEATHER?: CloudflareKVNamespace;
 };
 
 type CloudflareRuntimeContext = {
@@ -518,8 +517,8 @@ export function getCloudflareCalendarExportRebuildQueue() {
   return getCurrentCloudflareRuntimeEnv()?.CALENDAR_EXPORT_REBUILD;
 }
 
-export function getCloudflareCatalogDetailCoreNamespace() {
-  return getCurrentCloudflareRuntimeEnv()?.CATALOG_DETAIL_CORE;
+export function getCloudflarePublicCacheNamespace() {
+  return getCurrentCloudflareRuntimeEnv()?.PUBLIC_CACHE;
 }
 
 export function getCloudflareCatalogGenerationNamespace() {
@@ -548,10 +547,6 @@ export function getCloudflareUserMutationRateLimiter(tier: "batch" | "write") {
   return tier === "batch"
     ? env?.USER_BATCH_WRITE_RATE_LIMITER
     : env?.USER_WRITE_RATE_LIMITER;
-}
-
-export function getCloudflareWeatherNamespace() {
-  return getCurrentCloudflareRuntimeEnv()?.WEATHER;
 }
 
 export async function invalidateCloudflareCatalogRepresentations() {

@@ -22,7 +22,7 @@ export const PUBLIC_DETAIL_RUNTIME_CACHE_TTL_MS =
 /** Cross-PoP KV TTL; generation-scoped keys invalidate on static import. */
 export const PUBLIC_DETAIL_KV_CACHE_TTL_MS = PUBLIC_CATALOG_KV_CACHE_TTL_MS;
 
-export async function buildPublicDetailRuntimeCacheOptions<T>(input: {
+async function buildPublicDetailRuntimeCacheOptions<T>(input: {
   id: number;
   kind: PublicDetailColoCacheKind;
   kvShape: string;
@@ -43,7 +43,7 @@ export async function buildPublicDetailRuntimeCacheOptions<T>(input: {
       input.id,
       input.kvShape,
     ),
-    kvCacheKey: publicDetailKvCacheKey(
+    key: publicDetailKvCacheKey(
       revision,
       input.kind,
       input.locale,
@@ -91,7 +91,7 @@ export async function cachedPublicDetailRuntimeData<T>(input: {
 
   return cachedPublicRuntimeData(
     `catalog:${input.kind}-detail:${input.locale}`,
-    options.kvCacheKey,
+    options.key,
     PUBLIC_DETAIL_RUNTIME_CACHE_TTL_MS,
     input.load,
     { ...options, cacheInKv: input.cacheInKv },

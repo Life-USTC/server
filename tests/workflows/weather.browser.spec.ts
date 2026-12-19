@@ -13,7 +13,7 @@ test("campus weather recovers from a cold cache without substituting another day
     remoteBindings: false,
     persist: { path: ".agent-work/playwright/v3" },
   });
-  const weather = worker.env.WEATHER;
+  const weather = worker.env.PUBLIC_CACHE;
   const main = "weather:ustc-main:v2";
   const gaoxin = "weather:ustc-gaoxin:v2";
   try {
@@ -107,6 +107,9 @@ test("campus weather recovers from a cold cache without substituting another day
       hourly: cached.hourly.slice(1, 3),
     });
     expect(await weather.get(main, "json")).toEqual(cached);
+    // Campus snapshots must never share the private calendar namespace.
+    expect(await worker.env.CALENDAR_EXPORTS.get(main)).toBeNull();
+    expect(await worker.env.CALENDAR_EXPORTS.get(gaoxin)).toBeNull();
   } finally {
     await Promise.all([weather.delete(main), weather.delete(gaoxin)]);
     await worker.dispose();

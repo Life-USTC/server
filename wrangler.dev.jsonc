@@ -71,10 +71,7 @@
       "binding": "CALENDAR_EXPORTS"
     },
     {
-      "binding": "CATALOG_DETAIL_CORE"
-    },
-    {
-      "binding": "WEATHER"
+      "binding": "PUBLIC_CACHE"
     }
   ],
   "ratelimits": [
@@ -119,13 +116,18 @@
         "queue": "life-ustc-calendar-export-rebuild",
         "max_batch_size": 5,
         "max_retries": 3,
-        "dead_letter_queue": "life-ustc-calendar-export-rebuild-dlq"
+        "dead_letter_queue": "life-ustc-dead-letter"
       },
       {
         "queue": "life-ustc-account-activity",
         "max_batch_size": 80,
         "max_batch_timeout": 1,
         "max_retries": 5
+      },
+      {
+        "queue": "life-ustc-dead-letter",
+        "max_batch_size": 100,
+        "max_retries": 0
       }
     ]
   }

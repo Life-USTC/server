@@ -55,7 +55,6 @@
   },
   "triggers": {
     "crons": [
-      "* * * * *",
       "7 */2 * * *",
       "23 */6 * * *",
       "*/20 * * * *",
@@ -65,7 +64,7 @@
   },
   "observability": {
     "enabled": true,
-    "traces": { "enabled": true }
+    "traces": { "enabled": true, "head_sampling_rate": 0.2 }
   },
   "routes": [
     {
@@ -126,12 +125,8 @@
       "id": "c7411aac14fa45a6bb6f8b8f6b8e1a1d"
     },
     {
-      "binding": "CATALOG_DETAIL_CORE",
+      "binding": "PUBLIC_CACHE",
       "id": "cd40f139a6c14613adba65dc294dc168"
-    },
-    {
-      "binding": "WEATHER",
-      "id": "6966f79ed6b3409580abc67daf1f403b"
     }
   ],
   "ratelimits": [
@@ -182,13 +177,13 @@
         "queue": "life-ustc-calendar-export-rebuild",
         "max_batch_size": 5,
         "max_retries": 3,
-        "dead_letter_queue": "life-ustc-calendar-export-rebuild-dlq"
+        "dead_letter_queue": "life-ustc-dead-letter"
       },
       {
         "queue": "life-ustc-audit-log-write",
         "max_batch_size": 20,
         "max_retries": 5,
-        "dead_letter_queue": "life-ustc-audit-log-write-dlq"
+        "dead_letter_queue": "life-ustc-dead-letter"
       },
       {
         "queue": "life-ustc-account-activity",
@@ -197,12 +192,7 @@
         "max_retries": 5
       },
       {
-        "queue": "life-ustc-calendar-export-rebuild-dlq",
-        "max_batch_size": 100,
-        "max_retries": 0
-      },
-      {
-        "queue": "life-ustc-audit-log-write-dlq",
+        "queue": "life-ustc-dead-letter",
         "max_batch_size": 100,
         "max_retries": 0
       }

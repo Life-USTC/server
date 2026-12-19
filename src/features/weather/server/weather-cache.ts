@@ -1,6 +1,6 @@
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { readKvJson, writeKvJson } from "@/lib/cache/kv-cache";
-import { getCloudflareWeatherNamespace } from "@/lib/ports/runtime";
+import { getCloudflarePublicCacheNamespace } from "@/lib/ports/runtime";
 import type { WeatherSnapshot } from "./weather-types";
 
 export function buildWeatherCacheKey(locationKey: string): string {
@@ -10,7 +10,7 @@ export function buildWeatherCacheKey(locationKey: string): string {
 export async function readWeatherCache(
   locationKey: string,
 ): Promise<WeatherSnapshot | null> {
-  const namespace = getCloudflareWeatherNamespace();
+  const namespace = getCloudflarePublicCacheNamespace();
   if (!namespace) return null;
   return readKvJson<WeatherSnapshot>(
     namespace,
@@ -23,7 +23,7 @@ export async function writeWeatherCache(
   locationKey: string,
   snapshot: WeatherSnapshot,
 ): Promise<void> {
-  const namespace = getCloudflareWeatherNamespace();
+  const namespace = getCloudflarePublicCacheNamespace();
   if (!namespace) return;
   await writeKvJson(
     namespace,

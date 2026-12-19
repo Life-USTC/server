@@ -73,7 +73,6 @@ export function getCourseListFilterOptions(locale: AppLocale, origin: string) {
     origin,
     () => readCourseFilterOptions(locale),
     // The three small lookup tables can be read in one local round trip.
-    { cacheInKv: false },
   );
 }
 

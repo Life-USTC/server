@@ -261,9 +261,8 @@ export async function handleAuditLogWriteBatch(batch: AuditLogWriteQueueBatch) {
     if (!parsed) {
       invalid += 1;
       logInvalidAuditMessage();
-      // Invalid messages are permanent failures, but retrying is required so
-      // Cloudflare Queues can move them to the configured DLQ for inspection.
-      // Never include the body in the log: it may contain credentials or PII.
+      // After bounded retries the shared dead-letter consumer records a
+      // terminal diagnostic and acknowledges the message without its payload.
       message.retry();
       continue;
     }

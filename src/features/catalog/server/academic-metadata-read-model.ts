@@ -45,6 +45,7 @@ export function getCachedCurrentSemester(
     `current-semester:${dateKey}`,
     origin,
     () => getCurrentSemester(referenceDate),
+    { cacheInKv: true },
   );
 }
 

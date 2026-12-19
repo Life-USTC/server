@@ -46,7 +46,6 @@ const selectOrganizer = { id: true, name: true, normalizedName: true } as const;
 
 async function withEventCounts(
   organizers: OrganizerIdentity[],
-  cacheOptions?: { cacheInKv?: boolean },
 ): Promise<YoungOrganizerSummary[]> {
   if (organizers.length === 0) return [];
   const ids = organizers.map((organizer) => organizer.id);
@@ -76,7 +75,6 @@ async function withEventCounts(
           active: Object.fromEntries(active),
         };
       },
-      cacheOptions,
     ),
     count({ startAt: { gte: now } }),
     count({ endAt: { lte: now } }),
@@ -214,10 +212,10 @@ export async function getYoungOrganizer(id: string) {
         where: { id },
         select: selectOrganizer,
       }),
-    { cacheInKv: false, shouldCacheResult: (result) => result != null },
+    { shouldCacheResult: (result) => result != null },
   );
   if (!organizer) return getYoungSchoolOrganizer(id);
-  return (await withEventCounts([organizer], { cacheInKv: false }))[0];
+  return (await withEventCounts([organizer]))[0];
 }
 
 async function getYoungSchoolOrganizer(sourceId: string) {
