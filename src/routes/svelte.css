@@ -13,6 +13,10 @@
 }
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 @source "../**/*.{svelte,ts}";
+/* Keep release-independent files out of the generated stylesheet. */
+@source not "../../tests/workflows";
+@source not "../../docs";
+@source not "../../.github";
 
 :root {
   color-scheme: light;
