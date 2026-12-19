@@ -33,7 +33,8 @@
 
 - `GET /api/workspace/notifications` 与 `POST /api/workspace/notifications/[id]/read` 分别需要 `workspace.notification:read` 和 `workspace.notification:write`。GraphQL 和 MCP 使用相同的[收件箱规则](../features/notifications.yaml)。只有第二课堂授权的客户端仍使用原接口，不能读取教务或待办。
 - `delivery=true` 返回可投递的未读消息，剔除失效的收藏和已经到期的提醒。没有到期时间的变更与摘要只可投递 24 小时。`coveredAt` 标记已由变更覆盖的倒计时，便于没有接收该变更的渠道保留原提醒。详情地址为站内路径。
-- [QQ Bot](https://github.com/Life-USTC/bot/issues/427) 只需统一通知的读权限。新授权走统一列表，旧授权沿用原范围。新增教务变更默认关闭，用户单独开启后才投递新变化。保留课前、考试、作业、待办、第二课堂开关和原有提醒去重身份。私聊发送结果与网页已读状态分开保存。
+- [QQ Bot](https://github.com/Life-USTC/bot/issues/427) 自动推送只需统一通知的读权限。私聊中主动标记已读另需写权限。新授权走统一列表，旧授权沿用原范围。新增教务变更默认关闭，用户单独开启后才投递新变化。保留课前、考试、作业、待办、第二课堂开关和原有提醒去重身份。私聊发送结果与网页已读状态分开保存。
+- 考试变更及仅涉及一个明确新课次的变更会保存该次修订后的时间和地点，客户端可据此在同一条提醒中附上对应示意图。多个考场均为本班考试地点，个人分配以校方为准。撤下安排、并行课次或自由填写的场地不会推断出一个教室编号。
 - 独立设置的雨情和个人周期提醒继续由 Bot 管理。评论回复、反馈进度和关注公告若接入，应先明确订阅理由、可见范围与撤回条件。
 
 上线顺序为数据库迁移、服务端接口、客户端契约、Bot。部署后可用两个测试账号核对收件范围，分别验证换考场、跨班移动、同批回放、退订重加、关闭私聊和并发刷新。详见[统一收件箱用例](../../tests/workflows/workspace-notifications.api.spec.ts)与[浏览器用例](../../tests/workflows/global-notifications.browser.spec.ts)。

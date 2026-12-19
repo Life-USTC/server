@@ -1,3 +1,4 @@
+import { roomCodeFromLocation } from "@/features/rooms/lib/room-code";
 import {
   sectionDetailHomeworkPath,
   sectionDetailPagePath,
@@ -9,6 +10,7 @@ import {
   toDateTimeFromHHmm,
 } from "@/lib/time/date-time-from-hhmm";
 import {
+  addShanghaiTime,
   formatShanghaiDate,
   toShanghaiDateTimeLocalValue,
 } from "@/lib/time/shanghai-format";
@@ -64,6 +66,40 @@ export function placeLabel(place: Place) {
 
 export function campusTime(date: string | null, time: number | null) {
   return toDateTimeFromHHmm(resolveCampusDate(date), time);
+}
+
+export function campusEndTime(
+  start: Date,
+  date: string | null,
+  end: number | null,
+) {
+  const clock = campusTime(date, end);
+  return clock && clock < start ? addShanghaiTime(clock, 1, "day") : clock;
+}
+
+// Keep the new facts from this exact revision. A later catalog lookup
+// could point a client at another revision or a withdrawn exam.
+function arrangement(next: Slot | Exam) {
+  const startsAt = campusTime(next.date, next.start);
+  const endsAt = startsAt ? campusEndTime(startsAt, next.date, next.end) : null;
+  if ("rooms" in next) {
+    return {
+      startsAt,
+      endsAt,
+      location: next.rooms.join("、") || null,
+      roomCode:
+        next.rooms.length === 1 ? roomCodeFromLocation(next.rooms[0]) : null,
+    };
+  }
+  return {
+    startsAt,
+    endsAt,
+    location: placeLabel(next.place),
+    // A custom place is free text, even if it looks like a room number.
+    roomCode: Array.isArray(next.place)
+      ? roomCodeFromLocation(next.place[2])
+      : null,
+  };
 }
 
 export function displayInstant(time: Date) {
@@ -198,6 +234,7 @@ export function sectionChanges(
     id: string,
     href: string,
     body: (zh: boolean) => string,
+    next?: Slot | Exam,
   ) {
     const { change, section } = ctx;
     result.push({
@@ -211,6 +248,7 @@ export function sectionChanges(
       bodyEn: body(false),
       dedupeKey: `${change.cursor}:${change.revision}:${kind}:${id}`,
       createdAt: change.recordedAt,
+      ...(next && arrangement(next)),
     });
   }
   for (const change of changes) {
@@ -265,6 +303,15 @@ export function sectionChanges(
         )
           cover(ctx, "class_start", entity, campusTime(slot.date, slot.start));
       }
+      const slot = added.length === 1 ? added[0] : undefined;
+      const parallel =
+        slot &&
+        current.slots.some(
+          (other) =>
+            other !== slot &&
+            other.date === slot.date &&
+            other.start === slot.start,
+        );
       add(
         ctx,
         "schedule_changed",
@@ -276,6 +323,7 @@ export function sectionChanges(
             added.map((v) => slotLine(v, zh)),
             zh,
           ),
+        parallel ? undefined : slot,
       );
     }
     // If a single transaction moves an exam between two saved sections,
@@ -358,6 +406,7 @@ export function sectionChanges(
             : "")
         );
       },
+      next,
     );
   }
   return { notices: result, covers };
