@@ -1,9 +1,6 @@
 import { parseInteger } from "@/lib/integers";
 import type { CommentTargetType } from "../lib/comment-target-types";
-import {
-  findSectionTeacherTarget,
-  resolveSectionTeacherId,
-} from "./comment-section-teacher";
+import { findSectionTeacherTarget } from "./comment-section-teacher";
 import { verifyCommentTargetEntity } from "./comment-target-verification";
 
 export type { CommentTargetType };
@@ -53,13 +50,10 @@ export type ResolvedCommentTarget = {
   targetMetadata?: CommentTargetMetadataSource | null;
 };
 
-export { resolveSectionTeacherId };
-
 const EMPTY_SECTION_TEACHER_WHERE_TARGET = { sectionTeacherId: -1 } as const;
 
 export async function resolveCommentTarget(input: {
   allowDirectSectionTeacherId?: boolean;
-  createSectionTeacherTarget?: boolean;
   /** Whether to verify the target entity exists in the DB before returning. */
   verifyExistence?: boolean;
   rawTargetId: unknown;
@@ -99,18 +93,14 @@ export async function resolveCommentTarget(input: {
     if (input.allowDirectSectionTeacherId && normalizedTargetId) {
       sectionTeacherId = normalizedTargetId;
     } else if (sectionId && teacherId) {
-      if (input.createSectionTeacherTarget === true) {
-        sectionTeacherId = await resolveSectionTeacherId(sectionId, teacherId);
-      } else {
-        const target = await findSectionTeacherTarget(sectionId, teacherId);
-        sectionTeacherId = target.id;
-        if (target.exists && target.id === null) {
-          whereTarget = EMPTY_SECTION_TEACHER_WHERE_TARGET;
-          empty = true;
-        } else if (!target.exists && input.verifyExistence === true) {
-          whereTarget = EMPTY_SECTION_TEACHER_WHERE_TARGET;
-          missing = true;
-        }
+      const target = await findSectionTeacherTarget(sectionId, teacherId);
+      sectionTeacherId = target.id;
+      if (target.exists && target.id === null) {
+        whereTarget = EMPTY_SECTION_TEACHER_WHERE_TARGET;
+        empty = true;
+      } else if (!target.exists && input.verifyExistence === true) {
+        whereTarget = EMPTY_SECTION_TEACHER_WHERE_TARGET;
+        missing = true;
       }
     }
 

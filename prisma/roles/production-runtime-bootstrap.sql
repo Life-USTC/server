@@ -299,6 +299,7 @@ GRANT SELECT, DELETE ON TABLE
   "Session"
 TO life_ustc_function_owner;
 GRANT UPDATE ("id") ON TABLE "Comment" TO life_ustc_function_owner;
+GRANT SELECT ("A", "B"), UPDATE ("A") ON TABLE "_SectionTeachers" TO life_ustc_function_owner;
 GRANT UPDATE ("id") ON TABLE "User" TO life_ustc_function_owner;
 GRANT UPDATE ("id") ON TABLE "OAuthAccessToken" TO life_ustc_function_owner;
 GRANT UPDATE ("id") ON TABLE "OAuthRefreshToken" TO life_ustc_function_owner;
@@ -336,6 +337,8 @@ ALTER FUNCTION public.delete_own_account(
 ALTER FUNCTION public.remove_sign_in_method(text, text, text, jsonb)
   OWNER TO life_ustc_function_owner;
 ALTER FUNCTION public.find_downloadable_upload(text)
+  OWNER TO life_ustc_function_owner;
+ALTER FUNCTION public.lock_comment_section_assignment(integer, integer)
   OWNER TO life_ustc_function_owner;
 ALTER FUNCTION public.lock_comment_reply_parent(text)
   OWNER TO life_ustc_function_owner;
@@ -478,6 +481,16 @@ GRANT EXECUTE ON FUNCTION public.remove_sign_in_method(text, text, text, jsonb)
   TO life_ustc_auth_runtime;
 GRANT EXECUTE ON FUNCTION
   public.lock_comment_reply_parent(text),
+  public.lock_comment_section_assignment(integer, integer),
+  public.lock_bus_schedule_versions(),
+  public.change_bus_schedule_version(integer, text),
+  public.set_homework_completions(jsonb),
+  public.set_workspace_link_pin(text, boolean),
+  public.change_section_subscriptions(integer[], boolean),
+  public.read_own_upload_usage(timestamp, text),
+  public.prune_own_upload_reservations(timestamp, text),
+  public.reserve_upload(text, text, text, integer, bigint),
+  public.change_user_suspension(text, text, text, text, timestamp),
   public.find_downloadable_upload(text),
   public.comment_attachment_summaries(text[]),
   public.get_public_profile_upload_stats(text, timestamp without time zone),

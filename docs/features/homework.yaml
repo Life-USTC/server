@@ -349,7 +349,9 @@ requirements:
     given: Independent single and batch cases each own a database with a persisted completion and its original timestamp.
     when: Each setter receives repeated true, false, then repeated true writes.
     then:
-    - Repeated true preserves the original timestamp.
+    - Repeated true preserves the original timestamp even if REST and GraphQL race on the first insert.
+    - Overlapping sets for one owner commit in order, with no partial changes after a database error.
+      A different owner can update the same homework independently.
     - False removes completion; the next true creates a new timestamp that later retries preserve.
     - The final persisted database timestamp matches the returned state.
 - id: homework.moderation-delete

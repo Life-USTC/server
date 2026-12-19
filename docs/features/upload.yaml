@@ -103,6 +103,8 @@ requirements:
       create no live reservation.
     - Expired reservations do not count, and the exact-boundary reservation completes with its actual two
       bytes, total usage equal to quota, and downloadable original content.
+    - Two requests competing for the same final two bytes yield one five-minute reservation and one
+      quota rejection. The success reports usage before the reservation, and the next read includes it.
     - The second user's reservation succeeds with zero prior usage despite the owner's exhausted quota.
 - id: upload.pure-upload-reads
   category: consistency

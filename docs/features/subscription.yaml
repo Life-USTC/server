@@ -254,6 +254,9 @@ requirements:
     - Failed additions leave no memberships and failed removals preserve both complete membership rows.
     - A successful response contains both committed Sections; losing that response leaves both rows committed.
     - Retrying reports zero additions and preserves existing membership rows and timestamps.
+    - A concurrent catalog retirement is checked after acquiring the same ordered section locks as the
+      importer. A committed retirement excludes the new match from counts and receipts, and rollback lets
+      it through. Existing subscriptions keep their personal kind and remain removable after retirement.
 - id: subscription.personal-kind
   category: behavior
   applies_to:

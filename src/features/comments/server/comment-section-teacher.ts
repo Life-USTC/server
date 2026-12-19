@@ -1,33 +1,17 @@
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma } from "@/lib/db/prisma";
 
-export async function resolveSectionTeacherId(
+export async function lockCommentAssignment(
+  tx: Prisma.TransactionClient,
   sectionId: number,
   teacherId: number,
 ) {
-  const section = await prisma.section.findFirst({
-    where: {
-      id: sectionId,
-      teachers: {
-        some: { id: teacherId },
-      },
-    },
-    select: { id: true },
-  });
-
-  if (!section) return null;
-
-  const sectionTeacher = await prisma.sectionTeacher.upsert({
-    where: {
-      sectionId_teacherId: {
-        sectionId,
-        teacherId,
-      },
-    },
-    update: { retiredAt: null },
-    create: { sectionId, teacherId },
-  });
-
-  return sectionTeacher.id as number;
+  const rows = await tx.$queryRaw<Array<{ sectionId: number }>>`
+    SELECT "sectionId" FROM public.lock_comment_section_assignment(
+      ${sectionId}::integer, ${teacherId}::integer
+    )
+  `;
+  return rows.length > 0;
 }
 
 export async function findSectionTeacherId(

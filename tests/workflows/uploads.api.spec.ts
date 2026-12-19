@@ -419,3 +419,97 @@ test("keep quota reads pure and clean at most 25 expired reservations on a write
   await expect(after).toBeOK();
   expect((await after.json()).meta.usedBytes).toBe(meta.usedBytes);
 });
+
+test("only one concurrent upload can reserve the owner's last two bytes", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new PgClient({ connectionString });
+  const other = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  await db.connect();
+  const root = "/api/workspace/uploads";
+  try {
+    const info = await request.get(root);
+    await expect(info).toBeOK();
+    const { meta } = await info.json();
+    const remaining = meta.quotaBytes - meta.usedBytes - 2;
+    const filename = "last-two.txt";
+    const input = { data: { filename, contentType: "text/plain", size: 2 } };
+    await db.query(
+      `
+      INSERT INTO "Upload"(id,key,filename,size,"userId","updatedAt")
+      SELECT gen_random_uuid(), 'uploads/'||u.id||'/part-'||n, 'part-'||n,
+        least($2::bigint,$1::bigint-n)::integer, u.id, now()
+      FROM "User" u, generate_series(0::bigint,$1::bigint-1,$2::bigint) n
+      WHERE u.email='dev-user@debug.local'`,
+      [remaining, meta.maxFileSizeBytes],
+    );
+    await db.query('BEGIN; LOCK TABLE "UploadPending" IN SHARE MODE');
+    const pending = Promise.all([
+      request.post(root, input),
+      request.post(root, input),
+    ]);
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.query(`WITH RECURSIVE queue(pid) AS (
+      SELECT pg_backend_pid()
+      UNION
+      SELECT l.pid FROM queue q JOIN pg_locks l ON q.pid = ANY(pg_blocking_pids(l.pid))
+      WHERE NOT l.granted
+    ) SELECT count(*)::int - 1 AS waiting FROM queue`)
+            ).rows[0].waiting,
+        )
+        .toBe(2);
+    } finally {
+      await db.query("COMMIT");
+    }
+    const results = await pending;
+    const winner = results.find((r) => r.ok());
+    const denied = results.find((r) => r.status() === 400);
+    expect(results.map((r) => r.status()).sort()).toEqual([200, 400]);
+    const session = await winner?.json();
+    expect(session.usedBytes).toBe(meta.quotaBytes - 2);
+    expect(await denied?.json()).toMatchObject({ error: "Quota exceeded" });
+    expect(
+      (
+        await db.query(
+          `
+      SELECT key,size,phase, "expiresAt" - "createdAt" BETWEEN interval '299 seconds' AND interval '301 seconds' AS valid
+      FROM "UploadPending" WHERE filename=$1`,
+          [filename],
+        )
+      ).rows,
+    ).toEqual([{ key: session.key, size: 2, phase: "reserved", valid: true }]);
+    expect((await (await request.get(root)).json()).meta.usedBytes).toBe(
+      meta.quotaBytes,
+    );
+
+    await expect(
+      await other.post("/api/auth/sign-in/email", {
+        data: {
+          email: "dev-admin@debug.local",
+          password: "dev-admin-password",
+        },
+      }),
+    ).toBeOK();
+    const otherBefore = (await (await other.get(root)).json()).meta.usedBytes;
+    const foreign = await other.post(root, input);
+    await expect(foreign).toBeOK();
+    expect((await foreign.json()).usedBytes).toBe(otherBefore);
+    expect((await (await request.get(root)).json()).meta.usedBytes).toBe(
+      meta.quotaBytes,
+    );
+  } finally {
+    await db.end();
+    await other.dispose();
+  }
+});

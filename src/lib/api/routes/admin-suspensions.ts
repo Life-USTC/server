@@ -9,6 +9,8 @@ import {
   jsonResponse,
   notFound,
   parseRouteJsonBody,
+  suspensionForbidden,
+  unauthorized,
 } from "@/lib/api/helpers";
 import { withAdminApiRoute } from "@/lib/api/routes/admin-route-auth";
 import { adminCreateSuspensionRequestSchema } from "@/lib/api/schemas/request-schemas";
@@ -52,6 +54,9 @@ export async function postAdminSuspensionRoute(request: Request) {
           logAdminSecurityEvent(request, "self_protection");
           return badRequest("Admins cannot suspend themselves");
         }
+        if (result.reason === "not_admin") return unauthorized();
+        if (result.reason === "suspended")
+          return suspensionForbidden(result.actorReason);
         return notFound("User not found");
       }
 
@@ -80,7 +85,12 @@ export async function patchAdminSuspensionRoute(
         channel: "rest",
         requestId: getAuditRequestMetadata(request).requestId,
       });
-      if (!result.ok) return notFound();
+      if (!result.ok) {
+        if (result.reason === "not_admin") return unauthorized();
+        if (result.reason === "suspended")
+          return suspensionForbidden(result.actorReason);
+        return notFound();
+      }
 
       return jsonResponse({ suspension: result.suspension });
     },

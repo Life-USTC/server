@@ -35,10 +35,6 @@ export type UnresolvedCommentTargetReference = Extract<
 >;
 
 export type ResolvedCommentMutationTarget =
-  | {
-      ok: true;
-      rawTargetId: unknown;
-      sectionId?: unknown;
-      teacherId?: unknown;
-    }
-  | Extract<ResolvedCommentTargetReference, { ok: false }>;
+  | { ok: true; whereTarget: ResolvedCommentTarget["whereTarget"] }
+  | { ok: true; sectionId: number; teacherId: number }
+  | UnresolvedCommentTargetReference;

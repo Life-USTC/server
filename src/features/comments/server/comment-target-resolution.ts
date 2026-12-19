@@ -76,13 +76,12 @@ export async function resolveCommentMutationTargetReference(
 
   if (!resolved.ok) return resolved;
   if (input.targetType !== "section-teacher") {
-    return { ok: true, rawTargetId: resolved.target.targetId };
+    return { ok: true, whereTarget: resolved.target.whereTarget };
   }
 
   if (resolved.target.sectionId && resolved.target.teacherId) {
     return {
       ok: true,
-      rawTargetId: undefined,
       sectionId: resolved.target.sectionId,
       teacherId: resolved.target.teacherId,
     };
@@ -94,12 +93,7 @@ export async function resolveCommentMutationTargetReference(
       select: { sectionId: true, teacherId: true },
     });
     if (sectionTeacher) {
-      return {
-        ok: true,
-        rawTargetId: undefined,
-        sectionId: sectionTeacher.sectionId,
-        teacherId: sectionTeacher.teacherId,
-      };
+      return { ok: true, ...sectionTeacher };
     }
     return targetNotFound("section-teacher", resolved.target.sectionTeacherId);
   }

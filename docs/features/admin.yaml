@@ -135,7 +135,10 @@ requirements:
     then:
     - Both historical records remain, exactly one stays open after creation, and the replaced record names
       its lifting administrator.
-    - Lifting the open record clears active and open state without deleting history.
+    - Lifting the open record clears active and open state without deleting history. A repeated lift
+      returns the original decision, preserving its time, administrator and any later replacement.
+    - A pending decision rechecks the administrator after waiting for the accounts. If authority was
+      revoked or the administrator was suspended, the decision and its audit do not commit.
 - id: admin.admin-mutation-not-found
   category: validation
   rule: PATCH /api/admin/comments/[id], POST /api/admin/suspensions, and PATCH /api/admin/users/[id] return
@@ -256,6 +259,17 @@ requirements:
     - The response remains unconsumed and unchanged; usage records unknown outcome with no identified
       error.
     - No issue row or warning log is generated.
+- id: admin.bus-version-writes
+  category: consistency
+  rule: Timetable import, activation and deletion serialize publication decisions. Only inactive versions can
+    be deleted. Each successful change commits with its audit event before invalidating the catalog cache.
+  acceptance:
+    given: Two recent administrator requests compete to activate and delete one inactive timetable.
+    when: Run the actions in both lock orders and reject the audit write on a separate attempt.
+    then:
+    - After activation, deletion fails with 400 and the selected version stays enabled.
+    - After deletion, activation fails with 404 without disabling other versions.
+    - Each winner has one audit event. Audit failure preserves the previous versions.
 - id: admin.responsive-workspace
   category: presentation
   rule: Admin pages present the page identity and applicable feedback, then records with search in their collection header and data-column filters in the corresponding headers. Extra properties appear above the collection. One Apply filters action commits all draft search and filter changes; popovers never submit separately. The

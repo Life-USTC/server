@@ -22,7 +22,7 @@ export async function listUploads(
       take: pagination.pageSize,
       select: managedUploadSelect,
     });
-    const { count, usedBytes } = await readUploadUsage(tx, userId, now);
+    const { count, usedBytes } = await readUploadUsage(tx, now);
     const total = Object.values(filters).some(Boolean)
       ? await tx.upload.count({ where })
       : count;

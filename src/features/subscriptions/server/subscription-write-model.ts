@@ -1,14 +1,8 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
-import type { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { prisma, withUserDbContext } from "@/lib/db/prisma";
-import { acquireSectionLifecycleAdvisoryLocks } from "@/lib/db/section-lifecycle-lock";
 import { getUserCalendarSubscription } from "./subscription-calendar-read-model";
-import {
-  subscribedSectionDetailSelect,
-  subscribedSectionsFromUser,
-} from "./subscription-read-model-shared";
 import { uniqueSectionIds } from "./subscription-section-id-helpers";
 import {
   resolveCalendarSubscriptionSections,
@@ -30,25 +24,6 @@ async function getSectionIdByJwId(
   return section?.id ?? null;
 }
 
-async function getMutableUserSubscriptions(
-  userId: string,
-  client: Prisma.TransactionClient,
-) {
-  return client.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      sectionSubscriptions: {
-        select: {
-          section: {
-            select: subscribedSectionDetailSelect,
-          },
-        },
-      },
-    },
-  });
-}
-
 export async function hasUserSubscribedSectionByJwId(
   userId: string,
   jwId: number,
@@ -65,112 +40,27 @@ export async function hasUserSubscribedSectionByJwId(
   return existingSubscription != null;
 }
 
-async function connectUserSectionIds(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  sectionIds: readonly number[],
-) {
-  const ids = uniqueSectionIds(sectionIds);
-  if (ids.length === 0) {
-    return;
-  }
-
-  await tx.userSectionSubscription.createMany({
-    data: ids.map((sectionId) => ({ userId, sectionId })),
-    skipDuplicates: true,
-  });
-}
-
-type LockedSectionSubscriptionMutationInput = {
-  candidateSectionIds: readonly number[];
-  userId: string;
+type MembershipChange = {
+  acceptedIds: number[];
+  changedIds: number[];
 };
 
-export type LockedSectionSubscriptionMutationResult = {
-  activeCandidateSectionIds: number[];
-  addedSectionIds: number[];
-  unchangedSectionIds: number[];
-};
-
-async function lockSubscriptionUser(
-  tx: Prisma.TransactionClient,
+async function changeSectionSubscriptions(
   userId: string,
-) {
-  const rows = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE
-  `;
-  return rows.length > 0;
-}
-
-async function lockSubscriptionSections(
-  tx: Prisma.TransactionClient,
   sectionIds: readonly number[],
+  action: "add" | "remove",
 ) {
-  await acquireSectionLifecycleAdvisoryLocks(tx, sectionIds, "shared");
-}
-
-export async function mutateUserSectionSubscriptionsInTransaction(
-  tx: Prisma.TransactionClient,
-  input: LockedSectionSubscriptionMutationInput,
-): Promise<LockedSectionSubscriptionMutationResult | null> {
-  if (!(await lockSubscriptionUser(tx, input.userId))) {
-    return null;
-  }
-
-  const user = await getMutableUserSubscriptions(input.userId, tx);
-  if (!user) {
-    return null;
-  }
-
-  const subscribedSections = subscribedSectionsFromUser(user);
-  const candidateSectionIds = uniqueSectionIds(input.candidateSectionIds);
-  const currentSectionIds = uniqueSectionIds(
-    subscribedSections.map((section) => section.id),
+  const [change] = await withUserDbContext(
+    userId,
+    (tx) =>
+      tx.$queryRaw<MembershipChange[]>`
+      SELECT accepted_ids AS "acceptedIds", changed_ids AS "changedIds"
+      FROM public.change_section_subscriptions(${sectionIds}::integer[], ${action === "add"}::boolean)
+    `,
   );
-  const sectionIdsToLock = candidateSectionIds;
-
-  await lockSubscriptionSections(tx, sectionIdsToLock);
-  const lockedSections =
-    sectionIdsToLock.length === 0
-      ? []
-      : await tx.section.findMany({
-          where: { id: { in: sectionIdsToLock } },
-          select: { id: true, retiredAt: true },
-        });
-  const lockedSectionById = new Map(
-    lockedSections.map((section) => [section.id, section] as const),
-  );
-  const activeCandidateSectionIds = candidateSectionIds.filter((sectionId) => {
-    const section = lockedSectionById.get(sectionId);
-    return section != null && section.retiredAt == null;
-  });
-  const currentSectionIdSet = new Set(currentSectionIds);
-  const addedSectionIds = activeCandidateSectionIds.filter(
-    (sectionId) => !currentSectionIdSet.has(sectionId),
-  );
-  const unchangedSectionIds = activeCandidateSectionIds.filter((sectionId) =>
-    currentSectionIdSet.has(sectionId),
-  );
-
-  await connectUserSectionIds(tx, input.userId, addedSectionIds);
-
-  return {
-    activeCandidateSectionIds,
-    addedSectionIds,
-    unchangedSectionIds,
-  };
-}
-
-async function mutateUserSectionSubscriptions(
-  input: LockedSectionSubscriptionMutationInput,
-) {
-  const result = await withUserDbContext(input.userId, (tx) =>
-    mutateUserSectionSubscriptionsInTransaction(tx, input),
-  );
-  if (result) {
-    scheduleInvalidateUserCalendarExportCache(input.userId);
-  }
-  return result;
+  if (!change) return null;
+  scheduleInvalidateUserCalendarExportCache(userId);
+  return change;
 }
 
 type ResolvedCalendarSubscriptionSections = NonNullable<
@@ -197,52 +87,6 @@ function filterResolvedCalendarSubscriptionSections(
   };
 }
 
-type RemovedUserSectionSubscriptions = {
-  removedCount: number;
-  unchangedCount: number;
-};
-
-async function removeUserSectionIdsInTransaction(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  sectionIds: readonly number[],
-): Promise<RemovedUserSectionSubscriptions | null> {
-  if (!(await lockSubscriptionUser(tx, userId))) {
-    return null;
-  }
-
-  const targetIds = uniqueSectionIds(sectionIds);
-  await lockSubscriptionSections(tx, targetIds);
-
-  const deleted =
-    targetIds.length === 0
-      ? { count: 0 }
-      : await tx.userSectionSubscription.deleteMany({
-          where: {
-            userId,
-            sectionId: { in: targetIds },
-          },
-        });
-
-  return {
-    removedCount: deleted.count,
-    unchangedCount: targetIds.length - deleted.count,
-  };
-}
-
-async function removeUserSectionIds(
-  userId: string,
-  sectionIds: readonly number[],
-) {
-  const result = await withUserDbContext(userId, (tx) =>
-    removeUserSectionIdsInTransaction(tx, userId, sectionIds),
-  );
-  if (result) {
-    scheduleInvalidateUserCalendarExportCache(userId);
-  }
-  return result;
-}
-
 export async function appendUserSectionSubscriptions({
   locale = DEFAULT_LOCALE,
   sectionIds,
@@ -252,17 +96,15 @@ export async function appendUserSectionSubscriptions({
   sectionIds: readonly number[];
   userId: string;
 }) {
-  const mutation = await mutateUserSectionSubscriptions({
-    candidateSectionIds: sectionIds,
-    userId,
-  });
+  const mutation = await changeSectionSubscriptions(userId, sectionIds, "add");
   if (!mutation) {
     return null;
   }
 
   return {
-    addedCount: mutation.addedSectionIds.length,
-    alreadySubscribedCount: mutation.unchangedSectionIds.length,
+    addedCount: mutation.changedIds.length,
+    alreadySubscribedCount:
+      mutation.acceptedIds.length - mutation.changedIds.length,
     subscription: await getUserCalendarSubscription(userId, locale),
   };
 }
@@ -287,25 +129,25 @@ export async function importUserSectionSubscriptionsByCodes({
     return null;
   }
 
-  const mutation = await mutateUserSectionSubscriptions({
-    candidateSectionIds: matches.sections.map((section) => section.id),
+  const mutation = await changeSectionSubscriptions(
     userId,
-  });
+    matches.sections.map((section) => section.id),
+    "add",
+  );
   if (!mutation) {
     return null;
   }
   const acceptedMatches = filterResolvedCalendarSubscriptionSections(
     matches,
-    mutation.activeCandidateSectionIds,
+    mutation.acceptedIds,
     codes,
   );
-  const addedSectionIdSet = new Set(mutation.addedSectionIds);
-  const unchangedSectionIdSet = new Set(mutation.unchangedSectionIds);
+  const addedSectionIdSet = new Set(mutation.changedIds);
   const addedSections = acceptedMatches.sections.filter((section) =>
     addedSectionIdSet.has(section.id),
   );
-  const alreadySubscribedSections = acceptedMatches.sections.filter((section) =>
-    unchangedSectionIdSet.has(section.id),
+  const alreadySubscribedSections = acceptedMatches.sections.filter(
+    (section) => !addedSectionIdSet.has(section.id),
   );
 
   return {
@@ -342,62 +184,30 @@ export async function batchUpdateUserSectionSubscriptions({
     return null;
   }
 
-  const targetIds = uniqueSectionIds(
-    resolved.sections.map((section) => section.id),
+  const change = await changeSectionSubscriptions(
+    userId,
+    resolved.sections.map(({ id }) => id),
+    action,
   );
-
-  let addedCount = 0;
-  let removedCount = 0;
-  let unchangedCount = 0;
-  let acceptedTargetIds = targetIds;
-  let responseResolved = resolved;
-  let responseSections = resolved.sections;
-  let responseTotal = resolved.total;
-
-  if (action === "add") {
-    const mutation = await mutateUserSectionSubscriptions({
-      candidateSectionIds: targetIds,
-      userId,
-    });
-    if (!mutation) return null;
-    acceptedTargetIds = mutation.activeCandidateSectionIds;
-    addedCount = mutation.addedSectionIds.length;
-    unchangedCount = mutation.unchangedSectionIds.length;
-    responseResolved = filterResolvedCalendarSubscriptionSections(
-      resolved,
-      acceptedTargetIds,
-      codes ?? [],
-    );
-    responseSections = responseResolved.sections;
-    responseTotal = responseSections.length;
-  } else if (action === "remove") {
-    const mutation = await removeUserSectionIds(userId, targetIds);
-    if (!mutation) return null;
-    removedCount = mutation.removedCount;
-    unchangedCount = mutation.unchangedCount;
-  }
-
-  const acceptedTargetIdSet = new Set(acceptedTargetIds);
-  const acceptedRequestedIdSet = new Set([
-    ...resolved.matchedSectionIds.filter((sectionId) =>
-      acceptedTargetIdSet.has(sectionId),
-    ),
-  ]);
+  if (!change) return null;
+  const responseResolved =
+    action === "add"
+      ? filterResolvedCalendarSubscriptionSections(
+          resolved,
+          change.acceptedIds,
+          codes ?? [],
+        )
+      : resolved;
+  const accepted = new Set(change.acceptedIds);
   const requestedSectionIds = uniqueSectionIds(sectionIds ?? []);
   return {
     ...responseResolved,
-    matchedSectionIds: requestedSectionIds.filter((id) =>
-      acceptedRequestedIdSet.has(id),
-    ),
-    unmatchedSectionIds: requestedSectionIds.filter(
-      (id) => !acceptedRequestedIdSet.has(id),
-    ),
-    sections: responseSections,
-    total: responseTotal,
+    matchedSectionIds: requestedSectionIds.filter((id) => accepted.has(id)),
+    unmatchedSectionIds: requestedSectionIds.filter((id) => !accepted.has(id)),
     action,
-    addedCount,
-    removedCount,
-    unchangedCount,
+    addedCount: action === "add" ? change.changedIds.length : 0,
+    removedCount: action === "remove" ? change.changedIds.length : 0,
+    unchangedCount: change.acceptedIds.length - change.changedIds.length,
     subscription: await getUserCalendarSubscription(userId, locale),
   };
 }
@@ -406,7 +216,9 @@ export async function removeUserSectionSubscriptions(
   userId: string,
   sectionIds: readonly number[],
 ) {
-  return (await removeUserSectionIds(userId, sectionIds)) ? true : null;
+  return (await changeSectionSubscriptions(userId, sectionIds, "remove"))
+    ? true
+    : null;
 }
 
 export async function subscribeUserToSectionByJwId(
@@ -419,11 +231,8 @@ export async function subscribeUserToSectionByJwId(
     return null;
   }
 
-  const mutation = await mutateUserSectionSubscriptions({
-    candidateSectionIds: [sectionId],
-    userId,
-  });
-  if (!mutation?.activeCandidateSectionIds.includes(sectionId)) {
+  const mutation = await changeSectionSubscriptions(userId, [sectionId], "add");
+  if (!mutation?.acceptedIds.includes(sectionId)) {
     return null;
   }
 
@@ -460,24 +269,11 @@ export async function setUserSectionSubscriptionByJwId(input: {
   });
   if (sectionId === null) return null;
 
-  if (input.subscribed) {
-    const mutation = await mutateUserSectionSubscriptions({
-      candidateSectionIds: [sectionId],
-      userId: input.userId,
-    });
-    if (!mutation?.activeCandidateSectionIds.includes(sectionId)) {
-      return null;
-    }
-    return {
-      sectionJwId: input.sectionJwId,
-      subscribed: true,
-    };
-  }
-
-  await removeUserSectionIds(input.userId, [sectionId]);
-
-  return {
-    sectionJwId: input.sectionJwId,
-    subscribed: false,
-  };
+  const change = await changeSectionSubscriptions(
+    input.userId,
+    [sectionId],
+    input.subscribed ? "add" : "remove",
+  );
+  if (!change?.acceptedIds.includes(sectionId)) return null;
+  return { sectionJwId: input.sectionJwId, subscribed: input.subscribed };
 }
