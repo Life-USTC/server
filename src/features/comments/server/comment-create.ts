@@ -6,13 +6,16 @@ import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
 import {
   type CommentMutationAuditMetadata,
   type CreateCommentError,
-  type CreateCommentTarget,
   loadActiveCommentActor,
   writeCommentAuditLog,
 } from "./comment-mutation-helpers";
+import { lockCommentAssignment } from "./comment-section-teacher";
 import type { ViewerInfo } from "./comment-serialization";
-import { resolveCommentMutationTargetReference } from "./comment-target-resolution";
-import { type CommentTargetType, resolveCommentTarget } from "./comment-utils";
+import {
+  type ResolvedCommentMutationTarget,
+  resolveCommentMutationTargetReference,
+} from "./comment-target-resolution";
+import type { CommentTargetType } from "./comment-utils";
 
 export async function createComment(input: {
   attachmentIds?: string[];
@@ -58,31 +61,6 @@ export async function createComment(input: {
     };
   }
 
-  const target = await resolveCommentTarget({
-    createSectionTeacherTarget: true,
-    rawTargetId: reference.rawTargetId,
-    sectionId: reference.sectionId,
-    targetType: input.targetType,
-    teacherId: reference.teacherId,
-    verifyExistence: true,
-  });
-  if (!target) {
-    return {
-      ok: false as const,
-      error: "invalid_target" as CreateCommentError,
-      targetId: input.rawTargetId,
-      targetType: input.targetType,
-    };
-  }
-  if (!target.verified) {
-    return {
-      ok: false as const,
-      error: "target_not_found" as CreateCommentError,
-      targetId: reference.rawTargetId,
-      targetType: input.targetType,
-    };
-  }
-
   const attachmentIds = input.attachmentIds ?? [];
   if (
     attachmentIds.length > 0 &&
@@ -102,7 +80,7 @@ export async function createComment(input: {
       isAnonymous: input.isAnonymous,
       auditMetadata: input.auditMetadata,
       parentId: input.parentId,
-      target,
+      target: reference,
       userId: input.userId,
       viewer: actor.viewer,
       visibility: input.visibility,
@@ -135,19 +113,60 @@ async function createCommentRecord({
   content: string;
   isAnonymous: boolean;
   parentId?: string | null;
-  target: CreateCommentTarget;
+  target: Extract<ResolvedCommentMutationTarget, { ok: true }>;
   userId: string;
   viewer: ViewerInfo;
   visibility: CommentVisibility;
 }) {
   return withUserDbContext(userId, async (tx) => {
+    const assignment =
+      "sectionId" in target
+        ? { sectionId: target.sectionId, teacherId: target.teacherId }
+        : null;
+    if (
+      assignment &&
+      !(await lockCommentAssignment(
+        tx,
+        assignment.sectionId,
+        assignment.teacherId,
+      ))
+    ) {
+      return {
+        ok: false as const,
+        error: "target_not_found" as const,
+        targetType: "section-teacher" as const,
+        targetId: undefined,
+      };
+    }
+
+    let whereTarget = "whereTarget" in target ? target.whereTarget : {};
+    // A rejected reply must not create or reactivate a discussion target.
+    if (assignment && parentId) {
+      const existing = await tx.sectionTeacher.findUnique({
+        where: { sectionId_teacherId: assignment },
+        select: { id: true },
+      });
+      if (!existing)
+        return { ok: false as const, error: "target_mismatch" as const };
+      whereTarget = { sectionTeacherId: existing.id };
+    }
     const parent = await resolveCreateCommentParentForWrite({
       parentId,
       tx,
       viewer,
-      whereTarget: target.whereTarget,
+      whereTarget,
     });
     if (!parent.ok) return parent;
+
+    if (assignment) {
+      const saved = await tx.sectionTeacher.upsert({
+        where: { sectionId_teacherId: assignment },
+        create: assignment,
+        update: { retiredAt: null },
+        select: { id: true },
+      });
+      whereTarget = { sectionTeacherId: saved.id };
+    }
 
     const comment = await tx.comment.create({
       data: {
@@ -159,7 +178,7 @@ async function createCommentRecord({
         userId,
         parentId: parent.parentId,
         rootId: parent.rootId,
-        ...target.whereTarget,
+        ...whereTarget,
       },
     });
 

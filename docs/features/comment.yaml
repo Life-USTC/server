@@ -585,7 +585,9 @@ requirements:
     then:
     - A first comment materializes one target; a verified assignment permits reactivation under its existing
       identity.
-    - A removed assignment cannot reactivate a target.
+    - A removal committed while a comment waits causes a not-found response and leaves the target retired.
+      A rolled-back removal still permits the comment. Once a writer locks the assignment, deletion of that
+      pair waits through comment commit without blocking removal of a different teacher.
     - The restricted application role cannot rewrite existing target identities or delete target rows.
 - id: comment.reply-moderation-lock
   category: consistency

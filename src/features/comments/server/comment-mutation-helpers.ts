@@ -25,10 +25,6 @@ export type CommentMutationFailure = {
   reason?: string | null;
 };
 
-export type CreateCommentTarget = {
-  whereTarget: Record<string, unknown>;
-};
-
 export type CommentMutationAuditMetadata = Pick<
   AuditLogParams,
   | "channel"
