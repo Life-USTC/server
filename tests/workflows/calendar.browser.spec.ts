@@ -294,6 +294,32 @@ test("Young lists and calendars keep the school organization scope", async ({
   }
 });
 
+test("Young calendar combines legacy organizers and respects the selected dates", async ({
+  page,
+}) => {
+  const path = "/catalog/young-events/calendar?view=day";
+  const activity = page.getByRole("link", { name: /第二课堂示例活动/ });
+  const id = "dev-scenario-young-organizer";
+  const cases = [
+    { organizerId: [id], date: "2026-05-10", count: 1 },
+    { organizerId: ["unrelated", id], date: "2026-05-10", count: 1 },
+    { organizerId: ["unrelated", "other"], date: "2026-05-10", count: 0 },
+    { organizerId: [id], date: "2026-05-09", count: 0 },
+    { organizerId: [id], date: "2026-05-09", count: 1, registration: true },
+    { organizerId: [id], date: "2026-05-10", count: 0, registration: true },
+  ];
+  for (const { organizerId, date, registration, count } of cases) {
+    const params = new URLSearchParams({ date });
+    for (const choice of organizerId) params.append("organizerId", choice);
+    if (registration) params.set("timeBasis", "registration");
+    expect((await page.goto(`${path}&${params}`))?.ok()).toBe(true);
+    await expect(
+      page.getByRole("group", { name: /^(Calendar view|日历视图)$/ }),
+    ).toBeVisible();
+    await expect(activity).toHaveCount(count);
+  }
+});
+
 test("Young calendar honors search and module filters in each time basis", async ({
   page,
 }) => {

@@ -7,6 +7,7 @@ import {
 } from "@/lib/time/shanghai-format";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
 import { youngModuleLabel } from "../lib/young-module";
+import { youngOrganizationSourceId } from "../lib/young-organization-filter";
 import {
   type buildYoungEventListQuery,
   readYoungSearch,
@@ -147,6 +148,10 @@ async function readScalarCalendarRecords({ filters, dateRange }: EventQuery) {
     const value = filters[field];
     if (value) predicates.push(`"${field}" = ${bind(value)}`);
   }
+  if (filters.organizerIds.length) {
+    const ids = filters.organizerIds.map(bind);
+    predicates.push(`"organizerId" IN (${ids.join(", ")})`);
+  }
   const start =
     dateRange.timeBasis === "registration" ? '"applyStartAt"' : '"startAt"';
   const end =
@@ -177,10 +182,13 @@ async function readScalarCalendarRecords({ filters, dateRange }: EventQuery) {
 export async function readYoungCalendarFacts(query: EventQuery) {
   const { filters, where, dateOrderBy } = query;
   return readYoungSearch(query.searching, async (db) => {
-    // Module aliases and organizer membership share the list predicates.
-    // Scalar ranges retain their compact driver projection.
+    // Only legacy IDs refer directly to YoungEvent.organizerId. Keep every
+    // school selection (including mixed choices) on the list's membership
+    // and department fallback predicates.
     const records =
-      filters.organizerIds.length ||
+      filters.organizerIds.some(
+        (id) => youngOrganizationSourceId(id) !== null,
+      ) ||
       filters.organizationId ||
       filters.module ||
       filters.search
