@@ -486,6 +486,7 @@ GRANT EXECUTE ON FUNCTION
   public.change_bus_schedule_version(integer, text),
   public.set_homework_completions(jsonb),
   public.set_workspace_link_pin(text, boolean),
+  public.change_section_subscriptions(integer[], boolean),
   public.find_downloadable_upload(text),
   public.comment_attachment_summaries(text[]),
   public.get_public_profile_upload_stats(text, timestamp without time zone),
