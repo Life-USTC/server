@@ -60,6 +60,7 @@ export const PAGINATED_FIELD_COORDINATES = new Set([
   "Workspace.todos",
   "Workspace.youngEventSubscriptions",
   "Workspace.youngOrganizerSubscriptions",
+  "Workspace.notifications",
   "Workspace.youngNotifications",
   "Workspace.calendarEvents",
 ]);

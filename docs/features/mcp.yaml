@@ -609,6 +609,8 @@ capabilities:
         tools:
         - workspace_snapshot_get
         - workspace_overview_get
+        - workspace_notification_list
+        - workspace_notification_read
         - workspace_schedule_next
         - workspace_deadline_list
         - catalog_link_list

@@ -4,6 +4,36 @@ import { mutation, query } from "./helpers";
 
 export const workspaceGraphqlOperationDefinitions = [
   query({
+    id: "workspace.notification.list.v1",
+    title: "List campus notifications",
+    description:
+      "List personal changes and reminders. Delivery selects actionable unread items for a linked channel.",
+    document: /* GraphQL */ `
+      query WorkspaceNotifications($unread: Boolean, $delivery: Boolean, $page: PageInput) {
+        workspace {
+          notifications(unread: $unread, delivery: $delivery, page: $page) {
+            items { id kind title body bodyEn href sourceId youngId organizerId startsAt endsAt location roomCode coveredAt createdAt readAt expiresAt }
+            pageInfo { ${pageInfoFields} }
+          }
+        }
+      }
+    `,
+    scopes: ["workspace.notification:read"],
+  }),
+  mutation({
+    id: "workspace.notification.read.v1",
+    title: "Mark a campus notification read",
+    description: "Mark an item from the current user's inbox as read.",
+    document: /* GraphQL */ `
+      mutation WorkspaceNotificationRead($id: ID!) {
+        workspaceNotificationRead(id: $id) { id success }
+      }
+    `,
+    scopes: ["workspace.notification:write"],
+    destructive: false,
+    openWorld: false,
+  }),
+  query({
     id: "workspace.overview.get.v1",
     title: "Get workspace overview",
     description:

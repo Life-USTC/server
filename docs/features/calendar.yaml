@@ -122,6 +122,16 @@ requirements:
     - All five event kinds are visible with their correct campus times and titles in both timezones.
     - The agenda places the 09:00 class, 12:00 homework, 13:00 exam and 15:00 todo in chronological order.
     - Course, exam and activity cards retain their respective navigation destinations.
+- id: calendar.export-consistency
+  category: behavior
+  rule: A personal feed rebuild reads favorites, classes, exams, homework, todos and activities from
+    one committed snapshot under the owner’s permissions.
+  acceptance:
+    given: An owner saves a teaching section with dated work.
+    when: A concurrent change removes a subscription and its work during a rebuild.
+    then:
+    - The in-flight export retains the complete initial schedule and homework without a missing parent
+      or a failed queue batch. A subsequent rebuild sees the updated records.
 - id: calendar.feed-cache-refresh
   category: consistency
   rule: A stale cached personal export remains available while an asynchronous refresh is requested.

@@ -668,6 +668,7 @@ type Mutation {
   uploadRename(filename: String!, id: ID!): UploadMutationPayload!
   uploadSessionComplete(input: CompleteUploadSessionInput!): UploadCompletionPayload!
   uploadSessionCreate(input: CreateUploadSessionInput!): UploadSessionPayload!
+  workspaceNotificationRead(id: ID!): DeleteMutationPayload!
   youngEventSubscriptionSet(input: YoungEventSubscriptionInput!, youngId: String!): YoungEventSubscriptionState!
   youngNotificationRead(id: ID!): DeleteMutationPayload!
   youngOrganizerSubscriptionSet(organizerId: ID!, subscribed: Boolean!): YoungOrganizerSubscriptionState!
@@ -1141,6 +1142,7 @@ type Workspace {
   calendarEvents(dateFrom: String, dateTo: String, page: PageInput): PersonalCalendarEventPage!
   exams(filter: ExamFilter, page: PageInput): ExamPage!
   homeworks(filter: HomeworkFilter, page: PageInput): HomeworkPage!
+  notifications(delivery: Boolean = false, page: PageInput, unread: Boolean = false): WorkspaceNotificationPage!
   overview(atTime: DateTime): WorkspaceOverview!
   schedules(filter: ScheduleFilter, page: PageInput): SchedulePage!
   subscribedSections(page: PageInput): SubscribedSectionPage!
@@ -1167,6 +1169,31 @@ type WorkspaceLinkPinMutationPayload {
   pinned: Boolean!
   pinnedSlugs: [String!]!
   slug: String!
+}
+
+type WorkspaceNotification {
+  body: String!
+  bodyEn: String
+  coveredAt: DateTime
+  createdAt: DateTime!
+  endsAt: DateTime
+  expiresAt: DateTime
+  href: String
+  id: ID!
+  kind: String!
+  location: String
+  organizerId: ID
+  readAt: DateTime
+  roomCode: String
+  sourceId: ID
+  startsAt: DateTime
+  title: String!
+  youngId: String
+}
+
+type WorkspaceNotificationPage {
+  items: [WorkspaceNotification!]!
+  pageInfo: PageInfo!
 }
 
 type WorkspaceOverview {

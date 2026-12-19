@@ -4,7 +4,12 @@ import { withUserDbContext } from "@/lib/db/prisma";
 import type { WorkspaceNavigationSummary } from "@/lib/shell/shell-bootstrap";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import {
+  refreshUnreadCount,
+  unreadNotificationsSql,
+} from "./workspace-notification-service";
+import {
   countWorkspaceStageQuery,
+  markWorkspaceStageCountsUnknown,
   type WorkspaceStageCounter,
 } from "./workspace-stage-analytics";
 
@@ -31,7 +36,7 @@ export type WorkspaceNavigationAggregate = {
 };
 
 type WorkspaceNavigationCountRow = {
-  unread_activity_notifications_count: bigint;
+  unread_activity_notifications_count: bigint | null;
   calendar_items_count: bigint;
   exams_count: bigint;
   highlight_pending_homeworks: boolean;
@@ -180,9 +185,7 @@ async function loadNavigationAggregate(
         )
     )
     SELECT
-      (SELECT count(*) FROM "YoungNotification"
-       WHERE "userId" = ${userId} AND "readAt" IS NULL
-         AND ("expiresAt" IS NULL OR "expiresAt" > ${referenceDate}))
+      ${unreadNotificationsSql(userId, referenceDate)}
         AS unread_activity_notifications_count,
       ${subscribedSectionCount} AS subscribed_section_count,
       ${pendingTodosCount} AS pending_todos_count,
@@ -294,10 +297,13 @@ async function loadNavigationAggregate(
     throw new Error("Workspace navigation summary query returned no row");
   }
 
+  if (row.unread_activity_notifications_count === null)
+    markWorkspaceStageCountsUnknown(options.stageCounter);
   return {
-    unreadActivityNotificationsCount: Number(
-      row.unread_activity_notifications_count,
-    ),
+    unreadActivityNotificationsCount:
+      row.unread_activity_notifications_count === null
+        ? await refreshUnreadCount(userId, referenceDate)
+        : Number(row.unread_activity_notifications_count),
     calendarItemsCount: Number(row.calendar_items_count),
     examsCount: Number(row.exams_count),
     highlightPendingHomeworks: Boolean(row.highlight_pending_homeworks),

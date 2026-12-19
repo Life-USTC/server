@@ -1,7 +1,11 @@
+import { readWorkspaceNotification } from "@/features/workspace/server/workspace-notification-service";
+import type { GraphqlContext } from "../context";
+import { requireGraphqlMutation } from "../mutation-guard";
 import {
   commentReactionTypeResolver,
   commentTargetTypeResolver,
   commentVisibilityResolver,
+  requireMutationId,
 } from "../mutation-input";
 import { busMutationResolvers } from "./bus";
 import { commentMutationResolvers } from "./comments";
@@ -345,6 +349,7 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
   type Mutation {
     todoCreate(input: CreateTodoInput!): TodoMutationPayload!
     todoUpdate(id: ID!, input: UpdateTodoInput!): TodoMutationPayload!
+    workspaceNotificationRead(id: ID!): DeleteMutationPayload!
     todoDelete(id: ID!): DeleteMutationPayload!
     todoCompletionsSet(
       items: [TodoCompletionBatchItemInput!]!
@@ -416,6 +421,20 @@ export const graphqlMutationResolvers = {
   DescriptionTargetType: descriptionTargetTypeResolver,
   SectionSubscriptionBatchAction: sectionSubscriptionBatchActionResolver,
   Mutation: {
+    async workspaceNotificationRead(
+      _parent: unknown,
+      args: { id: string },
+      context: GraphqlContext,
+    ) {
+      const principal = await requireGraphqlMutation(
+        context,
+        "workspace.notification",
+      );
+      return readWorkspaceNotification(
+        principal.userId,
+        requireMutationId(args.id, "notification id"),
+      );
+    },
     ...todoMutationResolvers,
     ...homeworkMutationResolvers,
     ...subscriptionMutationResolvers,

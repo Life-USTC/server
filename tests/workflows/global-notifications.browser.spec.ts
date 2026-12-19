@@ -88,7 +88,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
     await expect(page).toHaveURL(/\/workspace\/notifications\?unread=true$/);
     const markRead = notice.getByRole("button", { name: "Mark as read" });
     await page.route(
-      "**/api/workspace/young-notifications/*/read",
+      "**/api/workspace/notifications/*/read",
       (route) => route.abort(),
       { times: 1 },
     );
@@ -160,6 +160,93 @@ test("the global inbox shows a specific activity change and clears its unread ba
       [user.id, youngId],
     );
     await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = $1', [youngId]);
+    await db.end();
+  }
+});
+
+test("the bell includes a committed schedule change before the first inbox read", async ({
+  page,
+  isMobile,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const auth = await page.request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(auth).toBeOK();
+  const { user } = await auth.json();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "zh-cn" },
+    }),
+  ).toBeOK();
+  if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
+  const data = { sectionIds: [81251] };
+  await db.connect();
+  try {
+    await db.query(`
+      INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId") VALUES(81251,981251,'INBOX.01',1,1);
+      INSERT INTO "ScheduleGroup"(id,"jwId",no,"limitCount","stdCount","actualPeriods","isDefault","sectionId")
+        VALUES (81251,981251,1,40,35,4,true,81251);
+      INSERT INTO "Schedule"(periods,date,weekday,"startTime","endTime","weekIndex","startUnit","endUnit","customPlace","sectionId","scheduleGroupId")
+        SELECT 2,current_date+i*7,1,750,925,i,1,2,'原教室 1201',81251,81251 FROM generate_series(1,8)i`);
+    await expect(
+      await page.request.patch("/api/workspace/subscriptions", { data }),
+    ).toBeOK();
+    const before = await page.request.get("/_internal/shell-bootstrap");
+    await expect(before).toBeOK();
+    const count = (await before.json()).navigation
+      .unreadActivityNotificationsCount;
+    await db.query(
+      `UPDATE "Schedule" SET "customPlace"='新教室 2402' WHERE "sectionId"=81251`,
+    );
+    await page.goto("/catalog/young-events");
+    const bell = page.locator("[data-shell-inbox]");
+    await expect(bell).toHaveAccessibleName(
+      new RegExp(`${count + 1} 条未读消息`),
+    );
+    await bell.click();
+    const row = page
+      .getByRole("listitem")
+      .filter({ has: page.getByRole("link", { name: /INBOX\.01/ }) });
+    await expect(row.getByRole("link")).toHaveAttribute(
+      "href",
+      "/catalog/sections/981251#schedule",
+    );
+    await expect(row).toContainText("课表变更");
+    const bounds = await row.boundingBox();
+    await row.getByText("展开全部安排").click();
+    await expect(row.getByText(/原教室 1201/)).toBeVisible();
+    await expect(row).toContainText("第8周");
+    await expect(row).toContainText("新教室 2402");
+    await expect
+      .poll(async () => (await row.boundingBox())?.width)
+      .toBe(bounds?.width);
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(0);
+    await row.getByText("收起安排").click();
+    await row.getByRole("button", { name: "标为已读" }).click();
+    await expect(row.getByRole("button")).toHaveCount(0);
+    await expect(row.getByRole("link")).toBeVisible();
+    const after = await page.request.get("/_internal/shell-bootstrap");
+    expect(
+      (await after.json()).navigation.unreadActivityNotificationsCount,
+    ).toBe(count);
+  } finally {
+    await db.query(
+      `DELETE FROM "CampusNotification" WHERE "userId"=$1 AND title LIKE '%INBOX.01%'`,
+      [user.id],
+    );
+    await db.query(`DELETE FROM "UserSectionSubscription" WHERE "sectionId"=81251;
+      DELETE FROM "Schedule" WHERE "sectionId"=81251;
+      DELETE FROM "ScheduleGroup" WHERE id=81251;
+      DELETE FROM "Section" WHERE id=81251`);
     await db.end();
   }
 });

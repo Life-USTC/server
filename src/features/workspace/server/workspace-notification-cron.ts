@@ -1,9 +1,9 @@
 import type { PrismaClient } from "@/generated/prisma/client";
 import { RUNTIME_DATABASE_POOL_CAPACITY } from "@/lib/db/runtime-pool-capacity";
-import { refreshYoungNotifications } from "./young-notification-service";
+import { refreshWorkspaceNotifications } from "./workspace-notification-service";
 
 /** The maintenance client only discovers recipients; all user writes use RLS. */
-export async function runYoungNotificationCron(
+export async function runWorkspaceNotificationCron(
   client: PrismaClient,
   now = new Date(),
 ) {
@@ -11,7 +11,7 @@ export async function runYoungNotificationCron(
   let processed = 0;
   while (true) {
     const users = await client.$queryRaw<Array<{ id: string }>>`
-      SELECT id FROM public.list_young_notification_recipients(${after ?? null}, 100)
+      SELECT id FROM public.list_workspace_notification_recipients(${after ?? null}, 100, ${now}::timestamp)
     `;
     if (!users.length) break;
     for (
@@ -24,7 +24,7 @@ export async function runYoungNotificationCron(
       const results = await Promise.allSettled(
         users
           .slice(offset, offset + RUNTIME_DATABASE_POOL_CAPACITY)
-          .map((user) => refreshYoungNotifications(user.id, now)),
+          .map((user) => refreshWorkspaceNotifications(user.id, now)),
       );
       for (const result of results) {
         if (result.status === "rejected") throw result.reason;
@@ -33,5 +33,6 @@ export async function runYoungNotificationCron(
     processed += users.length;
     after = users[users.length - 1].id;
   }
+  await client.$queryRaw`SELECT public.prune_workspace_notification_changes()`;
   return { processed };
 }

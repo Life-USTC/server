@@ -112,6 +112,24 @@ export function withUserDbContext<T>(
   return runWithUserRlsContext(getBasePrisma(), userId, action);
 }
 
+/** A multi-query personal export must see the same owner and catalog
+ * relations from the first read through its last child query. Keep the
+ * normal application isolation level unchanged for writes and other reads. */
+export function withUserDbReadSnapshot<T>(
+  userId: string,
+  action: Parameters<typeof withUserDbContext<T>>[1],
+) {
+  const client = getBasePrisma();
+  return runWithUserRlsContext(
+    {
+      $transaction: (read) =>
+        client.$transaction(read, { isolationLevel: "RepeatableRead" }),
+    },
+    userId,
+    action,
+  );
+}
+
 function assertLocalizedPrismaOutsideRlsContext() {
   if (getUserRlsTransactionClient()) {
     throw new Error(

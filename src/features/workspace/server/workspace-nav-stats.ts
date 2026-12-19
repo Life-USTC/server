@@ -1,5 +1,4 @@
 import { countIncompleteTodos } from "@/features/todos/server/todo-service";
-import { countUnreadYoungNotifications } from "@/features/young/server/young-notification-service";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
@@ -8,6 +7,7 @@ import {
   workspaceNavUserSummary,
 } from "./workspace-nav-stats-helpers";
 import { getWorkspaceNavigationAggregate } from "./workspace-navigation-summary";
+import { countUnreadWorkspaceNotifications } from "./workspace-notification-service";
 import type { WorkspaceSemester } from "./workspace-overview-types";
 import {
   countWorkspaceStageTransaction,
@@ -57,7 +57,7 @@ export async function getWorkspaceNavStats(
     const pendingTodosCount = await (providedPendingTodosCount ??
       countIncompleteTodos(user.id));
     const unreadActivityNotificationsCount =
-      await countUnreadYoungNotifications(user.id, referenceNow.toDate());
+      await countUnreadWorkspaceNotifications(user.id, referenceNow.toDate());
     return emptyWorkspaceNavStats({
       pendingTodosCount,
       unreadActivityNotificationsCount,

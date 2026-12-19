@@ -2,9 +2,16 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import {
+  listWorkspaceNotifications,
+  readWorkspaceNotification,
+} from "@/features/workspace/server/workspace-notification-service";
+import {
   anchorTimeInputSchema,
+  getUserId,
+  jsonToolResult,
   mcpLocaleInputSchema,
   mcpModeInputSchema,
+  resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
 import {
   listCatalogLinksTool,
@@ -18,6 +25,43 @@ import {
 } from "./workspace-tool-actions";
 
 export function registerWorkspaceTools(server: McpServer) {
+  server.registerTool(
+    "workspace_notification_list",
+    {
+      description:
+        "List campus changes and reminders. Delivery mode returns actionable unread items, including reminders covered by a change.",
+      inputSchema: {
+        unread: z.boolean().optional(),
+        delivery: z.boolean().optional(),
+        page: z.number().int().min(1).max(100000).optional(),
+        pageSize: z.number().int().min(1).max(100).optional(),
+        mode: mcpModeInputSchema,
+      },
+    },
+    async (args, extra) =>
+      jsonToolResult(
+        await listWorkspaceNotifications(getUserId(extra.http?.authInfo), args),
+        { mode: resolveMcpMode(args.mode) },
+      ),
+  );
+  server.registerTool(
+    "workspace_notification_read",
+    {
+      description: "Mark one campus notification read in your inbox.",
+      inputSchema: {
+        id: z.string().trim().min(1).max(200),
+        mode: mcpModeInputSchema,
+      },
+    },
+    async (args, extra) =>
+      jsonToolResult(
+        await readWorkspaceNotification(
+          getUserId(extra.http?.authInfo),
+          args.id,
+        ),
+        { mode: resolveMcpMode(args.mode) },
+      ),
+  );
   server.registerTool(
     "workspace_snapshot_get",
     {

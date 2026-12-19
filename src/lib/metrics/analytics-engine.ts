@@ -486,7 +486,7 @@ const SCHEDULED_TASKS = new Set([
   "upload-pending-cleanup",
   "weather-refresh-ustc-gaoxin",
   "weather-refresh-ustc-main",
-  "young-notifications",
+  "workspace-notifications",
 ]);
 const PAGE_EVENTS = new Set(["error", "finish"]);
 const PAGE_LOCALES = new Set(APP_LOCALES);

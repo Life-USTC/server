@@ -404,7 +404,7 @@ export type ScheduledTask =
   | "upload-pending-cleanup"
   | "weather-refresh-ustc-gaoxin"
   | "weather-refresh-ustc-main"
-  | "young-notifications";
+  | "workspace-notifications";
 
 /** A getter on a foreign error object must not replace the failure it names. */
 function safeScheduledErrorName(error: unknown) {

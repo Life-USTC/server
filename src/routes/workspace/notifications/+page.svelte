@@ -10,7 +10,7 @@ import { modelIcons } from "#lib/model-icons.js";
 import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { youngDateTime } from "@/features/young/lib/young-event-display";
 import { youngNotificationDescription } from "@/features/young/lib/young-notification-display";
-import { youngNotificationReadSchema } from "@/lib/api/schemas/young-workspace-schemas";
+import { workspaceNotificationReadSchema } from "@/lib/api/schemas/workspace-notifications";
 import { createEndlessList } from "@/lib/navigation/endless-list.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { browser } from "$app/env";
@@ -54,19 +54,14 @@ const reading = $derived(readRequest?.owner === readOwner);
 let noticeList = $state<HTMLUListElement>();
 let filterNav = $state<HTMLElement>();
 
-function detailHref(notice: Notice) {
-  if (notice.youngId)
-    return `/catalog/young-events/${encodeURIComponent(notice.youngId)}`;
-  if (notice.organizerId)
-    return `/catalog/young-events/organizers/${encodeURIComponent(notice.organizerId)}`;
-}
-
 function isOrganizerAnnouncement(notice: Notice) {
   return notice.kind === "organizer_digest" && notice.youngId != null;
 }
 
 function kindLabel(notice: Notice) {
   if (isOrganizerAnnouncement(notice)) return copy.newActivity;
+  const kind = copy.campusKinds[notice.kind as keyof typeof copy.campusKinds];
+  if (kind) return kind;
   return (
     data.activityCopy.kinds[
       notice.kind as keyof typeof data.activityCopy.kinds
@@ -75,6 +70,8 @@ function kindLabel(notice: Notice) {
 }
 
 function description(notice: Notice) {
+  if (notice.bodyEn != null)
+    return data.locale === "zh-cn" ? notice.body : notice.bodyEn;
   if (isOrganizerAnnouncement(notice)) {
     return copy.newFromOrganizer.replace("{organizers}", () => notice.body);
   }
@@ -100,11 +97,11 @@ async function markRead(id: string, button: HTMLElement) {
   readRequest = request;
   try {
     const response = await fetch(
-      `/api/workspace/young-notifications/${encodeURIComponent(id)}/read`,
+      `/api/workspace/notifications/${encodeURIComponent(id)}/read`,
       { method: "POST" },
     );
     if (!response.ok) throw new Error("Could not mark notification as read");
-    const result = youngNotificationReadSchema.parse(await response.json());
+    const result = workspaceNotificationReadSchema.parse(await response.json());
     if (result.id !== id || !result.success)
       throw new Error("Unexpected read result");
     if (!current()) return;
@@ -169,7 +166,9 @@ async function markRead(id: string, button: HTMLElement) {
     {:else}
       <ul bind:this={noticeList} class="divide-y">
         {#each feed.items as notice (notice.id)}
-          {@const href = detailHref(notice)}
+          {@const href = notice.href}
+          {@const text = description(notice)}
+          {@const lines = text.split("\n")}
           {@const eventTime = youngDateTime(notice.eventTime)}
           <li class="grid min-w-0 gap-2 py-4 first:pt-0 last:pb-0 [overflow-wrap:anywhere]" data-record-id={notice.id}>
             <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -185,14 +184,24 @@ async function markRead(id: string, button: HTMLElement) {
                 </span>
               {/if}
             </div>
-            <h2 class="text-base font-semibold leading-snug">
+            <h2 class="text-balance text-base font-semibold leading-snug">
               {#if href}
                 <a {href} class="hover:underline underline-offset-4">{notice.title}</a>
               {:else}
                 {notice.title}
               {/if}
             </h2>
-            <p class="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">{description(notice)}</p>
+            {#if notice.kind === "schedule_changed" && lines.length > 5}
+              <details class="group text-sm leading-relaxed">
+                <summary class="w-fit cursor-pointer font-medium underline-offset-4 hover:underline">
+                  <span class="group-open:hidden">{copy.showAll}</span>
+                  <span class="hidden group-open:inline">{copy.showLess}</span>
+                </summary>
+                <p class="mt-2 whitespace-pre-line text-muted-foreground">{text}</p>
+              </details>
+            {:else}
+              <p class="whitespace-pre-line text-pretty text-sm leading-relaxed text-muted-foreground">{text}</p>
+            {/if}
             {#if eventTime || notice.location}
               <dl class="grid gap-1 text-sm sm:flex sm:flex-wrap sm:gap-x-5">
                 {#if eventTime && notice.eventTime}

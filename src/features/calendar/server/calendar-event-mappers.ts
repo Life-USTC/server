@@ -66,8 +66,8 @@ export function mapExamCalendarEvent<Exam extends ExamCalendarSource>(
   exam: Exam,
 ) {
   const timing = examTiming(exam.examDate, {
-    startTime: exam.startTime == null ? null : Number(exam.startTime),
-    endTime: exam.endTime == null ? null : Number(exam.endTime),
+    startTime: timeNumber(exam.startTime),
+    endTime: timeNumber(exam.endTime),
   });
   const at = timing?.start ?? null;
   const dayStart =
@@ -92,7 +92,9 @@ export function mapExamCalendarEvent<Exam extends ExamCalendarSource>(
 }
 
 function timeNumber(value: CalendarTimeValue) {
-  return typeof value === "number" ? value : Number(value ?? 0);
+  if (typeof value !== "string") return value;
+  if (!/^\d{1,2}:?\d{2}$/.test(value)) return null;
+  return Number(value.replace(":", ""));
 }
 
 export function mapTodoCalendarEvent<Todo extends TodoCalendarSource>(

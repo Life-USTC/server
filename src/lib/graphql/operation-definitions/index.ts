@@ -20,6 +20,8 @@ const REGISTRY_ORDER = [
   "workspace.young_event_subscription.get.v1",
   "workspace.young_organizer_subscription.list.v1",
   "workspace.young_organizer_subscription.get.v1",
+  "workspace.notification.list.v1",
+  "workspace.notification.read.v1",
   "workspace.young_notification.list.v1",
   "workspace.calendar.events.list.v1",
   "workspace.young_event_subscription.set.v1",

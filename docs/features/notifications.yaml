@@ -1,0 +1,108 @@
+kind: feature
+id: notifications
+name: Campus notifications
+areas:
+- workspace
+policy_refs:
+- interface-hierarchy
+- ui
+- permission-ui
+- rendering-and-cache
+access:
+  anon: No personal inbox access.
+  user: List and acknowledge one's own notifications.
+  admin: Same personal access as an ordinary user.
+  agent: Resource-bound grants for the unified inbox are independent of activity-only grants.
+requirements:
+- id: notifications.favorite-changes
+  category: behavior
+  rule: Each continuous favorite starts with the current facts. Compare the final state of a committed
+    transaction for that section or event. An import never addresses a personal delivery channel.
+  acceptance:
+    given: Different readers save a section, a parallel section and an event. One removes and saves it again.
+    when: The source replaces or moves records, repeats a batch, rolls a change back or restores a previous value.
+    then:
+    - Existing and new favorites start silently. A later save cannot inherit an earlier save's pending notices.
+    - Affected regular, audit and teaching assistant subscribers see the section status, teacher, timetable,
+      exam and homework changes for their specific section. A move considers both old and new sections.
+    - Times and rooms from one exam revision stay together. Room order, duplicates, count-only edits,
+      regenerated row identifiers, rollback and a net zero transaction are silent.
+    - Two committed reversals remain two changes. Missing coverage alone never establishes a cancellation.
+    - Only necessary public fields enter the shared change history. Consumers advance cursors atomically
+      with personal messages. A completed sweep may remove changes consumed by all active favorites.
+- id: notifications.reminders
+  category: behavior
+  rule: An approaching class starts within 30 minutes. A timed exam, incomplete required homework or
+    unfinished personal task is due within 24 hours. Class and exam clocks use campus local time.
+  acceptance:
+    given: Upcoming items include unknown clocks, multiple rooms, completed tasks and a teaching assistant.
+    when: Scheduled refresh or the owner opens the inbox before and after a change.
+    then:
+    - The threshold is inclusive. Expired items, invalid start times and unnecessary submissions never prompt.
+    - A changed room still creates a change notice after a countdown. Remaining countdowns keep their
+      identity and reflect the latest locations. Completed, removed and rescheduled items lose obsolete prompts.
+    - An announcement or reschedule inside its own window covers the new countdown in the inbox.
+- id: notifications.inbox
+  category: authorization
+  rule: The signed inbox lists one owner's campus and activity records together, newest creation time then
+    descending ID. Reading the list never marks any item read.
+  acceptance:
+    given: Two owners have interleaved notices and a client holds only an activity or read grant.
+    when: The owners read pages, filter unread items and acknowledge one item across supported transports.
+    then:
+    - The page, totals and bell agree on unexpired visible rows. Only the requested owner's read state changes.
+    - An activity-only grant has no academic or task access. Read-only access cannot acknowledge a notification.
+    - Personal REST and Web responses are private and uncached. Foreign and missing items are indistinguishable.
+    - Delivery mode lists only actionable unread items. Permanent notices leave this view after 24 hours.
+      A change requires the same active favorite. A linked channel can retain the original countdown if
+      the covering change predates consent or its category is disabled.
+capabilities:
+  workspace-notification-list:
+    title: List campus notifications
+    auth: user
+    web:
+      pages:
+      - /workspace/notifications
+    rest:
+      routes:
+      - method: GET
+        path: /api/workspace/notifications
+    graphql:
+      queries:
+      - name: notifications
+        parent: Workspace
+        required_scopes:
+        - workspace.notification:read
+        mcp_equivalent: workspace_notification_list
+    mcp:
+      tools:
+      - name: workspace_notification_list
+        rest_equivalent: GET /api/workspace/notifications
+    requirement_refs:
+    - notifications.favorite-changes
+    - notifications.reminders
+    - notifications.inbox
+  workspace-notification-read:
+    title: Mark a campus notification read
+    auth: user
+    web:
+      pages:
+      - /workspace/notifications
+    rest:
+      routes:
+      - method: POST
+        path: /api/workspace/notifications/[id]/read
+    graphql:
+      mutations:
+      - name: workspaceNotificationRead
+        parent: Mutation
+        required_scopes:
+        - workspace.notification:write
+        mcp_equivalent: workspace_notification_read
+    mcp:
+      tools:
+      - name: workspace_notification_read
+        rest_equivalent: POST /api/workspace/notifications/[id]/read
+    requirement_refs:
+    - notifications.inbox
+    - ui.navigation-landmarks-6
