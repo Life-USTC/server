@@ -20,7 +20,7 @@ export async function deleteMyTodoAction(
     return jsonToolResult({
       success: false,
       error: result.error,
-      message: result.error === "not_found" ? "Todo not found" : "Forbidden",
+      message: "Todo not found",
     });
   }
   return jsonToolResult(

@@ -134,14 +134,11 @@ export const commentMutationResolvers = {
       "isAnonymous",
       "attachmentIds",
     ]);
-    const hasAttachmentUpdate = Object.hasOwn(args.input, "attachmentIds");
-    const attachmentIds =
-      normalizeIdList(args.input.attachmentIds, "attachmentIds") ?? [];
     const result = await updateOwnComment({
-      attachmentIds,
+      attachmentIds:
+        normalizeIdList(args.input.attachmentIds, "attachmentIds") ?? undefined,
       auditMetadata: graphqlCommentAuditMetadata(context.request, principal),
       body: normalizeCommentBody(args.input.body),
-      hasAttachmentUpdate,
       id: requireMutationId(args.id, "id"),
       isAnonymous: args.input.isAnonymous ?? undefined,
       userId: principal.userId,

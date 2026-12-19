@@ -427,6 +427,9 @@ model Schedule {
   scheduleGroup ScheduleGroup @relation(fields: [scheduleGroupId], references: [id])
   teacherParticipations ScheduleTeacher[]
 
+  // The importer can move a group and its meetings in either order. PostgreSQL checks at commit.
+  groupInSection ScheduleGroup @relation("ScheduleGroupInSection", fields: [sectionId, scheduleGroupId], references: [sectionId, id], onDelete: NoAction, onUpdate: NoAction) @ignore
+
   @@index([date])
   @@index([roomId])
   @@index([sectionId])
@@ -464,7 +467,9 @@ model ScheduleGroup {
 
   schedules Schedule[]
 
-  @@index([sectionId])
+  meetingsInSection Schedule[] @relation("ScheduleGroupInSection") @ignore
+
+  @@unique([sectionId, id])
 }
 
 model Section {
@@ -1155,6 +1160,9 @@ model Publication {
   currentRevision PublicationRevision?  @relation("PublicationCurrentRevision", fields: [currentRevisionId], references: [id], onDelete: SetNull)
   revisions       PublicationRevision[] @relation("PublicationRevisionHistory")
 
+  // Keep Prisma writes on the scalar relation, which clears only currentRevisionId on deletion.
+  revisionOfSelf PublicationRevision? @relation("RevisionOfSelf", fields: [id, currentRevisionId], references: [publicationId, id], onDelete: NoAction, onUpdate: NoAction) @ignore
+
   @@unique([sourceId, canonicalUrl])
   @@index([publicationType, publishedAt])
   @@index([sourceId, lastSeenAt])
@@ -1194,6 +1202,9 @@ model PublicationRevision {
   objectLinks PublicationObjectLink[]
   imageSourceRefs PublicationRevisionImageSource[]
 
+  ownPointers Publication[] @relation("RevisionOfSelf") @ignore
+
+  @@unique([publicationId, id])
   @@unique([publicationId, revisionHash])
   @@index([publicationId, observedAt])
   @@index([revisionHash])

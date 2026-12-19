@@ -1,4 +1,5 @@
 import { createCommentReaction } from "@/features/comments/server/comment-mutations";
+import type { CommentReactionType } from "@/generated/prisma/client";
 import {
   forbidden,
   jsonResponse,
@@ -13,7 +14,7 @@ export async function createCommentReactionAction(input: {
   commentId: string;
   principal: ApiPrincipal;
   request: Request;
-  type: string;
+  type: CommentReactionType;
 }) {
   const result = await createCommentReaction({
     auditMetadata: {

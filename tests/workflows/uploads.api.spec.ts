@@ -184,6 +184,33 @@ test("a posted comment grants attachment access until the comment is removed", a
     await expect(shared).toBeOK();
     expect(await shared.text()).toBe(contents);
 
+    // Omission preserves the link. An explicit empty list detaches the file.
+    for (const transport of ["REST", "GraphQL"]) {
+      for (const attachmentIds of [undefined, [upload.id], [], [upload.id]]) {
+        const input = { body: marker, attachmentIds };
+        if (transport === "REST") {
+          await expect(
+            await owner.patch(`${comments}/${commentId}`, { data: input }),
+          ).toBeOK();
+        } else {
+          const edit = await owner.post("/api/graphql", {
+            data: {
+              query:
+                "mutation ($id: ID!, $input: UpdateCommentInput!) { commentUpdate(id: $id, input: $input) { id } }",
+              variables: { id: commentId, input },
+            },
+          });
+          await expect(edit).toBeOK();
+          expect(await edit.json()).toEqual({
+            data: { commentUpdate: { id: commentId } },
+          });
+        }
+        expect((await request.get(download)).status()).toBe(
+          attachmentIds?.length === 0 ? 404 : 200,
+        );
+      }
+    }
+
     await expect(await owner.delete(`${comments}/${commentId}`)).toBeOK();
     commentId = undefined;
     const removed = await request.get(download);
@@ -511,5 +538,135 @@ test("only one concurrent upload can reserve the owner's last two bytes", async 
   } finally {
     await db.end();
     await other.dispose();
+  }
+});
+
+test("an upload deleted during comment creation or editing leaves no partial comment", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new PgClient({ connectionString });
+  await db.connect();
+  const path = "/api/community/comments";
+  const target = { targetType: "section", sectionJwId: 9902001 };
+  const ids = [crypto.randomUUID(), crypto.randomUUID()];
+  const before = `original-${ids[0]}`;
+  const body = `attempt-${ids[1]}`;
+  try {
+    const original = await request.post(path, {
+      data: { ...target, body: before },
+    });
+    await expect(original).toBeOK();
+    const { id } = await original.json();
+    await db.query(
+      `INSERT INTO "Upload"(id,key,filename,size,"userId","updatedAt")
+      SELECT f.id,f.id,'sample.txt',1,u.id,now() FROM "User" u CROSS JOIN unnest($1::text[]) AS f(id)
+      WHERE u.email='dev-user@debug.local'`,
+      [ids],
+    );
+    await db.query("BEGIN");
+    await db.query(`DELETE FROM "Upload" WHERE id=ANY($1)`, [ids]);
+    const create = request.post(path, {
+      data: { ...target, body, attachmentIds: [ids[0]] },
+    });
+    const edit = request.patch(`${path}/${id}`, {
+      data: { body, attachmentIds: [ids[1]] },
+    });
+    await expect
+      .poll(
+        async () =>
+          (
+            await db.query(`SELECT count(DISTINCT pid)::int AS n FROM pg_locks
+      WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)
+          ).rows[0].n,
+      )
+      .toBe(2);
+    await db.query("COMMIT");
+
+    for (const response of await Promise.all([create, edit])) {
+      expect(response.status()).toBe(400);
+      expect(await response.json()).toMatchObject({
+        error: "Invalid attachments",
+      });
+    }
+    expect(
+      (
+        await db.query(`SELECT id,body FROM "Comment" WHERE id=$1 OR body=$2`, [
+          id,
+          body,
+        ])
+      ).rows,
+    ).toEqual([{ id, body: before }]);
+    expect(
+      (
+        await db.query(`SELECT action FROM "AuditLog" WHERE "targetId"=$1`, [
+          id,
+        ])
+      ).rows,
+    ).toEqual([{ action: "comment_create" }]);
+    expect(
+      (
+        await db.query(
+          `SELECT id FROM "CommentAttachment" WHERE "uploadId"=ANY($1)`,
+          [ids],
+        )
+      ).rows,
+    ).toEqual([]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(
+      `DELETE FROM "AuditLog" WHERE "targetId" IN (SELECT id FROM "Comment" WHERE body=ANY($1))`,
+      [[before, body]],
+    );
+    await db.query(`DELETE FROM "Comment" WHERE body=ANY($1)`, [
+      [before, body],
+    ]);
+    await db.query(`DELETE FROM "Upload" WHERE id=ANY($1)`, [ids]);
+    await db.end();
+  }
+});
+
+test("stored upload usage cannot go negative and active transfers require a lease", async () => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new PgClient({ connectionString });
+  await db.connect();
+  const id = crypto.randomUUID();
+  try {
+    await db.query(
+      `SELECT set_config('app.user_id',id,false) FROM "User" WHERE email='dev-user@debug.local'`,
+    );
+    await db.query("SET ROLE life_ustc_runtime");
+    const file = `INSERT INTO "Upload"(id,key,filename,size,"updatedAt","userId")
+      VALUES($1,$1,'file',$2,now(),current_setting('app.user_id'))`;
+    await expect(db.query(file, [id, -1])).rejects.toMatchObject({
+      code: "23514",
+    });
+    await db.query(file, [id, 0]);
+    const reservation = `INSERT INTO "UploadPending"
+      (id,key,filename,size,"updatedAt","userId","attemptId","expiresAt",phase,"leaseExpiresAt")
+      VALUES($1,$1,'file',$2,now(),current_setting('app.user_id'),$1,now()+interval '1 hour',$3,$4)`;
+    const pending = `pending-${id}`;
+    for (const size of [-1, 0]) {
+      await expect(
+        db.query(reservation, [pending, size, "reserved", null]),
+      ).rejects.toMatchObject({ code: "23514" });
+    }
+    for (const phase of ["uploading", "completing"]) {
+      await expect(
+        db.query(reservation, [pending, 1, phase, null]),
+      ).rejects.toMatchObject({ code: "23514" });
+      await db.query(reservation, [pending, 1, phase, new Date()]);
+      await db.query(`DELETE FROM "UploadPending" WHERE id=$1`, [pending]);
+    }
+    await db.query(reservation, [pending, 1, "cleaning", null]);
+  } finally {
+    await db.query("RESET ROLE");
+    await db.query(`DELETE FROM "UploadPending" WHERE id=$1`, [
+      `pending-${id}`,
+    ]);
+    await db.query(`DELETE FROM "Upload" WHERE id=$1`, [id]);
+    await db.end();
   }
 });

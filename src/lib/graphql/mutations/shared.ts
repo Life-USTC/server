@@ -45,10 +45,9 @@ export function graphqlCommentAuditMetadata(
 }
 
 export function handleTodoFailure(result: {
-  error: "forbidden" | "no_changes" | "not_found";
+  error: "no_changes" | "not_found";
 }): never {
   if (result.error === "not_found") mutationNotFound("Todo not found.");
-  if (result.error === "forbidden") forbiddenMutation();
   return badMutationInput("No todo changes were provided.");
 }
 

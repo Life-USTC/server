@@ -72,7 +72,7 @@ export type TodoListFilters = {
 };
 
 function buildTodoMutationData(input: TodoMutationDataInput) {
-  const updates: Prisma.TodoUpdateInput = {};
+  const updates: Prisma.TodoUpdateManyMutationInput = {};
   if (input.title !== undefined) updates.title = input.title;
   if (input.content !== undefined) {
     updates.content = input.content?.trim() || null;
@@ -495,65 +495,36 @@ export async function listPaginatedTodoSummary(input: {
   };
 }
 
-async function findOwnedTodo(
-  tx: Prisma.TransactionClient,
-  id: string,
-  userId: string,
-) {
-  const todo = await tx.todo.findUnique({
-    where: { id },
-    select: { id: true, userId: true },
-  });
-
-  if (!todo) return { ok: false as const, error: "not_found" as const };
-  if (todo.userId !== userId) {
-    return { ok: false as const, error: "forbidden" as const };
-  }
-  return { ok: true as const, todo };
-}
-
 export async function updateOwnedTodo(input: {
   data: TodoMutationDataInput;
   id: string;
   userId: string;
 }) {
   const userId = normalizeTodoUserId(input.userId);
-  const result = await withUserDbContext(userId, async (tx) => {
-    const ownership = await findOwnedTodo(tx, input.id, userId);
-    if (!ownership.ok) return ownership;
+  const updates = buildTodoMutationData(input.data);
+  if (Object.keys(updates).length === 0) {
+    const existing = await getOwnedTodo(input.id, userId);
+    return { ok: false, error: existing ? "no_changes" : "not_found" } as const;
+  }
 
-    const updates = buildTodoMutationData(input.data);
-    if (Object.keys(updates).length === 0) {
-      return { ok: false as const, error: "no_changes" as const };
-    }
-
-    const todo = await tx.todo.update({
-      where: { id: input.id },
+  const [todo] = await withUserDbContext(userId, (tx) =>
+    tx.todo.updateManyAndReturn({
+      where: { id: input.id, userId },
       data: updates,
       select: todoSnapshotSelect,
-    });
-    return { ok: true as const, todo };
-  });
-  if (result.ok) scheduleInvalidateUserCalendarExportCache(userId);
-  return result;
+    }),
+  );
+  if (!todo) return { ok: false, error: "not_found" } as const;
+  scheduleInvalidateUserCalendarExportCache(userId);
+  return { ok: true, todo } as const;
 }
 
 export async function deleteOwnedTodo(id: string, userId: string) {
-  userId = normalizeTodoUserId(userId);
-  const result = await withUserDbContext(userId, async (tx) => {
-    const deleted = await tx.todo.deleteMany({ where: { id, userId } });
-    if (deleted.count > 0) return { ok: true as const };
-
-    const todo = await tx.todo.findUnique({
-      where: { id },
-      select: { id: true, userId: true },
-    });
-    if (!todo) return { ok: false as const, error: "not_found" as const };
-    if (todo.userId !== userId) {
-      return { ok: false as const, error: "forbidden" as const };
-    }
-    return { ok: false as const, error: "not_found" as const };
-  });
-  if (result.ok) scheduleInvalidateUserCalendarExportCache(userId);
-  return result;
+  const owner = normalizeTodoUserId(userId);
+  const { count } = await withUserDbContext(owner, (tx) =>
+    tx.todo.deleteMany({ where: { id, userId: owner } }),
+  );
+  if (!count) return { ok: false, error: "not_found" } as const;
+  scheduleInvalidateUserCalendarExportCache(owner);
+  return { ok: true } as const;
 }

@@ -106,6 +106,8 @@ requirements:
     - Each successful mutation verifies its complete persisted result or absence, preserves both owners'
       unrelated records, and emits only the acting owner's calendar rebuild.
     - The other owner’s complete stored record remains unchanged after every transport.
+    - An edit overtaken by a committed deletion has the same not-found result as a later retry.
+      Neither request recreates the task or schedules another calendar rebuild.
 - id: todo.web-list-state
   category: presentation
   rule: Title search and the conditions panel edit one draft shared by the table and cards.
@@ -823,8 +825,7 @@ capabilities:
       - path: /api/workspace/todos/batch
         method: PATCH
         notes:
-        - Each item reports success or a per-item not_found/forbidden error without aborting the whole
-          batch.
+        - Missing and other-owner IDs report not_found without aborting valid updates.
         requirement_refs:
         - todo.rest-batch-patch-bounds
       - path: /api/workspace/todos/[id]
@@ -834,7 +835,7 @@ capabilities:
       - path: /api/workspace/todos/batch
         method: DELETE
         notes:
-        - Each id reports success or a per-item not_found/forbidden error without aborting the whole batch.
+        - Missing and other-owner IDs report not_found without aborting valid deletions.
         requirement_refs:
         - todo.rest-batch-delete-bounds
     mcp:

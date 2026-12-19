@@ -89,6 +89,15 @@ requirements:
     - Schedule DTO and compact calendar reads request course, semester, campus and openDepartment, and omit
       examMode, teachLanguage and the six course lookup relations.
     - Full calendar payloads, the MCP exam list and paginated GraphQL reads retain every catalog lookup relation.
+- id: schedule.group-section
+  category: consistency
+  rule: A meeting and its schedule group belong to the same section at commit.
+  acceptance:
+    given: An importer moves a group and its meetings to another section.
+    when: It updates the group before replaying meetings in the same transaction.
+    then:
+    - The move succeeds when the resulting sections agree. A partial move cannot commit.
+    - Section schedules and schedule groups show the meeting in the same destination section.
 - id: schedule.section-schedule-default-bound
   category: validation
   rule: A section schedule read without explicit pagination or limit returns at most the documented maximum of 200

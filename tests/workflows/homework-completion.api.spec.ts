@@ -205,3 +205,89 @@ test("completion batches preserve order and other owners, and roll back unexpect
     await db.end();
   }
 });
+
+test("a pending deletion wins over completion and reopening, including for a suspended owner", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const signed = await request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(signed).toBeOK();
+  const userId = (await signed.json()).user.id;
+  const items = [
+    { homeworkId: "pending-reopen", completed: false },
+    { homeworkId: "still-open", completed: true },
+    { homeworkId: "pending-complete", completed: true },
+  ];
+  const ids = items.map((item) => item.homeworkId);
+  try {
+    await db.query(
+      `INSERT INTO "Homework"(id,title,"updatedAt","sectionId")
+       SELECT id, 'Study', now(), 1 FROM unnest($1::text[]) AS homework(id)`,
+      [ids],
+    );
+    await db.query(
+      `INSERT INTO "HomeworkCompletion"("userId","homeworkId","completedAt")
+      VALUES ($1, 'pending-reopen', '2025-09-15')`,
+      [userId],
+    );
+    await db.query(
+      `INSERT INTO "UserSuspension"(id,"userId",reason)
+      VALUES ('completion-test',$1,'Private completion remains available')`,
+      [userId],
+    );
+
+    // Hold the deletion open. The table lock also stops an unguarded writer
+    // after its stale read, so both versions commit the deletion first.
+    await db.query(`BEGIN;
+      UPDATE "Homework" SET "deletedAt"=now() WHERE id IN ('pending-complete','pending-reopen');
+      LOCK TABLE "HomeworkCompletion" IN SHARE MODE`);
+    const pending = request.put("/api/workspace/homeworks/completions", {
+      data: { items },
+    });
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.query(`SELECT EXISTS(
+        SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+      ) AS waiting`)
+            ).rows[0].waiting,
+        )
+        .toBe(true);
+    } finally {
+      await db.query("COMMIT");
+    }
+    const response = await pending;
+    await expect(response).toBeOK();
+    const deleted = { success: false, error: { code: "deleted" } };
+    expect((await response.json()).results).toMatchObject([
+      { ...items[0], ...deleted },
+      { ...items[1], success: true, completedAt: expect.any(String) },
+      { ...items[2], ...deleted },
+    ]);
+    expect(
+      (
+        await db.query(
+          `SELECT "homeworkId", "completedAt" = timestamp '2025-09-15' AS original
+      FROM "HomeworkCompletion" WHERE "userId"=$1 AND "homeworkId"=ANY($2)
+      ORDER BY "homeworkId"`,
+          [userId, ids],
+        )
+      ).rows,
+    ).toEqual([
+      { homeworkId: "pending-reopen", original: true },
+      { homeworkId: "still-open", original: false },
+    ]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(`DELETE FROM "UserSuspension" WHERE id='completion-test'`);
+    await db.query(`DELETE FROM "Homework" WHERE id=ANY($1)`, [ids]);
+    await db.end();
+  }
+});

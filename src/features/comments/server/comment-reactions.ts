@@ -1,109 +1,68 @@
 import type { CommentReactionType } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
-import { withCommentDbContext } from "./comment-db-context";
+import { withCommentWrite } from "./comment-db-context";
 import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
 import {
   type CommentMutationAuditMetadata,
   loadActiveCommentActor,
+  lockCommentForInteraction,
   writeCommentAuditLog,
 } from "./comment-mutation-helpers";
 
-export async function createCommentReaction(input: {
-  auditMetadata?: CommentMutationAuditMetadata;
-  commentId: string;
-  type: string;
-  userId: string;
-}) {
-  const actor = await loadActiveCommentActor(input.userId);
-  if (!actor.ok) return actor;
-
-  const comment = await withCommentDbContext(input.userId, (client) =>
-    client.comment.findUnique({
-      where: { id: input.commentId },
-      select: { id: true, status: true, visibility: true },
-    }),
-  );
-
-  if (!comment) {
-    return { ok: false as const, error: "not_found" as const };
-  }
-  if (!canViewerWriteCommentInteraction(comment, actor.viewer)) {
-    return { ok: false as const, error: "locked" as const };
-  }
-
-  const changed = await withUserDbContext(input.userId, async (tx) => {
-    const result = await tx.commentReaction.createMany({
-      data: [
-        {
-          commentId: input.commentId,
-          userId: input.userId,
-          type: input.type as CommentReactionType,
-        },
-      ],
-      skipDuplicates: true,
-    });
-    if (result.count === 0) return false;
-
-    await writeCommentAuditLog(tx, {
-      action: "comment_react",
-      commentId: input.commentId,
-      metadata: input.auditMetadata,
-      operation: "add",
-      reactionType: input.type,
-      userId: input.userId,
-    });
-
-    return true;
-  });
-
-  return { ok: true as const, changed };
-}
-
-export async function deleteCommentReaction(input: {
+type ReactionInput = {
   auditMetadata?: CommentMutationAuditMetadata;
   commentId: string;
   type: CommentReactionType;
   userId: string;
-}) {
-  const actor = await loadActiveCommentActor(input.userId);
+};
+
+export function createCommentReaction(input: ReactionInput) {
+  return changeReaction(input, "add");
+}
+
+export function deleteCommentReaction(input: ReactionInput) {
+  return changeReaction(input, "remove");
+}
+
+async function changeReaction(
+  { auditMetadata, commentId, type, userId }: ReactionInput,
+  operation: "add" | "remove",
+) {
+  const actor = await loadActiveCommentActor(userId);
   if (!actor.ok) return actor;
 
-  const comment = await withCommentDbContext(input.userId, (client) =>
-    client.comment.findUnique({
-      where: { id: input.commentId },
-      select: { id: true, status: true, visibility: true },
-    }),
-  );
-
-  if (!comment) {
-    return { ok: true as const, changed: false };
-  }
-
-  if (!canViewerWriteCommentInteraction(comment, actor.viewer)) {
-    return { ok: false as const, error: "locked" as const };
-  }
-
-  const changed = await withUserDbContext(input.userId, async (tx) => {
-    const result = await tx.commentReaction.deleteMany({
-      where: {
-        commentId: input.commentId,
-        userId: input.userId,
-        type: input.type,
-      },
+  return withCommentWrite(userId, async (tx) => {
+    const locked = await lockCommentForInteraction(tx, commentId);
+    const comment = await tx.comment.findUnique({
+      where: { id: commentId },
+      select: { status: true, visibility: true },
     });
-    if (result.count === 0) return false;
+    if (!comment) {
+      return operation === "remove"
+        ? { ok: true as const, changed: false }
+        : { ok: false as const, error: "not_found" as const };
+    }
+    if (!locked || !canViewerWriteCommentInteraction(comment, actor.viewer)) {
+      return { ok: false as const, error: "locked" as const };
+    }
 
-    await writeCommentAuditLog(tx, {
-      action: "comment_react",
-      commentId: input.commentId,
-      metadata: input.auditMetadata,
-      operation: "remove",
-      reactionType: input.type,
-      userId: input.userId,
-    });
-
-    return true;
+    const key = { commentId, userId, type };
+    const { count } =
+      operation === "add"
+        ? await tx.commentReaction.createMany({
+            data: [key],
+            skipDuplicates: true,
+          })
+        : await tx.commentReaction.deleteMany({ where: key });
+    if (count) {
+      await writeCommentAuditLog(tx, {
+        action: "comment_react",
+        commentId,
+        metadata: auditMetadata,
+        operation,
+        reactionType: type,
+        userId,
+      });
+    }
+    return { ok: true as const, changed: count > 0 };
   });
-
-  return { ok: true as const, changed };
 }

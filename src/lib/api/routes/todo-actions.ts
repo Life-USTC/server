@@ -12,7 +12,6 @@ import {
 import {
   badRequest,
   createdJsonResponse,
-  forbidden,
   jsonResponse,
   notFound,
 } from "@/lib/api/helpers";
@@ -72,7 +71,6 @@ export async function updateTodoAction(
 
   if (!result.ok) {
     if (result.error === "not_found") return notFound();
-    if (result.error === "forbidden") return forbidden();
     return badRequest("No changes");
   }
 
@@ -81,10 +79,7 @@ export async function updateTodoAction(
 
 export async function deleteTodoAction(id: string, userId: string) {
   const result = await deleteOwnedTodo(id, userId);
-  if (!result.ok) {
-    if (result.error === "not_found") return notFound();
-    return forbidden();
-  }
+  if (!result.ok) return notFound();
 
   return jsonResponse({ success: true });
 }

@@ -206,6 +206,11 @@ requirements:
     - Replies and reactions to another author's public active comment succeed without conferring edit/delete
       ownership.
     - Deleted and softbanned comments reject ordinary mutations across all business transports.
+    - Account deletion and comment writes lock the account first. If deletion commits first, queued
+      writes are rejected without creating a comment, attachment link, reaction or business audit.
+    - Replies and reactions on one visible comment may proceed concurrently. Moderation waits for active
+      interactions. If moderation hides or locks the comment first, queued reactions change neither
+      reactions nor audits. Removal from a now-invisible comment stays a no-op.
     - Read-only scopes and missing actors are rejected. Operations that require an existing comment or parent reject missing targets without changing comments, reactions, attachments, business audits or request-local cache purge-hook calls.
     - Removing one's own reaction from a missing comment or without an existing own reaction succeeds without deleting another actor's reaction or creating a business audit; anonymous and suspended actors remain rejected, and existing deleted or softbanned comments remain locked.
     - Edit responses retain the declared transport shape; returned comment bodies, public author identity and timestamps match committed rows. Reaction change flags, where exposed, match the performed change.
@@ -455,8 +460,11 @@ requirements:
     then:
     - Missing, foreign and occupied uploads retain the declared validation error meaning and leave exact
       comment, attachment, reaction, audit and invalidation snapshots unchanged.
-    - Creation attaches an available owned upload; editing may retain it, replace it with another available
-      owned upload or detach it, without changing another comment's occupied link.
+    - An attachment deleted before a competing create or edit can claim it has the same invalid-attachment
+      response. The new comment or edit and its audit must not persist.
+    - Creation attaches an available owned upload. Edits preserve existing links when the attachment list
+      is omitted, detach them for an empty list and replace them for a new list of available owned uploads.
+      Another comment's occupied link never changes.
     - All original upload records, object bytes and content metadata remain exactly unchanged throughout these attachment operations.
 - id: comment.batch-delete-limit
   category: validation

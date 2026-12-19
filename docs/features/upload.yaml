@@ -88,6 +88,16 @@ requirements:
     - Management lists the draft and authenticated download action without a standalone upload or public-sharing control.
     - The draft bytes are available to the owner and rejected for an anonymous request.
     - Comment composition exposes attachment upload; merely opening it does not attach or publish the draft.
+- id: upload.persisted-size-and-lease
+  category: consistency
+  rule: A completed file may be empty. Reservations have a positive byte count. Uploading and completing
+    attempts have a lease expiry so stalled transfers can be reclaimed.
+  acceptance:
+    given: An owner has files and reservations in different phases.
+    when: A writer saves file sizes or changes the phase of a reservation.
+    then:
+    - Negative file sizes and nonpositive reservations are rejected. A zero-byte completed file is valid.
+    - Uploading and completing require a lease expiry. Cleanup may hold an unleased reservation.
 - id: upload.permission-and-quota
   category: authorization
   rule: Upload session creation requires an authenticated actor and rejects reservations that exceed that

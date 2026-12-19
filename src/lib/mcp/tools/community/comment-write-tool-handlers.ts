@@ -90,12 +90,10 @@ export async function updateOwnCommentTool(
 ) {
   const mode = resolveMcpMode(args.mode);
   const userId = getUserId(extra.http?.authInfo);
-  const hasAttachmentUpdate = Array.isArray(args.attachmentIds);
   const result = await updateOwnComment({
-    attachmentIds: hasAttachmentUpdate ? (args.attachmentIds ?? []) : [],
+    attachmentIds: args.attachmentIds,
     auditMetadata: mcpCommentAuditMetadata(extra.http?.authInfo),
     body: args.body,
-    hasAttachmentUpdate,
     id: args.commentId,
     isAnonymous: args.isAnonymous,
     userId,

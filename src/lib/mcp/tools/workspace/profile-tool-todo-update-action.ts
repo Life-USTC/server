@@ -57,12 +57,7 @@ export async function updateMyTodoAction(
     return jsonToolResult({
       success: false,
       error: result.error,
-      message:
-        result.error === "not_found"
-          ? "Todo not found"
-          : result.error === "forbidden"
-            ? "Forbidden"
-            : "No changes",
+      message: result.error === "not_found" ? "Todo not found" : "No changes",
     });
   }
 

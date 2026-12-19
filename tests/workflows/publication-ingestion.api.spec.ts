@@ -512,3 +512,56 @@ test("publication retries and repairs preserve the winning revision and its hist
     }
   }
 });
+
+test("a current revision belongs to its publication and deleting it clears just the pointer", async () => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  await db.connect();
+  const source = randomUUID();
+  const a = randomUUID(),
+    b = randomUUID(),
+    revision = randomUUID();
+  try {
+    await db.query("SET ROLE life_ustc_runtime");
+    await db.query(
+      `INSERT INTO "PublicationSource"(id,name,"updatedAt") VALUES ($1,'News',now())`,
+      [source],
+    );
+    await db.query(
+      `INSERT INTO "Publication"(id,"sourceId","canonicalUrl",title,"publicationType","updatedAt")
+      SELECT id,$1,'https://ingestion.example/'||id,'News','news',now()
+      FROM unnest($2::text[]) AS p(id)`,
+      [source, [a, b]],
+    );
+    await db.query(
+      `INSERT INTO "PublicationRevision"(id,"publicationId","revisionHash","observedAt","publicationType")
+      VALUES ($1,$2,repeat('a',64),now(),'news')`,
+      [revision, b],
+    );
+    const assign = `UPDATE "Publication" SET "currentRevisionId"=$1 WHERE id=$2`;
+    await expect(db.query(assign, [revision, a])).rejects.toMatchObject({
+      code: "23503",
+    });
+    await db.query(assign, [revision, b]);
+    await db.query("RESET ROLE");
+    await db.query(`DELETE FROM "PublicationRevision" WHERE id=$1`, [revision]);
+    expect(
+      (
+        await db.query(
+          `SELECT id,"currentRevisionId" FROM "Publication" WHERE "sourceId"=$1`,
+          [source],
+        )
+      ).rows,
+    ).toEqual(
+      expect.arrayContaining([
+        { id: a, currentRevisionId: null },
+        { id: b, currentRevisionId: null },
+      ]),
+    );
+  } finally {
+    await db.query("RESET ROLE");
+    await db.query(`DELETE FROM "PublicationSource" WHERE id=$1`, [source]);
+    await db.end();
+  }
+});

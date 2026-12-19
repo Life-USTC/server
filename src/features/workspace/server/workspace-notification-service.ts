@@ -50,6 +50,14 @@ async function reconcileReminders(
     FROM jsonb_to_recordset(${JSON.stringify(reminders)}::jsonb)
       AS r(kind text,title text,body text,"bodyEn" text,href text,"dedupeKey" text,"sourceId" text,
            "cursorId" text,"coveredAt" timestamp,"startsAt" timestamp,"endsAt" timestamp,location text,"roomCode" text)
+    -- Confirm the selected deadline is still current and hold it until the
+    -- notice commits. Later edits withdraw the notice in their own transaction.
+    WHERE r.kind <> 'todo_due' OR EXISTS (
+      SELECT 1 FROM "Todo" t
+      WHERE t.id=r."sourceId" AND t."userId"=${userId}
+        AND NOT t.completed AND t."dueAt"=r."startsAt"
+      FOR SHARE
+    )
     ON CONFLICT ("userId","dedupeKey") DO UPDATE
       SET title=EXCLUDED.title,body=EXCLUDED.body,"bodyEn"=EXCLUDED."bodyEn",href=EXCLUDED.href,
           "sourceId"=EXCLUDED."sourceId","cursorId"=EXCLUDED."cursorId","endsAt"=EXCLUDED."endsAt",

@@ -1,34 +1,35 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
 
-export async function validateCommentAttachmentIds(
+export async function lockCommentUploads(
+  tx: Prisma.TransactionClient,
   userId: string,
   attachmentIds: string[],
-  options: { commentId?: string } = {},
+  commentId?: string,
 ) {
-  const uploads = await withUserDbContext(userId, (tx) =>
-    tx.upload.findMany({
-      where: {
-        id: { in: attachmentIds },
-        userId,
-      },
-      select: {
-        id: true,
-        commentAttachments: {
-          select: { commentId: true },
-        },
-      },
-    }),
-  );
+  if (attachmentIds.length === 0) return true;
+  // Take overlapping claims in a consistent order, including when two comments
+  // list the same files in reverse. The unique uploadId still decides conflicts.
+  const uploads = await tx.$queryRaw<Array<{ id: string }>>`
+    SELECT u.id FROM "Upload" u
+    WHERE u."userId" = ${userId} AND u.id = ANY(${attachmentIds}::text[])
+      AND NOT EXISTS (
+        SELECT 1 FROM "CommentAttachment" a
+        WHERE a."uploadId" = u.id AND a."commentId" IS DISTINCT FROM ${commentId ?? null}::text
+      )
+    ORDER BY u.id FOR NO KEY UPDATE OF u
+  `;
+  return uploads.length === attachmentIds.length;
+}
 
-  return (
-    uploads.length === attachmentIds.length &&
-    uploads.every((upload) =>
-      upload.commentAttachments.every(
-        (attachment) => attachment.commentId === options.commentId,
-      ),
-    )
-  );
+export async function addCommentAttachments(
+  tx: Prisma.TransactionClient,
+  commentId: string,
+  attachmentIds: string[],
+) {
+  if (!attachmentIds.length) return;
+  await tx.commentAttachment.createMany({
+    data: attachmentIds.map((uploadId) => ({ commentId, uploadId })),
+  });
 }
 
 export async function syncCommentAttachments(
@@ -36,40 +37,20 @@ export async function syncCommentAttachments(
   commentId: string,
   attachmentIds: string[],
 ) {
-  if (attachmentIds.length === 0) {
-    await tx.commentAttachment.deleteMany({
-      where: { commentId },
-    });
-    return;
-  }
-
   await tx.commentAttachment.deleteMany({
-    where: {
-      commentId,
-      uploadId: { notIn: attachmentIds },
-    },
+    where: { commentId, uploadId: { notIn: attachmentIds } },
   });
+  if (!attachmentIds.length) return;
 
-  const existingAttachments = await tx.commentAttachment.findMany({
-    where: {
-      commentId,
-      uploadId: { in: attachmentIds },
-    },
+  // Keep IDs and creation times for unchanged links.
+  const kept = await tx.commentAttachment.findMany({
+    where: { commentId },
     select: { uploadId: true },
   });
-  const existingUploadIds = new Set(
-    existingAttachments.map((attachment) => attachment.uploadId),
+  const existing = new Set(kept.map((link) => link.uploadId));
+  await addCommentAttachments(
+    tx,
+    commentId,
+    attachmentIds.filter((id) => !existing.has(id)),
   );
-  const newAttachmentIds = attachmentIds.filter(
-    (uploadId) => !existingUploadIds.has(uploadId),
-  );
-
-  if (newAttachmentIds.length === 0) return;
-
-  await tx.commentAttachment.createMany({
-    data: newAttachmentIds.map((uploadId) => ({
-      uploadId,
-      commentId,
-    })),
-  });
 }
