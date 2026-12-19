@@ -609,6 +609,12 @@ capabilities:
         tools:
         - workspace_snapshot_get
         - workspace_overview_get
+        - workspace_notification_preferences_get
+        - workspace_notification_preference_set
+        - workspace_reminder_list
+        - workspace_reminder_create
+        - workspace_reminder_update
+        - workspace_reminder_delete
         - workspace_notification_list
         - workspace_notification_read
         - workspace_schedule_next

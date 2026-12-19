@@ -69,6 +69,22 @@ const TOOL_SCOPE_MAP: Record<string, ToolScopeRequirement[]> = {
   workspace_young_organizer_subscription_set: [
     { feature: "workspace.young-subscription", action: "write" },
   ],
+  workspace_notification_preferences_get: [
+    { feature: "workspace.notification-preference", action: "read" },
+  ],
+  workspace_notification_preference_set: [
+    { feature: "workspace.notification-preference", action: "write" },
+  ],
+  workspace_reminder_list: [{ feature: "workspace.reminder", action: "read" }],
+  workspace_reminder_create: [
+    { feature: "workspace.reminder", action: "write" },
+  ],
+  workspace_reminder_update: [
+    { feature: "workspace.reminder", action: "write" },
+  ],
+  workspace_reminder_delete: [
+    { feature: "workspace.reminder", action: "write" },
+  ],
   workspace_notification_list: [
     { feature: "workspace.notification", action: "read" },
   ],

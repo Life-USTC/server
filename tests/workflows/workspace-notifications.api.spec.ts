@@ -293,6 +293,63 @@ test("campus reminders use Shanghai time and withdraw obsolete deadlines without
       location: "5201",
       roomCode: "5201",
     });
+    const preferences = "/api/workspace/notification-preferences";
+    const legacyChangesSince = new Date(
+      Date.now() - 60 * 60 * 1000,
+    ).toISOString();
+    async function qqExamKinds(legacy = false) {
+      const requestResult = await request.get(`${inbox}/qq`, {
+        params: legacy ? { legacyChangesSince } : {},
+      });
+      await expect(requestResult).toBeOK();
+      const { data } = await requestResult.json();
+      return (data as Notice[])
+        .filter(
+          (row) =>
+            row.title.includes("DUE-NOTICE") && row.kind.startsWith("exam_"),
+        )
+        .map((row) => row.kind);
+    }
+    // A replacement notice covers the countdown only on a channel where the
+    // recipient actually opted in to that revision.
+    expect(await qqExamKinds()).toEqual(["exam_start"]);
+    const pendingExams = await request.get(`${inbox}/qq`);
+    expect((await pendingExams.json()).data).toContainEqual(
+      expect.objectContaining({
+        id: covered?.id,
+        sourceId: "81241",
+        examJwId: "912345678901234",
+        coveredAt: null,
+      }),
+    );
+    expect(await qqExamKinds(true)).toEqual(["exam_changed", "exam_changed"]);
+    const imported = await request.put(preferences, {
+      data: {
+        channel: "qq",
+        categories: ["exam", "changes"],
+        version: 0,
+        legacyChangesSince,
+      },
+    });
+    await expect(imported).toBeOK();
+    expect((await imported.json()).changesSince).toBe(legacyChangesSince);
+    expect(await qqExamKinds()).toEqual(["exam_changed", "exam_changed"]);
+    await expect(
+      await request.put(preferences, {
+        data: { channel: "qq", categories: ["exam"], version: 1 },
+      }),
+    ).toBeOK();
+    expect(await qqExamKinds(true)).toEqual(["exam_start"]);
+    await expect(
+      await request.put(preferences, {
+        data: { channel: "inbox", categories: ["exam"], version: 0 },
+      }),
+    ).toBeOK();
+    expect((await list()).map((n) => n.kind)).toEqual(["exam_start"]);
+    expect((await list())[0].location).toBe("5201");
+    await db.query('DELETE FROM "NotificationPreference" WHERE "userId"=$1', [
+      user.id,
+    ]);
     await db.query(`UPDATE "Todo" SET completed=true WHERE id=$1`, [id]);
     await db.query(
       `INSERT INTO "HomeworkCompletion"("userId","homeworkId") VALUES ($1,$2)`,
@@ -375,6 +432,9 @@ test("campus reminders use Shanghai time and withdraw obsolete deadlines without
     expect(await list(true)).toEqual([]);
   } finally {
     await db.query("ROLLBACK");
+    await db.query('DELETE FROM "NotificationPreference" WHERE "userId"=$1', [
+      user.id,
+    ]);
     await db.query(
       `DELETE FROM "CampusNotification" WHERE "userId"=$1 AND title LIKE '%DUE-NOTICE%'`,
       [user.id],
@@ -551,8 +611,40 @@ test("a linked channel needs its own grant and all three transports share the sa
       return item;
     };
     const notice = await inboxItem();
+    const rules = "/api/workspace/reminders";
+    const channels = "/api/workspace/notification-preferences";
+    const note = `Private text ${id}`;
+    const spec = {
+      text: note,
+      frequency: "daily",
+      weekday: null,
+      timeOfDay: "12:00",
+      timezone: "Asia/Shanghai",
+      endDate: null,
+      paused: false,
+    };
+    const ruleResult = await request.post(rules, {
+      data: { ...spec, requestId: id },
+    });
+    await expect(ruleResult).toBeOK();
+    const rule = await ruleResult.json();
+    await db.query(
+      `UPDATE "WorkspaceReminder" SET "nextAt"=now()-interval '5 seconds' WHERE id=$1`,
+      [rule.id],
+    );
+    await expect(
+      await request.put(channels, {
+        data: { channel: "qq", categories: ["recurring", "todo"], version: 0 },
+      }),
+    ).toBeOK();
+    const allScopes =
+      "workspace.notification:read workspace.reminder:write workspace.notification-preference:write";
     for (const [endpoint, scope] of [
       ["auth", "workspace.young-notification:read"],
+      ["auth", "workspace.todo:read"],
+      ["auth", allScopes],
+      ["graphql", allScopes],
+      ["mcp", allScopes],
       ["auth", "workspace.notification:read"],
       ["graphql", "workspace.notification:read"],
       ["mcp", "workspace.notification:write"],
@@ -600,14 +692,19 @@ test("a linked channel needs its own grant and all three transports share the sa
       const consent = await request.post(
         new URL("?/consent", consentUrl).href,
         {
-          headers: { accept: "application/json" },
-          form: {
-            accept: "true",
-            scope,
-            scopeSelectionEnabled: "true",
-            scopes: scope,
-            oauthQuery: consentUrl.searchParams.toString(),
+          headers: {
+            accept: "application/json",
+            "content-type": "application/x-www-form-urlencoded",
           },
+          data: new URLSearchParams([
+            ["accept", "true"],
+            ["scope", scope],
+            ["scopeSelectionEnabled", "true"],
+            ...scope
+              .split(" ")
+              .map((value) => ["scopes", value] as [string, string]),
+            ["oauthQuery", consentUrl.searchParams.toString()],
+          ]).toString(),
           maxRedirects: 0,
         },
       );
@@ -647,7 +744,35 @@ test("a linked channel needs its own grant and all three transports share the sa
           const response = await bearer.get(inbox, {
             params: { delivery: true },
           });
+          const pending = await bearer.get(`${inbox}/qq`);
+          await expect(pending).toBeOK();
+          const delivered = await pending.json();
+          if (scope !== allScopes) {
+            expect(delivered.preference).toBeNull();
+            expect(delivered.nextReminderAt).toBeNull();
+            expect(JSON.stringify(delivered)).not.toContain(note);
+            expect((await bearer.get(rules)).status()).toBe(401);
+            expect((await bearer.get(channels)).status()).toBe(401);
+          } else {
+            expect(delivered.nextReminderAt).toBeTruthy();
+            expect(delivered.preference.categories).toContain("recurring");
+            expect(delivered.data).toContainEqual(
+              expect.objectContaining({ title: note, kind: "recurring" }),
+            );
+            await expect(await bearer.get(rules)).toBeOK();
+            await expect(await bearer.get(channels)).toBeOK();
+          }
+          if (scope === "workspace.todo:read") {
+            expect(response.status()).toBe(401);
+            expect(delivered.data).toEqual([
+              expect.objectContaining({ id: notice.id, kind: "todo_due" }),
+            ]);
+            expect(delivered.pagination.total).toBe(1);
+            continue;
+          }
           if (scope === "workspace.young-notification:read") {
+            expect(delivered.data).toEqual([]);
+            expect(delivered.pagination.total).toBe(0);
             expect(response.status()).toBe(401);
             await expect(
               await bearer.get("/api/workspace/young-notifications"),
@@ -666,6 +791,79 @@ test("a linked channel needs its own grant and all three transports share the sa
             ).status(),
           ).toBe(401);
         } else if (endpoint === "graphql") {
+          if (scope === allScopes) {
+            const graph = await bearer.post(resource, {
+              data: {
+                query: `query {
+              workspace { reminders { items { id text paused } } notificationPreferences { channel version }
+                notifications { items { title } } }
+            }`,
+              },
+            });
+            await expect(graph).toBeOK();
+            const result = await graph.json();
+            expect(result.errors).toBeUndefined();
+            expect(result.data.workspace.reminders.items).toContainEqual(
+              expect.objectContaining({ text: note, id: rule.id }),
+            );
+            expect(
+              result.data.workspace.notificationPreferences,
+            ).toContainEqual({ channel: "qq", version: 1 });
+            expect(result.data.workspace.notifications.items).toContainEqual({
+              title: note,
+            });
+            const mutate = async (
+              query: string,
+              variables: Record<string, unknown>,
+            ) => {
+              const response = await bearer.post(resource, {
+                data: { query, variables },
+              });
+              await expect(response).toBeOK();
+              const answer = await response.json();
+              expect(answer.errors).toBeUndefined();
+              return answer.data;
+            };
+            const created = await mutate(
+              `mutation($input:CreateWorkspaceReminderInput!){
+               workspaceReminderCreate(input:$input){ id version paused }
+               workspaceNotificationPreferenceSet(input:{channel:"inbox",categories:["recurring","todo"],version:0}) { version }
+            }`,
+              {
+                input: {
+                  ...spec,
+                  text: "A separate rule",
+                  requestId: randomUUID(),
+                },
+              },
+            );
+            expect(created.workspaceNotificationPreferenceSet).toEqual({
+              version: 1,
+            });
+            const { id: ruleId, version } = created.workspaceReminderCreate;
+            const updated = await mutate(
+              `mutation($id:Int!,$input:UpdateWorkspaceReminderInput!){
+               workspaceReminderUpdate(id:$id,input:$input){ id version paused }
+            }`,
+              { id: ruleId, input: { ...spec, paused: true, version } },
+            );
+            expect(updated.workspaceReminderUpdate).toEqual({
+              id: ruleId,
+              version: 2,
+              paused: true,
+            });
+            const deleted = await mutate(
+              `mutation($id:Int!){
+              workspaceReminderDelete(id:$id,version:2){ id success }
+            }`,
+              { id: ruleId },
+            );
+            expect(deleted.workspaceReminderDelete).toEqual({
+              id: String(ruleId),
+              success: true,
+            });
+            continue;
+          }
           const response = await bearer.post(resource, {
             data: {
               query: `query {
@@ -676,6 +874,7 @@ test("a linked channel needs its own grant and all three transports share the sa
           await expect(response).toBeOK();
           const graph = await response.json();
           expect(graph.errors).toBeUndefined();
+          expect(JSON.stringify(graph.data)).not.toContain(note);
           expect(graph.data.workspace.notifications.items).toContainEqual(
             expect.objectContaining({ id: notice.id, readAt: null }),
           );
@@ -690,11 +889,35 @@ test("a linked channel needs its own grant and all three transports share the sa
                 requestInit: { headers },
               }),
             );
+            if (scope === allScopes) {
+              const listed = await client.callTool({
+                name: "workspace_reminder_list",
+                arguments: { mode: "full" },
+              });
+              expect(listed.structuredContent).toMatchObject({
+                data: expect.arrayContaining([
+                  expect.objectContaining({ text: note, id: rule.id }),
+                ]),
+              });
+              const saved = await client.callTool({
+                name: "workspace_notification_preference_set",
+                arguments: { channel: "ios", categories: ["todo"], version: 0 },
+              });
+              expect(saved.structuredContent).toMatchObject({
+                channel: "ios",
+                categories: ["todo"],
+                version: 1,
+              });
+              continue;
+            }
             const result = await client.callTool({
               name: "workspace_notification_list",
               arguments: { unread: true, mode: "full" },
             });
             expect(result.isError).not.toBe(true);
+            expect(JSON.stringify(result.structuredContent)).not.toContain(
+              note,
+            );
             expect(result.structuredContent).toMatchObject({
               data: expect.arrayContaining([
                 expect.objectContaining({ id: notice.id, readAt: null }),
@@ -718,6 +941,13 @@ test("a linked channel needs its own grant and all three transports share the sa
     }
     expect((await inboxItem()).readAt).toBeTruthy();
   } finally {
+    await db.query(
+      'DELETE FROM "WorkspaceReminder" WHERE "userId"=$1 AND "requestId"=$2',
+      [user.id, id],
+    );
+    await db.query('DELETE FROM "NotificationPreference" WHERE "userId"=$1', [
+      user.id,
+    ]);
     await db.query('DELETE FROM "Todo" WHERE id=$1', [id]);
     await db.query(
       'DELETE FROM "CampusNotification" WHERE "userId"=$1 AND "sourceId"=$2',
@@ -838,13 +1068,17 @@ test("a personal calendar rebuild sees one snapshot while a saved section change
       VALUES($1,$1||'@debug.local',$2,now())`,
       [owner, token],
     );
+    // Seed section 1 is watched by other workflow users. Mutating homework
+    // there would leave unrelated, durable changes in their inboxes.
+    await db.query(`INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
+      VALUES (81247,981247,'SNAPSHOT-NOTICE',1,1)`);
     await db.query(
       `INSERT INTO "Homework"(id,title,"updatedAt","sectionId","submissionDueAt")
-      VALUES ($1,'BeforeSnapshot',now(),1,now()+interval '6 hours')`,
+      VALUES ($1,'BeforeSnapshot',now(),81247,now()+interval '6 hours')`,
       [homework],
     );
     await db.query(
-      `INSERT INTO "UserSectionSubscription"("userId","sectionId") VALUES ($1,1)`,
+      `INSERT INTO "UserSectionSubscription"("userId","sectionId") VALUES ($1,81247)`,
       [owner],
     );
     await db.query(
@@ -880,6 +1114,7 @@ test("a personal calendar rebuild sees one snapshot while a saved section change
     await db.query("ROLLBACK");
     await db.query('DELETE FROM "User" WHERE id=$1', [owner]);
     await db.query('DELETE FROM "Homework" WHERE id=$1', [homework]);
+    await db.query('DELETE FROM "Section" WHERE id=81247');
     await db.end();
   }
 });

@@ -8,6 +8,13 @@ import {
   workspaceNotificationReadSchema,
 } from "@/lib/api/schemas/workspace-notifications";
 import {
+  notificationPreferenceSchema,
+  notificationPreferencesSchema,
+  reminderDeletedSchema,
+  reminderPageSchema,
+  reminderSchema,
+} from "@/lib/api/schemas/workspace-reminders";
+import {
   youngEventSubscriptionListSchema,
   youngEventSubscriptionStateSchema,
   youngNotificationListSchema,
@@ -72,6 +79,16 @@ const TOOL_OUTPUT_SCHEMAS: Record<string, McpToolOutputSchema> = {
   workspace_young_organizer_subscription_set: objectOutputSchemaFromApi(
     youngOrganizerSubscriptionStateSchema,
   ),
+  workspace_notification_preferences_get: objectOutputSchemaFromApi(
+    notificationPreferencesSchema,
+  ),
+  workspace_notification_preference_set: objectOutputSchemaFromApi(
+    notificationPreferenceSchema,
+  ),
+  workspace_reminder_list: objectOutputSchemaFromApi(reminderPageSchema),
+  workspace_reminder_create: objectOutputSchemaFromApi(reminderSchema),
+  workspace_reminder_update: objectOutputSchemaFromApi(reminderSchema),
+  workspace_reminder_delete: objectOutputSchemaFromApi(reminderDeletedSchema),
   workspace_notification_list: objectOutputSchemaFromApi(
     workspaceNotificationListSchema,
   ),

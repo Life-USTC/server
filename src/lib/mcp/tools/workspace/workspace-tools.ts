@@ -14,6 +14,11 @@ import {
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
 import {
+  expandScopeClaim,
+  hasRequiredFeatureScope,
+} from "@/lib/oauth/scope-registry";
+import { registerReminderTools } from "./reminder-tools";
+import {
   listCatalogLinksTool,
   listWorkspaceLinkPinsTool,
   setWorkspaceLinkPinStateTool,
@@ -24,7 +29,15 @@ import {
   getWorkspaceTool,
 } from "./workspace-tool-actions";
 
+function personal(scopes?: string[]) {
+  return hasRequiredFeatureScope(expandScopeClaim(scopes), {
+    feature: "workspace.reminder",
+    action: "read",
+  });
+}
+
 export function registerWorkspaceTools(server: McpServer) {
+  registerReminderTools(server);
   server.registerTool(
     "workspace_notification_list",
     {
@@ -40,7 +53,10 @@ export function registerWorkspaceTools(server: McpServer) {
     },
     async (args, extra) =>
       jsonToolResult(
-        await listWorkspaceNotifications(getUserId(extra.http?.authInfo), args),
+        await listWorkspaceNotifications(getUserId(extra.http?.authInfo), {
+          ...args,
+          includePersonal: personal(extra.http?.authInfo?.scopes),
+        }),
         { mode: resolveMcpMode(args.mode) },
       ),
   );
@@ -58,6 +74,8 @@ export function registerWorkspaceTools(server: McpServer) {
         await readWorkspaceNotification(
           getUserId(extra.http?.authInfo),
           args.id,
+          new Date(),
+          personal(extra.http?.authInfo?.scopes),
         ),
         { mode: resolveMcpMode(args.mode) },
       ),

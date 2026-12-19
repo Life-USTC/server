@@ -11,26 +11,16 @@ import {
   type PaginationInput,
 } from "@/lib/pagination";
 import {
-  addShanghaiTime,
-  startOfShanghaiDay,
-} from "@/lib/time/shanghai-format";
-import {
   projectedChange,
   projectedState,
   type YoungProjection,
   youngEventChangeBody,
-  youngReminderCandidates,
-  youngSignupReminderExpiry,
-  youngSignupRemindersBlocked,
 } from "./young-notification-state";
 import { lockYoungSubscriptionUser } from "./young-subscription-service";
 
 type EventChange = {
   youngId: string;
   state: string;
-  reminderKeys: string[];
-  title: string;
-  signupExpiry: Date | null;
   history: { name: string; body: string; at: Date }[];
 };
 
@@ -50,17 +40,7 @@ async function recordEventChanges(
   >`
     WITH changes AS (
       SELECT * FROM jsonb_to_recordset(${JSON.stringify(updates)}::jsonb)
-        AS c("youngId" text, state text, "reminderKeys" text[], steps int, title text, "signupExpiry" timestamp)
-    ), obsolete AS (
-      DELETE FROM "YoungNotification" n USING changes c
-      WHERE n."userId" = ${userId} AND n."youngId" = c."youngId"
-        AND n."readAt" IS NULL AND n.kind IN ('signup_open', 'signup_deadline', 'event_start')
-        AND n."dedupeKey" <> ALL(c."reminderKeys")
-    ), retained AS (
-      UPDATE "YoungNotification" n SET title=c.title,
-        "expiresAt"=CASE WHEN n.kind='signup_open' THEN c."signupExpiry" ELSE n."expiresAt" END
-      FROM changes c WHERE n."userId"=${userId} AND n."youngId"=c."youngId"
-        AND n."readAt" IS NULL AND n."dedupeKey" = ANY(c."reminderKeys")
+        AS c("youngId" text, state text, steps int)
     )
     UPDATE "UserYoungEventSubscription" s
     SET "observedState" = c.state, "observedRevision" = s."observedRevision" + c.steps
@@ -108,28 +88,9 @@ export async function refreshYoungInbox(
   const subscriptions = await tx.userYoungEventSubscription.findMany({
     where: { userId },
     select: {
-      id: true,
+      youngId: true,
       observedState: true,
       observedRevision: true,
-      createdAt: true,
-      remindSignup: true,
-      remindDeadline: true,
-      remindStart: true,
-      event: {
-        select: {
-          youngId: true,
-          name: true,
-          location: true,
-          status: true,
-          signupStatusCode: true,
-          requiresSignup: true,
-          sourceMissing: true,
-          startAt: true,
-          endAt: true,
-          applyStartAt: true,
-          applyEndAt: true,
-        },
-      },
     },
   });
   const pending = await pendingChanges<YoungProjection>(tx, userId, "young");
@@ -140,14 +101,9 @@ export async function refreshYoungInbox(
     revisions.set(change.entity, rows);
   }
   const changes: EventChange[] = [];
-  const blockedSignups: string[] = [];
-  const notifications: Prisma.YoungNotificationCreateManyInput[] = [];
   for (const subscription of subscriptions) {
-    const event = subscription.event;
-    const candidates = youngReminderCandidates(event, subscription, now);
-    const reminderKey = (kind: string, at: Date | null) =>
-      `${subscription.id}:${kind}:${at?.toISOString()}`;
-    const updates = revisions.get(event.youngId) ?? [];
+    const { youngId } = subscription;
+    const updates = revisions.get(youngId) ?? [];
     // During rollout the old Worker may have already recorded part of this
     // history. Never discard reversals that start at the observed state. A
     // legacy read also cannot have covered the new eligibility/host fields.
@@ -181,158 +137,11 @@ export async function refreshYoungInbox(
       }
       if (body) history.push({ name: current.name, body, at: recordedAt });
     }
-    if (history.length) {
-      changes.push({
-        youngId: event.youngId,
-        state: checkpoint,
-        title: event.name,
-        signupExpiry: youngSignupReminderExpiry(event),
-        history,
-        reminderKeys: candidates.map((item) => reminderKey(item.kind, item.at)),
-      });
-    } else if (youngSignupRemindersBlocked(event, now)) {
-      // Time alone can invalidate a previously open registration.
-      const expiry = youngSignupReminderExpiry(event);
-      if (expiry && expiry > now) blockedSignups.push(event.youngId);
-    }
-    for (const candidate of candidates) {
-      const dedupeKey = reminderKey(candidate.kind, candidate.at);
-      notifications.push({
-        userId,
-        youngId: event.youngId,
-        kind: candidate.kind,
-        title: event.name,
-        body: candidate.label,
-        dedupeKey,
-        createdAt: now,
-        expiresAt: candidate.end,
-      });
-    }
+    if (history.length) changes.push({ youngId, state: checkpoint, history });
   }
   if (changes.length) await recordEventChanges(tx, userId, changes);
   await advanceCursors(tx, userId, pending);
-  if (blockedSignups.length) {
-    await tx.youngNotification.deleteMany({
-      where: {
-        userId,
-        youngId: { in: blockedSignups },
-        kind: { in: ["signup_open", "signup_deadline"] },
-        readAt: null,
-        expiresAt: { gt: now },
-      },
-    });
-  }
-
-  const dayEnd = startOfShanghaiDay(now);
-  const dayStart = addShanghaiTime(dayEnd, -1, "day");
-  // Don't wait for tomorrow's digest if that could miss a real deadline.
-  const nextSweep = addShanghaiTime(
-    addShanghaiTime(dayEnd, 1, "day"),
-    10,
-    "minute",
-  );
-  const digests = await tx.$queryRaw<
-    {
-      organizerId: string | null;
-      youngId: string | null;
-      title: string;
-      total: bigint;
-      names: string[];
-      schoolOrganizerSourceIds: string[];
-    }[]
-  >`
-      WITH legacy AS (
-        SELECT "organizerId", "createdAt" FROM "UserYoungOrganizerSubscription"
-        WHERE "userId" = ${userId}
-      ), school_favorites AS (
-        SELECT f."sourceId", f."createdAt", COALESCE(o.name, f.name) AS name
-        FROM "UserYoungSchoolOrganizerFavorite" f
-        LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
-        WHERE f."userId" = ${userId}
-      ), eligible_events AS (
-        SELECT id, "youngId", name, "startAt", "departmentId", "organizerId", "createdAt",
-               "createdAt" >= ${dayEnd} AS early
-        FROM "YoungEvent"
-        WHERE (EXISTS (SELECT 1 FROM school_favorites) OR EXISTS (SELECT 1 FROM legacy))
-          AND "createdAt" >= ${dayStart} AND "createdAt" <= ${now}
-          AND NOT "sourceMissing" AND "startAt" >= ${now}
-          AND ("createdAt" < ${dayEnd} OR "startAt" <= ${nextSweep}
-            OR ("requiresSignup" IS DISTINCT FROM false
-                AND "signupStatusCode" IS DISTINCT FROM '28' AND status IS DISTINCT FROM '报名已结束'
-                AND "applyEndAt" > ${now} AND "applyEndAt" <= ${nextSweep}))
-      ), school_matches AS (
-        SELECT e."youngId", e.name, f."sourceId", f.name AS organizer
-        FROM school_favorites f
-        JOIN "YoungEventOrganizationMember" m ON m."organizationSourceId" = f."sourceId"
-        JOIN eligible_events e ON e.id = m."eventId" AND e."createdAt" > f."createdAt"
-        UNION
-        SELECT e."youngId", e.name, f."sourceId", f.name AS organizer
-        FROM school_favorites f
-        JOIN eligible_events e ON e."departmentId" = f."sourceId" AND e."createdAt" > f."createdAt"
-        WHERE NOT EXISTS (
-          SELECT 1 FROM "YoungEventOrganizationMember" m
-          WHERE m."eventId" = e.id AND m.role = 'organizing_unit'
-        )
-      ), legacy_matches AS (
-        SELECT e.* FROM legacy f JOIN eligible_events e ON e."organizerId" = f."organizerId"
-        WHERE e."createdAt" > f."createdAt" AND NOT EXISTS (
-          SELECT 1 FROM "YoungNotification" n
-          WHERE n."userId" = ${userId} AND n.kind = 'organizer_digest' AND n."youngId" = e."youngId"
-        )
-      ), ranked AS (
-        SELECT e."organizerId", e.name, row_number() OVER (
-          PARTITION BY e."organizerId" ORDER BY e."startAt", e."youngId"
-        ) AS position
-        FROM legacy_matches e WHERE NOT e.early
-      )
-      SELECT r."organizerId", NULL AS "youngId", o.name AS title, count(*) AS total,
-             array_agg(r.name ORDER BY r.position) FILTER (WHERE r.position <= 10) AS names,
-             ARRAY[]::text[] AS "schoolOrganizerSourceIds"
-      FROM ranked r
-      JOIN "YoungOrganizer" o ON o.id = r."organizerId"
-      GROUP BY r."organizerId", o.name
-      UNION ALL
-      SELECT e."organizerId", e."youngId", e.name, 1, ARRAY[o.name], ARRAY[]::text[]
-      FROM legacy_matches e JOIN "YoungOrganizer" o ON o.id = e."organizerId"
-      WHERE e.early AND NOT EXISTS (SELECT 1 FROM school_matches m WHERE m."youngId"=e."youngId")
-      UNION ALL
-      SELECT NULL, "youngId", name, count(*),
-             array_agg(DISTINCT organizer ORDER BY organizer),
-             array_agg(DISTINCT "sourceId" ORDER BY "sourceId")
-      FROM school_matches
-      GROUP BY "youngId", name
-    `;
-  for (const {
-    organizerId,
-    youngId,
-    title,
-    total,
-    names,
-    schoolOrganizerSourceIds,
-  } of digests) {
-    notifications.push({
-      userId,
-      organizerId,
-      youngId,
-      kind: "organizer_digest",
-      title,
-      body: youngId
-        ? names.join(" · ")
-        : `${total} 个新活动 / new events: ${names.join(" · ")}${total > names.length ? " …" : ""}`,
-      dedupeKey: youngId
-        ? organizerId
-          ? `organizer-event:${organizerId}:${youngId}`
-          : `school-organizer:${youngId}`
-        : `organizer:${organizerId}:${dayStart.toISOString()}`,
-      schoolOrganizerSourceIds,
-      createdAt: now,
-    });
-  }
-  if (notifications.length)
-    await tx.youngNotification.createMany({
-      data: notifications,
-      skipDuplicates: true,
-    });
+  await tx.$executeRaw`SELECT public.refresh_young_reminders(${now}::timestamp)`;
   return changes.length > 0;
 }
 

@@ -10,6 +10,7 @@ const previewCommand = [
   `bun run preview --port ${port}`,
   // Let the OS assign the inspector port when concurrent previews bind.
   "--inspector-port 0",
+  "--test-scheduled",
   `--var APP_PUBLIC_ORIGIN:${baseURL}`,
   "--var AUTH_SECRET:life-ustc-local-playwright-tests-only",
   "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",

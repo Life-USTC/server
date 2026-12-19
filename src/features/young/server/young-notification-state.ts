@@ -1,5 +1,4 @@
 import { toShanghaiDateTimeLocalValue } from "@/lib/time/shanghai-format";
-import { youngSignupRestriction } from "../lib/young-event-status";
 
 type EventState = {
   name: string;
@@ -26,73 +25,6 @@ export function youngEventState(event: EventState) {
     event.applyStartAt,
     event.applyEndAt,
   ]);
-}
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-export function youngSignupReminderExpiry(event: EventState) {
-  return (
-    event.applyEndAt ??
-    (event.applyStartAt && new Date(event.applyStartAt.getTime() + DAY_MS))
-  );
-}
-
-export function youngSignupRemindersBlocked(event: EventState, now: Date) {
-  return (
-    youngSignupRestriction(event) !== null ||
-    (event.endAt !== null &&
-      event.endAt <= now &&
-      (!event.startAt || event.startAt <= event.endAt))
-  );
-}
-
-export function youngReminderCandidates(
-  event: EventState,
-  subscription: {
-    createdAt: Date;
-    remindSignup: boolean;
-    remindDeadline: boolean;
-    remindStart: boolean;
-  },
-  now: Date,
-) {
-  if (event.sourceMissing) return [];
-  const allowSignup = !youngSignupRemindersBlocked(event, now);
-  const candidates = [
-    {
-      kind: "signup_open",
-      enabled: allowSignup && subscription.remindSignup,
-      at: event.applyStartAt,
-      lead: 0,
-      end: youngSignupReminderExpiry(event),
-      label: "报名已开始 / Registration opened",
-    },
-    {
-      kind: "signup_deadline",
-      enabled: allowSignup && subscription.remindDeadline,
-      at: event.applyEndAt,
-      lead: DAY_MS,
-      end: event.applyEndAt,
-      label: "报名即将截止 / Registration closes soon",
-    },
-    {
-      kind: "event_start",
-      enabled: subscription.remindStart,
-      at: event.startAt,
-      lead: 60 * 60 * 1000,
-      end: event.startAt,
-      label: "活动即将开始 / Event starts soon",
-    },
-  ];
-  return candidates.filter(
-    (item) =>
-      item.enabled &&
-      item.at &&
-      item.at.getTime() - item.lead <= now.getTime() &&
-      item.end &&
-      item.end > now &&
-      (item.kind !== "signup_open" || item.at >= subscription.createdAt),
-  );
 }
 
 const GENERIC_CHANGE =

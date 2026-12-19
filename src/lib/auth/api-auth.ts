@@ -50,6 +50,8 @@ export type ApiPrincipal =
 
 export type RestAuthOptions = {
   bearerScope: RestBearerScopeRequirement;
+  /** Only for read projections that independently filter every returned source. */
+  alternativeReadFeatures?: readonly RestFeature[];
   rateLimit?: {
     action?: string;
     tier?: UserMutationRateLimitTier;
@@ -66,8 +68,6 @@ export async function resolveApiPrincipal(
     // A bearer token is only meaningful when the route declares the exact
     // feature/action it accepts. Optional session-only routes must not turn an
     // unrelated OAuth scope into ambient access to private workspace data.
-    const requirement = options.bearerScope;
-
     const token = bearer.token ?? "";
     if (!token) return null;
     try {
@@ -90,7 +90,15 @@ export async function resolveApiPrincipal(
         return null;
       }
 
-      if (!hasRequiredFeatureScope(verified.scope, requirement)) return null;
+      const requirements = [options.bearerScope];
+      if (options.bearerScope.action === "read") {
+        for (const feature of options.alternativeReadFeatures ?? [])
+          requirements.push({ feature, action: "read" });
+      }
+      const requirement = requirements.find((scope) =>
+        hasRequiredFeatureScope(verified.scope, scope),
+      );
+      if (!requirement) return null;
       registerOAuthRequestUsage(request, {
         userId: verified.sub,
         clientId: verified.clientId,

@@ -1,4 +1,5 @@
 import { readWorkspaceNotification } from "@/features/workspace/server/workspace-notification-service";
+import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import type { GraphqlContext } from "../context";
 import { requireGraphqlMutation } from "../mutation-guard";
 import {
@@ -15,6 +16,7 @@ import {
 } from "./descriptions";
 import { homeworkMutationResolvers } from "./homeworks";
 import { linkMutationResolvers } from "./links";
+import { reminderMutationResolvers } from "./reminders";
 import { batchMutationErrorCodeResolver } from "./shared";
 import {
   sectionSubscriptionBatchActionResolver,
@@ -69,6 +71,31 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     REMOVE
   }
 
+  input SetNotificationPreferenceInput {
+    channel: String!
+    categories: [String!]!
+    version: Int!
+  }
+  input CreateWorkspaceReminderInput {
+    requestId: String!
+    text: String!
+    frequency: String!
+    weekday: Int
+    timeOfDay: String!
+    timezone: String!
+    endDate: String
+    paused: Boolean!
+  }
+  input UpdateWorkspaceReminderInput {
+    version: Int!
+    text: String!
+    frequency: String!
+    weekday: Int
+    timeOfDay: String!
+    timezone: String!
+    endDate: String
+    paused: Boolean!
+  }
   input CreateTodoInput {
     title: String!
     content: String
@@ -350,6 +377,10 @@ export const graphqlMutationTypeDefs = /* GraphQL */ `
     todoCreate(input: CreateTodoInput!): TodoMutationPayload!
     todoUpdate(id: ID!, input: UpdateTodoInput!): TodoMutationPayload!
     workspaceNotificationRead(id: ID!): DeleteMutationPayload!
+    workspaceNotificationPreferenceSet(input:SetNotificationPreferenceInput!): WorkspaceNotificationPreference!
+    workspaceReminderCreate(input:CreateWorkspaceReminderInput!): WorkspaceReminder!
+    workspaceReminderUpdate(id:Int!,input:UpdateWorkspaceReminderInput!): WorkspaceReminder!
+    workspaceReminderDelete(id:Int!,version:Int!): DeleteMutationPayload!
     todoDelete(id: ID!): DeleteMutationPayload!
     todoCompletionsSet(
       items: [TodoCompletionBatchItemInput!]!
@@ -433,8 +464,15 @@ export const graphqlMutationResolvers = {
       return readWorkspaceNotification(
         principal.userId,
         requireMutationId(args.id, "notification id"),
+        new Date(),
+        principal.kind === "session" ||
+          hasRequiredFeatureScope(principal.scopes, {
+            feature: "workspace.reminder",
+            action: "read",
+          }),
       );
     },
+    ...reminderMutationResolvers,
     ...todoMutationResolvers,
     ...homeworkMutationResolvers,
     ...subscriptionMutationResolvers,

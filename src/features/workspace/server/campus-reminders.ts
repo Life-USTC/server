@@ -9,16 +9,12 @@ import { todoDetailHref } from "../lib/workspace-nav";
 import {
   type CampusNotice,
   campusEndTime,
-  campusTime,
   displayInstant,
   placeLabel,
   reminderKey,
   type SectionLabel,
   sectionTitle,
 } from "./section-notification-state";
-
-const DAY = 24 * 60 * 60 * 1000;
-const HALF_HOUR = 30 * 60 * 1000;
 
 type Candidate = {
   kind: "class_start" | "exam_start" | "homework_due" | "todo_due";
@@ -27,9 +23,8 @@ type Candidate = {
   section: string | null;
   title: string | null;
   date: string | null;
-  start: number | null;
   end: number | null;
-  due: Date | null;
+  startsAt: Date;
   place: string | null;
   roomCode: string | null;
 };
@@ -58,56 +53,12 @@ export async function campusReminders(
   sections: Map<string, SavedSection>,
   covers: Map<string, Date>,
 ) {
-  const tomorrow = new Date(now.getTime() + DAY);
-  const today = formatShanghaiDate(now);
-  const through = formatShanghaiDate(tomorrow);
-  // Date-only and HHMM columns are local campus time. Deadlines, in
-  // contrast, are instants. Bound each source before constructing the union.
   const rows = await tx.$queryRaw<Candidate[]>`
-    WITH active AS MATERIALIZED (
-      SELECT s.id, f.kind FROM "UserSectionSubscription" f
-      JOIN "Section" s ON s.id=f."sectionId"
-      WHERE f."userId"=${userId} AND s."retiredAt" IS NULL
-    )
-    SELECT 'class_start' AS kind, a.id::text AS id, a.id::text AS key, a.id::text AS section,
-      NULL::text AS title, s.date::text AS date, s."startTime" AS start, s."endTime" AS end,
-      NULL::timestamp AS due,
-      COALESCE(NULLIF(trim(s."customPlace"),''),concat_ws(' ', p."nameCn", b."nameCn", r."nameCn")) AS place,
-      CASE WHEN NULLIF(trim(s."customPlace"),'') IS NULL THEN r.code END AS "roomCode"
-    FROM active a JOIN "Schedule" s ON s."sectionId"=a.id
-    LEFT JOIN "Room" r ON r.id=s."roomId"
-    LEFT JOIN "Building" b ON b.id=r."buildingId"
-    LEFT JOIN "Campus" p ON p.id=b."campusId"
-    WHERE s.date BETWEEN ${today}::date AND ${formatShanghaiDate(new Date(now.getTime() + HALF_HOUR))}::date
-    UNION ALL
-    SELECT 'exam_start', e.id::text, e."jwId"::text, a.id::text, NULL, e."examDate"::text,
-      e."startTime", e."endTime", NULL,
-      (SELECT string_agg(DISTINCT trim(r.room),'、' ORDER BY trim(r.room))
-        FROM "ExamRoom" r WHERE r."examId"=e.id AND trim(r.room)<>''), NULL
-    FROM active a JOIN "Exam" e ON e."sectionId"=a.id
-    WHERE e."examDate" BETWEEN ${today}::date AND ${through}::date AND e."startTime" IS NOT NULL
-    UNION ALL
-    SELECT 'homework_due', h.id, h.id, a.id::text, h.title, NULL, NULL, NULL, h."submissionDueAt", NULL, NULL
-    FROM active a JOIN "Homework" h ON h."sectionId"=a.id
-    WHERE h."deletedAt" IS NULL AND a.kind::text<>'teaching_assistant'
-      AND h."submissionDueAt">${now} AND h."submissionDueAt"<=${tomorrow}
-      AND NOT EXISTS (SELECT 1 FROM "HomeworkCompletion" x WHERE x."userId"=${userId} AND x."homeworkId"=h.id)
-    UNION ALL
-    SELECT 'todo_due', t.id, t.id, NULL, t.title, NULL, NULL, NULL, t."dueAt", NULL, NULL
-    FROM "Todo" t WHERE t."userId"=${userId} AND NOT t.completed AND t."dueAt">${now} AND t."dueAt"<=${tomorrow}
-    ORDER BY kind, id, start, place
+    SELECT * FROM public.campus_reminder_candidates(${now}::timestamp)
   `;
-
   const notices = new Map<string, CampusNotice>();
   for (const row of rows) {
-    const start = row.due ?? campusTime(row.date, row.start);
-    if (
-      !start ||
-      start <= now ||
-      start.getTime() - now.getTime() >
-        (row.kind === "class_start" ? HALF_HOUR : DAY)
-    )
-      continue;
+    const start = row.startsAt;
     const section = row.section ? sections.get(row.section) : null;
     if (!section && row.kind !== "todo_due") continue;
     const dedupeKey = reminderKey(row.kind, row.key, start);
@@ -122,7 +73,7 @@ export async function campusReminders(
       createdAt: now,
       coveredAt: covers.get(dedupeKey) ?? null,
     };
-    if (row.due) {
+    if (row.kind === "homework_due" || row.kind === "todo_due") {
       notices.set(dedupeKey, {
         ...common,
         title: row.title ?? "",

@@ -423,6 +423,11 @@ requirements:
     then:
     - IDs, visible counts, delivery fields and acknowledgements agree with the same owner's REST and MCP views.
     - A different owner cannot acknowledge the item. An activity grant cannot access the combined feed.
+    - Combined inbox queries and acknowledgements require additional reminder access for private occurrences.
+    - Versioned workspaceReminderCreate, workspaceReminderUpdate and workspaceReminderDelete and the
+      Workspace.reminders list enforce notifications.personal-reminders with workspace.reminder grants.
+    - Workspace.notificationPreferences and workspaceNotificationPreferenceSet enforce notifications.channels
+      with separate workspace.notification-preference read and write access.
 - id: graphql.young-reminders
   category: behavior
   rule: GraphQL exposes the shared owner-scoped activity reminders with deduplicated delivery and owner-only

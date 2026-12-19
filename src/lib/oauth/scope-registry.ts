@@ -49,6 +49,9 @@ const SENSITIVE_OAUTH_SCOPES: ReadonlySet<string> = new Set([
   OAUTH_EMAIL_SCOPE,
   OAUTH_OFFLINE_ACCESS_SCOPE,
   restReadScope("workspace.calendar-feed"),
+  restReadScope("workspace.reminder"),
+  restWriteScope("workspace.reminder"),
+  restWriteScope("workspace.notification-preference"),
   restReadScope("admin"),
   restWriteScope("admin"),
 ]);
