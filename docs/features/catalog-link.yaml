@@ -148,7 +148,9 @@ requirements:
     when: Each real REST case performs one fill, repeat, overflow, remove or repin operation; a separate
       Web consumer starts with directly seeded pins.
     then:
-    - At most four pins persist and the fifth displaces the earliest original pin.
+    - At most four pins persist and the fifth displaces the earliest original pin. Two concurrent additions
+      displace two different oldest choices. Pinning, eviction and the returned selection share one transaction.
+      A write to an overfull legacy selection also restores the limit.
     - Repeated pins are idempotent and preserve their original pin timestamp; later eviction follows that
       ordering.
     - Another owner stays unchanged and Web controls reflect the exact persisted final set.

@@ -1,31 +1,8 @@
 import { USTC_CATALOG_LINKS } from "@/features/catalog-links/lib/catalog-links";
-import type { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { logAppEvent } from "@/lib/log/app-logger";
 
 export const MAX_PINNED_LINKS = 4;
-
-type WorkspaceLinkPinRow = { slug: string };
-
-type WorkspaceLinkPinDelegate = {
-  deleteMany: (input: {
-    where: { userId: string; slug?: string | { in: string[] } };
-  }) => Promise<unknown>;
-  findMany: (input: {
-    where: { userId: string };
-    select: { slug: true };
-    orderBy: Prisma.WorkspaceLinkPinOrderByWithRelationInput[];
-  }) => Promise<WorkspaceLinkPinRow[]>;
-  upsert: (input: {
-    where: { userId_slug: { userId: string; slug: string } };
-    create: { userId: string; slug: string };
-    update: Record<string, never>;
-  }) => Promise<unknown>;
-};
-
-type WorkspaceLinkPinPrisma = {
-  workspaceLinkPin: WorkspaceLinkPinDelegate;
-};
 
 function normalizeUserId(userId: string) {
   const normalized = userId.trim();
@@ -94,18 +71,24 @@ export async function updateWorkspaceLinkPinState({
   userId: string;
 }) {
   userId = normalizeUserId(userId);
-  return withUserDbContext(userId, (tx) => {
-    if (action === "pin") {
-      return pinWorkspaceLink(tx, userId, slug);
-    }
-
-    return unpinWorkspaceLink(tx, userId, slug);
+  return withUserDbContext(userId, async (tx) => {
+    const [state] = await tx.$queryRaw<Array<{ pinnedSlugs: string[] }>>`
+      SELECT public.set_workspace_link_pin(${slug}::text, ${action === "pin"}::boolean) AS "pinnedSlugs"
+    `;
+    return state.pinnedSlugs;
   });
 }
 
 export async function getWorkspaceLinkPinnedSlugs(userId: string) {
   userId = normalizeUserId(userId);
-  return withUserDbContext(userId, (tx) => listWorkspaceLinkPins(tx, userId));
+  const pins = await withUserDbContext(userId, (tx) =>
+    tx.workspaceLinkPin.findMany({
+      where: { userId },
+      select: { slug: true },
+      orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
+    }),
+  );
+  return pins.map(({ slug }) => slug);
 }
 
 export function logWorkspaceLinkPinFailure({
@@ -127,58 +110,4 @@ export function logWorkspaceLinkPinFailure({
     },
     error,
   );
-}
-
-async function pinWorkspaceLink(
-  prisma: WorkspaceLinkPinPrisma,
-  userId: string,
-  slug: string,
-) {
-  await prisma.workspaceLinkPin.upsert({
-    where: { userId_slug: { userId, slug } },
-    create: { userId, slug },
-    update: {},
-  });
-
-  const pinnedRows = await prisma.workspaceLinkPin.findMany({
-    where: { userId },
-    select: { slug: true },
-    orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
-  });
-  const overflowRows = pinnedRows.slice(0, -MAX_PINNED_LINKS);
-
-  if (overflowRows.length > 0) {
-    await prisma.workspaceLinkPin.deleteMany({
-      where: {
-        userId,
-        slug: { in: overflowRows.map((row) => row.slug) },
-      },
-    });
-  }
-
-  return listWorkspaceLinkPins(prisma, userId);
-}
-
-async function unpinWorkspaceLink(
-  prisma: WorkspaceLinkPinPrisma,
-  userId: string,
-  slug: string,
-) {
-  await prisma.workspaceLinkPin.deleteMany({
-    where: { userId, slug },
-  });
-
-  return listWorkspaceLinkPins(prisma, userId);
-}
-
-async function listWorkspaceLinkPins(
-  prisma: WorkspaceLinkPinPrisma,
-  userId: string,
-) {
-  const finalRows = await prisma.workspaceLinkPin.findMany({
-    where: { userId },
-    select: { slug: true },
-    orderBy: [{ createdAt: "asc" }, { slug: "asc" }],
-  });
-  return finalRows.map((row) => row.slug);
 }

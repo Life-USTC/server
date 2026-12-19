@@ -88,7 +88,7 @@ requirements:
   rule: Workspace pin batches validate every slug before writes, then execute sequentially without rollback
     or automatic retry; a caller retry can repeat earlier successful operations.
   acceptance:
-    given: The real GraphQL resolver and batch orchestrator use an instrumented primitive pin writer.
+    given: A signed-in owner sends a GraphQL pin batch and a database constraint can reject a later pin.
     when: An invalid slug or a later write failure occurs, followed by a caller retry.
     then:
     - Invalid input produces zero primitive writes.
