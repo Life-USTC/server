@@ -14,6 +14,8 @@ import {
   youngEventChangeBody,
   youngEventState,
   youngReminderCandidates,
+  youngSignupReminderExpiry,
+  youngSignupRemindersBlocked,
 } from "./young-notification-state";
 import { lockYoungSubscriptionUser } from "./young-subscription-service";
 
@@ -96,6 +98,7 @@ export async function refreshYoungNotifications(
             location: true,
             status: true,
             signupStatusCode: true,
+            requiresSignup: true,
             sourceMissing: true,
             startAt: true,
             endAt: true,
@@ -106,6 +109,7 @@ export async function refreshYoungNotifications(
       },
     });
     const changes: EventChange[] = [];
+    const blockedSignups: string[] = [];
     const notifications: Prisma.YoungNotificationCreateManyInput[] = [];
     for (const subscription of subscriptions) {
       const event = subscription.event;
@@ -127,6 +131,11 @@ export async function refreshYoungNotifications(
             reminderKey(item.kind, item.at),
           ),
         });
+      } else if (youngSignupRemindersBlocked(event, now)) {
+        // A requiresSignup edit or the passage of time can invalidate an
+        // unread reminder without changing the stored event snapshot.
+        const expiry = youngSignupReminderExpiry(event);
+        if (expiry && expiry > now) blockedSignups.push(event.youngId);
       }
       for (const candidate of candidates) {
         const dedupeKey = reminderKey(candidate.kind, candidate.at);
@@ -138,15 +147,22 @@ export async function refreshYoungNotifications(
           body: candidate.label,
           dedupeKey,
           createdAt: now,
-          expiresAt:
-            candidate.end ??
-            new Date(
-              (candidate.at?.getTime() ?? now.getTime()) + 24 * 60 * 60 * 1000,
-            ),
+          expiresAt: candidate.end,
         });
       }
     }
     if (changes.length) await recordEventChanges(tx, userId, changes, now);
+    if (blockedSignups.length) {
+      await tx.youngNotification.deleteMany({
+        where: {
+          userId,
+          youngId: { in: blockedSignups },
+          kind: { in: ["signup_open", "signup_deadline"] },
+          readAt: null,
+          expiresAt: { gt: now },
+        },
+      });
+    }
 
     const dayEnd = startOfShanghaiDay(now);
     const dayStart = addShanghaiTime(dayEnd, -1, "day");

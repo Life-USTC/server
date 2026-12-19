@@ -438,3 +438,135 @@ test("overlapping reads keep each activity's reminders and revisions separate", 
     }
   }
 });
+
+test("closed or unnecessary registration withdraws only obsolete signup reminders", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const optional = randomUUID();
+  const closed = randomUUID();
+  const labeled = randomUUID();
+  const ended = randomUUID();
+  const ids: string[] = [optional, closed, labeled, ended];
+  const notices = "/api/workspace/young-notifications";
+  const read = async () => {
+    const response = await request.get(notices, { params: { pageSize: 50 } });
+    await expect(response).toBeOK();
+    const { data }: { data: Notice[] } = await response.json();
+    return data.filter((row) => row.youngId && ids.includes(row.youngId));
+  };
+  const login = await request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(login).toBeOK();
+  const { user } = await login.json();
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "YoungEvent" ("youngId", name, "isActive", "rawJson",
+         "requiresSignup", "signupStatusCode", "applyStartAt", "applyEndAt", "startAt", "endAt")
+       SELECT id, 'Rehearsal', true, '{}', true, '26',
+              now() - interval '5 minutes', now() + interval '20 minutes',
+              now() + interval '40 minutes', now() + interval '2 hours'
+       FROM unnest($1::text[]) id`,
+      [ids],
+    );
+    for (const id of ids) {
+      await expect(
+        await request.put(`/api/workspace/young-event-subscriptions/${id}`, {
+          data: { subscribed: true },
+        }),
+      ).toBeOK();
+    }
+    // These subscriptions predate registration opening.
+    await db.query(
+      `UPDATE "UserYoungEventSubscription" SET "createdAt" = now() - interval '1 hour'
+       WHERE "userId" = $1 AND "youngId" = ANY($2)`,
+      [user.id, ids],
+    );
+    const initial = await read();
+    for (const id of ids) {
+      expect(
+        initial
+          .filter((row) => row.youngId === id)
+          .map((row) => row.kind)
+          .sort(),
+      ).toEqual(["event_start", "signup_deadline", "signup_open"]);
+    }
+    const opened = initial.find(
+      (row) => row.youngId === closed && row.kind === "signup_open",
+    );
+    if (!opened) throw new Error("Missing opening reminder");
+    await expect(await request.post(`${notices}/${opened.id}/read`)).toBeOK();
+
+    // Keep both registration timestamps intact, even past the activity end.
+    await db.query(
+      `UPDATE "YoungEvent" SET
+         "requiresSignup" = "youngId" <> $1,
+         "signupStatusCode" = CASE WHEN "youngId" = $2 THEN '28' ELSE '26' END,
+         status = CASE WHEN "youngId" = $3 THEN '报名已结束' END,
+         "startAt" = CASE WHEN "youngId" = $4 THEN now() - interval '1 hour' ELSE "startAt" END,
+         "endAt" = CASE WHEN "youngId" = $4 THEN now() - interval '1 minute' ELSE "endAt" END
+       WHERE "youngId" IN ($1, $2, $3, $4)`,
+      ids,
+    );
+    const refreshed = await read();
+    expect(refreshed.filter((row) => row.kind.startsWith("signup_"))).toEqual([
+      { ...opened, readAt: expect.any(String) },
+    ]);
+    expect(refreshed.filter((row) => row.kind === "event_start")).toEqual(
+      initial.filter(
+        (row) => row.kind === "event_start" && row.youngId !== ended,
+      ),
+    );
+    for (const youngId of [closed, labeled, ended]) {
+      expect(refreshed).toContainEqual(
+        expect.objectContaining({ youngId, kind: "event_changed" }),
+      );
+    }
+    expect(await read()).toEqual(refreshed);
+
+    // Reopening without a deadline keeps the existing 24-hour fallback.
+    await db.query(
+      `UPDATE "YoungEvent" SET "requiresSignup" = NULL, "applyEndAt" = NULL
+       WHERE "youngId" = $1`,
+      [optional],
+    );
+    const reopened = (await read()).filter(
+      (row) => row.youngId === optional && row.kind.startsWith("signup_"),
+    );
+    expect(reopened).toEqual([
+      expect.objectContaining({ kind: "signup_open" }),
+    ]);
+    const expiry = await db.query(
+      `SELECT n."expiresAt" = e."applyStartAt" + interval '24 hours' AS valid
+       FROM "YoungNotification" n JOIN "YoungEvent" e USING ("youngId")
+       WHERE n.id = $1`,
+      [reopened[0].id],
+    );
+    expect(expiry.rows).toEqual([{ valid: true }]);
+    await db.query(
+      'UPDATE "YoungEvent" SET "requiresSignup" = false WHERE "youngId" = $1',
+      [optional],
+    );
+    expect(await read()).not.toContainEqual(reopened[0]);
+  } finally {
+    try {
+      await db.query(
+        'DELETE FROM "YoungNotification" WHERE "youngId" = ANY($1)',
+        [ids],
+      );
+      await db.query(
+        'DELETE FROM "UserYoungEventSubscription" WHERE "youngId" = ANY($1)',
+        [ids],
+      );
+      await db.query('DELETE FROM "YoungEvent" WHERE "youngId" = ANY($1)', [
+        ids,
+      ]);
+    } finally {
+      await db.end();
+    }
+  }
+});
