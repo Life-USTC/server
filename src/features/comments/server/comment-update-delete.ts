@@ -5,8 +5,6 @@ import {
   lockCommentUploads,
   syncCommentAttachments,
 } from "./comment-attachments";
-import { withCommentDbContext } from "./comment-db-context";
-import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
 import {
   type CommentMutationAuditMetadata,
   loadActiveCommentActor,
@@ -54,11 +52,7 @@ export async function updateOwnComment({
         },
       });
       if (result.count !== 1) {
-        return loadOwnActiveCommentFailure({
-          id,
-          userId,
-          viewer: context.viewer,
-        });
+        return loadOwnActiveCommentFailure(tx, id, userId);
       }
 
       if (attachmentIds !== undefined) {
@@ -87,59 +81,31 @@ export async function updateOwnComment({
   return { ok: true as const, comment };
 }
 
-export async function deleteOwnComment(input: {
+export async function deleteOwnComment({
+  auditMetadata,
+  commentId,
+  userId,
+}: {
   auditMetadata?: CommentMutationAuditMetadata;
   commentId: string;
   userId: string;
 }) {
-  const actor = await loadActiveCommentActor(input.userId);
+  const actor = await loadActiveCommentActor(userId);
   if (!actor.ok) return actor;
 
-  const comment = await withCommentDbContext(input.userId, (client) =>
-    client.comment.findUnique({
-      where: { id: input.commentId },
-      select: { id: true, status: true, userId: true, visibility: true },
-    }),
-  );
-
-  if (!comment) {
-    return { ok: false as const, error: "not_found" as const };
-  }
-
-  if (comment.userId !== input.userId) {
-    return { ok: false as const, error: "forbidden" as const };
-  }
-
-  if (!canViewerWriteCommentInteraction(comment, actor.viewer)) {
-    return { ok: false as const, error: "locked" as const };
-  }
-
-  const deleted = await withUserDbContext(input.userId, async (tx) => {
-    const result = await tx.comment.updateMany({
-      where: { id: input.commentId, status: "active", userId: input.userId },
-      data: {
-        status: "deleted",
-        deletedAt: new Date(),
-      },
+  return withUserDbContext(userId, async (tx) => {
+    const { count } = await tx.comment.updateMany({
+      where: { id: commentId, status: "active", userId },
+      data: { status: "deleted", deletedAt: new Date() },
     });
-    if (result.count !== 1) return false;
+    if (!count) return loadOwnActiveCommentFailure(tx, commentId, userId);
 
     await writeCommentAuditLog(tx, {
       action: "comment_delete",
-      commentId: input.commentId,
-      metadata: input.auditMetadata,
-      userId: input.userId,
+      commentId,
+      metadata: auditMetadata,
+      userId,
     });
-
-    return true;
+    return { ok: true as const };
   });
-  if (!deleted) {
-    return loadOwnActiveCommentFailure({
-      id: input.commentId,
-      userId: input.userId,
-      viewer: actor.viewer,
-    });
-  }
-
-  return { ok: true as const };
 }

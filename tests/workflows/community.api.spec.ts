@@ -1,16 +1,19 @@
 import { expect, test } from "@playwright/test";
 import { Client } from "pg";
 
-test("publish homework, discuss it, mark it completed, edit and remove it", async ({
-  baseURL,
-  playwright,
-  request,
-}) => {
+test.beforeEach(async ({ request }) => {
   await expect(
     await request.post("/api/auth/sign-in/email", {
       data: { email: "dev-user@debug.local", password: "dev-debug-password" },
     }),
   ).toBeOK();
+});
+
+test("publish homework, discuss it, mark it completed, edit and remove it", async ({
+  baseURL,
+  playwright,
+  request,
+}) => {
   const sectionResponse = await request.get("/api/catalog/sections/9902001");
   await expect(sectionResponse).toBeOK();
   const section = await sectionResponse.json();
@@ -400,11 +403,6 @@ test("publish homework, discuss it, mark it completed, edit and remove it", asyn
 test("keep a valid submission window when contributors edit one boundary at a time", async ({
   request,
 }) => {
-  await expect(
-    await request.post("/api/auth/sign-in/email", {
-      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-    }),
-  ).toBeOK();
   const section = await request.get("/api/catalog/sections/9902001");
   await expect(section).toBeOK();
   const title = `Submission window ${crypto.randomUUID()}`;
@@ -503,11 +501,6 @@ test("moderation that commits first prevents queued reactions and their audits",
   const heart = { data: { type: "heart" } };
   try {
     await expect(
-      await request.post("/api/auth/sign-in/email", {
-        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
-      }),
-    ).toBeOK();
-    await expect(
       await other.post("/api/auth/sign-in/email", {
         data: {
           email: "dev-admin@debug.local",
@@ -575,5 +568,59 @@ test("moderation that commits first prevents queued reactions and their audits",
     await db.query(`DELETE FROM "Comment" WHERE id=ANY($1)`, [ids]);
     await db.end();
     await other.dispose();
+  }
+});
+
+test("comment deletion distinguishes missing, foreign and locked targets and audits only the winner", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const ids = Array.from({ length: 4 }, () => crypto.randomUUID());
+  const [missing, foreign, locked, own] = ids;
+  const path = "/api/community/comments";
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "Comment"(id,"rootId",body,"sectionId","userId",status,"updatedAt")
+      SELECT c.id,c.id,c.id,1,u.id,c.status::"CommentStatus",now()
+      FROM (VALUES ($1::text,'dev-admin@debug.local','active'),
+                   ($2::text,'dev-user@debug.local','softbanned'),
+                   ($3::text,'dev-user@debug.local','active')) c(id,email,status)
+      JOIN "User" u ON u.email=c.email`,
+      [foreign, locked, own],
+    );
+    const batch = await request.delete(`${path}/batch`, { data: { ids } });
+    await expect(batch).toBeOK();
+    expect((await batch.json()).results).toMatchObject([
+      { id: missing, success: false, error: { code: "not_found" } },
+      { id: foreign, success: false, error: { code: "forbidden" } },
+      { id: locked, success: false, error: { code: "locked" } },
+      { id: own, success: true },
+    ]);
+    const retry = await request.delete(`${path}/${own}`);
+    expect(retry.status()).toBe(403);
+    expect(await retry.json()).toEqual({ error: "Comment locked" });
+    expect(
+      (
+        await db.query(
+          `SELECT "targetId" FROM "AuditLog" WHERE action='comment_delete' AND "targetId"=ANY($1)`,
+          [ids],
+        )
+      ).rows,
+    ).toEqual([{ targetId: own }]);
+    expect(
+      (
+        await db.query(
+          `SELECT id FROM "Comment" WHERE id=ANY($1) AND "deletedAt" IS NOT NULL`,
+          [ids],
+        )
+      ).rows,
+    ).toEqual([{ id: own }]);
+  } finally {
+    await db.query(`DELETE FROM "AuditLog" WHERE "targetId"=ANY($1)`, [ids]);
+    await db.query(`DELETE FROM "Comment" WHERE id=ANY($1)`, [ids]);
+    await db.end();
   }
 });

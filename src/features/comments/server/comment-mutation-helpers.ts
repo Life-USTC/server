@@ -5,7 +5,6 @@ import {
 } from "@/lib/audit/write-audit-log";
 import { getViewerContext } from "@/lib/auth/viewer-context";
 import { withCommentDbContext } from "./comment-db-context";
-import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
 import {
   commentThreadInclude,
   withCommentReadMetadata,
@@ -84,35 +83,20 @@ export async function writeCommentAuditLog(
   );
 }
 
-export async function loadOwnActiveCommentFailure({
-  id,
-  userId,
-  viewer,
-}: {
-  id: string;
-  userId: string;
-  viewer: ViewerInfo;
-}): Promise<CommentMutationFailure> {
-  const comment = await withCommentDbContext(userId, (client) =>
-    client.comment.findUnique({
-      where: { id },
-      select: { id: true, status: true, userId: true, visibility: true },
-    }),
-  );
-
-  if (!comment) {
-    return { ok: false, error: "not_found" };
-  }
-
-  if (comment.userId !== userId) {
-    return { ok: false, error: "forbidden" };
-  }
-
-  if (!canViewerWriteCommentInteraction(comment, viewer)) {
-    return { ok: false, error: "locked" };
-  }
-
-  return { ok: false, error: "locked" };
+export async function loadOwnActiveCommentFailure(
+  tx: Prisma.TransactionClient,
+  id: string,
+  userId: string,
+): Promise<CommentMutationFailure> {
+  const comment = await tx.comment.findUnique({
+    where: { id },
+    select: { userId: true },
+  });
+  if (!comment) return { ok: false, error: "not_found" };
+  return {
+    ok: false,
+    error: comment.userId === userId ? "locked" : "forbidden",
+  };
 }
 
 export async function loadEditableCommentContext({
@@ -122,18 +106,13 @@ export async function loadEditableCommentContext({
   id: string;
   userId: string;
 }): Promise<{ ok: true; viewer: ViewerInfo } | CommentMutationFailure> {
-  const viewer = await getViewerContext({ userId });
-  if (!viewer.isAuthenticated) {
-    return { ok: false, error: "forbidden" };
-  }
-  if (viewer.isSuspended) {
-    return { ok: false, error: "suspended", reason: viewer.suspensionReason };
-  }
+  const actor = await loadActiveCommentActor(userId);
+  if (!actor.ok) return actor;
 
   const comment = await withCommentDbContext(userId, (client) =>
     client.comment.findUnique({
       where: { id },
-      select: { id: true, status: true, userId: true },
+      select: { status: true, userId: true },
     }),
   );
 
@@ -141,15 +120,15 @@ export async function loadEditableCommentContext({
     return { ok: false, error: "not_found" };
   }
 
-  if (String(comment.status) !== "active") {
+  if (comment.status !== "active") {
     return { ok: false, error: "locked" };
   }
 
-  if (comment.userId !== viewer.userId) {
+  if (comment.userId !== userId) {
     return { ok: false, error: "forbidden" };
   }
 
-  return { ok: true, viewer };
+  return actor;
 }
 
 // Replies and reactions must observe moderation committed before this lock.
