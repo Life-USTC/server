@@ -94,9 +94,28 @@
   --weather-precip: oklch(0.65 0.12 230);
 }
 
-html {
-  overflow-y: scroll;
-  scrollbar-gutter: stable;
+/* AppShell hands scrolling to a different pane at lg. Reserve space only
+   on the active scroller, since overflow: hidden also accepts a gutter. */
+@media (width < 64rem) {
+  html:not(:has([data-shell-detail-workspace])),
+  [data-shell-detail-workspace] [data-shell-scroll-container] {
+    scrollbar-gutter: stable;
+  }
+}
+
+@media (width >= 64rem) {
+  html:has([data-shell="focused"]),
+  [data-slot="sidebar-wrapper"]:not([data-shell-detail-workspace])
+    [data-shell-scroll-container],
+  [data-detail-scroll-container] {
+    scrollbar-gutter: stable;
+  }
+}
+
+@supports not (scrollbar-gutter: stable) {
+  html {
+    overflow-y: scroll;
+  }
 }
 
 :root[data-theme="dark"],
