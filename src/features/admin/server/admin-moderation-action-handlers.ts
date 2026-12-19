@@ -1,4 +1,4 @@
-import { fail } from "@sveltejs/kit";
+import { error, fail } from "@sveltejs/kit";
 import { deleteHomeworkForModeration } from "@/features/homeworks/server/homework-mutations";
 import type { CommentStatus } from "@/generated/prisma/client";
 import {
@@ -117,6 +117,8 @@ export async function liftSuspensionAction({
     requestId,
   });
   if (!result.ok) {
+    if (result.reason === "suspended") error(403, "Suspended");
+    if (result.reason === "not_admin") error(403, "Forbidden");
     return fail(404, { kind: "error", message: copy.missingSuspensionId });
   }
   return { kind: "success", message: copy.liftSuspensionSuccess };

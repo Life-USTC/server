@@ -490,6 +490,7 @@ GRANT EXECUTE ON FUNCTION
   public.read_own_upload_usage(timestamp, text),
   public.prune_own_upload_reservations(timestamp, text),
   public.reserve_upload(text, text, text, integer, bigint),
+  public.change_user_suspension(text, text, text, text, timestamp),
   public.find_downloadable_upload(text),
   public.comment_attachment_summaries(text[]),
   public.get_public_profile_upload_stats(text, timestamp without time zone),

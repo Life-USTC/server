@@ -135,7 +135,10 @@ requirements:
     then:
     - Both historical records remain, exactly one stays open after creation, and the replaced record names
       its lifting administrator.
-    - Lifting the open record clears active and open state without deleting history.
+    - Lifting the open record clears active and open state without deleting history. A repeated lift
+      returns the original decision, preserving its time, administrator and any later replacement.
+    - A pending decision rechecks the administrator after waiting for the accounts. If authority was
+      revoked or the administrator was suspended, the decision and its audit do not commit.
 - id: admin.admin-mutation-not-found
   category: validation
   rule: PATCH /api/admin/comments/[id], POST /api/admin/suspensions, and PATCH /api/admin/users/[id] return

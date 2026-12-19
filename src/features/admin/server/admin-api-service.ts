@@ -222,115 +222,90 @@ export async function createAdminSuspension(
   const expiresAt = parseSuspensionDate(input.expiresAt);
   if (!expiresAt.ok) return expiresAt;
 
-  const userId = input.userId.trim();
-  if (userId === adminUserId) {
-    return { ok: false as const, reason: "cannot_suspend_self" as const };
-  }
-
-  const createSuspension = () =>
-    runSerializableTransaction(async (tx) => {
-      const user = await tx.user.findUnique({
-        where: { id: userId },
-        select: { id: true },
-      });
-      if (!user) {
-        return { ok: false as const, reason: "user_not_found" as const };
-      }
-
-      const now = new Date();
-      await tx.userSuspension.updateMany({
-        where: { userId, liftedAt: null },
-        data: {
-          liftedAt: now,
-          liftedById: adminUserId,
-        },
-      });
-
-      const suspension = await tx.userSuspension.create({
-        data: {
-          userId,
-          createdById: adminUserId,
-          reason: input.reason?.trim(),
-          note: input.note?.trim(),
-          expiresAt: expiresAt.expiresAt,
-        },
-      });
-
-      await writeAuditLog(
-        {
-          action: "admin_user_suspend",
-          ...adminAuditAttribution(adminUserId, audit),
-          subjectUserId: userId,
-          targetId: userId,
-          targetType: "user",
-          metadata: { reasonProvided: Boolean(input.reason?.trim()) },
-        },
-        tx,
-      );
-
-      return { ok: true as const, suspension };
-    }, "Failed to create admin suspension");
-
-  let result: Awaited<ReturnType<typeof createSuspension>>;
-  try {
-    result = await createSuspension();
-  } catch (error) {
-    if (!isPrismaUniqueConstraintError(error)) throw error;
-    result = await createSuspension();
-  }
-  if (!result.ok) return result;
-
-  return result;
+  return changeSuspension(
+    adminUserId,
+    {
+      action: "suspend",
+      targetId: input.userId.trim(),
+      reason: input.reason?.trim() ?? null,
+      note: input.note?.trim() ?? null,
+      expiresAt: expiresAt.expiresAt,
+    },
+    audit,
+  );
 }
 
-export async function liftAdminSuspension(
+export function liftAdminSuspension(
   adminUserId: string,
   id: string,
   audit?: AdminAuditContext,
 ) {
-  const result = await runSerializableTransaction(async (tx) => {
-    const existing = await tx.userSuspension.findUnique({
-      where: { id },
-      select: { id: true, liftedAt: true, userId: true },
-    });
-    if (!existing) return { ok: false as const, reason: "not_found" as const };
+  return changeSuspension(adminUserId, { action: "lift", targetId: id }, audit);
+}
 
-    const now = new Date();
-    if (existing.liftedAt === null) {
-      await tx.userSuspension.updateMany({
-        where: { userId: existing.userId, liftedAt: null },
-        data: {
-          liftedAt: now,
-          liftedById: adminUserId,
-        },
-      });
+type SuspensionDecision =
+  | {
+      action: "suspend";
+      targetId: string;
+      reason: string | null;
+      note: string | null;
+      expiresAt: Date | null;
     }
+  | { action: "lift"; targetId: string };
 
-    const suspension = await tx.userSuspension.update({
-      where: { id },
-      data: {
-        liftedAt: now,
-        liftedById: adminUserId,
-      },
+type SuspensionChange =
+  | {
+      outcome: "changed" | "unchanged";
+      suspensionId: string;
+      actorReason: null;
+    }
+  | {
+      outcome: "not_found" | "cannot_suspend_self" | "not_admin" | "suspended";
+      suspensionId: null;
+      actorReason: string | null;
+    };
+
+async function changeSuspension(
+  adminUserId: string,
+  decision: SuspensionDecision,
+  audit?: AdminAuditContext,
+) {
+  return withUserDbContext(adminUserId, async (tx) => {
+    const create = decision.action === "suspend" ? decision : null;
+    const [change] = await tx.$queryRaw<SuspensionChange[]>`
+      SELECT outcome, suspension_id AS "suspensionId", actor_reason AS "actorReason"
+      FROM public.change_user_suspension(
+        ${decision.action}::text, ${decision.targetId}::text, ${create?.reason ?? null}::text,
+        ${create?.note ?? null}::text, ${create?.expiresAt ?? null}::timestamp
+      )
+    `;
+    if (change.suspensionId === null) {
+      return {
+        ok: false as const,
+        reason: change.outcome,
+        actorReason: change.actorReason,
+      };
+    }
+    const suspension = await tx.userSuspension.findUniqueOrThrow({
+      where: { id: change.suspensionId },
     });
-
-    await writeAuditLog(
-      {
-        action: "admin_user_unsuspend",
-        ...adminAuditAttribution(adminUserId, audit),
-        subjectUserId: suspension.userId,
-        targetId: suspension.userId,
-        targetType: "user",
-        metadata: { suspensionId: id },
-      },
-      tx,
-    );
-
+    if (change.outcome === "changed") {
+      await writeAuditLog(
+        {
+          action: create ? "admin_user_suspend" : "admin_user_unsuspend",
+          ...adminAuditAttribution(adminUserId, audit),
+          subjectUserId: suspension.userId,
+          targetId: suspension.userId,
+          targetType: "user",
+          metadata: create
+            ? { reasonProvided: Boolean(create.reason) }
+            : { suspensionId: suspension.id },
+        },
+        tx,
+      );
+    }
     return { ok: true as const, suspension };
-  }, "Failed to lift admin suspension");
-  if (!result.ok) return result;
-
-  return result;
+  });
 }
 
 export async function moderateComment(

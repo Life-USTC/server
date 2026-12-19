@@ -196,6 +196,7 @@ requirements:
     - Audit failure leaves the suspension unchanged and commits no audit row.
     - Success records the lift time and administrator and commits one event identifying the subject and
       suspension, excluding reason, note, user profile values, and credentials.
+    - Concurrent retries that observe an already lifted record add no duplicate transition event.
 - id: audit.action-admin-comment-moderate
   category: privacy
   topic: actions
