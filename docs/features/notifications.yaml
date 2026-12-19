@@ -42,6 +42,9 @@ requirements:
     - A changed room still creates a change notice after a countdown. Remaining countdowns keep their
       identity and reflect the latest locations. Completed, removed and rescheduled items lose obsolete prompts.
     - An announcement or reschedule inside its own window covers the new countdown in the inbox.
+    - Exam changes and unambiguous single class changes preserve the new times and places from that revision.
+      Withdrawals and parallel class alternatives have no implied room. Only published codes qualify for
+      maps. A list of exam venues describes the entire section and never assigns an individual seat.
 - id: notifications.inbox
   category: authorization
   rule: The signed inbox lists one owner's campus and activity records together, newest creation time then

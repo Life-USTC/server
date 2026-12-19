@@ -22,6 +22,9 @@ type Notice = {
   readAt: string | null;
   coveredAt: string | null;
   startsAt: string | null;
+  endsAt: string | null;
+  location: string | null;
+  roomCode: string | null;
   expiresAt: string | null;
 };
 
@@ -96,6 +99,18 @@ test("a saved section records committed differences once and keeps the inbox pri
     expect(exam.body).toContain("3101、3102");
     expect(exam.body).toContain("3102、3201");
     expect(exam.body).toContain("14:00–16:00");
+    expect(exam).toMatchObject({
+      location: "3102、3201",
+      roomCode: null,
+      startsAt: expect.stringContaining("T14:00:00+08:00"),
+      endsAt: expect.stringContaining("T16:00:00+08:00"),
+    });
+    expect(schedule).toMatchObject({
+      location: "西区 2402",
+      roomCode: null,
+      startsAt: expect.stringContaining("T14:00:00+08:00"),
+      endsAt: expect.stringContaining("T15:35:00+08:00"),
+    });
     expect(schedule.body).toContain("07:50–09:25");
     expect(schedule.body).toContain("第5周");
     expect(schedule.body).toContain("西区 2402");
@@ -146,6 +161,12 @@ test("a saved section records committed differences once and keeps the inbox pri
     const withdrawn = (await list())[0];
     expect(withdrawn.body).toContain("3201");
     expect(withdrawn.body).toContain("已撤下");
+    expect(withdrawn).toMatchObject({
+      location: null,
+      roomCode: null,
+      startsAt: null,
+      endsAt: null,
+    });
     expect(withdrawn.body).not.toContain("已取消");
     await db.query(`INSERT INTO "_SectionTeachers" ("A","B") VALUES(81231,1)`);
     expect((await list())[0]).toMatchObject({
@@ -241,11 +262,36 @@ test("campus reminders use Shanghai time and withdraw obsolete deadlines without
     await db.query(`UPDATE "ExamRoom" SET room='C303' WHERE "examId"=81241`);
     const changed = await list();
     expect(changed.filter((row) => row.kind === "exam_changed")).toEqual([
-      expect.objectContaining({ body: expect.stringContaining("A101") }),
+      expect.objectContaining({
+        body: expect.stringContaining("A101"),
+        location: "C303",
+        roomCode: "C303",
+        startsAt: exam.startsAt,
+        endsAt: null,
+      }),
     ]);
     expect(changed.find((row) => row.kind === "exam_start")).toMatchObject({
       id: exam.id,
       body: expect.stringContaining("C303"),
+    });
+    // A reschedule covers the new countdown. The change itself must be
+    // enough to draw the updated timetable without parsing the comparison.
+    await db.query(`BEGIN;
+      UPDATE "Exam" SET "examDate"=t.at::date, "startTime"=to_char(t.at,'HH24MI')::int,
+        "endTime"=to_char(t.at+interval '2 hours','HH24MI')::int
+        FROM (SELECT (now() AT TIME ZONE 'Asia/Shanghai')+interval '3 hours' AS at) t
+        WHERE id=81241;
+      UPDATE "ExamRoom" SET room='5201' WHERE "examId"=81241;
+      COMMIT;`);
+    const afterMove = await list();
+    expect(afterMove.some((n) => n.kind === "exam_start")).toBe(false);
+    const covered = (await list(true)).find((n) => n.kind === "exam_start");
+    expect(covered?.coveredAt).toBeTruthy();
+    expect(afterMove.find((row) => row.kind === "exam_changed")).toMatchObject({
+      startsAt: covered?.startsAt,
+      endsAt: covered?.endsAt,
+      location: "5201",
+      roomCode: "5201",
     });
     await db.query(`UPDATE "Todo" SET completed=true WHERE id=$1`, [id]);
     await db.query(
@@ -262,7 +308,36 @@ test("campus reminders use Shanghai time and withdraw obsolete deadlines without
       ).rowCount,
     ).toBe(0);
     await db.query(`UPDATE "Exam" SET "startTime"=NULL WHERE id=81241`);
-    expect((await list()).filter((row) => row.expiresAt)).toEqual([course]);
+    const undated = await list();
+    expect(undated.filter((row) => row.expiresAt)).toEqual([course]);
+    expect(undated.find((row) => row.kind === "exam_changed")).toMatchObject({
+      startsAt: null,
+      endsAt: null,
+      location: "5201",
+    });
+    await db.query(
+      `UPDATE "Schedule" SET "startTime"=2330,"endTime"=30,"date"=current_date+5 WHERE "sectionId"=81241`,
+    );
+    const revised = (await list()).find((n) => n.kind === "schedule_changed");
+    expect(revised).toMatchObject({
+      roomCode: "101",
+      startsAt: expect.stringContaining("T23:30:00+08:00"),
+      endsAt: expect.stringContaining("T00:30:00+08:00"),
+    });
+    expect(
+      Date.parse(revised?.endsAt ?? "") - Date.parse(revised?.startsAt ?? ""),
+    ).toBe(60 * 60 * 1000);
+    await db.query(`INSERT INTO "Schedule"(periods,date,weekday,"startTime","endTime","weekIndex","startUnit","endUnit","roomId","sectionId","scheduleGroupId")
+        VALUES(2,current_date+5,1,2330,30,1,1,2,2,81241,81241)`);
+    expect(
+      (await list()).find((n) => n.kind === "schedule_changed"),
+    ).toMatchObject({
+      roomCode: null,
+      location: null,
+      startsAt: null,
+      endsAt: null,
+    });
+    expect((await list()).filter((row) => row.expiresAt)).toEqual([]);
     await db.query(`DELETE FROM "HomeworkCompletion" WHERE "homeworkId"=$1`, [
       id,
     ]);

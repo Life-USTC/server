@@ -3,14 +3,12 @@ import {
   sectionDetailPagePath,
 } from "@/features/section-detail/lib/section-detail-tab";
 import type { Prisma } from "@/generated/prisma/client";
-import {
-  addShanghaiTime,
-  formatShanghaiDate,
-} from "@/lib/time/shanghai-format";
+import { formatShanghaiDate } from "@/lib/time/shanghai-format";
 import { formatTime } from "@/shared/lib/clock-time-format";
 import { todoDetailHref } from "../lib/workspace-nav";
 import {
   type CampusNotice,
+  campusEndTime,
   campusTime,
   displayInstant,
   placeLabel,
@@ -146,13 +144,11 @@ export async function campusReminders(
       });
     } else if (section) {
       const exam = row.kind === "exam_start";
-      const clock = campusTime(row.date, row.end);
-      const end =
-        clock && clock < start ? addShanghaiTime(clock, 1, "day") : clock;
+      const end = campusEndTime(start, row.date, row.end);
       const time =
         displayInstant(start) +
         (end
-          ? `–${end !== clock ? displayInstant(end) : formatTime(row.end)}`
+          ? `–${formatShanghaiDate(end) !== row.date ? displayInstant(end) : formatTime(row.end)}`
           : "");
       const previous = notices.get(dedupeKey);
       // Parallel groups can meet at the same time. Don't imply a personal
