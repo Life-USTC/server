@@ -14,19 +14,12 @@ export class UploadError extends Error {
 // Settlement replaces one live reservation with the inspected object size.
 export async function readUploadUsage(
   tx: Prisma.TransactionClient,
-  userId: string,
   now: Date,
   replacingKey?: string,
 ) {
   const [usage] = await tx.$queryRaw<{ count: bigint; usedBytes: bigint }[]>`
-    SELECT COUNT(*) AS count, COALESCE(SUM(size), 0) + (
-      SELECT COALESCE(SUM(size), 0)
-      FROM "UploadPending"
-      WHERE "userId" = ${userId} AND "expiresAt" > ${now}
-        AND key IS DISTINCT FROM ${replacingKey ?? null}::text
-    ) AS "usedBytes"
-    FROM "Upload"
-    WHERE "userId" = ${userId}
+    SELECT file_count AS count, used_bytes AS "usedBytes"
+    FROM public.read_own_upload_usage(${now}::timestamp, ${replacingKey ?? null}::text)
   `;
   return { count: Number(usage.count), usedBytes: Number(usage.usedBytes) };
 }

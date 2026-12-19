@@ -13,7 +13,6 @@ import {
   UPLOAD_COMPLETION_LEASE_SECONDS,
 } from "./upload-completion-lease";
 import {
-  deleteExpiredPendingUploads,
   deletePendingUpload,
   findExistingUploadUsagePayload,
   requireActiveUploadWriter,
@@ -42,7 +41,9 @@ async function completeUploadSession(
 
   const claim = await withUserDbContext(userId, async (tx) => {
     const now = new Date();
-    await deleteExpiredPendingUploads(tx, userId, now, input.key);
+    await tx.$executeRaw`
+      SELECT public.prune_own_upload_reservations(${now}::timestamp, ${input.key}::text)
+    `;
     const completed = await findExistingUploadUsagePayload(
       tx,
       input.key,
@@ -109,7 +110,6 @@ async function completeUploadSession(
 
         const { usedBytes } = await readUploadUsage(
           tx,
-          userId,
           transactionNow,
           input.key,
         );

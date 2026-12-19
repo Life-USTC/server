@@ -5,7 +5,7 @@ import {
   readUploadUsage,
   UploadError,
 } from "@/features/uploads/server/upload-quota";
-import { type Prisma, UploadPendingPhase } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import {
   type AuditLogParams,
   writeAuditLog,
@@ -16,8 +16,6 @@ import {
   deleteStorageObject,
   headStorageObject,
 } from "@/lib/storage/r2-object";
-
-const EXPIRED_PENDING_UPLOAD_CLEANUP_BATCH_SIZE = 25;
 
 export const managedUploadSelect = {
   id: true,
@@ -147,35 +145,6 @@ export async function writeUploadDeleteAuditLog({
   );
 }
 
-export async function deleteExpiredPendingUploads(
-  uploadPrisma: Prisma.TransactionClient,
-  userId: string,
-  now: Date,
-  excludeKey?: string,
-) {
-  const eligible = {
-    userId,
-    expiresAt: { lt: now },
-    phase: { in: [UploadPendingPhase.reserved, UploadPendingPhase.uploaded] },
-    OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }],
-    ...(excludeKey ? { NOT: { key: excludeKey } } : {}),
-  } satisfies Prisma.UploadPendingWhereInput;
-  const expiredUploads = await uploadPrisma.uploadPending.findMany({
-    where: eligible,
-    orderBy: [{ expiresAt: "asc" }, { key: "asc" }],
-    select: { key: true },
-    take: EXPIRED_PENDING_UPLOAD_CLEANUP_BATCH_SIZE,
-  });
-  if (expiredUploads.length === 0) return;
-
-  await uploadPrisma.uploadPending.deleteMany({
-    where: {
-      ...eligible,
-      key: { in: expiredUploads.map(({ key }) => key) },
-    },
-  });
-}
-
 export async function deletePendingUpload(
   uploadPrisma: Prisma.TransactionClient,
   key: string,
@@ -201,7 +170,7 @@ export async function findExistingUploadUsagePayload(
   }
 
   await deletePendingUpload(uploadPrisma, key, userId);
-  const { usedBytes } = await readUploadUsage(uploadPrisma, userId, now);
+  const { usedBytes } = await readUploadUsage(uploadPrisma, now);
   return uploadUsagePayload(existing, usedBytes || existing.size);
 }
 
