@@ -105,7 +105,7 @@ requirements:
     available. Reading cached weather preserves source facts and fetchedAt and never writes observation history.
   acceptance:
     given: The private Worker has no weather snapshots and renders its unavailable weather state.
-    when: The existing fixture warms its real WEATHER KV and the visitor clicks the weather retry control.
+    when: The existing fixture warms both campus keys in the public KV namespace and the visitor clicks the weather retry control.
     then:
     - Both actual campus snapshots appear and the browser requests only the weather module.
     - A missing Shanghai date leaves the current range blank. The first few hours use the same rolling

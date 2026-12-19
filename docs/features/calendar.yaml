@@ -135,6 +135,9 @@ requirements:
 - id: calendar.feed-cache-refresh
   category: consistency
   rule: A stale cached personal export remains available while an asynchronous refresh is requested.
+    After three retries, failed rebuilds reach the shared terminal queue. It records the recognized
+    calendar message type without personal or section details and acknowledges the message.
+    Later reads can request another refresh.
   acceptance:
     given: A cached export has passed its freshness interval.
     when: A caller reads it while the refresh enqueue remains pending.

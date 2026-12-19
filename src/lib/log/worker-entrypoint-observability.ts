@@ -57,9 +57,8 @@ const SAFE_CACHE_OUTCOMES = new Set<EdgeCacheOutcome>([
 export type WorkerQueue =
   | "account-activity"
   | "audit"
-  | "audit-dead-letter"
   | "calendar"
-  | "calendar-dead-letter"
+  | "dead-letter"
   | "unknown";
 export type WorkerQueueCompletionOutcome =
   | "error"
@@ -71,9 +70,13 @@ export function resolveWorkerQueue(queue: string): WorkerQueue {
   if (queue === "life-ustc-account-activity") return "account-activity";
   if (queue === "life-ustc-audit-log-write") return "audit";
   if (queue === "life-ustc-calendar-export-rebuild") return "calendar";
-  if (queue === "life-ustc-audit-log-write-dlq") return "audit-dead-letter";
-  if (queue === "life-ustc-calendar-export-rebuild-dlq") {
-    return "calendar-dead-letter";
+  // Older consumers can deliver outstanding batches during the cutover.
+  if (
+    queue === "life-ustc-dead-letter" ||
+    queue === "life-ustc-audit-log-write-dlq" ||
+    queue === "life-ustc-calendar-export-rebuild-dlq"
+  ) {
+    return "dead-letter";
   }
   return "unknown";
 }
@@ -362,31 +365,31 @@ export type WorkerDeadLetterMessage = {
   id?: string;
 };
 
-function deadLetterMessageType(body: unknown) {
-  if (typeof body !== "object" || body === null) return undefined;
-  const type = (body as { type?: unknown }).type;
-  return typeof type === "string" && type.length <= 128 ? type : undefined;
+function deadLetterLabels(body: unknown) {
+  // Retain alert labels for recognized envelopes. Never log arbitrary type
+  // strings or any other payload fields, even for malformed messages.
+  const type =
+    typeof body === "object" && body !== null
+      ? (body as { type?: unknown }).type
+      : undefined;
+  if (type === "audit-log.write.v1") {
+    return { queue: "audit-dead-letter", messageType: type };
+  }
+  if (type === "user" || type === "section") {
+    return { queue: "calendar-dead-letter", messageType: type };
+  }
+  return { queue: "dead-letter" };
 }
 
-export function logWorkerDeadLetterMessage(input: {
-  message: WorkerDeadLetterMessage;
-  queue: WorkerQueue;
-}) {
-  // Like the source queue consumers, never log the message body: it may carry
-  // credentials or PII. The platform message id and envelope type identify the
-  // dead letter without retaining its payload.
-  const messageType = deadLetterMessageType(input.message.body);
+export function logWorkerDeadLetterMessage(message: WorkerDeadLetterMessage) {
   logAppEvent("error", "worker.queue.dead-letter", {
-    ...(typeof input.message.attempts === "number"
-      ? { attempts: input.message.attempts }
+    ...(typeof message.attempts === "number"
+      ? { attempts: message.attempts }
       : {}),
     event: "worker.queue.dead-letter",
-    ...(typeof input.message.id === "string"
-      ? { messageId: input.message.id }
-      : {}),
-    ...(messageType === undefined ? {} : { messageType }),
+    ...(typeof message.id === "string" ? { messageId: message.id } : {}),
+    ...deadLetterLabels(message.body),
     outcome: "dead-letter",
-    queue: input.queue,
     source: "worker-entrypoint",
   });
 }

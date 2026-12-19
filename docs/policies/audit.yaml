@@ -52,7 +52,10 @@ requirements:
   topic: writer
   rule: Authentication lifecycle hooks write audit events after the authentication transaction commits.
     An audit logging failure is contained and produces a safe operational diagnostic without rolling back
-    an already committed sign-in or leaking credentials.
+    an already committed sign-in or leaking credentials. After five retries, exhausted audit messages
+    reach the same terminal queue as calendar refresh failures. The consumer records a diagnostic with
+    an allowlisted type, platform message ID and attempt count when available, then acknowledges the
+    message. An unrecognized envelope carries no type or payload into logs.
   acceptance:
     given: A registered passkey user signs out and a user-scoped database constraint rejects their next
       sign-in audit insert.

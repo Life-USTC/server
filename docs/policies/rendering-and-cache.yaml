@@ -413,7 +413,10 @@ requirements:
   rule: Catalog, weather and private ICS storage use a shared KV read/write boundary with explicit business
     freshness, retention and edge-read lifetimes. Web, REST, GraphQL and MCP call the shared catalog read layer.
     Equivalent normalized inputs reuse keys. Locale, pagination, ordered sorting and projection shapes remain
-    distinct. Private user data uses its own namespace.
+    distinct. Catalog entries and campus weather share PUBLIC_CACHE with separate key prefixes.
+    Private calendar exports use CALENDAR_EXPORTS. Public catalog reads use memory and the colo Cache API
+    by default. Only explicitly selected metadata, API detail projections, public search groups, the current
+    semester and the sitemap can also read and write KV.
   rationale: Shared mechanics do not require identical freshness. Imported facts use an opaque post-commit
     generation, weather replaces provider snapshots, and private calendar writes invalidate the owning user's
     export. Calendar stale rebuilds remain Queue jobs. An unavailable generation bypasses reusable
@@ -429,7 +432,8 @@ requirements:
   rule: Public catalog KV keys use the life-ustc:cache:v1 prefix and include a catalog generation, locale where
     applicable, entity kind, ID or canonical filters, and payload shape. Canonical list and filter keys use a
     fixed-length digest so supported multibyte queries stay within the KV key limit. Weather and private ICS
-    use their deployed keys so compatible Worker versions reuse weather snapshots and invalidate the same exports.
+    retain their deployed key formats. The campus refresh jobs populate the public namespace independently
+    of catalog imports. Compatible Worker versions invalidate the same private exports.
   acceptance:
     given: The same catalog-list query with separately varied revision, locale, kind, filter values and shape,
       plus equivalent reordered filters.
@@ -734,11 +738,6 @@ cache_contracts:
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, filters, page, shape, origin]
     clock_boundaries: []
-  - kind: catalog_kv
-    representations: [academic_list_facts, schedule_facts]
-    freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [cache_generation, locale, filters, page, shape]
-    clock_boundaries: []
   - kind: isolate_memory
     representations: [academic_detail_cores]
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
@@ -779,11 +778,6 @@ cache_contracts:
     freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
     key_dimensions: [cache_generation, locale, requested_version, date, shape, origin]
     clock_boundaries: []
-  - kind: catalog_kv
-    representations: [bus_timetable_facts]
-    freshness: {kind: ttl, fresh_seconds: 300, stale_seconds: 0, stale_use: none, age_from: cache_entry, expires_when: gte}
-    key_dimensions: [cache_generation, locale, requested_version, date, shape]
-    clock_boundaries: []
   - kind: request_projection
     representations: [young_clock_projection]
     freshness: {kind: request}
@@ -793,8 +787,12 @@ cache_contracts:
   invalidators:
   - trigger: static_import_commit
     effect: key_change
-    layers: [isolate_memory, colo_cache_api, catalog_kv]
+    layers: [isolate_memory, colo_cache_api]
     representations: [academic_list_facts, academic_detail_cores, schedule_facts, young_event_facts, young_organizer_facts, bus_timetable_facts]
+  - trigger: static_import_commit
+    effect: key_change
+    layers: [catalog_kv]
+    representations: [academic_detail_cores, young_event_facts, young_organizer_facts]
   requirement_refs:
     [
       course.public-detail-cache,
@@ -816,7 +814,9 @@ cache_contracts:
     ]
   rationale: Writers publish the generation to every replica before acknowledging invalidation. Catalog KV payload reads
     use a 30-second edge TTL separate from payload freshness and retention. Old generation values expire naturally.
-    Key dimensions cover the applicable inputs across list, detail and directory readers. Young facts are locale-neutral.
+    Academic lists, schedules, bus timetables and organizer directories skip cross-region storage. Academic
+    and Young API details can opt in. Young source, categories and organizer options use KV outside the
+    region near the database. Young facts are locale-neutral.
     Shared values exclude viewer identity. These data tiers serve API readers and response-cache misses.
     Catalog import invalidation tags imported catalog HTML, navigation responses and the imported landing-page seed.
 - id: public-catalog-http

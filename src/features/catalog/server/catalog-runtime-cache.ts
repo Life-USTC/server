@@ -1,33 +1,28 @@
 import { getCatalogDetailCacheRevision } from "@/features/catalog/server/catalog-detail-cache-revision";
-import type { AppLocale } from "@/i18n/config";
 import { cacheKey } from "@/lib/cache/cache-key";
 import { CACHE_POLICIES } from "@/lib/cache/cache-policy";
 import { recordPublicDataDeadline } from "@/lib/cache/public-data-freshness";
 import { sha256Base64Url } from "@/lib/crypto/web-crypto";
 import type { PublicRuntimeCacheAnalyticsNamespace } from "@/lib/metrics/analytics-engine";
-import {
-  cachedPublicRuntimeData,
-  publicRuntimeCacheKey,
-} from "@/lib/public-runtime-cache";
+import { cachedPublicRuntimeData } from "@/lib/public-runtime-cache";
 
 /** L1 isolate + colo Cache API TTL for generation-scoped public catalog data. */
 export const PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS =
   CACHE_POLICIES.catalog.freshSeconds * 1000;
 
-/** Cross-PoP KV TTL for catalog list, metadata, search, and sitemap caches. */
+/** Retention for generation-scoped public catalog KV entries. */
 export const PUBLIC_CATALOG_KV_CACHE_TTL_MS =
   CACHE_POLICIES.catalog.retainSeconds * 1000;
 
 const PUBLIC_CATALOG_COLO_CACHE_PATH =
   "/_life-ustc-internal-cache/catalog-runtime/v2";
 
-export async function buildPublicCatalogRuntimeCacheOptions(input: {
+async function buildPublicCatalogRuntimeCacheOptions(input: {
   cacheKey: string;
   namespace: PublicRuntimeCacheAnalyticsNamespace;
   origin: string;
 }) {
-  // Canonical filters can exceed KV's key limit, especially after Unicode
-  // query encoding. Hash the complete key once for all three cache layers.
+  // Bound the identity for every layer, even for long Unicode filters.
   const [generation, digest] = await Promise.all([
     getCatalogDetailCacheRevision(),
     sha256Base64Url(input.cacheKey),
@@ -39,8 +34,7 @@ export async function buildPublicCatalogRuntimeCacheOptions(input: {
       `${PUBLIC_CATALOG_COLO_CACHE_PATH}/${encodeURIComponent(revision)}/${encodeURIComponent(input.namespace)}/${digest}`,
       input.origin,
     ).toString(),
-    kvCacheKey: cacheKey("catalog", "query", revision, input.namespace, digest),
-    kvTtlMs: PUBLIC_CATALOG_KV_CACHE_TTL_MS,
+    key: cacheKey("catalog", "query", revision, input.namespace, digest),
   };
 }
 
@@ -65,40 +59,9 @@ export async function cachedCatalogRuntimeData<T>(
     recordPublicDataDeadline(Date.now() + ttlMs);
     return load();
   }
-  return cachedPublicRuntimeData(
-    namespace,
-    cacheOptions.kvCacheKey,
-    ttlMs,
-    load,
-    {
-      ...cacheOptions,
-      // Keep the Young list and explicitly scoped readers on isolate/colo.
-      kvCacheKey:
-        namespace === "catalog:young-events-list" || options.cacheInKv === false
-          ? undefined
-          : cacheOptions.kvCacheKey,
-      kvTtlMs: ttlMs,
-      shouldCacheResult: options.shouldCacheResult,
-    },
-  );
-}
-
-export async function cachedCatalogListRuntimeData<T>(
-  namespace: PublicRuntimeCacheAnalyticsNamespace,
-  origin: string,
-  searchParams: URLSearchParams,
-  load: () => Promise<T>,
-) {
-  const cacheKey = publicRuntimeCacheKey(namespace, searchParams);
-  return cachedCatalogRuntimeData(namespace, cacheKey, origin, load, {
-    cacheInKv: !searchParams.has("search"),
+  return cachedPublicRuntimeData(namespace, cacheOptions.key, ttlMs, load, {
+    coloCacheKey: cacheOptions.coloCacheKey,
+    cacheInKv: options.cacheInKv,
+    shouldCacheResult: options.shouldCacheResult,
   });
-}
-
-export function catalogListCacheNamespace(
-  kind: "courses" | "sections" | "teachers",
-  locale: AppLocale,
-  scope: "page",
-): PublicRuntimeCacheAnalyticsNamespace {
-  return `${scope}:${kind}-list:${locale}`;
 }

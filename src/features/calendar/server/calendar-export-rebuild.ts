@@ -250,8 +250,8 @@ export async function handleCalendarExportRebuildBatch(
           reason: "invalid_envelope",
           source: "calendar-export-rebuild",
         });
-        // Keep the body out of logs. Retrying lets the configured DLQ retain the
-        // invalid envelope for bounded operational inspection.
+        // Exhausted retries produce a terminal diagnostic. The shared
+        // dead-letter consumer acknowledges the message without logging its body.
         counters.retriedMessageCount += 1;
         message.retry();
         continue;

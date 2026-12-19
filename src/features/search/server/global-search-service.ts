@@ -177,7 +177,7 @@ async function searchCachedCatalogGroups(input: {
     catalogSearchCacheKey(input.query, input.limit),
     input.origin,
     () => searchCatalogGroups(input.query, input.locale, input.limit),
-    { ttlMs: SEARCH_CATALOG_CACHE_TTL_MS },
+    { cacheInKv: true, ttlMs: SEARCH_CATALOG_CACHE_TTL_MS },
   );
 }
 

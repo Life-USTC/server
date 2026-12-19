@@ -22,7 +22,6 @@ export async function getTeacherPage(
   const sectionOffset =
     (sectionsPage - 1) * PUBLIC_DETAIL_SECTION_PREVIEW_LIMIT;
   return cachedPublicDetailRuntimeData({
-    cacheInKv: false,
     id,
     kind: "teacher",
     locale,

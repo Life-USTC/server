@@ -103,8 +103,7 @@ export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-obj
 
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
-const WORKSPACE_NOTIFICATION_CRON = "*/10 * * * *";
-const ACCOUNT_ACTIVITY_DELETION_REPLAY_CRON = "* * * * *";
+const TEN_MINUTE_CRON = "*/10 * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
 
@@ -688,14 +687,11 @@ export default {
                 handleCalendarExportRebuildBatch(batch),
               );
             }
-            if (
-              queue === "audit-dead-letter" ||
-              queue === "calendar-dead-letter"
-            ) {
+            if (queue === "dead-letter") {
               // Dead letters are terminal: log each message once and ack so the
               // DLQ consumer can never retry-loop.
               for (const message of batch.messages) {
-                logWorkerDeadLetterMessage({ message, queue });
+                logWorkerDeadLetterMessage(message);
                 message.ack();
               }
               return { outcome: "success" };
@@ -721,106 +717,95 @@ export default {
     }
   },
   async scheduled(controller, env, context) {
-    const startMs = monotonicNowMs();
-    let task = "unknown";
-    try {
-      await runWithCloudflareRuntimeEnv(
-        env,
-        () =>
-          runWithObservability(async () => {
-            if (controller.cron === UPLOAD_PENDING_CLEANUP_CRON) {
-              task = "upload-pending-cleanup";
-              const report = await cleanupStaleUploadPendingStorage(prisma);
-              logScheduledTaskFinish(task, report, elapsedMs(startMs));
-              return;
-            }
+    // Each task owns its observation batch and database cleanup, including
+    // tasks that share one scheduled invocation.
+    async function run(task, execute) {
+      const startMs = monotonicNowMs();
+      try {
+        await runWithCloudflareRuntimeEnv(
+          env,
+          () =>
+            runWithObservability(async () => {
+              const report = await execute();
+              if (report)
+                logScheduledTaskFinish(task, report, elapsedMs(startMs));
+            }, "scheduled.unhandled"),
+          context,
+        );
+      } catch (error) {
+        await recordWorkerEntrypointError(env, () =>
+          logScheduledTaskError(task, elapsedMs(startMs), error),
+        );
+        throw error;
+      }
+    }
 
-            if (controller.cron === AUTH_RECORD_CLEANUP_CRON) {
-              task = "auth-and-audit-retention";
-              const [
-                authRecords,
-                auditLog,
-                oauthUsage,
-                observability,
-                activity,
-              ] = await Promise.all([
-                cleanupExpiredAuthRecords(maintenancePrisma),
-                maintainAuditLogRetention(maintenancePrisma),
-                maintainOAuthGrantUsageRetention(maintenancePrisma),
-                // Frozen history keeps its original retention after cutover.
-                Date.now() <
-                Date.parse(env.LEGACY_OBSERVABILITY_RETENTION_UNTIL ?? "")
-                  ? maintainObservabilityRetention(maintenancePrisma)
-                  : undefined,
-                maintainAccountActivity(env.OBSERVABILITY_DB),
-              ]);
-              if (!auditLog.auditRetentionComplete) {
-                throw new Error(
-                  "Audit retention did not finish within its batch limit",
-                );
-              }
-              const youngObservations =
-                await maintainYoungObservationRetention(maintenancePrisma);
-              logScheduledTaskFinish(
-                task,
-                {
-                  ...authRecords,
-                  ...auditLog,
-                  ...oauthUsage,
-                  ...observability,
-                  ...activity,
-                  ...youngObservations,
-                },
-                elapsedMs(startMs),
-              );
-              return;
-            }
-
-            if (controller.cron === WORKSPACE_NOTIFICATION_CRON) {
-              task = "workspace-notifications";
-              const { runWorkspaceNotificationCron } = await import(
-                "./features/workspace/server/workspace-notification-cron"
-              );
-              const report =
-                await runWorkspaceNotificationCron(maintenancePrisma);
-              logScheduledTaskFinish(task, report, elapsedMs(startMs));
-              return;
-            }
-
-            if (controller.cron === ACCOUNT_ACTIVITY_DELETION_REPLAY_CRON) {
-              task = "account-activity-deletion-replay";
-              const replayed = await replayAccountActivityDeletions(
-                env.OBSERVABILITY_DB,
-              );
-              if (replayed > 0) {
-                logScheduledTaskFinish(task, { replayed }, elapsedMs(startMs));
-              }
-              return;
-            }
-
-            if (controller.cron === WEATHER_MAIN_CRON) {
-              task = "weather-refresh-ustc-main";
-              const report = await runWeatherCronSnapshot("ustc-main");
-              logScheduledTaskFinish(task, report, elapsedMs(startMs));
-              return;
-            }
-
-            if (controller.cron === WEATHER_GAOXIN_CRON) {
-              task = "weather-refresh-ustc-gaoxin";
-              const report = await runWeatherCronSnapshot("ustc-gaoxin");
-              logScheduledTaskFinish(task, report, elapsedMs(startMs));
-              return;
-            }
-
-            logUnknownScheduledTask(elapsedMs(startMs));
-          }, "scheduled.unhandled"),
-        context,
-      );
-    } catch (error) {
-      await recordWorkerEntrypointError(env, () =>
-        logScheduledTaskError(task, elapsedMs(startMs), error),
-      );
-      throw error;
+    switch (controller.cron) {
+      case TEN_MINUTE_CRON: {
+        // Let both jobs finish before propagating either failure to Cloudflare.
+        const results = await Promise.allSettled([
+          run("account-activity-deletion-replay", async () => {
+            const replayed = await replayAccountActivityDeletions(
+              env.OBSERVABILITY_DB,
+            );
+            return replayed > 0 ? { replayed } : undefined;
+          }),
+          run("workspace-notifications", async () => {
+            const { runWorkspaceNotificationCron } = await import(
+              "./features/workspace/server/workspace-notification-cron"
+            );
+            return runWorkspaceNotificationCron(maintenancePrisma);
+          }),
+        ]);
+        for (const result of results) {
+          if (result.status === "rejected") throw result.reason;
+        }
+        return;
+      }
+      case UPLOAD_PENDING_CLEANUP_CRON:
+        return run("upload-pending-cleanup", () =>
+          cleanupStaleUploadPendingStorage(prisma),
+        );
+      case AUTH_RECORD_CLEANUP_CRON:
+        return run("auth-and-audit-retention", async () => {
+          const [authRecords, auditLog, oauthUsage, observability, activity] =
+            await Promise.all([
+              cleanupExpiredAuthRecords(maintenancePrisma),
+              maintainAuditLogRetention(maintenancePrisma),
+              maintainOAuthGrantUsageRetention(maintenancePrisma),
+              // Frozen history keeps its original retention after cutover.
+              Date.now() <
+              Date.parse(env.LEGACY_OBSERVABILITY_RETENTION_UNTIL ?? "")
+                ? maintainObservabilityRetention(maintenancePrisma)
+                : undefined,
+              maintainAccountActivity(env.OBSERVABILITY_DB),
+            ]);
+          if (!auditLog.auditRetentionComplete) {
+            throw new Error(
+              "Audit retention did not finish within its batch limit",
+            );
+          }
+          const youngObservations =
+            await maintainYoungObservationRetention(maintenancePrisma);
+          return {
+            ...authRecords,
+            ...auditLog,
+            ...oauthUsage,
+            ...observability,
+            ...activity,
+            ...youngObservations,
+          };
+        });
+      case WEATHER_MAIN_CRON:
+        return run("weather-refresh-ustc-main", () =>
+          runWeatherCronSnapshot("ustc-main"),
+        );
+      case WEATHER_GAOXIN_CRON:
+        return run("weather-refresh-ustc-gaoxin", () =>
+          runWeatherCronSnapshot("ustc-gaoxin"),
+        );
+      default:
+        return run("unknown", () => logUnknownScheduledTask());
     }
   },
 };

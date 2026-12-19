@@ -34,5 +34,6 @@ export async function getCachedSitemap(
     "sitemap:global",
     getCanonicalOrigin(),
     () => generateSitemap(loadUrls),
+    { cacheInKv: true },
   );
 }
