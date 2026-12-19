@@ -78,6 +78,9 @@ GRANT SELECT ON TABLE
   "WorkspaceLinkPin",
   "YoungEvent",
   "YoungEventOrganizationMember",
+  "NotificationPreference",
+  "WorkspaceReminder",
+  "WorkspaceReminderOccurrence",
   "CampusNotification",
   "YoungNotification",
   "YoungOrganization",
@@ -93,6 +96,7 @@ GRANT USAGE, SELECT ON SEQUENCE
   "BusRouteStop_id_seq",
   "BusScheduleVersion_id_seq",
   "BusTrip_id_seq",
+  "WorkspaceReminder_id_seq",
   "SectionTeacher_id_seq"
 TO life_ustc_runtime;
 
@@ -106,6 +110,9 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "UserYoungEventSubscription",
   "UserYoungOrganizerSubscription",
   "UserYoungSchoolOrganizerFavorite",
+  "NotificationPreference",
+  "WorkspaceReminder",
+  "WorkspaceReminderOccurrence",
   "CampusNotification",
   "YoungNotification",
   "Upload",

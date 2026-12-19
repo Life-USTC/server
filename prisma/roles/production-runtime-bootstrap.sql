@@ -480,6 +480,12 @@ CREATE POLICY "OAuthGrantUsageDaily_function_owner"
 GRANT EXECUTE ON FUNCTION public.remove_sign_in_method(text, text, text, jsonb)
   TO life_ustc_auth_runtime;
 GRANT EXECUTE ON FUNCTION
+  public.campus_time_utc(date,integer),
+  public.campus_reminder_lead(text),
+  public.campus_reminder_candidates(timestamp),
+  public.refresh_young_reminders(timestamp),
+  public.next_workspace_reminder(integer,text,text,date,timestamp),
+  public.refresh_personal_reminders(timestamp),
   public.lock_comment_reply_parent(text),
   public.lock_comment_section_assignment(integer, integer),
   public.lock_bus_schedule_versions(),
@@ -633,6 +639,18 @@ REVOKE EXECUTE ON FUNCTION public.list_young_notification_recipients(text, integ
 ALTER FUNCTION public.list_section_calendar_subscribers(integer, text, integer) OWNER TO life_ustc_function_owner;
 GRANT EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) TO life_ustc_maintenance_runtime;
 REVOKE EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) FROM life_ustc_function_owner;
+
+DROP POLICY IF EXISTS "WorkspaceReminder_recipients" ON public."WorkspaceReminder";
+DROP POLICY IF EXISTS "WorkspaceReminderOccurrence_recipients" ON public."WorkspaceReminderOccurrence";
+GRANT EXECUTE ON FUNCTION public.campus_time_utc(date,integer), public.campus_reminder_lead(text)
+  TO life_ustc_function_owner;
+GRANT SELECT ("userId","nextAt") ON public."WorkspaceReminder" TO life_ustc_function_owner;
+GRANT SELECT ("userId","createdAt") ON public."WorkspaceReminderOccurrence" TO life_ustc_function_owner;
+CREATE POLICY "WorkspaceReminder_recipients" ON public."WorkspaceReminder" FOR SELECT TO life_ustc_function_owner USING (true);
+CREATE POLICY "WorkspaceReminderOccurrence_recipients" ON public."WorkspaceReminderOccurrence" FOR SELECT TO life_ustc_function_owner USING (true);
+ALTER FUNCTION public.list_due_reminder_recipients(text,integer,timestamp) OWNER TO life_ustc_function_owner;
+REVOKE EXECUTE ON FUNCTION public.list_due_reminder_recipients(text,integer,timestamp) FROM life_ustc_function_owner;
+GRANT EXECUTE ON FUNCTION public.list_due_reminder_recipients(text,integer,timestamp) TO life_ustc_maintenance_runtime;
 
 DROP POLICY IF EXISTS "NotificationChange_delivered" ON public."NotificationChange";
 DROP POLICY IF EXISTS "NotificationChange_prune" ON public."NotificationChange";

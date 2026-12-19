@@ -1,0 +1,129 @@
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+test("a user can manage private reminders and opt in to QQ without changing the inbox", async ({
+  page,
+  isMobile,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const login = await page.request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(login).toBeOK();
+  const { user } = await login.json();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  const preferences = "/api/workspace/notification-preferences";
+  const rules = "/api/workspace/reminders";
+  const noOverflow = async () => {
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth <=
+          document.documentElement.clientWidth,
+      ),
+    ).toBe(true);
+  };
+  if (isMobile) await page.setViewportSize({ width: 320, height: 720 });
+  await db.connect();
+  try {
+    await page.goto("/account/settings/preferences#notifications");
+    const table = page.getByRole("table", { name: "Notification channels" });
+    const qq = table.getByRole("switch", { name: "QQ · Recurring reminders" });
+    const inbox = table.getByRole("switch", {
+      name: "Inbox · Recurring reminders",
+    });
+    await expect(qq).toBeEnabled();
+    await expect(qq).not.toBeChecked();
+    await expect(inbox).toBeChecked();
+    await expect(table.getByRole("switch")).toHaveCount(21);
+    await noOverflow();
+    await qq.press("Space");
+    await expect(qq).toBeChecked();
+    await expect(qq).toBeFocused();
+    await expect(inbox).toBeChecked();
+
+    // An update made via QQ between opening and saving wins the version race.
+    await expect(
+      await page.request.put(preferences, {
+        data: { channel: "qq", categories: ["exam"], version: 1 },
+      }),
+    ).toBeOK();
+    await qq.click();
+    await expect(
+      table.getByRole("switch", { name: "QQ · Upcoming classes" }),
+    ).not.toBeChecked();
+    await expect(qq).not.toBeChecked();
+    await expect(inbox).toBeChecked();
+    await page
+      .getByRole("link", { name: "Manage recurring reminders" })
+      .click();
+    await expect(page).toHaveURL(/\/workspace\/notifications\?view=recurring$/);
+    const panel = page.getByRole("region", { name: "Recurring reminders" });
+    const button = (name: string) =>
+      panel.getByRole("button", { name, exact: true });
+    await expect(panel).toContainText("Recurring reminders are off for QQ.");
+    await noOverflow();
+    await button("Add reminder").press("Enter");
+    const text = panel.getByLabel("Reminder text");
+    await expect(text).toBeFocused();
+    await text.fill("Prepare the lab report");
+    await panel.getByText("Weekly", { exact: true }).click();
+    await panel.getByLabel("Day of the week").selectOption("5");
+    await panel.getByLabel("Time", { exact: true }).fill("18:20");
+    await panel.getByLabel("Time zone", { exact: true }).fill("Invalid/Zone");
+    await noOverflow();
+    await button("Save").click();
+    await expect(panel).toContainText("Check the text, time zone");
+    await panel.getByLabel("Time zone", { exact: true }).fill("Asia/Shanghai");
+    await button("Save").click();
+    await expect(panel).toContainText("Friday · 18:20 · Asia/Shanghai");
+    await expect(panel).toContainText("Next reminder");
+    await button("Pause").click();
+    await expect(button("Resume")).toBeEnabled();
+    await button("Resume").click();
+    await expect(button("Pause")).toBeEnabled();
+    await button("Edit").click();
+    await text.fill("Review drafts");
+    const {
+      data: [{ id, nextAt: _nextAt, ...rule }],
+    } = await (await page.request.get(rules)).json();
+    await expect(
+      await page.request.put(`${rules}/${id}`, {
+        data: { ...rule, text: "Updated via QQ" },
+      }),
+    ).toBeOK();
+    await button("Save").click();
+    await expect(panel).toContainText("This reminder changed elsewhere");
+    await button("Refresh").click();
+    await expect(panel).toContainText("Updated via QQ");
+    await button("Edit").click();
+    await text.fill("Review drafts");
+    await button("Save").click();
+    await expect(
+      panel.getByRole("heading", { name: "Review drafts" }),
+    ).toBeVisible();
+    await button("Delete").click();
+    const dialog = page.getByRole("alertdialog");
+    await expect(dialog).toContainText("Review drafts");
+    await dialog.getByRole("button", { name: "Cancel" }).click();
+    await expect(button("Delete")).toBeFocused();
+    await button("Delete").click();
+    await dialog.getByRole("button", { name: "Confirm deletion" }).click();
+    await expect(panel).toContainText("No recurring reminders yet");
+    await noOverflow();
+  } finally {
+    await db.query('DELETE FROM "WorkspaceReminder" WHERE "userId"=$1', [
+      user.id,
+    ]);
+    await db.query('DELETE FROM "NotificationPreference" WHERE "userId"=$1', [
+      user.id,
+    ]);
+    await db.end();
+  }
+});

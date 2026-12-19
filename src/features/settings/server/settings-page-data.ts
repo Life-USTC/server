@@ -5,6 +5,7 @@ import type { UserUstcIdentitySummary } from "@/features/settings/lib/ustc-ident
 import { listOwnAccountSecurityActivityPage } from "@/features/settings/server/account-activity";
 import { buildSettingsAccountProviders } from "@/features/settings/server/settings-account-providers";
 import { listUserUstcIdentities } from "@/features/settings/server/user-ustc-identity-read-model";
+import { listNotificationPreferences } from "@/features/workspace/server/reminder-settings";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import {
   enabledSignInProviders,
@@ -47,6 +48,7 @@ export async function getSettingsPageData(
     ustcIdentities,
     securityActivity,
     passkeyCount,
+    notificationPreferences,
   ] = await Promise.all([
     prisma.user.findUnique({
       where: { id: sessionUser.id },
@@ -85,6 +87,7 @@ export async function getSettingsPageData(
         })
       : Promise.resolve({ hasCursor: false, items: [], nextCursor: null }),
     authPrisma.passkey.count({ where: { userId: sessionUser.id } }),
+    tab === "preferences" ? listNotificationPreferences(sessionUser.id) : null,
   ]);
 
   if (!user) {
@@ -125,6 +128,7 @@ export async function getSettingsPageData(
       image: user.image,
       profilePictures: user.profilePictures,
     },
+    notificationPreferences,
     accounts: accountProviders,
     authorizations,
     securityActivity,

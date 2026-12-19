@@ -14,6 +14,7 @@
 | 个人待办       | 用户直接编辑的内容不再另发变更                                                                                      | 未完成且有截止时间的待办在截止前 24 小时内提醒                              |
 | 直接收藏活动   | 名称、地点、状态、校方来源暂缺或恢复、活动与报名起止时间、报名状态和要求、适用范围、线上线下、组织方及主承办关系    | 收藏后开放报名时、报名截止前 24 小时内、活动开始前 1 小时内。三项可分别关闭 |
 | 收藏校方组织   | 按组织方、主办、承办的校方标识匹配，缺少组织方时回退到部门。每个新活动一条，列出共同命中的组织                      | 每日发现，必要时当天提前通知                                                |
+| 个人周期提醒   | 用户可在消息中心或 QQ 私聊中添加、编辑、暂停、恢复和删除同一条规则。删除时同时清除该规则的提醒记录                  | 按指定时区每天或每周一次，可选含当天的截止日期                              |
 | 收藏旧版主办方 | 沿用[原主办方标识](../young-organizer-migration.md)和联合名称的范围。每个主办方一条摘要，列出总数和最多 10 个活动名 | 同一发现窗口，提前通知的活动从次日摘要中剔除                                |
 
 主办方动态只考虑收藏后首次收录、来源可用且尚未开始的活动。通常汇总上海时间前一自然日的新活动。当天收录的活动若在次日 00:10 前开始或结束有效报名，则在本次刷新提前通知。取消一个校方组织收藏会从未读动态中移除该理由，最后一个理由移除时撤下消息。收藏主办方不会自动收藏活动或写入日历，收藏活动也不会代为报名。报名已关闭、无需报名或活动已结束时撤下失效的未读报名提醒。
@@ -29,12 +30,23 @@
 3. [定时任务](../../src/features/workspace/server/workspace-notification-cron.ts)每 10 分钟分页发现收件人，按数据库连接池容量限制并发。打开列表也会刷新。铃铛发现未处理版本时先刷新本人消息。个人事务锁定该用户，按版本写入消息、调整提醒并推进 `NotificationCursor`，全部成功后再清理已被所有收藏消费的共享记录。完成任务、退订等操作会即时撤下旧提醒。
 4. 导入器无需读取用户收藏或收件箱，触发器不调用外部服务。维护连接只负责分页与清理，个人读写经过本人行级权限。第二课堂消息保留 `YoungNotification` 的原始 ID 和已读记录，教务及待办消息位于 `CampusNotification`。对外统一按创建时间和 ID 倒序分页。
 
+[提醒函数和触发器](../../prisma/migrations/20261220070000_reminder_channels/migration.sql)统一处理时间判断。`campus_reminder_candidates` 按 `campus_reminder_lead` 判断课前、考试、作业和待办窗口。`refresh_young_reminders` 处理活动报名、截止、开场和主办方动态。服务端负责发起调用、拼装双语消息和管理事务。
+
+个人规则使用独立的 `WorkspaceReminder` 表。保存时由 `schedule_workspace_reminder` 触发器按 IANA 时区计算下次时间。夏令时跳过的钟点当日不补发，重复的钟点只取第一次。每分钟的定时任务通过索引查找已到时间的用户，在用户事务中调用 `refresh_personal_reminders`。推进下次时间与写入 `WorkspaceReminderOccurrence` 同时提交，同一规则同一时刻最多一条。服务恢复后只补发不足 5 分钟的提醒。记录保留 30 天，暂停或修改规则后，旧版本尚未投递的提醒不再发送。
+
+## 渠道设置
+
+在「偏好设置 → 通知渠道」按类别分别选择站内、QQ、iOS。网页默认展示全部类别。关闭某一类会同时隐藏列表和未读数中的对应消息，重新开启可查看仍有效的记录。QQ 默认开启课前、考试、作业、待办、活动与主办方。教务变更和私人周期提醒需要分别开启。iOS 默认全关，当前只保存选择，尚未接入推送。
+
+`GET /api/workspace/notification-preferences` 读取三个渠道。`PUT` 只更新指定渠道，需要该渠道的最新版本，冲突时重新读取。`GET /api/workspace/reminders` 和 `POST` 分别列出和创建本人的规则，创建重试沿用同一个 UUID。`PUT /api/workspace/reminders/[id]` 和 `DELETE` 按版本修改或删除。对应权限为 `workspace.notification-preference` 和 `workspace.reminder` 的读写权限。规则管理也可通过 GraphQL、MCP 使用。
+
 ## 客户端和 QQ 私聊
 
 - `GET /api/workspace/notifications` 与 `POST /api/workspace/notifications/[id]/read` 分别需要 `workspace.notification:read` 和 `workspace.notification:write`。GraphQL 和 MCP 使用相同的[收件箱规则](../features/notifications.yaml)。只有第二课堂授权的客户端仍使用原接口，不能读取教务或待办。
 - `delivery=true` 返回可投递的未读消息，剔除失效的收藏和已经到期的提醒。没有到期时间的变更与摘要只可投递 24 小时。`coveredAt` 标记已由变更覆盖的倒计时，便于没有接收该变更的渠道保留原提醒。详情地址为站内路径。
-- [QQ Bot](https://github.com/Life-USTC/bot/issues/427) 自动推送只需统一通知的读权限。私聊中主动标记已读另需写权限。新授权走统一列表，旧授权沿用原范围。新增教务变更默认关闭，用户单独开启后才投递新变化。保留课前、考试、作业、待办、第二课堂开关和原有提醒去重身份。私聊发送结果与网页已读状态分开保存。
+- [QQ Bot](https://github.com/Life-USTC/bot/issues/431) 从 `GET /api/workspace/notifications/qq` 读取待发消息和下次个人提醒时间。旧授权只能读取已授权来源的倒计时或活动消息，在分页前过滤。合并收件箱中的私人周期提醒还需要 `workspace.reminder:read`。开启 QQ 渠道不能替应用取得权限。旧授权不足时，用户可私聊重新登录。
+- 未保存偏好时，Bot 保留旧开关。首次同步可用 `legacyChangesSince` 保留原教务变更同意时间。之后以平台设置为准，停用再开启从新同意时间算起。仅当该渠道启用本次变更，才由变更覆盖倒计时。私聊发送结果与站内已读状态分开保存。
 - 考试变更及仅涉及一个明确新课次的变更会保存该次修订后的时间和地点，客户端可据此在同一条提醒中附上对应示意图。多个考场均为本班考试地点，个人分配以校方为准。撤下安排、并行课次或自由填写的场地不会推断出一个教室编号。
-- 独立设置的雨情和个人周期提醒继续由 Bot 管理。评论回复、反馈进度和关注公告若接入，应先明确订阅理由、可见范围与撤回条件。
+- 雨情和访客本地周期提醒由 Bot 管理。已有的本地提醒仅在本人明确选择同步后上传。评论回复、反馈进度和关注公告若接入，应先明确订阅理由、可见范围与撤回条件。
 
-上线顺序为数据库迁移、服务端接口、客户端契约、Bot。部署后可用两个测试账号核对收件范围，分别验证换考场、跨班移动、同批回放、退订重加、关闭私聊和并发刷新。详见[统一收件箱用例](../../tests/workflows/workspace-notifications.api.spec.ts)与[浏览器用例](../../tests/workflows/global-notifications.browser.spec.ts)。
+上线顺序为数据库迁移、服务端接口、客户端契约、Bot。部署后可用两个测试账号核对收件范围，分别验证换考场、跨班移动、同批回放、退订重加、关闭私聊和并发刷新。详见[统一收件箱用例](../../tests/workflows/workspace-notifications.api.spec.ts)、[周期提醒与权限用例](../../tests/workflows/reminder-settings.api.spec.ts)和[网页用例](../../tests/workflows/reminder-settings.browser.spec.ts)。

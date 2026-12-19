@@ -4,6 +4,86 @@ import { mutation, query } from "./helpers";
 
 export const workspaceGraphqlOperationDefinitions = [
   query({
+    id: "workspace.notification_preferences.get.v1",
+    title: "Read notification preferences",
+    description:
+      "Read inbox, QQ and future iOS category choices and their current versions.",
+    document: /* GraphQL */ `
+      query WorkspaceNotificationPreferences {
+        workspace { notificationPreferences { channel categories version changesSince } }
+      }
+    `,
+    scopes: ["workspace.notification-preference:read"],
+  }),
+  mutation({
+    id: "workspace.notification_preference.set.v1",
+    title: "Set notification preferences",
+    description:
+      "Replace one channel's categories at its current version. An empty list mutes this channel.",
+    document: /* GraphQL */ `
+      mutation WorkspaceNotificationPreferenceSet($input: SetNotificationPreferenceInput!) {
+        workspaceNotificationPreferenceSet(input:$input) { channel categories version changesSince }
+      }
+    `,
+    scopes: ["workspace.notification-preference:write"],
+    destructive: false,
+    openWorld: false,
+  }),
+  query({
+    id: "workspace.reminder.list.v1",
+    title: "List recurring reminders",
+    description:
+      "List private daily and weekly rules and their next occurrence in creation order.",
+    document: /* GraphQL */ `
+      query WorkspaceReminders($page: PageInput) {
+        workspace { reminders(page:$page) { items { id version text frequency weekday timeOfDay timezone endDate paused nextAt } pageInfo { ${pageInfoFields} } } }
+      }
+    `,
+    scopes: ["workspace.reminder:read"],
+  }),
+  mutation({
+    id: "workspace.reminder.create.v1",
+    title: "Create a recurring reminder",
+    description:
+      "Create a daily or weekly reminder. Reuse the same UUID on a retry. Sunday is 0 and the optional end date is inclusive.",
+    document: /* GraphQL */ `
+      mutation WorkspaceReminderCreate($input: CreateWorkspaceReminderInput!) {
+        workspaceReminderCreate(input:$input) { id version text frequency weekday timeOfDay timezone endDate paused nextAt }
+      }
+    `,
+    scopes: ["workspace.reminder:write"],
+    destructive: false,
+    openWorld: false,
+  }),
+  mutation({
+    id: "workspace.reminder.update.v1",
+    title: "Update a recurring reminder",
+    description:
+      "Replace one rule at its current version, including its pause state and IANA time zone.",
+    document: /* GraphQL */ `
+      mutation WorkspaceReminderUpdate($id: Int!, $input: UpdateWorkspaceReminderInput!) {
+        workspaceReminderUpdate(id:$id,input:$input) { id version text frequency weekday timeOfDay timezone endDate paused nextAt }
+      }
+    `,
+    scopes: ["workspace.reminder:write"],
+    destructive: false,
+    openWorld: false,
+  }),
+  mutation({
+    id: "workspace.reminder.delete.v1",
+    title: "Delete a recurring reminder",
+    description:
+      "Delete one private rule and its inbox history at the supplied version.",
+    document: /* GraphQL */ `
+      mutation WorkspaceReminderDelete($id: Int!, $version: Int!) {
+        workspaceReminderDelete(id:$id,version:$version) { id success }
+      }
+    `,
+    scopes: ["workspace.reminder:write"],
+    destructive: true,
+    openWorld: false,
+  }),
+  query({
     id: "workspace.notification.list.v1",
     title: "List campus notifications",
     description:

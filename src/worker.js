@@ -103,6 +103,7 @@ export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-obj
 
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
+const PERSONAL_REMINDER_CRON = "* * * * *";
 const TEN_MINUTE_CRON = "*/10 * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
@@ -741,6 +742,17 @@ export default {
     }
 
     switch (controller.cron) {
+      case PERSONAL_REMINDER_CRON:
+        return run("personal-reminders", async () => {
+          const { runWorkspaceNotificationCron } = await import(
+            "./features/workspace/server/workspace-notification-cron"
+          );
+          return runWorkspaceNotificationCron(
+            maintenancePrisma,
+            new Date(),
+            true,
+          );
+        });
       case TEN_MINUTE_CRON: {
         // Let both jobs finish before propagating either failure to Cloudflare.
         const results = await Promise.allSettled([

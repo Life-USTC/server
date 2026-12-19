@@ -222,10 +222,7 @@ export function sectionChanges(
   const result: CampusNotice[] = [];
   const covers = new Map<string, Date>();
   function cover(ctx: Context, kind: string, id: string, at: Date | null) {
-    const recorded = ctx.change.recordedAt;
-    const windowMs = (kind === "class_start" ? 30 : 24 * 60) * 60_000;
-    if (at && at > recorded && at.getTime() - recorded.getTime() <= windowMs)
-      covers.set(reminderKey(kind, id, at), recorded);
+    if (at) covers.set(reminderKey(kind, id, at), ctx.change.recordedAt);
   }
   const exams = new Map<string, ExamMove>();
   function add(

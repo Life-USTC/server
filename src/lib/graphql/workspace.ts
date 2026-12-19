@@ -16,8 +16,13 @@ import {
   type TodoListFilters,
 } from "@/features/todos/server/todo-service";
 import { getCompactOverview } from "@/features/workspace/server/compact-overview-read-model";
+import {
+  listNotificationPreferences,
+  listWorkspaceReminders,
+} from "@/features/workspace/server/reminder-settings";
 import { listWorkspaceNotifications } from "@/features/workspace/server/workspace-notification-service";
 import { OAUTH_EMAIL_SCOPE } from "@/lib/oauth/constants";
+import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import {
   GraphqlAuthError,
   type GraphqlScopeRequirement,
@@ -365,6 +370,28 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
     pageInfo: PageInfo!
   }
 
+  type WorkspaceReminder {
+    id: Int!
+    version: Int!
+    text: String!
+    frequency: String!
+    weekday: Int
+    timeOfDay: String!
+    timezone: String!
+    endDate: String
+    paused: Boolean!
+    nextAt: DateTime
+  }
+  type WorkspaceReminderPage {
+    items: [WorkspaceReminder!]!
+    pageInfo: PageInfo!
+  }
+  type WorkspaceNotificationPreference {
+    channel: String!
+    categories: [String!]!
+    version: Int!
+    changesSince: DateTime
+  }
   type WorkspaceNotification {
     id: ID!
     kind: String!
@@ -391,6 +418,8 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
   }
 
   type Workspace {
+    reminders(page: PageInput): WorkspaceReminderPage!
+    notificationPreferences: [WorkspaceNotificationPreference!]!
     notifications(unread: Boolean = false, delivery: Boolean = false, page: PageInput): WorkspaceNotificationPage!
     overview(atTime: DateTime): WorkspaceOverview!
     todos(filter: TodoFilter, page: PageInput): TodoPage!
@@ -417,6 +446,7 @@ export const graphqlScopeResolvers = {
     MEDIUM: "medium",
     HIGH: "high",
   },
+  WorkspaceReminderPage: graphqlPageResolvers,
   WorkspaceNotificationPage: graphqlPageResolvers,
   TodoPage: graphqlPageResolvers,
   HomeworkPage: graphqlPageResolvers,
@@ -562,6 +592,28 @@ export const graphqlScopeResolvers = {
         locale: context.locale,
       });
     },
+    reminders(
+      _workspace: AuthenticatedScopeParent,
+      args: { page?: GraphqlPageInput | null },
+      context: GraphqlContext,
+    ) {
+      const userId = requireViewerUserId(context, {
+        feature: "workspace.reminder",
+        action: "read",
+      });
+      return listWorkspaceReminders(userId, normalizeGraphqlPage(args.page));
+    },
+    async notificationPreferences(
+      _workspace: AuthenticatedScopeParent,
+      _args: unknown,
+      context: GraphqlContext,
+    ) {
+      const userId = requireViewerUserId(context, {
+        feature: "workspace.notification-preference",
+        action: "read",
+      });
+      return (await listNotificationPreferences(userId)).channels;
+    },
     notifications(
       _workspace: AuthenticatedScopeParent,
       args: {
@@ -576,6 +628,13 @@ export const graphqlScopeResolvers = {
         ...normalizeGraphqlPage(args.page),
         unread: args.unread ?? false,
         delivery: args.delivery ?? false,
+        includePersonal:
+          context.principal.kind === "session" ||
+          (context.principal.kind === "oauth" &&
+            hasRequiredFeatureScope(context.principal.scopes, {
+              feature: "workspace.reminder",
+              action: "read",
+            })),
       });
     },
     todos(

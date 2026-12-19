@@ -1,26 +1,41 @@
 import { redirect } from "@sveltejs/kit";
 import {
+  listNotificationPreferences,
+  listWorkspaceReminders,
+} from "@/features/workspace/server/reminder-settings";
+import {
   countUnreadWorkspaceNotifications,
   listWorkspaceNotifications,
 } from "@/features/workspace/server/workspace-notification-service";
 import { getMessages } from "@/i18n/messages.server";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import { parsePositivePage } from "@/lib/load-data-utils";
+import { buildPaginatedResponse } from "@/lib/pagination";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
   setHeaders({ "Cache-Control": "private, no-store" });
   const userId = locals.authUser?.id;
   if (!userId) redirect(303, buildSignInPageUrl(url.pathname + url.search));
-  const unread = url.searchParams.get("unread") === "true";
+  const recurring = url.searchParams.get("view") === "recurring";
+  const unread = !recurring && url.searchParams.get("unread") === "true";
   const now = new Date();
   const input = {
     page: parsePositivePage(url.searchParams.get("page")),
     pageSize: 20,
     unread,
+    includePersonal: true,
   };
-  const result = await listWorkspaceNotifications(userId, input, now);
-  const lastPage = Math.max(1, result.pagination.totalPages);
+  const reminders = recurring
+    ? await listWorkspaceReminders(userId, input)
+    : null;
+  const preferences = recurring
+    ? (await listNotificationPreferences(userId)).channels
+    : [];
+  const result = reminders
+    ? buildPaginatedResponse<never>([], 1, 20, 0)
+    : await listWorkspaceNotifications(userId, input, now);
+  const lastPage = Math.max(1, (reminders ?? result).pagination.totalPages);
   if (input.page > lastPage) {
     const query = new URLSearchParams(url.searchParams);
     query.set("page", String(lastPage));
@@ -35,6 +50,13 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
     userId,
     unread,
     unreadActivityNotificationsCount,
+    reminders,
+    recurringInbox: preferences.some(
+      (row) => row.channel === "inbox" && row.categories.includes("recurring"),
+    ),
+    recurringQQ: preferences.some(
+      (row) => row.channel === "qq" && row.categories.includes("recurring"),
+    ),
     copy: inbox,
     activityCopy: {
       kinds: youngEvents.workspace.notificationKinds,

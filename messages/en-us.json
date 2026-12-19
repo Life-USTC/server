@@ -1724,7 +1724,7 @@
     },
     "preferences": {
       "title": "Preferences",
-      "description": "Choose how Life@USTC looks and which language it uses.",
+      "description": "Choose your appearance, language and notification channels.",
       "appearance": {
         "title": "Appearance",
         "description": "Use your system preference or choose a fixed light or dark theme."
@@ -1732,6 +1732,30 @@
       "language": {
         "title": "Language",
         "description": "Choose which language the interface uses."
+      },
+      "notifications": {
+        "title": "Notification channels",
+        "channels": {
+          "inbox": "Inbox",
+          "qq": "QQ",
+          "ios": "iOS"
+        },
+        "categories": {
+          "class": "Upcoming classes",
+          "exam": "Upcoming exams",
+          "homework": "Homework deadlines",
+          "todo": "Task deadlines",
+          "young": "Activities and organizers",
+          "changes": "Academic changes",
+          "recurring": "Recurring reminders"
+        },
+        "explanation": "Choose where each category appears. Uncheck Inbox to hide those messages until you turn it back on. Expired messages stay hidden.",
+        "qq": "Sign in and authorize the bot in a private QQ chat. Academic changes start with new updates after you opt in.",
+        "ios": "iOS push is not available yet. Only your choices are saved.",
+        "changed": "These settings changed elsewhere. Check the refreshed choices and try again.",
+        "failed": "Could not save your change. Your previous settings are restored.",
+        "saved": "Notification settings saved",
+        "manage": "Manage recurring reminders"
       }
     },
     "security": {
@@ -3165,6 +3189,8 @@
     "scopeFeature_workspace.subscription": "Class favorites",
     "scopeFeature_workspace.young-subscription": "Second Classroom favorites",
     "scopeFeature_workspace.notification": "Campus notifications",
+    "scopeFeature_workspace.notification-preference": "Notification channels",
+    "scopeFeature_workspace.reminder": "Personal reminders",
     "scopeFeature_workspace.young-notification": "Second Classroom notifications",
     "scopeFeature_workspace.todo": "Todos",
     "scopeFeature_workspace.upload": "Uploads",
@@ -3289,6 +3315,10 @@
     "scope_workspace.young-subscription:write": "Manage your Second Classroom favorites",
     "scope_workspace.notification:read": "Read your course, exam, homework, to-do and activity notifications",
     "scope_workspace.notification:write": "Mark your campus notifications as read",
+    "scope_workspace.notification-preference:read": "View your inbox, QQ and iOS notification preferences",
+    "scope_workspace.notification-preference:write": "Change your notification channels and categories",
+    "scope_workspace.reminder:read": "Read your personal recurring reminders and their messages",
+    "scope_workspace.reminder:write": "Create, change, pause or delete your personal recurring reminders",
     "scope_workspace.young-notification:read": "Read your Second Classroom notifications",
     "scope_workspace.young-notification:write": "Manage your Second Classroom notifications",
     "scope_workspace.todo:read": "Read your todos",
@@ -3528,7 +3558,58 @@
     }
   },
   "inbox": {
+    "reminders": {
+      "title": "Recurring reminders",
+      "add": "Add reminder",
+      "edit": "Edit",
+      "editTitle": "Edit recurring reminder",
+      "pause": "Pause",
+      "resume": "Resume",
+      "paused": "Paused",
+      "ended": "Ended",
+      "delete": "Delete",
+      "confirmDelete": "Confirm deletion",
+      "deleteTitle": "Delete this reminder?",
+      "deleteHelp": "This also removes its inbox history. You cannot undo this action.",
+      "cancel": "Cancel",
+      "save": "Save",
+      "text": "Reminder text",
+      "placeholder": "For example, organize lab notes",
+      "frequency": "Repeat",
+      "daily": "Daily",
+      "weekly": "Weekly",
+      "weekday": "Day of the week",
+      "days": [
+        "Sunday",
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday"
+      ],
+      "time": "Time",
+      "zone": "Time zone",
+      "zoneHelp": "Use an IANA time zone such as Asia/Shanghai.",
+      "end": "End date (optional)",
+      "endHelp": "Includes the last day. Leave blank to keep repeating.",
+      "until": "Through",
+      "next": "Next reminder",
+      "empty": "No recurring reminders yet",
+      "hint": "Repeat daily or weekly in your chosen time zone. The inbox keeps the last 30 days of reminders.",
+      "qqOff": "Recurring reminders are off for QQ.",
+      "inboxOff": "Recurring reminders are off for the inbox.",
+      "settings": "Notification settings",
+      "ok": "Reminder saved",
+      "deleted": "Reminder deleted",
+      "error": "Could not confirm the result. Refresh the list before retrying.",
+      "invalid": "Check the text, time zone, time and end date. An active rule needs a future occurrence.",
+      "stale": "This reminder changed elsewhere. Refresh before editing.",
+      "refresh": "Refresh",
+      "once": "Send “周期提醒” in a private QQ chat to manage the same reminders."
+    },
     "campusKinds": {
+      "recurring": "Recurring reminders",
       "teachers_changed": "Instructors changed",
       "section_changed": "Section status changed",
       "schedule_changed": "Schedule changed",

@@ -69,7 +69,7 @@ const destinations = $derived([
       aria-label={copy.shell.profileMenu}
       title={user.name ?? copy.shell.profileMenu}
     >
-      <Avatar class="size-8 rounded-full">
+      <Avatar data-agent-hidden aria-hidden="true" class="size-8 rounded-full">
         {#if user.image}<AvatarImage src={user.image} alt="" />{/if}
         <AvatarFallback>{avatarFallback}</AvatarFallback>
       </Avatar>
