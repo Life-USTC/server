@@ -1310,15 +1310,18 @@ requirements:
   category: presentation
   topic: navigation-landmarks
   rule: Public notices and private Activity subscriptions are separate navigation destinations. A user's reminder
-    badge counts only unread, unexpired notifications belonging to that user. Marking a notice read refreshes
+    badge counts unread, unexpired campus and activity notifications belonging to that user, excluding
+    countdowns already covered by a change announcement. Marking a notice read refreshes
     the page only after consuming a valid JSON acknowledgement with the requested ID and success true;
     HTTP failure or an invalid acknowledgement shows a localized error and allows retry.
   acceptance:
-    given: Two isolated users, with and without academic subscriptions, have different unread, read and expired activity notices.
+    given: Two isolated users, with and without academic subscriptions, have different unread, read and expired notices.
     when: Each signed-in browser opens desktop/mobile navigation, visits Activity subscriptions and marks one owned notice read.
       Localized reminder flows also encounter failed or invalid acknowledgements before retrying the action.
     then:
     - Public News & Notices and Activity subscriptions have distinct links; only private reminders display the exact owner count.
+    - A change to a saved timetable updates the badge before the first visit to the inbox.
+      Long lists of changed dates expand and collapse without changing the column width or overflowing the viewport.
     - Reminder lists exclude expired and foreign-owner notices while retaining the owner's read history.
     - A complete acknowledgement for the requested notice updates the badge and removes the badge at zero.
     - HTTP failure, malformed JSON, a different notice ID or success false leaves the current reminder visible,

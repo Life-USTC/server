@@ -1,0 +1,810 @@
+import { randomUUID } from "node:crypto";
+import {
+  Client as McpClient,
+  StreamableHTTPClientTransport,
+} from "@modelcontextprotocol/client";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+const inbox = "/api/workspace/notifications";
+const subscriptions = "/api/workspace/subscriptions";
+const login = {
+  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+};
+
+type Notice = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  href: string;
+  sourceId: string;
+  readAt: string | null;
+  coveredAt: string | null;
+  startsAt: string | null;
+  expiresAt: string | null;
+};
+
+test("a saved section records committed differences once and keeps the inbox private", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const other = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  expect((await request.get(inbox)).status()).toBe(401);
+  const loginResponse = await request.post("/api/auth/sign-in/email", login);
+  await expect(loginResponse).toBeOK();
+  const { user } = await loginResponse.json();
+  await expect(
+    await other.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  await db.connect();
+  const saved = { data: { sectionIds: [81231, 81232] } };
+  const list = async () => {
+    const response = await request.get(inbox, { params: { pageSize: 100 } });
+    await expect(response).toBeOK();
+    expect(response.headers()["cache-control"]).toContain("no-store");
+    const { data }: { data: Notice[] } = await response.json();
+    return data.filter((row) => row.title.includes("MATH-NOTICE"));
+  };
+  try {
+    await db.query(`BEGIN; SET LOCAL ROLE life_ustc_importer;
+      INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId") VALUES
+        (81231,981231,'MATH-NOTICE.01',1,1),(81232,981232,'MATH-NOTICE.02',1,1),(81233,981233,'MATH-NOTICE.03',1,1);
+      INSERT INTO "ScheduleGroup"(id,"jwId",no,"limitCount","stdCount","actualPeriods","isDefault","sectionId")
+        VALUES(81231,981231,2,80,60,10,true,81231);
+      INSERT INTO "Schedule"(periods,date,weekday,"startTime","endTime","weekIndex","startUnit","endUnit","roomId","sectionId","scheduleGroupId")
+        VALUES(2,current_date+10,1,750,925,4,1,2,1,81231,81231);
+      INSERT INTO "Exam"(id,"jwId","sectionId","examDate","startTime","endTime","examMode")
+        VALUES (81231,123456789012345,81231,current_date+20,900,1100,'笔试');
+      INSERT INTO "ExamRoom"("examId",room,count) VALUES(81231,'3101',25),(81231,'3102',35);
+      COMMIT;`);
+    await expect(await request.patch(subscriptions, saved)).toBeOK();
+    expect(await list()).toEqual([]);
+    await db.query(`BEGIN; SET LOCAL ROLE life_ustc_importer;
+      UPDATE "Section" SET "selectedStdCount"=12 WHERE id=81231;
+      DELETE FROM "ExamRoom" WHERE "examId"=81231;
+      INSERT INTO "ExamRoom"("examId",room,count) VALUES(81231,' 3102 ',15),(81231,'3101',12),(81231,'3102',3);
+      UPDATE "Exam" SET "startTime"=1400 WHERE id=81231;
+      UPDATE "Exam" SET "startTime"=900 WHERE id=81231;
+      COMMIT;
+      BEGIN; UPDATE "Exam" SET "endTime"=1200 WHERE id=81231; ROLLBACK;`);
+    expect(await list()).toEqual([]);
+    await db.query(`BEGIN;SET LOCAL ROLE life_ustc_importer;
+      DELETE FROM "Schedule" WHERE "sectionId"=81231;
+      INSERT INTO "Schedule"(periods,date,weekday,"startTime","endTime","weekIndex","startUnit","endUnit","customPlace","sectionId","scheduleGroupId")
+        VALUES(2,current_date+11,2,1400,1535,5,6,7,'西区 2402',81231,81231);
+      UPDATE "Exam" SET "examDate"="examDate"+1,"startTime"=1400,"endTime"=1600 WHERE id=81231;
+      UPDATE "ExamRoom" SET room='3201' WHERE "examId"=81231 AND room='3101';
+      COMMIT;`);
+    const [first, retry] = await Promise.all([list(), list()]);
+    expect(retry).toEqual(first);
+    expect(first).toHaveLength(2);
+    const exam = first.find((row) => row.kind === "exam_changed");
+    const schedule = first.find((row) => row.kind === "schedule_changed");
+    if (!exam || !schedule) throw new Error("Missing section notices");
+    expect(exam.sourceId).toBe("123456789012345");
+    expect(exam.href).toBe("/catalog/sections/981231#exams");
+    expect(exam.body).toContain("3101、3102");
+    expect(exam.body).toContain("3102、3201");
+    expect(exam.body).toContain("14:00–16:00");
+    expect(schedule.body).toContain("07:50–09:25");
+    expect(schedule.body).toContain("第5周");
+    expect(schedule.body).toContain("西区 2402");
+    const read = `${inbox}/${encodeURIComponent(exam.id)}/read`;
+    expect((await other.post(read)).status()).toBe(404);
+    expect(JSON.stringify(await (await other.get(inbox)).json())).not.toContain(
+      "MATH-NOTICE",
+    );
+    expect(
+      JSON.stringify(
+        await (await request.get("/api/workspace/young-notifications")).json(),
+      ),
+    ).not.toContain("MATH-NOTICE");
+    await expect(await request.post(read)).toBeOK();
+    const readTime = (await list()).find((row) => row.id === exam.id)?.readAt;
+    expect(readTime).toBeTruthy();
+    await expect(await request.post(read)).toBeOK();
+    expect((await list()).find((row) => row.id === exam.id)?.readAt).toBe(
+      readTime,
+    );
+    expect(
+      (await (await request.get(inbox, { params: { unread: true } })).json())
+        .data,
+    ).not.toContainEqual(expect.objectContaining({ id: exam.id }));
+    await db.query(
+      `UPDATE "ExamRoom" SET room='B204' WHERE "examId"=81231 AND room='3201'`,
+    );
+    await db.query(
+      `UPDATE "ExamRoom" SET room='3201' WHERE "examId"=81231 AND room='B204'`,
+    );
+    const reversed = await list();
+    expect(reversed.filter((row) => row.body.includes("B204"))).toHaveLength(2);
+    await db.query(`UPDATE "Exam" SET "sectionId"=81232 WHERE id=81231`);
+    const moved = await list();
+    expect(moved).toHaveLength(5);
+    expect(moved[0].body).toContain("MATH-NOTICE.01");
+    expect(moved[0].body).toContain("MATH-NOTICE.02");
+    await db.query(`UPDATE "Exam" SET "endTime"=1610 WHERE id=81231`);
+    await expect(await request.delete(subscriptions, saved)).toBeOK();
+    await expect(await request.patch(subscriptions, saved)).toBeOK();
+    expect(await list()).toEqual(moved);
+    const delivery = await request.get(inbox, { params: { delivery: true } });
+    await expect(delivery).toBeOK();
+    expect(JSON.stringify(await delivery.json())).not.toContain("MATH-NOTICE");
+    await db.query(`UPDATE "Exam" SET "endTime"=1620 WHERE id=81231`);
+    expect((await list())[0].body).toContain("16:20");
+    await db.query(`DELETE FROM "Exam" WHERE id=81231`);
+    const withdrawn = (await list())[0];
+    expect(withdrawn.body).toContain("3201");
+    expect(withdrawn.body).toContain("已撤下");
+    expect(withdrawn.body).not.toContain("已取消");
+    await db.query(`INSERT INTO "_SectionTeachers" ("A","B") VALUES(81231,1)`);
+    expect((await list())[0]).toMatchObject({
+      kind: "teachers_changed",
+      href: "/catalog/sections/981231#teachers",
+    });
+    const permissions = await db.query(`SELECT
+      has_table_privilege('life_ustc_importer','"CampusNotification"','SELECT') AS inbox,
+      has_table_privilege('life_ustc_importer','"NotificationCursor"','SELECT') AS membership,
+      has_table_privilege('life_ustc_runtime','"NotificationWatch"','SELECT') AS watches`);
+    expect(permissions.rows).toEqual([
+      { inbox: false, membership: false, watches: false },
+    ]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(
+      `DELETE FROM "CampusNotification" WHERE "userId"=$1 AND title LIKE '%MATH-NOTICE%'`,
+      [user.id],
+    );
+    await db.query(`DELETE FROM "UserSectionSubscription" WHERE "sectionId" BETWEEN 81231 AND 81233;
+      DELETE FROM "Schedule" WHERE "sectionId"=81231;
+      DELETE FROM "ScheduleGroup" WHERE id=81231;
+      DELETE FROM "Section" WHERE id BETWEEN 81231 AND 81233;`);
+    await db.end();
+    await other.dispose();
+  }
+});
+
+test("campus reminders use Shanghai time and withdraw obsolete deadlines without losing venue changes", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const loginResponse = await request.post("/api/auth/sign-in/email", login);
+  await expect(loginResponse).toBeOK();
+  const { user } = await loginResponse.json();
+  const id = randomUUID();
+  const saved = { data: { sectionIds: [81241] } };
+  const list = async (delivery = false) => {
+    const response = await request.get(inbox, {
+      params: { pageSize: 100, delivery },
+    });
+    await expect(response).toBeOK();
+    const body = await response.json();
+    return (body.data as Notice[]).filter(
+      (row) => row.title.includes("DUE-NOTICE") || row.sourceId === id,
+    );
+  };
+  await db.connect();
+  try {
+    await db.query(`BEGIN;
+      INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId") VALUES (81241,981241,'DUE-NOTICE',1,1);
+      INSERT INTO "ScheduleGroup"(id,"jwId",no,"limitCount","stdCount","actualPeriods","isDefault","sectionId")
+        VALUES(81241,981241,1,80,60,10,true,81241);
+      INSERT INTO "Schedule"(periods,date,weekday,"startTime","endTime","weekIndex","startUnit","endUnit","roomId","sectionId","scheduleGroupId")
+        SELECT 2,at::date,1,to_char(at,'HH24MI')::int,to_char(at+interval '45 minutes','HH24MI')::int,1,1,2,1,81241,81241
+        FROM (SELECT (now() AT TIME ZONE 'Asia/Shanghai')+interval '20 minutes' AS at) times;
+      INSERT INTO "Exam"(id,"jwId","sectionId","examDate","startTime","endTime")
+        SELECT 81241,912345678901234,81241,at::date,to_char(at,'HH24MI')::int,NULL
+        FROM (SELECT (now() AT TIME ZONE 'Asia/Shanghai')+interval '18 hours' AS at) times;
+      INSERT INTO "Exam"("jwId","sectionId","examDate","startTime")
+        VALUES(912345678901235,81241,current_date,NULL),(912345678901236,81241,current_date,2660);
+      INSERT INTO "ExamRoom"("examId",room,count) VALUES(81241,'A101',10);
+      COMMIT;`);
+    await db.query(
+      `INSERT INTO "Homework"(id,title,"updatedAt","sectionId","submissionDueAt")
+      VALUES ($1,'DUE-NOTICE essay',now(),81241,now()+interval '2 hours')`,
+      [id],
+    );
+    await db.query(
+      `INSERT INTO "Todo"(id,title,"userId","updatedAt","dueAt")
+      VALUES ($1,'DUE-NOTICE books',$2,now(),now()+interval '1 hour')`,
+      [id, user.id],
+    );
+    await expect(await request.patch(subscriptions, saved)).toBeOK();
+    const initial = await list();
+    expect(initial.map((n) => n.kind).sort()).toEqual([
+      "class_start",
+      "exam_start",
+      "homework_due",
+      "todo_due",
+    ]);
+    const exam = initial.find((n) => n.kind === "exam_start");
+    const course = initial.find((n) => n.kind === "class_start");
+    if (!exam || !course) throw new Error("Missing countdown");
+    expect(exam.sourceId).toBe("81241");
+    expect(
+      new Date(course.startsAt ?? "").getTime() - Date.now(),
+    ).toBeGreaterThan(15 * 60 * 1000);
+    expect(exam.body).toContain("A101");
+    expect(await list()).toEqual(initial);
+    await db.query(`UPDATE "ExamRoom" SET room='C303' WHERE "examId"=81241`);
+    const changed = await list();
+    expect(changed.filter((row) => row.kind === "exam_changed")).toEqual([
+      expect.objectContaining({ body: expect.stringContaining("A101") }),
+    ]);
+    expect(changed.find((row) => row.kind === "exam_start")).toMatchObject({
+      id: exam.id,
+      body: expect.stringContaining("C303"),
+    });
+    await db.query(`UPDATE "Todo" SET completed=true WHERE id=$1`, [id]);
+    await db.query(
+      `INSERT INTO "HomeworkCompletion"("userId","homeworkId") VALUES ($1,$2)`,
+      [user.id, id],
+    );
+    // The write itself expires both messages even without an inbox read.
+    expect(
+      (
+        await db.query(
+          `SELECT id FROM "CampusNotification" WHERE "userId"=$1 AND "sourceId"=$2 AND "expiresAt">now()`,
+          [user.id, id],
+        )
+      ).rowCount,
+    ).toBe(0);
+    await db.query(`UPDATE "Exam" SET "startTime"=NULL WHERE id=81241`);
+    expect((await list()).filter((row) => row.expiresAt)).toEqual([course]);
+    await db.query(`DELETE FROM "HomeworkCompletion" WHERE "homeworkId"=$1`, [
+      id,
+    ]);
+    await expect(
+      await request.patch(`${subscriptions}/981241`, {
+        data: { kind: "teaching_assistant" },
+      }),
+    ).toBeOK();
+    expect((await list()).map((row) => row.kind)).not.toContain("homework_due");
+    await expect(
+      await request.patch(`${subscriptions}/981241`, {
+        data: { kind: "regular" },
+      }),
+    ).toBeOK();
+    await db.query(
+      `UPDATE "Homework" SET "submissionDueAt"=now()+interval '4 hours' WHERE id=$1`,
+      [id],
+    );
+    const rescheduled = await list();
+    expect(
+      rescheduled.filter((row) => row.kind === "homework_changed"),
+    ).toHaveLength(1);
+    expect(rescheduled.map((row) => row.kind)).not.toContain("homework_due");
+    // A channel without consent for changes can still deliver its countdown.
+    expect(
+      (await list(true)).find((row) => row.kind === "homework_due")?.coveredAt,
+    ).toBeTruthy();
+    await db.query(`UPDATE "Section" SET "retiredAt"=now() WHERE id=81241`);
+    const retired = await list();
+    expect(retired[0].kind).toBe("section_changed");
+    expect(retired.filter((row) => row.expiresAt)).toHaveLength(0);
+    await db.query(`UPDATE "Section" SET "retiredAt"=NULL WHERE id=81241`);
+    expect((await list())[0].body).toContain("恢复");
+    await expect(await request.delete(subscriptions, saved)).toBeOK();
+    expect(await list(true)).toEqual([]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(
+      `DELETE FROM "CampusNotification" WHERE "userId"=$1 AND title LIKE '%DUE-NOTICE%'`,
+      [user.id],
+    );
+    await db.query(`DELETE FROM "Todo" WHERE id=$1`, [id]);
+    await db.query(`DELETE FROM "UserSectionSubscription" WHERE "sectionId"=81241;
+      DELETE FROM "Schedule" WHERE "sectionId"=81241;
+      DELETE FROM "ScheduleGroup" WHERE id=81241;
+      DELETE FROM "Section" WHERE id=81241;`);
+    await db.end();
+  }
+});
+
+test("an early organizer notice and two committed event edits survive polling without a second digest", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const loginResponse = await request.post("/api/auth/sign-in/email", login);
+  await expect(loginResponse).toBeOK();
+  const { user } = await loginResponse.json();
+  const [org, early, closed, ordinary, legacy] = Array.from({ length: 5 }, () =>
+    randomUUID(),
+  );
+  const ids: string[] = [early, closed, ordinary, legacy];
+  const favorite = `/api/workspace/young-event-subscriptions/${early}`;
+  const list = async () => {
+    const page = await request.get(inbox, { params: { pageSize: 100 } });
+    await expect(page).toBeOK();
+    const {
+      data,
+    }: {
+      data: (Notice & { youngId: string | null; organizerId: string | null })[];
+    } = await page.json();
+    return data.filter(
+      (n) => (n.youngId && ids.includes(n.youngId)) || n.organizerId === org,
+    );
+  };
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "YoungOrganization"("sourceId",name,"nameObservedAt","nameSourceSha256")
+      VALUES($1,'Concert society',now(),repeat('a',64))`,
+      [org],
+    );
+    await db.query(
+      `INSERT INTO "YoungOrganizer"(id,name,"normalizedName") VALUES($1,'Legacy music association',$1)`,
+      [org],
+    );
+    await db.query(
+      `INSERT INTO "UserYoungSchoolOrganizerFavorite"("userId","organizerId","sourceId",name,"createdAt")
+      VALUES($1,'school:'||$2,$2,'Concert society',now()-interval '3 days')`,
+      [user.id, org],
+    );
+    await db.query(
+      `INSERT INTO "UserYoungOrganizerSubscription"("userId","organizerId","createdAt")
+      VALUES($1,$2,now()-interval '3 days')`,
+      [user.id, org],
+    );
+    await db.query(
+      `INSERT INTO "YoungEvent"("youngId",name,"departmentId","organizerId","isActive","rawJson","startAt","applyEndAt","requiresSignup","signupStatusCode","isOnline")
+      VALUES ($1,'Early close',$5,NULL,true,'{}',now()+interval '2 days',now()+interval '5 minutes',true,'26',false),
+             ($2,'Closed',$5,NULL,true,'{}',now()+interval '2 days',now()+interval '5 minutes',true,'28',false),
+             ($3,'Ordinary',$5,NULL,true,'{}',now()+interval '2 days',NULL,false,NULL,false),
+             ($4,'Joint event',NULL,$5,true,'{}',now()+interval '2 days',now()+interval '5 minutes',true,'26',false)`,
+      [...ids, org],
+    );
+    const first = await list();
+    expect(first.map((row) => row.youngId).sort()).toEqual(
+      [early, legacy].sort(),
+    );
+    expect(await list()).toEqual(first);
+    for (const notice of first) {
+      expect(Date.parse(notice.startsAt ?? "")).toBeGreaterThan(
+        Date.now() + 86_400_000,
+      );
+    }
+    await expect(
+      await request.put(favorite, {
+        data: { subscribed: true, remindDeadline: false },
+      }),
+    ).toBeOK();
+    await db.query(
+      `UPDATE "YoungEvent" SET "requiresSignup"=false,"isOnline"=true WHERE "youngId"=$1`,
+      [early],
+    );
+    await db.query(
+      `UPDATE "YoungEvent" SET "requiresSignup"=true,"isOnline"=false WHERE "youngId"=$1`,
+      [early],
+    );
+    await db.query(
+      `UPDATE "YoungEvent" SET "appliedCount"=5 WHERE "youngId"=$1`,
+      [early],
+    );
+    const changes = (await list()).filter(
+      (row) => row.kind === "event_changed",
+    );
+    expect(changes).toHaveLength(2);
+    for (const change of changes) {
+      expect(change.body).toContain("报名要求");
+      expect(change.body).toContain("活动形式");
+    }
+    await db.query(
+      `INSERT INTO "YoungEventOrganizationMember"("eventId",role,"organizationSourceId")
+      SELECT id,'sponsor',$2 FROM "YoungEvent" WHERE "youngId"=$1`,
+      [early, org],
+    );
+    expect(
+      (await list()).find((row) => row.kind === "event_changed")?.body,
+    ).toContain("承办");
+    await db.query(
+      `UPDATE "YoungEvent" SET "createdAt"=now()-interval '1 day' WHERE "youngId"=ANY($1)`,
+      [ids],
+    );
+    const next = await list();
+    expect(next.filter((row) => row.kind === "organizer_digest")).toHaveLength(
+      4,
+    );
+    expect(next).toEqual(expect.arrayContaining(first));
+    expect(next.filter((row) => row.organizerId === org)).toHaveLength(1);
+  } finally {
+    await db.query(
+      'DELETE FROM "UserYoungEventSubscription" WHERE "youngId"=$1',
+      [early],
+    );
+    await db.query(
+      'DELETE FROM "UserYoungSchoolOrganizerFavorite" WHERE "sourceId"=$1',
+      [org],
+    );
+    await db.query(
+      'DELETE FROM "UserYoungOrganizerSubscription" WHERE "organizerId"=$1',
+      [org],
+    );
+    await db.query(
+      'DELETE FROM "YoungNotification" WHERE "youngId"=ANY($1) OR "organizerId"=$2',
+      [ids, org],
+    );
+    await db.query('DELETE FROM "YoungEvent" WHERE "youngId"=ANY($1)', [ids]);
+    await db.query('DELETE FROM "YoungOrganizer" WHERE id=$1', [org]);
+    await db.query('DELETE FROM "YoungOrganization" WHERE "sourceId"=$1', [
+      org,
+    ]);
+    await db.end();
+  }
+});
+
+test("a linked channel needs its own grant and all three transports share the same read state", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  await db.connect();
+  const id = randomUUID();
+  const redirectUri = `${baseURL}/`;
+  try {
+    await db.query(
+      `INSERT INTO "Todo"(id,title,"userId","updatedAt","dueAt")
+      VALUES ($1,'Shared private deadline',$2,now(),now()+interval '30 minutes')`,
+      [id, user.id],
+    );
+    const inboxItem = async () => {
+      const response = await request.get(inbox, { params: { pageSize: 100 } });
+      await expect(response).toBeOK();
+      const { data }: { data: Notice[] } = await response.json();
+      const item = data.find((row) => row.sourceId === id);
+      if (!item) throw new Error("Todo reminder not found");
+      return item;
+    };
+    const notice = await inboxItem();
+    for (const [endpoint, scope] of [
+      ["auth", "workspace.young-notification:read"],
+      ["auth", "workspace.notification:read"],
+      ["graphql", "workspace.notification:read"],
+      ["mcp", "workspace.notification:write"],
+    ] as const) {
+      const resource = `${baseURL}/api/${endpoint}`;
+      const registration = await request.post("/api/auth/oauth2/register", {
+        data: {
+          application_type: "native",
+          client_name: "Campus inbox workflow",
+          redirect_uris: [redirectUri],
+          token_endpoint_auth_method: "none",
+          grant_types: ["authorization_code"],
+          response_types: ["code"],
+          scope,
+        },
+      });
+      await expect(registration).toBeOK();
+      const { client_id: clientId } = await registration.json();
+      const verifier = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+      const challenge = Buffer.from(
+        await crypto.subtle.digest(
+          "SHA-256",
+          new TextEncoder().encode(verifier),
+        ),
+      ).toString("base64url");
+      const state = crypto.randomUUID();
+      const authorization = await request.get("/api/auth/oauth2/authorize", {
+        params: {
+          response_type: "code",
+          client_id: clientId,
+          redirect_uri: redirectUri,
+          scope,
+          state,
+          prompt: "consent",
+          code_challenge: challenge,
+          code_challenge_method: "S256",
+          resource,
+        },
+        maxRedirects: 0,
+      });
+      expect(authorization.status()).toBe(302);
+      const consentUrl = new URL(authorization.headers().location, baseURL);
+      expect(consentUrl.pathname).toBe("/oauth/authorize");
+      await expect(await request.get(consentUrl.href)).toBeOK();
+      const consent = await request.post(
+        new URL("?/consent", consentUrl).href,
+        {
+          headers: { accept: "application/json" },
+          form: {
+            accept: "true",
+            scope,
+            scopeSelectionEnabled: "true",
+            scopes: scope,
+            oauthQuery: consentUrl.searchParams.toString(),
+          },
+          maxRedirects: 0,
+        },
+      );
+      await expect(consent).toBeOK();
+      const action = await consent.json();
+      expect(action).toMatchObject({
+        type: "redirect",
+        status: 303,
+        location: expect.any(String),
+      });
+      const callback = new URL(action.location, baseURL);
+      expect(`${callback.origin}${callback.pathname}`).toBe(redirectUri);
+      expect(callback.searchParams.get("state")).toBe(state);
+      const code = callback.searchParams.get("code");
+      expect(code).toBeTruthy();
+      const tokenResponse = await request.post("/api/auth/oauth2/token", {
+        form: {
+          grant_type: "authorization_code",
+          client_id: clientId,
+          code: code ?? "",
+          code_verifier: verifier,
+          redirect_uri: redirectUri,
+          resource,
+        },
+      });
+      await expect(tokenResponse).toBeOK();
+      const { access_token: token } = await tokenResponse.json();
+      expect(token).toBeTruthy();
+
+      const headers = { authorization: `Bearer ${token}` };
+      const bearer = await playwright.request.newContext({
+        baseURL,
+        extraHTTPHeaders: headers,
+      });
+      try {
+        if (endpoint === "auth") {
+          const response = await bearer.get(inbox, {
+            params: { delivery: true },
+          });
+          if (scope === "workspace.young-notification:read") {
+            expect(response.status()).toBe(401);
+            await expect(
+              await bearer.get("/api/workspace/young-notifications"),
+            ).toBeOK();
+            continue;
+          }
+          await expect(response).toBeOK();
+          expect((await response.json()).data).toContainEqual(
+            expect.objectContaining({ id: notice.id, readAt: null }),
+          );
+          expect(
+            (
+              await bearer.post(
+                `${inbox}/${encodeURIComponent(notice.id)}/read`,
+              )
+            ).status(),
+          ).toBe(401);
+        } else if (endpoint === "graphql") {
+          const response = await bearer.post(resource, {
+            data: {
+              query: `query {
+            workspace { notifications(unread:true) {items {id kind title readAt} pageInfo {total} } }
+          }`,
+            },
+          });
+          await expect(response).toBeOK();
+          const graph = await response.json();
+          expect(graph.errors).toBeUndefined();
+          expect(graph.data.workspace.notifications.items).toContainEqual(
+            expect.objectContaining({ id: notice.id, readAt: null }),
+          );
+        } else {
+          const client = new McpClient({
+            name: "inbox-test",
+            version: "1.0.0",
+          });
+          try {
+            await client.connect(
+              new StreamableHTTPClientTransport(new URL(resource), {
+                requestInit: { headers },
+              }),
+            );
+            const result = await client.callTool({
+              name: "workspace_notification_list",
+              arguments: { unread: true, mode: "full" },
+            });
+            expect(result.isError).not.toBe(true);
+            expect(result.structuredContent).toMatchObject({
+              data: expect.arrayContaining([
+                expect.objectContaining({ id: notice.id, readAt: null }),
+              ]),
+            });
+            const read = await client.callTool({
+              name: "workspace_notification_read",
+              arguments: { id: notice.id, mode: "full" },
+            });
+            expect(read.structuredContent).toMatchObject({
+              id: notice.id,
+              success: true,
+            });
+          } finally {
+            await client.close();
+          }
+        }
+      } finally {
+        await bearer.dispose();
+      }
+    }
+    expect((await inboxItem()).readAt).toBeTruthy();
+  } finally {
+    await db.query('DELETE FROM "Todo" WHERE id=$1', [id]);
+    await db.query(
+      'DELETE FROM "CampusNotification" WHERE "userId"=$1 AND "sourceId"=$2',
+      [user.id, id],
+    );
+    await db.end();
+  }
+});
+test("an import does not notify a favorite that was still committing", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const writer = new Client({ connectionString });
+  const saver = new Client({ connectionString });
+  const auth = await request.post("/api/auth/sign-in/email", login);
+  await expect(auth).toBeOK();
+  const { user } = await auth.json();
+  const youngId = randomUUID();
+  const entries = async () => {
+    const response = await request.get(inbox, { params: { pageSize: 100 } });
+    await expect(response).toBeOK();
+    return ((await response.json()).data as Notice[]).filter((n) =>
+      n.title.includes("COMMIT-NOTICE"),
+    );
+  };
+  await Promise.all([writer.connect(), saver.connect()]);
+  try {
+    await writer.query(`SET lock_timeout='2s';
+      INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId") VALUES(81255,981255,'COMMIT-NOTICE.01',1,1);
+      INSERT INTO "Exam"(id,"jwId","sectionId","examDate","startTime","endTime")
+        VALUES(81255,123456789012355,81255,current_date+20,900,1100)`);
+    await writer.query(
+      `INSERT INTO "YoungEvent" ("youngId",name,location,"isActive","rawJson")
+        VALUES($1,'COMMIT-NOTICE show','A',true,'{}')`,
+      [youngId],
+    );
+    await saver.query("BEGIN; SET LOCAL ROLE life_ustc_runtime");
+    await saver.query("SELECT set_config('app.user_id',$1,true)", [user.id]);
+    await saver.query(
+      `INSERT INTO "UserSectionSubscription"("userId","sectionId") VALUES($1,81255)`,
+      [user.id],
+    );
+    await saver.query(
+      `INSERT INTO "UserYoungEventSubscription"(id,"userId","youngId","observedState")
+        VALUES($1,$2,$1,$3)`,
+      [
+        youngId,
+        user.id,
+        JSON.stringify([
+          "COMMIT-NOTICE show",
+          "A",
+          null,
+          null,
+          false,
+          null,
+          null,
+          null,
+          null,
+        ]),
+      ],
+    );
+    await writer.query(`UPDATE "Exam" SET "startTime"=930 WHERE id=81255`);
+    await writer.query(
+      `UPDATE "YoungEvent" SET location='B' WHERE "youngId"=$1`,
+      [youngId],
+    );
+    await saver.query("COMMIT");
+    expect(await entries()).toEqual([]);
+    await writer.query(`UPDATE "Exam" SET "startTime"=1000 WHERE id=81255`);
+    await writer.query(
+      `UPDATE "YoungEvent" SET location='C' WHERE "youngId"=$1`,
+      [youngId],
+    );
+    const changes = await entries();
+    expect(changes).toHaveLength(2);
+    expect(changes.find((n) => n.kind === "exam_changed")?.body).toContain(
+      "09:30",
+    );
+    expect(changes.find((n) => n.kind === "event_changed")?.body).toContain(
+      "「B」",
+    );
+    expect(await entries()).toEqual(changes);
+  } finally {
+    await saver.query("ROLLBACK");
+    await saver.end();
+    await writer.query('DELETE FROM "YoungNotification" WHERE "youngId"=$1', [
+      youngId,
+    ]);
+    await writer.query(
+      'DELETE FROM "UserYoungEventSubscription" WHERE "youngId"=$1',
+      [youngId],
+    );
+    await writer.query('DELETE FROM "YoungEvent" WHERE "youngId"=$1', [
+      youngId,
+    ]);
+    await writer.query(`DELETE FROM "CampusNotification" WHERE title LIKE '%COMMIT-NOTICE%';
+      DELETE FROM "UserSectionSubscription" WHERE "sectionId"=81255;
+      DELETE FROM "Exam" WHERE id=81255;
+      DELETE FROM "Section" WHERE id=81255;`);
+    await writer.end();
+  }
+});
+
+test("a personal calendar rebuild sees one snapshot while a saved section changes", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const owner = randomUUID(),
+    token = randomUUID(),
+    homework = randomUUID();
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "User"(id,email,"calendarFeedToken","updatedAt")
+      VALUES($1,$1||'@debug.local',$2,now())`,
+      [owner, token],
+    );
+    await db.query(
+      `INSERT INTO "Homework"(id,title,"updatedAt","sectionId","submissionDueAt")
+      VALUES ($1,'BeforeSnapshot',now(),1,now()+interval '6 hours')`,
+      [homework],
+    );
+    await db.query(
+      `INSERT INTO "UserSectionSubscription"("userId","sectionId") VALUES ($1,1)`,
+      [owner],
+    );
+    await db.query(
+      `BEGIN; SET LOCAL lock_timeout='2s'; LOCK TABLE "Schedule" IN ACCESS EXCLUSIVE MODE`,
+    );
+    const feed = request.get(`/api/calendar-feeds/${owner}:${token}.ics`);
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.query(`SELECT 1 FROM pg_locks
+        WHERE relation='"Schedule"'::regclass AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`)
+            ).rowCount,
+          { intervals: [20, 50, 100], timeout: 3500 },
+        )
+        .toBeGreaterThan(0);
+      // Pause the relation reads, then remove the saved object and its work.
+      // Mixing snapshots here produced a null section or omitted its homework.
+      await db.query(
+        'DELETE FROM "UserSectionSubscription" WHERE "userId"=$1',
+        [owner],
+      );
+      await db.query('DELETE FROM "Homework" WHERE id=$1', [homework]);
+      await db.query("COMMIT");
+    } finally {
+      await db.query("ROLLBACK");
+    }
+    const response = await feed;
+    await expect(response).toBeOK();
+    expect(await response.text()).toContain("BeforeSnapshot");
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query('DELETE FROM "User" WHERE id=$1', [owner]);
+    await db.query('DELETE FROM "Homework" WHERE id=$1', [homework]);
+    await db.end();
+  }
+});

@@ -2777,6 +2777,7 @@
     "scopeFeature_workspace.schedule": "课表",
     "scopeFeature_workspace.subscription": "班级收藏",
     "scopeFeature_workspace.young-subscription": "第二课堂收藏",
+    "scopeFeature_workspace.notification": "消息中心",
     "scopeFeature_workspace.young-notification": "第二课堂通知",
     "scopeFeature_workspace.todo": "待办",
     "scopeFeature_workspace.upload": "上传",
@@ -2899,6 +2900,8 @@
     "scope_workspace.subscription:write": "管理你的班级收藏",
     "scope_workspace.young-subscription:read": "读取你收藏的第二课堂活动和组织者",
     "scope_workspace.young-subscription:write": "管理你的第二课堂收藏",
+    "scope_workspace.notification:read": "读取你的课程、考试、作业、待办和活动通知",
+    "scope_workspace.notification:write": "将你的消息中心通知标为已读",
     "scope_workspace.young-notification:read": "读取你的第二课堂通知",
     "scope_workspace.young-notification:write": "管理你的第二课堂通知",
     "scope_workspace.todo:read": "读取你的待办事项",
@@ -3525,6 +3528,19 @@
     }
   },
   "inbox": {
+    "campusKinds": {
+      "teachers_changed": "任课教师变更",
+      "section_changed": "教学班状态变更",
+      "schedule_changed": "课表变更",
+      "exam_changed": "考试安排变更",
+      "homework_changed": "作业变更",
+      "class_start": "上课提醒",
+      "exam_start": "考试提醒",
+      "homework_due": "作业即将截止",
+      "todo_due": "待办即将截止"
+    },
+    "showAll": "展开全部安排",
+    "showLess": "收起安排",
     "title": "消息中心",
     "unreadNav": "{count} 条未读消息",
     "filter": "筛选消息",

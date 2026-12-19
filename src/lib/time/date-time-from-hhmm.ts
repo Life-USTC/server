@@ -1,5 +1,6 @@
 import { parseDateInput } from "@/lib/time/parse-date-input";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
+import { formatTime } from "@/shared/lib/clock-time-format";
 
 export function parseRequiredDateInput(value: string): Date {
   const parsed = parseDateInput(value);
@@ -9,12 +10,22 @@ export function parseRequiredDateInput(value: string): Date {
   return parsed;
 }
 
-export function toDateTimeFromHHmm(baseDate: Date | null, hhmm: number | null) {
-  if (!baseDate) return null;
+export function isCampusClock(
+  value: number | null | undefined,
+): value is number {
+  return (
+    value != null &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 2359 &&
+    value % 100 < 60
+  );
+}
 
-  const hours = hhmm ? Math.trunc(hhmm / 100) : 0;
-  const minutes = hhmm ? hhmm % 100 : 0;
+export function toDateTimeFromHHmm(baseDate: Date | null, hhmm: number | null) {
+  // Unknown clocks must not become midnight or abort a whole calendar export.
+  if (!baseDate || !isCampusClock(hhmm)) return null;
   return parseRequiredDateInput(
-    `${formatShanghaiDate(baseDate)}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`,
+    `${formatShanghaiDate(baseDate)}T${formatTime(hhmm)}:00`,
   );
 }

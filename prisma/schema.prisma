@@ -983,6 +983,7 @@ model User {
   youngOrganizerSubscriptions UserYoungOrganizerSubscription[]
   youngSchoolOrganizerFavorites UserYoungSchoolOrganizerFavorite[]
   youngNotifications YoungNotification[]
+  campusNotifications CampusNotification[]
   sectionSubscriptions   UserSectionSubscription[]
   uploads                Upload[]
   uploadPendings         UploadPending[]
@@ -2238,6 +2239,69 @@ model YoungNotification {
   createdAt DateTime @default(now())
   readAt DateTime?
   expiresAt DateTime?
+  @@unique([userId, dedupeKey])
+  @@index([userId, createdAt, id])
+}
+
+// Shared public projections. Trigger-owned, never returned as workspace models.
+model NotificationWatch {
+  topic     String
+  entity    String
+  followers Int
+  revision  Int @default(0)
+  pending   Boolean @default(false)
+  state     Json
+  changes   NotificationChange[]
+
+  @@id([topic, entity])
+}
+
+model NotificationChange {
+  topic      String
+  entity     String
+  revision   Int
+  batch      String @default(dbgenerated("(pg_current_xact_id())::text"))
+  recordedAt DateTime @default(dbgenerated("(clock_timestamp() AT TIME ZONE 'UTC'::text)"))
+  previous   Json
+  current    Json
+  watch      NotificationWatch @relation(fields: [topic, entity], references: [topic, entity], onDelete: Cascade)
+
+  @@id([topic, entity, revision])
+}
+
+// Follows the lifetime of one favorite, including on account deletion.
+model NotificationCursor {
+  id       String @unique @default(dbgenerated("(gen_random_uuid())::text"))
+  userId   String
+  topic    String
+  entity   String
+  revision Int
+
+  @@id([userId, topic, entity])
+  @@index([topic, entity, revision])
+}
+
+model CampusNotification {
+  id        String @id @default(cuid())
+  userId    String
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind      String
+  title     String
+  body      String
+  bodyEn    String
+  href      String
+  dedupeKey String
+  sourceId  String
+  cursorId  String?
+  coveredAt DateTime?
+  startsAt  DateTime?
+  endsAt    DateTime?
+  location  String?
+  roomCode  String?
+  createdAt DateTime @default(now())
+  readAt    DateTime?
+  expiresAt DateTime?
+
   @@unique([userId, dedupeKey])
   @@index([userId, createdAt, id])
 }

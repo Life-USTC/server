@@ -1,5 +1,8 @@
 import { resolveCampusDate } from "@/lib/time/campus-date";
-import { toDateTimeFromHHmm } from "@/lib/time/date-time-from-hhmm";
+import {
+  isCampusClock,
+  toDateTimeFromHHmm,
+} from "@/lib/time/date-time-from-hhmm";
 import { addShanghaiTime, endOfShanghaiDay } from "@/lib/time/shanghai-format";
 import { formatTime } from "@/shared/lib/clock-time-format";
 
@@ -9,16 +12,21 @@ type ExamClock = {
 };
 
 function crossesMidnight({ startTime, endTime }: ExamClock) {
-  return startTime != null && endTime != null && endTime < startTime;
+  return (
+    isCampusClock(startTime) && isCampusClock(endTime) && endTime < startTime
+  );
 }
 
 export function examTimeLabel(
   exam: ExamClock & { continuesFromPreviousDay?: boolean },
   fallback = "",
 ) {
-  if (exam.startTime == null && exam.endTime == null) return fallback;
-  const start = formatTime(exam.startTime, "…");
-  const end = formatTime(exam.endTime, "…");
+  if (!isCampusClock(exam.startTime) && !isCampusClock(exam.endTime))
+    return fallback;
+  const start = isCampusClock(exam.startTime)
+    ? formatTime(exam.startTime)
+    : "…";
+  const end = isCampusClock(exam.endTime) ? formatTime(exam.endTime) : "…";
   if (!crossesMidnight(exam)) return `${start}–${end}`;
   return exam.continuesFromPreviousDay
     ? `${start} (−1)–${end}`

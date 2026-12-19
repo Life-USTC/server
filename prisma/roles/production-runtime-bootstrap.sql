@@ -620,3 +620,24 @@ REVOKE EXECUTE ON FUNCTION public.list_young_notification_recipients(text, integ
 ALTER FUNCTION public.list_section_calendar_subscribers(integer, text, integer) OWNER TO life_ustc_function_owner;
 GRANT EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) TO life_ustc_maintenance_runtime;
 REVOKE EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) FROM life_ustc_function_owner;
+
+DROP POLICY IF EXISTS "NotificationChange_delivered" ON public."NotificationChange";
+DROP POLICY IF EXISTS "NotificationChange_prune" ON public."NotificationChange";
+GRANT SELECT (topic, entity, revision), DELETE ON public."NotificationChange" TO life_ustc_function_owner;
+CREATE POLICY "NotificationChange_delivered" ON public."NotificationChange" FOR SELECT TO life_ustc_function_owner USING (true);
+CREATE POLICY "NotificationChange_prune" ON public."NotificationChange" FOR DELETE TO life_ustc_function_owner USING (true);
+ALTER FUNCTION public.prune_workspace_notification_changes() OWNER TO life_ustc_function_owner;
+REVOKE EXECUTE ON FUNCTION public.prune_workspace_notification_changes() FROM life_ustc_function_owner;
+GRANT SELECT ("sectionId", date, "startTime") ON public."Schedule" TO life_ustc_function_owner;
+GRANT SELECT ("sectionId", "examDate", "startTime") ON public."Exam" TO life_ustc_function_owner;
+GRANT SELECT (topic, entity, revision) ON public."NotificationWatch" TO life_ustc_function_owner;
+GRANT SELECT ("userId", topic, entity, revision) ON public."NotificationCursor" TO life_ustc_function_owner;
+DROP POLICY IF EXISTS "NotificationCursor_recipients" ON public."NotificationCursor";
+CREATE POLICY "NotificationCursor_recipients" ON public."NotificationCursor" FOR SELECT TO life_ustc_function_owner USING (true);
+GRANT SELECT ("userId", completed, "dueAt") ON "Todo" TO life_ustc_function_owner;
+DROP POLICY IF EXISTS "Todo_notification_recipients" ON "Todo";
+CREATE POLICY "Todo_notification_recipients" ON "Todo" FOR SELECT TO life_ustc_function_owner USING (true);
+ALTER FUNCTION public.list_workspace_notification_recipients(text, integer, timestamp) OWNER TO life_ustc_function_owner;
+GRANT EXECUTE ON FUNCTION public.prune_workspace_notification_changes() TO life_ustc_maintenance_runtime;
+GRANT EXECUTE ON FUNCTION public.list_workspace_notification_recipients(text, integer, timestamp) TO life_ustc_maintenance_runtime;
+REVOKE EXECUTE ON FUNCTION public.list_workspace_notification_recipients(text, integer, timestamp) FROM life_ustc_function_owner;

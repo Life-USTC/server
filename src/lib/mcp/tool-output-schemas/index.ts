@@ -4,6 +4,10 @@ import {
   meResponseSchema,
 } from "@/lib/api/schemas/misc-response-schema-core";
 import {
+  workspaceNotificationListSchema,
+  workspaceNotificationReadSchema,
+} from "@/lib/api/schemas/workspace-notifications";
+import {
   youngEventSubscriptionListSchema,
   youngEventSubscriptionStateSchema,
   youngNotificationListSchema,
@@ -67,6 +71,12 @@ const TOOL_OUTPUT_SCHEMAS: Record<string, McpToolOutputSchema> = {
   ),
   workspace_young_organizer_subscription_set: objectOutputSchemaFromApi(
     youngOrganizerSubscriptionStateSchema,
+  ),
+  workspace_notification_list: objectOutputSchemaFromApi(
+    workspaceNotificationListSchema,
+  ),
+  workspace_notification_read: objectOutputSchemaFromApi(
+    workspaceNotificationReadSchema,
   ),
   workspace_young_notification_list: objectOutputSchemaFromApi(
     youngNotificationListSchema,

@@ -39,6 +39,8 @@ GRANT SELECT ON TABLE
   "IngestionBatch",
   "IngestionBatchObject",
   "IngestionRun",
+  "NotificationChange",
+  "NotificationCursor",
   "OAuthGrantUsageDaily",
   "Publication",
   "PublicationEventOutbox",
@@ -76,6 +78,7 @@ GRANT SELECT ON TABLE
   "WorkspaceLinkPin",
   "YoungEvent",
   "YoungEventOrganizationMember",
+  "CampusNotification",
   "YoungNotification",
   "YoungOrganization",
   "YoungOrganizer",
@@ -103,6 +106,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "UserYoungEventSubscription",
   "UserYoungOrganizerSubscription",
   "UserYoungSchoolOrganizerFavorite",
+  "CampusNotification",
   "YoungNotification",
   "Upload",
   "UploadPending",
@@ -197,3 +201,5 @@ GRANT UPDATE ("name", "username", "profilePictures", "isAdmin", "calendarFeedTok
 TO life_ustc_runtime;
 
 GRANT SELECT ON TABLE "OfficialCatalogRecord" TO life_ustc_runtime;
+
+GRANT UPDATE (revision) ON TABLE "NotificationCursor" TO life_ustc_runtime;

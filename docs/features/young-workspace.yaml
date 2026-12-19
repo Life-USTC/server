@@ -22,7 +22,7 @@ requirements:
     given: The catalog contains a co-hosted activity and an owner also has a legacy organizer favorite.
     when: The owner saves and removes school organizers through the activity pages and signed transports.
     then:
-    - School organizer messages share the legacy previous-Shanghai-day eligibility window and group by event.
+    - School organizer messages group by event and share the discovery window and early exception in young-workspace.digest.
     - School and legacy favorites coexist in the owner's ordered list and link to their individual organizer pages when available.
     - A signed school organizer state response advertises X-Life-USTC-School-Organizer-Favorites with value 1.
     - The owner receives one notification per new activity from their school favorites, including the activity title,
@@ -97,6 +97,8 @@ requirements:
   rule: Legacy organizer digests include available-source events first discovered in the previous Shanghai calendar
     day [00:00, next 00:00), strictly after the follow, whose startAt is at or after refresh time. Digests
     group by organizer, deduplicate by owner/organizer/day, and never create event subscriptions.
+    An event discovered today qualifies early if it starts or has a usable signup deadline by the
+    first ten minutes of the next Shanghai day.
   acceptance:
     given: The owner follows multiple organizers; events were discovered before/at/after the follow, at
       previous-day midnight, during the previous day and today, with future, started and missing-source
@@ -105,8 +107,10 @@ requirements:
     then:
     - One deduplicated digest per organizer contains only future available-source events first discovered
       in the previous Shanghai day and strictly after the follow.
-    - The previous-day midnight is included for older follows; today, pre-follow, already-started and
-      missing-source events are excluded.
+    - The previous-day midnight is included for older follows. Ordinary same-day, pre-follow,
+      already-started and missing-source events are excluded.
+    - An early announcement links the individual activity. Repeated refresh and the following daily
+      digest omit that activity. A closed or unnecessary signup cannot qualify by deadline alone.
     - No event subscriptions are created.
 - id: young-workspace.calendar
   category: behavior
@@ -242,8 +246,11 @@ requirements:
     given: An individually subscribed event already has reminders and a real personal calendar.
     when: Its venue and then its start/end change, and actual notification listing refreshes source state.
     then:
-    - Venue-only changes keep applicable reminder identities; rescheduling removes the superseded start
-      reminder.
+    - Venue-only changes keep applicable reminder identities. Rescheduling removes the superseded start
+      reminder. A change of signup requirement, eligibility, online format or organizing relationship
+      produces a specific change notice without resetting the reminder preferences.
+    - Separate committed changes survive a round trip between two reads. Unchanged registration counts
+      and count-only edits generate no change messages.
     - Each material change requests one owner calendar rebuild whose independent read contains committed
       updated venue/time.
 - id: young-workspace.calendar-transport-pagination

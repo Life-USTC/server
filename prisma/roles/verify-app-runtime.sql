@@ -35,6 +35,8 @@ WITH protected(table_name) AS (
     ('UserYoungEventSubscription'),
     ('UserYoungOrganizerSubscription'),
     ('UserYoungSchoolOrganizerFavorite'),
+    ('CampusNotification'),
+    ('NotificationCursor'),
     ('YoungNotification'),
     ('UserUstcIdentity')
 ),
@@ -612,6 +614,9 @@ checks(name, passed) AS (
     AND NOT EXISTS (SELECT 1 FROM public."UserYoungEventSubscription" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."UserYoungOrganizerSubscription" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."UserYoungSchoolOrganizerFavorite" LIMIT 1)
+    AND NOT EXISTS (SELECT 1 FROM public."CampusNotification" LIMIT 1)
+    AND NOT EXISTS (SELECT 1 FROM public."NotificationCursor" LIMIT 1)
+    AND NOT EXISTS (SELECT 1 FROM public."NotificationChange" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."YoungNotification" LIMIT 1)
 )
 SELECT

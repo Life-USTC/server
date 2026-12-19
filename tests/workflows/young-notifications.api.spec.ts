@@ -521,7 +521,7 @@ test("closed or unnecessary registration withdraws only obsolete signup reminder
         (row) => row.kind === "event_start" && row.youngId !== ended,
       ),
     );
-    for (const youngId of [closed, labeled, ended]) {
+    for (const youngId of [optional, closed, labeled, ended]) {
       expect(refreshed).toContainEqual(
         expect.objectContaining({ youngId, kind: "event_changed" }),
       );

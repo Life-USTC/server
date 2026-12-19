@@ -16,6 +16,7 @@ import {
   type TodoListFilters,
 } from "@/features/todos/server/todo-service";
 import { getCompactOverview } from "@/features/workspace/server/compact-overview-read-model";
+import { listWorkspaceNotifications } from "@/features/workspace/server/workspace-notification-service";
 import { OAUTH_EMAIL_SCOPE } from "@/lib/oauth/constants";
 import {
   GraphqlAuthError,
@@ -90,6 +91,7 @@ const READ_SCOPES = {
   profile: { feature: "account.profile", action: "read" },
   clientActivity: { feature: "account.client-activity", action: "read" },
   overview: { feature: "workspace.overview", action: "read" },
+  notifications: { feature: "workspace.notification", action: "read" },
   todos: { feature: "workspace.todo", action: "read" },
   subscribedSections: { feature: "workspace.subscription", action: "read" },
   homeworks: { feature: "workspace.homework", action: "read" },
@@ -363,7 +365,33 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
     pageInfo: PageInfo!
   }
 
+  type WorkspaceNotification {
+    id: ID!
+    kind: String!
+    title: String!
+    body: String!
+    bodyEn: String
+    href: String
+    sourceId: ID
+    youngId: String
+    organizerId: ID
+    startsAt: DateTime
+    endsAt: DateTime
+    location: String
+    roomCode: String
+    coveredAt: DateTime
+    createdAt: DateTime!
+    readAt: DateTime
+    expiresAt: DateTime
+  }
+
+  type WorkspaceNotificationPage {
+    items: [WorkspaceNotification!]!
+    pageInfo: PageInfo!
+  }
+
   type Workspace {
+    notifications(unread: Boolean = false, delivery: Boolean = false, page: PageInput): WorkspaceNotificationPage!
     overview(atTime: DateTime): WorkspaceOverview!
     todos(filter: TodoFilter, page: PageInput): TodoPage!
     subscribedSections(page: PageInput): SubscribedSectionPage!
@@ -389,6 +417,7 @@ export const graphqlScopeResolvers = {
     MEDIUM: "medium",
     HIGH: "high",
   },
+  WorkspaceNotificationPage: graphqlPageResolvers,
   TodoPage: graphqlPageResolvers,
   HomeworkPage: graphqlPageResolvers,
   SchedulePage: graphqlPageResolvers,
@@ -531,6 +560,22 @@ export const graphqlScopeResolvers = {
         atTime: optionalInstant(args.atTime, "atTime"),
         includeSamples: false,
         locale: context.locale,
+      });
+    },
+    notifications(
+      _workspace: AuthenticatedScopeParent,
+      args: {
+        page?: GraphqlPageInput | null;
+        unread?: boolean | null;
+        delivery?: boolean | null;
+      },
+      context: GraphqlContext,
+    ) {
+      const userId = requireViewerUserId(context, READ_SCOPES.notifications);
+      return listWorkspaceNotifications(userId, {
+        ...normalizeGraphqlPage(args.page),
+        unread: args.unread ?? false,
+        delivery: args.delivery ?? false,
       });
     },
     todos(

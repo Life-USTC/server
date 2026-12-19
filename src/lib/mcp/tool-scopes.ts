@@ -69,6 +69,12 @@ const TOOL_SCOPE_MAP: Record<string, ToolScopeRequirement[]> = {
   workspace_young_organizer_subscription_set: [
     { feature: "workspace.young-subscription", action: "write" },
   ],
+  workspace_notification_list: [
+    { feature: "workspace.notification", action: "read" },
+  ],
+  workspace_notification_read: [
+    { feature: "workspace.notification", action: "write" },
+  ],
   workspace_young_notification_list: [
     { feature: "workspace.young-notification", action: "read" },
   ],

@@ -236,8 +236,8 @@ requirements:
     - The upload metadata and object remain, and no success audit is written.
 - id: graphql.pagination
   category: validation
-  rule: 'Every GraphQL collection is bounded: Workspace todos, subscriptions, homeworks, schedules, and
-    exams use PageInput, while nested Schedule.teachers, Schedule.teacherParticipations and Exam.examRooms
+  rule: 'Every GraphQL collection is bounded: Workspace todos, subscriptions, homeworks, schedules, exams and
+    notifications use PageInput, while nested Schedule.teachers, Schedule.teacherParticipations and Exam.examRooms
     return their own PageInput-backed pages; inputs default to page 1 and pageSize 20, page must be between
     1 and 100, and pageSize must be between 1 and 100.'
   acceptance:
@@ -413,6 +413,16 @@ requirements:
     then:
     - State and list fields agree, foreign state remains empty, and organizer following creates no event
       subscription.
+- id: graphql.workspace-notifications
+  category: authorization
+  rule: Workspace.notifications and workspaceNotificationRead implement notifications.inbox with independent
+    workspace.notification read and write grants. Young operations stay scoped to activity rows.
+  acceptance:
+    given: An owner has a mixture of schedule changes and activity notices.
+    when: Two readers list the inbox, filter unread items and mark one notice read.
+    then:
+    - IDs, visible counts, delivery fields and acknowledgements agree with the same owner's REST and MCP views.
+    - A different owner cannot acknowledge the item. An activity grant cannot access the combined feed.
 - id: graphql.young-reminders
   category: behavior
   rule: GraphQL exposes the shared owner-scoped activity reminders with deduplicated delivery and owner-only

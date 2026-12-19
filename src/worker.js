@@ -103,7 +103,7 @@ export { CatalogGenerationObject } from "./lib/cloudflare/catalog-generation-obj
 
 const UPLOAD_PENDING_CLEANUP_CRON = "7 */2 * * *";
 const AUTH_RECORD_CLEANUP_CRON = "23 */6 * * *";
-const YOUNG_NOTIFICATION_CRON = "*/10 * * * *";
+const WORKSPACE_NOTIFICATION_CRON = "*/10 * * * *";
 const ACCOUNT_ACTIVITY_DELETION_REPLAY_CRON = "* * * * *";
 const WEATHER_MAIN_CRON = "*/20 * * * *";
 const WEATHER_GAOXIN_CRON = "*/30 * * * *";
@@ -776,12 +776,13 @@ export default {
               return;
             }
 
-            if (controller.cron === YOUNG_NOTIFICATION_CRON) {
-              task = "young-notifications";
-              const { runYoungNotificationCron } = await import(
-                "./features/young/server/young-notification-cron"
+            if (controller.cron === WORKSPACE_NOTIFICATION_CRON) {
+              task = "workspace-notifications";
+              const { runWorkspaceNotificationCron } = await import(
+                "./features/workspace/server/workspace-notification-cron"
               );
-              const report = await runYoungNotificationCron(maintenancePrisma);
+              const report =
+                await runWorkspaceNotificationCron(maintenancePrisma);
               logScheduledTaskFinish(task, report, elapsedMs(startMs));
               return;
             }

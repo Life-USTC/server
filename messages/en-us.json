@@ -3164,6 +3164,7 @@
     "scopeFeature_workspace.schedule": "Schedule",
     "scopeFeature_workspace.subscription": "Class favorites",
     "scopeFeature_workspace.young-subscription": "Second Classroom favorites",
+    "scopeFeature_workspace.notification": "Campus notifications",
     "scopeFeature_workspace.young-notification": "Second Classroom notifications",
     "scopeFeature_workspace.todo": "Todos",
     "scopeFeature_workspace.upload": "Uploads",
@@ -3286,6 +3287,8 @@
     "scope_workspace.subscription:write": "Manage your class favorites",
     "scope_workspace.young-subscription:read": "Read your favorite Second Classroom activities and organizers",
     "scope_workspace.young-subscription:write": "Manage your Second Classroom favorites",
+    "scope_workspace.notification:read": "Read your course, exam, homework, to-do and activity notifications",
+    "scope_workspace.notification:write": "Mark your campus notifications as read",
     "scope_workspace.young-notification:read": "Read your Second Classroom notifications",
     "scope_workspace.young-notification:write": "Manage your Second Classroom notifications",
     "scope_workspace.todo:read": "Read your todos",
@@ -3525,6 +3528,19 @@
     }
   },
   "inbox": {
+    "campusKinds": {
+      "teachers_changed": "Instructors changed",
+      "section_changed": "Section status changed",
+      "schedule_changed": "Schedule changed",
+      "exam_changed": "Exam details changed",
+      "homework_changed": "Homework changed",
+      "class_start": "Class starts soon",
+      "exam_start": "Exam starts soon",
+      "homework_due": "Homework due soon",
+      "todo_due": "To-do due soon"
+    },
+    "showAll": "Show all arrangements",
+    "showLess": "Show less",
     "title": "Notifications",
     "unreadNav": "{count} unread",
     "filter": "Filter notifications",

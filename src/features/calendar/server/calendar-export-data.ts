@@ -1,5 +1,9 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { prisma, withUserDbContext } from "@/lib/db/prisma";
+import {
+  prisma,
+  withUserDbContext,
+  withUserDbReadSnapshot,
+} from "@/lib/db/prisma";
 
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { getUserRlsTransactionClient } from "@/lib/db/rls-context";
@@ -125,7 +129,7 @@ export async function getUserCalendarAccessRecord(userId: string) {
 }
 
 export async function getUserCalendarRecord(userId: string) {
-  return withUserDbContext(userId, async (tx) => {
+  return withUserDbReadSnapshot(userId, async (tx) => {
     const user = await tx.user.findUnique({
       where: { id: userId },
       select: {

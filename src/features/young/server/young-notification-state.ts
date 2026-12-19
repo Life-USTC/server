@@ -169,3 +169,100 @@ export function youngEventChangeBody(
     )
     .join("\n\n");
 }
+
+// The original nine fields still form the subscription checkpoint. The
+// trigger compares these extra facts on both sides of each committed change,
+// so rollout never compares a nine-field snapshot to a longer one.
+export type YoungProjection = {
+  [K in keyof EventState]: EventState[K] extends Date | null
+    ? string | null
+    : EventState[K];
+} & {
+  isOnline: boolean | null;
+  scope: string | null;
+  grades: string | null;
+  departments: string[];
+  organizations: [string, string][];
+};
+
+function fromProjection(p: YoungProjection): EventState {
+  const utc = (v: string | null) => (v ? new Date(`${v}Z`) : null);
+  return {
+    ...p,
+    startAt: utc(p.startAt),
+    endAt: utc(p.endAt),
+    applyStartAt: utc(p.applyStartAt),
+    applyEndAt: utc(p.applyEndAt),
+  };
+}
+
+export function projectedState(p: YoungProjection) {
+  return youngEventState(fromProjection(p));
+}
+
+export function projectedChange(
+  previous: YoungProjection,
+  current: YoungProjection,
+  legacyAlreadyObserved = false,
+) {
+  const before = projectedState(previous);
+  const state = projectedState(current);
+  const details: string[][] = [];
+  if (!legacyAlreadyObserved && before !== state) {
+    const body = youngEventChangeBody(before, state, current.sourceMissing);
+    if (current.sourceMissing) return { body, state };
+    details.push(body.split("\n\n"));
+  }
+  if (previous.requiresSignup !== current.requiresSignup) {
+    const requirement = (v: boolean | null) =>
+      v == null
+        ? ["待确认", "Unconfirmed"]
+        : v
+          ? ["需要报名", "Required"]
+          : ["无需报名", "Not required"];
+    const old = requirement(previous.requiresSignup),
+      next = requirement(current.requiresSignup);
+    details.push([
+      `报名要求从「${old[0]}」改为「${next[0]}」`,
+      `Registration changed from “${old[1]}” to “${next[1]}”`,
+    ]);
+  }
+  if (previous.isOnline !== current.isOnline) {
+    const mode = (v: boolean | null) =>
+      v == null
+        ? ["待确认", "Unconfirmed"]
+        : v
+          ? ["线上", "Online"]
+          : ["线下", "In person"];
+    const old = mode(previous.isOnline),
+      next = mode(current.isOnline);
+    details.push([
+      `活动形式从「${old[0]}」改为「${next[0]}」`,
+      `Format changed from “${old[1]}” to “${next[1]}”`,
+    ]);
+  }
+  if (
+    previous.scope !== current.scope ||
+    previous.grades !== current.grades ||
+    JSON.stringify(previous.departments) !== JSON.stringify(current.departments)
+  ) {
+    details.push([
+      "报名范围已调整，请重新核实参加资格。",
+      "Eligibility changed. Check the latest registration requirements.",
+    ]);
+  }
+  if (
+    JSON.stringify(previous.organizations) !==
+    JSON.stringify(current.organizations)
+  ) {
+    details.push([
+      "活动组织方、主办或承办关系已调整。",
+      "The event's organizing units, hosts or sponsors changed.",
+    ]);
+  }
+  if (!details.length) return { state, body: "" };
+  const body = current.sourceMissing
+    ? youngEventChangeBody(before, state, true)
+    : [0, 1].map((i) => details.map((pair) => pair[i]).join("\n")).join("\n\n");
+  return { state, body };
+}
