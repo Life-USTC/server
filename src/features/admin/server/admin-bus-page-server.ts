@@ -11,7 +11,7 @@ import {
 import type { AppLocale } from "@/i18n/config";
 import { writeAuditLog } from "@/lib/audit/write-audit-log";
 import { invalidateCatalogDataCaches } from "@/lib/cache/cache-generation";
-import { prisma } from "@/lib/db/prisma";
+import { withUserDbContext } from "@/lib/db/prisma";
 import { logServerActionError } from "@/lib/log/app-logger";
 import enUsMessages from "../../../../messages/en-us.json";
 import zhCnMessages from "../../../../messages/zh-cn.json";
@@ -46,77 +46,52 @@ export const loadAdminBusPage = async ({ locals, request }: AdminBusEvent) => {
   };
 };
 
+async function changeVersion(
+  { locals, request }: AdminBusEvent,
+  action: "activate" | "delete",
+) {
+  const copy = getCopy(locals.locale).adminBus;
+  const admin = await requireAdminPage(request, {
+    requireActive: true,
+    requireRecent: true,
+  });
+  const id = parseAdminBusVersionId(await request.formData());
+  if (id === null) return failure(copy.invalidVersionId);
+  const outcome = await withUserDbContext(admin.id, async (tx) => {
+    const [result] = await tx.$queryRaw<
+      Array<{
+        outcome: "ok" | "not_found" | "enabled" | "forbidden";
+      }>
+    >`
+      SELECT public.change_bus_schedule_version(${id}::integer, ${action}::text) AS outcome
+    `;
+    if (result.outcome !== "ok") return result.outcome;
+    await writeAuditLog(
+      {
+        action:
+          action === "activate"
+            ? "admin_bus_version_activate"
+            : "admin_bus_version_delete",
+        channel: "web",
+        userId: admin.id,
+        requestId: locals.requestId,
+        targetId: String(id),
+        targetType: "bus_schedule_version",
+      },
+      tx,
+    );
+    return result.outcome;
+  });
+  if (outcome === "forbidden") return failure(copy.actionFailed, 403);
+  if (outcome === "not_found") return failure(copy.versionNotFound, 404);
+  if (outcome === "enabled") return failure(copy.cannotDeleteActiveVersion);
+  await invalidateCatalogDataCaches();
+  return success(action === "activate" ? copy.activated : copy.deleted);
+}
+
 export const adminBusActions = {
-  activateVersion: async ({ locals, request }: AdminBusEvent) => {
-    const copy = getCopy(locals.locale).adminBus;
-    const admin = await requireAdminPage(request, {
-      requireActive: true,
-      requireRecent: true,
-    });
-    const form = await request.formData();
-    const id = parseAdminBusVersionId(form);
-    if (id === null) return failure(copy.invalidVersionId);
-    const version = await prisma.busScheduleVersion.findUnique({
-      where: { id },
-      select: { id: true },
-    });
-    if (!version) return failure(copy.versionNotFound, 404);
-    await prisma.$transaction(async (tx) => {
-      await tx.busScheduleVersion.updateMany({
-        where: { id: { not: id } },
-        data: { isEnabled: false },
-      });
-      await tx.busScheduleVersion.update({
-        where: { id },
-        data: { isEnabled: true },
-      });
-      await writeAuditLog(
-        {
-          action: "admin_bus_version_activate",
-          channel: "web",
-          userId: admin.id,
-          requestId: locals.requestId,
-          targetId: String(id),
-          targetType: "bus_schedule_version",
-        },
-        tx,
-      );
-    });
-    await invalidateCatalogDataCaches();
-    return success(copy.activated);
-  },
-  deleteVersion: async ({ locals, request }: AdminBusEvent) => {
-    const copy = getCopy(locals.locale).adminBus;
-    const admin = await requireAdminPage(request, {
-      requireActive: true,
-      requireRecent: true,
-    });
-    const form = await request.formData();
-    const id = parseAdminBusVersionId(form);
-    if (id === null) return failure(copy.invalidVersionId);
-    const version = await prisma.busScheduleVersion.findUnique({
-      where: { id },
-      select: { id: true, isEnabled: true },
-    });
-    if (!version) return failure(copy.versionNotFound, 404);
-    if (version.isEnabled) return failure(copy.cannotDeleteActiveVersion);
-    await prisma.$transaction(async (tx) => {
-      await tx.busScheduleVersion.delete({ where: { id } });
-      await writeAuditLog(
-        {
-          action: "admin_bus_version_delete",
-          channel: "web",
-          userId: admin.id,
-          requestId: locals.requestId,
-          targetId: String(id),
-          targetType: "bus_schedule_version",
-        },
-        tx,
-      );
-    });
-    await invalidateCatalogDataCaches();
-    return success(copy.deleted);
-  },
+  activateVersion: (event: AdminBusEvent) => changeVersion(event, "activate"),
+  deleteVersion: (event: AdminBusEvent) => changeVersion(event, "delete"),
   importStatic: async ({ locals, request }: AdminBusEvent) => {
     const copy = getCopy(locals.locale).adminBus;
     const admin = await requireAdminPage(request, {
@@ -126,24 +101,12 @@ export const adminBusActions = {
     let result: Awaited<ReturnType<typeof importBusStaticPayload>>;
     try {
       const payload = await loadBusStaticPayload();
-      result = await importBusStaticPayload(prisma, payload);
-      try {
-        await writeAuditLog({
-          action: "admin_bus_import",
-          channel: "web",
-          userId: admin.id,
-          requestId: locals.requestId,
-          targetId: String(result.versionId),
-          targetType: "bus_schedule_version",
-          metadata: {
-            campuses: result.campuses,
-            routes: result.routes,
-            trips: result.trips,
-          },
-        });
-      } finally {
-        await invalidateCatalogDataCaches();
-      }
+      result = await importBusStaticPayload(payload, {
+        userId: admin.id,
+        requestId: locals.requestId,
+      });
+      if (!result) return failure(copy.actionFailed, 403);
+      await invalidateCatalogDataCaches();
     } catch (error) {
       logServerActionError("admin.bus.import-static.failed", error, {
         action: "import-static",

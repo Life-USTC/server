@@ -256,6 +256,17 @@ requirements:
     - The response remains unconsumed and unchanged; usage records unknown outcome with no identified
       error.
     - No issue row or warning log is generated.
+- id: admin.bus-version-writes
+  category: consistency
+  rule: Timetable import, activation and deletion serialize publication decisions. Only inactive versions can
+    be deleted. Each successful change commits with its audit event before invalidating the catalog cache.
+  acceptance:
+    given: Two recent administrator requests compete to activate and delete one inactive timetable.
+    when: Run the actions in both lock orders and reject the audit write on a separate attempt.
+    then:
+    - After activation, deletion fails with 400 and the selected version stays enabled.
+    - After deletion, activation fails with 404 without disabling other versions.
+    - Each winner has one audit event. Audit failure preserves the previous versions.
 - id: admin.responsive-workspace
   category: presentation
   rule: Admin pages present the page identity and applicable feedback, then records with search in their collection header and data-column filters in the corresponding headers. Extra properties appear above the collection. One Apply filters action commits all draft search and filter changes; popovers never submit separately. The

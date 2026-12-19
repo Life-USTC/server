@@ -1,3 +1,5 @@
+import { writeAuditLog } from "@/lib/audit/write-audit-log";
+import { withUserDbContext } from "@/lib/db/prisma";
 import {
   checksumBusPayload,
   inferBusEffectiveFrom,
@@ -6,7 +8,6 @@ import {
 } from "../lib/bus-import-metadata";
 import type { BusImportOptions } from "../lib/bus-import-options";
 import type { BusImportResult, BusStaticPayload } from "../lib/bus-types";
-import type { BusImportPrisma } from "./bus-import-prisma";
 import {
   disablePreviousBusScheduleVersions,
   findExistingBusScheduleVersion,
@@ -21,6 +22,8 @@ import {
 } from "./bus-import-writes";
 
 export type BusImportStage =
+  | "lock-versions"
+  | "audit"
   | "find-existing-version"
   | "refresh-existing-version"
   | "disable-previous-versions"
@@ -47,10 +50,10 @@ export function getBusImportFailureStage(error: unknown) {
 }
 
 export async function importBusStaticPayload(
-  prisma: BusImportPrisma,
   payload: BusStaticPayload,
+  actor: { userId: string; requestId: string },
   options?: BusImportOptions,
-): Promise<BusImportResult> {
+): Promise<BusImportResult | null> {
   assertBusRouteConsistency(payload);
 
   const checksum = await checksumBusPayload(payload);
@@ -59,9 +62,15 @@ export async function importBusStaticPayload(
   const effectiveFrom = inferBusEffectiveFrom(payload, options?.effectiveFrom);
   const effectiveUntil = options?.effectiveUntil ?? null;
 
-  return prisma.$transaction(async (tx) => {
-    let stage: BusImportStage = "find-existing-version";
+  return withUserDbContext(actor.userId, async (tx) => {
+    let stage: BusImportStage = "lock-versions";
     try {
+      const [lock] = await tx.$queryRaw<Array<{ allowed: boolean }>>`
+        SELECT public.lock_bus_schedule_versions() AS allowed
+      `;
+      if (!lock?.allowed) return null;
+
+      stage = "find-existing-version";
       const existing = await findExistingBusScheduleVersion(tx, {
         checksum,
         versionKey,
@@ -126,13 +135,24 @@ export async function importBusStaticPayload(
         payload.sunday_routes,
       );
 
-      return {
-        versionId: version.id,
-        versionKey: version.key,
+      const counts = {
         campuses: payload.campuses.length,
         routes: payload.routes.length,
         trips: weekdayTrips + saturdayTrips + sundayTrips,
       };
+      stage = "audit";
+      await writeAuditLog(
+        {
+          action: "admin_bus_import",
+          channel: "web",
+          ...actor,
+          targetId: String(version.id),
+          targetType: "bus_schedule_version",
+          metadata: counts,
+        },
+        tx,
+      );
+      return { versionId: version.id, versionKey: version.key, ...counts };
     } catch (error) {
       throw new BusImportStageError(stage, error);
     }

@@ -10,5 +10,5 @@ export const adminBusSuccess = (message: string) => ({
 
 export function parseAdminBusVersionId(form: FormData) {
   const id = Number(form.get("id"));
-  return Number.isInteger(id) ? id : null;
+  return Number.isInteger(id) && id > 0 && id <= 2147483647 ? id : null;
 }

@@ -482,6 +482,8 @@ GRANT EXECUTE ON FUNCTION public.remove_sign_in_method(text, text, text, jsonb)
 GRANT EXECUTE ON FUNCTION
   public.lock_comment_reply_parent(text),
   public.lock_comment_section_assignment(integer, integer),
+  public.lock_bus_schedule_versions(),
+  public.change_bus_schedule_version(integer, text),
   public.find_downloadable_upload(text),
   public.comment_attachment_summaries(text[]),
   public.get_public_profile_upload_stats(text, timestamp without time zone),
