@@ -706,13 +706,17 @@ requirements:
 - id: ui.shell-layout-1
   category: presentation
   topic: shell-layout
-  rule: Desktop sidebar and main content scroll independently.
+  rule: Desktop sidebar and main content scroll independently. Expanding and collapsing page
+    content keeps its horizontal position and available width stable.
   acceptance:
     given: A short desktop viewport displays a long public document and overflowing sidebar navigation.
     when: The user wheels each pane separately and uses Home in the focused content pane.
     then:
     - Scrolling either pane changes only its own scroll position; the document viewport remains stationary.
     - Keyboard scrolling returns main content to its beginning without moving the sidebar.
+    - Opening or closing a directory or detail disclosure preserves the content bounds as vertical
+      overflow changes. Only the active page scroller reserves space for a classic scrollbar.
+      Overlay scrollbars leave the full content width available.
 - id: ui.shell-layout-2
   category: presentation
   topic: shell-layout
