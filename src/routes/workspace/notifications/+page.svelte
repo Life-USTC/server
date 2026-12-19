@@ -1,4 +1,5 @@
 <script lang="ts">
+import SettingsIcon from "@lucide/svelte/icons/settings";
 import { toast } from "@ui-sdk/svelte/toast";
 import { onDestroy, tick } from "svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
@@ -7,10 +8,13 @@ import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { modelIcons } from "#lib/model-icons.js";
+import ReminderManager from "@/features/workspace/components/ReminderManager.svelte";
 import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { youngDateTime } from "@/features/young/lib/young-event-display";
 import { youngNotificationDescription } from "@/features/young/lib/young-notification-display";
+import { viewerHeaders } from "@/lib/api/expected-viewer";
 import { workspaceNotificationReadSchema } from "@/lib/api/schemas/workspace-notifications";
+import type { Reminder } from "@/lib/api/schemas/workspace-reminders";
 import { createEndlessList } from "@/lib/navigation/endless-list.svelte";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { browser } from "$app/env";
@@ -26,16 +30,15 @@ const readable = $derived(
   !browser || (viewerId === data.userId && $shellViewer.status === "ready"),
 );
 type Notice = PageData["notifications"]["data"][number];
-const feed = createEndlessList<PageData, Notice>({
+const feed = createEndlessList<PageData, Notice | Reminder>({
   source: () => {
     void readable;
     return data;
   },
-  select: ({ notifications }) => ({
-    items: notifications.data,
-    page: notifications.pagination.page,
-    totalPages: notifications.pagination.totalPages,
-  }),
+  select: ({ notifications, reminders }) => {
+    const { data: items, pagination } = reminders ?? notifications;
+    return { items, page: pagination.page, totalPages: pagination.totalPages };
+  },
   key: (row) => row.id,
   pageHref: (next) => {
     const query = new URLSearchParams(page.url.search);
@@ -51,8 +54,22 @@ onDestroy(() => {
 });
 const readOwner = $derived(`${data.userId}:${data.locale}`);
 const reading = $derived(readRequest?.owner === readOwner);
-let noticeList = $state<HTMLUListElement>();
-let filterNav = $state<HTMLElement>();
+let noticeList: HTMLUListElement | undefined;
+let filterNav: HTMLElement | undefined;
+
+function trackNotices(element: HTMLUListElement) {
+  noticeList = element;
+  return () => {
+    noticeList = undefined;
+  };
+}
+
+function trackFilters(element: HTMLElement) {
+  filterNav = element;
+  return () => {
+    filterNav = undefined;
+  };
+}
 
 function isOrganizerAnnouncement(notice: Notice) {
   return notice.kind === "organizer_digest" && notice.youngId != null;
@@ -98,7 +115,7 @@ async function markRead(id: string, button: HTMLElement) {
   try {
     const response = await fetch(
       `/api/workspace/notifications/${encodeURIComponent(id)}/read`,
-      { method: "POST" },
+      { method: "POST", headers: viewerHeaders(data.userId) },
     );
     if (!response.ok) throw new Error("Could not mark notification as read");
     const result = workspaceNotificationReadSchema.parse(await response.json());
@@ -151,21 +168,31 @@ async function markRead(id: string, button: HTMLElement) {
 {#snippet filters()}
   <FilterToolbar>
     {#snippet primary()}
-      <nav bind:this={filterNav} class="flex flex-wrap gap-2" aria-label={copy.filter}>
-        <Button href={WORKSPACE_NOTIFICATIONS_PATH} variant={data.unread ? "outline" : "secondary"} aria-current={data.unread ? undefined : "page"}>{copy.all}</Button>
+      <nav {@attach trackFilters} class="flex flex-wrap gap-2" aria-label={copy.filter}>
+        <Button href={WORKSPACE_NOTIFICATIONS_PATH} variant={data.unread || data.reminders ? "outline" : "secondary"} aria-current={data.unread || data.reminders ? undefined : "page"}>{copy.all}</Button>
         <Button href={`${WORKSPACE_NOTIFICATIONS_PATH}?unread=true`} variant={data.unread ? "secondary" : "outline"} aria-current={data.unread ? "page" : undefined}>{copy.unread}</Button>
+        <Button class="max-w-full whitespace-normal" href={`${WORKSPACE_NOTIFICATIONS_PATH}?view=recurring`} variant={data.reminders ? "secondary" : "outline"} aria-current={data.reminders ? "page" : undefined}>{copy.reminders.title}</Button>
       </nav>
+      <Button class="ml-auto" href="/account/settings/preferences#notifications" size="icon" variant="ghost" aria-label={copy.reminders.settings} title={copy.reminders.settings}>
+        <SettingsIcon aria-hidden="true" />
+      </Button>
     {/snippet}
   </FilterToolbar>
 {/snippet}
 
 {#if readable}
   <CollectionPage title={copy.title} toolbar={filters} width="content" footer={feed.hasMore ? paginationFooter : undefined}>
-    {#if feed.items.length === 0}
+    {#if data.reminders}
+      {#key readOwner}
+        <ReminderManager userId={data.userId} copy={copy.reminders} locale={data.locale}
+          items={feed.items.filter((item):item is Reminder=>"frequency" in item)}
+          inbox={data.recurringInbox} qq={data.recurringQQ}/>
+      {/key}
+    {:else if feed.items.length === 0}
       <EmptyState variant="results" title={data.unread ? copy.noUnread : copy.empty} />
     {:else}
-      <ul bind:this={noticeList} class="divide-y">
-        {#each feed.items as notice (notice.id)}
+      <ul {@attach trackNotices} class="divide-y">
+        {#each feed.items.filter((item):item is Notice=>"kind" in item) as notice (notice.id)}
           {@const href = notice.href}
           {@const text = description(notice)}
           {@const lines = text.split("\n")}

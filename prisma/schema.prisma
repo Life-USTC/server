@@ -984,6 +984,8 @@ model User {
   youngSchoolOrganizerFavorites UserYoungSchoolOrganizerFavorite[]
   youngNotifications YoungNotification[]
   campusNotifications CampusNotification[]
+  notificationPreferences NotificationPreference[]
+  workspaceReminders WorkspaceReminder[]
   sectionSubscriptions   UserSectionSubscription[]
   uploads                Upload[]
   uploadPendings         UploadPending[]
@@ -2304,4 +2306,51 @@ model CampusNotification {
 
   @@unique([userId, dedupeKey])
   @@index([userId, createdAt, id])
+}
+
+model NotificationPreference {
+  userId       String
+  user         User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel      String
+  categories   String[]
+  version      Int @default(1)
+  changesSince DateTime?
+
+  @@id([userId, channel])
+}
+
+model WorkspaceReminder {
+  id          Int @id @default(autoincrement())
+  userId      String
+  user        User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  requestId   String @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  text        String
+  frequency   String
+  weekday     Int?
+  timeOfDay   String
+  timezone    String
+  endDate     DateTime? @db.Date
+  paused      Boolean @default(false)
+  nextAt      DateTime?
+  version     Int @default(1)
+  occurrences WorkspaceReminderOccurrence[]
+
+  @@unique([userId, requestId])
+  @@unique([userId, id])
+  @@index([nextAt, userId])
+}
+
+model WorkspaceReminderOccurrence {
+  id         String @id @default(dbgenerated("(gen_random_uuid())::text"))
+  userId     String
+  reminderId Int
+  reminder   WorkspaceReminder @relation(fields: [userId, reminderId], references: [userId, id], onDelete: Cascade)
+  version    Int
+  text       String
+  createdAt  DateTime
+  readAt     DateTime?
+
+  @@unique([reminderId, createdAt])
+  @@index([userId, createdAt])
+  @@index([createdAt])
 }

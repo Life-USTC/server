@@ -4,6 +4,7 @@ import { reloadPage } from "#lib/browser/confirmation.js";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
+import NotificationPreferences from "@/features/settings/components/NotificationPreferences.svelte";
 import SettingsAccountsTab from "@/features/settings/components/SettingsAccountsTab.svelte";
 import SettingsAuthorizationsTab from "@/features/settings/components/SettingsAuthorizationsTab.svelte";
 import SettingsDangerTab from "@/features/settings/components/SettingsDangerTab.svelte";
@@ -53,6 +54,11 @@ let pageHeading = $derived(resolveSettingsPageHeading(copy, data.tab));
     {/key}
   {:else if tab === "preferences"}
     <SettingsPreferencesTab copy={copy} locale={data.locale} />
+    {#if data.notificationPreferences}
+      {#key data.user.id}
+        <NotificationPreferences userId={data.user.id} copy={copy.settings.preferences.notifications} channels={data.notificationPreferences.channels} interactive={isMounted} />
+      {/key}
+    {/if}
   {:else if tab === "accounts"}
     <SettingsAccountsTab
       accounts={data.accounts}

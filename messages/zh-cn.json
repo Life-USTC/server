@@ -1337,7 +1337,7 @@
     },
     "preferences": {
       "title": "偏好设置",
-      "description": "选择 Life@USTC 的显示外观和界面语言。",
+      "description": "选择外观、语言和通知渠道。",
       "appearance": {
         "title": "外观",
         "description": "跟随系统偏好，或固定使用浅色、深色主题。"
@@ -1345,6 +1345,30 @@
       "language": {
         "title": "语言",
         "description": "选择界面显示语言。"
+      },
+      "notifications": {
+        "title": "通知渠道",
+        "channels": {
+          "inbox": "站内",
+          "qq": "QQ",
+          "ios": "iOS"
+        },
+        "categories": {
+          "class": "课前提醒",
+          "exam": "考试提醒",
+          "homework": "作业截止",
+          "todo": "待办到期",
+          "young": "活动与主办方",
+          "changes": "教务变更",
+          "recurring": "周期提醒"
+        },
+        "explanation": "按类别选择接收方式。关闭站内通知会隐藏该类消息，重新开启后可以查看仍有效的记录。",
+        "qq": "QQ 需在私聊中登录并授权。教务变更仅推送开启后的新变化。",
+        "ios": "iOS 推送尚未开通，目前只保存偏好。",
+        "changed": "设置已在别处更新，已重新加载。请确认后重试。",
+        "failed": "保存失败，设置已还原。请重试。",
+        "saved": "已保存通知设置",
+        "manage": "管理周期提醒"
       }
     },
     "security": {
@@ -2778,6 +2802,8 @@
     "scopeFeature_workspace.subscription": "班级收藏",
     "scopeFeature_workspace.young-subscription": "第二课堂收藏",
     "scopeFeature_workspace.notification": "消息中心",
+    "scopeFeature_workspace.notification-preference": "通知渠道",
+    "scopeFeature_workspace.reminder": "个人周期提醒",
     "scopeFeature_workspace.young-notification": "第二课堂通知",
     "scopeFeature_workspace.todo": "待办",
     "scopeFeature_workspace.upload": "上传",
@@ -2902,6 +2928,10 @@
     "scope_workspace.young-subscription:write": "管理你的第二课堂收藏",
     "scope_workspace.notification:read": "读取你的课程、考试、作业、待办和活动通知",
     "scope_workspace.notification:write": "将你的消息中心通知标为已读",
+    "scope_workspace.notification-preference:read": "查看你的站内、QQ 和 iOS 通知偏好",
+    "scope_workspace.notification-preference:write": "更改你的通知渠道和接收类别",
+    "scope_workspace.reminder:read": "查看你的私人周期提醒及其消息内容",
+    "scope_workspace.reminder:write": "创建、修改、暂停或删除你的私人周期提醒",
     "scope_workspace.young-notification:read": "读取你的第二课堂通知",
     "scope_workspace.young-notification:write": "管理你的第二课堂通知",
     "scope_workspace.todo:read": "读取你的待办事项",
@@ -3528,7 +3558,50 @@
     }
   },
   "inbox": {
+    "reminders": {
+      "title": "周期提醒",
+      "add": "添加提醒",
+      "edit": "编辑",
+      "editTitle": "编辑周期提醒",
+      "pause": "暂停",
+      "resume": "恢复",
+      "paused": "已暂停",
+      "ended": "已结束",
+      "delete": "删除",
+      "confirmDelete": "确认删除",
+      "deleteTitle": "删除这条周期提醒？",
+      "deleteHelp": "同时删除消息中心里的相关提醒记录，此操作无法撤销。",
+      "cancel": "取消",
+      "save": "保存",
+      "text": "提醒内容",
+      "placeholder": "例如，每周整理实验记录",
+      "frequency": "重复频率",
+      "daily": "每天",
+      "weekly": "每周",
+      "weekday": "星期",
+      "days": ["周日", "周一", "周二", "周三", "周四", "周五", "周六"],
+      "time": "提醒时间",
+      "zone": "时区",
+      "zoneHelp": "使用所在地区的 IANA 时区，例如 Asia/Shanghai。",
+      "end": "截止日期（选填）",
+      "endHelp": "包含截止日当天。留空可持续重复。",
+      "until": "截止",
+      "next": "下次提醒",
+      "empty": "还没有周期提醒",
+      "hint": "按所选时区每天或每周提醒。消息中心保留最近 30 天的记录。",
+      "qqOff": "QQ 周期提醒已关闭。",
+      "inboxOff": "站内周期提醒已关闭。",
+      "settings": "通知设置",
+      "ok": "已保存周期提醒",
+      "deleted": "已删除周期提醒",
+      "error": "未能确认操作结果，请刷新列表后重试。",
+      "invalid": "请检查内容、时区、提醒时间和截止日期。启用时需至少有一次未来的提醒。",
+      "stale": "提醒已在别处更改。请重新加载后再操作。",
+      "refresh": "重新加载",
+      "once": "在 QQ 私聊中发送“周期提醒”也能管理同一组提醒。"
+    },
     "campusKinds": {
+      "recurring": "周期提醒",
       "teachers_changed": "任课教师变更",
       "section_changed": "教学班状态变更",
       "schedule_changed": "课表变更",

@@ -455,6 +455,17 @@ input CreateUploadSessionInput {
   size: Float!
 }
 
+input CreateWorkspaceReminderInput {
+  endDate: String
+  frequency: String!
+  paused: Boolean!
+  requestId: String!
+  text: String!
+  timeOfDay: String!
+  timezone: String!
+  weekday: Int
+}
+
 """A calendar date serialized as YYYY-MM-DD."""
 scalar Date
 
@@ -668,7 +679,11 @@ type Mutation {
   uploadRename(filename: String!, id: ID!): UploadMutationPayload!
   uploadSessionComplete(input: CompleteUploadSessionInput!): UploadCompletionPayload!
   uploadSessionCreate(input: CreateUploadSessionInput!): UploadSessionPayload!
+  workspaceNotificationPreferenceSet(input: SetNotificationPreferenceInput!): WorkspaceNotificationPreference!
   workspaceNotificationRead(id: ID!): DeleteMutationPayload!
+  workspaceReminderCreate(input: CreateWorkspaceReminderInput!): WorkspaceReminder!
+  workspaceReminderDelete(id: Int!, version: Int!): DeleteMutationPayload!
+  workspaceReminderUpdate(id: Int!, input: UpdateWorkspaceReminderInput!): WorkspaceReminder!
   youngEventSubscriptionSet(input: YoungEventSubscriptionInput!, youngId: String!): YoungEventSubscriptionState!
   youngNotificationRead(id: ID!): DeleteMutationPayload!
   youngOrganizerSubscriptionSet(organizerId: ID!, subscribed: Boolean!): YoungOrganizerSubscriptionState!
@@ -882,6 +897,12 @@ type SemesterPage {
   pageInfo: PageInfo!
 }
 
+input SetNotificationPreferenceInput {
+  categories: [String!]!
+  channel: String!
+  version: Int!
+}
+
 type SubscribedSection {
   kind: SubscriptionKind!
   section: Section!
@@ -1029,6 +1050,17 @@ input UpdateTodoInput {
   title: String
 }
 
+input UpdateWorkspaceReminderInput {
+  endDate: String
+  frequency: String!
+  paused: Boolean!
+  text: String!
+  timeOfDay: String!
+  timezone: String!
+  version: Int!
+  weekday: Int
+}
+
 type UploadCompletionPayload {
   quotaBytes: Float!
   upload: UploadMutationRecord!
@@ -1142,8 +1174,10 @@ type Workspace {
   calendarEvents(dateFrom: String, dateTo: String, page: PageInput): PersonalCalendarEventPage!
   exams(filter: ExamFilter, page: PageInput): ExamPage!
   homeworks(filter: HomeworkFilter, page: PageInput): HomeworkPage!
+  notificationPreferences: [WorkspaceNotificationPreference!]!
   notifications(delivery: Boolean = false, page: PageInput, unread: Boolean = false): WorkspaceNotificationPage!
   overview(atTime: DateTime): WorkspaceOverview!
+  reminders(page: PageInput): WorkspaceReminderPage!
   schedules(filter: ScheduleFilter, page: PageInput): SchedulePage!
   subscribedSections(page: PageInput): SubscribedSectionPage!
   todos(filter: TodoFilter, page: PageInput): TodoPage!
@@ -1196,6 +1230,13 @@ type WorkspaceNotificationPage {
   pageInfo: PageInfo!
 }
 
+type WorkspaceNotificationPreference {
+  categories: [String!]!
+  changesSince: DateTime
+  channel: String!
+  version: Int!
+}
+
 type WorkspaceOverview {
   atTime: DateTime!
   completedTodos: Int!
@@ -1207,6 +1248,24 @@ type WorkspaceOverview {
   today: Date!
   todaySchedules: Int!
   upcomingExams: Int!
+}
+
+type WorkspaceReminder {
+  endDate: String
+  frequency: String!
+  id: Int!
+  nextAt: DateTime
+  paused: Boolean!
+  text: String!
+  timeOfDay: String!
+  timezone: String!
+  version: Int!
+  weekday: Int
+}
+
+type WorkspaceReminderPage {
+  items: [WorkspaceReminder!]!
+  pageInfo: PageInfo!
 }
 
 type YoungEvent {
