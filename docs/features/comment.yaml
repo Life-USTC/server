@@ -206,6 +206,8 @@ requirements:
     - Replies and reactions to another author's public active comment succeed without conferring edit/delete
       ownership.
     - Deleted and softbanned comments reject ordinary mutations across all business transports.
+    - Account deletion and comment writes lock the account first. If deletion commits first, queued
+      writes are rejected without creating a comment, attachment link, reaction or business audit.
     - Replies and reactions on one visible comment may proceed concurrently. Moderation waits for active
       interactions. If moderation hides or locks the comment first, queued reactions change neither
       reactions nor audits. Removal from a now-invisible comment stays a no-op.

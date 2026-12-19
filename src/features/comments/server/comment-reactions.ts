@@ -1,5 +1,5 @@
 import type { CommentReactionType } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
+import { withCommentWrite } from "./comment-db-context";
 import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
 import {
   type CommentMutationAuditMetadata,
@@ -30,7 +30,7 @@ async function changeReaction(
   const actor = await loadActiveCommentActor(userId);
   if (!actor.ok) return actor;
 
-  return withUserDbContext(userId, async (tx) => {
+  return withCommentWrite(userId, async (tx) => {
     const locked = await lockCommentForInteraction(tx, commentId);
     const comment = await tx.comment.findUnique({
       where: { id: commentId },

@@ -1,10 +1,10 @@
 import type { CommentVisibility } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import {
   lockCommentUploads,
   syncCommentAttachments,
 } from "./comment-attachments";
+import { withCommentWrite } from "./comment-db-context";
 import {
   type CommentMutationAuditMetadata,
   loadActiveCommentActor,
@@ -35,7 +35,7 @@ export async function updateOwnComment({
   if (!context.ok) return context;
 
   try {
-    const saved = await withUserDbContext(userId, async (tx) => {
+    const saved = await withCommentWrite(userId, async (tx) => {
       if (
         attachmentIds !== undefined &&
         !(await lockCommentUploads(tx, userId, attachmentIds, id))
@@ -93,7 +93,7 @@ export async function deleteOwnComment({
   const actor = await loadActiveCommentActor(userId);
   if (!actor.ok) return actor;
 
-  return withUserDbContext(userId, async (tx) => {
+  return withCommentWrite(userId, async (tx) => {
     const { count } = await tx.comment.updateMany({
       where: { id: commentId, status: "active", userId },
       data: { status: "deleted", deletedAt: new Date() },

@@ -1,10 +1,10 @@
 import type { CommentVisibility, Prisma } from "@/generated/prisma/client";
-import { withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import {
   addCommentAttachments,
   lockCommentUploads,
 } from "./comment-attachments";
+import { withCommentWrite } from "./comment-db-context";
 import { canViewerWriteCommentInteraction } from "./comment-interaction-policy";
 import {
   type CommentMutationAuditMetadata,
@@ -111,7 +111,7 @@ async function createCommentRecord({
   viewer: ViewerInfo;
   visibility: CommentVisibility;
 }) {
-  return withUserDbContext(userId, async (tx) => {
+  return withCommentWrite(userId, async (tx) => {
     if (!(await lockCommentUploads(tx, userId, attachmentIds))) {
       return { ok: false as const, error: "invalid_attachments" as const };
     }

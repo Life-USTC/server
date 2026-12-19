@@ -160,6 +160,11 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
     }
     const [deletingSession, secondSession] = sessionIds;
     expect(deletingSession).not.toBe(secondSession);
+    await db.query(
+      `INSERT INTO "Upload"(id,key,filename,size,"userId","updatedAt")
+       VALUES ($1,$1,'draft.txt',1,$1,now())`,
+      [userId],
+    );
 
     await page.goto("/account/settings/danger");
     await page
@@ -170,7 +175,34 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
       name: "Delete your Life@USTC account?",
     });
     await dialog.getByRole("textbox", { name: /Type DELETE/ }).fill("DELETE");
-    await dialog.getByRole("button", { name: "Delete Account" }).click();
+    // Stop account deletion after it locks the user. A second session must
+    // wait for the account before touching files needed by the cascade.
+    const waiting = async () =>
+      (
+        await db.query(`WITH RECURSIVE blocked(pid) AS (
+        SELECT pg_backend_pid()
+        UNION
+        SELECT l.pid FROM blocked b JOIN pg_locks l ON b.pid=ANY(pg_blocking_pids(l.pid))
+        WHERE NOT l.granted
+      ) SELECT count(*)::int-1 AS n FROM blocked`)
+      ).rows[0].n;
+    await db.query('BEGIN; LOCK TABLE "AuditLog" IN SHARE MODE');
+    const deleting = dialog
+      .getByRole("button", { name: "Delete Account" })
+      .click();
+    await expect.poll(waiting).toBe(1);
+    const posting = request.post("/api/community/comments", {
+      data: {
+        targetType: "section",
+        sectionJwId: 9902001,
+        body: userId,
+        attachmentIds: [userId],
+      },
+    });
+    await expect.poll(waiting).toBe(2);
+    await db.query("COMMIT");
+    await deleting;
+    expect((await posting).status()).toBe(403);
     await expect(page).toHaveURL((url) => url.pathname === "/");
     await expect(page.getByRole("main")).toBeVisible();
     expect(await (await page.request.get(sessionPath)).json()).toBeNull();
@@ -179,11 +211,21 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
     const stored = await db.query(
       `SELECT EXISTS (SELECT 1 FROM "User" WHERE id = $1) AS "hasUser",
               EXISTS (SELECT 1 FROM "Account" WHERE "userId" = $1) AS "hasCredential",
-              EXISTS (SELECT 1 FROM "Session" WHERE "userId" = $1) AS "hasSession"`,
-      [userId],
+              EXISTS (SELECT 1 FROM "Session" WHERE "userId" = $1) AS "hasSession",
+              EXISTS (SELECT 1 FROM "Upload" WHERE id = $1) AS "hasFile",
+              EXISTS (SELECT 1 FROM "Comment" WHERE body = $1) AS "hasPost",
+              EXISTS (SELECT 1 FROM "AuditLog" WHERE "sessionId" = $2 AND action='comment_create') AS "hasPostAudit"`,
+      [userId, secondSession],
     );
     expect(stored.rows).toEqual([
-      { hasUser: false, hasCredential: false, hasSession: false },
+      {
+        hasUser: false,
+        hasCredential: false,
+        hasSession: false,
+        hasFile: false,
+        hasPost: false,
+        hasPostAudit: false,
+      },
     ]);
     const audit = await db.query(
       `SELECT outcome, channel, "userId", "subjectUserId", "targetId", "targetType", metadata
@@ -203,6 +245,8 @@ test("delete a freshly signed-in account and keep an anonymized success audit", 
     ]);
   } finally {
     try {
+      await db.query("ROLLBACK");
+      await db.query('DELETE FROM "Comment" WHERE body=$1', [userId]);
       await db.query(
         `DELETE FROM "AuditLog"
          WHERE "userId" = $1 OR "subjectUserId" = $1 OR "sessionId" = ANY($2::text[])`,
