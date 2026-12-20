@@ -405,11 +405,18 @@ test("upload pagination and quota see the same files during a concurrent complet
       ...expected,
       data: [{ id: next, size: 123 }],
     });
-    const empty = await request.get(
-      `${path}&page=${expected.pagination.total + 1}`,
-    );
-    await expect(empty).toBeOK();
-    expect(await empty.json()).toMatchObject({ ...expected, data: [] });
+    for (const page of [
+      expected.pagination.total + 1,
+      Number.MAX_SAFE_INTEGER,
+    ]) {
+      const empty = await request.get(`${path}&page=${page}`);
+      await expect(empty).toBeOK();
+      expect(await empty.json()).toMatchObject({
+        data: [],
+        pagination: { ...expected.pagination, page },
+        meta: expected.meta,
+      });
+    }
   } finally {
     await db.query('DROP POLICY IF EXISTS pause_upload_page ON "Upload"');
     await db.query('DELETE FROM "Upload" WHERE id=ANY($1::text[])', [

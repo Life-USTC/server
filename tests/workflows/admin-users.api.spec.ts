@@ -155,7 +155,8 @@ test("REST user pages keep tied IDs, totals beyond the last page and the public 
       `INSERT INTO "UserSuspension"(id,"userId",reason) VALUES ($1,$1,'Private badge')`,
       [ids[0]],
     );
-    for (const page of [1, 2, 3]) {
+    // At two rows per page, the last request starts at offset 2^31.
+    for (const page of [1, 2, 3, 2 ** 30 + 1]) {
       const result = await request.get(
         `/api/admin/users?search=${id}&page=${page}&pageSize=2`,
       );

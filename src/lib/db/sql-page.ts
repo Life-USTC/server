@@ -8,12 +8,27 @@ type Page = Pick<ReturnType<typeof normalizePagination>, "pageSize" | "skip">;
 export type RowRange = Page | { limit: number } | "all";
 
 /**
- * Count the same candidates we page, before joining display relations.
- * A nonempty short page proves its own total. An empty page after an offset
- * still needs the real count. Keep the second scan behind CASE so PostgreSQL
- * can skip it, and leave eligible inline for ordered index scans.
- *
- * Pass a unique order on alias p and reuse it in the final projection.
+ * A short page proves the total unless it is empty after an offset.
+ * Keep the full count behind CASE so PostgreSQL can skip the second scan.
+ * Bind the first-page test as a boolean. Comparing an untyped offset with
+ * zero would infer int4 even though OFFSET accepts bigint.
+ */
+export function pageTotalSql(
+  { pageSize, skip }: Page,
+  returned: Prisma.Sql,
+  recount: Prisma.Sql,
+) {
+  return Prisma.sql`CASE
+    WHEN ${returned} < ${pageSize} AND (${skip === 0} OR ${returned} > 0)
+      THEN ${skip}::bigint + ${returned}
+    ELSE (${recount})
+  END`;
+}
+
+/**
+ * Page the candidates before joining display relations. Leave eligible
+ * inline for ordered index scans. Pass a unique order on alias p and reuse
+ * it in the final projection.
  */
 export function countedPageSql(
   eligible: Prisma.Sql,
@@ -32,20 +47,17 @@ export function countedPageSql(
         page_total AS (SELECT count(*) AS total FROM page_rows)
     `;
   }
-  const { pageSize, skip } = range;
+  const total = pageTotalSql(
+    range,
+    Prisma.sql`count(*)`,
+    Prisma.sql`SELECT count(*) FROM eligible`,
+  );
   return Prisma.sql`
     WITH eligible AS NOT MATERIALIZED (${eligible}),
     page_rows AS MATERIALIZED (
       SELECT p.* FROM eligible p ORDER BY ${orderBy}
-      LIMIT ${pageSize} OFFSET ${skip}
-    ), page_total AS (
-      SELECT CASE
-        WHEN count(*) < ${pageSize} AND (${skip} = 0 OR count(*) > 0)
-          THEN ${skip} + count(*)
-        ELSE (SELECT count(*) FROM eligible)
-      END AS total
-      FROM page_rows
-    )
+      LIMIT ${range.pageSize} OFFSET ${range.skip}
+    ), page_total AS (SELECT ${total} AS total FROM page_rows)
   `;
 }
 
