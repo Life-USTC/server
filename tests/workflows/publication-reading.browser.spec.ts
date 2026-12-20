@@ -340,6 +340,7 @@ test("skip only the archived NSRL recommendations before the article", async ({
         canonicalUrl: `${site}/${run}/${i}`,
         publicationType: "notice",
         title: `采购通知 ${i}`,
+        summary: "国家同步辐射实验室",
         revisionHash: digest(`${run}/${i}`),
         imageSources: { [digest(icon)]: icon },
         observedAt,
@@ -385,6 +386,7 @@ test("skip only the archived NSRL recommendations before the article", async ({
     await expect(response).toBeOK();
     const detail = await response.json();
     expect(detail.revision.bodyMarkdown).toBe(documents[i]);
+    expect(detail.revision.summary).toBe("国家同步辐射实验室");
     if (i === 0) {
       expect(detail.renderedBodyHtml).not.toContain("最新推荐");
       expect(detail.renderedBodyHtml).not.toContain("显示更多");
@@ -394,6 +396,9 @@ test("skip only the archived NSRL recommendations before the article", async ({
     }
   }
   await page.goto(`/news/${results[0].publicationId}`);
+  await expect(page.locator("main")).not.toContainText(
+    /(?:摘要：|Summary: )国家同步辐射实验室/,
+  );
   const articleBody = page.locator(".publication-body");
   await expect(articleBody).toContainText("各部、办：");
   await expect(articleBody.getByRole("link")).toHaveCount(1);

@@ -241,7 +241,8 @@ requirements:
       label as another. One category repeats the title and another identifies a topic.
     when: A reader filters, searches, groups reprints and opens both notices.
     then:
-    - The site label and duplicate category disappear. The complete sentence and distinct category remain.
+    - The site label, including the NSRL publisher name on its own articles, and duplicate category disappear.
+      The complete sentence and distinct category remain.
     - A useful article lead may describe a link preview without repeating the first paragraph on the page.
     - When no useful description exists, the description, Open Graph and Twitter tags agree on the
       localized publication type, publisher and publication date if present.
