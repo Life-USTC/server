@@ -24,7 +24,7 @@ export function listModerationHomeworks(
       createdBy: { select: { id: true, name: true, username: true } },
       deletedBy: { select: { id: true, name: true, username: true } },
     },
-    orderBy: moderationHomeworkOrder,
+    orderBy: moderationHomeworkOrder.prisma,
     take,
   });
 }

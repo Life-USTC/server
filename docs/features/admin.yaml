@@ -98,7 +98,10 @@ requirements:
 - id: admin.paginated-moderation-lists
   category: behavior
   rule: Admin comments, descriptions, homeworks, and users accept page and pageSize and return the shared
-    { data, pagination } envelope. The retired limit parameter is not accepted.
+    { data, pagination } envelope. Each list reads the page, total and related fields from one
+    snapshot. Comment and description targets expose only the fields defined for that target.
+    Matching rows with equal sort times use descending ID as a tie-breaker. The retired limit
+    parameter is not accepted.
   acceptance:
     given: Exactly three case-owned rows for each comment, description, homework, and user list in an isolated
       PostgreSQL database.
@@ -106,6 +109,8 @@ requirements:
       later page; send obsolete limit and invalid pageSize parameters.
     then:
     - All four lists return the shared data/pagination envelope with disjoint pages and correct totals.
+    - Concurrent changes to a row, its editor and the matching count appear together on the next request.
+    - All six comment targets preserve their distinct projections across the 200-row page boundary.
     - The retired limit field and invalid page sizes are rejected.
 - id: admin.suspended-admin-write-gate
   category: authorization

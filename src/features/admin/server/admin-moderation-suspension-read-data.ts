@@ -17,7 +17,7 @@ export function listModerationSuspensions(
       liftedAt: true,
       user: { select: { id: true, name: true, username: true } },
     },
-    orderBy: newestFirst,
+    orderBy: newestFirst.prisma,
     take,
   });
 }
