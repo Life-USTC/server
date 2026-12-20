@@ -239,63 +239,17 @@ async function setSchoolOrganizerFavorite(
       }
       return true;
     }
+    // The statement trigger updates or clears unread school digests atomically.
     const removed = await tx.userYoungSchoolOrganizerFavorite.deleteMany({
       where: { userId, sourceId },
     });
     recordFavoriteChange("organizer", "remove", removed.count);
-    if (removed.count) await removeSchoolOrganizerReason(tx, userId, sourceId);
     return removed.count > 0;
   });
   // A saved organizer stays removable after its public activity disappears.
   if (!changed && !(await getYoungOrganizer(organizerId)))
     throw new YoungSubscriptionNotFoundError("Unknown Young organizer");
   return { organizerId, subscribed };
-}
-
-async function removeSchoolOrganizerReason(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  sourceId: string,
-) {
-  const unreadDigests = await tx.youngNotification.findMany({
-    where: {
-      userId,
-      kind: "organizer_digest",
-      readAt: null,
-      schoolOrganizerSourceIds: { has: sourceId },
-    },
-    select: { id: true, schoolOrganizerSourceIds: true },
-  });
-  if (!unreadDigests.length) return;
-  const remainingIds = [
-    ...new Set(unreadDigests.flatMap((row) => row.schoolOrganizerSourceIds)),
-  ].filter((id) => id !== sourceId);
-  const names = remainingIds.length
-    ? await tx.$queryRaw<{ sourceId: string; name: string }[]>`
-        SELECT f."sourceId", COALESCE(o.name, f.name) AS name
-        FROM "UserYoungSchoolOrganizerFavorite" f
-        LEFT JOIN "YoungOrganization" o ON o."sourceId" = f."sourceId"
-        WHERE f."userId" = ${userId} AND f."sourceId" IN (${Prisma.join(remainingIds)})
-        ORDER BY name, f."sourceId"
-      `
-    : [];
-  for (const digest of unreadDigests) {
-    const remaining = names.filter((row) =>
-      digest.schoolOrganizerSourceIds.includes(row.sourceId),
-    );
-    const where = { id: digest.id, userId, readAt: null };
-    if (remaining.length) {
-      await tx.youngNotification.updateMany({
-        where,
-        data: {
-          schoolOrganizerSourceIds: remaining.map((row) => row.sourceId),
-          body: [...new Set(remaining.map((row) => row.name))].join(" · "),
-        },
-      });
-    } else {
-      await tx.youngNotification.deleteMany({ where });
-    }
-  }
 }
 
 type OrganizerFavorite = {

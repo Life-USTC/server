@@ -28,6 +28,9 @@ requirements:
     - The owner receives one notification per new activity from their school favorites, including the activity title,
       activity link and contributing organizers. Removing one reason updates an unread notification, and removing its
       last reason clears it. Read history and the legacy organizer's digest retain their own scope.
+    - Removing several favorites together withdraws only those reasons from the owner's unread digests.
+      Distinct source IDs stay separate even if their display names are identical. A failed withdrawal
+      rolls back the removal and all digest changes together.
     - School organizer favorites never create individual activity subscriptions or calendar entries.
 - id: young-workspace.subscription
   category: behavior
