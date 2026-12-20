@@ -1,0 +1,26 @@
+// Prisma 7.10 treats partial unique indexes as unconditional keys in lookups
+// and ON CONFLICT. Only the clients need this projection. Migrations and
+// drift checks always use the full schema.
+const schema = await Bun.file("prisma/schema.prisma").text();
+const client = schema
+  .split("\n")
+  .filter((line) => {
+    const [definition] = line.split("//", 1);
+    if (!/@unique\(.*\bwhere\s*:/.test(definition)) return true;
+    if (!definition.trimStart().startsWith("@@unique(")) {
+      throw new Error(
+        "Declare partial unique indexes with @@unique on one line.",
+      );
+    }
+    return false;
+  })
+  .join("\n");
+
+// Keep the same directory depth for the generators' relative output paths.
+const path = `.svelte-kit/client-${process.pid}.prisma`;
+await Bun.write(path, client);
+try {
+  await Bun.$`prisma generate --schema ${path}`;
+} finally {
+  await Bun.file(path).delete();
+}

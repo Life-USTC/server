@@ -31,6 +31,12 @@ outputs after schema or binding changes. Generated files in `src/generated/`,
 `.svelte-kit/`, `node_modules/$app/` and `worker-configuration.d.ts` stay out of Git.
 Database migration and seeding are explicit, separate operations.
 
+Use `bun run prepare` to regenerate both Prisma clients. PostgreSQL enforces
+the partial unique indexes in `prisma/schema.prisma`. Prisma 7.10 omits their
+predicates in single-row lookups and upserts, so [client generation](scripts/generate-prisma.ts)
+excludes those keys. Use a primary key or an explicit filter for these rows.
+Keep the full schema for [migration checks](docs/test-runtime.md).
+
 - `bun run dev`: Vite with HMR, using the adapter's local binding proxy.
 - `bun run build && bun run preview`: build and run the complete Worker locally.
 - `bun run check`: Biome and Svelte/TypeScript checks, including the tests.

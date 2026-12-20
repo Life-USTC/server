@@ -849,7 +849,7 @@ model RuntimeIssueEvent {
 /// One sanitized aggregate snapshot shared by Prometheus scrapes. The table is
 /// readable only through the SECURITY DEFINER snapshot function.
 model PrometheusMetricsCache {
-  id          Int      @id
+  id          Int      @id @default(1)
   generatedAt DateTime
   payload     Json
   createdAt   DateTime @default(now())
@@ -1051,7 +1051,7 @@ model UserUstcIdentity {
 }
 
 model CatalogLinkClick {
-  id String @id @default(cuid())
+  id String @id(map: "DashboardLinkClick_pkey") @default(cuid())
 
   userId        String
   slug          String
@@ -1060,7 +1060,7 @@ model CatalogLinkClick {
   createdAt     DateTime @default(now())
   updatedAt     DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "DashboardLinkClick_userId_fkey")
 
   @@unique([userId, slug])
   @@index([userId])
@@ -1096,14 +1096,14 @@ model SavedItem {
 }
 
 model WorkspaceLinkPin {
-  id String @id @default(cuid())
+  id String @id(map: "DashboardLinkPin_pkey") @default(cuid())
 
   userId    String
   slug      String
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "DashboardLinkPin_userId_fkey")
 
   @@unique([userId, slug])
   @@index([userId])
@@ -2013,7 +2013,7 @@ model OAuthGrantUsageDaily {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@unique([userId, clientId, grantKey, day, feature, channel])
+  @@unique([userId, clientId, grantKey, day, feature, channel], map: "OAuthGrantUsageDaily_userId_clientId_grantKey_day_feature_chann")
   @@index([day, id], map: "OAuthGrantUsageDaily_day_id_idx")
   @@index([userId, clientId, lastUsedAt])
   @@index([userId, clientId, grantKey, day])
@@ -2036,7 +2036,7 @@ model OauthResource {
   metadata                      Json?
 
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  updatedAt DateTime @default(now()) @updatedAt
 
   clientLinks OauthClientResource[]
 
@@ -2213,6 +2213,7 @@ model YoungEventOrganizationSource {
   event            YoungEvent @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@id([eventId, role, sourceId])
+  @@unique([eventId], map: "YoungEventOrganizationSource_one_organizing_unit", where: { role: "organizing_unit" })
   @@index([role, sourceId, eventId])
 }
 
@@ -2234,6 +2235,7 @@ model YoungEventOrganizationMember {
   organization         YoungOrganization @relation(fields: [organizationSourceId], references: [sourceId], onDelete: Restrict)
 
   @@id([eventId, role, organizationSourceId], map: "YoungEventOrganizationMember_pkey")
+  @@unique([eventId], map: "YoungEventOrganizationMember_one_organizing_unit", where: { role: "organizing_unit" })
   @@index([organizationSourceId, role, eventId], map: "YoungEventOrganizationMember_org_role_event_idx")
 }
 
@@ -2248,7 +2250,7 @@ model PrometheusCounter {
 
 model PrometheusCounterEpoch {
   id        Int      @id @default(1)
-  startedAt DateTime @default(now()) @db.Timestamp(3)
+  startedAt DateTime @default(dbgenerated("(CURRENT_TIMESTAMP AT TIME ZONE 'UTC'::text)")) @db.Timestamp(3)
 }
 
 model UserYoungEventSubscription {
