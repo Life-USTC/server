@@ -489,6 +489,7 @@ GRANT EXECUTE ON FUNCTION
   public.campus_reminder_lead(text),
   public.campus_reminder_candidates(timestamp),
   public.refresh_young_reminders(timestamp),
+  public.begin_inbox_refresh(timestamp, boolean),
   public.visible_young_notifications(timestamp, boolean),
   public.publication_candidate(public."PublicationType", timestamp, text),
   public.publication_source_directory(),

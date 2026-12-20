@@ -1,8 +1,8 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
 import {
   advanceCursors,
+  beginInboxRefresh,
   type PendingChange,
-  pendingChanges,
 } from "@/features/workspace/server/notification-changes";
 import { acknowledgeNotification } from "@/features/workspace/server/notification-receipt";
 import { Prisma, type YoungNotification } from "@/generated/prisma/client";
@@ -20,7 +20,6 @@ import {
   type YoungProjection,
   youngEventChangeBody,
 } from "./young-notification-state";
-import { lockYoungSubscriptionUser } from "./young-subscription-service";
 
 type EventChange = {
   youngId: string;
@@ -28,10 +27,9 @@ type EventChange = {
   history: { name: string; body: string; at: Date }[];
 };
 
-export async function refreshYoungInbox(
+export async function recordYoungInboxChanges(
   tx: Prisma.TransactionClient,
   userId: string,
-  now: Date,
   pending: PendingChange<YoungProjection>[],
 ) {
   const revisions = new Map<string, typeof pending>();
@@ -88,7 +86,6 @@ export async function refreshYoungInbox(
   if (changes.length) {
     await tx.$executeRaw`SELECT public.record_young_notification_changes(${JSON.stringify(changes)}::jsonb)`;
   }
-  await tx.$executeRaw`SELECT public.refresh_young_reminders(${now}::timestamp)`;
   return changes.length > 0;
 }
 
@@ -112,9 +109,8 @@ export async function listYoungNotifications(
 ) {
   const pagination = normalizePagination(input);
   return withUserDbContext(userId, async (tx) => {
-    await lockYoungSubscriptionUser(tx, userId);
-    const pending = await pendingChanges(tx, userId, "young");
-    const changed = await refreshYoungInbox(tx, userId, now, pending.young);
+    const pending = await beginInboxRefresh(tx, now, "young");
+    const changed = await recordYoungInboxChanges(tx, userId, pending.young);
     await advanceCursors(tx, userId, pending.all);
     if (changed) {
       afterUserDbCommit(() =>
