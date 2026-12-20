@@ -1,14 +1,9 @@
-import {
-  attachHomeworkCompletionsForViewer,
-  withHomeworkCompletionRequiredForViewer,
-} from "@/features/homeworks/server/homework-read-model";
+import { attachHomeworkCompletionRequired } from "@/features/homeworks/lib/homework-completion-state";
+import { attachHomeworkCompletionsForViewer } from "@/features/homeworks/server/homework-read-model";
 import type { Prisma } from "@/generated/prisma/client";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { getPrisma, withUserDbContext } from "@/lib/db/prisma";
-import {
-  buildSubscribedHomeworkPageQuery,
-  orderHomeworksById,
-} from "./subscription-homework-query";
+import { orderHomeworksById } from "./subscription-homework-query";
 import {
   buildSubscribedHomeworkInclude,
   buildSubscribedHomeworkQuery,
@@ -17,9 +12,9 @@ import {
 } from "./subscription-homework-read-helpers";
 import type { ListSubscribedHomeworksOptions } from "./subscription-homework-read-types";
 import {
-  getSubscribedSectionIdsForSemester,
-  withSubscribedSections,
-} from "./subscription-read-model-shared";
+  resolveSubscriptionScope,
+  type UserSubscriptionKindsSnapshot,
+} from "./subscription-memberships";
 import type { HomeworkWithSection } from "./subscription-workspace-types";
 
 type SubscribedHomeworkIdsAndCompletions = {
@@ -61,12 +56,9 @@ export async function fetchSubscribedHomeworkRlsSnapshot(
   query: ReturnType<typeof buildSubscribedHomeworkQuery>,
   includeItems: boolean,
 ): Promise<SubscribedHomeworkRlsSnapshot> {
-  if (!includeItems) {
-    const total = await tx.homework.count({ where: query.where });
-    return { total, homeworkIds: [], completions: [] };
-  }
-
   const total = await tx.homework.count({ where: query.where });
+  if (!includeItems || total === 0)
+    return { total, homeworkIds: [], completions: [] };
   const { homeworkIds, completions } =
     await fetchSubscribedHomeworkIdsAndCompletionsInTransaction(
       tx,
@@ -76,13 +68,24 @@ export async function fetchSubscribedHomeworkRlsSnapshot(
   return { total, homeworkIds, completions };
 }
 
+function applyHomeworkViewerState<T extends { id: string; sectionId: number }>(
+  homeworks: T[],
+  { completions, homeworkIds }: SubscribedHomeworkIdsAndCompletions,
+  kinds: UserSubscriptionKindsSnapshot["kinds"],
+) {
+  const items = attachHomeworkCompletionsForViewer(homeworks, completions);
+  return orderHomeworksById(
+    attachHomeworkCompletionRequired(items, kinds),
+    homeworkIds,
+  );
+}
+
 export async function localizeSubscribedHomeworkWorkspaceItems(
-  snapshot: Pick<SubscribedHomeworkRlsSnapshot, "completions" | "homeworkIds">,
+  snapshot: SubscribedHomeworkIdsAndCompletions,
   locale: string,
-  userId: string,
-  precomputedSubscriptionKinds?: ReadonlyMap<number, string>,
+  kinds: UserSubscriptionKindsSnapshot["kinds"],
 ): Promise<HomeworkWithSection[]> {
-  const { homeworkIds, completions } = snapshot;
+  const { homeworkIds } = snapshot;
   if (homeworkIds.length === 0) return [];
 
   const localizedPrisma = getPrisma(locale);
@@ -90,36 +93,21 @@ export async function localizeSubscribedHomeworkWorkspaceItems(
     where: { id: { in: homeworkIds } },
     select: buildWorkspaceHomeworkSelect(),
   });
-  const withCompletions = attachHomeworkCompletionsForViewer(
-    homeworks,
-    completions,
-  );
-  return orderHomeworksById(
-    await withHomeworkCompletionRequiredForViewer(
-      withCompletions,
-      userId,
-      precomputedSubscriptionKinds,
-    ),
-    homeworkIds,
-  );
+  return applyHomeworkViewerState(homeworks, snapshot, kinds);
 }
 
-async function fetchSubscribedHomeworkWorkspaceItems(
-  userId: string,
-  query: ReturnType<typeof buildSubscribedHomeworkQuery>,
-  locale: string,
-): Promise<HomeworkWithSection[]> {
-  const snapshot = await withUserDbContext(userId, (tx) =>
-    fetchSubscribedHomeworkIdsAndCompletionsInTransaction(tx, userId, query),
-  );
-  return localizeSubscribedHomeworkWorkspaceItems(snapshot, locale, userId);
-}
-
-export function listPendingHomeworkDeadlines(userId: string, now: Date) {
-  const query = buildSubscribedHomeworkPageQuery({
+export async function listPendingHomeworkDeadlines(
+  subscriptionKinds: UserSubscriptionKindsSnapshot,
+  now: Date,
+) {
+  const { userId, kinds } = subscriptionKinds;
+  if (!kinds.size) return [];
+  const query = buildSubscribedHomeworkQuery({
     completed: false,
+    includeDeleted: false,
+    requireDueDate: false,
+    subscriptionKinds,
     now,
-    userId,
   });
   return withUserDbContext(userId, (tx) =>
     tx.homework.findMany({
@@ -133,57 +121,6 @@ export function listPendingHomeworkDeadlines(userId: string, now: Date) {
         section: { select: { jwId: true, code: true } },
       },
     }),
-  );
-}
-
-export async function listDueSoonSubscribedHomeworksWithCount(
-  userId: string,
-  {
-    dueAtFrom,
-    dueAtTo,
-    includeItems = true,
-    locale = DEFAULT_LOCALE,
-    limit,
-    now = new Date(),
-    sectionIds,
-  }: {
-    dueAtFrom: Date;
-    dueAtTo: Date;
-    includeItems?: boolean;
-    locale?: string;
-    limit?: number;
-    now?: Date;
-    sectionIds?: readonly number[];
-  },
-) {
-  return withSubscribedSections(
-    userId,
-    async (ids) => {
-      const query = buildSubscribedHomeworkQuery({
-        completed: false,
-        dueAtFrom,
-        dueAtTo,
-        includeDeleted: false,
-        limit,
-        now,
-        requireDueDate: true,
-        sectionIds: ids,
-        userId,
-      });
-      const snapshot = await withUserDbContext(userId, (tx) =>
-        fetchSubscribedHomeworkRlsSnapshot(tx, userId, query, includeItems),
-      );
-      const items = includeItems
-        ? await localizeSubscribedHomeworkWorkspaceItems(
-            snapshot,
-            locale,
-            userId,
-          )
-        : [];
-      return { total: snapshot.total, items };
-    },
-    sectionIds,
-    { total: 0, items: [] },
   );
 }
 
@@ -210,57 +147,41 @@ export async function listSubscribedHomeworks(
     requireDueDate = false,
     sectionIds,
     semesterId,
+    subscriptionKinds,
     shape = "full",
   }: ListSubscribedHomeworksOptions = {},
 ): Promise<HomeworkWithSection[] | SubscribedHomeworkRecord[]> {
-  const resolvedSectionIds =
-    semesterId !== undefined
-      ? await getSubscribedSectionIdsForSemester(userId, semesterId)
-      : sectionIds;
-
-  return withSubscribedSections(
-    userId,
-    async (ids) => {
-      const query = buildSubscribedHomeworkQuery({
-        completed,
-        dueAtFrom,
-        dueAtTo,
-        includeDeleted,
-        incompleteOrHasDueDate,
-        limit,
-        now,
-        requireDueDate,
-        sectionIds: ids,
-        userId,
-      });
-
-      if (shape === "workspace") {
-        return fetchSubscribedHomeworkWorkspaceItems(userId, query, locale);
-      }
-
-      const snapshot = await withUserDbContext(userId, (tx) =>
-        fetchSubscribedHomeworkIdsAndCompletionsInTransaction(
-          tx,
-          userId,
-          query,
-        ),
-      );
-      if (snapshot.homeworkIds.length === 0) return [];
-
-      const localizedPrisma = getPrisma(locale);
-      const homeworks = await localizedPrisma.homework.findMany({
-        where: { id: { in: snapshot.homeworkIds } },
-        include: buildSubscribedHomeworkInclude(includeEditors),
-      });
-      const withCompletions = attachHomeworkCompletionsForViewer(
-        homeworks,
-        snapshot.completions,
-      );
-      return orderHomeworksById(
-        await withHomeworkCompletionRequiredForViewer(withCompletions, userId),
-        snapshot.homeworkIds,
-      );
-    },
-    resolvedSectionIds,
+  if (sectionIds?.length === 0) return [];
+  const scope = await resolveSubscriptionScope(userId, {
+    sectionIds,
+    subscriptionKinds,
+  });
+  if (scope.sectionIds.length === 0) return [];
+  const query = buildSubscribedHomeworkQuery({
+    completed,
+    dueAtFrom,
+    dueAtTo,
+    includeDeleted,
+    incompleteOrHasDueDate,
+    limit,
+    now,
+    requireDueDate,
+    semesterId,
+    sectionIds: scope.sectionIds,
+    subscriptionKinds: scope.subscriptionKinds,
+  });
+  const snapshot = await withUserDbContext(userId, (tx) =>
+    fetchSubscribedHomeworkIdsAndCompletionsInTransaction(tx, userId, query),
   );
+  if (snapshot.homeworkIds.length === 0) return [];
+
+  const kinds = scope.subscriptionKinds.kinds;
+  if (shape === "workspace") {
+    return localizeSubscribedHomeworkWorkspaceItems(snapshot, locale, kinds);
+  }
+  const homeworks = await getPrisma(locale).homework.findMany({
+    where: { id: { in: snapshot.homeworkIds } },
+    include: buildSubscribedHomeworkInclude(includeEditors),
+  });
+  return applyHomeworkViewerState(homeworks, snapshot, kinds);
 }

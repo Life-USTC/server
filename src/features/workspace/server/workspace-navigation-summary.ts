@@ -1,4 +1,8 @@
 import { selectCurrentSemesterFromList } from "@/features/catalog/lib/current-semester";
+import {
+  type UserMemberships,
+  userMembershipsSql,
+} from "@/features/subscriptions/server/subscription-memberships";
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import type { WorkspaceNavigationSummary } from "@/lib/shell/shell-bootstrap";
@@ -17,12 +21,6 @@ type NavigationSemester = {
   endDate: Date | null;
   id: number;
   startDate: Date | null;
-};
-
-export type WorkspaceNavigationSection = {
-  id: number;
-  retiredAt?: Date | null;
-  semesterId: number | null;
 };
 
 export type WorkspaceNavigationAggregate = {
@@ -47,23 +45,13 @@ type WorkspaceNavigationCountRow = {
 
 type AggregateOptions = {
   /** Already loaded by the workspace shell; avoids a second subscription read. */
-  activeSections?: readonly WorkspaceNavigationSection[];
+  memberships?: UserMemberships;
   /** Already loaded by the workspace shell; avoids a second semester read. */
   semesters?: readonly NavigationSemester[];
   /** The workspace todo tab already derives this count from its loaded rows. */
   skipPendingTodosCount?: boolean;
   stageCounter?: WorkspaceStageCounter;
 };
-
-function sectionIdsSql(ids: readonly number[]) {
-  if (ids.length === 0) {
-    return Prisma.sql`SELECT NULL::int AS "sectionId" WHERE FALSE`;
-  }
-  return Prisma.sql`
-    SELECT section_id AS "sectionId"
-    FROM unnest(ARRAY[${Prisma.join(ids)}]::int[]) AS section_id
-  `;
-}
 
 async function loadNavigationAggregate(
   tx: Prisma.TransactionClient,
@@ -100,53 +88,17 @@ async function loadNavigationAggregate(
     : referenceNow.add(6, "month").endOf("day").toDate();
   const nowHHmm = referenceNow.hour() * 100 + referenceNow.minute();
 
-  const scopedSections = options.activeSections;
-  const activeSectionIds = scopedSections
-    ?.filter(
-      (section) =>
-        section.retiredAt === null || section.retiredAt === undefined,
-    )
-    .map((section) => section.id);
-  const currentSemesterSectionIds = scopedSections
-    ?.filter(
-      (section) =>
-        (section.retiredAt === null || section.retiredAt === undefined) &&
-        currentSemester !== null &&
-        section.semesterId === (currentSemester?.id ?? null),
-    )
-    .map((section) => section.id);
-  const sectionScope =
-    activeSectionIds && currentSemesterSectionIds
+  // The signed page already read these roles. A standalone navigation request
+  // loads the same columns under the caller's RLS context. Passing an active
+  // flag avoids a one-row estimate for IS NULL on a recordset without statistics.
+  const subscriptions =
+    options.memberships?.userId === userId
       ? Prisma.sql`
-          active_sections AS (${sectionIdsSql(activeSectionIds)}),
-          current_semester_sections AS (${sectionIdsSql(currentSemesterSectionIds)})
-        `
-      : Prisma.sql`
-          subscribed_sections AS (
-            SELECT
-              subscription."sectionId",
-              section."semesterId",
-              section."retiredAt"
-            FROM "UserSectionSubscription" AS subscription
-            INNER JOIN "Section" AS section
-              ON section.id = subscription."sectionId"
-            WHERE subscription."userId" = ${userId}
-          ),
-          active_sections AS (
-            SELECT "sectionId", "semesterId"
-            FROM subscribed_sections
-            WHERE "retiredAt" IS NULL
-          ),
-          current_semester_sections AS (
-            SELECT "sectionId"
-            FROM active_sections
-            WHERE "semesterId" = ${currentSemester?.id ?? null}
-          )
-        `;
-  const subscribedSectionCount =
-    scopedSections === undefined
-      ? Prisma.sql`(SELECT count(*) FROM subscribed_sections)`
-      : Prisma.sql`${scopedSections.length}`;
+        SELECT id, "semesterId", active, kind
+        FROM jsonb_to_recordset(${JSON.stringify(options.memberships.sections)}::jsonb)
+          AS section(id int, "semesterId" int, active boolean, kind text)
+      `
+      : userMembershipsSql(userId);
   const pendingTodosCount = options.skipPendingTodosCount
     ? Prisma.sql`0`
     : Prisma.sql`(
@@ -158,14 +110,19 @@ async function loadNavigationAggregate(
 
   countWorkspaceStageQuery(options.stageCounter);
   const [row] = await tx.$queryRaw<WorkspaceNavigationCountRow[]>`
-    WITH ${sectionScope},
+    WITH subscribed_sections AS (${subscriptions}),
+    active_sections AS (
+      SELECT id AS "sectionId", "semesterId", kind FROM subscribed_sections WHERE active
+    ),
+    current_semester_sections AS (
+      SELECT "sectionId" FROM active_sections
+      WHERE "semesterId" = ${currentSemester?.id ?? null}
+    ),
     pending_homeworks AS MATERIALIZED (
-      SELECT homework."submissionDueAt"
+      SELECT section."semesterId", homework."submissionDueAt"
       FROM "Homework" AS homework
+      JOIN active_sections AS section ON section."sectionId" = homework."sectionId"
       WHERE homework."deletedAt" IS NULL
-        AND homework."sectionId" IN (
-          SELECT "sectionId" FROM active_sections
-        )
         AND NOT EXISTS (
           SELECT 1
           FROM "HomeworkCompletion" AS completion
@@ -173,13 +130,7 @@ async function loadNavigationAggregate(
             AND completion."userId" = ${userId}
         )
         AND (
-          NOT EXISTS (
-            SELECT 1
-            FROM "UserSectionSubscription" AS ta_subscription
-            WHERE ta_subscription."userId" = ${userId}
-              AND ta_subscription."sectionId" = homework."sectionId"
-              AND ta_subscription."kind"::text = 'teaching_assistant'
-          )
+          section.kind <> 'teaching_assistant'
           OR homework."submissionDueAt" IS NULL
           OR homework."submissionDueAt" > ${referenceDate}
         )
@@ -187,7 +138,7 @@ async function loadNavigationAggregate(
     SELECT
       ${unreadNotificationsSql(userId, referenceDate)}
         AS unread_activity_notifications_count,
-      ${subscribedSectionCount} AS subscribed_section_count,
+      (SELECT count(*) FROM subscribed_sections) AS subscribed_section_count,
       ${pendingTodosCount} AS pending_todos_count,
       (SELECT count(*) FROM pending_homeworks)
         AS pending_homeworks_count,
@@ -257,30 +208,10 @@ async function loadNavigationAggregate(
         )
         + (
           SELECT count(*)
-          FROM "Homework" AS homework
-          WHERE homework."deletedAt" IS NULL
-            AND homework."sectionId" IN (
-              SELECT "sectionId" FROM current_semester_sections
-            )
+          FROM pending_homeworks AS homework
+          WHERE homework."semesterId" = ${currentSemester?.id ?? null}
             AND homework."submissionDueAt" >= ${semesterStart}
             AND homework."submissionDueAt" <= ${semesterEnd}
-            AND NOT EXISTS (
-              SELECT 1
-              FROM "HomeworkCompletion" AS completion
-              WHERE completion."homeworkId" = homework.id
-                AND completion."userId" = ${userId}
-            )
-            AND (
-              NOT EXISTS (
-                SELECT 1
-                FROM "UserSectionSubscription" AS ta_subscription
-                WHERE ta_subscription."userId" = ${userId}
-                  AND ta_subscription."sectionId" = homework."sectionId"
-                  AND ta_subscription."kind"::text = 'teaching_assistant'
-              )
-              OR homework."submissionDueAt" IS NULL
-              OR homework."submissionDueAt" > ${referenceDate}
-            )
         )
         + (
           SELECT count(*)

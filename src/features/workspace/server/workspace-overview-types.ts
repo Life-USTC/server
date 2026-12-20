@@ -1,5 +1,6 @@
 import type dayjs from "dayjs";
 import type { CatalogLinkSummary } from "@/features/catalog-links/server/catalog-link-data";
+import type { SubscriptionScopeOptions } from "@/features/subscriptions/server/subscription-memberships";
 import type { TodoPriority } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import type { createWeekDayFormatter } from "@/shared/lib/date-utils";
@@ -16,7 +17,7 @@ import type {
   SessionItem,
 } from "./workspace-types";
 
-export type OverviewDataOptions = {
+export type OverviewDataOptions = SubscriptionScopeOptions & {
   locale?: AppLocale;
   /** Calendar tab: show semester/month/week grid for this semester (any known term). */
   calendarSemesterId?: number;
@@ -32,8 +33,6 @@ export type OverviewDataOptions = {
   overviewWeek?: string | null;
   /** User row already loaded by the page shell. */
   user?: WorkspaceUserSummary;
-  /** Subscription ids already loaded by the page shell. */
-  sectionIds?: readonly number[];
   /** Semester rows already loaded by the page shell. */
   semesters?: readonly WorkspaceSemester[];
 };

@@ -1,4 +1,4 @@
-import { getUserSubscriptionKinds } from "@/features/subscriptions/server/subscription-kind";
+import { getUserMemberships } from "@/features/subscriptions/server/subscription-memberships";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -20,16 +20,15 @@ export async function listPersonalCalendarPage(
   } = {},
 ) {
   const range = parsePersonalCalendarRange(input);
-  const [events, kinds] = await Promise.all([
-    listUserCalendarEvents(userId, {
-      ...range,
-      locale: input.locale,
-      sectionContext: "compact",
-    }),
-    getUserSubscriptionKinds(userId),
-  ]);
+  const memberships = await getUserMemberships(userId);
+  const events = await listUserCalendarEvents(userId, {
+    ...range,
+    locale: input.locale,
+    sectionContext: "compact",
+    memberships,
+  });
   const items = events.map((event) =>
-    personalCalendarItem(event, kinds, input.locale),
+    personalCalendarItem(event, memberships.kinds, input.locale),
   );
   const { page, pageSize, skip } = normalizePagination(input);
   return buildPaginatedResponse(

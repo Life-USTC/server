@@ -291,3 +291,104 @@ test("a pending deletion wins over completion and reopening, including for a sus
     await db.end();
   }
 });
+
+test("subscribed homework pages filter by role, completion, semester and inclusive deadlines before counting", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const signed = await request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+  });
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  const db = new Client({ connectionString });
+  await db.connect();
+  try {
+    await db.query(`
+      INSERT INTO "Section"(id,"jwId",code,"courseId","semesterId")
+      VALUES (95851,950851,'FLOW-TA',1,1),(95852,950852,'FLOW-REG',1,2);
+      INSERT INTO "Homework"(id,title,"updatedAt","sectionId","submissionDueAt")
+      VALUES ('expired','Past',now(),95851,'2021-05-01'),
+             ('regular','Past',now(),95852,'2021-05-02'),
+             ('saved','Done',now(),95851,'2021-05-03'),
+             ('upcoming','Future',now(),95851,'2099-05-04'),
+             ('undated','Open',now(),95851,NULL)`);
+    await db.query(
+      `INSERT INTO "UserSectionSubscription"("userId","sectionId",kind)
+      VALUES ($1,95851,'teaching_assistant'),($1,95852,'regular')`,
+      [user.id],
+    );
+    const completion = await request.put(
+      "/api/workspace/homeworks/saved/completion",
+      {
+        data: { completed: true },
+      },
+    );
+    await expect(completion).toBeOK();
+
+    const query = `query HomeworkPage($filter: HomeworkFilter, $page: PageInput) {
+      workspace { homeworks(filter: $filter, page: $page) {
+        items { id completed completionRequired section { jwId semester { id } } }
+        pageInfo { total }
+      } }
+    }`;
+    const boundary = "2021-05-02T08:00:00+08:00";
+    for (const [filter, page, ids, total] of [
+      [{}, 1, ["expired", "regular"], 5],
+      [{ completed: false }, 1, ["regular", "upcoming"], 3],
+      [{ completed: false }, 2, ["undated"], 3],
+      [{ completed: false }, 3, [], 3],
+      [{ completed: false, semesterId: 1 }, 1, ["upcoming", "undated"], 2],
+      [{ completed: true, semesterId: 1 }, 1, ["saved"], 1],
+      [{ dueAtFrom: boundary, dueAtTo: boundary }, 1, ["regular"], 1],
+      [{ completed: true, semesterId: 2 }, 1, [], 0],
+    ] as const) {
+      const response = await request.post("/api/graphql", {
+        data: { query, variables: { filter, page: { page, pageSize: 2 } } },
+      });
+      await expect(response).toBeOK();
+      const body = await response.json();
+      expect(body.errors).toBeUndefined();
+      expect(body.data.workspace.homeworks).toEqual({
+        items: ids.map((id) => ({
+          id,
+          completed: id === "saved",
+          completionRequired: id === "regular",
+          section:
+            id === "regular"
+              ? { jwId: 950852, semester: { id: 2 } }
+              : { jwId: 950851, semester: { id: 1 } },
+        })),
+        pageInfo: { total },
+      });
+    }
+    const rest = await request.get(
+      "/api/workspace/homeworks?page=1&pageSize=2",
+    );
+    await expect(rest).toBeOK();
+    expect(await rest.json()).toMatchObject({
+      data: [
+        { id: "expired", completionRequired: false },
+        { id: "regular", completionRequired: true },
+      ],
+      pagination: { total: 5 },
+    });
+    const token = crypto.randomUUID();
+    await db.query('UPDATE "User" SET "calendarFeedToken"=$1 WHERE id=$2', [
+      token,
+      user.id,
+    ]);
+    const feed = await request.get(
+      `/api/calendar-feeds/${user.id}:${token}.ics`,
+    );
+    await expect(feed).toBeOK();
+    const calendar = await feed.text();
+    expect(calendar).toContain("/homework/upcoming");
+    expect(calendar).toContain("/homework/regular");
+    for (const id of ["expired", "saved", "undated"])
+      expect(calendar).not.toContain(`/homework/${id}`);
+  } finally {
+    await db.end();
+  }
+});

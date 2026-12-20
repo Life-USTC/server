@@ -20,16 +20,19 @@ access:
 requirements:
 - id: subscription.request-membership-reuse
   category: consistency
-  rule: Signed exam and subscription pages reuse the current request's same-user membership kinds
-    from their initial workspace context. Standalone or different-user contexts still read the
-    caller's memberships under RLS; requested section IDs remain intersected with those memberships.
+  rule: Signed workspace pages share the viewer's membership data across navigation and the
+    overview, calendar, homework, exam or subscription tab. Personal calendar events and both
+    overview APIs also reuse the viewer's roles within each request. Standalone reads and
+    mismatched snapshots load the caller's own memberships under RLS. Requested section IDs
+    can only narrow that scope.
   acceptance:
     given: A viewer owns regular and teaching-assistant subscriptions while another viewer owns a different section.
-    when: Read the exams projection using the same-user snapshot, no snapshot, and the other user's snapshot.
+    when: Read the workspace and personal APIs from both sessions, then change a role during an overview read.
     then:
-    - All reads return only the viewer's sections with their unchanged personal kinds and exam data.
-    - The matching snapshot avoids an additional membership read while standalone or mismatched calls retain RLS lookup.
-    - The snapshot stays in server request data and does not change independent workspace query contexts.
+    - Each request reads the viewer's memberships once. Counts, badges and homework completion requirements use those roles.
+    - The in-flight overview retains the roles it already read. The next request sees the committed change.
+    - Historical subscriptions still count toward subscription totals. Retired sections stay out of calendar events.
+    - The snapshot stays on the server for that request. Independent workspace queries retain their own database contexts.
     - Navigation and the active tab use the same ordered semester list for that request.
 - id: subscription.calendar-link-recovery
   category: presentation

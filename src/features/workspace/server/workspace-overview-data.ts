@@ -83,6 +83,7 @@ export async function getWorkspaceOverviewData(
     isCalendarSemesterFromUrlValid: calendarSemesterFromUrlValid,
     locale,
     sectionIds: options.sectionIds,
+    subscriptionKinds: options.subscriptionKinds,
     scheduleDateEnd:
       calendarMode === "preview" ? previewEnd.toDate() : scheduleDateEnd,
     scheduleDateStart:
@@ -111,6 +112,7 @@ export async function getWorkspaceOverviewData(
     hasAnySelection,
     hasCurrentTermSelection,
     homeworkSectionIds,
+    subscriptionKinds,
     sectionsForCalendarGrid,
   } = await sectionScopePromise;
 
@@ -125,6 +127,7 @@ export async function getWorkspaceOverviewData(
       locale,
       now,
       sectionIds: homeworkSectionIds,
+      subscriptionKinds,
       shape: "workspace",
     }),
     linksPromise,

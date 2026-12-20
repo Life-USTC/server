@@ -1,3 +1,4 @@
+import { subscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
 import { loadOverviewTodoBundle } from "@/features/todos/server/todo-service";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
@@ -87,14 +88,16 @@ export async function getCompactOverview(
           name: true,
           sectionSubscriptions: {
             where: { section: { retiredAt: null } },
-            select: { sectionId: true },
+            select: { sectionId: true, kind: true },
           },
         },
       }),
     ),
   );
-  const sectionIds =
-    user?.sectionSubscriptions?.map((row) => row.sectionId) ?? [];
+  const subscriptionKinds = subscriptionKindsSnapshot(
+    userId,
+    user?.sectionSubscriptions ?? [],
+  );
 
   const [todoBundle, overviewReads] = await Promise.all([
     todoBundlePromise,
@@ -105,10 +108,9 @@ export async function getCompactOverview(
       limit,
       locale,
       runStage: runOverviewStage,
-      sectionIds,
+      subscriptionKinds,
       todayStart,
       tomorrowStart,
-      userId,
     }),
   ]);
   const { todos, dueTodosCount, dueTodos } = todoBundle;

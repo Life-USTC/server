@@ -79,17 +79,18 @@ export async function loadSignedWorkspaceTabData(input: {
   referenceNow?: Date;
   requestId: string | undefined;
   tab: WorkspaceNavTabId;
-  userId: string;
 }) {
+  const userId = input.context.user.id;
   const [workspaceApi, workspaceTabs] = await Promise.all([
     import("@/features/workspace/server/workspace-overview-data"),
     import("@/features/workspace/server/workspace-tab-data"),
   ]);
   const stageContext = {
     requestId: input.requestId,
-    subscribedSectionCount: input.context.sectionIds.length,
+    subscribedSectionCount: input.context.memberships.sections.length,
     tab: input.tab,
   };
+  const memberships = { subscriptionKinds: input.context.memberships };
   // Do not wrap the whole tab in one interactive transaction. Every read
   // model establishes its own user-scoped RLS context; keeping this
   // orchestrator context-free allows fixed Promise.all fan-out to use the
@@ -101,7 +102,7 @@ export async function loadSignedWorkspaceTabData(input: {
   const todosPromise = shouldLoadTodos
     ? timeWorkspaceStage("todos", stageContext, () =>
         workspaceTabs.getTodosTabData(
-          input.userId,
+          userId,
           input.tab === "overview" ? "pending" : "all",
         ),
       )
@@ -121,7 +122,7 @@ export async function loadSignedWorkspaceTabData(input: {
     async () =>
       workspaceApi.getWorkspaceNavStats(
         input.context.user,
-        input.context.subscribedSections,
+        input.context.memberships,
         input.referenceNow,
         pendingTodosCountPromise,
         await semestersPromise,
@@ -135,7 +136,7 @@ export async function loadSignedWorkspaceTabData(input: {
             semestersPromise,
             todosPromise,
           ]);
-          return workspaceApi.getWorkspaceOverviewData(input.userId, {
+          return workspaceApi.getWorkspaceOverviewData(userId, {
             calendarMode: input.tab === "calendar" ? "semester" : "preview",
             calendarSemesterId: input.calendarSemesterId,
             calendarTodos:
@@ -156,7 +157,7 @@ export async function loadSignedWorkspaceTabData(input: {
             locale: input.locale,
             overviewWeek: input.overviewWeek,
             referenceNow: input.referenceNow,
-            sectionIds: input.context.sectionIds,
+            ...memberships,
             semesters,
             skipLinks: input.tab === "calendar",
             user: input.context.user,
@@ -166,20 +167,17 @@ export async function loadSignedWorkspaceTabData(input: {
   const homeworksPromise =
     input.tab === "homeworks"
       ? timeWorkspaceStage("homeworks", stageContext, () =>
-          workspaceTabs.getHomeworksTabData(input.userId, input.locale, {
-            sectionIds: input.context.sectionIds,
-          }),
+          workspaceTabs.getHomeworksTabData(userId, input.locale, memberships),
         )
       : inactiveStage(null);
   const subscriptionsPromise =
     input.tab === "subscriptions" || input.tab === "exams"
       ? timeWorkspaceStage("subscriptions", stageContext, () =>
-          workspaceTabs.getSubscriptionsTabData(input.userId, input.locale, {
+          workspaceTabs.getSubscriptionsTabData(userId, input.locale, {
             includeExams: input.tab === "exams",
             referenceNow: input.referenceNow,
-            sectionIds: input.context.sectionIds,
+            ...memberships,
             semesters: semestersPromise,
-            subscriptionKinds: input.context.subscriptionKinds,
           }),
         )
       : inactiveStage(null);
@@ -188,7 +186,7 @@ export async function loadSignedWorkspaceTabData(input: {
       ? inactiveStage(null)
       : timeWorkspaceStage("calendar-subscription", stageContext, () =>
           workspaceTabs.getCalendarSubscriptionUrl(
-            input.userId,
+            userId,
             input.context.calendarFeedToken,
           ),
         );

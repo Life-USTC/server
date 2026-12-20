@@ -1,6 +1,6 @@
 import type { sectionCatalogInclude } from "@/features/catalog/server/academic-query-includes";
 import { toCampusDto } from "@/features/catalog/server/academic-summary-dto-mappers";
-import type { Description, Prisma, User } from "@/generated/prisma/client";
+import { type Description, Prisma, type User } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { prisma } from "@/lib/db/prisma";
 import { toLocalizedNameDto } from "@/lib/localized-name";
@@ -27,13 +27,13 @@ type RawSection = DbDateFields<
 type RawDisplay = {
   id: string;
   sectionId: number;
-  description: DbDateFields<
+  description?: DbDateFields<
     Description,
     "createdAt" | "updatedAt" | "lastEditedAt"
   > | null;
-  createdBy: Editor | null;
-  updatedBy: Editor | null;
-  deletedBy: Editor | null;
+  createdBy?: Editor | null;
+  updatedBy?: Editor | null;
+  deletedBy?: Editor | null;
 };
 
 function restoreSection(raw: RawSection, locale: AppLocale) {
@@ -68,19 +68,14 @@ function restoreSection(raw: RawSection, locale: AppLocale) {
   };
 }
 
-export async function readRestHomeworkDisplay(
+export async function readSubscribedHomeworkDisplay(
   ids: string[],
   locale: AppLocale,
+  includeDetails: boolean,
 ) {
-  const [result] = await prisma.$queryRaw<
-    [{ homeworks: RawDisplay[]; sections: RawSection[] }]
-  >`
-    WITH selected AS MATERIALIZED (
-      SELECT id, "sectionId", "createdById", "updatedById", "deletedById"
-      FROM "Homework"
-      WHERE id = ANY(${ids})
-    )
-    SELECT COALESCE((
+  // GraphQL only needs the section. Avoid loading description and editor rows for it.
+  const homeworkRows = includeDetails
+    ? Prisma.sql`
       SELECT jsonb_agg(jsonb_build_object(
         'id', h.id, 'sectionId', h."sectionId",
         'description', to_jsonb(d),
@@ -98,18 +93,24 @@ export async function readRestHomeworkDisplay(
       LEFT JOIN LATERAL (
         SELECT id, name, username, image FROM "User" WHERE id = h."deletedById"
       ) deleted ON true
+    `
+    : Prisma.sql`
+      SELECT jsonb_agg(jsonb_build_object('id', id, 'sectionId', "sectionId"))
+      FROM selected
+    `;
+  const [result] = await prisma.$queryRaw<
+    [{ homeworks: RawDisplay[]; sections: RawSection[] }]
+  >`
+    WITH selected AS MATERIALIZED (
+      SELECT id, "sectionId", "createdById", "updatedById", "deletedById"
+      FROM "Homework"
+      WHERE id = ANY(${ids})
+    )
+    SELECT COALESCE((
+      ${homeworkRows}
     ), '[]'::jsonb) AS homeworks,
     COALESCE((
-      SELECT jsonb_agg(to_jsonb(projected_section) || jsonb_build_object(
-        'course', to_jsonb(projected_course) || jsonb_build_object(
-          'educationLevel', to_jsonb(education), 'category', to_jsonb(category),
-          'classify', to_jsonb(classify), 'classType', to_jsonb(class_type),
-          'gradation', to_jsonb(gradation), 'type', to_jsonb(course_type)
-        ),
-        'semester', to_jsonb(semester), 'campus', to_jsonb(campus),
-        'openDepartment', to_jsonb(department), 'examMode', to_jsonb(exam_mode),
-        'teachLanguage', to_jsonb(language)
-      ))
+      SELECT jsonb_agg(section_row)
       FROM (SELECT DISTINCT "sectionId" FROM selected) ids
       JOIN "Section" s ON s.id = ids."sectionId"
       JOIN "Course" c ON c.id = s."courseId"
@@ -125,6 +126,15 @@ export async function readRestHomeworkDisplay(
       LEFT JOIN "Department" department ON department.id = s."openDepartmentId"
       LEFT JOIN "ExamMode" exam_mode ON exam_mode.id = s."examModeId"
       LEFT JOIN "TeachLanguage" language ON language.id = s."teachLanguageId"
+      CROSS JOIN LATERAL (
+        SELECT projected_course.*, education AS "educationLevel", category, classify,
+               class_type AS "classType", gradation, course_type AS type
+      ) course_row
+      CROSS JOIN LATERAL (
+        SELECT projected_section.*, course_row AS course, semester, campus,
+               department AS "openDepartment", exam_mode AS "examMode",
+               language AS "teachLanguage"
+      ) section_row
     ), '[]'::jsonb) AS sections
   `;
   const sections = new Map(

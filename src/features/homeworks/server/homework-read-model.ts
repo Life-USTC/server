@@ -1,4 +1,4 @@
-import { getUserSubscriptionKinds } from "@/features/subscriptions/server/subscription-kind";
+import { getUserSubscriptionKinds } from "@/features/subscriptions/server/subscription-memberships";
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma, withUserDbContext } from "@/lib/db/prisma";
 import { attachHomeworkCompletionRequired } from "../lib/homework-completion-state";
@@ -100,16 +100,10 @@ export function attachHomeworkCompletionsForViewer<T extends { id: string }>(
 
 export async function withHomeworkCompletionRequiredForViewer<
   T extends { sectionId: number },
->(
-  homeworks: T[],
-  viewerUserId?: string | null,
-  precomputedSubscriptionKinds?: ReadonlyMap<number, string>,
-) {
-  const subscriptionKinds =
-    precomputedSubscriptionKinds ??
-    (viewerUserId
-      ? await getUserSubscriptionKinds(viewerUserId)
-      : new Map<number, string>());
+>(homeworks: T[], viewerUserId?: string | null) {
+  const subscriptionKinds = viewerUserId
+    ? (await getUserSubscriptionKinds(viewerUserId)).kinds
+    : new Map<number, string>();
   return attachHomeworkCompletionRequired(homeworks, subscriptionKinds);
 }
 

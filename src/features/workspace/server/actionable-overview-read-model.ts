@@ -6,8 +6,8 @@ import {
 } from "@/features/calendar/server/personal-calendar-item";
 import { getCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { attachHomeworkCompletionRequired } from "@/features/homeworks/lib/homework-completion-state";
-import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
 import { listPendingHomeworkDeadlines } from "@/features/subscriptions/server/subscription-homework-list";
+import { getUserMemberships } from "@/features/subscriptions/server/subscription-memberships";
 import { listTodoSnapshots } from "@/features/todos/server/todo-service";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
@@ -16,7 +16,6 @@ import {
   startOfShanghaiDay,
 } from "@/lib/time/shanghai-format";
 import { buildActionableOverviewProjection } from "./actionable-overview-projection";
-import { getWorkspaceUserContext } from "./workspace-user-context";
 
 export async function getActionableOverview(
   userId: string,
@@ -27,25 +26,28 @@ export async function getActionableOverview(
 ) {
   const dateFrom = startOfShanghaiDay(atTime);
   const dateTo = addShanghaiTime(dateFrom, 7, "day");
-  const [events, homeworks, todos, workspace, currentSemester] =
+  const memberships = getUserMemberships(userId);
+  const [events, homeworks, todos, { sections, kinds }, currentSemester] =
     await Promise.all([
-      listUserCalendarEvents(userId, {
-        atTime,
-        dateFrom,
-        dateTo,
-        // The complete pending lists below already include this week's deadlines.
-        types: ["schedule", "exam", "young_event"],
-        sectionContext: "compact",
-        locale,
-      }),
-      listPendingHomeworkDeadlines(userId, atTime),
+      memberships.then((snapshot) =>
+        listUserCalendarEvents(userId, {
+          atTime,
+          dateFrom,
+          dateTo,
+          // The complete pending lists below already include this week's deadlines.
+          types: ["schedule", "exam", "young_event"],
+          sectionContext: "compact",
+          memberships: snapshot,
+          locale,
+        }),
+      ),
+      memberships.then((snapshot) =>
+        listPendingHomeworkDeadlines(snapshot, atTime),
+      ),
       listTodoSnapshots({ where: { userId, completed: false } }),
-      getWorkspaceUserContext(userId),
+      memberships,
       getCurrentSemester(atTime),
     ]);
-  const sections = workspace?.subscribedSections ?? [];
-  const kinds =
-    workspace?.subscriptionKinds?.kinds ?? new Map<number, SubscriptionKind>();
   return {
     anchor: {
       atTime: toShanghaiIsoString(atTime),
