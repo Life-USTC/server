@@ -615,6 +615,27 @@ test("archive a publication image, revalidate it and remove it in a new revision
     });
     expect(detail.renderedBodyHtml).toContain("<p>Verified article body.</p>");
     expect(detail.revision).not.toHaveProperty("rawMetadata");
+    const listed = await request.get("/api/publications", {
+      params: { source: sourceId, query: canonicalUrl, fold: "1" },
+    });
+    await expect(listed).toBeOK();
+    const page = await listed.json();
+    expect(page).toMatchObject({
+      pagination: { total: 1 },
+      data: [
+        {
+          id: article.publicationId,
+          source: detail.source,
+          revision: { id: article.revisionId, title: publication.title },
+          objects: [
+            { filename: "first.txt", sha256: assetDigest, sortOrder: 1 },
+            { filename: "second.txt", sortOrder: 2 },
+            { kind: "body_markdown", sortOrder: null },
+          ],
+        },
+      ],
+    });
+    expect(page.data[0].revision).not.toHaveProperty("bodyText");
     expect(
       detail.revision.objects.map(
         ({ filename }: { filename: string | null }) => filename,
