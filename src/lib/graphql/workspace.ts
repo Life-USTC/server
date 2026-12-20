@@ -16,13 +16,16 @@ import {
   type TodoListFilters,
 } from "@/features/todos/server/todo-service";
 import { getCompactOverview } from "@/features/workspace/server/compact-overview-read-model";
+import { listNoticeKeywords } from "@/features/workspace/server/notice-keywords";
 import {
   listNotificationPreferences,
   listWorkspaceReminders,
 } from "@/features/workspace/server/reminder-settings";
-import { listWorkspaceNotifications } from "@/features/workspace/server/workspace-notification-service";
+import {
+  listWorkspaceNotifications,
+  personalInboxAccess,
+} from "@/features/workspace/server/workspace-notification-service";
 import { OAUTH_EMAIL_SCOPE } from "@/lib/oauth/constants";
-import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import {
   GraphqlAuthError,
   type GraphqlScopeRequirement,
@@ -370,6 +373,11 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
     pageInfo: PageInfo!
   }
 
+  type NoticeKeywordState {
+    keyword: String!
+    subscribed: Boolean!
+  }
+
   type WorkspaceReminder {
     id: Int!
     version: Int!
@@ -418,6 +426,7 @@ export const graphqlScopeTypeDefs = /* GraphQL */ `
   }
 
   type Workspace {
+    noticeKeywords: [String!]!
     reminders(page: PageInput): WorkspaceReminderPage!
     notificationPreferences: [WorkspaceNotificationPreference!]!
     notifications(unread: Boolean = false, delivery: Boolean = false, page: PageInput): WorkspaceNotificationPage!
@@ -603,6 +612,17 @@ export const graphqlScopeResolvers = {
       });
       return listWorkspaceReminders(userId, normalizeGraphqlPage(args.page));
     },
+    async noticeKeywords(
+      _workspace: AuthenticatedScopeParent,
+      _args: unknown,
+      context: GraphqlContext,
+    ) {
+      const userId = requireViewerUserId(context, {
+        feature: "workspace.notice-keyword",
+        action: "read",
+      });
+      return (await listNoticeKeywords(userId)).keywords;
+    },
     async notificationPreferences(
       _workspace: AuthenticatedScopeParent,
       _args: unknown,
@@ -628,13 +648,7 @@ export const graphqlScopeResolvers = {
         ...normalizeGraphqlPage(args.page),
         unread: args.unread ?? false,
         delivery: args.delivery ?? false,
-        includePersonal:
-          context.principal.kind === "session" ||
-          (context.principal.kind === "oauth" &&
-            hasRequiredFeatureScope(context.principal.scopes, {
-              feature: "workspace.reminder",
-              action: "read",
-            })),
+        ...personalInboxAccess(context.principal),
       });
     },
     todos(

@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  listNoticeKeywords,
+  setNoticeKeyword,
+} from "@/features/workspace/server/notice-keywords";
+import {
   deleteWorkspaceReminder,
   listNotificationPreferences,
   listWorkspaceReminders,
@@ -13,6 +17,7 @@ import {
   parseRouteJsonBody,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
+import { noticeKeywordInput } from "@/lib/api/schemas/notice-keywords";
 import { integerStringRangeSchema } from "@/lib/api/schemas/request-schema-primitives";
 import { dateTimeSchema } from "@/lib/api/schemas/response-schema-primitives";
 import {
@@ -44,6 +49,28 @@ async function result(action: () => Promise<unknown>) {
       );
     return handleRouteError("Unable to process reminder settings", error);
   }
+}
+
+export async function noticeKeywordsRoute(request: Request) {
+  const read = request.method === "GET";
+  const auth = await requireExpectedViewer(request, {
+    bearerScope: {
+      feature: "workspace.notice-keyword",
+      action: read ? "read" : "write",
+    },
+    ...(!read && {
+      rateLimit: { action: "workspace.notice-keyword:write" as const },
+    }),
+  });
+  if (auth instanceof Response) return auth;
+  if (read) return result(() => listNoticeKeywords(auth.userId));
+  const body = await parseRouteJsonBody(
+    request,
+    noticeKeywordInput,
+    "Invalid notice keyword",
+  );
+  if (body instanceof Response) return body;
+  return result(() => setNoticeKeyword(auth.userId, body));
 }
 
 export async function notificationPreferencesRoute(request: Request) {

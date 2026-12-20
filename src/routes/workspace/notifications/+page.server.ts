@@ -1,4 +1,5 @@
 import { redirect } from "@sveltejs/kit";
+import { listNoticeKeywords } from "@/features/workspace/server/notice-keywords";
 import {
   listNotificationPreferences,
   listWorkspaceReminders,
@@ -8,6 +9,7 @@ import {
   listWorkspaceNotifications,
 } from "@/features/workspace/server/workspace-notification-service";
 import { getMessages } from "@/i18n/messages.server";
+import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import { buildSignInPageUrl } from "@/lib/auth/auth-routing";
 import { parsePositivePage } from "@/lib/load-data-utils";
 import { buildPaginatedResponse } from "@/lib/pagination";
@@ -17,14 +19,19 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
   setHeaders({ "Cache-Control": "private, no-store" });
   const userId = locals.authUser?.id;
   if (!userId) redirect(303, buildSignInPageUrl(url.pathname + url.search));
-  const recurring = url.searchParams.get("view") === "recurring";
-  const unread = !recurring && url.searchParams.get("unread") === "true";
+  const view = url.searchParams.get("view");
+  const recurring = view === "recurring";
+  const subscriptions =
+    view === "keywords" ? await listNoticeKeywords(userId) : null;
+  const unread =
+    !recurring && !subscriptions && url.searchParams.get("unread") === "true";
   const now = new Date();
   const input = {
     page: parsePositivePage(url.searchParams.get("page")),
     pageSize: 20,
     unread,
     includePersonal: true,
+    includeKeywords: true,
   };
   const reminders = recurring
     ? await listWorkspaceReminders(userId, input)
@@ -32,9 +39,10 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
   const preferences = recurring
     ? (await listNotificationPreferences(userId)).channels
     : [];
-  const result = reminders
-    ? buildPaginatedResponse<never>([], 1, 20, 0)
-    : await listWorkspaceNotifications(userId, input, now);
+  const result =
+    reminders || subscriptions
+      ? buildPaginatedResponse<never>([], 1, 20, 0)
+      : await listWorkspaceNotifications(userId, input, now);
   const lastPage = Math.max(1, (reminders ?? result).pagination.totalPages);
   if (input.page > lastPage) {
     const query = new URLSearchParams(url.searchParams);
@@ -51,6 +59,10 @@ export const load: PageServerLoad = async ({ locals, url, setHeaders }) => {
     unread,
     unreadActivityNotificationsCount,
     reminders,
+    subscriptions,
+    suggestedKeyword: subscriptions
+      ? (noticeKeyword.safeParse(url.searchParams.get("keyword")).data ?? "")
+      : "",
     recurringInbox: preferences.some(
       (row) => row.channel === "inbox" && row.categories.includes("recurring"),
     ),

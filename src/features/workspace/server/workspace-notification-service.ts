@@ -6,12 +6,18 @@ import type { NotificationCategory } from "@/lib/api/schemas/workspace-reminders
 import { withUserDbContext } from "@/lib/db/prisma";
 import { afterUserDbCommit } from "@/lib/db/rls-context";
 import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
+import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import {
   buildPaginatedResponse,
   normalizePagination,
   type PaginationInput,
 } from "@/lib/pagination";
 import { campusReminders, savedSections } from "./campus-reminders";
+import {
+  keywordFeedSql,
+  readKeywordNotice,
+  visibleKeywordNotices,
+} from "./notice-keywords";
 import { advanceCursors, pendingChanges } from "./notification-changes";
 import { acknowledgeNotification } from "./notification-receipt";
 import {
@@ -153,6 +159,8 @@ function visibleOccurrence(userId: string, now: Date) {
 
 function storedUnreadSql(userId: string, now: Date) {
   return Prisma.sql`(
+    (SELECT count(*) FROM (${visibleKeywordNotices(userId, now)}) n WHERE n."readAt" IS NULL)
+    +
     (SELECT count(*) FROM public.visible_young_notifications(${now}::timestamp, true)
       WHERE ${inboxAllows(userId, Prisma.sql`'young'`)})
     + (SELECT count(*) FROM "CampusNotification" n
@@ -187,11 +195,31 @@ export async function countUnreadWorkspaceNotifications(
   });
 }
 
-type InboxQuery = PaginationInput & {
-  unread?: boolean;
-  delivery?: boolean;
-  includePersonal?: boolean;
-};
+// All transports apply the same extra grants to both listing and reading.
+// Callers must still require the corresponding workspace.notification grant.
+export function personalInboxAccess(
+  principal:
+    | { kind: "anonymous" | "session" }
+    | { kind: "oauth"; scopes: ReadonlySet<string> },
+) {
+  const canRead = (
+    feature: "workspace.reminder" | "workspace.notice-keyword",
+  ) =>
+    principal.kind === "session" ||
+    (principal.kind === "oauth" &&
+      hasRequiredFeatureScope(principal.scopes, { feature, action: "read" }));
+  return {
+    includePersonal: canRead("workspace.reminder"),
+    includeKeywords: canRead("workspace.notice-keyword"),
+  };
+}
+
+type InboxAccess = ReturnType<typeof personalInboxAccess>;
+type InboxQuery = PaginationInput &
+  Partial<InboxAccess> & {
+    unread?: boolean;
+    delivery?: boolean;
+  };
 type QQAccess = {
   categories: NotificationCategory[];
   preferences: boolean;
@@ -346,6 +374,7 @@ async function readFeed(
             : Prisma.sql`AND ${visibleCampus(userId)}`
         }
       ${personal}
+      ${input.includeKeywords && !input.delivery && !qq ? keywordFeedSql(userId, now, unread) : Prisma.empty}
   `;
   const orderBy = Prisma.sql`p."createdAt" DESC, p.id DESC`;
   const rows = await tx.$queryRaw<PageRow<InboxRow>[]>`
@@ -384,10 +413,14 @@ async function readFeed(
 export async function readWorkspaceNotification(
   userId: string,
   id: string,
+  { includeKeywords, includePersonal }: InboxAccess,
   now = new Date(),
-  includePersonal = false,
 ) {
   return withUserDbContext(userId, async (tx) => {
+    if (id.startsWith("notice:")) {
+      if (!includeKeywords) return { id, success: false };
+      return readKeywordNotice(tx, userId, id, now);
+    }
     if (id.startsWith("reminder:")) {
       if (!includePersonal) return { id, success: false };
       const success = await acknowledgeNotification(

@@ -36,6 +36,8 @@ WITH protected(table_name) AS (
     ('UserYoungOrganizerSubscription'),
     ('UserYoungSchoolOrganizerFavorite'),
     ('NotificationPreference'),
+    ('UserNoticeKeyword'),
+    ('UserNoticeRead'),
     ('WorkspaceReminder'),
     ('WorkspaceReminderOccurrence'),
     ('CampusNotification'),
@@ -618,6 +620,8 @@ checks(name, passed) AS (
     AND NOT EXISTS (SELECT 1 FROM public."UserYoungOrganizerSubscription" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."UserYoungSchoolOrganizerFavorite" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."NotificationPreference" LIMIT 1)
+    AND NOT EXISTS (SELECT 1 FROM public."UserNoticeKeyword" LIMIT 1)
+    AND NOT EXISTS (SELECT 1 FROM public."UserNoticeRead" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."WorkspaceReminder" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."WorkspaceReminderOccurrence" LIMIT 1)
     AND NOT EXISTS (SELECT 1 FROM public."CampusNotification" LIMIT 1)

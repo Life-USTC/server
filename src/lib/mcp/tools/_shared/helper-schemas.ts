@@ -35,8 +35,7 @@ export type McpModeInput = z.infer<typeof mcpModeSchema>;
 export const mcpModeInputSchema = mcpModeSchema
   .default("default")
   .describe(
-    "Output verbosity. default=compact structured data with Unix milliseconds (recommended). " +
-      "full retains those fields and adds permitted details and readable timestamps.",
+    "default uses compact data and Unix milliseconds. full adds permitted details and readable times.",
   );
 
 export const mcpLocaleInputSchema = localeSchema

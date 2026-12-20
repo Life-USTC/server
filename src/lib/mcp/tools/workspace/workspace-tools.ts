@@ -3,6 +3,7 @@ import * as z from "zod";
 import { CATALOG_MAX_PAGE } from "@/features/catalog/lib/catalog-list-query";
 import {
   listWorkspaceNotifications,
+  personalInboxAccess,
   readWorkspaceNotification,
 } from "@/features/workspace/server/workspace-notification-service";
 import {
@@ -13,10 +14,7 @@ import {
   mcpModeInputSchema,
   resolveMcpMode,
 } from "@/lib/mcp/tools/_shared/helpers";
-import {
-  expandScopeClaim,
-  hasRequiredFeatureScope,
-} from "@/lib/oauth/scope-registry";
+import { expandScopeClaim } from "@/lib/oauth/scope-registry";
 import { registerReminderTools } from "./reminder-tools";
 import {
   listCatalogLinksTool,
@@ -29,10 +27,10 @@ import {
   getWorkspaceTool,
 } from "./workspace-tool-actions";
 
-function personal(scopes?: string[]) {
-  return hasRequiredFeatureScope(expandScopeClaim(scopes), {
-    feature: "workspace.reminder",
-    action: "read",
+function mcpInboxAccess(scopes?: string[]) {
+  return personalInboxAccess({
+    kind: "oauth",
+    scopes: expandScopeClaim(scopes),
   });
 }
 
@@ -42,7 +40,7 @@ export function registerWorkspaceTools(server: McpServer) {
     "workspace_notification_list",
     {
       description:
-        "List campus changes and reminders. Delivery mode returns actionable unread items, including reminders covered by a change.",
+        "List campus changes, reminders and authorized notice matches. Delivery mode excludes keyword subscriptions and includes actionable unread reminders covered by a change.",
       inputSchema: {
         unread: z.boolean().optional(),
         delivery: z.boolean().optional(),
@@ -55,7 +53,7 @@ export function registerWorkspaceTools(server: McpServer) {
       jsonToolResult(
         await listWorkspaceNotifications(getUserId(extra.http?.authInfo), {
           ...args,
-          includePersonal: personal(extra.http?.authInfo?.scopes),
+          ...mcpInboxAccess(extra.http?.authInfo?.scopes),
         }),
         { mode: resolveMcpMode(args.mode) },
       ),
@@ -74,8 +72,7 @@ export function registerWorkspaceTools(server: McpServer) {
         await readWorkspaceNotification(
           getUserId(extra.http?.authInfo),
           args.id,
-          new Date(),
-          personal(extra.http?.authInfo?.scopes),
+          mcpInboxAccess(extra.http?.authInfo?.scopes),
         ),
         { mode: resolveMcpMode(args.mode) },
       ),

@@ -1,6 +1,7 @@
 import {
   listQQDeliveries,
   listWorkspaceNotifications,
+  personalInboxAccess,
   readWorkspaceNotification,
 } from "@/features/workspace/server/workspace-notification-service";
 import {
@@ -85,7 +86,7 @@ export async function getWorkspaceNotificationsRoute(request: Request) {
     return jsonResponse(
       await listWorkspaceNotifications(auth.userId, {
         ...query,
-        includePersonal: canRead(auth, "workspace.reminder"),
+        ...personalInboxAccess(auth),
       }),
       {
         headers,
@@ -109,8 +110,7 @@ export async function postWorkspaceNotificationReadRoute(
     const result = await readWorkspaceNotification(
       auth.userId,
       id,
-      new Date(),
-      canRead(auth, "workspace.reminder"),
+      personalInboxAccess(auth),
     );
     return jsonResponse(
       result.success ? result : { error: "Notification not found" },

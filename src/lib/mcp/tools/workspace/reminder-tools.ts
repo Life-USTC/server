@@ -1,6 +1,10 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
 import {
+  listNoticeKeywords,
+  setNoticeKeyword,
+} from "@/features/workspace/server/notice-keywords";
+import {
   deleteWorkspaceReminder,
   listNotificationPreferences,
   listWorkspaceReminders,
@@ -36,6 +40,33 @@ async function result(
 }
 
 export function registerReminderTools(server: McpServer) {
+  server.registerTool(
+    "workspace_notice_keyword_list",
+    {
+      description:
+        "List your private campus notice keywords. Matching notices appear only in your inbox.",
+      inputSchema: { mode: mcpModeInputSchema },
+    },
+    ({ mode }, extra) =>
+      result(() => listNoticeKeywords(getUserId(extra.http?.authInfo)), mode),
+  );
+  server.registerTool(
+    "workspace_notice_keyword_set",
+    {
+      description:
+        "Follow or remove a campus topic or literal phrase of 2–40 characters. Up to 20 terms. Matches new notices only.",
+      inputSchema: {
+        keyword: z.string().trim().min(2).max(40),
+        subscribed: z.boolean(),
+        mode: mcpModeInputSchema,
+      },
+    },
+    ({ mode, ...body }, extra) =>
+      result(
+        () => setNoticeKeyword(getUserId(extra.http?.authInfo), body),
+        mode,
+      ),
+  );
   server.registerTool(
     "workspace_notification_preferences_get",
     {

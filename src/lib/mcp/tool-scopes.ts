@@ -76,6 +76,12 @@ const TOOL_SCOPE_MAP: Record<string, ToolScopeRequirement[]> = {
     { feature: "workspace.notification-preference", action: "write" },
   ],
   workspace_reminder_list: [{ feature: "workspace.reminder", action: "read" }],
+  workspace_notice_keyword_list: [
+    { feature: "workspace.notice-keyword", action: "read" },
+  ],
+  workspace_notice_keyword_set: [
+    { feature: "workspace.notice-keyword", action: "write" },
+  ],
   workspace_reminder_create: [
     { feature: "workspace.reminder", action: "write" },
   ],

@@ -714,6 +714,7 @@ type Mutation {
   uploadRename(filename: String!, id: ID!): UploadMutationPayload!
   uploadSessionComplete(input: CompleteUploadSessionInput!): UploadCompletionPayload!
   uploadSessionCreate(input: CreateUploadSessionInput!): UploadSessionPayload!
+  workspaceNoticeKeywordSet(keyword: String!, subscribed: Boolean!): NoticeKeywordState!
   workspaceNotificationPreferenceSet(input: SetNotificationPreferenceInput!): WorkspaceNotificationPreference!
   workspaceNotificationRead(id: ID!): DeleteMutationPayload!
   workspaceReminderCreate(input: CreateWorkspaceReminderInput!): WorkspaceReminder!
@@ -728,6 +729,11 @@ type NamedCatalogValue {
   id: Int!
   nameCn: String!
   nameEn: String
+}
+
+type NoticeKeywordState {
+  keyword: String!
+  subscribed: Boolean!
 }
 
 type PageInfo {
@@ -1209,6 +1215,7 @@ type Workspace {
   calendarEvents(dateFrom: String, dateTo: String, page: PageInput): PersonalCalendarEventPage!
   exams(filter: ExamFilter, page: PageInput): ExamPage!
   homeworks(filter: HomeworkFilter, page: PageInput): HomeworkPage!
+  noticeKeywords: [String!]!
   notificationPreferences: [WorkspaceNotificationPreference!]!
   notifications(delivery: Boolean = false, page: PageInput, unread: Boolean = false): WorkspaceNotificationPage!
   overview(atTime: DateTime): WorkspaceOverview!

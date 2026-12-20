@@ -43,6 +43,7 @@ GRANT SELECT ON TABLE
   "NotificationCursor",
   "OAuthGrantUsageDaily",
   "Publication",
+  "PublicationAnalysis",
   "PublicationEventOutbox",
   "PublicationImageSource",
   "PublicationObject",
@@ -79,6 +80,8 @@ GRANT SELECT ON TABLE
   "YoungEvent",
   "YoungEventOrganizationMember",
   "NotificationPreference",
+  "UserNoticeKeyword",
+  "UserNoticeRead",
   "WorkspaceReminder",
   "WorkspaceReminderOccurrence",
   "CampusNotification",
@@ -120,6 +123,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "HomeworkCompletion"
 TO life_ustc_runtime;
 GRANT SELECT ON TABLE "OAuthGrantUsageDaily" TO life_ustc_runtime;
+GRANT SELECT, INSERT, DELETE ON TABLE "UserNoticeKeyword", "UserNoticeRead" TO life_ustc_runtime;
 GRANT SELECT, INSERT, DELETE ON TABLE "CommentReaction"
 TO life_ustc_runtime;
 
@@ -151,6 +155,7 @@ GRANT SELECT, INSERT, UPDATE ON TABLE "UserSuspension" TO life_ustc_runtime;
 GRANT SELECT, INSERT, UPDATE ON TABLE
   "PublicationSource",
   "Publication",
+  "PublicationAnalysis",
   "PublicationRevision",
   "PublicationImageSource",
   "PublicationRevisionImageSource",
@@ -169,6 +174,7 @@ BEGIN
   FOREACH table_name IN ARRAY ARRAY[
     'PublicationSource',
     'Publication',
+    'PublicationAnalysis',
     'PublicationRevision',
     'PublicationImageSource',
     'PublicationRevisionImageSource',

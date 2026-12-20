@@ -13,6 +13,7 @@ import type { TableFilterLabels } from "@/lib/table-filters";
 
 export type PublicationListFilters = {
   type?: "news" | "notice";
+  keyword?: string;
   /** Selected source ids; named after the `source` query parameter. */
   source?: string[];
   /** Selected source organization levels. */
@@ -34,7 +35,7 @@ export type PublicationListPageData = {
     pagination: ListPageBoundary & { pageSize: number };
     data: (Pick<
       PublicPublicationListItem,
-      "id" | "publicationType" | "source" | "foldGroup"
+      "id" | "publicationType" | "source" | "foldGroup" | "topics"
     > & {
       revision: Pick<
         PublicPublicationListItem["revision"],

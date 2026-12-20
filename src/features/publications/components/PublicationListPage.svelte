@@ -1,4 +1,5 @@
 <script lang="ts">
+import BellPlus from "@lucide/svelte/icons/bell-plus";
 import { onMount } from "svelte";
 import ActiveFilters, {
   type ActiveFilter,
@@ -11,6 +12,7 @@ import FilterToolbar from "#lib/components/FilterToolbar.svelte";
 import SearchField from "#lib/components/SearchField.svelte";
 import { toolbarControlClass } from "#lib/components/toolbar-control.js";
 import { Badge } from "#lib/components/ui/badge/index.js";
+import { Button } from "#lib/components/ui/button/index.js";
 import * as ToggleGroup from "#lib/components/ui/toggle-group/index.js";
 import { formatShanghaiDate } from "#lib/time/shanghai-format.js";
 import {
@@ -23,6 +25,7 @@ import {
   publicationListHref,
 } from "@/features/publications/lib/publication-page-navigation";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
+import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { goto } from "$app/navigation";
@@ -48,6 +51,13 @@ onMount(() => {
   ready = true;
 });
 const appliedFilters = $derived(data.filters);
+const subscriptionHref = $derived(
+  WORKSPACE_NOTIFICATIONS_PATH +
+    "?view=keywords" +
+    (appliedFilters.keyword
+      ? `&keyword=${encodeURIComponent(appliedFilters.keyword)}`
+      : ""),
+);
 const aliases = $derived(publicSearchAliases(appliedFilters.query));
 const draft = createFilterDraft(() => publicationFilterValues(appliedFilters));
 const advancedCount = $derived(
@@ -80,11 +90,23 @@ const returnHref = $derived(
   publicationListHref(data.filters, data.publications.pagination.page),
 );
 type PublicationActiveFilter = ActiveFilter & {
-  name: "type" | "query" | "source" | "organizationLevel" | "fold";
+  name: "type" | "keyword" | "query" | "source" | "organizationLevel" | "fold";
   value?: string;
   targetAppliedPatch?: Record<string, string>;
 };
 const activeFilters = $derived<PublicationActiveFilter[]>([
+  ...(data.filters.keyword
+    ? [
+        {
+          name: "keyword" as const,
+          label: copy.keyword.replace(
+            "{keyword}",
+            () => data.filters.keyword ?? "",
+          ),
+          href: publicationListHref({ ...data.filters, keyword: undefined }),
+        },
+      ]
+    : []),
   ...(data.filters.type
     ? [
         {
@@ -165,11 +187,17 @@ function removeFilter(event: MouseEvent, href: string) {
   <EndlessScroll state={endless} labels={copy.endlessScroll} />
 {/snippet}
 
-<CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle}>
+<CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle} actionsClass="w-auto">
+  {#snippet actions()}
+    <Button href={subscriptionHref} variant="outline" data-sveltekit-preload-data={false}>
+      <BellPlus aria-hidden="true" />{copy.follow}
+    </Button>
+  {/snippet}
   {#snippet toolbar()}
     <div class="grid min-w-0 gap-3">
       <form id="publication-filters" class="min-w-0" method="get" action="/news" onsubmit={apply}>
         {#if draft.values.type}<input type="hidden" name="type" value={draft.values.type} />{/if}
+        {#if draft.values.keyword}<input type="hidden" name="keyword" value={draft.values.keyword} />{/if}
         {#each publicationFilterIds(draft.values.source) as source (source)}<input type="hidden" name="source" value={source} />{/each}
         {#each publicationFilterLevels(draft.values.organizationLevel) as level (level)}<input type="hidden" name="organizationLevel" value={level} />{/each}
         {#if draft.values.fold === "1"}<input type="hidden" name="fold" value="1" />{/if}
@@ -261,6 +289,13 @@ function removeFilter(event: MouseEvent, href: string) {
               >
                 {summary}
               </p>
+            {/if}
+            {#if item.topics.length}
+              <div class="flex flex-wrap gap-x-3 text-sm text-primary-text">
+                {#each item.topics.slice(0,3) as keyword (keyword)}
+                  <a class="py-0.5 hover:underline underline-offset-4" href={publicationListHref({...data.filters, keyword})}>#{keyword}</a>
+                {/each}
+              </div>
             {/if}
           </li>
         {/each}

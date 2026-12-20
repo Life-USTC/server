@@ -68,6 +68,25 @@ requirements:
       in the bell or inbox or be marked read. Deletion removes the rule and its history together.
     - Agents need workspace.reminder read or write access for rules. Personal text in a combined inbox
       additionally requires the respective notification grant. Existing grants alone cannot expose this text.
+- id: notifications.notice-keywords
+  category: behavior
+  rule: An owner may subscribe to up to 20 distinct normalized campus topics or literal phrases of
+    2 to 40 characters. Only matching new public notices enter the personal inbox.
+  acceptance:
+    given: A reader follows 校车, 高新校区 and a custom phrase. Another reader has no subscriptions.
+    when: A matching notice is published, reprinted, edited or withdrawn. The reader marks it read or unfollows.
+    then:
+    - Repeating a follow preserves its original start time. 班车 and 校车 share one subscription.
+      A literal phrase matches the same text as publication topic history, including literal percent and underscore.
+    - Require first platform insertion after the subscription and a publication date on or after its Shanghai day.
+      Exclude future, undated, expired, deleted, nonpublic and news records. Archive backfill never sends old notices.
+    - Any matching term is sufficient. Group matching copies by normalized title and Shanghai date.
+      Surface the source, matched terms and an article link. Preserve one read state when the representative changes.
+    - Listings, counts and acknowledgements follow current visibility for 30 days from publication.
+      Remove a message if no active term still matches a public copy. Refollowing starts anew.
+    - The owner alone can manage terms. Separate workspace.notice-keyword grants are required for agents.
+      Combined inbox reads and acknowledgements also require keyword read access to include these rows.
+      Delivery mode and QQ exclude them. Existing grants and channel choices are unchanged.
 - id: notifications.channels
   category: behavior
   rule: Each owner controls classes, exams, homework, tasks, activities and organizers, academic changes
@@ -105,6 +124,52 @@ requirements:
       A change requires the same active favorite. A linked channel can retain the original countdown if
       the covering change predates consent or its category is disabled.
 capabilities:
+  workspace-notice-keyword-list:
+    title: List followed notice keywords
+    auth: user
+    web:
+      pages:
+      - /workspace/notifications
+    rest:
+      routes:
+      - method: GET
+        path: /api/workspace/notice-keywords
+    graphql:
+      queries:
+      - name: noticeKeywords
+        parent: Workspace
+        required_scopes:
+        - workspace.notice-keyword:read
+        mcp_equivalent: workspace_notice_keyword_list
+    mcp:
+      tools:
+      - name: workspace_notice_keyword_list
+        rest_equivalent: GET /api/workspace/notice-keywords
+    requirement_refs:
+    - notifications.notice-keywords
+  workspace-notice-keyword-set:
+    title: Follow or remove one notice keyword
+    auth: user
+    web:
+      pages:
+      - /workspace/notifications
+    rest:
+      routes:
+      - method: PUT
+        path: /api/workspace/notice-keywords
+    graphql:
+      mutations:
+      - name: workspaceNoticeKeywordSet
+        parent: Mutation
+        required_scopes:
+        - workspace.notice-keyword:write
+        mcp_equivalent: workspace_notice_keyword_set
+    mcp:
+      tools:
+      - name: workspace_notice_keyword_set
+        rest_equivalent: PUT /api/workspace/notice-keywords
+    requirement_refs:
+    - notifications.notice-keywords
   workspace-notification-qq:
     title: List pending QQ deliveries
     auth: user
@@ -281,6 +346,7 @@ capabilities:
     - notifications.personal-reminders
     - notifications.reminders
     - notifications.inbox
+    - notifications.notice-keywords
   workspace-notification-read:
     title: Mark a campus notification read
     auth: user
@@ -304,4 +370,5 @@ capabilities:
         rest_equivalent: POST /api/workspace/notifications/[id]/read
     requirement_refs:
     - notifications.inbox
+    - notifications.notice-keywords
     - ui.navigation-landmarks-6

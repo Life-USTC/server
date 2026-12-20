@@ -1,0 +1,463 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+const keywords = "/api/workspace/notice-keywords";
+const inbox = "/api/workspace/notifications";
+const batches = "/api/ingestion/publications/batches";
+const headers = {
+  "X-Publication-Ingestion-Secret": "local-publication-workflow",
+};
+const login = {
+  data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+};
+
+test("classification, topic history and subscriptions follow the current public revision", async ({
+  request,
+  playwright,
+  baseURL,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const other = await playwright.request.newContext({
+    baseURL,
+    extraHTTPHeaders: { origin: baseURL ?? "" },
+  });
+  const clientRunId = randomUUID();
+  const host = "notice-keywords.example";
+  const sourceId = `topics-${clientRunId}`;
+  const copySource = `copy-${clientRunId}`;
+  const sources = [sourceId, copySource];
+  const time = Date.now();
+  const run = {
+    protocolVersion: "1",
+    producerVersion: "playwright",
+    clientRunId,
+    sources: [
+      {
+        id: sourceId,
+        name: "Campus",
+        organizationLevel: "university",
+        allowedHosts: [host],
+      },
+      { id: copySource, name: "Reprints", allowedHosts: [host] },
+    ],
+    observedAt: new Date(time).toISOString(),
+  };
+  const original = {
+    sourceId,
+    title: "高新园区班车运行时刻表更新啦",
+    publicationType: "news",
+    canonicalUrl: `https://${host}/shuttle`,
+    observedAt: run.observedAt,
+    publishedAt: run.observedAt,
+    bodyText: "东区发车时间见下表",
+    revisionHash: "1".repeat(64),
+  };
+  const first = { ...run, batchId: randomUUID(), items: [original] };
+  expect((await request.get(keywords)).status()).toBe(401);
+  expect(
+    (
+      await request.put(keywords, {
+        data: { keyword: "校车", subscribed: true },
+      })
+    ).status(),
+  ).toBe(401);
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  await expect(
+    await other.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  const feed = async (params: Record<string, boolean> = {}) => {
+    const response = await request.get(inbox, {
+      params: { pageSize: 100, ...params },
+    });
+    await expect(response).toBeOK();
+    const { data } = await response.json();
+    return data.filter(
+      (row: { kind: string }) => row.kind === "keyword_notice",
+    );
+  };
+  const unread = async () => {
+    const shell = await request.get("/_internal/shell-bootstrap");
+    await expect(shell).toBeOK();
+    return (await shell.json()).navigation.unreadActivityNotificationsCount;
+  };
+  const saved = ["校车", "高新校区", "奖学金", "a%_营"];
+  await db.connect();
+  try {
+    const ingested = await request.post(batches, { headers, data: first });
+    await expect(ingested).toBeOK();
+    const [{ publicationId, revisionId }] = (await ingested.json()).results;
+    const detail = `/api/publications/${publicationId}`;
+    const derived = {
+      publicationType: "notice",
+      topics: ["校车", "东校区", "高新校区"],
+    };
+    expect(await (await request.get(detail)).json()).toMatchObject(derived);
+    const snapshot = async () =>
+      (
+        await db.query(
+          `SELECT p."lastSeenAt", p."currentRevisionId", r."revisionHash", r."publicationType",
+      (SELECT count(*) FROM "PublicationEventOutbox" WHERE "aggregateId"=p.id) AS events
+      FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId" WHERE p.id=$1`,
+          [publicationId],
+        )
+      ).rows[0];
+    const before = await snapshot();
+    expect(before).toMatchObject({
+      currentRevisionId: revisionId,
+      revisionHash: original.revisionHash,
+      publicationType: "news",
+    });
+    // A fresh batch carrying the original crawler type must not undo the
+    // effective type, change immutable content or generate a second event.
+    const repeated = await request.post(batches, {
+      headers,
+      data: { ...first, batchId: randomUUID() },
+    });
+    await expect(repeated).toBeOK();
+    expect((await repeated.json()).results).toMatchObject([
+      { status: "unchanged", revisionId, publicationId },
+    ]);
+    expect(await snapshot()).toEqual(before);
+    expect(await (await request.get(detail)).json()).toMatchObject(derived);
+    const {
+      rows: [removed],
+    } = await db.query(
+      `DELETE FROM "PublicationAnalysis" WHERE "revisionId"=$1 RETURNING version`,
+      [revisionId],
+    );
+    // Recreate a pre-rollout database even on a repeat run in the same preview.
+    const { getPlatformProxy } = await import("wrangler");
+    const worker = await getPlatformProxy<Cloudflare.Env>({
+      configPath: "wrangler.dev.jsonc",
+      remoteBindings: false,
+      persist: { path: ".agent-work/playwright/v3" },
+    });
+    try {
+      await worker.env.PUBLIC_CACHE.delete(
+        `publication-analysis:complete:v${removed.version}`,
+      );
+    } finally {
+      await worker.dispose();
+    }
+    await db.query(
+      `UPDATE "Publication" SET "publicationType"='news' WHERE id=$1`,
+      [publicationId],
+    );
+
+    for (const keyword of [
+      "班车",
+      "高新园区",
+      "奖学金",
+      " Ａ％＿营 ",
+      "校车",
+    ]) {
+      await expect(
+        await request.put(keywords, { data: { keyword, subscribed: true } }),
+      ).toBeOK();
+    }
+    const list = await request.get(keywords);
+    expect(list.headers()["cache-control"]).toContain("no-store");
+    expect(await list.json()).toEqual({ keywords: saved });
+    expect(await (await other.get(keywords)).json()).toEqual({ keywords: [] });
+
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(
+        await request.get("/__scheduled", { params: { cron: "*/10 * * * *" } }),
+      ).toBeOK();
+      expect(await snapshot()).toEqual(before);
+      expect(await (await request.get(detail)).json()).toMatchObject(derived);
+    }
+    const history = await request.get("/api/publications", {
+      params: { source: sourceId, type: "notice", keyword: "班车", fold: 1 },
+    });
+    await expect(history).toBeOK();
+    expect((await history.json()).data).toEqual([
+      expect.objectContaining({ ...derived, id: publicationId }),
+    ]);
+    expect(await feed()).toEqual([]);
+    const baseline = await unread();
+    const change = {
+      ...original,
+      title: "关于本科生奖学金申请的通知",
+      bodyText: "高新校区专场，请按时提交。",
+      canonicalUrl: `https://${host}/apply`,
+      revisionHash: "2".repeat(64),
+    };
+    const reprint = {
+      ...change,
+      sourceId: copySource,
+      canonicalUrl: `https://${host}/copy`,
+    };
+    const others = [
+      {
+        title: "我校成功举办本科生奖学金颁奖典礼",
+        bodyText: "近日师生代表出席典礼，获奖者发表感言。",
+        publicationType: "notice",
+      },
+      {
+        title: "返校车辆通行管理通知",
+        bodyText: "联系地址：中国科学技术大学东区。",
+      },
+      { title: "关于奖学金的通知", publishedAt: null },
+      {
+        title: "高新校区班车调整通知",
+        publishedAt: new Date(time - 86400000).toISOString(),
+      },
+      { title: "关于奖学金的公告", publicationType: "other" },
+      {
+        title: "关于实验营的安排",
+        bodyText:
+          "请各位同学报名参加Ａ％＿营。申请条件和报名截止时间如下，请在周五前提交。",
+      },
+      {
+        title: "关于实验营的安排（第二轮）",
+        summary: "同学们可以申请ABC营。",
+        publicationType: "notice",
+      },
+      { title: original.title },
+      {
+        title: "关于校友纪念展的通知",
+        bodyText: "曾捐赠爱心奖学金，支持优秀本科生及研究生培养。欢迎参观！",
+      },
+      {
+        title: "关于校车停运的公告",
+        publishedAt: new Date(time + 86400000).toISOString(),
+      },
+      { title: "科学营报名即将截止" },
+      { title: "仪器使用培训交流会", publicationType: "notice" },
+      { title: "校园招聘简章", bodyText: "公司福利含免费班车、员工食堂。" },
+      { title: "一周要闻 | 高新校区停电通知、奖学金名单" },
+      { title: "关于道路施工的通告", bodyText: "原校车队院内道路封闭。" },
+      { title: "周六考试相关事宜" },
+    ].map((fields, i) => ({
+      ...original,
+      bodyText: "",
+      ...fields,
+      canonicalUrl: `https://${host}/${i}`,
+      revisionHash: (i + 3).toString(16).padStart(64, "0"),
+    }));
+    const batch = {
+      ...run,
+      batchId: randomUUID(),
+      items: [change, reprint, ...others],
+    };
+    const next = await request.post(batches, { headers, data: batch });
+    await expect(next).toBeOK();
+    const receipt = await next.json();
+    const [application, copy, report, traffic, , , hidden, camp] =
+      receipt.results;
+    expect(receipt.results).toHaveLength(batch.items.length);
+    for (const result of receipt.results)
+      expect(result.publicationId).toBeTruthy();
+    const notices = await request.get("/api/publications", {
+      params: { source: sourceId, type: "notice" },
+    });
+    await expect(notices).toBeOK();
+    const titles = (await notices.json()).data.map(
+      (row: { revision: { title: string } }) => row.revision.title,
+    );
+    expect(titles).toEqual(
+      expect.arrayContaining([
+        "科学营报名即将截止",
+        "仪器使用培训交流会",
+        "校园招聘简章",
+        "周六考试相关事宜",
+      ]),
+    );
+    expect(titles).not.toContain("一周要闻 | 高新校区停电通知、奖学金名单");
+    expect(
+      await (await request.post(batches, { headers, data: batch })).json(),
+    ).toEqual(receipt);
+    expect(
+      await (
+        await request.get(`/api/publications/${report.publicationId}`)
+      ).json(),
+    ).toMatchObject({
+      publicationType: "news",
+      topics: ["本科生", "奖学金"],
+    });
+    expect(
+      await (
+        await request.get(`/api/publications/${traffic.publicationId}`)
+      ).json(),
+    ).toMatchObject({ topics: [] });
+    expect(
+      (await request.get(`/api/publications/${hidden.publicationId}`)).status(),
+    ).toBe(404);
+    const custom = await request.get("/api/publications", {
+      params: { source: sourceId, type: "notice", keyword: "a%_营" },
+    });
+    expect((await custom.json()).data).toEqual([
+      expect.objectContaining({ id: camp.publicationId }),
+    ]);
+    const items = await feed();
+    expect(items).toHaveLength(2);
+    const item = items.find(
+      (row: { title: string }) => row.title === change.title,
+    );
+    expect(item).toMatchObject({
+      href: `/news/${application.publicationId}`,
+      readAt: null,
+      sourceId: application.publicationId,
+    });
+    expect(item.body).toContain("奖学金");
+    expect(item.body).toContain("高新校区");
+    expect(await unread()).toBe(baseline + 2);
+    expect(await feed({ delivery: true })).toEqual([]);
+    expect(
+      JSON.stringify((await (await other.get(inbox)).json()).data),
+    ).not.toContain(item.id);
+    const read = `${inbox}/${encodeURIComponent(item.id)}/read`;
+    expect((await other.post(read)).status()).toBe(404);
+    await expect(await request.post(read)).toBeOK();
+    const [remaining] = await feed({ unread: true });
+    expect(remaining.sourceId).toBe(camp.publicationId);
+    expect(await unread()).toBe(baseline + 1);
+    const timestamp = (await feed()).find(
+      (n: { id: string }) => n.id === item.id,
+    ).readAt;
+    expect(timestamp).toBeTruthy();
+    await expect(await request.post(read)).toBeOK();
+    // Withdraw the representative and remove the literal phrase on a new revision.
+    const observedAt = new Date(time + 2000).toISOString();
+    const edit = await request.post(batches, {
+      headers,
+      data: {
+        ...run,
+        observedAt,
+        batchId: randomUUID(),
+        items: [
+          {
+            sourceId,
+            canonicalUrl: change.canonicalUrl,
+            tombstone: true,
+            observedAt,
+            revisionHash: "e".repeat(64),
+          },
+          {
+            ...others[5],
+            bodyText: "新安排见附件。",
+            observedAt,
+            revisionHash: "f".repeat(64),
+          },
+        ],
+      },
+    });
+    await expect(edit).toBeOK();
+    expect(await feed()).toEqual([
+      expect.objectContaining({
+        id: item.id,
+        href: `/news/${copy.publicationId}`,
+        readAt: timestamp,
+      }),
+    ]);
+    expect(await unread()).toBe(baseline);
+    for (const keyword of ["高新校区", "奖学金"]) {
+      await expect(
+        await request.put(keywords, { data: { keyword, subscribed: false } }),
+      ).toBeOK();
+    }
+    expect(await feed()).toEqual([]);
+    expect((await request.post(read)).status()).toBe(404);
+    await expect(
+      await request.put(keywords, {
+        data: { keyword: "奖学金", subscribed: true },
+      }),
+    ).toBeOK();
+    expect(await feed()).toEqual([]);
+  } finally {
+    await db.query(`DELETE FROM "UserNoticeRead" WHERE "userId"=$1`, [user.id]);
+    await db.query(
+      `DELETE FROM "UserNoticeKeyword" WHERE "userId"=$1 AND keyword=ANY($2::text[])`,
+      [user.id, saved],
+    );
+    await db.query(
+      `DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=ANY($1::text[]))`,
+      [sources],
+    );
+    await db.query(`DELETE FROM "PublicationSource" WHERE id=ANY($1::text[])`, [
+      sources,
+    ]);
+    await db.query(`DELETE FROM "IngestionRun" WHERE "clientRunId"=$1`, [
+      clientRunId,
+    ]);
+    await db.end();
+    await other.dispose();
+  }
+});
+
+test("keyword changes reject invalid phrases, stale viewers and concurrent overflows", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  const prefix = randomUUID().slice(0, 8);
+  await db.connect();
+  try {
+    const data = { keyword: prefix, subscribed: true };
+    expect(
+      (
+        await request.put(keywords, {
+          headers: { "x-life-expected-viewer": "someone-else" },
+          data,
+        })
+      ).status(),
+    ).toBe(409);
+    for (const keyword of [" ", "水", "　%_", "a\u200b", "水".repeat(41)]) {
+      expect(
+        (await request.put(keywords, { data: { ...data, keyword } })).status(),
+      ).toBe(400);
+    }
+    await db.query(
+      `INSERT INTO "UserNoticeKeyword" ("userId",keyword)
+      SELECT $1,$2::text||i FROM generate_series(1,19)i`,
+      [user.id, prefix],
+    );
+    const writes = await Promise.all(
+      ["a", "b"].map((suffix) =>
+        request.put(keywords, { data: { ...data, keyword: prefix + suffix } }),
+      ),
+    );
+    expect(writes.map((result) => result.status()).sort()).toEqual([200, 400]);
+    await expect(
+      await request.put(keywords, { data: { ...data, keyword: `${prefix}1` } }),
+    ).toBeOK();
+    expect((await (await request.get(keywords)).json()).keywords).toHaveLength(
+      20,
+    );
+    await db.query("BEGIN; SET LOCAL ROLE life_ustc_runtime");
+    await db.query(`SELECT set_config('app.user_id','other-viewer',true)`);
+    expect(
+      (
+        await db.query(
+          `SELECT keyword FROM "UserNoticeKeyword" WHERE "userId"=$1`,
+          [user.id],
+        )
+      ).rowCount,
+    ).toBe(0);
+    await expect(
+      db.query(
+        `INSERT INTO "UserNoticeRead" ("userId","groupKey") VALUES ($1,'wrong-viewer')`,
+        [user.id],
+      ),
+    ).rejects.toMatchObject({ code: "42501" });
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(
+      `DELETE FROM "UserNoticeKeyword" WHERE "userId"=$1 AND starts_with(keyword,$2)`,
+      [user.id, prefix],
+    );
+    await db.end();
+  }
+});

@@ -37,6 +37,7 @@ export const load: PageServerLoad = async (event) => {
     publication: {
       id: publication.id,
       publicationType: publication.publicationType,
+      topics: publication.topics,
       source: publication.source,
       ...poster,
       wechatMetadata,

@@ -6,6 +6,7 @@ export function publicationFilterValues(
 ): Record<string, string> {
   return {
     query: filters.query ?? "",
+    keyword: filters.keyword ?? "",
     type: filters.type ?? "",
     source: (filters.source ?? []).join(","),
     organizationLevel: (filters.organizationLevel ?? []).join(","),

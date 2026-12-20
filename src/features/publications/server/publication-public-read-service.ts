@@ -6,6 +6,7 @@ import {
 } from "@/features/publications/lib/publication-source-levels";
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
+import { isNoticeTopic } from "@/lib/api/schemas/notice-keywords";
 import { prisma } from "@/lib/db/prisma";
 import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
@@ -86,6 +87,7 @@ const PUBLICATION_LIST_SELECT = {
   currentRevision: {
     select: {
       ...PUBLICATION_REVISION_SUMMARY_SELECT,
+      analysis: { select: { topics: true } },
       objectLinks: PUBLICATION_OBJECT_LINKS,
     },
   },
@@ -104,6 +106,7 @@ type PublicPublicationObjectLink =
 
 export type PublicationReadFilters = {
   type?: PublicationsQuery["type"];
+  keyword?: string;
   /**
    * Source ids to include (issue #1069). Named for its `source` query
    * parameter rather than pluralized so a validated `publicationsQuerySchema`
@@ -184,6 +187,7 @@ export type PublicPublicationFoldSummary = {
 
 export type PublicPublicationListItem = {
   id: string;
+  topics: string[];
   canonicalUrl: string;
   publicationType: "news" | "notice";
   source: PublicPublicationSource;
@@ -202,6 +206,7 @@ export type PublicPublicationSibling = {
 
 export type PublicPublicationDetail = {
   id: string;
+  topics: string[];
   canonicalUrl: string;
   publicationType: "news" | "notice";
   source: PublicPublicationSource;
@@ -280,7 +285,8 @@ export function publicPublicationWhere(
     currentRevision: {
       is: {
         isTombstone: false,
-        publicationType: typeFilter,
+        // Only the discovery record carries the effective type.
+        publicationType: { in: [...PUBLIC_PUBLICATION_TYPES] },
       },
     },
   };
@@ -312,13 +318,22 @@ export function publicPublicationSqlPredicates(
     Prisma.sql`p."deletedAt" IS NULL`,
     Prisma.sql`p."publicationType"${typeCondition}`,
   ];
+  if (filters.keyword) {
+    // A literal substring avoids treating user-supplied % and _ as wildcards.
+    const match = isNoticeTopic(filters.keyword)
+      ? Prisma.sql`a.topics @> ARRAY[${filters.keyword}]::text[]`
+      : Prisma.sql`strpos(a."keywordText",${filters.keyword})>0`;
+    publication.push(Prisma.sql`EXISTS (
+      SELECT 1 FROM "PublicationAnalysis" a WHERE a."revisionId"=p."currentRevisionId" AND ${match}
+    )`);
+  }
   if (filters.source && filters.source.length > 0) {
     publication.push(Prisma.sql`p."sourceId" = ANY(${filters.source})`);
   }
 
   return {
     publication: Prisma.join(publication, " AND "),
-    revision: Prisma.sql`cr."isTombstone" = false AND cr."publicationType"${typeCondition}`,
+    revision: Prisma.sql`cr."isTombstone" = false AND cr."publicationType" IN ('news','notice')`,
     source: filters.organizationLevel?.length
       ? Prisma.sql`s."organizationLevel"::text = ANY(${filters.organizationLevel})`
       : Prisma.sql`true`,
@@ -569,6 +584,7 @@ function mapPublication(
     id: record.id,
     canonicalUrl: record.canonicalUrl,
     publicationType: record.publicationType,
+    topics: revision.analysis?.topics ?? [],
     source: record.source,
     revision: mapRevisionSummary(revision),
     objects: mapObjects(revision),
@@ -631,7 +647,7 @@ export async function listPublications(
   const filters = input.filters ?? {};
   const { data, total } = await prisma.$transaction(
     async (tx) => {
-      if (filters.fold || filters.query) {
+      if (filters.fold || filters.query || filters.keyword) {
         return queryPublicationPage(tx, filters, pagination);
       }
       const where = publicPublicationWhere(filters);
@@ -665,7 +681,7 @@ export async function listPublications(
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
       // Preserve the driver's connection budget for newly transactional reads.
       maxWait:
-        filters.query || filters.fold
+        filters.query || filters.fold || filters.keyword
           ? RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS
           : undefined,
     },
@@ -746,6 +762,7 @@ async function readPublicPublicationDetail(
     : Prisma.sql`NULL::text AS "bodyText"`;
   const [row] = await prisma.$queryRaw<DetailRow[]>`
     SELECT p.id AS "publicationId", p."canonicalUrl",
+           jsonb_build_object('topics',coalesce(a.topics,'{}'::text[])) AS analysis,
            p."publicationType" AS "visiblePublicationType",
            p."normalizedTitle", p."publishedDateShanghai",
            jsonb_build_object(
@@ -777,6 +794,7 @@ async function readPublicPublicationDetail(
     FROM "Publication" p
     JOIN "PublicationSource" s ON s.id = p."sourceId"
     JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+    LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=cr.id
     WHERE p.id = ${id} AND ${where}
   `;
   if (!row) return null;
@@ -825,6 +843,7 @@ export async function getPublicPublicationById(
     id: publication.id,
     canonicalUrl: publication.canonicalUrl,
     publicationType: publication.publicationType,
+    topics: publication.topics,
     source: publication.source,
     renderedBodyHtml: bodyMarkdown
       ? annotatePublicationImages(renderPublicationBody(bodyMarkdown), images)

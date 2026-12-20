@@ -990,6 +990,8 @@ model User {
   youngNotifications YoungNotification[]
   campusNotifications CampusNotification[]
   notificationPreferences NotificationPreference[]
+  noticeKeywords UserNoticeKeyword[]
+  noticeReads UserNoticeRead[]
   workspaceReminders WorkspaceReminder[]
   sectionSubscriptions   UserSectionSubscription[]
   uploads                Upload[]
@@ -1199,6 +1201,7 @@ model PublicationRevision {
 
   publication Publication             @relation("PublicationRevisionHistory", fields: [publicationId], references: [id], onDelete: Cascade)
   currentFor  Publication?            @relation("PublicationCurrentRevision")
+  analysis    PublicationAnalysis?
   objectLinks PublicationObjectLink[]
   imageSourceRefs PublicationRevisionImageSource[]
 
@@ -1209,6 +1212,17 @@ model PublicationRevision {
   @@index([publicationId, observedAt])
   @@index([revisionHash])
   @@index([isTombstone, publicationType, id], map: "PublicationRevision_directory_visibility_idx")
+}
+
+/// Recomputable discovery data. The crawler's immutable revision stays unchanged.
+model PublicationAnalysis {
+  revisionId  String   @id
+  version     Int
+  topics      String[]
+  keywordText String
+  revision    PublicationRevision @relation(fields: [revisionId], references: [id], onDelete: Cascade)
+
+  @@index([topics], type: Gin)
 }
 
 /** Indexed registry for image URL hashes referenced by immutable revisions. */
@@ -2319,6 +2333,24 @@ model CampusNotification {
   @@index([userId, createdAt, id])
   @@index([userId, sourceId], map: "CampusNotification_deadline_source_idx", where: raw("kind = ANY (ARRAY['homework_due'::text, 'todo_due'::text])"))
   @@index([cursorId], map: "CampusNotification_cursor_idx", where: raw("\"cursorId\" IS NOT NULL"))
+}
+
+model UserNoticeKeyword {
+  userId    String
+  keyword   String
+  createdAt DateTime @default(now())
+  user      User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, keyword])
+}
+
+model UserNoticeRead {
+  userId   String
+  groupKey String
+  readAt   DateTime @default(now())
+  user     User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, groupKey])
 }
 
 model NotificationPreference {

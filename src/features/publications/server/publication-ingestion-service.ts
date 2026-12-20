@@ -4,6 +4,7 @@ import type { PublicationIngestionBatchRequest } from "@/lib/api/schemas/request
 import type { PublicationIngestionServicePrincipal } from "@/lib/auth/service-principal";
 import { prisma } from "@/lib/db/prisma";
 import { isSerializationError } from "@/lib/db/serializable-transaction";
+import { writePublicationAnalysis } from "./publication-backfill";
 import {
   PUBLICATION_INGESTION_TRANSACTION_MAX_ATTEMPTS,
   PUBLICATION_INGESTION_TRANSACTION_RETRY_DELAY_MS,
@@ -266,6 +267,10 @@ async function ingestWithRetry(
           }
           await flushPublicationPointers(tx, pointers);
           await flushPublicationLinks(tx, batch.id, links);
+          await writePublicationAnalysis(
+            tx,
+            links.filter(({ unchanged }) => !unchanged),
+          );
           if (events.length > 0) {
             await tx.publicationEventOutbox.createMany({
               data: events,
