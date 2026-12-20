@@ -112,10 +112,10 @@ test("a pending comment holds only its own teaching assignment until commit", as
         body: "Assignment held through commit",
       },
     });
-    const waiters = `SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
-    await expect
-      .poll(async () => (await db.query(waiters)).rows[0].waiting)
-      .toBe(1);
+    const writers = `SELECT pid FROM pg_locks
+      WHERE relation = '"Comment"'::regclass AND mode = 'RowExclusiveLock'
+        AND NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`;
+    await expect.poll(async () => (await db.query(writers)).rowCount).toBe(1);
     await importer.query(
       `BEGIN; SET LOCAL lock_timeout = '10s'; DELETE FROM "_SectionTeachers" WHERE "A"=2 AND "B"=2`,
     );
@@ -129,16 +129,12 @@ test("a pending comment holds only its own teaching assignment until commit", as
         .poll(
           async () =>
             (
-              await db.query(
-                `
-        SELECT EXISTS(SELECT FROM pg_locks WHERE NOT granted
-            AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
-            AND pid = ANY(pg_blocking_pids($1))) AS blocked`,
-                [pid],
-              )
-            ).rows[0].blocked,
+              await db.query(`${writers} AND pid = ANY(pg_blocking_pids($1))`, [
+                pid,
+              ])
+            ).rowCount,
         )
-        .toBe(true);
+        .toBe(1);
     } finally {
       await db.query("COMMIT");
     }
