@@ -1718,7 +1718,6 @@
   },
   "sectionDetail": {
     "agendaTitle": "课程安排",
-    "agendaTable": "全部表格",
     "timelineWeekLabels": {
       "current": "本{weekday}",
       "next": "下{weekday}"
@@ -1834,7 +1833,6 @@
     "homeworkHeading": "班级作业",
     "loadingHomework": "正在加载作业…",
     "personalLoadFailed": "作业和收藏状态加载失败",
-    "homeworkView": "作业视图",
     "cardsView": "卡片",
     "listView": "列表",
     "title": "标题",

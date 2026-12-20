@@ -50,8 +50,9 @@ test("expanding section details preserves the reading width", async ({
   page,
   isMobile,
 }) => {
+  // The laptop stacks the facts below the agenda, so expansion adds height.
   await page.setViewportSize(
-    isMobile ? { width: 390, height: 844 } : { width: 1285, height: 720 },
+    isMobile ? { width: 390, height: 844 } : { width: 1100, height: 720 },
   );
   await page.goto("/catalog/sections/9902004");
   const more = page.getByText("更多班级信息", { exact: true });
@@ -72,7 +73,7 @@ test("expanding section details preserves the reading width", async ({
   if (!isMobile) {
     // Leave enough room for the collapsed page, but not the additional facts.
     await page.setViewportSize({
-      width: 1285,
+      width: 1100,
       height: 720 + (await overflow()) + 20,
     });
     await expect.poll(overflow).toBe(0);

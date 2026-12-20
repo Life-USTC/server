@@ -67,10 +67,10 @@ requirements:
     - The detail entry retains existing completion permissions and teaching-assistant exclusions.
 - id: homework.collection-views
   category: presentation
-  rule: Workspace homework opens in cards with an optional table. Teaching sections offer a combined timeline and a full homework table. The homework anchor opens the list directly, with the available actions beside its heading.
+  rule: Workspace homework opens in cards with an optional table. Teaching sections show the combined timeline and the full homework table on the same page. The homework anchor reaches the list directly, with the available actions beside its heading.
   acceptance:
     given: Assignments have deadlines on both sides of midnight in Shanghai, on the same date, in another week and with no deadline.
-    when: A visitor switches from the timeline to the homework anchor and opens a row.
+    when: A visitor follows the homework anchor from the timeline and opens a row.
     then:
     - All assignments appear together without a week calendar or day filter. Dated items keep their campus deadline regardless of the device time zone. Undated items remain accessible.
     - Opening a row retains the same details and personal permissions.

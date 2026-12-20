@@ -83,8 +83,6 @@ async function loadSectionDetailPageData({
     descriptionData,
     homeworkData,
     focusedHomeworkId,
-    homeworkView:
-      url.searchParams.get("homeworkView") === "list" ? "list" : "cards",
     showSubscribeDialog:
       section.retiredAt === null && url.searchParams.get("subscribe") === "1",
     socialMetadata,

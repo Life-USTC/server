@@ -150,7 +150,6 @@ export type SectionDetailPageData = {
     homeworks: SectionHomework[];
     viewer: HomeworkViewer;
   };
-  homeworkView?: string | null;
   locale: AppLocale;
   section: SectionDetailSection;
   showSubscribeDialog: boolean;
