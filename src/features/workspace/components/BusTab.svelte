@@ -79,7 +79,7 @@ const fallback = latestRead(
   () => (bus ? null : { loadAttempt }),
   async (_, signal) => {
     const response = await fetch(
-      `/api/catalog/bus?serviceDate=${shanghaiDayjs().format("YYYY-MM-DD")}`,
+      `/api/catalog/bus/calendar?serviceDate=${shanghaiDayjs().format("YYYY-MM-DD")}`,
       {
         credentials: "same-origin",
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
@@ -151,7 +151,7 @@ const dated = latestRead(
   () => (baseBus && !useInitial ? { serviceDate, versionAttempt } : null),
   async ({ serviceDate }, signal) => {
     const query = new URLSearchParams({ serviceDate });
-    const response = await fetch(`/api/catalog/bus?${query}`, {
+    const response = await fetch(`/api/catalog/bus/calendar?${query}`, {
       credentials: "omit",
       signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
     });

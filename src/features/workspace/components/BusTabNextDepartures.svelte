@@ -67,7 +67,7 @@ $effect(() => {
     });
     let next: NextDeparturesResponse | null;
     try {
-      const response = await fetch(`/api/catalog/bus/next?${params}`, {
+      const response = await fetch(`/api/catalog/bus/calendar/next?${params}`, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
       });
       if (!response.ok) throw new Error("Shuttle lookup failed");

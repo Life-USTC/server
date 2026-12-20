@@ -476,6 +476,10 @@ capabilities:
       routes:
       - path: /api/catalog/bus
         notes:
+        - Accepts the same serviceDate and versionKey as the calendar. Its original closed response
+          omits calendar metadata, estimated flags and trip notes.
+      - path: /api/catalog/bus/calendar
+        notes:
         - Pass serviceDate as YYYY-MM-DD in Asia/Shanghai for the actual timetable and service status.
           Omit it to read the recurring patterns of the selected period.
         - The same serviceDate applies to route search, GraphQL busRoutes and busTimetable, and MCP timetable,
@@ -650,9 +654,14 @@ capabilities:
         - 'REST and MCP share the same limit bounds: 1-50.'
         - Departures include status and minutesUntilDeparture so clients can mark departed rows and the
           next upcoming trip.
-        - service describes the requested day. nextService describes a subsequent day when the first upcoming trip is later.
         - Read nextDeparture for the first upcoming trip across service dates. Reuse serviceDate,
           departureAtMs, arrivalAtMs and timeZone for time conversion and display.
+      - path: /api/catalog/bus/calendar/next
+        auth: anon
+        notes:
+        - Uses the same selection and query parameters as /api/catalog/bus/next. Adds serviceInfo to
+          annotated trips. service describes the requested day and nextService the first subsequent day
+          with a departure when there is no remaining service today.
     graphql:
       queries:
       - name: busNextDeparture

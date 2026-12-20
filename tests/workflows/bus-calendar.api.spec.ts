@@ -124,7 +124,8 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
       [version.rows[0].id],
     );
 
-    const root = "/api/catalog/bus";
+    const legacy = "/api/catalog/bus";
+    const root = `${legacy}/calendar`;
     const next = `${root}/next?originCampusId=7&destinationCampusId=1`;
     expect((await request.get(`${root}?serviceDate=2036-02-30`)).status()).toBe(
       400,
@@ -165,9 +166,10 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
       service: { status: "unpublished" },
       trips: [],
     });
-    const holiday = await request.get(`${root}/routes?serviceDate=2036-10-14`);
+    const holiday = await request.get(
+      `${legacy}/routes?serviceDate=2036-10-14`,
+    );
     expect(await holiday.json()).toMatchObject({
-      service: { kind: "holiday" },
       routes: [{ weekdayTrips: 1, sundayTrips: 0 }],
     });
     const crossDay = {
@@ -193,6 +195,20 @@ test("one shuttle release changes lines, exceptions and service at Shanghai midn
       `${next}&atTime=2036-10-12T16:00:00Z&locale=zh-cn`,
     );
     expect(await exact.json()).toMatchObject({ departures: [crossDay] });
+    const classic = await request.get(`${legacy}?serviceDate=2036-10-11`);
+    const classicData = await classic.json();
+    expect(classicData).not.toHaveProperty("service");
+    expect(classicData.trips).toHaveLength(1);
+    expect(classicData.trips[0].departureTime).toBe("09:10");
+    expect(classicData.trips[0]).not.toHaveProperty("serviceInfo");
+    expect(classicData.trips[0].stopTimes[1]).not.toHaveProperty("estimated");
+    const legacyNext = await request.get(
+      `${legacy}/next?originCampusId=7&destinationCampusId=1&atTime=2036-10-11T15:30:00Z`,
+    );
+    const classicNext = await legacyNext.json();
+    expect(classicNext.nextDeparture.departureTime).toBe("07:10");
+    expect(classicNext).not.toHaveProperty("nextService");
+    expect(classicNext.nextDeparture).not.toHaveProperty("serviceInfo");
     const gql = await request.post("/api/graphql", {
       data: {
         query: `{catalog {busTimetable(routeId:13, serviceDate:"2036-10-14") {
