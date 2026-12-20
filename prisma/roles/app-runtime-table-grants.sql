@@ -51,6 +51,7 @@ GRANT SELECT ON TABLE
   "PublicationRevision",
   "PublicationRevisionImageSource",
   "PublicationSource",
+  "PublicationSourceCount",
   "Room",
   "RoomType",
   "RuntimeIssueEvent",
@@ -200,6 +201,10 @@ BEGIN
   END LOOP;
 END
 $publication_ingestion_runtime_policies$;
+
+DROP POLICY IF EXISTS "PublicationSourceCount_read" ON public."PublicationSourceCount";
+CREATE POLICY "PublicationSourceCount_read" ON public."PublicationSourceCount"
+  FOR SELECT TO life_ustc_runtime USING (true);
 
 -- New published stops are registered only when a user saves a preference.
 GRANT INSERT ON TABLE "BusCampus" TO life_ustc_runtime;

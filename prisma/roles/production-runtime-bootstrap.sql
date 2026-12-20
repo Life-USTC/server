@@ -258,6 +258,11 @@ CREATE POLICY "AccountActivityDeletionOutbox_auth_insert" ON "AccountActivityDel
   FOR INSERT TO life_ustc_auth_runtime WITH CHECK (true);
 
 GRANT USAGE ON SCHEMA public TO life_ustc_function_owner;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public."PublicationSourceCount" TO life_ustc_function_owner;
+DROP POLICY IF EXISTS "PublicationSourceCount_write" ON public."PublicationSourceCount";
+CREATE POLICY "PublicationSourceCount_write" ON public."PublicationSourceCount"
+  FOR ALL TO life_ustc_function_owner USING (true) WITH CHECK (true);
+ALTER FUNCTION public.update_publication_source_counts() OWNER TO life_ustc_function_owner;
 GRANT SELECT ON TABLE
   "Upload",
   "UploadPending",
@@ -485,6 +490,8 @@ GRANT EXECUTE ON FUNCTION
   public.campus_reminder_candidates(timestamp),
   public.refresh_young_reminders(timestamp),
   public.visible_young_notifications(timestamp, boolean),
+  public.publication_candidate(public."PublicationType", timestamp, text),
+  public.publication_source_directory(),
   public.record_young_notification_changes(jsonb),
   public.workspace_reminder_zone(text),
   public.next_workspace_reminder(integer,text,text,date,timestamp),
@@ -631,6 +638,9 @@ FROM life_ustc_function_owner;
 
 -- A cold or expired scrape can call the same refresh used by maintenance.
 GRANT EXECUTE ON FUNCTION public.refresh_prometheus_activity_snapshot()
+  TO life_ustc_function_owner;
+-- Source count triggers use the same eligibility check as the directory.
+GRANT EXECUTE ON FUNCTION public.publication_candidate(public."PublicationType", timestamp, text)
   TO life_ustc_function_owner;
 
 GRANT SELECT ("userId") ON "UserYoungEventSubscription", "UserYoungOrganizerSubscription", "UserYoungSchoolOrganizerFavorite" TO life_ustc_function_owner;

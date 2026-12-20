@@ -90,6 +90,45 @@ test("directory counts and dates follow the current readable revisions", async (
         }),
       ]);
     }
+
+    // A revision can change without any update of the publication pointer.
+    await db.query(
+      'UPDATE "PublicationRevision" SET "isTombstone" = false WHERE id = $1',
+      [`${id}-removed`],
+    );
+    await db.query(
+      `UPDATE "Publication" SET "sourceId" = $2,
+         "publishedAt" = CASE WHEN title = 'undated' THEN DATE '2025-06-01' ELSE "publishedAt" END
+       WHERE "sourceId" = $1 AND title IN ('dated', 'undated', 'withdrawn')`,
+      [id, empty],
+    );
+    for (const remove of [false, true]) {
+      if (remove) {
+        await db.query('DELETE FROM "PublicationRevision" WHERE id = $1', [
+          `${id}undated`,
+        ]);
+      }
+      const directory = await request.get("/api/publications/sources");
+      await expect(directory).toBeOK();
+      const { groups } = await directory.json();
+      const sources = groups.flatMap((g: { sources: unknown[] }) => g.sources);
+      expect(sources).toContainEqual(
+        expect.objectContaining({
+          id,
+          publicationCount: 0,
+          lastPublishedAt: null,
+        }),
+      );
+      expect(sources).toContainEqual(
+        expect.objectContaining({
+          id: empty,
+          publicationCount: remove ? 1 : 2,
+          lastPublishedAt: remove
+            ? "2025-05-01T08:00:00+08:00"
+            : "2025-06-01T08:00:00+08:00",
+        }),
+      );
+    }
   } finally {
     try {
       await db.query(

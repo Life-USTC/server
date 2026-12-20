@@ -1170,6 +1170,13 @@ model PublicationSource {
   @@index([organizationLevel])
 }
 
+/// Maintained by statement triggers. A source with no candidates has no row.
+model PublicationSourceCount {
+  sourceId   String @id
+  candidates BigInt
+  dated      BigInt
+}
+
 model Publication {
   id                String          @id @default(cuid())
   sourceId          String
@@ -1247,6 +1254,7 @@ model PublicationRevision {
   @@index([publicationId, observedAt])
   @@index([revisionHash])
   @@index([isTombstone, publicationType, id], map: "PublicationRevision_directory_visibility_idx")
+  @@index([id], map: "PublicationRevision_hidden_idx", where: raw("\"isTombstone\" OR (\"publicationType\" <> ALL (ARRAY['news'::\"PublicationType\", 'notice'::\"PublicationType\"]))"))
 }
 
 /// Recomputable discovery data. The crawler's immutable revision stays unchanged.
