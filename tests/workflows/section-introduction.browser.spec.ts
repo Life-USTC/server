@@ -112,6 +112,57 @@ test("section information sits beside the agenda on desktop and below it on mobi
   ).toBe(true);
 });
 
+test("a section with only homework offers a calendar link for its dated work", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const jwId = randomInt(60_000_000, 70_000_000);
+  const homeworkId = `deadline-${jwId}`;
+  await db.connect();
+  try {
+    const {
+      rows: [section],
+    } = await db.query<{ id: number }>(
+      `INSERT INTO "Section" ("jwId", code, "courseId")
+       SELECT $1, $2, "courseId" FROM "Section" WHERE "jwId" = 9902004 RETURNING id`,
+      [jwId, `ICS.${jwId}`],
+    );
+    try {
+      await db.query(
+        `INSERT INTO "Homework" (id, title, "updatedAt", "sectionId", "submissionDueAt")
+         VALUES ($1, '线性变换证明题', now(), $2, '2031-12-31 16:15'),
+                ($3, '截止时间待定', now(), $2, NULL)`,
+        [homeworkId, section.id, `undated-${jwId}`],
+      );
+      await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+      await page.goto(`/catalog/sections/${jwId}`);
+      await page.getByRole("button", { name: "添加到日历" }).click();
+      const dialog = page.getByRole("dialog");
+      const url = `${baseURL}/api/catalog/sections/${jwId}/calendar.ics`;
+      await expect(dialog.getByRole("textbox")).toHaveValue(url);
+      await dialog.getByRole("button", { name: "复制", exact: true }).click();
+      await expect
+        .poll(() => page.evaluate(() => navigator.clipboard.readText()))
+        .toBe(url);
+      const feed = await page.request.get(url);
+      await expect(feed).toBeOK();
+      const text = await feed.text();
+      expect(text.match(/BEGIN:VEVENT/g)).toHaveLength(1);
+      expect(text).toContain(`/homework/${homeworkId}\r\n`);
+      expect(text).toContain("DTSTART;TZID=Asia/Shanghai:20320101T001500");
+      expect(text).not.toContain("截止时间待定");
+    } finally {
+      await db.query('DELETE FROM "Section" WHERE id = $1', [section.id]);
+    }
+  } finally {
+    await db.end();
+  }
+});
+
 test("section facts opened before hydration stay open only for this section", async ({
   page,
   isMobile,

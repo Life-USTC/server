@@ -380,15 +380,34 @@ test("subscribed homework pages filter by role, completion, semester and inclusi
       token,
       user.id,
     ]);
-    const feed = await request.get(
-      `/api/calendar-feeds/${user.id}:${token}.ics`,
+    // A previous subscription change can leave an export awaiting its queue refresh.
+    await expect
+      .poll(
+        async () => {
+          const feed = await request.get(
+            `/api/calendar-feeds/${user.id}:${token}.ics`,
+          );
+          await expect(feed).toBeOK();
+          const calendar = await feed.text();
+          return Array.from(
+            calendar.matchAll(/^UID:.*\/homework\/(.+)$/gm),
+            (match) => match[1],
+          ).sort();
+        },
+        { timeout: 20_000 },
+      )
+      .toEqual(["regular", "upcoming"]);
+
+    const section = await request.get(
+      "/api/catalog/sections/950851/calendar.ics",
     );
-    await expect(feed).toBeOK();
-    const calendar = await feed.text();
-    expect(calendar).toContain("/homework/upcoming");
-    expect(calendar).toContain("/homework/regular");
-    for (const id of ["expired", "saved", "undated"])
-      expect(calendar).not.toContain(`/homework/${id}`);
+    await expect(section).toBeOK();
+    const shared = await section.text();
+    for (const id of ["expired", "saved", "upcoming"])
+      expect(shared).toContain(`/homework/${id}\r\n`);
+    expect(shared).not.toContain("/homework/undated");
+    expect(shared).not.toContain("/homework/regular");
+    expect(shared).not.toContain("[TA]");
   } finally {
     await db.end();
   }

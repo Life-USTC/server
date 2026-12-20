@@ -1,4 +1,5 @@
 import { formatDate, ICalCalendar } from "ical-generator";
+import type { PublicCalendarSection } from "@/features/calendar/server/calendar-export-data";
 import {
   appendSectionEvents,
   type CalendarHomework,
@@ -73,8 +74,21 @@ async function addSectionEvents(
   appendSectionEvents(calendar, sections, geoData, roomMaps, locale);
 }
 
+async function addPublicSectionEvents(
+  calendar: ICalCalendar,
+  sections: PublicCalendarSection[],
+  locale: AppLocale,
+) {
+  await addSectionEvents(calendar, sections, locale);
+  for (const section of sections) {
+    for (const homework of section.homeworks) {
+      createHomeworkEvent({ ...homework, section }, calendar, locale);
+    }
+  }
+}
+
 export async function createSectionCalendar(
-  section: CalendarSection,
+  section: PublicCalendarSection,
   locale: AppLocale = "zh-cn",
 ) {
   const calendar = createCalendar(
@@ -83,12 +97,12 @@ export async function createSectionCalendar(
     `${ICAL_SITE_URL}/catalog/sections/${section.jwId}`,
   );
 
-  await addSectionEvents(calendar, [section], locale);
+  await addPublicSectionEvents(calendar, [section], locale);
   return calendar;
 }
 
 export async function createMultiSectionCalendar(
-  sections: CalendarSection[],
+  sections: PublicCalendarSection[],
   locale: AppLocale = "zh-cn",
 ) {
   const calendar = createCalendar(
@@ -97,7 +111,7 @@ export async function createMultiSectionCalendar(
     ICAL_SITE_URL,
   );
 
-  await addSectionEvents(calendar, sections, locale);
+  await addPublicSectionEvents(calendar, sections, locale);
   return calendar;
 }
 

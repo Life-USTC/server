@@ -6883,6 +6883,7 @@
       "get": {
         "operationId": "getSectionsCalendar",
         "summary": "Generate sections calendar",
+        "description": "Combines classes, dated exams and shared homework deadlines for the selected sections. Personal completion status does not affect the public calendar.",
         "tags": [
           "catalog.section"
         ],
@@ -10831,6 +10832,7 @@
       "get": {
         "operationId": "getSectionCalendar",
         "summary": "Generate section calendar",
+        "description": "Includes classes, dated exams and shared homework deadlines for this section. Personal completion status does not affect the public calendar.",
         "tags": [
           "catalog.section"
         ],

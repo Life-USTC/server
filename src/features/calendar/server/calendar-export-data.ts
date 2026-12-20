@@ -1,7 +1,7 @@
 import { homeworkOrder } from "@/features/homeworks/server/homework-viewer-query";
 import { subscribedHomeworksSql } from "@/features/subscriptions/server/subscription-homework-query";
 import { subscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
-import type { Homework, Prisma } from "@/generated/prisma/client";
+import type { Prisma } from "@/generated/prisma/client";
 import { prisma, withUserDbReadSnapshot } from "@/lib/db/prisma";
 
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
@@ -45,15 +45,33 @@ export const sectionCalendarSelect = {
   },
 } satisfies Prisma.SectionSelect;
 
-export type FeedHomework = Pick<
-  Homework,
-  "id" | "sectionId" | "submissionDueAt" | "title" | "isMajor" | "requiresTeam"
-> & { description: { content: string } | null };
+// Personal feeds use the owner's pending assignments instead of the public list.
+const publicSectionCalendarSelect = {
+  ...sectionCalendarSelect,
+  homeworks: {
+    where: { deletedAt: null, submissionDueAt: { not: null } },
+    orderBy: [{ submissionDueAt: "asc" }, { id: "asc" }],
+    select: {
+      id: true,
+      sectionId: true,
+      submissionDueAt: true,
+      title: true,
+      isMajor: true,
+      requiresTeam: true,
+      description: { select: { content: true } },
+    },
+  },
+} satisfies Prisma.SectionSelect;
+
+export type PublicCalendarSection = Prisma.SectionGetPayload<{
+  select: typeof publicSectionCalendarSelect;
+}>;
+export type FeedHomework = PublicCalendarSection["homeworks"][number];
 
 export async function getSectionForCalendar(sectionJwId: number) {
   return prisma.section.findUnique({
     where: { jwId: sectionJwId },
-    select: sectionCalendarSelect,
+    select: publicSectionCalendarSelect,
   });
 }
 
@@ -65,7 +83,7 @@ export async function getSectionsForCalendar(sectionIds: number[]) {
       },
       retiredAt: null,
     },
-    select: sectionCalendarSelect,
+    select: publicSectionCalendarSelect,
   });
 }
 

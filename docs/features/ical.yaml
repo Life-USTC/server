@@ -64,6 +64,21 @@ requirements:
     then:
     - The clipboard contains the exact presented canonical personal or Section URL.
     - Both copied URLs return a valid text/calendar response.
+- id: ical.public-section-deadlines
+  category: consistency
+  rule: Public single-section and multi-section calendars include classes, dated exams and every
+    shared homework deadline for the selected sections. Personal completion and subscription roles
+    have no effect on these public events.
+  acceptance:
+    given: Sections have scheduled classes and dated exams. Some assignments are completed, overdue,
+      deleted or undated. One section has only a homework deadline.
+    when: A visitor copies a section calendar link or downloads a calendar for several sections.
+    then:
+    - The section with only a deadline offers the calendar link and exports that event.
+    - Each non-deleted assignment with a deadline appears once at its Shanghai due time, with
+      its course, title and shared description when present.
+    - Deleted and undated assignments, personal tasks and assignments from other sections are absent.
+    - Personal feeds retain their own pending homework selection without duplicate events.
 - id: ical.rfc5545-dtstamp-utc
   category: consistency
   rule: Every VEVENT in section, multi-section, and personal feeds serializes DTSTAMP as a UTC DATE-TIME
@@ -143,7 +158,7 @@ capabilities:
       routes:
       - path: /api/catalog/sections/[jwId]/calendar.ics
         notes:
-        - Returns text/calendar synthesized from the section's schedule and exams.
+        - Returns the section's classes, dated exams and shared homework deadlines as text/calendar.
     presentation:
       kind: fields
       views:
@@ -222,7 +237,7 @@ capabilities:
       routes:
       - path: /api/catalog/sections/calendar.ics
         notes:
-        - Generates a multi-section iCal based on a comma-separated sectionIds query parameter.
+        - Combines classes, dated exams and shared homework deadlines for the comma-separated sectionIds.
         - Accepts at most 50 unique positive Section IDs. Malformed or empty input returns 400.
         - IDs are deduplicated and sorted; non-canonical requests permanently redirect to the canonical
           cache URL before loading calendar relations.
