@@ -32,6 +32,7 @@ test("campus questions use the same current, dated and folded evidence on both s
   const report = "本科生奖学金颁奖典礼顺利举行";
   const festival = "第3届校园影展";
   const original = "第３届校园影展";
+  const undated = "校园摄影展圆满落幕";
   const items = [
     { title: shuttle },
     { title: shuttle, sourceId: ids[1] },
@@ -76,6 +77,8 @@ test("campus questions use the same current, dated and folded evidence on both s
     { title: autumn, days: 40 },
     { title: spring, days: 90 },
     { title: guide, summary: "选课请参见教务处网站。" },
+    { title: undated, days: null },
+    { title: undated, sourceId: ids[1] },
   ].map(({ days = 0, ...item }, index) => ({
     sourceId: ids[0],
     publicationType: "news",
@@ -287,6 +290,32 @@ test("campus questions use the same current, dated and folded evidence on both s
         data: ranking.slice(page - 1, page),
       });
     }
+    // The university copy wins even though only its reprint is dated.
+    // A full dated first page still counts this group and the older archive.
+    const category = { query: "新闻", fold: "1" };
+    const first = await request.get("/api/publications", {
+      params: { ...category, pageSize: 5 },
+    });
+    const archive = await request.get("/api/publications", {
+      params: { ...category, pageSize: 50 },
+    });
+    await expect(first).toBeOK();
+    await expect(archive).toBeOK();
+    const all = (await archive.json()).data;
+    expect(all).toContainEqual(
+      expect.objectContaining({
+        source: expect.objectContaining({ id: ids[0] }),
+        revision: expect.objectContaining({
+          title: undated,
+          publishedAt: null,
+        }),
+        foldGroup: { siblingCount: 1 },
+      }),
+    );
+    expect(await first.json()).toMatchObject({
+      data: all.slice(0, 5),
+      pagination: { total: all.length },
+    });
     for (const [type, query, recent] of [
       ["news", "校园新闻", "最近的校园新闻"],
       ["notice", "通知", "学校最近有什么通知"],
