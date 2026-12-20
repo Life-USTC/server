@@ -214,12 +214,12 @@ const shell = getShellCopy();
             </a>
             {@render metaBadges(event)}
           </td>
-          <td class="tabular-nums">{eventTime(event)}</td>
-          <td class="wrap-anywhere">{event.location ?? ""}</td>
+          <td class="text-balance tabular-nums">{eventTime(event)}</td>
+          <td class="min-w-32 text-balance wrap-anywhere">{event.location ?? ""}</td>
           <td class="tabular-nums">
             {youngEventCapacity(event, youngCopy.unknownValue) ?? ""}
           </td>
-          <td>{@render statusBadge(event)}</td>
+          <td class="min-w-32">{@render statusBadge(event)}</td>
           <td><SaveButton compact type="event" id={event.youngId} name={event.name} /></td>
         </tr>
       {:else}
