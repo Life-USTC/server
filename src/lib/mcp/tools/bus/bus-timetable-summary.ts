@@ -35,7 +35,8 @@ export function summarizeBusTimetable(result: BusTimetableResult) {
       ? buildNextBusDeparturesFromData(result, {
           originCampusId: result.preferences.preferredOriginCampusId,
           destinationCampusId: result.preferences.preferredDestinationCampusId,
-          atTime: result.fetchedAt,
+          atTime: result.service?.date ?? result.fetchedAt,
+          includeNextAvailableGuidance: false,
           includeDeparted: result.preferences.showDepartedTrips,
           limit: 3,
         }).departures
@@ -49,6 +50,7 @@ export function summarizeBusTimetable(result: BusTimetableResult) {
         : null;
 
   return {
+    ...(result.service && { service: result.service }),
     locale: result.locale,
     fetchedAt: result.fetchedAt,
     version: result.version
@@ -71,7 +73,7 @@ export function summarizeBusTimetable(result: BusTimetableResult) {
       namePrimary: campus.namePrimary,
       nameSecondary: campus.nameSecondary,
     })),
-    routes: result.routes.slice(0, 10).map((route) => ({
+    routes: result.routes.map((route) => ({
       id: route.id,
       nameCn: route.nameCn,
       nameEn: route.nameEn,

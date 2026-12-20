@@ -1,4 +1,5 @@
 import { GraphQLError } from "graphql";
+import * as z from "zod";
 import { BUS_VERSION_KEY_PATTERN } from "@/features/bus/lib/bus-version-key";
 import { catalogAdvancedSchemas } from "@/features/catalog/lib/catalog-advanced-filters";
 import { catalogSearchSchema } from "@/features/catalog/lib/catalog-search-schema";
@@ -91,6 +92,13 @@ export function validateGraphqlWeekday(value: number | null | undefined) {
   if (!Number.isInteger(value) || value < 1 || value > 7) {
     badUserInput("weekday must be between 1 and 7.");
   }
+  return value;
+}
+
+export function validateGraphqlServiceDate(value: string | null | undefined) {
+  if (value == null) return undefined;
+  if (!z.iso.date().safeParse(value).success)
+    badUserInput("serviceDate must be a Shanghai calendar date (YYYY-MM-DD).");
   return value;
 }
 

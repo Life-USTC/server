@@ -10,10 +10,12 @@ import {
 import type { BusLocale, McpModeInput } from "./bus-tool-types";
 
 export async function queryBusTimetableTool({
+  serviceDate,
   versionKey,
   locale,
   mode,
 }: {
+  serviceDate?: string;
   versionKey?: string;
   locale: BusLocale;
   mode?: McpModeInput;
@@ -21,6 +23,7 @@ export async function queryBusTimetableTool({
   const resolvedMode = resolveMcpMode(mode);
   const result = await getBusTimetableData({
     locale,
+    serviceDate,
     versionKey,
   });
 

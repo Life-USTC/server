@@ -4,25 +4,37 @@ import type {
   WorkspaceBusData,
 } from "@/features/workspace/lib/bus-tab-types";
 
-export let bus: WorkspaceBusData;
-export let busCopy: WorkspaceBusCopy;
-export let busShowsEstimatedHint: boolean;
+let {
+  bus,
+  busCopy,
+  busShowsEstimatedHint,
+}: {
+  bus: WorkspaceBusData;
+  busCopy: WorkspaceBusCopy;
+  busShowsEstimatedHint: boolean;
+} = $props();
+
+const notice = $derived(
+  bus.service?.season || bus.service?.status === "unpublished"
+    ? null
+    : bus.notice,
+);
 </script>
 
-{#if bus.notice?.message || busShowsEstimatedHint}
+{#if notice?.message || busShowsEstimatedHint}
   <div class="grid min-w-0 justify-items-end gap-2 text-right text-muted-foreground text-xs">
-    {#if bus.notice?.message}
-      {#if bus.notice.url}
+    {#if notice?.message}
+      {#if notice.url}
         <a
           class="max-w-full break-words underline underline-offset-2"
-          href={bus.notice.url}
+          href={notice.url}
           rel="noreferrer"
           target="_blank"
         >
-          {bus.notice.message}
+          {notice.message}
         </a>
       {:else}
-        <p>{bus.notice.message}</p>
+        <p>{notice.message}</p>
       {/if}
     {/if}
     {#if busShowsEstimatedHint}

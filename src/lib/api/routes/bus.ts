@@ -31,7 +31,11 @@ import {
   TIME_SENSITIVE_PRIVATE_HEADERS,
 } from "@/lib/public-cache-control";
 
-export async function getBusRoute(request: Request) {
+export const getBusRoute = (request: Request) => timetable(request, false);
+export const getBusCalendarRoute = (request: Request) =>
+  timetable(request, true);
+
+async function timetable(request: Request, calendar: boolean) {
   const parsedQuery = parseBusRouteQuery(request);
   if (parsedQuery instanceof Response) {
     return parsedQuery;
@@ -46,6 +50,7 @@ export async function getBusRoute(request: Request) {
     );
     const result = await getBusTimetableData({
       locale: locale === "en-us" ? "en-us" : "zh-cn",
+      serviceDate: parsedQuery.serviceDate,
       versionKey: parsedQuery.versionKey ?? null,
       userId,
     });
@@ -55,9 +60,24 @@ export async function getBusRoute(request: Request) {
     }
 
     const validated = busQueryResponseSchema.parse(result);
-    return jsonResponse(validated, {
-      headers: PRIVATE_LOCALE_CATALOG_HEADERS,
-    });
+    const headers = PRIVATE_LOCALE_CATALOG_HEADERS;
+    if (calendar) return jsonResponse(validated, { headers });
+
+    // Existing REST shapes are closed. Keep the same service selection but
+    // reserve new annotations and validity information for the calendar API.
+    const { service: _service, trips, ...base } = validated;
+    return jsonResponse(
+      {
+        ...base,
+        trips: trips.map(({ serviceInfo: _info, stopTimes, ...trip }) => ({
+          ...trip,
+          stopTimes: stopTimes.map(
+            ({ estimated: _estimated, ...stop }) => stop,
+          ),
+        })),
+      },
+      { headers },
+    );
   } catch (error) {
     return handleRouteError("Failed to query shuttle bus schedules", error);
   }
@@ -85,6 +105,7 @@ export async function getBusRoutesSearchRoute(request: Request) {
       destinationCampusId: parsedQuery.destinationCampusId,
       locale: parsedQuery.locale ?? DEFAULT_LOCALE,
       originCampusId: parsedQuery.originCampusId,
+      serviceDate: parsedQuery.serviceDate,
       versionKey: parsedQuery.versionKey ?? null,
     });
 
@@ -92,7 +113,9 @@ export async function getBusRoutesSearchRoute(request: Request) {
       return notFound("Bus schedule is not available");
     }
 
-    return jsonResponse(busRouteSearchResponseSchema.parse(result), {
+    const { service: _service, ...search } =
+      busRouteSearchResponseSchema.parse(result);
+    return jsonResponse(search, {
       headers: PUBLIC_BUS_CACHE_HEADERS,
     });
   } catch (error) {
@@ -100,7 +123,12 @@ export async function getBusRoutesSearchRoute(request: Request) {
   }
 }
 
-export async function getBusNextDeparturesRoute(request: Request) {
+export const getBusNextDeparturesRoute = (request: Request) =>
+  nextDepartures(request, false);
+export const getBusCalendarNextRoute = (request: Request) =>
+  nextDepartures(request, true);
+
+async function nextDepartures(request: Request, calendar: boolean) {
   const parsedQuery = parseRouteSearchParams(
     new URL(request.url).searchParams,
     busNextDeparturesQuerySchema,
@@ -128,12 +156,33 @@ export async function getBusNextDeparturesRoute(request: Request) {
       return notFound("Bus schedule is not available");
     }
 
+    const validated = busNextDeparturesResponseSchema.parse({
+      ...result,
+      nextDeparture: selectNextBusDeparture(result),
+    });
+    const headers = TIME_SENSITIVE_PRIVATE_HEADERS;
+    if (calendar) return jsonResponse(validated, { headers });
+    const {
+      service: _service,
+      nextService: _nextService,
+      departures,
+      nextDeparture,
+      nextAvailableDeparture,
+      ...base
+    } = validated;
+    const withoutInfo = ({
+      serviceInfo: _info,
+      ...trip
+    }: (typeof departures)[number]) => trip;
     return jsonResponse(
-      busNextDeparturesResponseSchema.parse({
-        ...result,
-        nextDeparture: selectNextBusDeparture(result),
-      }),
-      { headers: TIME_SENSITIVE_PRIVATE_HEADERS },
+      {
+        ...base,
+        departures: departures.map(withoutInfo),
+        nextDeparture: nextDeparture && withoutInfo(nextDeparture),
+        nextAvailableDeparture:
+          nextAvailableDeparture && withoutInfo(nextAvailableDeparture),
+      },
+      { headers },
     );
   } catch (error) {
     return handleRouteError("Failed to fetch next shuttle buses", error);

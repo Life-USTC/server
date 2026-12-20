@@ -14,20 +14,35 @@ import {
   groupBusDepartures,
 } from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
-export let busNextTripHighlightKey: string | null;
-export let routes: BusApplicableRoute[];
-export let label: string;
-export let filterValues: Record<string, string>;
-export let onFilterChange: (patch: Record<string, string>) => void;
-export let formId: string;
-export let busCopy: WorkspaceBusCopy;
-export let empty: Snippet;
+import BusTripNote from "./BusTripNote.svelte";
 
-let canScrollLeft = false;
-let canScrollRight = false;
+let {
+  busNextTripHighlightKey,
+  routes,
+  label,
+  filterValues,
+  onFilterChange,
+  formId,
+  busCopy,
+  empty,
+}: {
+  busNextTripHighlightKey: string | null;
+  routes: BusApplicableRoute[];
+  label: string;
+  filterValues: Record<string, string>;
+  onFilterChange: (patch: Record<string, string>) => void;
+  formId: string;
+  busCopy: WorkspaceBusCopy;
+  empty: Snippet;
+} = $props();
+
+let canScrollLeft = $state(false);
+let canScrollRight = $state(false);
 let tableRegion: HTMLDivElement;
 
-$: trips = sortApplicableTrips(routes.flatMap((route) => route.visibleTrips));
+const trips = $derived(
+  sortApplicableTrips(routes.flatMap((route) => route.visibleTrips)),
+);
 
 onMount(() => {
   const scroller = tableRegion.querySelector<HTMLElement>(
@@ -87,11 +102,11 @@ onMount(() => {
                 tripKey === busNextTripHighlightKey && "bg-accent/40 hover:bg-accent/60",
               )}>
                 {#if index === 0}
-                  <th scope="rowgroup" rowspan={group.trips.length} class="whitespace-normal break-keep wrap-anywhere py-2 text-balance">
+                  <th scope="rowgroup" rowspan={group.trips.length} class="align-top whitespace-normal break-keep wrap-anywhere py-3 text-balance">
                     <BusRouteDescription description={trip.route.descriptionPrimary} origin={trip.startStop.campus.namePrimary} destination={trip.endStop.campus.namePrimary} />
                   </th>
                 {/if}
-                <td class="text-left tabular-nums">{busStopTimeLabel(trip.startTime)}</td>
+                <td class="text-left tabular-nums">{busStopTimeLabel(trip.startTime)}<BusTripNote info={trip.trip.serviceInfo} copy={busCopy} /></td>
                 <td class="text-left tabular-nums">{busStopTimeLabel(trip.endTime)}</td>
               </tr>
             {/each}

@@ -7,6 +7,7 @@ import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 import PageHeader from "#lib/components/PageHeader.svelte";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
+import AdminBusCalendarReview from "@/features/admin/components/AdminBusCalendarReview.svelte";
 import AdminBusImportDialog from "@/features/admin/components/AdminBusImportDialog.svelte";
 import AdminBusVersions from "@/features/admin/components/AdminBusVersions.svelte";
 import AdminWorkspace from "@/features/admin/components/AdminWorkspace.svelte";
@@ -48,15 +49,40 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
   {#snippet header()}
     <PageHeader title={copy.title} description={copy.subtitle}>
       {#snippet actions()}
-        <Button icon={Download} class="w-full sm:w-auto" disabled={Boolean(pendingAction)} onclick={() => (isImportDialogOpen = true)}>
-          {copy.importAction}
-        </Button>
+        {#if data.review}
+          <Button href="/admin/bus" variant="outline">{copy.dismiss}</Button>
+        {:else}
+          <Button icon={Download} class="w-full sm:w-auto" href="/admin/bus?review=1">
+            {copy.reviewAction}
+          </Button>
+        {/if}
       {/snippet}
     </PageHeader>
   {/snippet}
   {#snippet feedback()}
     {#if form?.message && form.variant === "destructive"}
       <Alert.Message variant={form.variant ?? "default"}>{form.message}</Alert.Message>
+    {/if}
+  {/snippet}
+  {#snippet summary()}
+    {#if data.notices.length}
+      <section class="grid min-w-0 gap-1 border-b pb-4 text-sm">
+        <h2 class="font-semibold">{copy.noticeTitle}</h2>
+        <p class="text-muted-foreground">{copy.noticeHint}</p>
+        {#each data.notices as item (item.id)}
+          <div class="flex flex-wrap items-baseline gap-x-3">
+            <time class="text-xs tabular-nums text-muted-foreground">{item.date}</time>
+            <a class="min-w-0 wrap-anywhere underline underline-offset-2" href={`/news/${item.id}`} target="_blank" rel="noreferrer">{item.title}</a>
+          </div>
+        {/each}
+      </section>
+    {/if}
+    {#if data.review}
+      {#if data.preview}
+        <AdminBusCalendarReview {copy} preview={data.preview} disabled={Boolean(pendingAction)} onConfirm={() => (isImportDialogOpen = true)} />
+      {:else}
+        <Alert.Message variant="destructive">{copy.reviewFailed}</Alert.Message>
+      {/if}
     {/if}
   {/snippet}
   <AdminBusVersions
@@ -69,8 +95,10 @@ function enhancedAction(actionKey: string, onSuccess?: () => void) {
   />
 </AdminWorkspace>
 
-{#if isImportDialogOpen}
+{#if isImportDialogOpen && data.preview?.state === "new"}
   <AdminBusImportDialog
+    checksum={data.preview.checksum}
+    active={data.preview.active}
     close={() => (isImportDialogOpen = false)}
     {copy}
     {enhancedAction}

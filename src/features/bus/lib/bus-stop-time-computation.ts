@@ -18,7 +18,11 @@ function estimateStopMinutes(
   stopIndex: number,
 ): { minutes: number | null; isEstimated: boolean } {
   const exact = stopTimes[stopIndex]?.minutesSinceMidnight ?? null;
-  if (exact != null) return { minutes: exact, isEstimated: false };
+  if (exact != null)
+    return {
+      minutes: exact,
+      isEstimated: stopTimes[stopIndex].estimated === true,
+    };
 
   let previous: number | null = null;
   for (let index = stopIndex - 1; index >= 0; index -= 1) {

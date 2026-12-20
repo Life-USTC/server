@@ -1368,6 +1368,15 @@
               "maxLength": 120,
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
             }
+          },
+          {
+            "in": "query",
+            "name": "serviceDate",
+            "description": "Shanghai date (YYYY-MM-DD). Selects actual operating service, including holidays and extra trips. Omit for recurring patterns.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -6484,6 +6493,15 @@
                 "en-us",
                 "zh-cn"
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceDate",
+            "description": "Shanghai date (YYYY-MM-DD). Selects actual operating service, including holidays and extra trips. Omit for recurring patterns.",
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -13169,6 +13187,187 @@
             }
           }
         }
+      }
+    },
+    "/api/catalog/bus/calendar": {
+      "get": {
+        "operationId": "catalog_bus_calendar_get",
+        "summary": "Query shuttle timetables with dated service and boarding notes",
+        "tags": [
+          "catalog.bus"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "versionKey",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceDate",
+            "description": "Shanghai date (YYYY-MM-DD). Selects actual operating service, including holidays and extra trips. Omit for recurring patterns.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/busCalendarResponseSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Pass serviceDate for the actual Shanghai operating day. Without it, preview recurring patterns. Check service.status and service.tables for unpublished days and individual suspensions. Trip notes identify extras, boarding and intermediate stops."
+      }
+    },
+    "/api/catalog/bus/calendar/next": {
+      "get": {
+        "operationId": "catalog_bus_calendar_next",
+        "summary": "Find upcoming shuttles with service dates and boarding notes",
+        "tags": [
+          "catalog.bus"
+        ],
+        "parameters": [
+          {
+            "in": "query",
+            "name": "originCampusId",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "destinationCampusId",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1
+            },
+            "required": true
+          },
+          {
+            "in": "query",
+            "name": "atTime",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "description": "YYYY-MM-DD or ISO date/time accepted by parseDateInput"
+            }
+          },
+          {
+            "in": "query",
+            "name": "dayType",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "auto",
+                "weekday",
+                "saturday",
+                "sunday"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "includeDeparted",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false"
+              ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "type": "integer",
+              "format": "int64",
+              "minimum": 1,
+              "maximum": 50
+            }
+          },
+          {
+            "in": "query",
+            "name": "versionKey",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120,
+              "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "locale",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "en-us",
+                "zh-cn"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/busCalendarNextResponseSchema"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Error response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/openApiErrorSchema"
+                }
+              }
+            }
+          }
+        },
+        "description": "Use atTime for the requested Shanghai date or instant. When the first available trip leaves on a later date, nextService describes its service and nextDeparture carries the boarding details. Explicit dayType is a recurring preview."
       }
     }
   },
@@ -48940,6 +49139,916 @@
         "required": [
           "id",
           "success"
+        ],
+        "additionalProperties": false
+      },
+      "busTripInfoSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "boolean"
+          },
+          "added": {
+            "type": "boolean"
+          },
+          "boarding": {
+            "type": "string",
+            "nullable": true
+          },
+          "via": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "title",
+          "sourceUrl",
+          "extra",
+          "added",
+          "boarding",
+          "via"
+        ],
+        "additionalProperties": false
+      },
+      "busServiceTableSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "url": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "boolean"
+          },
+          "boarding": {
+            "type": "string",
+            "nullable": true
+          },
+          "pattern": {
+            "type": "string",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday",
+              "off"
+            ]
+          },
+          "routeIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "from",
+          "until",
+          "url",
+          "extra",
+          "boarding",
+          "pattern",
+          "routeIds"
+        ],
+        "additionalProperties": false
+      },
+      "busOperatingServiceSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "suspended",
+              "unpublished"
+            ]
+          },
+          "season": {
+            "type": "string",
+            "enum": [
+              "term",
+              "summer",
+              "winter",
+              null
+            ],
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "holiday",
+              "makeup",
+              null
+            ],
+            "nullable": true
+          },
+          "sourceUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/busServiceTableSchema"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "dayType",
+          "status",
+          "season",
+          "kind",
+          "sourceUrl",
+          "tables"
+        ],
+        "additionalProperties": false
+      },
+      "busCalendarResponseSchema": {
+        "type": "object",
+        "properties": {
+          "locale": {
+            "type": "string",
+            "enum": [
+              "zh-cn",
+              "en-us"
+            ]
+          },
+          "fetchedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "version": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "key": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              },
+              "effectiveFrom": {
+                "nullable": true,
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "effectiveUntil": {
+                "nullable": true,
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "importedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+              },
+              "notice": {
+                "nullable": true,
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "nullable": true,
+                    "type": "string"
+                  },
+                  "url": {
+                    "nullable": true,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "message",
+                  "url"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "id",
+              "key",
+              "title",
+              "effectiveFrom",
+              "effectiveUntil",
+              "importedAt",
+              "notice"
+            ],
+            "additionalProperties": false
+          },
+          "availableVersions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "key": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "effectiveFrom": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "effectiveUntil": {
+                  "nullable": true,
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "importedAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+                },
+                "notice": {
+                  "nullable": true,
+                  "type": "object",
+                  "properties": {
+                    "message": {
+                      "nullable": true,
+                      "type": "string"
+                    },
+                    "url": {
+                      "nullable": true,
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "message",
+                    "url"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "id",
+                "key",
+                "title",
+                "effectiveFrom",
+                "effectiveUntil",
+                "importedAt",
+                "notice"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "campuses": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/busCalendarCampusSchema"
+            }
+          },
+          "routes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "nameCn": {
+                  "type": "string"
+                },
+                "nameEn": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "descriptionPrimary": {
+                  "type": "string"
+                },
+                "descriptionSecondary": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "stops": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "stopOrder": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "campus": {
+                        "$ref": "#/components/schemas/busCalendarCampusSchema"
+                      }
+                    },
+                    "required": [
+                      "stopOrder",
+                      "campus"
+                    ],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": [
+                "id",
+                "nameCn",
+                "nameEn",
+                "descriptionPrimary",
+                "descriptionSecondary",
+                "stops"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "trips": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "routeId": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "dayType": {
+                  "type": "string",
+                  "enum": [
+                    "weekday",
+                    "saturday",
+                    "sunday"
+                  ]
+                },
+                "position": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "stopTimes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "stopOrder": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "campusId": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "campusName": {
+                        "type": "string"
+                      },
+                      "time": {
+                        "nullable": true,
+                        "type": "string"
+                      },
+                      "minutesSinceMidnight": {
+                        "nullable": true,
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      "isPassThrough": {
+                        "type": "boolean"
+                      },
+                      "estimated": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "stopOrder",
+                      "campusId",
+                      "campusName",
+                      "time",
+                      "minutesSinceMidnight",
+                      "isPassThrough"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "departureTime": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "departureMinutes": {
+                  "nullable": true,
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "arrivalTime": {
+                  "nullable": true,
+                  "type": "string"
+                },
+                "arrivalMinutes": {
+                  "nullable": true,
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "serviceInfo": {
+                  "$ref": "#/components/schemas/busTripInfoSchema"
+                }
+              },
+              "required": [
+                "id",
+                "routeId",
+                "dayType",
+                "position",
+                "stopTimes",
+                "departureTime",
+                "departureMinutes",
+                "arrivalTime",
+                "arrivalMinutes"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "preferences": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "preferredOriginCampusId": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "preferredDestinationCampusId": {
+                "nullable": true,
+                "type": "integer",
+                "minimum": -9007199254740991,
+                "maximum": 9007199254740991
+              },
+              "showDepartedTrips": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "preferredOriginCampusId",
+              "preferredDestinationCampusId",
+              "showDepartedTrips"
+            ],
+            "additionalProperties": false
+          },
+          "notice": {
+            "nullable": true,
+            "type": "object",
+            "properties": {
+              "message": {
+                "nullable": true,
+                "type": "string"
+              },
+              "url": {
+                "nullable": true,
+                "type": "string"
+              }
+            },
+            "required": [
+              "message",
+              "url"
+            ],
+            "additionalProperties": false
+          },
+          "service": {
+            "$ref": "#/components/schemas/busOperatingServiceSchema"
+          }
+        },
+        "required": [
+          "locale",
+          "fetchedAt",
+          "version",
+          "availableVersions",
+          "campuses",
+          "routes",
+          "trips",
+          "preferences",
+          "notice"
+        ],
+        "additionalProperties": false
+      },
+      "busCalendarNextResponseSchema": {
+        "type": "object",
+        "properties": {
+          "originCampus": {
+            "$ref": "#/components/schemas/nullableBusCalendarCampusSchema"
+          },
+          "destinationCampus": {
+            "$ref": "#/components/schemas/nullableBusCalendarCampusSchema"
+          },
+          "atTime": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$"
+          },
+          "timeZone": {
+            "type": "string",
+            "enum": [
+              "Asia/Shanghai"
+            ]
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday"
+            ]
+          },
+          "totalRoutes": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "departures": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/busCalendarDepartureSchema"
+            }
+          },
+          "nextAvailableDeparture": {
+            "$ref": "#/components/schemas/nullableBusCalendarDepartureSchema"
+          },
+          "nextDeparture": {
+            "$ref": "#/components/schemas/nullableBusCalendarDepartureSchema"
+          },
+          "message": {
+            "nullable": true,
+            "type": "string"
+          },
+          "service": {
+            "$ref": "#/components/schemas/busOperatingServiceSchema"
+          },
+          "nextService": {
+            "$ref": "#/components/schemas/busOperatingServiceSchema"
+          }
+        },
+        "required": [
+          "originCampus",
+          "destinationCampus",
+          "atTime",
+          "timeZone",
+          "dayType",
+          "totalRoutes",
+          "departures",
+          "nextAvailableDeparture",
+          "nextDeparture",
+          "message"
+        ],
+        "additionalProperties": false
+      },
+      "nullableBusCalendarDepartureSchema": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "routeId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "route": {
+            "$ref": "#/components/schemas/busCalendarDepartureRouteSchema"
+          },
+          "originCampus": {
+            "$ref": "#/components/schemas/nullableBusCalendarCampusSchema"
+          },
+          "destinationCampus": {
+            "$ref": "#/components/schemas/nullableBusCalendarCampusSchema"
+          },
+          "departureTime": {
+            "nullable": true,
+            "type": "string"
+          },
+          "arrivalTime": {
+            "nullable": true,
+            "type": "string"
+          },
+          "departureEstimated": {
+            "type": "boolean"
+          },
+          "arrivalEstimated": {
+            "type": "boolean"
+          },
+          "minutesUntilDeparture": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "departed"
+            ]
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Service date in Asia/Shanghai."
+          },
+          "departureAtMs": {
+            "nullable": true,
+            "type": "integer",
+            "format": "int64",
+            "description": "Departure as Unix milliseconds."
+          },
+          "arrivalAtMs": {
+            "nullable": true,
+            "type": "integer",
+            "format": "int64",
+            "description": "Arrival as Unix milliseconds."
+          },
+          "serviceInfo": {
+            "$ref": "#/components/schemas/busTripInfoSchema"
+          }
+        },
+        "required": [
+          "tripId",
+          "routeId",
+          "route",
+          "originCampus",
+          "destinationCampus",
+          "departureTime",
+          "arrivalTime",
+          "departureEstimated",
+          "arrivalEstimated",
+          "minutesUntilDeparture",
+          "dayType",
+          "status",
+          "serviceDate",
+          "departureAtMs",
+          "arrivalAtMs"
+        ],
+        "additionalProperties": false
+      },
+      "busCalendarCampusSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "nameCn": {
+            "type": "string"
+          },
+          "nameEn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "namePrimary": {
+            "type": "string"
+          },
+          "nameSecondary": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nameCn",
+          "nameEn",
+          "latitude",
+          "longitude",
+          "namePrimary",
+          "nameSecondary"
+        ],
+        "additionalProperties": false
+      },
+      "nullableBusCalendarCampusSchema": {
+        "nullable": true,
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "nameCn": {
+            "type": "string"
+          },
+          "nameEn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "latitude": {
+            "type": "number"
+          },
+          "longitude": {
+            "type": "number"
+          },
+          "namePrimary": {
+            "type": "string"
+          },
+          "nameSecondary": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nameCn",
+          "nameEn",
+          "latitude",
+          "longitude",
+          "namePrimary",
+          "nameSecondary"
+        ],
+        "additionalProperties": false
+      },
+      "busCalendarDepartureSchema": {
+        "type": "object",
+        "properties": {
+          "tripId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "routeId": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "route": {
+            "$ref": "#/components/schemas/busCalendarDepartureRouteSchema"
+          },
+          "originCampus": {
+            "$ref": "#/components/schemas/nullableBusCalendarCampusSchema"
+          },
+          "destinationCampus": {
+            "$ref": "#/components/schemas/nullableBusCalendarCampusSchema"
+          },
+          "departureTime": {
+            "nullable": true,
+            "type": "string"
+          },
+          "arrivalTime": {
+            "nullable": true,
+            "type": "string"
+          },
+          "departureEstimated": {
+            "type": "boolean"
+          },
+          "arrivalEstimated": {
+            "type": "boolean"
+          },
+          "minutesUntilDeparture": {
+            "nullable": true,
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "upcoming",
+              "departed"
+            ]
+          },
+          "serviceDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Service date in Asia/Shanghai."
+          },
+          "departureAtMs": {
+            "nullable": true,
+            "type": "integer",
+            "format": "int64",
+            "description": "Departure as Unix milliseconds."
+          },
+          "arrivalAtMs": {
+            "nullable": true,
+            "type": "integer",
+            "format": "int64",
+            "description": "Arrival as Unix milliseconds."
+          },
+          "serviceInfo": {
+            "$ref": "#/components/schemas/busTripInfoSchema"
+          }
+        },
+        "required": [
+          "tripId",
+          "routeId",
+          "route",
+          "originCampus",
+          "destinationCampus",
+          "departureTime",
+          "arrivalTime",
+          "departureEstimated",
+          "arrivalEstimated",
+          "minutesUntilDeparture",
+          "dayType",
+          "status",
+          "serviceDate",
+          "departureAtMs",
+          "arrivalAtMs"
+        ],
+        "additionalProperties": false
+      },
+      "busCalendarDepartureRouteSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "nameCn": {
+            "type": "string"
+          },
+          "nameEn": {
+            "nullable": true,
+            "type": "string"
+          },
+          "descriptionPrimary": {
+            "type": "string"
+          },
+          "descriptionSecondary": {
+            "nullable": true,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "nameCn",
+          "nameEn",
+          "descriptionPrimary",
+          "descriptionSecondary"
         ],
         "additionalProperties": false
       }

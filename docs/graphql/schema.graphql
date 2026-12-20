@@ -54,8 +54,19 @@ type BusNextDeparture {
   routeDescription: String!
   routeId: Int!
   serviceDate: Date!
+  serviceInfo: BusTripInfo
   timeZone: String!
   tripId: Int!
+}
+
+type BusOperatingService {
+  date: Date!
+  dayType: String!
+  kind: String
+  season: String
+  sourceUrl: String
+  status: String!
+  tables: [BusServiceTable!]!
 }
 
 input BusPreferenceInput {
@@ -82,6 +93,7 @@ type BusRoutePage {
   campuses: [BusCampus!]!
   items: [BusRoute!]!
   pageInfo: PageInfo!
+  service: BusOperatingService
 }
 
 type BusRouteStop {
@@ -95,19 +107,42 @@ type BusRouteTimetable {
   route: BusRoute!
   saturday: [BusTripSlot!]!
   saturdayPageInfo: PageInfo!
+  service: BusOperatingService
   sunday: [BusTripSlot!]!
   sundayPageInfo: PageInfo!
   weekday: [BusTripSlot!]!
   weekdayPageInfo: PageInfo!
 }
 
+type BusServiceTable {
+  boarding: String
+  extra: Boolean!
+  from: Date!
+  pattern: String!
+  routeIds: [Int!]!
+  title: String!
+  until: Date!
+  url: String!
+}
+
 type BusStopTime {
+  estimated: Boolean
   stopOrder: Int!
   time: String
 }
 
+type BusTripInfo {
+  added: Boolean!
+  boarding: String
+  extra: Boolean!
+  sourceUrl: String!
+  title: String!
+  via: String
+}
+
 type BusTripSlot {
   position: Int!
+  serviceInfo: BusTripInfo
   stopTimes: [BusStopTime!]!
 }
 
@@ -124,8 +159,8 @@ type Catalog {
   The next scheduled shuttle for this direction, looking up to seven days ahead.
   """
   busNextDeparture(atTime: DateTime, destinationCampusId: Int!, originCampusId: Int!, versionKey: String): BusNextDeparture
-  busRoutes(page: PageInput): BusRoutePage!
-  busTimetable(now: DateTime, page: PageInput, routeId: Int!, versionKey: String): BusRouteTimetable
+  busRoutes(page: PageInput, serviceDate: String): BusRoutePage!
+  busTimetable(now: DateTime, page: PageInput, routeId: Int!, serviceDate: String, versionKey: String): BusRouteTimetable
   course(jwId: Int!): Course
   courses(filter: CourseFilter, page: PageInput): CoursePage!
   currentSemester: Semester

@@ -3,6 +3,7 @@ import {
   normalizeBusCampusCoordinates,
   normalizeBusCampusName,
 } from "../lib/bus-import-route-data";
+import { busScheduleRows } from "../lib/bus-schedule-rows";
 import type {
   BusStaticPayload,
   BusStaticRouteSchedule,
@@ -82,14 +83,14 @@ export async function createBusTripsForDayType(
   dayType: "weekday" | "saturday" | "sunday",
   schedules: BusStaticRouteSchedule[],
 ) {
-  const trips = schedules.flatMap((schedule) =>
-    schedule.time.map((stopTimes, position) => ({
+  const trips = busScheduleRows(schedules).map(
+    ({ routeId, position, stopTimes }) => ({
       versionId,
-      routeId: schedule.route.id,
       dayType,
+      routeId,
       position,
       stopTimes,
-    })),
+    }),
   );
 
   if (trips.length > 0) {

@@ -4,7 +4,10 @@ import type {
 } from "@/features/bus/lib/bus-timetable-types";
 import type { BusScheduleDayType } from "@/generated/prisma/client";
 
+import type { BusOperatingService, BusTripInfo } from "./bus-calendar-types";
+
 export type UndatedBusDeparture = {
+  serviceInfo?: BusTripInfo;
   tripId: number;
   routeId: number;
   route: {
@@ -32,6 +35,8 @@ export type BusNextDeparture = UndatedBusDeparture & {
 };
 
 export type BusNextDeparturesResult = {
+  service?: BusOperatingService;
+  nextService?: BusOperatingService;
   originCampus: BusCampusSummary | null;
   destinationCampus: BusCampusSummary | null;
   atTime: string;

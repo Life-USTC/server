@@ -8,6 +8,35 @@ import {
   dateTimeSchema,
 } from "./response-schema-primitives";
 
+const busTripInfoSchema = z.strictObject({
+  title: z.string(),
+  sourceUrl: z.string(),
+  extra: z.boolean(),
+  added: z.boolean(),
+  boarding: z.string().nullable(),
+  via: z.string().nullable(),
+});
+const busServiceSchema = z.strictObject({
+  date: z.iso.date(),
+  dayType: z.enum(["weekday", "saturday", "sunday"]),
+  status: z.enum(["scheduled", "suspended", "unpublished"]),
+  season: z.enum(["term", "summer", "winter"]).nullable(),
+  kind: z.enum(["regular", "holiday", "makeup"]).nullable(),
+  sourceUrl: z.string().nullable(),
+  tables: z.array(
+    z.strictObject({
+      title: z.string(),
+      from: z.iso.date(),
+      until: z.iso.date(),
+      url: z.string(),
+      extra: z.boolean(),
+      boarding: z.string().nullable(),
+      pattern: z.enum(["weekday", "saturday", "sunday", "off"]),
+      routeIds: z.array(z.int()),
+    }),
+  ),
+});
+
 const busCampusSummarySchema = busCampusSchema.extend({
   namePrimary: z.string(),
   nameSecondary: z.string().nullable(),
@@ -20,6 +49,7 @@ const busTripStopTimeSummarySchema = z.strictObject({
   time: campusClockSchema.nullable(),
   minutesSinceMidnight: z.number().int().nullable(),
   isPassThrough: z.boolean(),
+  estimated: z.boolean().optional(),
 });
 
 const busRouteSummarySchema = z.strictObject({
@@ -45,6 +75,7 @@ const busRouteCoreSchema = busRouteSummarySchema.pick({
 });
 
 const busTripSummarySchema = z.strictObject({
+  serviceInfo: busTripInfoSchema.optional(),
   id: z.number().int(),
   routeId: z.number().int(),
   dayType: z.enum(["weekday", "saturday", "sunday"]),
@@ -57,6 +88,7 @@ const busTripSummarySchema = z.strictObject({
 });
 
 export const busQueryResponseSchema = z.strictObject({
+  service: busServiceSchema.optional(),
   locale: z.enum(["zh-cn", "en-us"]),
   fetchedAt: dateTimeSchema,
   version: z
@@ -118,6 +150,7 @@ export const busPreferenceResponseSchema = z.strictObject({
 });
 
 export const busRouteSearchResponseSchema = z.strictObject({
+  service: busServiceSchema.optional(),
   originCampus: busCampusSummarySchema.nullable(),
   destinationCampus: busCampusSummarySchema.nullable(),
   total: z.number().int().nonnegative(),
@@ -140,6 +173,7 @@ export const busRouteSearchResponseSchema = z.strictObject({
 });
 
 const busNextDepartureSchema = z.strictObject({
+  serviceInfo: busTripInfoSchema.optional(),
   tripId: z.number().int(),
   routeId: z.number().int(),
   route: busRouteCoreSchema,
@@ -166,6 +200,8 @@ const busNextDepartureSchema = z.strictObject({
 });
 
 export const busNextDeparturesResponseSchema = z.strictObject({
+  nextService: busServiceSchema.optional(),
+  service: busServiceSchema.optional(),
   originCampus: busCampusSummarySchema.nullable(),
   destinationCampus: busCampusSummarySchema.nullable(),
   atTime: dateTimeSchema,

@@ -784,12 +784,12 @@
   },
   "adminBus": {
     "title": "Shuttle Bus Management",
-    "subtitle": "View and manage timetable versions, import data from the static repository.",
+    "subtitle": "Review university notices, compare trips and manage published calendars.",
     "versionsTitle": "Timetable Versions",
     "versionsDescription": "Review active and historical imports before changing the active timetable.",
-    "importAction": "Import from Static",
-    "importDescription": "Import the checked-in USTC shuttle timetable payload and refresh bus schedule versions.",
-    "importWarning": "This creates or updates bus timetable records from the static source.",
+    "importAction": "Confirm publication",
+    "importDescription": "Make the reviewed operating calendar the active version.",
+    "importWarning": "You can restore a previous version from the version list.",
     "importSummary": "Imported {campuses} campuses, {routes} routes, {trips} trips",
     "noVersions": "No timetable versions yet.",
     "colTitle": "Title",
@@ -821,7 +821,42 @@
     "cannotDeleteActiveVersion": "Cannot delete active version",
     "filterEffectiveFrom": "Effective from",
     "filterEffectiveUntil": "Effective until",
-    "filterSource": "Import note"
+    "filterSource": "Import note",
+    "reviewAction": "Review timetable",
+    "reviewTitle": "Operating calendar review",
+    "reviewChanged": "The timetable or active version changed. Refresh and review again before publishing.",
+    "reviewFailed": "The calendar could not be loaded or validated. The published version is unchanged.",
+    "noticeTitle": "University notices to check",
+    "noticeHint": "These notices may affect shuttles. Check the original notices against the timetable changes.",
+    "source": "Source",
+    "periods": "Operating periods and rules",
+    "diff": "Trip changes",
+    "removed": "Removed tables",
+    "noChange": "Trip times unchanged",
+    "dismiss": "Back to versions",
+    "previewStatus": {
+      "published": "This version is already published.",
+      "inactive": "This version has been imported. Restore it from the version list.",
+      "conflict": "This version key already identifies different content. Change the key in Static.",
+      "new": "Check the dates, trips and boarding details before publishing."
+    },
+    "day": {
+      "weekday": "Weekday",
+      "saturday": "Saturday",
+      "sunday": "Sunday",
+      "auto": "By day",
+      "off": "Suspended"
+    },
+    "season": {
+      "term": "In term",
+      "summer": "Summer break",
+      "winter": "Winter break"
+    },
+    "kind": {
+      "regular": "Regular",
+      "holiday": "Holiday",
+      "makeup": "Makeup workday"
+    }
   },
   "adminUsers": {
     "title": "User Management",
@@ -1191,7 +1226,7 @@
       "emptyDeparted": "No more departures today. Open the date picker to show departed trips.",
       "emptyReverseAction": "Reverse direction",
       "etaUnknown": "ETA unavailable",
-      "estimatedHint": "~ marks an estimated time inferred from nearby stops on the same trip.",
+      "estimatedHint": "~ marks an estimated time based on nearby stops or historical travel times.",
       "clientHint": "Trip times and routes reflect your stop selections and whether today is a weekday, Saturday, or Sunday.",
       "direction": "Direction",
       "routes": "Routes",
@@ -1251,7 +1286,25 @@
     "serviceTimeZone": "Beijing time",
     "tableStatusHeader": "Status",
     "switchVersionHint": "Try another timetable version or show departed trips.",
-    "transitMap": "Transit map"
+    "transitMap": "Transit map",
+    "service": {
+      "term": "In term",
+      "summer": "Summer break",
+      "winter": "Winter break",
+      "holiday": "Holiday",
+      "makeup": "Makeup workday",
+      "extra": "Extra",
+      "added": "New",
+      "off": "Suspended",
+      "unpublished": "The university has not published a timetable for this date.",
+      "suspended": "This line is suspended on the selected date.",
+      "source": "University timetable",
+      "until": "Valid through",
+      "calendar": "View calendar notice",
+      "board": "Boarding",
+      "todayOff": "This line is suspended today.",
+      "todayUnknown": "Today's shuttle timetable has not been published."
+    }
   },
   "weather": {
     "title": "Campus Weather",

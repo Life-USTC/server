@@ -8,11 +8,18 @@ import type {
   BusNextDeparture,
   BusNextDeparturesResult,
 } from "@/features/bus/lib/bus-types";
-import { groupBusDepartures } from "@/features/workspace/lib/bus";
+import {
+  busServiceLabel,
+  groupBusDepartures,
+} from "@/features/workspace/lib/bus";
 import type { WorkspaceBusCopy } from "@/features/workspace/lib/bus-tab-types";
 import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
+import BusServiceSources from "./BusServiceSources.svelte";
+import BusTripNote from "./BusTripNote.svelte";
+
 let {
+  suspended,
   busCopy,
   originCampusId,
   destinationCampusId,
@@ -22,6 +29,7 @@ let {
   originCampusId: number;
   destinationCampusId: number;
   hasRoutes: boolean;
+  suspended: boolean;
 } = $props();
 
 type NextDeparturesResponse = BusNextDeparturesResult & {
@@ -59,7 +67,7 @@ $effect(() => {
     });
     let next: NextDeparturesResponse | null;
     try {
-      const response = await fetch(`/api/catalog/bus/next?${params}`, {
+      const response = await fetch(`/api/catalog/bus/calendar/next?${params}`, {
         signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
       });
       if (!response.ok) throw new Error("Shuttle lookup failed");
@@ -95,6 +103,7 @@ function hasEstimate(trip: BusNextDeparture) {
 }
 
 const nextDeparture = $derived(result?.nextDeparture);
+const service = $derived(result?.nextService ?? result?.service);
 const trips = $derived(
   nextDeparture
     ? [
@@ -110,11 +119,16 @@ const trips = $derived(
 </script>
 
 <section aria-label={busCopy.nextDeparture} aria-busy={pending} class="@container/trips grid min-w-0 gap-3">
+  {#if result?.service?.status === "unpublished"}
+    <p role="status" class="text-sm">{busCopy.service.todayUnknown}</p>
+  {:else if suspended}
+    <p role="status" class="text-sm">{busCopy.service.todayOff}</p>
+  {/if}
   {#if nextDeparture && nextDeparture.departureAtMs !== null}
     <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
       <CalendarDaysIcon class="size-4" aria-hidden="true" />
       <span class="tabular-nums">{nextDeparture.serviceDate}</span>
-      <span>{busCopy.dayType[nextDeparture.dayType]}</span>
+      <span>{busServiceLabel(busCopy, service, nextDeparture.dayType)}</span>
       <span class="ml-auto text-xs">{busCopy.serviceTimeZone}</span>
     </div>
     <Table containerLabel={busCopy.upcomingView} class="min-w-[14rem] table-fixed text-left tabular-nums @max-[20rem]/trips:[--table-cell-inset:0.375rem]">
@@ -143,6 +157,7 @@ const trips = $derived(
                 {:else}
                   {timeLabel(trip.departureTime, trip.departureEstimated)}
                 {/if}
+                <BusTripNote info={trip.serviceInfo} copy={busCopy} />
               </td>
               <td class:font-medium={first}>
                 {timeLabel(trip.arrivalTime, trip.arrivalEstimated)}
@@ -152,6 +167,9 @@ const trips = $derived(
         </tbody>
       {/each}
     </Table>
+    {#if service}
+      <BusServiceSources {service} routeIds={trips.map(trip => trip.routeId)} copy={busCopy} />
+    {/if}
     {#if trips.some(hasEstimate)}
       <p class="text-muted-foreground text-xs">{busCopy.planner.estimatedHint}</p>
     {/if}
@@ -162,9 +180,9 @@ const trips = $derived(
       <p class="text-muted-foreground text-sm">{busCopy.loadFailed}</p>
       <Button variant="outline" onclick={() => attempt++}>{busCopy.retry}</Button>
     </div>
-  {:else if !hasRoutes}
+  {:else if !hasRoutes && result?.service?.status !== "unpublished" && !suspended}
     <p role="status">{busCopy.noDirect}</p>
-  {:else}
+  {:else if result?.service?.status !== "unpublished" && !suspended}
     <p class="font-medium text-sm">{busCopy.noUpcomingService}</p>
   {/if}
 

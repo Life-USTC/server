@@ -1,7 +1,22 @@
+import type { BusOperatingService } from "@/features/bus/lib/bus-calendar-types";
 import type {
   BusApplicableRoute,
   BusComputedStopTime,
 } from "@/features/bus/lib/bus-client";
+import type { WorkspaceBusCopy } from "./bus-tab-types";
+
+export function busServiceLabel(
+  copy: WorkspaceBusCopy,
+  service: BusOperatingService | undefined,
+  day: BusOperatingService["dayType"],
+) {
+  if (service?.status === "unpublished") return "";
+  if (service?.kind === "holiday" || service?.kind === "makeup")
+    return copy.service[service.kind];
+  return service?.season
+    ? `${copy.service[service.season]} · ${copy.dayType[day]}`
+    : copy.dayType[day];
+}
 
 export function busStopTimeLabel(stopTime: BusComputedStopTime) {
   if (!stopTime.displayTime) return "—";

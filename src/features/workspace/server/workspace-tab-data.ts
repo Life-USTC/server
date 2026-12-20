@@ -33,6 +33,7 @@ export async function getBusTabData(
       locale: busLocale,
       userId,
       now: referenceNow.toISOString(),
+      serviceDate: referenceNow.format("YYYY-MM-DD"),
     }),
   };
 }
