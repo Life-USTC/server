@@ -1,5 +1,6 @@
 import type { Element, Root } from "hast";
 import { SKIP, visit } from "unist-util-visit";
+import { layoutLines } from "./publication-markdown-tables";
 
 function elements(parent: Element, tag?: string) {
   return parent.children.filter(
@@ -128,6 +129,31 @@ export function archivedTables(archive: Root) {
   return originals;
 }
 
+// Consume the corresponding archive entry before removing a layout table.
+// A following data table must still match its own original for merged cells.
+function layoutBlocks(table: Element): Element[] | undefined {
+  const grid = rows(table);
+  if (grid.every((row) => elements(row).every(empty))) return [];
+  if (grid.length !== 1) return;
+  const [cell, other] = elements(grid[0]);
+  if (
+    !cell ||
+    other ||
+    cell.tagName !== "td" ||
+    cell.properties.colSpan ||
+    cell.properties.rowSpan
+  )
+    return;
+  const lines = layoutLines(cell.children);
+  if (lines.length < 3 || lines.length > 4096) return;
+  return lines.map((children) => ({
+    type: "element",
+    tagName: "p",
+    properties: {},
+    children,
+  }));
+}
+
 export function formatPublicationTables(tree: Root, originals: Element[]) {
   let position = 0;
   visit(tree, "element", (table, index, parent) => {
@@ -140,6 +166,11 @@ export function formatPublicationTables(tree: Root, originals: Element[]) {
       } catch {
         // An excessively nested source cell must not break the Markdown page.
       }
+    }
+    const blocks = layoutBlocks(table);
+    if (blocks) {
+      parent.children.splice(index, 1, ...blocks);
+      return [SKIP, index + blocks.length];
     }
     parent.children[index] = {
       type: "element",

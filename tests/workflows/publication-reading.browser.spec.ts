@@ -18,6 +18,15 @@ test("read merged article tables and download named files from the body or attac
   const markdown = [
     "| | |",
     "|---|---|",
+    "| | |",
+    "| | |",
+    "",
+    "| |",
+    "|---|",
+    `| 报考指南  　　问：如何申请？  　　答：阅读 [报名须知](${file})，再填写 **材料**。    注意：\`A    B\` |`,
+    "",
+    "| | |",
+    "|---|---|",
     "| **学科** | **培养方案** |",
     `| 哲学 | [${name}](${file}) |`,
     "| 科技哲学 |",
@@ -43,6 +52,18 @@ test("read merged article tables and download named files from the body or attac
     "|---|---|",
     "| 选项 | A\\|B | 还可选 `C    D` |",
     "",
+    "| |",
+    "|---|",
+    "| 单个标签 |",
+    "",
+    "| | |",
+    "|---|---|",
+    "| 第一项  　　第二项  　　第三项 | 备注 |",
+    "",
+    "| | |",
+    "|---|---|",
+    "| | [仅链接](https://campus.example/info) |",
+    "",
     "| 日期 | 时间 | 地点 | 院系 | 校区 | 主题 |",
     "|---|---|---|---|---|---|",
     "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
@@ -55,7 +76,9 @@ test("read merged article tables and download named files from the body or attac
     "",
     `[第二份](https://${campus} "${name}") · [其他端口](http://${campus.replace(".cn/", ".cn:8080/")})`,
   ].join("\n");
-  const html = `<table style="width:1600px"><tr><td>学科</td><td>培养方案</td></tr>
+  const html = `<table><tr><td></td><td></td></tr><tr><td></td><td></td></tr></table>
+    <table><tr><td>报考指南</td></tr></table>
+    <table style="width:1600px"><tr><td>学科</td><td>培养方案</td></tr>
     <tr><td rowspan="2" onclick="alert(1)">哲学</td><td><a href="https://wrong.example">${name}</a></td></tr>
     <tr><td>科技哲学</td></tr>
     <tr><td colspan="2">下载说明</td></tr></table>
@@ -185,6 +208,26 @@ test("read merged article tables and download named files from the body or attac
     page.getByText(`附件：${name}报名...`, { exact: false }),
   ).toHaveCount(0);
   const table = page.getByRole("table").first();
+  const article = page.locator(".publication-body");
+  await expect(article.locator("p").first()).toHaveText("报考指南");
+  await expect(article.locator("p").nth(1)).toHaveText("问：如何申请？");
+  await expect(article.locator("p").nth(2)).toHaveText(
+    "答：阅读 报名须知，再填写 材料。",
+  );
+  await expect(article.getByRole("link", { name: "报名须知" })).toHaveAttribute(
+    "download",
+    name,
+  );
+  await expect(article.locator("p").nth(3).locator("code")).toHaveText(
+    "A    B",
+  );
+  await expect(article.getByRole("cell", { name: "单个标签" })).toHaveCount(1);
+  await expect(
+    article.getByRole("row", { name: /第一项.*第三项.*备注/ }),
+  ).toHaveCount(1);
+  await expect(
+    article.getByRole("cell").getByRole("link", { name: "仅链接" }),
+  ).toHaveCount(1);
   await expect(table.getByRole("columnheader")).toHaveText([
     "学科",
     "培养方案",
@@ -206,7 +249,6 @@ test("read merged article tables and download named files from the body or attac
       return range.getClientRects().length;
     }),
   ).toBe(1);
-  const article = page.locator(".publication-body");
   await expect(
     article.getByText("各单位请注意：", { exact: true }),
   ).toBeVisible();
