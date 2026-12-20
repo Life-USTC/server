@@ -367,6 +367,20 @@ export function publicPublicationWhereSql(
   return Prisma.sql`${publication} AND ${revision} AND ${source}`;
 }
 
+// Ranking needs no fields from the revision. The current-revision FK
+// guarantees the row exists, and both visibility flags are non-null.
+// NOT matches the partial index on hidden revisions.
+function visibleCandidateSql(filters: PublicationReadFilters) {
+  const { publication, revision, source } =
+    publicPublicationSqlPredicates(filters);
+  return Prisma.sql`${publication} AND ${source}
+    AND p."currentRevisionId" IS NOT NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM "PublicationRevision" cr
+      WHERE cr.id = p."currentRevisionId" AND NOT (${revision})
+    )`;
+}
+
 // Rank a reprint group by its best match, keeping the university copy as
 // its representative. Apply the offset after both visibility and folding.
 function publicationMatches(
@@ -406,8 +420,7 @@ function publicationMatches(
         ${search.score} AS score
       FROM "Publication" p
       JOIN "PublicationSource" s ON s.id = p."sourceId"
-      JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-      WHERE ${publicPublicationWhereSql(filters)} AND ${search.condition} ${candidates}
+      WHERE ${visibleCandidateSql(filters)} AND ${search.condition} ${candidates}
     ), matches AS ${materialization} (${matches})`;
 }
 
@@ -512,32 +525,26 @@ function publicationPage(
       )`;
   }
   if (unscoped && filters.fold && skip === 0) {
-    const { publication, revision } = publicPublicationSqlPredicates({ type });
     // All scores tie. Count groups by Shanghai day and rank only whole days
     // that could reach this page. A group guarantees a dated representative
     // only when every copy is dated. No cutoff means rank the full archive.
-    // The current-revision FK lets us exclude just the hidden revisions.
+    const titles = Prisma.sql`count(DISTINCT p."normalizedTitle" COLLATE "C")`;
     const candidates = Prisma.sql`
       AND p."publishedDateShanghai" >= (SELECT coalesce(cutoff, '-infinity'::date) FROM bounds)`;
     return Prisma.sql`
       WITH days AS (
-        SELECT day, count(*) AS groups,
-               sum(count(*) FILTER (WHERE dated)) OVER (ORDER BY day DESC) AS guaranteed
-        FROM (
-          SELECT p."publishedDateShanghai" AS day, bool_and(p."publishedAt" IS NOT NULL) AS dated
-          FROM "Publication" p
-          WHERE ${publication} AND p."currentRevisionId" IS NOT NULL
-            AND NOT EXISTS (
-              SELECT 1 FROM "PublicationRevision" cr
-              WHERE cr.id = p."currentRevisionId" AND (${revision}) IS NOT TRUE
-            )
-          GROUP BY p."publishedDateShanghai", p."normalizedTitle" COLLATE "C"
-        ) copies
-        GROUP BY day
+        SELECT p."publishedDateShanghai" AS day, ${titles} AS groups,
+               ${titles} FILTER (WHERE p."publishedAt" IS NULL) AS undated
+        FROM "Publication" p
+        WHERE ${visibleCandidateSql({ type })}
+        GROUP BY p."publishedDateShanghai"
+      ), coverage AS (
+        SELECT day, groups, sum(groups - undated) OVER (ORDER BY day DESC) AS guaranteed
+        FROM days
       ), bounds AS (
         SELECT coalesce(sum(groups), 0)::bigint AS total,
                max(day) FILTER (WHERE guaranteed >= ${pageSize}) AS cutoff
-        FROM days
+        FROM coverage
       ), page AS (
         ${publicationMatches({ type, fold: true }, candidates)}
         ${slice}
