@@ -53,7 +53,7 @@ diff -u src/features/publications/server/notice-weights.json .agent-work/notice-
 
 1. 先部署[表和权限](../../prisma/migrations/20261220145000_publication_topics/migration.sql)，再部署 Worker。新修订在采集事务内分析。采集原始类型保留在 `PublicationRevision`，对外展示的类型位于 `Publication`。按修订存放的 `PublicationAnalysis` 保存版本、主题与匹配文本。模型、特征、匹配范围或主题规则变更时递增 `PUBLICATION_ANALYSIS_VERSION`。
 2. [历史处理](../../src/features/publications/server/publication-backfill.ts)随每十分钟的定时任务运行。每页最多 400 条，每次至多 12 页，超过 20 秒不再启动下一页。每页独立提交，只处理当前未撤下的新闻和通知。写入时重新检查当前版本，不覆盖较新的分析。失败后下次根据缺失或过期的分析继续，不改变采集时间、修订哈希或事件队列。
-3. 在日志里查看 `publication-analysis` 的处理量和错误。完整扫描没有待处理项时，在 `PUBLIC_CACHE` 保存一天的完成标记，键为 `publication-analysis:complete:v<版本号>`。标记过期后自动复查。修正规则时沿用相同流程，以更高的分析版本重新计算。
+3. 在日志里查看 `publication-analysis` 的处理量和错误。任务按发布记录 ID 降序处理。满页结束时，在 `PUBLIC_CACHE` 的 `publication-analysis:complete:v<版本号>` 键中保存一小时的续查位置 `{"before":"…"}`。位置丢失或过期时，从头检查。续查区间为空时，在同一轮预算内从头复查。末页不足 400 条时清除旧位置，下一轮从头复查。只有全库检查没有待处理项时，才将这个键设为 `true`，一天后自动复查。修正规则时沿用相同流程，以更高的分析版本重新计算。
 
 需要核对进度时，可用具有相应读取权限的连接统计待处理的当前修订。下例针对版本 2。
 

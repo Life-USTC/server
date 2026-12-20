@@ -55,45 +55,59 @@ export async function writePublicationAnalysis(
 }
 
 export async function backfillPublicationAnalysis(db: PrismaClient) {
-  // New ingestion writes synchronously. After an empty sweep, audit once a
-  // day for any missed historical work. KV is only a hint, never the cursor.
+  // Only a full, empty sweep may suppress work for the day. A short-lived
+  // position can disappear or lag behind without losing durable progress.
   const cache = getCloudflarePublicCacheNamespace();
   const key = `publication-analysis:complete:v${PUBLICATION_ANALYSIS_VERSION}`;
-  if (
-    (await cache?.get<boolean>(key, { type: "json" }).catch(() => null)) ===
-    true
-  )
-    return;
+  const hint = await cache
+    ?.get<true | { before: string }>(key, { type: "json" })
+    .catch(() => null);
+  if (hint === true) return;
+  let cursor = typeof hint?.before === "string" ? hint.before : undefined;
   let processed = 0;
-  let cursor: string | undefined;
   const end = Date.now() + 20_000;
+  const version = Prisma.sql`SELECT a.version FROM "PublicationAnalysis" a
+    WHERE a."revisionId"=p."currentRevisionId"`;
   for (let page = 0; page < 12 && Date.now() < end; page++) {
-    // The stored version is the durable progress marker. A cursor inside a
-    // tick avoids scanning the completed prefix again for every page.
+    // Seek and probe a few unique revision IDs when resuming. On a full
+    // sweep, NULLS LAST on the non-null id preserves the order while
+    // avoiding a backward primary-index scan over the completed prefix.
+    const pending: Prisma.Sql = cursor
+      ? Prisma.sql`p.id<${cursor} AND coalesce((${version}),0)<${PUBLICATION_ANALYSIS_VERSION}
+          ORDER BY p.id DESC`
+      : Prisma.sql`NOT EXISTS (${version} AND a.version>=${PUBLICATION_ANALYSIS_VERSION})
+          ORDER BY p.id DESC NULLS LAST`;
     const rows: Pending[] = await db.$queryRaw<Pending[]>`
       SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title,
         left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
       FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
       WHERE p."deletedAt" IS NULL AND NOT r."isTombstone"
         AND p."publicationType" IN ('news','notice') AND r."publicationType" IN ('news','notice')
-        ${cursor ? Prisma.sql`AND p.id<${cursor}` : Prisma.empty}
-        AND coalesce((SELECT version FROM "PublicationAnalysis" a
-                      WHERE a."revisionId"=p."currentRevisionId"),0)<${PUBLICATION_ANALYSIS_VERSION}
-      ORDER BY p.id DESC LIMIT ${PAGE_SIZE}
+        AND ${pending} LIMIT ${PAGE_SIZE}
     `;
     if (!rows.length) {
-      if (page === 0)
+      if (!cursor) {
         await cache
           ?.put(key, "true", { expirationTtl: 86400 })
           .catch(() => undefined);
+        return;
+      }
+      // An empty suffix cannot prove that no earlier revisions were missed.
+      cursor = undefined;
+      if (page === 0) continue;
       break;
     }
     processed += await writePublicationAnalysis(
       db,
       rows.map((item) => ({ revisionId: item.revisionId, item })),
     );
-    if (rows.length < PAGE_SIZE) break;
-    cursor = rows[rows.length - 1].id;
+    cursor = rows.length === PAGE_SIZE ? rows[rows.length - 1].id : undefined;
+    if (!cursor) break;
   }
+  if (processed && cursor)
+    await cache
+      ?.put(key, JSON.stringify({ before: cursor }), { expirationTtl: 3600 })
+      .catch(() => undefined);
+  else if (hint) await cache?.delete(key).catch(() => undefined);
   return processed ? { processed } : undefined;
 }
