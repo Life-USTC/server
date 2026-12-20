@@ -82,7 +82,7 @@ export async function sourceSectionLabels(
   for (const [key, value] of q)
     if (key.startsWith("sections.")) source.set(key.slice(9), value);
   if (!source.size) return [];
-  const { shell, common, sections } = getMessages(locale);
+  const { shell, common, sections, subscriptions } = getMessages(locale);
   const selection = source.get("list");
   const labels = selection
     ? [
@@ -99,7 +99,12 @@ export async function sourceSectionLabels(
     getSectionListFilterOptions(locale, origin),
     sectionReferences(source, locale),
   ]);
-  const { fields, extraFields } = sectionTableFields(options, sections, locale);
+  const { fields, extraFields } = sectionTableFields(
+    options,
+    sections,
+    locale,
+    selection === "joined" ? subscriptions.kindEditor : undefined,
+  );
   const filters = activeTableFilters(
     "/catalog/sections",
     Object.fromEntries(source),

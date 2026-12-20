@@ -1,6 +1,6 @@
 kind: feature
 id: subscribed-sections
-name: Class Favorites
+name: My classes
 areas:
 - workspace
 policy_refs:
@@ -18,10 +18,10 @@ access:
 requirements:
 - id: subscribed-sections.grouped-by-semester
   category: presentation
-  rule: The list is grouped by semester rather than presented as a single flat list.
+  rule: The sections directory at /catalog/sections?list=joined defaults to semester groups. Flat and teacher views preserve the same membership selection.
   acceptance:
     given: An isolated owner subscribes to two offerings in one semester and one offering in another.
-    when: The actual subscriptions workspace renders at desktop and mobile widths.
+    when: The signed-in owner opens My classes on desktop and mobile.
     then:
     - Two separate semester groups display their exact labels and counts.
     - Every subscribed offering appears only under its own semester.
@@ -36,17 +36,17 @@ requirements:
     - Both widths fit the viewport without horizontal page overflow.
 - id: subscribed-sections.sidebar-summary-only
   category: presentation
-  rule: The shell exposes one Class Favorites destination and an optional count badge; it must not
-    mirror subscribed sections as dynamic child navigation.
+  rule: My classes is a selection in the sections directory. The home shortcut and the former subscriptions page open this selection.
+    Role management, quick add, bulk import and the personal calendar link stay reachable here.
   acceptance:
     given: An isolated owner has three real section subscriptions.
-    when: The desktop sidebar and opened mobile sidebar render the subscriptions destination.
+    when: The owner opens the joined view, filters by role and then switches to the public or saved list.
     then:
-    - Exactly one active Class Favorites link is visible in each sidebar.
+    - The sidebar identifies Sections throughout. Role filters apply only within the joined selection and follow it to related teachers.
     - No per-section links or section-code child navigation mirror the subscribed offerings.
 capabilities:
   subscribed-sections-tab:
-    title: Subscribed Sections Tab
+    title: Sections in the personal schedule
     auth: user
     links:
       models:
@@ -56,7 +56,7 @@ capabilities:
       - List Table
     web:
       pages:
-      - /workspace/subscriptions
+      - /catalog/sections
     rest:
       routes:
       - path: /api/workspace/subscriptions/current

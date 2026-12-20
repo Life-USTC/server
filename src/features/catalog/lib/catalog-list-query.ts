@@ -1,3 +1,5 @@
+import { subscriptionKinds } from "@/features/subscriptions/lib/subscription-kinds";
+
 export const CATALOG_MAX_PAGE = 100;
 /** Web collections can scroll beyond the catalog API page window. */
 export const CATALOG_WEB_MAX_PAGE = 100_000;
@@ -262,6 +264,13 @@ export function normalizeCatalogListQuery(
     normalized.set("list", list);
   }
   if (pathname === "/catalog/sections") {
+    if (list === "joined") {
+      const selected = searchParams.get("kind")?.split(",");
+      const kinds = subscriptionKinds.filter((kind) =>
+        selected?.includes(kind),
+      );
+      if (kinds.length) normalized.set("kind", kinds.join(","));
+    }
     const group = searchParams.get("groupBy");
     if (
       group === "teacher" ||

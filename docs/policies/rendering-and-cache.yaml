@@ -44,6 +44,17 @@ requirements:
     - Only nonce, request ID and bijectively mapped generated accessibility identifiers differ; changed
       text or broken references remain observable.
     - Private shell projections retain their matching authenticated viewer and no-store headers.
+- id: rendering-and-cache.personal-directory
+  category: consistency
+  topic: cacheable-public-pages
+  rule: Reserve list and sections.list for private directory selections. Bypass shared HTML, page data and browser list caches before interpreting either parameter. Public detail pages resolve the current owner's state separately.
+  acceptance:
+    given: A public response is cached and two signed-in users have different memberships and bookmarks.
+    when: They navigate between public, personal and related directories and go back after switching accounts.
+    then:
+    - Private responses are no-store. Unknown or repeated selection parameters cannot fall back to a cached public response.
+    - A signed-out visitor returns through sign-in. A second owner cannot recover the first owner's results, counts or star states.
+    - The public list remains available with its original viewer-independent data.
 - id: rendering-and-cache.cacheable-public-pages-1
   category: consistency
   topic: cacheable-public-pages

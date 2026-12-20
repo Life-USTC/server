@@ -240,16 +240,16 @@ test.describe("English section navigation", () => {
     ).toHaveAttribute("aria-busy", "false");
     if (isMobile) {
       const title = page.getByRole("main").getByRole("heading", { level: 1 });
-      const favorite = page.getByRole("button", {
-        name: "Favorite class",
+      const membership = page.getByRole("button", {
+        name: "Add to schedule",
         exact: true,
       });
       const [heading, action] = await Promise.all([
         title.boundingBox(),
-        favorite.boundingBox(),
+        membership.boundingBox(),
       ]);
       if (!heading || !action) {
-        throw new Error("Missing section title or favorite action");
+        throw new Error("Missing section title or membership action");
       }
       expect(action.y).toBeGreaterThanOrEqual(heading.y + heading.height);
     }

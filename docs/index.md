@@ -10,6 +10,7 @@ the reasons for architectural choices.
 | Feature behavior, scope, permissions, fields, surfaces           | [features/](features/)                                               |
 | Canonical names and cross-surface parity                         | [interface-hierarchy](policies/interface-hierarchy.yaml)             |
 | Display hierarchy and shared UI                                  | [ui](policies/ui.yaml), [permission-ui](policies/permission-ui.yaml) |
+| 全局导航、目录范围、个人收藏、跨端地址与兼容                     | [目录地址与导航](design/directory-navigation.md)                     |
 | 教务术语、侧栏层级、班级详情和移动端验收                         | [教务导航与详情页 PRD](design/academic-navigation.md)                |
 | 现有通知、收藏更新、数据库触发器与可选 QQ 投递                   | [统一通知设计](design/user-notifications.md)                         |
 | 新闻与通知分类、主题词、历史处理和订阅                           | [文章分类与关键词](design/publication-analysis.md)                   |

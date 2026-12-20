@@ -19,7 +19,7 @@ requirements:
   rule: Course and teacher detail pages place structured secondary facts in More details. Sections include these facts in their introduction.
   acceptance:
     given: Public course, section, and teacher details have structured overview facts.
-    when: An anonymous browser selects More details in the sidebar at 1280 pixels.
+    when: An anonymous browser selects More details in the page navigation at 1280 pixels.
     then:
     - The More details panel displays structured secondary facts, and the entity identity remains visible.
 - id: ui.layout-principles-3
@@ -259,8 +259,8 @@ requirements:
 - id: ui.list-table-9
   category: presentation
   topic: list-table
-  rule: The sidebar owns navigation between routes. Do not repeat those destinations as page tabs. Academic detail tabs are nested under their entity in the sidebar. PageSectionNav indexes in-page anchors such as publication source groups. Canonical detail breadcrumbs show the collection, entity and selected tab; long breadcrumb labels wrap in balanced lines, with the following separator close to the text. Settings, second-classroom and admin routes render their existing section destinations with the Life@USTC root identity. The primary tree stays visible alongside section links. Real destination links use client-side route navigation; browser back restores the previous context without a document reload. An open event or organizer adds its name under its owning collection. The home page keeps the primary sidebar.
-  rationale: Route navigation lives in the shell sidebar. In-page anchors stay on PageSectionNav. DetailSectionNav is not a settings control.
+  rule: The global sidebar opens modules. Local navigation selects related pages, directory scopes and views. Same-page destinations use anchors in the content header.
+  rationale: Stable module links keep their positions when a visitor opens another record. Local controls explain which part of that record is visible.
 - id: ui.data-table-cells-1
   category: presentation
   topic: data-table-cells
@@ -408,9 +408,9 @@ requirements:
   rationale: Each page can be opened directly, bookmarked and revisited through browser history.
   acceptance:
     given: Isolated course, teacher and section details have descriptions and their applicable reading sections.
-    when: Mobile and desktop browsers select each detail tab in the sidebar.
+    when: Mobile and desktop browsers select each destination in the detail header.
     then:
-    - Course and teacher details mount only the selected page. The URL path and current sidebar link identify it.
+    - Course and teacher details mount only the selected page. The URL path and current local link identify it.
     - Teaching section links scroll within the current page and keep all four destinations mounted.
 - id: ui.detail-two-column-stream-2
   category: presentation
@@ -625,8 +625,8 @@ requirements:
     navigation viewport; keyboard Tab and Enter reach every settings section.
     Initial sidebar layout changes keep the current destination visible until user scroll, pointer/touch/keyboard
     input or focus on another navigation item takes control for that opening.
-  rationale: Public catalog details use separate sidebar pages. Young catalog view switches use a
-    separate browse-navigation component; they are not contextual section rails.
+  rationale: The account settings rail belongs to settings. Public directories and academic details
+    expose local navigation alongside their own content.
   acceptance:
     given: An isolated signed-in user opens the last account-settings destination at 1280, 390 and 280 CSS pixels.
     when: The actual navigation reveals the active destination and the user visits every settings section with Tab and Enter.
@@ -697,13 +697,13 @@ requirements:
     breadcrumb and same-page contents without replacing the global tree. Organizer detail keeps its real
     current name leaf, related activity link and collection return path. Opening and closing a mobile
     drawer preserves clear localized naming, reachable close controls and focus recovery. Current ancestors
-    stay identifiable in compact mode; local disclosure preferences survive reload.
+    stay identifiable in compact mode. Sidebar width preferences survive reload.
   acceptance:
     given: A signed-in visitor browses a real organizer, related activity, academic detail and settings in both locales.
     when: Desktop and mobile navigation opens, collapses, closes, reloads and follows the content directory.
     then:
     - Actual current entities and compact ancestors remain identifiable, and sibling destinations stay accessible.
-    - Content anchors scroll their actual target into view, the section code links to its introduction, and legal links remain reachable.
+    - Content anchors scroll their actual target into view and legal links remain reachable.
     - Mobile close returns focus to its trigger without a write; route transitions and browser history preserve their context.
 - id: ui.shell-layout-1
   category: presentation
@@ -722,15 +722,27 @@ requirements:
 - id: ui.shell-layout-2
   category: presentation
   topic: shell-layout
-  rule: Desktop and mobile use the same ordered Workspace, Calendar, Campus and Activities destinations. The expanded sidebar includes their children and nests open academic records and local destinations inline. Signed-in users can reach notifications through Workspace and the top bar. Settings, uploads and administration retain avatar entry points.
+  rule: Expose Home followed by Schedule, Academics, Activities and News, and Campus Tools. Static desktop headings group direct module links. Keep record names, history links and anchors with the current page. Search and notifications live in the top bar. The account menu opens uploads, settings and authorized administration.
   acceptance:
     given: A signed-in user opens the workspace calendar at a 1440-by-900 viewport.
     when: The browser inspects the visible primary navigation, its expanded hierarchy, and its current-page link.
     then:
-    - The primary tree contains four root rows with viewer-appropriate children. Anonymous Calendar links to sign-in. Loading exposes no private counts.
-    - Workspace contains personal tasks and subscriptions; Campus contains only public academic and campus-service links, including for signed-in administrators.
+    - Home precedes four module groups. Schedule opens calendar, homework, todos and exams. Anonymous schedule links return through sign-in. Loading exposes no private counts.
+    - Academics contains sections, courses and teachers. Activities and News contains events and publications. Campus Tools contains the bus, rooms, links and weather.
     - Avatar-only routes are classified before generic workspace prefixes; Admin is visible only to the current authorized administrator.
-    - Exactly one row marks the current destination when present. Ancestors indicate location. Historical submenu preferences cannot hide destinations.
+    - The owning module remains identifiable in a directory, a personal selection and a detail. Historical submenu preferences cannot hide destinations.
+- id: ui.directory-navigation
+  category: presentation
+  topic: shell-layout
+  rule: Directory paths identify a model. A list query identifies a personal selection. Search, field filters, grouping and pagination are independent. Local links between the public directory and personal selections retain compatible conditions and restart pagination.
+  acceptance:
+    given: A visitor opens a filtered selection or a former workspace subscriptions address.
+    when: The visitor changes grouping, follows a result to detail and returns.
+    then:
+    - Former subscription links open joined sections, tracked events or followed organizers as appropriate. These links never create bookmarks.
+    - Returning to a directory recovers the former filters, grouping and reading position for the same viewer. Direct visits retain a path to the owning directory.
+    - Clearing filters preserves the selection and grouping. A role filter applies only to joined sections, including a joined section source on teachers.
+    - Incompatible or conflicting personal selections fail closed. Pinned websites and followed organizers have their own names and actions.
 - id: ui.shell-layout-3
   category: presentation
   topic: shell-layout
@@ -747,24 +759,24 @@ requirements:
 - id: ui.shell-layout-4
   category: presentation
   topic: shell-layout
-  rule: "Mobile bottom primary navigation and desktop root navigation render the same four destinations from the same source. The mobile drawer shows the shared tree with local destinations. Its localized close action and Escape restore focus; actual destinations close it. Content reserves the bottom primary bar and device safe area once, below modal overlays."
+  rule: The mobile bottom bar uses Home and the first module of each group. Group peers are available in the content area. The drawer uses the same module inventory as the desktop sidebar. Close and Escape restore focus. Following a link closes the drawer. Content reserves the bottom bar and safe area once, below overlays.
   acceptance:
     given: A signed-in browser opens the mobile shell.
     when: The user activates schedule and catalog links from the drawer and emulates bottom safe-area insets of zero and 34 pixels.
     then:
-    - Mobile primary labels and order match desktop Workspace, Calendar, Campus and Activities; the current primary destination is identified without treating avatar routes as Workspace.
+    - The five targets open home, calendar, sections, events and bus in that order. Detail pages retain their owning group. Account and admin routes remain outside those groups.
     - The drawer reaches canonical routes and retains existing query/hash meanings; content and sidebar help and policy links remain reachable above the bottom primary bar at zero and 34-pixel safe-area insets.
 - id: ui.shell-feature-hub
   category: presentation
   topic: shell-layout
-  rule: "The searchable Home product directory retains the complete role-aware feature inventory and existing destinations. Shell primary navigation is a four-root projection of that model rather than the complete directory tree. The public Campus landing at /campus uses only public academic and campus-service groups even for authenticated administrators; it never contains private subscriptions, notifications, uploads or account/admin links. Existing Home, search, legacy URLs and utility/document links remain discoverable."
+  rule: The searchable Home directory keeps its role-aware inventory. My classes, My activities and All bookmarks open the corresponding directories. The public /campus landing includes only public content for every viewer. Search, legacy links and help remain discoverable.
   acceptance:
     given: Anonymous, ordinary and administrator viewers use Chinese and English on desktop and mobile.
     when: They open the feature hub, search, clear and use its links and the sidebar.
     then:
     - Campus public page and data contain the same public destination projection for guest, ordinary and administrator viewers.
     - Home matching, empty and cleared searches still work; private and admin entries remain viewer-authorized and public utilities remain reachable.
-    - The desktop sidebar and mobile bottom navigation share four primary destinations in the same order.
+    - Directories have stable public addresses. A home shortcut and the matching local scope link open the same URL.
 - id: ui.shell-layout-5
   category: presentation
   topic: shell-layout
@@ -936,12 +948,12 @@ requirements:
 - id: ui.settings-navigation-1
   category: presentation
   topic: settings-navigation
-  rule: Settings and second-classroom routes retain their section destinations alongside the primary tree. The header retains the Life@USTC Home link. The mobile drawer has a localized name and supports Escape and Close.
+  rule: Settings keep their dedicated section links alongside the primary tree. Events, the activity calendar and organizers share local navigation. The header retains the Life@USTC Home link.
   acceptance:
     given: A signed-in user opens profile settings at desktop width and danger settings on a phone.
     when: The user inspects local and primary links together and then follows Home.
     then:
-    - Profile is current on desktop. The four primary destinations remain available.
+    - Profile is current on desktop. Home and all four module groups remain available.
     - Danger is current on mobile. The Home link navigates normally.
 - id: ui.settings-navigation-2
   category: presentation
@@ -1261,7 +1273,7 @@ requirements:
 - id: ui.navigation-landmarks-1
   category: presentation
   topic: navigation-landmarks
-  rule: Deeper records appear within the primary tree. The sidebar landmark retains its localized name across modules.
+  rule: The sidebar keeps its localized landmark name and module order. Record titles and local subpages appear in the content area.
   acceptance:
     given: An anonymous browser uses a 1280-pixel viewport.
     when: The browser opens the public course list in Chinese and English and locates the primary navigation
@@ -1271,13 +1283,13 @@ requirements:
 - id: ui.navigation-landmarks-2
   category: presentation
   topic: navigation-landmarks
-  rule: 'The mobile drawer is named for primary navigation. The separate four-destination bottom primary landmark is named Primary navigation / 主导航 and is covered by modal overlays.'
+  rule: 'The mobile drawer is named for primary navigation. The separate five-destination bottom primary landmark is named Primary navigation / 主导航 and is covered by modal overlays.'
   acceptance:
     given: A signed-in user opens the workspace overview at 390 pixels in Chinese and English.
     when: The browser opens the menu and reads the primary navigation’s
       accessible name.
     then:
-    - 'The mobile drawer is named for primary navigation. The separate four-destination bottom primary landmark is named Primary navigation / 主导航 and is covered by modal overlays.'
+    - 'The mobile drawer is named for primary navigation. The separate five-destination bottom primary landmark is named Primary navigation / 主导航 and is covered by modal overlays.'
 - id: ui.navigation-landmarks-3
   category: presentation
   topic: navigation-landmarks
@@ -1301,7 +1313,7 @@ requirements:
 - id: ui.navigation-landmarks-5
   category: presentation
   topic: navigation-landmarks
-  rule: Courses, Activities and Campus groups expose distinct entries for Browse courses, Young activities and news, each linking to its canonical destination.
+  rule: The academic group opens courses. The activities and news group opens events and news through distinct canonical links.
   acceptance:
     given: An anonymous visitor opens the desktop navigation or mobile navigation drawer.
     when: The visitor separately activates Browse courses, Second Classroom, and News & Notices.

@@ -1,5 +1,6 @@
 import type { SectionListOptionSource } from "@/features/catalog/components/catalog-section-list-types";
 import { catalogPrimaryName as primaryName } from "@/features/catalog/lib/catalog-list-display";
+import { subscriptionKinds } from "@/features/subscriptions/lib/subscription-kinds";
 import type { TableFilterField } from "@/lib/table-filters";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import type messages from "../../../../messages/en-us.json";
@@ -18,6 +19,7 @@ export function sectionTableFields(
   filterOptions: Options,
   sectionLabels: typeof messages.sections,
   locale: string,
+  role?: typeof messages.subscriptions.kindEditor,
 ) {
   const options = (items: SectionListOptionSource[]) =>
     items.map((item) => ({ value: String(item.id), label: primaryName(item) }));
@@ -99,5 +101,14 @@ export function sectionTableFields(
     },
   ];
 
+  if (role)
+    extraFields.unshift({
+      name: "kind",
+      label: role.title,
+      options: subscriptionKinds.map((value) => ({
+        value,
+        label: role[value],
+      })),
+    });
   return { fields, extraFields };
 }

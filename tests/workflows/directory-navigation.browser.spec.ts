@@ -226,3 +226,40 @@ test("the pinned directory keeps the filter in its URL and shows only the viewer
       });
   }
 });
+
+test("joined roles constrain the same class when grouping and browsing its teachers", async ({
+  page,
+}) => {
+  const main = page.getByRole("main");
+  const rows = main.locator(
+    '[data-grouped-by=teacher] a[href="/catalog/sections/9902001"]',
+  );
+  const source =
+    "/catalog/sections?list=joined&groupBy=teacher&sectionCode=IS3003.01";
+  await page.goto(`${source}&kind=auditor`);
+  await expect(rows).toHaveCount(0);
+  await main.getByRole("button", { name: /^筛选 \d+$/ }).click();
+  const dialog = page.getByRole("dialog", { name: "筛选" });
+  const role = dialog.locator("[data-filter-field=kind]");
+  await expect(role.getByRole("checkbox", { name: "旁听" })).toBeChecked();
+  await role.getByRole("checkbox", { name: "普通" }).click();
+  await dialog.getByRole("button", { name: "应用筛选" }).click();
+  await expect(rows).toHaveCount(2);
+  expect(
+    new URL(page.url()).searchParams.get("kind")?.split(",").sort(),
+  ).toEqual(["auditor", "regular"]);
+  await expect(
+    main.locator('[data-directory-lists] a[href*="list=saved"]'),
+  ).not.toHaveAttribute("href", /kind=/);
+  await main.getByRole("link", { name: "查看相关教师" }).click();
+  await expect(page).toHaveURL(/\/catalog\/teachers\?/);
+  await expect(
+    main.locator('a[href="/catalog/teachers/1"]:visible').first(),
+  ).toBeVisible();
+  const target = new URL(page.url());
+  expect(target.searchParams.get("sections.kind")).toEqual("regular,auditor");
+  await expect(main.getByText(/班级身份.*旁听/).first()).toBeVisible();
+  target.searchParams.set("sections.kind", "auditor");
+  await page.goto(target.pathname + target.search);
+  await expect(main.locator('a[href="/catalog/teachers/1"]')).toHaveCount(0);
+});

@@ -23,6 +23,10 @@ function href(value: DirectoryList | null) {
     list: value,
     calendarLink: null,
   };
+  if (pathname === "/catalog/sections" && value !== "joined") {
+    changes.kind = null;
+    if (url.searchParams.get("groupBy") === "flat") changes.groupBy = null;
+  }
   if (pathname === "/search") {
     changes.type = null;
     changes.scope = null;

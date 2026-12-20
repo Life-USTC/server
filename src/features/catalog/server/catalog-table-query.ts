@@ -134,6 +134,7 @@ function sectionQuery(filters: CatalogTableFilters) {
     conditions.push(Prisma.sql`EXISTS (
     SELECT 1 FROM "UserSectionSubscription" u
     WHERE u."sectionId" = "s"."id" AND u."userId" = current_setting('app.user_id', true)
+      ${filters.kind ? Prisma.sql`AND u.kind::text IN (${Prisma.join(filters.kind.split(","))})` : Prisma.empty}
   )`);
   if (filters.list === "saved")
     conditions.push(Prisma.sql`EXISTS (

@@ -23,7 +23,12 @@ const locale = $derived(page.data.locale ?? "zh-cn");
 const commonLabels = $derived(data.labels.common);
 const sectionLabels = $derived(data.labels.sections);
 const { fields, extraFields } = $derived(
-  sectionTableFields(data.filterOptions, sectionLabels, locale),
+  sectionTableFields(
+    data.filterOptions,
+    sectionLabels,
+    locale,
+    data.management?.data.copy.subscriptions.kindEditor,
+  ),
 );
 const columnLabels = $derived({
   semester: sectionLabels.semester,
