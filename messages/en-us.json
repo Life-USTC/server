@@ -252,7 +252,7 @@
     "subscribedSections": "Sections in my schedule",
     "semesterGroup": "Semester: {name}",
     "removing": "Removing...",
-    "browseSections": "Classes",
+    "browseSections": "Sections",
     "browseCourses": "Browse Courses",
     "subscriptionTitle": "Section #{id}",
     "sectionIncluded": "{count} section included",
@@ -3603,7 +3603,7 @@
     "destinations": {
       "subscriptions": "My sections",
       "courses": "Courses",
-      "sections": "Classes",
+      "sections": "Sections",
       "activityFavorites": "My events",
       "youngEvents": "Events",
       "weather": "Weather",

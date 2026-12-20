@@ -263,3 +263,54 @@ test("joined roles constrain the same class when grouping and browsing its teach
   await page.goto(target.pathname + target.search);
   await expect(main.locator('a[href="/catalog/teachers/1"]')).toHaveCount(0);
 });
+
+test("narrow navigation keeps the current module and local link in view", async ({
+  page,
+}) => {
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "en-us" },
+    }),
+  ).toBeOK();
+  try {
+    for (const [path, nav] of [
+      ["/catalog/weather", "[data-mobile-peers]"],
+      ["/catalog/teachers", "[data-mobile-peers]"],
+      ["/catalog/young-organizers", "[data-local-navigation]"],
+    ]) {
+      await page.setViewportSize({ width: 320, height: 770 });
+      await page.goto(path);
+      const link = page.locator(`${nav} [aria-current=page]`);
+      await expect(link).toHaveAttribute("href", path);
+      for (const [width, zoom] of [
+        [320, 100],
+        [390, 100],
+        [390, 200],
+      ]) {
+        await page.setViewportSize({ width, height: 770 });
+        await page.evaluate((size) => {
+          document.documentElement.style.fontSize = `${size}%`;
+        }, zoom);
+        await expect(link).toBeInViewport({ ratio: 1 });
+        await expect
+          .poll(() =>
+            link.evaluate((item) => {
+              const strip = item.parentElement?.getBoundingClientRect();
+              const rect = item.getBoundingClientRect();
+              return (
+                !!strip &&
+                rect.left >= strip.left - 1 &&
+                rect.right <= strip.right + 1 &&
+                document.documentElement.scrollWidth <= innerWidth
+              );
+            }),
+          )
+          .toBe(true);
+      }
+    }
+  } finally {
+    await page.request.post("/api/account/preferences", {
+      data: { locale: "zh-cn" },
+    });
+  }
+});

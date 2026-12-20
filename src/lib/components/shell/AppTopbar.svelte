@@ -108,6 +108,7 @@ onMount(() => {
   class="@container/topbar bg-card/95 sticky top-0 z-20 shrink-0 border-b backdrop-blur"
 >
   <div
+    data-wide-peers={peers.length >= 4 || (peers.length >= 3 && locale === "en-us") || undefined}
     class="topbar-row flex min-h-[3.75rem] items-center gap-0.5 px-2 py-2 min-[360px]:gap-2 sm:px-4"
   >
     <a
@@ -215,8 +216,22 @@ onMount(() => {
 </header>
 
 <style>
+  /* Keep the longer module names clear of the account and search controls. */
+  @container topbar (width < 32rem) {
+    .topbar-row[data-wide-peers] {
+      flex-wrap: wrap;
+      row-gap: 0;
+    }
+
+    .topbar-row[data-wide-peers] :global([data-mobile-peers]) {
+      order: 1;
+      flex-basis: 100%;
+      max-width: 100%;
+    }
+  }
+
   /* Leave room for search and account actions when text is enlarged. */
-  @container topbar (width < 20rem) {
+  @container topbar (width < 22.5rem) {
     .topbar-row {
       flex-wrap: wrap;
       min-height: 60px;

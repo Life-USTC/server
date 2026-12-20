@@ -3,6 +3,7 @@ import ChevronRightIcon from "@lucide/svelte/icons/chevron-right";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { page } from "$app/state";
 import { isShellLinkActive, keepCurrentModule } from "./navigation";
+import { revealNavigationLink } from "./reveal-navigation-link";
 import type { ShellLink } from "./types";
 
 let {
@@ -19,9 +20,10 @@ let {
 {#if peers.length}
   <nav aria-label={labels.siblings} class="flex min-w-0 flex-1 self-stretch overflow-x-auto lg:hidden" data-mobile-peers>
     {#each peers as link (link.href)}
-      <a href={link.href} onclickcapture={keepCurrentModule}
+      {@const selected = isShellLinkActive(link,page.url)}
+      <a {@attach selected ? revealNavigationLink : undefined} href={link.href} onclickcapture={keepCurrentModule}
         class="flex min-h-11 shrink-0 items-center justify-center border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground hover:text-foreground aria-[current=page]:border-primary-text aria-[current=page]:font-semibold aria-[current=page]:text-primary-text"
-        aria-current={isShellLinkActive(link,page.url) ? "page" : undefined}
+        aria-current={selected ? "page" : undefined}
       >{link.label}</a>
     {/each}
   </nav>

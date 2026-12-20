@@ -95,8 +95,7 @@ function changeSort(sort: string) {
 
 <CollectionPage {title} footer={!grouped && endless.hasMore ? pagination : undefined}>
   {#snippet before()}
-    {#if isCatalogListPath(page.url.pathname)}<DirectoryViews {sourceLabels} filters={catalogTableFilterValues(page.url.pathname,new URLSearchParams(page.url.search))} />{/if}
-    {@render tools?.()}
+    {#if isCatalogListPath(page.url.pathname)}<DirectoryViews {tools} {sourceLabels} filters={catalogTableFilterValues(page.url.pathname,new URLSearchParams(page.url.search))} />{/if}
   {/snippet}
   {#snippet toolbar()}
     <BrowseFilters
