@@ -20,6 +20,45 @@ test.beforeEach(async ({ page }) => {
   ).toBeOK();
 });
 
+test("the personal calendar links directly to saved sections and events", async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto("/workspace/calendar");
+  if (isMobile)
+    await page.getByRole("button", { name: "更多日历操作" }).click();
+  await expect(
+    page.getByRole(isMobile ? "menuitem" : "link", { name: "我的活动" }),
+  ).toHaveAttribute("href", "/catalog/young-events?list=saved");
+  await page
+    .getByRole(isMobile ? "menuitem" : "button", { name: "复制日历链接" })
+    .click();
+  const sections = page
+    .getByRole("dialog")
+    .getByRole("link", { name: "查看我的班级" });
+  const destination = "/catalog/sections?list=saved";
+  await expect(sections).toHaveAttribute("href", destination);
+  await sections.click();
+  await expect(page).toHaveURL(destination);
+});
+
+test("a section can open the personal feed through saved sections", async ({
+  page,
+}) => {
+  await page.goto("/catalog/sections/9902001");
+  await page.getByRole("button", { name: "添加到日历" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("radio", { name: "个人日历订阅链接" }).check();
+  const personal = dialog.getByRole("link", { name: /前往「我的班级」/ });
+  const destination = "/catalog/sections?list=saved&calendarLink=1";
+  await expect(personal).toHaveAttribute("href", destination);
+  await personal.click();
+  await expect(page).toHaveURL(destination);
+  await expect(dialog.getByRole("textbox")).toHaveValue(
+    /\/api\/calendar-feeds\/.*\.ics/,
+  );
+});
+
 test("directory links apply selected IDs and instructor counts to matching classes", async ({
   page,
 }) => {
@@ -274,7 +313,8 @@ test("one star schedules an event, remembers disabled reminders and removes it f
     const save = page.getByRole("button", { name: "保存提醒设置" });
     await save.click();
     await expect(save).toBeDisabled();
-    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+    const notices = page.getByRole("region", { name: "Notifications" });
+    await expect(notices.getByText("已保存", { exact: true })).toBeVisible();
     expect(
       (await (await page.request.get(calendar)).json()).data,
     ).toContainEqual(activity);

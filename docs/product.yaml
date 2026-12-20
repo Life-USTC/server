@@ -23,11 +23,11 @@ roles:
     on the declared governance surfaces.
 terms:
 - name: savedItem
-  meaning: A private link to a public target. Saving or removing one preserves schedule roles, tracking, reminders, follows and pins.
+  meaning: A personal favorite. Saving a section, event or organizer starts its subscription. Removing the star ends it. Courses, teachers, publications and rooms are saved for reference. Website pins have their own order.
 - name: sectionSubscription
-  meaning: A class in a personal Life@USTC schedule. Official enrollment and the personal bookmark remain independent.
+  meaning: A saved class in the personal Life@USTC schedule. Saving again preserves the class role. Saving or removing the class leaves official enrollment unchanged.
 - name: trackedEvent
-  meaning: An activity tracked directly or matched through a followed organizer, shown once with its active reasons.
+  meaning: An event saved directly or found through a saved organizer. The combined list shows it once with all matching reasons. Only a direct save adds a timed event to the personal calendar and enables its reminders. Saving again preserves reminder choices.
 - name: homework
   meaning: Class-attached learning task; completion state is tracked per user independently.
 - name: todo

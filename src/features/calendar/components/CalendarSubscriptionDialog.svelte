@@ -26,6 +26,7 @@ import { createCopyFeedback } from "#lib/browser/copy-feedback.svelte.js";
 import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import * as Dialog from "#lib/components/ui/dialog/index.js";
+import { savedSectionsPath } from "@/lib/navigation/directory";
 import CalendarSubscriptionUrlRow from "./CalendarSubscriptionUrlRow.svelte";
 
 const ICAL_SUBSCRIBE_GUIDE_HREF =
@@ -88,7 +89,7 @@ const titleId = "calendar-subscription-title";
     {/if}
     <section class="grid min-w-0 gap-4 rounded-xl border p-4">
       {#if scope === "all" && personalScope}
-        <a class="text-sm underline underline-offset-4" href="/catalog/sections?list=saved&calendarLink=1">{personalScope.linkLabel}</a>
+        <a class="text-sm underline underline-offset-4" href={`${savedSectionsPath}&calendarLink=1`}>{personalScope.linkLabel}</a>
       {:else}
         {#each urls as url (url.id)}
           <CalendarSubscriptionUrlRow
@@ -102,7 +103,7 @@ const titleId = "calendar-subscription-title";
         {/each}
       {/if}
       {#if showSubscriptionsLink}
-        <Button class="w-fit" href="/catalog/sections?list=joined" variant="link">
+        <Button class="w-fit" href={savedSectionsPath} variant="link">
           {copy.viewAllSubscriptions}
         </Button>
       {/if}
