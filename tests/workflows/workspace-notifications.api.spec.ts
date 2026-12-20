@@ -135,9 +135,30 @@ test("a saved section records committed differences once and keeps the inbox pri
       (await (await request.get(inbox, { params: { unread: true } })).json())
         .data,
     ).not.toContainEqual(expect.objectContaining({ id: exam.id }));
-    await db.query(
-      `UPDATE "ExamRoom" SET room='B204' WHERE "examId"=81231 AND room='3201'`,
-    );
+    // Force a commit while a refresh is waiting. It must take a new
+    // snapshot after the owner lock, without blocking another owner.
+    await db.query("BEGIN");
+    await db.query('SELECT id FROM "User" WHERE id=$1 FOR UPDATE', [user.id]);
+    const waiting = list();
+    try {
+      await expect
+        .poll(async () => {
+          const blocked =
+            await db.query(`SELECT 1 FROM pg_locks WHERE NOT granted
+          AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`);
+          return blocked.rowCount;
+        })
+        .toBeGreaterThan(0);
+      await expect(await other.get(inbox)).toBeOK();
+      await db.query(
+        `UPDATE "ExamRoom" SET room='B204' WHERE "examId"=81231 AND room='3201'`,
+      );
+    } finally {
+      await db.query("COMMIT");
+    }
+    expect(
+      (await waiting).filter((row) => row.body.includes("B204")),
+    ).toHaveLength(1);
     await db.query(
       `UPDATE "ExamRoom" SET room='3201' WHERE "examId"=81231 AND room='B204'`,
     );

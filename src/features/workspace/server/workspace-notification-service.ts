@@ -1,6 +1,5 @@
 import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
-import { refreshYoungInbox } from "@/features/young/server/young-notification-service";
-import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscription-service";
+import { recordYoungInboxChanges } from "@/features/young/server/young-notification-service";
 import { Prisma } from "@/generated/prisma/client";
 import type { NotificationCategory } from "@/lib/api/schemas/workspace-reminders";
 import { withUserDbContext } from "@/lib/db/prisma";
@@ -13,18 +12,15 @@ import {
 import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { hasRequiredFeatureScope } from "@/lib/oauth/scope-registry";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
-import { campusReminders, savedSections } from "./campus-reminders";
+import { campusReminderInputs, campusReminders } from "./campus-reminders";
 import {
   keywordFeedSql,
   readKeywordNotice,
   visibleKeywordNotices,
 } from "./notice-keywords";
-import { advanceCursors, pendingChanges } from "./notification-changes";
+import { advanceCursors, beginInboxRefresh } from "./notification-changes";
 import { acknowledgeNotification } from "./notification-receipt";
-import {
-  channelPreference,
-  refreshPersonalReminders,
-} from "./reminder-settings";
+import { channelPreference } from "./reminder-settings";
 import {
   type CampusNotice,
   sectionChanges,
@@ -93,11 +89,9 @@ async function refreshInbox(
   userId: string,
   now: Date,
 ) {
-  await lockYoungSubscriptionUser(tx, userId);
-  await refreshPersonalReminders(tx, now);
-  const pending = await pendingChanges(tx, userId, "workspace");
-  const youngChanged = await refreshYoungInbox(tx, userId, now, pending.young);
-  const sections = await savedSections(tx, userId);
+  const pending = await beginInboxRefresh(tx, now, "workspace");
+  const youngChanged = await recordYoungInboxChanges(tx, userId, pending.young);
+  const { sections, candidates } = await campusReminderInputs(tx, userId, now);
   const { notices, covers } = sectionChanges(
     userId,
     pending.sections,
@@ -108,7 +102,7 @@ async function refreshInbox(
     tx,
     userId,
     now,
-    await campusReminders(tx, userId, now, sections, covers),
+    campusReminders(userId, now, sections, covers, candidates),
   );
   await advanceCursors(tx, userId, pending.all);
   if (youngChanged || notices.length) {

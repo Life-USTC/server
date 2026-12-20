@@ -31,31 +31,42 @@ type Candidate = {
 
 export type SavedSection = SectionLabel & { entity: string; cursor: string };
 
-export async function savedSections(
+// Keep sections without a countdown (they can still have changes) and
+// standalone tasks without a section. Read both from the same snapshot.
+export async function campusReminderInputs(
   tx: Prisma.TransactionClient,
   userId: string,
+  now: Date,
 ) {
-  const rows = await tx.$queryRaw<SavedSection[]>`
-    SELECT c.entity, c.id AS cursor, s."jwId", s.code, co."nameCn" AS course, t."nameCn" AS semester
-    FROM "NotificationCursor" c
-    JOIN "Section" s ON s.id = CASE WHEN c.topic='section' THEN c.entity::int END
-    JOIN "Course" co ON co.id = s."courseId"
-    LEFT JOIN "Semester" t ON t.id = s."semesterId"
-    WHERE c.topic='section' AND c."userId" = ${userId}
+  type Row = (SavedSection | { entity: null }) & (Candidate | { kind: null });
+  const rows = await tx.$queryRaw<Row[]>`
+    WITH sections AS (
+      SELECT c.entity, c.id AS cursor, s."jwId", s.code, co."nameCn" AS course, t."nameCn" AS semester
+      FROM "NotificationCursor" c
+      JOIN "Section" s ON s.id = CASE WHEN c.topic='section' THEN c.entity::int END
+      JOIN "Course" co ON co.id = s."courseId"
+      LEFT JOIN "Semester" t ON t.id = s."semesterId"
+      WHERE c.topic='section' AND c."userId" = ${userId}
+    )
+    SELECT s.*, r.* FROM sections s
+    FULL JOIN public.campus_reminder_candidates(${now}::timestamp) r ON r.section = s.entity
   `;
-  return new Map(rows.map((row) => [row.entity, row]));
+  const sections = new Map<string, SavedSection>();
+  const candidates: Candidate[] = [];
+  for (const row of rows) {
+    if (row.entity !== null) sections.set(row.entity, row);
+    if (row.kind !== null) candidates.push(row);
+  }
+  return { sections, candidates };
 }
 
-export async function campusReminders(
-  tx: Prisma.TransactionClient,
+export function campusReminders(
   userId: string,
   now: Date,
   sections: Map<string, SavedSection>,
   covers: Map<string, Date>,
+  rows: Candidate[],
 ) {
-  const rows = await tx.$queryRaw<Candidate[]>`
-    SELECT * FROM public.campus_reminder_candidates(${now}::timestamp)
-  `;
   const notices = new Map<string, CampusNotice>();
   for (const row of rows) {
     const start = row.startsAt;

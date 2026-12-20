@@ -18,20 +18,14 @@ type InboxChange =
   | (PendingChange<YoungProjection> & { topic: "young" })
   | (PendingChange<SectionSnapshot> & { topic: "section" });
 
-export async function pendingChanges(
+/** The owner and matching cursors stay locked until the caller commits. */
+export async function beginInboxRefresh(
   tx: Prisma.TransactionClient,
-  userId: string,
+  now: Date,
   scope: "workspace" | "young",
 ) {
-  const topics = scope === "workspace" ? ["young", "section"] : ["young"];
   const rows = await tx.$queryRaw<InboxChange[]>`
-    SELECT c.id AS cursor, c.topic, c.entity, n.revision, n.batch, n."recordedAt", n.previous, n.current
-    FROM "NotificationCursor" c
-    JOIN "NotificationChange" n ON n.topic = c.topic AND n.entity = c.entity
-      AND n.revision > c.revision
-    WHERE c."userId" = ${userId} AND c.topic = ANY(${topics}::text[])
-    ORDER BY c.topic DESC, c.entity, n.revision
-    FOR UPDATE OF c
+    SELECT * FROM public.begin_inbox_refresh(${now}::timestamp, ${scope === "workspace"})
   `;
   return {
     all: rows,
