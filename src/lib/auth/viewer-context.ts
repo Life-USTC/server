@@ -1,4 +1,5 @@
 import { getCloudflareRuntimeContext } from "@/lib/adapters/cloudflare-runtime";
+import { activeSuspensionWhere } from "@/lib/auth/active-suspension";
 import { prisma } from "@/lib/db/prisma";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
@@ -56,8 +57,7 @@ export async function findActiveSuspension(
   return prisma.userSuspension.findFirst({
     where: {
       userId,
-      liftedAt: null,
-      OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      ...activeSuspensionWhere(now),
     },
     orderBy: { createdAt: "desc" },
   });

@@ -1,21 +1,9 @@
-import type {
-  AdminModerationCommentRecord,
-  AdminModerationDescriptionRecord,
-  AdminModerationHomeworkRecord,
-  AdminModerationSuspensionRecord,
-} from "@/features/admin/server/admin-moderation-types";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
+import type { getAdminModerationReadData } from "./admin-moderation-read-data";
 
-type ModerationTab = "comments" | "descriptions" | "homeworks" | "suspensions";
-
-export function serializeAdminModerationPageData(input: {
-  comments: AdminModerationCommentRecord[];
-  descriptions: AdminModerationDescriptionRecord[];
-  filters: Record<string, string>;
-  homeworks: AdminModerationHomeworkRecord[];
-  suspensions: AdminModerationSuspensionRecord[];
-  tab: ModerationTab;
-}) {
+export function serializeAdminModerationPageData(
+  input: Awaited<ReturnType<typeof getAdminModerationReadData>>,
+) {
   return {
     tab: input.tab,
     filters: input.filters,

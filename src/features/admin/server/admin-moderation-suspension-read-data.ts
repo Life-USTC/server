@@ -1,17 +1,13 @@
-import type { AdminModerationPrisma } from "@/features/admin/server/admin-moderation-types";
 import type { Prisma } from "@/generated/prisma/client";
+import { newestFirst } from "./admin-moderation-order";
 
-export function listModerationSuspensions({
-  pageSize,
-  prisma,
-  suspensionWhere,
-}: {
-  pageSize: number;
-  prisma: AdminModerationPrisma;
-  suspensionWhere: Prisma.UserSuspensionWhereInput;
-}) {
-  return prisma.userSuspension.findMany({
-    where: suspensionWhere,
+export function listModerationSuspensions(
+  tx: Prisma.TransactionClient,
+  where: Prisma.UserSuspensionWhereInput,
+  take: number,
+) {
+  return tx.userSuspension.findMany({
+    where,
     select: {
       id: true,
       reason: true,
@@ -21,7 +17,7 @@ export function listModerationSuspensions({
       liftedAt: true,
       user: { select: { id: true, name: true, username: true } },
     },
-    orderBy: { createdAt: "desc" },
-    take: pageSize,
+    orderBy: newestFirst,
+    take,
   });
 }

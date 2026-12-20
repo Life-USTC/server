@@ -32,13 +32,19 @@ requirements:
     - User name filters match only the first populated display field; separate username and email filters still match their own fields.
 - id: admin.moderation-centralized
   category: presentation
-  rule: Comment and description governance are currently centralized on the moderation page.
+  rule: The moderation page reads only the selected queue. Comments, descriptions, homework and
+    suspension history each use one snapshot and a descending ID tie breaker. An unknown tab falls
+    back to the comments queue and its identity checks.
   acceptance:
     given: A signed-in administrator and seeded comment/description queues.
     when: Open moderation, inspect comment management, then follow the descriptions tab.
     then:
     - Both governance queues remain on the same moderation page and expose their respective management
       controls.
+    - The three other tabs return no hidden comments or identities, create no reveal events and remain
+      readable by suspended administrators. A failing reveal audit only blocks the comments queue.
+    - When 51 comments share a timestamp, the web queue and the first 50-row REST page return and
+      audit the same 50 comments. The remaining comment starts the second page.
 - id: admin.high-risk-feedback
   category: presentation
   rule: High-risk admin actions such as delete, suspend, and hide must have clear feedback.

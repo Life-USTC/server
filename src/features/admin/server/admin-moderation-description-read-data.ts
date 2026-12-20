@@ -1,17 +1,13 @@
-import type { AdminModerationPrisma } from "@/features/admin/server/admin-moderation-types";
 import type { Prisma } from "@/generated/prisma/client";
+import { moderationDescriptionOrder } from "./admin-moderation-order";
 
-export function listModerationDescriptions({
-  descriptionPageSize,
-  descriptionWhere,
-  prisma,
-}: {
-  descriptionPageSize: number;
-  descriptionWhere: Prisma.DescriptionWhereInput;
-  prisma: AdminModerationPrisma;
-}) {
-  return prisma.description.findMany({
-    where: descriptionWhere,
+export function listModerationDescriptions(
+  tx: Prisma.TransactionClient,
+  where: Prisma.DescriptionWhereInput,
+  take: number,
+) {
+  return tx.description.findMany({
+    where,
     select: {
       id: true,
       content: true,
@@ -35,7 +31,7 @@ export function listModerationDescriptions({
       },
       lastEditedBy: { select: { id: true, name: true, username: true } },
     },
-    orderBy: [{ lastEditedAt: "desc" }, { updatedAt: "desc" }],
-    take: descriptionPageSize,
+    orderBy: moderationDescriptionOrder,
+    take,
   });
 }

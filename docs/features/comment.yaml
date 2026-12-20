@@ -574,6 +574,8 @@ requirements:
     when: The authorized services read and audit before returning.
     then:
     - The administrator receives the author identity.
+    - The selected comments, related authors and REST page total share one snapshot. A concurrent
+      edit and insertion appear together on the following read.
     - Each surface commits a corresponding audit with actor and comment ID but no author identity or content.
 - id: comment.governance-anonymous-author-audit-failure
   category: privacy

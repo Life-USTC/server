@@ -1,8 +1,11 @@
-export type ModerationTab =
-  | "comments"
-  | "descriptions"
-  | "homeworks"
-  | "suspensions";
+export const moderationTabs = [
+  "comments",
+  "descriptions",
+  "homeworks",
+  "suspensions",
+] as const;
+
+export type ModerationTab = (typeof moderationTabs)[number];
 
 export type ModerationCopy = Record<string, string>;
 

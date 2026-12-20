@@ -1,43 +1,61 @@
-import { listModerationComments } from "@/features/admin/server/admin-moderation-comment-read-data";
-import { listModerationDescriptions } from "@/features/admin/server/admin-moderation-description-read-data";
-import { listModerationHomeworks } from "@/features/admin/server/admin-moderation-homework-read-data";
-import { listModerationSuspensions } from "@/features/admin/server/admin-moderation-suspension-read-data";
-import type { AdminModerationPrisma } from "@/features/admin/server/admin-moderation-types";
-import type { Prisma } from "@/generated/prisma/client";
+import type { ModerationTab } from "@/features/admin/lib/moderation-display-types";
+import { withUserDbReadSnapshot } from "@/lib/db/prisma";
+import { listModerationComments } from "./admin-moderation-comment-read-data";
+import { listModerationDescriptions } from "./admin-moderation-description-read-data";
+import { listModerationHomeworks } from "./admin-moderation-homework-read-data";
+import { listModerationSuspensions } from "./admin-moderation-suspension-read-data";
+import {
+  moderationCommentWhere,
+  moderationDescriptionWhere,
+  moderationHomeworkWhere,
+  moderationSuspensionWhere,
+} from "./admin-moderation-table-query";
 
-export async function getAdminModerationReadData({
-  adminUserId,
-  commentWhere,
-  descriptionWhere,
-  homeworkWhere,
-  suspensionWhere,
-  pageSize,
-  descriptionPageSize,
-  prisma,
-}: {
-  adminUserId: string;
-  commentWhere: Prisma.CommentWhereInput;
-  descriptionWhere: Prisma.DescriptionWhereInput;
-  homeworkWhere: Prisma.HomeworkWhereInput;
-  suspensionWhere: Prisma.UserSuspensionWhereInput;
-  pageSize: number;
-  descriptionPageSize: number;
-  prisma: AdminModerationPrisma;
-}) {
-  const comments = await listModerationComments({
-    adminUserId,
-    commentWhere,
-    pageSize,
-  });
+const PAGE_SIZE = 50;
+const DESCRIPTION_PAGE_SIZE = 200;
 
-  return Promise.all([
-    Promise.resolve(comments),
-    listModerationDescriptions({
-      descriptionPageSize,
-      descriptionWhere,
-      prisma,
-    }),
-    listModerationHomeworks({ homeworkWhere, pageSize, prisma }),
-    listModerationSuspensions({ pageSize, prisma, suspensionWhere }),
-  ]);
+export function getAdminModerationReadData(
+  adminUserId: string,
+  tab: ModerationTab,
+  filters: Record<string, string>,
+) {
+  // The page renders one queue. Reading hidden comments would also disclose
+  // anonymous authors and create reveal audits for a queue nobody opened.
+  return withUserDbReadSnapshot(adminUserId, async (tx) => ({
+    tab,
+    filters,
+    comments:
+      tab === "comments"
+        ? await listModerationComments(
+            tx,
+            adminUserId,
+            moderationCommentWhere(filters),
+            PAGE_SIZE,
+          )
+        : [],
+    descriptions:
+      tab === "descriptions"
+        ? await listModerationDescriptions(
+            tx,
+            moderationDescriptionWhere(filters),
+            DESCRIPTION_PAGE_SIZE,
+          )
+        : [],
+    homeworks:
+      tab === "homeworks"
+        ? await listModerationHomeworks(
+            tx,
+            moderationHomeworkWhere(filters),
+            PAGE_SIZE,
+          )
+        : [],
+    suspensions:
+      tab === "suspensions"
+        ? await listModerationSuspensions(
+            tx,
+            moderationSuspensionWhere(filters),
+            PAGE_SIZE,
+          )
+        : [],
+  }));
 }

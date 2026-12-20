@@ -1,9 +1,6 @@
 import type { AdminCommentStatusFilter } from "@/features/admin/lib/admin-moderation-filters";
-import { prisma, withUserDbContext } from "@/lib/db/prisma";
-import {
-  auditCommentIdentityRead,
-  requireCommentIdentityModerator,
-} from "./admin-comment-identity-read";
+import { prisma, withUserDbReadSnapshot } from "@/lib/db/prisma";
+import { readModerationComments } from "./admin-comment-identity-read";
 import {
   adminDescriptionInclude,
   buildAdminDescriptionWhere,
@@ -12,6 +9,11 @@ import {
   adminHomeworkInclude,
   buildAdminHomeworkWhere,
 } from "./admin-homework-filters";
+import {
+  moderationDescriptionOrder,
+  moderationHomeworkOrder,
+  newestFirst,
+} from "./admin-moderation-order";
 import { buildCommentWhere } from "./admin-moderation-page-filters";
 
 export async function listAdminModerationComments({
@@ -27,56 +29,50 @@ export async function listAdminModerationComments({
 }) {
   const where = buildCommentWhere(status);
 
-  return withUserDbContext(adminUserId, async (tx) => {
-    await requireCommentIdentityModerator(tx, adminUserId);
-    const data = await tx.comment.findMany({
-      where,
-      include: {
-        user: { select: { name: true } },
-        section: {
-          select: {
-            jwId: true,
-            code: true,
-            course: { select: { jwId: true, code: true, nameCn: true } },
-          },
-        },
-        course: { select: { jwId: true, code: true, nameCn: true } },
-        teacher: { select: { id: true, nameCn: true } },
-        homework: {
-          select: {
-            id: true,
-            title: true,
-            section: { select: { code: true, jwId: true } },
-          },
-        },
-        sectionTeacher: {
-          select: {
-            section: {
-              select: {
-                jwId: true,
-                code: true,
-                course: { select: { jwId: true, code: true, nameCn: true } },
-              },
+  return withUserDbReadSnapshot(adminUserId, async (tx) => {
+    const data = await readModerationComments(tx, adminUserId, "rest", () =>
+      tx.comment.findMany({
+        where,
+        include: {
+          user: { select: { name: true } },
+          section: {
+            select: {
+              jwId: true,
+              code: true,
+              course: { select: { jwId: true, code: true, nameCn: true } },
             },
-            teacher: { select: { nameCn: true } },
+          },
+          course: { select: { jwId: true, code: true, nameCn: true } },
+          teacher: { select: { id: true, nameCn: true } },
+          homework: {
+            select: {
+              id: true,
+              title: true,
+              section: { select: { code: true, jwId: true } },
+            },
+          },
+          sectionTeacher: {
+            select: {
+              section: {
+                select: {
+                  jwId: true,
+                  code: true,
+                  course: { select: { jwId: true, code: true, nameCn: true } },
+                },
+              },
+              teacher: { select: { nameCn: true } },
+            },
+          },
+          youngEvent: {
+            select: { id: true, name: true, youngId: true },
           },
         },
-        youngEvent: {
-          select: { id: true, name: true, youngId: true },
-        },
-      },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-      skip,
-      take: pageSize,
-    });
+        orderBy: newestFirst,
+        skip,
+        take: pageSize,
+      }),
+    );
     const total = await tx.comment.count({ where });
-
-    await auditCommentIdentityRead({
-      adminUserId,
-      channel: "rest",
-      client: tx,
-      comments: data,
-    });
     return { data, total };
   });
 }
@@ -99,11 +95,7 @@ export async function listAdminModerationDescriptions({
     prisma.description.findMany({
       where,
       include: adminDescriptionInclude,
-      orderBy: [
-        { lastEditedAt: "desc" },
-        { updatedAt: "desc" },
-        { id: "desc" },
-      ],
+      orderBy: moderationDescriptionOrder,
       skip,
       take: pageSize,
     }),
@@ -128,7 +120,7 @@ export async function listAdminModerationHomeworks({
     prisma.homework.findMany({
       where,
       include: adminHomeworkInclude,
-      orderBy: [{ deletedAt: "desc" }, { createdAt: "desc" }, { id: "desc" }],
+      orderBy: moderationHomeworkOrder,
       skip,
       take: pageSize,
     }),
