@@ -26,6 +26,7 @@ import {
 } from "@/features/publications/lib/publication-page-navigation";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
 import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
+import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
 import { goto } from "$app/navigation";
@@ -51,11 +52,14 @@ onMount(() => {
   ready = true;
 });
 const appliedFilters = $derived(data.filters);
+const suggestedKeyword = $derived(
+  appliedFilters.keyword ?? noticeKeyword.safeParse(appliedFilters.query).data,
+);
 const subscriptionHref = $derived(
   WORKSPACE_NOTIFICATIONS_PATH +
     "?view=keywords" +
-    (appliedFilters.keyword
-      ? `&keyword=${encodeURIComponent(appliedFilters.keyword)}`
+    (suggestedKeyword
+      ? `&keyword=${encodeURIComponent(suggestedKeyword)}`
       : ""),
 );
 const aliases = $derived(publicSearchAliases(appliedFilters.query));

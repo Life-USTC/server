@@ -73,7 +73,12 @@ test("readers can preview a news topic, follow new notices and remove the subscr
     await input.fill("班车");
     await input.press("Enter");
     await expect(main.getByRole("alert")).toHaveText("已订阅这个关键词。");
-    await input.fill("校园招聘");
+    await page.goto("/news?query=校园招聘");
+    await main.getByRole("link", { name: "订阅关键词" }).click();
+    await expect(input).toHaveValue("校园招聘");
+    await expect(
+      main.getByRole("button", { name: "取消订阅「校园招聘」" }),
+    ).toHaveCount(0);
     await input.press("Enter");
     await main.getByRole("button", { name: "取消订阅「校园招聘」" }).click();
     await expect(

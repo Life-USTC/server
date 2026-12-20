@@ -236,6 +236,10 @@ test("classification, topic history and subscriptions follow the current public 
       { title: "一周要闻 | 高新校区停电通知、奖学金名单" },
       { title: "关于道路施工的通告", bodyText: "原校车队院内道路封闭。" },
       { title: "周六考试相关事宜" },
+      {
+        title: "校园摄影作品征集启动",
+        bodyText: "欢迎师生在截止日期前提交原创作品。",
+      },
     ].map((fields, i) => ({
       ...original,
       bodyText: "",
@@ -269,6 +273,7 @@ test("classification, topic history and subscriptions follow the current public 
         "仪器使用培训交流会",
         "校园招聘简章",
         "周六考试相关事宜",
+        "校园摄影作品征集启动",
       ]),
     );
     expect(titles).not.toContain("一周要闻 | 高新校区停电通知、奖学金名单");
