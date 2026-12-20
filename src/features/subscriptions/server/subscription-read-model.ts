@@ -17,13 +17,10 @@ export {
 } from "./subscription-read-model-shared";
 export {
   buildSubscribedScheduleEntryDto,
-  countUpcomingSubscribedExams,
   listSubscribedExamPage,
   listSubscribedExams,
   listSubscribedSchedulePage,
   listSubscribedSchedules,
-  listTodaySubscribedSchedulesWithCount,
-  listUpcomingSubscribedExamsWithCount,
   type SubscribedSectionContext,
   toSubscribedScheduleEntryDto,
 } from "./subscription-schedule-exam-read-model";

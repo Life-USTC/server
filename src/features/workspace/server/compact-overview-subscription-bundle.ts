@@ -1,219 +1,151 @@
-import {
-  getHomeworkCommentCounts,
-  type HomeworkItemWithState,
-  withHomeworkItemState,
-} from "@/features/homeworks/server/homework-item-state";
-import {
-  fetchSubscribedHomeworkRlsSnapshot,
-  localizeSubscribedHomeworkWorkspaceItems,
-} from "@/features/subscriptions/server/subscription-homework-list";
-import { buildSubscribedHomeworkQuery } from "@/features/subscriptions/server/subscription-homework-read-helpers";
-import type { UserSubscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
-import {
-  listTodaySubscribedSchedulesWithCount,
-  listUpcomingSubscribedExamsWithCount,
-} from "@/features/subscriptions/server/subscription-read-model";
-import type { HomeworkWithSection } from "@/features/subscriptions/server/subscription-workspace-types";
+import { completionRequiredForSubscriptionKind } from "@/features/homeworks/lib/homework-completion-state";
+import type { SubscriptionKind } from "@/features/subscriptions/lib/subscription-kind";
+import type {
+  Course,
+  Exam,
+  ExamRoom,
+  Homework,
+  Room,
+  Schedule,
+  ScheduleTeacher,
+  Section,
+  Semester,
+  Teacher,
+} from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import { withUserDbContext } from "@/lib/db/prisma";
-import type { WorkspaceOverviewStage } from "@/lib/metrics/analytics-engine";
+import { toLocalizedCampusName } from "@/lib/academic-campus";
+import type { SnapshotQueryable } from "@/lib/db/runtime-database-snapshot";
+import { toLocalizedNameDto } from "@/lib/localized-name";
+import { serializeScheduleTimeFields } from "@/shared/lib/schedule-serialization";
 
-type OverviewSubscriptionReads = {
-  counts: {
-    pendingHomeworksCount: number;
-    todaySchedulesCount: number;
-    upcomingExamsCount: number;
-    dueSoonHomeworksCount: number;
-  };
-  dueSoonHomeworks: HomeworkItemWithState<HomeworkWithSection>[];
-  schedules: Awaited<
-    ReturnType<typeof listTodaySubscribedSchedulesWithCount>
-  >["items"];
-  upcomingExams: Awaited<
-    ReturnType<typeof listUpcomingSubscribedExamsWithCount>
-  >["items"];
+type Name = Pick<Course, "nameCn" | "nameEn">;
+type Place = Pick<Room, "id" | "jwId" | "nameCn" | "nameEn">;
+type SampleSection = Pick<Section, "id" | "jwId" | "code"> & {
+  course: Pick<Course, "id" | "jwId" | "code"> & Name;
+  semester: Pick<Semester, "id" | "jwId" | "code" | "nameCn"> | null;
+};
+type ScheduleSample = Pick<
+  Schedule,
+  "id" | "weekday" | "startTime" | "endTime" | "weekIndex" | "customPlace"
+> & {
+  date: string;
+  section: SampleSection;
+  room:
+    | (Place & { building: (Place & { campus: Place | null }) | null })
+    | null;
+  teacherParticipations: (Pick<ScheduleTeacher, "periods" | "exerciseClass"> & {
+    teacher: Pick<Teacher, "id" | "code"> & Name;
+  })[];
+};
+type ExamSample = Pick<
+  Exam,
+  "id" | "startTime" | "endTime" | "examType" | "examMode" | "examTakeCount"
+> & {
+  // Exam_jwId_safe_integer makes this JSON number exact.
+  jwId: number;
+  examDate: string;
+  section: SampleSection;
+  examBatch: (Name & { id: number }) | null;
+  examRooms: Pick<ExamRoom, "id" | "room" | "count">[];
+};
+type HomeworkSample = Pick<Homework, "id" | "sectionId" | "title"> & {
+  kind: SubscriptionKind;
+  publishedAt: string | null;
+  submissionStartAt: string | null;
+  submissionDueAt: string;
+  description: { content: string } | null;
+  section: { jwId: number; course: Name };
+  commentCount: number;
 };
 
-const emptySubscriptionReads: OverviewSubscriptionReads = {
-  counts: {
-    pendingHomeworksCount: 0,
-    todaySchedulesCount: 0,
-    upcomingExamsCount: 0,
-    dueSoonHomeworksCount: 0,
-  },
-  dueSoonHomeworks: [],
-  schedules: [],
-  upcomingExams: [],
+type Agenda = {
+  name: string | null;
+  image: string | null;
+  is_admin: boolean;
+  pending_count: number;
+  due_count: number;
+  schedule_count: number;
+  exam_count: number;
+  schedule_samples: ScheduleSample[];
+  exam_samples: ExamSample[];
+  due_homeworks: HomeworkSample[];
 };
 
-async function loadOverviewHomeworkRlsReads(input: {
-  atTime: Date;
-  homeworkWindowEnd: Date;
-  includeSamples: boolean;
-  limit: number;
-  subscriptionKinds: UserSubscriptionKindsSnapshot;
-}) {
-  const { subscriptionKinds } = input;
-  const { userId } = subscriptionKinds;
-  const pending = {
-    completed: false,
-    includeDeleted: false,
-    now: input.atTime,
-    subscriptionKinds,
-  };
-  const dueSoonQuery = buildSubscribedHomeworkQuery({
-    ...pending,
-    dueAtFrom: input.atTime,
-    dueAtTo: input.homeworkWindowEnd,
-    limit: input.includeSamples ? input.limit : undefined,
-    requireDueDate: true,
-  });
-
-  return withUserDbContext(userId, async (tx) => {
-    const pendingHomeworksCount = await tx.homework.count({
-      where: buildSubscribedHomeworkQuery({ ...pending, requireDueDate: false })
-        .where,
-    });
-    const dueSoonRls = await fetchSubscribedHomeworkRlsSnapshot(
-      tx,
-      userId,
-      dueSoonQuery,
-      input.includeSamples,
-    );
-    // Keep the viewer-specific comment counts in this RLS transaction.
-    const commentCounts = dueSoonRls.homeworkIds.length
-      ? await getHomeworkCommentCounts(dueSoonRls.homeworkIds, userId)
-      : undefined;
-    return { dueSoonRls, pendingHomeworksCount, commentCounts };
-  });
+export async function readWorkspaceAgenda(
+  connection: SnapshotQueryable,
+  atTime: Date,
+  through: Date,
+  take: number,
+) {
+  const {
+    rows: [agenda],
+  } = await connection.query<Agenda>(
+    "SELECT * FROM public.read_workspace_agenda($1, $2, $3)",
+    [atTime.toISOString(), through.toISOString(), take],
+  );
+  return agenda;
 }
 
-export async function loadOverviewSubscriptionReads(input: {
-  atTime: Date;
-  homeworkWindowEnd: Date;
-  includeSamples?: boolean;
-  limit: number;
-  locale: AppLocale;
-  runStage: <T>(
-    stage: WorkspaceOverviewStage,
-    work: () => Promise<T>,
-  ) => Promise<T>;
-  subscriptionKinds: UserSubscriptionKindsSnapshot;
-  todayStart: Date;
-  tomorrowStart: Date;
-}): Promise<OverviewSubscriptionReads> {
-  const {
-    atTime,
-    homeworkWindowEnd,
-    includeSamples = true,
-    limit,
-    locale,
-    runStage,
-    subscriptionKinds,
-    todayStart,
-    tomorrowStart,
-  } = input;
-  const { userId, kinds } = subscriptionKinds;
-  const sectionIds = [...kinds.keys()];
-
-  if (sectionIds.length === 0) {
-    return emptySubscriptionReads;
-  }
-
-  const schedulesOverviewPromise = listTodaySubscribedSchedulesWithCount(
-    userId,
-    {
-      todayStart,
-      tomorrowStart,
-      includeItems: includeSamples,
-      limit: includeSamples ? limit : undefined,
-      locale,
-      sectionIds,
-    },
+/** The database selected the samples and their relations together. Localize without further reads. */
+export function localizeOverviewSamples(agenda: Agenda, locale: AppLocale) {
+  const localize = <T extends Name>(item: T) => ({
+    ...item,
+    ...toLocalizedNameDto(item, locale),
+  });
+  const section = (item: SampleSection) => ({
+    ...item,
+    course: localize(item.course),
+  });
+  const schedules = agenda.schedule_samples.map((item) => {
+    const { room } = item;
+    const building = room?.building;
+    const campus = building?.campus;
+    const teacherParticipations = item.teacherParticipations.map((p) => ({
+      ...p,
+      teacher: localize(p.teacher),
+    }));
+    return serializeScheduleTimeFields({
+      ...item,
+      date: new Date(item.date),
+      section: section(item.section),
+      teacherParticipations,
+      teachers: teacherParticipations.map((p) => p.teacher),
+      room: room
+        ? {
+            ...localize(room),
+            building: building
+              ? {
+                  ...localize(building),
+                  campus: campus
+                    ? {
+                        id: campus.id,
+                        ...toLocalizedCampusName(campus, locale),
+                      }
+                    : null,
+                }
+              : null,
+          }
+        : null,
+    });
+  });
+  const upcomingExams = agenda.exam_samples.map((exam) => ({
+    ...exam,
+    examDate: new Date(exam.examDate),
+    section: section(exam.section),
+    examBatch: exam.examBatch ? localize(exam.examBatch) : null,
+  }));
+  const dueSoonHomeworks = agenda.due_homeworks.map(
+    ({ kind, section, ...h }) => ({
+      ...h,
+      publishedAt: h.publishedAt ? new Date(h.publishedAt) : null,
+      submissionStartAt: h.submissionStartAt
+        ? new Date(h.submissionStartAt)
+        : null,
+      submissionDueAt: new Date(h.submissionDueAt),
+      section: { ...section, course: localize(section.course) },
+      completionRequired: completionRequiredForSubscriptionKind(kind),
+      completion: null,
+    }),
   );
-  const examsOverviewPromise = listUpcomingSubscribedExamsWithCount(userId, {
-    atTime,
-    includeItems: includeSamples,
-    limit: includeSamples ? limit : undefined,
-    locale,
-    sectionIds,
-  });
-  const homeworkRlsPromise = loadOverviewHomeworkRlsReads({
-    atTime,
-    homeworkWindowEnd,
-    includeSamples,
-    limit,
-    subscriptionKinds,
-  });
-
-  if (!includeSamples) {
-    const [homeworkRls, schedulesOverview, examsOverview] = await runStage(
-      "counts",
-      () =>
-        Promise.all([
-          homeworkRlsPromise,
-          schedulesOverviewPromise,
-          examsOverviewPromise,
-        ]),
-    );
-
-    return {
-      counts: {
-        pendingHomeworksCount: homeworkRls.pendingHomeworksCount,
-        todaySchedulesCount: schedulesOverview.total,
-        upcomingExamsCount: examsOverview.total,
-        dueSoonHomeworksCount: homeworkRls.dueSoonRls.total,
-      },
-      dueSoonHomeworks: [],
-      schedules: [],
-      upcomingExams: [],
-    };
-  }
-
-  const dueSoonHomeworksRawPromise = homeworkRlsPromise.then((homeworkRls) => {
-    if (homeworkRls.dueSoonRls.homeworkIds.length === 0) {
-      return [];
-    }
-    return runStage("lists", () =>
-      localizeSubscribedHomeworkWorkspaceItems(
-        homeworkRls.dueSoonRls,
-        locale,
-        kinds,
-      ),
-    );
-  });
-  const dueSoonHomeworksPromise = Promise.all([
-    dueSoonHomeworksRawPromise,
-    homeworkRlsPromise,
-  ]).then(([raw, homeworkRls]) =>
-    runStage("item_state", () =>
-      withHomeworkItemState(raw, userId, homeworkRls.commentCounts),
-    ),
-  );
-
-  const [
-    [homeworkRls, schedulesOverview, upcomingExamsOverview],
-    dueSoonHomeworks,
-  ] = await Promise.all([
-    runStage("counts", () =>
-      Promise.all([
-        homeworkRlsPromise,
-        schedulesOverviewPromise,
-        examsOverviewPromise,
-      ]),
-    ),
-    dueSoonHomeworksPromise,
-  ]);
-
-  return {
-    counts: {
-      pendingHomeworksCount: homeworkRls.pendingHomeworksCount,
-      todaySchedulesCount: schedulesOverview.total,
-      upcomingExamsCount: upcomingExamsOverview.total,
-      dueSoonHomeworksCount: homeworkRls.dueSoonRls.total,
-    },
-    dueSoonHomeworks,
-    schedules: schedulesOverview.items,
-    upcomingExams: upcomingExamsOverview.items,
-  };
+  return { schedules, upcomingExams, dueSoonHomeworks };
 }

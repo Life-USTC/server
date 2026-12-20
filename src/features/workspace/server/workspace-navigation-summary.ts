@@ -60,11 +60,6 @@ async function loadNavigationAggregate(
   options: AggregateOptions = {},
 ): Promise<WorkspaceNavigationAggregate> {
   const referenceNow = shanghaiDayjs(referenceDate);
-  // Exam.examDate is a SQL DATE. Bind calendar-date keys rather than Shanghai
-  // midnight instants, whose UTC date is the previous calendar day.
-  const todayDate = referenceNow.format("YYYY-MM-DD");
-  const yesterdayDate = referenceNow.subtract(1, "day").format("YYYY-MM-DD");
-  const beforeDayEnd = referenceNow.isBefore(referenceNow.endOf("day"));
   const todayStart = referenceNow.startOf("day").toDate();
   const tomorrowStart = referenceNow.add(1, "day").startOf("day").toDate();
   const semesters =
@@ -86,7 +81,6 @@ async function loadNavigationAggregate(
   const semesterEnd = currentSemester?.endDate
     ? shanghaiDayjs(currentSemester.endDate).endOf("day").toDate()
     : referenceNow.add(6, "month").endOf("day").toDate();
-  const nowHHmm = referenceNow.hour() * 100 + referenceNow.minute();
 
   // The signed page already read these roles. A standalone navigation request
   // loads the same columns under the caller's RLS context. Passing an active
@@ -120,20 +114,11 @@ async function loadNavigationAggregate(
     ),
     pending_homeworks AS MATERIALIZED (
       SELECT section."semesterId", homework."submissionDueAt"
-      FROM "Homework" AS homework
-      JOIN active_sections AS section ON section."sectionId" = homework."sectionId"
-      WHERE homework."deletedAt" IS NULL
-        AND NOT EXISTS (
-          SELECT 1
-          FROM "HomeworkCompletion" AS completion
-          WHERE completion."homeworkId" = homework.id
-            AND completion."userId" = ${userId}
-        )
-        AND (
-          section.kind <> 'teaching_assistant'
-          OR homework."submissionDueAt" IS NULL
-          OR homework."submissionDueAt" > ${referenceDate}
-        )
+      FROM active_sections AS section
+      CROSS JOIN LATERAL public.pending_section_homeworks(
+        section."sectionId", section.kind::public."SubscriptionKind",
+        ${referenceDate.toISOString()}::timestamptz
+      ) AS homework
     )
     SELECT
       ${unreadNotificationsSql(userId, referenceDate)}
@@ -154,26 +139,10 @@ async function loadNavigationAggregate(
       ) AS highlight_pending_homeworks,
       (
         SELECT count(*)
-        FROM "Exam" AS exam
-        WHERE exam."sectionId" IN (
-            SELECT "sectionId" FROM active_sections
-          )
-          AND (
-            exam."examDate" > ${todayDate}::date
-            OR (
-              exam."examDate" = ${todayDate}::date
-              AND (
-                (exam."endTime" IS NULL AND ${beforeDayEnd})
-                OR exam."endTime" > ${nowHHmm}
-                OR exam."endTime" < exam."startTime"
-              )
-            )
-            OR (
-              exam."examDate" = ${yesterdayDate}::date
-              AND exam."endTime" < exam."startTime"
-              AND exam."endTime" > ${nowHHmm}
-            )
-          )
+        FROM active_sections AS section
+        CROSS JOIN LATERAL public.upcoming_section_exams(
+          section."sectionId", ${referenceDate.toISOString()}::timestamptz
+        ) AS exam
       ) AS exams_count,
       (
         (
