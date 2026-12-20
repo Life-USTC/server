@@ -79,6 +79,9 @@ requirements:
     when: Read each failure on desktop and mobile and follow its recovery action.
     then:
     - State errors explain how to restart the request and provide a fresh sign-in action.
+    - State rejection diagnostics distinguish missing verification, expired state and failed
+      binding checks using fixed reasons. They exclude state, cookies, callback URLs, provider
+      text and user data. Missing verification alone does not establish a replay.
     - Consent errors explain how to restart from the requesting app. Internal provider details are not displayed.
     - A device error provides a way to enter another code. Device approval lists localized permissions.
     - An unexpected consent client lookup failure follows the shared server-error path.

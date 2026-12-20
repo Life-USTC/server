@@ -11,6 +11,11 @@ test("recover from browser authorization and device errors", async ({
     .context()
     .addCookies([{ name: "NEXT_LOCALE", value: locale, url: baseURL }]);
 
+  // An unissued state must go through the real callback and recovery redirect.
+  await page.goto(
+    `/api/auth/callback/oidc?error=access_denied&state=${crypto.randomUUID()}`,
+  );
+  await expect(page).toHaveURL(/\/error\?error=state_mismatch$/);
   await page.goto(
     "/api/auth/error?error=state_mismatch&error_description=Provider%20diagnostic",
   );
