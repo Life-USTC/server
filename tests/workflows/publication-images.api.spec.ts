@@ -111,6 +111,9 @@ test("download archived attachments with safe extensions and unchanged content t
       },
     };
   });
+  // Two different Word forms share a label. Only one source URL reveals
+  // the correct extension before the detail reader inspects their bytes.
+  const forms = files.slice(-2);
   const observedAt = "2025-03-01T12:00:00Z";
   const batchId = randomUUID();
   const response = await request.post(batches, {
@@ -131,7 +134,16 @@ test("download archived attachments with safe extensions and unchanged content t
           observedAt,
           revisionHash: sha256(runId),
           imageSources: {},
-          objects: files.map(({ manifest }) => manifest),
+          objects: files.map((file) => {
+            const index = forms.indexOf(file);
+            if (index < 0) return file.manifest;
+            return {
+              ...file.manifest,
+              sortOrder: index + 1,
+              filename: "复试承诺书.doc",
+              sourceUrl: `https://${host}/${runId}/${index}.doc${index === 0 ? "x" : ""}`,
+            };
+          }),
         },
       ],
     },
@@ -161,6 +173,17 @@ test("download archived attachments with safe extensions and unchanged content t
       }),
     ).toBeOK();
   }
+  const second = forms[1];
+  const direct = await request.get(
+    `/api/publications/objects/asset/${second.manifest.sha256}?publication=${publicationId}`,
+  );
+  await expect(direct).toBeOK();
+  expect(
+    decodeURIComponent(
+      direct.headers()["content-disposition"].split("filename*=UTF-8''")[1],
+    ),
+  ).toBe("复试承诺书 (2).docx");
+  expect(await direct.body()).toEqual(second.bytes);
   const detail = await request.get(`/api/publications/${publicationId}`);
   await expect(detail).toBeOK();
   const { revision } = await detail.json();
@@ -184,7 +207,16 @@ test("download archived attachments with safe extensions and unchanged content t
     const scoped = await request.get(`${path}?publication=${publicationId}`);
     await expect(scoped).toBeOK();
     const disposition = scoped.headers()["content-disposition"];
-    expect(disposition).toContain("filename*=UTF-8''Publication%20attachments");
+    const form = forms.findIndex((file) => file.manifest === manifest);
+    if (form < 0) {
+      expect(disposition).toContain(
+        "filename*=UTF-8''Publication%20attachments",
+      );
+    } else {
+      expect(
+        decodeURIComponent(disposition.split("filename*=UTF-8''")[1]),
+      ).toBe(form === 0 ? "复试承诺书.docx" : "复试承诺书 (2).docx");
+    }
     expect(disposition).not.toMatch(/unsafe|reader|html/);
     expect(disposition.endsWith(extension || ".bin")).toBe(true);
     if (
