@@ -3,9 +3,10 @@ import { TODO_LIST_DEFAULT_LIMIT } from "@/features/todos/lib/todo-list-limits";
 import { DEFAULT_TODO_PRIORITY } from "@/features/todos/lib/todo-priority";
 import type { Prisma, TodoPriority } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
+import { normalizeRlsUserId } from "@/lib/db/rls-context";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 
-import { loadTodoSummary } from "./todo-summary-read-model";
+import { readTodoPage } from "./todo-summary-read-model";
 
 export const todoSnapshotSelect = {
   id: true,
@@ -18,22 +19,7 @@ export const todoSnapshotSelect = {
   updatedAt: true,
 } as const satisfies Prisma.TodoSelect;
 
-export const todoDueSampleSelect = {
-  id: true,
-  title: true,
-  priority: true,
-  dueAt: true,
-  createdAt: true,
-} as const satisfies Prisma.TodoSelect;
-
-export const todoListOrderBy = [
-  { completed: "asc" },
-  { dueAt: "asc" },
-  { createdAt: "desc" },
-  { id: "asc" },
-] satisfies Prisma.TodoOrderByWithRelationInput[];
-
-export const todoDueDateOrderBy = [
+const todoDueDateOrderBy = [
   { dueAt: "asc" },
   { createdAt: "desc" },
   { id: "asc" },
@@ -41,10 +27,6 @@ export const todoDueDateOrderBy = [
 
 export type TodoSnapshot = Prisma.TodoGetPayload<{
   select: typeof todoSnapshotSelect;
-}>;
-
-export type TodoDueSample = Prisma.TodoGetPayload<{
-  select: typeof todoDueSampleSelect;
 }>;
 
 // Omitted fields are unchanged. Null clears the description or deadline.
@@ -83,21 +65,8 @@ function buildTodoMutationData(input: TodoMutationDataInput) {
   return updates;
 }
 
-function requireTodoUserId(where: Prisma.TodoWhereInput) {
-  if (typeof where.userId !== "string" || !where.userId) {
-    throw new Error("Todo queries require an explicit user ID");
-  }
-  return normalizeTodoUserId(where.userId);
-}
-
-function normalizeTodoUserId(userId: string) {
-  const normalized = userId.trim();
-  if (!normalized) throw new Error("Todo queries require an explicit user ID");
-  return normalized;
-}
-
 export async function createTodo(input: TodoCreateInput) {
-  const userId = normalizeTodoUserId(input.userId);
+  const userId = normalizeRlsUserId(input.userId);
   const todo = await withUserDbContext(userId, (tx) =>
     tx.todo.create({
       select: { id: true },
@@ -115,7 +84,7 @@ export async function createTodo(input: TodoCreateInput) {
 }
 
 export function getOwnedTodo(id: string, userId: string) {
-  const owner = normalizeTodoUserId(userId);
+  const owner = normalizeRlsUserId(userId);
   return withUserDbContext(owner, (tx) =>
     tx.todo.findUnique({
       where: { id, userId: owner },
@@ -124,315 +93,50 @@ export function getOwnedTodo(id: string, userId: string) {
   );
 }
 
-export async function listTodos(where: Prisma.TodoWhereInput) {
-  return listTodoSnapshots({ where });
-}
-
-function buildTodoListWhere(userId: string, filters?: TodoListFilters) {
-  const where: Prisma.TodoWhereInput = { userId };
-  if (!filters) return where;
-
-  if (filters.completed !== undefined) where.completed = filters.completed;
-  if (filters.priority) where.priority = filters.priority;
-  if (filters.dueBefore || filters.dueAfter) {
-    where.dueAt = {
-      ...(filters.dueBefore ? { lt: filters.dueBefore } : {}),
-      ...(filters.dueAfter ? { gte: filters.dueAfter } : {}),
-    };
-  }
-
-  return where;
-}
-
-export async function listTodoSnapshots(input: {
-  orderBy?: Prisma.TodoOrderByWithRelationInput[];
-  take?: number;
-  where: Prisma.TodoWhereInput;
-}) {
-  const userId = requireTodoUserId(input.where);
-  return withUserDbContext(userId, (tx) =>
-    findTodoSnapshots(tx, {
-      ...input,
-      where: { ...input.where, userId },
+// The Web list and calendar are intentionally unpaged.
+export function listTodos(userId: string, completed?: boolean) {
+  const owner = normalizeRlsUserId(userId);
+  return withUserDbContext(owner, (tx) =>
+    tx.todo.findMany({
+      where: { userId: owner, completed },
+      select: todoSnapshotSelect,
+      orderBy: [{ completed: "asc" }, ...todoDueDateOrderBy],
     }),
   );
 }
 
-function findTodoSnapshots(
-  tx: Prisma.TransactionClient,
-  input: {
-    orderBy?: Prisma.TodoOrderByWithRelationInput[];
-    take?: number;
-    where: Prisma.TodoWhereInput;
-  },
-) {
-  return tx.todo.findMany({
-    where: input.where,
-    select: todoSnapshotSelect,
-    orderBy: input.orderBy ?? todoListOrderBy,
-    ...(input.take !== undefined && { take: input.take }),
-  });
-}
-
-export async function listDueTodoSnapshots(input: {
-  completed?: boolean;
+export function listDueTodoSnapshots(input: {
+  completed: boolean;
   dueAtFrom?: Date;
   dueAtTo?: Date;
   includeDueAtTo?: boolean;
-  take?: number;
   userId: string;
 }) {
-  return listTodoSnapshots({
-    orderBy: todoDueDateOrderBy,
-    take: input.take,
-    where: buildDueTodoWhere(input),
-  });
-}
-
-function listDueTodoSamplesInTransaction(
-  tx: Prisma.TransactionClient,
-  input: {
-    completed?: boolean;
-    dueAtFrom?: Date;
-    dueAtTo?: Date;
-    includeDueAtTo?: boolean;
-    take?: number;
-    userId: string;
-  },
-) {
-  const userId = normalizeTodoUserId(input.userId);
-  return tx.todo.findMany({
-    where: buildDueTodoWhere({ ...input, userId }),
-    select: todoDueSampleSelect,
-    orderBy: todoDueDateOrderBy,
-    ...(input.take !== undefined && { take: input.take }),
-  });
-}
-
-export async function countIncompleteTodos(userId: string) {
-  userId = normalizeTodoUserId(userId);
+  const userId = normalizeRlsUserId(input.userId);
   return withUserDbContext(userId, (tx) =>
-    countIncompleteTodosInTransaction(tx, userId),
+    tx.todo.findMany({
+      where: {
+        userId,
+        completed: input.completed,
+        dueAt: {
+          not: null,
+          gte: input.dueAtFrom,
+          ...(input.includeDueAtTo
+            ? { lte: input.dueAtTo }
+            : { lt: input.dueAtTo }),
+        },
+      },
+      select: todoSnapshotSelect,
+      orderBy: todoDueDateOrderBy,
+    }),
   );
 }
 
-function countIncompleteTodosInTransaction(
-  tx: Prisma.TransactionClient,
-  userId: string,
-) {
-  return tx.todo.count({
-    where: { userId, completed: false },
-  });
-}
-
-export async function countDueTodos(input: {
-  completed?: boolean;
-  dueAtFrom?: Date;
-  dueAtTo?: Date;
-  includeDueAtTo?: boolean;
-  userId: string;
-}) {
-  const userId = normalizeTodoUserId(input.userId);
-  return withUserDbContext(userId, (tx) =>
-    countDueTodosInTransaction(tx, { ...input, userId }),
+export function countIncompleteTodos(userId: string) {
+  const owner = normalizeRlsUserId(userId);
+  return withUserDbContext(owner, (tx) =>
+    tx.todo.count({ where: { userId: owner, completed: false } }),
   );
-}
-
-function countDueTodosInTransaction(
-  tx: Prisma.TransactionClient,
-  input: {
-    completed?: boolean;
-    dueAtFrom?: Date;
-    dueAtTo?: Date;
-    includeDueAtTo?: boolean;
-    userId: string;
-  },
-) {
-  const userId = normalizeTodoUserId(input.userId);
-  return tx.todo.count({
-    where: buildDueTodoWhere({ ...input, userId }),
-  });
-}
-
-export type OverviewTodoBundleCounts = {
-  completed: number;
-  dueSoon: number;
-  incomplete: number;
-  overdue: number;
-};
-
-async function countTodoBundleInTransaction(
-  tx: Prisma.TransactionClient,
-  input: {
-    homeworkWindowEnd: Date;
-    now: Date;
-    userId: string;
-  },
-): Promise<OverviewTodoBundleCounts> {
-  const userId = normalizeTodoUserId(input.userId);
-  const rows = await tx.$queryRaw<
-    [
-      {
-        completed: bigint;
-        due_soon: bigint;
-        incomplete: bigint;
-        overdue: bigint;
-      },
-    ]
-  >`
-    SELECT
-      count(*) FILTER (WHERE NOT completed) AS incomplete,
-      count(*) FILTER (WHERE completed) AS completed,
-      count(*) FILTER (
-        WHERE NOT completed AND "dueAt" IS NOT NULL AND "dueAt" < ${input.now}
-      ) AS overdue,
-      count(*) FILTER (
-        WHERE NOT completed
-          AND "dueAt" IS NOT NULL
-          AND "dueAt" >= ${input.now}
-          AND "dueAt" <= ${input.homeworkWindowEnd}
-      ) AS due_soon
-    FROM "Todo"
-    WHERE "userId" = ${userId}
-  `;
-  const row = rows[0];
-  return {
-    incomplete: Number(row.incomplete),
-    completed: Number(row.completed),
-    overdue: Number(row.overdue),
-    dueSoon: Number(row.due_soon),
-  };
-}
-
-export function countOverviewTodoBundleInTransaction(
-  tx: Prisma.TransactionClient,
-  input: {
-    homeworkWindowEnd: Date;
-    now: Date;
-    userId: string;
-  },
-) {
-  return countTodoBundleInTransaction(tx, input);
-}
-
-async function loadOverviewTodoBundleInTransaction(
-  tx: Prisma.TransactionClient,
-  input: {
-    homeworkWindowEnd: Date;
-    includeSamples: boolean;
-    limit?: number;
-    now: Date;
-    userId: string;
-  },
-) {
-  const userId = normalizeTodoUserId(input.userId);
-  const fusedCountsPromise = countTodoBundleInTransaction(tx, {
-    userId,
-    now: input.now,
-    homeworkWindowEnd: input.homeworkWindowEnd,
-  });
-  const dueInput = {
-    userId,
-    completed: false as const,
-    dueAtFrom: input.now,
-    dueAtTo: input.homeworkWindowEnd,
-    includeDueAtTo: true as const,
-  };
-  const [fusedCounts, todos, dueTodos] = await Promise.all([
-    fusedCountsPromise,
-    input.includeSamples
-      ? findTodoSnapshots(tx, {
-          where: buildTodoListWhere(userId, { completed: false }),
-          take: input.limit,
-        })
-      : Promise.resolve([]),
-    input.includeSamples
-      ? listDueTodoSamplesInTransaction(tx, {
-          ...dueInput,
-          take: input.limit,
-        })
-      : Promise.resolve([]),
-  ]);
-
-  return {
-    todos: {
-      counts: {
-        incomplete: fusedCounts.incomplete,
-        completed: fusedCounts.completed,
-        overdue: fusedCounts.overdue,
-      },
-      todos,
-    },
-    dueTodosCount: fusedCounts.dueSoon,
-    dueTodos,
-  };
-}
-
-function buildDueTodoWhere(input: {
-  completed?: boolean;
-  dueAtFrom?: Date;
-  dueAtTo?: Date;
-  includeDueAtTo?: boolean;
-  userId: string;
-}) {
-  const userId = normalizeTodoUserId(input.userId);
-  const dueAt: Prisma.DateTimeNullableFilter = { not: null };
-  if (input.dueAtFrom) dueAt.gte = input.dueAtFrom;
-  if (input.dueAtTo) {
-    if (input.includeDueAtTo) {
-      dueAt.lte = input.dueAtTo;
-    } else {
-      dueAt.lt = input.dueAtTo;
-    }
-  }
-
-  const where: Prisma.TodoWhereInput = {
-    userId,
-    dueAt,
-  };
-  if (input.completed !== undefined) where.completed = input.completed;
-  return where;
-}
-
-export async function loadOverviewTodoBundle(input: {
-  homeworkWindowEnd: Date;
-  includeSamples?: boolean;
-  limit?: number;
-  now: Date;
-  runDueTodoCount?: <T>(work: () => Promise<T>) => Promise<T>;
-  runDueTodoSample?: <T>(work: () => Promise<T>) => Promise<T>;
-  runTodoSummary?: <T>(work: () => Promise<T>) => Promise<T>;
-  userId: string;
-}) {
-  const userId = normalizeTodoUserId(input.userId);
-  const includeSamples = input.includeSamples ?? true;
-  const identity = <T>(work: () => Promise<T>) => work();
-  const runTodoSummary = input.runTodoSummary ?? identity;
-  const runDueTodoCount = input.runDueTodoCount ?? identity;
-  const runDueTodoSample = input.runDueTodoSample ?? identity;
-
-  return withUserDbContext(userId, async (tx) => {
-    const bundlePromise = loadOverviewTodoBundleInTransaction(tx, {
-      userId,
-      now: input.now,
-      homeworkWindowEnd: input.homeworkWindowEnd,
-      includeSamples,
-      limit: input.limit,
-    });
-    const [todos, dueTodosCount, dueTodos] = await Promise.all([
-      runTodoSummary(() => bundlePromise.then((bundle) => bundle.todos)),
-      runDueTodoCount(() =>
-        bundlePromise.then((bundle) => bundle.dueTodosCount),
-      ),
-      includeSamples
-        ? runDueTodoSample(() =>
-            bundlePromise.then((bundle) => bundle.dueTodos),
-          )
-        : Promise.resolve([]),
-    ]);
-
-    return { todos, dueTodosCount, dueTodos };
-  });
 }
 
 export async function listTodoSummary(input: {
@@ -441,58 +145,31 @@ export async function listTodoSummary(input: {
   take?: number;
   userId: string;
 }) {
-  const userId = normalizeTodoUserId(input.userId);
-  return loadTodoSummary({
-    userId,
+  const { counts, todos } = await readTodoPage({
+    userId: input.userId,
     now: input.now ?? new Date(),
     filters: input.filters,
     take: input.take ?? TODO_LIST_DEFAULT_LIMIT,
   });
+  return { counts, todos };
 }
 
 export async function listTodoPage(input: {
-  filters?: TodoListFilters;
-  pagination: {
-    page: number;
-    pageSize: number;
-  };
-  userId: string;
-}) {
-  const userId = normalizeTodoUserId(input.userId);
-  const where = buildTodoListWhere(userId, input.filters);
-  const pagination = normalizePagination(input.pagination);
-  return withUserDbContext(userId, async (tx) => {
-    const data = await tx.todo.findMany({
-      where,
-      select: todoSnapshotSelect,
-      orderBy: todoListOrderBy,
-      skip: pagination.skip,
-      take: pagination.pageSize,
-    });
-    const total = await tx.todo.count({ where });
-    return buildPaginatedResponse(
-      data,
-      pagination.page,
-      pagination.pageSize,
-      total,
-    );
-  });
-}
-
-export async function listPaginatedTodoSummary(input: {
+  includeCounts?: boolean;
   filters?: TodoListFilters;
   pagination: { page: number; pageSize: number };
   userId: string;
 }) {
-  const [page, summary] = await Promise.all([
-    listTodoPage(input),
-    listTodoSummary({ userId: input.userId, take: 0 }),
-  ]);
-  return {
-    data: page.data,
-    pagination: page.pagination,
-    meta: { counts: summary.counts },
-  };
+  const { page, pageSize, skip } = normalizePagination(input.pagination);
+  const { todos, total, counts } = await readTodoPage({
+    userId: input.userId,
+    now: input.includeCounts ? new Date() : null,
+    filters: input.filters,
+    take: pageSize,
+    skip,
+  });
+  const result = buildPaginatedResponse(todos, page, pageSize, total);
+  return input.includeCounts ? { ...result, meta: { counts } } : result;
 }
 
 export async function updateOwnedTodo(input: {
@@ -500,7 +177,7 @@ export async function updateOwnedTodo(input: {
   id: string;
   userId: string;
 }) {
-  const userId = normalizeTodoUserId(input.userId);
+  const userId = normalizeRlsUserId(input.userId);
   const updates = buildTodoMutationData(input.data);
   if (Object.keys(updates).length === 0) {
     const existing = await getOwnedTodo(input.id, userId);
@@ -520,7 +197,7 @@ export async function updateOwnedTodo(input: {
 }
 
 export async function deleteOwnedTodo(id: string, userId: string) {
-  const owner = normalizeTodoUserId(userId);
+  const owner = normalizeRlsUserId(userId);
   const { count } = await withUserDbContext(owner, (tx) =>
     tx.todo.deleteMany({ where: { id, userId: owner } }),
   );

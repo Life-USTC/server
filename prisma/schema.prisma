@@ -2317,6 +2317,8 @@ model CampusNotification {
 
   @@unique([userId, dedupeKey])
   @@index([userId, createdAt, id])
+  @@index([userId, sourceId], map: "CampusNotification_deadline_source_idx", where: raw("kind = ANY (ARRAY['homework_due'::text, 'todo_due'::text])"))
+  @@index([cursorId], map: "CampusNotification_cursor_idx", where: raw("\"cursorId\" IS NOT NULL"))
 }
 
 model NotificationPreference {

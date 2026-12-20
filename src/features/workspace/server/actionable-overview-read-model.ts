@@ -8,7 +8,7 @@ import { getCurrentSemester } from "@/features/catalog/server/academic-metadata-
 import { attachHomeworkCompletionRequired } from "@/features/homeworks/lib/homework-completion-state";
 import { listPendingHomeworkDeadlines } from "@/features/subscriptions/server/subscription-homework-list";
 import { getUserMemberships } from "@/features/subscriptions/server/subscription-memberships";
-import { listTodoSnapshots } from "@/features/todos/server/todo-service";
+import { listTodos } from "@/features/todos/server/todo-service";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
 import {
@@ -44,7 +44,7 @@ export async function getActionableOverview(
       memberships.then((snapshot) =>
         listPendingHomeworkDeadlines(snapshot, atTime),
       ),
-      listTodoSnapshots({ where: { userId, completed: false } }),
+      listTodos(userId, false),
       memberships,
       getCurrentSemester(atTime),
     ]);

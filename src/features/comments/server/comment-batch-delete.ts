@@ -1,55 +1,25 @@
-import { deleteOwnComment } from "./comment-mutations";
+import type { CommentMutationError } from "./comment-mutation-helpers";
+import { deleteOwnComments } from "./comment-update-delete";
 
-type CommentBatchDeleteAuditMetadata = {
-  ipAddress?: string;
-  source?: string;
-  userAgent?: string;
+const messages: Record<CommentMutationError, string> = {
+  not_found: "Comment not found",
+  locked: "Comment locked",
+  suspended: "Suspended",
+  forbidden: "Forbidden",
 };
 
-type CommentBatchDeleteErrorCode =
-  | "forbidden"
-  | "locked"
-  | "not_found"
-  | "suspended";
-
-function commentBatchDeleteErrorMessage(
-  code: CommentBatchDeleteErrorCode,
-): string {
-  switch (code) {
-    case "not_found":
-      return "Comment not found";
-    case "locked":
-      return "Comment locked";
-    case "suspended":
-      return "Suspended";
-    default:
-      return "Forbidden";
-  }
-}
-
-export async function deleteOwnCommentsBatch(input: {
-  auditMetadata?: CommentBatchDeleteAuditMetadata;
-  ids: readonly string[];
-  userId: string;
-}) {
-  const results = await Promise.all(
-    input.ids.map(async (id) => {
-      const result = await deleteOwnComment({
-        auditMetadata: input.auditMetadata,
-        commentId: id,
-        userId: input.userId,
-      });
-      if (!result.ok) {
-        const code: CommentBatchDeleteErrorCode = result.error;
-        return {
+export async function deleteOwnCommentsBatch(
+  input: Parameters<typeof deleteOwnComments>[0],
+) {
+  const rows = await deleteOwnComments(input);
+  const results = rows.map(({ id, error }) =>
+    error
+      ? {
           success: false as const,
           id,
-          error: { code, message: commentBatchDeleteErrorMessage(code) },
-        };
-      }
-      return { success: true as const, id };
-    }),
+          error: { code: error, message: messages[error] },
+        }
+      : { success: true as const, id },
   );
-
   return { results };
 }

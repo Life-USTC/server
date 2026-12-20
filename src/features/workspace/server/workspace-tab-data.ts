@@ -53,7 +53,8 @@ export async function getTodosTabData(
   scope: "all" | "pending" = "all",
 ): Promise<TodoItem[]> {
   const todos = await listTodos(
-    scope === "pending" ? { userId, completed: false } : { userId },
+    userId,
+    scope === "pending" ? false : undefined,
   );
 
   return todos.map((todo) => ({

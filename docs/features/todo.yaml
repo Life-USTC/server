@@ -202,10 +202,15 @@ requirements:
     regardless of list filters. The returned list remains bounded by its requested limit.
   acceptance:
     given: The owner has completed, undated, overdue and future todos.
-    when: The real summary service lists one row with all, completed and incomplete filters.
+    when: The owner filters by completion, priority or deadline, requests a page beyond the last
+      match, or reads the overview at a fixed time.
     then:
     - Counts always include the complete owner task population.
     - Each returned list obeys its limit and selected completion filter.
+    - The matching total, page and requested summary use one database statement. An empty page
+      keeps the filtered total. Deadline filters include the start and exclude the end.
+    - The overview includes both ends of its due window. Its two samples and counts use the same
+      instant and snapshot. A counts-only request skips the samples.
 - id: todo.mobile-toolbar-priority
   category: presentation
   rule: Mobile shows cards and desktop shows a table. Search, the conditions trigger and Apply
@@ -655,15 +660,18 @@ requirements:
   category: consistency
   rule: REST and GraphQL todo completion and deletion batches return one ordered result per input target.
     Missing and foreign-owner targets fail as not_found without undoing successful owned targets. Repeating
-    completion preserves the requested state; repeating deletion preserves absence but reports not_found
-    for the already deleted target. Per-item success is not an all-or-nothing batch guarantee.
+    completion preserves the requested state. Repeating deletion preserves absence and reports
+    not_found for the already deleted target. All eligible changes share a transaction.
   acceptance:
     given: Each transport receives foreign, owned and nonexistent todo IDs in that order.
-    when: The real REST and GraphQL handlers complete the batch twice and delete it twice.
+    when: Clients retry completion and deletion, submit overlapping batches in opposite orders,
+      or encounter a failure at commit.
     then:
-    - Both transports preserve input result order and independently commit the owned target despite adjacent failures.
+    - Both transports preserve input result order and commit eligible targets despite adjacent missing IDs.
     - Completion replay retains completed state; deletion replay changes the owned target result to not_found.
     - The foreign row remains exactly unchanged throughout every request.
+    - Overlapping writes finish in a consistent order. A failed commit rolls back every task and
+      reminder change in the batch.
 capabilities:
   todo-list:
     title: Todo List & Filter

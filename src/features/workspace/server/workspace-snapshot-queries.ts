@@ -1,11 +1,7 @@
 import { listUserCalendarEvents } from "@/features/calendar/server/calendar-events";
 import { getCurrentSemester } from "@/features/catalog/server/academic-metadata-read-model";
 import { getUserMemberships } from "@/features/subscriptions/server/subscription-memberships";
-import {
-  countIncompleteTodos,
-  listTodoSnapshots,
-  todoDueDateOrderBy,
-} from "@/features/todos/server/todo-service";
+import { listTodoSummary } from "@/features/todos/server/todo-service";
 import type { AppLocale } from "@/i18n/config";
 import { getPrisma, prisma } from "@/lib/db/prisma";
 import {
@@ -32,8 +28,7 @@ export async function loadAssistantWorkspaceSnapshotData(input: {
     sectionIds,
     currentSemesterSections,
     events,
-    incompleteTodos,
-    incompleteTodoCount,
+    todoSummary,
     bus,
   ] = await Promise.all([
     currentSemesterPromise,
@@ -64,15 +59,12 @@ export async function loadAssistantWorkspaceSnapshotData(input: {
         memberships: snapshot,
       }),
     ),
-    listTodoSnapshots({
-      where: {
-        userId: input.userId,
-        completed: false,
-      },
-      orderBy: todoDueDateOrderBy,
+    listTodoSummary({
+      userId: input.userId,
+      filters: { completed: false },
+      now: input.now,
       take: 5,
     }),
-    countIncompleteTodos(input.userId),
     resolveAssistantBusSnapshot({
       locale: input.locale,
       now: input.now,
@@ -85,8 +77,8 @@ export async function loadAssistantWorkspaceSnapshotData(input: {
     currentSemester,
     currentSemesterSections,
     events,
-    incompleteTodoCount,
-    incompleteTodos,
+    incompleteTodoCount: todoSummary.counts.incomplete,
+    incompleteTodos: todoSummary.todos,
     sectionIds,
     user,
   };

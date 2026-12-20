@@ -43,6 +43,8 @@ requirements:
       identity and reflect the latest locations. Completed, removed and rescheduled items lose obsolete prompts.
     - When completion, deletion or a deadline change overlaps the first task reminder refresh, the
       first unread count after both commits excludes the obsolete reminder.
+    - A single write affecting multiple tasks, homework completions or section subscriptions withdraws
+      matching reminders together. It preserves read receipts, unrelated deadlines and other owners' notices.
     - An announcement or reschedule inside its own window covers the new countdown in the inbox.
     - Exam changes and unambiguous single class changes preserve the new times and places from that revision.
       Withdrawals and parallel class alternatives have no implied room. Only published codes qualify for

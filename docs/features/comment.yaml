@@ -492,12 +492,15 @@ requirements:
     transaction, and audit path as single-comment deletion.
   acceptance:
     given: Single and batch deletes use real owned rows, foreign rows, locked rows and a suspended actor.
-    when: Inject an actual PostgreSQL audit failure through invalid JSON text, then retry normally and
-      compare rejected actors.
+    when: An audit insert fails, two callers delete overlapping sets in opposite orders, or a
+      suspension commits while a deletion waits for the account.
     then:
     - Both paths roll back deletion when the audit insert fails.
     - Successful deletes each atomically produce one deletion timestamp and one matching audit record.
     - Ownership, interaction locks and suspension produce the same domain errors in both paths.
+    - A batch commits all eligible deletions and their attributed audits together. A concurrent
+      retry cannot produce a second audit for the same deletion.
+    - A suspension that commits first blocks all targets and leaves the audit log unchanged.
 - id: comment.focused-read-errors
   category: authorization
   rule: A missing or row-security-hidden focused comment returns 404. A database-visible comment excluded
