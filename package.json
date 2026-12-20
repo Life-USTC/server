@@ -48,6 +48,7 @@
     "@prisma/adapter-pg": "7.10.1",
     "@prisma/client": "7.10.1",
     "@scalar/api-reference": "^1.87.0",
+    "@scalar/use-toasts": "0.11.0",
     "@ui-sdk/core": "^0.1.0-beta.17",
     "@ui-sdk/svelte": "^0.1.0-beta.17",
     "better-auth": "1.7.30",
@@ -111,6 +112,7 @@
   },
   "patchedDependencies": {
     "@prisma/client@7.10.1": "patches/prisma-client-edge-7.10.1.patch",
-    "pg-cloudflare@1.4.1": "patches/pg-cloudflare@1.4.1.patch"
+    "pg-cloudflare@1.4.1": "patches/pg-cloudflare@1.4.1.patch",
+    "@scalar/blocks@0.13.0": "patches/@scalar%2Fblocks@0.13.0.patch"
   }
 }
