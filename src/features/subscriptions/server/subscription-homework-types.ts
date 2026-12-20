@@ -1,33 +1,3 @@
-import type { Prisma } from "@/generated/prisma/client";
-
-type SubscribedHomeworkBaseRecord = Prisma.HomeworkGetPayload<{
-  include: {
-    section: { include: { course: true; semester: true } };
-    description: true;
-    homeworkCompletions: { select: { completedAt: true } };
-  };
-}>;
-
-type SubscribedHomeworkSection = NonNullable<
-  SubscribedHomeworkBaseRecord["section"]
->;
-
-export type SubscribedHomeworkRecord = Omit<
-  SubscribedHomeworkBaseRecord,
-  "section"
-> & {
-  completionRequired: boolean;
-  section:
-    | (Omit<SubscribedHomeworkSection, "course"> & {
-        course:
-          | (SubscribedHomeworkSection["course"] & {
-              namePrimary: string | null;
-            })
-          | null;
-      })
-    | null;
-};
-
 export type HomeworkSummaryItem = {
   id: string;
   completionRequired: boolean;

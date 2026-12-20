@@ -1,5 +1,4 @@
-import { isHomeworkPendingForViewer } from "@/features/homeworks/lib/homework-completion-state";
-import { listSubscribedHomeworks } from "@/features/subscriptions/server/subscription-read-model";
+import { listWorkspaceAssignments } from "@/features/subscriptions/server/subscription-homework-list";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { getDefaultWeekStart } from "@/shared/lib/date-utils";
@@ -118,24 +117,18 @@ export async function getWorkspaceOverviewData(
 
   const now = referenceNow.toDate();
   const [
-    overviewHomeworks,
+    homeworks,
     { catalogLinks, recommendedLinks, pinnedLinks, overviewLinks },
     calendarTodos,
   ] = await Promise.all([
-    listSubscribedHomeworks(userId, {
-      incompleteOrHasDueDate: true,
+    listWorkspaceAssignments(subscriptionKinds, {
       locale,
-      now,
+      pendingAt: now,
       sectionIds: homeworkSectionIds,
-      subscriptionKinds,
-      shape: "workspace",
     }),
     linksPromise,
     calendarTodosPromise,
   ]);
-  const homeworks = overviewHomeworks.filter((homework) =>
-    isHomeworkPendingForViewer(homework, now),
-  );
   const calendarHomeworks = homeworks.filter(
     (homework) => homework.submissionDueAt !== null,
   );

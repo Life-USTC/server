@@ -1,26 +1,49 @@
-import { buildScheduleEntryDto } from "@/features/catalog/server/schedule-read-model";
+import type { scheduleTeacherContextSelect } from "@/features/catalog/server/academic-query-includes";
+import {
+  buildScheduleEntryDto,
+  toScheduleRoomDto,
+} from "@/features/catalog/server/schedule-read-model";
 import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { subscribedScheduleEntrySchema } from "@/lib/api/schemas/schedule-response-schema-core";
-import { withUserDbContext } from "@/lib/db/prisma";
 import { countedPageSql, type PageRow, type RowRange } from "@/lib/db/sql-page";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
-import { activeSubscribedSectionsSql } from "./subscription-memberships";
-import type { subscribedScheduleInclude } from "./subscription-schedule-exam-read-model";
 import {
-  pageSectionsSql,
+  type AcademicScope,
+  type AcademicSection,
+  activeSectionsSql,
+  type CalendarWindow,
+  calendarLocale,
+  readAcademicRows,
+  sectionDetailsSql,
+} from "./subscription-academic-scope";
+import {
   type RawSection,
   restoreSection,
 } from "./subscription-section-display";
 
-type Meeting = Omit<
-  Prisma.ScheduleGetPayload<{ include: typeof subscribedScheduleInclude }>,
-  "section"
->;
+type Meeting = Prisma.ScheduleGetPayload<{
+  include: {
+    room: {
+      include: {
+        building: { include: { campus: true } };
+        roomType: true;
+      };
+    };
+    teacherParticipations: {
+      select: {
+        periods: true;
+        exerciseClass: true;
+        teacher: { select: typeof scheduleTeacherContextSelect };
+      };
+    };
+    scheduleGroup: true;
+  };
+}>;
 type SubscribedScheduleRecord = Meeting & {
-  section: ReturnType<typeof restoreSection>;
+  section: ReturnType<typeof restoreSection<RawSection>>;
 };
 type Filters = {
   locale?: AppLocale;
@@ -78,8 +101,8 @@ function minuteToScheduleTime(minute: number) {
   return Math.floor(minute / 60) * 100 + (minute % 60);
 }
 
-async function readSchedules(
-  userId: string,
+async function readSchedules<S extends AcademicScope>(
+  scope: S,
   {
     locale = DEFAULT_LOCALE,
     dateFrom,
@@ -92,7 +115,7 @@ async function readSchedules(
   range: RowRange,
 ) {
   const predicates = [
-    Prisma.sql`m."sectionId" IN (${activeSubscribedSectionsSql(userId, semesterId)})`,
+    Prisma.sql`m."sectionId" IN (${activeSectionsSql(scope, semesterId)})`,
   ];
   if (dateFrom)
     predicates.push(
@@ -115,11 +138,13 @@ async function readSchedules(
   const selected = countedPageSql(eligible, orderBy, range);
 
   // Resolve teachers and their active section counts once per selected teacher.
-  const rows = await withUserDbContext(
-    userId,
-    (tx) => tx.$queryRaw<PageRow<Meeting & { section: RawSection }>[]>`
+  const rows = await readAcademicRows<
+    PageRow<Meeting & { section: AcademicSection<S> }>
+  >(
+    scope,
+    Prisma.sql`
     ${selected},
-    sections AS MATERIALIZED (${pageSectionsSql}),
+    sections AS MATERIALIZED (${sectionDetailsSql(scope)}),
     teacher_ids AS (
       SELECT DISTINCT part."B" AS id
       FROM page_rows m JOIN "_ScheduleTeachers" part ON part."A" = m.id
@@ -177,11 +202,37 @@ async function readSchedules(
   return { data, total: Number(rows[0].total) };
 }
 
+export async function listCalendarSchedules({
+  userId,
+  sectionIds,
+  sectionContext,
+  dateFrom,
+  dateTo,
+  locale,
+}: CalendarWindow) {
+  if (!sectionIds.length) return [];
+  const language = calendarLocale(locale);
+  const { data } = await readSchedules(
+    { userId, sectionIds, sectionContext },
+    {
+      dateFrom,
+      dateTo,
+      locale: language,
+    },
+    "window",
+  );
+  return data.map(({ room, ...meeting }) => ({
+    ...meeting,
+    room: room && toScheduleRoomDto(room, language),
+  }));
+}
+
 export async function listSubscribedSchedules(
   userId: string,
   options: Filters & { limit: number },
 ) {
-  return (await readSchedules(userId, options, { limit: options.limit })).data;
+  return (await readSchedules({ userId }, options, { limit: options.limit }))
+    .data;
 }
 
 export async function listSubscribedSchedulePage(
@@ -189,6 +240,6 @@ export async function listSubscribedSchedulePage(
   options: Filters & { pagination: { page: number; pageSize: number } },
 ) {
   const page = normalizePagination(options.pagination);
-  const { data, total } = await readSchedules(userId, options, page);
+  const { data, total } = await readSchedules({ userId }, options, page);
   return buildPaginatedResponse(data, page.page, page.pageSize, total);
 }

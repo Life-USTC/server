@@ -1,11 +1,9 @@
 import { toShanghaiIsoString } from "@/lib/time/serialize-date-output";
-import type {
-  HomeworkSummaryItem,
-  SubscribedHomeworkRecord,
-} from "./subscription-homework-types";
+import type { listWorkspaceAssignments } from "./subscription-homework-list";
+import type { HomeworkSummaryItem } from "./subscription-homework-types";
 
 export function homeworkSummaryFromRecord(
-  hw: SubscribedHomeworkRecord,
+  hw: Awaited<ReturnType<typeof listWorkspaceAssignments>>[number],
 ): HomeworkSummaryItem {
   return {
     id: hw.id,
@@ -29,13 +27,11 @@ export function homeworkSummaryFromRecord(
           ),
         }
       : null,
-    section: hw.section
-      ? {
-          jwId: hw.section.jwId ?? null,
-          code: hw.section.code ?? null,
-          courseName: hw.section.course?.namePrimary ?? null,
-          semesterName: hw.section.semester?.nameCn ?? null,
-        }
-      : null,
+    section: {
+      jwId: hw.section.jwId,
+      code: hw.section.code,
+      courseName: hw.section.course.namePrimary,
+      semesterName: hw.section.semesterName,
+    },
   };
 }

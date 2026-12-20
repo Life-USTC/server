@@ -221,6 +221,14 @@ test("one overview keeps the same role across a concurrent change and the next s
       }),
     );
   } finally {
+    await db.query(
+      `UPDATE "UserSectionSubscription" SET kind='regular'
+       WHERE "userId"=$1 AND "sectionId"=(SELECT id FROM "Section" WHERE "jwId"=9902001)`,
+      [userId],
+    );
+    await db.query(
+      `DELETE FROM "Homework" WHERE id IN ('past-work', 'future-work')`,
+    );
     await db.end();
   }
 });
@@ -309,6 +317,15 @@ test("calendar and overview isolate simultaneous viewers and exclude retired eve
     }
   } finally {
     await other.dispose();
+    await db.query(`
+      DELETE FROM "Homework" WHERE id IN ('member-9902001','member-9902002','member-9902006');
+      UPDATE "UserSectionSubscription" SET kind='regular'
+        WHERE "userId"=(SELECT id FROM "User" WHERE email='dev-user@debug.local')
+          AND "sectionId"=(SELECT id FROM "Section" WHERE "jwId"=9902001);
+      DELETE FROM "UserSectionSubscription"
+        WHERE "userId"=(SELECT id FROM "User" WHERE email='dev-admin@debug.local')
+          AND "sectionId"=(SELECT id FROM "Section" WHERE "jwId"=9902001);
+    `);
     await db.end();
   }
 });
@@ -452,6 +469,33 @@ test("an overview keeps homework roles, visible comments and tasks together acro
   }
 });
 
+// The policy blocks after the statement acquires its snapshot. Only commit
+// once PostgreSQL confirms this connection is holding up the reader.
+async function commitDuringRead<T>(
+  db: Client,
+  key: number,
+  read: () => Promise<T>,
+  commit: () => Promise<void>,
+) {
+  await db.query("SELECT pg_advisory_lock($1::bigint)", [key]);
+  const pending = read();
+  try {
+    await expect
+      .poll(async () => {
+        const { rows } = await db.query(`SELECT EXISTS(
+        SELECT FROM pg_locks WHERE locktype='advisory' AND NOT granted
+          AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+      ) AS waiting`);
+        return rows[0].waiting;
+      })
+      .toBe(true);
+    await commit();
+  } finally {
+    await db.query("SELECT pg_advisory_unlock($1::bigint)", [key]);
+  }
+  return pending;
+}
+
 test("subscribed lists never show catalog edits committed after an unsubscribe", async ({
   request,
 }) => {
@@ -494,33 +538,22 @@ test("subscribed lists never show catalog edits committed after an unsubscribe",
         [userId, sectionId],
       );
       expect(saved).toBeDefined();
-      await db.query("SELECT pg_advisory_lock(2385)");
-      const reading = request.get(url);
       try {
-        try {
-          await expect
-            .poll(
-              async () =>
-                (
-                  await db.query(
-                    `SELECT EXISTS(SELECT FROM pg_locks WHERE locktype='advisory'
-             AND NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))) AS waiting`,
-                  )
-                ).rows[0].waiting,
-            )
-            .toBe(true);
-          const result = await db.query(
-            `WITH removed AS (
+        const page = await commitDuringRead(
+          db,
+          2385,
+          () => request.get(url),
+          async () => {
+            const result = await db.query(
+              `WITH removed AS (
                DELETE FROM "UserSectionSubscription" WHERE "userId"=$1 AND "sectionId"=$2 RETURNING 1
              )
              UPDATE "Course" SET "nameCn"='After removal' FROM removed WHERE id=$3`,
-            [userId, sectionId, saved.id],
-          );
-          expect(result.rowCount).toBe(1);
-        } finally {
-          await db.query("SELECT pg_advisory_unlock(2385)");
-        }
-        const page = await reading;
+              [userId, sectionId, saved.id],
+            );
+            expect(result.rowCount).toBe(1);
+          },
+        );
         await expect(page).toBeOK();
         expect.soft(await page.json(), url).toEqual(before);
         const after = await request.get(url);
@@ -551,6 +584,139 @@ test("subscribed lists never show catalog edits committed after an unsubscribe",
     await db.query(
       'DROP POLICY IF EXISTS pause_membership ON "UserSectionSubscription"',
     );
+    await db.end();
+  }
+});
+
+test("calendar cannot show a title committed with homework completion as pending", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const userId = (await signed.json()).user.id;
+  const db = new Client({ connectionString });
+  const id = crypto.randomUUID();
+  const read = async () => {
+    const page = await request.get(
+      "/api/workspace/calendar/events?pageSize=100",
+    );
+    await expect(page).toBeOK();
+    return (await page.json()).data.find(
+      (event: { id: string }) => event.id === `homework-${id}`,
+    );
+  };
+  await db.connect();
+  try {
+    await db.query(
+      `INSERT INTO "Homework" (id, title, "updatedAt", "sectionId", "submissionDueAt")
+       VALUES ($1,'Before completion',now(),1,(now() AT TIME ZONE 'UTC')+interval '1 day')`,
+      [id],
+    );
+    const before = await read();
+    expect(before).toMatchObject({
+      title: "Before completion",
+      completionRequired: true,
+    });
+    // Use a real completion read as a barrier. The new title only ever
+    // belongs to a completed assignment, regardless of request timing.
+    await db.query(`
+      CREATE POLICY pause_calendar ON "HomeworkCompletion"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING ((SELECT true FROM pg_advisory_xact_lock(2392)));
+    `);
+    const during = await commitDuringRead(db, 2392, read, async () => {
+      const changed = await db.query(
+        `WITH edited AS (
+           UPDATE "Homework" SET title='After completion' WHERE id=$1 RETURNING id
+         )
+         INSERT INTO "HomeworkCompletion" ("homeworkId","userId")
+           SELECT id,$2 FROM edited`,
+        [id, userId],
+      );
+      expect(changed.rowCount).toBe(1);
+    });
+    expect(during).toEqual(before);
+    expect(await read()).toBeUndefined();
+  } finally {
+    await db.query(
+      'DROP POLICY IF EXISTS pause_calendar ON "HomeworkCompletion"',
+    );
+    await db.query('DELETE FROM "Homework" WHERE id=$1', [id]);
+    await db.end();
+  }
+});
+
+test("calendar and actionable overview keep homework details with the original membership", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const userId = (await signed.json()).user.id;
+  const db = new Client({ connectionString });
+  const id = crypto.randomUUID();
+  await db.connect();
+  try {
+    const {
+      rows: [membership],
+    } = await db.query(
+      'SELECT kind, "createdAt" FROM "UserSectionSubscription" WHERE "userId"=$1 AND "sectionId"=1',
+      [userId],
+    );
+    await db.query(
+      `INSERT INTO "Homework" (id, title, "updatedAt", "sectionId", "submissionDueAt")
+       VALUES ($1,'Before removal',now(),1,(now() AT TIME ZONE 'UTC')+interval '1 day')`,
+      [id],
+    );
+    await db.query(`
+      CREATE POLICY pause_calendar ON "UserSectionSubscription"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING ((SELECT true FROM pg_advisory_xact_lock(2394)));
+    `);
+    for (const url of [
+      "/api/workspace/calendar/events?pageSize=100",
+      "/api/workspace/overview/actionable",
+    ]) {
+      const read = async () => {
+        const response = await request.get(url);
+        await expect(response).toBeOK();
+        const body = await response.json();
+        return (body.data ?? body.deadlines.allPending).find(
+          (item: { id: string }) => item.id === `homework-${id}`,
+        );
+      };
+      const before = await read();
+      expect(before).toMatchObject({ title: "Before removal" });
+      try {
+        const during = await commitDuringRead(db, 2394, read, async () => {
+          const change = await db.query(
+            `WITH removed AS (
+               DELETE FROM "UserSectionSubscription" WHERE "userId"=$1 AND "sectionId"=1 RETURNING 1
+             )
+             UPDATE "Homework" SET title='After removal' FROM removed WHERE id=$2`,
+            [userId, id],
+          );
+          expect(change.rowCount).toBe(1);
+        });
+        expect.soft(during, url).toEqual(before);
+        expect(await read()).toBeUndefined();
+      } finally {
+        await db.query(
+          `WITH restored AS (UPDATE "Homework" SET title='Before removal' WHERE id=$1)
+           INSERT INTO "UserSectionSubscription" ("userId","sectionId",kind,"createdAt")
+             VALUES ($2,1,$3,$4) ON CONFLICT DO NOTHING`,
+          [id, userId, membership.kind, membership.createdAt],
+        );
+      }
+    }
+  } finally {
+    await db.query(
+      'DROP POLICY IF EXISTS pause_calendar ON "UserSectionSubscription"',
+    );
+    await db.query('DELETE FROM "Homework" WHERE id=$1', [id]);
     await db.end();
   }
 });

@@ -667,6 +667,63 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         await database.end();
       }
     });
+    await test.step("keep calendar identities and public fields consistent across modes", async () => {
+      const read = async (mode: "default" | "full") => {
+        const result = await client.callTool({
+          name: "workspace_calendar_event_list",
+          arguments: {
+            dateFrom: "2026-02-01",
+            dateTo: "2026-05-12",
+            locale: "en-us",
+            mode,
+          },
+        });
+        expect(result.isError).not.toBe(true);
+        const { events } = z
+          .object({
+            events: z.array(
+              z.object({
+                type: z.string(),
+                payload: z.looseObject({
+                  id: z.union([z.number(), z.string()]),
+                }),
+              }),
+            ),
+          })
+          .parse(result.structuredContent);
+        for (const { type, payload } of events) {
+          if (type !== "schedule" && type !== "exam") continue;
+          const section = z
+            .looseObject({
+              course: z.looseObject({ namePrimary: z.string().min(1) }),
+            })
+            .parse(payload.section);
+          expect(section).not.toHaveProperty("officialProfile");
+          expect(section.course).not.toHaveProperty("officialProfile");
+          if (mode === "default") {
+            expect(section.course).not.toHaveProperty("categoryLabel");
+            expect(section.course).not.toHaveProperty("educationLevelLabel");
+          } else {
+            expect(section.course).toHaveProperty("category");
+            expect(section.course).toHaveProperty("educationLevel");
+          }
+        }
+        expect(events).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ type: "exam" }),
+            expect.objectContaining({ type: "homework_due" }),
+            expect.objectContaining({
+              type: "schedule",
+              payload: expect.objectContaining({
+                room: expect.objectContaining({ namePrimary: "Room 101" }),
+              }),
+            }),
+          ]),
+        );
+        return events.map(({ type, payload }) => [type, payload.id]);
+      };
+      expect(await read("default")).toEqual(await read("full"));
+    });
     await test.step("compare the signed academic lists with the same owner's REST pages", async () => {
       for (const [name, key, path] of [
         ["workspace_schedule_list", "schedules", "schedules?limit=2"],

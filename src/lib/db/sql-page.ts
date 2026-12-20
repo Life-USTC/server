@@ -2,7 +2,7 @@ import { Prisma } from "@/generated/prisma/client";
 import type { normalizePagination } from "@/lib/pagination";
 
 type Page = Pick<ReturnType<typeof normalizePagination>, "pageSize" | "skip">;
-export type RowRange = Page | { limit: number };
+export type RowRange = Page | { limit: number } | "window";
 
 /**
  * Count the same candidates we page, before joining display relations.
@@ -17,7 +17,18 @@ export function countedPageSql(
   orderBy: Prisma.Sql,
   range: RowRange,
 ) {
-  if ("limit" in range) return limitedRowsSql(eligible, orderBy, range.limit);
+  // A calendar window already bounds the set. Only the final projection
+  // needs to sort when we are taking the entire window.
+  if (range === "window" || "limit" in range) {
+    const rows =
+      range === "window"
+        ? eligible
+        : Prisma.sql`SELECT p.* FROM (${eligible}) p ORDER BY ${orderBy} LIMIT ${range.limit}`;
+    return Prisma.sql`
+      WITH page_rows AS MATERIALIZED (${rows}),
+        page_total AS (SELECT count(*) AS total FROM page_rows)
+    `;
+  }
   const { pageSize, skip } = range;
   return Prisma.sql`
     WITH eligible AS NOT MATERIALIZED (${eligible}),
@@ -53,19 +64,5 @@ export function selectPageSql(
     SELECT page_total.total, p.* FROM page_total
     LEFT JOIN page_rows p ON true
     ORDER BY ${orderBy}
-  `;
-}
-
-// A bounded list only needs the number of selected rows. Never scan
-// the rest of an owner's history to supply a count the caller did not ask for.
-function limitedRowsSql(
-  eligible: Prisma.Sql,
-  orderBy: Prisma.Sql,
-  limit: number,
-) {
-  return Prisma.sql`
-    WITH page_rows AS MATERIALIZED (
-      SELECT p.* FROM (${eligible}) p ORDER BY ${orderBy} LIMIT ${limit}
-    ), page_total AS (SELECT count(*) AS total FROM page_rows)
   `;
 }
