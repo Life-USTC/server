@@ -537,7 +537,6 @@ model Section {
   comments             Comment[]
   description          Description?
   homeworks            Homework[]
-  savedItems SavedItem[]
 
   @@index([code])
   @@index([code(ops: raw("gin_trgm_ops"))], type: Gin, map: "Section_code_trgm_idx")
@@ -1068,32 +1067,25 @@ model CatalogLinkClick {
   @@index([slug])
 }
 
-// Exactly one target is populated. Rooms use codes from the public map manifest.
+// Exactly one target is populated. Rooms use the public map code.
+// Classes, activities and organizers use their own subscriptions.
 model SavedItem {
   id            String       @id @default(cuid())
   userId        String
   savedAt       DateTime     @default(now())
   user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
-  // Used only by the legacy bookmark triggers during the Worker rollout.
-  createdSubscription Boolean @default(false) @ignore
-  sectionJwId   Int?
   courseJwId    Int?
   teacherId     Int?
-  eventYoungId  String?
   publicationId String?
   roomCode      String?
 
-  section       Section?     @relation(fields: [sectionJwId], references: [jwId], onDelete: Cascade)
   course        Course?      @relation(fields: [courseJwId], references: [jwId], onDelete: Cascade)
   teacher       Teacher?     @relation(fields: [teacherId], references: [id], onDelete: Cascade)
-  event         YoungEvent?  @relation(fields: [eventYoungId], references: [youngId], onDelete: Cascade)
   publication   Publication? @relation(fields: [publicationId], references: [id], onDelete: Cascade)
 
   @@index([userId, savedAt(sort: Desc), id])
-  @@unique([sectionJwId, userId], map: "SavedItem_sectionJwId_userId_key", where: raw("\"sectionJwId\" IS NOT NULL"))
   @@unique([courseJwId, userId], map: "SavedItem_courseJwId_userId_key", where: raw("\"courseJwId\" IS NOT NULL"))
   @@unique([teacherId, userId], map: "SavedItem_teacherId_userId_key", where: raw("\"teacherId\" IS NOT NULL"))
-  @@unique([eventYoungId, userId], map: "SavedItem_eventYoungId_userId_key", where: raw("\"eventYoungId\" IS NOT NULL"))
   @@unique([publicationId, userId], map: "SavedItem_publicationId_userId_key", where: raw("\"publicationId\" IS NOT NULL"))
   @@unique([roomCode, userId], map: "SavedItem_roomCode_userId_key", where: raw("\"roomCode\" IS NOT NULL"))
 }
@@ -2185,7 +2177,6 @@ model YoungEvent {
   seriesParentYoungId String? @default(dbgenerated())
 
   comments Comment[]
-  savedItems SavedItem[]
 
   @@index([isActive, startAt])
   @@index([category])
