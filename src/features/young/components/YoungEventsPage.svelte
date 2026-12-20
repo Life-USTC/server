@@ -38,7 +38,10 @@ import {
   youngListDayLabel,
   youngListTimeLabel,
 } from "../lib/young-event-display";
-import { youngEventStatus } from "../lib/young-event-status";
+import {
+  youngEventStatus,
+  youngStatusMatcher,
+} from "../lib/young-event-status";
 import { youngDetailHref, youngFilterEntries } from "../lib/young-navigation";
 import {
   youngOrganizationFilter,
@@ -66,14 +69,14 @@ let {
   organizerScope,
   categories,
   copy,
-  data,
+  data: items,
   tableFilters,
   organizers,
   endless,
   source,
 }: Props = $props();
 
-const now = createYoungEventClock(() => data);
+const now = createYoungEventClock(() => items);
 const aliases = $derived(publicSearchAliases(tableFilters.search));
 const draft = createFilterDraft(() => tableFilters);
 function filtersFor(values: Record<string, string>) {
@@ -114,6 +117,15 @@ const activeFilters = $derived(
   ),
 );
 const youngCopy = $derived(copy.youngEvents);
+// The server filters before pagination. Drop a row if its phase changes
+// while the user is still looking at this page.
+const data = $derived.by(() => {
+  if (!tableFilters.status) return items;
+  const filter = youngStatusMatcher(tableFilters.status, youngCopy);
+  return items.filter((event) =>
+    filter.matches(youngEventStatus(event, now(), youngCopy).label),
+  );
+});
 const commonLabels = $derived(copy.common);
 
 const descriptionParts = $derived(

@@ -213,7 +213,7 @@ export function readYoungSearch<T>(
 export function buildYoungEventListQuery(input: YoungEventListInput) {
   const filters = normalizeYoungEventFilters(input);
   const eventWhere = input.tableFilters
-    ? buildYoungTableWhere(input.tableFilters, input.tableStatusLabels)
+    ? buildYoungTableWhere(input.tableFilters)
     : buildEventWhere(filters);
   const constraints = [eventWhere];
   const query = input.tableFilters?.search?.trim() || filters.search;
