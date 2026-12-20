@@ -89,17 +89,44 @@ function officeExtension(data: string, fallback: string) {
   return fallback;
 }
 
+// A WPS export can put the allocation table first. Check its directory
+// entry and the referenced Word header within the same bounded prefix.
+const wordStream = Array.from("WordDocument\0", (c) => `${c}\0`).join("");
+function hasWordStream(data: string, bytes: Uint8Array) {
+  if (data.length < 1024 || !data.startsWith("\x03\x00", 26)) return false;
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const sectorOffset = (at: number) => (view.getUint32(at, true) + 1) * 512;
+  const directory = sectorOffset(48);
+  if (directory + 512 > data.length || view.getUint8(directory + 66) !== 5)
+    return false;
+  // Inspect only the first directory sector. Do not follow chains or
+  // interpret mini-stream addresses as regular sector numbers.
+  for (let i = directory + 128; i < directory + 512; i += 128) {
+    if (
+      view.getUint8(i + 66) !== 2 ||
+      view.getUint16(i + 64, true) !== wordStream.length ||
+      !data.startsWith(wordStream, i) ||
+      view.getUint32(i + 120, true) < 4096
+    )
+      continue;
+    const start = sectorOffset(i + 116);
+    return start !== directory && data.startsWith("\xec\xa5", start);
+  }
+  return false;
+}
+
 // Keep the canonical Content-Type. Only the generated suffix can be refined.
 function documentExtension(bytes: Uint8Array, fallback: string) {
   // Preserve byte offsets even if the binary prefix contains a UTF-8 sequence.
   const data = String.fromCharCode(...bytes);
   if (data.startsWith(zipHeader)) return officeExtension(data, fallback);
   if (data.startsWith("{\\rtf1")) return ".rtf";
-  // A compound file header and a Word file information block in sector zero.
+  // A compound file header and a Word file information block.
   if (
     data.startsWith("\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1") &&
     data.startsWith("\xfe\xff\x09\x00", 28) &&
-    data.startsWith("\xec\xa5", 512)
+    (data.startsWith("\xec\xa5", 512) ||
+      (!fallback && hasWordStream(data, bytes)))
   ) {
     return ".doc";
   }
@@ -153,8 +180,8 @@ export async function inspectOfficeExtensions(
       !inspectedExtensions.has(object.sha256) &&
       (object.contentType === "application/msword" ||
         object.contentType.startsWith("application/vnd.ms-") ||
-        /\.(?:docx?|xlsx?|pptx?)$/i.test(object.filename ?? "") ||
-        /\.(?:docx?|xlsx?|pptx?)$/i.test(
+        /\.(?:docx?|xlsx?|pptx?|wps)$/i.test(object.filename ?? "") ||
+        /\.(?:docx?|xlsx?|pptx?|wps)$/i.test(
           URL.parse(object.sourceUrl ?? "")?.pathname ?? "",
         )),
   );

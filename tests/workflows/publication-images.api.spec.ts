@@ -30,6 +30,26 @@ test("download archived attachments with safe extensions and unchanged content t
   const prefix = entry("[Content_Types].xml");
   const compound = `${"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1".padEnd(28, "\0")}\xfe\xff\x09\x00`;
   const word = `${compound.padEnd(512, "\0")}\xec\xa5`;
+  // A WPS-exported Word document starts with a FAT sector. Its first
+  // directory sector points to a WordDocument stream in sector seven.
+  function compoundStream(name: string, sector: number, type = 2, size = 4096) {
+    const file = Buffer.alloc(8192);
+    file.write(compound, "latin1");
+    file.writeUInt16LE(3, 26);
+    file.writeUInt32LE(1, 48);
+    file.write("Root Entry", 1024, "utf16le");
+    file[1024 + 66] = 5;
+    const entry = 1024 + 3 * 128;
+    file.write(name, entry, "utf16le");
+    file.writeUInt16LE(2 * (name.length + 1), entry + 64);
+    file[entry + 66] = type;
+    file.writeUInt32LE(sector, entry + 116);
+    file.writeUInt32LE(size, entry + 120);
+    file.writeUInt16LE(0xa5ec, 4096);
+    return file.toString("latin1");
+  }
+  const wps = compoundStream("WordDocument", 7);
+  const wpsUrl = `https://${host}/${sha256(runId)}.wps`;
   const mp4 = "\x00\x00\x00\x20ftypisom\x00\x00\x02\x00isomiso2avc1mp41";
   const office = "application/vnd.openxmlformats-officedocument.";
   const files = [
@@ -51,6 +71,17 @@ test("download archived attachments with safe extensions and unchanged content t
     ["application/octet-stream", entry("random.zip"), ""],
     ["application/octet-stream", compound, ""],
     ["application/octet-stream", word, ".doc"],
+    ["application/octet-stream", wps, ".doc"],
+    ["application/octet-stream", compoundStream("WordDocument", 8), ""],
+    [
+      "application/octet-stream",
+      compoundStream("WordDocument", 0xffffffff),
+      "",
+    ],
+    ["application/octet-stream", compoundStream("WordDocument", 7, 1), ""],
+    ["application/octet-stream", compoundStream("WordDocument", 7, 2, 32), ""],
+    ["application/octet-stream", wps.slice(0, 1408), ""],
+    ["application/octet-stream", compoundStream("Workbook", 7), ""],
     ["application/msword", "{\\rtf1\\ansi}", ".rtf"],
     ["application/pdf", mp4, ".mp4"],
     ["application/pdf", "\x00\x00\x00\x10ftypisom1234avc1", ".pdf"],
@@ -67,7 +98,9 @@ test("download archived attachments with safe extensions and unchanged content t
         sha256: sha256(bytes),
         size: bytes.length,
         contentType,
-        filename: 'unsafe"; name="reader.html',
+        filename:
+          start === wps ? "offer\u202ecod.doc" : 'unsafe"; name="reader.html',
+        ...(start === wps && { sourceUrl: wpsUrl }),
       },
     };
   });
@@ -87,7 +120,7 @@ test("download archived attachments with safe extensions and unchanged content t
           sourceId,
           canonicalUrl: `https://${host}/${runId}`,
           publicationType: "notice",
-          title: "Publication attachments",
+          title: "Publication\u200b attachments",
           observedAt,
           revisionHash: sha256(runId),
           imageSources: {},
@@ -121,6 +154,16 @@ test("download archived attachments with safe extensions and unchanged content t
       }),
     ).toBeOK();
   }
+  const detail = await request.get(`/api/publications/${publicationId}`);
+  await expect(detail).toBeOK();
+  const { revision } = await detail.json();
+  expect(revision.title).toBe("Publication\u200b attachments");
+  expect(revision.objects).toContainEqual(
+    expect.objectContaining({
+      sourceUrl: wpsUrl,
+      filename: expect.stringMatching(/^Publication attachments - \d+\.doc$/),
+    }),
+  );
   for (const { manifest, extension, bytes } of files) {
     const path = `/api/publications/objects/asset/${manifest.sha256}`;
     const download = await request.get(path);
