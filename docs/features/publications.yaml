@@ -411,6 +411,8 @@ requirements:
     - Content-Type and nosniff match the object and hostile filenames cannot add response headers.
     - Scoped asset downloads carry a UTF-8 filename with a safe extension. Shared files can have different
       names on different articles. Unscoped downloads retain their generated names.
+    - Within an article, number repeated file labels in attachment order independently of their extensions.
+      A direct download gets the same number before and after the detail reader checks Office formats.
     - A title used as a fallback filename omits zero-width spaces before sanitization. The displayed title
       is unchanged. Bidirectional control characters still disqualify a label.
     - A WPS export can use the Word extension when its compound directory points to a verified Word

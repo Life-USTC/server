@@ -140,7 +140,9 @@ export function publicationAttachments(
     );
   }
 
-  const usedNames = new Set<string>();
+  // A direct download can precede the detail reader's Office probes. Assign
+  // duplicate numbers independently of the provisional file extensions.
+  const usedStems = new Set<string>();
   // Some campus editors insert zero-width spaces as line-break hints.
   // Apply the usual safety checks to the joined title, including bidi checks.
   const title = readableStem(revision.title.replaceAll("\u200b", ""));
@@ -169,14 +171,10 @@ export function publicationAttachments(
       `${title ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
     const extension = publicationExtension(asset) || ".bin";
     let stem = label;
-    for (
-      let number = 2;
-      usedNames.has((stem + extension).toLowerCase());
-      number++
-    )
+    for (let number = 2; usedStems.has(stem.toLowerCase()); number++)
       stem = `${label} (${number})`;
+    usedStems.add(stem.toLowerCase());
     const filename = stem + extension;
-    usedNames.add(filename.toLowerCase());
     const url = `${asset.url}?publication=${encodeURIComponent(id)}`;
     return { asset, anchors, stem, filename, url };
   });
