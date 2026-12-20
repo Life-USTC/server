@@ -105,7 +105,7 @@ test("a user can manage private reminders and opt in to QQ without changing the 
       panel.getByRole("button", { name, exact: true });
     await expect(panel).toContainText("Recurring reminders are off for QQ.");
     await noOverflow();
-    await button("Add reminder").press("Enter");
+    await button("New recurring reminder").press("Enter");
     const text = panel.getByLabel("Reminder text");
     await expect(text).toBeFocused();
     await text.fill("Prepare the lab report");

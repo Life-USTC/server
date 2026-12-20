@@ -334,7 +334,7 @@
       "cancel": "Cancel",
       "subscribeSelected": "Save {count} sections",
       "subscribeSelectedOne": "Save {count} section",
-      "successDescription": "Saved {count} sections to your schedule",
+      "successDescription": "Saved {count} section{plural} to your schedule",
       "importFailed": "Could not save sections",
       "instructions": "Choose a term and paste your course selections. Review and save the matching sections to add classes, homework and exams to your schedule.",
       "editCodes": "Edit codes",

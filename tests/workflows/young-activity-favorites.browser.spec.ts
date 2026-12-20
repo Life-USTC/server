@@ -8,7 +8,7 @@ const organizerFavorites = "/api/workspace/young-organizer-subscriptions";
 
 test.use({ locale: "en-US" });
 
-test("tracked events combine direct and organizer reasons and keep empty organizers removable", async ({
+test("saved events combine direct and organizer reasons and keep empty organizers removable", async ({
   page,
   playwright,
   baseURL,
