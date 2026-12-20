@@ -408,6 +408,10 @@
     "filterHint": "Method or path",
     "noMatches": "No matching endpoints",
     "rawSpecLink": "Open raw OpenAPI JSON",
+    "copied": "Copied to clipboard",
+    "markdownCopied": "Markdown copied",
+    "endpointCopied": "Endpoint URL copied",
+    "copyFailed": "Copy failed. Check your clipboard permissions.",
     "loadErrorTitle": "Couldn't load the API documentation",
     "loadErrorDescription": "The OpenAPI schema could not be fetched. Your connection may have dropped, or the service may be temporarily unavailable. Check your network and try again."
   },

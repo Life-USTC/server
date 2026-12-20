@@ -1,0 +1,14 @@
+diff --git a/dist/operation/components/OperationRequestBar.vue.js b/dist/operation/components/OperationRequestBar.vue.js
+index 0a2a13f0b98f9dbeb882a524acdb59c58648a015..7732ced80c42217e3f64341fac4dfa263169f2c4 100644
+--- a/dist/operation/components/OperationRequestBar.vue.js
++++ b/dist/operation/components/OperationRequestBar.vue.js
+@@ -58 +58 @@ var k = {
+-			R.value = await B(s.path), R.value ? z() : F(P("actions.copyEndpointUrlFailed"), "error");
++			await B(s.path) ? F("Endpoint URL copied") : F(P("actions.copyEndpointUrlFailed"), "error");
+diff --git a/dist/shared/CopyMarkdownButton.vue.js b/dist/shared/CopyMarkdownButton.vue.js
+index 152f79946abf84da07cef81dd3b7bf4dc5c6ad42..0294494d375b417be95ee1f807d0fc5a8676d51e 100644
+--- a/dist/shared/CopyMarkdownButton.vue.js
++++ b/dist/shared/CopyMarkdownButton.vue.js
+@@ -62 +62 @@ var O = {
+-				n() && (F.value = !0, H());
++				n() && M("Markdown copied");

@@ -184,12 +184,30 @@ test("the room map has separate controls for a shareable link and Markdown", asy
   expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(markdownBox.x);
 
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  const notices = page.getByRole("region", {
+    name: "Notifications",
+    exact: true,
+  });
   await link.press("Enter");
+  await expect(notices.getByText("Copied to clipboard")).toBeVisible();
+  await expect(link).toBeFocused();
   await expect.poll(clipboard).toContain(page.url());
   const copied = new URL(await clipboard());
   expect(copied.origin).toBe(origin);
   await markdown.press("Enter");
+  await expect(notices.getByText("Markdown copied")).toBeVisible();
+  await expect(notices).not.toContainText("Copied to clipboard");
+  await expect(markdown).toBeFocused();
+  await expect(reference.getByText("Copied", { exact: true })).toHaveCount(0);
   await expect.poll(clipboard).toContain("# Look up a room's highlighted map");
+
+  const endpoint = reference.getByRole("button", { name: "Copy endpoint URL" });
+  await endpoint.press("Enter");
+  await expect(notices.getByText("Endpoint URL copied")).toBeVisible();
+  await expect(notices).not.toContainText("Markdown copied");
+  await expect(endpoint).toBeFocused();
+  await expect(reference.getByText("Copied", { exact: true })).toHaveCount(0);
+  await expect.poll(clipboard).toBe("/api/catalog/rooms/{code}/map");
 
   const tab = await context.newPage();
   await tab.goto(copied.href);
@@ -230,6 +248,47 @@ test("semester examples include nested fields and the request tester loads real 
 
 test.describe("Chinese API reference", () => {
   test.use({ locale: "zh-CN" });
+
+  test("copy failures and retries replace the previous notice in Chinese", async ({
+    page,
+    context,
+  }) => {
+    await page.goto(
+      "/api/docs/tag/catalog-semesters/GET/api/catalog/semesters",
+    );
+    const origin = new URL(page.url()).origin;
+    const cdp = await context.newCDPSession(page);
+    const { targetInfo } = await cdp.send("Target.getTargetInfo");
+    await cdp.send("Browser.setPermission", {
+      browserContextId: targetInfo.browserContextId,
+      origin,
+      permission: { name: "clipboard-write", allowWithoutSanitization: false },
+      setting: "denied",
+    });
+    const button = page.getByRole("button", { name: "复制链接", exact: true });
+    await button.press("Enter");
+    const notices = page.getByRole("region", {
+      name: "Notifications",
+      exact: true,
+    });
+    await expect(
+      notices.getByText("复制失败，请检查剪贴板权限。"),
+    ).toBeVisible();
+    await expect(notices).not.toContainText("已复制");
+    await page.getByRole("button", { name: "复制为 Markdown" }).press("Enter");
+    await expect(notices.getByText("无法复制 Markdown")).toBeVisible();
+    await expect(notices).not.toContainText("请检查剪贴板权限");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+      origin,
+    });
+    await button.press("Enter");
+    await expect(notices.getByText("已复制到剪贴板")).toBeVisible();
+    await expect(notices).not.toContainText(/复制失败|无法复制/);
+    await expect(button).toBeFocused();
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+      page.url(),
+    );
+  });
 
   test("a shared operation fragment opens the matching endpoint in the group", async ({
     page,

@@ -408,6 +408,10 @@
     "filterHint": "方法或路径",
     "noMatches": "没有匹配的接口",
     "rawSpecLink": "打开 OpenAPI 原始 JSON",
+    "copied": "已复制到剪贴板",
+    "markdownCopied": "Markdown 已复制",
+    "endpointCopied": "端点 URL 已复制",
+    "copyFailed": "复制失败，请检查剪贴板权限。",
     "loadErrorTitle": "无法加载 API 文档",
     "loadErrorDescription": "未能获取 OpenAPI 规范，可能是网络连接中断或服务暂时不可用。请检查网络后重试。"
   },
