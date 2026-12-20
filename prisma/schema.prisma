@@ -1176,6 +1176,7 @@ model PublicationSourceCount {
   sourceId   String @id
   candidates BigInt
   dated      BigInt
+  news       BigInt
 }
 
 model Publication {

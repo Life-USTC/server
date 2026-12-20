@@ -493,6 +493,7 @@ GRANT EXECUTE ON FUNCTION
   public.visible_young_notifications(timestamp, boolean),
   public.publication_candidate(public."PublicationType", timestamp, text),
   public.publication_source_directory(),
+  public.visible_publication_counts(),
   public.record_young_notification_changes(jsonb),
   public.workspace_reminder_zone(text),
   public.next_workspace_reminder(integer,text,text,date,timestamp),
