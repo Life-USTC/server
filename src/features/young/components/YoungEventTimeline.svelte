@@ -20,11 +20,11 @@ const position = $derived(youngNowPosition(timeline, now));
 </script>
 
 {#if timeline.steps.length}
-  <figure class="min-w-0 text-xs tabular-nums" aria-label={copy.timeline.title}>
+  <figure class="min-w-0 text-xs tabular-nums" aria-label={timeline.title}>
     <figcaption class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-      <span class="text-sm font-medium">{copy.timeline.title}</span>
+      <span class="text-sm font-medium">{timeline.title}</span>
       <span class="text-muted-foreground">
-        {#if timeline.year}{timeline.year} · {/if}{copy.timeline.zone}
+        {timeline.year ? `${timeline.year} · ${copy.timeline.zone}` : copy.timeline.zone}
       </span>
     </figcaption>
     <div class="overflow-x-auto sm:text-sm">

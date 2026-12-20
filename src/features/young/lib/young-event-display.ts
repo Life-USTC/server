@@ -2,6 +2,7 @@ import {
   createShanghaiDateTimeFormatter,
   toShanghaiDateTimeLocalValue,
 } from "@/lib/time/shanghai-format";
+import { youngSeriesWithoutSignupWindow } from "./young-event-category";
 
 export function youngLegacyOrganizerLabel(event: {
   organizer: string | null;
@@ -106,13 +107,20 @@ export function youngDateRange(
 }
 
 /** Unknown occupancy must never look like zero registrations. */
-export function youngCapacity(
-  applied: number | null,
-  capacity: number | null,
+export function youngEventCapacity(
+  event: {
+    category: string | null;
+    applyStartAt: string | null;
+    applyEndAt: string | null;
+    appliedCount: number | null;
+    capacity: number | null;
+  },
   unknown: string,
-): string {
-  if (capacity != null) return `${applied ?? unknown} / ${capacity}`;
-  return applied == null ? unknown : String(applied);
+) {
+  const { appliedCount, capacity } = event;
+  if (capacity != null) return `${appliedCount ?? unknown} / ${capacity}`;
+  if (appliedCount === 0 && youngSeriesWithoutSignupWindow(event)) return null;
+  return appliedCount == null ? null : String(appliedCount);
 }
 
 /** Ended rows must not claim a time is “to be announced”. */

@@ -152,14 +152,22 @@ requirements:
     - Organizations without name evidence remain distinct.
 - id: young-event.web-series-sessions
   category: behavior
-  rule: Public series details show imported activities linked by the school series ID in start-time order.
-    Each activity links back to an imported series when available. Public list responses omit the session list.
+  rule: Web activity lists, organizer lists, filters and details distinguish a series overview, a session
+    in a series and a standalone activity. The school parent reference distinguishes sessions even when
+    the raw category matches a standalone activity. Public list responses omit the session list.
   acceptance:
-    given: Two activities carry the same school's parent ID and an unrelated activity shares their title.
-    when: A visitor opens the series and follows a child activity link.
+    given: A series contains several sessions with different times and signup windows. An unrelated
+      standalone event shares a session title. Other records have missing or invalid parent references.
+    when: A visitor filters the catalog, opens a series, chooses a session and returns to the overview.
     then:
-    - The series lists both linked activities with their own times and venue.
-    - The child links back to its series.
+    - The type labels and filters agree. School category URLs remain usable and names never establish membership.
+    - The overview labels the overall dates and leads to the imported sessions. Sessions are ordered by start
+      time with undated entries last. Each has its own single status, known times and venue. When known,
+      show the relevant registration opening, registration deadline or notice deadline for each session.
+    - When signup is per session, the overview avoids an unknown signup window and a zero count without a
+      capacity. A series without imported sessions keeps the official link and explains the missing schedule.
+    - A session links back only to an imported series. Signup, save and follow actions target the current
+      record. Standalone activities have no series controls.
 - id: young-event.web-organization-directory
   category: behavior
   rule: The Web organizer directory and the school scope of the public organizer directory list organizations by source ID, with activity counts
@@ -270,6 +278,8 @@ requirements:
     when: Visitors browse activities, open their details or keep a detail open across its signup deadline.
     then:
     - The list and detail agree on one label. Registration can still be available during the activity.
+    - A published notice deadline closes a still-open notice on the list, detail and session rows.
+      Later school credit decisions remain authoritative.
     - A missing endpoint stays absent. Neither a source list nor a status string can enable registration alone.
     - The official link switches from Register to View official activity when registration closes.
       The ticketing and subscription actions remain available independently.
@@ -288,8 +298,8 @@ requirements:
     - Distinct instants appear in chronological order. Equal instants share a marker and retain both labels.
     - Dates retain their year. The current point moves along the line and can precede or follow the dated steps.
     - Activities without registration omit registration steps. Missing dates never become timestamps.
-    - Missing registration windows are identified when registration is required. A detail without any
-      dated steps shows that the time is unknown and omits the line.
+    - Missing registration windows are identified when the individual activity requires signup.
+      A detail without any dated steps shows that the time is unknown and omits the line.
     - An undated credit notice is distinguished from dated milestones. A published notice deadline
       uses the school time. Sync, audit and edit times never substitute for it.
 - id: young-event.image-proxy-cached
@@ -356,7 +366,7 @@ requirements:
   category: presentation
   rule: The default detail page shows a constrained poster, title, one status badge, metadata badges,
     the timeline and known place, hours and capacity. It identifies activities requiring no registration
-    and provides a primary official link and a secondary subscribe control.
+    and provides an official link and a secondary subscribe control.
     It omits expandable statistics, registration criteria, meeting information,
     attachment formats, or an external sponsor.
   acceptance:
@@ -413,8 +423,8 @@ requirements:
   category: presentation
   rule: The poster is height-constrained beside the title on wide viewports (stacked and max-height capped on
     narrow ones). Below the title, the timeline precedes the place, hours and capacity when known.
-    The primary CTA is the official signup link; subscribe is secondary outline. The page has no back button
-    or expandable statistics.
+    The primary action opens the official activity or the sessions on a series overview with per-session
+    signup. The subscribe control remains secondary. The page has no back button or expandable statistics.
   acceptance:
     given: An isolated activity supplies a poster, time, venue, credited hours, and a signup deadline.
     when: The actual detail page renders at desktop and mobile widths.
@@ -883,7 +893,7 @@ capabilities:
           tertiary: []
       items:
       - event name
-      - category (单次项目 / 系列项目), module (德/智/体/美/劳), activity level, and participation form
+      - Web activity type (单次活动 / 系列活动 / 系列场次), module (德/智/体/美/劳), activity level, and participation form
       - Rich descriptions and participation notes use sanitized content with proxied images.
       - title, one status badge and the activity timeline below the optional poster
       - organizer and stable organizer ID

@@ -1,7 +1,22 @@
 import type { YoungEventSummary } from "@/features/young/server/young-event-service";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
+import { youngSeriesWithoutSignupWindow } from "./young-event-category";
 
 type Labels = AppPageCopy["youngEvents"];
+
+export type YoungEventStatusFacts = Pick<
+  YoungEventSummary,
+  | "startAt"
+  | "endAt"
+  | "applyStartAt"
+  | "applyEndAt"
+  | "isActive"
+  | "requiresSignup"
+  | "status"
+  | "activityStatusCode"
+  | "signupStatusCode"
+  | "sourceMissing"
+> & { category?: string | null; noticeEndAt?: string | null };
 
 // These are Young's applyStatus codes. The activity code and source list
 // describe different facts, especially for activities that run for months.
@@ -18,7 +33,12 @@ const creditPhases = [
   { code: "35", text: "学时驳回", key: "rejected" },
 ] as const;
 
-export function youngCreditPhase(event: YoungEventSummary) {
+export function youngCreditPhase(
+  event: Pick<
+    YoungEventStatusFacts,
+    "status" | "activityStatusCode" | "sourceMissing"
+  >,
+) {
   if (event.sourceMissing) return null;
   const phase = creditPhases.find(({ code, text }) =>
     event.activityStatusCode
@@ -32,7 +52,7 @@ export function youngCreditPhase(event: YoungEventSummary) {
   };
 }
 
-function activityPhase(event: YoungEventSummary, now: number) {
+function activityPhase(event: YoungEventStatusFacts, now: number) {
   const start = Date.parse(event.startAt ?? "");
   const end = Date.parse(event.endAt ?? "");
   if (start > end) return null;
@@ -44,8 +64,13 @@ function activityPhase(event: YoungEventSummary, now: number) {
     : null;
 }
 
-function registration(event: YoungEventSummary, now: number, ended: boolean) {
+function registration(
+  event: YoungEventStatusFacts,
+  now: number,
+  ended: boolean,
+) {
   if (event.sourceMissing || event.requiresSignup === false) return null;
+  if (youngSeriesWithoutSignupWindow(event)) return null;
   if (
     event.signupStatusCode === SIGNUP_CLOSED ||
     event.status?.trim() === "报名已结束"
@@ -79,37 +104,56 @@ function registration(event: YoungEventSummary, now: number, ended: boolean) {
 // A live activity can still accept registrations. The badge follows the
 // activity once it starts, while the official action follows registration.
 export function youngEventStatus(
-  event: YoungEventSummary,
+  event: YoungEventStatusFacts,
   now: number,
   copy: Labels,
 ) {
   const phase = activityPhase(event, now);
   const ended = phase === "statusClosed";
   const signup = registration(event, now, ended);
-  const canRegister = signup === "statusOpen";
+  const credit = ended || !phase ? youngCreditPhase(event) : null;
+  const canRegister = !credit && signup === "statusOpen";
   const source = event.status?.trim();
   function badge(
     label: string,
     token: "active" | "ended" | "open" | null = null,
+    next: { label: string; at: string } | null = null,
   ) {
-    return { label, token, canRegister };
+    // Sessions can be compared without opening each individual timeline.
+    const milestone =
+      canRegister && event.applyEndAt
+        ? { label: copy.signupDeadline, at: event.applyEndAt }
+        : next;
+    return { label, token, canRegister, milestone };
   }
 
   if (event.sourceMissing) return badge(copy.workspace.sourceMissing);
   if (phase === "activityOngoing") return badge(copy[phase], "active");
   // An explicit school notice or credit decision can follow the event.
-  const credit = youngCreditPhase(event);
-  if ((ended || !phase) && credit) {
+  if (credit) {
+    if (
+      credit.inNotice &&
+      event.noticeEndAt &&
+      now >= Date.parse(event.noticeEndAt)
+    ) {
+      return badge(copy.creditStatus.closed, "ended");
+    }
     return badge(
       copy.creditStatus[credit.key],
       credit.inNotice || credit.key === "pending" ? "active" : "ended",
+      credit.inNotice && event.noticeEndAt
+        ? { label: copy.timeline.noticeEnd, at: event.noticeEndAt }
+        : null,
     );
   }
   if (ended) return badge(copy.statusClosed, "ended");
   if (canRegister) return badge(copy.statusOpen, "open");
-  if (signup === "signupUpcoming" || signup === "signupClosed") {
-    return badge(copy[signup]);
-  }
+  if (signup === "signupUpcoming" && event.applyStartAt)
+    return badge(copy[signup], null, {
+      label: copy.timeline.signupStart,
+      at: event.applyStartAt,
+    });
+  if (signup === "signupClosed") return badge(copy[signup]);
   if (phase) return badge(copy[phase]);
   // Never use an old 报名中 as evidence of current availability.
   if (source && !/报名|^(进行中|已结束)$/.test(source)) return badge(source);
