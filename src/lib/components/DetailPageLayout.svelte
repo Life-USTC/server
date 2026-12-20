@@ -1,7 +1,11 @@
 <script lang="ts">
 import type { Snippet } from "svelte";
 import { cn } from "#lib/utils.js";
+import { page } from "$app/state";
 import { detailColumnsClass } from "./detail-layout";
+import { getShellCopy } from "./shell/app-shell-actions";
+import { detailNavigation } from "./shell/detail-navigation";
+import LocalNavigation from "./shell/LocalNavigation.svelte";
 
 let {
   header,
@@ -12,9 +16,18 @@ let {
   children: Snippet;
   aside?: Snippet;
 } = $props();
+const shellCopy = getShellCopy();
+const detail = $derived(
+  detailNavigation(page.data, page.url.pathname, shellCopy()),
+);
 </script>
 <section class="grid min-h-full grid-rows-[auto_minmax(0,1fr)] bg-card lg:h-full lg:min-h-0" data-slot="detail-page-layout">
-  <div class="page-top-inset detail-frame-gutter border-b bg-card"><div class="page-frame page-frame-content">{@render header()}</div></div>
+  <div class="page-top-inset detail-frame-gutter border-b bg-card"><div class="page-frame page-frame-content">
+    {@render header()}
+    {#if detail}
+      <LocalNavigation label={shellCopy().shell.detailNavigation.label} links={detail.current.items} />
+    {/if}
+  </div></div>
   <div class="detail-frame-gutter @container/detail min-h-0 min-w-0 lg:overflow-y-auto" data-detail-scroll-container>
     <div
       class={cn(

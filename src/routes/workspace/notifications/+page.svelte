@@ -172,8 +172,8 @@ async function markRead(id: string, button: HTMLElement) {
       <nav {@attach trackFilters} class="flex min-w-0 flex-1 flex-wrap gap-2 max-md:[&>a]:px-3" aria-label={copy.filter}>
         <Button href={WORKSPACE_NOTIFICATIONS_PATH} variant={data.unread || data.reminders || data.subscriptions ? "outline" : "secondary"} aria-current={data.unread || data.reminders || data.subscriptions ? undefined : "page"}>{copy.all}</Button>
         <Button href={`${WORKSPACE_NOTIFICATIONS_PATH}?unread=true`} variant={data.unread ? "secondary" : "outline"} aria-current={data.unread ? "page" : undefined}>{copy.unread}</Button>
-        <Button class="max-w-full whitespace-normal" href={`${WORKSPACE_NOTIFICATIONS_PATH}?view=recurring`} variant={data.reminders ? "secondary" : "outline"} aria-current={data.reminders ? "page" : undefined}>{copy.reminders.title}</Button>
-        <Button class="max-w-full whitespace-normal" href={`${WORKSPACE_NOTIFICATIONS_PATH}?view=keywords`} variant={data.subscriptions ? "secondary" : "outline"} aria-current={data.subscriptions ? "page" : undefined}>{copy.keywords.title}</Button>
+        <Button class="max-w-full whitespace-normal" href="/workspace/reminders" variant={data.reminders ? "secondary" : "outline"} aria-current={data.reminders ? "page" : undefined}>{copy.reminders.title}</Button>
+        <Button class="max-w-full whitespace-normal" href="/workspace/notice-keywords" variant={data.subscriptions ? "secondary" : "outline"} aria-current={data.subscriptions ? "page" : undefined}>{copy.keywords.title}</Button>
       </nav>
       <Button class="ml-auto" href="/account/settings/preferences#notifications" size="icon" variant="ghost" aria-label={copy.reminders.settings} title={copy.reminders.settings}>
         <SettingsIcon aria-hidden="true" />

@@ -1,22 +1,12 @@
-import { loadYoungOrganizersPage } from "@/features/young/server/young-page-load";
-import { updateSocialMetadata } from "@/lib/social-metadata";
+import { redirect } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async (event) => {
-  const [data, layoutData] = await Promise.all([
-    loadYoungOrganizersPage({
-      locals: event.locals,
-      request: event.request,
-      url: event.url,
-    }),
-    event.parent(),
-  ]);
-
-  return {
-    ...data,
-    socialMetadata: updateSocialMetadata(layoutData.socialMetadata, {
-      description: data.copy.youngEvents.organizersDescription,
-      title: `${data.copy.youngEvents.organizersTitle} - Life@USTC`,
-    }),
-  };
+export const load: PageServerLoad = ({ url }) => {
+  redirect(
+    308,
+    url.pathname.replace(
+      "/catalog/young-events/organizers",
+      "/catalog/young-organizers",
+    ) + url.search,
+  );
 };

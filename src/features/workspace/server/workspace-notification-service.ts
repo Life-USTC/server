@@ -398,7 +398,7 @@ async function readFeed(
       (row.youngId
         ? `/catalog/young-events/${encodeURIComponent(row.youngId)}`
         : row.organizerId
-          ? `/catalog/young-events/organizers/${encodeURIComponent(row.organizerId)}`
+          ? `/catalog/young-organizers/${encodeURIComponent(row.organizerId)}`
           : null);
     return [{ ...row, href }];
   });

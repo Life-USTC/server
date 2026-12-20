@@ -1,8 +1,6 @@
 import AppWindowIcon from "@lucide/svelte/icons/app-window";
-import BookmarkCheckIcon from "@lucide/svelte/icons/bookmark-check";
 import BotIcon from "@lucide/svelte/icons/bot";
 import CableIcon from "@lucide/svelte/icons/cable";
-import CalendarHeartIcon from "@lucide/svelte/icons/calendar-heart";
 import CircleUserIcon from "@lucide/svelte/icons/circle-user";
 import CloudSunIcon from "@lucide/svelte/icons/cloud-sun";
 import FileTextIcon from "@lucide/svelte/icons/file-text";
@@ -65,11 +63,9 @@ const BADGES: Partial<
   calendar: "calendarItemsCount",
   exams: "examsCount",
   homeworks: "pendingHomeworksCount",
-  subscriptions: "subscribedSectionCount",
   todos: "pendingTodosCount",
 };
 
-const ACTIVITY_ROOT = "/workspace/subscriptions/activities";
 const UsersIcon = modelIcons.organizer;
 
 /**
@@ -119,20 +115,6 @@ const GROUPS: ReadonlyArray<{
         id: "exams",
         label: (nav) => nav.exams,
       },
-      {
-        audience: "user",
-        href: "/workspace/subscriptions",
-        icon: BookmarkCheckIcon,
-        id: "subscriptions",
-        label: (nav) => nav.subscriptions,
-      },
-      {
-        audience: "user",
-        href: ACTIVITY_ROOT,
-        icon: CalendarHeartIcon,
-        id: "activityFavorites",
-        label: (nav) => nav.activityFavorites,
-      },
     ],
   },
   {
@@ -161,6 +143,24 @@ const GROUPS: ReadonlyArray<{
   },
   {
     audience: "public",
+    id: "activities",
+    features: [
+      {
+        href: "/catalog/young-events",
+        icon: modelIcons.activity,
+        id: "youngEvents",
+        label: (nav) => nav.youngEvents,
+      },
+      {
+        href: "/news",
+        icon: modelIcons.news,
+        id: "news",
+        label: (nav) => nav.news,
+      },
+    ],
+  },
+  {
+    audience: "public",
     id: "campus",
     features: [
       {
@@ -170,16 +170,10 @@ const GROUPS: ReadonlyArray<{
         label: (nav) => nav.bus,
       },
       {
-        href: "/catalog/weather",
-        icon: CloudSunIcon,
-        id: "weather",
-        label: (nav) => nav.weather,
-      },
-      {
-        href: "/news",
-        icon: modelIcons.news,
-        id: "news",
-        label: (nav) => nav.news,
+        href: "/catalog/rooms",
+        icon: modelIcons.room,
+        id: "rooms",
+        label: (nav) => nav.rooms,
       },
       {
         href: "/catalog/links",
@@ -188,22 +182,10 @@ const GROUPS: ReadonlyArray<{
         label: (nav) => nav.links,
       },
       {
-        href: "/catalog/rooms",
-        icon: modelIcons.room,
-        id: "rooms",
-        label: (nav) => nav.rooms,
-      },
-    ],
-  },
-  {
-    audience: "public",
-    id: "activities",
-    features: [
-      {
-        href: "/catalog/young-events",
-        icon: modelIcons.activity,
-        id: "youngEvents",
-        label: (nav) => nav.youngEvents,
+        href: "/catalog/weather",
+        icon: CloudSunIcon,
+        id: "weather",
+        label: (nav) => nav.weather,
       },
     ],
   },
@@ -298,41 +280,45 @@ function canSee(
 
 /**
  * Complete product inventory for the feature directory and search. The shell
- * projects it into the four primary destinations and inline page-specific links.
+ * uses the same order and links for desktop groups and mobile peers.
  */
 export function buildShellFeatureGroups(
   copy: LayoutCopy,
   viewer: ShellNavViewer,
   navigation: WorkspaceNavigationSummary | null = null,
+  includeSchedule = false,
 ): ShellFeatureGroup[] {
-  return GROUPS.filter((group) => canSee(group.audience, viewer)).map(
-    (group) => ({
-      id: group.id,
-      label: copy.nav.groups[group.id],
-      features: group.features
-        .filter((feature) => canSee(feature.audience ?? group.audience, viewer))
-        .map(({ label, audience: _audience, ...feature }) => {
-          const badgeKey = BADGES[feature.id];
-          const text = label(copy.nav);
-          const entry = {
-            ...feature,
-            ...(badgeKey
-              ? { ariaLabel: text, badge: navigation?.[badgeKey] }
-              : {}),
-            description: copy.nav.hub.descriptions[feature.id],
-            label: text,
-          };
-          return {
-            ...entry,
-            items: sidebarItems(entry, copy, {
-              navigation,
-              pageData: {},
-              pathname: "",
-            }),
-          };
-        }),
-    }),
-  );
+  return GROUPS.filter(
+    (group) =>
+      (includeSchedule && group.id === "day") || canSee(group.audience, viewer),
+  ).map((group) => ({
+    id: group.id,
+    label: copy.nav.groups[group.id],
+    features: group.features
+      .filter(
+        (feature) => !feature.audience || canSee(feature.audience, viewer),
+      )
+      .map(({ label, audience: _audience, ...feature }) => {
+        const badgeKey = BADGES[feature.id];
+        const text = label(copy.nav);
+        const entry = {
+          ...feature,
+          ...(badgeKey
+            ? { ariaLabel: text, badge: navigation?.[badgeKey] }
+            : {}),
+          description: copy.nav.hub.descriptions[feature.id],
+          label: text,
+        };
+        return {
+          ...entry,
+          items: sidebarItems(entry, copy, {
+            navigation,
+            pageData: {},
+            pathname: "",
+          }),
+        };
+      }),
+  }));
 }
 
 type SidebarContext = {
@@ -430,7 +416,6 @@ function toSidebarLink(
       case "calendar":
       case "exams":
       case "homeworks":
-      case "subscriptions":
       case "todos": {
         const hint = copy.shell.discovery.counts[feature.id];
         badgeLabel = `${feature.label}: ${feature.badge} ${hint.unit}. ${hint.description}`;
@@ -449,7 +434,7 @@ export function buildShellNavGroups(
   viewer: ShellNavViewer,
   context: SidebarContext,
 ): ShellNavGroup[] {
-  return buildShellFeatureGroups(copy, viewer, context.navigation).map(
+  return buildShellFeatureGroups(copy, viewer, context.navigation, true).map(
     (group) => ({
       id: group.id,
       icon: GROUP_ICONS[group.id],
@@ -512,9 +497,7 @@ function youngOrganizerSidebarItem(
   pathname: string,
   pageData: Record<string, unknown>,
 ): ShellLink | null {
-  const match = pathname.match(
-    /^\/catalog\/young-events\/organizers\/([^/]+)$/,
-  );
+  const match = pathname.match(/^\/catalog\/young-organizers\/([^/]+)$/);
   const organizer = pageData.organizer;
   if (!match || !organizer || typeof organizer !== "object") return null;
   const record = organizer as { id?: unknown; name?: unknown };
@@ -558,7 +541,7 @@ export function buildYoungNavGroups(
           label: copy.nav.youngCalendar,
         },
         {
-          href: "/catalog/young-events/organizers",
+          href: "/catalog/young-organizers",
           id: "youngOrganizers",
           icon: UsersIcon,
           items: currentOrganizer ? [currentOrganizer] : undefined,
@@ -655,19 +638,18 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
     return pathname === target.pathname;
   }
   if (target.pathname === "/catalog/young-events") {
-    const eventId = pathname.startsWith("/catalog/young-events/")
-      ? pathname.slice("/catalog/young-events/".length).split("/")[0]
-      : "";
-
     return (
       pathname === "/catalog/young-events" ||
-      (eventId.length > 0 && eventId !== "calendar" && eventId !== "organizers")
+      pathname.startsWith("/catalog/young-events/") ||
+      pathname === "/catalog/young-organizers" ||
+      pathname.startsWith("/catalog/young-organizers/")
     );
   }
-
+  if (target.pathname === "/catalog/bus")
+    return pathname === target.pathname || pathname.startsWith("/catalog/bus/");
   if (
     target.pathname === "/catalog/young-events/calendar" ||
-    target.pathname === "/catalog/young-events/organizers"
+    target.pathname === "/catalog/young-organizers"
   ) {
     return (
       pathname === target.pathname || pathname.startsWith(`${target.pathname}/`)
@@ -702,22 +684,13 @@ export function isShellLinkActive(link: ShellLink, current: NavigationUrl) {
   return pathname === target.pathname;
 }
 
-/**
- * True when the current page sits below `link` in the URL hierarchy without
- * being the link's own destination, as `/workspace/subscriptions/activities`
- * sits below `/workspace/subscriptions`. Workspace and settings destinations
- * match exactly, so without this a URL child leaves its parent looking
- * unrelated to the page the viewer is on. Only ever one of
- * `isShellLinkActive` and `isShellLinkAncestor` holds for a link, which keeps
- * the single current destination of the sidebar intact.
- */
+/** The closest navigation owner stays highlighted on its local pages. */
 export function isShellLinkAncestor(link: ShellLink, current: NavigationUrl) {
   if (!link.href.startsWith("/")) return false;
   const target = new URL(link.href, current.origin);
-  if (target.searchParams.size > 0) return false;
-  if (isShellLinkActive(link, current)) return false;
-  // Calendar and organizers are siblings of the activity list, even though
-  // their canonical URLs share its prefix. Child items carry that context.
-  if (target.pathname === "/catalog/young-events") return false;
-  return current.pathname.startsWith(`${target.pathname}/`);
+  return (
+    !target.search &&
+    !isShellLinkActive(link, current) &&
+    current.pathname.startsWith(`${target.pathname}/`)
+  );
 }

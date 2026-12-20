@@ -421,9 +421,10 @@ const pageContent = $derived({
           inlineMobileAction={!showPersonalStatus}
         />
       </div>
-      <nav aria-label={sectionCopy.teachingSection} class="page-frame page-frame-content grid auto-cols-fr grid-flow-col border-t lg:hidden">
+      <nav aria-label={sectionCopy.teachingSection} data-local-navigation class="page-frame page-frame-content grid auto-cols-fr grid-flow-col border-t lg:flex lg:gap-5">
         {#each sectionDetailNavigationTabs as tab (tab)}
           <a
+            data-detail-page={tab}
             aria-current={activeDetailTab("section", page.url) === tab ? "location" : undefined}
             class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground hover:bg-muted/50 aria-[current=location]:border-primary-text aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
             href={detailTabHref("section", `/catalog/sections/${data.section.jwId}`, tab, page.url.search)}

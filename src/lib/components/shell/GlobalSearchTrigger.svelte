@@ -16,7 +16,7 @@ let {
 } = $props();
 </script>
 
-<div class="search-slot compact-toolbar @container/search flex min-w-0 flex-1 justify-end">
+<div class="search-slot compact-toolbar @container/search ml-auto flex w-11 min-w-11 shrink-0 justify-end lg:w-60">
   <Button
     aria-label={copy.openSearch}
     aria-haspopup="dialog"

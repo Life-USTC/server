@@ -4,7 +4,6 @@ import { onDestroy, tick } from "svelte";
 import Panel from "#lib/components/Panel.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Switch } from "#lib/components/ui/switch/index.js";
-import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { viewerHeaders } from "@/lib/api/expected-viewer";
 import {
   type ChannelPreference,
@@ -97,7 +96,7 @@ async function change(
   {#snippet header()}
     <div class="flex flex-wrap items-center justify-between gap-2">
       <h2 class="scroll-mt-24 text-lg font-semibold" id="notifications">{copy.title}</h2>
-      <Button size="sm" variant="outline" href={`${WORKSPACE_NOTIFICATIONS_PATH}?view=recurring`}>{copy.manage}</Button>
+      <Button size="sm" variant="outline" href="/workspace/reminders">{copy.manage}</Button>
     </div>
     <p class="text-pretty text-sm text-muted-foreground">{copy.explanation}</p>
   {/snippet}

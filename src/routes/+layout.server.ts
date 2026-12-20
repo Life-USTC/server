@@ -1,5 +1,6 @@
 import { getOptionalTrimmedEnv } from "@/app-env";
 import { isViewerIndependentPublicPath } from "@/lib/cloudflare/public-ssr-gateway";
+import { hasPersonalList } from "@/lib/navigation/directory";
 import {
   buildLayoutCopy,
   layoutUserSummary,
@@ -11,10 +12,11 @@ import type { LayoutServerLoad } from "./$types";
 export const load: LayoutServerLoad = async ({ locals, url }) => {
   const copy = buildLayoutCopy(locals.locale);
   const resolveViewerOnClient =
-    locals.publicSsr ||
-    url.pathname === "/" ||
-    isViewerIndependentPublicPath(url.pathname) ||
-    isPublicNavigationPath(url.pathname);
+    !hasPersonalList(url.searchParams) &&
+    (locals.publicSsr ||
+      url.pathname === "/" ||
+      isViewerIndependentPublicPath(url.pathname) ||
+      isPublicNavigationPath(url.pathname));
   const user = resolveViewerOnClient
     ? null
     : layoutUserSummary(locals.authUser);

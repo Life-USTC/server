@@ -1,16 +1,10 @@
 <script lang="ts">
-import ArrowLeftIcon from "@lucide/svelte/icons/arrow-left";
 import { tick } from "svelte";
 import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { cn } from "#lib/utils.js";
-import { preloadData } from "$app/navigation";
-import {
-  flattenLinks,
-  isCurrentScopeLink,
-  primaryDestination,
-} from "./navigation-scopes";
+import { flattenLinks, isCurrentScopeLink } from "./navigation-scopes";
 import SettingsGlyph from "./SettingsGlyph.svelte";
 import type { ShellLink, ShellNavGroup } from "./types";
 
@@ -22,7 +16,6 @@ let {
   isActiveLink,
   isAncestorLink,
   groups,
-  backHref,
 }: {
   copy: LayoutCopy;
   currentPathname: string;
@@ -31,10 +24,9 @@ let {
   isActiveLink: (link: ShellLink) => boolean;
   isAncestorLink: (link: ShellLink) => boolean;
   groups: ShellNavGroup[];
-  backHref?: string;
 } = $props();
 const navigationRow =
-  "h-auto min-h-11 rounded-lg py-2 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]";
+  "h-auto min-h-11 rounded-lg py-1.5 lg:min-h-9 [&>span]:whitespace-normal! [&>span]:[overflow-wrap:anywhere]";
 const sidebar = Sidebar.useSidebar();
 const compactTooltips = $derived(
   !sidebar.isMobile && sidebar.state === "collapsed",
@@ -129,37 +121,6 @@ function revealCurrent(node: HTMLElement, active: boolean) {
   reveal(active);
   return { update: reveal, destroy: () => cancel() };
 }
-
-function preloadScheduleOnHover(
-  event: PointerEvent & { currentTarget: HTMLAnchorElement },
-) {
-  if (event.pointerType !== "mouse" || !navigator.onLine) return;
-  const connection = (
-    navigator as Navigator & { connection?: { saveData?: boolean } }
-  ).connection;
-  if (connection?.saveData) return;
-  const anchor = event.currentTarget;
-  const href = anchor.href;
-  const listeners = new AbortController();
-  const timer = window.setTimeout(() => {
-    listeners.abort();
-    if (
-      navigator.onLine &&
-      anchor.isConnected &&
-      anchor.href === href &&
-      anchor.matches(":hover") &&
-      location.href !== href
-    ) {
-      void preloadData(href).catch(() => {});
-    }
-  }, 150);
-  function cancel() {
-    window.clearTimeout(timer);
-    listeners.abort();
-  }
-  anchor.addEventListener("pointerleave", cancel, { signal: listeners.signal });
-  anchor.addEventListener("pointerdown", cancel, { signal: listeners.signal });
-}
 </script>
 
 {#snippet directoryEntry(link: ShellLink, depth: number)}
@@ -177,14 +138,14 @@ function preloadScheduleOnHover(
 
 {#snippet entry(link: ShellLink, depth: number)}
   {@const active = isCurrentScopeLink(link, scopeLinks, isActiveLink)}
-  {@const ancestor = !active && (isActiveLink(link) || isAncestorLink(link) || (depth === 0 && primaryDestination(currentPathname) === link.id))}
+  {@const ancestor = !active && (isActiveLink(link) || isAncestorLink(link))}
   <div class="relative">
     <Sidebar.MenuButton
       isActive={active}
       tooltipContent={compactTooltips ? link.label : undefined}
       class={cn(
         navigationRow,
-        active && "bg-accent text-accent-foreground ring-1 ring-inset ring-sidebar-border",
+        active && "bg-primary/10! text-primary-text! font-semibold!",
         ancestor && "font-medium text-sidebar-foreground",
         link.badge != null && link.badge > 0 && "pe-14!",
       )}
@@ -196,11 +157,10 @@ function preloadScheduleOnHover(
             {@render linkLabel(link, depth)}
           </button>
         {:else}
-          <a {...props} href={link.href} data-detail-page={link.detail?.tab}
-            onpointerenter={!active && link.detail?.kind === "section" && link.detail.tab === "schedule" ? preloadScheduleOnHover : undefined}
+          <a {...props} href={link.href}
             data-navigation-depth={depth}
             aria-label={link.ariaLabel ?? link.labelLines?.join("") ?? link.label}
-            aria-current={active ? "page" : ancestor ? "location" : undefined}
+            aria-current={active && link.href.split("?")[0] === currentPathname ? "page" : active || ancestor ? "location" : undefined}
             use:revealCurrent={active}
             onclick={(event) => {
               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
@@ -267,20 +227,15 @@ function preloadScheduleOnHover(
           />
         {/if}
       </div>
-      {#if backHref}
-        <a class="flex min-h-11 items-center gap-2 px-2 text-sm" href={backHref} aria-label={copy.nav.backToNews} onclick={() => sidebar.setOpenMobile(false)}>
-          <ArrowLeftIcon class="size-4" /><span class="group-data-[collapsible=icon]:hidden">{copy.nav.backToNews}</span>
-        </a>
-      {/if}
     </div>
     <div data-slot="sidebar-content" data-sidebar="content">
-      <div class="flex min-w-0 shrink-0 flex-col" data-slot="sidebar-flow">
+      <div class="flex min-w-0 shrink-0 flex-col gap-1 pb-2" data-slot="sidebar-flow">
         {#each groups as group (group.id)}
-          <div data-slot="sidebar-group" data-sidebar="group">
+          <div data-slot="sidebar-group" data-sidebar="group" class="py-0!" data-navigation-group={group.id}>
             {#if group.id !== "primary"}
-              <div data-slot="sidebar-group-label" data-sidebar="group-label" class="group-data-[collapsible=icon]:hidden">{group.label}</div>
+              <div data-slot="sidebar-group-label" data-sidebar="group-label" class="h-7! font-semibold! group-data-[collapsible=icon]:hidden">{group.label}</div>
             {/if}
-            <ul data-slot="sidebar-menu" data-sidebar="menu">
+            <ul data-slot="sidebar-menu" data-sidebar="menu" class="gap-0.5!">
               {#each group.links as link (link.href)}
                 {@render directoryEntry(link, 0)}
               {/each}

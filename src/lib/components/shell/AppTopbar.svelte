@@ -20,8 +20,12 @@ import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace
 import AppPreferencesMenu from "./AppPreferencesMenu.svelte";
 import AppUserMenu from "./AppUserMenu.svelte";
 import GlobalSearchTrigger from "./GlobalSearchTrigger.svelte";
+import LocationNavigation from "./LocationNavigation.svelte";
+import type { ShellLink } from "./types";
 
 interface Props {
+  breadcrumbs: ShellLink[];
+  peers: ShellLink[];
   avatarFallback?: string;
   currentPathname?: string;
   searchPage?: boolean;
@@ -47,6 +51,8 @@ interface Props {
 }
 
 let {
+  breadcrumbs,
+  peers,
   avatarFallback = "",
   currentPathname = "/",
   searchPage = false,
@@ -71,7 +77,13 @@ let {
   homeLabel = copy.shell.discovery.home,
 }: Props = $props();
 const sidebar = Sidebar.useSidebar();
-const onInbox = $derived(currentPathname === WORKSPACE_NOTIFICATIONS_PATH);
+const onInbox = $derived(
+  [
+    WORKSPACE_NOTIFICATIONS_PATH,
+    "/workspace/reminders",
+    "/workspace/notice-keywords",
+  ].includes(currentPathname),
+);
 const inboxLabel = $derived(
   unreadNoticeCount
     ? `${copy.shell.inboxLabel}, ${copy.shell.inboxUnread.replace("{count}", String(unreadNoticeCount))}`
@@ -102,7 +114,7 @@ onMount(() => {
       aria-label={`Life@USTC: ${homeLabel}`}
       class="hidden h-11 min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-md font-semibold leading-none transition-opacity hover:opacity-75 min-[320px]:inline-flex px-1 sm:px-2 {focused
         ? ''
-        : 'md:hidden'}"
+        : breadcrumbs.length ? 'hidden!' : 'md:hidden'}"
       data-shell-brand
       href={homeHref}
       title={homeLabel}
@@ -129,6 +141,9 @@ onMount(() => {
       />
     {/if}
 
+    {#if !focused}
+      <LocationNavigation {breadcrumbs} {peers} labels={copy.shell.primaryDestinations} />
+    {/if}
     {#if !focused && !searchPage}
       <GlobalSearchTrigger
         copy={copy.globalSearch}

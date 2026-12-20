@@ -3528,12 +3528,16 @@
   },
   "shell": {
     "primaryDestinations": {
-      "workspace": "工作台",
-      "calendar": "日历",
-      "campus": "校园",
-      "activities": "活动",
-      "campusDescription": "公开课程目录与校园服务",
-      "back": "返回"
+      "home": "首页",
+      "day": "日程",
+      "courses": "查课",
+      "activities": "活动资讯",
+      "campus": "校园工具",
+      "directory": "校园目录",
+      "back": "返回",
+      "breadcrumb": "当前位置",
+      "backToResults": "返回结果",
+      "siblings": "同组页面"
     },
     "detailNavigation": {
       "timeline": "时间线",
@@ -3560,10 +3564,10 @@
     "closeNavigation": "关闭导航",
     "backToApp": "返回应用",
     "groups": {
-      "day": "工作台",
-      "courses": "课程",
-      "campus": "校园",
-      "activities": "活动",
+      "day": "日程",
+      "courses": "查课",
+      "campus": "校园工具",
+      "activities": "活动资讯",
       "account": "账户",
       "apps": "应用",
       "admin": "管理"
@@ -3581,7 +3585,7 @@
         "homeworks": "收藏班级的作业及你的完成状态",
         "todos": "与班级无关的个人待办",
         "exams": "收藏班级的考试安排",
-        "subscriptions": "添加和管理班级收藏",
+        "subscriptions": "管理加入日程的班级和角色",
         "courses": "按学期、院系与类别查找课程",
         "sections": "查找班级的时间、地点与教师",
         "teachers": "浏览教师及其开设的课程",
@@ -3601,14 +3605,21 @@
         "adminModeration": "处理评论、简介、作业与封禁队列",
         "adminOauth": "管理第三方 OAuth 客户端",
         "adminBus": "导入与发布校车时刻表版本",
-        "activityFavorites": "查看收藏的活动与主办方"
+        "activityFavorites": "查看跟踪的活动和关注的主办方"
       },
       "clearSearch": "清除搜索"
     },
     "destinations": {
-      "subscriptions": "班级收藏",
+      "subscriptions": "我的班级",
       "courses": "课程",
-      "sections": "班级"
+      "sections": "班级",
+      "activityFavorites": "我的活动",
+      "youngEvents": "活动",
+      "weather": "天气",
+      "links": "常用网站",
+      "news": "新闻公告",
+      "saved": "全部收藏",
+      "mySchedule": "我的日程"
     },
     "discovery": {
       "mcpLabel": "AI 助手（MCP）",

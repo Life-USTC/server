@@ -1,88 +1,26 @@
-import BellIcon from "@lucide/svelte/icons/bell";
-import LandmarkIcon from "@lucide/svelte/icons/landmark";
-import SunriseIcon from "@lucide/svelte/icons/sunrise";
+import HouseIcon from "@lucide/svelte/icons/house";
+import ShapesIcon from "@lucide/svelte/icons/shapes";
+import { buildSignInPageUrl } from "#lib/auth/auth-routing.js";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
-import { publicationReturnHref } from "@/features/publications/lib/publication-page-navigation";
-import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { detailNavigation } from "./detail-navigation";
 import {
   buildSettingsNavGroups,
   buildShellNavGroups,
-  buildYoungNavGroups,
+  isShellLinkActive,
   type ShellNavViewer,
 } from "./navigation";
 import type { ShellLink, ShellNavGroup } from "./types";
 
 type Context = Parameters<typeof buildShellNavGroups>[2];
-export type PrimaryDestination =
-  | "workspace"
-  | "calendar"
-  | "campus"
-  | "activities";
-/** Exact exceptions precede the personal-workspace and public catalog prefixes. */
-export function primaryDestination(
-  pathname: string,
-): PrimaryDestination | null {
-  if (
-    pathname === "/workspace/uploads" ||
-    pathname.startsWith("/workspace/uploads/") ||
-    pathname === "/account" ||
-    pathname.startsWith("/account/") ||
-    pathname === "/admin" ||
-    pathname.startsWith("/admin/")
-  )
-    return null;
-  if (pathname === "/workspace/calendar") return "calendar";
-  if (
-    pathname === "/" ||
-    pathname === "/workspace" ||
-    pathname.startsWith("/workspace/")
-  )
-    return "workspace";
-  if (
-    pathname === "/catalog/young-events" ||
-    pathname.startsWith("/catalog/young-events/")
-  )
-    return "activities";
-  if (
-    pathname === "/campus" ||
-    pathname.startsWith("/catalog/") ||
-    pathname === "/news" ||
-    pathname.startsWith("/news/")
-  )
-    return "campus";
-  return null;
-}
+const areaIcons = {
+  day: modelIcons.calendar,
+  courses: modelIcons.section,
+  activities: modelIcons.news,
+  campus: ShapesIcon,
+} as const;
+type Area = keyof typeof areaIcons;
 
-export function buildPrimaryDestinations(
-  copy: LayoutCopy,
-  viewer: ShellNavViewer,
-  loading = false,
-): ShellLink[] {
-  const labels = copy.shell.primaryDestinations;
-  return [
-    { id: "workspace", href: "/", icon: SunriseIcon, label: labels.workspace },
-    {
-      id: "calendar",
-      href: viewer?.signedIn
-        ? "/workspace/calendar"
-        : "/account/sign-in?callbackUrl=%2Fworkspace%2Fcalendar",
-      icon: modelIcons.calendar,
-      label: labels.calendar,
-      ...(loading ? { disabledReason: copy.shell.loading } : {}),
-    },
-    { id: "campus", href: "/campus", icon: LandmarkIcon, label: labels.campus },
-    {
-      id: "activities",
-      href: "/catalog/young-events",
-      icon: modelIcons.activity,
-      label: labels.activities,
-    },
-  ];
-}
-
-/** Collections remain available; a deeper entity or matching query row owns page current. */
 export function isCurrentScopeLink(
   link: ShellLink,
   links: readonly ShellLink[],
@@ -90,16 +28,12 @@ export function isCurrentScopeLink(
 ) {
   if (!isActive(link)) return false;
   const target = new URL(link.href, "https://navigation.invalid");
-  const path = target.pathname;
   return !links.some((candidate) => {
     if (candidate.href === link.href || !isActive(candidate)) return false;
-    const child = new URL(candidate.href, "https://navigation.invalid");
-    if (child.pathname === path)
-      return (
-        (!target.hash && Boolean(candidate.detail)) ||
-        (target.searchParams.size === 0 && child.searchParams.size > 0)
-      );
-    return child.pathname.startsWith(`${path.replace(/\/$/, "")}/`);
+    const child = new URL(candidate.href, target);
+    if (child.pathname === target.pathname)
+      return !target.search && !!child.search;
+    return child.pathname.startsWith(`${target.pathname}/`);
   });
 }
 
@@ -107,7 +41,10 @@ export function flattenLinks(links: ShellLink[]): ShellLink[] {
   return links.flatMap((link) => [link, ...flattenLinks(link.items ?? [])]);
 }
 
-/** Keep the four primary destinations in mobile order and nest local choices in place. */
+/**
+ * The phone destination is the first module in each group. Group titles
+ * need no redirecting URL. Only a module owns its records and local views.
+ */
 export function buildSidebarNavigation(
   copy: LayoutCopy,
   viewer: ShellNavViewer,
@@ -115,69 +52,75 @@ export function buildSidebarNavigation(
   loading = false,
 ) {
   const groups = buildShellNavGroups(copy, viewer, context);
-  const links = (id: string) =>
-    groups.find((group) => group.id === id)?.links ?? [];
-  const primary = buildPrimaryDestinations(copy, viewer, loading);
-  const [workspace, calendar, campus, activities] = primary;
-  const day = links("day");
-  const personalCalendar = day.find((link) => link.id === "calendar");
-  if (personalCalendar && !loading) {
-    calendar.badge = personalCalendar.badge;
-    calendar.badgeLabel = personalCalendar.badgeLabel;
-  }
-  const personal = day.filter((link) => link.id !== "calendar");
-  // A section can have its own Homework and Exams links in the same landmark.
-  if (context.pageData.shellDetail === "section") {
-    for (const link of personal) {
-      if (link.id === "homeworks" || link.id === "exams")
-        link.ariaLabel = `${workspace.label} · ${link.label}`;
+  const { pathname, pageData, search } = context;
+  const url = new URL("https://navigation.invalid");
+  url.pathname = pathname;
+  url.search = search ?? "";
+  const labels = copy.shell.primaryDestinations;
+  const home: ShellLink = {
+    id: "home",
+    href: "/",
+    icon: HouseIcon,
+    label: labels.home,
+  };
+  const sidebar: ShellNavGroup[] = [
+    { id: "primary", label: labels.home, links: [home] },
+  ];
+  const primary = [home];
+  const breadcrumbs: ShellLink[] = [];
+  const peers: ShellLink[] = [];
+  let activeArea: Area | "home" | null = pathname === "/" ? "home" : null;
+  let local: ShellLink[] = [];
+  if (activeArea === "home") breadcrumbs.push(home);
+  const detail = detailNavigation(pageData, pathname, copy, search);
+  for (const group of groups) {
+    if (!group.id || !Object.hasOwn(areaIcons, group.id)) continue;
+    const area = group.id as Area;
+    const links = group.links.map(({ items: _local, ...link }) => {
+      if (area !== "day" || viewer?.signedIn) return link;
+      return loading
+        ? { ...link, disabledReason: copy.shell.loading }
+        : { ...link, href: buildSignInPageUrl(link.href) };
+    });
+    sidebar.push({ ...group, links });
+    const first = links[0];
+    primary.push({
+      id: area,
+      icon: areaIcons[area],
+      label: labels[area],
+      href: first.href,
+      disabledReason: first.disabledReason,
+    });
+
+    const owner = group.links.find((link) => isShellLinkActive(link, url));
+    if (!owner) continue;
+    activeArea = area;
+    const children = owner.items ?? [];
+    const record =
+      detail?.current ??
+      children
+        .flatMap((link) => link.items ?? [])
+        .find((item) => item.href === pathname);
+    const child = children.find(
+      (item) => item.href === pathname && item.href !== owner.href,
+    );
+    breadcrumbs.push({ label: group.label, href: "" }, owner);
+    if (record) breadcrumbs.push(record);
+    else if (child) breadcrumbs.push(child);
+    if (!record && !child) peers.push(...links);
+    if (owner.id === "youngEvents") {
+      local = children;
+    } else if (owner.id === "news" || owner.id === "bus") {
+      local = [
+        owner,
+        ...children.filter(
+          (link) =>
+            link.href === "/news/sources" || link.href === "/catalog/bus/map",
+        ),
+      ];
     }
   }
-  if (viewer?.signedIn) {
-    const badge = context.navigation?.unreadActivityNotificationsCount;
-    personal.push({
-      href: WORKSPACE_NOTIFICATIONS_PATH,
-      label: copy.shell.inboxLabel,
-      icon: BellIcon,
-      badge,
-      badgeLabel: badge
-        ? copy.shell.inboxUnread.replace("{count}", String(badge))
-        : undefined,
-    });
-  }
-  const { pathname, pageData, search } = context;
-  const detail = detailNavigation(pageData, pathname, copy, search);
-  const catalog = [...links("courses"), ...links("campus")].map((link) => {
-    if (detail?.collection.href === link.href)
-      return { ...link, items: [{ ...detail.current, icon: link.icon }] };
-    return link;
-  });
-  const [list, calendarView, organizers] = buildYoungNavGroups(
-    copy,
-    pathname,
-    pageData,
-  )[0].links;
-  if (
-    pathname === "/workspace/uploads" ||
-    pathname.startsWith("/workspace/uploads/")
-  )
-    personal.push(...links("account").filter((link) => link.id === "uploads"));
 
-  const sidebar: ShellNavGroup[] = [
-    {
-      id: "primary",
-      label: copy.shell.primaryNavigation,
-      links: [
-        { ...workspace, items: personal },
-        calendar,
-        { ...campus, items: catalog },
-        {
-          ...activities,
-          items: [...(list.items ?? []), calendarView, organizers],
-        },
-      ],
-    },
-  ];
   if (
     viewer?.signedIn &&
     (pathname === "/account/settings" ||
@@ -188,8 +131,19 @@ export function buildSidebarNavigation(
     sidebar.push(...groups.filter((group) => group.id === "apps"));
   if (pathname === "/admin" || pathname.startsWith("/admin/"))
     sidebar.push(...groups.filter((group) => group.id === "admin"));
-  const from = pageData.publication
-    ? publicationReturnHref(new URLSearchParams(search).get("from"))
-    : undefined;
-  return { primary, sidebar, backHref: from === "/news" ? undefined : from };
+  if (pathname === "/search")
+    breadcrumbs.push({ href: "/search", label: copy.globalSearch.title });
+  if (pathname === "/campus")
+    breadcrumbs.push({ href: "/campus", label: labels.directory });
+  if (pathname === "/workspace/uploads")
+    breadcrumbs.push({ href: pathname, label: copy.nav.uploads });
+  if (
+    [
+      "/workspace/notifications",
+      "/workspace/notice-keywords",
+      "/workspace/reminders",
+    ].includes(pathname)
+  )
+    breadcrumbs.push({ href: pathname, label: copy.shell.inboxLabel });
+  return { primary, sidebar, activeArea, breadcrumbs, peers, local };
 }

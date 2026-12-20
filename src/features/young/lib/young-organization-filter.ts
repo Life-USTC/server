@@ -19,5 +19,5 @@ export function canonicalYoungOrganizationSourceId(id: string): string | null {
 }
 
 export function youngOrganizerHref(organizerId: string): string {
-  return `/catalog/young-events/organizers/${encodeURIComponent(organizerId)}`;
+  return `/catalog/young-organizers/${encodeURIComponent(organizerId)}`;
 }

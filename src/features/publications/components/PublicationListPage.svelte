@@ -29,7 +29,6 @@ import {
   publicationQuery,
 } from "@/features/publications/lib/publication-query";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
-import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
 import { createFilterDraft } from "@/lib/navigation/filter-draft.svelte";
@@ -88,10 +87,9 @@ const suggestedKeyword = $derived.by(() => {
     .data;
 });
 const subscriptionHref = $derived(
-  WORKSPACE_NOTIFICATIONS_PATH +
-    "?view=keywords" +
+  "/workspace/notice-keywords" +
     (suggestedKeyword
-      ? `&keyword=${encodeURIComponent(suggestedKeyword)}`
+      ? `?keyword=${encodeURIComponent(suggestedKeyword)}`
       : ""),
 );
 const aliases = $derived(

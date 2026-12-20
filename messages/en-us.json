@@ -3528,12 +3528,16 @@
   },
   "shell": {
     "primaryDestinations": {
-      "workspace": "Workspace",
-      "calendar": "Calendar",
-      "campus": "Campus",
-      "activities": "Activities",
-      "campusDescription": "Public courses and campus services",
-      "back": "Back"
+      "home": "Home",
+      "day": "Schedule",
+      "courses": "Study",
+      "activities": "Explore",
+      "campus": "Tools",
+      "directory": "Campus directory",
+      "back": "Back",
+      "breadcrumb": "Breadcrumbs",
+      "backToResults": "Back to results",
+      "siblings": "Related pages"
     },
     "detailNavigation": {
       "timeline": "Timeline",
@@ -3560,10 +3564,10 @@
     "closeNavigation": "Close navigation",
     "backToApp": "Back to app",
     "groups": {
-      "day": "Workspace",
-      "courses": "Courses",
-      "campus": "Campus",
-      "activities": "Activities",
+      "day": "Schedule",
+      "courses": "Study",
+      "campus": "Campus tools",
+      "activities": "Events & news",
       "account": "Account",
       "apps": "Apps",
       "admin": "Admin"
@@ -3581,7 +3585,7 @@
         "homeworks": "Homework from your favorite classes and your progress",
         "todos": "Personal tasks that are not tied to a section",
         "exams": "Exam schedules for your favorite classes",
-        "subscriptions": "Add and manage class favorites",
+        "subscriptions": "Manage section roles in your schedule",
         "courses": "Find courses by semester, department, and category",
         "sections": "Look up section times, rooms, and teachers",
         "teachers": "Browse teachers and the courses they teach",
@@ -3601,14 +3605,21 @@
         "adminModeration": "Review comment, description, homework, and suspension queues",
         "adminOauth": "Manage third-party OAuth clients",
         "adminBus": "Import and publish shuttle timetable versions",
-        "activityFavorites": "Find your favorite events and organizers"
+        "activityFavorites": "Find tracked events and organizers you follow"
       },
       "clearSearch": "Clear search"
     },
     "destinations": {
-      "subscriptions": "Class favorites",
+      "subscriptions": "My sections",
       "courses": "Courses",
-      "sections": "Classes"
+      "sections": "Classes",
+      "activityFavorites": "My events",
+      "youngEvents": "Events",
+      "weather": "Weather",
+      "links": "Websites",
+      "news": "News",
+      "saved": "All saved items",
+      "mySchedule": "My schedule"
     },
     "discovery": {
       "mcpLabel": "AI assistants (MCP)",

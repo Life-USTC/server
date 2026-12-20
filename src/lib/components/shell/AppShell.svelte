@@ -11,6 +11,7 @@ import AppTopbar from "#lib/components/shell/AppTopbar.svelte";
 import {
   loadStoredThemeMode,
   provideContentStatus,
+  provideShellCopy,
   provideShellTheme,
   setStoredThemeMode,
 } from "#lib/components/shell/app-shell-actions.js";
@@ -45,6 +46,7 @@ import GlobalSearchDialog from "@/features/search/components/GlobalSearchDialog.
 import { afterNavigate, goto } from "$app/navigation";
 import { navigating, page as routePage } from "$app/state";
 import { legacyDetailDestination } from "./detail-navigation";
+import LocalNavigation from "./LocalNavigation.svelte";
 import MobilePrimaryNavigation from "./MobilePrimaryNavigation.svelte";
 import { isShellLinkActive, isShellLinkAncestor } from "./navigation";
 import { buildSidebarNavigation } from "./navigation-scopes";
@@ -101,6 +103,7 @@ let { data, children }: Props = $props();
 
 let themeMode: ThemeMode = $state("system");
 provideContentStatus(() => data.copy.contentStatus);
+provideShellCopy(() => data.copy);
 provideShellTheme({
   get mode() {
     return themeMode;
@@ -448,6 +451,8 @@ let globalSearchShortcutLabel = $derived(
 {#snippet topbar()}
   <AppTopbar
     {closeMenus}
+    breadcrumbs={navigation.breadcrumbs}
+    peers={navigation.peers}
     copy={data.copy}
     focused={focusedShell}
     {globalSearchShortcutLabel}
@@ -510,7 +515,6 @@ let globalSearchShortcutLabel = $derived(
         {isActiveLink}
         {isAncestorLink}
         groups={navigation.sidebar}
-        backHref={navigation.backHref}
       />
 
       <svelte:element
@@ -528,6 +532,11 @@ let globalSearchShortcutLabel = $derived(
         )}
       >
         {@render topbar()}
+        {#if navigation.local.length > 0}
+          <div class="shrink-0 px-4 sm:px-5 lg:px-6">
+            <LocalNavigation links={navigation.local} label={navigation.breadcrumbs[1].label} />
+          </div>
+        {/if}
 
         <!-- svelte-ignore a11y_no_noninteractive_tabindex -- the desktop content region is the keyboard_scrollable viewport -->
         <div
@@ -560,6 +569,7 @@ let globalSearchShortcutLabel = $derived(
     </div>
 
     <MobilePrimaryNavigation
+      activeArea={navigation.activeArea}
       links={primaryLinks}
       pathname={routePage.url.pathname}
       label={data.copy.shell.primaryNavigation}

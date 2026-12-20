@@ -177,7 +177,7 @@ const showTicketing = $derived(
           <dt>{youngCopy.deliveryUnits}</dt>
           <dd>
             {#if event.organizerId}
-              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-events/organizers/${encodeURIComponent(event.organizerId)}`}><ModelIcon model="organizer" />{legacyOrganizer}</a>
+              <a class="text-primary-text underline decoration-current/40 underline-offset-4 hover:decoration-current" href={`/catalog/young-organizers/${encodeURIComponent(event.organizerId)}`}><ModelIcon model="organizer" />{legacyOrganizer}</a>
             {:else}{legacyOrganizer}{/if}
           </dd>
         {/if}

@@ -32,7 +32,7 @@ let { copy, data, endless, tableFilters, source }: Props = $props();
 
 const draft = createFilterDraft(() => tableFilters);
 const fields = $derived(youngOrganizerTableFields(copy));
-const clearHref = "/catalog/young-events/organizers";
+const clearHref = "/catalog/young-organizers";
 const activeFilters = $derived(
   activeTableFilters(clearHref, tableFilters, fields, copy.common.tableFilters),
 );
