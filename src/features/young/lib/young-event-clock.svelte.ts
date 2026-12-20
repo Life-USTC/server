@@ -1,10 +1,8 @@
-import type { YoungEventSummary } from "@/features/young/server/young-event-service";
+import type { YoungEventStatusFacts } from "./young-event-status";
 
 // Lists only wake at boundaries. Detail also moves its marker each minute.
 export function createYoungEventClock(
-  events: () => readonly (YoungEventSummary & {
-    noticeEndAt?: string | null;
-  })[],
+  events: () => readonly YoungEventStatusFacts[],
   view: "list" | "timeline" = "list",
 ) {
   let now = $state(Date.now());

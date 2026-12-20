@@ -1,6 +1,7 @@
 import type { YoungListPageCopy } from "@/lib/shell/page-copy";
 import { type TableFilterField, tableFilterValues } from "@/lib/table-filters";
 
+import { youngCategories, youngCategoryLabel } from "./young-event-category";
 import { youngModules } from "./young-module";
 
 export const youngEventNumberFields = ["capacity", "appliedCount"] as const;
@@ -45,10 +46,14 @@ export function youngEventTableFields(
       label: c.category,
       options: [
         ...new Set([
+          ...Object.values(youngCategories),
           ...categories,
           ...tableFilterValues(selectedCategories).map(decodeURIComponent),
         ]),
-      ].map((value) => ({ value: encodeURIComponent(value), label: value })),
+      ].map((value) => ({
+        value: encodeURIComponent(value),
+        label: youngCategoryLabel(value, c) ?? value,
+      })),
     },
     {
       name: "module",

@@ -4,6 +4,7 @@ import {
   formatShanghaiDate,
   formatShanghaiTime,
 } from "@/lib/time/shanghai-format";
+import { youngCategories } from "./young-event-category";
 import { youngCreditPhase } from "./young-event-status";
 
 export function youngEventTimeline(
@@ -11,6 +12,8 @@ export function youngEventTimeline(
   copy: AppPageCopy["youngEvents"],
 ) {
   const labels = copy.timeline;
+  const series = event.category === youngCategories.series;
+  const session = event.category === youngCategories.session;
   const times = new Map<number, string[]>();
   function add(timestamp: string | null, label: string) {
     if (!timestamp) return;
@@ -22,8 +25,18 @@ export function youngEventTimeline(
     add(event.applyStartAt, labels.signupStart);
     add(event.applyEndAt, copy.signupDeadline);
   }
-  add(event.startAt, labels.eventStart);
-  add(event.endAt, labels.eventEnd);
+  add(
+    event.startAt,
+    series
+      ? labels.seriesStart
+      : session
+        ? labels.sessionStart
+        : labels.eventStart,
+  );
+  add(
+    event.endAt,
+    series ? labels.seriesEnd : session ? labels.sessionEnd : labels.eventEnd,
+  );
   add(event.noticeEndAt, labels.noticeEnd);
 
   const steps = [...times]
@@ -48,6 +61,7 @@ export function youngEventTimeline(
   }
   return {
     steps,
+    title: series ? labels.series : session ? labels.session : labels.title,
     year: years.size === 1 ? steps[0].year : null,
     undatedNotice,
     count: steps.length + Number(undatedNotice != null),
