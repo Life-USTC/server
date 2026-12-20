@@ -339,8 +339,10 @@ export function publicPublicationSqlPredicates(
   };
 }
 
-/** Combines the public visibility predicates for reads joining all three tables. */
-function publicPublicationWhereSql(filters: PublicationReadFilters) {
+/** Public visibility for a publication (p), its current revision (cr) and source (s). */
+export function publicPublicationWhereSql(
+  filters: PublicationReadFilters = {},
+) {
   const { publication, revision, source } =
     publicPublicationSqlPredicates(filters);
   return Prisma.sql`${publication} AND ${revision} AND ${source}`;
@@ -768,7 +770,7 @@ async function readPublicPublicationDetail(
         caption: string | null;
       }[];
     };
-  const where = publicPublicationWhereSql({});
+  const where = publicPublicationWhereSql();
   const bodyText = includeBodyText
     ? Prisma.sql`cr."bodyText"`
     : Prisma.sql`NULL::text AS "bodyText"`;

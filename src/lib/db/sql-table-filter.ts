@@ -4,6 +4,12 @@ import {
   type TableComparison,
 } from "@/lib/table-filter-query";
 
+// Callers that promise literal SQL substring search must escape the
+// pattern before adding wildcards. Other filters support LIKE patterns.
+export function escapeLikePattern(value: string) {
+  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
+}
+
 export function containsSql(expression: Prisma.Sql, value: string) {
   return Prisma.sql`${expression} ILIKE ${`%${value}%`}`;
 }

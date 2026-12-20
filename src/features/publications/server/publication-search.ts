@@ -7,12 +7,9 @@ import {
 } from "@/features/publications/lib/publication-query";
 import { publicSearchTerms } from "@/features/search/lib/public-search";
 import { Prisma } from "@/generated/prisma/client";
+import { escapeLikePattern } from "@/lib/db/sql-table-filter";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import type { PublicationReadFilters } from "./publication-public-read-service";
-
-function escapeLikePattern(value: string) {
-  return value.replace(/[\\%_]/g, (match) => `\\${match}`);
-}
 
 // Chinese terms and digits have no case variants. LIKE can skip the
 // locale-dependent case conversion on every summary for these searches.
