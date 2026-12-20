@@ -109,6 +109,8 @@ requirements:
     when: Render and hydrate every object page in Chromium.
     then:
     - The introduction and comment thread display their own content in separate sections.
+    - Chinese catalog and moderation views call the shared description 简介 for every target type.
+      The target's name and link identify the course, section, teacher or homework being edited.
     - The supplement displays its real last editor and edit date.
 - id: description.attached-object-types
   category: behavior
