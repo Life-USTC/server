@@ -1298,7 +1298,25 @@
     "statusActive": "Current signup list",
     "statusEnded": "Historical activity list",
     "statusOpen": "Registration open",
-    "publicationStatus": "Platform status",
+    "creditStatus": {
+      "notice": "Credit notice open",
+      "supplement": "Additional credit notice",
+      "closed": "Credit notice closed",
+      "pending": "Credit request pending",
+      "approved": "Credits approved",
+      "rejected": "Credits rejected"
+    },
+    "timeline": {
+      "title": "Event timeline",
+      "zone": "Beijing time",
+      "now": "Now",
+      "signupStart": "Signup opens",
+      "eventStart": "Event starts",
+      "eventEnd": "Event ends",
+      "notice": "Credit notice",
+      "noticeEnd": "Notice ends",
+      "undated": "Time unknown"
+    },
     "statusClosed": "Ended",
     "activityUpcoming": "Upcoming",
     "activityOngoing": "In progress",

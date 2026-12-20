@@ -432,7 +432,7 @@ test("activities retain official ticketing when registration closes", async ({
     main.getByRole("link", { name: "Register", exact: true }),
   ).toHaveAttribute("href", "https://young.ustc.edu.cn");
 
-  await expect(main.getByText("Upcoming", { exact: true })).toBeVisible();
+  await expect(main.getByText("Upcoming", { exact: true })).toHaveCount(0);
   await expect(
     main.getByText("Registration open", { exact: true }),
   ).toBeVisible();
@@ -441,6 +441,9 @@ test("activities retain official ticketing when registration closes", async ({
   await expect(
     main.getByText("Registration closed", { exact: true }),
   ).toBeVisible();
+  await expect(
+    main.getByText("Registration open", { exact: true }),
+  ).toHaveCount(0);
   await expect(
     main.getByRole("link", { name: "Register", exact: true }),
   ).toHaveCount(0);
@@ -458,6 +461,10 @@ test("activities retain official ticketing when registration closes", async ({
   await page.goto("/catalog/young-events/dev-scenario-young-event-ended");
   await expect(ticketing).toHaveCount(0);
   await expect(
+    main.getByRole("figure", { name: "Event timeline" }),
+  ).toHaveCount(0);
+  await expect(main.getByText("Event time · Time unknown")).toBeVisible();
+  await expect(
     main.getByText("Historical activity list", { exact: true }),
   ).toBeVisible();
   await expect(
@@ -465,18 +472,18 @@ test("activities retain official ticketing when registration closes", async ({
   ).toHaveCount(0);
 });
 
-test("activity dates and registration stay independent in search results and details", async ({
+test("activity rows and details agree on one status and show only known dates", async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date("2026-12-13T09:00:00+08:00"));
   const main = page.getByRole("main");
   const list = `/catalog/young-events?search=${encodeURIComponent("社团周末")}`;
   await page.goto(list);
-  for (const [name, phase, signup] of [
+  for (const [name, status, hidden] of [
     ["围棋交流", "In progress", "Registration closed"],
-    ["校园摄影", "Upcoming", "Registration closed"],
-    ["午间音乐会", "Upcoming", "No registration required"],
-    ["读书会", "In progress", "Check registration on Young"],
+    ["校园摄影", "Registration closed", "Upcoming"],
+    ["午间音乐会", "Upcoming", "Registration open"],
+    ["读书会", "In progress", "Registration open"],
   ]) {
     const event = page
       .getByRole("link", { name: new RegExp(name) })
@@ -485,23 +492,35 @@ test("activity dates and registration stay independent in search results and det
       .getByRole("row")
       .or(main.getByRole("listitem"))
       .filter({ has: event });
-    await expect(row.getByText(phase, { exact: true })).toBeVisible();
-    await expect(row.getByText(signup, { exact: true })).toBeVisible();
+    await expect(row.getByText(status, { exact: true })).toBeVisible();
+    await expect(row.getByText(hidden, { exact: true })).toHaveCount(0);
     await event.click();
     await expect(
       main.getByRole("heading", { name: new RegExp(name) }),
     ).toBeVisible();
-    await expect(main.getByText(phase, { exact: true })).toBeVisible();
-    await expect(main.getByText(signup, { exact: true })).toBeVisible();
+    await expect(main.getByText(status, { exact: true })).toBeVisible();
+    await expect(main.getByText(hidden, { exact: true })).toHaveCount(0);
     await expect(
       main.getByRole("link", { name: "View official activity" }),
     ).toHaveAttribute("href", "https://young.ustc.edu.cn");
     await expect(
       main.getByRole("link", { name: "Register", exact: true }),
     ).toHaveCount(0);
+    const timeline = main.getByRole("figure", { name: "Event timeline" });
+    await expect(timeline.getByText("Event starts")).toBeVisible();
+    await expect(timeline.getByText("Event ends")).toBeVisible();
+    await expect(timeline.getByText("Signup opens")).toHaveCount(
+      name === "校园摄影" ? 1 : 0,
+    );
+    await expect(timeline.getByText("Signup deadline")).toHaveCount(
+      name === "校园摄影" ? 1 : 0,
+    );
+    await expect(main.getByText("No registration required")).toHaveCount(
+      name === "午间音乐会" ? 1 : 0,
+    );
     await expect(
       main.getByText("Registration window", { exact: true }),
-    ).toHaveCount(name === "校园摄影" ? 1 : 0);
+    ).toHaveCount(name === "读书会" || name === "围棋交流" ? 1 : 0);
     await page.goBack();
   }
 });

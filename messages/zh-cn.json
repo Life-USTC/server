@@ -3097,7 +3097,25 @@
     "statusActive": "当前报名列表",
     "statusEnded": "历史活动列表",
     "statusOpen": "报名中",
-    "publicationStatus": "平台状态",
+    "creditStatus": {
+      "notice": "学时公示中",
+      "supplement": "追加学时公示",
+      "closed": "公示已结束",
+      "pending": "学时申请中",
+      "approved": "学时审核通过",
+      "rejected": "学时驳回"
+    },
+    "timeline": {
+      "title": "活动时间线",
+      "zone": "北京时间",
+      "now": "现在",
+      "signupStart": "开始报名",
+      "eventStart": "活动开始",
+      "eventEnd": "活动结束",
+      "notice": "学时公示",
+      "noticeEnd": "公示截止",
+      "undated": "时间未知"
+    },
     "statusClosed": "已结束",
     "activityUpcoming": "未开始",
     "activityOngoing": "进行中",

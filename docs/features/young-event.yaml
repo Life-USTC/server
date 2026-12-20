@@ -258,21 +258,40 @@ requirements:
     - The legacy registrationStatus exists only in rawJson.
 - id: young-event.web-activity-phase
   category: presentation
-  rule: The list and detail show upcoming, in-progress and ended activities from their published dates.
-    Registration is separate. Only an available signup-list entry that requires registration and has
-    an open signup code and a current, bounded registration window offers Register. The activity must
-    not have ended. Otherwise the link still opens the official site. Distinct publication statuses
-    remain on the detail page.
+  rule: Activity lists, organizer lists and detail show one status badge per activity. Before the
+    activity starts, a known registration phase takes priority over Upcoming. An ongoing activity
+    shows In progress even if it accepts registrations. After it ends, a school credit notice or
+    decision takes precedence over Ended. A missing source takes priority over all phases.
+    Only an available signup-list entry requiring registration with an open signup code, a current
+    bounded registration window and no elapsed activity end offers Register.
   acceptance:
     given: Activities include a future session with registration closed, an ongoing multi-month event,
       an event requiring no registration and a signup-list entry with missing registration dates.
     when: Visitors browse activities, open their details or keep a detail open across its signup deadline.
     then:
-    - The list and detail agree on the activity phase independently of the registration label.
+    - The list and detail agree on one label. Registration can still be available during the activity.
     - A missing endpoint stays absent. Neither a source list nor a status string can enable registration alone.
     - The official link switches from Register to View official activity when registration closes.
       The ticketing and subscription actions remain available independently.
     - Displaying these states changes no source records, subscription settings or reminder queues.
+- id: young-event.web-timeline
+  category: presentation
+  rule: A horizontal timeline on the activity detail shows published registration, event and credit
+    notice times in Shanghai time. A distinct point marks now within the surrounding milestones.
+  surfaces:
+  - web
+  acceptance:
+    given: Events include overlapping registration and activity windows, coincident times, partial
+      dates, a year boundary and credit notices with and without a published deadline.
+    when: A visitor opens the detail on a phone or desktop and leaves it open across a deadline.
+    then:
+    - Distinct instants appear in chronological order. Equal instants share a marker and retain both labels.
+    - Dates retain their year. The current point moves along the line and can precede or follow the dated steps.
+    - Activities without registration omit registration steps. Missing dates never become timestamps.
+    - Missing registration windows are identified when registration is required. A detail without any
+      dated steps shows that the time is unknown and omits the line.
+    - An undated credit notice is distinguished from dated milestones. A published notice deadline
+      uses the school time. Sync, audit and edit times never substitute for it.
 - id: young-event.image-proxy-cached
   category: consistency
   rule: Public Young image responses use the local proxy. Immutable cache entries must identify the poster
@@ -333,9 +352,10 @@ requirements:
     - The detail offers no activity-edit control and the persisted source name remains unchanged.
 - id: young-event.display-known-values
   category: presentation
-  rule: The default detail page shows a constrained poster, title, status badges, a facts strip
-    (time · place · hours · capacity · registration window), a primary official link and a secondary subscribe
-    control. It does not show expandable statistics, registration requirements, meeting information,
+  rule: The default detail page shows a constrained poster, title, one status badge, metadata badges,
+    the timeline and known place, hours and capacity. It identifies activities requiring no registration
+    and provides a primary official link and a secondary subscribe control.
+    It omits expandable statistics, registration criteria, meeting information,
     attachment formats, or an external sponsor.
   acceptance:
     given: A persisted activity provides registration requirements, accepted attachments, online meeting information and an external sponsor.
@@ -390,22 +410,22 @@ requirements:
 - id: young-event.web-detail-priority
   category: presentation
   rule: The poster is height-constrained beside the title on wide viewports (stacked and max-height capped on
-    narrow ones). Below the title, a facts strip lists time · place · hours · capacity · deadline when known.
+    narrow ones). Below the title, the timeline precedes the place, hours and capacity when known.
     The primary CTA is the official signup link; subscribe is secondary outline. The page has no back button
     or expandable statistics.
   acceptance:
     given: An isolated activity supplies a poster, time, venue, credited hours, and a signup deadline.
     when: The actual detail page renders at desktop and mobile widths.
     then:
-    - The poster region shows the title, facts strip, official signup link, and secondary subscribe control.
+    - The header shows the title, timeline, known facts, official link and secondary subscribe control.
     - There is no back button or expandable statistics toggle.
 - id: young-event.web-list-scan
   category: presentation
   rule: Compact activity lists group rows by Shanghai start date, with the year in each heading.
     Dates follow the first matching row in query order. Within each date, the list preserves server order.
     Rows show the start time, name, place, up to three category, module and level badges, and the organizer.
-    The activity phase badge and the registration label describe independent timelines. With insufficient
-    dates, the badge shows a distinct publication status or source-list membership.
+    The single badge follows young-event.web-activity-phase. With insufficient dates, it uses
+    a known school status or source-list membership without promising registration.
     Rows outside the active list with no start time use the unknown-value label. The platform name
     in the description links to the official site.
   acceptance:
@@ -863,7 +883,7 @@ capabilities:
       - event name
       - category (单次项目 / 系列项目), module (德/智/体/美/劳), activity level, and participation form
       - Rich descriptions and participation notes use sanitized content with proxied images.
-      - title and status badges on the lower edge of the poster banner
+      - title, one status badge and the activity timeline below the optional poster
       - organizer and stable organizer ID
       - sourceMissing and lastSeenAt when applicable
       - Per-slot venues take precedence over the single location.
