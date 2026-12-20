@@ -313,7 +313,8 @@ test("one star schedules an event, remembers disabled reminders and removes it f
     const save = page.getByRole("button", { name: "保存提醒设置" });
     await save.click();
     await expect(save).toBeDisabled();
-    await expect(page.getByText("已保存", { exact: true })).toBeVisible();
+    const notices = page.getByRole("region", { name: "Notifications" });
+    await expect(notices.getByText("已保存", { exact: true })).toBeVisible();
     expect(
       (await (await page.request.get(calendar)).json()).data,
     ).toContainEqual(activity);
