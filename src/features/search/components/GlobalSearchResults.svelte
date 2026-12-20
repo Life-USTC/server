@@ -9,7 +9,10 @@ import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { cn } from "#lib/utils.js";
 import { publicationListHref } from "@/features/publications/lib/publication-page-navigation";
-import { publicationQuery } from "@/features/publications/lib/publication-query";
+import {
+  asksForShuttleTimetable,
+  publicationQuery,
+} from "@/features/publications/lib/publication-query";
 import type { GlobalSearch } from "@/features/search/lib/global-search.svelte";
 import type { GlobalSearchResultGroupType } from "@/features/search/server/global-search-types";
 
@@ -47,7 +50,9 @@ const exampleTypes = [
   "publications",
 ] as const;
 const scopeId = $derived(search.scopeId);
-const intent = $derived(publicationQuery(search.input.text.trim()));
+const question = $derived(search.input.text.trim());
+const intent = $derived(publicationQuery(question));
+const showTimetable = $derived(asksForShuttleTimetable(question, intent));
 const showNews = $derived(
   search.groups.some((group) => group.type === "publications") ||
     intent?.type ||
@@ -175,13 +180,15 @@ const showNews = $derived(
   </div>
 {/if}
 
-{#if (search.phase === "ready" || search.phase === "empty") && showNews}
+{#if (search.phase === "ready" || search.phase === "empty") && (showNews || showTimetable)}
   <div class="flex flex-wrap items-center gap-x-5 px-4 text-sm font-medium text-primary-text">
-    <a
-      class="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline"
-      href={publicationListHref({ query: search.input.text.trim(), fold: true })}
-    >{copy.browsePublications}</a>
-    {#if intent?.focus === "schedule" && intent.topics.includes("校车")}
+    {#if showNews}
+      <a
+        class="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline"
+        href={publicationListHref({ query: question, fold: true })}
+      >{copy.browsePublications}</a>
+    {/if}
+    {#if showTimetable}
       <a
         class="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline"
         href="/catalog/bus"

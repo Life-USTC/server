@@ -67,7 +67,9 @@ const searchLabels = $derived(
         !appliedFilters.type &&
           interpretation.type &&
           copy[interpretation.type],
-        ...interpretation.topics,
+        ...interpretation.topics.filter(
+          (topic) => topic !== "奖学金" || !interpretation?.award,
+        ),
         interpretation.text,
         interpretation.focus && copy.searchFocus[interpretation.focus],
       ].filter(Boolean)
@@ -75,6 +77,7 @@ const searchLabels = $derived(
 );
 const suggestedKeyword = $derived.by(() => {
   if (appliedFilters.keyword) return appliedFilters.keyword;
+  if (interpretation?.award) return interpretation.award;
   // Never offer a whole question as a literal subscription. For a campus
   // or audience qualifier, suggest the subject, then let the reader confirm.
   if (interpretation?.topics.length) {
@@ -96,7 +99,7 @@ const subscriptionHref = $derived(
 );
 const aliases = $derived(
   publicSearchAliases(
-    interpretation?.topics.length
+    interpretation?.topics.length && !interpretation.award
       ? appliedFilters.query
       : (interpretation?.text ?? appliedFilters.query),
   ),

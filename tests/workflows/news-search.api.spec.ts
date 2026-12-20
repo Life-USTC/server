@@ -23,6 +23,12 @@ test("campus questions use the same current, dated and folded evidence on both s
   const shuttle = "高新园区班车运行时刻表";
   const application = "2027年本科生专项奖学金申报通知";
   const list = "本科生郭沫若奖学金获奖名单公示";
+  const national = "关于开展2026年度本科生国家奖学金评选工作的通知";
+  const encouragement = "2026年研究生国家励志奖学金申报通知";
+  const results = "2026年本科生国家奖学金评审结果公示";
+  const autumn = "关于2026年秋季学期本科生选课的通知";
+  const spring = "关于2026年春季学期本科生选课的通知";
+  const guide = "本科生常见事务办理时间通知";
   const report = "本科生奖学金颁奖典礼顺利举行";
   const festival = "第3届校园影展";
   const original = "第３届校园影展";
@@ -35,16 +41,16 @@ test("campus questions use the same current, dated and folded evidence on both s
       days: 29,
     },
     { title: "关于调整高新校区班车的通知", days: 30 },
-    { title: "西校区校车调整通知" },
+    { title: "西校区校车调整通知", days: 2 },
     { title: "高新校区校车时刻表（草案）", days: null },
     { title: "高新校区校车时刻表（内部）", publicationType: "other" },
     { title: "校园服务公告", rawMetadata: { internal: "高新校区校车" } },
     { title: "高新校区校车宣传活动圆满结束" },
-    { title: application, days: 1 },
-    { title: list },
+    { title: application, summary: "不得与国家奖学金同时申请。", days: 1 },
+    { title: list, summary: "曾获2026年国家奖学金的同学也在其中。" },
     { title: report },
-    { title: "研究生奖学金申请通知" },
-    { title: "2026年本科生专项奖学金申报通知", days: 42 },
+    { title: "研究生国家奖学金申请通知" },
+    { title: national, days: 42 },
     { title: "量子讲座报名通知" },
     { title: "本科生期末考试通知", days: weekday + 1 },
     { title: "本科生补考通知", days: weekday + 7 },
@@ -65,6 +71,11 @@ test("campus questions use the same current, dated and folded evidence on both s
     { title: festival, publicationType: "other", days: 45 },
     { title: festival, days: 60 },
     { title: "本月文化活动回顾", summary: festival },
+    { title: results, summary: national, days: 35 },
+    { title: encouragement, days: 15 },
+    { title: autumn, days: 40 },
+    { title: spring, days: 90 },
+    { title: guide, summary: "选课请参见教务处网站。" },
   ].map(({ days = 0, ...item }, index) => ({
     sourceId: ids[0],
     publicationType: "news",
@@ -165,11 +176,33 @@ test("campus questions use the same current, dated and folded evidence on both s
 
     for (const [q, titles] of [
       ["近7天高新校区校车通知", [shuttle]],
+      [
+        "高新校区的校车时刻表在哪里看？",
+        [shuttle, items[3].title, items[5].title, items[2].title],
+      ],
+      ["最近高新校区班车时间有变化吗", [shuttle, items[2].title]],
+      [
+        "请问最近有没有学校班车调整的消息",
+        [shuttle, items[4].title, items[2].title],
+      ],
       ["想看看最近有关高新校区班车时间的通知", [shuttle, items[2].title]],
       ["Today Gaoxin Campus shuttle notices", [shuttle]],
       ["上周本科生的考试通知", [items[15].title, items[16].title]],
       ["最近有哪些量子讲座通知", [items[14].title]],
       ["我想知道本科生能申请哪些奖学金？", [application, items[13].title]],
+      ["有没有面向本科生的奖学金申请通知", [application, national]],
+      ["本科生国家奖学金申请通知", [national]],
+      ["国家奖学金申请截止时间", [items[12].title, national]],
+      ["本科生国家奖学金申请截止日期", [national]],
+      ["研究生国家励志奖学金申请通知", [encouragement]],
+      ["2026年度本科生国家奖学金申请通知", [national]],
+      ["2027年本科生专项奖学金申请通知", [application]],
+      ["2026年本科生国家奖学金评选结果", [results]],
+      ["关于2026年本科生国家奖学金评选结果的公示", [results]],
+      ["2026 年本科生国家奖学金评选结果", [results]],
+      ["2027年本科生国家奖学金评选结果", []],
+      ["2026年秋季本科生选课通知", [autumn]],
+      ["本科生选课时间是什么时候", [autumn, spring, guide]],
       ["本科生奖学金申请截止时间", [application, items[13].title]],
       ["学校里近期有哪些本科生奖学金可以申请呀？", [application]],
       [
@@ -179,7 +212,9 @@ test("campus questions use the same current, dated and folded evidence on both s
       ["2027年本科生奖学金通知", [application]],
       ["本科生奖学金的新闻", [report]],
       ["帮我找一下郭奖的公示", [list]],
-      ["本科生奖学金评选结果", [list]],
+      ["近期关于郭沫若奖学金评选的公示", [list]],
+      ["本科生奖学金评选结果", [list, results]],
+      ["本科生评选奖学金的公示", [list, results]],
       ["最近图书馆开放时间", [items[23].title]],
       ["录取通知书", [items[19].title]],
       ["新闻发布会", [items[25].title]],
@@ -188,6 +223,11 @@ test("campus questions use the same current, dated and folded evidence on both s
       [items[12].canonicalUrl, [items[12].title]],
       ["高新校区 校车 未收录名称", []],
       ["不要高新校区的校车通知", []],
+      ["校车和奖学金都不要", []],
+      ["本科生国家励志奖学金申请通知", []],
+      ["面向本科生的未收录奖学金申请通知", []],
+      ["2026年本科生国家奖学金不要公示", []],
+      ["明天高新校区的校车几点发车？", []],
       ["2028 本科生 奖学金", []],
       ["校车 一 二 三 四 五 六", []],
     ] as const) {
@@ -214,6 +254,18 @@ test("campus questions use the same current, dated and folded evidence on both s
         current.data.map((row: { id: string }) => `publication:${row.id}`),
       );
     }
+    // Plain keyword searches can still find a name in a summary, even
+    // when that name isn't the subject of a call for applications.
+    const mentions = await request.get("/api/publications", {
+      params: { query: "国家奖学金", fold: "1" },
+    });
+    await expect(mentions).toBeOK();
+    expect(
+      (await mentions.json()).data.map(
+        (row: { revision: { title: string } }) => row.revision.title,
+      ),
+    ).toContain(application);
+
     // The university original contains a full-width digit and only matches
     // in its summary. Its reprint supplies the title score for the group.
     const ranking = [
