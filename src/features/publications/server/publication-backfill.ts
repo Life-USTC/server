@@ -1,4 +1,5 @@
 import { Prisma, type PrismaClient } from "@/generated/prisma/client";
+import { observeDatabaseOperation } from "@/lib/metrics/database-operation";
 import { getCloudflarePublicCacheNamespace } from "@/lib/ports/runtime";
 import {
   type Article,
@@ -77,7 +78,7 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
           ORDER BY p.id DESC`
       : Prisma.sql`NOT EXISTS (${version} AND a.version>=${PUBLICATION_ANALYSIS_VERSION})
           ORDER BY p.id DESC NULLS LAST`;
-    const rows: Pending[] = await db.$queryRaw<Pending[]>`
+    const query = Prisma.sql`
       SELECT p.id, p."sourceId", r.id AS "revisionId", r."publicationType", p.title,
         left(p.summary,600) AS summary,left(r."bodyText",600) AS "bodyText"
       FROM "Publication" p JOIN "PublicationRevision" r ON r.id=p."currentRevisionId"
@@ -85,6 +86,10 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
         AND p."publicationType" IN ('news','notice') AND r."publicationType" IN ('news','notice')
         AND ${pending} LIMIT ${PAGE_SIZE}
     `;
+    const rows: Pending[] = await observeDatabaseOperation(
+      cursor ? "publications.analysis_seek" : "publications.analysis_sweep",
+      () => db.$queryRaw<Pending[]>(query),
+    );
     if (!rows.length) {
       if (!cursor) {
         await cache
@@ -97,9 +102,13 @@ export async function backfillPublicationAnalysis(db: PrismaClient) {
       if (page === 0) continue;
       break;
     }
-    processed += await writePublicationAnalysis(
-      db,
-      rows.map((item) => ({ revisionId: item.revisionId, item })),
+    processed += await observeDatabaseOperation(
+      "publications.analysis_apply",
+      () =>
+        writePublicationAnalysis(
+          db,
+          rows.map((item) => ({ revisionId: item.revisionId, item })),
+        ),
     );
     cursor = rows.length === PAGE_SIZE ? rows[rows.length - 1].id : undefined;
     if (!cursor) break;
