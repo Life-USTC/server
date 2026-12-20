@@ -147,6 +147,7 @@ export function publicationAttachments(
       anchor.properties.title,
       linkLabel(anchor),
     ]);
+    const original = sourceName(asset.sourceUrl);
     const label =
       [
         asset.filename,
@@ -157,14 +158,13 @@ export function publicationAttachments(
             suffix.test(name),
         ),
         asset.altText,
+        original && suffix.test(original) ? original : undefined,
         ...names,
-        sourceName(asset.sourceUrl),
       ]
         .map(readableStem)
         .find(Boolean) ??
       `${readableStem(revision.title) ?? "Attachment"}${assets.length > 1 ? ` - ${index + 1}` : ""}`;
-    const extension =
-      publicationExtension(asset.contentType, asset.filename) || ".bin";
+    const extension = publicationExtension(asset) || ".bin";
     let stem = label;
     for (
       let number = 2;

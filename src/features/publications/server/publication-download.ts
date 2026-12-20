@@ -1,5 +1,6 @@
 import { buildContentDisposition } from "@/features/uploads/lib/upload-utils";
 import type { PublicationObjectKind } from "@/generated/prisma/enums";
+import type { PublicPublicationObject } from "./publication-public-read-service";
 
 const office = "application/vnd.openxmlformats-officedocument.";
 const extensions = new Map([
@@ -31,19 +32,32 @@ const legacyLabels = new Set([
   "application/vnd.ms-powerpoint",
 ]);
 
-export function publicationExtension(
-  contentType: string,
-  filename?: string | null,
-) {
+// These facts belong to immutable bytes. They contain no article names,
+// source URLs or access decisions.
+const inspectedExtensions = new Map<string, string>();
+
+export function publicationExtension(asset: PublicPublicationObject) {
+  const { contentType, filename, sourceUrl } = asset;
+  const inspected = inspectedExtensions.get(asset.sha256);
+  if (inspected !== undefined) return inspected;
   // A manifest can carry a corrected suffix while the immutable object's
   // original MIME label is still stale. Downloads independently probe bytes.
   if (filename && legacyLabels.has(contentType)) {
-    const corrected = /^[a-f0-9]{64}(\.(?:docx?|xlsx|pptx|rtf|mp4))$/i.exec(
+    const corrected = /^[a-f0-9]{64}(\.(?:docx|xlsx|pptx|rtf|mp4))$/i.exec(
       filename,
     );
     if (corrected) return corrected[1].toLowerCase();
   }
-  return extensions.get(contentType) ?? "";
+  const extension = extensions.get(contentType);
+  // Large legacy catalogs can exceed the per-page inspection budget.
+  if (
+    sourceUrl &&
+    extension &&
+    [".doc", ".xls", ".ppt"].includes(extension) &&
+    URL.parse(sourceUrl)?.pathname.toLowerCase().endsWith(`${extension}x`)
+  )
+    return `${extension}x`;
+  return extension ?? "";
 }
 
 const zipHeader = "PK\x03\x04";
@@ -121,6 +135,49 @@ async function prefix(stream: ReadableStream<Uint8Array>) {
   return bytes.subarray(0, used);
 }
 
+// Check a bounded number of old Office files in parallel with the article
+// read. Never fetch a catalog of PDFs to render a table of links.
+export async function inspectOfficeExtensions(
+  objects: PublicPublicationObject[],
+  readRange: (
+    object: PublicPublicationObject,
+    length: number,
+  ) => Promise<ReadableStream<Uint8Array> | null>,
+) {
+  const candidates = objects.filter(
+    (object) =>
+      object.kind === "asset" &&
+      object.size > 0 &&
+      legacyLabels.has(object.contentType) &&
+      object.contentType !== "application/pdf" &&
+      !inspectedExtensions.has(object.sha256) &&
+      (object.contentType === "application/msword" ||
+        object.contentType.startsWith("application/vnd.ms-") ||
+        /\.(?:docx?|xlsx?|pptx?)$/i.test(object.filename ?? "") ||
+        /\.(?:docx?|xlsx?|pptx?)$/i.test(
+          URL.parse(object.sourceUrl ?? "")?.pathname ?? "",
+        )),
+  );
+  await Promise.allSettled(
+    candidates.slice(0, 6).map(async (object) => {
+      const size = Math.min(8192, object.size);
+      const stream = await readRange(object, size);
+      if (!stream) return;
+      const bytes = await prefix(stream);
+      if (bytes.length !== size) return;
+      const ext = documentExtension(
+        bytes,
+        extensions.get(object.contentType) ?? "",
+      );
+      if (inspectedExtensions.size >= 1024)
+        inspectedExtensions.delete(
+          inspectedExtensions.keys().next().value as string,
+        );
+      inspectedExtensions.set(object.sha256, ext);
+    }),
+  );
+}
+
 export async function publicationDownload(
   kind: PublicationObjectKind,
   sha256: string,
@@ -132,7 +189,7 @@ export async function publicationDownload(
     return { body: stream, disposition: "inline" };
   }
   let body = stream;
-  let extension = publicationExtension(contentType);
+  let extension = extensions.get(contentType) ?? "";
   if (kind === "asset" && legacyLabels.has(contentType)) {
     const [probe, download] = stream.tee();
     body = download;

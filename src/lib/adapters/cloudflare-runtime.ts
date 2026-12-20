@@ -14,6 +14,7 @@ export type CloudflareR2Bucket = {
   delete(key: string): Promise<void>;
   get(
     key: string,
+    options?: { range: { offset: number; length: number } },
   ): Promise<
     (CloudflareR2Object & { body: ReadableStream<Uint8Array> }) | null
   >;

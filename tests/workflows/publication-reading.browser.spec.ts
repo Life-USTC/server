@@ -47,7 +47,16 @@ test("read merged article tables and download named files from the body or attac
     <tr><td colspan="2">不匹配的存档</td></tr></table><script>alert(1)</script>`;
   const pdf = Buffer.from(`%PDF-1.7\n${run}`);
   const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
-  const form = Buffer.from(`form-${run}`);
+  // Some archived DOCX packages have both a .doc filename and a Word 97 MIME label.
+  const header = Buffer.alloc(30);
+  const entry = "word/document.xml";
+  header.write("PK\x03\x04");
+  header.writeUInt16LE(entry.length, 26);
+  const form = Buffer.concat([
+    header,
+    Buffer.from(entry + run),
+    Buffer.alloc(8192),
+  ]);
   const files = [
     {
       kind: "body_markdown",
@@ -64,9 +73,8 @@ test("read merged article tables and download named files from the body or attac
     },
     {
       kind: "asset",
-      contentType:
-        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-      filename: `${digest(form)}.docx`,
+      contentType: "application/msword",
+      filename: `${digest(form)}.doc`,
       sourceUrl: `${origin}form`,
       bytes: form,
     },

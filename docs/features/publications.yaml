@@ -383,6 +383,8 @@ requirements:
     - Content-Type and nosniff match the object and hostile filenames cannot add response headers.
     - Scoped asset downloads carry a UTF-8 filename with a safe extension. Shared files can have different
       names on different articles. Unscoped downloads retain their generated names.
+    - Detail may check the first 8 KiB of up to six legacy Office files for extension corrections.
+      Unavailable probes leave the article readable. Downloads always check ambiguous formats independently.
     - Known Office and MP4 formats keep usable extensions. Conflicting or insufficient evidence preserves the default.
     - Returned bytes equal the verified stored fixture.
 - id: publications.read-transport-boundary

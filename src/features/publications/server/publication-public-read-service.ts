@@ -15,7 +15,10 @@ import {
   presentPublicationBody,
   publicationDownloadStem,
 } from "./publication-body-render";
-import { publicationDownload } from "./publication-download";
+import {
+  inspectOfficeExtensions,
+  publicationDownload,
+} from "./publication-download";
 import { publicationObjectKey } from "./publication-ingestion-service";
 import { publicationSearch } from "./publication-search";
 
@@ -854,6 +857,20 @@ export async function getPublicPublicationById(
   const [bodyMarkdown, alsoPublishedIn] = await Promise.all([
     readBodyObject(revision, "body_markdown"),
     findAlsoPublishedIn(record),
+    inspectOfficeExtensions(publication.objects, async (file, length) => {
+      const stored = await requirePublicationsBucket().get(
+        publicationObjectKey("asset", file.sha256),
+        { range: { offset: 0, length } },
+      );
+      if (
+        !stored ||
+        stored.size !== file.size ||
+        (stored.httpMetadata?.contentType &&
+          stored.httpMetadata.contentType !== file.contentType)
+      )
+        return null;
+      return stored.body;
+    }),
   ]);
   const images = revision.imageSourceRefs.map((ref) => ({
     id: ref.imageSourceId,
