@@ -73,13 +73,13 @@ onMount(() => {
           <p class="record-meta line-clamp-3 max-w-prose [overflow-wrap:anywhere]">{homework.descriptionPreview}</p>
         {/if}
         {#if !item.date || homework.completionRequired === false || homework.isMajor || homework.requiresTeam || showPersonalStatus}
-        <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+        <div class="flex min-w-0 max-w-full flex-wrap items-center gap-1.5 [&_[data-slot=badge]]:max-w-full [&_[data-slot=badge]]:whitespace-normal @max-[18rem]/calendar:[&_[data-slot=badge]]:h-auto">
           {#if !item.date}<span class="record-meta">{sectionCopy.noHomeworkDeadline}</span>{/if}
           {#if !showPersonalStatus && homework.completionRequired === false}<Badge variant="outline">{homeworkCopy.noCompletionRequired}</Badge>{/if}
           {#if homework.isMajor}<Badge variant="outline">{homeworkCopy.tagMajor}</Badge>{/if}
           {#if homework.requiresTeam}<Badge variant="outline">{homeworkCopy.tagTeam}</Badge>{/if}
           {#if showPersonalStatus}
-            <div role="group" aria-label={homeworkCopy.myStatus}>
+            <div class="min-w-0" role="group" aria-label={homeworkCopy.myStatus}>
               <HomeworkPersonalStatus
                 completed={Boolean(item.done)}
                 completionRequired={homework.completionRequired !== false}

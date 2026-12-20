@@ -4,14 +4,15 @@ import { Client } from "pg";
 
 test.use({ locale: "zh-CN" });
 
-test("section details follow the agenda in a single column at every width", async ({
+test("section information sits beside the agenda on desktop and below it on mobile", async ({
   page,
   isMobile,
 }) => {
   await page.setViewportSize({ width: isMobile ? 320 : 1440, height: 900 });
   await page.goto("/catalog/sections/9902001");
   const agenda = page.getByRole("region", { name: "课程安排" });
-  const info = page.getByRole("region", { name: "班级信息" });
+  const sidebar = page.getByRole("complementary", { name: "班级信息" });
+  const info = sidebar.getByRole("region", { name: "班级信息" });
   const introduction = page.getByRole("heading", { name: "简介", exact: true });
   const comments = page.getByRole("heading", { name: "评论", exact: true });
   const more = info.getByText("更多班级信息", { exact: true });
@@ -26,31 +27,41 @@ test("section details follow the agenda in a single column at every width", asyn
   await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
   await expect(more.or(related)).toHaveText(["更多班级信息", /其他班级\s*1/]);
   await expect(sibling).toBeHidden();
-  const oneColumn = async () => {
-    const [a, b, c, d] = await Promise.all(
-      [agenda, info, introduction, comments].map((item) => item.boundingBox()),
+  await expect(agenda.getByRole("heading", { level: 2 })).toHaveText([
+    "时间线",
+    "考试安排",
+    "班级作业",
+    "上课安排",
+  ]);
+  await expect(agenda.getByRole("table")).toHaveCount(3);
+  await expect(agenda.getByRole("group", { name: "显示方式" })).toHaveCount(0);
+  const checkLayout = async () => {
+    const [main, side, facts, intro, discussion] = await Promise.all(
+      [agenda, sidebar, info, introduction, comments].map((item) =>
+        item.boundingBox(),
+      ),
     );
-    return Boolean(
-      a &&
-        b &&
-        c &&
-        d &&
-        a.x === b.x &&
-        b.x === c.x &&
-        c.x === d.x &&
-        a.width === b.width &&
-        a.y + a.height <= b.y &&
-        b.y + b.height <= c.y &&
-        c.y + c.height <= d.y,
+    if (!main || !side || !facts || !intro || !discussion) return false;
+    const aligned = isMobile
+      ? side.y >= main.y + main.height &&
+        side.x === main.x &&
+        side.width === main.width
+      : side.x >= main.x + main.width && side.y === main.y;
+    return (
+      aligned &&
+      facts.x === intro.x &&
+      intro.x === discussion.x &&
+      facts.y + facts.height <= intro.y &&
+      intro.y + intro.height <= discussion.y
     );
   };
-  await expect.poll(oneColumn).toBe(true);
+  await expect.poll(checkLayout).toBe(true);
   if (!isMobile) {
     await page
       .locator('[data-shell-navigation="desktop"]')
       .getByRole("button", { name: "切换侧边栏" })
       .click();
-    await expect.poll(oneColumn).toBe(true);
+    await expect.poll(checkLayout).toBe(true);
     const subscribe = await page
       .getByRole("button", { name: "加入日程", exact: true })
       .boundingBox();
@@ -63,6 +74,7 @@ test("section details follow the agenda in a single column at every width", asyn
   await expect(sibling).toBeHidden();
   await more.click();
   await expect(info.getByText("总学时", { exact: true })).toBeVisible();
+  await expect.poll(checkLayout).toBe(true);
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -91,6 +103,9 @@ test("section facts opened before hydration stay open only for this section", as
   let openedAt: Awaited<ReturnType<typeof position>>;
   try {
     await page.goto("/catalog/sections/9902001", { waitUntil: "commit" });
+    await expect(page.locator("#arrangements > section")).toHaveCount(4);
+    await expect(page.locator("#exams table")).toBeVisible();
+    await expect(page.locator("#schedule table")).toBeVisible();
     await expect(more).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await more.focus();
@@ -161,6 +176,28 @@ test("other sections stay open through startup and support keyboard navigation",
   await expect(page).toHaveURL("/catalog/sections/9902005");
   await expect(related).toBeVisible();
   await expect(page.locator("#other-sections")).toHaveJSProperty("open", false);
+});
+
+test("old view links scroll to the matching table without hiding the timeline", async ({
+  page,
+}) => {
+  const path = "/catalog/sections/9902001";
+  for (const [suffix, target] of [
+    ["?view=table#arrangements", "exams"],
+    ["?homeworkView=list", "homework"],
+    ["?view=table#schedule", "schedule"],
+  ]) {
+    await page.goto(path + suffix);
+    await expect(
+      page.locator("[data-detail-scroll-container]"),
+    ).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator(`#${target} h2`)).toBeInViewport();
+    await expect(
+      page.locator(`a[href="${path}#${target}"]:visible`),
+    ).toHaveAttribute("aria-current", /^(page|location)$/);
+    await expect(page.locator("#timeline time").first()).toBeVisible();
+    await expect(page.locator("#arrangements table")).toHaveCount(3);
+  }
 });
 
 test("legacy links reach the matching section content after the agenda loads", async ({
@@ -236,7 +273,7 @@ test("a section with no comments uses the same single line as an empty introduct
   }
 });
 
-test("late homework respects a reader who scrolled away from the facts", async ({
+test("late homework respects a reader who left the link target and the open facts", async ({
   page,
   isMobile,
 }) => {
@@ -254,11 +291,12 @@ test("late homework respects a reader who scrolled away from the facts", async (
     : detail;
   const more = page.getByText("更多班级信息", { exact: true });
   try {
-    await page.goto("/catalog/sections/9902001");
+    await page.goto("/catalog/sections/9902001#homework");
     await pending;
     await more.click();
     await expect(page.locator("#overview[open]")).toBeVisible();
-    await pane.evaluate((el) => el.scrollTo(0, 0));
+    await page.mouse.wheel(0, -4000);
+    await expect(pane).toHaveJSProperty("scrollTop", 0);
     await expect(more).not.toBeInViewport();
   } finally {
     personal.resolve();
@@ -327,14 +365,14 @@ test("section materials show the textbook ISBN and reference under the introduct
   }
 });
 
-test("section switches from the timeline to all tables and preserves exam links", async ({
+test("timeline, exams, homework and schedule stay together when following section links", async ({
   page,
 }) => {
   await page.goto("/catalog/sections/9902003");
   const exams = page.locator("#exams");
   const homeworks = page.getByRole("heading", { name: "班级作业" });
   const schedule = page.getByRole("heading", { name: "上课安排" });
-  const agenda = page.getByRole("region", { name: "课程安排" });
+  const agenda = page.getByRole("region", { name: "时间线", exact: true });
   const report = agenda.getByRole("button", {
     name: "实验报告与误差分析",
     exact: true,
@@ -349,19 +387,34 @@ test("section switches from the timeline to all tables and preserves exam links"
     agenda.getByText("考试｜期中考试", { exact: true }),
   ).toBeVisible();
   await expect(agenda.getByText(/人数/)).toHaveCount(0);
-  await agenda.getByRole("link", { name: "全部表格" }).click();
   await expect(exams.getByRole("table")).toBeVisible();
   await expect(exams.locator("#exam-3")).toBeVisible();
-  const exam = await exams.boundingBox();
-  const homework = await homeworks.boundingBox();
-  const classes = await schedule.boundingBox();
-  expect(exam?.y ?? Infinity).toBeLessThan(homework?.y ?? 0);
-  expect(homework?.y ?? Infinity).toBeLessThan(classes?.y ?? 0);
-  await agenda.getByRole("link", { name: "时间线" }).click();
-  await expect(exams.getByRole("table")).toHaveCount(0);
-  await expect(report).toBeVisible();
+  const order = await page
+    .locator("#timeline, #exams, #homework, #schedule")
+    .evaluateAll((sections) =>
+      sections.map((section) => {
+        const { x, width, top, bottom } = section.getBoundingClientRect();
+        return { id: section.id, x, width, top, bottom };
+      }),
+    );
+  expect(order.map(({ id }) => id)).toEqual([
+    "timeline",
+    "exams",
+    "homework",
+    "schedule",
+  ]);
+  for (const [i, item] of order.entries()) {
+    expect(item.x).toEqual(order[0].x);
+    expect(item.width).toEqual(order[0].width);
+    if (i) expect(item.top).toBeGreaterThanOrEqual(order[i - 1].bottom);
+  }
+  await expect(homeworks).toBeVisible();
+  await expect(schedule).toBeVisible();
 
   await page.goto("/catalog/sections/9902003/schedule#exam-3");
   await expect(page).toHaveURL(/\/catalog\/sections\/9902003#exam-3$/);
-  await expect(exams.locator("#exam-3")).toBeVisible();
+  await expect(exams.locator("#exam-3")).toBeInViewport();
+  await expect(report).toBeVisible();
+  await expect(homeworks).toBeVisible();
+  await expect(schedule).toBeVisible();
 });

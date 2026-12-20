@@ -7,7 +7,7 @@ import {
 
 test.use({ locale: "zh-CN", timezoneId: "America/Los_Angeles" });
 
-test("open the full homework list from section navigation and return to the timeline", async ({
+test("section navigation scrolls between the timeline and the full homework list", async ({
   page,
   request,
 }, testInfo) => {
@@ -60,11 +60,14 @@ test("open the full homework list from section navigation and return to the time
     await page.goto(`/catalog/sections/${jwId}`);
     const region = page.getByRole("region", { name: "课程安排" });
     const homeworkTable = page.getByRole("region", { name: "班级作业" });
-    const mode = region.getByRole("group", { name: "显示方式" });
-    const cardMode = mode.getByRole("link", { name: "时间线" });
-    const tableMode = mode.getByRole("link", { name: "全部表格" });
+    const timeline = region.getByRole("region", {
+      name: "时间线",
+      exact: true,
+    });
     const assignment = (name: string) =>
-      region.getByRole("button", { name, exact: true });
+      homeworkTable.getByRole("button", { name, exact: true });
+    const previewButton = (name: string) =>
+      timeline.getByRole("button", { name, exact: true });
     const links = page.getByRole("navigation", { name: "教学班" });
     await expect(
       links.getByRole("link", { name: "考试", exact: true }),
@@ -72,7 +75,8 @@ test("open the full homework list from section navigation and return to the time
     await expect(
       links.getByRole("link", { name: "简介", exact: true }),
     ).toHaveCount(0);
-    await expect(cardMode).toHaveAttribute("aria-current", "location");
+    await expect(previewButton(undated)).toBeVisible();
+    await expect(assignment(undated)).toBeVisible();
     await links.getByRole("link", { name: "日程", exact: true }).click();
     await expect(page).toHaveURL(
       new RegExp(`/catalog/sections/${jwId}#schedule$`),
@@ -117,12 +121,12 @@ test("open the full homework list from section navigation and return to the time
     );
     await links.getByRole("link", { name: "时间线", exact: true }).click();
     await expect(assignment(undated)).toBeVisible();
-    const timelines = region.locator('[data-agenda-view="timeline"]');
+    const timelines = timeline.locator('[data-agenda-view="timeline"]');
     const firstDayTimeline = timelines.filter({
       has: page.getByRole("button", { name: first, exact: true }),
     });
     await expect(firstDayTimeline).toContainText("23:30");
-    await expect(assignment(first)).toContainText("作业｜");
+    await expect(previewButton(first)).toContainText("作业｜");
     const preview = firstDayTimeline.getByText(
       /^Submission requirements Compare the filtered images\./,
     );
@@ -144,22 +148,24 @@ test("open the full homework list from section navigation and return to the time
     await expect(
       secondDayTimeline.locator("..").locator("time"),
     ).toHaveAttribute("datetime", secondDay);
-    await assignment(first).click();
+    await previewButton(first).click();
     await expect(
       page.getByRole("dialog", { name: first }).getByText(detailOnly),
     ).toBeVisible();
     await page.keyboard.press("Escape");
 
-    await tableMode.click();
-    await expect(tableMode).toHaveAttribute("aria-current", "location");
+    await links.getByRole("link", { name: "作业", exact: true }).click();
+    await expect(homeworkTable.getByRole("heading")).toBeInViewport();
+    await expect(previewButton(first)).toBeVisible();
     await expect(homeworkTable.getByRole("table")).toBeVisible();
     await expect(assignment(first)).toBeVisible();
     await expect(assignment(undated)).toBeVisible();
     await assignment(second).click();
     await expect(page.getByRole("dialog", { name: second })).toBeVisible();
     await page.keyboard.press("Escape");
-    await cardMode.click();
-    await expect(region.getByRole("table")).toHaveCount(0);
+    await links.getByRole("link", { name: "时间线", exact: true }).click();
+    await expect(timeline.getByRole("heading", { level: 2 })).toBeInViewport();
+    await expect(homeworkTable.getByRole("table")).toBeVisible();
 
     await page.goto(
       `/catalog/sections/${jwId}/homework?homeworkId=${created[0]}`,
@@ -232,6 +238,21 @@ test.describe("English section navigation", () => {
     await expect(
       page.locator("[data-detail-scroll-container]"),
     ).toHaveAttribute("aria-busy", "false");
+    if (isMobile) {
+      const title = page.getByRole("main").getByRole("heading", { level: 1 });
+      const favorite = page.getByRole("button", {
+        name: "Favorite class",
+        exact: true,
+      });
+      const [heading, action] = await Promise.all([
+        title.boundingBox(),
+        favorite.boundingBox(),
+      ]);
+      if (!heading || !action) {
+        throw new Error("Missing section title or favorite action");
+      }
+      expect(action.y).toBeGreaterThanOrEqual(heading.y + heading.height);
+    }
     await page.locator(`a[href="${path}#homework"]:visible`).click();
     const homework = page.locator("#homework");
     await expect(homework.getByRole("table")).toBeVisible();
@@ -249,6 +270,15 @@ test.describe("English section navigation", () => {
       })
       .toBe(true);
     if (isMobile) {
+      const examTable = page.locator("#exams table");
+      expect(
+        await examTable.evaluate(({ parentElement }) =>
+          Boolean(
+            parentElement &&
+              parentElement.scrollWidth <= parentElement.clientWidth,
+          ),
+        ),
+      ).toBe(true);
       await page.evaluate(() => {
         document.documentElement.style.fontSize = "200%";
       });
@@ -566,8 +596,8 @@ test("retain a section homework draft and retry unconfirmed edits and deletions"
     // Open the regular list row, whose summary omits the full description.
     await page.goto("/catalog/sections/9902005");
     const row = page
-      .getByRole("button", { name: revised, exact: true })
-      .first();
+      .locator("#homework")
+      .getByRole("button", { name: revised, exact: true });
     await row.click();
     await expect(updated.getByText(description)).toBeVisible();
     await updated.getByRole("button", { name: "Mark as complete" }).click();
@@ -806,8 +836,8 @@ test("section homework confirmations can be retried only by the account that ope
     ]);
 
     await page
+      .locator("#homework")
       .getByRole("button", { name: title, exact: true })
-      .first()
       .click();
     const detail = page.getByRole("dialog", { name: title, exact: true });
     await detail.getByRole("button", { name: "More details" }).click();

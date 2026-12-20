@@ -39,7 +39,7 @@ let {
 {/snippet}
 
 {#if events.length > 0}
-  <Table class="max-sm:[&_td]:px-1.5 max-sm:[&_th]:px-1.5" containerLabel={heading}>
+  <Table class="max-sm:[&_td]:px-1 max-sm:[&_th]:px-1" containerLabel={heading}>
     <caption class="sr-only">{heading}</caption>
     <thead>
       <tr>
