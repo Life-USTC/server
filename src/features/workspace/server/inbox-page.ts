@@ -7,7 +7,7 @@ import {
 } from "@/features/workspace/server/reminder-settings";
 import {
   countUnreadWorkspaceNotifications,
-  listWorkspaceNotifications,
+  readWorkspaceInbox,
 } from "@/features/workspace/server/workspace-notification-service";
 import { getMessages } from "@/i18n/messages.server";
 import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
@@ -48,8 +48,6 @@ export async function loadInbox({
     page: parsePositivePage(url.searchParams.get("page")),
     pageSize: 20,
     unread,
-    includePersonal: true,
-    includeKeywords: true,
   };
   const reminders = recurring
     ? await listWorkspaceReminders(userId, input)
@@ -57,10 +55,20 @@ export async function loadInbox({
   const preferences = recurring
     ? (await listNotificationPreferences(userId)).channels
     : [];
-  const result =
+  const feed =
     reminders || subscriptions
-      ? buildPaginatedResponse<never>([], 1, 20, 0)
-      : await listWorkspaceNotifications(userId, input, now);
+      ? null
+      : await readWorkspaceInbox(
+          userId,
+          {
+            ...input,
+            includePersonal: true,
+            includeKeywords: true,
+            includeUnreadCount: true,
+          },
+          now,
+        );
+  const result = feed?.page ?? buildPaginatedResponse<never>([], 1, 20, 0);
   const lastPage = Math.max(1, (reminders ?? result).pagination.totalPages);
   if (input.page > lastPage) {
     const query = new URLSearchParams(url.searchParams);
@@ -69,7 +77,7 @@ export async function loadInbox({
   }
 
   const unreadActivityNotificationsCount =
-    await countUnreadWorkspaceNotifications(userId, now);
+    feed?.unreadCount ?? (await countUnreadWorkspaceNotifications(userId, now));
   const { common, inbox, youngEvents } = getMessages(locals.locale);
   return {
     locale: locals.locale,
