@@ -35,6 +35,7 @@
   "vars": {
     "NODE_ENV": "production",
     "APP_PUBLIC_ORIGIN": "https://life-ustc.tiankaima.dev",
+    "PUBLIC_GA_MEASUREMENT_ID": "G-JNK35J2Q3R",
     "LEGACY_OBSERVABILITY_RETENTION_UNTIL": "2027-03-11T00:00:00Z"
   },
   "assets": {

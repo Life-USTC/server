@@ -57,3 +57,27 @@ Object classes. Preview serves the last build. Dev and preview both use port
 
 For specifications, API contracts and contribution workflow, read
 [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## Check website analytics
+
+Only the configured public origin offers Google Analytics. Visitors opt in
+before the tag loads, and can withdraw on `/privacy`. Follow the
+[browser workflow](docs/test-runtime.md#local-setup) for local testing.
+
+For read-only checks, use a GA4 property Viewer with the
+`https://www.googleapis.com/auth/analytics.readonly` OAuth scope outside the
+Worker. Use the numeric property ID from Analytics Admin. To find it via API,
+list [account summaries](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/accountSummaries/list)
+and match `webStreamData.measurementId` in the property's
+[data streams](https://developers.google.com/analytics/devguides/config/admin/v1/rest/v1beta/properties.dataStreams/list)
+to `PUBLIC_GA_MEASUREMENT_ID`.
+
+Filter reports to that numeric `streamId`. Request `activeUsers` and
+`screenPageViews` with [runRealtimeReport](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runRealtimeReport)
+by `minutesAgo` for the last 30 minutes. Use
+[runReport](https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport)
+with a date range and `dateHour` or `date` for history in the property's time zone.
+For distinct visitors over a whole period, omit the time dimension in a
+separate request. Adding the bucket counts double-counts returning visitors.
+These reports cover consenting web visitors. The platform dashboard measures
+active accounts independently using Analytics Engine.

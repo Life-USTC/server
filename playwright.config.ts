@@ -12,6 +12,9 @@ const previewCommand = [
   "--inspector-port 0",
   "--test-scheduled",
   `--var APP_PUBLIC_ORIGIN:${baseURL}`,
+  ...(process.env.PLAYWRIGHT_GA === "1"
+    ? ["--var PUBLIC_GA_MEASUREMENT_ID:G-LIFETEST"]
+    : []),
   "--var AUTH_SECRET:life-ustc-local-playwright-tests-only",
   "--var PUBLICATION_INGESTION_SECRET:local-publication-workflow",
   "--persist-to .agent-work/playwright",

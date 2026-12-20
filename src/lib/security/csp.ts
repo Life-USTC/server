@@ -1,6 +1,4 @@
 const ANALYTICS_SCRIPT_SOURCES = [
-  "https://www.googletagmanager.com",
-  "https://www.google-analytics.com",
   "https://static.cloudflareinsights.com/beacon.min.js",
 ];
 
@@ -10,17 +8,8 @@ const ANALYTICS_SCRIPT_SOURCES = [
 const SVELTE_IMAGE_EVENT_HANDLER_HASH =
   "'sha256-7dQwUgLau1NFCCGjfn9FsYptB6ZtWxJin6VohGIu20I='";
 
-const ANALYTICS_CONNECT_SOURCES = [
-  "https://www.google.com",
-  "https://www.google-analytics.com",
-  "https://www.googletagmanager.com",
-  "https://analytics.google.com",
-];
-
 const EXTERNAL_IMAGE_SOURCES = [
   "https://static.life-ustc.tiankaima.dev",
-  "https://www.google-analytics.com",
-  "https://www.googletagmanager.com",
   "https://avatars.githubusercontent.com",
   "https://*.googleusercontent.com",
   "https://api.dicebear.com",
@@ -88,7 +77,6 @@ export function buildContentSecurityPolicy(
     scriptSources.push("'unsafe-eval'");
   }
 
-  const connectSources = [...ANALYTICS_CONNECT_SOURCES];
   const formActionSources = Array.from(
     new Set([
       "'self'",
@@ -103,7 +91,7 @@ export function buildContentSecurityPolicy(
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     `img-src 'self' data: blob: ${EXTERNAL_IMAGE_SOURCES.join(" ")}`,
     "font-src 'self' https://fonts.gstatic.com",
-    `connect-src 'self' ${connectSources.join(" ")}`,
+    "connect-src 'self'",
     "frame-ancestors 'none'",
     `form-action ${formActionSources.join(" ")}`,
     "base-uri 'self'",
