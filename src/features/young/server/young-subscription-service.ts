@@ -2,6 +2,7 @@ import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/s
 import { Prisma } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { countedPageSql, type PageRow, selectPageSql } from "@/lib/db/sql-page";
+import { recordFavoriteChange } from "@/lib/metrics/account-activity-producer";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -42,12 +43,18 @@ export async function setYoungEventSubscription(
 ) {
   const result = await withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
-    const event = await tx.youngEvent.findUnique({ where: { youngId } });
+    const event = await tx.youngEvent.findUnique({
+      where: { youngId },
+      include: {
+        _count: { select: { subscriptions: { where: { userId } } } },
+      },
+    });
     if (!event) throw new YoungSubscriptionNotFoundError("Unknown Young event");
     if (!subscribed) {
-      await tx.userYoungEventSubscription.deleteMany({
+      const removed = await tx.userYoungEventSubscription.deleteMany({
         where: { userId, youngId },
       });
+      recordFavoriteChange("event", "remove", removed.count);
       await tx.youngNotification.deleteMany({
         where: {
           userId,
@@ -74,6 +81,7 @@ export async function setYoungEventSubscription(
       },
       update: settings,
     });
+    if (!event._count.subscriptions) recordFavoriteChange("event", "add", 1);
     const disabled = [
       ...(!row.remindSignup ? ["signup_open"] : []),
       ...(!row.remindDeadline ? ["signup_deadline"] : []),
@@ -187,15 +195,16 @@ export async function setYoungOrganizerSubscription(
     if (!organizer)
       throw new YoungSubscriptionNotFoundError("Unknown Young organizer");
     if (subscribed) {
-      await tx.userYoungOrganizerSubscription.upsert({
-        where: { userId_organizerId: { userId, organizerId } },
-        create: { userId, organizerId },
-        update: {},
+      const added = await tx.userYoungOrganizerSubscription.createMany({
+        data: [{ userId, organizerId }],
+        skipDuplicates: true,
       });
+      recordFavoriteChange("organizer", "add", added.count);
     } else {
-      await tx.userYoungOrganizerSubscription.deleteMany({
+      const removed = await tx.userYoungOrganizerSubscription.deleteMany({
         where: { userId, organizerId },
       });
+      recordFavoriteChange("organizer", "remove", removed.count);
       await tx.youngNotification.deleteMany({
         where: { userId, organizerId, readAt: null },
       });
@@ -217,16 +226,23 @@ async function setSchoolOrganizerFavorite(
   const changed = await withUserDbContext(userId, async (tx) => {
     await lockYoungSubscriptionUser(tx, userId);
     if (organizer) {
-      await tx.userYoungSchoolOrganizerFavorite.upsert({
-        where: { userId_sourceId: { userId, sourceId } },
-        create: { userId, sourceId, organizerId, name: organizer.name },
-        update: { name: organizer.name },
+      const added = await tx.userYoungSchoolOrganizerFavorite.createMany({
+        data: [{ userId, sourceId, organizerId, name: organizer.name }],
+        skipDuplicates: true,
       });
+      recordFavoriteChange("organizer", "add", added.count);
+      if (!added.count) {
+        await tx.userYoungSchoolOrganizerFavorite.update({
+          where: { userId_sourceId: { userId, sourceId } },
+          data: { name: organizer.name },
+        });
+      }
       return true;
     }
     const removed = await tx.userYoungSchoolOrganizerFavorite.deleteMany({
       where: { userId, sourceId },
     });
+    recordFavoriteChange("organizer", "remove", removed.count);
     if (removed.count) await removeSchoolOrganizerReason(tx, userId, sourceId);
     return removed.count > 0;
   });

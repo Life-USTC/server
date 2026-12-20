@@ -645,6 +645,11 @@ GRANT EXECUTE ON FUNCTION public.list_young_notification_recipients(text, intege
 
 REVOKE EXECUTE ON FUNCTION public.list_young_notification_recipients(text, integer) FROM life_ustc_function_owner;
 
+ALTER FUNCTION public.favorite_usage() OWNER TO life_ustc_function_owner;
+REVOKE ALL ON FUNCTION public.favorite_usage() FROM PUBLIC, life_ustc_runtime, life_ustc_auth_runtime;
+GRANT EXECUTE ON FUNCTION public.favorite_usage() TO life_ustc_maintenance_runtime;
+REVOKE EXECUTE ON FUNCTION public.favorite_usage() FROM life_ustc_function_owner;
+
 ALTER FUNCTION public.list_section_calendar_subscribers(integer, text, integer) OWNER TO life_ustc_function_owner;
 GRANT EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) TO life_ustc_maintenance_runtime;
 REVOKE EXECUTE ON FUNCTION public.list_section_calendar_subscribers(integer, text, integer) FROM life_ustc_function_owner;

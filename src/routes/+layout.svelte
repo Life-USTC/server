@@ -5,6 +5,7 @@ import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import AppShell from "#lib/components/shell/AppShell.svelte";
 import Toaster from "#lib/components/ui/toast/Toaster.svelte";
 import { trackGoogleAnalyticsNavigation } from "@/lib/metrics/google-analytics";
+import { trackForegroundVisit } from "@/lib/metrics/web-visit";
 import { navigating, page as routePage, updated } from "$app/state";
 import "./svelte.css";
 import type { LayoutProps } from "./$types";
@@ -54,6 +55,20 @@ $effect(() => {
 trackGoogleAnalyticsNavigation(
   untrack(() => data.googleAnalyticsMeasurementId),
 );
+
+// Keep the same timer while navigating between eligible pages. Login,
+// authorization, settings and administration never start a visit.
+const visitEligible = $derived(
+  routePage.status === 200 &&
+    /^\/(?:$|(?:campus|catalog|community|news|search|workspace)(?:\/|$))/.test(
+      routePage.route.id ?? "",
+    ) &&
+    !routePage.url.searchParams.has("code") &&
+    !routePage.url.searchParams.has("state"),
+);
+$effect(() => {
+  if (visitEligible) return trackForegroundVisit();
+});
 </script>
 
 
