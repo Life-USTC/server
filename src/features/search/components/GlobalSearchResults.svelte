@@ -8,6 +8,8 @@ import { Spinner } from "#lib/components/ui/spinner/index.js";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { cn } from "#lib/utils.js";
+import { publicationListHref } from "@/features/publications/lib/publication-page-navigation";
+import { publicationQuery } from "@/features/publications/lib/publication-query";
 import type { GlobalSearch } from "@/features/search/lib/global-search.svelte";
 import type { GlobalSearchResultGroupType } from "@/features/search/server/global-search-types";
 
@@ -31,13 +33,26 @@ const groupIcons: Record<
   courses: modelIcons.course,
   homeworks: modelIcons.homework,
   links: modelIcons.link,
+  publications: modelIcons.news,
   sections: modelIcons.section,
   teachers: modelIcons.teacher,
   todos: modelIcons.todo,
 };
 
-const exampleTypes = ["courses", "sections", "teachers", "links"] as const;
+const exampleTypes = [
+  "courses",
+  "sections",
+  "teachers",
+  "links",
+  "publications",
+] as const;
 const scopeId = $derived(search.scopeId);
+const intent = $derived(publicationQuery(search.input.text.trim()));
+const showNews = $derived(
+  search.groups.some((group) => group.type === "publications") ||
+    intent?.type ||
+    intent?.topics.length,
+);
 </script>
 
 {#if search.phase === "searching"}
@@ -49,7 +64,7 @@ const scopeId = $derived(search.scopeId);
   <div class="@container/examples grid min-w-0 gap-2" class:p-2={search.dialog}>
     <p class="text-sm font-medium text-muted-foreground" id={`${scopeId}-examples`}>{copy.examplesLabel}</p>
     <div
-      class="grid min-w-0 grid-cols-1 gap-1 @min-[24rem]/examples:grid-cols-2 @min-[46rem]/examples:grid-cols-4"
+      class="grid min-w-0 grid-cols-1 gap-1 @min-[24rem]/examples:grid-cols-2 @min-[46rem]/examples:grid-cols-5"
       aria-labelledby={`${scopeId}-examples`}
       role="group"
     >
@@ -144,7 +159,9 @@ const scopeId = $derived(search.scopeId);
                   </span>
                   {#if item.description || item.code}
                     <span class="flex min-w-0 flex-wrap items-baseline gap-x-2 text-sm text-muted-foreground">
-                      {#if item.description}<span class="truncate">{item.description}</span>{/if}
+                      {#if item.description}
+                        <span class={group.type === "publications" ? "text-pretty [overflow-wrap:anywhere]" : "truncate"}>{item.description}</span>
+                      {/if}
                       {#if item.code}<TruncatedCode class="shrink-0" text={item.code} />{/if}
                     </span>
                   {/if}
@@ -155,5 +172,20 @@ const scopeId = $derived(search.scopeId);
         </ul>
       </div>
     {/each}
+  </div>
+{/if}
+
+{#if (search.phase === "ready" || search.phase === "empty") && showNews}
+  <div class="flex flex-wrap items-center gap-x-5 px-4 text-sm font-medium text-primary-text">
+    <a
+      class="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline"
+      href={publicationListHref({ query: search.input.text.trim(), fold: true })}
+    >{copy.browsePublications}</a>
+    {#if intent?.focus === "schedule" && intent.topics.includes("校车")}
+      <a
+        class="inline-flex min-h-11 items-center py-2 underline-offset-4 hover:underline"
+        href="/catalog/bus"
+      >{copy.shuttleTimetable}</a>
+    {/if}
   </div>
 {/if}

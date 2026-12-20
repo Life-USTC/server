@@ -1,25 +1,15 @@
 import { z } from "zod";
 import {
   normalizeNoticeText,
+  noticeTopicAliases,
   noticeTopics,
 } from "@/features/publications/lib/notice-topics";
-
-const aliases = new Map([
-  ["班车", "校车"],
-  ["校园巴士", "校车"],
-  ["东区", "东校区"],
-  ["西区", "西校区"],
-  ["高新园区", "高新校区"],
-  ["保研", "推免"],
-  ["推荐免试", "推免"],
-  ["医疗保险", "医保"],
-]);
 
 export const NOTICE_KEYWORD_LIMIT = 20;
 
 export function normalizeKeyword(value: string) {
   const text = normalizeNoticeText(value);
-  return aliases.get(text) ?? text;
+  return noticeTopicAliases.get(text) ?? text;
 }
 
 export function isNoticeTopic(keyword: string) {

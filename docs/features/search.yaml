@@ -11,7 +11,7 @@ policy_refs:
 - permission-ui
 - rendering-and-cache
 access:
-  anon: Can search public catalog groups through the search page and GET /api/search with catalog scope.
+  anon: Can search the catalog, links, news and notices through the page, dialog and GET /api/search with catalog scope.
   user: Signed-in viewers may include personal workspace results once the shell viewer resolves; private
     scope never leaks into anonymous responses.
   admin: Same search behavior as ordinary signed-in users; no admin-specific search surface.
@@ -44,8 +44,9 @@ requirements:
     - The overlong query returns 400 with the catalog search length error.
 - id: search.term-count-bound
   category: validation
-  rule: Free-text catalog and global search honour at most six distinct whitespace-separated terms; any
-    further terms are dropped rather than rejected, which only widens the result set.
+  rule: Catalog groups in catalog and global search honour at most six distinct whitespace-separated
+    terms. Further terms are dropped. The publications group follows publications.public-search and
+    keeps an over-limit phrase intact.
   rationale: Each term becomes its own group of leading-wildcard ILIKE conditions, and the groups are
     ANDed, so the work multiplies per term. A pattern shorter than three characters cannot use the
     trigram indexes, so those groups are sequential scans; the 200-character bound alone would admit
@@ -72,7 +73,7 @@ requirements:
     - The page and search dialog distinguish personal todos by priority, completion and Shanghai due time when available. Each selection opens the matching owned task.
 - id: search.public-page
   category: presentation
-  rule: The /search page lists public catalog and link matches for anonymous queries and supports keyboard
+  rule: The /search page lists public catalog, link and article matches for anonymous queries and supports keyboard
     navigation into result destinations.
   acceptance:
     given: Seeded catalog and link entries match a Chinese query term.
@@ -80,6 +81,29 @@ requirements:
     then:
     - Catalog and link groups appear with working destinations.
     - Keyboard navigation can focus and follow a result link.
+    - Common Chinese questions about who teaches a course, an instructor's classes or where to open
+      a link use the existing catalog matches. Keep both course and instructor when supplied. Echo
+      the original question and leave private workspace searches unchanged.
+- id: search.publications
+  category: behavior
+  rule: Search the same public current revisions as the folded news list. Use its interpretation,
+    relevance, visibility and representative for each reprint group. Read headlines independently
+    of the catalog import cache. A campus topic or news intent puts matching publications first.
+    Ordinary catalog queries keep their usual group order. Preserve the original question in links.
+  acceptance:
+    given: A university and an office publish the same timetable. An unlisted item and private
+      crawler metadata mention the same route.
+    when: A visitor asks 最近高新校区的班车怎么安排 in the dialog, on /search and via REST, then an
+      editor revises or withdraws a matching publication.
+    then:
+    - The publications group includes one university copy with effective type, available Shanghai
+      date and source. Limit applies per group. Only the public headline and link context are returned.
+    - Keyboard activation opens the current article. The group links to the folded list with the
+      question intact. Following a suggested topic requires the reader's confirmation.
+    - A recognized article question can open the list even with no matches. Shuttle schedule
+      questions also link to the timetable so readers can check actual departures.
+    - The next uncached read reflects the revision. Both scopes use the same public rows. Anonymous
+      and workspace responses retain their respective cache and viewer boundaries.
 - id: search.exact-section-code
   category: presentation
   rule: When global search recognizes a complete section code, its newest active literal match leads
@@ -96,7 +120,7 @@ requirements:
   category: presentation
   rule: The top bar shows a short search action. Keep the field and View all action legible at phone
     widths and enlarged text sizes. The /search page keeps one scope-aware field. Both the page and
-    dialog offer localized examples for courses, sections, teachers and links while the query is empty.
+    dialog offer localized examples for courses, sections, teachers, links and publications while the query is empty.
     Signed-in viewers also see that their homework and todos are searchable.
   acceptance:
     given: A visitor opens /search or the search dialog with no query.
@@ -135,6 +159,8 @@ capabilities:
         method: GET
         notes:
         - Accepts q or query, locale, optional limit, and scope catalog or workspace.
+        - Both scopes include a publications group when public articles match. Each publication item
+          has a stable prefixed id, title, localized description and an internal article href.
         - Personal results require a resolved signed-in viewer.
         - A todo result includes localized priority and completion context, its due date and time when set, and a task-specific fragment in href.
     graphql: unavailable

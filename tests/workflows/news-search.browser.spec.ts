@@ -1,0 +1,153 @@
+import { randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+test.use({ locale: "zh-CN" });
+
+test("readers can open a shuttle notice by keyboard and choose a topic from a search question", async ({
+  page,
+  isMobile,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const clientRunId = randomUUID();
+  const sourceId = `question-${clientRunId}`;
+  const host = "search-reader.example";
+  const observedAt = new Date().toISOString();
+  const shuttle = "关于调整高新园区班车运行安排的通知";
+  const award = "本科生奖学金申报通知";
+  const question = "本科生有哪些奖学金可以申请";
+  const name = "校园服务中心";
+  await db.connect();
+  try {
+    await expect(
+      await page.request.post("/api/ingestion/publications/batches", {
+        headers: {
+          "X-Publication-Ingestion-Secret": "local-publication-workflow",
+        },
+        data: {
+          protocolVersion: "1",
+          producerVersion: "playwright",
+          clientRunId,
+          batchId: randomUUID(),
+          observedAt,
+          sources: [{ id: sourceId, name, allowedHosts: [host] }],
+          items: [shuttle, award].map((title, index) => ({
+            title,
+            sourceId,
+            observedAt,
+            publishedAt: observedAt,
+            publicationType: "news",
+            canonicalUrl: `https://${host}/${clientRunId}/${index}`,
+            revisionHash: String(index + 1).repeat(64),
+          })),
+        },
+      }),
+    ).toBeOK();
+    await page.goto("/catalog/courses");
+    await page.getByRole("button", { name: "打开搜索", exact: true }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByRole("button", { name: "高新校区班车" }).click();
+    const input = dialog.getByRole("combobox");
+    await expect(input).toHaveValue("高新校区班车");
+    const bus = dialog
+      .getByRole("group", { name: "新闻与通知" })
+      .getByRole("option");
+    await expect(bus).toContainText(shuttle);
+    await expect(bus).toContainText(name);
+    await input.fill("上周东校区的校车怎么安排");
+    await expect(
+      dialog.getByText("未找到相关结果", { exact: true }),
+    ).toBeVisible();
+    await expect(
+      dialog.getByRole("link", { name: "查看校车时刻表" }),
+    ).toHaveAttribute("href", "/catalog/bus");
+    await expect(
+      dialog.getByRole("link", { name: "在新闻页筛选和订阅" }),
+    ).toHaveAttribute("href", /\/news\?query=.+&fold=1/);
+    await input.fill("最近高新校区的班车怎么安排");
+    await expect(bus).toContainText(shuttle);
+    await input.press("ArrowDown");
+    await expect(bus).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    const main = page.getByRole("main");
+    await expect(main.getByRole("heading", { name: shuttle })).toBeVisible();
+    const from = new URL(page.url()).searchParams.get("from");
+    expect(from).toBe(
+      `/news?${new URLSearchParams({ query: "最近高新校区的班车怎么安排", fold: "1" })}`,
+    );
+
+    await expect(
+      await page.request.post("/api/auth/sign-in/email", {
+        data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+      }),
+    ).toBeOK();
+    await expect(
+      await page.request.post("/api/account/preferences", {
+        data: { locale: "zh-cn" },
+      }),
+    ).toBeOK();
+    await page.goto(`/search?q=${encodeURIComponent(question)}`);
+    const result = main
+      .getByRole("group", { name: "新闻与通知" })
+      .getByRole("option");
+    await expect(result).toContainText(award);
+    await expect(result).toContainText("通知 · ");
+    await main.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
+    await expect(page).toHaveURL(
+      (url) =>
+        url.pathname === "/news" &&
+        url.searchParams.get("query") === question &&
+        url.searchParams.get("fold") === "1",
+    );
+    await expect(
+      main.getByText(/按以下条件搜索.*通知.*本科生.*奖学金.*优先显示申请/),
+    ).toBeVisible();
+    await expect(main.getByRole("link", { name: award })).toBeVisible();
+    await main.getByRole("link", { name: "订阅关键词" }).click();
+    await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
+      "奖学金",
+    );
+    const keywords = await page.request.get("/api/workspace/notice-keywords");
+    await expect(keywords).toBeOK();
+    expect(await keywords.json()).toEqual({ keywords: [] });
+
+    await page.getByRole("button", { name: "打开搜索", exact: true }).click();
+    await input.fill("最近高新校区的班车怎么安排");
+    await dialog.getByRole("link", { name: "在新闻页筛选和订阅" }).click();
+    await expect(dialog).toBeHidden();
+    await expect(
+      main.getByText(/按以下条件搜索.*近 30 天.*通知.*高新校区.*校车/),
+    ).toBeVisible();
+    if (isMobile) {
+      await page.setViewportSize({ width: 320, height: 680 });
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      expect(
+        await main.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      ).toBe(true);
+    }
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth,
+      ),
+    ).toBe(true);
+    await main.getByRole("link", { name: "订阅关键词" }).click();
+    await expect(main.getByRole("textbox", { name: "通知关键词" })).toHaveValue(
+      "校车",
+    );
+  } finally {
+    await db.query(
+      'DELETE FROM "PublicationEventOutbox" WHERE "aggregateId" IN (SELECT id FROM "Publication" WHERE "sourceId"=$1)',
+      [sourceId],
+    );
+    await db.query('DELETE FROM "PublicationSource" WHERE id=$1', [sourceId]);
+    await db.query('DELETE FROM "IngestionRun" WHERE "clientRunId"=$1', [
+      clientRunId,
+    ]);
+    await db.end();
+  }
+});

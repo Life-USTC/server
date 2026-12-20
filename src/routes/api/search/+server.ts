@@ -4,7 +4,7 @@ import { observedApiRoute } from "@/lib/log/api-observability";
 import type { RequestHandler } from "./$types";
 
 /**
- * Global search across catalog and workspace entities.
+ * Search the catalog, public news and notices, and optional workspace items.
  */
 export const GET: RequestHandler = (event) =>
   svelteRequestHandler(observedApiRoute(getGlobalSearchRoute))(event);

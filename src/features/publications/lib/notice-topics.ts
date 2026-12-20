@@ -25,6 +25,17 @@ export const noticeTopics = [
 
 export type NoticeTopic = (typeof noticeTopics)[number];
 
+export const noticeTopicAliases = new Map<string, NoticeTopic>([
+  ["班车", "校车"],
+  ["校园巴士", "校车"],
+  ["东区", "东校区"],
+  ["西区", "西校区"],
+  ["高新园区", "高新校区"],
+  ["保研", "推免"],
+  ["推荐免试", "推免"],
+  ["医疗保险", "医保"],
+]);
+
 export function normalizeNoticeText(text: string) {
   return text.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
 }

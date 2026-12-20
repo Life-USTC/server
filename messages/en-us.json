@@ -156,18 +156,22 @@
     "allResults": "View all",
     "viewAllResults": "View all search results",
     "examplesLabel": "Try these",
+    "browsePublications": "Filter and follow on the news page",
+    "shuttleTimetable": "View shuttle times",
     "clearSearch": "Clear search",
     "examples": {
       "courses": "Linear algebra",
       "sections": "IS3003",
       "teachers": "Lin",
-      "links": "VPN"
+      "links": "VPN",
+      "publications": "Campus shuttle"
     },
     "groups": {
       "courses": "Courses",
       "sections": "Sections",
       "teachers": "Teachers",
       "links": "Links",
+      "publications": "News & notices",
       "homeworks": "Homework",
       "todos": "Todos"
     }
@@ -1563,7 +1567,7 @@
     "pendingFilters": "Changes not applied yet.",
     "foldedNewestFirst": "Same-title, same-date reprints folded; newest publication date first, undated last.",
     "newestFirst": "Publication date, newest first; undated items last.",
-    "noMatchDescription": "Try fewer words or clear a filter. You can search titles, summaries or a source URL.",
+    "noMatchDescription": "Try fewer words or clear a filter. Search titles, summaries or a source URL, or try “Gaoxin campus shuttle”.",
     "noMatchTitle": "No matching publications",
     "title": "News & Notices",
     "pageTitle": "Campus News & Notices",
@@ -1576,6 +1580,24 @@
     "source": "Source",
     "search": "Search",
     "searchPlaceholder": "Search news…",
+    "searchInterpretation": "Searching for",
+    "searchFocus": {
+      "application": "Applications and nominations first",
+      "results": "Results first",
+      "schedule": "Schedules first"
+    },
+    "searchPeriods": {
+      "today": "Today",
+      "yesterday": "Yesterday",
+      "week": "This week",
+      "lastWeek": "Last week",
+      "month": "This month",
+      "lastMonth": "Last month",
+      "year": "This year",
+      "lastYear": "Last year",
+      "sevenDays": "Past 7 days",
+      "thirtyDays": "Past 30 days"
+    },
     "alsoSearch": "Also searched for",
     "applyFilters": "Apply filters",
     "clearFilters": "Reset",

@@ -26,6 +26,54 @@ const alternatives = new Map(
   ),
 );
 
+/** Keep the original query for display and navigation. Never rewrite a URL,
+ * a pattern or an over-limit phrase into a different search. */
+export function searchQuestionText(query: string) {
+  if (!publicSearchTerms(query).length) return query;
+  const text = query
+    .replace(/^(?:请问(?:一下)?|麻烦)[，,、\s]*/u, "")
+    .replace(
+      /^(?:(?:请|能不能|能否)?帮(?:我|忙)|我想)(?:搜索|查询|查找|知道|了解|看看|找|查|搜|看)(?:一下|下)?\s*/u,
+      "",
+    )
+    .replace(
+      /^(?:请(?:查询|查找|搜索)|(?:查询|查找|搜索)\s+|请?(?:查看一下|查一下|搜一下|找一下|找一找|搜一搜|查一查|看一下))\s*/u,
+      "",
+    )
+    .replace(/[？?]+$/u, "")
+    .trim();
+  return text.length >= 2 ? text : query;
+}
+
+/** Resolve explicit course, instructor and link questions only for public
+ * catalog search. Keep both the instructor and the course when supplied. */
+export function catalogQuestionText(query: string) {
+  if (!publicSearchTerms(query).length) return query;
+  const text = searchQuestionText(query);
+  const teacher = text.match(
+    /^([\p{Script=Han}·]{2,8})老师(?:(?:开|上|教|有)(?:什么|哪些)|的)课(?:程)?$/u,
+  );
+  if (teacher) return teacher[1];
+  const section = text.match(
+    /^([\p{Script=Han}·]{2,8})老师(?:教的|上的|的)(.{2,})$/u,
+  );
+  if (section) {
+    const terms = `${section[1]} ${section[2]}`;
+    if (publicSearchTerms(terms).length) return terms;
+  }
+  const subject = text
+    .replace(
+      /^(?:(?:谁|哪位老师)(?:在)?教|(?:怎么|如何)(?:登录|访问|打开))\s*/u,
+      "",
+    )
+    .replace(
+      /(?:有(?:哪些|几个)(?:教学)?班(?:级)?|有哪些老师(?:教|上)?|(?:是|由)?(?:谁|哪位老师)(?:教|上)(?:的)?|的任课老师(?:是谁)?|(?:的)?(?:入口|网址|链接)(?:在哪(?:里)?|是什么)?|(?:怎么|如何)(?:登录|访问|打开))$/u,
+      "",
+    )
+    .trim();
+  return subject.length >= 2 ? subject : text;
+}
+
 /** Every group is required. Empty means match the original phrase only. */
 export function publicSearchTerms(query: string) {
   if (/[\\%_]/u.test(query) || query.includes("://")) return [];

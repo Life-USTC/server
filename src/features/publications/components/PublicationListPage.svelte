@@ -24,6 +24,10 @@ import {
   publicationDetailHref,
   publicationListHref,
 } from "@/features/publications/lib/publication-page-navigation";
+import {
+  mainPublicationTopic,
+  publicationQuery,
+} from "@/features/publications/lib/publication-query";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
 import { WORKSPACE_NOTIFICATIONS_PATH } from "@/features/workspace/lib/workspace-nav";
 import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
@@ -52,9 +56,37 @@ onMount(() => {
   ready = true;
 });
 const appliedFilters = $derived(data.filters);
-const suggestedKeyword = $derived(
-  appliedFilters.keyword ?? noticeKeyword.safeParse(appliedFilters.query).data,
+const interpretation = $derived(
+  publicationQuery(appliedFilters.query ?? "", appliedFilters.type),
 );
+const searchLabels = $derived(
+  interpretation
+    ? [
+        interpretation.period && copy.searchPeriods[interpretation.period],
+        !appliedFilters.type &&
+          interpretation.type &&
+          copy[interpretation.type],
+        ...interpretation.topics,
+        interpretation.text,
+        interpretation.focus && copy.searchFocus[interpretation.focus],
+      ].filter(Boolean)
+    : [],
+);
+const suggestedKeyword = $derived.by(() => {
+  if (appliedFilters.keyword) return appliedFilters.keyword;
+  // Never offer a whole question as a literal subscription. For a campus
+  // or audience qualifier, suggest the subject, then let the reader confirm.
+  if (interpretation?.topics.length) {
+    return mainPublicationTopic(interpretation.topics);
+  }
+  if (
+    !interpretation &&
+    /[？?]|有没有|有哪些|怎么|什么|如何/u.test(appliedFilters.query ?? "")
+  )
+    return;
+  return noticeKeyword.safeParse(interpretation?.text ?? appliedFilters.query)
+    .data;
+});
 const subscriptionHref = $derived(
   WORKSPACE_NOTIFICATIONS_PATH +
     "?view=keywords" +
@@ -62,7 +94,13 @@ const subscriptionHref = $derived(
       ? `&keyword=${encodeURIComponent(suggestedKeyword)}`
       : ""),
 );
-const aliases = $derived(publicSearchAliases(appliedFilters.query));
+const aliases = $derived(
+  publicSearchAliases(
+    interpretation?.topics.length
+      ? appliedFilters.query
+      : (interpretation?.text ?? appliedFilters.query),
+  ),
+);
 const draft = createFilterDraft(() => publicationFilterValues(appliedFilters));
 const advancedCount = $derived(
   publicationFilterIds(draft.values.source).length +
@@ -191,9 +229,14 @@ function removeFilter(event: MouseEvent, href: string) {
   <EndlessScroll state={endless} labels={copy.endlessScroll} />
 {/snippet}
 
-<CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle} actionsClass="w-auto">
+<CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle} actionsClass="w-auto max-w-full">
   {#snippet actions()}
-    <Button href={subscriptionHref} variant="outline" data-sveltekit-preload-data={false}>
+    <Button
+      href={subscriptionHref}
+      class="max-w-full text-balance whitespace-normal [overflow-wrap:anywhere] max-md:px-[min(1.25rem,20px)]"
+      variant="outline"
+      data-sveltekit-preload-data={false}
+    >
       <BellPlus aria-hidden="true" />{copy.follow}
     </Button>
   {/snippet}
@@ -259,6 +302,9 @@ function removeFilter(event: MouseEvent, href: string) {
         disabled={!ready}
         onremove={removeFilter}
       />
+      {#if searchLabels.length}
+        <p class="text-sm text-muted-foreground [overflow-wrap:anywhere]">{copy.searchInterpretation} {searchLabels.join(" · ")}</p>
+      {/if}
       {#if aliases.length}
         <p class="text-sm text-muted-foreground">{copy.alsoSearch} {aliases.join(" · ")}</p>
       {/if}
