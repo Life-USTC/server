@@ -25,19 +25,11 @@ let {
 } = $props();
 </script>
 
-{#snippet titleLine()}
+<ModelLabel {model}>
   {#if prefix && prefix !== title}<span class={model ? "sr-only" : "font-normal text-muted-foreground"} aria-hidden={decorativePrefix ? "true" : undefined}>{prefix}｜</span>{/if}<span class={{ "line-through": done }}>{title}</span>
   {#if badge}
     <Badge variant="secondary" class="align-middle">{badge}</Badge>
   {/if}
   {@render children?.()}
-{/snippet}
-
-{#if model}
-  <ModelLabel {model}>
-    {@render titleLine()}
-    {#if courseName}<small class="record-meta mt-1 block">{courseName}</small>{/if}
-  </ModelLabel>
-{:else}
-  {@render titleLine()}
-{/if}
+  {#if courseName}<small class="record-meta mt-1 block">{courseName}</small>{/if}
+</ModelLabel>

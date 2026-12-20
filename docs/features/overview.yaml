@@ -142,6 +142,7 @@ requirements:
     when: The home reads its two bounded activity groups under the application database role.
     then:
     - Concrete sessions survive the limit independently of earlier long ranges, with deterministic ties.
+    - Linked activity titles use the same ticket icon and wrapping as the activity directory.
     - Shanghai-midnight classification and all original activity timestamps remain accurate without writes.
 - id: overview.public-notice-headlines
   category: behavior
