@@ -3381,6 +3381,8 @@
     "scope_workspace.exam:write": "Manage your exams",
     "scope_workspace.homework:read": "Read your homework",
     "scope_workspace.homework:write": "Manage your homework",
+    "scope_workspace.saved-item:read": "Read your saved campus items",
+    "scope_workspace.saved-item:write": "Save and remove campus items",
     "scope_workspace.link-pin:read": "Read your pinned websites",
     "scope_workspace.link-pin:write": "Manage your pinned websites",
     "scope_workspace.overview:read": "Read your workspace overview",

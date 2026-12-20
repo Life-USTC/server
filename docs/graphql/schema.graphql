@@ -701,6 +701,9 @@ type Mutation {
   homeworkUpdate(id: ID!, input: UpdateHomeworkInput!): HomeworkMutationPayload!
   linkPinSet(pinned: Boolean!, slug: String!): WorkspaceLinkPinMutationPayload!
   linkPinsSet(items: [WorkspaceLinkPinBatchItemInput!]!): WorkspaceLinkPinBatchMutationPayload!
+
+  """Set a private bookmark without changing subscriptions or alerts."""
+  savedItemSet(id: ID!, saved: Boolean!, type: String!): SavedItemState!
   subscriptionAdd(jwId: Int!): SectionSubscriptionMutationPayload!
   subscriptionKindUpdate(jwId: Int!, kind: SubscriptionKind!): SubscriptionKindPayload!
   subscriptionRemove(jwId: Int!): SectionSubscriptionMutationPayload!
@@ -779,6 +782,26 @@ type RoomMap {
   imageUrl: String
   sourceImageUrl: String
   status: String!
+}
+
+type SavedItem {
+  id: ID!
+  path: String!
+  savedAt: DateTime!
+  subtitle: String
+  title: String!
+  type: String!
+}
+
+type SavedItemPage {
+  items: [SavedItem!]!
+  pageInfo: PageInfo!
+}
+
+type SavedItemState {
+  id: ID!
+  saved: Boolean!
+  type: String!
 }
 
 type Schedule {
@@ -1220,6 +1243,12 @@ type Workspace {
   notifications(delivery: Boolean = false, page: PageInput, unread: Boolean = false): WorkspaceNotificationPage!
   overview(atTime: DateTime): WorkspaceOverview!
   reminders(page: PageInput): WorkspaceReminderPage!
+  savedItem(id: ID!, type: String!): SavedItemState!
+
+  """
+  Bookmarks only. Types: section, course, teacher, event, publication, room.
+  """
+  savedItems(page: PageInput, search: String, type: String): SavedItemPage!
   schedules(filter: ScheduleFilter, page: PageInput): SchedulePage!
   subscribedSections(page: PageInput): SubscribedSectionPage!
   todos(filter: TodoFilter, page: PageInput): TodoPage!

@@ -2974,6 +2974,8 @@
     "scope_workspace.exam:write": "管理你的考试",
     "scope_workspace.homework:read": "读取你的作业",
     "scope_workspace.homework:write": "管理你的作业",
+    "scope_workspace.saved-item:read": "查看你收藏的校园内容",
+    "scope_workspace.saved-item:write": "收藏或取消收藏校园内容",
     "scope_workspace.link-pin:read": "读取你的网站置顶",
     "scope_workspace.link-pin:write": "管理你的网站置顶",
     "scope_workspace.overview:read": "读取你的工作区概览",

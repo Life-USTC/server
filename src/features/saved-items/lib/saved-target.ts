@@ -1,0 +1,21 @@
+/** The id is always the public detail identifier, never a bookmark row id. */
+export const savedItemPaths = {
+  section: "/catalog/sections",
+  course: "/catalog/courses",
+  teacher: "/catalog/teachers",
+  event: "/catalog/young-events",
+  publication: "/news",
+  room: "/catalog/rooms",
+} as const;
+
+export type SavedItemType = keyof typeof savedItemPaths;
+export type SavedTarget = { type: SavedItemType; id: string };
+export type SavedItemState = SavedTarget & { saved: boolean };
+
+export function savedTargetPath({ type, id }: SavedTarget) {
+  return `${savedItemPaths[type]}/${encodeURIComponent(id)}`;
+}
+
+export function savedItemEndpoint({ type, id }: SavedTarget) {
+  return `/api/workspace/saved-items/${type}/${encodeURIComponent(id)}`;
+}

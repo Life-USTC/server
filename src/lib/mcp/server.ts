@@ -29,8 +29,9 @@ const SERVER_INSTRUCTIONS = [
   "Use workspace_overview_get for counts and workspace_snapshot_get for a broad view. For the next class or bus, use workspace_schedule_next or catalog_bus_departure_next.",
   "For a class trip, match stop names with catalog_bus_route_list. Academic campus IDs and shuttle stop IDs are separate.",
   "Start with default mode and a small limit. Follow pagination and result hints, use stable IDs for details, and pass semesterId to find past-term subscriptions.",
+  "Default mode uses compact data and Unix milliseconds. Full mode adds permitted details and readable times.",
   CAMPUS_TIME_INSTRUCTIONS,
-  "Locale defaults to zh-cn. Personal calendar links stay in Life@USTC.",
+  "Locale defaults to zh-cn (Chinese). Use en-us for English. Personal calendar links stay in Life@USTC.",
   "Confirm mutations with the user. Before workspace_subscription_import, preview codes with catalog_section_match_preview and reuse its semesterId.",
   `For GraphQL, use the ${GRAPHQL_OPERATION_PROMPT_NAME} prompt before graphql_operation_run.`,
 ].join(" ");

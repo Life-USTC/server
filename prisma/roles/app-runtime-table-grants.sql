@@ -123,7 +123,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
   "HomeworkCompletion"
 TO life_ustc_runtime;
 GRANT SELECT ON TABLE "OAuthGrantUsageDaily" TO life_ustc_runtime;
-GRANT SELECT, INSERT, DELETE ON TABLE "UserNoticeKeyword", "UserNoticeRead" TO life_ustc_runtime;
+GRANT SELECT, INSERT, DELETE ON TABLE "SavedItem", "UserNoticeKeyword", "UserNoticeRead" TO life_ustc_runtime;
 GRANT SELECT, INSERT, DELETE ON TABLE "CommentReaction"
 TO life_ustc_runtime;
 

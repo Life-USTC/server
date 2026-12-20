@@ -16,6 +16,7 @@ import {
 } from "@/lib/mcp/tools/_shared/helpers";
 import { expandScopeClaim } from "@/lib/oauth/scope-registry";
 import { registerReminderTools } from "./reminder-tools";
+import { registerSavedItems } from "./saved-items";
 import {
   listCatalogLinksTool,
   listWorkspaceLinkPinsTool,
@@ -36,6 +37,7 @@ function mcpInboxAccess(scopes?: string[]) {
 
 export function registerWorkspaceTools(server: McpServer) {
   registerReminderTools(server);
+  registerSavedItems(server);
   server.registerTool(
     "workspace_notification_list",
     {

@@ -709,6 +709,10 @@ hierarchy:
 - path: workspace.subscriptions.import
 - path: workspace.subscriptions.kind-update
 - path: workspace.bus-preferences
+- path: workspace.saved-items
+- path: workspace.saved-items.list
+- path: workspace.saved-items.get
+- path: workspace.saved-items.set
 - path: workspace.link-pins
 - path: workspace.link-pins.list
 - path: workspace.link-pins.pin-set
@@ -881,6 +885,7 @@ topics:
   - subscription.kind-owner-existing-only
   - young-workspace.ownership
   - bus.preference-owner-state
+  - saved-items.owner-state
   - catalog-link.pin-owner-state
   - catalog-link.pin-error-clear
   - homework.completion-owner

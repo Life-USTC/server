@@ -56,6 +56,7 @@ export const PAGINATED_FIELD_COORDINATES = new Set([
   "Workspace.exams",
   "Workspace.homeworks",
   "Workspace.schedules",
+  "Workspace.savedItems",
   "Workspace.subscribedSections",
   "Workspace.todos",
   "Workspace.youngEventSubscriptions",

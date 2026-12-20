@@ -424,6 +424,8 @@ requirements:
     - IDs, visible counts, delivery fields and acknowledgements agree with the same owner's REST and MCP views.
     - A different owner cannot acknowledge the item. An activity grant cannot access the combined feed.
     - Combined inbox queries and acknowledgements require additional reminder access for private occurrences.
+    - Workspace.savedItems, Workspace.savedItem and savedItemSet enforce saved-items.owner-state.
+      Reading requires workspace.saved-item read access. A change requires write access.
     - Workspace.noticeKeywords and workspaceNoticeKeywordSet require workspace.notice-keyword read and write
       respectively. Keyword matches in the combined inbox additionally require keyword read access.
     - Versioned workspaceReminderCreate, workspaceReminderUpdate and workspaceReminderDelete and the
