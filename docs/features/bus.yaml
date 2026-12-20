@@ -27,7 +27,10 @@ requirements:
     - Selecting an endpoint updates the journey immediately and clears incompatible filters. Selecting the opposite endpoint or Reverse swaps the pair when return service exists.
     - Home departure links open the displayed journey. The transit map focuses on routes serving the stops in order, allows viewing all routes and preserves the pair on return.
     - Only Set as default changes the usual journey, stored locally for guests and in account preferences for signed-in riders.
-    - The live departure and timetable use the linked direction. Unavailable pairs fall back to the usual selection. Apply commits planner edits for this view.
+    - Links and saved journeys preserve the ordered pair when it is served on another date in the same
+      release. Show only the selected day's trips and only today's routes on the live map. Unknown stops,
+      identical endpoints and directions absent from the whole release fall back to the usual selection.
+    - The live departure and timetable use the linked direction. Apply commits planner edits for this view.
 - id: bus.table-column-filters
   category: behavior
   rule: The planner supports multiple route selections and every displayed station offers segment-presence and arrival-time comparisons. Filters apply to the complete loaded timetable, including marked estimates; unknown times match no comparison. A single top Apply commits all draft filters and the departed-trip display preference. The service date and endpoints take effect immediately.

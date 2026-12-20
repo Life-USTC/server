@@ -183,7 +183,9 @@ function shiftDate(days: number) {
 
 const params = $derived(readBusJourney(page.url.searchParams));
 const linked = $derived(
-  baseBus && params ? busJourney(baseBus, params.from, params.to) : null,
+  baseBus && params
+    ? busJourney(baseBus, params.from, params.to, "release")
+    : null,
 );
 const selection = $derived.by((): BusSelection => {
   if (applied) return applied;
@@ -199,6 +201,12 @@ const selection = $derived.by((): BusSelection => {
 const plannerDraft = $derived(draft ?? selection);
 const originCampusId = $derived(selection.startCampusId);
 const destinationCampusId = $derived(selection.endCampusId);
+const knownJourney = $derived(
+  Boolean(
+    baseBus &&
+      busJourney(baseBus, originCampusId, destinationCampusId, "release"),
+  ),
+);
 const canUseCurrentJourney = $derived(
   Boolean(baseBus && busJourney(baseBus, originCampusId, destinationCampusId)),
 );
@@ -346,7 +354,7 @@ function setJourneyUrl(from: number | null, to: number | null) {
     baseBus &&
     from !== null &&
     to !== null &&
-    busJourney(baseBus, from, to)
+    busJourney(baseBus, from, to, "release")
   ) {
     url.searchParams.set("from", String(from));
     url.searchParams.set("to", String(to));
@@ -464,7 +472,7 @@ function clearFilters() {
           </Alert.Root>
         {/if}
         <Tabs.Content value="upcoming" class="min-w-0">
-          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={routes.length > 0} {suspended} />
+          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={knownJourney || routes.length > 0} {suspended} />
         </Tabs.Content>
         <Tabs.Content value="timetable" class="min-w-0">
           <div class="grid min-w-0 gap-3">
@@ -550,6 +558,8 @@ function clearFilters() {
               <EmptyState title={busCopy.loadFailed}>
                 <Button variant="outline" onclick={() => versionAttempt++}>{busCopy.retry}</Button>
               </EmptyState>
+            {:else if !routes.length && knownJourney}
+              <EmptyState title={busCopy.planner.emptySchedule} />
             {:else}
               <BusTabTimetable
                 {busApplicableRoutes}
