@@ -13,12 +13,7 @@ import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { paginatedQuery } from "@/lib/query-pagination";
 import { toCampusDatabaseDate } from "@/lib/time/campus-date";
-import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
-import {
-  overviewExamSelect,
-  overviewScheduleSelect,
-} from "./subscription-overview-selects";
 import {
   getSubscribedSectionIds,
   getSubscribedSectionIdsForSemester,
@@ -181,37 +176,6 @@ function examDateWhere(input: {
     };
   }
   return input.includeDateUnknown ? {} : { examDate: { not: null } };
-}
-
-function upcomingKnownExamWhere(input: {
-  atTime: Date;
-  sectionIds: readonly number[];
-}) {
-  const referenceNow = shanghaiDayjs(input.atTime);
-  const todayStart = toCampusDatabaseDate(input.atTime);
-  const yesterday = toCampusDatabaseDate(
-    referenceNow.subtract(1, "day").toDate(),
-  );
-  const nowHHmm = referenceNow.hour() * 100 + referenceNow.minute();
-  const beforeDayEnd = referenceNow.isBefore(referenceNow.endOf("day"));
-  const start = prisma.exam.fields.startTime;
-
-  return {
-    sectionId: { in: Array.from(input.sectionIds) },
-    section: { retiredAt: null },
-    OR: [
-      { examDate: { gt: todayStart } },
-      {
-        examDate: todayStart,
-        OR: [
-          ...(beforeDayEnd ? [{ endTime: null }] : []),
-          { endTime: { gt: nowHHmm } },
-          { endTime: { lt: start } },
-        ],
-      },
-      { examDate: yesterday, endTime: { lt: start, gt: nowHHmm } },
-    ],
-  } satisfies Prisma.ExamWhereInput;
 }
 
 function minuteToScheduleTime(minute: number) {
@@ -489,109 +453,6 @@ export async function listSubscribedSchedulePage(
     () => localizedPrisma.schedule.count({ where }),
     pagination.page,
     pagination.pageSize,
-  );
-}
-
-export async function countUpcomingSubscribedExams({
-  atTime,
-  sectionIds,
-}: {
-  atTime: Date;
-  sectionIds: readonly number[];
-}) {
-  if (sectionIds.length === 0) return 0;
-  return prisma.exam.count({
-    where: upcomingKnownExamWhere({ atTime, sectionIds }),
-  });
-}
-
-export async function listTodaySubscribedSchedulesWithCount(
-  userId: string,
-  {
-    todayStart,
-    tomorrowStart,
-    includeItems = true,
-    locale = DEFAULT_LOCALE,
-    limit,
-    sectionIds,
-  }: {
-    todayStart: Date;
-    tomorrowStart: Date;
-    includeItems?: boolean;
-    locale?: string;
-    limit?: number;
-    sectionIds?: readonly number[];
-  },
-) {
-  return withSubscribedSections(
-    userId,
-    async (ids) => {
-      const where = {
-        sectionId: { in: ids },
-        section: { retiredAt: null },
-        date: { gte: todayStart, lt: tomorrowStart },
-      } satisfies Prisma.ScheduleWhereInput;
-      const localizedPrisma = getPrisma(locale);
-      const [total, items] = await Promise.all([
-        localizedPrisma.schedule.count({ where }),
-        includeItems
-          ? localizedPrisma.schedule.findMany({
-              where,
-              select: overviewScheduleSelect,
-              orderBy: subscribedScheduleOrderBy,
-              ...(limit ? { take: limit } : {}),
-            })
-          : Promise.resolve([]),
-      ]);
-      return {
-        total,
-        items: items.map((item) => ({
-          ...item,
-          teachers: item.teacherParticipations.map(({ teacher }) => teacher),
-        })),
-      };
-    },
-    sectionIds,
-    { total: 0, items: [] },
-  );
-}
-
-export async function listUpcomingSubscribedExamsWithCount(
-  userId: string,
-  {
-    atTime,
-    includeItems = true,
-    locale = DEFAULT_LOCALE,
-    limit,
-    sectionIds,
-  }: {
-    atTime: Date;
-    includeItems?: boolean;
-    locale?: string;
-    limit?: number;
-    sectionIds?: readonly number[];
-  },
-) {
-  return withSubscribedSections(
-    userId,
-    async (ids) => {
-      const where = upcomingKnownExamWhere({ atTime, sectionIds: ids });
-      const localizedPrisma = getPrisma(locale);
-      const [total, items] = await Promise.all([
-        localizedPrisma.exam.count({ where }),
-        includeItems
-          ? localizedPrisma.exam.findMany({
-              where,
-              select: overviewExamSelect,
-              orderBy: subscribedExamOrderBy,
-              ...(limit ? { take: limit } : {}),
-            })
-          : Promise.resolve([]),
-      ]);
-      return { total, items: items.map((exam) => serializeExamIdentity(exam)) };
-    },
-    sectionIds,
-    { total: 0, items: [] },
   );
 }
 

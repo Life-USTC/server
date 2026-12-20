@@ -4,8 +4,9 @@ import {
   type RuntimeDatabaseAdapter,
   reportDatabaseConnectionError,
 } from "./prisma-adapter";
+import { normalizeRlsUserId } from "./rls-context";
 
-type SnapshotQueryable = Pick<
+export type SnapshotQueryable = Pick<
   ReturnType<RuntimeDatabaseAdapter["underlyingDriver"]>,
   "query"
 >;
@@ -66,4 +67,23 @@ export async function withRuntimeDatabaseSnapshot<T>(
   } finally {
     await adapter.dispose();
   }
+}
+
+/** Fixed owner reads share one caller identity, deadline and repeatable-read snapshot. */
+export function withRuntimeUserSnapshot<T>(
+  userId: string,
+  action: (connection: SnapshotQueryable) => Promise<T>,
+) {
+  const owner = normalizeRlsUserId(userId);
+  return withRuntimeDatabaseSnapshot(
+    "app",
+    { maxWaitMs: 2_000, timeoutMs: 5_000 },
+    async (connection) => {
+      await connection.query(
+        "SELECT set_config('app.user_id', $1, true), set_config('statement_timeout', '5000', true)",
+        [owner],
+      );
+      return action(connection);
+    },
+  );
 }

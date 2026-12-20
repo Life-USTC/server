@@ -200,6 +200,19 @@ requirements:
     - The upcoming bucket begins tomorrow at 00:00 and ends before the fourth day at 00:00.
     - Undated pending items appear only in all-pending; completed items appear in none of the pending
       buckets.
+- id: overview.compact-snapshot
+  category: consistency
+  rule: Compact overview counts, sample selection, membership roles, task state and visible homework
+    comment counts reflect one snapshot of the signed-in viewer. Read catalog details for the selected
+    samples in the same snapshot. Counts-only requests skip sample details.
+  acceptance:
+    given: A member has pending homework with visible and hidden comments, and a task due in the same window.
+    when: The member becomes a teaching assistant and completes homework and a task while a homework
+      title changes and a visible comment is deleted during an overview read.
+    then:
+    - The first response keeps the original role, title, counts, visible comment count and pending items together.
+    - The next request sees all committed changes together.
+    - A counts-only request returns the same totals without reading sample comments or catalog details.
 - id: overview.upcoming-exam-counts
   category: behavior
   rule: Upcoming exam counts are shared between the workspace web navigation, REST overview, and MCP overview.
@@ -431,6 +444,9 @@ capabilities:
           anchor to the start of that Asia/Shanghai day.
         - Includes today schedule samples and incomplete todo samples in addition to the due-todo, homework,
           and exam samples exposed by workspace_overview_get.
+        requirement_refs:
+        - overview.compact-snapshot
+        - overview.upcoming-exam-counts
       - method: GET
         path: /api/workspace/overview/actionable
         notes:

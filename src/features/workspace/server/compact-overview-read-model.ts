@@ -1,7 +1,6 @@
-import { subscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
-import { readTodoPage } from "@/features/todos/server/todo-summary-read-model";
+import { readTodoPageInSnapshot } from "@/features/todos/server/todo-summary-read-model";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { withUserDbContext } from "@/lib/db/prisma";
+import { withRuntimeUserSnapshot } from "@/lib/db/runtime-database-snapshot";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import {
   type WorkspaceOverviewStage,
@@ -11,8 +10,10 @@ import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { parseRequiredDateInput } from "@/lib/time/date-time-from-hhmm";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
-import { serializeScheduleTimeFields } from "@/shared/lib/schedule-serialization";
-import { loadOverviewSubscriptionReads } from "./compact-overview-subscription-bundle";
+import {
+  localizeOverviewSamples,
+  readWorkspaceAgenda,
+} from "./compact-overview-subscription-bundle";
 
 const DEFAULT_OVERVIEW_LIMIT = 3;
 const DEFAULT_HOMEWORK_WINDOW_DAYS = 7;
@@ -57,69 +58,40 @@ export async function getCompactOverview(
     locale?: AppLocale;
   } = {},
 ) {
-  // Keep the aggregate orchestration outside a shared interactive
-  // transaction. Owner-scoped reads establish their own RLS contexts while
-  // public catalog reads can use the bounded Prisma pool concurrently.
   const todayStart = parseRequiredDateInput(formatShanghaiDate(atTime));
   const tomorrowStart = new Date(todayStart.getTime() + 24 * 60 * 60 * 1000);
   const homeworkWindowEnd = shanghaiDayjs(atTime)
     .add(homeworkWindowDays, "day")
     .toDate();
 
-  const todoBundlePromise = runOverviewStage("todo_summary", () =>
-    readTodoPage({
-      userId,
-      filters: { completed: false },
-      now: atTime,
-      dueThrough: homeworkWindowEnd,
-      take: includeSamples ? limit : 0,
-    }),
-  );
-
-  const user = await runOverviewStage("user_sections", () =>
-    withUserDbContext(userId, (tx) =>
-      tx.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          image: true,
-          isAdmin: true,
-          name: true,
-          sectionSubscriptions: {
-            where: { section: { retiredAt: null } },
-            select: { sectionId: true, kind: true },
-          },
-        },
-      }),
-    ),
-  );
-  const subscriptionKinds = subscriptionKindsSnapshot(
+  const take = includeSamples ? limit : 0;
+  const { agenda, todoBundle } = await withRuntimeUserSnapshot(
     userId,
-    user?.sectionSubscriptions ?? [],
+    async (connection) => {
+      const agenda = await runOverviewStage("agenda", () =>
+        readWorkspaceAgenda(connection, atTime, homeworkWindowEnd, take),
+      );
+      const todoBundle = await runOverviewStage("todo_summary", () =>
+        readTodoPageInSnapshot(connection, {
+          filters: { completed: false },
+          now: atTime,
+          dueThrough: homeworkWindowEnd,
+          take,
+        }),
+      );
+      return { agenda, todoBundle };
+    },
   );
 
-  const [todoBundle, overviewReads] = await Promise.all([
-    todoBundlePromise,
-    loadOverviewSubscriptionReads({
-      atTime,
-      homeworkWindowEnd,
-      includeSamples,
-      limit,
-      locale,
-      runStage: runOverviewStage,
-      subscriptionKinds,
-      todayStart,
-      tomorrowStart,
-    }),
-  ]);
+  const overviewReads = localizeOverviewSamples(agenda, locale);
   const { counts, todos, dueTodosCount, dueTodos } = todoBundle;
 
   return {
     user: {
-      userId: user?.id ?? userId,
-      name: user?.name ?? null,
-      image: user?.image ?? null,
-      isAdmin: user?.isAdmin ?? false,
+      userId,
+      name: agenda.name,
+      image: agenda.image,
+      isAdmin: agenda.is_admin,
     },
     anchor: {
       atTime,
@@ -131,14 +103,14 @@ export async function getCompactOverview(
     },
     counts: {
       todos: counts,
-      pendingHomeworks: overviewReads.counts.pendingHomeworksCount,
-      dueSoonHomeworks: overviewReads.counts.dueSoonHomeworksCount,
-      todaySchedules: overviewReads.counts.todaySchedulesCount,
-      upcomingExams: overviewReads.counts.upcomingExamsCount,
+      pendingHomeworks: agenda.pending_count,
+      dueSoonHomeworks: agenda.due_count,
+      todaySchedules: agenda.schedule_count,
+      upcomingExams: agenda.exam_count,
     },
     schedules: {
-      total: overviewReads.counts.todaySchedulesCount,
-      items: overviewReads.schedules.map(serializeScheduleTimeFields),
+      total: agenda.schedule_count,
+      items: overviewReads.schedules,
     },
     todos: {
       counts,
@@ -149,11 +121,11 @@ export async function getCompactOverview(
       items: dueTodos,
     },
     homeworks: {
-      total: overviewReads.counts.dueSoonHomeworksCount,
+      total: agenda.due_count,
       items: overviewReads.dueSoonHomeworks,
     },
     exams: {
-      total: overviewReads.counts.upcomingExamsCount,
+      total: agenda.exam_count,
       items: overviewReads.upcomingExams,
     },
   };

@@ -22,10 +22,6 @@ type SubscribedHomeworkIdsAndCompletions = {
   homeworkIds: string[];
 };
 
-type SubscribedHomeworkRlsSnapshot = SubscribedHomeworkIdsAndCompletions & {
-  total: number;
-};
-
 async function fetchSubscribedHomeworkIdsAndCompletionsInTransaction(
   tx: Prisma.TransactionClient,
   userId: string,
@@ -50,24 +46,6 @@ async function fetchSubscribedHomeworkIdsAndCompletionsInTransaction(
   return { homeworkIds, completions };
 }
 
-export async function fetchSubscribedHomeworkRlsSnapshot(
-  tx: Prisma.TransactionClient,
-  userId: string,
-  query: ReturnType<typeof buildSubscribedHomeworkQuery>,
-  includeItems: boolean,
-): Promise<SubscribedHomeworkRlsSnapshot> {
-  const total = await tx.homework.count({ where: query.where });
-  if (!includeItems || total === 0)
-    return { total, homeworkIds: [], completions: [] };
-  const { homeworkIds, completions } =
-    await fetchSubscribedHomeworkIdsAndCompletionsInTransaction(
-      tx,
-      userId,
-      query,
-    );
-  return { total, homeworkIds, completions };
-}
-
 function applyHomeworkViewerState<T extends { id: string; sectionId: number }>(
   homeworks: T[],
   { completions, homeworkIds }: SubscribedHomeworkIdsAndCompletions,
@@ -80,7 +58,7 @@ function applyHomeworkViewerState<T extends { id: string; sectionId: number }>(
   );
 }
 
-export async function localizeSubscribedHomeworkWorkspaceItems(
+async function localizeSubscribedHomeworkWorkspaceItems(
   snapshot: SubscribedHomeworkIdsAndCompletions,
   locale: string,
   kinds: UserSubscriptionKindsSnapshot["kinds"],

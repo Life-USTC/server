@@ -255,12 +255,7 @@ export type ScheduledTaskAnalyticsInput = {
   task: string;
 };
 
-export type WorkspaceOverviewStage =
-  | "counts"
-  | "item_state"
-  | "lists"
-  | "todo_summary"
-  | "user_sections";
+export type WorkspaceOverviewStage = "agenda" | "todo_summary";
 
 export type WorkspaceRouteName = "homeworks" | "subscriptions_current";
 
@@ -602,13 +597,7 @@ const CALENDAR_REBUILD_STATUSES = new Set([
   "refresh_error",
   "store_error",
 ]);
-const WORKSPACE_OVERVIEW_STAGES = new Set([
-  "counts",
-  "item_state",
-  "lists",
-  "todo_summary",
-  "user_sections",
-]);
+const WORKSPACE_OVERVIEW_STAGES = new Set(["agenda", "todo_summary"]);
 const WORKSPACE_ROUTES = new Set(["homeworks", "subscriptions_current"]);
 const WORKSPACE_HOMEWORK_STAGES = new Set([
   "audit",

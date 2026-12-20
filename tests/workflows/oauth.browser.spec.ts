@@ -193,6 +193,59 @@ test("authorize a client with PKCE, use personal and community MCP tools and rev
         requestInit: { headers: { authorization: `Bearer ${token}` } },
       }),
     );
+    await test.step("personal overview samples agree across REST and OAuth MCP", async () => {
+      const args = {
+        atTime: "2026-05-01T03:00:00Z",
+        limit: 2,
+        locale: "en-us",
+      };
+      const response = await page.request.get("/api/workspace/overview", {
+        params: args,
+      });
+      await expect(response).toBeOK();
+      const { counts, dueTodos, homeworks, exams, schedules } =
+        await response.json();
+      expect(schedules.items).toHaveLength(2);
+      expect(homeworks.items).toHaveLength(2);
+      expect(exams.items).toHaveLength(2);
+      const overview = {
+        pendingTodosCount: counts.todos.incomplete,
+        pendingHomeworksCount: counts.pendingHomeworks,
+        todaySchedulesCount: counts.todaySchedules,
+        upcomingExamsCount: counts.upcomingExams,
+      };
+      // MCP represents exam dates as campus dates and deadlines in milliseconds.
+      const full = {
+        dueTodos: dueTodos.items,
+        dueHomeworks: homeworks.items,
+        upcomingExams: exams.items.map((exam: { examDate: string }) => ({
+          ...exam,
+          examDate: exam.examDate.slice(0, 10),
+        })),
+      };
+      const identity = ({ id }: { id: string | number }) => ({ id });
+      const compact = {
+        dueTodos: dueTodos.items.map(
+          ({ id, dueAt }: { id: string; dueAt: string }) => ({
+            id,
+            dueAtMs: Date.parse(dueAt),
+          }),
+        ),
+        dueHomeworks: homeworks.items.map(identity),
+        upcomingExams: exams.items.map(identity),
+      };
+      for (const mode of ["default", "full"]) {
+        const read = await client.callTool({
+          name: "workspace_overview_get",
+          arguments: { ...args, mode },
+        });
+        expect(read.isError).not.toBe(true);
+        expect(read.structuredContent).toMatchObject({
+          overview,
+          samples: mode === "full" ? full : compact,
+        });
+      }
+    });
     await test.step("favorite a school organizer using its canonical MCP identity", async () => {
       const organizerId = "school:fixture-young-organizer-a";
       const tool = "workspace_young_organizer_subscription_set";
