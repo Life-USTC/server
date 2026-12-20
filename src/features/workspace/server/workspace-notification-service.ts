@@ -4,6 +4,7 @@ import { lockYoungSubscriptionUser } from "@/features/young/server/young-subscri
 import { Prisma } from "@/generated/prisma/client";
 import type { NotificationCategory } from "@/lib/api/schemas/workspace-reminders";
 import { withUserDbContext } from "@/lib/db/prisma";
+import { afterUserDbCommit } from "@/lib/db/rls-context";
 import {
   buildPaginatedResponse,
   normalizePagination,
@@ -17,7 +18,6 @@ import {
 } from "./reminder-settings";
 import {
   type CampusNotice,
-  type SectionSnapshot,
   sectionChanges,
 } from "./section-notification-state";
 
@@ -75,29 +75,35 @@ export async function refreshWorkspaceNotifications(
   userId: string,
   now = new Date(),
 ) {
-  const changed = await withUserDbContext(userId, async (tx) => {
-    await lockYoungSubscriptionUser(tx, userId);
-    await refreshPersonalReminders(tx, now);
-    const youngChanged = await refreshYoungInbox(tx, userId, now);
-    const pending = await pendingChanges<SectionSnapshot>(
-      tx,
-      userId,
-      "section",
-    );
-    const sections = await savedSections(tx, userId);
-    const { notices, covers } = sectionChanges(userId, pending, sections);
-    if (notices.length)
-      await tx.campusNotification.createMany({ data: notices });
-    await reconcileReminders(
-      tx,
-      userId,
-      now,
-      await campusReminders(tx, userId, now, sections, covers),
-    );
-    await advanceCursors(tx, userId, pending);
-    return youngChanged || notices.length > 0;
-  });
-  if (changed) scheduleInvalidateUserCalendarExportCache(userId);
+  return withUserDbContext(userId, (tx) => refreshInbox(tx, userId, now));
+}
+
+async function refreshInbox(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  now: Date,
+) {
+  await lockYoungSubscriptionUser(tx, userId);
+  await refreshPersonalReminders(tx, now);
+  const pending = await pendingChanges(tx, userId, "workspace");
+  const youngChanged = await refreshYoungInbox(tx, userId, now, pending.young);
+  const sections = await savedSections(tx, userId);
+  const { notices, covers } = sectionChanges(
+    userId,
+    pending.sections,
+    sections,
+  );
+  if (notices.length) await tx.campusNotification.createMany({ data: notices });
+  await reconcileReminders(
+    tx,
+    userId,
+    now,
+    await campusReminders(tx, userId, now, sections, covers),
+  );
+  await advanceCursors(tx, userId, pending.all);
+  if (youngChanged || notices.length) {
+    afterUserDbCommit(() => scheduleInvalidateUserCalendarExportCache(userId));
+  }
 }
 
 // A changed favorite can be newer than the last scheduled sweep. Keep the
@@ -132,9 +138,8 @@ function visibleCampus(userId: string) {
 
 function storedUnreadSql(userId: string, now: Date) {
   return Prisma.sql`(
-    (SELECT count(*) FROM "YoungNotification"
-      WHERE "userId"=${userId} AND "readAt" IS NULL AND ("expiresAt" IS NULL OR "expiresAt">${now})
-        AND ${inboxAllows(userId, Prisma.sql`'young'`)})
+    (SELECT count(*) FROM public.visible_young_notifications(${now}::timestamp, true)
+      WHERE ${inboxAllows(userId, Prisma.sql`'young'`)})
     + (SELECT count(*) FROM "CampusNotification"
       WHERE "userId"=${userId} AND "readAt" IS NULL AND ${visibleCampus(userId)}
         AND ("expiresAt" IS NULL OR "expiresAt">${now}))
@@ -145,8 +150,8 @@ function storedUnreadSql(userId: string, now: Date) {
 }
 
 export async function refreshUnreadCount(userId: string, now: Date) {
-  await refreshWorkspaceNotifications(userId, now);
   return withUserDbContext(userId, async (tx) => {
+    await refreshInbox(tx, userId, now);
     const [row] = await tx.$queryRaw<
       { count: bigint }[]
     >`SELECT ${storedUnreadSql(userId, now)} AS count`;
@@ -209,8 +214,10 @@ export async function listWorkspaceNotifications(
   input: InboxQuery = {},
   now = new Date(),
 ) {
-  await refreshWorkspaceNotifications(userId, now);
-  return withUserDbContext(userId, (tx) => readFeed(tx, userId, input, now));
+  return withUserDbContext(userId, async (tx) => {
+    await refreshInbox(tx, userId, now);
+    return readFeed(tx, userId, input, now);
+  });
 }
 
 // The QQ adapter may use older source grants. Filter before pagination or
@@ -221,9 +228,8 @@ export async function listQQDeliveries(
   access: QQAccess,
   now = new Date(),
 ) {
-  await refreshWorkspaceNotifications(userId, now);
   return withUserDbContext(userId, async (tx) => {
-    await lockYoungSubscriptionUser(tx, userId);
+    await refreshInbox(tx, userId, now);
     const row = await tx.notificationPreference.findUnique({
       where: { userId_channel: { userId, channel: "qq" } },
     });
@@ -269,9 +275,10 @@ async function readFeed(
   qq?: QQFilter,
 ) {
   const { page, pageSize, skip } = normalizePagination(input);
-  const visible = Prisma.sql`"userId"=${userId} AND ("expiresAt" IS NULL OR "expiresAt">${now})
-    ${input.unread || input.delivery ? Prisma.sql`AND "readAt" IS NULL` : Prisma.empty}
-    ${input.delivery ? Prisma.sql`AND ("expiresAt" IS NOT NULL OR "createdAt">${now}::timestamp-interval '24 hours')` : Prisma.empty}`;
+  const unread = Boolean(input.unread || input.delivery);
+  const deliveryWindow = input.delivery
+    ? Prisma.sql`AND ("expiresAt" IS NOT NULL OR "createdAt">${now}::timestamp-interval '24 hours')`
+    : Prisma.empty;
   const young = qq
     ? Prisma.sql`${qq.categories.includes("young")}`
     : input.delivery
@@ -307,12 +314,16 @@ async function readFeed(
         NULL::text AS "sourceId",NULL::timestamp AS "startsAt",NULL::timestamp AS "endsAt",
         NULL::text AS location,NULL::text AS "roomCode",NULL::timestamp AS "coveredAt",
         "createdAt","readAt","expiresAt",NULL::text AS "examJwId"
-      FROM "YoungNotification" WHERE ${visible} AND ${young}
+      FROM public.visible_young_notifications(${now}::timestamp, ${unread})
+      WHERE ${young} ${deliveryWindow}
       UNION ALL
       SELECT 'campus:'||n.id,n.kind,n.title,n.body,n."bodyEn",n.href,NULL,NULL,n."sourceId",
         n."startsAt",n."endsAt",n.location,n."roomCode",${qq && !qq.categories.includes("changes") ? Prisma.sql`NULL::timestamp` : Prisma.sql`n."coveredAt"`},n."createdAt",n."readAt",n."expiresAt",
         CASE WHEN n.kind='exam_start' THEN split_part(n."dedupeKey",':',2) END
-      FROM "CampusNotification" n WHERE ${visible} ${categories}
+      FROM "CampusNotification" n
+      WHERE n."userId"=${userId} AND (n."expiresAt" IS NULL OR n."expiresAt">${now})
+        ${unread ? Prisma.sql`AND n."readAt" IS NULL` : Prisma.empty}
+        ${deliveryWindow} ${categories}
         ${
           input.delivery
             ? Prisma.sql`AND (n."cursorId" IS NULL OR EXISTS (

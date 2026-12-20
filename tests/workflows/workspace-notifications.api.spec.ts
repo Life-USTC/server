@@ -156,6 +156,10 @@ test("a saved section records committed differences once and keeps the inbox pri
     await expect(delivery).toBeOK();
     expect(JSON.stringify(await delivery.json())).not.toContain("MATH-NOTICE");
     await db.query(`UPDATE "Exam" SET "endTime"=1620 WHERE id=81231`);
+    // Reading the activity-only endpoint cannot consume the saved section's edit.
+    await expect(
+      await request.get("/api/workspace/young-notifications"),
+    ).toBeOK();
     expect((await list())[0].body).toContain("16:20");
     await db.query(`DELETE FROM "Exam" WHERE id=81231`);
     const withdrawn = (await list())[0];
@@ -530,10 +534,40 @@ test("an early organizer notice and two committed event edits survive polling wi
       `UPDATE "YoungEvent" SET "appliedCount"=5 WHERE "youngId"=$1`,
       [early],
     );
+    // The feed checks channel preferences after processing pending changes.
+    // A failed read must leave both changes available to the next request.
+    const checkpoint = `
+      SELECT s."observedRevision", c.revision,
+        (SELECT count(*) FROM "YoungNotification" n WHERE n."userId"=s."userId"
+          AND n."youngId"=s."youngId" AND n.kind='event_changed') AS notices
+      FROM "UserYoungEventSubscription" s JOIN "NotificationCursor" c
+        ON c."userId"=s."userId" AND c.topic='young' AND c.entity=s."youngId"
+      WHERE s."userId"=$1 AND s."youngId"=$2
+    `;
+    const before = await db.query(checkpoint, [user.id, early]);
+    expect(before.rows).toHaveLength(1);
+    try {
+      await db.query(
+        'REVOKE SELECT ON "NotificationPreference" FROM life_ustc_runtime',
+      );
+      expect((await request.get(inbox)).status()).toBe(500);
+    } finally {
+      await db.query(
+        'GRANT SELECT ON "NotificationPreference" TO life_ustc_runtime',
+      );
+    }
+    expect((await db.query(checkpoint, [user.id, early])).rows).toEqual(
+      before.rows,
+    );
     const changes = (await list()).filter(
       (row) => row.kind === "event_changed",
     );
     expect(changes).toHaveLength(2);
+    const refreshed = await db.query(checkpoint, [user.id, early]);
+    expect(refreshed.rows[0].observedRevision).toBe(
+      before.rows[0].observedRevision + 2,
+    );
+    expect(refreshed.rows[0].revision).toBeGreaterThan(before.rows[0].revision);
     for (const change of changes) {
       expect(change.body).toContain("报名要求");
       expect(change.body).toContain("活动形式");

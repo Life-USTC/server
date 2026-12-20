@@ -484,6 +484,8 @@ GRANT EXECUTE ON FUNCTION
   public.campus_reminder_lead(text),
   public.campus_reminder_candidates(timestamp),
   public.refresh_young_reminders(timestamp),
+  public.visible_young_notifications(timestamp, boolean),
+  public.record_young_notification_changes(jsonb),
   public.workspace_reminder_zone(text),
   public.next_workspace_reminder(integer,text,text,date,timestamp),
   public.refresh_personal_reminders(timestamp),

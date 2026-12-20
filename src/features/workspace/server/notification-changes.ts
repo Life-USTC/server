@@ -1,4 +1,6 @@
+import type { YoungProjection } from "@/features/young/server/young-notification-state";
 import type { Prisma } from "@/generated/prisma/client";
+import type { SectionSnapshot } from "./section-notification-state";
 
 /** Call inside the owner's locked refresh transaction. A cursor belongs to a
  * single save, so a replacement cannot inherit the previous save's backlog. */
@@ -12,20 +14,30 @@ export type PendingChange<T> = {
   current: T;
 };
 
-export async function pendingChanges<T>(
+type InboxChange =
+  | (PendingChange<YoungProjection> & { topic: "young" })
+  | (PendingChange<SectionSnapshot> & { topic: "section" });
+
+export async function pendingChanges(
   tx: Prisma.TransactionClient,
   userId: string,
-  topic: "section" | "young",
+  scope: "workspace" | "young",
 ) {
-  return tx.$queryRaw<PendingChange<T>[]>`
-    SELECT c.id AS cursor, c.entity, n.revision, n.batch, n."recordedAt", n.previous, n.current
+  const topics = scope === "workspace" ? ["young", "section"] : ["young"];
+  const rows = await tx.$queryRaw<InboxChange[]>`
+    SELECT c.id AS cursor, c.topic, c.entity, n.revision, n.batch, n."recordedAt", n.previous, n.current
     FROM "NotificationCursor" c
     JOIN "NotificationChange" n ON n.topic = c.topic AND n.entity = c.entity
       AND n.revision > c.revision
-    WHERE c."userId" = ${userId} AND c.topic = ${topic}
-    ORDER BY c.entity, n.revision
+    WHERE c."userId" = ${userId} AND c.topic = ANY(${topics}::text[])
+    ORDER BY c.topic DESC, c.entity, n.revision
     FOR UPDATE OF c
   `;
+  return {
+    all: rows,
+    young: rows.filter((change) => change.topic === "young"),
+    sections: rows.filter((change) => change.topic === "section"),
+  };
 }
 
 export async function advanceCursors(

@@ -94,6 +94,8 @@ requirements:
     when: The owners read pages, filter unread items and acknowledge one item across supported transports.
     then:
     - The page, totals and bell agree on unexpired visible rows. Only the requested owner's read state changes.
+    - A failed inbox or delivery read rolls back its refresh, including activity revisions and cursors.
+      The next successful read emits each pending notice once. Calendar rebuilds follow a successful commit.
     - An activity-only grant has no academic or task access. Read-only access cannot acknowledge a notification.
     - Personal REST and Web responses are private and uncached. Foreign and missing items are indistinguishable.
     - Delivery mode lists only actionable unread items. Permanent notices leave this view after 24 hours.

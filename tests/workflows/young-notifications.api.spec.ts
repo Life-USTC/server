@@ -570,3 +570,94 @@ test("closed or unnecessary registration withdraws only obsolete signup reminder
     }
   }
 });
+
+test("an acknowledgement during an unread activity page cannot split its total and rows", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const login = await request.post("/api/auth/sign-in/email", {
+    data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+  });
+  await expect(login).toBeOK();
+  const userId = (await login.json()).user.id;
+  const db = new Client({ connectionString });
+  await db.connect();
+  const id = randomUUID();
+  const path = "/api/workspace/young-notifications";
+  const unread = `${path}?unread=true&pageSize=10`;
+  try {
+    await db.query(
+      `INSERT INTO "YoungNotification" (id,"userId",kind,title,body,"dedupeKey")
+        VALUES ($1,$2,'event_changed','Activity','New venue',$1)`,
+      [id, userId],
+    );
+    // Hold the page statement after it acquired its snapshot. A concurrent
+    // acknowledgement can commit while that snapshot still sees the item.
+    await db.query(`
+      CREATE FUNCTION pause_activity_page() RETURNS boolean LANGUAGE plpgsql VOLATILE AS $$
+      BEGIN
+        IF strpos(lower(current_query()),'count(') > 0 THEN
+          PERFORM pg_advisory_xact_lock(2380);
+        END IF;
+        RETURN true;
+      END $$;
+      GRANT EXECUTE ON FUNCTION pause_activity_page() TO life_ustc_runtime;
+      CREATE POLICY observe_activity ON "YoungNotification"
+        AS RESTRICTIVE FOR SELECT TO life_ustc_runtime
+        USING ((SELECT pause_activity_page()));
+      SELECT pg_advisory_lock(2380);
+    `);
+    const reading = request.get(unread);
+    try {
+      await expect
+        .poll(
+          async () =>
+            (
+              await db.query(`SELECT EXISTS(
+          SELECT FROM pg_locks WHERE NOT granted AND locktype='advisory'
+            AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+        ) AS waiting`)
+            ).rows[0].waiting,
+        )
+        .toBe(true);
+      await expect(await request.post(`${path}/${id}/read`)).toBeOK();
+    } finally {
+      await db.query("SELECT pg_advisory_unlock(2380)");
+    }
+
+    const first = await reading;
+    await expect(first).toBeOK();
+    expect(await first.json()).toMatchObject({
+      data: [{ id, readAt: null }],
+      pagination: { total: 1 },
+    });
+    const next = await request.get(unread);
+    await expect(next).toBeOK();
+    expect(await next.json()).toMatchObject({
+      data: [],
+      pagination: { total: 0 },
+    });
+    const pastEnd = await request.get(`${path}?page=2&pageSize=1`);
+    await expect(pastEnd).toBeOK();
+    expect(await pastEnd.json()).toMatchObject({
+      data: [],
+      pagination: { total: 1, totalPages: 1 },
+    });
+
+    // A repeated acknowledgement succeeds without rewriting the stored receipt.
+    const receipt =
+      'SELECT "readAt", xmin::text AS version FROM "YoungNotification" WHERE id=$1';
+    const before = await db.query(receipt, [id]);
+    expect(before.rows[0].readAt).toBeInstanceOf(Date);
+    await expect(await request.post(`${path}/${id}/read`)).toBeOK();
+    expect((await db.query(receipt, [id])).rows).toEqual(before.rows);
+  } finally {
+    await db.query(`
+      DROP POLICY IF EXISTS observe_activity ON "YoungNotification";
+      DROP FUNCTION IF EXISTS pause_activity_page();
+    `);
+    await db.query('DELETE FROM "YoungNotification" WHERE id=$1', [id]);
+    await db.end();
+  }
+});

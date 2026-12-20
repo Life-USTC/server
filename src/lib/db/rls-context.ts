@@ -4,6 +4,7 @@ import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
 import { recordWorkspaceRouteDbContext } from "@/lib/log/workspace-route-attribution";
 
 type UserRlsContext = {
+  afterCommit: (() => void)[];
   locale?: string;
   tx: Prisma.TransactionClient;
   userId: string;
@@ -23,6 +24,13 @@ export function getUserRlsTransactionClient() {
 
 export function getUserRlsContextLocale() {
   return userRlsStorage.getStore()?.locale;
+}
+
+/** Nested reads reuse their caller's transaction. Only the outer commit can publish its effects. */
+export function afterUserDbCommit(action: () => void) {
+  const context = userRlsStorage.getStore();
+  if (!context) throw new Error("A user transaction is required");
+  context.afterCommit.push(action);
 }
 
 export function normalizeRlsUserId(userId: string) {
@@ -51,11 +59,15 @@ export async function runWithUserRlsContext<T>(
   }
 
   const transactionStartMs = monotonicNowMs();
-  return client.$transaction(async (tx) => {
+  const afterCommit: (() => void)[] = [];
+  const result = await client.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT set_config('app.user_id', ${normalizedUserId}, true)`;
     recordWorkspaceRouteDbContext(elapsedMs(transactionStartMs));
-    return userRlsStorage.run({ locale, tx, userId: normalizedUserId }, () =>
-      action(tx),
+    return userRlsStorage.run(
+      { afterCommit, locale, tx, userId: normalizedUserId },
+      () => action(tx),
     );
   });
+  for (const publish of afterCommit) publish();
+  return result;
 }
