@@ -1,53 +1,41 @@
 export const SECTION_DETAIL_TAB_QUERY = "tab";
 
-export const sectionDetailNavigationTabs = [
-  "timeline",
+// Old view links opened the first table or the homework list. Explicit anchors win.
+export function legacySectionTableTarget(url: {
+  hash: string;
+  searchParams: Pick<URLSearchParams, "get">;
+}) {
+  if (url.hash && url.hash !== "#arrangements") return null;
+  if (url.searchParams.get("homeworkView") === "list") return "homework";
+  return url.searchParams.get("view") === "table" ? "exams" : null;
+}
+
+const sectionDetailTabs = [
   "exams",
   "homework",
   "schedule",
-] as const;
-
-// Old view links opened the first table or the homework list. Explicit anchors win.
-export function legacySectionTableTarget(url: {
-  hash?: string;
-  searchParams?: Pick<URLSearchParams, "get">;
-}) {
-  if (url.hash && url.hash !== "#arrangements") return null;
-  if (url.searchParams?.get("homeworkView") === "list") return "homework";
-  return url.searchParams?.get("view") === "table" ? "exams" : null;
-}
-
-export function sectionTableAnchor(hash?: string) {
-  if (hash === "#homework") return "homework";
-  if (hash === "#exams" || hash?.startsWith("#exam-")) return "exams";
-  if (
-    hash === "#schedule" ||
-    hash === "#calendar" ||
-    hash?.startsWith("#schedule-")
-  )
-    return "schedule";
-  return null;
-}
-export type SectionDetailTab =
-  | Exclude<(typeof sectionDetailNavigationTabs)[number], "timeline">
-  | "calendar"
-  | "introduction"
-  | "comments"
-  | "overview"
-  | "teachers";
-const sectionDetailTabSet = new Set<string>([
-  ...sectionDetailNavigationTabs.filter((tab) => tab !== "timeline"),
   "calendar",
   "introduction",
   "comments",
   "overview",
   "teachers",
-]);
+] as const;
+export type SectionDetailTab = (typeof sectionDetailTabs)[number];
+const sectionDetailTabSet = new Set<string>(sectionDetailTabs);
 
 export function isSectionDetailTab(
   value: string | null | undefined,
 ): value is SectionDetailTab {
   return value != null && sectionDetailTabSet.has(value);
+}
+
+export function isSectionDetailAnchor(anchor: string) {
+  return (
+    anchor === "timeline" ||
+    isSectionDetailTab(anchor) ||
+    anchor.startsWith("exam-") ||
+    anchor.startsWith("schedule-")
+  );
 }
 
 export function sectionDetailPagePath(

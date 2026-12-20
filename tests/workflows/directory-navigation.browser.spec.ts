@@ -312,11 +312,12 @@ test("narrow navigation keeps the current module and local link in view", async 
     await page.evaluate(() => {
       document.documentElement.style.fontSize = "200%";
     });
-    const tabs = page.locator("[data-local-navigation] [data-detail-page]");
-    await expect(tabs).toHaveCount(4);
+    await expect(page.locator("[data-local-navigation]")).toHaveCount(0);
+    const headings = page.locator("#arrangements h2");
+    await expect(headings).toHaveCount(4);
     await expect
       .poll(() =>
-        tabs.evaluateAll((items) =>
+        headings.evaluateAll((items) =>
           items.every((item) => item.scrollWidth <= item.clientWidth),
         ),
       )

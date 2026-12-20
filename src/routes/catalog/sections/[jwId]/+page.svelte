@@ -151,7 +151,7 @@ function observeComments(sectionId: number) {
           </dl>
         {/if}
         <section id="timeline" aria-labelledby="section-timeline-heading" class="@container/calendar grid min-w-0 scroll-mt-4 grid-cols-1 gap-3">
-          <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.routeTabs.timeline}</h2>
+          <h2 id="section-timeline-heading" class="section-heading">{sectionCopy.timelineHeading}</h2>
           <SectionAgenda {personalReady} events={sectionCalendarEvents} {homeworks} semesterEnd={displaySection.semester?.endDate} locale={data.locale} {sectionCopy} {homeworkCopy} {roomMapCopy} {showPersonalStatus} selectHomework={setSelectedHomework} />
         </section>
         <section id="exams" aria-labelledby="section-exams-heading" class="grid min-w-0 scroll-mt-1 gap-3">

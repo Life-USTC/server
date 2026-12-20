@@ -65,7 +65,7 @@ const permalinkBaseHref = $derived(
 </script>
 
 <HomeworkDetailDialog
-  eventLabel={copy.sectionDetail.routeTabs.homework}
+  eventLabel={copy.sectionDetail.summaryHomework}
   {showPersonalStatus}
   {completionSaving}
   copy={labels}

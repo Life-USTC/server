@@ -67,7 +67,7 @@ onMount(() => {
       {#if item.kind === "homework"}
         {@const homework = item.homework}
         <button class="record-title min-h-6 w-full text-left [overflow-wrap:anywhere] hover:underline pointer-coarse:-my-2 pointer-coarse:min-h-10" type="button" onclick={() => selectHomework(homework)}>
-          <AgendaEventTitle prefix={sectionCopy.routeTabs.homework} title={homework.title} done={item.done} decorativePrefix />
+          <AgendaEventTitle prefix={sectionCopy.summaryHomework} title={homework.title} done={item.done} decorativePrefix />
         </button>
         {#if homework.descriptionPreview}
           <p class="record-meta line-clamp-3 max-w-prose [overflow-wrap:anywhere]">{homework.descriptionPreview}</p>
