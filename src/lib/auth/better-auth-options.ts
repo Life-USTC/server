@@ -4,7 +4,10 @@ import {
   getAuthAllowedHosts,
   getAuthTrustedOrigins,
 } from "@/lib/auth/auth-origins";
-import { betterAuthApiErrorHandler } from "@/lib/auth/better-auth-api-errors";
+import {
+  betterAuthApiErrorHandler,
+  betterAuthLogger,
+} from "@/lib/auth/better-auth-api-errors";
 import { getBetterAuthOptionEnv } from "@/lib/auth/better-auth-option-env";
 import { betterAuthPasskeyRateLimitRules } from "@/lib/auth/better-auth-passkey-plugin";
 import { buildBetterAuthPlugins } from "@/lib/auth/better-auth-plugins";
@@ -86,6 +89,7 @@ export function buildBetterAuthOptions() {
       oauthProxySecret,
       oidcIssuer,
     }),
+    logger: betterAuthLogger,
     onAPIError: betterAuthApiErrorHandler,
   } satisfies Parameters<typeof betterAuth>[0];
 
