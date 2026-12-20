@@ -286,3 +286,118 @@ test("read merged article tables and download named files from the body or attac
   }
   expect(errors).toEqual([]);
 });
+
+test("skip only the archived NSRL recommendations before the article", async ({
+  request,
+  page,
+}) => {
+  const run = randomUUID();
+  const source = "unit-www-nsrl-ustc-edu-cn";
+  const site = "https://www.nsrl.ustc.edu.cn";
+  const icon = `${site}/_js/_portletPlugs/simpleNews/css/icon_more_1.gif`;
+  const sidebar = [
+    "### 最新推荐",
+    "",
+    ...Array.from(
+      { length: 6 },
+      (_, i) =>
+        `- 2026.04.21\n\n  [推荐${i}](${site}/2026/0421/c19967a73358${i}/page.htm "新闻${i}")`,
+    ),
+    "",
+    `[![](/api/publications/images/${digest(icon)})](${site}/zxtj/list.htm "显示更多")`,
+  ].join("\n");
+  const body = `各部、办：\n\n[采购通知](${site}/purchasing)\n\n${run}`;
+  const article = `${sidebar}\n\n${body}`;
+  const documents = [
+    article,
+    article,
+    article.replace("c19967a733583/page.htm", "application.pdf"),
+    `${body}\n\n${sidebar}`,
+    sidebar,
+    `### 最新推荐\n\n${body}`,
+    article.replace(digest(icon), digest("another image")),
+    article.replace("c19967a", "c10982a"),
+    article.replace("- 2026.04.21", "正文开始"),
+  ];
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-20T10:00:00Z";
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [
+        { id: source, name: "国家同步辐射实验室" },
+        { id: run, name: "Other publisher" },
+      ],
+      items: documents.map((text, i) => ({
+        sourceId: i === 1 ? run : source,
+        canonicalUrl: `${site}/${run}/${i}`,
+        publicationType: "notice",
+        title: `采购通知 ${i}`,
+        revisionHash: digest(`${run}/${i}`),
+        imageSources: { [digest(icon)]: icon },
+        observedAt,
+        objects: [
+          {
+            kind: "body_markdown",
+            contentType: "text/markdown",
+            size: Buffer.byteLength(text),
+            sha256: digest(text),
+          },
+        ],
+      })),
+    },
+  });
+  await expect(batch).toBeOK();
+  const { results } = await batch.json();
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: Array.from(new Set(documents), (text) => ({
+        kind: "body_markdown",
+        sha256: digest(text),
+      })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const object of (await plan.json()).objects) {
+    if (object.status === "already_present") continue;
+    await expect(
+      await request.put(object.uploadUrl, {
+        headers: { ...headers, ...object.requiredHeaders },
+        data: documents.find((text) => digest(text) === object.sha256),
+      }),
+    ).toBeOK();
+  }
+
+  // Read the same Markdown under both publishers, then read the unfiltered one again.
+  for (const i of [1, ...documents.keys()]) {
+    const response = await request.get(
+      `/api/publications/${results[i].publicationId}`,
+    );
+    await expect(response).toBeOK();
+    const detail = await response.json();
+    expect(detail.revision.bodyMarkdown).toBe(documents[i]);
+    if (i === 0) {
+      expect(detail.renderedBodyHtml).not.toContain("最新推荐");
+      expect(detail.renderedBodyHtml).not.toContain("显示更多");
+    } else {
+      expect(detail.renderedBodyHtml).toContain("最新推荐");
+      if (i === 2) expect(detail.renderedBodyHtml).toContain("application.pdf");
+    }
+  }
+  await page.goto(`/news/${results[0].publicationId}`);
+  const articleBody = page.locator(".publication-body");
+  await expect(articleBody).toContainText("各部、办：");
+  await expect(articleBody.getByRole("link")).toHaveCount(1);
+  await expect(
+    articleBody.getByRole("link", { name: "采购通知" }),
+  ).toHaveAttribute("href", `${site}/purchasing`);
+});

@@ -188,6 +188,9 @@ requirements:
     - Detail retains bodyMarkdown and returns sanitized HTML with the inline image and plain-text caption in source order.
     - Tables and formulas are rendered, and unavailable Markdown produces an empty renderedBodyHtml without using bodyText.
     - Clock ranges, seconds and ordinary colon text remain literal text in the rendered body.
+    - On historical NSRL articles, skip a leading WebPlus recommendation sidebar only when all six dated
+      news links, the matching “more” icon and link, and a following body are present. Preserve the original
+      Markdown, ordinary headings and the same text from other publishers.
     - Padded rows regain matching merged cells. A missing, invalid or inconsistent archive preserves the Markdown table.
     - If a flattened source table exceeds its Markdown header width, keep the extra text and links in reading
       order. A layout wrapper can yield paragraphs and complete nested rows. A schedule with one group per
