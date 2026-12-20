@@ -163,6 +163,20 @@ test("other sections stay open through startup and support keyboard navigation",
   await expect(page.locator("#other-sections")).toHaveJSProperty("open", false);
 });
 
+test("legacy links reach the matching section content after the agenda loads", async ({
+  page,
+}) => {
+  const path = "/catalog/sections/9902001";
+  for (const anchor of ["teachers", "overview", "comments"]) {
+    await page.goto(`${path}/${anchor}`);
+    await expect(page).toHaveURL(`${path}#${anchor}`);
+    await expect(
+      page.locator("[data-detail-scroll-container]"),
+    ).toHaveAttribute("aria-busy", "false");
+    await expect(page.locator(`#${anchor}`)).toBeInViewport();
+  }
+});
+
 test("a section with no comments uses the same single line as an empty introduction", async ({
   page,
 }) => {

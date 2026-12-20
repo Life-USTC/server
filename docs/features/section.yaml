@@ -136,6 +136,7 @@ requirements:
     - The exams, homework and schedule anchors open the corresponding tables. The timeline shows the current Sunday through Saturday, unfinished exams and outstanding assignments. A completed assignment stays visible until its deadline. Archived semesters show all exams and assignments without past classes.
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The reading order remains the same with the sidebar open or closed. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
+    - At 320 pixels with 200% text, long sign-in and calendar labels wrap without widening the reading column. Homework navigation leaves its heading and actions below the topbar.
     - Textbooks and references follow the official introduction with an inline ISBN when available. Section Information lists teachers, administrative classes, more details and other sections in that order. Empty disclosures are omitted.
     - More details and other sections start collapsed. Each opens independently, including before scripts load. Account data preserves the open disclosures, focus and reading position in both the page and the desktop detail pane. Later updates respect a reader who has scrolled away. Another section opens with its own details collapsed.
 - id: section.detail-canonical-url
@@ -147,6 +148,7 @@ requirements:
     then:
     - The detail renders the course name.
     - The canonical URL identifies the teaching section and omits the query and fragment.
+    - Direct links to teachers, additional facts and discussion keep the matching content in view as the agenda loads.
 - id: section.public-teacher-reference
   category: privacy
   applies_to:

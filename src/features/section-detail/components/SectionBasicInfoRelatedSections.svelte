@@ -52,7 +52,7 @@ const semesters = $derived.by(() => {
             {@const teachers = (related.teachers ?? []).map(primaryName).filter(Boolean).join(locale === "en-us" ? ", " : "、")}
             <li class="min-w-0">
               <a
-                class="group -ms-2 flex min-h-8 flex-wrap content-center items-baseline gap-x-3 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
+                class="group -ms-2 flex min-h-8 scroll-my-4 flex-wrap content-center items-baseline gap-x-3 rounded-md px-2 py-1 hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11"
                 href={`/catalog/sections/${related.jwId}`}
               >
                 <span class="sr-only">{semester} </span>

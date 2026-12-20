@@ -101,7 +101,7 @@ function retry() {
     {:else if canEdit && !editing}
       <Button id={actionId} variant="outline" onclick={() => { editing = true; }}>{copy.edit}</Button>
     {:else if !failed && !account}
-      <SignInButton variant="secondary">{copy.loginToEdit}</SignInButton>
+      <SignInButton variant="secondary" class="max-w-full text-center whitespace-normal wrap-anywhere">{copy.loginToEdit}</SignInButton>
     {/if}
   </div>
 

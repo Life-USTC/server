@@ -34,6 +34,7 @@ import {
   removeSectionHomework,
 } from "@/features/section-detail/lib/section-detail-homework-state";
 import {
+  isSectionDetailTab,
   sectionDetailNavigationTabs,
   sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
@@ -340,8 +341,13 @@ onMount(() => {
     await tick();
     if (disposed || initialHash !== page.url.hash) return;
     scrollToFocusedHomework();
-    if (!data.focusedHomeworkId && sectionTableAnchor(initialHash)) {
-      document.getElementById(initialHash.slice(1))?.scrollIntoView();
+    // Personal assignments can move section facts and discussion below the fold.
+    const anchor = initialHash.slice(1);
+    if (
+      !data.focusedHomeworkId &&
+      (sectionTableAnchor(initialHash) || isSectionDetailTab(anchor))
+    ) {
+      document.getElementById(anchor)?.scrollIntoView();
     }
   })();
   return () => {

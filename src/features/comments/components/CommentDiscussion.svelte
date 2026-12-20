@@ -239,7 +239,7 @@ function reveal(element: HTMLElement) {
       <h2 class="section-heading">{heading}</h2>
     {/if}
     {#if viewerResolved && !panel.viewer.isAuthenticated}
-      <Button href={signInHref} variant="outline">{copy.loginToComment}</Button>
+      <Button href={signInHref} variant="outline" class="max-w-full text-center whitespace-normal wrap-anywhere">{copy.loginToComment}</Button>
     {:else if viewerResolved && !panel.composing}
       <Button
         id={newActionId}

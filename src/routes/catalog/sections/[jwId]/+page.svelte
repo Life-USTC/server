@@ -204,7 +204,7 @@ function observeComments(sectionId: number) {
             <div id="calendar" class="flex flex-wrap items-center justify-between gap-2">
               <h3 id="section-schedule-heading" class="section-heading">{sectionCopy.classSchedule}</h3>
               {#if sectionCalendarEvents.length}
-                <Button icon={CalendarPlusIcon} variant="outline" size="sm" onclick={openCalendarDialog}>{sectionCopy.addToCalendar}</Button>
+                <Button icon={CalendarPlusIcon} variant="outline" size="sm" class="max-w-full text-center whitespace-normal wrap-anywhere" onclick={openCalendarDialog}>{sectionCopy.addToCalendar}</Button>
               {/if}
             </div>
             <SectionCalendarTab {roomMapCopy} locale={data.locale} {sectionCalendarEvents} {sectionCopy} />

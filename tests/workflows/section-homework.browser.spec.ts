@@ -251,6 +251,24 @@ test.describe("English section navigation", () => {
         return Boolean(bar && section && section.y >= bar.y + bar.height);
       })
       .toBe(true);
+    if (isMobile) {
+      await page.evaluate(() => {
+        document.documentElement.style.fontSize = "200%";
+      });
+      await page.locator("#comments").scrollIntoViewIfNeeded();
+      const reading = page.locator("[data-detail-reading-stream]");
+      for (const name of ["Sign in to contribute", "Log in to comment"]) {
+        await expect(
+          reading.getByRole("link", { name, exact: true }),
+        ).toBeVisible();
+      }
+      await expect(
+        reading.getByRole("button", { name: "Add to Calendar", exact: true }),
+      ).toBeVisible();
+      expect(
+        await reading.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBe(0);
+    }
   });
 });
 
