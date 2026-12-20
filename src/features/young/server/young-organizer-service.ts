@@ -14,6 +14,10 @@ import {
 } from "../lib/young-organization-filter";
 import { youngOrganizerNumberFields } from "../lib/young-table-filters";
 import { cachedYoungMetadata } from "./young-metadata-cache";
+import {
+  schoolMembershipsSql,
+  youngDepartmentFallbackSql,
+} from "./young-organization-query";
 
 export type YoungOrganizerSummary = {
   id: string;
@@ -230,13 +234,9 @@ function youngDepartmentNamesQuery(sourceIds?: string[]) {
     : Prisma.empty;
   return Prisma.sql`
     SELECT DISTINCT ON ("departmentId") "departmentId" AS "sourceId", department AS name
-    FROM "YoungEvent"
-    WHERE "departmentId" IS NOT NULL AND NULLIF(btrim(department), '') IS NOT NULL
+    FROM "YoungEvent" e
+    WHERE ${youngDepartmentFallbackSql} AND NULLIF(btrim(department), '') IS NOT NULL
       ${filter}
-      AND NOT EXISTS (
-        SELECT 1 FROM "YoungEventOrganizationMember" m
-        WHERE m."eventId" = "YoungEvent".id AND m.role = 'organizing_unit'
-      )
     ORDER BY "departmentId", "lastSeenAt" DESC NULLS LAST, id
   `;
 }
@@ -258,11 +258,8 @@ function readYoungDirectoryRows({
   schoolOnly?: boolean;
 } = {}) {
   const now = new Date();
-  const membersFilter = sourceId
-    ? Prisma.sql`WHERE "organizationSourceId" = ${sourceId}`
-    : Prisma.empty;
-  const departmentFilter = sourceId
-    ? Prisma.sql`AND e."departmentId" = ${sourceId}`
+  const filter = sourceId
+    ? Prisma.sql`WHERE "sourceId" = ${sourceId}`
     : Prisma.empty;
   const legacyMemberships = schoolOnly
     ? Prisma.empty
@@ -282,15 +279,9 @@ function readYoungDirectoryRows({
     `;
   return prisma.$queryRaw<YoungDirectoryRow[]>`
     WITH school_memberships AS (
-      SELECT "eventId", "organizationSourceId" AS id
-      FROM "YoungEventOrganizationMember"
-      ${membersFilter}
-      UNION
-      SELECT e.id, e."departmentId" FROM "YoungEvent" e
-      WHERE e."departmentId" IS NOT NULL ${departmentFilter} AND NOT EXISTS (
-        SELECT 1 FROM "YoungEventOrganizationMember" m
-        WHERE m."eventId" = e.id AND m.role = 'organizing_unit'
-      )
+      SELECT DISTINCT "eventId", "sourceId" AS id
+      FROM (${schoolMembershipsSql}) AS membership
+      ${filter}
     ), department_names AS (
       ${youngDepartmentNamesQuery(sourceId ? [sourceId] : undefined)}
     ), memberships AS (

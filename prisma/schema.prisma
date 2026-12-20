@@ -2176,6 +2176,7 @@ model YoungEvent {
   @@index([isActive, startAt])
   @@index([category])
   @@index([organizerId, startAt])
+  @@index([departmentId, id], map: "YoungEvent_departmentId_id_idx", where: raw("\"departmentId\" IS NOT NULL"))
   @@index([sourceMissing, startAt])
   @@index([seriesParentYoungId, startAt, youngId])
 }
