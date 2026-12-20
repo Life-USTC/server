@@ -280,6 +280,22 @@ requirements:
     then:
     - The graphic starts immediately after the guidance without a tall vertically centered gap.
     - Existing map geometry and readable campus labels remain intact, and the link opens the actual timetable.
+- id: bus.map-campus-directions
+  category: presentation
+  rule: The web transit map uses north at the top and east on the right. It can spread out nearby
+    stations for legibility while preserving their geographic order on each axis. Explain that
+    distances are schematic.
+  acceptance:
+    given: The published shuttle network includes station coordinates and a set of routes for today.
+    when: A rider switches between all routes and a selected journey on desktop or mobile.
+    then:
+    - Each visible pair retains the east-west and north-south order of its coordinates. A change in
+      service can hide a stop without reversing the direction of the remaining ones.
+    - On the Hefei network, North sits above East, West sits nearly level with East, South and
+      Taihu lie southeast of East, and the Finance Institute is farthest south. In the west, the
+      Institute of Advanced Technology sits above Gaoxin, with the south gate below Gaoxin.
+    - Labels stay inside the graphic and clear of other stations. Route lines and vehicle estimates
+      use the same station positions.
 - id: bus.map-active-routes-refresh
   category: presentation
   rule: The transit map recomputes route stroke and opacity when either the highlighted route or the

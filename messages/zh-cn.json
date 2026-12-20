@@ -3407,7 +3407,7 @@
     "publicationCountOther": "{count} 篇内容"
   },
   "busMap": {
-    "interactionHint": "将指针移到线路上可高亮线路。校区标记仅显示位置；停靠站和班次请查看时刻表。",
+    "interactionHint": "上北下南，站间距仅作示意。悬停可高亮线路，停靠站和班次请查看时刻表。",
     "title": "线路图",
     "subtitle": "科大校区班车线路实时概览",
     "experimental": "实验性功能",

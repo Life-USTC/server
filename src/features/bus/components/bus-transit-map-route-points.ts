@@ -10,7 +10,8 @@ export function buildRoutePoints(
   const points: Pos[] = [];
   for (let index = 0; index < route.stops.length; index += 1) {
     const base = positions.get(route.stops[index].campusId);
-    if (!base) continue;
+    // Point indices must match stop orders for the vehicle estimates.
+    if (!base) return [];
 
     const offset = routePointOffset(route, index, positions, offsets);
     points.push({ x: base.x + offset.x, y: base.y + offset.y });

@@ -13,9 +13,9 @@ export {
   layoutCampuses,
   pointsToPath,
 } from "./bus-transit-map-geometry";
+export { layoutStations } from "./bus-transit-map-labels";
 export {
   computeBusTransform,
   hhmmToMin,
-  labelOffset,
   routeColor,
 } from "./bus-transit-map-visual";
