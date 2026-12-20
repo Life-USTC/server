@@ -52,6 +52,8 @@ requirements:
     - An independent database connection sees the committed source row when each successful rebuild is
       requested.
     - Commit rejection rolls back the row and emits no rebuild request for any of the four source domains.
+    - A personal task batch requests one rebuild for its owner after committing one or more changes.
+      A batch with only missing or foreign tasks requests none.
 - id: ical.copyable-links
   category: presentation
   rule: iCal links should be presented as copyable links rather than requiring users to manually construct

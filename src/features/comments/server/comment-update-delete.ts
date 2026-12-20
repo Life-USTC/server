@@ -1,4 +1,6 @@
 import type { CommentVisibility } from "@/generated/prisma/client";
+import { writeAuditLogs } from "@/lib/audit/write-audit-log";
+import { withUserDbContext } from "@/lib/db/prisma";
 import { isPrismaUniqueConstraintError } from "@/lib/db/prisma-errors";
 import {
   lockCommentUploads,
@@ -7,7 +9,8 @@ import {
 import { withCommentWrite } from "./comment-db-context";
 import {
   type CommentMutationAuditMetadata,
-  loadActiveCommentActor,
+  type CommentMutationError,
+  commentAuditLogParams,
   loadCommentResponse,
   loadEditableCommentContext,
   loadOwnActiveCommentFailure,
@@ -81,31 +84,54 @@ export async function updateOwnComment({
   return { ok: true as const, comment };
 }
 
-export async function deleteOwnComment({
+type DeletedComment = {
+  id: string;
+  error: CommentMutationError | null;
+  reason: string | null;
+};
+
+export function deleteOwnComments({
   auditMetadata,
-  commentId,
+  ids,
   userId,
 }: {
+  auditMetadata?: CommentMutationAuditMetadata;
+  ids: readonly string[];
+  userId: string;
+}) {
+  return withUserDbContext(userId, async (tx) => {
+    const rows = await tx.$queryRaw<DeletedComment[]>`
+      SELECT comment_id AS id, error_code AS error, suspension_reason AS reason
+      FROM public.delete_own_comments(${ids}::text[])
+      ORDER BY position_no
+    `;
+    await writeAuditLogs(
+      rows
+        .filter((row) => !row.error)
+        .map(({ id }) =>
+          commentAuditLogParams({
+            action: "comment_delete",
+            commentId: id,
+            metadata: auditMetadata,
+            userId,
+          }),
+        ),
+      tx,
+    );
+    return rows;
+  });
+}
+
+export async function deleteOwnComment(input: {
   auditMetadata?: CommentMutationAuditMetadata;
   commentId: string;
   userId: string;
 }) {
-  const actor = await loadActiveCommentActor(userId);
-  if (!actor.ok) return actor;
-
-  return withCommentWrite(userId, async (tx) => {
-    const { count } = await tx.comment.updateMany({
-      where: { id: commentId, status: "active", userId },
-      data: { status: "deleted", deletedAt: new Date() },
-    });
-    if (!count) return loadOwnActiveCommentFailure(tx, commentId, userId);
-
-    await writeCommentAuditLog(tx, {
-      action: "comment_delete",
-      commentId,
-      metadata: auditMetadata,
-      userId,
-    });
-    return { ok: true as const };
+  const [{ error, reason }] = await deleteOwnComments({
+    ...input,
+    ids: [input.commentId],
   });
+  if (error === "suspended") return { ok: false, error, reason } as const;
+  if (error) return { ok: false, error } as const;
+  return { ok: true } as const;
 }

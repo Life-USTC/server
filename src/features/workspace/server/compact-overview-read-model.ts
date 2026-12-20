@@ -1,5 +1,5 @@
 import { subscriptionKindsSnapshot } from "@/features/subscriptions/server/subscription-memberships";
-import { loadOverviewTodoBundle } from "@/features/todos/server/todo-service";
+import { readTodoPage } from "@/features/todos/server/todo-summary-read-model";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
 import { elapsedMs, monotonicNowMs } from "@/lib/log/observability-clock";
@@ -66,16 +66,15 @@ export async function getCompactOverview(
     .add(homeworkWindowDays, "day")
     .toDate();
 
-  const todoBundlePromise = loadOverviewTodoBundle({
-    userId,
-    now: atTime,
-    homeworkWindowEnd,
-    includeSamples,
-    limit,
-    runTodoSummary: (work) => runOverviewStage("todo_summary", work),
-    runDueTodoCount: (work) => runOverviewStage("due_todo_count", work),
-    runDueTodoSample: (work) => runOverviewStage("due_todo_sample", work),
-  });
+  const todoBundlePromise = runOverviewStage("todo_summary", () =>
+    readTodoPage({
+      userId,
+      filters: { completed: false },
+      now: atTime,
+      dueThrough: homeworkWindowEnd,
+      take: includeSamples ? limit : 0,
+    }),
+  );
 
   const user = await runOverviewStage("user_sections", () =>
     withUserDbContext(userId, (tx) =>
@@ -113,7 +112,7 @@ export async function getCompactOverview(
       tomorrowStart,
     }),
   ]);
-  const { todos, dueTodosCount, dueTodos } = todoBundle;
+  const { counts, todos, dueTodosCount, dueTodos } = todoBundle;
 
   return {
     user: {
@@ -131,7 +130,7 @@ export async function getCompactOverview(
       limit,
     },
     counts: {
-      todos: todos.counts,
+      todos: counts,
       pendingHomeworks: overviewReads.counts.pendingHomeworksCount,
       dueSoonHomeworks: overviewReads.counts.dueSoonHomeworksCount,
       todaySchedules: overviewReads.counts.todaySchedulesCount,
@@ -142,8 +141,8 @@ export async function getCompactOverview(
       items: overviewReads.schedules.map(serializeScheduleTimeFields),
     },
     todos: {
-      counts: todos.counts,
-      items: todos.todos,
+      counts,
+      items: todos,
     },
     dueTodos: {
       total: dueTodosCount,

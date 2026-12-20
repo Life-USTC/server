@@ -25,14 +25,19 @@ export function getUserRlsContextLocale() {
   return userRlsStorage.getStore()?.locale;
 }
 
+export function normalizeRlsUserId(userId: string) {
+  const normalized = userId.trim();
+  if (!normalized) throw new Error("RLS user ID is required");
+  return normalized;
+}
+
 export async function runWithUserRlsContext<T>(
   client: TransactionStarter,
   userId: string,
   action: (tx: Prisma.TransactionClient) => Promise<T>,
   locale?: string,
 ) {
-  const normalizedUserId = userId.trim();
-  if (!normalizedUserId) throw new Error("RLS user ID is required");
+  const normalizedUserId = normalizeRlsUserId(userId);
 
   const active = userRlsStorage.getStore();
   if (active) {

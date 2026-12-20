@@ -1,42 +1,46 @@
-import { mapTodoBatchWithConcurrency } from "../lib/todo-batch-concurrency";
-import { deleteOwnedTodo, updateOwnedTodo } from "./todo-service";
+import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/server/calendar-export-invalidation";
+import { withUserDbContext } from "@/lib/db/prisma";
+import type { TodoSnapshot } from "./todo-service";
 
-export function setTodoCompletionsBatch(
+const notFound = { code: "not_found", message: "not_found" } as const;
+
+export async function setTodoCompletionsBatch(
   userId: string,
   items: readonly { completed: boolean; todoId: string }[],
 ) {
-  return mapTodoBatchWithConcurrency(items, async (item) => {
-    const result = await updateOwnedTodo({
-      id: item.todoId,
-      userId,
-      data: { completed: item.completed },
-    });
-    if (!result.ok) {
-      return {
-        success: false as const,
-        todoId: item.todoId,
-        completed: item.completed,
-        error: { code: result.error, message: result.error },
-      };
-    }
-    return {
-      success: true as const,
-      todoId: item.todoId,
-      completed: item.completed,
-      todo: result.todo,
-    };
+  const ids = items.map((item) => item.todoId);
+  const flags = items.map((item) => item.completed);
+  const rows = await withUserDbContext(
+    userId,
+    (tx) =>
+      tx.$queryRaw<TodoSnapshot[]>`
+      SELECT id, title, content, priority, "dueAt", completed, "createdAt", "updatedAt"
+      FROM public.change_todos('complete', ${ids}::text[], ${flags}::boolean[])
+    `,
+  );
+  if (rows.length) scheduleInvalidateUserCalendarExportCache(userId);
+  const saved = new Map(rows.map((todo) => [todo.id, todo]));
+  return items.map(({ todoId, completed }) => {
+    const todo = saved.get(todoId);
+    return todo
+      ? { success: true as const, todoId, completed, todo }
+      : { success: false as const, todoId, completed, error: notFound };
   });
 }
 
-export function deleteTodosBatch(userId: string, ids: readonly string[]) {
-  return mapTodoBatchWithConcurrency(ids, async (id) => {
-    const result = await deleteOwnedTodo(id, userId);
-    return result.ok
+export async function deleteTodosBatch(userId: string, ids: readonly string[]) {
+  const rows = await withUserDbContext(
+    userId,
+    (tx) =>
+      tx.$queryRaw<{ id: string }[]>`
+      SELECT id FROM public.change_todos('delete', ${ids}::text[])
+    `,
+  );
+  if (rows.length) scheduleInvalidateUserCalendarExportCache(userId);
+  const removed = new Set(rows.map((row) => row.id));
+  return ids.map((id) =>
+    removed.has(id)
       ? { success: true as const, id }
-      : {
-          success: false as const,
-          id,
-          error: { code: result.error, message: result.error },
-        };
-  });
+      : { success: false as const, id, error: notFound },
+  );
 }

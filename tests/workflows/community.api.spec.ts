@@ -624,3 +624,151 @@ test("comment deletion distinguishes missing, foreign and locked targets and aud
     await db.end();
   }
 });
+
+test("overlapping comment batches commit one set of attributed audits or roll back together", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const ids = Array.from({ length: 50 }, () => crypto.randomUUID());
+  const path = "/api/community/comments/batch";
+  await db.connect();
+  try {
+    const {
+      rows: [owner],
+    } = await db.query(
+      `SELECT id FROM "User" WHERE email='dev-user@debug.local'`,
+    );
+    await db.query(
+      `INSERT INTO "Comment"(id,"rootId",body,"sectionId","userId","updatedAt")
+        SELECT id,id,id,1,$1,now() FROM unnest($2::text[]) ids(id)`,
+      [owner.id, ids],
+    );
+    const stored = `SELECT count(*)::int AS deleted, count(a.id)::int AS audited,
+        count(DISTINCT c.xmin::text)::int AS transactions,
+        count(*) FILTER (WHERE a."userId"=c."userId" AND a."subjectUserId"=c."userId"
+          AND a."targetType"='comment' AND a.xmin=c.xmin)::int AS attributed
+      FROM "Comment" c LEFT JOIN "AuditLog" a ON a."targetId"=c.id AND a.action='comment_delete'
+      WHERE c.id=ANY($1) AND c.status='deleted' AND c."deletedAt" IS NOT NULL`;
+    try {
+      await db.query(`
+        CREATE FUNCTION reject_comment_audit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN RAISE EXCEPTION 'audit rejected'; END $$;
+        CREATE CONSTRAINT TRIGGER reject_comment_audit AFTER INSERT ON "AuditLog"
+          DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+          WHEN (NEW.action='comment_delete' AND NEW."targetId"='${ids[0]}')
+          EXECUTE FUNCTION reject_comment_audit();
+      `);
+      expect((await request.delete(path, { data: { ids } })).status()).toBe(
+        500,
+      );
+      expect((await db.query(stored, [ids])).rows).toEqual([
+        { deleted: 0, audited: 0, transactions: 0, attributed: 0 },
+      ]);
+    } finally {
+      await db.query(`DROP TRIGGER IF EXISTS reject_comment_audit ON "AuditLog";
+        DROP FUNCTION IF EXISTS reject_comment_audit()`);
+    }
+
+    const reversed = [...ids].reverse();
+    const [rest, graph] = await Promise.all([
+      request.delete(path, { data: { ids } }),
+      request.post("/api/graphql", {
+        data: {
+          query:
+            "mutation($ids:[ID!]!){commentsDelete(ids:$ids){results{id success error{code}}}}",
+          variables: { ids: reversed },
+        },
+      }),
+    ]);
+    await expect(rest).toBeOK();
+    await expect(graph).toBeOK();
+    const results = (await rest.json()).results;
+    const gql = await graph.json();
+    expect(gql.errors).toBeUndefined();
+    const restWon = results[0].success;
+    expect(results).toMatchObject(
+      ids.map((id) =>
+        restWon
+          ? { id, success: true }
+          : { id, success: false, error: { code: "locked" } },
+      ),
+    );
+    expect(gql.data.commentsDelete.results).toMatchObject(
+      reversed.map((id) =>
+        restWon
+          ? { id, success: false, error: { code: "LOCKED" } }
+          : { id, success: true },
+      ),
+    );
+    expect((await db.query(stored, [ids])).rows).toEqual([
+      { deleted: 50, audited: 50, transactions: 1, attributed: 50 },
+    ]);
+  } finally {
+    await db.query('DELETE FROM "AuditLog" WHERE "targetId"=ANY($1)', [ids]);
+    await db.query('DELETE FROM "Comment" WHERE id=ANY($1)', [ids]);
+    await db.end();
+  }
+});
+
+test("a suspension that wins the account lock stops a pending comment deletion", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const comment = crypto.randomUUID();
+  const suspension = crypto.randomUUID();
+  await db.connect();
+  try {
+    const {
+      rows: [owner],
+    } = await db.query(
+      `INSERT INTO "Comment"(id,"rootId",body,"sectionId","userId","updatedAt")
+        SELECT $1,$1,$1,1,id,now() FROM "User" WHERE email='dev-user@debug.local'
+        RETURNING "userId"`,
+      [comment],
+    );
+    await db.query("BEGIN");
+    await db.query('SELECT id FROM "User" WHERE id=$1 FOR NO KEY UPDATE', [
+      owner.userId,
+    ]);
+    await db.query(
+      'INSERT INTO "UserSuspension"(id,"userId",reason) VALUES ($1,$2,$3)',
+      [suspension, owner.userId, "Paused"],
+    );
+    const pending = request.delete("/api/community/comments/batch", {
+      data: { ids: [comment] },
+    });
+    await expect
+      .poll(
+        async () =>
+          (
+            await db.query(`SELECT EXISTS (
+        SELECT FROM pg_locks WHERE NOT granted AND pg_backend_pid()=ANY(pg_blocking_pids(pid))
+      ) AS waiting`)
+          ).rows[0].waiting,
+      )
+      .toBe(true);
+    await db.query("COMMIT");
+    const response = await pending;
+    await expect(response).toBeOK();
+    expect((await response.json()).results).toMatchObject([
+      { id: comment, success: false, error: { code: "suspended" } },
+    ]);
+    const result = await db.query(
+      `SELECT c.status, a.id AS audit
+      FROM "Comment" c LEFT JOIN "AuditLog" a ON a."targetId"=c.id AND a.action='comment_delete'
+      WHERE c.id=$1`,
+      [comment],
+    );
+    expect(result.rows).toEqual([{ status: "active", audit: null }]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query('DELETE FROM "UserSuspension" WHERE id=$1', [suspension]);
+    await db.query('DELETE FROM "AuditLog" WHERE "targetId"=$1', [comment]);
+    await db.query('DELETE FROM "Comment" WHERE id=$1', [comment]);
+    await db.end();
+  }
+});

@@ -3,7 +3,7 @@ import {
   createTodo,
   deleteOwnedTodo,
   getOwnedTodo,
-  listPaginatedTodoSummary,
+  listTodoPage,
   listTodoSummary,
   type TodoListFilters,
   type TodoMutationDataInput,
@@ -35,7 +35,7 @@ export async function listTodoPageAction(
   pagination: { page: number; pageSize: number },
 ) {
   return jsonResponse(
-    await listPaginatedTodoSummary({ userId, filters, pagination }),
+    await listTodoPage({ userId, filters, pagination, includeCounts: true }),
   );
 }
 

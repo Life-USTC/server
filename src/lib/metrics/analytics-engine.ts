@@ -257,8 +257,6 @@ export type ScheduledTaskAnalyticsInput = {
 
 export type WorkspaceOverviewStage =
   | "counts"
-  | "due_todo_count"
-  | "due_todo_sample"
   | "item_state"
   | "lists"
   | "todo_summary"
@@ -606,8 +604,6 @@ const CALENDAR_REBUILD_STATUSES = new Set([
 ]);
 const WORKSPACE_OVERVIEW_STAGES = new Set([
   "counts",
-  "due_todo_count",
-  "due_todo_sample",
   "item_state",
   "lists",
   "todo_summary",

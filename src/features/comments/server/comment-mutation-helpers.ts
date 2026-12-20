@@ -48,39 +48,42 @@ export type CreateCommentError =
   | "target_mismatch"
   | "target_not_found";
 
-export async function writeCommentAuditLog(
-  tx: Prisma.TransactionClient,
-  input: {
-    action:
-      | "comment_create"
-      | "comment_delete"
-      | "comment_edit"
-      | "comment_react";
-    commentId: string;
-    metadata?: CommentMutationAuditMetadata;
-    operation?: "add" | "remove";
-    reactionType?: string;
-    userId: string;
-  },
-) {
+type CommentAudit = {
+  action:
+    | "comment_create"
+    | "comment_delete"
+    | "comment_edit"
+    | "comment_react";
+  commentId: string;
+  metadata?: CommentMutationAuditMetadata;
+  operation?: "add" | "remove";
+  reactionType?: string;
+  userId: string;
+};
+
+export function commentAuditLogParams(input: CommentAudit): AuditLogParams {
   const { source, ...audit } = input.metadata ?? {};
   const metadata = {
     ...(input.operation ? { operation: input.operation } : {}),
     ...(input.reactionType ? { type: input.reactionType } : {}),
     ...(source ? { source } : {}),
   };
-  await writeAuditLog(
-    {
-      action: input.action,
-      ...audit,
-      userId: input.userId,
-      subjectUserId: audit.subjectUserId ?? input.userId,
-      targetId: input.commentId,
-      targetType: "comment",
-      ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
-    },
-    tx,
-  );
+  return {
+    action: input.action,
+    ...audit,
+    userId: input.userId,
+    subjectUserId: audit.subjectUserId ?? input.userId,
+    targetId: input.commentId,
+    targetType: "comment",
+    ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+  };
+}
+
+export function writeCommentAuditLog(
+  tx: Prisma.TransactionClient,
+  input: CommentAudit,
+) {
+  return writeAuditLog(commentAuditLogParams(input), tx);
 }
 
 export async function loadOwnActiveCommentFailure(

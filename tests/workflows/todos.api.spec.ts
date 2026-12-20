@@ -290,6 +290,243 @@ test.describe("personal todos", () => {
     }
   });
 
+  test("one full batch changes tasks and withdraws reminders together, including at commit failure", async ({
+    request,
+  }) => {
+    const ids = Array.from({ length: 100 }, () => crypto.randomUUID());
+    const items = ids.map((todoId, index) => ({
+      todoId,
+      completed: index % 2 === 0,
+    }));
+    await db.query(
+      `WITH tasks AS (
+         INSERT INTO "Todo" (id, title, "userId", "updatedAt", "dueAt")
+         SELECT id, id, $1, now(), now() + interval '2 hours' FROM unnest($2::text[]) t(id)
+         RETURNING *
+       )
+       INSERT INTO "CampusNotification"
+         (id, "userId", kind, "sourceId", title, body, "bodyEn", href, "dedupeKey", "expiresAt", "readAt")
+       SELECT id, "userId", 'todo_due', id, title, '', '', '/', id, "dueAt", '2025-01-01' FROM tasks`,
+      [ownerId, ids],
+    );
+    const state = `SELECT count(t.id)::int AS tasks,
+          count(*) FILTER (WHERE t.completed)::int AS completed,
+          count(*) FILTER (WHERE n."expiresAt" > now())::int AS visible,
+          count(*) FILTER (WHERE n."readAt" = '2025-01-01')::int AS receipts,
+          count(DISTINCT t.xmin::text)::int AS transactions
+        FROM "CampusNotification" n LEFT JOIN "Todo" t ON t.id=n."sourceId"
+        WHERE n."userId"=$1 AND n.kind='todo_due'`;
+    try {
+      // Reject just one row after the statements and their triggers have run.
+      await db.query(`
+        CREATE FUNCTION reject_task_commit() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          IF NEW.id = TG_ARGV[0] THEN RAISE EXCEPTION 'task rejected'; END IF;
+          RETURN NULL;
+        END $$;
+        CREATE CONSTRAINT TRIGGER reject_task_commit AFTER UPDATE ON "Todo"
+          DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION reject_task_commit('${ids[0]}');
+      `);
+      const rejected = await request.patch(batch, { data: { items } });
+      expect(rejected.status()).toBe(500);
+      expect((await db.query(state, [ownerId])).rows).toEqual([
+        {
+          tasks: 100,
+          completed: 0,
+          visible: 100,
+          receipts: 100,
+          transactions: 1,
+        },
+      ]);
+    } finally {
+      await db.query(`DROP TRIGGER IF EXISTS reject_task_commit ON "Todo";
+        DROP FUNCTION IF EXISTS reject_task_commit()`);
+    }
+
+    try {
+      // Count actual inbox updates, including any accidental per-row statements.
+      await db.query(`
+        CREATE TABLE reminder_batches (withdrawn integer);
+        CREATE FUNCTION observe_withdrawals() RETURNS trigger LANGUAGE plpgsql AS $$
+        BEGIN
+          INSERT INTO public.reminder_batches SELECT count(*) FROM withdrawn;
+          RETURN NULL;
+        END $$;
+        CREATE TRIGGER observe_withdrawals AFTER UPDATE ON "CampusNotification"
+          REFERENCING NEW TABLE AS withdrawn FOR EACH STATEMENT EXECUTE FUNCTION observe_withdrawals();
+      `);
+      const saved = await request.patch(batch, { data: { items } });
+      await expect(saved).toBeOK();
+      expect((await saved.json()).results).toMatchObject(
+        items.map(({ todoId, completed }) => ({
+          todoId,
+          success: true,
+          completed,
+          todo: { id: todoId, completed },
+        })),
+      );
+      expect((await db.query(state, [ownerId])).rows).toEqual([
+        {
+          tasks: 100,
+          completed: 50,
+          visible: 50,
+          receipts: 100,
+          transactions: 1,
+        },
+      ]);
+      const deleted = await request.delete(batch, { data: { ids } });
+      await expect(deleted).toBeOK();
+      expect((await deleted.json()).results).toEqual(
+        ids.map((id) => ({ id, success: true })),
+      );
+      expect((await db.query(state, [ownerId])).rows).toEqual([
+        { tasks: 0, completed: 0, visible: 0, receipts: 100, transactions: 0 },
+      ]);
+      expect(
+        (await db.query("SELECT withdrawn FROM reminder_batches")).rows,
+      ).toEqual([{ withdrawn: 50 }, { withdrawn: 50 }]);
+    } finally {
+      await db.query(`
+        DROP TRIGGER IF EXISTS observe_withdrawals ON "CampusNotification";
+        DROP FUNCTION IF EXISTS observe_withdrawals();
+        DROP TABLE IF EXISTS reminder_batches;
+      `);
+    }
+  });
+
+  test("opposite task orders commit as whole batches while another editor holds the first task", async ({
+    request,
+  }) => {
+    const ids = Array.from({ length: 20 }, () => crypto.randomUUID()).sort();
+    await db.query(
+      `INSERT INTO "Todo" (id, title, "userId", "updatedAt")
+       SELECT id, id, $1, now() FROM unnest($2::text[]) t(id)`,
+      [ownerId, ids],
+    );
+    await db.query("BEGIN");
+    try {
+      await db.query('UPDATE "Todo" SET title=$1 WHERE id=$2', [
+        "Edited",
+        ids[0],
+      ]);
+      const complete = request.patch(batch, {
+        data: { items: ids.map((todoId) => ({ todoId, completed: true })) },
+      });
+      const reopen = request.post("/api/graphql", {
+        data: {
+          query: `mutation ($items: [TodoCompletionBatchItemInput!]!) {
+            todoCompletionsSet(items: $items) { results { todoId success } }
+          }`,
+          variables: {
+            items: [...ids]
+              .reverse()
+              .map((todoId) => ({ todoId, completed: false })),
+          },
+        },
+      });
+      const waiting = `WITH RECURSIVE queue(pid) AS (
+        SELECT pg_backend_pid()
+        UNION
+        SELECT l.pid FROM queue q JOIN pg_locks l ON q.pid = ANY(pg_blocking_pids(l.pid))
+        WHERE NOT l.granted
+      ) SELECT count(*)::int - 1 AS waiting FROM queue`;
+      await expect
+        .poll(async () => (await db.query(waiting)).rows[0].waiting)
+        .toBe(2);
+      await db.query("COMMIT");
+      const [rest, graphql] = await Promise.all([complete, reopen]);
+      await expect(rest).toBeOK();
+      await expect(graphql).toBeOK();
+      expect((await rest.json()).results).toMatchObject(
+        ids.map((todoId) => ({ todoId, success: true })),
+      );
+      expect((await graphql.json()).data.todoCompletionsSet.results).toEqual(
+        [...ids].reverse().map((todoId) => ({ todoId, success: true })),
+      );
+      expect(
+        (
+          await db.query(
+            `SELECT count(DISTINCT completed)::int AS states,
+        count(DISTINCT xmin::text)::int AS transactions,
+        count(*) FILTER (WHERE title='Edited')::int AS edits
+        FROM "Todo" WHERE "userId"=$1`,
+            [ownerId],
+          )
+        ).rows,
+      ).toEqual([{ states: 1, transactions: 1, edits: 1 }]);
+    } finally {
+      await db.query("ROLLBACK");
+    }
+  });
+
+  test("filtered pages and both overview samples agree with one owner snapshot", async ({
+    request,
+  }) => {
+    const start = new Date(Date.now() + 2 * 86400000);
+    const end = new Date(start.getTime() + 7 * 86400000);
+    const ids = Array.from({ length: 7 }, () => crypto.randomUUID());
+    await db.query(
+      `INSERT INTO "Todo" (id, title, "userId", "updatedAt", "dueAt", completed)
+       SELECT id, id, $1, now(), due, n=7
+       FROM unnest($2::text[], ARRAY[
+         '2001-01-01'::timestamp, $3::timestamp-interval '1 millisecond', $3,
+         $4::timestamp, $4::timestamp+interval '1 millisecond', NULL, $3
+       ]) WITH ORDINALITY rows(id,due,n)`,
+      [ownerId, ids, start.toISOString(), end.toISOString()],
+    );
+    const filters = new URLSearchParams({
+      completed: "false",
+      dueAfter: start.toISOString(),
+      dueBefore: end.toISOString(),
+      pageSize: "1",
+    });
+    try {
+      // Separate scans in one snapshot share the same statement timestamp.
+      await db.query(`
+        CREATE TABLE todo_reads (
+          tx xid8 DEFAULT pg_current_xact_id(), observed_at timestamptz DEFAULT statement_timestamp()
+        );
+        GRANT INSERT ON todo_reads TO life_ustc_runtime;
+        CREATE FUNCTION observe_todo_read() RETURNS boolean LANGUAGE sql VOLATILE AS $$
+          INSERT INTO public.todo_reads DEFAULT VALUES RETURNING true
+        $$;
+        GRANT EXECUTE ON FUNCTION observe_todo_read() TO life_ustc_runtime;
+        CREATE POLICY observe_todo_reads ON "Todo" AS RESTRICTIVE FOR SELECT
+          TO life_ustc_runtime USING ((SELECT observe_todo_read()));
+      `);
+      const reads =
+        "SELECT count(DISTINCT (tx, observed_at))::int AS statements FROM todo_reads";
+      for (const page of [1, 2]) {
+        await db.query("TRUNCATE todo_reads");
+        const result = await request.get(`${api}?${filters}&page=${page}`);
+        await expect(result).toBeOK();
+        expect(await result.json()).toMatchObject({
+          data: page === 1 ? [{ id: ids[2] }] : [],
+          pagination: { page, pageSize: 1, total: 1, totalPages: 1 },
+          meta: { counts: { incomplete: 6, completed: 1, overdue: 1 } },
+        });
+        expect((await db.query(reads)).rows).toEqual([{ statements: 1 }]);
+      }
+      await db.query("TRUNCATE todo_reads");
+      const response = await request.get(
+        `/api/workspace/overview?limit=2&atTime=${start.toISOString()}`,
+      );
+      await expect(response).toBeOK();
+      expect(await response.json()).toMatchObject({
+        counts: { todos: { incomplete: 6, completed: 1, overdue: 2 } },
+        todos: { items: [{ id: ids[0] }, { id: ids[1] }] },
+        dueTodos: { total: 2, items: [{ id: ids[2] }, { id: ids[3] }] },
+      });
+      expect((await db.query(reads)).rows).toEqual([{ statements: 1 }]);
+    } finally {
+      await db.query(`
+        DROP POLICY IF EXISTS observe_todo_reads ON "Todo";
+        DROP FUNCTION IF EXISTS observe_todo_read();
+        DROP TABLE IF EXISTS todo_reads;
+      `);
+    }
+  });
+
   test.describe("existing tasks", () => {
     let id: string;
     let foreignId: string;
