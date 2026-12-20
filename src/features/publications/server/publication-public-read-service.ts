@@ -355,16 +355,23 @@ function publicationMatches(filters: PublicationReadFilters, since?: Date) {
   const candidates = since
     ? Prisma.sql`AND (p."publishedAt" >= ${since} OR p."publishedAt" IS NULL)`
     : Prisma.empty;
+  // The stored title is already normalized. Group by exact bytes to avoid
+  // locale sorting the entire archive. The full window lets the winning
+  // copy include later reprints in both its count and its best score.
   const matches = filters.fold
     ? Prisma.sql`
       SELECT id, "publishedAt", "lastSeenAt", "groupSize", relevance
       FROM (
         SELECT filtered.*,
-          row_number() OVER (copies ORDER BY "isUniversity" DESC, "lastSeenAt" DESC, id ASC) AS choice,
+          row_number() OVER copies AS choice,
           count(*) OVER copies AS "groupSize",
           max(score) OVER copies AS relevance
         FROM filtered
-        WINDOW copies AS (PARTITION BY "normalizedTitle", "publishedDateShanghai")
+        WINDOW copies AS (
+          PARTITION BY "normalizedTitle" COLLATE "C", "publishedDateShanghai"
+          ORDER BY "isUniversity" DESC, "lastSeenAt" DESC, id ASC
+          ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING
+        )
       ) ranked
       WHERE choice = 1`
     : Prisma.sql`SELECT id, "publishedAt", "lastSeenAt", 1::bigint AS "groupSize", score AS relevance FROM filtered`;
