@@ -10,18 +10,26 @@ import {
 import { shuttleStopHint } from "./bus-timetable-summary";
 import type { BusLocale, McpModeInput } from "./bus-tool-types";
 
-export async function listBusRoutesTool({ locale }: { locale: BusLocale }) {
-  const result = await listBusRoutes(locale);
+export async function listBusRoutesTool({
+  locale,
+  serviceDate,
+}: {
+  locale: BusLocale;
+  serviceDate?: string;
+}) {
+  const result = await listBusRoutes(locale, serviceDate);
   return jsonToolResult(result, { mode: "default" });
 }
 
 export async function getBusRouteTimetableTool({
   routeId,
+  serviceDate,
   versionKey,
   locale,
   mode,
 }: {
   routeId: number;
+  serviceDate?: string;
   versionKey?: string;
   locale: BusLocale;
   mode?: McpModeInput;
@@ -29,6 +37,7 @@ export async function getBusRouteTimetableTool({
   const result = await getBusRouteTimetable({
     routeId,
     locale,
+    serviceDate,
     versionKey,
   });
 
@@ -48,12 +57,14 @@ export async function getBusRouteTimetableTool({
 export async function searchBusRoutesTool({
   originCampusId,
   destinationCampusId,
+  serviceDate,
   versionKey,
   locale,
   mode,
 }: {
   originCampusId?: number;
   destinationCampusId?: number;
+  serviceDate?: string;
   versionKey?: string;
   locale: BusLocale;
   mode?: McpModeInput;
@@ -62,6 +73,7 @@ export async function searchBusRoutesTool({
     locale,
     originCampusId,
     destinationCampusId,
+    serviceDate,
     versionKey,
   });
 

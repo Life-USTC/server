@@ -1,4 +1,4 @@
-import type { BusTripSlot } from "./bus-types";
+import type { BusTripSlot, BusTripSummary } from "./bus-types";
 
 export function formatMinutesAsTime(minutes: number) {
   const hour = Math.floor(minutes / 60)
@@ -8,14 +8,14 @@ export function formatMinutesAsTime(minutes: number) {
   return `${hour}:${minute}`;
 }
 
-export function busTripsToSlots(
-  trips: Array<{ position: number; stopTimes: unknown }>,
-): BusTripSlot[] {
+export function busTripsToSlots(trips: BusTripSummary[]): BusTripSlot[] {
   return trips.map((trip) => ({
     position: trip.position,
-    stopTimes: (trip.stopTimes as Array<string | null>).map((time, index) => ({
-      stopOrder: index,
+    ...(trip.serviceInfo && { serviceInfo: trip.serviceInfo }),
+    stopTimes: trip.stopTimes.map(({ stopOrder, time, estimated }) => ({
+      stopOrder,
       time,
+      ...(estimated && { estimated }),
     })),
   }));
 }

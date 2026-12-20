@@ -62,6 +62,7 @@ export function searchBusRoutesFromData(
     .sort((left, right) => left.id - right.id);
 
   return {
+    ...(data.service && { service: data.service }),
     originCampus:
       input.originCampusId != null
         ? (data.campuses.find((campus) => campus.id === input.originCampusId) ??

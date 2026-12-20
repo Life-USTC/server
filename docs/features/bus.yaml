@@ -84,6 +84,24 @@ requirements:
     when: It visits the public bus planner.
     then:
     - The response is 200 with a visible planner heading and canonical public URL.
+- id: bus.dated-service
+  category: consistency
+  rule: Dated reads resolve each line against the published calendar for the Shanghai service date. Dates
+    are inclusive. Recurring previews omit temporary extras. One release can contain independent line changes,
+    summer and winter schedules, holiday suspensions, makeup days and additional trips.
+  acceptance:
+    given: A published calendar includes two schedules for the same route, a weekend workday, a holiday,
+      a closed line and a day without a confirmed timetable.
+    when: The planner, map, homepage, REST, GraphQL and MCP read that calendar and look across midnight.
+    then:
+    - Resolve the service date again for every day in the seven-day lookahead, even inside one version.
+    - A dated trip retains its civil day type. The service object identifies the applied pattern, sources,
+      validity and boarding details for each line. Temporary and newly added departures are marked separately.
+    - An off pattern suspends the affected line. Unpublished dates return no trips. Neither case reuses old service.
+    - The date picker stays usable when there is no timetable. The next-departure card identifies the day
+      of the actual next trip and only shows source information for the journey.
+    - An explicitly estimated arrival stays marked in the planner and next-departure output. An unknown
+      final arrival remains unknown even when a departure is published.
 - id: bus.weekday-by-shanghai-time
   category: consistency
   rule: The workspace bus page determines weekday, Saturday, or Sunday from the selected Shanghai calendar date.
@@ -165,7 +183,7 @@ requirements:
     - Route and stop filters remain available. Returning to Upcoming hides the timetable and leaves the live departure unfiltered.
 - id: bus.raw-data-returned
   category: behavior
-  rule: GET /api/catalog/bus and full mode of catalog_bus_timetable_get return the selected version's
+  rule: Without serviceDate, GET /api/catalog/bus and full mode of catalog_bus_timetable_get return the selected period's recurring
     route, stop and trip dataset without client-side route filtering or ordering. Anonymous output has
     null preferences; authenticated preferences belong only to the caller. GraphQL per-route timetable pages preserve the same ordered day-specific trips and complete totals.
   acceptance:
@@ -457,6 +475,11 @@ capabilities:
     rest:
       routes:
       - path: /api/catalog/bus
+        notes:
+        - Pass serviceDate as YYYY-MM-DD in Asia/Shanghai for the actual timetable and service status.
+          Omit it to read the recurring patterns of the selected period.
+        - The same serviceDate applies to route search, GraphQL busRoutes and busTimetable, and MCP timetable,
+          route list, search and route detail reads. A dated response has trips in one civil day bucket.
       - path: /api/workspace/bus-preferences
         method: POST
         auth: user
@@ -627,6 +650,7 @@ capabilities:
         - 'REST and MCP share the same limit bounds: 1-50.'
         - Departures include status and minutesUntilDeparture so clients can mark departed rows and the
           next upcoming trip.
+        - service describes the requested day. nextService describes a subsequent day when the first upcoming trip is later.
         - Read nextDeparture for the first upcoming trip across service dates. Reuse serviceDate,
           departureAtMs, arrivalAtMs and timeZone for time conversion and display.
     graphql:

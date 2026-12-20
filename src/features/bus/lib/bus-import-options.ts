@@ -4,4 +4,5 @@ export type BusImportOptions = {
   effectiveFrom?: Date | null;
   effectiveUntil?: Date | null;
   disablePreviousVersions?: boolean;
+  reviewed?: { checksum: string; active: string };
 };

@@ -259,6 +259,19 @@ requirements:
     - The response remains unconsumed and unchanged; usage records unknown outcome with no identified
       error.
     - No issue row or warning log is generated.
+- id: admin.bus-calendar-review
+  category: consistency
+  rule: Administrators compare the published shuttle calendar with a validated Static release before import.
+    The page surfaces recent university notices mentioning shuttles, including changes to known sources.
+    A notice alone never changes the timetable.
+  acceptance:
+    given: A recent active administrator opens the import review with an existing timetable.
+    when: A new source, trip time, boarding change or operating period is under review.
+    then:
+    - The review shows dated source links, service patterns, departures added or removed, updated clocks and boarding details.
+    - Verify the reviewed payload checksum and the active versions under the publication lock. Missing or stale
+      review values prevent publication. A published key is immutable and an inactive version can be restored.
+    - A failed load or validation keeps the existing service active. Success records an audit event and expires public caches.
 - id: admin.bus-version-writes
   category: consistency
   rule: Timetable import, activation and deletion serialize publication decisions. Only inactive versions can

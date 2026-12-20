@@ -2,14 +2,16 @@ import {
   fetchRequiredLifeUstcStaticJson,
   getLifeUstcStaticUrl,
 } from "@/lib/static-assets";
-import type { BusStaticPayload } from "./bus-types";
+import { parseBusCalendar } from "../server/bus-calendar-validation";
 
-const BUS_DATA_FILE = "bus_data_v3.json";
+const BUS_DATA_FILE = "bus_calendar_v1.json";
 
 export function getBusDataUrl() {
   return getLifeUstcStaticUrl(BUS_DATA_FILE);
 }
 
 export async function loadBusStaticPayload() {
-  return await fetchRequiredLifeUstcStaticJson<BusStaticPayload>(BUS_DATA_FILE);
+  return parseBusCalendar(
+    await fetchRequiredLifeUstcStaticJson<unknown>(BUS_DATA_FILE),
+  );
 }

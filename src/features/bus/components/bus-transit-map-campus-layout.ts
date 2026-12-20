@@ -47,6 +47,15 @@ export function layoutCampuses(campuses: BusMapCampusNode[]): Map<number, Pos> {
 
   // Keep room for mobile labels independently of the smaller station rings.
   const minGap = 126;
+  // Three nearly co-located stops can swap places during pairwise separation.
+  // Start vertical clusters in latitude order, including the Gaoxin south gate.
+  const northToSouth = [...positions].sort((a, b) => a.y - b.y);
+  for (const [index, south] of northToSouth.entries()) {
+    for (const north of northToSouth.slice(0, index)) {
+      if (Math.abs(north.x - south.x) < 8)
+        south.y = Math.max(south.y, north.y + minGap);
+    }
+  }
   for (let iteration = 0; iteration < 60; iteration += 1) {
     let moved = false;
     for (let index = 0; index < positions.length; index += 1) {

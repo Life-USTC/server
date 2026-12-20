@@ -25,8 +25,11 @@ const busStopSchema = z.union([
 const busStopTimeSchema =
   busQueryResponseSchema.shape.trips.element.shape.stopTimes.element;
 const busTripSlotSchema = z.strictObject({
+  serviceInfo: busQueryResponseSchema.shape.trips.element.shape.serviceInfo,
   position: z.number().int(),
-  stopTimes: z.array(busStopTimeSchema.pick({ stopOrder: true, time: true })),
+  stopTimes: z.array(
+    busStopTimeSchema.pick({ stopOrder: true, time: true, estimated: true }),
+  ),
 });
 
 export const compactBusRouteSchema = z
@@ -87,6 +90,7 @@ export const busTimetableDefaultSchema = z.union([
     success: z.literal(true),
     locale: z.enum(["zh-cn", "en-us"]),
     fetchedAt: dateTimeSchema,
+    service: busQueryResponseSchema.shape.service,
     version: busVersionSummarySchema.nullable(),
     counts: busCountsSchema,
     campuses: z.array(compactBusCampusSchema),
@@ -129,6 +133,7 @@ export const busModeOutputSchemas = {
 
 export const busToolOutputSchemas: Record<string, McpToolOutputSchema> = {
   catalog_bus_timetable_get: objectOutputSchema({
+    service: busQueryResponseSchema.shape.service,
     locale: z.enum(["zh-cn", "en-us"]),
     fetchedAt: dateTimeSchema,
     version: z
@@ -159,6 +164,7 @@ export const busToolOutputSchemas: Record<string, McpToolOutputSchema> = {
     hasData: z.boolean(),
   }),
   catalog_bus_route_list: objectOutputSchema({
+    service: busQueryResponseSchema.shape.service,
     locale: z.string(),
     version: busQueryResponseSchema.shape.version,
     campuses: collectionOutputSchema(compactCampusSchema),
@@ -166,6 +172,7 @@ export const busToolOutputSchemas: Record<string, McpToolOutputSchema> = {
     notice: busQueryResponseSchema.shape.notice,
   }),
   catalog_bus_route_get: objectOutputSchema({
+    service: busQueryResponseSchema.shape.service,
     routeId: z.number().int(),
     route: compactBusRouteSchema,
     weekday: collectionOutputSchema(busTripSlotSchema),
@@ -181,6 +188,7 @@ export const busToolOutputSchemas: Record<string, McpToolOutputSchema> = {
     busPreferenceResponseSchema.shape,
   ),
   catalog_bus_route_search: objectOutputSchema({
+    service: busQueryResponseSchema.shape.service,
     originCampus: compactCampusSchema.nullable(),
     destinationCampus: compactCampusSchema.nullable(),
     total: z.number().int().nonnegative(),
@@ -188,6 +196,8 @@ export const busToolOutputSchemas: Record<string, McpToolOutputSchema> = {
     hasData: z.boolean(),
   }),
   catalog_bus_departure_next: objectOutputSchema({
+    nextService: busQueryResponseSchema.shape.service,
+    service: busQueryResponseSchema.shape.service,
     atTime: dateTimeSchema,
     timeZone: z.literal("Asia/Shanghai"),
     dayType: z.enum(["weekday", "saturday", "sunday"]),

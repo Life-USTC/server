@@ -27,7 +27,8 @@ export function buildTripSummary(
       campusName: stop.campus.namePrimary,
       time,
       minutesSinceMidnight: parseBusTimeMinutes(time),
-      isPassThrough: time == null,
+      isPassThrough:
+        time == null && index > 0 && index < route.stops.length - 1,
     };
   });
 

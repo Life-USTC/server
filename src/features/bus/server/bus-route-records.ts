@@ -15,16 +15,8 @@ import type {
 export type BusVersionTopology = {
   campuses: BusCampusSummary[];
   routes: RouteRecord[];
+  calendarPayload?: BusStaticPayload;
 };
-
-export async function getVersionRouteIds(versionId: number) {
-  const routeRows = await prisma.busTrip.findMany({
-    where: { versionId },
-    select: { routeId: true },
-    distinct: ["routeId"],
-  });
-  return new Set(routeRows.map((row) => row.routeId));
-}
 
 function toCampusSummary(
   _locale: AppLocale,
@@ -67,7 +59,11 @@ export function buildBusVersionTopology(
     })
     .sort((left, right) => left.id - right.id);
 
-  return { campuses, routes };
+  return {
+    campuses,
+    routes,
+    ...(payload.calendar && { calendarPayload: payload }),
+  };
 }
 
 export async function getBusVersionTopology(

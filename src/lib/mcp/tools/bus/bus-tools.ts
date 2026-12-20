@@ -18,6 +18,12 @@ import {
 } from "./bus-route-tool-handlers";
 import { queryBusTimetableTool } from "./bus-timetable-tool-handler";
 
+const serviceDate = z.iso
+  .date()
+  .optional()
+  .describe(
+    "Shanghai date YYYY-MM-DD. Include for actual service and exceptions. Omit for recurring patterns.",
+  );
 const busDayTypeSchema = z
   .enum(["auto", "weekday", "saturday", "sunday"])
   .default("auto");
@@ -37,6 +43,7 @@ export function registerBusTools(server: McpServer) {
       description:
         "Full USTC shuttle bus dataset for clients that need local filtering. Prefer catalog_bus_departure_next for departures or catalog_bus_route_list for discovery.",
       inputSchema: {
+        serviceDate,
         versionKey: busVersionKeySchema.optional(),
         locale: mcpLocaleInputSchema,
         mode: mcpModeInputSchema,
@@ -51,6 +58,7 @@ export function registerBusTools(server: McpServer) {
       description:
         "List current shuttle stops and routes. Use campuses[].id for departure, route search and preference tools. Use route IDs with catalog_bus_route_get.",
       inputSchema: {
+        serviceDate,
         locale: mcpLocaleInputSchema,
       },
     },
@@ -63,6 +71,7 @@ export function registerBusTools(server: McpServer) {
       description:
         "Full weekday/Saturday/Sunday timetable for one route ID. Use catalog_bus_route_list first to find route IDs.",
       inputSchema: {
+        serviceDate,
         routeId: z.number().int().positive(),
         versionKey: busVersionKeySchema.optional(),
         locale: mcpLocaleInputSchema,
@@ -105,6 +114,7 @@ export function registerBusTools(server: McpServer) {
       description:
         "Find shuttle routes by optional origin and destination stop IDs. Use catalog_bus_departure_next when the user asks when to leave.",
       inputSchema: {
+        serviceDate,
         originCampusId: shuttleStopId.optional(),
         destinationCampusId: shuttleStopId.optional(),
         versionKey: busVersionKeySchema.optional(),

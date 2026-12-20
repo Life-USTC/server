@@ -46,6 +46,7 @@ export async function getBusRoute(request: Request) {
     );
     const result = await getBusTimetableData({
       locale: locale === "en-us" ? "en-us" : "zh-cn",
+      serviceDate: parsedQuery.serviceDate,
       versionKey: parsedQuery.versionKey ?? null,
       userId,
     });
@@ -85,6 +86,7 @@ export async function getBusRoutesSearchRoute(request: Request) {
       destinationCampusId: parsedQuery.destinationCampusId,
       locale: parsedQuery.locale ?? DEFAULT_LOCALE,
       originCampusId: parsedQuery.originCampusId,
+      serviceDate: parsedQuery.serviceDate,
       versionKey: parsedQuery.versionKey ?? null,
     });
 

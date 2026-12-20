@@ -1368,6 +1368,15 @@
               "maxLength": 120,
               "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
             }
+          },
+          {
+            "in": "query",
+            "name": "serviceDate",
+            "description": "Shanghai date (YYYY-MM-DD). Selects actual operating service, including holidays and extra trips. Omit for recurring patterns.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
           }
         ],
         "responses": {
@@ -6484,6 +6493,15 @@
                 "en-us",
                 "zh-cn"
               ]
+            }
+          },
+          {
+            "in": "query",
+            "name": "serviceDate",
+            "description": "Shanghai date (YYYY-MM-DD). Selects actual operating service, including holidays and extra trips. Omit for recurring patterns.",
+            "schema": {
+              "type": "string",
+              "format": "date"
             }
           }
         ],
@@ -16059,6 +16077,9 @@
                       },
                       "isPassThrough": {
                         "type": "boolean"
+                      },
+                      "estimated": {
+                        "type": "boolean"
                       }
                     },
                     "required": [
@@ -16091,6 +16112,9 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "serviceInfo": {
+                  "$ref": "#/components/schemas/busTripInfoSchema"
                 }
               },
               "required": [
@@ -16152,6 +16176,9 @@
               "url"
             ],
             "additionalProperties": false
+          },
+          "service": {
+            "$ref": "#/components/schemas/busOperatingServiceSchema"
           }
         },
         "required": [
@@ -30111,6 +30138,9 @@
                   "type": "integer",
                   "format": "int64",
                   "description": "Arrival as Unix milliseconds."
+                },
+                "serviceInfo": {
+                  "$ref": "#/components/schemas/busTripInfoSchema"
                 }
               },
               "required": [
@@ -30142,6 +30172,12 @@
           "message": {
             "nullable": true,
             "type": "string"
+          },
+          "service": {
+            "$ref": "#/components/schemas/busOperatingServiceSchema"
+          },
+          "nextService": {
+            "$ref": "#/components/schemas/busOperatingServiceSchema"
           }
         },
         "required": [
@@ -30337,6 +30373,9 @@
             "type": "integer",
             "format": "int64",
             "description": "Arrival as Unix milliseconds."
+          },
+          "serviceInfo": {
+            "$ref": "#/components/schemas/busTripInfoSchema"
           }
         },
         "required": [
@@ -30649,6 +30688,9 @@
               ],
               "additionalProperties": false
             }
+          },
+          "service": {
+            "$ref": "#/components/schemas/busOperatingServiceSchema"
           }
         },
         "required": [
@@ -48940,6 +48982,157 @@
         "required": [
           "id",
           "success"
+        ],
+        "additionalProperties": false
+      },
+      "busTripInfoSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "sourceUrl": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "boolean"
+          },
+          "added": {
+            "type": "boolean"
+          },
+          "boarding": {
+            "type": "string",
+            "nullable": true
+          },
+          "via": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "title",
+          "sourceUrl",
+          "extra",
+          "added",
+          "boarding",
+          "via"
+        ],
+        "additionalProperties": false
+      },
+      "busServiceTableSchema": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "until": {
+            "type": "string",
+            "format": "date"
+          },
+          "url": {
+            "type": "string"
+          },
+          "extra": {
+            "type": "boolean"
+          },
+          "boarding": {
+            "type": "string",
+            "nullable": true
+          },
+          "pattern": {
+            "type": "string",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday",
+              "off"
+            ]
+          },
+          "routeIds": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "title",
+          "from",
+          "until",
+          "url",
+          "extra",
+          "boarding",
+          "pattern",
+          "routeIds"
+        ],
+        "additionalProperties": false
+      },
+      "busOperatingServiceSchema": {
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "dayType": {
+            "type": "string",
+            "enum": [
+              "weekday",
+              "saturday",
+              "sunday"
+            ]
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "scheduled",
+              "suspended",
+              "unpublished"
+            ]
+          },
+          "season": {
+            "type": "string",
+            "enum": [
+              "term",
+              "summer",
+              "winter",
+              null
+            ],
+            "nullable": true
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "regular",
+              "holiday",
+              "makeup",
+              null
+            ],
+            "nullable": true
+          },
+          "sourceUrl": {
+            "type": "string",
+            "nullable": true
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/busServiceTableSchema"
+            }
+          }
+        },
+        "required": [
+          "date",
+          "dayType",
+          "status",
+          "season",
+          "kind",
+          "sourceUrl",
+          "tables"
         ],
         "additionalProperties": false
       }

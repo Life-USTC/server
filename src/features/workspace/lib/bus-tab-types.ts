@@ -9,6 +9,7 @@ export type WorkspaceBusData = Pick<
   | "notice"
   | "preferences"
   | "routes"
+  | "service"
   | "trips"
   | "version"
 >;

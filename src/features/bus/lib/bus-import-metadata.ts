@@ -20,6 +20,7 @@ export function inferBusVersionKey(
     return explicitKey.trim();
   }
 
+  if (payload.calendar) return payload.calendar.key;
   const message = payload.message?.message?.trim();
   const yearSeason = message?.match(/(\d{4})\s*([春夏秋冬])/);
   if (yearSeason) {
@@ -44,6 +45,7 @@ export function inferBusEffectiveFrom(
   explicitEffectiveFrom?: Date | null,
 ) {
   if (explicitEffectiveFrom) return explicitEffectiveFrom;
+  if (payload.calendar) return new Date(payload.calendar.windows[0].from);
 
   const message = payload.message?.message?.trim();
   const yearSeason = message?.match(/(\d{4})\s*([春夏秋冬])/);

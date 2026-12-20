@@ -1,3 +1,6 @@
+import type { BusCalendar } from "./bus-calendar-types";
+import type { BusLocale } from "./bus-timetable-types";
+
 export type BusImportResult = {
   versionId: number;
   versionKey: string;
@@ -21,10 +24,14 @@ export type BusStaticRoute = {
 export type BusStaticRouteSchedule = {
   id: number;
   route: BusStaticRoute;
+  table?: string;
+  via?: Record<string, Record<BusLocale, string>>;
+  added?: string[];
   time: Array<Array<string | null>>;
 };
 
 export type BusStaticPayload = {
+  calendar?: BusCalendar;
   campuses: BusStaticCampus[];
   routes: BusStaticRoute[];
   weekday_routes: BusStaticRouteSchedule[];

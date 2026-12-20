@@ -1,3 +1,5 @@
+import type { BusOperatingService, BusTripInfo } from "./bus-calendar-types";
+
 export type BusRouteListing = {
   id: number;
   nameCn: string;
@@ -8,10 +10,12 @@ export type BusRouteListing = {
 
 export type BusTripSlot = {
   position: number;
-  stopTimes: { stopOrder: number; time: string | null }[];
+  serviceInfo?: BusTripInfo;
+  stopTimes: { stopOrder: number; time: string | null; estimated?: boolean }[];
 };
 
 export type BusRouteTimetable = {
+  service?: BusOperatingService;
   route: BusRouteListing;
   weekday: BusTripSlot[];
   saturday: BusTripSlot[];

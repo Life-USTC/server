@@ -10,6 +10,12 @@ import {
 } from "./fragments";
 import { query } from "./helpers";
 
+const busServiceFields = `service {
+  date dayType status season kind sourceUrl
+  tables { title from until url extra boarding pattern routeIds }
+}`;
+const busInfoFields = `serviceInfo { title sourceUrl extra added boarding via }`;
+
 export const catalogGraphqlOperationDefinitions = [
   query({
     id: "catalog.semester.list.v1",
@@ -159,9 +165,10 @@ export const catalogGraphqlOperationDefinitions = [
     title: "List bus routes",
     description: "Lists public campus bus routes with bounded pagination.",
     document: /* GraphQL */ `
-      query BusRoutes($page: PageInput) {
+      query BusRoutes($page: PageInput, $serviceDate: String) {
         catalog {
-          busRoutes(page: $page) {
+          busRoutes(page: $page, serviceDate: $serviceDate) {
+            ${busServiceFields}
             items {
               ${busRouteFields}
             }
@@ -187,12 +194,13 @@ export const catalogGraphqlOperationDefinitions = [
     id: "catalog.bus.timetable.get.v1",
     title: "Get bus timetable",
     description:
-      "Returns a public route timetable for an optional version and instant.",
+      "Supply serviceDate (YYYY-MM-DD in Shanghai) for published service. Omit for recurring patterns.",
     document: /* GraphQL */ `
       query BusTimetable(
         $routeId: Int!
         $page: PageInput
         $now: DateTime
+        $serviceDate: String
         $versionKey: String
       ) {
         catalog {
@@ -200,30 +208,38 @@ export const catalogGraphqlOperationDefinitions = [
             routeId: $routeId
             page: $page
             now: $now
+            serviceDate: $serviceDate
             versionKey: $versionKey
           ) {
+            ${busServiceFields}
             route {
               ${busRouteFields}
             }
             weekday {
               position
+              ${busInfoFields}
               stopTimes {
                 stopOrder
                 time
+                estimated
               }
             }
             saturday {
               position
+              ${busInfoFields}
               stopTimes {
                 stopOrder
                 time
+                estimated
               }
             }
             sunday {
               position
+              ${busInfoFields}
               stopTimes {
                 stopOrder
                 time
+                estimated
               }
             }
             weekdayPageInfo {
@@ -266,6 +282,7 @@ export const catalogGraphqlOperationDefinitions = [
             tripId
             routeId
             routeDescription
+            ${busInfoFields}
             serviceDate
             timeZone
             departureAtMs

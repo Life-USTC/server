@@ -53,6 +53,7 @@ import {
   validateGraphqlIdList,
   validateGraphqlRoomCode,
   validateGraphqlSearch,
+  validateGraphqlServiceDate,
   validateGraphqlTeacherCode,
   validateGraphqlVersionKey,
   validateGraphqlWeatherLocationKey,
@@ -453,23 +454,57 @@ export const graphqlTypeDefs = /* GraphQL */ `
     stops: [BusRouteStop!]!
   }
 
+  type BusTripInfo {
+    title: String!
+    sourceUrl: String!
+    extra: Boolean!
+    added: Boolean!
+    boarding: String
+    via: String
+  }
+
+  type BusServiceTable {
+    title: String!
+    from: Date!
+    until: Date!
+    url: String!
+    extra: Boolean!
+    boarding: String
+    pattern: String!
+    routeIds: [Int!]!
+  }
+
+  type BusOperatingService {
+    date: Date!
+    dayType: String!
+    status: String!
+    season: String
+    kind: String
+    sourceUrl: String
+    tables: [BusServiceTable!]!
+  }
+
   type BusStopTime {
+    estimated: Boolean
     stopOrder: Int!
     time: String
   }
 
   type BusTripSlot {
+    serviceInfo: BusTripInfo
     position: Int!
     stopTimes: [BusStopTime!]!
   }
 
   type BusRoutePage {
+    service: BusOperatingService
     items: [BusRoute!]!
     campuses: [BusCampus!]!
     pageInfo: PageInfo!
   }
 
   type BusRouteTimetable {
+    service: BusOperatingService
     route: BusRoute!
     weekday: [BusTripSlot!]!
     saturday: [BusTripSlot!]!
@@ -481,6 +516,7 @@ export const graphqlTypeDefs = /* GraphQL */ `
   }
 
   type BusNextDeparture {
+    serviceInfo: BusTripInfo
     tripId: Int!
     routeId: Int!
     routeDescription: String!
@@ -564,11 +600,12 @@ export const graphqlTypeDefs = /* GraphQL */ `
     section(jwId: Int!): Section
     teachers(page: PageInput, filter: TeacherFilter): TeacherPage!
     teacher(id: Int!): Teacher
-    busRoutes(page: PageInput): BusRoutePage!
+    busRoutes(page: PageInput, serviceDate: String): BusRoutePage!
     busTimetable(
       routeId: Int!
       page: PageInput
       now: DateTime
+      serviceDate: String
       versionKey: String
     ): BusRouteTimetable
     """The next scheduled shuttle for this direction, looking up to seven days ahead."""
@@ -836,11 +873,16 @@ export const graphqlSchema = createSchema<
         },
         async busRoutes(
           _parent,
-          args: { page?: GraphqlPageInput | null },
+          args: { page?: GraphqlPageInput | null; serviceDate?: string | null },
           context,
         ) {
-          const { routes, campuses } = await listBusRoutes(context.locale);
+          const result = await listBusRoutes(
+            context.locale,
+            validateGraphqlServiceDate(args.serviceDate),
+          );
+          const { routes, campuses } = result;
           return {
+            service: result.service,
             ...paginateGraphqlArray(routes.map(capGraphqlBusRoute), args.page),
             campuses: capGraphqlBusCampuses(campuses),
           };
@@ -851,6 +893,7 @@ export const graphqlSchema = createSchema<
             routeId: number;
             page?: GraphqlPageInput | null;
             now?: string | null;
+            serviceDate?: string | null;
             versionKey?: string | null;
           },
           context,
@@ -860,6 +903,7 @@ export const graphqlSchema = createSchema<
             routeId,
             locale: context.locale,
             now: args.now ?? undefined,
+            serviceDate: validateGraphqlServiceDate(args.serviceDate),
             versionKey: validateGraphqlVersionKey(args.versionKey),
           });
           if (!result) return null;
@@ -868,6 +912,7 @@ export const graphqlSchema = createSchema<
           const saturdayPage = paginateGraphqlArray(result.saturday, args.page);
           const sundayPage = paginateGraphqlArray(result.sunday, args.page);
           return {
+            service: result.service,
             route: capGraphqlBusRoute(result.route),
             weekday: capGraphqlBusTripSlots(weekdayPage.data),
             saturday: capGraphqlBusTripSlots(saturdayPage.data),

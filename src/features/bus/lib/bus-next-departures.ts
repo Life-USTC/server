@@ -55,6 +55,7 @@ export function buildNextBusDeparturesFromData(
   ).length;
 
   const nextAvailableDeparture =
+    !data.service &&
     input.includeNextAvailableGuidance !== false &&
     upcomingCount === 0 &&
     applicableRoutes.length > 0
@@ -75,6 +76,7 @@ export function buildNextBusDeparturesFromData(
   });
 
   return {
+    ...(data.service && { service: data.service }),
     originCampus,
     destinationCampus,
     atTime: now.toISOString(),

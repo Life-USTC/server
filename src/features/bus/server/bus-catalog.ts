@@ -1,65 +1,42 @@
 import type { AppLocale } from "@/i18n/config";
-import { prisma } from "@/lib/db/prisma";
-import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { toRouteListing } from "../lib/bus-route-listing";
 import { busTripsToSlots } from "../lib/bus-route-slots";
-import type {
-  BusCampusSummary,
-  BusRouteListing,
-  BusRouteTimetable,
-} from "../lib/bus-types";
+import type { BusRouteListing, BusRouteTimetable } from "../lib/bus-types";
 import { getBusCampuses } from "./bus-campus-records";
-import { getBusVersionTopology, getVersionRouteIds } from "./bus-route-records";
-import { findEffectiveBusVersion } from "./bus-version";
+import { getStaticBusTimetableData } from "./bus-timetable-data";
 
-export async function listBusRoutes(
-  locale: AppLocale,
-): Promise<{ routes: BusRouteListing[]; campuses: BusCampusSummary[] }> {
-  const dateKey = shanghaiDayjs().format("YYYY-MM-DD");
-  const version = await findEffectiveBusVersion(dateKey);
-  if (!version) {
-    return { routes: [], campuses: await getBusCampuses(locale) };
-  }
-
-  const [topology, versionRouteIds] = await Promise.all([
-    getBusVersionTopology(locale, version.id),
-    getVersionRouteIds(version.id),
-  ]);
-  if (!topology) return { routes: [], campuses: [] };
-
-  const routes = topology.routes
-    .filter((record) => versionRouteIds.has(record.id))
+export async function listBusRoutes(locale: AppLocale, serviceDate?: string) {
+  const data = await getStaticBusTimetableData({ locale, serviceDate });
+  if (!data) return { routes: [], campuses: await getBusCampuses(locale) };
+  const routes = data.routes
     .map((r) => toRouteListing(locale, r))
     .filter((r): r is BusRouteListing => r != null);
-
-  return { routes, campuses: topology.campuses };
+  return {
+    routes,
+    campuses: data.campuses,
+    ...(data.service && { service: data.service }),
+  };
 }
 
 export async function getBusRouteTimetable(input: {
   routeId: number;
   locale: AppLocale;
   now?: string;
+  serviceDate?: string;
   versionKey?: string | null;
 }): Promise<BusRouteTimetable | null> {
-  const locale = input.locale;
-  const now = input.now ? shanghaiDayjs(input.now) : shanghaiDayjs();
-  const dateKey = now.format("YYYY-MM-DD");
-  const version = await findEffectiveBusVersion(dateKey, input.versionKey);
-  if (!version) return null;
-
-  const topology = await getBusVersionTopology(locale, version.id);
-  if (!topology) return null;
-
-  const records = topology.routes;
+  const { locale } = input;
+  const data = await getStaticBusTimetableData(input);
+  if (!data) return null;
+  const records = data.routes;
   const record = records.find((r) => r.id === input.routeId);
   if (!record) return null;
   const listing = toRouteListing(locale, record);
   if (!listing) return null;
 
-  const routeTrips = await prisma.busTrip.findMany({
-    where: { versionId: version.id, routeId: input.routeId },
-    orderBy: [{ dayType: "asc" }, { position: "asc" }],
-  });
+  const routeTrips = data.trips.filter(
+    (trip) => trip.routeId === input.routeId,
+  );
 
   const weekdayTrips = routeTrips.filter((trip) => trip.dayType === "weekday");
   const saturdayTrips = routeTrips.filter(
@@ -81,6 +58,7 @@ export async function getBusRouteTimetable(input: {
     .filter((r): r is BusRouteListing => r != null);
 
   return {
+    ...(data.service && { service: data.service }),
     route: listing,
     weekday: busTripsToSlots(weekdayTrips),
     saturday: busTripsToSlots(saturdayTrips),

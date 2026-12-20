@@ -1,5 +1,7 @@
 import type { BusScheduleDayType } from "@/generated/prisma/client";
 
+import type { BusOperatingService, BusTripInfo } from "./bus-calendar-types";
+
 export type BusLocale = "zh-cn" | "en-us";
 export type BusResolvedDayType = BusScheduleDayType | "auto";
 export type BusTripStatus = "upcoming" | "departed";
@@ -35,9 +37,11 @@ export type BusTripStopTime = {
   time: string | null;
   minutesSinceMidnight: number | null;
   isPassThrough: boolean;
+  estimated?: boolean;
 };
 
 export type BusTripSummary = {
+  serviceInfo?: BusTripInfo;
   id: number;
   routeId: number;
   dayType: BusScheduleDayType;
@@ -75,11 +79,13 @@ export type BusPreferencePayload = BusUserPreferenceSummary;
 export type BusTimetableInput = {
   locale: BusLocale;
   now?: string;
+  serviceDate?: string;
   versionKey?: string | null;
   userId?: string | null;
 };
 
 export type BusTimetableData = {
+  service?: BusOperatingService;
   locale: BusLocale;
   fetchedAt: string;
   version: BusScheduleVersionSummary | null;

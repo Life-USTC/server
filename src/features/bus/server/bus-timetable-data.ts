@@ -14,6 +14,11 @@ import type {
   BusTimetableSnapshot,
   BusTripSummary,
 } from "../lib/bus-types";
+import {
+  type BusRelease,
+  indexBusCalendar,
+  resolveBusService,
+} from "./bus-operating-calendar";
 import { getBusPreference } from "./bus-preferences";
 import { getBusVersionTopology } from "./bus-route-records";
 import {
@@ -25,7 +30,6 @@ import {
 } from "./bus-version";
 
 type StaticBusTimetableData = Omit<BusTimetableData, "preferences">;
-type CachedStaticBusTimetableData = Omit<StaticBusTimetableData, "fetchedAt">;
 
 const STATIC_BUS_TIMETABLE_CACHE_TTL_MS = PUBLIC_CATALOG_RUNTIME_CACHE_TTL_MS;
 
@@ -47,6 +51,7 @@ function getStaticBusTimetableCacheKey(input: {
   versionKey?: string | null;
 }) {
   return JSON.stringify([
+    "calendar-v1",
     input.locale,
     input.dateKey,
     input.versionKey == null
@@ -59,7 +64,7 @@ async function loadStaticBusTimetableData(input: {
   locale: BusTimetableInput["locale"];
   version: BusVersionRuntime;
   versionRecords: BusVersionRuntime[];
-}): Promise<CachedStaticBusTimetableData | null> {
+}): Promise<BusRelease | null> {
   const [topology, tripRows] = await Promise.all([
     getBusVersionTopology(input.locale ?? "zh-cn", input.version.id),
     prisma.busTrip.findMany({
@@ -98,18 +103,20 @@ async function loadStaticBusTimetableData(input: {
     },
     campuses: topology.campuses,
     routes,
-    trips,
+    ...(topology.calendarPayload
+      ? indexBusCalendar(topology.calendarPayload, trips, locale)
+      : { trips }),
     availableVersions: summarizeBusVersions(input.versionRecords),
     notice: busVersionNotice(input.version),
   };
 }
 
-export async function getStaticBusTimetableData(
+export async function getBusRelease(
   input: Omit<BusTimetableInput, "userId">,
-): Promise<StaticBusTimetableData | null> {
+): Promise<BusRelease | null> {
   const locale = input.locale ?? "zh-cn";
   const now = input.now ? shanghaiDayjs(input.now) : shanghaiDayjs();
-  const dateKey = now.format("YYYY-MM-DD");
+  const dateKey = input.serviceDate ?? now.format("YYYY-MM-DD");
   const cacheKey = getStaticBusTimetableCacheKey({
     dateKey,
     locale,
@@ -145,7 +152,26 @@ export async function getStaticBusTimetableData(
     },
   );
 
-  return data ? { ...data, fetchedAt: now.toISOString() } : null;
+  return data;
+}
+
+export async function getStaticBusTimetableData(
+  input: Omit<BusTimetableInput, "userId">,
+): Promise<StaticBusTimetableData | null> {
+  const now = shanghaiDayjs(input.now);
+  const release = await getBusRelease({ ...input, now: now.toISOString() });
+  if (!release) return null;
+  return {
+    ...resolveBusService(
+      release,
+      input.serviceDate ?? now.format("YYYY-MM-DD"),
+      {
+        dated: Boolean(input.serviceDate),
+        pinned: Boolean(input.versionKey),
+      },
+    ),
+    fetchedAt: now.toISOString(),
+  };
 }
 
 export async function getBusTimetableData(
@@ -167,6 +193,7 @@ export async function getBusTimetableSnapshot(
     locale: input.locale,
     userId: input.userId,
     now: input.now,
+    serviceDate: shanghaiDayjs(input.now).format("YYYY-MM-DD"),
   });
 
   if (!data) return null;

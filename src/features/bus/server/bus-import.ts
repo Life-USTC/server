@@ -21,6 +21,10 @@ import {
   upsertBusRoutes,
 } from "./bus-import-writes";
 
+import { activeBusFingerprint } from "./bus-release-review";
+
+export class BusReviewChangedError extends Error {}
+
 export type BusImportStage =
   | "lock-versions"
   | "audit"
@@ -57,10 +61,14 @@ export async function importBusStaticPayload(
   assertBusRouteConsistency(payload);
 
   const checksum = await checksumBusPayload(payload);
+  if (payload.calendar && options?.reviewed?.checksum !== checksum)
+    throw new BusReviewChangedError();
   const versionKey = inferBusVersionKey(payload, options?.versionKey);
   const versionTitle = inferBusVersionTitle(payload, options?.versionTitle);
   const effectiveFrom = inferBusEffectiveFrom(payload, options?.effectiveFrom);
-  const effectiveUntil = options?.effectiveUntil ?? null;
+  const until = payload.calendar?.windows.at(-1)?.until;
+  const effectiveUntil =
+    options?.effectiveUntil ?? (until ? new Date(until) : null);
 
   return withUserDbContext(actor.userId, async (tx) => {
     let stage: BusImportStage = "lock-versions";
@@ -70,12 +78,23 @@ export async function importBusStaticPayload(
       `;
       if (!lock?.allowed) return null;
 
+      if (options?.reviewed) {
+        const active = await tx.busScheduleVersion.findMany({
+          where: { isEnabled: true },
+          select: { id: true, checksum: true, updatedAt: true },
+        });
+        if ((await activeBusFingerprint(active)) !== options.reviewed.active)
+          throw new BusReviewChangedError();
+      }
+
       stage = "find-existing-version";
       const existing = await findExistingBusScheduleVersion(tx, {
         checksum,
         versionKey,
       });
 
+      // Published calendar keys are immutable. Use version activation for rollbacks.
+      if (payload.calendar && existing) throw new BusReviewChangedError();
       if (existing) {
         stage = "refresh-existing-version";
         await refreshExistingBusScheduleVersion(tx, {
@@ -154,6 +173,7 @@ export async function importBusStaticPayload(
       );
       return { versionId: version.id, versionKey: version.key, ...counts };
     } catch (error) {
+      if (error instanceof BusReviewChangedError) throw error;
       throw new BusImportStageError(stage, error);
     }
   });

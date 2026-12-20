@@ -96,11 +96,18 @@ export const accountClientActivityQuerySchema = z.object({
   limit: accountClientActivityLimitSchema.optional(),
 });
 
+const busServiceDate = z.iso
+  .date()
+  .describe("Shanghai service date (YYYY-MM-DD). Omit for recurring patterns.")
+  .optional();
+
 export const busQuerySchema = z.object({
+  serviceDate: busServiceDate,
   versionKey: busVersionKeySchema.optional(),
 });
 
 export const busRouteSearchQuerySchema = z.object({
+  serviceDate: busServiceDate,
   originCampusId: positiveCampusIdQuerySchema.optional(),
   destinationCampusId: positiveCampusIdQuerySchema.optional(),
   versionKey: busVersionKeySchema.optional(),

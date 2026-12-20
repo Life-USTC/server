@@ -18,7 +18,10 @@ export function labelOffset(position: Pos, label?: string): LabelOffset {
   if (label?.includes("高新") || label?.includes("先研院")) {
     return { dx: sideGap, dy: 6, textAnchor: "start" };
   }
-  if (label?.includes("东区") || label?.includes("南区")) {
+  if (label?.includes("南区")) {
+    return { dx: -sideGap, dy: 6, textAnchor: "end" };
+  }
+  if (label?.includes("东区") || label?.includes("太湖")) {
     return { dx: sideGap, dy: 6, textAnchor: "start" };
   }
   if (position.y > SVG_H * 0.75) {

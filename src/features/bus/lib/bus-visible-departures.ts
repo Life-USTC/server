@@ -30,6 +30,9 @@ export function buildVisibleBusDepartures({
           ? []
           : [
               {
+                ...(trip.trip.serviceInfo && {
+                  serviceInfo: trip.trip.serviceInfo,
+                }),
                 tripId: trip.trip.id,
                 routeId: route.route.id,
                 route: {

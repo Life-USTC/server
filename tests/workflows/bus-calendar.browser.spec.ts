@@ -1,0 +1,139 @@
+import { expect, test } from "@playwright/test";
+import { Client } from "pg";
+
+test.use({ locale: "en-US" });
+
+test("a shuttle rider can move from break to suspension, term and an unpublished day", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const key = `calendar-ui-${crypto.randomUUID()}`;
+  const campuses = [
+    { id: 7, name: "太湖路园区", latitude: 31.82, longitude: 117.29 },
+    { id: 1, name: "东区", latitude: 31.84, longitude: 117.27 },
+  ];
+  const route = { id: 13, campuses };
+  const sourceUrl = "https://www.ustc.edu.cn/info/1029/26295.htm";
+  const from = "2035-08-25";
+  const until = "2035-08-29";
+  const table = {
+    title: { "zh-cn": "太湖路园区", "en-us": "Taihu Road" },
+    from,
+    until,
+    extra: false,
+    estimatedArrival: false,
+    url: sourceUrl,
+  };
+  const data = {
+    campuses,
+    routes: [route],
+    weekday_routes: [
+      { id: 1, route, table: "summer", time: [["09:10", "09:40"]] },
+      {
+        id: 2,
+        route,
+        table: "fall",
+        time: [["07:10", "07:30"]],
+        added: ["07:10"],
+        via: { "07:10": { "zh-cn": "途经北门", "en-us": "Via North Gate" } },
+      },
+    ],
+    saturday_routes: [],
+    sunday_routes: [],
+    calendar: {
+      schema: 1,
+      key,
+      tables: {
+        summer: { ...table, until: "2035-08-26", estimatedArrival: true },
+        fall: { ...table, from: "2035-08-27" },
+      },
+      windows: [
+        {
+          from,
+          until: from,
+          season: "summer",
+          kind: "regular",
+          sourceUrl,
+          services: { summer: "weekday" },
+        },
+        {
+          from: "2035-08-26",
+          until: "2035-08-26",
+          season: "summer",
+          kind: "holiday",
+          sourceUrl,
+          services: { summer: "off" },
+        },
+        {
+          from: "2035-08-27",
+          until: "2035-08-27",
+          season: "term",
+          kind: "regular",
+          sourceUrl,
+          services: { fall: "auto" },
+        },
+        {
+          from: until,
+          until,
+          season: "term",
+          kind: "regular",
+          sourceUrl,
+          services: { fall: "auto" },
+        },
+      ],
+    },
+  };
+  await db.connect();
+  try {
+    const version = await db.query<{ id: number }>(
+      `INSERT INTO "BusScheduleVersion"(key,title,checksum,"rawJson","effectiveFrom","effectiveUntil","updatedAt")
+      VALUES($1,'Calendar UI',$1,$2,$3,$4,now()) RETURNING id`,
+      [key, data, from, until],
+    );
+    await db.query(
+      `INSERT INTO "BusTrip" ("versionId","routeId","dayType",position,"stopTimes") VALUES
+      ($1,13,'weekday',0,'["09:10","09:40"]'), ($1,13,'weekday',1,'["07:10","07:30"]')`,
+      [version.rows[0].id],
+    );
+    await page.clock.setFixedTime(new Date("2035-08-25T06:00:00+08:00"));
+    await page.goto("/catalog/bus?from=7&to=1");
+    await page
+      .getByRole("tab", { name: "Full timetable", exact: true })
+      .click();
+    const timetable = page.getByRole("table", { name: "Campus shuttle" });
+    const next = page.getByRole("button", { name: "Next day", exact: true });
+    await expect(
+      page.getByRole("button", { name: /2035-08-25 · Summer break/ }),
+    ).toBeVisible();
+    await expect(timetable).toContainText("09:10");
+    await expect(timetable).toContainText("~09:40");
+    await next.click();
+    await expect(
+      page.getByText("This line is suspended on the selected date."),
+    ).toBeVisible();
+    await expect(timetable).toHaveCount(0);
+    await next.click();
+    await expect(
+      page.getByRole("button", { name: /2035-08-27 · In term/ }),
+    ).toBeVisible();
+    await expect(timetable).toContainText("07:10");
+    await expect(timetable).toContainText("Via North Gate");
+    await expect(timetable).not.toContainText("09:10");
+    await next.click();
+    await expect(
+      page.getByText(
+        "The university has not published a timetable for this date.",
+      ),
+    ).toBeVisible();
+    await expect(timetable).toHaveCount(0);
+    await page
+      .getByRole("button", { name: "Previous day", exact: true })
+      .click();
+    await expect(timetable).toContainText("07:10");
+  } finally {
+    await db.query('DELETE FROM "BusScheduleVersion" WHERE key=$1', [key]);
+    await db.end();
+  }
+});

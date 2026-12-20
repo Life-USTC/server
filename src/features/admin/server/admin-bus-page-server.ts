@@ -5,6 +5,7 @@ import {
 } from "@/features/admin/server/admin-page-data";
 import { loadBusStaticPayload } from "@/features/bus/lib/bus-static-source";
 import {
+  BusReviewChangedError,
   getBusImportFailureStage,
   importBusStaticPayload,
 } from "@/features/bus/server/bus-import";
@@ -38,9 +39,17 @@ function getCopy(locale: AppLocale) {
   };
 }
 
-export const loadAdminBusPage = async ({ locals, request }: AdminBusEvent) => {
+export const loadAdminBusPage = async ({
+  locals,
+  request,
+  url,
+}: AdminBusEvent & Pick<RequestEvent, "url">) => {
   return {
-    ...(await getAdminBusPage(request)),
+    ...(await getAdminBusPage(
+      request,
+      locals.locale,
+      url.searchParams.get("review") === "1",
+    )),
     locale: locals.locale,
     copy: getCopy(locals.locale),
   };
@@ -98,16 +107,32 @@ export const adminBusActions = {
       requireActive: true,
       requireRecent: true,
     });
+    const form = await request.formData();
+    const checksum = form.get("checksum");
+    const active = form.get("active");
+    if (
+      typeof checksum !== "string" ||
+      typeof active !== "string" ||
+      !/^[a-f0-9]{64}$/.test(checksum) ||
+      !/^[a-f0-9]{64}$/.test(active)
+    )
+      return failure(copy.reviewChanged, 409);
     let result: Awaited<ReturnType<typeof importBusStaticPayload>>;
     try {
       const payload = await loadBusStaticPayload();
-      result = await importBusStaticPayload(payload, {
-        userId: admin.id,
-        requestId: locals.requestId,
-      });
+      result = await importBusStaticPayload(
+        payload,
+        {
+          userId: admin.id,
+          requestId: locals.requestId,
+        },
+        { reviewed: { checksum, active } },
+      );
       if (!result) return failure(copy.actionFailed, 403);
       await invalidateCatalogDataCaches();
     } catch (error) {
+      if (error instanceof BusReviewChangedError)
+        return failure(copy.reviewChanged, 409);
       logServerActionError("admin.bus.import-static.failed", error, {
         action: "import-static",
         importStage: getBusImportFailureStage(error) ?? "load-or-validate",

@@ -31,8 +31,8 @@ import {
   filterBusTableRoutes,
 } from "@/features/bus/lib/bus-table-filters";
 import type { BusUserPreferenceSummary } from "@/features/bus/lib/bus-types";
-import { isBusVersionEffectiveOn } from "@/features/bus/lib/bus-version-date";
 import {
+  busServiceLabel,
   hasEstimatedBusTimes,
   nextBusTripHighlightKey,
 } from "@/features/workspace/lib/bus";
@@ -51,6 +51,7 @@ import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 import { replaceState } from "$app/navigation";
 import { page } from "$app/state";
 import BusCampusPicker from "./BusCampusPicker.svelte";
+import BusServiceSources from "./BusServiceSources.svelte";
 import BusTabNextDepartures from "./BusTabNextDepartures.svelte";
 import BusTabSettings from "./BusTabSettings.svelte";
 import BusTabTimetable from "./BusTabTimetable.svelte";
@@ -77,10 +78,13 @@ let loadAttempt = $state(0);
 const fallback = latestRead(
   () => (bus ? null : { loadAttempt }),
   async (_, signal) => {
-    const response = await fetch("/api/catalog/bus", {
-      credentials: "same-origin",
-      signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
-    });
+    const response = await fetch(
+      `/api/catalog/bus?serviceDate=${shanghaiDayjs().format("YYYY-MM-DD")}`,
+      {
+        credentials: "same-origin",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
+      },
+    );
     if (!response.ok) throw new Error("Could not load the timetable");
     return (await response.json()) as WorkspaceBusData;
   },
@@ -139,24 +143,14 @@ const currentSchedule = $derived(serviceDate === today);
 const dayType = $derived(
   resolveClientBusDayType(shanghaiDayjs(serviceDate).toDate()),
 );
-const timetableTitle = $derived(`${serviceDate} · ${busCopy.dayType[dayType]}`);
-
-// The server returns enabled versions in precedence order. Do not use its
-// general catalog fallback for a date outside all published service periods.
-function versionOn(date: string) {
-  return baseBus?.availableVersions.find((version) =>
-    isBusVersionEffectiveOn(version, date),
-  )?.key;
-}
-const versionKey = $derived(versionOn(serviceDate));
+// Date changes can replace a single line or add a special trip without a
+// version change. Never display the previous date while the read is in flight.
 let versionAttempt = $state(0);
+const useInitial = $derived(baseBus?.service?.date === serviceDate);
 const dated = latestRead(
-  () =>
-    timetableOpen && versionKey && versionKey !== baseBus?.version?.key
-      ? { versionKey, versionAttempt }
-      : null,
-  async ({ versionKey }, signal) => {
-    const query = new URLSearchParams({ versionKey });
+  () => (baseBus && !useInitial ? { serviceDate, versionAttempt } : null),
+  async ({ serviceDate }, signal) => {
+    const query = new URLSearchParams({ serviceDate });
     const response = await fetch(`/api/catalog/bus?${query}`, {
       credentials: "omit",
       signal: AbortSignal.any([signal, AbortSignal.timeout(15_000)]),
@@ -165,21 +159,19 @@ const dated = latestRead(
     return (await response.json()) as WorkspaceBusData;
   },
 );
-const schedule = $derived(
-  !timetableOpen
-    ? baseBus
-    : !versionKey
-      ? null
-      : versionKey === baseBus?.version?.key
-        ? baseBus
-        : dated.value,
+const schedule = $derived(useInitial ? baseBus : dated.value);
+const unavailable = $derived(schedule?.service?.status === "unpublished");
+const scheduleLabel = $derived(
+  schedule ? busServiceLabel(busCopy, schedule.service, dayType) : "",
 );
-// Keep the date and endpoint controls usable when a schedule is missing.
+const timetableTitle = $derived(
+  scheduleLabel ? `${serviceDate} · ${scheduleLabel}` : serviceDate,
+);
 const loadedBus = $derived(schedule ?? baseBus);
 function selectDate(date: string) {
   plannerControlsOpen = false;
-  if (versionOn(date) !== versionKey) {
-    // A route ID can refer to a different service in another version.
+  if (date !== serviceDate) {
+    // Route identifiers and stops can change between two dates in one release.
     tableDraft = {};
     tableFilters = {};
   }
@@ -221,6 +213,16 @@ const routes = $derived(
         now: currentSchedule ? referenceTime : null,
       })
     : [],
+);
+const appliedRouteIds = $derived(routes.map((r) => r.route.id));
+const suspended = $derived(
+  schedule?.service?.status === "suspended" ||
+    (appliedRouteIds.length > 0 &&
+      appliedRouteIds.every((id) =>
+        schedule?.service?.tables.some(
+          (table) => table.pattern === "off" && table.routeIds.includes(id),
+        ),
+      )),
 );
 const busApplicableRoutes = $derived(
   filterBusTableRoutes(
@@ -462,7 +464,7 @@ function clearFilters() {
           </Alert.Root>
         {/if}
         <Tabs.Content value="upcoming" class="min-w-0">
-          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={routes.length > 0} />
+          <BusTabNextDepartures {busCopy} {originCampusId} {destinationCampusId} hasRoutes={routes.length > 0} {suspended} />
         </Tabs.Content>
         <Tabs.Content value="timetable" class="min-w-0">
           <div class="grid min-w-0 gap-3">
@@ -476,14 +478,14 @@ function clearFilters() {
                   if (target instanceof Element && target.closest("[data-planner-actions]")) cancel();
                 }}
               >
-                <div class="flex min-w-0 flex-wrap items-center gap-1">
+                <div class="flex min-w-0 flex-wrap items-center gap-1 @min-[20rem]/planner:flex-nowrap">
                   <div class="flex min-w-0 max-w-full items-center">
                     <Button variant="ghost" size="icon" class="size-11" icon={ChevronLeftIcon} aria-label={busCopy.previousDay} onclick={() => shiftDate(-1)} />
                     <Popover.Trigger>
                       {#snippet render({ props })}
                         <Button {...props} variant="outline" icon={CalendarDaysIcon} title={busCopy.travelDate}
-                          class="min-h-11 min-w-0 shrink whitespace-normal px-2 text-sm tabular-nums max-md:text-sm md:min-h-11 @max-[19rem]/planner:[&_svg]:hidden @max-[16rem]/planner:px-0.5">
-                          <span class="min-w-0 wrap-anywhere">{timetableTitle}</span>
+                          class="min-h-11 min-w-0 shrink whitespace-normal px-2 text-sm tabular-nums max-md:text-sm md:min-h-11 @max-[24rem]/planner:[&_svg]:hidden @max-[16rem]/planner:px-0.5">
+                          <span class="min-w-0 wrap-anywhere text-balance">{timetableTitle}</span>
                         </Button>
                       {/snippet}
                     </Popover.Trigger>
@@ -504,7 +506,7 @@ function clearFilters() {
                     />
                   </div>
                 </Popover.Content>
-                {#if schedule}
+                {#if schedule && !unavailable && !suspended}
                   <div class="compact-toolbar top-[calc(3.75rem+1px)] z-10 flex @min-[15rem]/planner:[@media(min-height:28rem)]:sticky min-w-0 flex-wrap items-center gap-x-3 gap-y-1 bg-background sm:gap-x-6">
                     <div class="flex min-w-0 flex-wrap items-center gap-x-4 @max-[18rem]/planner:[&_svg]:hidden">
                       <TableFieldFilter
@@ -538,8 +540,10 @@ function clearFilters() {
                 {/if}
               </Popover.Root>
             </form>
-            {#if !versionKey}
-              <EmptyState title={busCopy.noTimetable} />
+            {#if unavailable}
+              <EmptyState title={busCopy.noTimetable} description={busCopy.service.unpublished} />
+            {:else if suspended}
+              <EmptyState title={busCopy.service.suspended} />
             {:else if schedule === undefined}
               <Skeleton class="h-32 w-full" />
             {:else if !schedule}
@@ -556,6 +560,9 @@ function clearFilters() {
                 onFilterChange={updateFilters}
                 {formId}
               />
+            {/if}
+            {#if schedule?.service}
+              <BusServiceSources service={schedule.service} routeIds={appliedRouteIds} copy={busCopy} />
             {/if}
           </div>
         </Tabs.Content>

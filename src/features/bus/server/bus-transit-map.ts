@@ -20,23 +20,31 @@ export async function getBusMapData(input: {
   const timetable = await getStaticBusTimetableData({
     locale,
     now: now.toISOString(),
+    serviceDate: now.format("YYYY-MM-DD"),
     versionKey: input.versionKey,
   });
   if (!timetable) return null;
 
   const tripCounts = buildBusRouteTripCounts(timetable.trips);
 
-  const campusNodes: BusMapCampusNode[] = timetable.campuses.map((c) => ({
-    id: c.id,
-    namePrimary: c.namePrimary,
-    nameSecondary: c.nameSecondary,
-    latitude: c.latitude,
-    longitude: c.longitude,
-  }));
+  if (!tripCounts.size) return null;
+  const records = timetable.routes.filter((route) => tripCounts.has(route.id));
+  const stops = new Set(
+    records.flatMap((route) => route.stops.map((s) => s.campus.id)),
+  );
+  const campusNodes: BusMapCampusNode[] = timetable.campuses
+    .filter((c) => stops.has(c.id))
+    .map((c) => ({
+      id: c.id,
+      namePrimary: c.namePrimary,
+      nameSecondary: c.nameSecondary,
+      latitude: c.latitude,
+      longitude: c.longitude,
+    }));
 
   const routeEdges = buildBusRouteEdges({
     locale,
-    records: timetable.routes,
+    records,
     tripCounts,
   });
 

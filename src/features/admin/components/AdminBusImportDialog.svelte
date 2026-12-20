@@ -9,11 +9,14 @@ import type { AdminBusCopy, AdminBusEnhancedAction } from "./admin-bus-types";
 interface Props {
   close: () => void;
   copy: AdminBusCopy;
+  checksum: string;
+  active: string;
   enhancedAction: AdminBusEnhancedAction;
   pendingAction: string | null;
 }
 
-let { close, copy, enhancedAction, pendingAction }: Props = $props();
+let { close, copy, checksum, active, enhancedAction, pendingAction }: Props =
+  $props();
 </script>
 
 <Dialog.Root
@@ -32,6 +35,8 @@ let { close, copy, enhancedAction, pendingAction }: Props = $props();
       action="?/importStatic"
       use:enhance={enhancedAction("import", close)}
     >
+      <input type="hidden" name="checksum" value={checksum} />
+      <input type="hidden" name="active" value={active} />
       <div class="px-5 py-4">
         <Alert.Message>{copy.importWarning}</Alert.Message>
       </div>
