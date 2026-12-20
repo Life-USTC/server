@@ -66,7 +66,10 @@ test("section introduction keeps its context readable beside or below the course
 
 test("section facts opened before hydration stay open only for this section", async ({
   page,
+  isMobile,
 }) => {
+  // A short laptop uses an inner scroll pane, with the facts below the agenda.
+  if (!isMobile) await page.setViewportSize({ width: 1100, height: 720 });
   const startup = Promise.withResolvers<void>();
   await page.route("**/_app/immutable/entry/start.*.js", async (route) => {
     await startup.promise;
@@ -74,15 +77,21 @@ test("section facts opened before hydration stay open only for this section", as
   });
   const more = page.getByText("更多班级信息", { exact: true });
   const hours = page.getByText("总学时", { exact: true });
-  const top = () => more.evaluate((el) => el.getBoundingClientRect().top);
-  let openedAt: number;
+  const position = () =>
+    more.evaluate((el) => {
+      const { top, x, width } = el.getBoundingClientRect();
+      return { top, x, width };
+    });
+  let openedAt: Awaited<ReturnType<typeof position>>;
   try {
     await page.goto("/catalog/sections/9902001", { waitUntil: "commit" });
+    await expect(more).toBeVisible();
     await page.evaluate(() => document.fonts.ready);
     await more.focus();
     await page.keyboard.press("Enter");
     await expect(hours).toBeVisible();
-    openedAt = await top();
+    openedAt = await position();
+    expect(openedAt.width).toBeGreaterThan(0);
   } finally {
     startup.resolve();
   }
@@ -93,7 +102,10 @@ test("section facts opened before hydration stay open only for this section", as
   );
   await expect(hours).toBeVisible();
   await expect(more).toBeInViewport();
-  expect(Math.abs((await top()) - openedAt)).toBeLessThanOrEqual(1);
+  const current = await position();
+  expect(Math.abs(current.top - openedAt.top)).toBeLessThanOrEqual(1);
+  expect(current.x).toBe(openedAt.x);
+  expect(current.width).toBe(openedAt.width);
   await expect(more).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(hours).toBeHidden();
@@ -107,6 +119,39 @@ test("section facts opened before hydration stay open only for this section", as
   await expect(page).toHaveURL(/\/catalog\/sections\/9902005$/);
   await expect(more).toBeVisible();
   await expect(hours).toBeHidden();
+});
+
+test("late homework respects a reader who scrolled away from the facts", async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: isMobile ? 390 : 1100, height: 600 });
+  const viewer = "**/_internal/catalog/sections/9902001/viewer";
+  const pending = page.waitForRequest(viewer);
+  const personal = Promise.withResolvers<void>();
+  await page.route(viewer, async (route) => {
+    await personal.promise;
+    await route.continue();
+  });
+  const detail = page.locator("[data-detail-scroll-container]");
+  const pane = isMobile
+    ? page.locator("[data-shell-scroll-container]")
+    : detail;
+  const more = page.getByText("更多班级信息", { exact: true });
+  try {
+    await page.goto("/catalog/sections/9902001");
+    await pending;
+    await more.click();
+    await expect(page.locator("#overview[open]")).toBeVisible();
+    await pane.evaluate((el) => el.scrollTo(0, 0));
+    await expect(more).not.toBeInViewport();
+  } finally {
+    personal.resolve();
+  }
+  await expect(detail).toHaveAttribute("aria-busy", "false");
+  await expect(pane).toHaveJSProperty("scrollTop", 0);
+  await expect(more).not.toBeInViewport();
+  await expect(page.locator("#overview[open]")).toBeVisible();
 });
 
 test("section materials show the textbook ISBN and reference under the introduction", async ({

@@ -25,6 +25,7 @@ import SectionTeachersCard from "@/features/section-detail/components/SectionTea
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import { sectionTableAnchor } from "@/features/section-detail/lib/section-detail-tab";
 import { sectionIntroductionFacts } from "@/features/section-detail/lib/section-introduction-facts";
+import { rememberOverviewPosition } from "@/features/section-detail/lib/section-overview-position";
 import { legacyDetailDestination } from "@/lib/components/shell/detail-navigation";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { page } from "$app/state";
@@ -79,11 +80,13 @@ $effect.pre(() => {
   const previous = overview;
   if (!previous?.open || previous.dataset.sectionId !== String(data.section.id))
     return;
+  const restorePosition = rememberOverviewPosition(previous);
   const focused = previous.matches(":focus-within");
   void tick().then(() => {
     const current = overview;
     if (controllerKey !== key || !current || current === previous) return;
     current.open = true;
+    restorePosition?.(current);
     if (focused && document.activeElement === document.body) {
       current.querySelector("summary")?.focus({ preventScroll: true });
     }

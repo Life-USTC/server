@@ -137,7 +137,7 @@ requirements:
     - Exams use the same campus completion time as the workspace, including overnight, partially timed and undated exams. Classes keep their number from the full schedule.
     - The secondary content flows below the schedule when the content frame is too narrow. Equal official and section facts are displayed once, and total and actual hours remain distinguishable.
     - Textbooks and references follow the official introduction with an inline ISBN when available. Teachers, administrative classes, links to other sections and more details share one Section Information group, in that order.
-    - More section information opened before scripts load stays open as account data arrives. The reader keeps the same position and can press Enter again to collapse the focused summary. Another section opens with its own details collapsed.
+    - More section information opened before scripts load stays open as account data arrives. Visible facts retain their position in both the page and the desktop detail pane, including on short laptops. Later updates respect a reader who has scrolled away. Pressing Enter again collapses the focused summary. Another section opens with its own details collapsed.
 - id: section.detail-canonical-url
   category: behavior
   rule: The section detail entry point is /catalog/sections/[jwId]. The sidebar lists Exams, Homework and Schedule in order. They link to anchors on the same page. Existing child URLs and legacy fragments continue to reach the corresponding content.
