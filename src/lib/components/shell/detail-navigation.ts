@@ -1,67 +1,25 @@
-import CalendarClockIcon from "@lucide/svelte/icons/calendar-clock";
 import ChartNoAxesColumnIcon from "@lucide/svelte/icons/chart-no-axes-column";
 import FileTextIcon from "@lucide/svelte/icons/file-text";
 import MessagesSquareIcon from "@lucide/svelte/icons/messages-square";
 import { modelIcons } from "#lib/model-icons.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { catalogDetailTabs } from "@/features/catalog/lib/catalog-detail-tab";
-import {
-  isSectionDetailTab,
-  legacySectionTableTarget,
-  sectionDetailNavigationTabs,
-  sectionTableAnchor,
-} from "@/features/section-detail/lib/section-detail-tab";
+import { isSectionDetailTab } from "@/features/section-detail/lib/section-detail-tab";
 import { currentCatalogDetailItem } from "./shell-nav-helpers";
 import type { ShellLink } from "./types";
 
-export function detailTabIds(kind: unknown) {
-  return kind === "section"
-    ? sectionDetailNavigationTabs
-    : kind === "course" || kind === "teacher"
-      ? catalogDetailTabs
-      : ([] as const);
+function detailTabIds(kind: unknown) {
+  return kind === "course" || kind === "teacher"
+    ? catalogDetailTabs
+    : ([] as const);
 }
 
-export type DetailTab =
-  | (typeof sectionDetailNavigationTabs)[number]
-  | (typeof catalogDetailTabs)[number];
-
-export function detailTabHref(
-  kind: "course" | "section" | "teacher",
-  root: string,
-  tab: DetailTab,
-  search = "",
-) {
-  if (kind === "section" && search) {
-    const params = new URLSearchParams(search);
-    if (params.has("homeworkId")) {
-      params.delete("homeworkId");
-    }
-    params.delete("view");
-    params.delete("homeworkView");
-    search = params.size ? `?${params}` : "";
-  }
-  return kind === "section"
-    ? `${root}${search}#${tab}`
-    : `${root}/${tab}${search}`;
-}
+export type DetailTab = (typeof catalogDetailTabs)[number];
 
 export function activeDetailTab(
   kind: unknown,
-  url: {
-    pathname: string;
-    hash?: string;
-    searchParams?: Pick<URLSearchParams, "get">;
-  },
+  url: { pathname: string },
 ): DetailTab {
-  if (kind === "section") {
-    return (
-      sectionTableAnchor(url.hash) ??
-      (url.searchParams?.get("homeworkId")
-        ? "homework"
-        : (legacySectionTableTarget(url) ?? "timeline"))
-    );
-  }
   const segment = url.pathname.split("/")[4];
   return detailTabIds(kind).find((tab) => tab === segment) ?? "introduction";
 }
@@ -127,13 +85,9 @@ export function detailNavigation(
       ...current,
       items: tabs.map(
         (tab): ShellLink => ({
-          href: detailTabHref(kind, current.href, tab, search),
+          href: `${current.href}/${tab}${search}`,
           icon: {
             introduction: FileTextIcon,
-            exams: modelIcons.exam,
-            schedule: CalendarClockIcon,
-            timeline: CalendarClockIcon,
-            homework: modelIcons.homework,
             sections: modelIcons.section,
             comments: MessagesSquareIcon,
             overview: ChartNoAxesColumnIcon,

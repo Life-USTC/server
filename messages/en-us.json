@@ -2046,6 +2046,7 @@
   },
   "sectionDetail": {
     "agendaTitle": "Class activities",
+    "timelineHeading": "Timeline",
     "timelineWeekLabels": {
       "current": "This {weekday}",
       "next": "Next {weekday}"
@@ -2074,7 +2075,6 @@
     "basicInfoDescription": "Imported section metadata.",
     "courseCode": "Course Code",
     "sectionCode": "Section Code",
-    "teachingSection": "Teaching section",
     "historicalSectionLabel": "Historical section",
     "historicalSectionDescription": "This retired section can still be viewed and saved. It is closed to new schedule entries.",
     "semester": "Semester",
@@ -3451,14 +3451,10 @@
       "siblings": "Related pages"
     },
     "detailNavigation": {
-      "timeline": "Timeline",
-      "schedule": "Schedule",
       "label": "On this page",
       "relatedCourse": "View course",
       "introduction": "Description",
       "calendar": "Calendar",
-      "exams": "Exams",
-      "homework": "Homework",
       "comments": "Comments",
       "sections": "Teaching sections",
       "overview": "More details"

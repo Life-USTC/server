@@ -38,12 +38,6 @@ export function getSectionDetailPageCopy(locale: AppLocale) {
     sectionDetail: {
       ...copy.sectionDetail,
       noSemester: copy.sections.noSemester,
-      routeTabs: {
-        timeline: copy.shell.detailNavigation.timeline,
-        exams: copy.shell.detailNavigation.exams,
-        schedule: copy.shell.detailNavigation.schedule,
-        homework: copy.shell.detailNavigation.homework,
-      },
       subscriptions: {
         manageSubscription: copy.subscriptions.manageSubscription,
         kindEditor: copy.subscriptions.kindEditor,

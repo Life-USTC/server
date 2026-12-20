@@ -25,6 +25,10 @@ test("section information sits beside the agenda on desktop and below it on mobi
     info.getByRole("heading", { name: "班级信息", level: 2 }),
   ).toBeVisible();
   await expect(page.getByRole("link", { name: "课程档案" })).toHaveCount(0);
+  await expect(
+    page.locator("[data-local-navigation], [data-detail-page]"),
+  ).toHaveCount(0);
+  await expect(page.getByRole("navigation", { name: "教学班" })).toHaveCount(0);
   await expect(more.or(related)).toHaveText(["更多班级信息", /其他班级\s*1/]);
   await expect(sibling).toBeHidden();
   await expect(agenda.getByRole("heading", { level: 2 })).toHaveText([
@@ -104,6 +108,7 @@ test("section facts opened before hydration stay open only for this section", as
   try {
     await page.goto("/catalog/sections/9902001", { waitUntil: "commit" });
     await expect(page.locator("#arrangements > section")).toHaveCount(4);
+    await expect(page.locator("[data-local-navigation]")).toHaveCount(0);
     await expect(page.locator("#exams table")).toBeVisible();
     await expect(page.locator("#schedule table")).toBeVisible();
     await expect(more).toBeVisible();
@@ -178,11 +183,15 @@ test("other sections stay open through startup and support keyboard navigation",
   await expect(page.locator("#other-sections")).toHaveJSProperty("open", false);
 });
 
-test("old view links scroll to the matching table without hiding the timeline", async ({
+test("direct and legacy links reach the matching content without a section index", async ({
   page,
 }) => {
   const path = "/catalog/sections/9902001";
   for (const [suffix, target] of [
+    ["#timeline", "timeline"],
+    ["#exams", "exams"],
+    ["#homework", "homework"],
+    ["#schedule", "schedule"],
     ["?view=table#arrangements", "exams"],
     ["?homeworkView=list", "homework"],
     ["?view=table#schedule", "schedule"],
@@ -192,9 +201,7 @@ test("old view links scroll to the matching table without hiding the timeline", 
       page.locator("[data-detail-scroll-container]"),
     ).toHaveAttribute("aria-busy", "false");
     await expect(page.locator(`#${target} h2`)).toBeInViewport();
-    await expect(
-      page.locator(`a[href="${path}#${target}"]:visible`),
-    ).toHaveAttribute("aria-current", /^(page|location)$/);
+    await expect(page.locator("[data-local-navigation]")).toHaveCount(0);
     await expect(page.locator("#timeline time").first()).toBeVisible();
     await expect(page.locator("#arrangements table")).toHaveCount(3);
   }

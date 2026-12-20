@@ -35,18 +35,12 @@ import {
   removeSectionHomework,
 } from "@/features/section-detail/lib/section-detail-homework-state";
 import {
-  isSectionDetailTab,
+  isSectionDetailAnchor,
   legacySectionTableTarget,
-  sectionDetailNavigationTabs,
-  sectionTableAnchor,
 } from "@/features/section-detail/lib/section-detail-tab";
 import { rememberSectionDetails } from "@/features/section-detail/lib/section-overview-position";
 import { fetchSectionPersonalData } from "@/features/section-detail/lib/section-personal-client";
-import {
-  activeDetailTab,
-  detailTabHref,
-  legacyDetailDestination,
-} from "@/lib/components/shell/detail-navigation";
+import { legacyDetailDestination } from "@/lib/components/shell/detail-navigation";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { formatCampusDate, formatCampusDateTime } from "@/lib/time/campus-date";
@@ -339,7 +333,7 @@ onMount(() => {
     : (legacySectionTableTarget(page.url) ?? hash.slice(1));
   const pendingScroll = new AbortController();
   const cancelScroll = () => pendingScroll.abort();
-  if (sectionTableAnchor(hash) || isSectionDetailTab(anchor)) {
+  if (isSectionDetailAnchor(anchor)) {
     for (const event of ["wheel", "touchmove", "pointerdown", "keydown"]) {
       window.addEventListener(event, cancelScroll, {
         capture: true,
@@ -420,7 +414,7 @@ const pageContent = $derived({
 
 <section class="flex min-h-full flex-col lg:h-full lg:min-h-0">
   <div class="grid flex-1 grid-rows-[auto_minmax(0,1fr)_auto] bg-card lg:h-full lg:min-h-0 lg:grid-rows-[auto_minmax(0,1fr)]">
-    <div class="page-top-inset detail-frame-gutter @container/section-header border-b bg-card">
+    <div class="page-top-inset detail-frame-gutter border-b bg-card">
       <div class="page-frame page-frame-content">
         <SectionDetailHeader
           {courseName}
@@ -434,16 +428,6 @@ const pageContent = $derived({
           inlineMobileAction={!showPersonalStatus}
         />
       </div>
-      <nav aria-label={sectionCopy.teachingSection} data-local-navigation class="page-frame page-frame-content grid grid-cols-2 border-t @xs/section-header:grid-cols-4 lg:flex lg:gap-5">
-        {#each sectionDetailNavigationTabs as tab (tab)}
-          <a
-            data-detail-page={tab}
-            aria-current={activeDetailTab("section", page.url) === tab ? "location" : undefined}
-            class="flex min-h-11 min-w-0 items-center justify-center border-b-2 border-transparent px-1 text-center text-sm font-medium text-muted-foreground [overflow-wrap:anywhere] hover:bg-muted/50 aria-[current=location]:border-primary-text aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
-            href={detailTabHref("section", `/catalog/sections/${data.section.jwId}`, tab, page.url.search)}
-          >{sectionCopy.routeTabs[tab]}</a>
-        {/each}
-      </nav>
     </div>
 
     <div
