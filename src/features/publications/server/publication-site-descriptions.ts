@@ -47,6 +47,7 @@ export const siteDescriptions: ReadonlyMap<string, readonly string[]> = new Map(
       ],
     ],
     ["unit-www-hfnl-ustc-edu-cn", ["合肥微尺度物质科学国家研究中心"]],
+    ["unit-www-nsrl-ustc-edu-cn", ["国家同步辐射实验室"]],
     ["welcome", ["USTC", "中国科大迎新管理"]],
   ],
 );

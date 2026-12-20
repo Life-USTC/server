@@ -48,28 +48,10 @@ function categoryWhere(values: string[]): Prisma.YoungEventWhereInput {
 
 export function buildYoungTableWhere(
   values: Record<string, string>,
-  statusLabels?: { statusOpen: string; statusClosed: string },
 ): Prisma.YoungEventWhereInput {
   const where: Prisma.YoungEventWhereInput = {};
   if (values.location)
     where.location = { contains: values.location, mode: "insensitive" };
-  if (values.status) {
-    const statuses: Prisma.YoungEventWhereInput[] = [
-      { status: { contains: values.status, mode: "insensitive" } },
-    ];
-    if (statusLabels) {
-      const query = values.status.toLocaleLowerCase();
-      for (const isActive of [true, false]) {
-        const label = isActive
-          ? statusLabels.statusOpen
-          : statusLabels.statusClosed;
-        if (label.toLocaleLowerCase().includes(query)) {
-          statuses.push({ isActive, OR: [{ status: null }, { status: "" }] });
-        }
-      }
-    }
-    where.OR = statuses;
-  }
   const constraints: Prisma.YoungEventWhereInput[] = [];
   for (const name of youngEventChoiceFields) {
     const options = tableFilterValues(values[name]).map((value) =>
