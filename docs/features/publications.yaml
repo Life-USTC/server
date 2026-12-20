@@ -638,6 +638,16 @@ requirements:
     then:
     - Exactly 32 MiB is accepted.
     - 32 MiB plus one byte is rejected.
+- id: publications.revision-object-count
+  category: validation
+  rule: A single revision accepts up to 200 object manifests including its bodies and attachments.
+    A subsequent revision replaces the current object links, so a collection must fit in one revision.
+  acceptance:
+    given: A public notice contains a large collection of distinct documents.
+    when: The crawler submits 201 manifests, retries the same batch ID with 200, and replays the accepted batch.
+    then:
+    - The server rejects the oversized collection without recording a batch.
+    - The corrected request and replay return the same receipt. The revision links and batch claims cover all 200 objects.
 - id: publications.batch-item-count
   category: validation
   applies_to:

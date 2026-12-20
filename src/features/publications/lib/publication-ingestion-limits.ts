@@ -1,5 +1,9 @@
 export const PUBLICATION_INGESTION_BATCH_MAX_ITEMS = 100;
 
+// A revision must contain its complete set of linked documents. For example,
+// a lecture archive can have 146 attachments plus HTML and Markdown bodies.
+export const PUBLICATION_REVISION_MAX_OBJECTS = 200;
+
 /**
  * Maximum accepted `POST /api/ingestion/publications/batches` body size.
  *
