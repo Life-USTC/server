@@ -11,7 +11,7 @@ type ExamClock = {
   endTime?: number | null;
 };
 
-function crossesMidnight({ startTime, endTime }: ExamClock) {
+export function examCrossesMidnight({ startTime, endTime }: ExamClock) {
   return (
     isCampusClock(startTime) && isCampusClock(endTime) && endTime < startTime
   );
@@ -27,7 +27,7 @@ export function examTimeLabel(
     ? formatTime(exam.startTime)
     : "…";
   const end = isCampusClock(exam.endTime) ? formatTime(exam.endTime) : "…";
-  if (!crossesMidnight(exam)) return `${start}–${end}`;
+  if (!examCrossesMidnight(exam)) return `${start}–${end}`;
   return exam.continuesFromPreviousDay
     ? `${start} (−1)–${end}`
     : `${start}–${end} (+1)`;
@@ -42,7 +42,9 @@ export function examTiming(
   if (!day) return null;
 
   const { startTime, endTime } = exam;
-  const endDay = crossesMidnight(exam) ? addShanghaiTime(day, 1, "day") : day;
+  const endDay = examCrossesMidnight(exam)
+    ? addShanghaiTime(day, 1, "day")
+    : day;
   const start = startTime == null ? null : toDateTimeFromHHmm(day, startTime);
   const end = endTime == null ? null : toDateTimeFromHHmm(endDay, endTime);
   return {

@@ -678,6 +678,8 @@ hierarchy:
 - path: catalog.teachers.search
 - path: catalog.teachers.get
 - path: catalog.schedules
+- path: catalog.exams
+  description: Web-only campus exam calendar
 - path: catalog.bus
 - path: catalog.bus.routes
 - path: catalog.bus.timetable

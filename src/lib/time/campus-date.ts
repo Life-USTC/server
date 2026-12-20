@@ -86,13 +86,17 @@ export function addCampusMonths(monthKey: string, months: number) {
   return start.add(months, "month").format(APP_DATE_ONLY_FORMAT).slice(0, 7);
 }
 
+function campusWeekStart(key: string, weekStartsOn = CAMPUS_WEEK_STARTS_ON) {
+  const date = requireCampusDateKey(key);
+  const diff = (date.day() - weekStartsOn + 7) % 7;
+  return date.subtract(diff, "day");
+}
+
 export function campusWeekStartKey(
   key: string,
   weekStartsOn = CAMPUS_WEEK_STARTS_ON,
 ) {
-  const date = requireCampusDateKey(key);
-  const diff = (date.day() - weekStartsOn + 7) % 7;
-  return date.subtract(diff, "day").format(APP_DATE_ONLY_FORMAT);
+  return campusWeekStart(key, weekStartsOn).format(APP_DATE_ONLY_FORMAT);
 }
 
 export function campusDateKeyRange(startKey: string, endKey: string) {
@@ -109,8 +113,7 @@ export function campusWeekKeys(startKey: string) {
 }
 
 export function campusMonthGridKeys(monthKey: string) {
-  const first = `${monthKey}-01`;
-  const start = requireCampusDateKey(campusWeekStartKey(first));
+  const start = campusWeekStart(`${monthKey}-01`);
   return Array.from({ length: 6 }, (_, weekIndex) =>
     Array.from({ length: 7 }, (_, dayIndex) =>
       start.add(weekIndex * 7 + dayIndex, "day").format(APP_DATE_ONLY_FORMAT),
