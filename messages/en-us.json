@@ -182,6 +182,15 @@
     "homework": "Homework",
     "todo": "To-do"
   },
+  "examCalendar": {
+    "title": "Campus exam calendar",
+    "description": "Browse published exam times for all courses by date.",
+    "count": "{count} exams",
+    "single": "1 exam",
+    "sections": "{count} sections",
+    "empty": "No exams published for this day",
+    "emptyMonth": "No exams published for this month"
+  },
   "roomMap": {
     "unknownCampus": "Campus not recorded",
     "title": "Classroom locations",
@@ -3679,6 +3688,9 @@
       "frequency": "Repeat",
       "daily": "Daily",
       "weekly": "Weekly",
+      "cronExpression": "Cron expression",
+      "cronHelp": "Minute, hour, day of month, month, day of week. For example, 30 8 * * 1-5 runs at 08:30 Monday to Friday.",
+      "cronInvalid": "Enter a valid five-field cron expression. Use 0 or 7 for Sunday.",
       "weekday": "Day of the week",
       "days": [
         "Sunday",
@@ -3697,7 +3709,7 @@
       "until": "Through",
       "next": "Next reminder",
       "empty": "No recurring reminders yet",
-      "hint": "Repeat daily or weekly in your chosen time zone. The inbox keeps the last 30 days of reminders.",
+      "hint": "Repeat daily, weekly or on a cron schedule in your chosen time zone. The inbox keeps the last 30 days of reminders.",
       "qqOff": "Recurring reminders are off for QQ.",
       "inboxOff": "Recurring reminders are off for the inbox.",
       "settings": "Notification settings",

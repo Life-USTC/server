@@ -15,6 +15,17 @@ test("directory counts and dates follow the current readable revisions", async (
   const ids = [id, empty, disabled, discovery];
   await db.connect();
   try {
+    const deepPageTotal = async (filter: string) => {
+      const response = await request.get(
+        `/api/publications?page=100000&pageSize=5${filter}`,
+      );
+      await expect(response).toBeOK();
+      const { data, pagination } = await response.json();
+      expect(data).toEqual([]);
+      return pagination.total as number;
+    };
+    const news = await deepPageTotal("&type=news");
+    const notices = await deepPageTotal("&type=notice");
     await db.query(
       `INSERT INTO "PublicationSource"
          (id, name, "allowedHosts", enabled, "discoveryOnly", "updatedAt")
@@ -70,6 +81,10 @@ test("directory counts and dates follow the current readable revisions", async (
       expect(data[0].revision.publishedAt).toBe(
         withdrawn ? null : "2025-05-01T08:00:00+08:00",
       );
+      expect(await deepPageTotal("&type=notice&query=新闻")).toBe(
+        notices + data.length,
+      );
+      expect(await deepPageTotal("")).toBe(news + notices + data.length);
       const directory = await request.get("/api/publications/sources");
       await expect(directory).toBeOK();
       const { groups } = await directory.json();
@@ -129,6 +144,19 @@ test("directory counts and dates follow the current readable revisions", async (
         }),
       );
     }
+    // A type-only edit changes the effective type even if the revision keeps
+    // its old type. Directory eligibility does not affect the public list.
+    await db.query(
+      `UPDATE "Publication" SET "publicationType" = 'news' WHERE id = $1`,
+      [`${id}dated`],
+    );
+    expect(await deepPageTotal("&query=新闻")).toBe(news + 1);
+    expect(await deepPageTotal("&type=notice")).toBe(notices);
+    await db.query('UPDATE "Publication" SET "sourceId" = $1 WHERE id = $2', [
+      disabled,
+      `${id}dated`,
+    ]);
+    expect(await deepPageTotal("&type=news")).toBe(news + 1);
   } finally {
     try {
       await db.query(

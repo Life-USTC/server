@@ -491,12 +491,13 @@ input CreateUploadSessionInput {
 }
 
 input CreateWorkspaceReminderInput {
+  cronExpression: String
   endDate: String
   frequency: String!
   paused: Boolean!
   requestId: String!
   text: String!
-  timeOfDay: String!
+  timeOfDay: String
   timezone: String!
   weekday: Int
 }
@@ -1129,11 +1130,12 @@ input UpdateTodoInput {
 }
 
 input UpdateWorkspaceReminderInput {
+  cronExpression: String
   endDate: String
   frequency: String!
   paused: Boolean!
   text: String!
-  timeOfDay: String!
+  timeOfDay: String
   timezone: String!
   version: Int!
   weekday: Int
@@ -1337,6 +1339,7 @@ type WorkspaceOverview {
 }
 
 type WorkspaceReminder {
+  cronExpression: String
   endDate: String
   frequency: String!
   id: Int!

@@ -6,6 +6,7 @@ export const PUBLIC_NAVIGATION_REFRESH_HEADER = "x-life-navigation-refresh";
 const PUBLIC_PATHS = new Set([
   "/campus",
   "/catalog/courses",
+  "/catalog/exams",
   "/catalog/sections",
   "/catalog/teachers",
   "/catalog/links",

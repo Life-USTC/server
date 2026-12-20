@@ -148,7 +148,7 @@ export function registerReminderTools(server: McpServer) {
     "workspace_reminder_create",
     {
       description:
-        "Create a daily or weekly private reminder. Reuse the request UUID on retries. Use an IANA zone, local HH:MM, Sunday 0 to Saturday 6 (daily null), and an inclusive end date or null.",
+        "Create a private daily, weekly or cron reminder. Use an IANA zone and an inclusive end date or null. For cron, set cronExpression (minute hour day month weekday, e.g. 30 8 * * 1-5), omit timeOfDay and use null weekday. Otherwise provide HH:MM and a weekday only for weekly (0=Sunday). Reuse the request UUID on retries.",
       inputSchema: { ...createReminderInput.shape, mode: mcpModeInputSchema },
     },
     ({ mode, ...body }, extra) =>
@@ -161,7 +161,7 @@ export function registerReminderTools(server: McpServer) {
     "workspace_reminder_update",
     {
       description:
-        "Replace an existing personal rule at the current version, including pause state and time zone.",
+        "Replace the current version, including pause state and time zone. For cron, preserve cronExpression and omit timeOfDay. For daily or weekly, use timeOfDay and omit cronExpression.",
       inputSchema: {
         id: ruleId,
         ...updateReminderInput.shape,

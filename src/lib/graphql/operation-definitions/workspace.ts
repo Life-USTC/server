@@ -124,10 +124,10 @@ export const workspaceGraphqlOperationDefinitions = [
     id: "workspace.reminder.list.v1",
     title: "List recurring reminders",
     description:
-      "List private daily and weekly rules and their next occurrence in creation order.",
+      "List private daily, weekly and cron rules and their next occurrence in creation order.",
     document: /* GraphQL */ `
       query WorkspaceReminders($page: PageInput) {
-        workspace { reminders(page:$page) { items { id version text frequency weekday timeOfDay timezone endDate paused nextAt } pageInfo { ${pageInfoFields} } } }
+        workspace { reminders(page:$page) { items { id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt } pageInfo { ${pageInfoFields} } } }
       }
     `,
     scopes: ["workspace.reminder:read"],
@@ -136,10 +136,10 @@ export const workspaceGraphqlOperationDefinitions = [
     id: "workspace.reminder.create.v1",
     title: "Create a recurring reminder",
     description:
-      "Create a daily or weekly reminder. Reuse the same UUID on a retry. Sunday is 0 and the optional end date is inclusive.",
+      "Create a daily, weekly or five-field cron reminder. Supply cronExpression instead of timeOfDay for cron. Reuse the UUID on retry. The optional end date is inclusive.",
     document: /* GraphQL */ `
       mutation WorkspaceReminderCreate($input: CreateWorkspaceReminderInput!) {
-        workspaceReminderCreate(input:$input) { id version text frequency weekday timeOfDay timezone endDate paused nextAt }
+        workspaceReminderCreate(input:$input) { id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt }
       }
     `,
     scopes: ["workspace.reminder:write"],
@@ -153,7 +153,7 @@ export const workspaceGraphqlOperationDefinitions = [
       "Replace one rule at its current version, including its pause state and IANA time zone.",
     document: /* GraphQL */ `
       mutation WorkspaceReminderUpdate($id: Int!, $input: UpdateWorkspaceReminderInput!) {
-        workspaceReminderUpdate(id:$id,input:$input) { id version text frequency weekday timeOfDay timezone endDate paused nextAt }
+        workspaceReminderUpdate(id:$id,input:$input) { id version text frequency weekday timeOfDay cronExpression timezone endDate paused nextAt }
       }
     `,
     scopes: ["workspace.reminder:write"],

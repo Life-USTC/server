@@ -21,12 +21,14 @@ import {
   parseRouteJsonBody,
   parseRouteSearchParams,
 } from "@/lib/api/helpers";
+import { prefersJsonVariant } from "@/lib/api/responses";
 import { noticeKeywordInput } from "@/lib/api/schemas/notice-keywords";
 import { integerStringRangeSchema } from "@/lib/api/schemas/request-schema-primitives";
 import { dateTimeSchema } from "@/lib/api/schemas/response-schema-primitives";
 import {
   createReminderInput,
   notificationPreferenceInput,
+  reminderMediaType,
   updateReminderInput,
   weatherReminderSchema,
 } from "@/lib/api/schemas/workspace-reminders";
@@ -43,9 +45,30 @@ const pageQuery = youngWorkspaceQuerySchema
   .pick({ page: true, pageSize: true })
   .strict();
 
-async function result(action: () => Promise<unknown>) {
+function supportsCron(request: Request) {
+  return (
+    prefersJsonVariant(request, reminderMediaType) ||
+    (["POST", "PUT"].includes(request.method) &&
+      request.headers
+        .get("Content-Type")
+        ?.split(";")[0]
+        .trim()
+        .toLowerCase() === reminderMediaType)
+  );
+}
+
+async function result(action: () => Promise<unknown>, cron?: boolean) {
   try {
-    return jsonResponse(await action(), { headers });
+    return jsonResponse(await action(), {
+      headers:
+        cron === undefined
+          ? headers
+          : {
+              ...headers,
+              Vary: "Accept",
+              "Content-Type": cron ? reminderMediaType : "application/json",
+            },
+    });
   } catch (error) {
     if (error instanceof ReminderError)
       return jsonResponse(
@@ -121,6 +144,7 @@ export async function notificationPreferencesRoute(request: Request) {
 }
 
 export async function workspaceRemindersRoute(request: Request) {
+  const cron = supportsCron(request);
   const read = request.method === "GET";
   const auth = await requireExpectedViewer(request, {
     bearerScope: {
@@ -136,7 +160,7 @@ export async function workspaceRemindersRoute(request: Request) {
       "Invalid reminder page",
     );
     if (query instanceof Response) return query;
-    return result(() => listWorkspaceReminders(auth.userId, query));
+    return result(() => listWorkspaceReminders(auth.userId, query, cron), cron);
   }
   const body = await parseRouteJsonBody(
     request,
@@ -144,10 +168,11 @@ export async function workspaceRemindersRoute(request: Request) {
     "Invalid reminder",
   );
   if (body instanceof Response) return body;
-  return result(() => saveWorkspaceReminder(auth.userId, body));
+  return result(() => saveWorkspaceReminder(auth.userId, body, cron), cron);
 }
 
 export async function workspaceReminderRoute(request: Request, rawId: string) {
+  const cron = supportsCron(request);
   const auth = await requireExpectedViewer(request, {
     bearerScope: { feature: "workspace.reminder", action: "write" },
   });
@@ -167,7 +192,7 @@ export async function workspaceReminderRoute(request: Request, rawId: string) {
     );
     if (query instanceof Response) return query;
     return result(() =>
-      deleteWorkspaceReminder(auth.userId, id, Number(query.version)),
+      deleteWorkspaceReminder(auth.userId, id, Number(query.version), cron),
     );
   }
   const body = await parseRouteJsonBody(
@@ -176,5 +201,8 @@ export async function workspaceReminderRoute(request: Request, rawId: string) {
     "Invalid reminder",
   );
   if (body instanceof Response) return body;
-  return result(() => saveWorkspaceReminder(auth.userId, { ...body, id }));
+  return result(
+    () => saveWorkspaceReminder(auth.userId, { ...body, id }, cron),
+    cron,
+  );
 }

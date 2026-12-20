@@ -12,6 +12,7 @@ import {
   type ReminderDraft,
   type ReminderEdit,
   reminderDeletedSchema,
+  reminderMediaType,
   reminderSchema,
 } from "@/lib/api/schemas/workspace-reminders";
 import type { AppPageCopy } from "@/lib/shell/page-copy";
@@ -90,7 +91,8 @@ async function write(
       method: removing ? "DELETE" : id ? "PUT" : "POST",
       headers: {
         ...viewerHeaders(userId),
-        ...(!removing && { "Content-Type": "application/json" }),
+        Accept: reminderMediaType,
+        ...(!removing && { "Content-Type": reminderMediaType }),
       },
       body: removing ? undefined : JSON.stringify(input),
     });
@@ -127,6 +129,7 @@ function toggle(rule: Reminder) {
     text,
     frequency,
     weekday,
+    cronExpression,
     timeOfDay,
     timezone,
     endDate,
@@ -137,6 +140,7 @@ function toggle(rule: Reminder) {
     text,
     frequency,
     weekday,
+    cronExpression,
     timeOfDay,
     timezone,
     endDate,
@@ -180,7 +184,7 @@ function toggle(rule: Reminder) {
         <li class="grid min-w-0 gap-2 py-4 [overflow-wrap:anywhere]">
           <h2 class="whitespace-pre-wrap font-medium">{rule.text}</h2>
           <div class="space-y-1 text-sm text-muted-foreground">
-            <p>{rule.weekday===null?copy.daily:copy.days[rule.weekday]} · {rule.timeOfDay} · {rule.timezone}
+            <p>{#if rule.frequency==="cron"}Cron · <code>{rule.cronExpression}</code>{:else}{rule.weekday===null?copy.daily:copy.days[rule.weekday]} · {rule.timeOfDay}{/if} · {rule.timezone}
               {#if rule.endDate} · {copy.until} {rule.endDate}{/if}
             </p>
             <p>{nextTime(rule)}</p>

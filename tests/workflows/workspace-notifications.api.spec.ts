@@ -973,13 +973,16 @@ test("a linked channel needs its own grant and all three transports share the sa
               `mutation($input:CreateWorkspaceReminderInput!, $weather:SetWeatherRemindersInput!){
                workspaceWeatherRemindersSet(input:$weather){version rainQQ}
                workspaceNoticeKeywordSet(keyword:"班车", subscribed:true){ keyword subscribed }
-               workspaceReminderCreate(input:$input){ id version paused }
+               workspaceReminderCreate(input:$input){ id version paused frequency cronExpression timeOfDay }
                workspaceNotificationPreferenceSet(input:{channel:"inbox",categories:["recurring","todo"],version:0}) { version }
             }`,
               {
                 weather: { ...weather, version: 1, rainQQ: false },
                 input: {
                   ...spec,
+                  frequency: "cron",
+                  timeOfDay: undefined,
+                  cronExpression: "15 8,18 * * 1-5",
                   text: "A separate rule",
                   requestId: randomUUID(),
                 },
@@ -995,6 +998,11 @@ test("a linked channel needs its own grant and all three transports share the sa
             });
             expect(created.workspaceNotificationPreferenceSet).toEqual({
               version: 1,
+            });
+            expect(created.workspaceReminderCreate).toMatchObject({
+              frequency: "cron",
+              cronExpression: "15 8,18 * * 1-5",
+              timeOfDay: "08:15",
             });
             const { id: ruleId, version } = created.workspaceReminderCreate;
             const updated = await mutate(
@@ -1103,6 +1111,42 @@ test("a linked channel needs its own grant and all three transports share the sa
                 data: expect.arrayContaining([
                   expect.objectContaining({ text: note, id: rule.id }),
                 ]),
+              });
+              const scheduled = await client.callTool({
+                name: "workspace_reminder_create",
+                arguments: {
+                  ...spec,
+                  requestId: randomUUID(),
+                  frequency: "cron",
+                  timeOfDay: undefined,
+                  cronExpression: "*/20 9-11 * * 1-5",
+                  mode: "full",
+                },
+              });
+              expect(scheduled.structuredContent).toMatchObject({
+                frequency: "cron",
+                cronExpression: "*/20 9-11 * * 1-5",
+                timeOfDay: "09:00",
+                version: 1,
+              });
+              const savedRule = scheduled.structuredContent;
+              if (
+                !savedRule ||
+                typeof savedRule !== "object" ||
+                !("id" in savedRule) ||
+                typeof savedRule.id !== "number"
+              )
+                throw new Error("Missing cron reminder ID");
+              const removedSchedule = await client.callTool({
+                name: "workspace_reminder_delete",
+                arguments: {
+                  id: savedRule.id,
+                  version: 1,
+                  mode: "full",
+                },
+              });
+              expect(removedSchedule.structuredContent).toMatchObject({
+                success: true,
               });
               const saved = await client.callTool({
                 name: "workspace_notification_preference_set",
