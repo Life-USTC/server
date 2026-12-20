@@ -27,6 +27,10 @@ requirements:
     when: Web queries combine multiple choices with date and quantity comparisons.
     then:
     - Independent predicates combine before event counts and page slicing.
+    - The catalog and organizer lists filter by the localized status from young-event.web-activity-phase
+      before pagination. A full status label matches exactly. Partial searches match visible label text.
+    - A running event that still accepts registration matches the running status. A future series with
+      per-session signup matches the upcoming status. Filtering by source list remains independent.
     - Repeated category parameters preserve multi-selection when loading more, while a single category parameter preserves literal commas and percent signs.
     - An unrestricted or multi-selected Web time basis matches either activity or signup dates; the existing API default remains the activity date.
     - Organizer count filtering determines both the matching total and returned page.

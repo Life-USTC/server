@@ -88,10 +88,7 @@ export async function loadYoungEventsPage({ locals, url }: AppPageLoadEvent) {
     listYoungEvents(
       {
         tableFilters,
-        tableStatusLabels: {
-          statusOpen: copy.youngEvents.statusActive,
-          statusClosed: copy.youngEvents.statusEnded,
-        },
+        tableStatusLabels: { locale: locals.locale, copy: copy.youngEvents },
         ...filters,
         page,
         pageSize: CATALOG_PAGE_SIZE,
@@ -213,10 +210,7 @@ export async function loadYoungOrganizerDetailPage({
             scopedUrl.searchParams.get("dateUnknown"),
           ),
           timeBasis: parseTimeBasis(scopedUrl.searchParams.get("timeBasis")),
-          tableStatusLabels: {
-            statusOpen: copy.youngEvents.statusActive,
-            statusClosed: copy.youngEvents.statusEnded,
-          },
+          tableStatusLabels: { locale: locals.locale, copy: copy.youngEvents },
           page: parsePositivePage(url.searchParams.get("page")),
           pageSize: CATALOG_PAGE_SIZE,
         },

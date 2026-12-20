@@ -1,4 +1,7 @@
-import type { YoungEventStatusFacts } from "./young-event-status";
+import {
+  nextYoungEventChange,
+  type YoungEventStatusFacts,
+} from "./young-event-status";
 
 // Lists only wake at boundaries. Detail also moves its marker each minute.
 export function createYoungEventClock(
@@ -8,19 +11,8 @@ export function createYoungEventClock(
   let now = $state(Date.now());
   $effect(() => {
     let next = view === "timeline" ? now + 60_000 - (now % 60_000) : Infinity;
-    for (const event of events()) {
-      for (const timestamp of [
-        event.startAt,
-        event.endAt,
-        event.applyStartAt,
-        event.applyEndAt,
-        event.noticeEndAt,
-      ]) {
-        if (!timestamp) continue;
-        const time = Date.parse(timestamp);
-        if (time > now) next = Math.min(next, time);
-      }
-    }
+    for (const event of events())
+      next = Math.min(next, nextYoungEventChange(event, now));
     if (!Number.isFinite(next)) return;
     const timer = window.setTimeout(
       () => {

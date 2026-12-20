@@ -18,6 +18,61 @@ export type YoungEventStatusFacts = Pick<
   | "sourceMissing"
 > & { category?: string | null; noticeEndAt?: string | null };
 
+// The list cache and the on-screen clock need to expire at the same boundary.
+export function nextYoungEventChange(
+  event: YoungEventStatusFacts,
+  now: number,
+) {
+  let next = Infinity;
+  for (const timestamp of [
+    event.startAt,
+    event.endAt,
+    event.applyStartAt,
+    event.applyEndAt,
+    event.noticeEndAt,
+  ]) {
+    if (!timestamp) continue;
+    const time = Date.parse(timestamp);
+    if (time > now) next = Math.min(next, time);
+  }
+  return next;
+}
+
+// A complete label is unambiguous: 未开始 must not include 报名未开始.
+// Shorter text can still find multiple labels, including upstream fallbacks.
+export function youngStatusMatcher(text: string, copy: Labels) {
+  const term = text.trim().toLowerCase();
+  const beforeEnd = [
+    copy.activityOngoing,
+    copy.activityUpcoming,
+    copy.statusOpen,
+    copy.signupUpcoming,
+    copy.signupClosed,
+    copy.signupUnconfirmed,
+    copy.statusActive,
+    copy.statusEnded,
+  ];
+  const exact = [
+    ...beforeEnd,
+    copy.workspace.sourceMissing,
+    copy.statusClosed,
+    ...Object.values(copy.creditStatus),
+  ].some((label) => label.toLowerCase() === term);
+  function matches(label: string) {
+    const value = label.toLowerCase();
+    return exact ? value === term : value.includes(term);
+  }
+  return {
+    matches,
+    beforeEnd: beforeEnd.some(matches),
+    credit: creditPhases.filter(
+      ({ key }) =>
+        matches(copy.creditStatus[key]) ||
+        (isNotice(key) && matches(copy.creditStatus.closed)),
+    ),
+  };
+}
+
 // These are Young's applyStatus codes. The activity code and source list
 // describe different facts, especially for activities that run for months.
 const SIGNUP_OPEN = "26";
@@ -32,6 +87,10 @@ const creditPhases = [
   { code: "34", text: "学时审核通过", key: "approved" },
   { code: "35", text: "学时驳回", key: "rejected" },
 ] as const;
+
+function isNotice(key: (typeof creditPhases)[number]["key"]) {
+  return key === "notice" || key === "supplement";
+}
 
 export function youngCreditPhase(
   event: Pick<
@@ -48,7 +107,7 @@ export function youngCreditPhase(
   if (!phase) return null;
   return {
     key: phase.key,
-    inNotice: phase.key === "notice" || phase.key === "supplement",
+    inNotice: isNotice(phase.key),
   };
 }
 

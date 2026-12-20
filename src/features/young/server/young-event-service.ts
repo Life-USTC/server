@@ -11,14 +11,10 @@ import {
 } from "@/lib/pagination";
 import { runCloudflareTraceSpan } from "@/lib/ports/runtime";
 import { getCanonicalOrigin } from "@/lib/site-url";
-import { parseDateInput } from "@/lib/time/parse-date-input";
 import { formatShanghaiTimestamp } from "@/lib/time/shanghai-format";
 import { youngWebCategory } from "../lib/young-event-category";
 import { youngEventConflictIntervals } from "../lib/young-event-conflict-intervals";
-import {
-  type YoungEventStatusFacts,
-  youngCreditPhase,
-} from "../lib/young-event-status";
+import type { YoungEventStatusFacts } from "../lib/young-event-status";
 import { youngModuleLabel } from "../lib/young-module";
 import {
   readYoungCalendarFacts,
@@ -28,6 +24,12 @@ import { youngEventImageUrl } from "./young-event-image-service";
 import { buildYoungEventListQuery, readYoungSearch } from "./young-event-query";
 import { cachedYoungMetadata } from "./young-metadata-cache";
 import { readYoungDepartmentNames } from "./young-organizer-service";
+import {
+  noticeDeadline,
+  readWebEventContext,
+  readYoungStatusPage,
+  type YoungStatusFilter,
+} from "./young-web-event-query";
 
 export type YoungEventTimeBasis = "activity" | "registration";
 
@@ -155,7 +157,7 @@ export type YoungWebEventDetail = Omit<
 export type YoungEventListInput = PaginationInput & {
   /** Validated Web table presentation filters; public API inputs stay unchanged. */
   tableFilters?: Record<string, string>;
-  tableStatusLabels?: { statusOpen: string; statusClosed: string };
+  tableStatusLabels?: Omit<YoungStatusFilter, "text">;
   active?: boolean | null;
   dateUnknown?: boolean | null;
   category?: string | null;
@@ -431,10 +433,6 @@ function toShanghaiIso(date: Date | null | undefined): string | null {
   return date == null ? null : formatShanghaiTimestamp(date);
 }
 
-function noticeDeadline(value: string | null | undefined) {
-  return value?.includes(":") ? toShanghaiIso(parseDateInput(value)) : null;
-}
-
 function fromEpoch(value: number | null) {
   return value == null ? null : toShanghaiIso(new Date(value));
 }
@@ -545,15 +543,13 @@ export async function getYoungSourceFreshness(): Promise<YoungSourceFreshness> {
 
 async function readYoungEventRows(
   db: Prisma.TransactionClient,
-  {
-    where,
-    preferred,
-    dateOrderBy,
-  }: ReturnType<typeof buildYoungEventListQuery>,
+  query: ReturnType<typeof buildYoungEventListQuery>,
   webList: boolean,
   skip: number,
   take: number,
+  status?: YoungStatusFilter,
 ) {
+  const { where, preferred, dateOrderBy } = query;
   const select = {
     ...YOUNG_EVENT_SELECT,
     seriesParentYoungId: webList,
@@ -577,6 +573,13 @@ async function readYoungEventRows(
       take: limit,
     });
 
+  if (status) {
+    const ids = await readYoungStatusPage(db, query, status, skip, take);
+    if (!ids.length) return [];
+    const rows = await read({ youngId: { in: ids } }, 0, ids.length);
+    const byId = new Map(rows.map((row) => [row.youngId, row]));
+    return ids.map((id) => byId.get(id)).filter((row) => row !== undefined);
+  }
   if (!preferred) return read(where, skip, take);
   // The page may straddle the end of the exact-name group. We only need
   // its size when the page starts entirely inside the second group.
@@ -592,59 +595,6 @@ async function readYoungEventRows(
     take - first.length,
   );
   return [...first, ...rest];
-}
-
-// Batch related titles, counts and optional school deadlines for just this
-// page. Standalone events without an active notice need no additional read.
-async function readWebEventContext(
-  db: Prisma.TransactionClient,
-  records: (YoungEventRecord & { seriesParentYoungId?: string | null })[],
-) {
-  const ids: string[] = [];
-  const notices: string[] = [];
-  for (const row of records) {
-    const inNotice = youngCreditPhase(row)?.inNotice;
-    if (inNotice) notices.push(row.youngId);
-    if (inNotice || row.seriesParentYoungId || row.categoryCode === "1")
-      ids.push(row.youngId);
-  }
-  if (!ids.length) return null;
-  // Only inspect the upstream payload for notices that can expire.
-  const deadline = notices.length
-    ? Prisma.sql`CASE WHEN event."youngId" IN (${Prisma.join(notices)}) THEN event."rawJson" ->> 'publicEndTime' END`
-    : Prisma.sql`NULL::text`;
-  const rows = await db.$queryRaw<
-    {
-      youngId: string;
-      seriesName: string | null;
-      sessionCount: number | null;
-      publicEndTime: string | null;
-    }[]
-  >`
-    SELECT event."youngId", parent.name AS "seriesName",
-      CASE WHEN event."categoryCode" = '1' THEN (
-        SELECT count(*)::int FROM "YoungEvent" child
-        WHERE child."seriesParentYoungId" = event."youngId"
-      ) END AS "sessionCount",
-      ${deadline} AS "publicEndTime"
-    FROM "YoungEvent" event
-    LEFT JOIN "YoungEvent" parent
-      ON parent."youngId" = event."seriesParentYoungId" AND parent."categoryCode" = '1'
-    WHERE event."youngId" IN (${Prisma.join(ids)})
-  `;
-  return new Map(
-    rows.map(
-      ({ youngId, seriesName, sessionCount, publicEndTime }) =>
-        [
-          youngId,
-          {
-            seriesName,
-            sessionCount,
-            noticeEndAt: noticeDeadline(publicEndTime),
-          },
-        ] as const,
-    ),
-  );
 }
 
 export function listYoungEvents(
@@ -663,6 +613,10 @@ export async function listYoungEvents(
   const { where, unknownWhere, dateOrderBy, hasRange, preferred, searching } =
     query;
   const webList = mode === "window" && input.tableFilters != null;
+  const status =
+    webList && input.tableFilters?.status && input.tableStatusLabels
+      ? { ...input.tableStatusLabels, text: input.tableFilters.status.trim() }
+      : undefined;
 
   const [result, source] = await Promise.all([
     cachedCatalogRuntimeData(
@@ -674,6 +628,7 @@ export async function listYoungEvents(
             ? "summary-window-v5"
             : "summary-v4",
         webList,
+        status: status ? [status.locale, status.text] : undefined,
         preferred,
         where,
         unknownWhere,
@@ -683,7 +638,7 @@ export async function listYoungEvents(
       }),
       getCanonicalOrigin(),
       () =>
-        readYoungSearch(searching, async (db) => {
+        readYoungSearch(searching || Boolean(status), async (db) => {
           if (mode === "window") {
             const records = await readYoungEventRows(
               db,
@@ -691,6 +646,7 @@ export async function listYoungEvents(
               webList,
               skip,
               pageSize + 1,
+              status,
             );
             const visible = records.slice(0, pageSize);
             const context = webList
