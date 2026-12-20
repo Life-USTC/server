@@ -1,9 +1,11 @@
+import { buildContentDisposition } from "@/features/uploads/lib/upload-utils";
 import type { PublicationObjectKind } from "@/generated/prisma/enums";
 
 const office = "application/vnd.openxmlformats-officedocument.";
 const extensions = new Map([
   ["application/pdf", ".pdf"],
   ["text/plain", ".txt"],
+  ["text/csv", ".csv"],
   ["image/jpeg", ".jpg"],
   ["image/png", ".png"],
   ["image/webp", ".webp"],
@@ -28,6 +30,21 @@ const legacyLabels = new Set([
   "application/vnd.ms-excel",
   "application/vnd.ms-powerpoint",
 ]);
+
+export function publicationExtension(
+  contentType: string,
+  filename?: string | null,
+) {
+  // A manifest can carry a corrected suffix while the immutable object's
+  // original MIME label is still stale. Downloads independently probe bytes.
+  if (filename && legacyLabels.has(contentType)) {
+    const corrected = /^[a-f0-9]{64}(\.(?:docx?|xlsx|pptx|rtf|mp4))$/i.exec(
+      filename,
+    );
+    if (corrected) return corrected[1].toLowerCase();
+  }
+  return extensions.get(contentType) ?? "";
+}
 
 const zipHeader = "PK\x03\x04";
 
@@ -109,16 +126,25 @@ export async function publicationDownload(
   sha256: string,
   contentType: string,
   stream: ReadableStream<Uint8Array>,
+  attachmentStem?: string,
 ) {
   if (kind === "media" && /^(image|audio|video)\//.test(contentType)) {
     return { body: stream, disposition: "inline" };
   }
   let body = stream;
-  let extension = extensions.get(contentType) ?? "";
+  let extension = publicationExtension(contentType);
   if (kind === "asset" && legacyLabels.has(contentType)) {
     const [probe, download] = stream.tee();
     body = download;
     extension = documentExtension(await prefix(probe), extension);
+  }
+  if (kind === "asset" && attachmentStem) {
+    return {
+      body,
+      disposition: buildContentDisposition(
+        attachmentStem + (extension || ".bin"),
+      ),
+    };
   }
   const name = `publication-${kind}-${sha256.slice(0, 16)}${extension}`;
   return { body, disposition: `attachment; filename="${name}"` };

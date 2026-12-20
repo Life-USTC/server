@@ -11951,6 +11951,17 @@
               "pattern": "^[a-f0-9]{64}$"
             },
             "required": true
+          },
+          {
+            "in": "query",
+            "name": "publication",
+            "description": "For assets, require this public article to reference the file on its current revision and use its download name.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128
+            },
+            "required": false
           }
         ],
         "responses": {
@@ -22062,7 +22073,7 @@
           },
           "renderedBodyHtml": {
             "type": "string",
-            "description": "Sanitized Markdown HTML with revision image metadata and plain-text captions in source order. Empty when bodyMarkdown is unavailable."
+            "description": "Sanitized Markdown HTML with image metadata, plain-text captions, table layout and links to verified attachments in source order. Empty when bodyMarkdown is unavailable."
           },
           "revision": {
             "type": "object",
@@ -51112,7 +51123,7 @@
           },
           "renderedBodyHtml": {
             "type": "string",
-            "description": "Sanitized Markdown HTML with revision image metadata and plain-text captions in source order. Empty when bodyMarkdown is unavailable."
+            "description": "Sanitized Markdown HTML with image metadata, plain-text captions, table layout and links to verified attachments in source order. Empty when bodyMarkdown is unavailable."
           },
           "revision": {
             "type": "object",

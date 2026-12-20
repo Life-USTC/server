@@ -154,7 +154,7 @@ export const publicPublicationDetailSchema = z.strictObject({
   source: publicPublicationSourceSchema,
   renderedBodyHtml: z.string().meta({
     description:
-      "Sanitized Markdown HTML with revision image metadata and plain-text captions in source order. Empty when bodyMarkdown is unavailable.",
+      "Sanitized Markdown HTML with image metadata, plain-text captions, table layout and links to verified attachments in source order. Empty when bodyMarkdown is unavailable.",
   }),
   revision: publicPublicationRevisionDetailSchema,
   alsoPublishedIn: z.array(publicPublicationSiblingSchema),

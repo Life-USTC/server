@@ -1,0 +1,242 @@
+import { createHash, randomUUID } from "node:crypto";
+import { expect, test } from "@playwright/test";
+
+const digest = (data: Buffer | string) =>
+  createHash("sha256").update(data).digest("hex");
+
+test("read merged article tables and download named files from the body or attachment list", async ({
+  page,
+  request,
+}) => {
+  const run = randomUUID();
+  const host = "article-reading.example";
+  const origin = `https://${host}/${run}/`;
+  const file = `${origin}资料.pdf?v=2&file=1`;
+  const other = `${origin}资料.pdf?v=3&file=1`;
+  const name = "哲学硕士研究生培养方案.pdf";
+  const campus = `reading.ustc.edu.cn/${run}/plan.pdf`;
+  const markdown = [
+    "| | |",
+    "|---|---|",
+    "| **学科** | **培养方案** |",
+    `| 哲学 | [${name}](${file}) |`,
+    "| 科技哲学 |",
+    "| 下载说明 | |",
+    "",
+    "| 旧版 | 新版 |",
+    "|---|---|",
+    "| 费用 | |",
+    "",
+    "| 日期 | 时间 | 地点 | 院系 | 校区 | 主题 |",
+    "|---|---|---|---|---|---|",
+    "| 12月15日 | 09:00–10:30 | 教学楼 | 信息学院 | 东区 | 研究生新生培训 |",
+    "",
+    `[再次下载](${file}#page=2) · [镜像下载](${origin}mirror.pdf) · [新版](${other}) · [普通链接](${origin}admissions)`,
+    "",
+    `[报名表](${origin}form "报名表.docx")`,
+    "",
+    `[af34c581f79b80dd42a48989.pdf](${file})`,
+    "",
+    `[第二份](https://${campus} "${name}") · [其他端口](http://${campus.replace(".cn/", ".cn:8080/")})`,
+  ].join("\n");
+  const html = `<table style="width:1600px"><tr><td>学科</td><td>培养方案</td></tr>
+    <tr><td rowspan="2" onclick="alert(1)">哲学</td><td><a href="https://wrong.example">${name}</a></td></tr>
+    <tr><td>科技哲学</td></tr>
+    <tr><td colspan="2">下载说明</td></tr></table>
+    <table><tr><td>旧版</td><td>新版</td></tr>
+    <tr><td colspan="2">不匹配的存档</td></tr></table><script>alert(1)</script>`;
+  const pdf = Buffer.from(`%PDF-1.7\n${run}`);
+  const otherPdf = Buffer.from(`%PDF-1.7\nother-${run}`);
+  const form = Buffer.from(`form-${run}`);
+  const files = [
+    {
+      kind: "body_markdown",
+      contentType: "text/markdown",
+      bytes: Buffer.from(markdown),
+    },
+    { kind: "body_html", contentType: "text/html", bytes: Buffer.from(html) },
+    {
+      kind: "asset",
+      contentType: "application/pdf",
+      filename: "20260730_ABCD1234ABCD1234ABCD1234.pdf",
+      sourceUrl: `http://${campus}`,
+      bytes: otherPdf,
+    },
+    {
+      kind: "asset",
+      contentType:
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      filename: `${digest(form)}.docx`,
+      sourceUrl: `${origin}form`,
+      bytes: form,
+    },
+    {
+      kind: "asset",
+      contentType: "application/pdf",
+      filename: `${digest(pdf)}.pdf`,
+      sourceUrl: file,
+      bytes: pdf,
+    },
+  ];
+  const headers = {
+    "X-Publication-Ingestion-Secret": "local-publication-workflow",
+  };
+  const observedAt = "2026-12-20T10:00:00Z";
+  const objects = files.map(({ bytes, ...file }) => ({
+    ...file,
+    sha256: digest(bytes),
+    size: bytes.length,
+  }));
+  const batch = await request.post("/api/ingestion/publications/batches", {
+    headers,
+    data: {
+      protocolVersion: "1",
+      producerVersion: "playwright",
+      clientRunId: run,
+      batchId: run,
+      observedAt,
+      sources: [{ id: run, name: "研究生院", allowedHosts: [host] }],
+      items: [
+        {
+          sourceId: run,
+          canonicalUrl: origin,
+          sourcePageUrl: origin,
+          publicationType: "notice",
+          title: "研究生培养方案",
+          summary: `附件：${name}报名...`,
+          rawMetadata: {
+            attachmentAliases: {
+              [`${origin}mirror.pdf`]: digest(pdf),
+              [`${origin}admissions`]: digest("not in this revision"),
+            },
+          },
+          revisionHash: digest(run),
+          observedAt,
+          objects,
+        },
+      ],
+    },
+  });
+  await expect(batch).toBeOK();
+  const [{ publicationId }] = (await batch.json()).results;
+  const plan = await request.post("/api/ingestion/publications/objects/plan", {
+    headers,
+    data: {
+      batchId: run,
+      objects: objects.map(({ kind, sha256 }) => ({ kind, sha256 })),
+    },
+  });
+  await expect(plan).toBeOK();
+  for (const upload of (await plan.json()).objects) {
+    if (upload.status === "already_present") continue;
+    const bytes = files.find(
+      ({ bytes }) => digest(bytes) === upload.sha256,
+    )?.bytes;
+    await expect(
+      await request.put(upload.uploadUrl, {
+        headers: { ...headers, ...upload.requiredHeaders },
+        data: bytes,
+      }),
+    ).toBeOK();
+  }
+  const detailResponse = await request.get(
+    `/api/publications/${publicationId}`,
+  );
+  await expect(detailResponse).toBeOK();
+  const detail = await detailResponse.json();
+  expect(detail.revision.bodyMarkdown).toBe(markdown);
+  expect(detail.revision.summary).toBe(`附件：${name}报名...`);
+  expect(detail.renderedBodyHtml).not.toContain("af34c581f79b80dd42a48989");
+  expect(detail.revision).not.toHaveProperty("rawMetadata");
+  expect(detail.revision).not.toHaveProperty("attachmentAliases");
+  expect(detail.renderedBodyHtml).not.toMatch(
+    /onclick|wrong\.example|<script|1600px|不匹配的存档/,
+  );
+  const path = `/api/publications/objects/asset/${digest(pdf)}?publication=${publicationId}`;
+  expect(detail.renderedBodyHtml).toContain(`href="${path}"`);
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto(`/news/${publicationId}`);
+  await expect(
+    page.getByText(`附件：${name}报名...`, { exact: false }),
+  ).toHaveCount(0);
+  const table = page.getByRole("table").first();
+  await expect(table.getByRole("columnheader")).toHaveText([
+    "学科",
+    "培养方案",
+  ]);
+  await expect(
+    table.getByRole("cell", { name: "哲学", exact: true }),
+  ).toHaveAttribute("rowspan", "2");
+  await expect(table.getByRole("row").nth(2).getByRole("cell")).toHaveCount(1);
+  await expect(table.getByText("下载说明")).toHaveAttribute("colspan", "2");
+  await expect(page.getByRole("cell", { name: "费用" })).not.toHaveAttribute(
+    "colspan",
+  );
+  const clock = page.getByRole("cell", { name: "09:00–10:30" });
+  await expect(clock).toBeVisible();
+  expect(
+    await clock.evaluate((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getClientRects().length;
+    }),
+  ).toBe(1);
+  const article = page.locator(".publication-body");
+  const wide = article.locator(".publication-table").last();
+  if (await wide.evaluate((node) => node.scrollWidth > node.clientWidth)) {
+    await expect(wide).toHaveAttribute("tabindex", "0");
+    await wide.press("ArrowRight");
+    await expect
+      .poll(() => wide.evaluate((node) => node.scrollLeft))
+      .toBeGreaterThan(0);
+  }
+  expect(
+    await article.evaluate((body) => body.scrollWidth <= body.clientWidth),
+  ).toBe(true);
+  await expect(article.getByRole("link", { name: "普通链接" })).toHaveAttribute(
+    "href",
+    `${origin}admissions`,
+  );
+  await expect(article.getByRole("link", { name: "新版" })).toHaveAttribute(
+    "target",
+    "_blank",
+  );
+  await expect(article.getByRole("link", { name: "再次下载" })).toHaveAttribute(
+    "href",
+    path,
+  );
+  await expect(article.getByRole("link", { name: "镜像下载" })).toHaveAttribute(
+    "href",
+    path,
+  );
+  const list = page.getByRole("region", { name: /附件|Attachments/i });
+  await expect(list.getByRole("link")).toHaveCount(3);
+  await expect(list).not.toContainText(digest(form));
+  await expect(list).not.toContainText("application/");
+  await expect(list.getByRole("link").first()).toContainText(name);
+  await expect(list.getByRole("link").nth(1)).toContainText("报名表.docx");
+  const second = "哲学硕士研究生培养方案 (2).pdf";
+  await expect(list.getByRole("link").last()).toContainText(second);
+  await expect(article.getByRole("link", { name: "第二份" })).toHaveAttribute(
+    "download",
+    second,
+  );
+  await expect(article.getByRole("link", { name: "其他端口" })).toHaveAttribute(
+    "target",
+    "_blank",
+  );
+  for (const link of [
+    table.getByRole("link", { name }),
+    list.getByRole("link").first(),
+  ]) {
+    await expect(link).toHaveAttribute("href", path);
+    await expect(link).not.toHaveAttribute("target", "_blank");
+    const pending = page.waitForEvent("download");
+    await link.click();
+    const download = await pending;
+    expect(download.suggestedFilename()).toBe(name);
+    expect(await download.failure()).toBeNull();
+  }
+  expect(errors).toEqual([]);
+});

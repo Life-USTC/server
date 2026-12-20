@@ -56,9 +56,25 @@ export function publicationDetailSummary({
   // A lead already visible in the body is still useful in link previews.
   const repeatedLead =
     description && bodyMarkdown && repeatsLead(bodyMarkdown, description);
+  // A generated excerpt sometimes concatenates the filenames with no
+  // separators and truncates the second one. Keep the actual list instead.
+  const excerpt = compact(description)
+    .replace(/^附件[:：]/, "")
+    .replace(/…$/, "");
+  const repeatedFiles =
+    excerpt &&
+    revision.objects
+      .filter((file) => file.kind === "asset" && file.filename)
+      .map((file) => compact(file.filename ?? ""))
+      .some(
+        (name, index, names) =>
+          name === excerpt ||
+          (excerpt.startsWith(name) &&
+            names.slice(index).join("").startsWith(excerpt)),
+      );
   return {
     description,
-    summary: repeatedLead ? "" : description,
+    summary: repeatedLead || repeatedFiles ? "" : description,
     category: category?.trim() === title.trim() ? null : category,
   };
 }

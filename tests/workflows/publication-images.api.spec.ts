@@ -97,6 +97,7 @@ test("download archived attachments with safe extensions and unchanged content t
     },
   });
   await expect(response).toBeOK();
+  const [{ publicationId }] = (await response.json()).results;
   const plan = await request.post("/api/ingestion/publications/objects/plan", {
     headers: ingestionHeaders,
     data: {
@@ -130,6 +131,13 @@ test("download archived attachments with safe extensions and unchanged content t
       "x-content-type-options": "nosniff",
     });
     expect(await download.body()).toEqual(bytes);
+    const scoped = await request.get(`${path}?publication=${publicationId}`);
+    await expect(scoped).toBeOK();
+    const disposition = scoped.headers()["content-disposition"];
+    expect(disposition).toContain("filename*=UTF-8''Publication%20attachments");
+    expect(disposition).not.toMatch(/unsafe|reader|html/);
+    expect(disposition.endsWith(extension || ".bin")).toBe(true);
+    expect(await scoped.body()).toEqual(bytes);
   }
 });
 
@@ -569,7 +577,19 @@ test("archive a publication image, revalidate it and remove it in a new revision
         ({ filename }: { filename: string | null }) => filename,
       ),
     ).toEqual(["first.txt", "second.txt", null]);
-    expect(detail.revision.objects[0].url).toBe(assetPath);
+    const namedPath = `${assetPath}?publication=${article.publicationId}`;
+    expect(detail.revision.objects[0].url).toBe(namedPath);
+    const named = await request.get(`${namedPath}&filename=unsafe.html`);
+    await expect(named).toBeOK();
+    expect(named.headers()["content-disposition"]).toBe(
+      `attachment; filename="first.txt"; filename*=UTF-8''first.txt`,
+    );
+    expect(await named.body()).toEqual(firstAsset);
+    expect(
+      (
+        await request.get(`${assetPath}?publication=${hidden.publicationId}`)
+      ).status(),
+    ).toBe(404);
     const web = await request.get(`/news/${article.publicationId}`);
     await expect(web).toBeOK();
     const html = await web.text();
@@ -686,6 +706,19 @@ test("archive a publication image, revalidate it and remove it in a new revision
   await test.step("a shared attachment needs a current public article even with a matching ETag", async () => {
     const etag = attachment.headers().etag;
     const recheck = { headers: { "If-None-Match": etag } };
+    for (const options of [undefined, recheck]) {
+      const removed = await request.get(
+        `${assetPath}?publication=${article.publicationId}`,
+        options,
+      );
+      expect(removed.status()).toBe(404);
+      expect(removed.headers()["cache-control"]).toContain("no-store");
+    }
+    const sharedNamed = await request.get(
+      `${assetPath}?publication=${sibling.publicationId}`,
+      recheck,
+    );
+    expect(sharedNamed.status()).toBe(304);
     const shared = await request.get(assetPath, recheck);
     expect(shared.status()).toBe(304);
     expect(shared.headers()).toMatchObject({ ...cachePolicy, etag });
