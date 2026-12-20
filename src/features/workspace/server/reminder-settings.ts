@@ -14,12 +14,12 @@ import {
   type ReminderEdit,
 } from "@/lib/api/schemas/workspace-reminders";
 import { withUserDbContext } from "@/lib/db/prisma";
-import { type PageRow, selectPageSql } from "@/lib/db/sql-page";
 import {
-  buildPaginatedResponse,
-  normalizePagination,
-  type PaginationInput,
-} from "@/lib/pagination";
+  buildSqlPageResponse,
+  type PageRow,
+  selectPageSql,
+} from "@/lib/db/sql-page";
+import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 
 export class ReminderError extends Error {
   constructor(
@@ -144,13 +144,7 @@ export function listWorkspaceReminders(
         pagination,
       ),
     );
-    const data = rows.flatMap((row) => (row.id === null ? [] : [rule(row)]));
-    return buildPaginatedResponse(
-      data,
-      pagination.page,
-      pagination.pageSize,
-      Number(rows[0].total),
-    );
+    return buildSqlPageResponse(rows, "id", pagination, rule);
   });
 }
 

@@ -6,7 +6,12 @@ import {
   Prisma,
 } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
-import { countedPageSql, type PageRow, type RowRange } from "@/lib/db/sql-page";
+import {
+  countedPageSql,
+  mapSqlPage,
+  type PageRow,
+  type RowRange,
+} from "@/lib/db/sql-page";
 import { toLocalizedNameDto } from "@/lib/localized-name";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { formatShanghaiDate } from "@/lib/time/shanghai-format";
@@ -83,21 +88,14 @@ async function readExams<S extends AcademicScope>(
       ORDER BY ${orderBy}
     `,
   );
-  const data = rows.flatMap((row) => {
-    if (row.id === null) return [];
-    const { total: _, examBatch, section, ...exam } = row;
-    return [
-      {
-        ...serializeExamIdentity(exam),
-        examBatch: examBatch && {
-          ...examBatch,
-          ...toLocalizedNameDto(examBatch, locale),
-        },
-        section: restoreSection(section, locale),
-      },
-    ];
-  });
-  return { data, total: Number(rows[0].total) };
+  return mapSqlPage(rows, "id", ({ examBatch, section, ...exam }) => ({
+    ...serializeExamIdentity(exam),
+    examBatch: examBatch && {
+      ...examBatch,
+      ...toLocalizedNameDto(examBatch, locale),
+    },
+    section: restoreSection(section, locale),
+  }));
 }
 
 export async function listCalendarExams({

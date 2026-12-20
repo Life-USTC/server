@@ -1,7 +1,7 @@
 import { uploadConfig } from "@/features/uploads/lib/upload-config";
 import { Prisma, type Upload } from "@/generated/prisma/client";
 import { withUserDbContext } from "@/lib/db/prisma";
-import { countedPageSql, type PageRow } from "@/lib/db/sql-page";
+import { countedPageSql, mapSqlPage, type PageRow } from "@/lib/db/sql-page";
 import { buildPaginatedResponse } from "@/lib/pagination";
 import { uploadUsageSql } from "./upload-quota";
 import { publicUploadPayload } from "./upload-service-shared";
@@ -42,14 +42,13 @@ export async function listUploads(
     ORDER BY ${uploadOrder}
   `,
   );
+  const result = mapSqlPage(rows, "id", publicUploadPayload);
   return {
     maxFileSizeBytes: uploadConfig.maxFileSizeBytes,
     quotaBytes: uploadConfig.totalQuotaBytes,
-    total: Number(rows[0].total),
+    total: result.total,
     hasUploads: rows[0].hasUploads,
-    uploads: rows.flatMap((row) =>
-      row.id === null ? [] : [publicUploadPayload(row)],
-    ),
+    uploads: result.data,
     usedBytes: Number(rows[0].usedBytes),
   };
 }
