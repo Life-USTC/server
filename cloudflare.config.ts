@@ -19,8 +19,6 @@ function localBindings(dev: ReturnType<typeof unstable_readConfig>) {
     env[binding] = bindings.kv({ id });
   for (const { binding, bucket_name } of dev.r2_buckets)
     env[binding] = bindings.r2({ name: bucket_name });
-  for (const { binding, database_id } of dev.d1_databases)
-    env[binding] = bindings.d1({ id: database_id });
   for (const { name, namespace_id, simple } of dev.ratelimits)
     env[name] = bindings.rateLimit({ namespace: namespace_id, simple });
   for (const { binding, queue } of dev.queues.producers ?? [])

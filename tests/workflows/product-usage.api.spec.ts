@@ -39,92 +39,39 @@ test("foreground reports accept only a bounded duration without credentials or c
   }
 });
 
-test("late activity fills the correct Shanghai day and a deletion prevents its return", async () => {
-  const { maintainAccountActivity, storeAccountActivity } = await import(
-    "@/lib/metrics/account-activity-consumer"
+test("reach separates accounts and rotates at Shanghai month boundaries", async () => {
+  const { accountReachPoint } = await import("@/lib/metrics/usage-points");
+  const secret = randomBytes(32).toString("hex");
+  const account = randomUUID();
+  const midnight = Date.parse("2026-12-31T16:00:00.000Z");
+  const before = accountReachPoint(secret, "active", account, midnight - 1);
+  const previous = accountReachPoint(
+    secret,
+    "registered",
+    account,
+    midnight - 7 * 86400000,
   );
-  const { getPlatformProxy } = await import("wrangler");
-  const worker = await getPlatformProxy<Cloudflare.Env>({
-    configPath: "wrangler.dev.jsonc",
-    remoteBindings: false,
-    persist: { path: ".agent-work/playwright/v3" },
+  const after = accountReachPoint(secret, "active", account, midnight);
+  expect(before.indexes).toEqual(previous.indexes);
+  expect(before.indexes).not.toEqual(after.indexes);
+  expect(before.indexes).not.toEqual(
+    accountReachPoint(secret, "active", randomUUID(), midnight - 1).indexes,
+  );
+  expect(before.indexes).not.toEqual(
+    accountReachPoint(
+      randomBytes(32).toString("hex"),
+      "active",
+      account,
+      midnight - 1,
+    ).indexes,
+  );
+  expect(before).toEqual({
+    indexes: [expect.stringMatching(/^reach:[0-9a-f]{32}$/)],
+    blobs: ["account_reach_v1", "active"],
+    doubles: [midnight / 1000 - 1],
   });
-  const db = worker.env.OBSERVABILITY_DB;
-  const accountKey = randomBytes(32).toString("hex");
-  const messageId = randomUUID();
-  const now = Date.now();
-  const day = 86_400_000;
-  const midnight = Math.floor((now + 28_800_000) / day) * day - 28_800_000;
-  const activity = { type: "activity" as const, accountKey, occurredAt: now };
-  const change = {
-    type: "favorite.change" as const,
-    messageId,
-    kind: "section" as const,
-    action: "add" as const,
-    quantity: 2,
-    occurredAt: now,
-  };
-  const countDays = () =>
-    db
-      .prepare(
-        "SELECT count(*) AS n FROM account_activity_day WHERE account_key = ?",
-      )
-      .bind(accountKey)
-      .first("n");
-  try {
-    await storeAccountActivity(db, [activity, change]);
-    await storeAccountActivity(db, [
-      { ...activity, occurredAt: midnight },
-      { ...activity, occurredAt: midnight - 1 },
-      { ...activity, occurredAt: midnight - 1 },
-      { ...activity, occurredAt: midnight - 37 * day },
-      change,
-    ]);
-    expect(await countDays()).toBe(3);
-    expect(
-      await db
-        .prepare(
-          "SELECT last_seen_at FROM account_activity WHERE account_key=?",
-        )
-        .bind(accountKey)
-        .first("last_seen_at"),
-    ).toBe(now);
-    expect(
-      await db
-        .prepare(
-          "SELECT sum(quantity) AS n FROM favorite_change WHERE message_id=?",
-        )
-        .bind(messageId)
-        .first("n"),
-    ).toBe(2);
-    await maintainAccountActivity(db);
-    expect(await countDays()).toBe(2);
-    await storeAccountActivity(db, [
-      activity,
-      { type: "account.deleted", accountKey, occurredAt: now },
-    ]);
-    await storeAccountActivity(db, [activity]);
-    expect(await countDays()).toBe(0);
-    expect(
-      await db
-        .prepare("SELECT deleted_at FROM account_activity WHERE account_key=?")
-        .bind(accountKey)
-        .first("deleted_at"),
-    ).toBe(now);
-  } finally {
-    await db.batch([
-      db
-        .prepare("DELETE FROM account_activity WHERE account_key=?")
-        .bind(accountKey),
-      db
-        .prepare("DELETE FROM account_lifecycle WHERE account_key=?")
-        .bind(accountKey),
-      db
-        .prepare("DELETE FROM favorite_change WHERE message_id=?")
-        .bind(messageId),
-    ]);
-    await worker.dispose();
-  }
+  expect(JSON.stringify(before)).not.toContain(account);
+  expect(JSON.stringify(before)).not.toContain(secret);
 });
 
 test("bulk and repeated favorites count changed items and distinct owners across collections", async ({
@@ -132,16 +79,9 @@ test("bulk and repeated favorites count changed items and distinct owners across
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
-  const { getPlatformProxy } = await import("wrangler");
-  const worker = await getPlatformProxy<Cloudflare.Env>({
-    configPath: "wrangler.dev.jsonc",
-    remoteBindings: false,
-    persist: { path: ".agent-work/playwright/v3" },
-  });
-  const usage = worker.env.OBSERVABILITY_DB;
+  const { favoriteSnapshotPoint } = await import("@/lib/metrics/usage-points");
   const db = new Client({ connectionString });
   await db.connect();
-  const start = Date.now();
   const { rows: sections } = await db.query(
     'SELECT id FROM "Section" WHERE "retiredAt" IS NULL ORDER BY id LIMIT 2',
   );
@@ -193,18 +133,22 @@ test("bulk and repeated favorites count changed items and distinct owners across
     await expect(
       await request.get("/__scheduled", { params: { cron: "*/10 * * * *" } }),
     ).toBeOK();
-    expect(
-      await usage
-        .prepare("SELECT items, owners FROM favorite_snapshot WHERE kind='all'")
-        .first(),
-    ).toEqual({ items: before.items + 5, owners: before.owners + 1 });
-    expect(
-      await usage
-        .prepare(
-          "SELECT items, owners FROM favorite_snapshot WHERE kind='organizer'",
-        )
-        .first(),
-    ).toEqual({ items: 2, owners: 1 });
+    const snapshot = async () =>
+      favoriteSnapshotPoint(
+        (
+          await db.query(
+            "SELECT kind, items, owners FROM public.favorite_usage()",
+          )
+        ).rows,
+      );
+    const saved = await snapshot();
+    expect(saved.indexes).toEqual(["favorite-snapshot"]);
+    expect(saved.blobs).toEqual(["favorite_snapshot_v1"]);
+    expect(saved.doubles.slice(0, 2)).toEqual([
+      before.items + 5,
+      before.owners + 1,
+    ]);
+    expect(saved.doubles.slice(6)).toEqual([2, 1]);
     for (const path of [eventPath, organizerPath, schoolPath]) {
       for (let attempt = 0; attempt < 2; attempt++)
         await expect(
@@ -214,26 +158,9 @@ test("bulk and repeated favorites count changed items and distinct owners across
     await expect(
       await request.post(batch, { data: { action: "remove", sectionIds } }),
     ).toBeOK();
-    await expect
-      .poll(
-        async () =>
-          (
-            await usage
-              .prepare(`
-      SELECT kind, sum(CASE WHEN action='add' THEN quantity ELSE 0 END) AS added,
-        sum(CASE WHEN action='remove' THEN quantity ELSE 0 END) AS removed, count(*) AS changes
-      FROM favorite_change WHERE occurred_at >= ? GROUP BY kind ORDER BY kind
-    `)
-              .bind(start)
-              .all()
-          ).results,
-        { timeout: 10000 },
-      )
-      .toEqual([
-        { kind: "event", added: 1, removed: 1, changes: 2 },
-        { kind: "organizer", added: 2, removed: 2, changes: 4 },
-        { kind: "section", added: 2, removed: 2, changes: 2 },
-      ]);
+    const restored = await snapshot();
+    expect(restored.doubles.slice(0, 2)).toEqual([before.items, before.owners]);
+    expect(restored.doubles.slice(6)).toEqual([0, 0]);
   } finally {
     await db.query(
       'DELETE FROM "UserSectionSubscription" WHERE "userId"=$1 AND "sectionId"=ANY($2::int[])',
@@ -252,10 +179,5 @@ test("bulk and repeated favorites count changed items and distinct owners across
       [user.id, school.sourceId],
     );
     await db.end();
-    await usage
-      .prepare("DELETE FROM favorite_change WHERE occurred_at >= ?")
-      .bind(start)
-      .run();
-    await worker.dispose();
   }
 });

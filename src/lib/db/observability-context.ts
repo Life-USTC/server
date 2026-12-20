@@ -1,8 +1,8 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { registerCloudflareRuntimeCleanup } from "@/lib/adapters/cloudflare-runtime";
 import { setRuntimeIssueRecorder } from "@/lib/log/app-log-emitter";
-import { getAccountActivityPublisher } from "@/lib/metrics/account-activity-producer";
 import {
+  getAccountReachWriter,
   writeFeatureOperationAnalytics,
   writeRuntimeIssueAnalytics,
 } from "@/lib/metrics/analytics-engine";
@@ -152,14 +152,15 @@ export function runWithObservability<T>(
     | "scheduled.unhandled" = "request.unhandled",
 ): Promise<T> {
   if (storage.getStore()) return Promise.resolve().then(run);
-  const publisher = getAccountActivityPublisher();
+  const publisher = getAccountReachWriter();
   const accountActivity = publisher ? new Map<string, number>() : undefined;
   if (publisher && accountActivity) {
-    // Streaming operations can finish after headers. Use the invocation's
-    // cleanup boundary, then waitUntil the send without delaying the response.
-    registerCloudflareRuntimeCleanup(() =>
-      publisher("activity", accountActivity),
-    );
+    // One point per verified account, including late streaming observations.
+    registerCloudflareRuntimeCleanup(() => {
+      for (const [userId, occurredAt] of accountActivity) {
+        publisher("active", userId, occurredAt);
+      }
+    });
   }
   const context: ObservationContext = {
     accountActivity,

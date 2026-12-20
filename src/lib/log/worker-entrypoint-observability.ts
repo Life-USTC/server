@@ -54,12 +54,7 @@ const SAFE_CACHE_OUTCOMES = new Set<EdgeCacheOutcome>([
   "updating",
 ]);
 
-export type WorkerQueue =
-  | "account-activity"
-  | "audit"
-  | "calendar"
-  | "dead-letter"
-  | "unknown";
+export type WorkerQueue = "audit" | "calendar" | "dead-letter" | "unknown";
 export type WorkerQueueCompletionOutcome =
   | "error"
   | "partial"
@@ -67,7 +62,6 @@ export type WorkerQueueCompletionOutcome =
   | "success";
 
 export function resolveWorkerQueue(queue: string): WorkerQueue {
-  if (queue === "life-ustc-account-activity") return "account-activity";
   if (queue === "life-ustc-audit-log-write") return "audit";
   if (queue === "life-ustc-calendar-export-rebuild") return "calendar";
   // Older consumers can deliver outstanding batches during the cutover.
@@ -400,11 +394,9 @@ export function logWorkerDeadLetterMessage(message: WorkerDeadLetterMessage) {
  * is what makes a failing scheduled invocation attributable.
  */
 export type ScheduledTask =
-  | "account-activity-deletion-replay"
   | "auth-and-audit-retention"
   | "auth-record-cleanup"
   | "favorite-snapshot"
-  | "prometheus-activity-refresh"
   | "upload-pending-cleanup"
   | "weather-refresh-ustc-gaoxin"
   | "weather-refresh-ustc-main"

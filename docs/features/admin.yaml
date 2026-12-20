@@ -213,80 +213,67 @@ requirements:
     when: The shared request collector records the observations.
     then:
     - At most 32 feature points carry only the permitted dimensions and durations.
-    - Analytics Engine failure does not change the application result or account activity collection.
+    - Analytics Engine failure does not change the application result or prevent other emission attempts.
 - id: admin.cloudflare-account-activity
-  category: behavior
-  rule: The shared observation context sends the latest eligible timestamp per verified account
-    from each request to ACCOUNT_ACTIVITY_QUEUE when the queue and ACCOUNT_ACTIVITY_KEY are configured.
-    D1 stores stable keyed account digests, timestamps, deletion state and one membership per
-    active Shanghai calendar day. Queue retries and
-    out-of-order observations converge to the latest timestamp, and retained deletion markers
-    prevent old deliveries from recreating deleted activity. Own-account deletion commits its keyed
-    digest to a private PostgreSQL outbox in the same transaction as the deletion. Immediate delivery
-    remains enabled. Every ten minutes recovery handles up to ten batches of 100, removing each batch
-    only after D1 commits its tombstones. Recovery and workspace notifications share a trigger, finish
-    independently and report failures separately. Observed account create and
-    delete events are counted once per account and action.
+  category: privacy
+  rule: Only account_reach_v1 may link registered and active observations. Use a keyed,
+    domain-separated tag that rotates at Shanghai month boundaries. The tag, event kind and
+    observation second are the only application fields. Keep the tag inside Analytics Engine.
+    Activity estimates include only verified accounts and may miss sampled or dropped points.
   acceptance:
-    given: A real mounted request with a verified identity, D1, and the configured Cloudflare queue.
-    when: Deliver observations and lifecycle events repeatedly or out of order, then delete an account.
+    given: Multiple eligible operations in one request, registration, anonymous traffic and a month boundary.
+    when: The Worker records observations through its existing Analytics Engine binding.
     then:
-    - D1 counts each observed account once in the rolling window and omits deleted accounts.
-    - Late delivery fills the original activity day without moving the latest timestamp backwards.
-      A deletion clears all its activity days and blocks old activity from restoring them.
-    - Queue acknowledgement follows the D1 commit, and failed commits can be retried.
-    - After a failed enqueue or interrupted replay, the scheduled replay restores the D1 tombstone
-      from the committed outbox entry. Failed account deletions leave no outbox entry.
-    - A notification failure still allows deletion recovery. A failed D1 batch remains in the outbox
-      while notifications finish. A later trigger can resume from the undelivered batch.
-    - Neither Analytics Engine feature points nor the monitoring exporter include account identifiers.
+    - Emit at most one active point per verified account per request, using the last qualifying
+      observation time even for a streamed response. Registration alone does not imply activity.
+    - An account has one tag during a Shanghai month and a different tag next month. Missing keys
+      never fall back to raw identifiers. Tags never accompany ordinary lifecycle counts, feature
+      operations, favorite changes, snapshots or foreground visits.
+    - Account deletion stops new activity. Previously emitted measurements expire under Analytics
+      Engine's three-month retention policy. No profile, credential, target ID or request body is sent.
+    - Public views and the monitoring collector receive only aggregates. A failed analytics write
+      cannot change the result of a request, committed mutation or independent scheduled task.
 - id: admin.product-usage
   category: behavior
-  rule: The product dashboard uses the selected start (inclusive) and end (exclusive) for
-    interval totals. Clip the first and last Shanghai calendar days to those bounds.
-    Distinguish interval counts from stock at the end and explicitly labelled rolling trends.
-    Reuse existing activity days, latest activity, lifecycle events, anonymous foreground
-    intervals, favorite changes and aggregate snapshots. Activity days and changes expire
-    on the 35-day cleanup cycle. Public queries expose aggregates only.
+  rule: Use the existing Analytics Engine dataset for product usage. Apply the selected start
+    (inclusive) and end (exclusive) to interval totals, clipping partial Shanghai calendar days.
+    Distinguish observed daily accounts, signed changes, stock at the end and rolling trends.
+    Missing coverage and incomparable months must not be interpreted as zero.
   acceptance:
-    given: Observed registrations, signed-in visits, Web foreground intervals and saved favorites.
-    when: Change either end of the dashboard time range or inspect a historical interval.
+    given: Registered and active observations, Web foreground intervals and committed favorite changes.
+    when: Change either time bound or view a period spanning two Shanghai months.
     then:
-    - Recount registrations, deletions and distinct active accounts over the interval.
-      Never add daily unique counts. Mark uncertain activity when later visits and partial
-      dates prevent exact historical deduplication. Missing history is distinct from zero.
-    - For day 1 and day 7, count returns on complete Shanghai dates in the selection and
-      compare with registrations exactly that many days earlier. Show returned and eligible
-      counts and covered days. Exclude the incomplete rollout day and unfinished return dates.
-      In the matrix, compare accounts active on both selected dates with the starting cohort.
-      No eligible accounts means no rate.
-    - Web reports only seconds from 1 to 7200, omit credentials and referrers, respect Do Not
-      Track and Global Privacy Control, and exclude authentication and authorization screens.
-      Same-site navigation among eligible pages continues the interval. Use completed reports
-      within the selection for sample-weighted mean, median, P90 and visit count. Show raw
-      sample size and leave durations empty without samples.
-    - Count sections, directly saved activities and organizers. Deduplicate owners across
-      categories for the total. Count committed additions and removals by changed items
-      within the selection. No-ops, reminder edits and queue retries add nothing.
-    - Show the latest available favorite snapshot as of the selected end and its actual
-      timestamp. An unavailable or stale snapshot cannot present zero current favorites.
-      The ten-minute aggregate refresh runs independently of notification work and deletion
-      replay. No account or target IDs leave the private stores in these aggregates.
+    - Count distinct active tags per selected day. Show DAU as an estimate. Do not sum daily
+      unique counts, inflate distinct counts by sampling weights or count one person twice across
+      a tag rotation. Mark incomplete days and dates before coverage.
+    - For day 1 and day 7 compare registered accounts with their activity on complete return
+      dates in the selection exactly that many days later. Use only comparable, covered pairs.
+      Divide matrix intersections by the active starting cohort. Leave cross-month pairs and
+      missing denominators without a percentage. No continuous streak is required.
+    - Web reports only seconds from 1 to 7200, omits credentials and referrers, respects Do Not
+      Track and Global Privacy Control, and excludes authentication and authorization screens.
+      Navigation among eligible pages continues the interval. Use completed reports within the
+      selection for weighted mean, median, P90 and visit count. Show raw sample size separately.
+    - Weight lifecycle counts, feature calls and changed favorite quantities by sample interval.
+      Only committed changes to sections, directly saved events and organizers count. No-ops,
+      reminder edits and rollbacks add nothing. Show additions as positive and removals as negative.
+    - Refresh item and distinct owner counts from a single aggregate every ten minutes. The
+      total deduplicates owners across collections. Use one complete snapshot at or before the
+      selected end, show its observation time and hide stale or absent counts.
 - id: admin.cloudflare-observability-cutover
   category: behavior
-  rule: Fixed monitoring queries read Analytics Engine and private D1 aggregates. The server has
-    no metrics route, PostgreSQL observation writer, or refresh of retired PostgreSQL counters.
-    The favorites snapshot only reads aggregate business counts from PostgreSQL.
-    Cloudflare samples native traces independently of Worker logs and application metrics.
-    PostgreSQL audit and authorization usage
-    remain business records. Frozen legacy observations keep their existing 90-day cleanup
-    during the configured retirement window, and account deletion still clears their associations.
+  rule: Use only the existing Analytics Engine binding for product measurements. Keep the
+    prior D1 database and activity queue offline. The Worker has no product D1, queue producer
+    or consumer, deletion replay, PostgreSQL telemetry writer or public metrics endpoint.
+    Audit, authorization, calendar exports and notifications keep their independent behavior.
   acceptance:
-    given: An authenticated business request and an authorized monitoring deployment.
-    when: The request completes and monitoring collects the replacement aggregates.
+    given: A production or local Worker with no dedicated product statistics storage.
+    when: A business request completes, an account is removed or a scheduled refresh runs.
     then:
-    - Feature trends and accounts are available from Cloudflare and the old metrics route returns 404.
-    - PostgreSQL records no new observation rows and updates no retired analytics counters.
+    - No D1 operations or activity queue sends are required. Collectors cannot execute arbitrary
+      SQL supplied by viewers. Authenticated business records stay in their authoritative store.
+    - Favorite snapshots read only aggregate business counts from PostgreSQL. Frozen legacy
+      PostgreSQL observations retain their existing cleanup and deletion protections.
 - id: admin.mobile-analytics-contract
   category: privacy
   rule: Server-observed operations are the canonical product events across Web and API clients.
@@ -357,8 +344,8 @@ requirements:
 - id: admin.platform-runtime-logs
   category: privacy
   rule: Analytics Engine runtime issue points contain a fixed event family, level and status class.
-    Application diagnostics can carry a validated request correlation identifier. Product metrics
-    exclude paths, content, network identity, credentials, and account identifiers. Analytics
+    Application diagnostics can carry a validated request correlation identifier. Runtime issue metrics
+    exclude paths, content, network identity, credentials and account identifiers. Analytics
     transport failures produce bounded operational diagnostics.
   acceptance:
     given: Warnings and errors containing arbitrary payloads and request correlation data.
