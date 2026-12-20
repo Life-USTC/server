@@ -20,7 +20,7 @@ test.beforeEach(async ({ page }) => {
   ).toBeOK();
 });
 
-test("directory links keep all selected IDs and restrict teachers to matching classes", async ({
+test("directory links apply selected IDs and instructor counts to matching classes", async ({
   page,
 }) => {
   const main = page.locator("main");
@@ -30,6 +30,8 @@ test("directory links keep all selected IDs and restrict teachers to matching cl
     ["teacherId=1,3", [9902001, 9902003, 9902004], 9902002],
     ["courseJwId=9901002,9901003", [9902002, 9902003], 9902001],
     ["semesterJwId=9900000,9900999", [9902004, 9902005], 9902001],
+    ["teacherCount=0", [9902005], 9902001],
+    ["teacherId=1&teacherCount=2", [9902001], 9902004],
   ] as const) {
     await page.goto(`/catalog/sections?${filter}`);
     for (const id of matches) await expect(item(id)).toBeVisible();
