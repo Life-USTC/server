@@ -1,21 +1,40 @@
 import { cachedPublicDetailRuntimeData } from "@/features/catalog/server/catalog-detail-runtime-cache";
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
-import { getPrisma } from "@/lib/db/prisma";
-import { paginatedTeacherQuery } from "./academic-paginated-queries";
+import { getPrisma, prisma } from "@/lib/db/prisma";
+import { buildSqlPageResponse, type PageRow } from "@/lib/db/sql-page";
+import { normalizePagination } from "@/lib/pagination";
+import { teacherPublicDetailSelect } from "./academic-query-includes";
 import {
-  teacherPublicDetailSelect,
-  teacherPublicListSelect,
-} from "./academic-query-includes";
-import {
+  type TeacherListRecord,
   toTeacherDetailDto,
   toTeacherListDto,
 } from "./academic-summary-dto-mappers";
-import { readAggregateFilteredCatalogRows } from "./catalog-aggregate-read";
+import { catalogIdPageSql } from "./catalog-aggregate-read";
 import { cachedCatalogListRead, emptyCatalogPage } from "./catalog-list-cache";
-import { buildTeacherWhere, normalizeTeacherFilters } from "./teacher-query";
+import { activeSectionCount } from "./catalog-table-query";
+import {
+  normalizeTeacherFilters,
+  type TeacherListFilters,
+} from "./teacher-query";
 
-type TeacherListFilters = Parameters<typeof buildTeacherWhere>[0];
+// Match teacherPublicListSelect exactly. The active count is computed
+// for each teacher in the selected page.
+const teacherFields = Prisma.sql`
+  t.id, t."jwId", t."personId", t.code, t."nameCn", t."nameEn",
+  t.email, t.telephone, t.mobile, t.address, t."departmentId", t."teacherTitleId",
+  CASE WHEN d.id IS NOT NULL THEN json_build_object(
+    'id', d.id, 'nameCn', d."nameCn", 'nameEn', d."nameEn", 'code', d.code, 'isCollege', d."isCollege"
+  ) END AS department,
+  CASE WHEN title.id IS NOT NULL THEN json_build_object(
+    'id', title.id, 'jwId', title."jwId", 'code', title.code,
+    'nameCn', title."nameCn", 'nameEn', title."nameEn", 'enabled', title.enabled
+  ) END AS "teacherTitle",
+  json_build_object('sections', ${activeSectionCount}) AS "_count"`;
+const teacherRelations = Prisma.sql`
+  LEFT JOIN "Department" d ON d.id = t."departmentId"
+  LEFT JOIN "TeacherTitle" title ON title.id = t."teacherTitleId"`;
 
 export function listTeacherSummaries({
   filters: input,
@@ -37,26 +56,19 @@ export function listTeacherSummaries({
     locale,
     pagination,
     shape: "summary",
-    load: () =>
-      filters.sectionCount !== undefined
-        ? readAggregateFilteredCatalogRows(
-            "teachers",
-            { filters, locale, pagination },
-            async (ids, locale) =>
-              (
-                await getPrisma(locale).teacher.findMany({
-                  where: { id: { in: ids } },
-                  select: teacherPublicListSelect,
-                })
-              ).map((row) => toTeacherListDto(row, locale)),
-          )
-        : paginatedTeacherQuery(
-            pagination.page,
-            pagination.pageSize,
-            buildTeacherWhere(filters),
-            [{ nameCn: "asc" }, { jwId: "asc" }],
-            locale,
-          ),
+    load: async () => {
+      const window = normalizePagination(pagination);
+      const rows = await prisma.$queryRaw<PageRow<TeacherListRecord>[]>`
+        SELECT page.total, ${teacherFields}
+        FROM (${catalogIdPageSql("teachers", { filters }, window)}) page
+        LEFT JOIN LATERAL unnest(page.ids) WITH ORDINALITY selected(id, position) ON true
+        LEFT JOIN "Teacher" t ON t.id = selected.id
+        ${teacherRelations}
+        ORDER BY selected.position`;
+      return buildSqlPageResponse(rows, "id", window, (row) =>
+        toTeacherListDto(row, locale),
+      );
+    },
   });
 }
 
@@ -81,10 +93,11 @@ export async function findTeachersByIds(
   ids: readonly number[],
   locale = DEFAULT_LOCALE,
 ) {
-  const teachers = await getPrisma(locale).teacher.findMany({
-    where: { id: { in: [...new Set(ids)] } },
-    select: teacherPublicListSelect,
-  });
+  if (!ids.length) return [];
+  const teachers = await getPrisma(locale).$queryRaw<TeacherListRecord[]>`
+    SELECT ${teacherFields} FROM "Teacher" t
+    ${teacherRelations}
+    WHERE t.id = ANY(${[...new Set(ids)]}::int[])`;
   const byId = new Map(teachers.map((teacher) => [teacher.id, teacher]));
   return ids.map((id) => byId.get(id) ?? null);
 }

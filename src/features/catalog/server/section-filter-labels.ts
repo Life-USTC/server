@@ -11,7 +11,14 @@ import {
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { getSectionListFilterOptions } from "./public-catalog-filter-options";
 
-const name = { nameCn: true, nameEn: true } as const;
+const referenceKeys = ["teacherId", "courseJwId", "semesterJwId"] as const;
+type ReferenceKey = (typeof referenceKeys)[number];
+type Reference = {
+  field: ReferenceKey;
+  id: number;
+  nameCn: string;
+  nameEn: string | null;
+};
 
 /** Resolve direct links even when a combination with other filters has zero matches. */
 export async function sectionReferences(q: URLSearchParams, locale: AppLocale) {
@@ -19,47 +26,37 @@ export async function sectionReferences(q: URLSearchParams, locale: AppLocale) {
   const labels = messages.sections;
   const ids = (key: string) => tableFilterValues(q.get(key)).map(Number);
   const fields: TableFilterField[] = [];
-  if (q.has("teacherId")) {
-    const teachers = await prisma.teacher.findMany({
-      select: { id: true, ...name },
-      where: { id: { in: ids("teacherId") } },
-    });
-    fields.push({
-      name: "teacherId",
-      label: labels.teachers,
-      options: teachers.map((t) => ({
-        value: String(t.id),
-        label: localizedNamePrimary(locale, t.nameCn, t.nameEn),
-      })),
-    });
-  }
-  if (q.has("courseJwId")) {
-    const courses = await prisma.course.findMany({
-      select: { jwId: true, ...name },
-      where: { jwId: { in: ids("courseJwId") } },
-    });
-    fields.push({
-      name: "courseJwId",
-      label: labels.courseName,
-      options: courses.map((c) => ({
-        value: String(c.jwId),
-        label: localizedNamePrimary(locale, c.nameCn, c.nameEn),
-      })),
-    });
-  }
-  if (q.has("semesterJwId")) {
-    const terms = await prisma.semester.findMany({
-      select: { jwId: true, nameCn: true },
-      where: { jwId: { in: ids("semesterJwId") } },
-    });
-    fields.push({
-      name: "semesterJwId",
-      label: labels.semester,
-      options: terms.map((term) => ({
-        value: String(term.jwId),
-        label: formatSemesterName(locale, term.nameCn),
-      })),
-    });
+  const selected = referenceKeys.filter((key) => q.has(key));
+  if (selected.length) {
+    const rows = await prisma.$queryRaw<Reference[]>`
+      SELECT 'teacherId' AS field, id, "nameCn", "nameEn" FROM "Teacher"
+      WHERE id = ANY(${ids("teacherId")}::int[])
+      UNION ALL
+      SELECT 'courseJwId', "jwId", "nameCn", "nameEn" FROM "Course"
+      WHERE "jwId" = ANY(${ids("courseJwId")}::int[])
+      UNION ALL
+      SELECT 'semesterJwId', "jwId", "nameCn", NULL FROM "Semester"
+      WHERE "jwId" = ANY(${ids("semesterJwId")}::int[])`;
+    const names = {
+      teacherId: labels.teachers,
+      courseJwId: labels.courseName,
+      semesterJwId: labels.semester,
+    };
+    for (const name of selected) {
+      fields.push({
+        name,
+        label: names[name],
+        options: rows
+          .filter((row) => row.field === name)
+          .map((row) => ({
+            value: String(row.id),
+            label:
+              name === "semesterJwId"
+                ? formatSemesterName(locale, row.nameCn)
+                : localizedNamePrimary(locale, row.nameCn, row.nameEn),
+          })),
+      });
+    }
   }
   if (q.has("noSemester")) {
     fields.push({
@@ -93,27 +90,32 @@ export async function sourceSectionLabels(
     : source.has("any")
       ? [shell.directory.sourceAll]
       : [];
-  if (!Array.from(source.keys()).some((key) => key !== "list" && key !== "any"))
-    return labels;
+  const keys = Array.from(source.keys()).filter(
+    (key) => key !== "list" && key !== "any",
+  );
+  if (!keys.length) return labels;
+  // Teacher and term drill-down links supply all their own labels.
+  const direct = new Set<string>([...referenceKeys, "noSemester"]);
   const [options, references] = await Promise.all([
-    getSectionListFilterOptions(locale, origin),
+    keys.some((key) => !direct.has(key))
+      ? getSectionListFilterOptions(locale, origin)
+      : null,
     sectionReferences(source, locale),
   ]);
-  const { fields, extraFields } = sectionTableFields(
-    options,
-    sections,
-    locale,
-    selection === "joined" ? subscriptions.kindEditor : undefined,
-  );
+  const table: TableFilterField[] = [];
+  if (options) {
+    const { fields, extraFields } = sectionTableFields(
+      options,
+      sections,
+      locale,
+      selection === "joined" ? subscriptions.kindEditor : undefined,
+    );
+    table.push(...Object.values(fields).flat(), ...extraFields);
+  }
   const filters = activeTableFilters(
     "/catalog/sections",
     Object.fromEntries(source),
-    [
-      { name: "search", label: common.search },
-      ...Object.values(fields).flat(),
-      ...extraFields,
-      ...references,
-    ],
+    [{ name: "search", label: common.search }, ...table, ...references],
     common.tableFilters,
   );
   return [...labels, ...filters.map((filter) => filter.label)];
