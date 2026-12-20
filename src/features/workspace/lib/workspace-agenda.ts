@@ -1,15 +1,12 @@
-import type { CalendarGridEvent } from "#lib/components/calendar/types.js";
+import type { DayTimelineItem } from "#lib/components/calendar/DayTimeline.svelte";
 import { addCampusDays } from "@/lib/time/campus-date";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
 
-export type WorkspaceTimelineItem = CalendarGridEvent & {
-  place?: string;
-  meta: string;
+export type WorkspaceTimelineItem = DayTimelineItem & {
+  label: string;
   detail: string;
   href: string;
-  key: string;
   sort: number;
-  title: string;
 };
 
 export type WorkspaceAgendaDay = {

@@ -359,6 +359,62 @@ test("Young calendar honors search and module filters in each time basis", async
   await expect(activity).toHaveCount(0);
 });
 
+test("calendar links keep course names below assignments and exams across semesters", async ({
+  page,
+  isMobile,
+}) => {
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-user@debug.local", password: "dev-debug-password" },
+    }),
+  ).toBeOK();
+  await expect(
+    await page.request.post("/api/account/preferences", {
+      data: { locale: isMobile ? "zh-cn" : "en-us" },
+    }),
+  ).toBeOK();
+  const calendar = "/workspace/calendar?calendarDay=2026-05-02";
+  const assignment = page.getByRole("link", { name: /实验报告与误差分析/ });
+  const course = isMobile ? "环境微生物学" : "Environmental Microbiology";
+  for (const semester of [1, 2]) {
+    await page.goto(`${calendar}&calendarSemester=${semester}`);
+    await expect(assignment.locator("svg.lucide-clipboard-list")).toBeVisible();
+    const subtitle = assignment.locator("small");
+    await expect(subtitle).toHaveText(course);
+    await expect(subtitle).toBeVisible();
+    await expect(assignment).toHaveAttribute("href", /\?homeworkId=/);
+  }
+  await page.goto(
+    "/workspace/calendar?calendarSemester=1&calendarDay=2026-05-10",
+  );
+  const agenda = page.locator("#agenda-2026-05-10");
+  const exam = agenda.getByRole("link", { name: /期中考试|Midterm/ });
+  await expect(exam.locator("svg.lucide-clipboard-check")).toBeVisible();
+  await expect(exam.locator("small")).toHaveText(
+    isMobile ? "天体物理概观" : "Introduction to Astrophysics",
+  );
+  await expect(exam).toHaveAttribute("href", "/workspace/exams");
+  const heading = agenda.getByRole("heading");
+  await expect(heading).toHaveAccessibleName(/\S/);
+  const height = await heading.evaluate(
+    (node) => node.getBoundingClientRect().height,
+  );
+  if (isMobile) {
+    expect(height).toBeLessThanOrEqual(1);
+    const controls = page.locator(".calendar-controls button:visible");
+    await expect(controls).toHaveCount(4);
+    const sizes = await controls.evaluateAll((buttons) =>
+      buttons.map((button) => {
+        const { width, height } = button.getBoundingClientRect();
+        return [width, height, getComputedStyle(button).borderTopWidth];
+      }),
+    );
+    expect(sizes).toEqual(Array(4).fill(sizes[0]));
+  } else {
+    expect(height).toBeGreaterThan(1);
+  }
+});
+
 test("select a calendar day by keyboard and return to its agenda", async ({
   page,
 }) => {
@@ -387,6 +443,7 @@ test("select a calendar day by keyboard and return to its agenda", async ({
       url.searchParams.get("calendarSemester") === "1",
   );
   const course = page.getByRole("link", { name: /Environmental Microbiology/ });
+  await expect(course.locator("svg.lucide-graduation-cap")).toBeVisible();
   await page.keyboard.press("Tab");
   await expect(course).toBeFocused();
   await page.keyboard.press("Shift+Tab");

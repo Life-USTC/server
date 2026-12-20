@@ -119,7 +119,8 @@ requirements:
     - Keyboard selection opens that section.
 - id: search.empty-guidance
   category: presentation
-  rule: The top bar shows a short search action. Keep the field and View all action legible at phone
+  rule: The top bar groups the compact search button with the account actions at the right edge.
+    Keep the field and View all action legible at phone
     widths and enlarged text sizes. The /search page keeps one scope-aware field. Both the page and
     dialog offer localized examples for courses, sections, teachers, links and publications while the query is empty.
     Signed-in viewers also see that their homework and todos are searchable.

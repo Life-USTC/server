@@ -90,8 +90,18 @@ export async function resolveWorkspaceOverviewSectionScope(
       semesters: input.semesters,
     });
 
+  // Range events outside the selected semester identify homework by section.
+  const courseNamesBySection: Record<number, string> = {};
+  if (input.calendarMode === "semester") {
+    for (const { jwId, course } of allSections) {
+      if (jwId != null && course.namePrimary)
+        courseNamesBySection[jwId] = course.namePrimary;
+    }
+  }
+
   return {
     subscriptionKinds,
+    courseNamesBySection,
     calendarSemesterNavList,
     calendarSemesterPicker,
     currentTermName: input.currentSemester?.nameCn ?? null,

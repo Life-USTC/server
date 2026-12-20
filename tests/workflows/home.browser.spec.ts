@@ -135,6 +135,7 @@ test("today and the next seven days share one schedule across layout changes", a
     await expect(week).toHaveAttribute("aria-selected", "true");
     await expect(task).toHaveCount(1);
     await expect(task).toBeVisible();
+    await expect(task.locator("svg.lucide-list-todo")).toBeVisible();
     await expect(task).not.toContainText("Overdue");
 
     await page.getByRole("button", { name: "Edit layout" }).click();

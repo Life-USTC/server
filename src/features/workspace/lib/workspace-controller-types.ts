@@ -129,6 +129,7 @@ export type WorkspaceCalendarPreviewData = WorkspaceRecord & {
 };
 
 export type WorkspaceCalendarData = WorkspaceCalendarPreviewData & {
+  courseNamesBySection?: Record<number, string>;
   activeCalendarSemesterId?: number | null;
   activeCalendarSemesterName?: string | null;
   calendarSemesterNavList?: Array<{ id: number; name?: string | null }>;

@@ -56,6 +56,7 @@ export function serializeWorkspaceOverview(overview: OverviewData) {
     Partial<{
       activeCalendarSemesterId: number | null;
       activeCalendarSemesterName: string | null;
+      courseNamesBySection: OverviewData["courseNamesBySection"];
       calendarSemesterNavList: OverviewData["calendarSemesterNavList"];
       calendarSemesterPicker: OverviewData["calendarSemesterPicker"];
       defaultCalendarSemesterId: number | null;
@@ -67,6 +68,7 @@ export function serializeWorkspaceOverview(overview: OverviewData) {
       ? calendarEvents
       : {
           ...calendarEvents,
+          courseNamesBySection: overview.courseNamesBySection,
           semesterStart: overview.semesterStart?.format("YYYY-MM-DD") ?? null,
           semesterEnd: overview.semesterEnd?.format("YYYY-MM-DD") ?? null,
           semesterWeeks: overview.semesterWeeks.map((week) =>

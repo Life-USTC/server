@@ -129,3 +129,35 @@ test("catalog model icons identify the same destinations in cards and tables", a
     await expect(symbol).toHaveAttribute("aria-hidden", "true");
   }
 });
+
+test("a wrapped activity title stays beside its ticket and inside the link", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 850 });
+  await page.goto("/catalog/young-events");
+  await page.evaluate(() => {
+    document.documentElement.style.fontSize = "200%";
+  });
+  const link = page.getByRole("link", { name: /^第二课堂示例活动/ });
+  const title = link.getByText("第二课堂示例活动", { exact: true });
+  await expect(title).toBeVisible();
+  const lines = await title.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return Array.from(range.getClientRects(), (line) => line.toJSON());
+  });
+  const ticket = await link.locator("svg.lucide-ticket").boundingBox();
+  const card = await link.boundingBox();
+  if (!card || !ticket) throw new Error("Missing activity card or ticket");
+  expect(lines.length).toBeGreaterThan(1);
+  for (const line of lines) {
+    expect(line.left).toBeCloseTo(lines[0].left);
+    expect(line.left).toBeGreaterThan(ticket.x + ticket.width);
+    expect(line.right).toBeLessThanOrEqual(card.x + card.width);
+  }
+  expect(
+    Math.abs(
+      ticket.y + ticket.height / 2 - (lines[0].top + lines[0].height / 2),
+    ),
+  ).toBeLessThan(2);
+});

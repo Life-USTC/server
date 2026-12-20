@@ -32,6 +32,15 @@ test("search, account and workspace navigation remain reachable at double text s
   const search = page.getByRole("button", { name: "Open search" });
   await expect(profile).toBeInViewport({ ratio: 1 });
   await expect(search).toBeInViewport({ ratio: 1 });
+  const inbox = page.locator("[data-shell-inbox]");
+  await expect(inbox).toBeInViewport({ ratio: 1 });
+  const [open, bell, account] = await search
+    .or(inbox)
+    .or(profile)
+    .evaluateAll((actions) =>
+      actions.map((action) => action.getBoundingClientRect().toJSON()),
+    );
+  expect(bell.left - open.right).toBeCloseTo(account.left - bell.right);
   await profile.press("Enter");
   const language = page.getByRole("menuitem", { name: "Language selector" });
   const theme = page.getByRole("menuitem", { name: "Theme selector" });

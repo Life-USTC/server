@@ -145,15 +145,15 @@ onMount(() => {
     {#if !focused}
       <LocationNavigation {breadcrumbs} {peers} labels={copy.shell.primaryDestinations} />
     {/if}
-    {#if !focused && !searchPage}
-      <GlobalSearchTrigger
-        copy={copy.globalSearch}
-        onOpen={onOpenGlobalSearch}
-        shortcutLabel={globalSearchShortcutLabel}
-      />
-    {/if}
 
     <div class="actions ml-auto flex shrink-0 items-center gap-0.5 min-[360px]:gap-2">
+      {#if !focused && !searchPage}
+        <GlobalSearchTrigger
+          copy={copy.globalSearch}
+          onOpen={onOpenGlobalSearch}
+          shortcutLabel={globalSearchShortcutLabel}
+        />
+      {/if}
       {#if user}
         <a
           href={WORKSPACE_NOTIFICATIONS_PATH}

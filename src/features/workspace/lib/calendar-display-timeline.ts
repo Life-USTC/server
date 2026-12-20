@@ -13,6 +13,8 @@ import {
   timeSortValue,
 } from "./calendar-display-helpers";
 import type { calendarEventsForDay } from "./calendar-event-groups";
+import { namePrimary } from "./localized-names";
+import type { WorkspaceTimelineItem } from "./workspace-agenda";
 import type { WorkspaceOverviewExamItem } from "./workspace-controller-types";
 import { todoDetailHref, workspaceTabHref } from "./workspace-nav";
 
@@ -33,10 +35,11 @@ function examRoomsLabel(
 export function calendarTimelineItemsForDay(
   events: ReturnType<typeof calendarEventsForDay>,
   copy: ReturnType<typeof getCalendarTimelineCopy>,
-) {
+): WorkspaceTimelineItem[] {
   const { CalendarEventCard: labels } = copy;
   return [
-    ...events.sessions.map((session) => ({
+    ...events.sessions.map<WorkspaceTimelineItem>((session) => ({
+      model: "section",
       key: `session-${session.id}`,
       href: session.sectionJwId
         ? sectionDetailPagePath(session.sectionJwId, "calendar")
@@ -52,9 +55,10 @@ export function calendarTimelineItemsForDay(
       sort: session.startTime ?? 2400,
       title: session.courseName,
       badge: session.badge,
-      tone: "info" as const,
+      tone: "info",
     })),
-    ...events.exams.map((exam) => ({
+    ...events.exams.map<WorkspaceTimelineItem>((exam) => ({
+      model: "exam",
       key: `exam-${exam.id}`,
       href: workspaceTabHref("exams"),
       label: labels.exam,
@@ -62,21 +66,18 @@ export function calendarTimelineItemsForDay(
       detail: calendarEventParts([exam.examMode, examRoomsLabel(exam.rooms)]),
       place: examRoomsLabel(exam.rooms, false),
       sort: exam.startTime ?? 2400,
-      title:
-        exam.examType === 1 || exam.examType === 2
-          ? [
-              exam.courseName,
-              formatExamTypeLabel(exam.examType, (key) =>
-                key === "examEvent" ? labels.exam : copy.sectionDetail[key],
-              ),
-            ]
-              .filter(Boolean)
-              .join(" · ")
-          : exam.courseName,
-      typeLabel: labels.exam,
-      tone: "error" as const,
+      title: formatExamTypeLabel(exam.examType, (key) =>
+        key === "examEvent" ? labels.exam : copy.sectionDetail[key],
+      ),
+      courseName: exam.courseName,
+      tone: "error",
     })),
-    ...events.homeworks.map((homework) => ({
+    ...events.homeworks.map<WorkspaceTimelineItem>((homework) => ({
+      model: "homework",
+      courseName:
+        namePrimary(homework.section?.course) ||
+        homework.section?.courseName ||
+        undefined,
       done:
         homework.completionRequired !== false &&
         Boolean(homework.completed ?? homework.completion),
@@ -99,9 +100,10 @@ export function calendarTimelineItemsForDay(
       sort: timeSortValue(homework.submissionDueAt),
       title: homework.title,
       typeLabel: labels.homework,
-      tone: "warning" as const,
+      tone: "warning",
     })),
-    ...events.todos.map((todo) => ({
+    ...events.todos.map<WorkspaceTimelineItem>((todo) => ({
+      model: "todo",
       done: Boolean(todo.completed),
       key: `todo-${todo.id}`,
       href: todoDetailHref(todo.id),
@@ -113,14 +115,20 @@ export function calendarTimelineItemsForDay(
       ]),
       sort: timeSortValue(todo.dueAt),
       title: todo.title,
-      tone: "success" as const,
+      tone: "success",
     })),
   ].sort(compareCalendarTimelineItems);
 }
 
 export function compareCalendarTimelineItems(
-  left: { sort: number; title: string },
-  right: { sort: number; title: string },
+  left: WorkspaceTimelineItem,
+  right: WorkspaceTimelineItem,
 ) {
-  return left.sort - right.sort || left.title.localeCompare(right.title);
+  const name = (item: WorkspaceTimelineItem) =>
+    item.model === "exam" && item.courseName ? item.courseName : item.title;
+  return (
+    left.sort - right.sort ||
+    name(left).localeCompare(name(right)) ||
+    left.title.localeCompare(right.title)
+  );
 }

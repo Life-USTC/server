@@ -80,6 +80,7 @@ export type OverviewData = {
   allExams: ExamItem[];
   semesterHomeworks: HomeworkWithSection[];
   semesterTodos: CalendarTodoItem[];
+  courseNamesBySection: Record<number, string>;
   calendarSemesterPicker: { id: number; nameCn: string }[];
   calendarSemesterNavList: { id: number; nameCn: string }[];
   activeCalendarSemesterId: number | null;
