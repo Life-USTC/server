@@ -157,7 +157,7 @@ function observeComments(sectionId: number) {
         <section id="schedule" aria-labelledby="section-schedule-heading" class="grid min-w-0 scroll-mt-1 gap-3">
           <div id="calendar" class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="section-schedule-heading" class="section-heading">{sectionCopy.classSchedule}</h2>
-            {#if sectionCalendarEvents.length}
+            {#if sectionCalendarEvents.length || homeworks.some((homework) => homework.submissionDueAt)}
               <Button icon={CalendarPlusIcon} variant="outline" size="sm" class="max-w-full text-center whitespace-normal wrap-anywhere" onclick={openCalendarDialog}>{sectionCopy.addToCalendar}</Button>
             {/if}
           </div>

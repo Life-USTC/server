@@ -598,6 +598,7 @@ capabilities:
       items:
       - Copy the displayed iCalendar URL.
     requirement_refs:
+    - ical.public-section-deadlines
     - subscription.subscription-language
 rationale:
 - A section is a specific teaching class for a course in a given semester.
