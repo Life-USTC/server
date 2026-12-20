@@ -50,7 +50,7 @@ export function listModerationComments(
           },
         },
       },
-      orderBy: newestFirst,
+      orderBy: newestFirst.prisma,
       take,
     }),
   );
