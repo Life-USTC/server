@@ -5,6 +5,7 @@ import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
 import LogInIcon from "@lucide/svelte/icons/log-in";
 import PlusIcon from "@lucide/svelte/icons/plus";
 import TableIcon from "@lucide/svelte/icons/table-2";
+import { tick } from "svelte";
 import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
 import SignInButton from "#lib/components/SignInButton.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -66,6 +67,29 @@ const CommentsPanel = $derived(
   commentsVisible ? commentsModule.component : null,
 );
 
+const controllerKey = $derived(
+  `${data.section.id}:${data.focusedHomeworkId ?? ""}:${data.showSubscribeDialog}:${$shellViewer.status}:${$shellViewer.viewer?.id ?? ""}`,
+);
+let overview = $state<HTMLDetailsElement>();
+
+// Replacing the viewer-specific controller must not undo a native disclosure
+// click or keyboard activation, even if it happened before hydration.
+$effect.pre(() => {
+  const key = controllerKey;
+  const previous = overview;
+  if (!previous?.open || previous.dataset.sectionId !== String(data.section.id))
+    return;
+  const focused = previous.matches(":focus-within");
+  void tick().then(() => {
+    const current = overview;
+    if (controllerKey !== key || !current || current === previous) return;
+    current.open = true;
+    if (focused && document.activeElement === document.body) {
+      current.querySelector("summary")?.focus({ preventScroll: true });
+    }
+  });
+});
+
 function observeComments(sectionId: number) {
   return (node: HTMLElement) => {
     const hasCommentTarget = () =>
@@ -103,7 +127,7 @@ function observeComments(sectionId: number) {
 
 <CatalogDetailHead title={data.socialMetadata.title} structuredDataJson={data.structuredDataJson} />
 
-{#key `${data.section.id}:${data.focusedHomeworkId ?? ""}:${data.showSubscribeDialog}:${$shellViewer.status}:${$shellViewer.viewer?.id ?? ""}`}
+{#key controllerKey}
 <SectionDetailPageController {data} {form}>
   {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
@@ -200,7 +224,7 @@ function observeComments(sectionId: number) {
             {#if displaySection.otherCourseSections.length}
               <SectionBasicInfoRelatedSections {primaryName} section={displaySection} {sectionCopy} />
             {/if}
-            <details id="overview" class="scroll-mt-4">
+            <details id="overview" class="scroll-mt-4" data-section-id={data.section.id} bind:this={overview}>
               <summary class="min-h-11 cursor-pointer py-2 text-sm font-semibold leading-5 hover:text-primary-text md:min-h-0">{sectionCopy.moreSectionFacts}</summary>
               <SectionBasicInfoDetails {commonCopy} {primaryName} section={displaySection} {sectionCopy} {periodDetailRows} {yesNo} />
             </details>
