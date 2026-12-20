@@ -75,6 +75,11 @@ function addNumeric(
 
 function courseConditions(filters: CatalogTableFilters) {
   const conditions: Prisma.Sql[] = [];
+  if (filters.list === "saved")
+    conditions.push(Prisma.sql`EXISTS (
+    SELECT 1 FROM "SavedItem" f
+    WHERE f."courseJwId" = "c"."jwId" AND f."userId" = current_setting('app.user_id', true)
+  )`);
   for (const key of ["categoryId", "classTypeId", "educationLevelId"])
     addIds(conditions, filters, key, column("c", key));
   if (filters.name) conditions.push(nameContains("c", filters.name));
@@ -88,6 +93,25 @@ function courseConditions(filters: CatalogTableFilters) {
 
 function teacherConditions(filters: CatalogTableFilters) {
   const conditions: Prisma.Sql[] = [];
+  if (filters.list === "saved")
+    conditions.push(Prisma.sql`EXISTS (
+    SELECT 1 FROM "SavedItem" f
+    WHERE f."teacherId" = "t"."id" AND f."userId" = current_setting('app.user_id', true)
+  )`);
+  const related = Object.entries(filters).filter(([key]) =>
+    key.startsWith("sections."),
+  );
+  if (related.length) {
+    const source = buildCatalogTableQuery(
+      "sections",
+      Object.fromEntries(
+        related.map(([key, value]) => [key.slice("sections.".length), value]),
+      ),
+    );
+    conditions.push(Prisma.sql`EXISTS (SELECT 1 FROM ${source.from}
+      JOIN "_SectionTeachers" AS rel ON rel."A" = "s"."id"
+      WHERE rel."B" = "t"."id" AND ${source.where})`);
+  }
   for (const key of ["departmentId", "teacherTitleId"])
     addIds(conditions, filters, key, column("t", key));
   if (filters.name) conditions.push(nameContains("t", filters.name));
@@ -102,7 +126,20 @@ function teacherConditions(filters: CatalogTableFilters) {
 }
 
 function sectionQuery(filters: CatalogTableFilters) {
-  const conditions: Prisma.Sql[] = [Prisma.sql`"s"."retiredAt" IS NULL`];
+  const conditions: Prisma.Sql[] = [];
+  // Historical saved and joined records keep their public detail address.
+  if (!filters.list) conditions.push(Prisma.sql`"s"."retiredAt" IS NULL`);
+  if (filters.noSemester) conditions.push(Prisma.sql`"s"."semesterId" IS NULL`);
+  if (filters.list === "joined")
+    conditions.push(Prisma.sql`EXISTS (
+    SELECT 1 FROM "UserSectionSubscription" u
+    WHERE u."sectionId" = "s"."id" AND u."userId" = current_setting('app.user_id', true)
+  )`);
+  if (filters.list === "saved")
+    conditions.push(Prisma.sql`EXISTS (
+    SELECT 1 FROM "SavedItem" f
+    WHERE f."sectionJwId" = "s"."jwId" AND f."userId" = current_setting('app.user_id', true)
+  )`);
   addIds(conditions, filters, "courseId", column("s", "courseId"));
   addIds(conditions, filters, "courseJwId", column("c", "jwId"));
   addIds(conditions, filters, "semesterJwId", column("m", "jwId"));

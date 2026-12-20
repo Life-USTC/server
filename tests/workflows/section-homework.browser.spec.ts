@@ -65,10 +65,7 @@ test("open the full homework list from section navigation and return to the time
     const tableMode = mode.getByRole("link", { name: "全部表格" });
     const assignment = (name: string) =>
       region.getByRole("button", { name, exact: true });
-    const links =
-      testInfo.project.name === "mobile"
-        ? page.getByRole("navigation", { name: "教学班" })
-        : page.locator('[data-shell-navigation="desktop"]');
+    const links = page.getByRole("navigation", { name: "教学班" });
     await expect(
       links.getByRole("link", { name: "考试", exact: true }),
     ).toHaveAttribute("href", `/catalog/sections/${jwId}#exams`);

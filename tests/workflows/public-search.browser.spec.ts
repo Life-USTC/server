@@ -340,12 +340,12 @@ test("activity search shows expanded terms, finds a venue and recovers from no m
     main.getByText("Also searched for 志愿者 · 志愿服务"),
   ).toBeVisible();
   await expect(
-    main.getByRole("link", { name: "五育活动 · 志愿服务" }),
+    main.getByRole("link", { name: /^五育活动 · 志愿服务/ }),
   ).toBeVisible();
   await search.fill("摄影 图书馆");
   await main.getByRole("button", { name: "Apply filters" }).click();
   await expect(
-    main.getByRole("link", { name: "社团周末活动 · 校园摄影" }),
+    main.getByRole("link", { name: /^社团周末活动 · 校园摄影/ }),
   ).toBeVisible();
   await search.fill("摄影 潜水执照");
   await search.press("Enter");

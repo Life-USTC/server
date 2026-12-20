@@ -58,6 +58,35 @@ export function getSavedItemState(userId: string, target: SavedTarget) {
   });
 }
 
+/** Page overlays use one snapshot for all visible stars, even for co-teaching. */
+export function directoryStates(userId: string, targets: SavedTarget[]) {
+  return withUserDbReadSnapshot(userId, async (tx) => {
+    const rows = await tx.savedItem.findMany({
+      where: { userId, AND: [visible(), { OR: targets.map(targetKey) }] },
+    });
+    const sectionIds = targets
+      .filter(({ type }) => type === "section")
+      .map(({ id }) => Number(id));
+    const memberships = sectionIds.length
+      ? await tx.userSectionSubscription.findMany({
+          where: { userId, section: { jwId: { in: sectionIds } } },
+          select: { section: { select: { jwId: true } } },
+        })
+      : [];
+    const joined = new Set(
+      memberships.map(({ section }) => String(section.jwId)),
+    );
+    return targets.map((target) => ({
+      ...target,
+      saved: rows.some((row) => {
+        const value = row[targetColumns[target.type]];
+        return value !== null && String(value) === target.id;
+      }),
+      joined: target.type === "section" && joined.has(target.id),
+    }));
+  });
+}
+
 async function exists(tx: Prisma.TransactionClient, { type, id }: SavedTarget) {
   const select = { id: true };
   switch (type) {

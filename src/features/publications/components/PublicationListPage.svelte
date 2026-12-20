@@ -5,6 +5,7 @@ import ActiveFilters, {
   type ActiveFilter,
 } from "#lib/components/ActiveFilters.svelte";
 import CollectionPage from "#lib/components/CollectionPage.svelte";
+import DirectoryTabs from "#lib/components/DirectoryTabs.svelte";
 import EmptyState from "#lib/components/EmptyState.svelte";
 import EndlessScroll from "#lib/components/EndlessScroll.svelte";
 import FilterActions from "#lib/components/FilterActions.svelte";
@@ -28,6 +29,7 @@ import {
   mainPublicationTopic,
   publicationQuery,
 } from "@/features/publications/lib/publication-query";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { publicSearchAliases } from "@/features/search/lib/public-search";
 import { noticeKeyword } from "@/lib/api/schemas/notice-keywords";
 import type { EndlessScrollState } from "@/lib/navigation/endless-list.svelte";
@@ -228,6 +230,7 @@ function removeFilter(event: MouseEvent, href: string) {
 {/snippet}
 
 <CollectionPage footer={endless.hasMore ? pagination : undefined} title={copy.pageTitle} actionsClass="w-auto max-w-full">
+  {#snippet before()}<DirectoryTabs />{/snippet}
   {#snippet actions()}
     <Button
       href={subscriptionHref}
@@ -315,7 +318,8 @@ function removeFilter(event: MouseEvent, href: string) {
       <ul class="record-list" aria-label={copy.pageTitle}>
         {#each data.publications.data as item (item.id)}
           {@const summary = item.revision.summary}
-          <li class="record-row">
+          <li class="record-row relative pe-12!">
+            <div class="absolute top-2 end-0"><SaveButton compact type="publication" id={item.id} name={item.revision.title} /></div>
             <h2 class="record-title min-w-0">
               <a class="hover:underline" href={publicationDetailHref(item.id, returnHref)}>{item.revision.title}</a>
             </h2>

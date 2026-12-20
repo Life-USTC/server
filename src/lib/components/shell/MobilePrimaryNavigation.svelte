@@ -1,4 +1,5 @@
 <script lang="ts">
+import { keepCurrentModule } from "./navigation";
 import type { ShellLink } from "./types";
 
 let {
@@ -27,9 +28,9 @@ const item =
       {#snippet content()}
         {#if link.icon}
           {@const Icon = link.icon}
-          <Icon class="size-5 shrink-0 @max-[19rem]/primary:size-[min(1rem,24px)] @max-[11rem]/primary:hidden" aria-hidden="true" />
+          <Icon class="size-5 shrink-0 @max-[19rem]/primary:size-[min(1rem,24px)] @max-[15rem]/primary:size-6" aria-hidden="true" />
         {/if}
-        <span class="max-w-full text-balance text-center leading-tight [overflow-wrap:anywhere]">{link.label}</span>
+        <span class="max-w-full text-balance text-center leading-tight [overflow-wrap:anywhere] @max-[15rem]/primary:sr-only">{link.label}</span>
       {/snippet}
       {#if link.disabledReason}
         <button type="button" disabled title={link.disabledReason} class={item}>
@@ -37,11 +38,11 @@ const item =
         </button>
       {:else}
         <a
-          href={link.href}
+          href={link.href} onclickcapture={keepCurrentModule}
           aria-current={activeArea === link.id
             ? pathname === link.href ? "page" : "location"
             : undefined}
-          class="{item} aria-[current=page]:bg-primary/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=location]:bg-primary/10 aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
+          class="{item} aria-[current=page]:bg-primary-text/10 aria-[current=page]:font-semibold aria-[current=page]:text-primary-text aria-[current=location]:bg-primary-text/10 aria-[current=location]:font-semibold aria-[current=location]:text-primary-text"
         >
           {@render content()}
         </a>

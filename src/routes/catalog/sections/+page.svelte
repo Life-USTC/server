@@ -3,13 +3,12 @@ import * as Item from "#lib/components/ui/item/index.js";
 import CatalogColumnFilter from "@/features/catalog/components/CatalogColumnFilter.svelte";
 import CatalogListPage from "@/features/catalog/components/CatalogListPage.svelte";
 import type { CatalogColumnFilterProps } from "@/features/catalog/components/catalog-column-filters";
-import type { SectionListOptionSource } from "@/features/catalog/components/catalog-section-list-types";
+import SectionGroups from "@/features/catalog/components/SectionGroups.svelte";
 import SectionsResults from "@/features/catalog/components/SectionsResults.svelte";
-import { catalogPrimaryName as primaryName } from "@/features/catalog/lib/catalog-list-display";
 import { createCatalogList } from "@/features/catalog/lib/create-catalog-list";
+import { sectionTableFields } from "@/features/catalog/lib/section-table-fields";
 import { tableFilterPageHref } from "@/lib/table-filter-query";
-import { activeTableFilters, type TableFilterField } from "@/lib/table-filters";
-import { formatSemesterName } from "@/lib/text/format-semester-name";
+import { activeTableFilters } from "@/lib/table-filters";
 import { formatMessage } from "@/shared/lib/format-message";
 import { page } from "$app/state";
 import type { PageData } from "./$types";
@@ -23,85 +22,9 @@ const formId = "section-filters";
 const locale = $derived(page.data.locale ?? "zh-cn");
 const commonLabels = $derived(data.labels.common);
 const sectionLabels = $derived(data.labels.sections);
-const options = (items: SectionListOptionSource[]) =>
-  items.map((item) => ({ value: String(item.id), label: primaryName(item) }));
-const fields = $derived<Record<string, TableFilterField[]>>({
-  semester: [
-    {
-      name: "semesterId",
-      label: sectionLabels.semester,
-      options: data.filterOptions.semesters.map((semester) => ({
-        value: String(semester.id),
-        label: formatSemesterName(locale, semester.nameCn),
-      })),
-    },
-  ],
-  course: [{ name: "courseName", label: sectionLabels.courseName }],
-  code: [{ name: "sectionCode", label: sectionLabels.sectionCode }],
-  teacher: [{ name: "teacher", label: sectionLabels.teachers }],
-  credits: [
-    {
-      name: "credits",
-      label: sectionLabels.credits,
-      type: "number",
-      min: 0,
-      step: "any",
-    },
-  ],
-  capacity: [
-    {
-      name: "stdCount",
-      label: sectionLabels.enrolled,
-      type: "number",
-      min: 0,
-      step: 1,
-    },
-    {
-      name: "limitCount",
-      label: sectionLabels.enrollmentLimit,
-      type: "number",
-      min: 0,
-      step: 1,
-    },
-  ],
-  campus: [
-    {
-      name: "campusId",
-      label: sectionLabels.campus,
-      options: options(data.filterOptions.campuses),
-    },
-  ],
-});
-const extraFields = $derived<TableFilterField[]>([
-  {
-    name: "teacherCount",
-    label: sectionLabels.teacherCount,
-    type: "number",
-    min: 0,
-    step: 1,
-  },
-  { name: "courseCode", label: sectionLabels.courseCode },
-  {
-    name: "departmentId",
-    label: sectionLabels.department,
-    options: options(data.filterOptions.departments),
-  },
-  {
-    name: "categoryId",
-    label: sectionLabels.category,
-    options: options(data.filterOptions.categories),
-  },
-  {
-    name: "educationLevelId",
-    label: sectionLabels.educationLevel,
-    options: options(data.filterOptions.educationLevels),
-  },
-  {
-    name: "classTypeId",
-    label: sectionLabels.classType,
-    options: options(data.filterOptions.classTypes),
-  },
-]);
+const { fields, extraFields } = $derived(
+  sectionTableFields(data.filterOptions, sectionLabels, locale),
+);
 const columnLabels = $derived({
   semester: sectionLabels.semester,
   course: sectionLabels.courseName,
@@ -153,6 +76,7 @@ const activeFilters = $derived([
       { name: "search", label: commonLabels.search },
       ...Object.values(fields).flat(),
       ...extraFields,
+      ...data.references,
     ],
     commonLabels.tableFilters,
   ),
@@ -175,15 +99,35 @@ const description = $derived(
     ? formatMessage(sectionLabels.searchFor, { query: data.filters.search })
     : sectionLabels.subtitle,
 );
+const memberships = $derived(
+  new Map(
+    data.management?.data.subscriptions?.subscriptions.flatMap((term) =>
+      term.sections.map((section) => [section.jwId, section] as const),
+    ) ?? [],
+  ),
+);
 </script>
 
+{#snippet membership(jwId:number)}
+  {@const section = memberships.get(jwId)}
+  {#if data.management && section}
+    <data.management.Actions signedData={data.management.data} {section} />
+  {/if}
+{/snippet}
+
 <CatalogListPage
+  grouped={Boolean(data.grouped)}
   title={sectionLabels.title}
   {endless} {commonLabels} {activeFilters}
   clearHref="/catalog/sections" filterTitle={sectionLabels.summary.filters}
   searchLabel={sectionLabels.searchLabel} searchPlaceholder={sectionLabels.searchPlaceholder}
   {draft} {formId} {columnFilters}
 >
+  {#snippet tools()}
+    {#if data.management}
+      <data.management.Tools signedData={data.management.data} />
+    {/if}
+  {/snippet}
   {#snippet extraFilters()}
     {#each extraFields as field (field.name)}<CatalogColumnFilter inline {...defaults} label={field.label} fields={[field]} idPrefix={"section-extra-" + field.name} />{/each}
     <details class="text-sm"><summary class="cursor-pointer py-2">{sectionLabels.searchHelpTitle}</summary>
@@ -195,5 +139,9 @@ const description = $derived(
       </Item.Group>
     </details>
   {/snippet}
-  <SectionsResults {columnFilters} rows={endless.items} filters={data.filters} {description} {sectionLabels} />
+  {#if data.grouped}
+    <SectionGroups actions={data.management ? membership : undefined} grouped={data.grouped} pagination={data.pagination} />
+  {:else}
+    <SectionsResults actions={data.management ? membership : undefined} {columnFilters} rows={endless.items} filters={data.filters} {description} {sectionLabels} />
+  {/if}
 </CatalogListPage>

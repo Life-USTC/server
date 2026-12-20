@@ -4,6 +4,7 @@ import appIconUrl from "#lib/assets/life-ustc-icon-192.png";
 import * as Sidebar from "#lib/components/ui/sidebar/index.js";
 import type { LayoutCopy } from "#lib/shell/layout-server-data.js";
 import { cn } from "#lib/utils.js";
+import { keepCurrentModule } from "./navigation";
 import { flattenLinks, isCurrentScopeLink } from "./navigation-scopes";
 import SettingsGlyph from "./SettingsGlyph.svelte";
 import type { ShellLink, ShellNavGroup } from "./types";
@@ -145,7 +146,7 @@ function revealCurrent(node: HTMLElement, active: boolean) {
       tooltipContent={compactTooltips ? link.label : undefined}
       class={cn(
         navigationRow,
-        active && "bg-primary/10! text-primary-text! font-semibold!",
+        active && "bg-primary-text/10! text-primary-text! font-semibold!",
         ancestor && "font-medium text-sidebar-foreground",
         link.badge != null && link.badge > 0 && "pe-14!",
       )}
@@ -162,12 +163,9 @@ function revealCurrent(node: HTMLElement, active: boolean) {
             aria-label={link.ariaLabel ?? link.labelLines?.join("") ?? link.label}
             aria-current={active && link.href.split("?")[0] === currentPathname ? "page" : active || ancestor ? "location" : undefined}
             use:revealCurrent={active}
+            onclickcapture={keepCurrentModule}
             onclick={(event) => {
               if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
-              // Keep the current filters, scroll and drafts when reselecting a page.
-              if (active && !link.detail && event.currentTarget.pathname === currentPathname && !event.currentTarget.search && !event.currentTarget.hash) {
-                event.preventDefault();
-              }
               sidebar.setOpenMobile(false);
             }}
           >{@render linkLabel(link, depth)}</a>

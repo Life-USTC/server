@@ -82,6 +82,7 @@ function createLayoutCopy(locale: AppLocale) {
     },
     shell: {
       primaryDestinations: messages.shell.primaryDestinations,
+      directory: messages.shell.directory,
       discovery: messages.shell.discovery,
       detailNavigation: messages.shell.detailNavigation,
       closeNavigation: messages.shell.closeNavigation,

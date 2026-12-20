@@ -218,8 +218,16 @@ onMount(() => {
   /* Leave room for search and account actions when text is enlarged. */
   @container topbar (width < 20rem) {
     .topbar-row {
+      flex-wrap: wrap;
       min-height: 60px;
       padding: 8px;
+    }
+
+    .topbar-row :global(:is([data-breadcrumbs],[data-mobile-peers])) {
+      order: 1;
+      flex-basis: 100%;
+      max-width: 100%;
+      overflow-x: auto;
     }
 
     .topbar-row,

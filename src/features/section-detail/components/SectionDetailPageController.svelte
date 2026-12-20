@@ -6,6 +6,7 @@ import * as Alert from "#lib/components/ui/alert/index.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { Separator } from "#lib/components/ui/separator/index.js";
 import { updateHomeworkCompletion } from "@/features/homeworks/lib/homework-completion-client";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
 import {
   primaryName,
@@ -471,7 +472,8 @@ const pageContent = $derived({
     {#if showPersonalStatus}
     <div class="sticky bottom-0 z-10 bg-background md:hidden">
       <Separator />
-      <div class="detail-frame-gutter py-3">
+      <div class="detail-frame-gutter grid grid-cols-[auto_minmax(0,1fr)] items-center gap-2 py-3">
+        <SaveButton type="section" id={data.section.jwId} name={courseName} />
         <SectionDetailPrimaryActions
           onOpenCalendar={openCalendarDialog}
           onOpenSubscribe={openSubscribeDialog}

@@ -30,9 +30,10 @@ function hasNext(page: ListPageBoundary) {
 function viewerIdentity(data: typeof routePage.data) {
   return JSON.stringify([
     data.locale,
-    data.user?.id ?? data.userId ?? data.navStats?.user?.id,
-    undefined,
-    undefined,
+    data.directoryOwner ??
+      data.user?.id ??
+      data.userId ??
+      data.navStats?.user?.id,
   ]);
 }
 
@@ -90,6 +91,9 @@ export function createEndlessList<Data, Row>(options: {
     capture: () => ({
       identity: current.identity,
       ...current.value,
+      // SvelteKit persists snapshots to session storage. Only restore private
+      // pages by fetching them again, so a removed bookmark cannot reappear.
+      items: routePage.data.directoryOwner ? null : current.value.items,
       loading: false,
       error: false,
       scroll: scrollContainers().map((element) => ({
@@ -104,7 +108,25 @@ export function createEndlessList<Data, Row>(options: {
       ) {
         const target = current;
         const { scroll, ...value } = saved;
-        target.value = { ...value, loading: false, error: false };
+        if (value.items) {
+          target.value = {
+            ...value,
+            items: value.items,
+            loading: false,
+            error: false,
+          };
+        } else {
+          while (
+            target === current &&
+            !disposed &&
+            target.value.page < value.page &&
+            target.value.hasNextPage
+          ) {
+            const before = target.value.page;
+            await loadMore();
+            if (target.value.page === before) break;
+          }
+        }
         // The accumulated rows must render before the scroll range is restored.
         await tick();
         if (disposed || target !== current) return;

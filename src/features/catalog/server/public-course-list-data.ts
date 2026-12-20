@@ -8,10 +8,12 @@ import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { getMessages } from "@/i18n/messages.server";
 import { parsePositivePage } from "@/lib/load-data-utils";
 import { listCourseTableSummaries } from "./catalog-table-read-model";
+import { directoryRead } from "./directory-read";
 
 export async function getCourseListPage(
   url: URL,
   locale: AppLocale = DEFAULT_LOCALE,
+  owner?: string,
 ) {
   const searchParams = normalizeCatalogListQuery(
     "/catalog/courses",
@@ -19,7 +21,7 @@ export async function getCourseListPage(
   );
   const messages = getMessages(locale);
   const [result, filterOptions] = await Promise.all([
-    getCourseTablePage(searchParams, locale),
+    directoryRead(owner, () => getCourseTablePage(searchParams, locale)),
     getCourseListFilterOptions(locale, url.origin),
   ]);
   return {

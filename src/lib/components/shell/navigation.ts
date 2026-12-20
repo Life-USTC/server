@@ -694,3 +694,23 @@ export function isShellLinkAncestor(link: ShellLink, current: NavigationUrl) {
     current.pathname.startsWith(`${target.pathname}/`)
   );
 }
+
+/** Reselecting an active module is not a request to discard list filters.
+ * Keep the plain href for opening the full directory in another tab. */
+export function keepCurrentModule(
+  event: MouseEvent & { currentTarget: HTMLAnchorElement },
+) {
+  const link = event.currentTarget;
+  if (
+    event.button === 0 &&
+    !event.ctrlKey &&
+    !event.metaKey &&
+    !event.altKey &&
+    !event.shiftKey &&
+    link.pathname === window.location.pathname &&
+    !link.search &&
+    !link.hash
+  ) {
+    event.preventDefault();
+  }
+}

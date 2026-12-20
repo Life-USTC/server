@@ -52,7 +52,7 @@ test("section details follow the agenda in a single column at every width", asyn
       .click();
     await expect.poll(oneColumn).toBe(true);
     const subscribe = await page
-      .getByRole("button", { name: "收藏班级", exact: true })
+      .getByRole("button", { name: "加入日程", exact: true })
       .boundingBox();
     expect(subscribe?.x ?? 0).toBeGreaterThan(900);
   }

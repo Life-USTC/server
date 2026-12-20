@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 
 test.use({ locale: "en-US" });
 
-test("find a school organizer, save it and remove it from favorites", async ({
+test("find a school organizer, follow it and unfollow it", async ({
   page,
 }, testInfo) => {
   const organizerId = "school:fixture-young-organizer-a";
-  const detail = `/catalog/young-events/organizers/${encodeURIComponent(organizerId)}`;
+  const detail = `/catalog/young-organizers/${encodeURIComponent(organizerId)}`;
   const endpoint = `/api/workspace/young-organizer-subscriptions/${encodeURIComponent(organizerId)}`;
   await page.setViewportSize({
     width: testInfo.project.name === "mobile" ? 320 : 1280,
@@ -14,9 +14,9 @@ test("find a school organizer, save it and remove it from favorites", async ({
   });
   await page.goto("/catalog/young-events/organizers?search=Organizer%20A");
   const main = page.getByRole("main");
-  const favorite = main.getByRole("button", { name: "Favorite organizer" });
+  const favorite = main.getByRole("button", { name: "Follow organizer" });
   const remove = main.getByRole("button", {
-    name: "Remove organizer from favorites",
+    name: "Unfollow organizer",
   });
   await main.getByRole("link", { name: "Organizer A", exact: true }).click();
   await expect(page).toHaveURL((url) => url.pathname === detail);
@@ -53,9 +53,7 @@ test("find a school organizer, save it and remove it from favorites", async ({
     const row = main.getByRole("listitem").filter({
       has: page.getByRole("link", { name: "Organizer A", exact: true }),
     });
-    await row
-      .getByRole("button", { name: "Remove organizer from favorites" })
-      .click();
+    await row.getByRole("button", { name: "Unfollow organizer" }).click();
     await expect(saved).toHaveCount(0);
     await page.goto(detail);
     await expect(favorite).toBeEnabled();

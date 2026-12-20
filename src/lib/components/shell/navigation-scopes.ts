@@ -107,16 +107,13 @@ export function buildSidebarNavigation(
     breadcrumbs.push({ label: group.label, href: "" }, owner);
     if (record) breadcrumbs.push(record);
     else if (child) breadcrumbs.push(child);
-    if (!record && !child) peers.push(...links);
+    if (!record && !child && owner.href === pathname) peers.push(...links);
     if (owner.id === "youngEvents") {
       local = children;
-    } else if (owner.id === "news" || owner.id === "bus") {
+    } else if (owner.id === "news") {
       local = [
         owner,
-        ...children.filter(
-          (link) =>
-            link.href === "/news/sources" || link.href === "/catalog/bus/map",
-        ),
+        ...children.filter((link) => link.href === "/news/sources"),
       ];
     }
   }

@@ -150,7 +150,7 @@ test("Back restores a missing course bookmark without reloading the document", a
   expect(documents).toEqual([]);
 });
 
-test("activity favorites keep the Workspace directory and its real siblings", async ({
+test("activity tracking and schedule membership open within their own directories", async ({
   page,
   isMobile,
 }) => {
@@ -165,19 +165,26 @@ test("activity favorites keep the Workspace directory and its real siblings", as
     }),
   ).toBeOK();
   await page.goto("/workspace/subscriptions/activities");
+  await expect(page).toHaveURL("/catalog/young-events?list=tracked");
+  const selection = page.locator(
+    '[data-directory-lists] [aria-current="page"]',
+  );
+  await expect(selection).toHaveText("Tracked");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
   const nav = page.locator("[data-shell-navigation]");
   await expect(nav.locator('a[href="/workspace/calendar"]')).toBeVisible();
-  await expect(
-    nav.locator('a[href="/workspace/subscriptions/activities"]'),
-  ).toHaveAttribute("aria-current", "page");
+  await expect(nav.locator('a[href="/catalog/young-events"]')).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await expect(
     nav.getByRole("link", { name: "Homework", exact: true }),
   ).toBeVisible();
   await expect(nav.locator('a[href*="?view=organizers"]')).toHaveCount(0);
-  await nav.locator('a[href="/workspace/subscriptions"]').click();
-  await expect(page).toHaveURL("/workspace/subscriptions");
+  await nav.locator('a[href="/catalog/sections"]').click();
+  await page.locator('[data-directory-lists] a[href*="list=joined"]').click();
+  await expect(page).toHaveURL("/catalog/sections?list=joined");
   if (isMobile)
     await page.getByRole("button", { name: "Menu", exact: true }).tap();
   await expect(nav.locator('a[href="/workspace/calendar"]')).toBeVisible();
@@ -200,7 +207,7 @@ test("daily destinations stay one sidebar click away across modules", async ({
     "/workspace/calendar",
     "/workspace/homeworks",
     "/workspace/todos",
-    "/workspace/notifications",
+    "/workspace/exams",
     "/catalog/young-events",
     "/catalog/sections",
   ];
@@ -209,12 +216,14 @@ test("daily destinations stay one sidebar click away across modules", async ({
     if (request.isNavigationRequest()) documents.push(request.url());
   });
   for (const href of destinations) {
+    await expect(page.locator("[data-shell-inbox]")).toBeVisible();
     if (isMobile) await menu.click();
     await expect(
-      nav.locator('a[href="/workspace/notifications"]'),
-    ).toBeVisible();
-    await expect(nav.locator('[aria-current="page"]')).toHaveCount(1);
-    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(4);
+      nav.locator('[aria-current="page"], [aria-current="location"]'),
+    ).toHaveCount(1);
+    await expect(nav.locator("[data-navigation-group]")).toHaveCount(5);
+    await expect(nav.locator('a[data-navigation-depth="0"]')).toHaveCount(14);
+    await expect(nav.locator('[data-navigation-depth="1"]')).toHaveCount(0);
     await nav.locator(`a[href="${href}"]`).click();
     await expect(page).toHaveURL(href);
     if (isMobile) await expect(nav).toBeHidden();

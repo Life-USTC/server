@@ -6,6 +6,7 @@ import {
   type CatalogNamed,
   catalogLocalizedDisplayName,
 } from "@/features/catalog/lib/catalog-list-display";
+import SaveButton from "@/features/saved-items/components/SaveButton.svelte";
 import type { SectionSubscriptionCopy } from "@/features/section-detail/server/section-detail-page-copy";
 import { formatSemesterName } from "@/lib/text/format-semester-name";
 import { page } from "$app/state";
@@ -87,6 +88,7 @@ const TeacherIcon = modelIcons.teacher;
     </div>
   {/snippet}
   {#snippet actions()}
+    <SaveButton type="section" id={section.jwId} name={courseName} />
     <SectionDetailPrimaryActions
       onOpenCalendar={onOpenCalendar}
       onOpenSubscribe={onOpenSubscribe}

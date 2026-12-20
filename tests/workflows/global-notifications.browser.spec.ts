@@ -114,7 +114,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
       "/workspace/subscriptions/activities?view=notifications&unread=true&page=2",
       { maxRedirects: 0 },
     );
-    expect(oldBookmark.status()).toBe(303);
+    expect(oldBookmark.status()).toBe(308);
     expect(oldBookmark.headers().location).toBe(
       "/workspace/notifications?unread=true&page=2",
     );
@@ -125,7 +125,7 @@ test("the global inbox shows a specific activity change and clears its unread ba
     await page.goto("/workspace/subscriptions/activities");
     const main = page.getByRole("main");
     await expect(
-      main.getByRole("heading", { name: "Activity favorites" }),
+      main.getByRole("heading", { name: "Events", exact: true }),
     ).toBeVisible();
     await expect(
       main.getByRole("link", { name: "Student theater performance" }),
@@ -133,22 +133,9 @@ test("the global inbox shows a specific activity change and clears its unread ba
     await expect(
       main.getByRole("link", { name: "Personal calendar" }),
     ).toHaveCount(0);
-    const navigation = page.locator("[data-shell-navigation]:visible");
-    const menu = page.locator("[data-topbar-menu]");
-    if (
-      (await menu.isVisible()) &&
-      (await menu.getAttribute("aria-expanded")) !== "true"
-    )
-      await menu.click();
-    const sidebarInbox = navigation.getByRole("link", {
-      name: "Notifications",
-      exact: true,
-    });
-    await expect(sidebarInbox).toHaveAttribute(
-      "href",
-      "/workspace/notifications",
-    );
-    await sidebarInbox.click();
+    await expect(page).toHaveURL("/catalog/young-events?list=tracked");
+    await expect(inbox).toHaveAttribute("href", "/workspace/notifications");
+    await inbox.click();
     await expect(page).toHaveURL("/workspace/notifications");
   } finally {
     await db.query(

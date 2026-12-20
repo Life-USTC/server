@@ -1,6 +1,7 @@
+import { joinedSectionsPath } from "@/lib/navigation/directory";
 /**
  * Tabs served by the dynamic `/workspace/[tab]` route.
- * Subscriptions lives at `/workspace/subscriptions` instead; see `workspaceNavTabIds`.
+ * Joined sections are a scoped view of the section directory.
  */
 export const workspaceTabIds = [
   "overview",
@@ -22,7 +23,7 @@ export const workspaceNavTabIds = [
 
 export type WorkspaceNavTabId = (typeof workspaceNavTabIds)[number];
 
-export const WORKSPACE_SUBSCRIPTIONS_PATH = "/workspace/subscriptions";
+export const WORKSPACE_SUBSCRIPTIONS_PATH = joinedSectionsPath;
 
 const workspaceTabIdSet = new Set<string>(workspaceTabIds);
 const workspaceNavTabIdSet = new Set<string>(workspaceNavTabIds);
@@ -56,6 +57,12 @@ function workspacePathForNavTab(tab: WorkspaceNavTabId) {
 }
 
 function appendSearch(pathname: string, query: URLSearchParams) {
+  if (pathname === joinedSectionsPath) {
+    query.delete("list");
+    return query.size
+      ? `${joinedSectionsPath}&${query.toString()}`
+      : joinedSectionsPath;
+  }
   const search = query.toString();
   return `${pathname}${search ? `?${search}` : ""}`;
 }
