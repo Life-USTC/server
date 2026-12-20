@@ -145,7 +145,12 @@ test("a section with only homework offers a calendar link for its dated work", a
       const dialog = page.getByRole("dialog");
       const url = `${baseURL}/api/catalog/sections/${jwId}/calendar.ics`;
       await expect(dialog.getByRole("textbox")).toHaveValue(url);
-      await dialog.getByRole("button", { name: "复制", exact: true }).click();
+      const copy = dialog.getByRole("button", { name: "复制", exact: true });
+      await copy.press("Enter");
+      const notices = page.getByRole("region", { name: "Notifications" });
+      await expect(notices.getByText("日历链接已复制")).toBeVisible();
+      await expect(dialog).not.toContainText("已复制");
+      await expect(copy).toBeFocused();
       await expect
         .poll(() => page.evaluate(() => navigator.clipboard.readText()))
         .toBe(url);
@@ -162,6 +167,82 @@ test("a section with only homework offers a calendar link for its dated work", a
   } finally {
     await db.end();
   }
+});
+
+test("an open public calendar keeps its link and focus when the viewer arrives", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const shell = "**/_internal/shell-bootstrap";
+  const pending = page.waitForRequest(shell);
+  const release = Promise.withResolvers<void>();
+  await page.route(shell, async (route) => {
+    await release.promise;
+    await route.continue();
+  });
+  const dialog = page.getByRole("dialog");
+  const copy = dialog.getByRole("button", { name: "复制", exact: true });
+  const url = `${baseURL}/api/catalog/sections/9902001/calendar.ics`;
+  try {
+    await page.goto("/catalog/sections/9902001");
+    await pending;
+    await page.getByRole("button", { name: "添加到日历" }).click();
+    await expect(dialog.getByRole("textbox")).toHaveValue(url);
+    await copy.focus();
+  } finally {
+    release.resolve();
+  }
+  await expect(page.locator("[data-detail-scroll-container]")).toHaveAttribute(
+    "aria-busy",
+    "false",
+  );
+  await expect(copy).toBeFocused();
+  await copy.press("Enter");
+  await expect(
+    page.getByRole("region", { name: "Notifications" }),
+  ).toContainText("日历链接已复制");
+  await expect(dialog).not.toContainText("已复制");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
+});
+
+test("a denied calendar copy leaves the URL available and retry clears the warning", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await page.goto("/catalog/sections/9902001");
+  const cdp = await context.newCDPSession(page);
+  const { targetInfo } = await cdp.send("Target.getTargetInfo");
+  const origin = new URL(page.url()).origin;
+  await cdp.send("Browser.setPermission", {
+    browserContextId: targetInfo.browserContextId,
+    origin,
+    permission: { name: "clipboard-write", allowWithoutSanitization: false },
+    setting: "denied",
+  });
+  await page.getByRole("button", { name: "添加到日历" }).click();
+  const dialog = page.getByRole("dialog");
+  const copy = dialog.getByRole("button", { name: "复制", exact: true });
+  const warning = dialog.getByText("自动复制失败，请选中上方链接手动复制。");
+  const notices = page.getByRole("region", { name: "Notifications" });
+  const url = `${baseURL}/api/catalog/sections/9902001/calendar.ics`;
+  await copy.click();
+  await expect(warning).toBeVisible();
+  await expect(notices).toHaveCount(0);
+  const link = dialog.getByRole("textbox");
+  await expect(link).toHaveValue(url);
+  await link.selectText();
+  await expect(link).toHaveJSProperty("selectionEnd", url.length);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"], {
+    origin,
+  });
+  await copy.click();
+  await expect(notices.getByText("日历链接已复制")).toBeVisible();
+  await expect(warning).toHaveCount(0);
+  await expect(dialog).not.toContainText("已复制");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(url);
 });
 
 test("section facts opened before hydration stay open only for this section", async ({

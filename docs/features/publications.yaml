@@ -112,6 +112,8 @@ requirements:
     - Folded representatives prefer university, then latest observation, then lowest ID; equal titles
       on different Shanghai days remain separate.
     - Totals and pages count groups, and source filtering happens before representative selection.
+    - Category totals include only readable current revisions. Withdrawals, in-place changes and
+      removal of the current revision affect the next read, including on a one-item first page.
 - id: publications.reprint-fold-title-normalization
   category: consistency
   rule: 'Reprint grouping uses the persisted Postgres-generated title key: NFKC normalization, configured

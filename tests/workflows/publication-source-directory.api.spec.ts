@@ -26,6 +26,14 @@ test("directory counts and dates follow the current readable revisions", async (
     };
     const news = await deepPageTotal("&type=news");
     const notices = await deepPageTotal("&type=notice");
+    const foldedNotices = async () => {
+      const response = await request.get("/api/publications", {
+        params: { query: "通知", fold: "1", pageSize: 1 },
+      });
+      await expect(response).toBeOK();
+      return (await response.json()).pagination.total as number;
+    };
+    const initialGroups = await foldedNotices();
     await db.query(
       `INSERT INTO "PublicationSource"
          (id, name, "allowedHosts", enabled, "discoveryOnly", "updatedAt")
@@ -85,6 +93,8 @@ test("directory counts and dates follow the current readable revisions", async (
         notices + data.length,
       );
       expect(await deepPageTotal("")).toBe(news + notices + data.length);
+      // Only the visible, distinct titles belong to the folded first page total.
+      expect(await foldedNotices()).toBe(initialGroups + data.length);
       const directory = await request.get("/api/publications/sources");
       await expect(directory).toBeOK();
       const { groups } = await directory.json();
@@ -123,6 +133,7 @@ test("directory counts and dates follow the current readable revisions", async (
           `${id}undated`,
         ]);
       }
+      expect(await foldedNotices()).toBe(initialGroups + (remove ? 1 : 2));
       const directory = await request.get("/api/publications/sources");
       await expect(directory).toBeOK();
       const { groups } = await directory.json();
@@ -152,6 +163,7 @@ test("directory counts and dates follow the current readable revisions", async (
     );
     expect(await deepPageTotal("&query=新闻")).toBe(news + 1);
     expect(await deepPageTotal("&type=notice")).toBe(notices);
+    expect(await foldedNotices()).toBe(initialGroups);
     await db.query('UPDATE "Publication" SET "sourceId" = $1 WHERE id = $2', [
       disabled,
       `${id}dated`,

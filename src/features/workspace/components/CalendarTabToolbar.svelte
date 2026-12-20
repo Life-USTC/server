@@ -74,7 +74,6 @@ let personalCalendarLink = $state<PersonalCalendarLinkButton>();
         recoveryCopy={copy.subscriptions.calendarRecovery}
         bind:this={personalCalendarLink}
         buttonLabel={copy.subscriptions.iCalLink}
-        failureMessage={copy.subscriptions.optOutRetry}
         sectionCopy={copy.sectionDetail}
         showSubscriptionsLink={true}
         subscriptionCalendarUrl={signedData.calendarSubscriptionUrl ?? ""}

@@ -3,7 +3,7 @@ import CalendarPlusIcon from "@lucide/svelte/icons/calendar-plus";
 import ClipboardListIcon from "@lucide/svelte/icons/clipboard-list";
 import LogInIcon from "@lucide/svelte/icons/log-in";
 import PlusIcon from "@lucide/svelte/icons/plus";
-import { tick } from "svelte";
+import { onMount, tick } from "svelte";
 import LazyModuleStatus from "#lib/components/LazyModuleStatus.svelte";
 import SignInButton from "#lib/components/SignInButton.svelte";
 import { Button } from "#lib/components/ui/button/index.js";
@@ -21,10 +21,12 @@ import SectionExamSection from "@/features/section-detail/components/SectionExam
 import SectionHomeworkListView from "@/features/section-detail/components/SectionHomeworkListView.svelte";
 import SectionTeachersCard from "@/features/section-detail/components/SectionTeachersCard.svelte";
 import { detailPageModule } from "@/features/section-detail/lib/detail-page-module.svelte";
+import { sectionDetailCalendarUrls } from "@/features/section-detail/lib/section-detail-calendar-urls";
 import { sectionIntroductionFacts } from "@/features/section-detail/lib/section-introduction-facts";
 import { rememberSectionDetails } from "@/features/section-detail/lib/section-overview-position";
 import { legacyDetailDestination } from "@/lib/components/shell/detail-navigation";
 import { getShellViewer } from "@/lib/shell/shell-viewer";
+import { beforeNavigate } from "$app/navigation";
 import { page } from "$app/state";
 import type { ActionData, PageData } from "./$types";
 
@@ -38,6 +40,32 @@ const notAvailable = $derived(sectionCopy.notAvailable);
 const compactActionClass = "max-[449px]:size-11 max-[449px]:p-0";
 
 const shellViewer = getShellViewer();
+// The public link stays usable while the viewer-specific controller remounts.
+let origin = $state("");
+let calendarOpen = $state(false);
+onMount(() => {
+  origin = window.location.origin;
+});
+beforeNavigate(() => {
+  calendarOpen = false;
+});
+function openCalendarDialog() {
+  calendarOpen = true;
+}
+const calendarModule = detailPageModule(
+  async () =>
+    (
+      await import(
+        "@/features/calendar/components/CalendarSubscriptionDialog.svelte"
+      )
+    ).default,
+  () => calendarOpen,
+);
+const CalendarSubscriptionDialog = $derived(calendarModule.component);
+const calendarUrls = $derived(
+  sectionDetailCalendarUrls({ jwId: data.section.jwId, origin }),
+);
+
 let visibleCommentsSection = $state<number | null>(null);
 const commentsVisible = $derived(visibleCommentsSection === data.section.id);
 const commentsModule = detailPageModule(
@@ -108,8 +136,8 @@ function observeComments(sectionId: number) {
 <CatalogDetailHead title={data.socialMetadata.title} structuredDataJson={data.structuredDataJson} />
 
 {#key controllerKey}
-<SectionDetailPageController {data} {form}>
-  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, openCalendarDialog, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
+<SectionDetailPageController {data} {form} {openCalendarDialog}>
+  {#snippet content({ descriptionData, primaryName, displaySection, yesNo, teacherName, periodDetailRows, commentTargets, sectionCalendarEvents, sectionExamEvents, homeworks, personalLoading, personalReady, showPersonalStatus, showHomeworkSignIn, fmtDate, fmtDateTime, canWriteHomework, openHomeworkAuditDialog, openCreateHomeworkDialog, setSelectedHomework })}
     {@const facts = sectionIntroductionFacts(displaySection, data.officialProfile, primaryName, notAvailable)}
     {#snippet homeworkActions()}
       {#if showPersonalStatus}
@@ -158,9 +186,12 @@ function observeComments(sectionId: number) {
           <div id="calendar" class="flex flex-wrap items-center justify-between gap-2">
             <h2 id="section-schedule-heading" class="section-heading">{sectionCopy.classSchedule}</h2>
             {#if sectionCalendarEvents.length || homeworks.some((homework) => homework.submissionDueAt)}
-              <Button icon={CalendarPlusIcon} variant="outline" size="sm" class="max-w-full text-center whitespace-normal wrap-anywhere" onclick={openCalendarDialog}>{sectionCopy.addToCalendar}</Button>
+              <Button icon={CalendarPlusIcon} variant="outline" size="sm" class="max-w-full text-center whitespace-normal wrap-anywhere" disabled={!origin} onclick={openCalendarDialog}>{sectionCopy.addToCalendar}</Button>
             {/if}
           </div>
+          {#if calendarModule.failed}
+            <LazyModuleStatus failed heading={sectionCopy.classSchedule} loadFailed={sectionCopy.operationFailed} retry={data.copy.comments.retry} onRetry={calendarModule.retry} />
+          {/if}
           <SectionCalendarTab {roomMapCopy} locale={data.locale} {sectionCalendarEvents} {sectionCopy} />
         </section>
       </section>
@@ -228,3 +259,21 @@ function observeComments(sectionId: number) {
   {/snippet}
 </SectionDetailPageController>
 {/key}
+
+{#if CalendarSubscriptionDialog}
+  {#key data.section.id}
+    <CalendarSubscriptionDialog
+      copy={sectionCopy}
+      isOpen={calendarOpen}
+      onOpenChange={(open) => { calendarOpen = open; }}
+      personalScope={{ label: sectionCopy.subscriptionUrlLabel, description: sectionCopy.subscriptionUrlDescription, linkLabel: sectionCopy.subscriptionMissing }}
+      showSubscriptionsLink={false}
+      urls={[{
+        description: sectionCopy.calendarUrlDescription,
+        id: "calendar-url",
+        label: sectionCopy.calendarUrlLabel,
+        value: calendarUrls.singleCalendarUrl,
+      }]}
+    />
+  {/key}
+{/if}

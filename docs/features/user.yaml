@@ -267,6 +267,7 @@ requirements:
     - User-entered fields are preserved and new avatar choices are recorded.
     - Missing image fields are filled from the provider without filling or changing name or username.
     - The account remains singly linked and no delegated API consent is created.
+    - A successful return to the profile step shows one confirmation toast. Reloading preserves the return path and does not repeat the notice.
 - id: user.welcome-completion-resume
   category: consistency
   rule: The final welcome action returns to a safe app-relative callback including its query and fragment. Missing, external, encoded authority, backslash and recursive welcome callbacks fall back through home to the signed-in workspace overview.

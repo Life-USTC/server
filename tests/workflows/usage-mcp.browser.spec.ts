@@ -1,10 +1,20 @@
 import { expect, test } from "@playwright/test";
 
-for (const { locale, verify, copied, steps, privacy } of [
+for (const {
+  locale,
+  verify,
+  copied,
+  endpoint,
+  endpointCopied,
+  steps,
+  privacy,
+} of [
   {
     locale: "en-US",
     verify: "same section codes and IDs",
     copied: "Copied",
+    endpoint: "Copy MCP endpoint",
+    endpointCopied: "Endpoint copied",
     steps: [
       ["Connection or protocol error", "Streamable HTTP"],
       ["Sign-in expired", "Reconnect Life@USTC"],
@@ -18,6 +28,8 @@ for (const { locale, verify, copied, steps, privacy } of [
     locale: "zh-CN",
     verify: "核对回答中的班号和教学班编号",
     copied: "已复制",
+    endpoint: "复制 MCP 端点",
+    endpointCopied: "端点已复制",
     steps: [
       ["连接失败或协议不兼容", "Streamable HTTP"],
       ["授权已过期", "重新连接 Life@USTC"],
@@ -44,8 +56,18 @@ for (const { locale, verify, copied, steps, privacy } of [
       await expect(
         main.getByRole("tab", { name: /Claude.ai/ }),
       ).toHaveAttribute("aria-selected", "true");
+      const copyEndpoint = main.getByRole("button", { name: endpoint });
+      const notices = page.getByRole("region", { name: "Notifications" });
+      await copyEndpoint.press("Enter");
+      await expect(notices.getByText(endpointCopied)).toBeVisible();
+      await expect(copyEndpoint).toBeFocused();
+      await copyEndpoint.press("Enter");
+      await expect(notices.getByText(endpointCopied)).toHaveCount(1);
+      await expect(main).not.toContainText(endpointCopied);
       await query.click();
-      await expect(query).toContainText(copied);
+      await expect(notices.getByText(copied, { exact: true })).toBeVisible();
+      await expect(notices).not.toContainText(endpointCopied);
+      await expect(query).not.toContainText(copied);
       const prompt = await page.evaluate(() => navigator.clipboard.readText());
       expect(prompt).toMatch(
         /catalog_section_search.*search=计算机视觉.*limit=3/,
@@ -55,6 +77,7 @@ for (const { locale, verify, copied, steps, privacy } of [
 
       await main.getByRole("tab", { name: /ChatGPT/ }).click();
       await expect(page).toHaveURL(/client=chatgpt/);
+      await expect(notices).toHaveCount(0);
       await expect(query).toContainText(prompt);
       await expect(main.getByText(privacy)).toBeVisible();
       for (const [name, advice] of steps) {

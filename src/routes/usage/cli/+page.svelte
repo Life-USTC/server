@@ -1,10 +1,10 @@
 <script lang="ts">
 import ArrowUpRightIcon from "@lucide/svelte/icons/arrow-up-right";
 import TerminalIcon from "@lucide/svelte/icons/terminal";
+import { createCopyFeedback } from "#lib/browser/copy-feedback.svelte.js";
 import { Button } from "#lib/components/ui/button/index.js";
 import { cn } from "#lib/utils.js";
 import GuideCopyBlock from "@/features/usage/components/GuideCopyBlock.svelte";
-import { createGuideClipboard } from "@/features/usage/lib/guide-clipboard.svelte.js";
 import {
   usageMarketingBlurbClass,
   usageMarketingHeroShellClass,
@@ -19,17 +19,18 @@ import {
 import type { PageProps } from "./$types";
 
 let { data }: PageProps = $props();
-const clipboard = createGuideClipboard();
+const clipboard = createCopyFeedback();
 const install = "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest";
 </script>
 
 <svelte:head><title>{data.metadataTitle} - Life@USTC</title></svelte:head>
 
-{#snippet command(value: string, label: string)}
+{#snippet command(value: string, label: string, subject: string)}
   <div class="grid min-w-0 gap-2">
     <GuideCopyBlock
       {clipboard}
       labels={data.clipboard}
+      {subject}
       {value}
       {label}
       class="gap-3 rounded-lg bg-background font-normal"
@@ -55,8 +56,6 @@ const install = "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest";
     {/if}
   {/each}
 {/snippet}
-
-<span class="sr-only" role="status">{clipboard.copiedKey ? data.clipboard.copied : ""}</span>
 
 <section class="@container grid min-w-0 gap-7 sm:gap-8" data-usage-marketing="page">
   <div
@@ -86,7 +85,7 @@ const install = "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest";
 
     <div class="grid min-w-0 items-center gap-3 @3xl:grid-cols-[auto_minmax(0,1fr)] @3xl:gap-5" data-usage-marketing="install">
       <h2 class="section-heading">{data.copy.installTitle}</h2>
-      {@render command(install, data.copy.copyInstallAction)}
+      {@render command(install, data.copy.copyInstallAction, data.copy.installTitle)}
     </div>
   </div>
 
@@ -106,7 +105,7 @@ const install = "go install github.com/Life-USTC/CLI/cmd/life-ustc@latest";
               <span class={cn(usageMarketingStepIndexClass, "font-normal")}>{usageMarketingStepIndex(index)}</span>
               {example.title}
             </h3>
-            {@render command(example.command, data.copy.copyCommandAction)}
+            {@render command(example.command, data.copy.copyCommandAction, example.title)}
           </div>
           <pre class="min-w-0 overflow-x-auto whitespace-pre rounded-lg bg-muted/55 px-3 py-3 font-mono text-xs leading-5 tabular-nums max-[350px]:-mx-4 max-[350px]:rounded-none @xl:px-4 @4xl:text-sm @4xl:leading-5">{@render terminalOutput(example.output)}</pre>
         </article>

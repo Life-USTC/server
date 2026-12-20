@@ -207,6 +207,28 @@ test.describe("welcome profile", () => {
     }
   });
 
+  test("the linked profile refresh confirms once and preserves the return path", async ({
+    page,
+  }) => {
+    await db.query(
+      `INSERT INTO "Account" (id, "userId", provider, issuer, "providerAccountId", "updatedAt")
+       VALUES ($1, $2, 'github', 'https://github.com', $2, now())`,
+      [crypto.randomUUID(), userId],
+    );
+    const path = `/account/welcome?callbackUrl=${callback}`;
+    await page.goto(`${path}&oauthRefreshed=1`);
+    const notices = page.getByRole("region", { name: "Notifications" });
+    const message = "Latest upstream details received.";
+    await expect(notices).toContainText(message);
+    await expect(page.getByRole("main")).not.toContainText(message);
+    await expect(page).toHaveURL(path);
+    await page.reload();
+    await expect(
+      page.getByRole("button", { name: "Refresh from GitHub" }),
+    ).toBeVisible();
+    await expect(notices).toHaveCount(0);
+  });
+
   test("remove a pending file and keep the saved picture through a profile retry", async ({
     page,
   }) => {
