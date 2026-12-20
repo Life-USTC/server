@@ -19,8 +19,52 @@ const renderedBodies = new Map<string, string>();
 let characters = 0;
 const remarkPlugins = [remarkPublicationTables];
 
+// Older NSRL imports included a WebPlus simpleNews portlet before the
+// article. Require the complete dated list and its own "more" icon. A
+// heading alone, a partial list or a list in the article is still content.
+const nsrlHeading = "### 最新推荐\n\n";
+const nsrlMore =
+  "\n\n[![](/api/publications/images/" +
+  publicationTextHash(
+    "https://www.nsrl.ustc.edu.cn/_js/_portletPlugs/simpleNews/css/icon_more_1.gif",
+  ) +
+  ')](https://www.nsrl.ustc.edu.cn/zxtj/list.htm "显示更多")\n\n';
+const nsrlLink =
+  /^ {2}\[[^\]\n]+\]\(https:\/\/www\.nsrl\.ustc\.edu\.cn\/\d{4}\/\d{4}\/c19967a\d+\/page\.htm "[^"\n]+"\)$/;
+
+function articleMarkdown(
+  publication: PublicationWithAttachments,
+  markdown: string,
+) {
+  if (
+    publication.source.id !== "unit-www-nsrl-ustc-edu-cn" ||
+    !markdown.startsWith(nsrlHeading) ||
+    URL.parse(publication.canonicalUrl)?.hostname !== "www.nsrl.ustc.edu.cn"
+  )
+    return markdown;
+  const end = markdown.slice(0, 4096).indexOf(nsrlMore);
+  if (end < 0) return markdown;
+  const lines = markdown.slice(nsrlHeading.length, end).split("\n");
+  if (lines.length !== 6 * 3) return markdown;
+  for (let i = 0; i < lines.length; i += 3) {
+    if (
+      !/^- \d{4}\.\d{2}\.\d{2}$/.test(lines[i]) ||
+      lines[i + 1] !== "" ||
+      !nsrlLink.test(lines[i + 2])
+    )
+      return markdown;
+  }
+  const body = markdown.slice(end + nsrlMore.length);
+  return body.trim() ? body : markdown;
+}
+
 /** Only the sanitized markup is shared across revisions. */
-function renderPublicationBody(markdown: string): string {
+function renderPublicationBody(
+  publication: PublicationWithAttachments,
+  source: string | null,
+): string {
+  if (!source) return "";
+  const markdown = articleMarkdown(publication, source);
   const cached = renderedBodies.get(markdown);
   if (cached !== undefined) {
     renderedBodies.delete(markdown);
@@ -79,7 +123,7 @@ export async function publicationDownloadStem(
   const cached = downloadNames.get(namesKey(publication))?.get(sha256);
   if (cached) return cached;
   const markdown = await readMarkdown();
-  const tree = fragments.parse(markdown ? renderPublicationBody(markdown) : "");
+  const tree = fragments.parse(renderPublicationBody(publication, markdown));
   const attachments = publicationAttachments(publication, tree);
   if (markdown) rememberNames(publication, attachments);
   return attachments.find((item) => item.asset.sha256 === sha256)?.stem;
@@ -91,7 +135,7 @@ export async function presentPublicationBody(
   images: PublicPublicationImage[],
   readTableSource: () => Promise<string | null>,
 ) {
-  const html = markdown ? renderPublicationBody(markdown) : "";
+  const html = renderPublicationBody(publication, markdown);
   const tables = html.includes("<table");
   const annotateImages =
     images.length > 0 &&
