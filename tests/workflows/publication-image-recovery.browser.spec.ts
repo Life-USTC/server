@@ -39,9 +39,10 @@ test("read an article during image failure and retry only its visible failed ima
       "Begin at the east entrance.",
       `![Hall layout](${unavailable.path})`,
       `[![Library route](${missing.path})](/news)`,
-      `![East entrance](${healthy.path})`,
-      `![Hidden illustration](${hidden.path})`,
-      `![Placeholder](${placeholder.path})`,
+      `[![East entrance](${healthy.path})](${healthy.origin})`,
+      `[Full-size ![Hidden illustration](${hidden.path})](${hidden.origin})`,
+      `[![Placeholder](${placeholder.path})](${placeholder.origin})`,
+      `[![Wider view](${cover.path})](${cover.origin}?size=large)`,
       "[More campus news](/news)",
     ].join("\n\n"),
   );
@@ -84,11 +85,28 @@ test("read an article during image failure and retry only its visible failed ima
             },
           },
         },
+        // Same Markdown and no captions. The placeholder is registered
+        // only on this revision and must stay external on the original one.
+        {
+          sourceId: id,
+          canonicalUrl: `https://${host}/${id}/alternate`,
+          publicationType: "news",
+          title: `Alternate ${title}`,
+          revisionHash: sha256(`${id}alternate`),
+          observedAt,
+          objects: [object],
+          imageSources: {
+            [cover.hash]: cover.origin,
+            [healthy.hash]: healthy.origin,
+            [hidden.hash]: hidden.origin,
+            [placeholder.hash]: placeholder.origin,
+          },
+        },
       ],
     },
   });
   await expect(batch).toBeOK();
-  const [created] = publicationIngestionBatchResponseSchema.parse(
+  const [created, alternate] = publicationIngestionBatchResponseSchema.parse(
     await batch.json(),
   ).results;
   expect(created.status).toBe("created");
@@ -109,6 +127,16 @@ test("read an article during image failure and retry only its visible failed ima
     data: markdown,
   });
   await expect(uploaded).toBeOK();
+
+  const detail = await request.get(
+    `/api/publications/${alternate.publicationId}`,
+  );
+  await expect(detail).toBeOK();
+  const { renderedBodyHtml: html } = await detail.json();
+  expect(html).toContain(`href="${healthy.path}"`);
+  expect(html).toContain(`href="${placeholder.path}"`);
+  expect(html).toContain(`href="${hidden.origin}"`);
+  expect(html).toContain(`href="${cover.origin}?size=large"`);
 
   const labels = isMobile
     ? {
@@ -224,6 +252,12 @@ test("read an article during image failure and retry only its visible failed ima
     await expect(
       page.getByRole("link", { name: "Library route" }),
     ).toHaveAttribute("href", "/news");
+    await expect(
+      page.getByRole("link", { name: "East entrance", exact: true }),
+    ).toHaveAttribute("href", healthy.path);
+    await expect(
+      page.getByRole("link", { name: "Placeholder", exact: true }),
+    ).toHaveAttribute("href", placeholder.origin);
     const intact = await entrance.elementHandle();
     await retry.focus();
     await retry.press("Enter");

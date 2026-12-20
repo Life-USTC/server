@@ -193,7 +193,9 @@ requirements:
       order. A layout wrapper can yield paragraphs and complete nested rows. A schedule with one group per
       named column retains the association with its heading. Escaped pipes and code stay literal.
     - Source URLs and crawler-verified aliases for the same public file use its article download URL.
-      Other links keep their destination. Private revision metadata is never returned.
+      A link containing only a registered image opens the public image when its target matches the exact
+      source URL of that image. Different renditions, links containing text and other links keep their
+      destination. Private revision metadata is never returned.
     - List rows do not include rendered bodies.
 - id: publications.markdown-presentation
   category: presentation
