@@ -1,4 +1,4 @@
-import { listSectionHomeworkAuditLogs } from "@/features/homeworks/server/homework-list-read-model";
+import { listSectionHomeworkAuditLogs } from "@/features/homeworks/server/homework-audit-read-model";
 import {
   getRequestSearchParams,
   handleRouteError,

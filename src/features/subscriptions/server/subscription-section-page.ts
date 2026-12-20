@@ -1,4 +1,5 @@
 import type { SectionCompactRecord } from "@/features/catalog/server/academic-summary-dto-mappers";
+import { restoreSectionDates } from "@/features/catalog/server/section-course-sql";
 import { Prisma } from "@/generated/prisma/client";
 import { type AppLocale, DEFAULT_LOCALE } from "@/i18n/config";
 import { withUserDbContext } from "@/lib/db/prisma";
@@ -9,7 +10,6 @@ import {
   pageSectionsSql,
   type RawSection,
   restoreSection,
-  restoreSectionDates,
 } from "./subscription-section-display";
 
 type Membership = {

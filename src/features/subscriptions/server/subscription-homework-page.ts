@@ -1,34 +1,40 @@
-import { completionRequiredForSubscriptionKind } from "@/features/homeworks/lib/homework-completion-state";
-import { homeworkItemResponse } from "@/features/homeworks/server/homework-read-model";
-import { type Homework, Prisma } from "@/generated/prisma/client";
+import {
+  homeworkDescriptionJoin,
+  homeworkDescriptionSql,
+  homeworkDetailsSql,
+  type RawDetails,
+  restoreHomeworkDetails,
+} from "@/features/homeworks/server/homework-details";
+import {
+  type HomeworkRow,
+  homeworkFields,
+  homeworkItemResponse,
+  homeworkOrder,
+  readHomeworkRows,
+} from "@/features/homeworks/server/homework-viewer-query";
+import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
-import { withUserDbContext } from "@/lib/db/prisma";
 import { countedPageSql, type PageRow, type RowRange } from "@/lib/db/sql-page";
 import { buildPaginatedResponse, normalizePagination } from "@/lib/pagination";
 import { calendarLocale } from "./subscription-academic-scope";
 import {
-  type HomeworkDisplay,
-  homeworkDescriptionSql,
-  homeworkDetailsSql,
-  restoreHomeworkDisplay,
-} from "./subscription-homework-display";
-import {
   type HomeworkFilters,
-  homeworkOrder,
   subscribedHomeworksSql,
 } from "./subscription-homework-query";
 import type {
   SubscriptionScopeOptions,
   UserMemberships,
 } from "./subscription-memberships";
-import { pageSectionsSql } from "./subscription-section-display";
+import {
+  pageSectionsSql,
+  type RawSection,
+  restoreSection,
+} from "./subscription-section-display";
 
-type ViewerRow = Homework &
-  HomeworkDisplay & {
-    subscriptionKind: string | null;
-    completedAt: Date | null;
-    visibleComments: bigint;
-  };
+type ViewerRow = HomeworkRow & {
+  section: RawSection;
+  details: RawDetails | null;
+};
 
 type Filters = HomeworkFilters & { locale: AppLocale };
 
@@ -36,51 +42,34 @@ async function readHomeworks(
   userId: string,
   filters: Filters,
   range: RowRange,
-  details: Prisma.Sql,
+  details: Prisma.Sql | null,
   scope?: SubscriptionScopeOptions,
 ) {
   const eligible = subscribedHomeworksSql(userId, filters, scope);
   const { locale } = filters;
-  const rows = await withUserDbContext(
+  const rows = await readHomeworkRows<PageRow<ViewerRow>>(
     userId,
-    (tx) =>
-      tx.$queryRaw<PageRow<ViewerRow>[]>`
+    Prisma.sql`
       ${countedPageSql(eligible, homeworkOrder, range)},
       sections AS MATERIALIZED (${pageSectionsSql})
-      SELECT page_total.total, h.*, p."subscriptionKind", completion."completedAt",
-        (SELECT count(*) FROM "Comment" comment
-         WHERE comment."homeworkId" = p.id AND comment.status <> 'deleted') AS "visibleComments",
-        s.section, ${details} AS details
+      SELECT page_total.total, ${homeworkFields}, p."subscriptionKind", p."completedAt",
+        s.section, ${details ?? Prisma.sql`NULL::jsonb`} AS details
       FROM page_total
       LEFT JOIN page_rows p ON true
       LEFT JOIN "Homework" h ON h.id = p.id
       LEFT JOIN sections s ON s.id = p."sectionId"
-      LEFT JOIN "HomeworkCompletion" completion
-        ON completion."homeworkId" = p.id AND completion."userId" = ${userId}
+      ${details ? homeworkDescriptionJoin : Prisma.empty}
       ORDER BY ${homeworkOrder}
     `,
   );
   const items = rows.flatMap((row) => {
     if (row.id === null) return [];
-    const {
-      section,
-      details,
-      subscriptionKind,
-      completedAt,
-      visibleComments,
-      total: _,
-      ...homework
-    } = row;
+    const { section, details, total: _, ...homework } = row;
     return [
       {
-        ...restoreHomeworkDisplay({ section, details }, locale),
-        ...homeworkItemResponse({
-          ...homework,
-          completionRequired:
-            completionRequiredForSubscriptionKind(subscriptionKind),
-          homeworkCompletions: completedAt ? [{ completedAt }] : [],
-          _count: { comments: Number(visibleComments) },
-        }),
+        ...homeworkItemResponse(homework),
+        ...restoreHomeworkDetails(details),
+        section: restoreSection(section, locale),
       },
     ];
   });
@@ -113,7 +102,7 @@ export async function listCalendarHomeworkItems(
         now,
         locale: calendarLocale(locale),
       },
-      "window",
+      "all",
       homeworkDescriptionSql,
       { subscriptionKinds: memberships, sectionIds },
     )
@@ -146,7 +135,7 @@ export async function listSubscribedHomeworkPage(
     userId,
     options,
     page,
-    options.includeDetails ? homeworkDetailsSql : Prisma.sql`NULL::jsonb`,
+    options.includeDetails ? homeworkDetailsSql : null,
   );
   return buildPaginatedResponse(data, page.page, page.pageSize, total);
 }

@@ -8,7 +8,6 @@ export {
   listSubscribedExamPage,
   listSubscribedExams,
 } from "./subscription-exam-page";
-export { listSubscribedHomeworkAuditLogs } from "./subscription-homework-audit-read";
 export { listSubscribedHomeworkPage } from "./subscription-homework-page";
 export {
   getHomeworksTabData,

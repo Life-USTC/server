@@ -1,17 +1,17 @@
 import type { sectionCatalogInclude } from "@/features/catalog/server/academic-query-includes";
 import { toCampusDto } from "@/features/catalog/server/academic-summary-dto-mappers";
+import {
+  restoreSectionDates,
+  restSectionCourseProjection,
+} from "@/features/catalog/server/section-course-sql";
 import { Prisma } from "@/generated/prisma/client";
 import type { AppLocale } from "@/i18n/config";
+import type { DbDateFields } from "@/lib/db/sql-json-dates";
 import { toLocalizedNameDto } from "@/lib/localized-name";
-import { restSectionCourseProjection } from "./subscription-rest-academic-projection";
 
 type Section = Prisma.SectionGetPayload<{
   include: typeof sectionCatalogInclude;
 }>;
-export type DbDateFields<Row, Keys extends keyof Row> = Omit<Row, Keys> & {
-  [Key in Keys]: null extends Row[Key] ? string | null : string;
-};
-
 export type RawSection = DbDateFields<
   Omit<Section, "officialProfile" | "course" | "semester">,
   "retiredAt"
@@ -40,19 +40,6 @@ export type CalendarSection = Pick<
   | "examMode"
   | "teachLanguage"
 >;
-
-export function restoreSectionDates<T extends CalendarSection>(raw: T) {
-  const { semester, retiredAt, ...section } = raw;
-  return {
-    ...section,
-    retiredAt: retiredAt ? new Date(`${retiredAt}Z`) : null,
-    semester: semester && {
-      ...semester,
-      startDate: semester.startDate ? new Date(semester.startDate) : null,
-      endDate: semester.endDate ? new Date(semester.endDate) : null,
-    },
-  };
-}
 
 export function restoreSection<T extends CalendarSection>(
   raw: T,

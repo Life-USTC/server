@@ -117,7 +117,7 @@ export async function listCalendarExams({
       includeDateUnknown: false,
       locale: calendarLocale(locale),
     },
-    "window",
+    "all",
   );
   return data;
 }

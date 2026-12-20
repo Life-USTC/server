@@ -1,4 +1,4 @@
-import { getSectionHomeworkDetail } from "@/features/homeworks/server/homework-list-read-model";
+import { getSectionHomeworkDetail } from "@/features/homeworks/server/homework-read-model";
 import {
   handleRouteError,
   jsonResponse,

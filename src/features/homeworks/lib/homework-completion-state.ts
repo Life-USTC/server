@@ -18,24 +18,10 @@ export function completionRequiredForSubscriptionKind(
   return kind !== TEACHING_ASSISTANT_SUBSCRIPTION_KIND;
 }
 
-export function attachHomeworkCompletionRequired<
-  T extends { sectionId: number },
->(
-  homeworks: readonly T[],
-  subscriptionKinds: ReadonlyMap<number, string>,
-): Array<T & { completionRequired: boolean }> {
-  return homeworks.map((homework) => ({
-    ...homework,
-    completionRequired: completionRequiredForSubscriptionKind(
-      subscriptionKinds.get(homework.sectionId),
-    ),
-  }));
-}
-
 /**
- * Returns the pending state used by workspace lists, overview buckets, and
- * calendar sources. A TA homework remains pending until its due instant, or
- * indefinitely when it has no due date. Actual completion still wins first.
+ * Mirrors pending_section_homeworks for client-side filters. A TA homework
+ * remains pending until its due instant, or indefinitely if undated.
+ * Actual completion always wins.
  */
 export function isHomeworkPendingForViewer(
   homework: HomeworkCompletionState,

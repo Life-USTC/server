@@ -34,6 +34,7 @@ requirements:
     then:
     - While a read is pending the dialog announces loading. A failed read offers a retry in the dialog. Neither state presents older rows or claims there are no records.
     - A successful read presents the action, actor and time for each record. Only a successful empty read shows the empty state.
+    - Section history and requested detail history return the latest 50 matching edits, ordered by descending creation time and then descending record ID. Both expose only the public actor and edit fields.
     - A recorded title takes precedence. If the title is absent, only the matching assignment in the displayed section list can supply a clearly marked current title. No titles are added to audit metadata.
     - Long titles and controls remain readable on narrow screens and with enlarged text. Closing abandons the read.
 - id: homework.editor-context-parity
@@ -112,6 +113,8 @@ requirements:
     when: Read its canonical community list and detail through real HTTP anonymously, with a session, with scoped mixed credentials and with invalid Bearer credentials.
     then:
     - Anonymous responses have no completion; both routes return only the selected authenticated actor's completion and preserve its Shanghai timestamp.
+    - A list page and its total, or a detail with its requested history, use one database snapshot for the assignment, comment count, viewer role and completion. A concurrent edit must not mix old and new values.
+    - The section viewer retains the signed-in reader's membership even when the section has no assignments. Anonymous reads do not load private memberships or completions.
     - Empty, malformed, wrong-audience, expired, unrelated-scope and inactive-grant credentials return 401 even with a valid session cookie.
     - Completion rows remain unchanged and every response is private, no-store.
 - id: homework.bounded-viewer-transaction
@@ -685,8 +688,8 @@ capabilities:
       routes:
       - path: /api/workspace/homeworks
         notes:
-        - Returns homeworks across all subscribed sections in a single call; includes audit logs and viewer
-          context.
+        - Returns a page of subscribed homework with the viewer's completion, role-based requirement and
+          visible comment count. Edit history is available through the community detail and audit routes.
         - REST localizes returned homework relation fields from the request locale; MCP accepts an explicit
           locale input.
     graphql:

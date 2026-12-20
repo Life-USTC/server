@@ -1,10 +1,7 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import * as z from "zod";
 import { findSectionPublicContextByJwId } from "@/features/catalog/server/course-section-queries";
-import {
-  listSectionHomeworkItems,
-  resolveHomeworkSectionIds,
-} from "@/features/homeworks/server/homework-list-read-model";
+import { listSectionHomeworkItems } from "@/features/homeworks/server/homework-list-read-model";
 import {
   jsonToolResult,
   mcpLocaleInputSchema,
@@ -32,12 +29,9 @@ export function registerSectionHomeworkTools(server: McpServer) {
     },
     async ({ sectionJwId, includeDeleted, locale, mode }, extra) => {
       const resolvedMode = resolveMcpMode(mode);
-      const [resolvedSections, section] = await Promise.all([
-        resolveHomeworkSectionIds({ sectionJwId }),
-        findSectionPublicContextByJwId(sectionJwId, locale),
-      ]);
+      const section = await findSectionPublicContextByJwId(sectionJwId, locale);
 
-      if (!resolvedSections.ok || !section) {
+      if (!section) {
         return sectionNotFoundToolResult(sectionJwId, mode);
       }
 
@@ -47,9 +41,8 @@ export function registerSectionHomeworkTools(server: McpServer) {
           : null;
       const homeworkItems = await listSectionHomeworkItems({
         includeDeleted,
-        locale,
-        sectionIds: resolvedSections.sectionIds,
-        viewerUserId,
+        sectionIds: [section.id],
+        userId: viewerUserId,
       });
       const scopedHomeworkItems = homeworkItems.map(
         ({
