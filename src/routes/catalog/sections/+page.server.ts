@@ -13,18 +13,24 @@ export const load: PageServerLoad = async ({
   request,
 }) => {
   const directoryOwner = directoryViewer({ locals, url });
-  const [data, layoutData, joined] = await Promise.all([
-    getSectionListPage(url, locals.locale, directoryOwner),
-    parent(),
+  const joined =
     directoryOwner && url.searchParams.get("list") === "joined"
-      ? loadSignedWorkspacePage({
+      ? await loadSignedWorkspacePage({
           locals,
           request,
           tab: "subscriptions",
           url,
           userId: directoryOwner,
         })
-      : null,
+      : null;
+  const [data, layoutData] = await Promise.all([
+    getSectionListPage(
+      url,
+      locals.locale,
+      directoryOwner,
+      joined && "subscriptions" in joined ? joined.subscriptions : null,
+    ),
+    parent(),
   ]);
 
   if (

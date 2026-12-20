@@ -21,6 +21,7 @@ import {
 } from "./catalog-table-read-model";
 
 type DirectoryInput = {
+  joinedSectionIds?: number[];
   locale: AppLocale;
   filters: CatalogTableFilters;
   pagination: { page: number; pageSize: number };
@@ -83,7 +84,11 @@ async function groupSections(
 ) {
   const { filters, pagination, locale } = input;
   const teacher = groupBy === "teacher";
-  const { from, where, orderBy } = buildCatalogTableQuery("sections", filters);
+  const { from, where, orderBy } = buildCatalogTableQuery(
+    "sections",
+    filters,
+    input.joinedSectionIds,
+  );
   const teacherName =
     locale === "en-us"
       ? Prisma.sql`coalesce(nullif(instructor."nameEn",''), instructor."nameCn")`

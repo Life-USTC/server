@@ -8,6 +8,7 @@ import {
 } from "./catalog-table-query";
 
 type TableListInput = {
+  joinedSectionIds?: number[];
   filters: Record<string, string | number | number[] | null | undefined>;
   locale?: AppLocale;
   pagination: { page: number; pageSize: number };
@@ -20,6 +21,7 @@ export async function readAggregateFilteredCatalogRows<
   kind: CatalogTableKind,
   {
     filters: input,
+    joinedSectionIds,
     locale = DEFAULT_LOCALE,
     pagination: requested,
   }: TableListInput,
@@ -30,7 +32,11 @@ export async function readAggregateFilteredCatalogRows<
       .filter(([, value]) => value != null)
       .map(([key, value]) => [key, String(value)]),
   );
-  const { id, from, where, orderBy } = buildCatalogTableQuery(kind, filters);
+  const { id, from, where, orderBy } = buildCatalogTableQuery(
+    kind,
+    filters,
+    joinedSectionIds,
+  );
   const pagination = normalizePagination(requested);
   // An empty out-of-range page still needs the exact total. A nonempty
   // short page (or an empty first page) proves it from the ordered IDs.

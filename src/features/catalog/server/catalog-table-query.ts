@@ -125,17 +125,24 @@ function teacherConditions(filters: CatalogTableFilters) {
   return conditions;
 }
 
-function sectionQuery(filters: CatalogTableFilters) {
+function sectionQuery(
+  filters: CatalogTableFilters,
+  joinedSectionIds?: number[],
+) {
   const conditions: Prisma.Sql[] = [];
   // Historical saved and joined records keep their public detail address.
   if (!filters.list) conditions.push(Prisma.sql`"s"."retiredAt" IS NULL`);
   if (filters.noSemester) conditions.push(Prisma.sql`"s"."semesterId" IS NULL`);
   if (filters.list === "joined")
-    conditions.push(Prisma.sql`EXISTS (
+    conditions.push(
+      joinedSectionIds
+        ? Prisma.sql`"s"."id" = ANY(${joinedSectionIds}::integer[])`
+        : Prisma.sql`EXISTS (
     SELECT 1 FROM "UserSectionSubscription" u
     WHERE u."sectionId" = "s"."id" AND u."userId" = current_setting('app.user_id', true)
       ${filters.kind ? Prisma.sql`AND u.kind::text IN (${Prisma.join(filters.kind.split(","))})` : Prisma.empty}
-  )`);
+  )`,
+    );
   if (filters.list === "saved")
     conditions.push(Prisma.sql`EXISTS (
     SELECT 1 FROM "SavedItem" f
@@ -239,6 +246,7 @@ function sectionQuery(filters: CatalogTableFilters) {
 export function buildCatalogTableQuery(
   kind: CatalogTableKind,
   filters: CatalogTableFilters,
+  joinedSectionIds?: number[],
 ) {
   if (kind === "courses")
     return {
@@ -256,7 +264,7 @@ export function buildCatalogTableQuery(
       orderBy: Prisma.sql`"t"."nameCn" ASC, "t"."jwId" ASC`,
       filters,
     };
-  const { conditions, orderBy } = sectionQuery(filters);
+  const { conditions, orderBy } = sectionQuery(filters, joinedSectionIds);
   return {
     id: column("s", "id"),
     from: Prisma.sql`"Section" AS "s"
