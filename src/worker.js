@@ -94,6 +94,8 @@ import {
 } from "./lib/metrics/account-activity-consumer";
 import { replayAccountActivityDeletions } from "./lib/metrics/account-activity-deletion-outbox";
 import { observeHttpFeature } from "./lib/metrics/feature-http-operation";
+import { VISIT_PATH } from "./lib/metrics/web-visit";
+import { handleWebVisit } from "./lib/metrics/web-visit-handler";
 import { buildContentSecurityPolicy } from "./lib/security/csp";
 import { CONTENT_SIGNAL } from "./lib/seo/content-signal";
 
@@ -394,6 +396,12 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     });
   };
 
+  const pathname = new URL(request.url).pathname;
+  if (pathname === VISIT_PATH) {
+    const response = await handleWebVisit(request, env.USER_WRITE_RATE_LIMITER);
+    return finish(response, "dynamic", VISIT_PATH);
+  }
+
   // The Workers entrypoint cache can only be purged from inside `PublicSsr`,
   // so the loader's post-import hook lands here and hops over RPC. Handle it
   // before any routing so the internal path never reaches the app or the
@@ -524,7 +532,7 @@ async function handleFetch(request, env, context, requestId, edgeObservation) {
     ? "page"
     : resolvePublicSsrMode(request, resolveCatalogListPublicSsrMode);
   if (!navigation && !shouldRoutePublicSsrCache(request, mode)) {
-    const route = normalizeWorkerObservedRoute(new URL(request.url).pathname);
+    const route = normalizeWorkerObservedRoute(pathname);
     edgeObservation.cacheOutcome = "dynamic";
     edgeObservation.requestClass = "dynamic";
     edgeObservation.route = route;
@@ -767,6 +775,12 @@ export default {
               env.OBSERVABILITY_DB,
             );
             return replayed > 0 ? { replayed } : undefined;
+          }),
+          run("favorite-snapshot", async () => {
+            const { refreshFavoriteSnapshot } = await import(
+              "./lib/metrics/favorite-snapshot"
+            );
+            return refreshFavoriteSnapshot(env.OBSERVABILITY_DB);
           }),
           run("workspace-notifications", async () => {
             const { runWorkspaceNotificationCron } = await import(

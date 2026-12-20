@@ -475,6 +475,7 @@ const SCHEDULED_TASKS = new Set([
   "account-activity-deletion-replay",
   "auth-and-audit-retention",
   "auth-record-cleanup",
+  "favorite-snapshot",
   "prometheus-activity-refresh",
   "upload-pending-cleanup",
   "weather-refresh-ustc-gaoxin",
@@ -956,6 +957,14 @@ function writeAnalyticsDataPoint(input: {
   } catch (error) {
     logAnalyticsWriteFailure(dataset, error);
   }
+}
+
+export function writeWebVisitAnalytics(seconds: number) {
+  writeAnalyticsDataPoint({
+    indexes: ["web-visit"],
+    blobs: ["web_visit_v1"],
+    doubles: [seconds],
+  });
 }
 
 export function writeFeatureOperationAnalytics(

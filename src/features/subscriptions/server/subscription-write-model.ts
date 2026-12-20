@@ -2,6 +2,7 @@ import { scheduleInvalidateUserCalendarExportCache } from "@/features/calendar/s
 import type { AppLocale } from "@/i18n/config";
 import { DEFAULT_LOCALE } from "@/i18n/config";
 import { prisma, withUserDbContext } from "@/lib/db/prisma";
+import { recordFavoriteChange } from "@/lib/metrics/account-activity-producer";
 import { getUserCalendarSubscription } from "./subscription-calendar-read-model";
 import { uniqueSectionIds } from "./subscription-section-id-helpers";
 import {
@@ -50,14 +51,15 @@ async function changeSectionSubscriptions(
   sectionIds: readonly number[],
   action: "add" | "remove",
 ) {
-  const [change] = await withUserDbContext(
-    userId,
-    (tx) =>
-      tx.$queryRaw<MembershipChange[]>`
+  const change = await withUserDbContext(userId, async (tx) => {
+    const [result] = await tx.$queryRaw<MembershipChange[]>`
       SELECT accepted_ids AS "acceptedIds", changed_ids AS "changedIds"
       FROM public.change_section_subscriptions(${sectionIds}::integer[], ${action === "add"}::boolean)
-    `,
-  );
+    `;
+    if (result)
+      recordFavoriteChange("section", action, result.changedIds.length);
+    return result;
+  });
   if (!change) return null;
   scheduleInvalidateUserCalendarExportCache(userId);
   return change;

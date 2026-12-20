@@ -1,4 +1,5 @@
 import { logAppEvent } from "@/lib/log/app-logger";
+import type { FavoriteChange } from "./account-activity-producer";
 
 export type ActivityMessage = {
   type: "activity" | "account.created" | "account.deleted";
@@ -6,8 +7,10 @@ export type ActivityMessage = {
   occurredAt: number;
 };
 
+type UsageEvent = ActivityMessage | (FavoriteChange & { messageId: string });
+
 type ActivityQueueBatch = {
-  messages: readonly { body: unknown }[];
+  messages: readonly { id: string; body: unknown }[];
   ackAll(): void;
 };
 
@@ -52,6 +55,25 @@ const UPSERT_ACTIVITY = `
       AND excluded.last_seen_at > account_activity.last_seen_at
 `;
 
+// Use the original event day even when the rolling last_seen_at is newer.
+// Joining after tombstones have been applied excludes deleted accounts.
+const INSERT_ACTIVITY_DAYS = `
+  INSERT INTO account_activity_day (day, account_key)
+  SELECT ((e.value ->> '$.occurredAt') + 28800000) / 86400000, a.account_key
+  FROM json_each(?) AS e
+  JOIN account_activity AS a ON a.account_key = (e.value ->> '$.accountKey')
+  WHERE e.value ->> '$.type' = 'activity' AND a.deleted_at IS NULL
+  ON CONFLICT DO NOTHING
+`;
+
+const INSERT_FAVORITE_CHANGES = `
+  INSERT INTO favorite_change (message_id, kind, action, quantity, occurred_at)
+  SELECT value ->> '$.messageId', value ->> '$.kind', value ->> '$.action',
+         value ->> '$.quantity', value ->> '$.occurredAt'
+  FROM json_each(?) WHERE value ->> '$.type' = 'favorite.change'
+  ON CONFLICT (message_id) DO NOTHING
+`;
+
 const UPSERT_LIFECYCLE = `
   INSERT INTO account_lifecycle (account_key, kind, occurred_at)
   SELECT value ->> '$.accountKey' AS account_key,
@@ -65,15 +87,14 @@ const UPSERT_LIFECYCLE = `
     WHERE excluded.occurred_at < account_lifecycle.occurred_at
 `;
 
-function parseMessage(body: unknown, now: number): ActivityMessage | null {
+function parseMessage(
+  body: unknown,
+  messageId: string,
+  now: number,
+): UsageEvent | null {
   if (typeof body !== "object" || body === null) return null;
-  const { type, accountKey, occurredAt } = body as Partial<ActivityMessage>;
+  const { type, occurredAt } = body as Partial<UsageEvent>;
   if (
-    (type !== "activity" &&
-      type !== "account.created" &&
-      type !== "account.deleted") ||
-    typeof accountKey !== "string" ||
-    !ACCOUNT_KEY.test(accountKey) ||
     typeof occurredAt !== "number" ||
     !Number.isSafeInteger(occurredAt) ||
     occurredAt <= 0 ||
@@ -82,12 +103,41 @@ function parseMessage(body: unknown, now: number): ActivityMessage | null {
   ) {
     return null;
   }
+  if (type === "favorite.change") {
+    const { kind, action, quantity } = body as Partial<FavoriteChange>;
+    if (
+      (kind !== "section" && kind !== "event" && kind !== "organizer") ||
+      (action !== "add" && action !== "remove") ||
+      typeof quantity !== "number" ||
+      !Number.isSafeInteger(quantity) ||
+      quantity < 1 ||
+      !messageId
+    )
+      return null;
+    return {
+      type,
+      messageId,
+      kind,
+      action,
+      quantity,
+      occurredAt: Math.min(occurredAt, now),
+    };
+  }
+  const { accountKey } = body as Partial<ActivityMessage>;
+  if (
+    (type !== "activity" &&
+      type !== "account.created" &&
+      type !== "account.deleted") ||
+    typeof accountKey !== "string" ||
+    !ACCOUNT_KEY.test(accountKey)
+  )
+    return null;
   return { type, accountKey, occurredAt: Math.min(occurredAt, now) };
 }
 
 export async function storeAccountActivity(
   database: ActivityDatabase,
-  events: readonly ActivityMessage[],
+  events: readonly UsageEvent[],
 ) {
   if (events.length === 0) return;
   // Keep deletion first so stale activity in the same batch stays blocked.
@@ -98,16 +148,31 @@ export async function storeAccountActivity(
   }
   if (events.some(({ type }) => type === "activity")) {
     statements.push(database.prepare(UPSERT_ACTIVITY).bind(json));
+    statements.push(database.prepare(INSERT_ACTIVITY_DAYS).bind(json));
   }
-  if (events.some(({ type }) => type !== "activity")) {
+  if (
+    events.some(
+      ({ type }) => type === "account.created" || type === "account.deleted",
+    )
+  ) {
     statements.push(database.prepare(UPSERT_LIFECYCLE).bind(json));
   }
+  if (events.some(({ type }) => type === "favorite.change")) {
+    statements.push(database.prepare(INSERT_FAVORITE_CHANGES).bind(json));
+  }
+  await commitUsageBatch(database, statements);
+}
+
+export async function commitUsageBatch(
+  database: ActivityDatabase,
+  statements: ActivityStatement[],
+) {
   const results = await database.batch(statements);
   if (
     results.length !== statements.length ||
     results.some((result) => !result.success)
   ) {
-    throw new Error("Account activity batch did not commit");
+    throw new Error("Product usage batch did not commit");
   }
 }
 
@@ -116,9 +181,9 @@ export async function consumeAccountActivity(
   database: ActivityDatabase,
 ): Promise<{ outcome: "partial" | "success" }> {
   const now = Date.now();
-  const events: ActivityMessage[] = [];
+  const events: UsageEvent[] = [];
   for (const message of batch.messages) {
-    const event = parseMessage(message.body, now);
+    const event = parseMessage(message.body, message.id, now);
     if (event) events.push(event);
   }
 
@@ -137,7 +202,24 @@ export async function consumeAccountActivity(
 
 export async function maintainAccountActivity(database: ActivityDatabase) {
   const cutoff = Date.now() - RETENTION_MS;
-  await database.batch([
+  await commitUsageBatch(database, [
+    database
+      .prepare(`
+        DELETE FROM account_activity_day
+        WHERE (day, account_key) IN (
+          SELECT day, account_key FROM account_activity_day
+          WHERE day < (? + 28800000) / 86400000 ORDER BY day LIMIT ?
+        )
+      `)
+      .bind(cutoff, RETENTION_BATCH_SIZE),
+    database
+      .prepare(`
+        DELETE FROM favorite_change WHERE message_id IN (
+          SELECT message_id FROM favorite_change WHERE occurred_at < ?
+          ORDER BY occurred_at LIMIT ?
+        )
+      `)
+      .bind(cutoff, RETENTION_BATCH_SIZE),
     database
       .prepare(`
         DELETE FROM account_activity

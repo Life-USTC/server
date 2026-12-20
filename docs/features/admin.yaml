@@ -208,7 +208,8 @@ requirements:
   category: behavior
   rule: The shared observation context sends the latest eligible timestamp per verified account
     from each request to ACCOUNT_ACTIVITY_QUEUE when the queue and ACCOUNT_ACTIVITY_KEY are configured.
-    D1 stores stable keyed account digests, timestamps and deletion state. Queue retries and
+    D1 stores stable keyed account digests, timestamps, deletion state and one membership per
+    active Shanghai calendar day. Queue retries and
     out-of-order observations converge to the latest timestamp, and retained deletion markers
     prevent old deliveries from recreating deleted activity. Own-account deletion commits its keyed
     digest to a private PostgreSQL outbox in the same transaction as the deletion. Immediate delivery
@@ -221,16 +222,44 @@ requirements:
     when: Deliver observations and lifecycle events repeatedly or out of order, then delete an account.
     then:
     - D1 counts each observed account once in the rolling window and omits deleted accounts.
+    - Late delivery fills the original activity day without moving the latest timestamp backwards.
+      A deletion clears all its activity days and blocks old activity from restoring them.
     - Queue acknowledgement follows the D1 commit, and failed commits can be retried.
     - After a failed enqueue or interrupted replay, the scheduled replay restores the D1 tombstone
       from the committed outbox entry. Failed account deletions leave no outbox entry.
     - A notification failure still allows deletion recovery. A failed D1 batch remains in the outbox
       while notifications finish. A later trigger can resume from the undelivered batch.
     - Neither Analytics Engine feature points nor the monitoring exporter include account identifiers.
+- id: admin.product-usage
+  category: behavior
+  rule: Report daily registrations, deletions and distinct active accounts separately from rolling
+    windows. For day 1 and day 7, divide registrations returning on that exact Shanghai day by
+    corresponding registrations across up to seven completed return days after collection started.
+    A visible Web tab reports a bounded duration on hide or exit, independently of account activity.
+    A maintenance-only aggregate reads current favorite item and distinct owner counts every ten
+    minutes. D1 receives these totals and observed item changes after commit. Activity days and
+    changes expire on the 35-day cleanup cycle. Public queries expose aggregates only.
+  acceptance:
+    given: Observed registrations, signed-in visits, Web foreground intervals and saved favorites.
+    when: Review the product dashboard during rollout, after retries and after complete return days.
+    then:
+    - Show the return count, eligible registrations and covered days. Exclude the partial start
+      day and today from return dates. No eligible registrations means no rate.
+    - Web reports only seconds from 1 to 7200, omit credentials and referrers, respect Do Not
+      Track and Global Privacy Control, and exclude authentication and authorization screens.
+      Same-site navigation among eligible pages continues the interval. Report the 24-hour
+      sample-weighted mean, median, P90 and visit count. No samples means no duration.
+    - Count sections, directly saved activities and organizers. Deduplicate owners across
+      categories for the total. Count committed additions and removals by changed items today
+      and over seven dates including today. No-ops, reminder edits and queue retries add nothing.
+    - An unavailable or stale snapshot cannot present zero current favorites. Its refresh runs
+      independently of notification work and deletion replay. No account or target IDs leave
+      the private stores in these aggregates.
 - id: admin.cloudflare-observability-cutover
   category: behavior
   rule: Fixed monitoring queries read Analytics Engine and private D1 aggregates. The server has
-    no metrics route, PostgreSQL observation writer, or scheduled PostgreSQL metrics refresh.
+    no metrics route, PostgreSQL observation writer, or refresh of retired PostgreSQL counters.
+    The favorites snapshot only reads aggregate business counts from PostgreSQL.
     Cloudflare samples native traces independently of Worker logs and application metrics.
     PostgreSQL audit and authorization usage
     remain business records. Frozen legacy observations keep their existing 90-day cleanup

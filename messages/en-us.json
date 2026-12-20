@@ -3396,6 +3396,7 @@
           "items": [
             "Account information, such as nickname, ID, avatar, and linked sign-in providers.",
             "Usage data, such as page visits, feature interactions, and error logs to improve service quality.",
+            "When you leave or hide a page, the website reports the time it was visible in seconds, capped at two hours. This report includes no account, page address, or content. Browsers with Do Not Track or Global Privacy Control enabled skip these reports.",
             "Content you submit, such as comments, homework records, and uploaded files.",
             "Analytics data collected via the Google Analytics Google tag (gtag.js), including page views, session duration, client identifiers, and general device/browser information. We do not intentionally send names, email addresses, or similar personally identifiable information to Google Analytics."
           ]
@@ -3424,7 +3425,8 @@
             "We apply reasonable technical and organizational safeguards to protect data.",
             "Data is retained only as long as needed for service purposes or legal obligations.",
             "Sensitive-operation audits record the action type, outcome, channel, and necessary account or OAuth client attribution, but not content bodies, tokens, secrets, or search text. IP and device details are anonymized after 30 days, request/session/grant correlation identifiers after 90 days, and audit events are deleted after 400 days.",
-            "Public profile contributions exclude your homework completion state. The protected monitoring endpoint exports aggregate metrics without user, client, or request identifiers or individual browsing trails.",
+            "We use keyed account digests and active dates to count returning signed-in users. We routinely remove active dates after 35 days and clear them when an account is deleted.",
+            "Public dashboards show aggregate figures for registrations, activity, return visits, visible time, and favorites. They exclude account identifiers, individual browsing history, and saved items. Public profile contributions exclude your homework completion state.",
             "You can update or remove parts of your profile through account settings."
           ]
         },
@@ -3441,7 +3443,7 @@
           "items": [
             "We may update this Privacy Policy from time to time.",
             "Material changes will be announced through in-app notice or other reasonable channels.",
-            "This version was last updated on 2026-08-09."
+            "This version was last updated on 2026-12-20."
           ]
         }
       ]

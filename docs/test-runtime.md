@@ -104,8 +104,10 @@ bun run test
 docker rm -f -v life-ustc-workflows
 ```
 
-Wrangler provides local R2, KV, queue and catalog-generation bindings without
-cloud credentials. Stop the private database after testing or interrupted runs.
+Wrangler provides local R2, KV, D1, queue and catalog-generation bindings without
+cloud credentials. Playwright applies the observability migrations to its own
+local D1 before starting the preview. Stop the private database after testing
+or interrupted runs.
 
 ## GraphQL request limits
 

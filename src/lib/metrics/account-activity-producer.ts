@@ -3,6 +3,7 @@ import {
   type CloudflareQueue,
   getCloudflareRuntimeContext,
 } from "@/lib/adapters/cloudflare-runtime";
+import { afterUserDbCommit } from "@/lib/db/rls-context";
 import { getSafeErrorName } from "@/lib/log/safe-error-name";
 
 type AccountActivityType = "activity" | "account.created" | "account.deleted";
@@ -89,14 +90,7 @@ export function getAccountActivityPublisher() {
   const schedule = context?.scheduleTask;
   const queue = context?.env?.ACCOUNT_ACTIVITY_QUEUE;
   const secret = accountActivityKey(context?.env?.ACCOUNT_ACTIVITY_KEY);
-  if (
-    !schedule ||
-    !queue ||
-    typeof queue !== "object" ||
-    !("send" in queue) ||
-    typeof queue.send !== "function" ||
-    !secret
-  ) {
+  if (!schedule || !queue || typeof queue.send !== "function" || !secret) {
     return undefined;
   }
   return (
@@ -104,21 +98,18 @@ export function getAccountActivityPublisher() {
     observations: ReadonlyMap<string, number>,
   ) => {
     if (observations.size === 0) return;
-    const task = writeAccountActivity(
-      queue as CloudflareQueue,
-      secret,
-      type,
-      observations,
-    ).catch((error: unknown) => {
-      console.warn(
-        JSON.stringify({
-          event: "account-activity.enqueue-failed",
-          type,
-          count: observations.size,
-          errorName: getSafeErrorName(error),
-        }),
-      );
-    });
+    const task = writeAccountActivity(queue, secret, type, observations).catch(
+      (error: unknown) => {
+        console.warn(
+          JSON.stringify({
+            event: "account-activity.enqueue-failed",
+            type,
+            count: observations.size,
+            errorName: getSafeErrorName(error),
+          }),
+        );
+      },
+    );
     try {
       schedule(task);
     } catch {
@@ -132,4 +123,51 @@ export function recordAccountActivityLifecycle(
   userId: string,
 ) {
   getAccountActivityPublisher()?.(type, new Map([[userId, Date.now()]]));
+}
+
+export type FavoriteChange = {
+  type: "favorite.change";
+  kind: "section" | "event" | "organizer";
+  action: "add" | "remove";
+  quantity: number;
+  occurredAt: number;
+};
+
+/** Count confirmed item changes, including bulk writes, only after the outer commit. */
+export function recordFavoriteChange(
+  kind: FavoriteChange["kind"],
+  action: FavoriteChange["action"],
+  quantity: number,
+) {
+  if (quantity === 0) return;
+  const context = getCloudflareRuntimeContext();
+  const queue = context?.env?.ACCOUNT_ACTIVITY_QUEUE;
+  const schedule = context?.scheduleTask;
+  if (!queue || !schedule) return;
+  afterUserDbCommit(() => {
+    const send = async () => {
+      await queue.send({
+        type: "favorite.change",
+        kind,
+        action,
+        quantity,
+        occurredAt: Date.now(),
+      } satisfies FavoriteChange);
+    };
+    try {
+      schedule(
+        send().catch(() => {
+          console.warn(
+            JSON.stringify({
+              event: "favorite.change.enqueue-failed",
+              kind,
+              action,
+            }),
+          );
+        }),
+      );
+    } catch {
+      // A closed execution context cannot turn a committed write into a failure.
+    }
+  });
 }

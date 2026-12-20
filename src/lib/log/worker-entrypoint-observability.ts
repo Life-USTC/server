@@ -403,6 +403,7 @@ export type ScheduledTask =
   | "account-activity-deletion-replay"
   | "auth-and-audit-retention"
   | "auth-record-cleanup"
+  | "favorite-snapshot"
   | "prometheus-activity-refresh"
   | "upload-pending-cleanup"
   | "weather-refresh-ustc-gaoxin"
