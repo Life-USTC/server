@@ -4,10 +4,15 @@ import {
   PUBLICATION_SOURCE_UNIVERSITY_LEVEL,
   type PublicationSourceOrganizationLevel,
 } from "@/features/publications/lib/publication-source-levels";
-import { Prisma } from "@/generated/prisma/client";
+import {
+  Prisma,
+  type Publication,
+  type PublicationObject,
+  type PublicationObjectLink,
+  type PublicationRevision,
+} from "@/generated/prisma/client";
 import { isNoticeTopic } from "@/lib/api/schemas/notice-keywords";
 import { prisma } from "@/lib/db/prisma";
-import { RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS } from "@/lib/db/prisma-adapter";
 import { normalizePagination, type PaginationInput } from "@/lib/pagination";
 import { getCloudflareR2PublicationsBucket } from "@/lib/ports/runtime";
 import { shanghaiDayjs } from "@/lib/time/shanghai-dayjs";
@@ -41,76 +46,84 @@ function isPublicPublicationType(
   );
 }
 
-const PUBLICATION_SOURCE_SELECT = {
-  id: true,
-  name: true,
-  organizationLevel: true,
-} as const;
+const revisionSummaryFields = [
+  "id",
+  "revisionHash",
+  "observedAt",
+  "isTombstone",
+  "publicationType",
+  "title",
+  "author",
+  "reporter",
+  "editor",
+  "originalPublisher",
+  "publishedAt",
+  "updatedAtSource",
+  "category",
+  "summary",
+  "sourcePageUrl",
+] as const satisfies readonly (keyof PublicationRevision)[];
 
-const PUBLICATION_REVISION_SUMMARY_SELECT = {
-  id: true,
-  revisionHash: true,
-  observedAt: true,
-  isTombstone: true,
-  publicationType: true,
-  title: true,
-  author: true,
-  reporter: true,
-  editor: true,
-  originalPublisher: true,
-  publishedAt: true,
-  updatedAtSource: true,
-  category: true,
-  summary: true,
-  sourcePageUrl: true,
-} as const;
+type PublicPublicationObjectLink = Pick<
+  PublicationObjectLink,
+  "role" | "sortOrder" | "altText" | "filename" | "sourceUrl"
+> & {
+  object: Pick<
+    PublicationObject,
+    "kind" | "sha256" | "size" | "contentType" | "r2Key" | "status"
+  >;
+};
 
-const PUBLICATION_OBJECT_LINKS = {
-  select: {
-    role: true,
-    sortOrder: true,
-    altText: true,
-    filename: true,
-    sourceUrl: true,
-    object: {
-      select: {
-        kind: true,
-        sha256: true,
-        size: true,
-        contentType: true,
-        r2Key: true,
-        status: true,
-      },
-    },
-  },
-  orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
-} satisfies Prisma.PublicationRevision$objectLinksArgs;
+type PublicPublicationRevision = Pick<
+  PublicationRevision,
+  (typeof revisionSummaryFields)[number]
+> & {
+  analysis: { topics: string[] };
+  objectLinks: PublicPublicationObjectLink[];
+};
 
-// Lists only need revision metadata and object links.
-const PUBLICATION_LIST_SELECT = {
-  id: true,
-  canonicalUrl: true,
-  publicationType: true,
-  source: { select: PUBLICATION_SOURCE_SELECT },
-  currentRevision: {
-    select: {
-      ...PUBLICATION_REVISION_SUMMARY_SELECT,
-      analysis: { select: { topics: true } },
-      objectLinks: PUBLICATION_OBJECT_LINKS,
-    },
-  },
-} satisfies Prisma.PublicationSelect;
+type PublicPublicationRecord = Pick<
+  Publication,
+  "id" | "canonicalUrl" | "publicationType"
+> & {
+  source: PublicPublicationSource;
+  currentRevision: PublicPublicationRevision;
+};
 
-type PublicPublicationRecord = Prisma.PublicationGetPayload<{
-  select: typeof PUBLICATION_LIST_SELECT;
-}>;
+type SummaryRow = PublicPublicationRevision & {
+  publicationId: string;
+  canonicalUrl: string;
+  visiblePublicationType: Publication["publicationType"];
+  source: PublicPublicationSource;
+};
 
-type PublicPublicationRevision = NonNullable<
-  PublicPublicationRecord["currentRevision"]
->;
+// Both readers keep the revision timestamps as native columns. Only project
+// links for the selected publications and let mapObjectLink enforce visibility.
+const publicationSummary = Prisma.sql`
+  p.id AS "publicationId", p."canonicalUrl", p."publicationType" AS "visiblePublicationType",
+  jsonb_build_object('topics', coalesce(a.topics,'{}'::text[])) AS analysis,
+  jsonb_build_object(
+    'id', s.id, 'name', s.name, 'organizationLevel', s."organizationLevel"
+  ) AS source,
+  ${Prisma.join(revisionSummaryFields.map((column) => Prisma.raw(`cr."${column}"`)))},
+  COALESCE((
+    SELECT jsonb_agg(jsonb_build_object(
+      'role', link.role, 'sortOrder', link."sortOrder", 'altText', link."altText",
+      'filename', link.filename, 'sourceUrl', link."sourceUrl", 'object',
+      jsonb_build_object(
+        'kind', obj.kind, 'sha256', obj.sha256, 'size', obj.size,
+        'contentType', obj."contentType", 'r2Key', obj."r2Key", 'status', obj.status
+      )
+    ) ORDER BY link."sortOrder", link."createdAt")
+    FROM "PublicationObjectLink" link
+    JOIN "PublicationObject" obj ON obj.id = link."objectId"
+    WHERE link."revisionId" = cr.id
+  ), '[]'::jsonb) AS "objectLinks"`;
 
-type PublicPublicationObjectLink =
-  PublicPublicationRevision["objectLinks"][number];
+const publicationRelations = Prisma.sql`
+  JOIN "PublicationSource" s ON s.id = p."sourceId"
+  JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
+  LEFT JOIN "PublicationAnalysis" a ON a."revisionId" = cr.id`;
 
 export type PublicationReadFilters = {
   type?: PublicationsQuery["type"];
@@ -355,13 +368,11 @@ export function publicPublicationWhereSql(
 
 // Rank a reprint group by its best match, keeping the university copy as
 // its representative. Apply the offset after both visibility and folding.
-function publicationMatches(filters: PublicationReadFilters, since?: Date) {
+function publicationMatches(
+  filters: PublicationReadFilters,
+  candidates = Prisma.empty,
+) {
   const search = publicationSearch(filters);
-  // An undated university copy can represent a dated reprint. Retain it
-  // until folding, even when restricting the set of candidate dates.
-  const candidates = since
-    ? Prisma.sql`AND (p."publishedAt" >= ${since} OR p."publishedAt" IS NULL)`
-    : Prisma.empty;
   // The stored title is already normalized. Group by exact bytes to avoid
   // locale sorting the entire archive. The full window lets the winning
   // copy include later reprints in both its count and its best score.
@@ -382,6 +393,12 @@ function publicationMatches(filters: PublicationReadFilters, since?: Date) {
       ) ranked
       WHERE choice = 1`
     : Prisma.sql`SELECT id, "publishedAt", "lastSeenAt", 1::bigint AS "groupSize", score AS relevance FROM filtered`;
+  // Simple pages can stop at the limit and count separately if needed.
+  // Reuse ranked results so expensive predicates and windows run only once.
+  const materialization =
+    filters.fold || filters.query || filters.keyword
+      ? Prisma.empty
+      : Prisma.sql`NOT MATERIALIZED`;
   return Prisma.sql`WITH filtered AS (
       SELECT p.id, p."normalizedTitle", p."publishedDateShanghai", p."publishedAt", p."lastSeenAt",
         (s."organizationLevel"::text = ${PUBLICATION_SOURCE_UNIVERSITY_LEVEL}) AS "isUniversity",
@@ -390,14 +407,12 @@ function publicationMatches(filters: PublicationReadFilters, since?: Date) {
       JOIN "PublicationSource" s ON s.id = p."sourceId"
       JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
       WHERE ${publicPublicationWhereSql(filters)} AND ${search.condition} ${candidates}
-    ), matches AS (${matches})`;
+    ), matches AS ${materialization} (${matches})`;
 }
 
-const matchOrder = Prisma.sql`relevance DESC, "publishedAt" DESC NULLS LAST, "lastSeenAt" DESC, id ASC`;
+const matchOrder = Prisma.sql`m.relevance DESC, m."publishedAt" DESC NULLS LAST, m."lastSeenAt" DESC, m.id ASC`;
 
-// Global search needs a short list, without the total, article bodies or
-// attachments. Pick the same representatives as the folded public list.
-export async function searchPublicationHeadlines(query: string, limit: number) {
+function publicationCategory(query: string) {
   const parsed = publicationQuery(query);
   if (
     parsed?.type &&
@@ -406,10 +421,19 @@ export async function searchPublicationHeadlines(query: string, limit: number) {
     !parsed.topics.length &&
     !parsed.text
   ) {
+    return parsed.type;
+  }
+}
+
+// Global search needs a short list, without the total, article bodies or
+// attachments. Pick the same representatives as the folded public list.
+export async function searchPublicationHeadlines(query: string, limit: number) {
+  const type = publicationCategory(query);
+  if (type) {
     // Only a category was requested. All scores are equal, so a full page
     // of dated results from complete Shanghai days is already definitive.
     const since = shanghaiDayjs().startOf("day").subtract(29, "day").toDate();
-    const recent = await queryHeadlines({ type: parsed.type }, limit, since);
+    const recent = await queryHeadlines({ type }, limit, since);
     if (recent.length === limit && recent.at(-1)?.publishedAt) return recent;
   }
   return queryHeadlines({ query }, limit);
@@ -420,6 +444,10 @@ function queryHeadlines(
   limit: number,
   since?: Date,
 ) {
+  // An undated university copy can represent a dated reprint.
+  const candidates = since
+    ? Prisma.sql`AND (p."publishedAt" >= ${since} OR p."publishedAt" IS NULL)`
+    : Prisma.empty;
   return prisma.$queryRaw<
     {
       id: string;
@@ -429,49 +457,109 @@ function queryHeadlines(
       publishedAt: Date | null;
     }[]
   >`
-    ${publicationMatches({ ...filters, fold: true }, since)},
+    ${publicationMatches({ ...filters, fold: true }, candidates)},
     page AS (
-      SELECT * FROM matches ORDER BY ${matchOrder} LIMIT ${limit}
+      SELECT * FROM matches m ORDER BY ${matchOrder} LIMIT ${limit}
     )
-    SELECT page.id,p.title,p."publicationType",s.name AS source,page."publishedAt"
-    FROM page JOIN "Publication" p ON p.id=page.id
+    SELECT m.id,p.title,p."publicationType",s.name AS source,m."publishedAt"
+    FROM page m JOIN "Publication" p ON p.id=m.id
     JOIN "PublicationSource" s ON s.id=p."sourceId"
-    ORDER BY page.relevance DESC, page."publishedAt" DESC NULLS LAST, page."lastSeenAt" DESC, page.id ASC`;
+    ORDER BY ${matchOrder}`;
 }
 
+function publicationPage(
+  filters: PublicationReadFilters,
+  { pageSize, skip }: PublicationReadPagination,
+) {
+  const slice = Prisma.sql`
+    SELECT * FROM matches m ORDER BY ${matchOrder}
+    LIMIT ${pageSize} OFFSET ${skip}`;
+  const category = filters.query
+    ? publicationCategory(filters.query)
+    : undefined;
+  if (
+    filters.fold &&
+    skip === 0 &&
+    (!filters.query || category) &&
+    !filters.source?.length &&
+    !filters.organizationLevel?.length &&
+    !filters.keyword
+  ) {
+    const type = filters.type ?? category;
+    const { publication, revision } = publicPublicationSqlPredicates({ type });
+    // All scores tie. Count groups by Shanghai day and rank only whole days
+    // that could reach this page. A group guarantees a dated representative
+    // only when every copy is dated. No cutoff means rank the full archive.
+    // The current-revision FK lets us exclude just the hidden revisions.
+    const candidates = Prisma.sql`
+      AND p."publishedDateShanghai" >= (SELECT coalesce(cutoff, '-infinity'::date) FROM bounds)`;
+    return Prisma.sql`
+      WITH days AS (
+        SELECT day, count(*) AS groups,
+               sum(count(*) FILTER (WHERE dated)) OVER (ORDER BY day DESC) AS guaranteed
+        FROM (
+          SELECT p."publishedDateShanghai" AS day, bool_and(p."publishedAt" IS NOT NULL) AS dated
+          FROM "Publication" p
+          WHERE ${publication} AND p."currentRevisionId" IS NOT NULL
+            AND NOT EXISTS (
+              SELECT 1 FROM "PublicationRevision" cr
+              WHERE cr.id = p."currentRevisionId" AND (${revision}) IS NOT TRUE
+            )
+          GROUP BY p."publishedDateShanghai", p."normalizedTitle" COLLATE "C"
+        ) copies
+        GROUP BY day
+      ), bounds AS (
+        SELECT coalesce(sum(groups), 0)::bigint AS total,
+               max(day) FILTER (WHERE guaranteed >= ${pageSize}) AS cutoff
+        FROM days
+      ), page AS (
+        ${publicationMatches({ type, fold: true }, candidates)}
+        ${slice}
+      )`;
+  }
+  return Prisma.sql`
+    ${publicationMatches(filters)},
+    page AS (${slice}), bounds AS (
+      SELECT CASE
+        WHEN count(*) < ${pageSize} AND (count(*) > 0 OR ${skip} = 0)
+          THEN ${skip} + count(*)
+        ELSE (SELECT count(*) FROM matches)
+      END AS total FROM page
+    )`;
+}
+
+// Keep the page, exact total and hydrated records in one statement snapshot.
+// A slow ranking pass must not leave a second read on an expired transaction.
 async function queryPublicationPage(
-  tx: Prisma.TransactionClient,
   filters: PublicationReadFilters,
   pagination: PublicationReadPagination,
 ) {
-  const rows = await tx.$queryRaw<
-    { id: string | null; groupSize: bigint | null; total: bigint }[]
-  >(Prisma.sql`
-    ${publicationMatches(filters)},
-    page AS (
-      SELECT * FROM matches ORDER BY ${matchOrder}
-      LIMIT ${pagination.pageSize} OFFSET ${pagination.skip}
-    )
-    SELECT page.id, page."groupSize", bounds.total
-    FROM (SELECT count(*) AS total FROM matches) bounds
-    LEFT JOIN page ON true
-    ORDER BY ${matchOrder}
-  `);
-  const ids = rows.flatMap(({ id }) => (id === null ? [] : [id]));
-  const records = ids.length
-    ? await tx.publication.findMany({
-        where: { id: { in: ids } },
-        select: PUBLICATION_LIST_SELECT,
-      })
-    : [];
-  const recordById = new Map(records.map((record) => [record.id, record]));
-  const data = rows.flatMap(({ id, groupSize }) => {
-    const record = id === null ? undefined : recordById.get(id);
-    const mapped = record && mapPublication(record);
+  type PageRow = { total: bigint } & (
+    | (SummaryRow & { groupSize: bigint })
+    | { publicationId: null }
+  );
+  const rows = await prisma.$queryRaw<PageRow[]>`
+    ${publicationPage(filters, pagination)}
+    SELECT bounds.total, m."groupSize", ${publicationSummary}
+    FROM bounds
+    LEFT JOIN (
+      page m JOIN "Publication" p ON p.id = m.id
+      ${publicationRelations}
+    ) ON true
+    ORDER BY ${matchOrder}`;
+  const data = rows.flatMap((row) => {
+    if (row.publicationId === null) return [];
+    const mapped = mapPublication({
+      id: row.publicationId,
+      canonicalUrl: row.canonicalUrl,
+      publicationType: row.visiblePublicationType,
+      source: row.source,
+      currentRevision: row,
+    });
     if (!mapped) return [];
     return [
-      groupSize && groupSize > 1n
-        ? { ...mapped, foldGroup: { siblingCount: Number(groupSize) - 1 } }
+      row.groupSize > 1n
+        ? { ...mapped, foldGroup: { siblingCount: Number(row.groupSize) - 1 } }
         : mapped,
     ];
   });
@@ -669,47 +757,7 @@ export async function listPublications(
   const pagination = normalizePublicationPagination(input.pagination);
 
   const filters = input.filters ?? {};
-  const { data, total } = await prisma.$transaction(
-    async (tx) => {
-      if (filters.fold || filters.query || filters.keyword) {
-        return queryPublicationPage(tx, filters, pagination);
-      }
-      const where = publicPublicationWhere(filters);
-      const records = await tx.publication.findMany({
-        where,
-        select: PUBLICATION_LIST_SELECT,
-        orderBy: [
-          { publishedAt: { sort: "desc", nulls: "last" } },
-          { lastSeenAt: "desc" },
-          { id: "asc" },
-        ],
-        skip: pagination.skip,
-        take: pagination.pageSize,
-      });
-
-      // A short page proves the exact total if the page exists or starts at
-      // offset zero. An empty later page only gives an upper bound.
-      const reachesEnd =
-        records.length < pagination.pageSize &&
-        (records.length > 0 || pagination.skip === 0);
-      const total = reachesEnd
-        ? pagination.skip + records.length
-        : await tx.publication.count({ where });
-      const data = records.flatMap((record) => {
-        const mapped = mapPublication(record);
-        return mapped ? [mapped] : [];
-      });
-      return { data, total };
-    },
-    {
-      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
-      // Preserve the driver's connection budget for newly transactional reads.
-      maxWait:
-        filters.query || filters.fold || filters.keyword
-          ? RUNTIME_DATABASE_CONNECTION_TIMEOUT_MS
-          : undefined,
-    },
-  );
+  const { data, total } = await queryPublicationPage(filters, pagination);
 
   return {
     data,
@@ -754,46 +802,30 @@ async function findAlsoPublishedIn(record: {
   );
 }
 
-const publicationRevisionSummaryColumns = Prisma.join(
-  Object.keys(PUBLICATION_REVISION_SUMMARY_SELECT).map((column) =>
-    Prisma.raw(`cr."${column}"`),
-  ),
-);
-
 async function readPublicPublicationDetail(
   id: string,
   includeBodyText: boolean,
 ) {
-  type DetailRow = PublicPublicationRevision &
-    Pick<PublicPublicationRecord, "canonicalUrl" | "source"> & {
-      publicationId: string;
-      visiblePublicationType: PublicPublicationRecord["publicationType"];
-      normalizedTitle: string;
-      publishedDateShanghai: Date;
-      bodyText: string | null;
-      extractionMethod: string | null;
-      classifierVersion: string | null;
-      attachmentAliases: unknown;
-      imageSourceRefs: {
-        imageSourceId: string;
-        altText: string | null;
-        title: string | null;
-        caption: string | null;
-      }[];
-    };
+  type DetailRow = SummaryRow & {
+    normalizedTitle: string;
+    publishedDateShanghai: Date;
+    bodyText: string | null;
+    extractionMethod: string | null;
+    classifierVersion: string | null;
+    attachmentAliases: unknown;
+    imageSourceRefs: {
+      imageSourceId: string;
+      altText: string | null;
+      title: string | null;
+      caption: string | null;
+    }[];
+  };
   const where = publicPublicationWhereSql();
   const bodyText = includeBodyText
     ? Prisma.sql`cr."bodyText"`
     : Prisma.sql`NULL::text AS "bodyText"`;
   const [row] = await prisma.$queryRaw<DetailRow[]>`
-    SELECT p.id AS "publicationId", p."canonicalUrl",
-           jsonb_build_object('topics',coalesce(a.topics,'{}'::text[])) AS analysis,
-           p."publicationType" AS "visiblePublicationType",
-           p."normalizedTitle", p."publishedDateShanghai",
-           jsonb_build_object(
-             'id', s.id, 'name', s.name, 'organizationLevel', s."organizationLevel"
-           ) AS source,
-           ${publicationRevisionSummaryColumns},
+    SELECT ${publicationSummary}, p."normalizedTitle", p."publishedDateShanghai",
            ${bodyText}, cr."extractionMethod", cr."classifierVersion",
            cr."rawMetadata"->'attachmentAliases' AS "attachmentAliases",
            COALESCE((
@@ -803,24 +835,9 @@ async function readPublicPublicationDetail(
              ) ORDER BY ref."imageSourceId")
              FROM "PublicationRevisionImageSource" ref
              WHERE ref."revisionId" = cr.id
-           ), '[]'::jsonb) AS "imageSourceRefs",
-           COALESCE((
-             SELECT jsonb_agg(jsonb_build_object(
-               'role', link.role, 'sortOrder', link."sortOrder", 'altText', link."altText",
-               'filename', link.filename, 'sourceUrl', link."sourceUrl", 'object',
-               jsonb_build_object(
-                 'kind', obj.kind, 'sha256', obj.sha256, 'size', obj.size,
-                 'contentType', obj."contentType", 'r2Key', obj."r2Key", 'status', obj.status
-               )
-             ) ORDER BY link."sortOrder", link."createdAt")
-             FROM "PublicationObjectLink" link
-             JOIN "PublicationObject" obj ON obj.id = link."objectId"
-             WHERE link."revisionId" = cr.id
-           ), '[]'::jsonb) AS "objectLinks"
+           ), '[]'::jsonb) AS "imageSourceRefs"
     FROM "Publication" p
-    JOIN "PublicationSource" s ON s.id = p."sourceId"
-    JOIN "PublicationRevision" cr ON cr.id = p."currentRevisionId"
-    LEFT JOIN "PublicationAnalysis" a ON a."revisionId"=cr.id
+    ${publicationRelations}
     WHERE p.id = ${id} AND ${where}
   `;
   if (!row) return null;
