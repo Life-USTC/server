@@ -1,7 +1,3 @@
-import type {
-  CloudflareR2Bucket,
-  CloudflareR2Object,
-} from "@/lib/adapters/cloudflare-runtime";
 import { prisma } from "@/lib/db/prisma";
 import { withRuntimeDatabaseAdapter } from "@/lib/db/prisma-adapter";
 import { logAppEvent } from "@/lib/log/app-logger";
@@ -9,13 +5,23 @@ import {
   getCloudflareR2PublicationsBucket,
   runCloudflareTraceSpan,
 } from "@/lib/ports/runtime";
+import { imageContentTypeFromPath } from "@/lib/storage/raster-content-type";
+import {
+  archivedImageType,
+  imageResponseHeaders,
+  readCachedImage,
+  storeRasterImage,
+} from "@/lib/storage/raster-image-cache";
+import {
+  type ImageReadFailure,
+  readRasterImage,
+  withImageDeadline,
+} from "@/lib/storage/read-raster-image";
 import { publicationTextHash } from "./publication-ingestion-keys";
-import { detectRasterContentType } from "./publication-raster-content-type";
 
 const PUBLICATION_IMAGE_ORIGIN = "ustc.edu.cn";
 const PUBLICATION_IMAGE_R2_PREFIX = "publications/images/url-sha256/";
 const PUBLICATION_IMAGE_MAX_REDIRECTS = 5;
-const PUBLICATION_IMAGE_FETCH_TIMEOUT_MS = 10_000;
 
 /** Image URLs are mutable upstream resources, so responses use a finite
  * cache lifetime and do not advertise content-addressed immutability. The
@@ -27,29 +33,7 @@ export const PUBLICATION_IMAGE_CACHE_HEADERS = {
     "public, max-age=86400, stale-while-revalidate=604800, no-transform",
 } as const;
 
-export const PUBLICATION_IMAGE_MAX_BYTES = 10 * 1024 * 1024;
-
-const RASTER_CONTENT_TYPES = new Set([
-  "image/avif",
-  "image/bmp",
-  "image/gif",
-  "image/jpeg",
-  "image/png",
-  "image/tiff",
-  "image/webp",
-]);
-
-const EXTENSION_CONTENT_TYPES: Record<string, string> = {
-  ".avif": "image/avif",
-  ".bmp": "image/bmp",
-  ".gif": "image/gif",
-  ".jpeg": "image/jpeg",
-  ".jpg": "image/jpeg",
-  ".png": "image/png",
-  ".tif": "image/tiff",
-  ".tiff": "image/tiff",
-  ".webp": "image/webp",
-};
+export { RASTER_IMAGE_MAX_BYTES as PUBLICATION_IMAGE_MAX_BYTES } from "@/lib/storage/read-raster-image";
 
 type PublicationImageSourceOwner = {
   originalUrl: string;
@@ -68,18 +52,14 @@ export class PublicationImageStorageUnavailableError extends Error {
 }
 
 type PublicationImageOriginFailureReason =
-  | "response_too_large"
-  | "empty_body"
-  | "body_read_failed"
+  | ImageReadFailure
   | "fetch_failed"
-  | "timeout"
   | "redirect_disallowed"
   | "serial_archive_required"
   | "redirect_limit"
   | "redirect_missing_location"
   | "redirect_invalid"
-  | "upstream_status"
-  | "content_type";
+  | "upstream_status";
 
 export class PublicationImageOriginError extends Error {
   readonly code = "publication_image_origin_error";
@@ -239,111 +219,6 @@ export function publicationImageR2Key(hash: string) {
   return `${PUBLICATION_IMAGE_R2_PREFIX}${hash}`;
 }
 
-function normalizeEtag(etag: string) {
-  const trimmed = etag.trim();
-  if (trimmed.startsWith('W/"') || trimmed.startsWith('"')) return trimmed;
-  return `"${trimmed.replaceAll('"', "")}"`;
-}
-
-function requestMatchesEtag(request: Request, etag: string) {
-  const value = request.headers.get("If-None-Match");
-  if (!value) return false;
-  return value.split(",").some((candidate) => {
-    const normalized = candidate.trim().replace(/^W\//, "");
-    return normalized === "*" || normalized === etag;
-  });
-}
-
-function imageContentTypeFromPath(value: string) {
-  const path = value.split("?", 1)[0] ?? value;
-  const dot = path.lastIndexOf(".");
-  return dot < 0
-    ? undefined
-    : EXTENSION_CONTENT_TYPES[path.slice(dot).toLowerCase()];
-}
-
-function normalizeRasterContentType(value: string | null | undefined) {
-  const type = value?.split(";", 1)[0]?.trim().toLowerCase();
-  return type && RASTER_CONTENT_TYPES.has(type) ? type : undefined;
-}
-
-function imageResponseHeaders(etag?: string) {
-  const headers = new Headers(PUBLICATION_IMAGE_CACHE_HEADERS);
-  if (etag) headers.set("ETag", etag);
-  headers.set("X-Content-Type-Options", "nosniff");
-  return headers;
-}
-
-async function readLimitedBody(
-  response: Request | Response,
-  signal: AbortSignal,
-) {
-  const declaredLength = Number(response.headers.get("Content-Length"));
-  if (
-    Number.isFinite(declaredLength) &&
-    declaredLength >= 0 &&
-    declaredLength > PUBLICATION_IMAGE_MAX_BYTES
-  ) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new PublicationImageOriginError(
-      "response_too_large",
-      `Publication image response exceeds ${PUBLICATION_IMAGE_MAX_BYTES} bytes`,
-    );
-  }
-  if (!response.body) {
-    throw new PublicationImageOriginError(
-      "empty_body",
-      "Publication image origin returned an empty body",
-    );
-  }
-
-  const reader = response.body.getReader();
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  try {
-    for (;;) {
-      const chunk = await reader.read();
-      if (chunk.done) break;
-      total += chunk.value.byteLength;
-      if (total > PUBLICATION_IMAGE_MAX_BYTES) {
-        await reader.cancel();
-        throw new PublicationImageOriginError(
-          "response_too_large",
-          `Publication image response exceeds ${PUBLICATION_IMAGE_MAX_BYTES} bytes`,
-        );
-      }
-      chunks.push(chunk.value);
-    }
-  } catch (error) {
-    await reader.cancel().catch(() => undefined);
-    if (error instanceof PublicationImageOriginError) throw error;
-    throw new PublicationImageOriginError(
-      signal.aborted ? "timeout" : "body_read_failed",
-      "Failed to read publication image from origin",
-      { cause: error },
-    );
-  }
-  if (total === 0) {
-    throw new PublicationImageOriginError(
-      "empty_body",
-      "Publication image origin returned an empty body",
-    );
-  }
-
-  const first = chunks[0];
-  if (chunks.length === 1 && first?.buffer instanceof ArrayBuffer) {
-    return new Uint8Array(first.buffer, first.byteOffset, total);
-  }
-
-  const bytes = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    bytes.set(chunk, offset);
-    offset += chunk.byteLength;
-  }
-  return bytes;
-}
-
 function parseOriginRetryAfter(value: string | null) {
   if (!value) return undefined;
   if (/^[0-9]+$/.test(value)) {
@@ -365,13 +240,8 @@ async function fetchPublicationImage(
   registeredHost: string,
   requiredHost?: string,
 ) {
-  const controller = new AbortController();
-  const timeout = setTimeout(
-    () => controller.abort(),
-    PUBLICATION_IMAGE_FETCH_TIMEOUT_MS,
-  );
-  let currentUrl = initialUrl;
-  try {
+  return withImageDeadline(async (signal) => {
+    let currentUrl = initialUrl;
     for (
       let redirect = 0;
       redirect <= PUBLICATION_IMAGE_MAX_REDIRECTS;
@@ -399,11 +269,11 @@ async function fetchPublicationImage(
       try {
         response = await fetch(currentUrl, {
           redirect: "manual",
-          signal: controller.signal,
+          signal,
         });
       } catch (error) {
         throw new PublicationImageOriginError(
-          controller.signal.aborted ? "timeout" : "fetch_failed",
+          signal.aborted ? "timeout" : "fetch_failed",
           "Failed to fetch publication image from origin",
           { cause: error },
         );
@@ -449,42 +319,32 @@ async function fetchPublicationImage(
         );
       }
 
-      const declaredContentType = response.headers.get("Content-Type");
-      const acceptedContentType = declaredContentType
-        ? normalizeRasterContentType(declaredContentType)
-        : imageContentTypeFromPath(currentUrl.toString());
-      if (!acceptedContentType) {
-        await response.body?.cancel().catch(() => undefined);
-        throw new PublicationImageOriginError(
-          "content_type",
-          "Publication image origin returned a non-raster content type",
-        );
-      }
-      const bytes = await runCloudflareTraceSpan(
+      return runCloudflareTraceSpan(
         "publication.image.read_body",
         { "publication.image.redirect_count": redirect },
         async (span) => {
-          const bytes = await readLimitedBody(response, controller.signal);
-          span?.setAttribute("publication.image.bytes", bytes.byteLength);
-          return bytes;
+          const image = await readRasterImage(
+            response,
+            response.headers.get("Content-Type") ||
+              imageContentTypeFromPath(currentUrl.toString()),
+            signal,
+          );
+          if ("reason" in image) {
+            throw new PublicationImageOriginError(
+              image.reason,
+              "Invalid publication image from origin",
+            );
+          }
+          span?.setAttribute("publication.image.bytes", image.bytes.byteLength);
+          return image;
         },
       );
-      const contentType = detectRasterContentType(bytes);
-      if (!contentType) {
-        throw new PublicationImageOriginError(
-          "content_type",
-          "Publication image body has no supported raster signature",
-        );
-      }
-      return { bytes, contentType };
     }
-  } finally {
-    clearTimeout(timeout);
-  }
-  throw new PublicationImageOriginError(
-    "redirect_limit",
-    "Publication image origin redirected too many times",
-  );
+    throw new PublicationImageOriginError(
+      "redirect_limit",
+      "Publication image origin redirected too many times",
+    );
+  });
 }
 
 function requirePublicationsBucket() {
@@ -495,30 +355,6 @@ function requirePublicationsBucket() {
     );
   }
   return bucket;
-}
-
-function isArchivedImage(object: CloudflareR2Object | null) {
-  return (
-    object !== null &&
-    object.size > 0 &&
-    object.size <= PUBLICATION_IMAGE_MAX_BYTES &&
-    normalizeRasterContentType(object.httpMetadata?.contentType) !== undefined
-  );
-}
-
-function storePublicationImage(
-  bucket: CloudflareR2Bucket,
-  key: string,
-  bytes: Uint8Array<ArrayBuffer>,
-  contentType: string,
-  previousEtag?: string,
-) {
-  return bucket.put(key, bytes, {
-    httpMetadata: { contentType },
-    onlyIf: previousEtag
-      ? { etagMatches: previousEtag }
-      : { etagDoesNotMatch: "*" },
-  });
 }
 
 export async function listPublicationImagesForArchive(
@@ -583,8 +419,12 @@ export async function listPublicationImagesForArchive(
         return {
           hash: id,
           host,
-          archived: isArchivedImage(
-            covered ? (listedObjects.get(key) ?? null) : await bucket.head(key),
+          archived: Boolean(
+            archivedImageType(
+              covered
+                ? (listedObjects.get(key) ?? null)
+                : await bucket.head(key),
+            ),
           ),
         };
       }),
@@ -631,21 +471,20 @@ export async function archivePublicationImage(
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(hash);
   const previous = await bucket.head(key);
-  if (isArchivedImage(previous)) {
+  if (archivedImageType(previous)) {
     await upload?.request.body?.cancel().catch(() => undefined);
     return "already_archived";
   }
 
   let image: { bytes: Uint8Array<ArrayBuffer>; contentType: string };
   if (upload) {
-    if (!normalizeRasterContentType(upload.contentType)) return "invalid_image";
-    let bytes: Uint8Array<ArrayBuffer>;
-    try {
-      bytes = await readLimitedBody(upload.request, upload.request.signal);
-    } catch (error) {
-      if (error instanceof PublicationImageOriginError) return "invalid_image";
-      throw error;
-    }
+    const uploaded = await readRasterImage(
+      upload.request,
+      upload.contentType,
+      upload.request.signal,
+    );
+    if ("reason" in uploaded) return "invalid_image";
+    const { bytes } = uploaded;
     const digest = await crypto.subtle.digest("SHA-256", bytes);
     const checksum = Array.from(new Uint8Array(digest), (byte) =>
       byte.toString(16).padStart(2, "0"),
@@ -653,9 +492,7 @@ export async function archivePublicationImage(
     if (bytes.byteLength !== upload.size || checksum !== upload.sha256) {
       return "invalid_image";
     }
-    const contentType = detectRasterContentType(bytes);
-    if (!contentType) return "invalid_image";
-    image = { bytes, contentType };
+    image = uploaded;
   } else {
     image = await fetchPublicationImage(
       origin,
@@ -665,7 +502,7 @@ export async function archivePublicationImage(
     );
   }
 
-  const stored = await storePublicationImage(
+  const stored = await storeRasterImage(
     bucket,
     key,
     image.bytes,
@@ -699,65 +536,31 @@ export async function getPublicationImageResponse(input: {
 
   const bucket = requirePublicationsBucket();
   const key = publicationImageR2Key(input.hash);
-  const condition = input.request.headers.get("If-None-Match");
-  const validCondition =
-    condition &&
-    /^(?:\*|(?:W\/)?"[^"\s,]*"(?:\s*,\s*(?:W\/)?"[^"\s,]*")*)$/.test(condition);
-  const options = validCondition
-    ? { onlyIf: new Headers({ "If-None-Match": condition }) }
-    : undefined;
-  const readObject = () =>
-    options ? bucket.get(key, options) : bucket.get(key);
-  const object = await readObject().catch(async (error: unknown) => {
-    // R2 appends its ServiceUnavailable code to the binding error message.
-    if (!(error instanceof Error) || !error.message.endsWith("(10043)")) {
-      throw error;
-    }
-    await new Promise<void>((resolve) => setTimeout(resolve, 100));
-    return readObject();
-  });
-  if (object) {
-    const contentType = normalizeRasterContentType(
-      object.httpMetadata?.contentType,
-    );
-    if (contentType && object.size <= PUBLICATION_IMAGE_MAX_BYTES) {
-      if (
-        object.etag &&
-        requestMatchesEtag(input.request, normalizeEtag(object.etag))
-      ) {
-        await object.body?.cancel();
-        return new Response(null, {
-          status: 304,
-          headers: imageResponseHeaders(normalizeEtag(object.etag)),
-        });
-      }
-      const headers = imageResponseHeaders(
-        object.etag ? normalizeEtag(object.etag) : undefined,
-      );
-      headers.set("Content-Type", contentType);
-      headers.set("Content-Length", String(object.size));
-      if (object.body) return new Response(object.body, { headers });
-    }
-    await object.body?.cancel();
-  }
+  const cached = await readCachedImage(
+    bucket,
+    key,
+    input.request,
+    PUBLICATION_IMAGE_CACHE_HEADERS,
+  );
+  if ("response" in cached) return cached.response;
 
   const { bytes, contentType } = await fetchPublicationImage(
     originUrl,
     source,
     record.registeredHost,
   );
-  const store = storePublicationImage(
+  const store = storeRasterImage(
     bucket,
     key,
     bytes,
     contentType,
-    object?.etag,
+    cached.previousEtag,
   );
   const persist = store.catch((error: unknown) => {
     logAppEvent(
       "error",
       "Failed to cache publication image in R2",
-      { source: "publication-image", hash: input.hash },
+      { source: "publication-image" },
       error,
     );
   });
@@ -767,7 +570,7 @@ export async function getPublicationImageResponse(input: {
     await persist;
   }
 
-  const headers = imageResponseHeaders();
+  const headers = imageResponseHeaders(PUBLICATION_IMAGE_CACHE_HEADERS);
   headers.set("Content-Type", contentType);
   headers.set("Content-Length", String(bytes.byteLength));
   return new Response(bytes, { headers });

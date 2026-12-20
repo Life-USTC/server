@@ -1,3 +1,38 @@
+const RASTER_CONTENT_TYPES = new Set([
+  "image/avif",
+  "image/bmp",
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/tiff",
+  "image/webp",
+]);
+
+const EXTENSION_CONTENT_TYPES: Record<string, string> = {
+  ".avif": "image/avif",
+  ".bmp": "image/bmp",
+  ".gif": "image/gif",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".tif": "image/tiff",
+  ".tiff": "image/tiff",
+  ".webp": "image/webp",
+};
+
+export function imageContentTypeFromPath(value: string) {
+  const path = value.split("?", 1)[0] ?? value;
+  const dot = path.lastIndexOf(".");
+  return dot < 0
+    ? undefined
+    : EXTENSION_CONTENT_TYPES[path.slice(dot).toLowerCase()];
+}
+
+export function normalizeRasterContentType(value: string | null | undefined) {
+  const type = value?.split(";", 1)[0]?.trim().toLowerCase();
+  return type && RASTER_CONTENT_TYPES.has(type) ? type : undefined;
+}
+
 const rasterSignatures = [
   {
     contentType: "image/png",

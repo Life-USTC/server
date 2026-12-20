@@ -39,6 +39,9 @@ export function normalizeApiRouteFamilyPath(pathname: string) {
 }
 
 export function normalizeApiRoutePath(pathname: string) {
+  if (pathname.startsWith("/api/catalog/young-events/images/")) {
+    return "/api/catalog/young-events/images/:path";
+  }
   return pathname
     .split("/")
     .map((segment, index, segments) => {
