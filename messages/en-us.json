@@ -3445,9 +3445,7 @@
       "activities": "Explore",
       "campus": "Tools",
       "directory": "Campus directory",
-      "back": "Back",
       "breadcrumb": "Breadcrumbs",
-      "backToResults": "Back to results",
       "siblings": "Related pages"
     },
     "detailNavigation": {
@@ -3611,12 +3609,10 @@
       "trackedHint": "Includes events you track and events from organizers you follow.",
       "emptyJoined": "No sections in your schedule yet",
       "joinHint": "Manage section roles and view classes, homework and exams in your schedule.",
-      "back": "Back to results",
       "scopedSearch": "Search saved items",
       "browse": "Browse directory",
       "savedTeachers": "Teachers of saved sections",
-      "filterBy": "Filter",
-      "backFrom": "Back to results for “{query}”"
+      "filterBy": "Filter"
     }
   },
   "inbox": {

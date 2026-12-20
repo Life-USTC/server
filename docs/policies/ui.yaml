@@ -740,7 +740,7 @@ requirements:
     when: The visitor changes grouping, follows a result to detail and returns.
     then:
     - Former subscription links open joined sections, tracked events or followed organizers as appropriate. These links never create bookmarks.
-    - Returning to a directory recovers the former filters, grouping and reading position for the same viewer. Direct visits retain a path to the owning directory.
+    - Browser Back restores the directory filters, grouping and reading position for the same viewer. Breadcrumbs link to the owning directory even on direct visits. Detail pages omit a separate return row, including for search results and news links with list context.
     - Clearing filters preserves the selection and grouping. A role filter applies only to joined sections, including a joined section source on teachers.
     - Incompatible or conflicting personal selections fail closed. Pinned websites and followed organizers have their own names and actions.
 - id: ui.shell-layout-3

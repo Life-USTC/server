@@ -18,6 +18,14 @@ export const followedOrganizersPath =
   "/catalog/young-organizers?list=following";
 export const savedSearchPath = "/search?list=saved";
 
+export function isDirectoryPath(pathname: string) {
+  return (
+    Object.hasOwn(directoryLists, pathname) ||
+    /^\/catalog\/(?:courses|teachers)\/[^/]+\/sections$/.test(pathname) ||
+    pathname === "/catalog/young-events/calendar"
+  );
+}
+
 /** Check before reading the edge, server or tab cache, including malformed lists. */
 export function hasPersonalList(params: URLSearchParams) {
   return params.has("list") || params.has("sections.list");
