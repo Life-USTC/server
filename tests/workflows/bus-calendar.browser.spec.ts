@@ -237,7 +237,7 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
         form: { id: version.rows[0].id },
       }),
     ).toBeOK();
-    await page.clock.setFixedTime(new Date(`${today}T22:10:00+08:00`));
+    await page.clock.install({ time: new Date(`${today}T23:57:00+08:00`) });
     const origin = page
       .getByRole("main")
       .getByRole("button", { name: /^From\s/ });
@@ -259,6 +259,10 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
     await page.getByRole("button", { name: "Next day", exact: true }).click();
     await expect(timetable).toContainText("07:20");
     await expect(timetable).not.toContainText("09:10");
+    const map = page
+      .getByRole("main")
+      .getByRole("link", { name: "Transit map" });
+    await expect(map).toHaveAttribute("href", "/catalog/bus/map");
     await page.reload();
     await expect(origin).toContainText("高新南门");
     await page.goto("/catalog/bus?from=1&to=9");
@@ -272,6 +276,17 @@ test("a journey from a stop opening tomorrow survives a link, reload and a saved
     await page.goto("/catalog/bus");
     await expect(origin).toContainText("高新南门");
     await expect(live.locator("time")).toHaveText("07:20");
+    // Keep the preview open while the new route actually starts operating.
+    await page
+      .getByRole("tab", { name: "Full timetable", exact: true })
+      .click();
+    await page.getByRole("button", { name: "Next day", exact: true }).click();
+    await expect(timetable).toContainText("07:20");
+    await expect(map).toHaveAttribute("href", "/catalog/bus/map");
+    await page.clock.fastForward(4 * 60_000);
+    await expect(map).toHaveAttribute("href", "/catalog/bus/map?from=9&to=1");
+    await expect(origin).toContainText("高新南门");
+    await expect(timetable).toContainText("07:20");
   } finally {
     try {
       if (previous.rows.length === 1) {

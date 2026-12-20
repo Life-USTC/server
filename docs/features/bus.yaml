@@ -28,7 +28,8 @@ requirements:
     - Home departure links open the displayed journey. The transit map focuses on routes serving the stops in order, allows viewing all routes and preserves the pair on return.
     - Only Set as default changes the usual journey, stored locally for guests and in account preferences for signed-in riders.
     - Links and saved journeys preserve the ordered pair when it is served on another date in the same
-      release. Show only the selected day's trips and only today's routes on the live map. Unknown stops,
+      release. Show only the selected day's trips. Keep the map link on today's running routes even
+      when a different date is selected or the page stays open past Shanghai midnight. Unknown stops,
       identical endpoints and directions absent from the whole release fall back to the usual selection.
     - The live departure and timetable use the linked direction. Apply commits planner edits for this view.
 - id: bus.table-column-filters
