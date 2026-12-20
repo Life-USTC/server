@@ -16,7 +16,11 @@ test("campus weather recovers from a cold cache without substituting another day
   const weather = worker.env.PUBLIC_CACHE;
   const main = "weather:ustc-main:v2";
   const gaoxin = "weather:ustc-gaoxin:v2";
+  const clearWeather = () =>
+    Promise.all([weather.delete(main), weather.delete(gaoxin)]);
   try {
+    // A navigation workflow can have opened /catalog/weather in this preview.
+    await clearWeather();
     await page.goto("/");
     const home = page.locator("[data-home-panel=weather]");
     const retry = home.getByRole("button", { name: "Retry weather" });
@@ -111,7 +115,7 @@ test("campus weather recovers from a cold cache without substituting another day
     expect(await worker.env.CALENDAR_EXPORTS.get(main)).toBeNull();
     expect(await worker.env.CALENDAR_EXPORTS.get(gaoxin)).toBeNull();
   } finally {
-    await Promise.all([weather.delete(main), weather.delete(gaoxin)]);
+    await clearWeather();
     await worker.dispose();
   }
 });

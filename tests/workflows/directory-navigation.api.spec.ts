@@ -46,6 +46,23 @@ test("old membership, activity and organizer addresses retain their role and par
   }
 });
 
+test("old inbox views open the matching collection without losing the page", async ({
+  request,
+}) => {
+  await expect(await request.post(signIn, login)).toBeOK();
+  for (const [view, path] of [
+    ["recurring", "/workspace/reminders"],
+    ["keywords", "/workspace/notice-keywords"],
+  ]) {
+    const response = await request.get(
+      `/workspace/notifications?view=${view}&page=2`,
+      { maxRedirects: 0 },
+    );
+    expect(response.status(), view).toBe(308);
+    expect(response.headers().location, view).toBe(`${path}?page=2`);
+  }
+});
+
 test("private directories require sign-in, skip shared caches and reject ambiguous relationships", async ({
   request,
   baseURL,

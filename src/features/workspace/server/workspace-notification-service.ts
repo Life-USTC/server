@@ -336,7 +336,7 @@ async function readFeed(
     ? Prisma.sql`
     UNION ALL
     SELECT 'reminder:'||n.id,'recurring',n.text,'管理周期提醒','Manage recurring reminders',
-      '/workspace/notifications?view=recurring',NULL,NULL,n."reminderId"::text,n."createdAt",NULL,NULL,NULL,NULL,
+      '/workspace/reminders',NULL,NULL,n."reminderId"::text,n."createdAt",NULL,NULL,NULL,NULL,
       n."createdAt",n."readAt",n."createdAt"+${input.delivery ? deliveryHistory : inboxHistory},NULL
     FROM "WorkspaceReminderOccurrence" n
     ${input.delivery ? Prisma.sql`JOIN "WorkspaceReminder" r ON r.id=n."reminderId" AND r."userId"=n."userId"` : Prisma.empty}
