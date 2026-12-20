@@ -1,4 +1,4 @@
-import type { Prisma } from "@/generated/prisma/client";
+import { Prisma } from "@/generated/prisma/client";
 import { runSerializableTransaction } from "@/lib/db/serializable-transaction";
 
 export class UploadError extends Error {
@@ -12,16 +12,20 @@ export class UploadError extends Error {
 
 // Count completed files and all bytes against the same database snapshot.
 // Settlement replaces one live reservation with the inspected object size.
-export async function readUploadUsage(
+export function uploadUsageSql(now: Date, replacingKey?: string) {
+  return Prisma.sql`public.read_own_upload_usage(${now.toISOString()}::timestamp, ${replacingKey ?? null}::text)`;
+}
+
+export async function readUploadUsedBytes(
   tx: Prisma.TransactionClient,
   now: Date,
   replacingKey?: string,
 ) {
-  const [usage] = await tx.$queryRaw<{ count: bigint; usedBytes: bigint }[]>`
-    SELECT file_count AS count, used_bytes AS "usedBytes"
-    FROM public.read_own_upload_usage(${now}::timestamp, ${replacingKey ?? null}::text)
+  const [usage] = await tx.$queryRaw<{ usedBytes: bigint }[]>`
+    SELECT used_bytes AS "usedBytes"
+    FROM ${uploadUsageSql(now, replacingKey)}
   `;
-  return { count: Number(usage.count), usedBytes: Number(usage.usedBytes) };
+  return Number(usage.usedBytes);
 }
 
 export async function runOwnedUploadSerializableTransaction<T>(

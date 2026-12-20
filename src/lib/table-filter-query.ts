@@ -1,10 +1,10 @@
 import { parseDateInput } from "@/lib/time/parse-date-input";
-import { addShanghaiTime } from "@/lib/time/shanghai-format";
+import { nextShanghaiMidnightMs } from "@/lib/time/shanghai-format";
 
 type FilterValues = Record<string, string | null | undefined>;
-type Comparison<T> = {
+export type TableComparison<T> = {
   equals?: T;
-  not?: T | Comparison<T>;
+  not?: T;
   gt?: T;
   gte?: T;
   lt?: T;
@@ -15,7 +15,7 @@ type Comparison<T> = {
 export function numberTableFilter(
   values: FilterValues,
   field: string,
-): Comparison<number> | undefined {
+): TableComparison<number> | undefined {
   const raw = values[field]?.trim();
   if (!raw) return undefined;
   const value = Number(raw);
@@ -46,44 +46,59 @@ export function numberTableFilter(
   }
 }
 
-export function dateTableFilter(
-  values: FilterValues,
-  field: string,
-): Comparison<Date> | undefined {
-  const raw = values[field]?.trim();
-  if (!raw) return undefined;
-  const invalid = { gt: new Date(0), lt: new Date(0) };
-  const value = /^\d{4}-\d{2}-\d{2}$/.test(raw)
+function tableDay(raw: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(raw)
     ? parseDateInput(`${raw}T00:00:00`)
     : undefined;
-  if (!value) return invalid;
-  const next = addShanghaiTime(value, 1, "day");
+}
+
+// Each range is a half-open Shanghai date interval. Combine ranges with OR.
+// An empty array matches nothing. Undefined means no filter.
+export function dateTableRanges(
+  values: FilterValues,
+  field: string,
+): TableComparison<Date>[] | undefined {
+  const raw = values[field]?.trim();
+  if (!raw) return undefined;
+  const value = tableDay(raw);
+  if (!value) return [];
+  const next = new Date(nextShanghaiMidnightMs(value));
   switch (values[`${field}Op`] || "eq") {
     case "eq":
-      return { gte: value, lt: next };
+      return [{ gte: value, lt: next }];
     case "ne":
-      return { not: { gte: value, lt: next } };
+      return [{ lt: value }, { gte: next }];
     case "gt":
-      return { gte: next };
+      return [{ gte: next }];
     case "gte":
-      return { gte: value };
+      return [{ gte: value }];
     case "lt":
-      return { lt: value };
+      return [{ lt: value }];
     case "lte":
-      return { lt: next };
+      return [{ lt: next }];
     case "between": {
-      const upper = values[`${field}Max`]?.trim();
-      const maximum =
-        upper && /^\d{4}-\d{2}-\d{2}$/.test(upper)
-          ? parseDateInput(`${upper}T00:00:00`)
-          : undefined;
+      const maximum = tableDay(values[`${field}Max`]?.trim() ?? "");
       return maximum && maximum >= value
-        ? { gte: value, lt: addShanghaiTime(maximum, 1, "day") }
-        : invalid;
+        ? [{ gte: value, lt: new Date(nextShanghaiMidnightMs(maximum)) }]
+        : [];
     }
     default:
-      return invalid;
+      return [];
   }
+}
+
+// Prisma's scalar "not" negates both bounds separately. Project each
+// alternative as a complete field predicate to keep the two sides disjoint.
+export function dateTableWhere<T>(
+  values: FilterValues,
+  field: string,
+  project: (range: TableComparison<Date>) => T,
+) {
+  const ranges = dateTableRanges(values, field);
+  if (!ranges) return {};
+  // Inside AND, Prisma can drop an empty OR. Keep a concrete empty interval.
+  if (!ranges.length) return project({ gte: new Date(0), lt: new Date(0) });
+  return { OR: ranges.map(project) };
 }
 
 export function tableFilterParams(url: URL, fields: readonly string[]) {

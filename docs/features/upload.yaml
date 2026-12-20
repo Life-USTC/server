@@ -27,6 +27,8 @@ requirements:
     given: Twenty-five matching owned files, a size decoy, a next-Shanghai-day decoy, a foreign owner's matching file and a live reservation.
     when: The restricted application service combines name, inclusive size range and date predicates and reads both pages.
     then:
+    - Excluding a date retains the instant before the selected Shanghai day and the start of the next day.
+      The selected midnight and the remainder of the day are excluded.
     - The count is twenty-five and the two pages contain twenty and five distinct matching files; foreign files never appear.
     - Usage includes unfiltered owned files and the reservation, while malformed numeric input returns zero matches.
 - id: upload.storage-delete-retry
@@ -140,6 +142,9 @@ requirements:
     when: Actual authenticated REST and MCP list calls request pages and invalid pagination.
     then:
     - REST page/pageSize and MCP page/limit return the same ordered data, pagination and quota metadata.
+    - Files, the filtered total, owner file existence and unfiltered usage come from one database snapshot.
+      A concurrent completion appears together with its byte count on the next read. An exhausted page
+      retains the total and usage even when it has no rows.
     - REST rejects the retired limit alias and invalid page sizes; MCP rejects out-of-range inputs.
 - id: upload.write-auth-unsuspended
   category: authorization

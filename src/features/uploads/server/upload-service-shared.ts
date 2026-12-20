@@ -2,7 +2,7 @@
 import { uploadConfig } from "@/features/uploads/lib/upload-config";
 import { normalizeContentType } from "@/features/uploads/lib/upload-utils";
 import {
-  readUploadUsage,
+  readUploadUsedBytes,
   UploadError,
 } from "@/features/uploads/server/upload-quota";
 import type { Prisma } from "@/generated/prisma/client";
@@ -170,7 +170,7 @@ export async function findExistingUploadUsagePayload(
   }
 
   await deletePendingUpload(uploadPrisma, key, userId);
-  const { usedBytes } = await readUploadUsage(uploadPrisma, now);
+  const usedBytes = await readUploadUsedBytes(uploadPrisma, now);
   return uploadUsagePayload(existing, usedBytes || existing.size);
 }
 

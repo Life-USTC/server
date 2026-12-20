@@ -245,3 +245,53 @@ test("a profile edit preserves a role change made in another session and vice ve
     await db.end();
   }
 });
+
+test("moderation excludes the entire selected Shanghai day without matching undated homework", async ({
+  page,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  await expect(
+    await page.request.post("/api/auth/sign-in/email", {
+      data: { email: "dev-admin@debug.local", password: "dev-admin-password" },
+    }),
+  ).toBeOK();
+  const db = new Client({ connectionString });
+  await db.connect();
+  const prefix = crypto.randomUUID().slice(0, 8);
+  try {
+    await db.query(
+      `INSERT INTO "Homework"(id,title,"sectionId","updatedAt","submissionDueAt")
+     SELECT $1||label, $1||' '||label, s.id, now(), due
+     FROM "Section" s CROSS JOIN (VALUES
+       ('before',timestamp '2026-12-12 15:59:59.999'),
+       ('start', timestamp '2026-12-12 16:00:00'),
+       ('end', timestamp '2026-12-13 15:59:59.999'),
+       ('after',timestamp '2026-12-13 16:00:00'),
+       ('undated',null)
+     ) edges(label,due) WHERE s."jwId"=9902002`,
+      [prefix],
+    );
+    const path = `/admin/moderation?tab=homeworks&content=${prefix}&dueAt=2026-12-13`;
+    const main = page.getByRole("main");
+    for (const [op, visible] of [
+      ["ne", ["before", "after"]],
+      ["eq", ["start", "end"]],
+      ["between", []],
+    ] as const) {
+      await page.goto(`${path}&dueAtOp=${op}`);
+      for (const id of visible)
+        await expect(
+          main
+            .getByText(`${prefix} ${id}`, { exact: true })
+            .filter({ visible: true }),
+        ).toBeVisible();
+      await expect(
+        main.getByText(new RegExp(`^${prefix} `)).filter({ visible: true }),
+      ).toHaveCount(visible.length);
+    }
+  } finally {
+    await db.query('DELETE FROM "Homework" WHERE starts_with(id,$1)', [prefix]);
+    await db.end();
+  }
+});

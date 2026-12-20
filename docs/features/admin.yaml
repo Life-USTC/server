@@ -26,6 +26,8 @@ requirements:
     when: The actual authenticated page services apply combined content, author, state and date filters and read both user pages.
     then:
     - Each moderation list returns its historical match even though an unfiltered capped list would omit it.
+    - Excluding a day matches dates before its Shanghai midnight or at and after the next midnight.
+      Missing dates do not match. Description edits use the update time when the edit time is missing.
     - User count and disjoint pages include exactly the twenty-five matches and exclude role and Shanghai-day decoys. Equal creation timestamps use descending unique IDs to preserve row order after profile edits.
     - User name filters match only the first populated display field; separate username and email filters still match their own fields.
 - id: admin.moderation-centralized

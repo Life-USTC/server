@@ -1,12 +1,11 @@
 import { sanitizeFilename } from "@/features/uploads/lib/upload-utils";
 import {
   deleteOwnedUpload,
-  listUploads,
+  listUploadPage,
   renameOwnedUpload,
 } from "@/features/uploads/server/upload-service";
 import {
   badRequest,
-  buildPaginatedResponse,
   errorResponse,
   forbidden,
   getRequestSearchParams,
@@ -62,20 +61,9 @@ export async function getUploadsRoute(request: Request) {
       );
       if (parsed instanceof Response) return parsed;
 
-      const result = await listUploads(principal.userId, parsed.pagination);
-      return jsonResponse({
-        ...buildPaginatedResponse(
-          result.uploads,
-          parsed.pagination.page,
-          parsed.pagination.pageSize,
-          result.total,
-        ),
-        meta: {
-          maxFileSizeBytes: result.maxFileSizeBytes,
-          quotaBytes: result.quotaBytes,
-          usedBytes: result.usedBytes,
-        },
-      });
+      return jsonResponse(
+        await listUploadPage(principal.userId, parsed.pagination),
+      );
     },
   );
 }

@@ -1,6 +1,6 @@
 export { completeOwnedUploadSession } from "./upload-complete-session";
 export { createOwnedUploadSession } from "./upload-create-session";
-export { listUploads } from "./upload-list";
+export { listUploadPage } from "./upload-list";
 export {
   deleteOwnedUpload,
   findDownloadableUpload,
