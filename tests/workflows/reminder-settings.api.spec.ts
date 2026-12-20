@@ -231,6 +231,58 @@ test("a private reminder has one occurrence across retries and simultaneous inbo
   }
 });
 
+test("a seasonal IANA link survives a create retry and a daylight transition", async ({
+  request,
+}) => {
+  const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
+  if (!connectionString) throw new Error("Missing isolated workflow database");
+  const db = new Client({ connectionString });
+  const signed = await request.post("/api/auth/sign-in/email", login);
+  await expect(signed).toBeOK();
+  const { user } = await signed.json();
+  const data = {
+    requestId: randomUUID(),
+    text: "Seasonal clock",
+    frequency: "daily",
+    weekday: null,
+    timezone: "CET",
+    timeOfDay: "02:30",
+    endDate: null,
+    paused: false,
+  };
+  await db.connect();
+  try {
+    const created = await request.post(rules, { data });
+    await expect(created).toBeOK();
+    const rule = await created.json();
+    expect(rule).toMatchObject({ timezone: "CET", version: 1 });
+    expect(await (await request.post(rules, { data })).json()).toEqual(rule);
+
+    await db.query("BEGIN");
+    await db.query("SELECT set_config('app.user_id',$1,true)", [user.id]);
+    await db.query("SET LOCAL ROLE life_ustc_runtime");
+    await db.query(
+      `UPDATE "WorkspaceReminder" SET "nextAt"='2026-03-28 01:30' WHERE id=$1`,
+      [rule.id],
+    );
+    await db.query(
+      "SELECT public.refresh_personal_reminders('2026-03-28 01:30')",
+    );
+    const { rows } = await db.query(
+      `SELECT timezone, "nextAt"::text FROM "WorkspaceReminder" WHERE id=$1`,
+      [rule.id],
+    );
+    expect(rows).toEqual([{ timezone: "CET", nextAt: "2026-03-30 00:30:00" }]);
+  } finally {
+    await db.query("ROLLBACK");
+    await db.query(
+      'DELETE FROM "WorkspaceReminder" WHERE "userId"=$1 AND "requestId"=$2',
+      [user.id, data.requestId],
+    );
+    await db.end();
+  }
+});
+
 test("PostgreSQL resolves local-clock gaps, folds and inclusive end dates, and keeps the sweep out of personal content", async () => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
   if (!connectionString) throw new Error("Missing isolated workflow database");
@@ -244,6 +296,10 @@ test("PostgreSQL resolves local-clock gaps, folds and inclusive end dates, and k
       public.next_workspace_reminder(0,'01:30','America/New_York',NULL,'2026-11-01 05:31')::text AS fold,
       public.next_workspace_reminder(1,'00:15','Asia/Shanghai','2026-12-21','2026-12-20 16:00')::text AS inclusive,
       public.next_workspace_reminder(1,'00:15','Asia/Shanghai','2026-12-21','2026-12-20 16:15') AS ended,
+      public.next_workspace_reminder(NULL,'09:00','MET',NULL,'2026-07-01')::text AS summer,
+      public.next_workspace_reminder(NULL,'09:00','WET',NULL,'2026-07-01')::text AS lisbon,
+      public.next_workspace_reminder(NULL,'03:30','EET',NULL,'2026-10-25')::text AS athens,
+      public.next_workspace_reminder(NULL,'02:30','CET',NULL,'2026-10-25 00:31')::text AS brussels,
       has_table_privilege('life_ustc_maintenance_runtime','"WorkspaceReminder"','SELECT') AS maintenance,
       has_table_privilege('life_ustc_importer','"WorkspaceReminderOccurrence"','SELECT') AS importer,
       has_column_privilege('life_ustc_function_owner','"WorkspaceReminder"','text','SELECT') AS content,
@@ -255,6 +311,10 @@ test("PostgreSQL resolves local-clock gaps, folds and inclusive end dates, and k
       fold: "2026-11-08 06:30:00",
       inclusive: "2026-12-20 16:15:00",
       ended: null,
+      summer: "2026-07-01 07:00:00",
+      lisbon: "2026-07-01 08:00:00",
+      athens: "2026-10-25 00:30:00",
+      brussels: "2026-10-26 01:30:00",
       maintenance: false,
       importer: false,
       content: false,

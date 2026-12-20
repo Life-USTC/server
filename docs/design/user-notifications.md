@@ -32,7 +32,7 @@
 
 [提醒函数和触发器](../../prisma/migrations/20261220070000_reminder_channels/migration.sql)统一处理时间判断。`campus_reminder_candidates` 按 `campus_reminder_lead` 判断课前、考试、作业和待办窗口。`refresh_young_reminders` 处理活动报名、截止、开场和主办方动态。服务端负责发起调用、拼装双语消息和管理事务。
 
-个人规则使用独立的 `WorkspaceReminder` 表。保存时由 `schedule_workspace_reminder` 触发器按 IANA 时区计算下次时间。夏令时跳过的钟点当日不补发，重复的钟点只取第一次。每分钟的定时任务通过索引查找已到时间的用户，在用户事务中调用 `refresh_personal_reminders`。推进下次时间与写入 `WorkspaceReminderOccurrence` 同时提交，同一规则同一时刻最多一条。服务恢复后只补发不足 5 分钟的提醒。记录保留 30 天，暂停或修改规则后，旧版本尚未投递的提醒不再发送。
+个人规则使用独立的 `WorkspaceReminder` 表。保存时由 `schedule_workspace_reminder` 触发器按 IANA 时区计算下次时间。规则保留输入的时区名称。[IANA 别名](https://data.iana.org/time-zones/tzdb/backward) `CET`、`MET` 按布鲁塞尔时间计算，`EET` 按雅典时间计算，`WET` 按里斯本时间计算。夏令时跳过的钟点当日不补发，重复的钟点只取第一次。每分钟的定时任务通过索引查找已到时间的用户，在用户事务中调用 `refresh_personal_reminders`。推进下次时间与写入 `WorkspaceReminderOccurrence` 同时提交，同一规则同一时刻最多一条。服务恢复后只补发不足 5 分钟的提醒。记录保留 30 天，暂停或修改规则后，旧版本尚未投递的提醒不再发送。
 
 ## 渠道设置
 

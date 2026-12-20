@@ -57,6 +57,8 @@ requirements:
     then:
     - A creation UUID belongs to one owner and one set of inputs. Repeating it cannot add a duplicate.
       Stale versions cannot overwrite a newer edit. Foreign updates and deletes look like missing rules.
+    - CET, MET, EET and WET retain their original spelling on the saved rule. The trigger and the
+      sweep use the seasonal rules of their IANA regions even on a server without legacy zone links.
     - Nonexistent local times are skipped. A repeated local time triggers once at the first instant.
       A sweep or reader can recover an occurrence less than five minutes late. Older slots are skipped.
     - Edits and pauses cancel pending deliveries for earlier versions. Inbox history lasts 30 days.
