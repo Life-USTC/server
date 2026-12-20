@@ -29,7 +29,26 @@ test("section information sits beside the agenda on desktop and below it on mobi
     page.locator("[data-local-navigation], [data-detail-page]"),
   ).toHaveCount(0);
   await expect(page.getByRole("navigation", { name: "教学班" })).toHaveCount(0);
-  await expect(more.or(related)).toHaveText(["更多班级信息", /其他班级\s*1/]);
+  await expect(agenda.locator(":scope > :first-child")).toHaveId("timeline");
+  const summary = info.locator("dl").filter({
+    has: page.getByText("校区", { exact: true }),
+  });
+  await expect(summary).toBeVisible();
+  await expect(summary.locator("dt").or(more).or(related)).toHaveText([
+    "校区",
+    "学分",
+    "考试形式",
+    "学生数 / 容量",
+    "更多班级信息",
+    /其他班级\s*1/,
+  ]);
+  await expect(summary.locator("dd")).toHaveText([
+    "东校区",
+    "2.5",
+    "闭卷",
+    "58 / 80",
+  ]);
+  await expect(info.getByText("总学时", { exact: true })).toBeHidden();
   await expect(sibling).toBeHidden();
   await expect(agenda.getByRole("heading", { level: 2 })).toHaveText([
     "时间线",
@@ -78,6 +97,13 @@ test("section information sits beside the agenda on desktop and below it on mobi
   await expect(sibling).toBeHidden();
   await more.click();
   await expect(info.getByText("总学时", { exact: true })).toBeVisible();
+  const columns = await info
+    .locator("dl > div:first-child > dd")
+    .evaluateAll((values) =>
+      values.map((value) => value.getBoundingClientRect().x),
+    );
+  expect(columns).toHaveLength(2);
+  expect(columns[0]).toBe(columns[1]);
   await expect.poll(checkLayout).toBe(true);
   expect(
     await page.evaluate(
@@ -314,7 +340,7 @@ test("late homework respects a reader who left the link target and the open fact
   await expect(page.locator("#overview[open]")).toBeVisible();
 });
 
-test("section materials show the textbook ISBN and reference under the introduction", async ({
+test("section materials include the ISBN and references, and key facts stand alone without disclosures", async ({
   page,
 }) => {
   const connectionString = process.env.FUNCTION_OWNER_DATABASE_URL;
@@ -328,15 +354,20 @@ test("section materials show the textbook ISBN and reference under the introduct
   try {
     const {
       rows: [section],
-    } = await db.query<{ id: number }>(
-      `INSERT INTO "Section" ("jwId", code, "courseId", "semesterId", "officialProfile")
-       SELECT $1, $2, "courseId", "semesterId", $3::jsonb FROM "Section" WHERE "jwId" = 9902001
-       RETURNING id`,
+    } = await db.query<{ id: number; courseId: number }>(
+      `WITH course AS (
+         INSERT INTO "Course" ("jwId", code, "nameCn") VALUES ($1, $2, '密码协议实验') RETURNING id
+       )
+       INSERT INTO "Section" ("jwId", code, "courseId", "officialProfile")
+       SELECT $1, $2, id, $3::jsonb FROM course
+       RETURNING id, "courseId"`,
       [
         jwId,
         `MATERIALS.${jwId}`,
         JSON.stringify({
           desc: { cn: introduction },
+          credit: 0,
+          grading: "百分制",
           textbook,
           textbooks: [
             {
@@ -364,8 +395,15 @@ test("section materials show the textbook ISBN and reference under the introduct
         `${textbook}（ISBN：9787300000001）`,
         reference,
       ]);
+      const info = context.getByRole("region", { name: "班级信息" });
+      await expect(info).toBeVisible();
+      await expect(info.locator("summary")).toHaveCount(0);
+      await expect(info.locator("dt")).toHaveText(["学分", "评分制"]);
+      await expect(info.locator("dd")).toHaveText(["0", "百分制"]);
+      await expect(context.getByText("评分制", { exact: true })).toHaveCount(1);
     } finally {
       await db.query('DELETE FROM "Section" WHERE id = $1', [section.id]);
+      await db.query('DELETE FROM "Course" WHERE id = $1', [section.courseId]);
     }
   } finally {
     await db.end();

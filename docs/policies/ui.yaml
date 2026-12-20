@@ -32,7 +32,7 @@ requirements:
     when: A browser renders each detail at 390 pixels, then resizes the same page to 1280 pixels.
     then:
     - Mobile visitors see the selected page immediately below the header without horizontal document overflow.
-    - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in its introduction summary.
+    - Course level/category and teacher department/title appear within More details. A section retains its teacher links and shows the campus in Section Information above the additional details.
     - Desktop keeps the selected page in one content frame. The section sidebar moves beside the agenda when the frame can accommodate both columns.
 - id: ui.missing-catalog-details
   category: consistency
@@ -430,7 +430,7 @@ requirements:
     given: A teaching section has a timeline and tables for exams, homework and classes.
     when: The browser loads the detail at 1280 and 390 pixels and reads the agenda.
     then:
-    - The summary follows the header directly. The four content sections appear in the declared order on desktop and mobile, with no duplicate row of links.
+    - The timeline follows the header directly. The four content sections appear in the declared order on desktop and mobile, with no duplicate row of links.
   applies_to:
   - detail-two-column-stream
 - id: ui.detail-two-column-stream-3
